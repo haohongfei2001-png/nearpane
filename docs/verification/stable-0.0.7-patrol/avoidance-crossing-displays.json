@@ -161,6 +161,741 @@
         "sameHost": true,
         "sidePanelReturned": true
       }
+    },
+    {
+      "id": "batch-77a0b13eae",
+      "epoch": 1796673518.349917,
+      "gestures": [
+        {
+          "ordinal": 1,
+          "case": "within-main",
+          "pid": 3953,
+          "fixture": 87342,
+          "window": 12243,
+          "side": [
+            1920,
+            0,
+            960,
+            480
+          ],
+          "main": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "leftReservationMaxX": 246,
+          "crossed": false,
+          "clearedReservation": true,
+          "center": "main",
+          "released": [
+            1549,
+            210,
+            250,
+            202
+          ],
+          "final": [
+            1549,
+            210,
+            250,
+            202
+          ],
+          "cgAXFinalMatch": true,
+          "stableAsDragged": true,
+          "journal": null
+        },
+        {
+          "ordinal": 1,
+          "case": "center-on-secondary",
+          "pid": 3953,
+          "fixture": 87342,
+          "window": 12243,
+          "side": [
+            1920,
+            0,
+            960,
+            480
+          ],
+          "main": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "leftReservationMaxX": 246,
+          "crossed": true,
+          "clearedReservation": true,
+          "center": "secondary",
+          "released": [
+            1861,
+            210,
+            250,
+            202
+          ],
+          "final": [
+            1920,
+            210,
+            250,
+            202
+          ],
+          "cgAXFinalMatch": true,
+          "stableAsDragged": false,
+          "journal": {
+            "window": 12243,
+            "pid": 87342,
+            "original": {
+              "height": 202,
+              "width": 250,
+              "x": 1861,
+              "y": 210
+            },
+            "applied": {
+              "height": 202,
+              "width": 250,
+              "x": 1920,
+              "y": 210
+            }
+          }
+        },
+        {
+          "ordinal": 1,
+          "case": "center-on-main",
+          "pid": 3953,
+          "fixture": 87342,
+          "window": 12243,
+          "side": [
+            1920,
+            0,
+            960,
+            480
+          ],
+          "main": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "leftReservationMaxX": 246,
+          "crossed": true,
+          "clearedReservation": true,
+          "center": "main",
+          "released": [
+            1706,
+            210,
+            250,
+            202
+          ],
+          "final": [
+            1670,
+            210,
+            250,
+            202
+          ],
+          "cgAXFinalMatch": true,
+          "stableAsDragged": false,
+          "journal": {
+            "window": 12243,
+            "pid": 87342,
+            "original": {
+              "height": 202,
+              "width": 250,
+              "x": 1706,
+              "y": 210
+            },
+            "applied": {
+              "height": 202,
+              "width": 250,
+              "x": 1670,
+              "y": 210
+            }
+          }
+        },
+        {
+          "ordinal": 2,
+          "case": "within-main",
+          "pid": 3953,
+          "fixture": 87570,
+          "window": 12261,
+          "side": [
+            1920,
+            0,
+            960,
+            480
+          ],
+          "main": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "leftReservationMaxX": 246,
+          "crossed": false,
+          "clearedReservation": true,
+          "center": "main",
+          "released": [
+            1543,
+            210,
+            250,
+            202
+          ],
+          "final": [
+            1543,
+            210,
+            250,
+            202
+          ],
+          "cgAXFinalMatch": true,
+          "stableAsDragged": true,
+          "journal": null
+        },
+        {
+          "ordinal": 2,
+          "case": "center-on-secondary",
+          "pid": 3953,
+          "fixture": 87570,
+          "window": 12261,
+          "side": [
+            1920,
+            0,
+            960,
+            480
+          ],
+          "main": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "leftReservationMaxX": 246,
+          "crossed": true,
+          "clearedReservation": true,
+          "center": "secondary",
+          "released": [
+            1863,
+            210,
+            250,
+            202
+          ],
+          "final": [
+            1920,
+            210,
+            250,
+            202
+          ],
+          "cgAXFinalMatch": true,
+          "stableAsDragged": false,
+          "journal": {
+            "window": 12261,
+            "pid": 87570,
+            "original": {
+              "height": 202,
+              "width": 250,
+              "x": 1863,
+              "y": 210
+            },
+            "applied": {
+              "height": 202,
+              "width": 250,
+              "x": 1920,
+              "y": 210
+            }
+          }
+        },
+        {
+          "ordinal": 2,
+          "case": "center-on-main",
+          "pid": 3953,
+          "fixture": 87570,
+          "window": 12261,
+          "side": [
+            1920,
+            0,
+            960,
+            480
+          ],
+          "main": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "leftReservationMaxX": 246,
+          "crossed": true,
+          "clearedReservation": true,
+          "center": "main",
+          "released": [
+            1709,
+            210,
+            250,
+            202
+          ],
+          "final": [
+            1670,
+            210,
+            250,
+            202
+          ],
+          "cgAXFinalMatch": true,
+          "stableAsDragged": false,
+          "journal": {
+            "window": 12261,
+            "pid": 87570,
+            "original": {
+              "height": 202,
+              "width": 250,
+              "x": 1709,
+              "y": 210
+            },
+            "applied": {
+              "height": 202,
+              "width": 250,
+              "x": 1670,
+              "y": 210
+            }
+          }
+        },
+        {
+          "ordinal": 3,
+          "case": "within-main",
+          "pid": 3953,
+          "fixture": 87818,
+          "window": 12279,
+          "side": [
+            1920,
+            0,
+            960,
+            480
+          ],
+          "main": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "leftReservationMaxX": 246,
+          "crossed": false,
+          "clearedReservation": true,
+          "center": "main",
+          "released": [
+            1537,
+            210,
+            250,
+            202
+          ],
+          "final": [
+            1537,
+            210,
+            250,
+            202
+          ],
+          "cgAXFinalMatch": true,
+          "stableAsDragged": true,
+          "journal": null
+        },
+        {
+          "ordinal": 3,
+          "case": "center-on-secondary",
+          "pid": 3953,
+          "fixture": 87818,
+          "window": 12279,
+          "side": [
+            1920,
+            0,
+            960,
+            480
+          ],
+          "main": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "leftReservationMaxX": 246,
+          "crossed": true,
+          "clearedReservation": true,
+          "center": "secondary",
+          "released": [
+            1865,
+            210,
+            250,
+            202
+          ],
+          "final": [
+            1920,
+            210,
+            250,
+            202
+          ],
+          "cgAXFinalMatch": true,
+          "stableAsDragged": false,
+          "journal": {
+            "window": 12279,
+            "pid": 87818,
+            "original": {
+              "height": 202,
+              "width": 250,
+              "x": 1865,
+              "y": 210
+            },
+            "applied": {
+              "height": 202,
+              "width": 250,
+              "x": 1920,
+              "y": 210
+            }
+          }
+        },
+        {
+          "ordinal": 3,
+          "case": "center-on-main",
+          "pid": 3953,
+          "fixture": 87818,
+          "window": 12279,
+          "side": [
+            1920,
+            0,
+            960,
+            480
+          ],
+          "main": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "leftReservationMaxX": 246,
+          "crossed": true,
+          "clearedReservation": true,
+          "center": "main",
+          "released": [
+            1712,
+            210,
+            250,
+            202
+          ],
+          "final": [
+            1670,
+            210,
+            250,
+            202
+          ],
+          "cgAXFinalMatch": true,
+          "stableAsDragged": false,
+          "journal": {
+            "window": 12279,
+            "pid": 87818,
+            "original": {
+              "height": 202,
+              "width": 250,
+              "x": 1712,
+              "y": 210
+            },
+            "applied": {
+              "height": 202,
+              "width": 250,
+              "x": 1670,
+              "y": 210
+            }
+          }
+        },
+        {
+          "ordinal": 4,
+          "case": "within-main",
+          "pid": 3953,
+          "fixture": 88007,
+          "window": 12297,
+          "side": [
+            1920,
+            0,
+            960,
+            480
+          ],
+          "main": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "leftReservationMaxX": 246,
+          "crossed": false,
+          "clearedReservation": true,
+          "center": "main",
+          "released": [
+            1531,
+            210,
+            250,
+            202
+          ],
+          "final": [
+            1531,
+            210,
+            250,
+            202
+          ],
+          "cgAXFinalMatch": true,
+          "stableAsDragged": true,
+          "journal": null
+        },
+        {
+          "ordinal": 4,
+          "case": "center-on-secondary",
+          "pid": 3953,
+          "fixture": 88007,
+          "window": 12297,
+          "side": [
+            1920,
+            0,
+            960,
+            480
+          ],
+          "main": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "leftReservationMaxX": 246,
+          "crossed": true,
+          "clearedReservation": true,
+          "center": "secondary",
+          "released": [
+            1867,
+            210,
+            250,
+            202
+          ],
+          "final": [
+            1920,
+            210,
+            250,
+            202
+          ],
+          "cgAXFinalMatch": true,
+          "stableAsDragged": false,
+          "journal": {
+            "window": 12297,
+            "pid": 88007,
+            "original": {
+              "height": 202,
+              "width": 250,
+              "x": 1867,
+              "y": 210
+            },
+            "applied": {
+              "height": 202,
+              "width": 250,
+              "x": 1920,
+              "y": 210
+            }
+          }
+        },
+        {
+          "ordinal": 4,
+          "case": "center-on-main",
+          "pid": 3953,
+          "fixture": 88007,
+          "window": 12297,
+          "side": [
+            1920,
+            0,
+            960,
+            480
+          ],
+          "main": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "leftReservationMaxX": 246,
+          "crossed": true,
+          "clearedReservation": true,
+          "center": "main",
+          "released": [
+            1715,
+            210,
+            250,
+            202
+          ],
+          "final": [
+            1670,
+            210,
+            250,
+            202
+          ],
+          "cgAXFinalMatch": true,
+          "stableAsDragged": false,
+          "journal": {
+            "window": 12297,
+            "pid": 88007,
+            "original": {
+              "height": 202,
+              "width": 250,
+              "x": 1715,
+              "y": 210
+            },
+            "applied": {
+              "height": 202,
+              "width": 250,
+              "x": 1670,
+              "y": 210
+            }
+          }
+        },
+        {
+          "ordinal": 5,
+          "case": "within-main",
+          "pid": 3953,
+          "fixture": 88224,
+          "window": 12315,
+          "side": [
+            1920,
+            0,
+            960,
+            480
+          ],
+          "main": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "leftReservationMaxX": 246,
+          "crossed": false,
+          "clearedReservation": true,
+          "center": "main",
+          "released": [
+            1525,
+            210,
+            250,
+            202
+          ],
+          "final": [
+            1525,
+            210,
+            250,
+            202
+          ],
+          "cgAXFinalMatch": true,
+          "stableAsDragged": true,
+          "journal": null
+        },
+        {
+          "ordinal": 5,
+          "case": "center-on-secondary",
+          "pid": 3953,
+          "fixture": 88224,
+          "window": 12315,
+          "side": [
+            1920,
+            0,
+            960,
+            480
+          ],
+          "main": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "leftReservationMaxX": 246,
+          "crossed": true,
+          "clearedReservation": true,
+          "center": "secondary",
+          "released": [
+            1869,
+            210,
+            250,
+            202
+          ],
+          "final": [
+            1920,
+            210,
+            250,
+            202
+          ],
+          "cgAXFinalMatch": true,
+          "stableAsDragged": false,
+          "journal": {
+            "window": 12315,
+            "pid": 88224,
+            "original": {
+              "height": 202,
+              "width": 250,
+              "x": 1869,
+              "y": 210
+            },
+            "applied": {
+              "height": 202,
+              "width": 250,
+              "x": 1920,
+              "y": 210
+            }
+          }
+        },
+        {
+          "ordinal": 5,
+          "case": "center-on-main",
+          "pid": 3953,
+          "fixture": 88224,
+          "window": 12315,
+          "side": [
+            1920,
+            0,
+            960,
+            480
+          ],
+          "main": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "leftReservationMaxX": 246,
+          "crossed": true,
+          "clearedReservation": true,
+          "center": "main",
+          "released": [
+            1719,
+            210,
+            250,
+            202
+          ],
+          "final": [
+            1670,
+            210,
+            250,
+            202
+          ],
+          "cgAXFinalMatch": true,
+          "stableAsDragged": false,
+          "journal": {
+            "window": 12315,
+            "pid": 88224,
+            "original": {
+              "height": 202,
+              "width": 250,
+              "x": 1719,
+              "y": 210
+            },
+            "applied": {
+              "height": 202,
+              "width": 250,
+              "x": 1670,
+              "y": 210
+            }
+          }
+        }
+      ],
+      "restoration": {
+        "physicalTopology": true,
+        "sameSpace": true,
+        "physicalMode": true,
+        "productConfig": true,
+        "avoidanceStillEnabled": true,
+        "sameHost": true,
+        "sidePanelReturned": true
+      }
     }
   ]
 }
