@@ -142,15 +142,23 @@ final class NotebookPersistence: @unchecked Sendable {
                     attributes: [.posixPermissions: 0o600]) else { throw CocoaError(.fileWriteUnknown) }
                 journalBytes = 0
             }
-            if journalBytes == nil {
-                let attributes = try FileManager.default.attributesOfItem(atPath: journalFile.path)
-                journalBytes = (attributes[.size] as? NSNumber)?.intValue ?? 0
-            }
             var bytes = try JSONEncoder().encode(entry)
             bytes.append(0x0A)
-            let handle = try FileHandle(forWritingTo: journalFile)
+            let handle = try FileHandle(forUpdating: journalFile)
             defer { try? handle.close() }
-            try handle.seekToEnd()
+            let end = try handle.seekToEnd()
+            if journalBytes == nil {
+                journalBytes = Int(end)
+                if end > 0 {
+                    try handle.seek(toOffset: end - 1)
+                    let last = try handle.read(upToCount: 1)?.last
+                    try handle.seek(toOffset: end)
+                    // A recovered primary can coexist with an interrupted log
+                    // while its backup is unavailable. Keep those bytes, but
+                    // never concatenate the next accepted edit onto a half line.
+                    if last != 0x0A { bytes.insert(0x0A, at: 0) }
+                }
+            }
             try handle.write(contentsOf: bytes)
             try handle.synchronize()
             journalBytes = (journalBytes ?? 0) + bytes.count
@@ -168,6 +176,7 @@ final class NotebookPersistence: @unchecked Sendable {
                 }
             }
         } catch {
+            journalBytes = nil // A failed write may have appended only part of a line.
             result.error = error.localizedDescription
             failure = result.error
         }

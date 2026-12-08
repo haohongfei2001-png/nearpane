@@ -129,6 +129,20 @@ int main(int argc, const char **argv) { @autoreleasepool {
     if ([operation isEqual:@"activate"]) { [app activateWithOptions:0]; return 0; }
     if ([operation isEqual:@"hide"]) { emit(@{@"accepted":@([app hide])}); return 0; }
     if ([operation isEqual:@"quit"]) { emit(@{@"accepted":@([app terminate])}); return 0; }
+    // Capture overlays intentionally cover the underlying window. Allow a
+    // physical point action only while the selected app owns the live hit.
+    if ([operation isEqual:@"pointer"] || [operation isEqual:@"move"]) {
+        NSArray *value = request[@"point"];
+        if (value.count != 2) return 2;
+        CGPoint point = CGPointMake([value[0] doubleValue], [value[1] doubleValue]);
+        if (!isfinite(point.x) || !isfinite(point.y) || hitPID(point) != pid) return 8;
+        mouse(kCGEventMouseMoved, point, 0);
+        if ([operation isEqual:@"pointer"]) {
+            usleep(90000); mouse(kCGEventLeftMouseDown, point, 0);
+            usleep(50000); mouse(kCGEventLeftMouseUp, point, 0);
+        }
+        emit(@{@"inputPosted":@YES}); return 0;
+    }
     if ([operation isEqual:@"key"] || [operation isEqual:@"type"]) {
         id focused = attr(root, kAXFocusedUIElementAttribute);
         NSString *expectedEditor = request[@"identifier"];
@@ -140,12 +154,29 @@ int main(int argc, const char **argv) { @autoreleasepool {
     }
     rows = [NSMutableArray new]; matches = [NSMutableArray new]; wanted = request[@"identifier"];
     for (id window in children(root, kAXWindowsAttribute)) walk((__bridge AXUIElementRef)window, 0);
-    for (NSString *name in @[@"AXMenuBar", @"AXExtrasMenuBar"]) {
-        id bar = attr(root, (__bridge CFStringRef)name); if (bar) walk((__bridge AXUIElementRef)bar, 0);
+    if (![operation isEqual:@"tree"] || [request[@"includeMenus"] boolValue]) {
+        for (NSString *name in @[@"AXMenuBar", @"AXExtrasMenuBar"]) {
+            id bar = attr(root, (__bridge CFStringRef)name); if (bar) walk((__bridge AXUIElementRef)bar, 0);
+        }
     }
     if ([operation isEqual:@"tree"]) { emit(rows); return 0; }
     if (matches.count != 1) { emit(@{@"error":@"Expected one native element", @"matches":@(matches.count), @"id":wanted ?: @""}); return 5; }
     AXUIElementRef target = (__bridge AXUIElementRef)matches.firstObject;
+    if ([operation isEqual:@"action"]) {
+        NSString *name = request[@"actionName"];
+        CFArrayRef available = NULL;
+        if (!name.length || AXUIElementCopyActionNames(target, &available) != kAXErrorSuccess) return 2;
+        NSArray *names = CFBridgingRelease(available);
+        if (![names containsObject:name]) return 2;
+        AXError error = AXUIElementPerformAction(target, (__bridge CFStringRef)name);
+        emit(@{@"axError":@(error)}); return error == kAXErrorSuccess ? 0 : 6;
+    }
+    if ([operation isEqual:@"fullscreen"] || [operation isEqual:@"minimize"]) {
+        if (![attr(target, kAXRoleAttribute) isEqual:@"AXWindow"]) return 2;
+        CFStringRef attribute = [operation isEqual:@"fullscreen"] ? CFSTR("AXFullScreen") : kAXMinimizedAttribute;
+        AXError error = AXUIElementSetAttributeValue(target, attribute, [request[@"enabled"] boolValue] ? kCFBooleanTrue : kCFBooleanFalse);
+        emit(@{@"axError":@(error)}); return error == kAXErrorSuccess ? 0 : 6;
+    }
     if ([operation isEqual:@"frame"]) {
         NSArray *values = request[@"frame"];
         if (![attr(target, kAXRoleAttribute) isEqual:@"AXWindow"] || values.count != 4) return 2;

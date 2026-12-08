@@ -2,16 +2,25 @@
 // Run:   ./drop-fixture /absolute/output/directory
 // No input automation or product paths. state.json publishes global AppKit and
 // Quartz point rectangles; the checkbox switches acceptance. Each visit/drop
-// and native source completion is recorded in events-<run>.jsonl. Accepted URL
-// drops get drop-<run>-<round>.json, first pending and then independently hashed.
+// and native source completion is recorded in events-<run>.jsonl. File URL and
+// original PNG/TIFF data drops get drop-<run>-<round>.json, first pending and
+// then independently hashed. Image data is saved without decoding/re-encoding.
 import AppKit
 import CryptoKit
 import ImageIO
 import UniformTypeIdentifiers
 
 private struct FileFact: Sendable {
-    let url: String, name: String
+    let url: String, name: String, receivedType: String
     let bytes: Int64?, sha256: String?, error: String?
+    let pixelWidth: Int?, pixelHeight: Int?
+
+    private static func dimensions(_ source: CGImageSource?) -> (Int?, Int?) {
+        guard let source, let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        else { return (nil, nil) }
+        return ((properties[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue,
+                (properties[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue)
+    }
     static func read(_ url: URL) -> FileFact {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
@@ -22,16 +31,57 @@ private struct FileFact: Sendable {
             while let chunk = try input.read(upToCount: 1_048_576), !chunk.isEmpty {
                 count += Int64(chunk.count); hash.update(data: chunk)
             }
-            return .init(url: url.absoluteString, name: url.lastPathComponent, bytes: count,
-                sha256: hash.finalize().map { String(format: "%02x", $0) }.joined(), error: nil)
+            let size = dimensions(CGImageSourceCreateWithURL(url as CFURL,
+                [kCGImageSourceShouldCache: false] as CFDictionary))
+            return .init(url: url.absoluteString, name: url.lastPathComponent, receivedType: NSPasteboard.PasteboardType.fileURL.rawValue,
+                bytes: count, sha256: hash.finalize().map { String(format: "%02x", $0) }.joined(), error: nil,
+                pixelWidth: size.0, pixelHeight: size.1)
         } catch {
-            return .init(url: url.absoluteString, name: url.lastPathComponent,
-                bytes: nil, sha256: nil, error: error.localizedDescription)
+            return .init(url: url.absoluteString, name: url.lastPathComponent, receivedType: NSPasteboard.PasteboardType.fileURL.rawValue,
+                bytes: nil, sha256: nil, error: error.localizedDescription, pixelWidth: nil, pixelHeight: nil)
         }
+    }
+
+    static func save(_ data: Data, type: String, to url: URL) -> FileFact {
+        let size = dimensions(CGImageSourceCreateWithData(data as CFData,
+            [kCGImageSourceShouldCache: false] as CFDictionary))
+        var error = size.0 == nil || size.1 == nil ? "Received image has no readable pixel dimensions" : nil
+        do { try data.write(to: url, options: .withoutOverwriting) }
+        catch let failure { error = failure.localizedDescription }
+        return .init(url: url.absoluteString, name: url.lastPathComponent, receivedType: type,
+            bytes: Int64(data.count), sha256: SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined(),
+            error: error, pixelWidth: size.0, pixelHeight: size.1)
     }
     var json: [String: Any] {
         ["url": url, "name": name, "byteCount": bytes as Any? ?? NSNull(),
-         "sha256": sha256 as Any? ?? NSNull(), "readError": error as Any? ?? NSNull()]
+         "sha256": sha256 as Any? ?? NSNull(), "readError": error as Any? ?? NSNull(),
+         "receivedType": receivedType, "pixelWidth": pixelWidth as Any? ?? NSNull(),
+         "pixelHeight": pixelHeight as Any? ?? NSNull()]
+    }
+}
+
+private enum ReceivedPayload: Sendable {
+    case file(URL)
+    case image(Data, type: String)
+
+    @MainActor static let supported: [NSPasteboard.PasteboardType] = [.fileURL, .png, .tiff]
+
+    @MainActor static func read(_ item: NSPasteboardItem) -> ReceivedPayload? {
+        if let text = item.string(forType: .fileURL), let url = URL(string: text), url.isFileURL { return .file(url) }
+        guard let type = [NSPasteboard.PasteboardType.png, .tiff].first(where: item.types.contains),
+              let bytes = item.data(forType: type), !bytes.isEmpty else { return nil }
+        // Obtain the provider's actual bytes before accepting the drop. Do not
+        // convert through NSImage or replace the original with a drag preview.
+        return .image(bytes, type: type.rawValue)
+    }
+
+    func verify(in directory: URL, name: String) -> FileFact {
+        switch self {
+        case let .file(url): return .read(url)
+        case let .image(bytes, type):
+            let suffix = type == UTType.png.identifier ? "png" : "tiff"
+            return .save(bytes, type: type, to: directory.appendingPathComponent(name + "." + suffix))
+        }
     }
 }
 
@@ -132,7 +182,7 @@ private func picture(_ index: Int) -> CGImage {
     init(evidence: Evidence, frame: NSRect) {
         self.evidence = evidence
         super.init(frame: frame)
-        registerForDraggedTypes([.fileURL])
+        registerForDraggedTypes(ReceivedPayload.supported)
         setAccessibilityElement(true); setAccessibilityRole(.group)
         setAccessibilityIdentifier("fixture-receiver"); setAccessibilityLabel("合成验收拖放接收区")
     }
@@ -140,13 +190,17 @@ private func picture(_ index: Int) -> CGImage {
     override func draw(_ dirtyRect: NSRect) {
         (accepting ? NSColor.systemGreen : NSColor.systemRed).withAlphaComponent(entered ? 0.30 : 0.12).setFill()
         NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: 14, yRadius: 14).fill()
-        let text = accepting ? "拖入截图或文件\n接收 URL 并独立校验原始字节" : "拒收模式\n本次拖放不会被接受"
+        let text = accepting ? "拖入截图或文件\n接收原图数据或文件 URL" : "拒收模式\n本次拖放不会被接受"
         (text as NSString).draw(in: bounds.insetBy(dx: 25, dy: 82), withAttributes: [
             .font: NSFont.systemFont(ofSize: 17, weight: .medium), .foregroundColor: NSColor.labelColor])
     }
-    private func urls(_ sender: any NSDraggingInfo) -> [URL] {
-        (sender.draggingPasteboard.readObjects(forClasses: [NSURL.self],
-            options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
+    private func offeredTypes(_ sender: any NSDraggingInfo) -> [String] {
+        (sender.draggingPasteboard.types ?? []).map(\.rawValue)
+    }
+    private func canReceive(_ sender: any NSDraggingInfo) -> Bool {
+        (sender.draggingPasteboard.pasteboardItems ?? []).contains { item in
+            ReceivedPayload.supported.contains(where: item.types.contains)
+        }
     }
     private func visit(_ sender: any NSDraggingInfo) {
         if sequence != sender.draggingSequenceNumber {
@@ -154,14 +208,14 @@ private func picture(_ index: Int) -> CGImage {
         }
         entered = true; needsDisplay = true
         evidence.record("receiverEntered", ["round": round, "sequence": sender.draggingSequenceNumber,
-            "accepting": accepting, "urls": urls(sender).map(\.absoluteString)])
+            "accepting": accepting, "offeredTypes": offeredTypes(sender)])
         changed?()
     }
     override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
         visit(sender); return draggingUpdated(sender)
     }
     override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
-        accepting && sender.draggingSourceOperationMask.contains(.copy) && !urls(sender).isEmpty ? .copy : []
+        accepting && sender.draggingSourceOperationMask.contains(.copy) && canReceive(sender) ? .copy : []
     }
     override func draggingExited(_ sender: (any NSDraggingInfo)?) {
         entered = false; needsDisplay = true
@@ -169,19 +223,30 @@ private func picture(_ index: Int) -> CGImage {
     }
     override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool { draggingUpdated(sender) == .copy }
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
-        let files = urls(sender)
-        guard accepting, !files.isEmpty, sender.draggingSourceOperationMask.contains(.copy) else { return false }
+        guard accepting, canReceive(sender), sender.draggingSourceOperationMask.contains(.copy) else { return false }
+        let items = sender.draggingPasteboard.pasteboardItems ?? []
+        let types = offeredTypes(sender)
+        let payloads = items.compactMap(ReceivedPayload.read)
+        guard !payloads.isEmpty, payloads.count == items.count else {
+            finished = true
+            publish(round: round, sequence: sender.draggingSequenceNumber, accepted: false,
+                verification: "payloadUnavailable", types: types, files: [])
+            return false
+        }
         performed = true; finished = true; pending += 1
         let current = round, sequence = sender.draggingSequenceNumber
-        publish(round: current, sequence: sequence, accepted: true, verification: "pending", files: [])
+        let directory = evidence.directory, run = evidence.run
+        publish(round: current, sequence: sequence, accepted: true, verification: "pending", types: types, files: [])
         changed?()
         hashing.async { [weak self] in
-            let facts = files.map(FileFact.read)
+            let facts = payloads.enumerated().map { index, payload in
+                payload.verify(in: directory, name: String(format: "received-%@-%04d-%02d", run, current, index + 1))
+            }
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.pending -= 1
                 self.publish(round: current, sequence: sequence, accepted: true,
-                    verification: facts.allSatisfy { $0.error == nil } ? "complete" : "readFailed", files: facts)
+                    verification: facts.allSatisfy { $0.error == nil } ? "complete" : "readFailed", types: types, files: facts)
                 self.changed?()
             }
         }
@@ -192,13 +257,13 @@ private func picture(_ index: Int) -> CGImage {
         if !performed, !finished {
             finished = true
             publish(round: round, sequence: sender.draggingSequenceNumber, accepted: false,
-                verification: accepting ? "notPerformed" : "receiverRejected", files: [])
+                verification: accepting ? "notPerformed" : "receiverRejected", types: offeredTypes(sender), files: [])
         }
         changed?()
     }
-    private func publish(round: Int, sequence: Int, accepted: Bool, verification: String, files: [FileFact]) {
+    private func publish(round: Int, sequence: Int, accepted: Bool, verification: String, types: [String], files: [FileFact]) {
         let value: [String: Any] = ["run": evidence.run, "round": round, "sequence": sequence,
-            "accepted": accepted, "verification": verification, "files": files.map(\.json)]
+            "accepted": accepted, "verification": verification, "offeredTypes": types, "files": files.map(\.json)]
         evidence.record("drop", value)
         evidence.write(value, name: String(format: "drop-%@-%04d.json", evidence.run, round))
     }
@@ -241,14 +306,15 @@ private func picture(_ index: Int) -> CGImage {
         window.contentView?.addSubview(toggle)
         let title = NSTextField(labelWithString: "可重复拖出的合成原件")
         title.frame = .init(x: 24, y: 358, width: 244, height: 24); window.contentView?.addSubview(title)
-        let note = NSTextField(wrappingLabelWithString: "左侧原件不会被移走。右侧只读取放入的 URL，不修改文件；每轮校验结果写入输出目录。")
+        let note = NSTextField(wrappingLabelWithString: "左侧原件不会被移走。右侧读取文件或接收原图数据；数据原样保存，每轮类型、哈希及尺寸写入输出目录。")
         note.frame = .init(x: 24, y: 24, width: 672, height: 42); window.contentView?.addSubview(note)
         receiver.changed = { [weak self] in self?.writeState() }
     }
     func applicationDidFinishLaunching(_ notification: Notification) {
         window.center(); window.makeKeyAndOrderFront(nil)
         NSApplication.shared.activate(ignoringOtherApps: true)
-        evidence.record("started", ["pid": ProcessInfo.processInfo.processIdentifier])
+        evidence.record("started", ["pid": ProcessInfo.processInfo.processIdentifier,
+            "bundlePath": Bundle.main.bundleURL.path, "bundleIdentifier": Bundle.main.bundleIdentifier ?? ""])
         writeState()
     }
     @objc private func changeMode() {
@@ -271,7 +337,8 @@ private func picture(_ index: Int) -> CGImage {
             let quartz = NSRect(x: appKit.minX, y: first.frame.maxY - appKit.maxY, width: appKit.width, height: appKit.height)
             return ["appKit": rect(appKit), "quartz": rect(quartz)]
         }
-        evidence.write(["schemaVersion": 1, "run": evidence.run, "pid": ProcessInfo.processInfo.processIdentifier,
+        evidence.write(["schemaVersion": 2, "run": evidence.run, "pid": ProcessInfo.processInfo.processIdentifier,
+            "bundlePath": Bundle.main.bundleURL.path, "bundleIdentifier": Bundle.main.bundleIdentifier ?? "",
             "windowNumber": window.windowNumber, "windowAppKit": rect(window.frame),
             "coordinateUnits": "global logical points; quartz uses top-left origin of menu-bar display",
             "acceptingDrops": receiver.accepting, "rounds": receiver.round, "pendingHashes": receiver.pending,

@@ -8,7 +8,15 @@ import Foundation
 import NearpaneCore
 
 @main struct InstallLocalModule {
-    @MainActor static func main() async throws {
+    @MainActor static func main() async {
+        do { try await install() }
+        catch {
+            FileHandle.standardError.write(Data("Local module installation failed: \(error)\n".utf8))
+            exit(1)
+        }
+    }
+
+    @MainActor private static func install() async throws {
         let args = Array(CommandLine.arguments.dropFirst())
         guard args.count == 3, args.allSatisfy({ $0.hasPrefix("/") }) else {
             FileHandle.standardError.write(Data("Usage: install-local-module <signed-app> <archive-directory> <isolated-module-root>\n".utf8))
@@ -17,7 +25,8 @@ import NearpaneCore
         let appURL = URL(fileURLWithPath: args[0], isDirectory: true)
         let archives = URL(fileURLWithPath: args[1], isDirectory: true)
         let moduleRoot = URL(fileURLWithPath: args[2], isDirectory: true)
-        guard let app = Bundle(url: appURL), app.bundleIdentifier == "com.holdsnow.nearpane",
+        guard let app = Bundle(url: appURL), let identifier = app.bundleIdentifier,
+              ["com.holdsnow.nearpane", "com.holdsnow.nearpane.alpha"].contains(identifier),
               let build = (app.object(forInfoDictionaryKey: "CFBundleVersion") as? String).flatMap(Int.init),
               let catalogURL = app.url(forResource: "OfficialModules", withExtension: "json") else {
             throw OfficialModuleError.catalog
@@ -25,7 +34,7 @@ import NearpaneCore
         let seal = Process()
         seal.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
         seal.arguments = ["--verify", "--deep", "--strict", "-R",
-            "anchor apple generic and identifier \"com.holdsnow.nearpane\" and certificate leaf[subject.OU] = \"\(PublicReleasePreset.teamID)\"",
+            "=anchor apple generic and identifier \"\(identifier)\" and certificate leaf[subject.OU] = \"\(PublicReleasePreset.teamID)\"",
             appURL.path]
         try seal.run(); seal.waitUntilExit()
         guard seal.terminationStatus == 0 else { throw OfficialModuleError.signature }
