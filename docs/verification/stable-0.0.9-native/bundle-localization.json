@@ -1,0 +1,144 @@
+{
+  "scope": "Host language metadata and native NSUndoManager; no application UI",
+  "sourceInfoSHA256": "420f8d88a3510c7e4039ccf082f078db59f641b4c732d3b99a2a83df51c2c1f2",
+  "sourceVersion": "0.0.9",
+  "sourceBuild": "129",
+  "baselineSourceRevision": "f33ff0a0cd6baa450c1348355f3c1beed633df3c",
+  "baselineInfoSHA256": "4cf2d5924026423ca6ce4414e2ce7a1e206036501a05d4f9db23846ac5dd6f6d",
+  "sameBinary": true,
+  "persistentPreferenceWrites": 0,
+  "runs": [
+    {
+      "declared": [],
+      "development": "",
+      "undo": "Undo",
+      "redo": "Redo",
+      "afterRedo": "after",
+      "undoAction": "Undo NP009",
+      "systemPreferred": [
+        "zh-Hans-CN"
+      ],
+      "redoAction": "Redo NP009",
+      "afterUndo": "before",
+      "preferred": [
+        "en"
+      ],
+      "variant": "baseline",
+      "requestedLanguage": "zh-Hans-CN",
+      "passed": true
+    },
+    {
+      "declared": [],
+      "development": "",
+      "undo": "Undo",
+      "redo": "Redo",
+      "afterRedo": "after",
+      "undoAction": "Undo NP009",
+      "systemPreferred": [
+        "en-US"
+      ],
+      "redoAction": "Redo NP009",
+      "afterUndo": "before",
+      "preferred": [
+        "en"
+      ],
+      "variant": "baseline",
+      "requestedLanguage": "en-US",
+      "passed": true
+    },
+    {
+      "declared": [
+        "zh-Hans"
+      ],
+      "development": "zh-Hans",
+      "undo": "撤销",
+      "redo": "重做",
+      "afterRedo": "after",
+      "undoAction": "撤销NP009",
+      "systemPreferred": [
+        "zh-Hans-CN"
+      ],
+      "redoAction": "重做NP009",
+      "afterUndo": "before",
+      "preferred": [
+        "zh-Hans"
+      ],
+      "variant": "current",
+      "requestedLanguage": "zh-Hans-CN",
+      "passed": true
+    },
+    {
+      "declared": [
+        "zh-Hans"
+      ],
+      "development": "zh-Hans",
+      "undo": "撤销",
+      "redo": "重做",
+      "afterRedo": "after",
+      "undoAction": "撤销NP009",
+      "systemPreferred": [
+        "en-US"
+      ],
+      "redoAction": "重做NP009",
+      "afterUndo": "before",
+      "preferred": [
+        "zh-Hans"
+      ],
+      "variant": "current",
+      "requestedLanguage": "en-US",
+      "passed": true
+    },
+    {
+      "declared": [
+        "en"
+      ],
+      "development": "en",
+      "undo": "Undo",
+      "redo": "Redo",
+      "afterRedo": "after",
+      "undoAction": "Undo NP009",
+      "systemPreferred": [
+        "zh-Hans-CN"
+      ],
+      "redoAction": "Redo NP009",
+      "afterUndo": "before",
+      "preferred": [
+        "en"
+      ],
+      "variant": "english-control",
+      "requestedLanguage": "zh-Hans-CN",
+      "passed": true
+    },
+    {
+      "declared": [
+        "en"
+      ],
+      "development": "en",
+      "undo": "Undo",
+      "redo": "Redo",
+      "afterRedo": "after",
+      "undoAction": "Undo NP009",
+      "systemPreferred": [
+        "en-US"
+      ],
+      "redoAction": "Redo NP009",
+      "afterUndo": "before",
+      "preferred": [
+        "en"
+      ],
+      "variant": "english-control",
+      "requestedLanguage": "en-US",
+      "passed": true
+    }
+  ],
+  "probeBinarySHA256": "42437a96ca5a65a70bfc4ed45e38a649926421c55cbf3d688f3dd40d1bcec400",
+  "passed": true,
+  "date": "2026-12-08",
+  "packageRegression": {
+    "tests": 18,
+    "result": "PASS",
+    "scope": "scripts/test-public-release.py; no signing or publication"
+  },
+  "packagedMenuUIRetest": "Pending the next integrated candidate"
+}
+

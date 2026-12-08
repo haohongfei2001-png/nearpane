@@ -331,6 +331,13 @@
 
 **普通桌面 A→B→A 原包实测，未复现此次侧栏消失。** 使用 Mission Control 实际创建并点击桌面 2 后返回桌面 1，以两扇独立原生普通窗口作为见证：A 的窗口号 28、B 的 47，各方向均三次读回 active Space 与屏幕可见性互相反转。Nearpane 同一按钮板窗口 29 的音乐、记事本在 A、B 和返回后的 A 均在屏，返回后实际点击音乐可展开；普通管理窗仅在 A 出现。两个方向系统通知计数都是 0，本次判定依据是实际可见窗口和桌面点击。该对照只涵盖一次普通桌面往返；最小化小条、全屏、Stage Manager、多屏和长期切换须各自验证，保留原投诉。macOS 26.7.2 ARM，0.0.8（128），`a1b712f`。[原图和窗口回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/47944874243/artifacts/16115458836)。
 
+
+**同一普通桌面上的五分多钟离屏（2026-12-08，UTC+8）。** 05:51 的中文输入组合测试期间，自有窗口于 05:51:11.839 发出退出原生全屏通知。返回前展开的侧栏是 PID 3953 的窗 9295。系统上次仍在全屏 Space 1155 的采样为 05:51:11.809，首次回到普通 Space 4 为 05:51:12.035。窗 9295 和全屏竖条 9935 均未上屏。其后各次记录的活跃桌面均为普通 4，9295 始终属于 4、5、6；05:56:59.000 的轮询仍未显示，05:56:59.958 首次再次上屏。从系统桌面实际切换算约 **346.965–348.149 秒**，从夹具退出通知算约 **347.161–348.119 秒**。期间管理窗仍可使用，记录有仓库、记事、待办等操作，三次更换停靠边又恢复原右边。05:56:54 操作的黄色按钮属于管理窗 9296，已恢复该窗。此段记录未发现操作者主动隐藏或最小化侧栏的指令；没有逐秒的持久化设置快照，重新显示的具体触发点待查。[两段时序、成员关系和实际输入](docs/verification/stable-0.0.7-patrol/sidebar-return-ordinary-and-blocked-input.json)
+
+**07:49 的独立业务影响。** 自有窗口于 07:49:20.555 退出全屏 Space 1363。普通 4 于 07:49:20.658 首次读到，原侧栏 9295 仍属该桌面但离屏，前台随后恢复为同一正式宿主。六次截图悬停预检因缺少可达侧栏等必要条件提前结束，均未发鼠标移动。状态菜单在 07:50:07.019 和 07:50:11.751 实际执行「侧栏最小化」「恢复侧栏」，两次 AX 返回均为 0。分别有 7/8 和 19/20 次配置采样已到达所请求值，隐藏标志始终为假，原窗仍未显示。之后文件工作流实际打开模块管理页，等待文件板 3.036 秒仍找不到入口，拖放来源仅报告就绪，未开始拖动。07:51:12 的黄色按钮属于管理窗；07:51:13.341 的轮询原侧栏仍离屏，07:51:14.300 首次重新显示。没有证据将这次恢复归因于菜单或黄色按钮。此次补充不计作文件收件失败或悬停后误附加。[逐次菜单、文件和悬停守卫回执](docs/verification/stable-0.0.7-patrol/sidebar-return-ordinary-and-blocked-input.json)
+
+**最小化小条的普通桌面往返也已核对。** 通过状态栏真实点击“侧栏最小化”，单屏 1024×768 上的同一 WindowServer 窗口 #30 保持在 (974,35,44,82)。A→B→A 三站都看见了小条和 32×32 的恢复按钮，两个方向各有三次独立普通窗口可见性反转。回到 A 后，真实鼠标点击箭头后该窗口展开，重新出现音乐和记事本入口。本次单屏／单次往返没有复现消失，不能覆盖长时、多屏或全屏 Space 路径。[18.98 秒原始操作和小条图](https://github.com/haohongfei2001-png/nearpane/actions/runs/47946695737/artifacts/16117761895)。
+
 ### NP-STAGE-MANAGER-AVOIDANCE-001 — Stable 正式版避让 Apple 原生 Stage Manager 缩略栏
 
 - **优先级：** P1
@@ -425,6 +432,8 @@
 
 **2026-12-08 正式包复现。** macOS 27.0（26A428），正式签名 0.0.7（127），冻结源 454d67e0，独立记事本资料。1. 在同一段落中输入相同合成关键词三次，分别对五个不同关键词建立样本。2. 打开记事本仓库搜索，输入各个关键词，读取结果按钮数。3. 连续点击唯一的结果两次，读取原生编辑器的 UTF-16 选区起点、长度及选中文字。预期三个实际出现位置均可定位；00:33 起五组均得到 1 个结果、两次点击完全相同的选区。五个样本各自的两次选区分别为 (3,9)、(35,9)、(67,9)、(99,9)、(131,9)，选中文字每次均等于对应关键词。实际频率 5/5，同段剩余 2 处只得手动浏览，影响逐处检查或修改。本轮直接验证同段多次匹配；其他匹配规则和跨日场景仍按原条目分别验证。
 
+**冻结组件实测补证（0.0.7 / 127）。** macOS 27.0（26A428），源码 454d67e0。用五份全新合成资料，给原模型分别传入前日 23:28 和次日 00:34，连续写入后重新打开，五份正文均一致。调用正式模型的检索方法，再对每个返回的块执行仓库原始选区计算。每份的原样英文及大小写变体都能定位两个日期各自的原文。首尾各加一个空格或将英文数字改用全角，依然分别返回两张卡，但两种条件各 10/10 个返回选区长度为零。另将“跨日词条”四字拆在两天的拼接边界，五份正文各只有一处命中，返回两张日期卡；10/10 个选区均为空，无法从任一张定位完整短语。预组与组合重音 5/5、连接符表情 5/5 均选中预期 UTF-16 区间。系统时钟未调整。以上新增数据为冻结组件执行，UI 点击与真实跨午夜使用另行记录。遇此情况可去除查询首尾空格、使用原字符宽度或分别搜索两侧片段。回归应核对命中在完整文档的全局选区、实际选中文字及跨块去重。[35 次查询、期望和实际选区、源码摘要](docs/verification/stable-0.0.7-patrol/notebook-query-forms.json)
+
 ### NP-STABLE-BACKGROUND-COST-001 — 常驻桌面观察的重复轮询和完整校验
 
 **0.0.9 开发进展（2026-12-08）：** 每次桌面 helper 启动仍核对物理文件身份，完整摘要只在文件身份/元数据变化后重算；缓存不改变桌面采样和窗口权限。新增并发复用、替换及同长度改写回归，实际闲置 CPU/进程频率对照仍待测。 统一跟踪于 [PR #64](https://github.com/haohongfei2001-png/nearpane/pull/64)。
@@ -463,6 +472,8 @@
 **不同来源、同名且内容不同的中文文档实测。** 在正式 0.0.7（127）的隔离资料中，从两个目录向文件板一次拖入两份同名、等长（46 字节）、内容不同的中文文本。共 5 组，生成 10 个不同的产品 UUID。按实际文件名搜索，每组均显示两行，AX 的行内容均只有图标、相同文件名与「显示原件」按钮。首组在本次尺寸和字号下取两行画面，扣除行边各 4 像素后，111,552 个对应 RGB 像素全部一致。用户无法从这两行的可见字段识别来源版本。[第一组两行原图](docs/verification/stable-0.0.7-patrol/same-named-files-rows.png)
 
 首次逐行按下 10 个实际 AX 按钮，Finder 的选中项均吻合按导入时间预测的 UUID 和字节。复访再以鼠标命中对应行的按钮 10 次，5/5 组分别选中两份独立保存副本。原文件、保存副本的 SHA 与各自文件节点均保留。复访时有 1 组上下行对应的 UUID 互换。五组原本各不相同的两个目录修改时间在后续读回时均成为组内相同的整秒。冻结 [TrayFiles.swift 第 52–64 行](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/TrayFiles.swift#L52) 读取目录修改时间并用它排序。被测目的路径的一个合成副本经系统 API 确认为 ubiquitous 文件，返回 File Provider 项目和域标识。该路径之外、同一工作区中从未交给 Finder 或 Nearpane 的两只对照目录也出现时间变化，同机非提供程序的临时目录在对照窗口中未变。实际更新时间的进程未知，默认资料目录条件仍待测试。建议在同名时给出足以辨别来源或内容的线索，并保存独立于目录元数据的收录顺序。回归需分别核对行的可辨信息、Finder 选中 UUID 和外部原件。[逐行选中、哈希及时间对照证据](docs/verification/stable-0.0.7-patrol/same-named-files-finder.json)
+
+**主窗口空仓可理解性（P3 设计建议）。** 首次启用文件板、实际打开仓库，截图和 AX 均只显示“文件”和搜索框，正文全空。源码也将空仓和输入查询后的零结果都交给同一个空列表，用户难以判断应从哪里放入第一份文件，或是否只是没有匹配项。建议验收两个场景：首次使用时能从仓库直接放入一份文件或找到已有的导入入口，有搜索词时能明确识别零结果。范围仅为主窗口文件仓库；此条不要求在侧栏添加常驻说明。[首次实际打开仓库的原生 XCTest 附件](https://github.com/haohongfei2001-png/nearpane/actions/runs/47942727848/artifacts/16115432332)。
 
 ### NP-FILE-WAREHOUSE-002 — 合法保存文件被目录附加元数据隐藏
 
@@ -516,6 +527,8 @@
 **0.0.8（128）Apple 芯片 Release 工程包已复现筛选编辑丢失后续按键，优先级建议 P1。** 先把主窗与浮板分开，系统确认真实鼠标在 (687.5,150.5) 命中“＋”。① 搜索现有待办 `A8-FILTER-1373`，点“＋”，画面仍只有原有 UUID；清空搜索才出现新建的空白 UUID。反复点击可能积累用户看不见的空白待办。② 搜回同一条，经系统辅助功能聚焦正文并选中全文，逐键输入 `z`、`e`、`d`。输入首字符后，该行立即消失，焦点从编辑器落到主管理窗；清空查询读回原 UUID 的正文只有 `z`。这是实际输入损失，可以独立于浮板遮挡复现。验收时保持非空筛选，要求新建行立即可编辑，已有行即使在编辑中不再匹配也能完成整次输入，再按确定后的正文重算结果。该轮桌面仍可见首次权限引导；加号的鼠标命中已有独立验证，正文编辑的入口走辅助功能聚焦。读取到的是同一进程的结果，随后普通退出未取得确认，不作重启持久化结论。冻结源码 `a1b712f`，macOS 26.7.2、arm64。[逐键焦点、两次真实点击和前后截图](https://github.com/haohongfei2001-png/nearpane/actions/runs/47944874243/artifacts/16115544880)。
 
 **同一编辑器的筛选开／关对照。** 冻结 `a1b712f` 的真实生产 `NotebookLibraryView` 另在独立 AppKit 组件宿主内运行。对同一条目输入相同三个键 `x`、`y`、`z`；筛选中只剩 `x`，清除筛选后相同编辑器完整得到 `xyz`，另一条正文保持原样。非空查询下新增的 UUID 同时已写入，清除查询才可见。这个组件对照补全上述原包逐键观测的触发条件。直接定位至 [每次正文变化即时重建 ForEach](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneUI/NotebookLibraryView.swift#L201)。[原生组件逐键回执与画面](https://github.com/haohongfei2001-png/nearpane/actions/runs/47944874243/artifacts/16117178099)。
+
+**原包端到端确认，丢字会写盘并保留到重启。** 再次在全新的 macOS 26.7.2 ARM 桌面运行同一候选，先关闭引导并确认消失，搜索与正文都由系统鼠标命中真实控件。用相同物理键码输入 `z/e/d`，筛选中的条目只保存 `z`，无筛选的对照逐键读回 `z → ze → zed`。用状态栏实际点击“退出 Nearpane”，BSD PID 和 Workspace 均证实原进程 1311 已退出，正常重新打开得到新进程 1594。原条目仍为 `z`，对照条目为 `zed`，非空筛选下误建的空条目也仍在，三条均与 `sidebar-notebook.json` 的各自 UUID 和正文一致。[鼠标命中、逐键记录、磁盘和重启回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/47945978308/artifacts/16117902713)。
 
 ### NP-TASK-PERSISTENCE-001 — 待办输入同步等待磁盘且停用与记事本相互耦合
 
@@ -580,6 +593,10 @@
 - **验收：** 跨屏不遮挡、跨屏确实遮挡、四边/浮动副屏、显示器不等高与负坐标、真实窗口拖动和退出恢复；不强迫用户的合法布局归入单屏。
 
 **2026-12-08，正式应用跨屏拖动。** 在 macOS 27.0（26A428）运行正式签名 Stable 0.0.7（127），冻结源码 `454d67e0e26c2c8efcc51f3129ac598c5c95177f`。主屏 1920×1080，右接独立的 960×480 临时虚拟显示器，左侧栏完整预留至 x=246。在远离该区域的右侧接缝松开自建普通窗口，12 次跨屏后系统实际窗位和辅助功能窗位均显示其被拉回单屏；每次产品恢复记录用同一个进程和窗口号记录了用户松手坐标和调整后坐标。6 次主屏内合法位置对照保持原位。首组宽 250 点，中心在副屏时 x=1861→1920，中心在主屏时 x=1706→1670，对照 x=1549 保持。用户无法保留合法跨屏布局；临时可关闭避让或将窗口放在单屏。修复应只在与已预留区域有实际冲突时移动窗口，并以跨屏两种中心位置、四边和退出还原回归。[逐轮几何和同窗恢复记录](docs/verification/stable-0.0.7-patrol/avoidance-crossing-displays.json)。
+
+**0.0.8 原包实际双屏与撤屏。** macOS 26.7.2 ARM，在隔离宿主由 WindowServer 枚举两块独立屏，通过原生设置将侧栏移到第二块软件虚拟屏，并把实际管理窗移过去。撤除副屏前独立读回两者在副屏；撤除后不重开应用，两者都回到主屏。已审看两屏截图。跨接缝的 A0 窗口在避让关/开时均为 (-69,125,215,188)，AX 与 CG 对齐，但用于证明避让已经工作的第二扇窗口未实际压到保留边缘。因此本组可以确认一次软件虚拟屏断开后的恢复，不能用来关闭“跨屏窗口误回单屏”，也不能外推实体外屏。[双屏前后原图、虚拟屏登记及窗口坐标](https://github.com/haohongfei2001-png/nearpane/actions/runs/47945978308/artifacts/16115439822)。
+
+**0.0.8（128）双屏实测：确认了窗口移动，是否属于误避让仍待区分两屏预留。** 同一原包 `a1b712f`，macOS 26.7.2 ARM。主屏 1920×1080，左侧 WindowServer 虚拟屏 800×600。启用避让后，跨在左接缝的 A0 从 x=−69 移到 0，尺寸 215×188 不变；压住主屏右侧板的 A1 同轮从 x=1696 退至 x=1459。AX 和 WindowServer 坐标一致。**校正判据：** A0 远离主屏右边，但接缝同时是左侧虚拟屏的右边；[ADR-013 的所有者裁决](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/decisions/ADR-013-STABLE-WORKRECT-AND-EIGHT-WINDOW-TILING.md#L132)要求主、副屏的 Docked 区域均持续预留。按本轮默认设置，A0 进入副屏右侧预留，向 x=0 移动符合这条裁决，不能作为误移证据。上一条尝试的阳性对照不足，此轮的阳性已成立，A0 仍不能判为 0.0.8 误移，也不能排除历史问题。验收需先核实两块屏的实际停靠边缘，将 A0 置于所有相关条带之外，同时保留真实碰到一侧条带的 A1。[双屏原图与窗口坐标](https://github.com/haohongfei2001-png/nearpane/actions/runs/47949419271/artifacts/16118413063)。
 
 ## 4.3 Stable 0.0.7 正式版持续巡检（2026-12-08 起）
 
@@ -730,6 +747,8 @@
 - **P2 · 音乐板 · 源码潜在缺陷，待原生复现。** 0.0.8 `a1b712f`。选有多屏歌词的歌曲，在中后段命中某行时暂停，首次打开完整歌词并点「回到当前句」。初始跟随标志已经为真，列表只在当前句 ID 或跟随标志变化时执行滚动；重复设为真可能不触发定位。若发生，页面会把用户留在开头，音乐暂停时也不会靠自动切句纠正。[冻结源码](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Products/LyricTile/Sources/LyricUI/LyricAuxiliaryController.swift#L326-L357)
 - 检查按钮点击后的可见行和播放位置，用手动滚动后再次点击作对照。若复现，首次显示与显式跳转均应直接定位当前句，并保持播放位置。
 
+**第一次真实长歌词复核的边界。** 同源码完整开发包与真实 Apple Music 联动，通过两首本地音频验证播放控制。B 曲暂停在 50.60 秒后，实际唤起原生 LRC 文件选择器，未取得已成功导入或可进入“完整歌词”的回执，因而本次并未执行回到当前句。原条目继续保留为源码风险。[Apple Music 状态与文件选择器原图](https://github.com/haohongfei2001-png/nearpane/actions/runs/47944874243/artifacts/16117216823)。
+
 ### NP-FILE-CLICK-ATTACH-001 — 文件板承诺可主动附加，文件卡片只接入拖出
 
 - **P1 · 文件板 · 候选真实点击与拖放对照已完成，外部目标为本地 Chrome 草稿。** 0.0.8（128）`a1b712f`。启用文件板，拖入支持格式的文件；打开可接受该文件的草稿，回到文件卡片单击，并用同一文件拖出作对照。宪章允许主动点击附加，模块列表也向用户说明可随时附加。该版文件格只有 `.onDrag`，无主操作，模块 `perform` 也为空；文件仓库另有 Finder 操作。尚未在此版本观察具体外部目标的接收结果。[宪章](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/PRODUCT_CONSTITUTION.md#L17) · [文件卡片实现](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneTray/FileTrayModule.swift#L178-L199) · [模块说明](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneCore/ModuleCapabilities.swift#L35)
@@ -779,11 +798,23 @@
 ### 巡检检查点 4 · 中文输入、待办、系统桌面与空闲
 
 - 系统拼音在未选词时跨仓库留下 `ni hao`，同进程两次复现；保留正常选词及 Esc 取消的对照。筛选中的待办改写，查询不再匹配时编辑器消失，三个实际按键只保留首字。普通桌面 A→B→A 的一次真实往返未复现侧栏消失。三项证据用固定提交保留。[系统拼音候选窗](https://github.com/haohongfei2001-png/nearpane/tree/41bc689a0699514254fd5189a4df16bb44a6b6ce/evidence/packaged-a1b712f/apple-pinyin) · [待办逐键回执](https://github.com/haohongfei2001-png/nearpane/tree/41bc689a0699514254fd5189a4df16bb44a6b6ce/evidence/packaged-a1b712f/tasks-filtered-edit) · [两桌面的独立见证窗与截图](https://github.com/haohongfei2001-png/nearpane/tree/41bc689a0699514254fd5189a4df16bb44a6b6ce/evidence/packaged-a1b712f/desktop-switch)。
-- 六段静置样本共 451.46 秒，见 NP-STABLE-BACKGROUND-COST-001。Stage Manager 的首次系统设置实验点击后，开关仍读回关闭，产品尚未进入场景；单轮没有缩略条遮挡的结论。[系统开关及原图](https://github.com/haohongfei2001-png/nearpane/actions/runs/47943922108/artifacts/16117545385)。 同轮负责反馈表单的作业在分配桌面前取消（无步骤、无产物）。后续运行 47945978308 另设草稿对照。首轮截图补测同样止于启动候选后 LaunchServices 返回 -600，未按相机；已准备普通开包、唯一 PID 和实际资料目录增量的测试。[相机原始回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/47944874243/artifacts/16116228722) · [已保存的相机和真实音乐驱动](https://github.com/haohongfei2001-png/nearpane/tree/9ec39f9edb3d7cb6c45dfe0bbb446f5fe3c911cd/audit)。
+- 六段静置样本共 451.46 秒，见 NP-STABLE-BACKGROUND-COST-001。Stage Manager 的首次系统设置实验点击后，开关仍读回关闭，产品尚未进入场景；单轮没有缩略条遮挡的结论。[系统开关及原图](https://github.com/haohongfei2001-png/nearpane/actions/runs/47943922108/artifacts/16117545385)。 同轮负责反馈表单的作业在分配桌面前取消（无步骤、无产物）。后续运行 47945978308 另设草稿对照。首轮截图补测同样止于启动候选后 LaunchServices 返回 -600，未按相机；已准备普通开包、唯一 PID 和实际资料目录增量的测试。[相机原始回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/47944874243/artifacts/16116228722) · [已保存的相机和真实音乐驱动](https://github.com/haohongfei2001-png/nearpane/tree/9ec39f9edb3d7cb6c45dfe0bbb446f5fe3c911cd/audit)。 原包及同源码完整包在旧驱动的两次启动均未取得截图样本；[普通开包与源/落点真实命中的串行复验](https://github.com/haohongfei2001-png/nearpane/actions/runs/47948601622)已经启动。 [反馈及跨屏的后续原生复验](https://github.com/haohongfei2001-png/nearpane/actions/runs/47949419271)已针对首次样本不足处使用实际可点击的反馈展开三角，并按 WindowServer 改变后的主屏几何校准避让阳性对照。[最终待办持久化、拼音系统对照和双屏原始证据](https://github.com/haohongfei2001-png/nearpane/tree/d1845bd2b6b85cfaec322f4e83c449f8bafd9f24/evidence/packaged-a1b712f)。
 - [独立补测](https://github.com/haohongfei2001-png/nearpane/actions/runs/47945978308)使用新的干净虚拟机，检查移开权限引导后的仓库真实行、待办逐键输入与重启、WindowServer 创建和移除第二块虚拟屏、显示器休眠/唤醒。这里的虚拟屏和显示器电源状态分别不能代替物理外接显示器或整机睡眠的验证。 [系统对照轮次](https://github.com/haohongfei2001-png/nearpane/actions/runs/47946695737)另测最小化小条的真实双桌面往返、Control Center 中核实已开启的 Stage Manager、同一台 Mac 的 TextEdit 和 Nearpane 拼音离开编辑器的差异，并读取重启后的正文。
+- **当前候选安装渠道实测。** 经过普通 LaunchServices 正常开包，实际关闭首次权限指引并点截图板“下载”，截图模块随即显示“重新下载”和“当前版本的模块安装包暂不可用，请稍后重试或更新 Nearpane。”没有出现安装后的开启开关。0.0.8 不独立发行；这说明此未发行候选原包无法从当时的渠道安装截图板，此轮未产生截图，不能据此判断捕获目标或质量。真实已装模块使用另列同源码完整包验证。[原包安装后的实际模块文字](https://github.com/haohongfei2001-png/nearpane/actions/runs/47948601622/artifacts/16118411743)。
 - **给并行 0.0.9 开发的验收对照。** 已只读核对 #64 的 `ef2e7a0`。该提交的文件板卡片已调用 `attach(file)`，待办新增会清除查询并保留正在编辑的行，仓库错误页已包含可呈现恢复按钮的 `NotebookSaveStatus`，中文输入也已改为失焦后再读取确认文本。这四处均有对应的源码改动；以上 0.0.8 实机脚本可用于 0.0.9 回归，不能据历史现象判断新版本仍有缺陷，也不能仅凭源码关闭问题。[文件板按钮](https://github.com/haohongfei2001-png/nearpane/blob/ef2e7a064cd67651bab9971dbfc9e0f47998db62/Sources/NearpaneTray/FileTrayModule.swift#L473) · [待办筛选与编辑](https://github.com/haohongfei2001-png/nearpane/blob/ef2e7a064cd67651bab9971dbfc9e0f47998db62/Sources/NearpaneUI/NotebookLibraryView.swift#L252) · [仓库错误页](https://github.com/haohongfei2001-png/nearpane/blob/ef2e7a064cd67651bab9971dbfc9e0f47998db62/Sources/NearpaneUI/NotebookLibraryView.swift) · [原生输入法提交](https://github.com/haohongfei2001-png/nearpane/blob/ef2e7a064cd67651bab9971dbfc9e0f47998db62/Sources/NearpaneUI/NotebookTextEditor.swift#L116)。
 
+### 巡检检查点 5 · 2026-12-08 08:05（北京时间）
+
+- 冻结源码 `a1b712f`，原包 0.0.8（128）。长时批次 0 的第一小时仍在实际运行，可下载的长时产物只有 `patrol-0-startup`（16114294803），**已审完的完整小时产物为 0**。本轮没有再起同一长时批次，短时的独立原生场景和队列等待均不折算为一小时。[连续巡检原始运行](https://github.com/haohongfei2001-png/nearpane/actions/runs/47942303805)。
+- 新核实的两个系统行为分别是已最小化的实际小条能在单屏 A→B→A 恢复，以及一次显示器电源关闭／唤醒后管理窗和侧栏仍在。同轮也核实了跨左右屏接缝的窗口移动，副屏右边缘同样处于预留范围，不能把这次移动算成产品误避让；出处及新对照见 NP-AVOIDANCE-CROSS-DISPLAY-001。[最小化小条 16117761895](https://github.com/haohongfei2001-png/nearpane/actions/runs/47946695737/artifacts/16117761895) · [显示器电源 16118711751](https://github.com/haohongfei2001-png/nearpane/actions/runs/47945978308/artifacts/16118711751) · [两屏预留原图 16118413063](https://github.com/haohongfei2001-png/nearpane/actions/runs/47949419271/artifacts/16118413063)。
+- Stage Manager 通过系统控制中心真实操作后，系统设置仍显示关闭；隔离账户偏好已恢复，本轮未达到运行 Nearpane 与原生缩略图共存的条件。文件仓库实验另取得同机 Chrome 接收侧栏文件的成功字节回执，但驱动曾因穿透输入的 Dock 窗层误拒绝仓库起点，未据此判断仓库拖放失败。反馈的真实画面也显示文字和箭头有不同落点，早期没有完成展开，不判为功能损坏。[Stage Manager 16118711958](https://github.com/haohongfei2001-png/nearpane/actions/runs/47946695737/artifacts/16118711958) · [仓库 16116359425](https://github.com/haohongfei2001-png/nearpane/actions/runs/47948601622/artifacts/16116359425) · [反馈 16118595738](https://github.com/haohongfei2001-png/nearpane/actions/runs/47949419271/artifacts/16118595738)。
+- [后续单路串行原生使用](https://github.com/haohongfei2001-png/nearpane/actions/runs/47950392192)分别复核四个已完成但证据不足的场景：完整包先直接操作相机（初次没有 SQLite 不阻止点击）、同机相同文件的仓库真实起拖、反馈文字与可见箭头的鼠标命中、窗口跨越上下屏幕接缝且明确避开两块屏各自保留的右边。各以独立原图、实际系统读回和输入回执判断。
+
 ## 4.6 Stable 0.0.9 产品成熟化（2026-12-08）
+
+**实际交付链路增量（2026-12-08，f33ff0a）：** 授权 Apple 芯片 Mac、独立合成资料、未修改签名候选。两份文件真实拖入后原件保留；同一文件连续三次拖出及接收端拒收后重试均读取完整5312字节、相同SHA。实际窗口截图的内容为所点的本地测试窗口；侧栏拖出原件及仓库同图连续三次拖出均取得1664×1128、469066字节、相同SHA的原始PNG。截图取消后空白的初始怀疑已按原始时间撤回：图片在取消后仍存在，到默认120秒后退出默认范围，实际wheel能恢复历史；成功使用后文案变为“再次附加”，只按旧文案查找不能认定消失。Stage Manager中板移位后的主窗自动避让已实测通过，未再手动移动主窗才取得命中。
+
+**全屏返回与下一批源码：** 主窗关闭时，真实原生全屏进入有可用精简竖条；退出后普通板恢复在(1.105,3.108]秒采样区间，同原窗号持续在屏并可真实打开两项文件。另一轮以最小化状态往返，原最小化状态保留，点击恢复可见展开板；紧随的文件点击被测试工具命中保护拒发，尚不能把这一段业务操作宣称通过。候选正常退出并恢复原巡检进程。新增的截断journal续写修复、万条文件索引移出主actor、反馈首次载入期间真实可编辑性和原生中文菜单声明分别完成针对性的原生前后对照／回归，正在整合新候选；未据此关闭整个专项。[实际输入、原图接收及窗口状态](docs/verification/stable-0.0.9-native/2026-12-08-real-delivery.json)。
 
 **最新本机验证（2026-12-08）：** `f33ff0a` 在授权 Apple 芯片 Mac 的完整原生套件 **1535 tests / 239 suites 全部通过**（执行 46.395 秒），完整 debug 构建、模块包检查及 Developer ID 准备均返回 0。包含异步模块启停、原图取消、编辑器 responder 边界和实际侧栏位置通知链。尚未公证、安装更新或正式发布，不作为全部产品问题完成的声明。
 
@@ -850,6 +881,8 @@
 - **回归。** 对包含新正文的本机预览重复注入忙写与恢复，分别核对预览、未保存提示和独立数据库。覆盖保持不动、再次编辑、手动重试、正常退出和异常终止恢复。所有本机步骤应保持投递计数不变。[五轮脱敏回执](docs/verification/stable-0.0.7-patrol/feedback-draft-001.json)
 
 **0.0.8（128）首次载入期间的另一条风险，源码／待验证。** `a1b712f` 异步打开反馈存储和旧草稿，`ready == false` 时模型直接忽略编辑。界面的编辑区主要按 busy／stopping 禁用，没有相应的 ready 判断。可能在首次加载很慢或存储无法打开时，看得到可编辑表面但输入没有保留。该路径发生在初始加载，与原条目已可编辑后的保存失败不同。请用隔离的慢读／不可读存储打开反馈面板立即编辑，再恢复读取；核对可见文本、本地预览和重新打开后的草稿，无需发送。[模型](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneUI/ProductFeedbackSettings.swift#L64-L93) · [编辑界面](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneUI/ProductFeedbackSettings.swift#L220-L293)
+
+**0.0.9 原生组件复现及修复（2026-12-08）。** 在隐藏的 AppKit 窗口装入真实生产反馈视图，存储不可打开时，`f33ff0a` 仍有一个可编辑的 NSTextView；原生输入“载入前的合成文字”立即被绑定回写为空，模型未接收。现在读取完成前显示载入状态，打开失败保留重试入口，取得原草稿后才呈现编辑器。相同对照中未就绪时可编辑字段为 0；修复存储后原正文恢复，追加中文及正常保存成功。延迟载入和失败后重试两项原生回归连同既有反馈套件共 14 项通过，独立只读 SQLite 核对持久化；没有窗口上屏、用户资料访问或外部发送。完整候选复验仍待集成，不据此关闭其他反馈问题。[对照和测试范围](docs/verification/stable-0.0.9-native/feedback-initial-load.json)。
 
 ### NP-LYRICS-IMPORT-001 — 中文音乐板把 LRC 偏移格式错误提示成读文件失败，并显示英文解析器原文
 
@@ -948,6 +981,8 @@
 
 **0.0.8（128）已在原生苹果简体拼音重现。** macOS 26.7.2 ARM，未改包候选 `a1b712f`，输入源为 `com.apple.inputmethod.SCIM.ITABC`。在仓库逐个按下 n、i、h、a、o，截图显示系统候选栏首选“你好”。保持候选未确认，切到待办仓库再返回，两次都把 `ni hao` 留在正文，中间是用户未敲入的 U+0020 空格。同轮两次按空格确认都得到“你好”，一次按 Esc 取消未新增正文。与 0.0.7 微信拼音出现撇号是同一类编辑中切页问题，但插入的分隔符依输入法而异。不能据此推断重启后磁盘内容。验收时同时保留选词确认、取消和直接切域三个真实输入法操作对照。[候选窗、切换后正文、逐键回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/47944874243/artifacts/16114704156)。
 
+**同台系统编辑器对照和实际写盘，收窄归因。** 同一 Apple 简体拼音的同一组五个物理字母，在 Nearpane 跨到待办两次得到 `ni hao`，在保留原编辑器的同页点击搜索框再返回，两次得到 `nihao`；正常选词均可得到“你好”。退出后原 PID 1222 消失，重开新 PID 2098，68 字符全文逐字相同，磁盘保存了两种结果。苹果自带 TextEdit 在两份实际文档间切换时，2/2 次也从编辑器读出 `ni hao`，空格对照得到“你好”；审看原图后可区分其状态：TextEdit 两次返回时，当前的 `ni hao` 仍带蓝色组合下划线，第二张图里前一次输入已变为无空格的 `nihao`；Nearpane 跨模块返回后两处 `ni hao` 都是普通正文，无组合下划线，且重启原样。TextEdit 的关文档落盘行为另未测。本项确认 Nearpane 跨域时把输入法用于标示音节的空格写入了正文，同页失焦则不带空格。验收应区分组字显示与最终确认的正文，并尊重用户尚未选词的状态。[原生 TextEdit、两种 Nearpane 路径、磁盘和重启](https://github.com/haohongfei2001-png/nearpane/actions/runs/47946695737/artifacts/16118556452)。
+
 ### NP-SESSION-WAKE-READBACK-001 — 唤醒后的最后一次复查早于系统就绪时，桌面工作仍会保持暂停
 
 **0.0.9 开发进展（2026-12-08）：** 恢复事件后系统尚未就绪时继续低频退避读取；真正锁定/睡眠/退出取消，读回已就绪停止。延迟就绪与再次锁定的状态回归已随首轮源码套件通过，真实睡眠/解锁待测。 统一跟踪于 [PR #64](https://github.com/haohongfei2001-png/nearpane/pull/64)。
@@ -957,6 +992,19 @@
 - **预期与结果。** 屏幕和登录会话持续就绪后，应用应通过真实系统读回解除暂停，并继续尊重锁屏状态。早组在 111–117 ms 就绪，5/5 第一次复查后解除；中组 763–794 ms 就绪，5/5 第二次复查后解除。晚组在 2292–2412 ms 已就绪，到 2952–3074 ms 检查时 5/5 仍暂停；模拟后续屏幕参数变更引发新的读回后，5/5 随即恢复。真实 Mac 最后一次相关通知与屏幕／控制台就绪之间是否会出现这样的间隔、发生频率及用户可见持续时间未测得。[十五组逐时采样与原方法哈希](docs/verification/stable-0.0.7-patrol/wake-late-ready.json)
 - **原因与影响边界。** 处理通知时立即读取控制台、登录、锁屏及显示状态，仍不可用时按 300 ms、1,500 ms 顺序各复查一次。循环结束后该任务不再读状态。随后锁屏／解锁、系统或屏幕的睡眠／唤醒、会话切换、显示参数变化均可能再次检查；普通前台应用或活动 Space 改变没有调用这项读回。若系统最后才就绪且再无这些事件，侧栏和避让等会继续受暂停状态限制。[读回与复查调度](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneHost/NearpaneApp.swift#L617-L646) · [锁屏事件与呈现、避让暂停](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneHost/NearpaneApp.swift#L1225-L1244) · [系统通知与显示变更入口](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneHost/NearpaneApp.swift#L1247-L1304)
 - **临时处理、修复与回归。** 夹具中后续显示参数事件能恢复状态，真实睡醒场景的用户恢复方式待验证。建议在收到恢复事件后、系统仍报告不可用期间，以低频退避继续读取权威状态；重新锁定、休眠、退出时取消。回归覆盖三种相对时序、缺少后续通知、再次锁定，并在授权实机上以系统事件、屏幕状态、同一侧栏窗号和实际可操作性共同确认。
+
+**原生显示器睡眠与唤醒对照（0.0.8／128）。** 同一 PID 1288，系统采样 0.005 秒显示器清醒，0.201 和 0.398 秒确认屏幕已睡且不活跃，0.759 秒再次变为活跃清醒。浮板 #28 和管理窗 #30 的窗口号、层级和位置在唤醒后相同，1024×768 原图可见两个窗口都有内容。本轮只覆盖显示器电源切换与视觉恢复，未测唤醒后实际工作流、整机睡眠或锁屏。不能据此关闭现有问题。[原始电源采样与唤醒截图](https://github.com/haohongfei2001-png/nearpane/actions/runs/47945978308/artifacts/16118711751)。
+
+### NP-EDIT-MENU-LOCALIZATION-001 — 简体中文宿主的编辑菜单向辅助功能报出英文 Undo 和 Redo
+
+- **P3，编辑菜单／应用打包，本轮已实际复现。** Stable 0.0.7（127），冻结提交 `454d67e0e26c2c8efcc51f3129ac598c5c95177f`，macOS 27.0（26A428），Apple Silicon。系统首选语言读回简体中文 `zh-Hans-CN`，地区 `zh_CN`，正式包没有单独的 `AppleLanguages` 覆盖。
+- **复现。** 在上述语言环境运行冻结签名应用，进入管理窗，从其菜单栏读取 `nearpane.standard.edit` 的子菜单。分别以 `undo:`、`redo:`、`cut:`、`copy:`、`paste:`、`selectAll:` 定位产品安装的六项。进入仓库、模块或设置后再次读取标题。
+- **预期与实际。** 在中文「编辑」菜单中，前两项按该产品源码给出的中文名称呈现，并可随编辑操作显示对应本地化动作名。11/11 份留存的正式 AX 快照均给出 `Undo`、`Redo`，另外四项分别为「剪切」「复制」「粘贴」「全选」。中文用户及依赖辅助功能名称的用户会遇到同层混排。另有 7 轮实际展开并执行撤销、重做，目标动作及正文读回成功。动作驱动没有保存当时的标题，本轮没有打开状态的像素截图。11 份快照是不同界面状态，不能换算为 11 次独立启动。
+- **归因与边界。** [宿主菜单](Sources/NearpaneUI/NativeEditingMenu.swift#L15)创建这六项，向 AppKit 标准 responder chain 注册撤销和重做并保留系统自动校验。[正式包清单](Resources/Info.plist)没有声明宿主本地化，已签名包的顶层也没有本地化资源目录。Foundation 读取正式 bundle 返回支持语言空数组、首选 `en`。同一系统、同一二进制和 bundle ID 的无窗口对照每个条件独立启动 5 次，缺少声明或仅含英文资源均得到 `Undo/Redo`，仅新增简体中文声明或中文资源目录均得到「撤销/重做」。参见 [Apple 的 UndoManager 本地化说明](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/UndoArchitecture/Articles/SettingUndoNames.html)。上述对照核实了包声明如何改变 Foundation 文案。正式包内的动态菜单标题更新调用栈与像素效果未单独采集。系统自动增补的 AutoFill、听写和字符面板不另报为产品菜单缺陷。
+- **临时办法与修复。** 当前可继续使用原生撤销、重做快捷键或上述两个英文项。按宿主实际支持的语言声明本地化或提供对应资源，保留原生撤销名称随动作变化的能力。中文编辑宿主与歌词模块已有局部中文裁决，本轮未找到所有系统菜单项必须强制中文的产品裁决。
+- **回归。** 以简体中文为首选，分别在空撤销栈、输入后、撤销后打开真实菜单，核对可见文字、辅助功能名称、可用状态、快捷键和内容回读。用英文首选做系统本地化对照。[脱敏正式读回及纯 Foundation 对照](docs/verification/stable-0.0.7-patrol/edit-menu-language.json)
+
+**0.0.9 源码修复及原生回归（2026-12-08）。** 实际 `f33ff0a` 签名候选 129 同样缺少语言声明。宿主现有界面为简体中文，歌词模块的中英词表不代表整应用已提供英文界面，因此源清单准确声明 `zh-Hans` 并将其作为默认语言；普通构建直接复制该清单，正式封包保留并核对它。未改写原生 UndoManager 动态命名或用户语言偏好。以实际 129 元数据、新清单及英文合成对照，使用同一二进制分别启动中文／英文首选共 6 个无窗口进程：旧候选为 `Undo/Redo`，新声明为「撤销/重做」，英文首选按实际支持范围回退简体中文；英文对照仍为 `Undo/Redo`。动态动作名 `NP009` 保留，真实撤销和重做分别恢复 `before/after`，6/6 通过；18 项封包测试通过。完整新候选的可见菜单与 AX 回归仍待整合。[原生记录](docs/verification/stable-0.0.9-native/bundle-localization.json) · [Apple：手动本地化声明](https://developer.apple.com/documentation/bundleresources/information-property-list/cfbundlelocalizations)。
 
 ### NP-NOTE-JOURNAL-RECOVERY-001 — 截断日志保留期间继续编辑，已保存正文重启后回退
 

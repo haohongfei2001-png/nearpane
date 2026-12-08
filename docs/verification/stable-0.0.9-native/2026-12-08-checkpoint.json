@@ -118,12 +118,12 @@
     ],
     "tasksAddHitAfterManualUnblock": true,
     "fixSource": "f33ff0a0cd6baa450c1348355f3c1beed633df3c",
-    "automaticFixUIRetest": "PENDING"
+    "automaticFixUIRetest": "PASS on f33ff0a: actual main frame automatically changed from (172,56,1052,878) to (52,56,1052,878) after the board moved to X1104; search native hit matched its control."
   },
   "normalExit": {
     "candidatePID": 71208,
     "finished": "2026-12-08T00:17:56.961168+00:00",
     "restoredPatrolPID": 81077
   },
-  "remaining": "Real screenshot/file delivery, automatic final placement retest, real player/browser, extended sessions, install/update, notarization and release remain open."
+  "remaining": "See 2026-12-08-real-delivery.json for f33 screenshot/file delivery and fullscreen return. Real player/browser, fresh integrated candidate, extended sessions, install/update, notarization and release remain open."
 }

@@ -1,0 +1,50 @@
+{
+  "date": "2026-12-08",
+  "baseCommit": "22aa72e",
+  "platform": {
+    "arch": "arm64",
+    "os": "macOS 27.0 (26A428)",
+    "compiler": "Apple Swift 6.4 / Command Line Tools"
+  },
+  "change": "Move warehouse origin disambiguation and localized name matching out of SwiftUI body into a single cached actor; selection and drag updates reuse the existing snapshot.",
+  "validation": {
+    "nativeTests": {
+      "passed": 4,
+      "suites": 1,
+      "executionSeconds": 0.002
+    },
+    "completeNearpaneTrayTypecheck": {
+      "exit": 0,
+      "usesExistingCandidateDependencyModules": true
+    },
+    "performanceProbe": {
+      "asyncColdMilliseconds": 31.845292,
+      "asyncMainActorHeartbeatCount": 29,
+      "asyncMainActorLargestGapMilliseconds": 2.064458,
+      "asyncSearchMilliseconds": 15.836917,
+      "baselineChecksums": [
+        10000,
+        10000,
+        10000,
+        10000,
+        10000
+      ],
+      "baselineMainActorLargestGapMilliseconds": 155.551416,
+      "baselineSynchronousMilliseconds": [
+        33.817084,
+        30.876125,
+        30.339917,
+        29.606,
+        30.479709
+      ],
+      "cached100MaxMilliseconds": 0.014375,
+      "cached100MeanMilliseconds": 0.006687960000000001,
+      "collidingRecords": 5000,
+      "kind": "native-source-performance-probe-not-product-ui",
+      "records": 10000,
+      "resultOrderAndHintsCorrect": true
+    }
+  },
+  "scope": "Synthetic native source checks, not a running product UI or scrolling/frame-rate measurement. Baseline largest main-actor gap combines five consecutive synchronous calculations.",
+  "remaining": "Run actual file warehouse navigation, search, selection and imports in the integrated candidate."
+}

@@ -1,5 +1,7 @@
 #if canImport(RiftletFeedback)
 import Foundation
+import AppKit
+import SwiftUI
 import Testing
 import CSQLite
 import RiftletFeedback
@@ -78,9 +80,113 @@ private actor FeedbackRecoverableDraftStorage {
     }
 }
 
+private actor FeedbackOpenGate {
+    private var pending: CheckedContinuation<Void, Never>?
+    private(set) var started = false
+
+    func open(_ directory: URL) async throws -> FeedbackStore {
+        started = true
+        await withCheckedContinuation { pending = $0 }
+        return try FeedbackStore(directory: directory)
+    }
+
+    func release() {
+        let continuation = pending
+        pending = nil
+        continuation?.resume()
+    }
+}
+
 @Suite("Nearpane private feedback")
 @MainActor
 struct ProductFeedbackUITests {
+    @Test func loadingSavedDraftDoesNotOfferAnEditorThatDiscardsInput() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("NearpaneFeedbackOpen-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let seed = try FeedbackStore(directory: root)
+        var original = ProductFeedbackContent()
+        original.text = "已保存的反馈草稿"
+        try await seed.saveDraft(.init(kind: .problem, text: original.body(systemVersion: "27"), revision: 7))
+        try await seed.closeForTesting(clean: true)
+        let gate = FeedbackOpenGate(), transport = FeedbackRecorder()
+        let controller = ProductFeedbackController(directory: root, appVersion: "0.0.9", systemVersion: "27",
+            transport: transport, secrets: MemoryFeedbackSecrets(), openStore: { try await gate.open($0) })
+        controller.expanded = true
+        let opening = Task { await controller.start() }
+        for _ in 0..<100 where !(await gate.started) { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(await gate.started)
+        let (window, host) = feedbackWindow(controller)
+        defer { window.close() }
+        for _ in 0..<10 { host.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(20)) }
+        #expect(!controller.ready)
+        #expect(feedbackEditors(in: host).isEmpty)
+        await gate.release()
+        await opening.value
+        let editor = try await loadedEditor(in: host, controller: controller)
+        #expect(editor.string == original.text)
+        editor.insertText("继续编辑", replacementRange: NSRange(location: (editor.string as NSString).length, length: 0))
+        #expect(controller.content.text == original.text + "继续编辑")
+        controller.expanded = false
+        #expect(await controller.prepareForTermination())
+        #expect(try persistedDraft(in: root).text.hasSuffix(original.text + "继续编辑"))
+        #expect(await transport.requests.isEmpty)
+    }
+
+    @Test func failedInitialStorageOpenShowsRecoveryAndPreservesTheDraftAfterRetry() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("NearpaneFeedbackBlocked-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Data("not a storage directory".utf8).write(to: root)
+        let transport = FeedbackRecorder()
+        let controller = ProductFeedbackController(directory: root, appVersion: "0.0.9", systemVersion: "27",
+            transport: transport, secrets: MemoryFeedbackSecrets())
+        controller.expanded = true
+        await controller.start()
+        try #require(!controller.ready && controller.notice != nil)
+        let (window, host) = feedbackWindow(controller)
+        defer { window.close() }
+        for _ in 0..<10 { host.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(20)) }
+        #expect(feedbackEditors(in: host).isEmpty)
+        try FileManager.default.removeItem(at: root)
+        let seed = try FeedbackStore(directory: root)
+        var original = ProductFeedbackContent()
+        original.text = "恢复后读取原草稿"
+        try await seed.saveDraft(.init(kind: .suggestion, text: original.body(systemVersion: "27"), revision: 3))
+        try await seed.closeForTesting(clean: true)
+        await controller.start()
+        let editor = try await loadedEditor(in: host, controller: controller)
+        #expect(editor.string == original.text && controller.content.kind == .suggestion)
+        #expect(controller.notice == nil)
+        controller.expanded = false
+        #expect(await controller.prepareForTermination())
+        #expect(try persistedDraft(in: root).text.hasSuffix(original.text))
+        #expect(await transport.requests.isEmpty)
+    }
+
+    private func feedbackWindow(_ controller: ProductFeedbackController) -> (NSWindow, NSHostingView<ProductFeedbackSettings>) {
+        _ = NSApplication.shared
+        let host = NSHostingView(rootView: ProductFeedbackSettings(controller: controller))
+        let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 600, height: 700),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        return (window, host)
+    }
+
+    private func feedbackEditors(in view: NSView) -> [NSTextView] {
+        guard !view.isHiddenOrHasHiddenAncestor else { return [] }
+        if let editor = view as? NSTextView { return editor.isEditable ? [editor] : [] }
+        return view.subviews.flatMap { feedbackEditors(in: $0) }
+    }
+
+    private func loadedEditor(in host: NSView, controller: ProductFeedbackController) async throws -> NSTextView {
+        for _ in 0..<100 where feedbackEditors(in: host).isEmpty {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        try #require(controller.ready)
+        return try #require(feedbackEditors(in: host).first)
+    }
+
     @Test func previewCannotHideAnUnsavedDraftAndStorageRecoveryRetriesWithoutAnotherEdit() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("NearpaneFeedbackRetry-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

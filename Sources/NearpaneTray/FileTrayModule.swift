@@ -12,6 +12,7 @@ private typealias FileBoardState<Value> = State<Value>
 @MainActor @Observable
 public final class FileTrayModule: HostModule {
     @ObservationIgnored private let store: any TrayFileStorage
+    @ObservationIgnored private let archiveIndex = FileArchiveIndex()
     @ObservationIgnored private var expiry: Task<Void, Never>?
     @ObservationIgnored private var pending: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var generation: UInt64 = 0
@@ -30,7 +31,10 @@ public final class FileTrayModule: HostModule {
     private(set) var attachmentFeedback: String?
     private(set) var attachments = 0
     private(set) var files: [SavedTrayFile] = []
-    private(set) var archivedFiles: [SavedTrayFile] = []
+    private(set) var archivedFiles: [SavedTrayFile] = [] {
+        didSet { archiveRevision &+= 1 }
+    }
+    private(set) var archiveRevision: UInt64 = 0
     /// Successful user imports, independent of passive archive reads. A view
     /// can observe this revision without treating startup history as an arrival.
     public private(set) var importedFilesRevision: UInt64 = 0
@@ -306,6 +310,9 @@ public final class FileTrayModule: HostModule {
             if request == readRevision, generation == token { readIssue = "暂时无法读取文件，已保留保存的文件。" }
         }
     }
+    func archiveSnapshot(matching query: String) async throws -> FileArchiveSnapshot {
+        try await archiveIndex.snapshot(files: archivedFiles, revision: archiveRevision, query: query)
+    }
     private func publishVisibleFiles() {
         let now = Date()
         files = archivedFiles.filter { file in
@@ -558,24 +565,26 @@ public struct FileTraySurface: View {
     @FileBoardState private var proposedName = ""
     @FileBoardState private var showRename = false
     @FileBoardState private var dropTargeted = false
+    @FileBoardState private var content: FileArchiveSnapshot?
+    private struct Request: Equatable {
+        let module: ObjectIdentifier
+        let revision: UInt64
+        let query: String
+    }
     public init(module: FileTrayModule, navigation: FileArchiveNavigationState? = nil) {
         self.module = module
         self.navigation = navigation
     }
     private var state: FileArchiveNavigationState { navigation ?? localNavigation }
-    private var matching: [SavedTrayFile] {
-        let query = state.query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return module.archivedFiles.filter { query.isEmpty || $0.url.lastPathComponent.localizedStandardContains(query) }
-    }
     public var body: some View {
         @Bindable var state = state
-        let files = matching
-        let order = files.map(\.id)
-        let originHints = SavedTrayFile.originHints(in: module.archivedFiles)
+        let files = content?.files ?? []
+        let order = content?.order ?? []
+        let originHints = content?.originHints ?? [:]
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 if state.selecting || !state.selection.ids.isEmpty {
-                    Button("全选") { state.selection.ids.formUnion(files.map(\.id)) }
+                    Button("全选") { state.selection.ids.formUnion(order) }
                         .disabled(files.isEmpty).accessibilityIdentifier("file-archive-select-all")
                     Button("取消选择") { state.selection = .init(); state.selecting = false }
                     if !state.selection.ids.isEmpty {
@@ -593,7 +602,9 @@ public struct FileTraySurface: View {
                 TextField("搜索文件", text: $state.query).textFieldStyle(.roundedBorder)
                     .frame(maxWidth: 240).accessibilityIdentifier("file-archive-search")
             }
-            if files.isEmpty {
+            if content == nil, !module.archivedFiles.isEmpty {
+                ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if files.isEmpty {
                 ContentUnavailableView(state.query.isEmpty ? (module.active ? "拖入文件开始收录" : "还没有文件") : "没有匹配的文件", systemImage: "doc")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -632,7 +643,18 @@ public struct FileTraySurface: View {
             }
         }
         .task { await module.refresh() }
-        .onChange(of: module.archivedFiles) { _, files in state.selection.retain(Set(files.map(\.id))) }
+        .task(id: Request(module: ObjectIdentifier(module), revision: module.archiveRevision, query: state.query)) {
+            do {
+                let result = try await module.archiveSnapshot(matching: state.query)
+                try Task.checkCancellation()
+                content = result
+                state.selection.retain(result.allIDs)
+            } catch is CancellationError {
+                // A newer inventory/search, or leaving this page, owns the UI.
+            } catch {
+                assertionFailure("Unexpected file archive indexing failure: \(error)")
+            }
+        }
         .alert("重命名保存副本", isPresented: $showRename) {
             TextField("名称", text: $proposedName)
             Button("取消", role: .cancel) { renaming = nil }

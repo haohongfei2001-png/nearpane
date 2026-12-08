@@ -28,6 +28,7 @@ public final class ProductFeedbackController: ObservableObject {
     private let systemVersion: String
     private let transport: any FeedbackTransport
     private let secrets: any FeedbackSecretStorage
+    private let openStore: @Sendable (URL) async throws -> FeedbackStore
     private let persistDraft: @Sendable (FeedbackDraft, FeedbackStore) async throws -> Void
     private let markClean: @Sendable (FeedbackStore) async throws -> Void
     private var engine: FeedbackEngine?
@@ -51,6 +52,9 @@ public final class ProductFeedbackController: ObservableObject {
 
     init(directory: URL, appVersion: String, systemVersion: String,
          transport: any FeedbackTransport, secrets: any FeedbackSecretStorage,
+         openStore: @escaping @Sendable (URL) async throws -> FeedbackStore = { directory in
+             try await Task.detached(priority: .utility) { try FeedbackStore(directory: directory) }.value
+         },
          persistDraft: @escaping @Sendable (FeedbackDraft, FeedbackStore) async throws -> Void = { draft, store in try await store.saveDraft(draft) },
          markClean: @escaping @Sendable (FeedbackStore) async throws -> Void = { store in try await store.markClean() }) {
         self.directory = directory
@@ -58,6 +62,7 @@ public final class ProductFeedbackController: ObservableObject {
         self.systemVersion = systemVersion
         self.transport = transport
         self.secrets = secrets
+        self.openStore = openStore
         self.persistDraft = persistDraft
         self.markClean = markClean
         networkAllowed = transport.configured
@@ -66,10 +71,10 @@ public final class ProductFeedbackController: ObservableObject {
     public func start() async {
         guard !ready, !starting, !stopping else { return }
         starting = true
+        notice = nil
         defer { starting = false }
         do {
-            let root = directory
-            let store = try await Task.detached(priority: .utility) { try FeedbackStore(directory: root) }.value
+            let store = try await openStore(directory)
             guard !stopping else { try await store.markClean(); return }
             let loaded = try await store.draft()
             revision = loaded.revision
@@ -260,10 +265,11 @@ public struct ProductFeedbackSettings: View {
         VStack(alignment: .leading, spacing: 10) {
             DisclosureGroup(isExpanded: $controller.expanded) {
                 if controller.expanded {
-                    editor.task {
-                        await controller.start()
-                        await controller.observeVisibleRecords()
-                    }
+                    feedbackContent
+                        .task { await controller.start() }
+                        .task(id: controller.ready) {
+                            if controller.ready { await controller.observeVisibleRecords() }
+                        }
                 }
             } label: {
                 Text("反馈与建议").accessibilityIdentifier("np.feedback.open")
@@ -275,6 +281,25 @@ public struct ProductFeedbackSettings: View {
                 if let id = deletionID { Task { await controller.delete(id: id) } }
                 deletionID = nil
             }
+        }
+    }
+
+    @ViewBuilder
+    private var feedbackContent: some View {
+        if controller.ready {
+            editor
+        } else if let notice = controller.notice {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(notice).font(.callout).foregroundStyle(.secondary)
+                Button("重新打开反馈记录") { Task { await controller.start() } }
+                    .accessibilityIdentifier("np.feedback.retry-open")
+            }
+        } else {
+            // The saved draft must be read before presenting an editor. An
+            // editable empty placeholder silently lost input while start()
+            // was still loading, or after the local store failed to open.
+            ProgressView("正在打开反馈…")
+                .accessibilityIdentifier("np.feedback.loading")
         }
     }
 
@@ -311,7 +336,6 @@ public struct ProductFeedbackSettings: View {
                 Text(issue).font(.callout).foregroundStyle(.secondary)
                     .accessibilityIdentifier("np.feedback.draft-save-issue")
             }
-            if !controller.ready { Button("重新打开反馈记录") { Task { await controller.start() } } }
             if !controller.records.isEmpty {
                 DisclosureGroup("反馈记录（\(controller.records.count)）") {
                     ForEach(controller.records, id: \.id) { record in

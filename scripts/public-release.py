@@ -704,6 +704,9 @@ def verify_app(app, *, distribution):
     require((metadata.get("CFBundleIdentifier"), metadata.get("CFBundleShortVersionString"), metadata.get("CFBundleVersion"))
             == (HOST_ID, VERSION, str(BUILD)), "Incorrect public application identity")
     require(metadata.get("NearpaneReleasePreset") == VERSION, "Incorrect public preset")
+    require(all(metadata.get(key) == RELEASE_IDENTITY[key]
+                for key in ("CFBundleDevelopmentRegion", "CFBundleLocalizations")),
+            "Public application languages differ from the native Host")
     signing.gate.update_runtime.validate_configuration(metadata)
     signing.gate.update_runtime.validate_layout(app)
     require(not any(key in metadata for key in ("NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription", "NSServices")),

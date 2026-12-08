@@ -131,13 +131,24 @@ int main(int argc, const char **argv) { @autoreleasepool {
     if ([operation isEqual:@"quit"]) { emit(@{@"accepted":@([app terminate])}); return 0; }
     // Capture overlays intentionally cover the underlying window. Allow a
     // physical point action only while the selected app owns the live hit.
-    if ([operation isEqual:@"pointer"] || [operation isEqual:@"move"]) {
+    if ([operation isEqual:@"pointer"] || [operation isEqual:@"move"] || [operation isEqual:@"dragPoint"]) {
         NSArray *value = request[@"point"];
         if (value.count != 2) return 2;
         CGPoint point = CGPointMake([value[0] doubleValue], [value[1] doubleValue]);
         if (!isfinite(point.x) || !isfinite(point.y) || hitPID(point) != pid) return 8;
         mouse(kCGEventMouseMoved, point, 0);
-        if ([operation isEqual:@"pointer"]) {
+        if ([operation isEqual:@"dragPoint"]) {
+            NSArray *destination = request[@"destination"];
+            if (destination.count != 2) return 2;
+            CGPoint end = CGPointMake([destination[0] doubleValue], [destination[1] doubleValue]);
+            if (!isfinite(end.x) || !isfinite(end.y) || hitPID(end) != [request[@"destinationPID"] intValue]) return 8;
+            usleep(90000); mouse(kCGEventLeftMouseDown, point, 0); usleep(140000);
+            for (int step = 1; step <= 24; step++) {
+                double t = step / 24.0;
+                mouse(kCGEventLeftMouseDragged, CGPointMake(point.x + (end.x-point.x)*t, point.y + (end.y-point.y)*t), 0); usleep(30000);
+            }
+            usleep(180000); mouse(kCGEventLeftMouseUp, end, 0);
+        } else if ([operation isEqual:@"pointer"]) {
             usleep(90000); mouse(kCGEventLeftMouseDown, point, 0);
             usleep(50000); mouse(kCGEventLeftMouseUp, point, 0);
         }
