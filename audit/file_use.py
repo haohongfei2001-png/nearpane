@@ -261,11 +261,15 @@ def main():
             chain=hit.get("ancestors",[])
             ax_main=any(n["id"]==command_window and n["role"]=="AXWindow" for n in chain)
             named=any(any(n.get(k)==name for k in ("title","value","description")) or n.get("containsFilename") for n in chain)
-            top=hit.get("topWindow",{})
-            frame=top.get("frame",[])
             wall=layout.get("frame",[])
-            same=bool(len(frame)==4 and len(wall)==4 and all(abs(a-b)<=3 for a,b in zip(frame,wall)))
-            return hit,bool(hit.get("pid")==host and top.get("pid")==host and ax_main and same and named)
+            # Quartz includes full-display click-through surfaces (for example Dock). The system
+            # AX hit already proves the event recipient; correlate its actual AX window with a
+            # live WindowServer ID owned by that PID at the same bounds.
+            match=next((w for w in hit.get("axOwnerWindowsAtPoint",[]) if w.get("pid")==host and
+                w.get("number",0)>0 and len(w.get("frame",[]))==len(wall)==4 and
+                all(abs(a-b)<=3 for a,b in zip(w["frame"],wall))),None)
+            hit["matchedInputWindow"]=match
+            return hit,bool(hit.get("pid")==host and ax_main and match and named)
         def try_series(area,mode):
             if mode=="foreground":
                 native("activate",host);time.sleep(.3)

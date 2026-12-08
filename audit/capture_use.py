@@ -34,9 +34,11 @@ def pause(fn, why, limit=8):
 def main():
     arguments=argparse.ArgumentParser(description=__doc__)
     arguments.add_argument("--linked-build", action="store_true", help="Run the normal fully linked engineering app from the same source, separate from the Stable preset.")
+    arguments.add_argument("--prepared-empty-library",action="store_true",help="Second, separately reported development pass with an empty native-format QA library.")
     mode=arguments.parse_args()
+    if mode.prepared_empty_library and not mode.linked_build:arguments.error("Empty QA library applies only to the linked development pass")
     app=Path(os.environ["APP"]).resolve()
-    out=Path(os.environ["OUT"]).resolve()/("capture-linked" if mode.linked_build else "capture")
+    out=Path(os.environ["OUT"]).resolve()/("capture-linked-empty-fixture" if mode.prepared_empty_library else ("capture-linked" if mode.linked_build else "capture"))
     out.mkdir(parents=True,exist_ok=True)
     if sys.platform!="darwin" or os.environ.get("GITHUB_ACTIONS")!="true":raise SystemExit("Disposable hosted macOS runner required")
     tools=Path(__file__).resolve().parent
@@ -46,7 +48,7 @@ def main():
         p=out/"capture.tmp";p.write_text(json.dumps(report,indent=2,ensure_ascii=False));p.replace(out/"capture.json")
     report["scope"]=("Unmodified fully linked development host from the frozen 0.0.8 source; regular application startup, external native camera controls. Distinct from the Stable-distribution preset and installation path." if mode.linked_build else report["scope"])
     report["buildConfiguration"]="linked-development" if mode.linked_build else "public-preset"
-    children=[];owned_host=None
+    children=[];owned_host=None;retry_fixture=False;host=None
     def proc(args,**kw):
         f=(out/("process-"+str(len(children))+".log")).open("wb")
         p=subprocess.Popen([str(a) for a in args],stdout=f,stderr=subprocess.STDOUT,**kw);f.close();children.append(p);return p
@@ -62,7 +64,7 @@ def main():
         info=plistlib.loads((app/"Contents/Info.plist").read_bytes())
         stamp=info.get("NearpaneSourceRevision") or info.get("NearpaneStageEngineSourceRevision")
         bundle=info["CFBundleIdentifier"];exe=app/"Contents/MacOS"/info["CFBundleExecutable"]
-        report["identity"]={"app":str(app),"sha":sha(exe),"revision":stamp,"build":info.get("CFBundleVersion"),"version":info.get("CFBundleShortVersionString"),"preset":info.get("NearpaneReleasePreset")}
+        report["identity"]={"app":str(app),"bundleID":bundle,"sha":sha(exe),"revision":stamp,"build":info.get("CFBundleVersion"),"version":info.get("CFBundleShortVersionString"),"preset":info.get("NearpaneReleasePreset")}
         preset=info.get("NearpaneReleasePreset")
         if (bool(preset) if mode.linked_build else preset!="0.0.8") or str(info.get("CFBundleVersion"))!="128" or stamp!=SHA:
             fail("0.0.8 (128) source stamp and requested build configuration do not match")
@@ -81,6 +83,25 @@ def main():
         # support directory as a fresh installation; the probe only reads this app's queue delta.
         support=Path(j(probe,"supportPath")["support"]).resolve()
         profile_index=support/"Nearpane Alpha Profiles"/"profile-index.json"
+        if mode.prepared_empty_library:
+            report["fixtureScope"]="Empty queue prepared with the unmodified development bundle's own CLI. All subsequent product actions are normal external UI clicks. Independent of the preceding fresh launch."
+            if initial or bundle!="com.holdsnow.nearpane.host":fail("An existing host or different bundle identity cannot receive the empty development fixture")
+            target=support/"Riftlet"
+            if (target/"queue.sqlite").exists() or (target/"instance.lock").exists():fail("Refusing to replace existing queue or lock while preparing empty development fixture")
+            fixture_id=str(uuid.uuid4())
+            command=run([exe,"--native-acceptance-prepare",fixture_id],timeout=35,cwd=repo)
+            source=repo/"build"/"native-acceptance"/fixture_id/"support"/"Riftlet"
+            if not (source/"queue.sqlite").is_file() or not (source/"instance.lock").is_file():fail("Built-in CLI did not produce the two required empty fixture files")
+            # Use SQLite backup so any WAL pages are copied atomically into the seed in scratch.
+            seed=tmp/"seed.sqlite"
+            with sqlite3.connect((source/"queue.sqlite").as_uri()+"?mode=ro",uri=True) as c, sqlite3.connect(seed) as dest:
+                if c.execute("SELECT COUNT(*) FROM assets").fetchone()[0]!=0:fail("Prepared test library not empty")
+                c.backup(dest)
+            target.mkdir(mode=0o700,parents=True,exist_ok=True)
+            for src,dst in [(source/"instance.lock",target/"instance.lock"),(seed,target/"queue.sqlite")]:
+                with src.open("rb") as source_file,dst.open("xb") as dest_file:shutil.copyfileobj(source_file,dest_file)
+                dst.chmod(0o600)
+            report["emptyFixturePrepared"]={"nativeCLI":"--native-acceptance-prepare","rowsBeforeUse":0,"overwrittenExistingFiles":0};save()
         def sole_host():
             listed=ctl("apps",bundle)
             if len(listed)>1 or any(Path(a["path"]).resolve()!=app for a in listed):
@@ -173,18 +194,87 @@ def main():
                 return chosen if chosen.is_file() else None
             direct=support/"Riftlet"/"queue.sqlite"
             return direct if direct.is_file() else None
-        db=pause(queue,"Active Riftlet queue was not uniquely identifiable after native camera domain startup",10)
-        media=db.parent/"media";report["queueRelativeToRunnerSupport"]=str(db.relative_to(support))
+        def image_roots():
+            locations=[support/"Riftlet", support/"Nearpane"]
+            if profile_index.is_file():
+                try:
+                    active=str(uuid.UUID(json.loads(profile_index.read_text())["active"]))
+                    root=profile_index.parent/"generations"/active
+                    locations += [root/"Riftlet",root/"Nearpane"]
+                except (ValueError,OSError,KeyError):pass
+            return [base for base in locations if base.is_dir()]
+        known_db=None
         def model():
-            # Read-only transaction; WAL remains visible. No database, trigger or journal changes.
-            with sqlite3.connect(db.as_uri()+"?mode=ro",uri=True,timeout=4) as c:
-                cols=[r[1] for r in c.execute("pragma table_info(assets)")]
-                lower={v.lower():v for v in cols}
-                ident=next((lower[x] for x in ["id","assetid","asset_id","uuid"] if x in lower),None)
-                if not ident:fail("Asset identity column missing; cannot qualify a capture")
-                rows={str(row[cols.index(ident)]):{k:v for k,v in zip(cols,row) if isinstance(v,str)} for row in c.execute("select * from assets")}
-            files={f.name:f for f in media.iterdir() if f.is_file() and not f.is_symlink()} if media.is_dir() else {}
+            # DB evidence is additive; camera invocation, on-screen cancellation and real original
+            # discovery continue even when the fresh stock profile has not yet created a queue.
+            nonlocal known_db
+            rows={}; errors=[]; roots=image_roots()
+            db=queue()
+            if db is None:
+                found=[path for base in roots for path in base.rglob("queue.sqlite") if path.is_file() and not path.is_symlink()]
+                if len(found)==1:db=found[0]
+            if db:
+                try:
+                    with sqlite3.connect(db.as_uri()+"?mode=ro",uri=True,timeout=1) as c:
+                        cols=[r[1] for r in c.execute("pragma table_info(assets)")]
+                        ident=next((i for i,n in enumerate(cols) if n.lower() in ("id","assetid","asset_id","uuid")),None)
+                        if ident is not None:
+                            rows={str(row[ident]):{k:v for k,v in zip(cols,row) if isinstance(v,str)} for row in c.execute("select * from assets")}
+                            known_db=db
+                            report["queueRelativeToRunnerSupport"]=str(db.relative_to(support))
+                except (OSError,sqlite3.Error) as e: errors.append(str(e))
+            files={}
+            for base in roots:
+                for media in base.rglob("media"):
+                    if not media.is_dir() or media.is_symlink():continue
+                    for f in media.iterdir():
+                        if f.is_file() and not f.is_symlink():files[str(f.relative_to(support))]=f
+            if errors:report["queueReadbackErrors"]=errors
             return rows,files
+        report["queueExistedBeforeCamera"]=bool(queue())
+        def gallery_ids():
+            marks=set()
+            for row in ctl("dump",host):
+                ident=row.get("identifier","")
+                if ident.startswith("archive-capture-"):marks.add(ident)
+                label=row.get("description") or row.get("title") or ""
+                if row.get("role")=="AXButton" and "，截图 " in label and label.rsplit("，截图 ",1)[-1].strip().isdigit():marks.add(label)
+            return sorted(marks)
+        def snapshot(name):
+            try:run(["/usr/sbin/screencapture","-x",out/(name+".png")],timeout=5)
+            except (OSError,subprocess.SubprocessError):pass
+        cancel="tray-capture-cancel"
+        def sample_record(name, action):
+            record=report["scenarios"][name]={"stage":name}
+            try:action(record)
+            except (Blocked,subprocess.SubprocessError,OSError,ValueError,sqlite3.Error) as e:
+                record["blocked"]=str(e)
+                try:
+                    record["hostAtBlock"]=ctl("dump",host)
+                    run(["/usr/sbin/screencapture","-x",out/(name+"-blocked.png")],timeout=5)
+                except (OSError,subprocess.SubprocessError,ValueError):record["additionalUIReadback"]="unavailable"
+            save()
+            if find(cancel):press(cancel)
+        def start(camera_mode,r):
+            if find(cancel):press(cancel)
+            r["requestedMode"]=camera_mode
+            r["modeDispatch"]=press("tray-capture-mode-"+camera_mode).get("press")
+            save()
+            pause(lambda:find(cancel),"Mode was pressed, but the active cancel control was not witnessed",4)
+            r["activeObserved"]=True
+            snapshot(r["stage"]+"-active")
+        def cancel_test(r):
+            before,files=model();before_gallery=gallery_ids();start("window",r)
+            r["cancelDispatch"]=press(cancel).get("press")
+            pause(lambda:not find(cancel),"Cancel did not leave active selection")
+            r["returnedToWindowMode"]=bool(find("tray-capture-mode-window"))
+            snapshot("cancel-after")
+            checks=[]
+            for _ in range(5):
+                time.sleep(.4);new,paths=model();checks.append([len(set(new)-set(before)),len(set(paths)-set(files))])
+            r.update({"addedCountsFiveReadbacks":checks,"noNewProductMediaObserved":all(b==0 for _,b in checks),"galleryIDsBefore":before_gallery,"galleryIDsAfter":gallery_ids(),
+                      "noNewQueueRowsObserved":all(a==0 for a,_ in checks) if known_db else None})
+        sample_record("cancel",cancel_test)
         # Fixture reports the true window numbers and independently assigned colors. Two controls have
         # equal size but different marker colors, so geometry alone cannot pass the window test.
         state=tmp/"fixture-state";state.mkdir();nonce=str(uuid.uuid4())
@@ -215,53 +305,30 @@ def main():
             if sig[marker]<.30:fail("Independent known-window capture lacks expected distinct marker")
             references.append(sig)
         report["referenceWindows"]=[{"fixtureWindow":wid[i],"quartzRect":bounds(i),"pixels":sig} for i,sig in enumerate(references)];save()
-        cancel="tray-capture-cancel"
-        def start(mode):
-            if find(cancel):press(cancel)
-            press("tray-capture-mode-"+mode)
-            pause(lambda:find(cancel),"Active camera state not witnessed; host may lack screen-recording permission",5)
-        def sample_record(name, action):
-            record=report["scenarios"][name]={}
-            try:action(record)
-            except (Blocked,subprocess.SubprocessError, OSError, ValueError,sqlite3.Error) as e:
-                record["blocked"]=str(e)
-                try:
-                    record["hostAtBlock"]=ctl("dump",host)
-                    run(["/usr/sbin/screencapture","-x",out/(name+"-blocked.png")],timeout=5)
-                except (OSError,subprocess.SubprocessError,ValueError):
-                    record["additionalUIReadback"]="unavailable"
-            save()
-            if find(cancel):press(cancel)
-        def cancel_test(r):
-            before,files=model();start("window");r["activeObserved"]=True
-            r["cancelDispatch"]=press(cancel).get("press")
-            pause(lambda:not find(cancel),"Cancel did not leave active capture selection")
-            checks=[]
-            for _ in range(5):
-                time.sleep(.4);new,paths=model();checks.append([len(set(new)-set(before)),len(set(paths)-set(files))])
-            r.update({"addedQueueRowsAndFilesFiveReadbacks":checks,"cancelPreservedQueueAndMedia":all(model()[0].keys()==before.keys() and model()[1].keys()==files.keys() for _ in range(1)) and all(a==b==0 for a,b in checks)})
-        sample_record("cancel",cancel_test)
         def capture(mode,i,r):
             x,y,w,hh=bounds(i);point=geom([x,y,w,hh]);before,files=model()
             if not front(i,point):fail("Fixture not frontmost ordinary window at target point before entering camera mode")
             beforehit=ctl("point",*point)
             if beforehit.get("pid")!=fixture.pid:fail("Pointer destination before mode did not resolve to native fixture")
-            start(mode);r.update({"mode":mode,"cancelSeen":True,"fixtureWindowID":wid[i],"windowRect":[x,y,w,hh],"targetPoint":point,"preModeHit":beforehit})
+            start(mode,r);r.update({"mode":mode,"cancelSeen":True,"fixtureWindowID":wid[i],"windowRect":[x,y,w,hh],"targetPoint":point,"preModeHit":beforehit})
             if not front(i,point):fail("An ordinary window covered the test target after entering selection")
             if mode=="region":
                 p=[int(x+.15*w),int(y+.77*hh)];q=[int(x+.86*w),int(y+.92*hh)]
                 if not all(front(i,pt) for pt in [p,q]):fail("Region corners are occluded")
                 ctl("drag",*p,*q);r["dragRect"]=[*p,q[0]-p[0],q[1]-p[1]]
             else:ctl("hover",*point);time.sleep(.22);ctl("click",*point)
+            snapshot(r["stage"]+"-after-target")
             def added():
                 rows,paths=model();ids=set(rows)-set(before);names=set(paths)-set(files)
-                return (rows,paths,ids,names) if ids and names else None
-            rows,paths,ids,names=pause(added,"No new original+queue pair was observed within 12 seconds",12)
+                return (rows,paths,ids,names) if names else None
+            rows,paths,ids,names=pause(added,"Target gesture delivered, but no new image appeared in any known product media directory within 12 seconds",12)
             time.sleep(.6);rows,paths=model();ids=set(rows)-set(before);names=set(paths)-set(files)
-            r.update({"newQueueIDs":sorted(ids),"newMediaNames":sorted(names)})
-            if len(ids)!=1 or len(names)!=1:fail("Could not uniquely attribute one original to one new row")
-            aid=next(iter(ids));f=paths[next(iter(names))];digest=sha(f);serialized=json.dumps(rows[aid])
-            if f.name not in serialized and digest not in serialized and aid.lower() not in f.name.lower():fail("New original was not linked to new row by filename, hash or UUID")
+            r.update({"newQueueIDs":sorted(ids),"newMediaRelativePaths":sorted(names),"galleryIDsAfter":gallery_ids()})
+            if len(names)!=1:fail("New product media were not unique after the single capture gesture")
+            f=paths[next(iter(names))];digest=sha(f)
+            aid=next(iter(ids)) if len(ids)==1 else None
+            serialized=json.dumps(rows[aid]) if aid else ""
+            r["linkedToNewQueueRow"]=bool(aid and (f.name in serialized or digest in serialized or aid.lower() in f.name.lower()))
             actual=j(probe,"image",f);r["originalSHA256"]=digest;r["actualPixels"]=actual
             marker=["redFraction","blueFraction"][i];ref=references[i]
             if mode=="window":
@@ -294,12 +361,24 @@ def main():
         if isinstance(e,subprocess.CalledProcessError):report["failedToolMessage"]=(e.stderr or b"").decode(errors="replace")[-1400:]
     finally:
         if owned_host:
-            try:report["releaseOwnedHost"]=j(probe,"quitOwned",owned_host,str(app))
+            try:
+                report["releaseOwnedHost"]=j(probe,"quitOwned",owned_host,str(app))
+                for _ in range(15):
+                    if not any(p["pid"]==owned_host for p in j(ax,"apps",bundle)):break
+                    time.sleep(.2)
             except (OSError,ValueError,subprocess.SubprocessError):report["releaseOwnedHost"]="not observed"
+        attempted=any("modeDispatch" in v for v in report["scenarios"].values())
+        any_original=any("actualPixels" in v for v in report["scenarios"].values())
+        retry_fixture=bool(mode.linked_build and not mode.prepared_empty_library and owned_host and attempted and
+                           not any_original and not report.get("queueRelativeToRunnerSupport") and not report.get("queueExistedBeforeCamera"))
+        report["separateEmptyFixtureFollowupRequested"]=retry_fixture
         for p in reversed(children):
             if p.poll() is None:
                 p.terminate()
                 try:p.wait(timeout=5)
                 except subprocess.TimeoutExpired:p.kill();p.wait(timeout=3)
         save();print(json.dumps({"captureEvidence":str(out/"capture.json"),"incompleteReason":report.get("incompleteReason"),"stages":list(report["scenarios"])}))
+    if retry_fixture:
+        followup=subprocess.run([sys.executable,str(Path(__file__).resolve()),"--linked-build","--prepared-empty-library"],timeout=210)
+        report["separateEmptyFixtureFollowupProcessExit"]=followup.returncode;save()
 if __name__=="__main__":main()

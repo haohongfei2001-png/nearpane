@@ -40,7 +40,7 @@ int main(int argc,char **argv){@autoreleasepool{
         NSDictionary *d=readJSON([base stringByAppendingPathComponent:@"display.json"]);CGDirectDisplayID vd=[d[@"id"] unsignedIntValue];CGRect v=CGDisplayBounds(vd),m=CGDisplayBounds(CGMainDisplayID());CGDisplayConfigRef cfg=NULL;
         if(!vd||vd==CGMainDisplayID()||![d[@"status"] isEqual:@"READY"]||!CGDisplayIsActive(vd))return 65;
         CGError start=CGBeginDisplayConfiguration(&cfg),origin=kCGErrorFailure,done=kCGErrorFailure;
-        if(start==0){origin=CGConfigureDisplayOrigin(cfg,vd,m.origin.x-v.size.width,m.origin.y);if(origin==0)done=CGCompleteDisplayConfiguration(cfg,kCGConfigureForSession);else CGCancelDisplayConfiguration(cfg);}
+        if(start==0){origin=CGConfigureDisplayOrigin(cfg,vd,m.origin.x,CGRectGetMaxY(m));if(origin==0)done=CGCompleteDisplayConfiguration(cfg,kCGConfigureForSession);else CGCancelDisplayConfiguration(cfg);}
         report[@"start"]=@(start);report[@"origin"]=@(origin);report[@"commit"]=@(done);
     }else if([op isEqual:@"move"]&&argc==7){
         NSString *name=@(argv[4]);id target=nil;if([@[@"A0",@"A1"] containsObject:name]&&a)target=find(attr(ext,@"AXWindows"),name);
@@ -49,11 +49,19 @@ int main(int argc,char **argv){@autoreleasepool{
         report[@"moved"]=name;report[@"axSetStatus"]=@(target?AXUIElementSetAttributeValue((__bridge AXUIElementRef)target,kAXPositionAttribute,(__bridge CFTypeRef)value):kAXErrorInvalidUIElement);
     }else if([op isEqual:@"press"]&&argc==5){
         id target=find(nodes,@(argv[4]));report[@"found"]=@(target!=nil);if(target)report[@"axPress"]=@(AXUIElementPerformAction((__bridge AXUIElementRef)target,kAXPressAction));
-    }else if([op isEqual:@"select-virtual"]){
+    }else if([op isEqual:@"set-right"]){
+        id group=find(nodes,@"sidebar-position");for(id item in attr(group,@"AXChildren")){
+            if([str(item,@"AXRole") isEqual:@"AXRadioButton"]&&[str(item,@"AXDescription") isEqual:@"右侧"]){
+                report[@"previous"]=attr(item,@"AXValue")?:NSNull.null;
+                report[@"rightPress"]=@(AXUIElementPerformAction((__bridge AXUIElementRef)item,kAXPressAction));break;
+            }
+        }
+    }else if([op isEqual:@"select-virtual"]||[op isEqual:@"select-primary"]){
         id target=find(nodes,@"sidebar-display");NSMutableArray *matches=[NSMutableArray new],*titles=[NSMutableArray new];if(target){press(target);usleep(330000);}
         for(id item in indexed(app))if([str(item,@"AXRole") isEqual:@"AXMenuItem"]){
             NSString *title=str(item,@"AXTitle");if(!title.length)title=str(item,@"AXDescription");if([title containsString:@"显示器"])[titles addObject:title];
-            if([title containsString:@"800"]&&[title containsString:@"600"])[matches addObject:item];
+            if(([op isEqual:@"select-virtual"]&&[title containsString:@"800"]&&[title containsString:@"600"])||
+               ([op isEqual:@"select-primary"]&&[title isEqual:@"主显示器"]))[matches addObject:item];
         }
         report[@"pickerFound"]=@(target!=nil);report[@"menuTitles"]=titles;
         if(matches.count==1)report[@"selectStatus"]=@(AXUIElementPerformAction((__bridge AXUIElementRef)matches.firstObject,kAXPressAction));
@@ -70,6 +78,9 @@ int main(int argc,char **argv){@autoreleasepool{
         for(id w in attr(app,@"AXWindows")){NSMutableArray *sub=[NSMutableArray new];scan(w,sub,[NSMutableSet new],0);NSMutableArray *ids=[NSMutableArray new];for(id el in sub){NSString *s=str(el,@"AXIdentifier");if([s hasPrefix:@"nearpane-domain-"]||[s containsString:@".restore"])[ids addObject:s];}
             [hostAX addObject:@{@"id":str(w,@"AXIdentifier"),@"frame":axBox(w),@"panelControls":ids}];}
         id toggle=find(nodes,@"settings-public-boundary-enabled"),picker=find(nodes,@"sidebar-display");
+        id group=find(nodes,@"sidebar-position");for(id item in attr(group,@"AXChildren")){
+            if([str(item,@"AXRole") isEqual:@"AXRadioButton"]&&[attr(item,@"AXValue") boolValue])report[@"selectedEdge"]=str(item,@"AXDescription");
+        }
         report[@"hostCG"]=cw;report[@"fixtureCG"]=ow;report[@"fixtureAX"]=axRemote;report[@"hostAX"]=hostAX;report[@"fixtureWindowIDs"]=a[@"windows"]?:@[];
         report[@"boundaryEnabled"]=attr(toggle,@"AXValue")?:NSNull.null;report[@"needsPermission"]=@(find(nodes,@"settings-public-boundary-authorize")!=nil);
         report[@"displayChoice"]=[attr(picker,@"AXValue") description]?:@"";report[@"frontPID"]=@(NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier);

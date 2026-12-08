@@ -90,17 +90,19 @@ static BOOL enterPage(void){
  if(!hasControl(@"np.feedback.open"))return NO;id label=elements[@"np.feedback.open"];scrollToHeader(label);
  NSString *tag=[NSString stringWithFormat:@"page-%u",pageAttempt];snap([tag stringByAppendingString:@"-feedback-disclosure"],YES);
  CGRect f=feedbackRect(label);if(CGRectIsEmpty(f))return NO;
- id win=ancestorRole(label,@"AXWindow"),container=ancestorRole(label,@"AXScrollArea");
- for(id candidate in quitChildren(container ?: win,15)){AXUIElementRef e=(__bridge AXUIElementRef)candidate;
-    if(![scalar(attr(e,@"AXRole"))isEqual:@"AXDisclosureTriangle"])continue;CGRect r=feedbackRect(candidate);
-    if(CGRectIsEmpty(r)||fabs(CGRectGetMidY(r)-CGRectGetMidY(f))>MAX(8,f.size.height*0.7)||CGRectGetMinX(r)>CGRectGetMaxX(f)+14)continue;
-    if(tryHeaderPoint(label,CGPointMake(CGRectGetMidX(r),CGRectGetMidY(r)),@"disclosure-center")&&isEditorOpen())return YES;
-    if(tryHeaderPoint(label,CGPointMake(CGRectGetMinX(r)+MIN(9,r.size.width/2),CGRectGetMidY(r)),@"disclosure-leading")&&isEditorOpen())return YES;
+ // First compare a genuine label click with the small visual chevron. In the
+ // 1024x768 Release capture the native AX frame starts at x=244, the icon
+ // center is x=270, and the text begins near x=278. Both points must still
+ // hit the exact candidate disclosure at runtime before emitting mouse input.
+ NSArray *tests=@[@[@"visible-label",@(CGRectGetMidX(f))],@[@"visible-chevron",@(CGRectGetMinX(f)+MIN(26.0,f.size.width*0.31))]];
+ for(NSArray *probe in tests){NSString *name=probe[0];CGPoint point=CGPointMake([probe[1] doubleValue],CGRectGetMidY(f));
+    if(!tryHeaderPoint(label,point,name))continue;
+    BOOL editor=isEditorOpen();inventory();id header=elements[@"np.feedback.open"];AXUIElementRef ref=header?(__bridge AXUIElementRef)header:NULL;
+    NSString *state=ref?scalar(attr(ref,@"AXValue")):@"";BOOL hasPreview=elements[@"np.feedback.preview"]!=nil;
+    snap([tag stringByAppendingFormat:@"-after-%@",name],YES);
+    logEvent(@"disclosureResult",@{@"pointType":name,@"point":@[@(point.x),@(point.y)],@"expandedState":state,@"hasPreviewControl":@(hasPreview),@"identifiedEditor":@(editor)});
+    if(editor)return YES;if([state isEqual:@"1"]||hasPreview)return NO;
  }
- for(NSNumber *off in @[@(-9),@(-14),@(-5),@(9)]){CGPoint p=CGPointMake(CGRectGetMinX(f)+off.doubleValue,CGRectGetMidY(f));
-   if(tryHeaderPoint(label,p,@"label-leading")&&isEditorOpen())return YES;}
- if(tryHeaderPoint(label,CGPointMake(CGRectGetMidX(f),CGRectGetMidY(f)),@"label-center")&&isEditorOpen())return YES;
- id tri=ancestorRole(label,@"AXDisclosureTriangle");if(tri){AXError rc=AXUIElementPerformAction((__bridge AXUIElementRef)tri,kAXPressAction);logEvent(@"feedbackDisclosureAX",@{@"status":@(rc)});if(isEditorOpen())return YES;}
  return NO;
 }
 static id textArea(id box,int depth){

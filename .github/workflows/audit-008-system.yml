@@ -1,8 +1,8 @@
-name: Stable 0.0.8 camera, target pixels and local music
+name: Stable 0.0.8 user action follow-up
 on:
   push:
     branches: [audit/stable-008-native-20261208]
-    paths: ['audit/round-capture-and-music']
+    paths: ['audit/round-confirmed-targets']
   workflow_dispatch:
 permissions:
   actions: read
@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        scenario: [capture, linked-capture, warehouse, linked-music]
+        scenario: [linked-capture, warehouse, feedback, displays]
     runs-on: macos-26
     timeout-minutes: 30
     steps:
@@ -42,11 +42,13 @@ jobs:
             *) /usr/bin/open "$app"; sleep 2; /usr/bin/open "$app" ;;
           esac
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        if: matrix.scenario == 'capture' || matrix.scenario == 'linked-capture'
+        if: matrix.scenario == 'linked-capture' || matrix.scenario == 'displays'
         with:
           ref: a1b712f2e72da91b042ff990adf2519bc446fd4c
           path: fixture-source
-          sparse-checkout: scripts/acceptance/independent-stage
+          sparse-checkout: |
+            scripts/acceptance/independent-stage
+            engineering/verification/stage-groups/visibility-feasibility/poc
           persist-credentials: false
       - name: Verify original debug input for the separate linked music control
         if: matrix.scenario == 'linked-music' || matrix.scenario == 'linked-capture'
@@ -67,7 +69,8 @@ jobs:
         run: |
           export OUT="$PWD/evidence/${{ matrix.scenario }}"
           case "${{ matrix.scenario }}" in
-            occlusion) bash audit/occlusion-corroborate.sh ;;
+            feedback) bash audit/feedback.sh ;;
+            displays) CANDIDATE_CHECKOUT="$PWD/fixture-source" python3 audit/displays.py ;;
             warehouse) python3 audit/file_use.py "$APP" "$OUT" --warehouse ;;
             taskfilter) bash audit/task-filter.sh ;;
             ime) bash audit/ime.sh ;;

@@ -153,25 +153,46 @@ def run():
             spec=await_json(work/"display.json");summary["virtualDescriptor"]=spec
             if spec.get("status")!="READY":raise RuntimeError("WindowServer denied software display")
             vid=spec["id"];summary["arrange"]=probe("arrange");time.sleep(1.2)
-            dual=snap("02-dual-left"); ds=screens(dual);v=ds.get(vid)
+            # The hosted primary can change resolution when a display joins.
+            # Reapply once after settling so the new screen touches its live bottom.
+            summary["arrangeSettled"]=probe("arrange");time.sleep(.7)
+            dual=snap("02-dual-below"); ds=screens(dual);v=ds.get(vid)
             if len(ds)!=2 or not v or main_id not in ds or not ds[main_id]["main"]:
                 raise RuntimeError("Connecting the virtual screen did not produce two distinct active displays")
             mx,my,mw,mh=ds[main_id]["bounds"]
-            if v["mirrors"] or abs(v["bounds"][0]+v["bounds"][2]-mx)>1 or abs(v["bounds"][1]-my)>1:
-                raise RuntimeError("Public display enumeration did not witness distinct left-hand, nonmirrored secondary")
+            if v["mirrors"] or abs(v["bounds"][0]-mx)>1 or abs(v["bounds"][1]-(my+mh))>1:
+                raise RuntimeError("Public display enumeration did not witness distinct nonmirrored secondary below primary")
             vx,vy,vw,vh=v["bounds"]
-            settings(); p=panel(probe("snapshot"))
+            settings()
+            if not boundary(False):raise RuntimeError("Cannot isolate manual layout with avoidance disabled")
+            rightEdges={}
+            # Stable exposes the position of the selected sidebar host. Move it
+            # to each screen through its ordinary picker and read both actual
+            # surfaces before choosing the seam test point.
+            for name,operation,display in (("secondary","select-virtual",v),("primary","select-primary",ds[main_id])):
+                choice=probe(operation);time.sleep(.8)
+                if choice.get("selectStatus")!=0:raise RuntimeError("Sidebar picker failed on "+name)
+                setEdge=probe("set-right");time.sleep(.8);s=snap("02-right-"+name);shown=panel(s)
+                dX,dY,dW,dH=display["bounds"]
+                if setEdge.get("rightPress")!=0 or s.get("selectedEdge")!="右侧" or not is_on(shown,display["bounds"]) or abs(dX+dW-(shown["frame"][0]+shown["frame"][2]))>24:
+                    raise RuntimeError("Right edge not corroborated by live radio and panel on "+name)
+                rightEdges[name]={"display":display["id"],"displayBounds":display["bounds"],"panel":shown,"radio":s["selectedEdge"],"picker":s["displayChoice"]}
+                shot("02-right-"+name,2 if name=="secondary" else 1)
+            summary["verifiedRightEdges"]=rightEdges
+            p=panel(probe("snapshot"))
             if p is not None and p["frame"][0] > mx + mw*.55:
                 hpos,hpy,pw,ph=p["frame"]
                 if boundary(False):
                     frame0,ax0=both_frames(probe("snapshot"),0);frame1,ax1=both_frames(probe("snapshot"),1)
                     if close(frame0,ax0) and close(frame1,ax1):
-                        layout=[[mx-round(frame0[2]*.32),my+125],
+                        layout=[[mx+75,vy-round(frame0[3]*.66)],
                                 [max(mx+20,min(hpos+22,mx+mw-frame1[2]-8)),max(my+35,min(hpy+8,my+mh-frame1[3]-5))]]
                         summary["fixtureMove"]=[probe("move","A"+str(i),*loc) for i,loc in enumerate(layout)]
                         seed();time.sleep(1.0);off=snap("03-off-control");shot("03-off-main");shot("03-off-virtual",2)
                         o0,oa0=both_frames(off,0);o1,oa1=both_frames(off,1)
-                        legal=bool(close(o0,oa0) and o0[0]<mx<o0[0]+o0[2] and o0[0]+o0[2] < hpos)
+                        bothRight=min(edge["panel"]["frame"][0] for edge in rightEdges.values())
+                        legal=bool(close(o0,oa0) and o0[1]<vy<o0[1]+o0[3] and o0[1]+o0[3]/2<vy
+                                   and o0[0]>max(mx,vx) and o0[0]+o0[2]<bothRight-12)
                         positive=bool(close(o1,oa1) and o1[0]<hpos+pw and o1[0]+o1[2]>hpos and o1[1]<hpy+ph and o1[1]+o1[3]>hpy)
                         # Native AX toggles the shipping UI, then returns frontmost status to the known test app.
                         if boundary(True):
@@ -179,7 +200,8 @@ def run():
                             s1=snap("04-on-early");time.sleep(3);on=snap("05-on-settled")
                             n0,na0=both_frames(on,0);n1,na1=both_frames(on,1)
                             pos_changed=bool(positive and close(n1,na1) and n1[0]+n1[2] <= hpos+4 and not close(n1,o1))
-                            summary["avoidance"]={"offRealSeamAndClear":legal,"offPositiveIntersectsRightStrip":positive,
+                            summary["avoidance"]={"offRealSeamAndClear":legal,"clearanceFromBothRightEdgesPoints":bothRight-(o0[0]+o0[2]) if o0 else None,
+                                "offPositiveIntersectsRightStrip":positive,
                                 "observableWorkerPositiveControl":pos_changed,"offA0":o0,"onA0":n0,"offA1":o1,"onA1":n1,
                                 "onAXAndCGAgree":close(n0,na0),"onA0Preserved":legal and close(n0,o0) and close(n0,na0),
                                 "eligibleForBehaviorConclusion":legal and pos_changed and not on["needsPermission"] and flag(on) is True}

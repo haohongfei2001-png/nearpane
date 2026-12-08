@@ -113,7 +113,10 @@ int main(int argc, const char **argv) { @autoreleasepool {
         else if([action isEqual:@"text"] && argc==5)code=0;
         else if([action isEqual:@"pastepath"] && argc==5) {
             NSString *path=@(argv[4]);
-            if (![path hasPrefix:[NSHomeDirectory() stringByAppendingPathComponent:@"Documents/NP008-"]] ||
+            BOOL inDocuments=[path hasPrefix:[NSHomeDirectory() stringByAppendingPathComponent:@"Documents/NP008-"]];
+            BOOL inScratch=[[path.stringByDeletingLastPathComponent lastPathComponent] hasPrefix:@"music-patrol-008-"] &&
+                [path.stringByStandardizingPath hasPrefix:NSTemporaryDirectory().stringByStandardizingPath];
+            if ((!inDocuments && !inScratch) ||
                 ![path hasSuffix:@"-Original-patrol-lines.lrc"] ||
                 ![[NSFileManager defaultManager] fileExistsAtPath:path])return 2;
             NSPasteboard *pb=NSPasteboard.generalPasteboard; [pb clearContents];
@@ -160,15 +163,19 @@ int main(int argc, const char **argv) { @autoreleasepool {
         CGPoint q=CGPointMake(atof(argv[2]),atof(argv[3]));
         if ([op isEqual:@"rowhit"]) {
             NSArray *windows=CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly|kCGWindowListExcludeDesktopElements,kCGNullWindowID));
+            if(hit)AXUIElementGetPid(hit,&pid);
+            NSMutableArray *owners=[NSMutableArray array];
             for (NSDictionary *w in windows) {
                 if ([w[(id)kCGWindowLayer] integerValue] < 0 || [w[(id)kCGWindowAlpha] doubleValue]<=0.0) continue;
                 CGRect bounds=CGRectZero;
                 if (CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)w[(id)kCGWindowBounds],&bounds) && CGRectContainsPoint(bounds,q)) {
-                    row[@"topWindow"]=@{@"number":w[(id)kCGWindowNumber],@"pid":w[(id)kCGWindowOwnerPID],@"name":w[(id)kCGWindowName] ?: @"",
-                        @"frame":@[@(bounds.origin.x),@(bounds.origin.y),@(bounds.size.width),@(bounds.size.height)]};
-                    break;
+                    NSDictionary *item=@{@"number":w[(id)kCGWindowNumber],@"pid":w[(id)kCGWindowOwnerPID],@"name":w[(id)kCGWindowName] ?: @"",
+                        @"layer":w[(id)kCGWindowLayer],@"frame":@[@(bounds.origin.x),@(bounds.origin.y),@(bounds.size.width),@(bounds.size.height)]};
+                    if(!row[@"topWindow"])row[@"topWindow"]=item;
+                    if([w[(id)kCGWindowOwnerPID] intValue]==pid)[owners addObject:item];
                 }
             }
+            row[@"axOwnerWindowsAtPoint"]=owners;
         }
         if(hit) { AXUIElementGetPid(hit,&pid); row[@"role"]=str(get(hit,@"AXRole"));row[@"value"]=str(get(hit,@"AXValue"));
             row[@"title"]=str(get(hit,@"AXTitle"));row[@"description"]=str(get(hit,@"AXDescription"));
