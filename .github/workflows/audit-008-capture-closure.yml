@@ -1,0 +1,49 @@
+name: Stable 0.0.8 isolated capture closure
+on:
+  push:
+    branches: [audit/stable-008-native-20261208]
+    paths: ['audit/round-capture-closure']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  linked-capture:
+    runs-on: macos-26
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: audit
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: a1b712f2e72da91b042ff990adf2519bc446fd4c
+          path: fixture-source
+          sparse-checkout: |
+            scripts/acceptance/independent-stage
+            engineering/verification/stage-groups/visibility-feasibility/poc
+          persist-credentials: false
+      - name: Retrieve the immutable same-SHA linked package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/haohongfei2001-png/nearpane/actions/artifacts/16113788091/zip > "$RUNNER_TEMP/debug-outer.zip"
+          echo "5e63f42205ad76e606ee0b61809f32cafce2a52a90ba0916a09cbc1aa08e5632  $RUNNER_TEMP/debug-outer.zip" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/debug-app"
+          unzip -oq "$RUNNER_TEMP/debug-outer.zip" -d "$RUNNER_TEMP/debug-app"
+          ditto -x -k "$RUNNER_TEMP/debug-app/native-debug.zip" "$RUNNER_TEMP/debug-app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :NearpaneStageEngineSourceRevision' "$RUNNER_TEMP/debug-app/Nearpane.app/Contents/Info.plist")" = a1b712f2e72da91b042ff990adf2519bc446fd4c
+      - name: Exercise camera mode, cancellation and saved results
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          CAPTURE_REPO: ${{ github.workspace }}/fixture-source
+          OUT: ${{ github.workspace }}/evidence/linked-capture
+          APP: ${{ runner.temp }}/debug-app/Nearpane.app
+        timeout-minutes: 12
+        run: python3 audit/capture_use.py --linked-build
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: native-capture-closure
+          path: evidence
+          retention-days: 21
