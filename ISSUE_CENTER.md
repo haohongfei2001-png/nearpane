@@ -974,3 +974,14 @@
 - **其他覆盖边界：** 三段稳态交互的汇总未满足读回为 0，但这不代表音乐专项通过；音乐独立 receipt 为 PARTIAL，且 native-control dispatch 失败。待办、记事本、截图／文件仓库页面出现及 AX 正向读回不等于真实鼠标端到端 CRUD、中文 IME、拖放或持久化闭环。本小时未覆盖相机、真实 IME、锁屏／睡眠唤醒或 24 小时真人连续使用。
 - **Actions 与累计：** run jobs 读回 patrol (0) completed/success，patrol (1) in_progress，patrol (2)–(5) queued；artifact 列表新增 `patrol-1-hour-2`。不得计入排队时间。已核实非重叠时段：patrol-0 hour 1–4 合计 14404.759 秒；patrol-1 hour-1 为 3601.800310 秒；patrol-1 hour-2 为 3600.842714 秒；总计 **21607.402024 秒（约 6 小时）**。其中 PID 1264 与 PID 2221 为不同宿主进程；PID 2221 的两个小时为连续运行区间。数字包含自动化输入、观察、截图与驱动开销，不是 6 小时人工操作。
 - **下一步：** 继续等待并审查 patrol (1) 后续小时 artifact，不重复启动同批。优先取得 Release-preset 可验证的真实鼠标命中与音乐控制对照；保留 Debug／链接开发包与 Release preset 的差异。另行安排相机可见前台窗口命中后的启动／取消、真实中文 IME、待办无过滤 CRUD 与重开、文件仓库连续拖放接收端哈希、睡眠／锁屏恢复。结论只属于冻结 0.0.8，不推断 0.0.9。
+
+
+### 0.0.8 审查基础设施与定向 Actions 失败归因（2026-12-08）
+
+- **巡检配置核对：** QA 分支 `audit/stable-008-native-20261208` 的 `.github/workflows/audit-008-patrol.yml`（blob `e6eef60d672f5c732311f7f5ebb60211781f769a`）使用 `macos-26`、`max-parallel: 1`、series 0–5、每 job 最长 295 分钟；每批依次准备、短 pilot、四个逐小时脚本并分别上传小时产物。六批串行，不能把 queued 批次计时。每小时 `sequence.json` 仍需逐一审查，不以 job success 替代。
+- **Release／链接开发包边界：** `audit-008-system.yml`（blob `e38bf700ae252d7009383afb9a0e0dc10b506194`）的 linked-capture 与 linked-music 分支会额外取初轮 debug artifact；linked-music 显式打开 debug app，linked-capture 将 debug app 传给 capture 脚本。其余 warehouse、feedback、displays 等场景使用冻结工程包。故 linked-build 结果必须标注 debug／链接开发包，不能并入 Release 结论。
+- **场景矩阵覆盖缺口（测试配置，不是产品缺陷）：** 当前 system workflow matrix 仅列 `linked-capture, warehouse, feedback, displays`，但 case 分支另有 `taskfilter, ime, xcui, capture, music, linked-music, spaces`。这些 case 不会由当前 matrix 自动执行，除非另有独立 workflow／触发路径。对本轮而言，不能把它们算作已覆盖；后续需要按实际可执行 workflow 分别核验，不为追求覆盖而并发重复同类任务。
+- **47950392192 linked-capture job 失败归因：** job log 在 `audit/capture_use.py` 第 372 行抛出 `AttributeError: 'str' object has no attribute 'linked_build'`，发生在测试工具处理参数对象阶段；artifact 仍上传。此失败属于巡检夹具／调用接口错误，不是 0.0.8 相机产品缺陷，也不能算相机实测失败。保留原始失败记录，后续只有在独立 QA 分支修正工具并确认参数契约后才重跑。
+- **47941293076 XCUI job 失败归因：** XCTest 保存 `xcui-initial.png` 时对 evidence 子目录返回 Cocoa 513／POSIX EPERM。该错误发生于测试产物写入权限，不是应用功能失败；已有 xcresult/artifact 可供检查，但本次 XCUI 产品交互未形成有效证据。
+- **47942727848 taskview job 失败归因：** 任务组件测试在 Swift Testing 执行时 `fatalError`，日志有 Sendable 捕获后修改变量的警告，但仅凭当前尾部日志不能把该 warning 确认为 fatalError 根因。归为测试／组件验证失败待定位，不作为 Stable 用户可见缺陷。
+- **本轮处置：** 不对上述历史失败任务盲目 rerun，避免同样配置再次失败及争抢 macOS runner。优先修正隔离测试工具与文件输出权限，再安排串行定向复验。产品缺陷、测试夹具缺陷、CI 环境失败分开记录；所有判断只归属冻结 0.0.8。
