@@ -28,24 +28,29 @@ def main():
     repository = os.environ["GITHUB_REPOSITORY"]
     work = Path(tempfile.mkdtemp(prefix="nearpane-native-candidate-", dir=os.environ["RUNNER_TEMP"]))
     release_tag = spec.get("releaseTag")
+    release_id = int(spec.get("releaseID", 0) or 0)
     release_asset_name = spec.get("releaseAssetName")
-    if release_tag and release_asset_name:
+    release_asset_id = int(spec.get("releaseAssetID", 0) or 0)
+    if release_id > 0 and release_asset_id > 0 and release_asset_name:
         release = json.loads(subprocess.check_output(
-            ["gh", "api", f"repos/{repository}/releases/tags/{release_tag}"], text=True))
-        if not release.get("draft") or release.get("target_commitish") != source:
-            raise RuntimeError("The signed audit asset must belong to an unpublished draft for the exact source commit.")
-        assets = [asset for asset in release.get("assets", []) if asset.get("name") == release_asset_name]
+            ["gh", "api", f"repos/{repository}/releases/{release_id}"], text=True))
+        if (not release.get("draft") or release.get("target_commitish") != source
+                or release.get("tag_name") != release_tag):
+            raise RuntimeError("The signed audit asset must belong to the pinned unpublished draft for the exact source commit.")
+        assets = [asset for asset in release.get("assets", [])
+                  if asset.get("id") == release_asset_id and asset.get("name") == release_asset_name]
         if len(assets) != 1:
-            raise RuntimeError("Expected exactly one matching signed candidate release asset.")
+            raise RuntimeError("Expected exactly one pinned signed candidate release asset.")
         asset = assets[0]
         expected_asset_sha = spec.get("releaseAssetSHA256")
         if expected_asset_sha and asset.get("digest") and asset["digest"] != "sha256:" + expected_asset_sha:
             raise RuntimeError("The draft release asset metadata does not match candidate.json.")
-        subprocess.run([
-            "gh", "release", "download", release_tag, "--repo", repository,
-            "--pattern", release_asset_name, "--dir", str(work)
-        ], check=True)
         archive = work / release_asset_name
+        with archive.open("wb") as target:
+            subprocess.run([
+                "gh", "api", f"repos/{repository}/releases/assets/{release_asset_id}",
+                "-H", "Accept: application/octet-stream"
+            ], stdout=target, check=True)
         archive_sha = hashlib.file_digest(archive.open("rb"), "sha256").hexdigest()
         if expected_asset_sha and archive_sha != expected_asset_sha:
             raise RuntimeError("The downloaded signed candidate does not match its pinned SHA-256.")
@@ -53,7 +58,7 @@ def main():
             raise RuntimeError("The downloaded signed candidate does not match GitHub's recorded digest.")
         artifact_name = release["name"]
         artifact_digest = asset.get("digest")
-        artifact_id = release["id"]
+        artifact_id = release_id
     else:
         artifact_id = str(spec.get("candidateArtifactID", ""))
         if not artifact_id.isdecimal() or int(artifact_id) <= 0:
