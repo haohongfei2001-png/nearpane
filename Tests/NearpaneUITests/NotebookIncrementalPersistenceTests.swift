@@ -128,13 +128,22 @@ import Testing
         try broken.write(to: journal)
         let reopened = SidebarNotebook(directory: root, migrateOnLoad: false)
         #expect(reopened.continuousText == "原文")
+        #expect(reopened.hasPartialJournalRecovery && reopened.issue?.contains("正文可能不完整") == true)
         let preserved = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
             .filter { $0.lastPathComponent.hasPrefix("sidebar-notebook.journal-preserved-") }
         #expect(try preserved.contains { try Data(contentsOf: $0) == broken })
         #expect(reopened.acceptContinuousEdit(.init(range: NSRange(location: 2, length: 0), replacement: "新"),
                                               text: "原文新") != nil)
         #expect(await reopened.finishSaving())
-        #expect(SidebarNotebook(directory: root).continuousText == "原文新")
+        let recovered = SidebarNotebook(directory: root)
+        #expect(recovered.continuousText == "原文新")
+        #expect(recovered.hasPartialJournalRecovery && recovered.issue?.contains("正文可能不完整") == true)
+        #expect(recovered.acknowledgePartialJournalRecovery())
+        #expect(await recovered.finishSaving())
+        let acknowledged = SidebarNotebook(directory: root)
+        #expect(acknowledged.continuousText == "原文新")
+        #expect(!acknowledged.hasPartialJournalRecovery && acknowledged.issue == nil)
+        #expect(try preserved.contains { try Data(contentsOf: $0) == broken })
     }
 
     @Test func backgroundCompactionKeepsBothSnapshotsAndFollowingDeltasRecoverable() async throws {
@@ -176,6 +185,7 @@ import Testing
         #expect(notebook.updateContinuousText("原文甲", asynchronously: true))
         #expect(await notebook.finishSaving())
         #expect(notebook.issue?.contains("恢复副本") == true)
+        #expect(notebook.issue?.contains("正文可能不完整") == true)
         #expect(try Data(contentsOf: journal) == interrupted)
         for suffix in ["乙", "丙"] {
             let before = notebook.continuousText

@@ -69,7 +69,7 @@ struct QuickNotesCard: View {
                 ScrollView { NotebookSaveStatus(notebook: notebook).padding(QuickNotesMetrics.inset) }
             }
             if notebook.readable, notebook.issue != nil {
-                NotebookSaveStatus(notebook: notebook).padding(.horizontal, 12).padding(.bottom, 8)
+                NotebookSaveStatus(notebook: notebook, allowsRecoveryReview: false).padding(.horizontal, 12).padding(.bottom, 8)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -80,6 +80,7 @@ struct QuickNotesCard: View {
 
 struct NotebookSaveStatus: View {
     let notebook: SidebarNotebook
+    var allowsRecoveryReview = true
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             if let issue = notebook.issue {
@@ -94,6 +95,16 @@ struct NotebookSaveStatus: View {
                 Button("恢复最近保存的副本") { _ = notebook.recoverLastSavedCopy() }
                     .font(.caption).buttonStyle(.borderless)
                     .accessibilityIdentifier("notebook-recover-saved-copy")
+            }
+            if allowsRecoveryReview, notebook.readable, notebook.hasPartialJournalRecovery {
+                HStack(spacing: 12) {
+                    Button("查看保留记录") { notebook.revealPreservedJournalRecords() }
+                        .accessibilityIdentifier("notebook-reveal-preserved-journal")
+                    Button("已知晓") { _ = notebook.acknowledgePartialJournalRecovery() }
+                        .disabled(notebook.hasUnsavedChanges)
+                        .accessibilityIdentifier("notebook-acknowledge-partial-recovery")
+                }
+                .font(.caption).buttonStyle(.borderless)
             }
         }
     }

@@ -161,6 +161,8 @@ extension SidebarNotebook {
         var words: [Word] = []
         var migratedFromLegacy = false
         var writingSession: WritingSession?
+        // Optional on disk for compatibility with existing v6 snapshots.
+        var partialJournalRecovery = false
 
         var records: [Record] {
             get { undatedBlocks + days.flatMap(\.blocks) + taskRecords }
@@ -205,7 +207,7 @@ extension SidebarNotebook {
 
         private enum CodingKeys: String, CodingKey {
             case schemaVersion, notebookID, days, undatedBlocks, taskRecords, calculation, words, writingSession
-            case records, activeRecordID, memo, tasks
+            case records, activeRecordID, memo, tasks, partialJournalRecovery
         }
 
         init(from decoder: Decoder) throws {
@@ -215,6 +217,7 @@ extension SidebarNotebook {
             calculation = try c.decode(String.self, forKey: .calculation)
             words = try c.decode([Word].self, forKey: .words)
             writingSession = try c.decodeIfPresent(WritingSession.self, forKey: .writingSession)
+            partialJournalRecovery = try c.decodeIfPresent(Bool.self, forKey: .partialJournalRecovery) ?? false
 
             if version >= 3 {
                 notebookID = try c.decode(UUID.self, forKey: .notebookID)
@@ -301,6 +304,7 @@ extension SidebarNotebook {
             try c.encode(calculation, forKey: .calculation)
             try c.encode(words, forKey: .words)
             try c.encodeIfPresent(writingSession, forKey: .writingSession)
+            if partialJournalRecovery { try c.encode(true, forKey: .partialJournalRecovery) }
         }
 
         private struct LegacyMetadata {

@@ -72,6 +72,7 @@ final class NotebookPersistence: @unchecked Sendable {
         var error: String?
         var warning: String?
         var didWriteSnapshot = false
+        var detectedPartialJournalRecovery = false
     }
     struct ReplayResult { var applied = false; var invalid = false }
 
@@ -166,7 +167,7 @@ final class NotebookPersistence: @unchecked Sendable {
                 // This disk-only pass runs on the writer, after the synchronized
                 // edit. No full Contents copy or encoding runs on the input path.
                 do {
-                    try compactOnQueue()
+                    result.detectedPartialJournalRecovery = try compactOnQueue()
                     recoveryWarning = nil
                     result.warning = nil
                 } catch {
@@ -224,18 +225,24 @@ final class NotebookPersistence: @unchecked Sendable {
         return result
     }
 
-    private func compactOnQueue() throws {
+    private func compactOnQueue() throws -> Bool {
+        var detectedPartialRecovery = false
         var contents = try JSONDecoder().decode(SidebarNotebook.Contents.self, from: Data(contentsOf: file))
         for source in [legacyJournalFile, journalFile] where FileManager.default.fileExists(atPath: source.path) {
             let bytes = try Data(contentsOf: source)
             let replay = Self.replay(bytes, into: &contents)
-            if replay.invalid { try preserveJournal(bytes) }
+            if replay.invalid {
+                try preserveJournal(bytes)
+                contents.partialJournalRecovery = true
+                detectedPartialRecovery = true
+            }
         }
         try contents.validate()
         let snapshot = try JSONEncoder().encode(contents)
         try write(snapshot, to: file)
         try write(snapshot, to: recoveryFile)
         try clearJournal()
+        return detectedPartialRecovery
     }
 
     private func clearJournal() throws {
