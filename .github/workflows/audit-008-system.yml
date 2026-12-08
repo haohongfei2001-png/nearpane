@@ -23,7 +23,8 @@ on:
         type: string
 permissions:
   actions: read
-  contents: read
+  # GitHub requires repository write access to read an unpublished draft release asset.
+  contents: write
 jobs:
   desktop:
     strategy:
