@@ -727,6 +727,8 @@
 
 **可直接查看的证据。** 音乐模块列在「可安装」并显示「暂不可用」时，右上方仍可见蓝色选中的音乐按钮与空白工作板。[未改包原始桌面](https://github.com/haohongfei2001-png/nearpane/blob/0dcf32fdf7ae14ccf0806373ac49cf7c4d877b1f/evidence/packaged-a1b712f/modules.png) · [同一时刻的控件树](https://github.com/haohongfei2001-png/nearpane/blob/0dcf32fdf7ae14ccf0806373ac49cf7c4d877b1f/evidence/packaged-a1b712f/ui/modules-ax.json)
 
+**Release-preset 原包在真实 Apple Music 状态切换下的空板补证。** 长时 [patrol-3-hour-2 / 16171207740](https://github.com/haohongfei2001-png/nearpane/actions/runs/47942303805/artifacts/16171207740) 使用原始未改 0.0.8（128）Stable preset（bundle `com.holdsnow.nearpane.alpha`，executable SHA-256 `e5f4886726c6272728366374271c04d1270c2d2b2a103153c195e1e858201397`）及两首各 80 秒的本地 WAV。Apple Music 实际读回 A 曲 playing→paused→playing、再切到 B 曲 playing；但 Nearpane 的原生音乐按钮派发返回 -25205，暂停／播放只能由 Music UI 完成，三张 Nearpane 播放、暂停、换曲桌面原图中的音乐工作板始终为空白。逐节点复核纠正了 receipt 的假阳性：`nearpane-lyrics-card` 只有空滚动区和数值 0，A/B 曲名只出现在应用“最近使用项目”的 `_recentItemRequested:` 菜单项，不在音乐卡片内；因此 `hostAXRead=true / hasTitle=true` 不能证明板上显示曲名。这个对照把既有问题的影响从“无播放会话时可打开空板”扩展为“真实播放器播放、暂停、换曲期间仍保持空板”，但根因仍是该未发行候选的音乐模块处于「暂不可用／重新安装」状态；不能外推正式签名分发包或 0.0.9，也不能把 Music UI 回退算成 Nearpane 传输控制通过。
+
 **同一源码完整开发包的真实播放对照。** macOS 26.7.2 ARM。系统 Music 实际播放两首独立的本地合成音频，Nearpane 完整开发包的音乐板先显示 A 曲名、播放三角与 0:03，随后显示 B 曲名、暂停键与 0:01。点板上的播放按钮两次，Music 分别读回 paused@3.375s 和 playing@4.439s。换曲由打开第二个文件触发，两首曲名均在 Nearpane 音乐卡片和截图可见。此项把正常播放链与上述 Stable 工程包的空板条件区分开；不据此判断正式签名包或 0.0.9。[原生截图和进程回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/47942727848/artifacts/16114373096)。
 
 ### NP-FEEDBACK-QUIT-RESUME-001 — 记事本最后一次保存阻止退出后，反馈面板可能留在停止状态
@@ -1078,4 +1080,13 @@
 - **原图实际审看：** 19 张图显示管理窗在更新、文件、记事本、待办之间持续切换；记事本标记在导航后仍可搜索读回，窗口在 910×635 与 740×550 间往返后目标控件均恢复。未见新崩溃、空白页或可见资料丢失。右侧浮板与管理窗相交、压力夹具形成超长密集正文均与既有记录相同，未提供改变问题判断的新证据，不重复建项。
 - **资源观察：** 239 个采样中 RSS 约 141.1–171.5 MiB（均值 159.5 MiB），CPU 均值约 22.13%、峰值 70.3%。这是 patrol-3 新进程的首小时高频压力样本，既不能与前一 PID 尾部直接拼成单进程增长，也不足以定性泄漏。
 - **累计与 Actions 状态：** 前十二小时累计 43214.339483 秒；新增 3601.400815 秒后为 **46815.740298 秒（约 13.004 小时）**，距 24 小时尚缺 **39584.259702 秒（约 10.996 小时）**。排队、startup、编译及批次间空闲均未计。复查时 patrol (3) hour-2 正在真实运行，patrol (4)、(5) 排队；未重复启动任何同类批次。后续从 artifact 16165964324／patrol-3-hour-1 接续，等 hour-2 上传后逐张审查；所有结论仅归属冻结 0.0.8，不推断 0.0.9。
+
+### 0.0.8 原生持续巡检检查点 — patrol-3-hour-2（2026-12-08 22:10，北京时间）
+
+- **固定对象／证据包：** 冻结 Stable 0.0.8（128）、`a1b712f2e72da91b042ff990adf2519bc446fd4c`，macOS 26.7.2 arm64，Release-preset 工程候选，同一 patrol-3 进程 PID 1282。已逐项读取 [artifact 16171207740](https://github.com/haohongfei2001-png/nearpane/actions/runs/47942303805/artifacts/16171207740) 的 `sequence.json`、Music receipt、三段逐事件日志／摘要、239 个进程采样、18 张压力场景图及 6 张 Music 原图；digest `sha256:fbd1e9372fb21fb3459968fda1284daa93bb5f39d43daa34cae65cbe54aba96f`。
+- **本小时有效墙钟：** sequence elapsed **3600.523270 秒**；Music 22.947585 秒，三段交互跨度 1201.519166、1201.665368、1174.277240 秒，交互 wall time 合计 **3573.315115 秒**。三段开始 1567 轮、记录 7302 个 delivered actions、3653 个正向读回和 1 个未满足读回；事件派发 532.919307 秒、AX 查询 364.784689 秒、其余转换／截图／观察与驱动开销 2675.611118 秒。只计同一 PID 的原生程序化交互／观察区间，不冒称人工连续输入。
+- **唯一未满足读回的实际边界：** 发生在第二段最后一轮 `resize-and-cross-module`。该轮此前页面仍是文件板，只完成 740×550→910×635 resize，时间预算随即到达，尚未执行切回仓库／记事本就检查 `notebook-editor-document`，故 observed=0。相邻轮次及第三段同路径均通过；这是测试预算截断造成的无效终态检查，不是正文消失证据。另有 261 次已有筛选条件而跳过未筛选待办创建、260 次截图仓库导航不可用；均不计为业务通过。
+- **Music 阴阳性拆分：** Apple Music 对两首本地音频的 A playing→paused→playing→B playing 状态是真实播放器读回；Nearpane 自身音乐按钮 dispatch=-25205，两个传输动作均由 Music UI fallback。更重要的是三张 Nearpane 原图的音乐板均为空白，AX 中 A/B 名称只来自“最近使用项目”菜单，并非 `nearpane-lyrics-card`。已把该纠错补入 NP-MUSIC-UNAVAILABLE-SURFACE-001；原 receipt 的 `nearpaneObservedAandB=true` 不再作为视觉显示阳性。
+- **其余原图与资源：** 18 张压力图覆盖待办、侧栏往返、910×635／740×550 缩放、权限／更新设置、记事本写入搜索和文件页；未见新 crash、空白管理页或可见资料丢失。右侧浮板遮挡与合成长正文属于已登记现象。239 个采样 RSS 154.8–186.6 MiB（均值 176.4 MiB），CPU 均值约 21.65%、峰值 45.8%；同一压力进程从 hour-1 到 hour-2 的增长不足以单独定性泄漏。
+- **累计与接续：** 既有 13 小时累计 46815.740298 秒；新增后为 **50416.263568 秒（约 14.005 小时）**，距 24 小时仍缺 **35983.736432 秒（约 9.995 小时）**。startup、编译、排队和小时间空闲不计。复查时 patrol (3) hour-3 正在运行，patrol (4)、(5) 仍排队；未启动重复任务，后续从 artifact 16171207740／patrol-3-hour-2 接续。所有事实只归属冻结 0.0.8。
 
