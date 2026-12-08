@@ -1223,7 +1223,7 @@ enum UnifiedWorkbenchAcceptance {
             try await Task.sleep(for: .milliseconds(100))
         }
         var diagnostic: [String: Any] = ["identifier": identifier,
-            "evidenceKind": "AppKit mouse event and NSTextInputClient.insertText",
+            "evidenceKind": "Quartz physical mouse event and NSTextInputClient.insertText",
             "windowNumber": window.windowNumber, "editorFound": editor != nil,
             "directModelWrite": false]
         guard let editor else {
@@ -1232,43 +1232,79 @@ enum UnifiedWorkbenchAcceptance {
             return false
         }
         let visible = editor.visibleRect.intersection(editor.bounds)
-        let point = editor.convert(NSPoint(x: visible.midX, y: visible.midY), to: nil)
+        let windowPoint = editor.convert(NSPoint(x: visible.midX, y: visible.midY), to: nil)
+        let screenPoint = window.convertToScreen(windowPoint)
+        let quartzPoint = CGPoint(x: screenPoint.x,
+                                  y: (NSScreen.screens.first?.frame.maxY ?? 0) - screenPoint.y)
         let shown = window.isVisible && !editor.isHiddenOrHasHiddenAncestor && visible.width > 1 && visible.height > 1
         diagnostic["nativeEditorVisible"] = shown
+        diagnostic["windowPoint"] = NSStringFromPoint(windowPoint)
+        diagnostic["screenPoint"] = NSStringFromPoint(screenPoint)
+        diagnostic["quartzPoint"] = NSStringFromPoint(NSPoint(x: quartzPoint.x, y: quartzPoint.y))
         let witness = editor as? any NotebookNativeMouseWitness
         let mouseDownBefore = witness?.notebookMouseDownCount ?? 0
         var receivedMouseDown = false
+        var receivedWindowNumber = 0
+        var hitEditor = false
         let monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
             MainActor.assumeIsolated {
-                if event.window === window, let content = window.contentView,
-                   let hit = content.hitTest(content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow) {
-                    receivedMouseDown = hit === editor || hit.isDescendant(of: editor)
+                guard event.window === window else { return event }
+                receivedMouseDown = true
+                receivedWindowNumber = event.windowNumber
+                if let content = window.contentView {
+                    let contentPoint = content.convert(event.locationInWindow, from: nil)
+                    if let hit = content.hitTest(contentPoint) {
+                        hitEditor = hit === editor || hit.isDescendant(of: editor)
+                    }
                 }
             }
             return event
         }
         defer { if let monitor { NSEvent.removeMonitor(monitor) } }
+        func post(_ type: CGEventType) -> Bool {
+            guard let event = CGEvent(mouseEventSource: nil, mouseType: type,
+                                      mouseCursorPosition: quartzPoint, mouseButton: .left) else { return false }
+            event.post(tap: .cghidEventTap)
+            return true
+        }
+        var released = false
+        defer { if !released { _ = post(.leftMouseUp) } }
+        var delivered = false
         if shown {
             window.orderFront(nil)
-            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                if let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
-                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-                    context: nil, eventNumber: 1, clickCount: 1, pressure: 1) {
-                    NSApp.postEvent(event, atStart: false)
-                }
+            guard await movePointer(to: screenPoint) else {
+                diagnostic["pointerReachedEditor"] = false
+                let bytes = try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
+                try bytes.write(to: output.appendingPathComponent("input-" + identifier + ".json"), options: .atomic)
+                return false
             }
-            try await Task.sleep(for: .milliseconds(200))
+            diagnostic["pointerReachedEditor"] = true
+            try await Task.sleep(for: .milliseconds(60))
+            guard post(.leftMouseDown) else { throw Failure("Could not post a physical mouse-down to " + identifier) }
+            let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+            while ContinuousClock.now < deadline {
+                delivered = witness.map { $0.notebookMouseDownCount > mouseDownBefore } ?? receivedMouseDown
+                if delivered { break }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            guard post(.leftMouseUp) else { throw Failure("Could not release the physical mouse button for " + identifier) }
+            released = true
+            let releaseDeadline = ContinuousClock.now.advanced(by: .seconds(1))
+            while CGEventSource.buttonState(.combinedSessionState, button: .left),
+                  ContinuousClock.now < releaseDeadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
         }
         let focused = window.firstResponder === editor
-        let delivered = witness.map { $0.notebookMouseDownCount > mouseDownBefore } ?? receivedMouseDown
         diagnostic["editorFocusedAfterMouseDispatch"] = focused
         diagnostic["nativeMouseDownHitEditor"] = delivered
-        diagnostic["localMonitorHitTest"] = receivedMouseDown
+        diagnostic["localMonitorHitTest"] = hitEditor
         diagnostic["actualNotebookMouseDownObserved"] = witness.map { $0.notebookMouseDownCount > mouseDownBefore } as Any? ?? NSNull()
+        diagnostic["localMonitorObservedWindow"] = receivedWindowNumber
         diagnostic["windowKeyAfterMouseDispatch"] = window.isKeyWindow
         diagnostic["editorFrame"] = NSStringFromRect(editor.frame)
         diagnostic["editorVisibleRect"] = NSStringFromRect(visible)
-        diagnostic["clickPoint"] = NSStringFromPoint(point)
+        diagnostic["clickPoint"] = NSStringFromPoint(windowPoint)
         if shown && focused && delivered {
             editor.insertText(text, replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
             try await Task.sleep(for: .milliseconds(180))
