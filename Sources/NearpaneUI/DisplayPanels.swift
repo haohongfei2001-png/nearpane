@@ -72,6 +72,9 @@ import NearpaneCore
     public var refresh: (() -> Void)? {
         didSet { fullscreen.refresh = refresh; primary.exposureDidChange = refresh }
     }
+    /// The product's own main window follows the final native sidebar frame,
+    /// including content refits that do not go through a collection update.
+    public var primaryPlacementChanged: (() -> Void)?
     /// Set only by the executable-bound secondary acceptance Host.
     public var fixtureFullscreen: ((String) -> FullscreenDisplaySample?)?
     public var managementChanged: ((String, String, Double?) -> Void)? {
@@ -129,7 +132,7 @@ import NearpaneCore
         }
         pointer.windowPreviews?.currentDesktop?.splitPresentationChanged = { [weak self] in self?.refresh?() }
         primary.usePointer(pointer)
-        primary.placementDidChange = { [weak self] id, frame in self?.publishPanelPlacement(frame, on: id) }
+        primary.placementDidChange = { [weak self] id, frame in self?.publishPanelPlacement(frame, on: id, primary: true) }
         #if canImport(NearpaneLyricsModule)
         domains?.lyrics?.heightDidChange = { [weak self] in self?.refresh?() }
         #endif
@@ -377,8 +380,12 @@ import NearpaneCore
         refresh?()
     }
 
-    private func publishPanelPlacement(_ frame: CGRect, on display: String) {
+    private func publishPanelPlacement(_ frame: CGRect, on display: String, primary: Bool = false) {
         guard !stopped, !suspended, !withdrawingForTermination else { return }
+        if primary { primaryPlacementChanged?() }
+        // External desktop reservations need a temporary override only while
+        // the system thumbnail rail displaces the configured sidebar placement.
+        guard !nativeStageThumbnailFrames.isEmpty else { return }
         domains?.boundary?.updatePresentationFrame(
             .init(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height),
             on: display, screens: SystemScreens.geometry())

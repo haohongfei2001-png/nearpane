@@ -451,6 +451,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     private let settingsNavigation = SettingsNavigation()
     private let settingsPreview = SettingsPreviewExposure()
     private var settingsWindowOpen = false
+    private var settingsConstraintPending = false
     private var settings: NSWindowController?
     private var statusItem: NSStatusItem?
     private var pendingMainWindow = false
@@ -913,6 +914,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         self.panels = panels
         panels.setSuspended(sessionUnavailable)
         panels.refresh = { [weak self] in self?.updatePanels() }
+        panels.primaryPlacementChanged = { [weak self] in self?.constrainSettingsWindow() }
         panels.topologyChanged = { [weak modules] displays in
             let ids = displays.compactMap { UUID(uuidString: $0)?.uuidString }.sorted()
             modules?.workRect?.send((["topology"] + ids).joined(separator: " "))
@@ -1445,16 +1447,22 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     private func constrainSettingsWindow(afterLayout: Bool = true) {
         guard let window = settings?.window else { return }
         if afterLayout {
+            guard !settingsConstraintPending else { return }
+            settingsConstraintPending = true
             // An open action can arrive while its initiating mouse button is
             // still down. Keep one later opportunity without moving a window
-            // while the user is dragging or resizing it. No focus/move loop.
+            // while the user is dragging or resizing it. Read the final panel
+            // frame after coalescing its content and placement changes.
             DispatchQueue.main.async { [weak self, weak window] in
-                guard let self, let window, self.settings?.window === window,
+                guard let self else { return }
+                self.settingsConstraintPending = false
+                guard let window, self.settings?.window === window,
                       self.settingsWindowOpen, window.isVisible,
                       !window.inLiveResize, NSEvent.pressedMouseButtons == 0 else { return }
                 window.contentView?.layoutSubtreeIfNeeded()
                 self.constrainSettingsWindow(afterLayout: false)
             }
+            return
         }
         guard !window.styleMask.contains(.fullScreen),
               !window.inLiveResize, NSEvent.pressedMouseButtons == 0 else { return }

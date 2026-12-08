@@ -470,7 +470,7 @@ public final class EdgeWindowController: NSWindowController {
         material.configure(size: size, layout: materialLayout, settings: config)
 
         hasPlacement = true
-        if let window, window.isVisible, !nativeStageThumbnailFrames.isEmpty, window.frame != previousFrame {
+        if let window, window.isVisible, window.frame != previousFrame {
             placementDidChange?(screen.id, window.frame)
         }
     }
@@ -601,7 +601,10 @@ public final class EdgeWindowController: NSWindowController {
     public func presentIfNeeded() {
         guard host.isRunning, hasPlacement, presentationAllowed, !captureSuppressed, !host.configuration.surfaceHidden else { hide(); return }
         updateInteraction(hidden: folded)
-        if window?.isVisible == false { window?.orderFront(nil) }
+        if let window, !window.isVisible {
+            window.orderFront(nil)
+            if window.isVisible, let placement { placementDidChange?(placement.screen.id, window.frame) }
+        }
     }
     public func hide() {
         (window as? EdgePanel)?.cancelFloatingDrag()

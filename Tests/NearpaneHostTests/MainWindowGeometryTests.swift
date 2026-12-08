@@ -5,6 +5,23 @@ import NearpaneCore
 @testable import NearpaneHost
 
 struct MainWindowGeometryTests {
+    @Test func growingSidebarShiftedByTheSystemRailKeepsTheOpenMainWindowClear() throws {
+        let screen = CGRect(x: 0, y: 0, width: 1470, height: 956)
+        let main = CGRect(x: 172, y: 22, width: 1052, height: 878)
+        let compact = CGRect(x: 1224, y: 851, width: 240, height: 68)
+        let shifted = CGRect(x: 1104, y: 791, width: 240, height: 128)
+        #expect(MainWindowGeometry.fitting(main,
+            in: MainWindowGeometry.workArea(in: screen, sidebarFrame: compact, edge: .right)) == main)
+        try #require(main.intersects(shifted))
+        let available = MainWindowGeometry.workArea(in: screen, sidebarFrame: shifted, edge: .right)
+        let fitted = try #require(MainWindowGeometry.fitting(main, in: available))
+        #expect(fitted == CGRect(x: 52, y: 22, width: 1052, height: 878))
+        #expect(!fitted.intersects(shifted) && fitted.size == main.size)
+        #expect(MainWindowGeometry.fitting(fitted, in: available) == fitted)
+        #expect(MainWindowGeometry.fitting(fitted,
+            in: MainWindowGeometry.workArea(in: screen, sidebarFrame: compact, edge: .right)) == fitted)
+    }
+
     @Test func zoomAvoidsTheActualSidebarOnEveryEdgeAndPreservesOtherDisplays() throws {
         let screen = CGRect(x: -1920, y: 30, width: 1920, height: 1050)
         let cases: [(SurfaceEdge, CGRect)] = [

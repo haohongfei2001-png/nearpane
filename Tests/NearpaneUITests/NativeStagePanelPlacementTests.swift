@@ -96,14 +96,17 @@ struct NativeStagePanelPlacementTests {
         #expect(host.configuration == configuration && store.value == persisted)
     }
 
-    @Test func localExpansionPublishesOnlyAnActualVisibleStagePlacementChange() async throws {
+    @Test func localExpansionPublishesActualVisiblePlacementsIncludingReturnFromTheSystemRail() async throws {
         _ = NSApplication.shared
         let (host, _) = await makeHost(edge: .left, minimized: true)
         let controller = EdgeWindowController(host: host)
-        defer { controller.close(); host.stop() }
+        let panels = DisplayPanels(host: host, primary: controller, present: { $0.presentIfNeeded() })
+        defer { panels.stop(); controller.close(); host.stop() }
         let screen = fixtureScreen
-        var published: [(display: String, frame: CGRect)] = []
-        controller.placementDidChange = { published.append(($0, $1)) }
+        var published: [CGRect] = []
+        panels.primaryPlacementChanged = {
+            if let frame = controller.window?.frame { published.append(frame) }
+        }
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
         let window = try #require(controller.window)
         let rail = try #require(controller.requestedFrame)
@@ -112,20 +115,22 @@ struct NativeStagePanelPlacementTests {
         #expect(published.isEmpty)
         controller.presentIfNeeded()
         try #require(window.isVisible)
+        try #require(published.count == 1 && published[0] == window.frame)
 
         // This local action calls place directly, without DisplayPanels.update.
         controller.toggleTemporaryExpansion()
-        try #require(controller.temporarilyExpanded && published.count == 1)
-        let placement = try #require(published.first)
-        #expect(placement.display == screen.id && placement.frame == window.frame)
+        try #require(controller.temporarilyExpanded && published.count == 2)
+        let placement = try #require(published.last)
+        #expect(placement == window.frame)
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
-        #expect(published.count == 1 && window.frame == placement.frame)
+        #expect(published.count == 2 && window.frame == placement)
 
-        // Clearing or hiding the Stage presentation is owned by the outer
-        // collection update, so a local restore must not republish an override.
+        // A main-window placement consumer also needs the restored native frame,
+        // even though an external desktop no longer needs a Stage override.
         controller.nativeStageThumbnailFrames = []
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
-        #expect(window.frame != placement.frame && published.count == 1)
+        #expect(window.frame != placement && published.count == 3)
+        #expect(published.last == window.frame)
     }
 
     private var visibleFrame: CGRect { CGRect(x: -280, y: 84, width: 1024, height: 912) }
