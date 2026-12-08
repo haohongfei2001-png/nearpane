@@ -132,7 +132,7 @@ final class ModuleSwitchCoordinator {
             #if canImport(NearpaneLyricsModule)
             if id == BuiltinCatalog.lyrics { await modules?.lyrics?.finishStopping() }
             #endif
-            do { try installation.remove(id); modules?.permissions.scheduleRefresh(); host.presentationChanged?() }
+            do { try await installation.remove(id); modules?.permissions.scheduleRefresh(); host.presentationChanged?() }
             catch { issues[id] = error.localizedDescription }
         }
     }
@@ -145,6 +145,7 @@ final class ModuleSwitchCoordinator {
 
     private func apply(_ id: String, _ enabled: Bool, host: HostSession, modules: EmbeddedModules?) async {
         let result = await host.handle(.setEnabled(id, enabled))
+        guard result != .rejected(.superseded) else { return }
         if result == .rejected(.configurationWriteFailed) {
             issues[id] = Self.unsavedPreferenceMessage
         } else if result != .accepted {

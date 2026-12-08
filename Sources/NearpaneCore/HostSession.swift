@@ -65,7 +65,7 @@ public final class HostSession {
                 includeSampleModules: Bool = true,
                 coreFactories: [String: @MainActor () -> any HostModule] = [:],
                 publicRelease: Bool = false,
-                moduleMayStart: @escaping @MainActor (String) -> Bool = { _ in true },
+                moduleMayStart: @escaping @MainActor (String) async -> Bool = { _ in true },
                 automaticDesktopRefreshAllowed: @escaping @MainActor () -> Bool = { true }) {
         let diagnostics = Diagnostics()
         let bus = SnapshotBus(diagnostics: diagnostics)
@@ -74,7 +74,8 @@ public final class HostSession {
             mayStart: { id in
                 // The notebook is embedded in the Host and never passes through
                 // the downloadable-module installation/signature gate.
-                (publicRelease && [BuiltinCatalog.memo, BuiltinCatalog.files, BuiltinCatalog.tasks].contains(id)) || moduleMayStart(id)
+                if publicRelease && [BuiltinCatalog.memo, BuiltinCatalog.files, BuiltinCatalog.tasks].contains(id) { return true }
+                return await moduleMayStart(id)
             })
         let permissions = MockPermissionBroker()
         self.diagnostics = diagnostics; self.bus = bus; self.registry = registry; self.permissions = permissions
@@ -137,7 +138,9 @@ public final class HostSession {
         // A rejected write remains visible and leaves the original file recoverable.
         if configuration.modules != storedModules { await saveStartupConfiguration() }
         guard starting == refreshGeneration, !Task.isCancelled else { return }
-        registry.startEnabled()
+        await registry.startEnabled()
+        guard starting == refreshGeneration else { return }
+        guard !Task.isCancelled else { registry.stopAll(); return }
         isRunning = true
         providerFailed = false
         if let mock = provider as? MockDesktopObservationProvider { mock.fixture = configuration.fixture }
@@ -148,7 +151,7 @@ public final class HostSession {
 
     public func stop() {
         refreshGeneration += 1
-        guard isRunning else { return }
+        guard isRunning else { registry.stopAll(); return }
         isRunning = false
         desktopSettlingDeadline = 0
         desktopSettlingReadsRemaining = 0
@@ -168,7 +171,8 @@ public final class HostSession {
     @discardableResult
     public func handle(_ action: HostAction, userInitiated: Bool = true) async -> ActionResult {
         guard isRunning else { return .rejected(.hostStopped) }
-        var result = router.route(action, userInitiated: userInitiated)
+        var result = await router.route(action, userInitiated: userInitiated)
+        guard isRunning else { return .rejected(.hostStopped) }
         if result == .accepted {
             switch action {
             case .setEnabled(let id, _):

@@ -125,6 +125,7 @@ enum ScreenshotArchivePreview {
 /// The archive includes old media that may have gone missing or been replaced since import.
 /// Read from one no-follow descriptor and decode only the bytes matching Riftlet's manifest.
 actor ScreenshotArchiveMedia {
+    typealias OriginalReader = @Sendable (ImportedAsset, URL) -> Data?
     static let shared = ScreenshotArchiveMedia()
     private static let previewQueue = DispatchQueue(label: "Nearpane.archive-previews", qos: .utility)
     private final class CachedPreview: NSObject {
@@ -133,8 +134,10 @@ actor ScreenshotArchiveMedia {
     }
     private let previews = NSCache<NSString, CachedPreview>()
     private var pendingPreviews: [String: Task<CGImage?, Never>] = [:]
+    private let readOriginal: OriginalReader
 
-    init() {
+    init(readOriginal: OriginalReader? = nil) {
+        self.readOriginal = readOriginal ?? Self.readOriginalBytes
         previews.totalCostLimit = 48 * 1024 * 1024
         previews.countLimit = 128
     }
@@ -142,10 +145,15 @@ actor ScreenshotArchiveMedia {
     /// Originals use an independent executor. A queue of thumbnails must never
     /// prevent a user copy/drag from reaching its full-resolution bytes.
     func originalBytes(_ image: ImportedAsset, root: URL) async -> Data? {
-        let bytes = await Task.detached(priority: .userInitiated) {
-            Self.readOriginalBytes(image, root: root)
-        }.value
-        return Task.isCancelled ? nil : bytes
+        guard !Task.isCancelled else { return nil }
+        let readOriginal = self.readOriginal
+        let reading = Task.detached(priority: .userInitiated) { readOriginal(image, root) }
+        return await withTaskCancellationHandler {
+            let bytes = await reading.value
+            return Task.isCancelled ? nil : bytes
+        } onCancel: {
+            reading.cancel()
+        }
     }
 
     private static func openOriginal(_ image: ImportedAsset, root: URL) -> Int32? {
@@ -171,6 +179,7 @@ actor ScreenshotArchiveMedia {
               info.st_size == image.byteCount, info.st_nlink == 1,
               let bytes = try? handle.read(upToCount: Int(info.st_size)),
               bytes.count == info.st_size,
+              !Task.isCancelled,
               SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == image.sha256,
               !Task.isCancelled else { return nil }
         return bytes

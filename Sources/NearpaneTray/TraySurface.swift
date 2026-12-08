@@ -468,7 +468,7 @@ struct ThumbnailHit: NSViewRepresentable {
         view.setAccessibilityLabel(action + "，截图 " + String(row.sequence))
         view.toolTip = action
     }
-    static func dismantleNSView(_ view: HitView, coordinator: ()) { view.abort(); view.dragLoad?.cancel() }
+    static func dismantleNSView(_ view: HitView, coordinator: ()) { view.abort(); view.cancelOriginalPreparation() }
 
     class HitView: NSView, NSDraggingSource {
         weak var module: TrayModule?
@@ -506,9 +506,8 @@ struct ThumbnailHit: NSViewRepresentable {
             self.module = module; self.row = row
             guard changed else { return }
             originalIdentity = identity
-            dragLoad?.cancel(); dragLoad = nil
+            cancelOriginalPreparation()
             dragURL = nil; dragImage = nil; originalReadFailed = false
-            prepareOriginal()
             module.thumbnail(row, pixels: 256) { [weak self] image in
                 guard let self, self.originalIdentity == identity else { return }
                 self.dragImage = image
@@ -527,6 +526,11 @@ struct ThumbnailHit: NSViewRepresentable {
                 self.dragLoad = nil
                 self.originalPrepared(url)
             }
+        }
+
+        func cancelOriginalPreparation() {
+            dragLoad?.cancel()
+            dragLoad = nil
         }
 
         func originalPrepared(_ url: URL?) {
@@ -554,7 +558,17 @@ struct ThumbnailHit: NSViewRepresentable {
             let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)
             addTrackingArea(area); tracking = area
         }
-        override func mouseEntered(with event: NSEvent) { module?.prepareAttachments() }
+        override func mouseEntered(with event: NSEvent) {
+            module?.prepareAttachments()
+            // Browsing history only needs thumbnails. Verify the full original
+            // when the pointer reaches this image, not for every recycled cell.
+            prepareOriginal()
+        }
+        override func mouseExited(with event: NSEvent) {
+            // Leaving during a held drag must not cancel its ready continuation.
+            guard downPoint == nil, pendingDragEvent == nil, activeDrag == nil else { return }
+            cancelOriginalPreparation()
+        }
         override var needsPanelToBecomeKey: Bool { false }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
         override func mouseDown(with event: NSEvent) {

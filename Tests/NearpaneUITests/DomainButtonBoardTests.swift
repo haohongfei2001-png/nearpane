@@ -56,7 +56,7 @@ struct DomainButtonBoardTests {
         runtime.failOnStart = !missingInstallation
         let host = HostSession(store: MemoryConfigurationStore(), includeSampleModules: false,
             coreFactories: [BuiltinCatalog.lyrics: { runtime }])
-        try host.registry.setEnabled(BuiltinCatalog.lyrics, true)
+        try await host.registry.setEnabled(BuiltinCatalog.lyrics, true)
         defer { host.registry.stopAll() }
         #expect(host.registry.states[BuiltinCatalog.lyrics] == (missingInstallation ? .resident : .degraded))
         if let installation { #expect(installation.state(BuiltinCatalog.lyrics) == .notInstalled) }
@@ -80,7 +80,7 @@ struct DomainButtonBoardTests {
         let runtime = RecoveryMusicModule()
         let host = HostSession(store: MemoryConfigurationStore(), includeSampleModules: false,
             coreFactories: [BuiltinCatalog.lyrics: { runtime }])
-        try host.registry.setEnabled(BuiltinCatalog.lyrics, true)
+        try await host.registry.setEnabled(BuiltinCatalog.lyrics, true)
         defer { host.registry.stopAll() }
         var managementRequests = 0
         modules.openManagementPage = { _, _ in managementRequests += 1 }
@@ -101,8 +101,8 @@ struct DomainButtonBoardTests {
             #expect(selection.activeModuleID == BuiltinCatalog.lyrics)
             selection.closeDomain()
         }
-        try host.registry.setEnabled(BuiltinCatalog.lyrics, false)
-        try host.registry.setEnabled(BuiltinCatalog.lyrics, true)
+        try await host.registry.setEnabled(BuiltinCatalog.lyrics, false)
+        try await host.registry.setEnabled(BuiltinCatalog.lyrics, true)
         selection.selectManually(BuiltinCatalog.lyrics, favoriteIDs: [BuiltinCatalog.lyrics])
         let workspace = NSHostingView(rootView: EdgeSurfaceView(host: host, modules: modules)
             .frame(width: 228, height: 360).environment(\.accessibilityEnabled, true)

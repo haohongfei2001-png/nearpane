@@ -328,7 +328,10 @@ public final class EmbeddedModules {
         // sessions, never to a different bundle identity's sidebar.
         let host = HostSession(store: store, provider: provider, includeSampleModules: false, coreFactories: factories,
                                publicRelease: installation != nil,
-                               moduleMayStart: { [weak installation] id in installation?.permitsStart(id) ?? !PublicReleasePreset.isActive },
+                               moduleMayStart: { [weak installation] id in
+                                   if let installation { return await installation.permitsStart(id) }
+                                   return !PublicReleasePreset.isActive
+                               },
                                automaticDesktopRefreshAllowed: { !NativeSidebarNavigation.shared.isDispatching })
         workRect?.connect(to: host)
         if let feed = windowPreviews.currentDesktop {

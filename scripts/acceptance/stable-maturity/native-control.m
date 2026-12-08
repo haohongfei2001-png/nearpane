@@ -12,6 +12,10 @@ static NSArray *children(AXUIElementRef e, CFStringRef key) {
     id value = attr(e, key); return [value isKindOfClass:NSArray.class] ? value : @[];
 }
 static void emit(id value) {
+    if (![NSJSONSerialization isValidJSONObject:value]) {
+        fputs("{\"error\":\"Native observation could not be encoded\"}\n", stdout);
+        exit(8);
+    }
     NSData *data = [NSJSONSerialization dataWithJSONObject:value options:0 error:nil];
     fwrite(data.bytes, 1, data.length, stdout); puts("");
 }
@@ -22,6 +26,9 @@ static BOOL rect(AXUIElementRef e, CGRect *result) {
         CFGetTypeID((__bridge CFTypeRef)s) != AXValueGetTypeID() ||
         !AXValueGetValue((__bridge AXValueRef)p, kAXValueCGPointType, &origin) ||
         !AXValueGetValue((__bridge AXValueRef)s, kAXValueCGSizeType, &size)) return NO;
+    // AppKit exposes infinite origins for some cached, offscreen accessibility
+    // descendants. They remain observable but are never valid pointer targets.
+    if (!isfinite(origin.x) || !isfinite(origin.y) || !isfinite(size.width) || !isfinite(size.height)) return NO;
     *result = (CGRect){origin, size}; return YES;
 }
 static NSMutableArray *rows, *matches;

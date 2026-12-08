@@ -42,17 +42,17 @@ struct LyricsLayoutTests {
             #expect(hidden.first?.content == .hidden)
         }
     }
-    @Test @MainActor func lyricsIsOptionalReorderableAndNotARailSample() throws {
+    @Test @MainActor func lyricsIsOptionalReorderableAndNotARailSample() async throws {
         let diagnostics = Diagnostics()
         let registry = ModuleRegistry(bus: SnapshotBus(diagnostics: diagnostics), diagnostics: diagnostics)
         for manifest in BuiltinCatalog.productManifests { try registry.register(manifest) { SampleModule(message: "fixture") } }
         registry.restore([])
         #expect(registry.preferences.first { $0.id == BuiltinCatalog.lyrics }?.enabled == false)
-        try registry.setEnabled(BuiltinCatalog.lyrics, true)
+        try await registry.setEnabled(BuiltinCatalog.lyrics, true)
         #expect(registry.states[BuiltinCatalog.lyrics] == .resident)
         #expect(!registry.pinnedModules.contains { $0.id == BuiltinCatalog.lyrics })
         try registry.move(BuiltinCatalog.lyrics, by: -1)
-        try registry.setEnabled(BuiltinCatalog.lyrics, false)
+        try await registry.setEnabled(BuiltinCatalog.lyrics, false)
         #expect(registry.states[BuiltinCatalog.lyrics] == .disabled)
     }
 }
