@@ -1,5 +1,4 @@
-#!/usr/bin/env python3
-"""Download the named engineering artifact without rebuilding or modifying its app."""
+"""Download and verify an exact unpublished signed candidate for native QA."""
 import hashlib
 import json
 import os
@@ -16,37 +15,70 @@ def main():
     if platform.system() != "Darwin" or platform.machine() != "arm64" or os.environ.get("GITHUB_ACTIONS") != "true":
         raise RuntimeError("Use a disposable Apple Silicon macOS Actions runner.")
     spec = json.loads(Path(__file__).with_name("candidate.json").read_text())
-    for key, env in (("candidateArtifactID", "CANDIDATE_ARTIFACT_ID"), ("sourceSHA", "CANDIDATE_SOURCE_SHA"),
-                     ("version", "CANDIDATE_VERSION"), ("build", "CANDIDATE_BUILD")):
+    for key, env in (("candidateArtifactID", "CANDIDATE_ARTIFACT_ID"),
+                     ("sourceSHA", "CANDIDATE_SOURCE_SHA"),
+                     ("version", "CANDIDATE_VERSION"),
+                     ("build", "CANDIDATE_BUILD")):
         if os.environ.get(env):
             spec[key] = os.environ[env]
-    artifact_id = str(spec["candidateArtifactID"])
     source = spec["sourceSHA"]
-    if not artifact_id.isdecimal() or int(artifact_id) <= 0 or not re.fullmatch(r"[0-9a-f]{40}", source):
-        raise RuntimeError("Set the exact candidateArtifactID and full sourceSHA before starting this run.")
+    if not re.fullmatch(r"[0-9a-f]{40}", source):
+        raise RuntimeError("The candidate sourceSHA must be a full 40-character commit.")
     version, build = str(spec["version"]), str(spec["build"])
     repository = os.environ["GITHUB_REPOSITORY"]
-    api = f"repos/{repository}/actions/artifacts/{artifact_id}"
-    metadata = json.loads(subprocess.check_output(["gh", "api", api]))
-    if metadata.get("expired") or metadata.get("workflow_run", {}).get("head_sha") != source:
-        raise RuntimeError("The artifact is expired or was produced from another source revision.")
     work = Path(tempfile.mkdtemp(prefix="nearpane-native-candidate-", dir=os.environ["RUNNER_TEMP"]))
-    outer = work / "artifact.zip"
-    with outer.open("wb") as target:
-        subprocess.run(["gh", "api", api + "/zip"], stdout=target, check=True)
-    outer_hash = hashlib.file_digest(outer.open("rb"), "sha256").hexdigest()
-    digest = metadata.get("digest")
-    if digest and digest != "sha256:" + outer_hash:
-        raise RuntimeError("The downloaded artifact does not match GitHub's recorded digest.")
-    unpacked = work / "artifact"
-    with zipfile.ZipFile(outer) as package:
-        package.extractall(unpacked)
-    archives = list(unpacked.rglob("Nearpane-Stable-development-only.zip"))
-    if not archives:
-        archives = list(unpacked.rglob(f"Nearpane-{version}-{build}-arm64*.zip"))
-    if len(archives) != 1:
-        raise RuntimeError("Expected one original Stable engineering app ZIP in the artifact.")
-    archive = archives[0]
+    release_tag = spec.get("releaseTag")
+    release_asset_name = spec.get("releaseAssetName")
+    if release_tag and release_asset_name:
+        release = json.loads(subprocess.check_output(
+            ["gh", "api", f"repos/{repository}/releases/tags/{release_tag}"], text=True))
+        if not release.get("draft") or release.get("target_commitish") != source:
+            raise RuntimeError("The signed audit asset must belong to an unpublished draft for the exact source commit.")
+        assets = [asset for asset in release.get("assets", []) if asset.get("name") == release_asset_name]
+        if len(assets) != 1:
+            raise RuntimeError("Expected exactly one matching signed candidate release asset.")
+        asset = assets[0]
+        expected_asset_sha = spec.get("releaseAssetSHA256")
+        if expected_asset_sha and asset.get("digest") and asset["digest"] != "sha256:" + expected_asset_sha:
+            raise RuntimeError("The draft release asset metadata does not match candidate.json.")
+        subprocess.run([
+            "gh", "release", "download", release_tag, "--repo", repository,
+            "--pattern", release_asset_name, "--dir", str(work)
+        ], check=True)
+        archive = work / release_asset_name
+        archive_sha = hashlib.file_digest(archive.open("rb"), "sha256").hexdigest()
+        if expected_asset_sha and archive_sha != expected_asset_sha:
+            raise RuntimeError("The downloaded signed candidate does not match its pinned SHA-256.")
+        if asset.get("digest") and asset["digest"] != "sha256:" + archive_sha:
+            raise RuntimeError("The downloaded signed candidate does not match GitHub's recorded digest.")
+        artifact_name = release["name"]
+        artifact_digest = asset.get("digest")
+        artifact_id = release["id"]
+    else:
+        artifact_id = str(spec.get("candidateArtifactID", ""))
+        if not artifact_id.isdecimal() or int(artifact_id) <= 0:
+            raise RuntimeError("Set candidateArtifactID or provide a pinned draft release asset.")
+        api = f"repos/{repository}/actions/artifacts/{artifact_id}"
+        metadata = json.loads(subprocess.check_output(["gh", "api", api], text=True))
+        if metadata.get("expired") or metadata.get("workflow_run", {}).get("head_sha") != source:
+            raise RuntimeError("The artifact is expired or was produced from another source revision.")
+        outer = work / "artifact.zip"
+        with outer.open("wb") as target:
+            subprocess.run(["gh", "api", api + "/zip"], stdout=target, check=True)
+        archive_sha = hashlib.file_digest(outer.open("rb"), "sha256").hexdigest()
+        artifact_digest = metadata.get("digest")
+        if artifact_digest and artifact_digest != "sha256:" + archive_sha:
+            raise RuntimeError("The downloaded artifact does not match GitHub's recorded digest.")
+        unpacked = work / "artifact"
+        with zipfile.ZipFile(outer) as package:
+            package.extractall(unpacked)
+        archives = list(unpacked.rglob("Nearpane-Stable-development-only.zip"))
+        if not archives:
+            archives = list(unpacked.rglob(f"Nearpane-{version}-{build}-arm64*.zip"))
+        if len(archives) != 1:
+            raise RuntimeError("Expected one original Stable engineering app ZIP in the artifact.")
+        archive = archives[0]
+        artifact_name = metadata["name"]
     installed = work / "installed"
     installed.mkdir()
     subprocess.run(["/usr/bin/ditto", "-x", "-k", str(archive), str(installed)], check=True)
@@ -63,18 +95,21 @@ def main():
     evidence = Path("evidence")
     evidence.mkdir(exist_ok=True)
     report = {
-        "candidate": spec, "artifactName": metadata["name"], "artifactDigest": digest,
-        "artifactSHA256": outer_hash, "archiveSHA256": hashlib.file_digest(archive.open("rb"), "sha256").hexdigest(),
-        "host": {key: info.get(key) for key in ("CFBundleIdentifier", "CFBundleShortVersionString", "CFBundleVersion", "NearpaneReleasePreset", "NearpaneStageEngineSourceRevision")},
+        "candidate": spec, "artifactName": artifact_name, "artifactID": artifact_id,
+        "artifactDigest": artifact_digest, "artifactSHA256": archive_sha,
+        "archiveSHA256": hashlib.file_digest(archive.open("rb"), "sha256").hexdigest(),
+        "host": {key: info.get(key) for key in ("CFBundleIdentifier", "CFBundleShortVersionString",
+                "CFBundleVersion", "NearpaneReleasePreset", "NearpaneStageEngineSourceRevision")},
         "macOS": subprocess.check_output(["sw_vers"], text=True).strip(), "machine": platform.machine(),
-        "scope": "Original engineering artifact, unchanged bundle and signature. Not a formal release or notarization qualification.",
+        "scope": "Original Developer ID signed engineering candidate, unchanged bundle and signature. Not a formal release or notarization qualification.",
     }
     (evidence / "candidate.json").write_text(json.dumps(report, indent=2) + "\n")
     with open(os.environ["GITHUB_ENV"], "a") as env:
         for key, value in (("NEARPANE_CANDIDATE_APP", app), ("NEARPANE_EXPECTED_SOURCE", source),
                            ("NEARPANE_CANDIDATE_VERSION", version), ("NEARPANE_CANDIDATE_BUILD", build)):
             env.write(f"{key}={value}\n")
-    print(json.dumps({"candidateArtifactID": artifact_id, "sourceSHA": source, "version": version, "build": build}))
+    print(json.dumps({"releaseTag": release_tag, "asset": release_asset_name,
+                      "artifactID": artifact_id, "sourceSHA": source, "version": version, "build": build}))
 
 
 if __name__ == "__main__":
