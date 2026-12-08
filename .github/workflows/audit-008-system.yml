@@ -6,8 +6,8 @@ on:
   workflow_dispatch:
     inputs:
       candidate_artifact_id:
-        description: Existing Stable engineering artifact ID
-        required: true
+        description: Legacy Actions artifact ID; omit when candidate.json pins a draft signed release asset
+        required: false
         type: string
       source_sha:
         description: Full source SHA embedded in that candidate
