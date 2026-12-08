@@ -286,7 +286,7 @@ def main():
                 tile=warehouse_source()
                 if not tile:return this
                 x,y,w,h=tile["frame"]
-                start=center(tile) if area=="label" else [round(x-20),round(y+h*.5)]
+                start=center(tile) if area=="label" else [round(x+22),round(y+h*.5)]
                 hit,ok=checked_row(start)
                 destination=native("point",*target_point)
                 foreground=native("front")
