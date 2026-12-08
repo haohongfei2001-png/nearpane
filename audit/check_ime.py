@@ -21,13 +21,19 @@ def composing(row, suffix):
 
 
 def candidate_pixels(readings):
-    # The fresh fixtures contain nihao/你好, but never these alternative candidate
-    # words. The actual first candidate and a second alternative on the same
-    # rendered row distinguish a popover from earlier committed notebook text.
-    first = [r for r in readings if re.fullmatch(r"[1１.、\s]*你好", r.get("text", ""))]
-    alternatives = [r for r in readings if any(word in r.get("text", "") for word in ("你好吗", "你号", "你哈"))]
-    return any(abs(a["cy"] - b["cy"]) < .025 and abs(a["cx"] - b["cx"]) > .035 for a in first for b in alternatives)
-
+    # Vision may OCR the highlighted first candidate as "•你好2" rather than
+    # "1 你好". Detect the candidate and at least one known alternative on the
+    # same rendered row; the fixture body never contains those alternatives.
+    alternatives = ("你好吗", "你号", "你哈")
+    first = [r for r in readings if "你好" in r.get("text", "")
+             and not any(word in r.get("text", "") for word in alternatives)]
+    other = [r for r in readings if any(word in r.get("text", "") for word in alternatives)]
+    combined = [r for r in readings if "你好" in r.get("text", "")
+                and any(word in r.get("text", "") for word in alternatives)]
+    return bool(combined) or any(
+        abs(a["cy"] - b["cy"]) < .025 and abs(a["cx"] - b["cx"]) > .035
+        for a in first for b in other
+    )
 
 def attach_candidate_pixels(rows, out):
     for row in rows:
