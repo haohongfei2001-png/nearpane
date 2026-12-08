@@ -1233,7 +1233,7 @@ enum UnifiedWorkbenchAcceptance {
         }
         let visible = editor.visibleRect.intersection(editor.bounds)
         let windowPoint = editor.convert(NSPoint(x: visible.midX, y: visible.midY), to: nil)
-        let screenPoint = window.convertToScreen(windowPoint)
+        let screenPoint = window.convertPoint(toScreen: windowPoint)
         let quartzPoint = CGPoint(x: screenPoint.x,
                                   y: (NSScreen.screens.first?.frame.maxY ?? 0) - screenPoint.y)
         let shown = window.isVisible && !editor.isHiddenOrHasHiddenAncestor && visible.width > 1 && visible.height > 1
@@ -1241,30 +1241,18 @@ enum UnifiedWorkbenchAcceptance {
         diagnostic["windowPoint"] = NSStringFromPoint(windowPoint)
         diagnostic["screenPoint"] = NSStringFromPoint(screenPoint)
         diagnostic["quartzPoint"] = NSStringFromPoint(NSPoint(x: quartzPoint.x, y: quartzPoint.y))
-        let witness = editor as? any NotebookNativeMouseWitness
-        let mouseDownBefore = witness?.notebookMouseDownCount ?? 0
-        var receivedMouseDown = false
-        var receivedWindowNumber = 0
-        var hitEditor = false
-        let monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
-            MainActor.assumeIsolated {
-                guard event.window === window else { return event }
-                receivedMouseDown = true
-                receivedWindowNumber = event.windowNumber
-                if let content = window.contentView {
-                    let contentPoint = content.convert(event.locationInWindow, from: nil)
-                    if let hit = content.hitTest(contentPoint) {
-                        hitEditor = hit === editor || hit.isDescendant(of: editor)
-                    }
-                }
-            }
-            return event
+        guard let witness = editor as? any NotebookNativeMouseWitness else {
+            diagnostic["mouseWitnessAvailable"] = false
+            let bytes = try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
+            try bytes.write(to: output.appendingPathComponent("input-" + identifier + ".json"), options: .atomic)
+            return false
         }
-        defer { if let monitor { NSEvent.removeMonitor(monitor) } }
+        let mouseDownBefore = witness.notebookMouseDownCount
+        diagnostic["mouseWitnessAvailable"] = true
         func post(_ type: CGEventType) -> Bool {
             guard let event = CGEvent(mouseEventSource: nil, mouseType: type,
                                       mouseCursorPosition: quartzPoint, mouseButton: .left) else { return false }
-            event.post(tap: .cghidEventTap)
+            event.post(tap: CGEventTapLocation.cghidEventTap)
             return true
         }
         var released = false
@@ -1283,7 +1271,7 @@ enum UnifiedWorkbenchAcceptance {
             guard post(.leftMouseDown) else { throw Failure("Could not post a physical mouse-down to " + identifier) }
             let deadline = ContinuousClock.now.advanced(by: .seconds(2))
             while ContinuousClock.now < deadline {
-                delivered = witness.map { $0.notebookMouseDownCount > mouseDownBefore } ?? receivedMouseDown
+                delivered = witness.notebookMouseDownCount > mouseDownBefore
                 if delivered { break }
                 try await Task.sleep(for: .milliseconds(10))
             }
@@ -1298,9 +1286,7 @@ enum UnifiedWorkbenchAcceptance {
         let focused = window.firstResponder === editor
         diagnostic["editorFocusedAfterMouseDispatch"] = focused
         diagnostic["nativeMouseDownHitEditor"] = delivered
-        diagnostic["localMonitorHitTest"] = hitEditor
-        diagnostic["actualNotebookMouseDownObserved"] = witness.map { $0.notebookMouseDownCount > mouseDownBefore } as Any? ?? NSNull()
-        diagnostic["localMonitorObservedWindow"] = receivedWindowNumber
+        diagnostic["actualNotebookMouseDownObserved"] = witness.notebookMouseDownCount > mouseDownBefore
         diagnostic["windowKeyAfterMouseDispatch"] = window.isKeyWindow
         diagnostic["editorFrame"] = NSStringFromRect(editor.frame)
         diagnostic["editorVisibleRect"] = NSStringFromRect(visible)
