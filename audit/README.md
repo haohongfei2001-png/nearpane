@@ -74,3 +74,16 @@ web application, server upload completion, account-specific UI compatibility or
 message sending. No message is sent. The engineering candidate is not a formal
 signed/notarized-release qualification. These scripts refuse an ordinary local
 Mac and must not be enabled on the user's daily Music library or input settings.
+
+## Current signed Stable 0.0.9 audit candidate (2026-12-08)
+
+The active native media audit is pinned by candidate.json to the unpublished draft release asset:
+
+- Draft release ID: 473868093
+- Draft tag: nearpane-engineering-0.0.9-129-f31b1ba
+- Asset ID: 850850628
+- Asset: Nearpane-0.0.9-129-arm64-signed.zip
+- Source: f31b1ba48a368f79fa4d9bcc8acda77a26d55f95
+- SHA-256: cf3ef764c4b517776f632905884ec49f1fa951e7ffc9b112823373bf68839588
+
+This is a Developer ID signed, **unnotarized, unpublished QA asset**. It is not a formal release and is not connected to the production update feed. The prior Actions development-only package is not a valid substitute for module qualification: its host signature does not match the signed bundled module, so the host correctly refuses to install that module. The audit now downloads the pinned draft asset by release and asset IDs, verifies its digest, embedded source revision and code signature, then tests the original bundle without re-signing it.
