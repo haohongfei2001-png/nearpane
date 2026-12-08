@@ -1,10 +1,6 @@
 {
-  "releaseID": 473868093,
-  "releaseTag": "nearpane-engineering-0.0.9-129-f31b1ba",
-  "releaseAssetID": 850850628,
-  "releaseAssetName": "Nearpane-0.0.9-129-arm64-signed.zip",
-  "releaseAssetSHA256": "cf3ef764c4b517776f632905884ec49f1fa951e7ffc9b112823373bf68839588",
-  "sourceSHA": "f31b1ba48a368f79fa4d9bcc8acda77a26d55f95",
+  "candidateArtifactID": 16179378054,
+  "sourceSHA": "53c8230808a17613a75ac8c9d40518df785ffcef",
   "version": "0.0.9",
   "build": "129"
 }
