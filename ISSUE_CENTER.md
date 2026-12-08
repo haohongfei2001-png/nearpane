@@ -729,6 +729,9 @@
 
 **Release-preset 原包在真实 Apple Music 状态切换下的空板补证。** 长时 [patrol-3-hour-2 / 16171207740](https://github.com/haohongfei2001-png/nearpane/actions/runs/47942303805/artifacts/16171207740) 使用原始未改 0.0.8（128）Stable preset（bundle `com.holdsnow.nearpane.alpha`，executable SHA-256 `e5f4886726c6272728366374271c04d1270c2d2b2a103153c195e1e858201397`）及两首各 80 秒的本地 WAV。Apple Music 实际读回 A 曲 playing→paused→playing、再切到 B 曲 playing；但 Nearpane 的原生音乐按钮派发返回 -25205，暂停／播放只能由 Music UI 完成，三张 Nearpane 播放、暂停、换曲桌面原图中的音乐工作板始终为空白。逐节点复核纠正了 receipt 的假阳性：`nearpane-lyrics-card` 只有空滚动区和数值 0，A/B 曲名只出现在应用“最近使用项目”的 `_recentItemRequested:` 菜单项，不在音乐卡片内；因此 `hostAXRead=true / hasTitle=true` 不能证明板上显示曲名。这个对照把既有问题的影响从“无播放会话时可打开空板”扩展为“真实播放器播放、暂停、换曲期间仍保持空板”，但根因仍是该未发行候选的音乐模块处于「暂不可用／重新安装」状态；不能外推正式签名分发包或 0.0.9，也不能把 Music UI 回退算成 Nearpane 传输控制通过。
 
+**第二个独立 Release-preset 进程复现。** [patrol-4-hour-2 / 16193417780](https://github.com/haohongfei2001-png/nearpane/actions/runs/47942303805/artifacts/16193417780) 在新批次 PID 1244 上重复同一严谨对照。Apple Music 对另一组 A/B 本地 WAV 实际读回 A playing→paused→playing、B playing；Nearpane 音乐入口 AX press 仍返回 -25205，暂停／播放均由 Music UI fallback 完成，`hostDispatched=false / hostConfirmedByMusic=false`。三张 Nearpane 原图中的音乐工作板再次为空白；逐节点复核显示 `nearpane-lyrics-card` 只有空滚动区，A/B 曲名仍只存在于 `_recentItemRequested:` 的“最近使用项目”菜单，receipt 的 `nearpaneObservedAandB=true` 再次为来源归属错误。Apple Music 的欢迎／通知页是系统播放器自身遮挡，不归因于 Nearpane。该独立进程复现提高了 0.0.8 未发行 Release preset 空板现象的可信度，但仍不能外推正式签名包或 0.0.9。
+
+
 **同一源码完整开发包的真实播放对照。** macOS 26.7.2 ARM。系统 Music 实际播放两首独立的本地合成音频，Nearpane 完整开发包的音乐板先显示 A 曲名、播放三角与 0:03，随后显示 B 曲名、暂停键与 0:01。点板上的播放按钮两次，Music 分别读回 paused@3.375s 和 playing@4.439s。换曲由打开第二个文件触发，两首曲名均在 Nearpane 音乐卡片和截图可见。此项把正常播放链与上述 Stable 工程包的空板条件区分开；不据此判断正式签名包或 0.0.9。[原生截图和进程回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/47942727848/artifacts/16114373096)。
 
 ### NP-FEEDBACK-QUIT-RESUME-001 — 记事本最后一次保存阻止退出后，反馈面板可能留在停止状态
@@ -1122,3 +1125,13 @@
 - **实际截图审查：** 19 张原图逐张检查，覆盖文件导入、更新设置、记事本连续写入／搜索、待办筛选、文件仓库、侧栏模块往返、两档窗口尺寸及跨模块返回。未见新 crash、空白管理页、进程替换或可见资料丢失。管理窗与右侧浮板在 1024×768 桌面中的相交仍属 NP-MAIN-WINDOW-ZOOM-001；合成长正文与筛选结果来自压力夹具，不重复建项。
 - **首小时资源样本：** 239 个样本 RSS 约 **142.5–173.5 MiB**（均值约 **160.8 MiB**），CPU 均值约 **19.08%**、峰值 49.0%。这是 PID 1244 首小时高频输入并持续增加合成资料的样本，不能与上一批 PID 1282 尾部拼成同进程增长，也不足以定性泄漏。
 - **累计与接续：** 前 16 个小时累计 57618.140166 秒；本小时后为 **61218.860240 秒（约 17.005 小时）**，距 24 小时尚缺 **25181.139760 秒（约 6.995 小时）**。只计具有 sequence 的非重叠原生交互／观察区间；startup、构建、上传、排队和批次切换空闲不计。最新 job 读回为 patrol (4) hour-2 正在运行、patrol (5) queued；未重复启动任务。后续从 artifact 16188855946／patrol-4-hour-1 接续，等 hour-2 完整上传后再审。所有判断仅归属冻结 0.0.8，不推断 0.0.9。
+
+
+### 0.0.8 原生持续巡检检查点 — patrol-4-hour-2（2026-12-09 02:02，北京时间）
+
+- **固定对象／证据包：** 冻结 Stable 0.0.8（128）、`a1b712f2e72da91b042ff990adf2519bc446fd4c`，macOS 26.7.2 arm64，Release-preset 工程候选；继续使用 patrol-4 同一宿主 PID 1244。已审 [patrol-4-hour-2 / 16193417780](https://github.com/haohongfei2001-png/nearpane/actions/runs/47942303805/artifacts/16193417780) 的 `sequence.json`、Music receipt、四份 Music AX、三段逐事件日志／摘要、239 个进程采样及全部 24 张 PNG；artifact digest `sha256:00d1eaa603dbafbcc4aa571655ccfc4fc3e66b989205d249d3d757faa883743b`。
+- **本小时有效墙钟：** sequence elapsed **3601.409968 秒**；Music 流程 26.764642 秒，三段交互跨度 1202.253898、1201.275878、1170.899201 秒，交互 wall time 合计 **3569.990849 秒**。三段开始 1557 轮、记录 7258 个 delivered actions、3629 个正向读回、0 个未满足读回；事件派发 537.615807 秒、AX 查询 371.690962 秒、其余 2660.684080 秒为转换、截图、观察及驱动开销。均为程序化原生输入／观察，不是人工持续使用。
+- **Music 阴阳性分离：** Apple Music 本身的两首真实本地音频状态切换成立；Nearpane 传输控件没有成功派发，Music UI fallback 不算 Nearpane 控制通过。原图和 AX 再次证明音乐板为空、曲名只在系统“最近使用项目”菜单；已作为 NP-MUSIC-UNAVAILABLE-SURFACE-001 的第二个独立进程补证写入，不重复建项，也不把 Apple Music 自身欢迎／通知页遮挡归给 Nearpane。
+- **稳态覆盖边界：** 三段汇总虽为 0 unmet，逐事件日志仍有 259 次因已有筛选条件而跳过未过滤待办创建、258 次截图仓库导航不可用；不能用 delivered actions 或零 unmet 宣称这些业务闭环通过。24 张原图继续覆盖待办、侧栏、缩放、权限／更新设置、记事本写入搜索、文件页及 Music；未见新 crash、空白管理页、进程替换或可见资料丢失。右侧浮板遮挡与压力夹具长正文属于既有记录。
+- **资源样本：** 239 个样本 RSS 约 **172.3–193.6 MiB**（均值约 **185.3 MiB**），CPU 均值约 **22.78%**、峰值 47.1%。同 PID 首两小时均值约 160.8→185.3 MiB，但脚本持续增加大量合成资料；尚不能据此单独定性泄漏。
+- **累计与接续：** 前 17 个小时累计 61218.860240 秒；新增后为 **64820.270208 秒（约 18.006 小时）**，距 24 小时尚缺 **21579.729792 秒（约 5.994 小时）**。只计非重叠 sequence；startup、构建、上传和排队不计。最新 job 读回为 patrol (4) hour-3 正在运行、patrol (5) queued；未重复启动任务。后续从 artifact 16193417780／patrol-4-hour-2 接续。所有判断仅归属冻结 0.0.8，不推断 0.0.9。
