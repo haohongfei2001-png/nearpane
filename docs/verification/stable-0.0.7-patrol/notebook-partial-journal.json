@@ -1,0 +1,2116 @@
+{
+ "scope": "冻结模型。来自原生编辑模型的增量，在复制到私有副本后按场景截断，实际宿主和机器时间均未改动",
+ "source": {
+  "commit": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "units": {
+   "SidebarNotebook": {
+    "wholeSHA256": "f898349cff97f09b64a932e5e670ee271f78cebc9856f6cfa360a03f8b4b7a80",
+    "compiledPartSHA256": "7f9142057b2b130b51595d172bb4b0b071302b992910dc9489c4a7bc23a19037"
+   },
+   "QuickNoteRecords": {
+    "wholeSHA256": "6ca4f51348e751d2e01b400a5a9038cd8886a00fc4a4cd8f37525c7442bcc55e",
+    "compiledPartSHA256": "6ca4f51348e751d2e01b400a5a9038cd8886a00fc4a4cd8f37525c7442bcc55e"
+   },
+   "NotebookTextProjection": {
+    "wholeSHA256": "f11893670c7ac35be50242ec55971dc7227f823bbc90be9c657d4f1025390878",
+    "compiledPartSHA256": "f11893670c7ac35be50242ec55971dc7227f823bbc90be9c657d4f1025390878"
+   },
+   "NotebookPersistence": {
+    "wholeSHA256": "4d193243381a2930f41625e19eb74f2d7b75ce3f2cfd5a0b2c7149636c801908",
+    "compiledPartSHA256": "4d193243381a2930f41625e19eb74f2d7b75ce3f2cfd5a0b2c7149636c801908"
+   }
+  }
+ },
+ "cases": [
+  {
+   "activated": true,
+   "actuallyRecovered": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "atOpen": {
+    "blocks": [
+     {
+      "body": "第1份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "59A6DA29-204C-454D-BD81-4FFD7E47A757"
+     },
+     {
+      "body": "第1份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "98FAE9C3-EF01-4BA0-AA6E-48324F0D39D6"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": true,
+    "issue": null,
+    "readable": true,
+    "text": "第1份A一A二甲尾。第1份B一B二乙尾。"
+   },
+   "case": "intact",
+   "expectedRecovered": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "genuineDeltas": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "injectedSHA256": "c66e3d7c5ca872f31628f6878b17299e2fd6530af7850467d408fdca1f3295df",
+   "nextOpen": {
+    "blocks": [
+     {
+      "body": "第1份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "59A6DA29-204C-454D-BD81-4FFD7E47A757"
+     },
+     {
+      "body": "第1份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "98FAE9C3-EF01-4BA0-AA6E-48324F0D39D6"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第1份A一A二甲尾。第1份B一B二乙尾。"
+   },
+   "onActivate": {
+    "blocks": [
+     {
+      "body": "第1份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "59A6DA29-204C-454D-BD81-4FFD7E47A757"
+     },
+     {
+      "body": "第1份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "98FAE9C3-EF01-4BA0-AA6E-48324F0D39D6"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第1份A一A二甲尾。第1份B一B二乙尾。"
+   },
+   "originalDeltaSHA256": "c66e3d7c5ca872f31628f6878b17299e2fd6530af7850467d408fdca1f3295df",
+   "preservedDigests": [],
+   "primaryBytesAfter": "0a1913e0b03814f39904490f0f24968feeade7db869311893e7ea8d733218feb",
+   "round": 1
+  },
+  {
+   "activated": true,
+   "actuallyRecovered": [
+    "B一",
+    "B二"
+   ],
+   "atOpen": {
+    "blocks": [
+     {
+      "body": "第1份甲尾。",
+      "date": "2026-12-07",
+      "id": "59A6DA29-204C-454D-BD81-4FFD7E47A757"
+     },
+     {
+      "body": "第1份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "98FAE9C3-EF01-4BA0-AA6E-48324F0D39D6"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": true,
+    "issue": null,
+    "readable": true,
+    "text": "第1份甲尾。第1份B一B二乙尾。"
+   },
+   "case": "middle-A1",
+   "expectedRecovered": [
+    "B一",
+    "B二"
+   ],
+   "genuineDeltas": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "injectedSHA256": "0ce9e9624b8ad1c86be8670d0b702bcdcb3c199c5cc9bcfe4eb16fb68a695988",
+   "nextOpen": {
+    "blocks": [
+     {
+      "body": "第1份甲尾。",
+      "date": "2026-12-07",
+      "id": "59A6DA29-204C-454D-BD81-4FFD7E47A757"
+     },
+     {
+      "body": "第1份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "98FAE9C3-EF01-4BA0-AA6E-48324F0D39D6"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第1份甲尾。第1份B一B二乙尾。"
+   },
+   "onActivate": {
+    "blocks": [
+     {
+      "body": "第1份甲尾。",
+      "date": "2026-12-07",
+      "id": "59A6DA29-204C-454D-BD81-4FFD7E47A757"
+     },
+     {
+      "body": "第1份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "98FAE9C3-EF01-4BA0-AA6E-48324F0D39D6"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第1份甲尾。第1份B一B二乙尾。"
+   },
+   "originalDeltaSHA256": "c66e3d7c5ca872f31628f6878b17299e2fd6530af7850467d408fdca1f3295df",
+   "preservedDigests": [
+    "0ce9e9624b8ad1c86be8670d0b702bcdcb3c199c5cc9bcfe4eb16fb68a695988"
+   ],
+   "primaryBytesAfter": "f8faafec5736f71ea84faf072dabdcd7783bc8c20955efb9f1da2112fc56481f",
+   "round": 1
+  },
+  {
+   "activated": true,
+   "actuallyRecovered": [
+    "A一",
+    "A二"
+   ],
+   "atOpen": {
+    "blocks": [
+     {
+      "body": "第1份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "59A6DA29-204C-454D-BD81-4FFD7E47A757"
+     },
+     {
+      "body": "第1份乙尾。",
+      "date": "2026-12-08",
+      "id": "98FAE9C3-EF01-4BA0-AA6E-48324F0D39D6"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": true,
+    "issue": null,
+    "readable": true,
+    "text": "第1份A一A二甲尾。第1份乙尾。"
+   },
+   "case": "middle-B1",
+   "expectedRecovered": [
+    "A一",
+    "A二"
+   ],
+   "genuineDeltas": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "injectedSHA256": "42d17a508cdd36e39270644e77b7cae889fcf042ecf26e48e2f77bd74907e139",
+   "nextOpen": {
+    "blocks": [
+     {
+      "body": "第1份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "59A6DA29-204C-454D-BD81-4FFD7E47A757"
+     },
+     {
+      "body": "第1份乙尾。",
+      "date": "2026-12-08",
+      "id": "98FAE9C3-EF01-4BA0-AA6E-48324F0D39D6"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第1份A一A二甲尾。第1份乙尾。"
+   },
+   "onActivate": {
+    "blocks": [
+     {
+      "body": "第1份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "59A6DA29-204C-454D-BD81-4FFD7E47A757"
+     },
+     {
+      "body": "第1份乙尾。",
+      "date": "2026-12-08",
+      "id": "98FAE9C3-EF01-4BA0-AA6E-48324F0D39D6"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第1份A一A二甲尾。第1份乙尾。"
+   },
+   "originalDeltaSHA256": "c66e3d7c5ca872f31628f6878b17299e2fd6530af7850467d408fdca1f3295df",
+   "preservedDigests": [
+    "42d17a508cdd36e39270644e77b7cae889fcf042ecf26e48e2f77bd74907e139"
+   ],
+   "primaryBytesAfter": "5477bb2763b4c406508323f5a8e08b23f10fe0b992a51ba26cd9b3ccce12381f",
+   "round": 1
+  },
+  {
+   "activated": true,
+   "actuallyRecovered": [
+    "A一",
+    "B一",
+    "A二"
+   ],
+   "atOpen": {
+    "blocks": [
+     {
+      "body": "第1份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "59A6DA29-204C-454D-BD81-4FFD7E47A757"
+     },
+     {
+      "body": "第1份B一乙尾。",
+      "date": "2026-12-08",
+      "id": "98FAE9C3-EF01-4BA0-AA6E-48324F0D39D6"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": true,
+    "issue": null,
+    "readable": true,
+    "text": "第1份A一A二甲尾。第1份B一乙尾。"
+   },
+   "case": "torn-last",
+   "expectedRecovered": [
+    "A一",
+    "B一",
+    "A二"
+   ],
+   "genuineDeltas": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "injectedSHA256": "404b19afb6dddb737a44a253c72d290fec0ccf398cebabaa4c7fa161ca9cf3b7",
+   "nextOpen": {
+    "blocks": [
+     {
+      "body": "第1份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "59A6DA29-204C-454D-BD81-4FFD7E47A757"
+     },
+     {
+      "body": "第1份B一乙尾。",
+      "date": "2026-12-08",
+      "id": "98FAE9C3-EF01-4BA0-AA6E-48324F0D39D6"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第1份A一A二甲尾。第1份B一乙尾。"
+   },
+   "onActivate": {
+    "blocks": [
+     {
+      "body": "第1份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "59A6DA29-204C-454D-BD81-4FFD7E47A757"
+     },
+     {
+      "body": "第1份B一乙尾。",
+      "date": "2026-12-08",
+      "id": "98FAE9C3-EF01-4BA0-AA6E-48324F0D39D6"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第1份A一A二甲尾。第1份B一乙尾。"
+   },
+   "originalDeltaSHA256": "c66e3d7c5ca872f31628f6878b17299e2fd6530af7850467d408fdca1f3295df",
+   "preservedDigests": [
+    "404b19afb6dddb737a44a253c72d290fec0ccf398cebabaa4c7fa161ca9cf3b7"
+   ],
+   "primaryBytesAfter": "7798d3a9b56116f5d8dca3203b5e186391f8687d317545650294fd0e9f849d84",
+   "round": 1
+  },
+  {
+   "activated": true,
+   "actuallyRecovered": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "atOpen": {
+    "blocks": [
+     {
+      "body": "第1份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "59A6DA29-204C-454D-BD81-4FFD7E47A757"
+     },
+     {
+      "body": "第1份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "98FAE9C3-EF01-4BA0-AA6E-48324F0D39D6"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": true,
+    "issue": null,
+    "readable": true,
+    "text": "第1份A一A二甲尾。第1份B一B二乙尾。"
+   },
+   "case": "extra-tail",
+   "expectedRecovered": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "genuineDeltas": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "injectedSHA256": "a6d4bbfcdcaedc8a355580a4bf773325eb99e084a144045b5155b5652862c65f",
+   "nextOpen": {
+    "blocks": [
+     {
+      "body": "第1份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "59A6DA29-204C-454D-BD81-4FFD7E47A757"
+     },
+     {
+      "body": "第1份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "98FAE9C3-EF01-4BA0-AA6E-48324F0D39D6"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第1份A一A二甲尾。第1份B一B二乙尾。"
+   },
+   "onActivate": {
+    "blocks": [
+     {
+      "body": "第1份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "59A6DA29-204C-454D-BD81-4FFD7E47A757"
+     },
+     {
+      "body": "第1份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "98FAE9C3-EF01-4BA0-AA6E-48324F0D39D6"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第1份A一A二甲尾。第1份B一B二乙尾。"
+   },
+   "originalDeltaSHA256": "c66e3d7c5ca872f31628f6878b17299e2fd6530af7850467d408fdca1f3295df",
+   "preservedDigests": [
+    "a6d4bbfcdcaedc8a355580a4bf773325eb99e084a144045b5155b5652862c65f"
+   ],
+   "primaryBytesAfter": "0a1913e0b03814f39904490f0f24968feeade7db869311893e7ea8d733218feb",
+   "round": 1
+  },
+  {
+   "activated": true,
+   "actuallyRecovered": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "atOpen": {
+    "blocks": [
+     {
+      "body": "第2份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "FB499357-489C-4756-97F2-3A69AB1E5D1D"
+     },
+     {
+      "body": "第2份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "73A8E92B-1E1F-48AD-BB42-F016A3AAFF31"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": true,
+    "issue": null,
+    "readable": true,
+    "text": "第2份A一A二甲尾。第2份B一B二乙尾。"
+   },
+   "case": "intact",
+   "expectedRecovered": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "genuineDeltas": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "injectedSHA256": "0fb15f7e4809b3e2a698aef420b66035c71a7eebbaca3f045dda726e198aeeba",
+   "nextOpen": {
+    "blocks": [
+     {
+      "body": "第2份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "FB499357-489C-4756-97F2-3A69AB1E5D1D"
+     },
+     {
+      "body": "第2份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "73A8E92B-1E1F-48AD-BB42-F016A3AAFF31"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第2份A一A二甲尾。第2份B一B二乙尾。"
+   },
+   "onActivate": {
+    "blocks": [
+     {
+      "body": "第2份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "FB499357-489C-4756-97F2-3A69AB1E5D1D"
+     },
+     {
+      "body": "第2份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "73A8E92B-1E1F-48AD-BB42-F016A3AAFF31"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第2份A一A二甲尾。第2份B一B二乙尾。"
+   },
+   "originalDeltaSHA256": "0fb15f7e4809b3e2a698aef420b66035c71a7eebbaca3f045dda726e198aeeba",
+   "preservedDigests": [],
+   "primaryBytesAfter": "ccbd1235fcab9d41d092f783c9a7811e95cd99d98aa1c6c15ecf7482f4d29091",
+   "round": 2
+  },
+  {
+   "activated": true,
+   "actuallyRecovered": [
+    "B一",
+    "B二"
+   ],
+   "atOpen": {
+    "blocks": [
+     {
+      "body": "第2份甲尾。",
+      "date": "2026-12-07",
+      "id": "FB499357-489C-4756-97F2-3A69AB1E5D1D"
+     },
+     {
+      "body": "第2份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "73A8E92B-1E1F-48AD-BB42-F016A3AAFF31"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": true,
+    "issue": null,
+    "readable": true,
+    "text": "第2份甲尾。第2份B一B二乙尾。"
+   },
+   "case": "middle-A1",
+   "expectedRecovered": [
+    "B一",
+    "B二"
+   ],
+   "genuineDeltas": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "injectedSHA256": "d916a453cf9ab1757f54b42f84b26b2b389ec6c30e59eab902a10c98b5f7d7e7",
+   "nextOpen": {
+    "blocks": [
+     {
+      "body": "第2份甲尾。",
+      "date": "2026-12-07",
+      "id": "FB499357-489C-4756-97F2-3A69AB1E5D1D"
+     },
+     {
+      "body": "第2份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "73A8E92B-1E1F-48AD-BB42-F016A3AAFF31"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第2份甲尾。第2份B一B二乙尾。"
+   },
+   "onActivate": {
+    "blocks": [
+     {
+      "body": "第2份甲尾。",
+      "date": "2026-12-07",
+      "id": "FB499357-489C-4756-97F2-3A69AB1E5D1D"
+     },
+     {
+      "body": "第2份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "73A8E92B-1E1F-48AD-BB42-F016A3AAFF31"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第2份甲尾。第2份B一B二乙尾。"
+   },
+   "originalDeltaSHA256": "0fb15f7e4809b3e2a698aef420b66035c71a7eebbaca3f045dda726e198aeeba",
+   "preservedDigests": [
+    "d916a453cf9ab1757f54b42f84b26b2b389ec6c30e59eab902a10c98b5f7d7e7"
+   ],
+   "primaryBytesAfter": "a99c1a4d69609c6b8acf825e58695c05c894589053f87bed0a065b64dd42b1b8",
+   "round": 2
+  },
+  {
+   "activated": true,
+   "actuallyRecovered": [
+    "A一",
+    "A二"
+   ],
+   "atOpen": {
+    "blocks": [
+     {
+      "body": "第2份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "FB499357-489C-4756-97F2-3A69AB1E5D1D"
+     },
+     {
+      "body": "第2份乙尾。",
+      "date": "2026-12-08",
+      "id": "73A8E92B-1E1F-48AD-BB42-F016A3AAFF31"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": true,
+    "issue": null,
+    "readable": true,
+    "text": "第2份A一A二甲尾。第2份乙尾。"
+   },
+   "case": "middle-B1",
+   "expectedRecovered": [
+    "A一",
+    "A二"
+   ],
+   "genuineDeltas": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "injectedSHA256": "701848d7a96fc39052e193ae58f01bc6ea3abd79fce8fb330e298de69ff7a176",
+   "nextOpen": {
+    "blocks": [
+     {
+      "body": "第2份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "FB499357-489C-4756-97F2-3A69AB1E5D1D"
+     },
+     {
+      "body": "第2份乙尾。",
+      "date": "2026-12-08",
+      "id": "73A8E92B-1E1F-48AD-BB42-F016A3AAFF31"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第2份A一A二甲尾。第2份乙尾。"
+   },
+   "onActivate": {
+    "blocks": [
+     {
+      "body": "第2份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "FB499357-489C-4756-97F2-3A69AB1E5D1D"
+     },
+     {
+      "body": "第2份乙尾。",
+      "date": "2026-12-08",
+      "id": "73A8E92B-1E1F-48AD-BB42-F016A3AAFF31"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第2份A一A二甲尾。第2份乙尾。"
+   },
+   "originalDeltaSHA256": "0fb15f7e4809b3e2a698aef420b66035c71a7eebbaca3f045dda726e198aeeba",
+   "preservedDigests": [
+    "701848d7a96fc39052e193ae58f01bc6ea3abd79fce8fb330e298de69ff7a176"
+   ],
+   "primaryBytesAfter": "a6f03c09c137a6ac42800a79f9422e58e1f5d38e07c7264ece53c27c24613ab2",
+   "round": 2
+  },
+  {
+   "activated": true,
+   "actuallyRecovered": [
+    "A一",
+    "B一",
+    "A二"
+   ],
+   "atOpen": {
+    "blocks": [
+     {
+      "body": "第2份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "FB499357-489C-4756-97F2-3A69AB1E5D1D"
+     },
+     {
+      "body": "第2份B一乙尾。",
+      "date": "2026-12-08",
+      "id": "73A8E92B-1E1F-48AD-BB42-F016A3AAFF31"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": true,
+    "issue": null,
+    "readable": true,
+    "text": "第2份A一A二甲尾。第2份B一乙尾。"
+   },
+   "case": "torn-last",
+   "expectedRecovered": [
+    "A一",
+    "B一",
+    "A二"
+   ],
+   "genuineDeltas": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "injectedSHA256": "e18db47c9afaf4d0fed7630414e90ab2f52e9cb6af4bcb2995bf7beae6ca6409",
+   "nextOpen": {
+    "blocks": [
+     {
+      "body": "第2份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "FB499357-489C-4756-97F2-3A69AB1E5D1D"
+     },
+     {
+      "body": "第2份B一乙尾。",
+      "date": "2026-12-08",
+      "id": "73A8E92B-1E1F-48AD-BB42-F016A3AAFF31"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第2份A一A二甲尾。第2份B一乙尾。"
+   },
+   "onActivate": {
+    "blocks": [
+     {
+      "body": "第2份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "FB499357-489C-4756-97F2-3A69AB1E5D1D"
+     },
+     {
+      "body": "第2份B一乙尾。",
+      "date": "2026-12-08",
+      "id": "73A8E92B-1E1F-48AD-BB42-F016A3AAFF31"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第2份A一A二甲尾。第2份B一乙尾。"
+   },
+   "originalDeltaSHA256": "0fb15f7e4809b3e2a698aef420b66035c71a7eebbaca3f045dda726e198aeeba",
+   "preservedDigests": [
+    "e18db47c9afaf4d0fed7630414e90ab2f52e9cb6af4bcb2995bf7beae6ca6409"
+   ],
+   "primaryBytesAfter": "ffe168792fa2fef732932b95c07a1077a926cf793011256908634109abe20da1",
+   "round": 2
+  },
+  {
+   "activated": true,
+   "actuallyRecovered": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "atOpen": {
+    "blocks": [
+     {
+      "body": "第2份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "FB499357-489C-4756-97F2-3A69AB1E5D1D"
+     },
+     {
+      "body": "第2份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "73A8E92B-1E1F-48AD-BB42-F016A3AAFF31"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": true,
+    "issue": null,
+    "readable": true,
+    "text": "第2份A一A二甲尾。第2份B一B二乙尾。"
+   },
+   "case": "extra-tail",
+   "expectedRecovered": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "genuineDeltas": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "injectedSHA256": "6e8de0f8bc758cc014ddddfe11563a54516104d78de04708fc5d0d01447a3a97",
+   "nextOpen": {
+    "blocks": [
+     {
+      "body": "第2份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "FB499357-489C-4756-97F2-3A69AB1E5D1D"
+     },
+     {
+      "body": "第2份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "73A8E92B-1E1F-48AD-BB42-F016A3AAFF31"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第2份A一A二甲尾。第2份B一B二乙尾。"
+   },
+   "onActivate": {
+    "blocks": [
+     {
+      "body": "第2份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "FB499357-489C-4756-97F2-3A69AB1E5D1D"
+     },
+     {
+      "body": "第2份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "73A8E92B-1E1F-48AD-BB42-F016A3AAFF31"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第2份A一A二甲尾。第2份B一B二乙尾。"
+   },
+   "originalDeltaSHA256": "0fb15f7e4809b3e2a698aef420b66035c71a7eebbaca3f045dda726e198aeeba",
+   "preservedDigests": [
+    "6e8de0f8bc758cc014ddddfe11563a54516104d78de04708fc5d0d01447a3a97"
+   ],
+   "primaryBytesAfter": "ccbd1235fcab9d41d092f783c9a7811e95cd99d98aa1c6c15ecf7482f4d29091",
+   "round": 2
+  },
+  {
+   "activated": true,
+   "actuallyRecovered": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "atOpen": {
+    "blocks": [
+     {
+      "body": "第3份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "5C568FD6-75F1-4270-96DD-E5015290ACE7"
+     },
+     {
+      "body": "第3份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "DABE7E41-0417-4619-B556-E6196AF10BCC"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": true,
+    "issue": null,
+    "readable": true,
+    "text": "第3份A一A二甲尾。第3份B一B二乙尾。"
+   },
+   "case": "intact",
+   "expectedRecovered": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "genuineDeltas": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "injectedSHA256": "6f19ee44140ccdf86c2fa2246d87e8b7a0425da2c229a466197100392d9bb501",
+   "nextOpen": {
+    "blocks": [
+     {
+      "body": "第3份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "5C568FD6-75F1-4270-96DD-E5015290ACE7"
+     },
+     {
+      "body": "第3份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "DABE7E41-0417-4619-B556-E6196AF10BCC"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第3份A一A二甲尾。第3份B一B二乙尾。"
+   },
+   "onActivate": {
+    "blocks": [
+     {
+      "body": "第3份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "5C568FD6-75F1-4270-96DD-E5015290ACE7"
+     },
+     {
+      "body": "第3份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "DABE7E41-0417-4619-B556-E6196AF10BCC"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第3份A一A二甲尾。第3份B一B二乙尾。"
+   },
+   "originalDeltaSHA256": "6f19ee44140ccdf86c2fa2246d87e8b7a0425da2c229a466197100392d9bb501",
+   "preservedDigests": [],
+   "primaryBytesAfter": "f665c3b6308417e2e80a0f2c8809606e2d8b03501462d86b7c01f77f4848d682",
+   "round": 3
+  },
+  {
+   "activated": true,
+   "actuallyRecovered": [
+    "B一",
+    "B二"
+   ],
+   "atOpen": {
+    "blocks": [
+     {
+      "body": "第3份甲尾。",
+      "date": "2026-12-07",
+      "id": "5C568FD6-75F1-4270-96DD-E5015290ACE7"
+     },
+     {
+      "body": "第3份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "DABE7E41-0417-4619-B556-E6196AF10BCC"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": true,
+    "issue": null,
+    "readable": true,
+    "text": "第3份甲尾。第3份B一B二乙尾。"
+   },
+   "case": "middle-A1",
+   "expectedRecovered": [
+    "B一",
+    "B二"
+   ],
+   "genuineDeltas": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "injectedSHA256": "33113ea194e88bdcf07573ec95eb50dabbd60bcfcb9cbed8948350abd80cc3ae",
+   "nextOpen": {
+    "blocks": [
+     {
+      "body": "第3份甲尾。",
+      "date": "2026-12-07",
+      "id": "5C568FD6-75F1-4270-96DD-E5015290ACE7"
+     },
+     {
+      "body": "第3份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "DABE7E41-0417-4619-B556-E6196AF10BCC"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第3份甲尾。第3份B一B二乙尾。"
+   },
+   "onActivate": {
+    "blocks": [
+     {
+      "body": "第3份甲尾。",
+      "date": "2026-12-07",
+      "id": "5C568FD6-75F1-4270-96DD-E5015290ACE7"
+     },
+     {
+      "body": "第3份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "DABE7E41-0417-4619-B556-E6196AF10BCC"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第3份甲尾。第3份B一B二乙尾。"
+   },
+   "originalDeltaSHA256": "6f19ee44140ccdf86c2fa2246d87e8b7a0425da2c229a466197100392d9bb501",
+   "preservedDigests": [
+    "33113ea194e88bdcf07573ec95eb50dabbd60bcfcb9cbed8948350abd80cc3ae"
+   ],
+   "primaryBytesAfter": "10d89a5e1d3e08317b0a85eda17f171d3412d080377874b6890a9cad69e1d9aa",
+   "round": 3
+  },
+  {
+   "activated": true,
+   "actuallyRecovered": [
+    "A一",
+    "A二"
+   ],
+   "atOpen": {
+    "blocks": [
+     {
+      "body": "第3份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "5C568FD6-75F1-4270-96DD-E5015290ACE7"
+     },
+     {
+      "body": "第3份乙尾。",
+      "date": "2026-12-08",
+      "id": "DABE7E41-0417-4619-B556-E6196AF10BCC"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": true,
+    "issue": null,
+    "readable": true,
+    "text": "第3份A一A二甲尾。第3份乙尾。"
+   },
+   "case": "middle-B1",
+   "expectedRecovered": [
+    "A一",
+    "A二"
+   ],
+   "genuineDeltas": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "injectedSHA256": "821c3b1df39a0d261662fffc8b6280a51dfb66e21d0da0b51098fc19e4b17472",
+   "nextOpen": {
+    "blocks": [
+     {
+      "body": "第3份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "5C568FD6-75F1-4270-96DD-E5015290ACE7"
+     },
+     {
+      "body": "第3份乙尾。",
+      "date": "2026-12-08",
+      "id": "DABE7E41-0417-4619-B556-E6196AF10BCC"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第3份A一A二甲尾。第3份乙尾。"
+   },
+   "onActivate": {
+    "blocks": [
+     {
+      "body": "第3份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "5C568FD6-75F1-4270-96DD-E5015290ACE7"
+     },
+     {
+      "body": "第3份乙尾。",
+      "date": "2026-12-08",
+      "id": "DABE7E41-0417-4619-B556-E6196AF10BCC"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第3份A一A二甲尾。第3份乙尾。"
+   },
+   "originalDeltaSHA256": "6f19ee44140ccdf86c2fa2246d87e8b7a0425da2c229a466197100392d9bb501",
+   "preservedDigests": [
+    "821c3b1df39a0d261662fffc8b6280a51dfb66e21d0da0b51098fc19e4b17472"
+   ],
+   "primaryBytesAfter": "850996695628fb8f375760e90529bb20df34c99f574557cfbed67d097b894d8c",
+   "round": 3
+  },
+  {
+   "activated": true,
+   "actuallyRecovered": [
+    "A一",
+    "B一",
+    "A二"
+   ],
+   "atOpen": {
+    "blocks": [
+     {
+      "body": "第3份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "5C568FD6-75F1-4270-96DD-E5015290ACE7"
+     },
+     {
+      "body": "第3份B一乙尾。",
+      "date": "2026-12-08",
+      "id": "DABE7E41-0417-4619-B556-E6196AF10BCC"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": true,
+    "issue": null,
+    "readable": true,
+    "text": "第3份A一A二甲尾。第3份B一乙尾。"
+   },
+   "case": "torn-last",
+   "expectedRecovered": [
+    "A一",
+    "B一",
+    "A二"
+   ],
+   "genuineDeltas": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "injectedSHA256": "fe2376238d105168f01a6d01369ff2fbe9d9e27c49abd8718aae93bdfdcc4c8d",
+   "nextOpen": {
+    "blocks": [
+     {
+      "body": "第3份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "5C568FD6-75F1-4270-96DD-E5015290ACE7"
+     },
+     {
+      "body": "第3份B一乙尾。",
+      "date": "2026-12-08",
+      "id": "DABE7E41-0417-4619-B556-E6196AF10BCC"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第3份A一A二甲尾。第3份B一乙尾。"
+   },
+   "onActivate": {
+    "blocks": [
+     {
+      "body": "第3份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "5C568FD6-75F1-4270-96DD-E5015290ACE7"
+     },
+     {
+      "body": "第3份B一乙尾。",
+      "date": "2026-12-08",
+      "id": "DABE7E41-0417-4619-B556-E6196AF10BCC"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第3份A一A二甲尾。第3份B一乙尾。"
+   },
+   "originalDeltaSHA256": "6f19ee44140ccdf86c2fa2246d87e8b7a0425da2c229a466197100392d9bb501",
+   "preservedDigests": [
+    "fe2376238d105168f01a6d01369ff2fbe9d9e27c49abd8718aae93bdfdcc4c8d"
+   ],
+   "primaryBytesAfter": "31dfb5e4562c7795a3abdb4b899ea469a5413984a39e5c21bfe1e56b7c6fb4fe",
+   "round": 3
+  },
+  {
+   "activated": true,
+   "actuallyRecovered": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "atOpen": {
+    "blocks": [
+     {
+      "body": "第3份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "5C568FD6-75F1-4270-96DD-E5015290ACE7"
+     },
+     {
+      "body": "第3份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "DABE7E41-0417-4619-B556-E6196AF10BCC"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": true,
+    "issue": null,
+    "readable": true,
+    "text": "第3份A一A二甲尾。第3份B一B二乙尾。"
+   },
+   "case": "extra-tail",
+   "expectedRecovered": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "genuineDeltas": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "injectedSHA256": "c9e25f85997675e8d2f3e84742a871cb6117a9a13608e7ac05c680eaf7972007",
+   "nextOpen": {
+    "blocks": [
+     {
+      "body": "第3份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "5C568FD6-75F1-4270-96DD-E5015290ACE7"
+     },
+     {
+      "body": "第3份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "DABE7E41-0417-4619-B556-E6196AF10BCC"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第3份A一A二甲尾。第3份B一B二乙尾。"
+   },
+   "onActivate": {
+    "blocks": [
+     {
+      "body": "第3份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "5C568FD6-75F1-4270-96DD-E5015290ACE7"
+     },
+     {
+      "body": "第3份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "DABE7E41-0417-4619-B556-E6196AF10BCC"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第3份A一A二甲尾。第3份B一B二乙尾。"
+   },
+   "originalDeltaSHA256": "6f19ee44140ccdf86c2fa2246d87e8b7a0425da2c229a466197100392d9bb501",
+   "preservedDigests": [
+    "c9e25f85997675e8d2f3e84742a871cb6117a9a13608e7ac05c680eaf7972007"
+   ],
+   "primaryBytesAfter": "f665c3b6308417e2e80a0f2c8809606e2d8b03501462d86b7c01f77f4848d682",
+   "round": 3
+  },
+  {
+   "activated": true,
+   "actuallyRecovered": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "atOpen": {
+    "blocks": [
+     {
+      "body": "第4份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "AF9E4016-8562-4DDB-8D6E-669F8986FBE7"
+     },
+     {
+      "body": "第4份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "1C053241-FED5-46FF-9DD5-59B0B5D82B32"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": true,
+    "issue": null,
+    "readable": true,
+    "text": "第4份A一A二甲尾。第4份B一B二乙尾。"
+   },
+   "case": "intact",
+   "expectedRecovered": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "genuineDeltas": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "injectedSHA256": "0daf10f5b42303ca6ba5b089c1ccefe28eb72320471aefb026a5fb21f6f4925a",
+   "nextOpen": {
+    "blocks": [
+     {
+      "body": "第4份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "AF9E4016-8562-4DDB-8D6E-669F8986FBE7"
+     },
+     {
+      "body": "第4份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "1C053241-FED5-46FF-9DD5-59B0B5D82B32"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第4份A一A二甲尾。第4份B一B二乙尾。"
+   },
+   "onActivate": {
+    "blocks": [
+     {
+      "body": "第4份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "AF9E4016-8562-4DDB-8D6E-669F8986FBE7"
+     },
+     {
+      "body": "第4份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "1C053241-FED5-46FF-9DD5-59B0B5D82B32"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第4份A一A二甲尾。第4份B一B二乙尾。"
+   },
+   "originalDeltaSHA256": "0daf10f5b42303ca6ba5b089c1ccefe28eb72320471aefb026a5fb21f6f4925a",
+   "preservedDigests": [],
+   "primaryBytesAfter": "a5c901105b0b09c35f82a8b814926fe8dedf1f81c6fb646b3b3a390cdba60ae0",
+   "round": 4
+  },
+  {
+   "activated": true,
+   "actuallyRecovered": [
+    "B一",
+    "B二"
+   ],
+   "atOpen": {
+    "blocks": [
+     {
+      "body": "第4份甲尾。",
+      "date": "2026-12-07",
+      "id": "AF9E4016-8562-4DDB-8D6E-669F8986FBE7"
+     },
+     {
+      "body": "第4份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "1C053241-FED5-46FF-9DD5-59B0B5D82B32"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": true,
+    "issue": null,
+    "readable": true,
+    "text": "第4份甲尾。第4份B一B二乙尾。"
+   },
+   "case": "middle-A1",
+   "expectedRecovered": [
+    "B一",
+    "B二"
+   ],
+   "genuineDeltas": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "injectedSHA256": "d215866ec87318b923f80542c849aa58ec8988b3858b20dab55ddf4e21b18eac",
+   "nextOpen": {
+    "blocks": [
+     {
+      "body": "第4份甲尾。",
+      "date": "2026-12-07",
+      "id": "AF9E4016-8562-4DDB-8D6E-669F8986FBE7"
+     },
+     {
+      "body": "第4份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "1C053241-FED5-46FF-9DD5-59B0B5D82B32"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第4份甲尾。第4份B一B二乙尾。"
+   },
+   "onActivate": {
+    "blocks": [
+     {
+      "body": "第4份甲尾。",
+      "date": "2026-12-07",
+      "id": "AF9E4016-8562-4DDB-8D6E-669F8986FBE7"
+     },
+     {
+      "body": "第4份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "1C053241-FED5-46FF-9DD5-59B0B5D82B32"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第4份甲尾。第4份B一B二乙尾。"
+   },
+   "originalDeltaSHA256": "0daf10f5b42303ca6ba5b089c1ccefe28eb72320471aefb026a5fb21f6f4925a",
+   "preservedDigests": [
+    "d215866ec87318b923f80542c849aa58ec8988b3858b20dab55ddf4e21b18eac"
+   ],
+   "primaryBytesAfter": "9a0f986d560be93cb9ac26fbde0594db4d37f71e15ecb4fa921dfbd12337ece1",
+   "round": 4
+  },
+  {
+   "activated": true,
+   "actuallyRecovered": [
+    "A一",
+    "A二"
+   ],
+   "atOpen": {
+    "blocks": [
+     {
+      "body": "第4份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "AF9E4016-8562-4DDB-8D6E-669F8986FBE7"
+     },
+     {
+      "body": "第4份乙尾。",
+      "date": "2026-12-08",
+      "id": "1C053241-FED5-46FF-9DD5-59B0B5D82B32"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": true,
+    "issue": null,
+    "readable": true,
+    "text": "第4份A一A二甲尾。第4份乙尾。"
+   },
+   "case": "middle-B1",
+   "expectedRecovered": [
+    "A一",
+    "A二"
+   ],
+   "genuineDeltas": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "injectedSHA256": "3cc6f9e276b2f97625f423da0513c20e8b3b747372acb5e601fc61578da69afa",
+   "nextOpen": {
+    "blocks": [
+     {
+      "body": "第4份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "AF9E4016-8562-4DDB-8D6E-669F8986FBE7"
+     },
+     {
+      "body": "第4份乙尾。",
+      "date": "2026-12-08",
+      "id": "1C053241-FED5-46FF-9DD5-59B0B5D82B32"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第4份A一A二甲尾。第4份乙尾。"
+   },
+   "onActivate": {
+    "blocks": [
+     {
+      "body": "第4份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "AF9E4016-8562-4DDB-8D6E-669F8986FBE7"
+     },
+     {
+      "body": "第4份乙尾。",
+      "date": "2026-12-08",
+      "id": "1C053241-FED5-46FF-9DD5-59B0B5D82B32"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第4份A一A二甲尾。第4份乙尾。"
+   },
+   "originalDeltaSHA256": "0daf10f5b42303ca6ba5b089c1ccefe28eb72320471aefb026a5fb21f6f4925a",
+   "preservedDigests": [
+    "3cc6f9e276b2f97625f423da0513c20e8b3b747372acb5e601fc61578da69afa"
+   ],
+   "primaryBytesAfter": "e3575484fe542e3ffe17347f627d752fcd4d4c69afc22c1474a0e309ac69030e",
+   "round": 4
+  },
+  {
+   "activated": true,
+   "actuallyRecovered": [
+    "A一",
+    "B一",
+    "A二"
+   ],
+   "atOpen": {
+    "blocks": [
+     {
+      "body": "第4份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "AF9E4016-8562-4DDB-8D6E-669F8986FBE7"
+     },
+     {
+      "body": "第4份B一乙尾。",
+      "date": "2026-12-08",
+      "id": "1C053241-FED5-46FF-9DD5-59B0B5D82B32"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": true,
+    "issue": null,
+    "readable": true,
+    "text": "第4份A一A二甲尾。第4份B一乙尾。"
+   },
+   "case": "torn-last",
+   "expectedRecovered": [
+    "A一",
+    "B一",
+    "A二"
+   ],
+   "genuineDeltas": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "injectedSHA256": "d7484555ccf9073de417ab41f64c7f196e978f1826463ea821616d45cfddbcff",
+   "nextOpen": {
+    "blocks": [
+     {
+      "body": "第4份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "AF9E4016-8562-4DDB-8D6E-669F8986FBE7"
+     },
+     {
+      "body": "第4份B一乙尾。",
+      "date": "2026-12-08",
+      "id": "1C053241-FED5-46FF-9DD5-59B0B5D82B32"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第4份A一A二甲尾。第4份B一乙尾。"
+   },
+   "onActivate": {
+    "blocks": [
+     {
+      "body": "第4份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "AF9E4016-8562-4DDB-8D6E-669F8986FBE7"
+     },
+     {
+      "body": "第4份B一乙尾。",
+      "date": "2026-12-08",
+      "id": "1C053241-FED5-46FF-9DD5-59B0B5D82B32"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第4份A一A二甲尾。第4份B一乙尾。"
+   },
+   "originalDeltaSHA256": "0daf10f5b42303ca6ba5b089c1ccefe28eb72320471aefb026a5fb21f6f4925a",
+   "preservedDigests": [
+    "d7484555ccf9073de417ab41f64c7f196e978f1826463ea821616d45cfddbcff"
+   ],
+   "primaryBytesAfter": "5bf4c6f44d88bcd48d64d79ba033b9b13917faec5bfa5296fd0608147438cd9f",
+   "round": 4
+  },
+  {
+   "activated": true,
+   "actuallyRecovered": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "atOpen": {
+    "blocks": [
+     {
+      "body": "第4份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "AF9E4016-8562-4DDB-8D6E-669F8986FBE7"
+     },
+     {
+      "body": "第4份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "1C053241-FED5-46FF-9DD5-59B0B5D82B32"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": true,
+    "issue": null,
+    "readable": true,
+    "text": "第4份A一A二甲尾。第4份B一B二乙尾。"
+   },
+   "case": "extra-tail",
+   "expectedRecovered": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "genuineDeltas": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "injectedSHA256": "547579aa39e682d07ba2afa074785c634cea88a8e6824b3497388165726054d7",
+   "nextOpen": {
+    "blocks": [
+     {
+      "body": "第4份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "AF9E4016-8562-4DDB-8D6E-669F8986FBE7"
+     },
+     {
+      "body": "第4份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "1C053241-FED5-46FF-9DD5-59B0B5D82B32"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第4份A一A二甲尾。第4份B一B二乙尾。"
+   },
+   "onActivate": {
+    "blocks": [
+     {
+      "body": "第4份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "AF9E4016-8562-4DDB-8D6E-669F8986FBE7"
+     },
+     {
+      "body": "第4份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "1C053241-FED5-46FF-9DD5-59B0B5D82B32"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第4份A一A二甲尾。第4份B一B二乙尾。"
+   },
+   "originalDeltaSHA256": "0daf10f5b42303ca6ba5b089c1ccefe28eb72320471aefb026a5fb21f6f4925a",
+   "preservedDigests": [
+    "547579aa39e682d07ba2afa074785c634cea88a8e6824b3497388165726054d7"
+   ],
+   "primaryBytesAfter": "a5c901105b0b09c35f82a8b814926fe8dedf1f81c6fb646b3b3a390cdba60ae0",
+   "round": 4
+  },
+  {
+   "activated": true,
+   "actuallyRecovered": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "atOpen": {
+    "blocks": [
+     {
+      "body": "第5份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "AF820DEB-F65B-4F72-9C34-0D3D9AEEBC8F"
+     },
+     {
+      "body": "第5份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "4701F6EB-166D-45CA-BEC1-F9EF09ADEFEE"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": true,
+    "issue": null,
+    "readable": true,
+    "text": "第5份A一A二甲尾。第5份B一B二乙尾。"
+   },
+   "case": "intact",
+   "expectedRecovered": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "genuineDeltas": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "injectedSHA256": "371509bb79bd98b1bd99448a4d8f8f4acdbb202aa80fda716b479c2b78ecf617",
+   "nextOpen": {
+    "blocks": [
+     {
+      "body": "第5份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "AF820DEB-F65B-4F72-9C34-0D3D9AEEBC8F"
+     },
+     {
+      "body": "第5份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "4701F6EB-166D-45CA-BEC1-F9EF09ADEFEE"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第5份A一A二甲尾。第5份B一B二乙尾。"
+   },
+   "onActivate": {
+    "blocks": [
+     {
+      "body": "第5份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "AF820DEB-F65B-4F72-9C34-0D3D9AEEBC8F"
+     },
+     {
+      "body": "第5份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "4701F6EB-166D-45CA-BEC1-F9EF09ADEFEE"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第5份A一A二甲尾。第5份B一B二乙尾。"
+   },
+   "originalDeltaSHA256": "371509bb79bd98b1bd99448a4d8f8f4acdbb202aa80fda716b479c2b78ecf617",
+   "preservedDigests": [],
+   "primaryBytesAfter": "133e129ed3b94c5bfefdfe7b71014bb913bde2efa468f46ed6be8d60a1e23519",
+   "round": 5
+  },
+  {
+   "activated": true,
+   "actuallyRecovered": [
+    "B一",
+    "B二"
+   ],
+   "atOpen": {
+    "blocks": [
+     {
+      "body": "第5份甲尾。",
+      "date": "2026-12-07",
+      "id": "AF820DEB-F65B-4F72-9C34-0D3D9AEEBC8F"
+     },
+     {
+      "body": "第5份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "4701F6EB-166D-45CA-BEC1-F9EF09ADEFEE"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": true,
+    "issue": null,
+    "readable": true,
+    "text": "第5份甲尾。第5份B一B二乙尾。"
+   },
+   "case": "middle-A1",
+   "expectedRecovered": [
+    "B一",
+    "B二"
+   ],
+   "genuineDeltas": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "injectedSHA256": "d6a223111cee671b43183b88b545d072ee500b25bb5a222c70f8da48bf10669e",
+   "nextOpen": {
+    "blocks": [
+     {
+      "body": "第5份甲尾。",
+      "date": "2026-12-07",
+      "id": "AF820DEB-F65B-4F72-9C34-0D3D9AEEBC8F"
+     },
+     {
+      "body": "第5份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "4701F6EB-166D-45CA-BEC1-F9EF09ADEFEE"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第5份甲尾。第5份B一B二乙尾。"
+   },
+   "onActivate": {
+    "blocks": [
+     {
+      "body": "第5份甲尾。",
+      "date": "2026-12-07",
+      "id": "AF820DEB-F65B-4F72-9C34-0D3D9AEEBC8F"
+     },
+     {
+      "body": "第5份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "4701F6EB-166D-45CA-BEC1-F9EF09ADEFEE"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第5份甲尾。第5份B一B二乙尾。"
+   },
+   "originalDeltaSHA256": "371509bb79bd98b1bd99448a4d8f8f4acdbb202aa80fda716b479c2b78ecf617",
+   "preservedDigests": [
+    "d6a223111cee671b43183b88b545d072ee500b25bb5a222c70f8da48bf10669e"
+   ],
+   "primaryBytesAfter": "74b8bdbb7a37c8df70decdcd66b37fbf0ec3692ef3ed20e75616b6b4dd4def22",
+   "round": 5
+  },
+  {
+   "activated": true,
+   "actuallyRecovered": [
+    "A一",
+    "A二"
+   ],
+   "atOpen": {
+    "blocks": [
+     {
+      "body": "第5份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "AF820DEB-F65B-4F72-9C34-0D3D9AEEBC8F"
+     },
+     {
+      "body": "第5份乙尾。",
+      "date": "2026-12-08",
+      "id": "4701F6EB-166D-45CA-BEC1-F9EF09ADEFEE"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": true,
+    "issue": null,
+    "readable": true,
+    "text": "第5份A一A二甲尾。第5份乙尾。"
+   },
+   "case": "middle-B1",
+   "expectedRecovered": [
+    "A一",
+    "A二"
+   ],
+   "genuineDeltas": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "injectedSHA256": "35490d24c4c7e273e3cfc1b7acf6de85750c66f133050d5ca8ca98131a2f10a6",
+   "nextOpen": {
+    "blocks": [
+     {
+      "body": "第5份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "AF820DEB-F65B-4F72-9C34-0D3D9AEEBC8F"
+     },
+     {
+      "body": "第5份乙尾。",
+      "date": "2026-12-08",
+      "id": "4701F6EB-166D-45CA-BEC1-F9EF09ADEFEE"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第5份A一A二甲尾。第5份乙尾。"
+   },
+   "onActivate": {
+    "blocks": [
+     {
+      "body": "第5份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "AF820DEB-F65B-4F72-9C34-0D3D9AEEBC8F"
+     },
+     {
+      "body": "第5份乙尾。",
+      "date": "2026-12-08",
+      "id": "4701F6EB-166D-45CA-BEC1-F9EF09ADEFEE"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第5份A一A二甲尾。第5份乙尾。"
+   },
+   "originalDeltaSHA256": "371509bb79bd98b1bd99448a4d8f8f4acdbb202aa80fda716b479c2b78ecf617",
+   "preservedDigests": [
+    "35490d24c4c7e273e3cfc1b7acf6de85750c66f133050d5ca8ca98131a2f10a6"
+   ],
+   "primaryBytesAfter": "91aaf23339664d0d4a11f299191e133377003ed46ea24d79df90d7f925611314",
+   "round": 5
+  },
+  {
+   "activated": true,
+   "actuallyRecovered": [
+    "A一",
+    "B一",
+    "A二"
+   ],
+   "atOpen": {
+    "blocks": [
+     {
+      "body": "第5份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "AF820DEB-F65B-4F72-9C34-0D3D9AEEBC8F"
+     },
+     {
+      "body": "第5份B一乙尾。",
+      "date": "2026-12-08",
+      "id": "4701F6EB-166D-45CA-BEC1-F9EF09ADEFEE"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": true,
+    "issue": null,
+    "readable": true,
+    "text": "第5份A一A二甲尾。第5份B一乙尾。"
+   },
+   "case": "torn-last",
+   "expectedRecovered": [
+    "A一",
+    "B一",
+    "A二"
+   ],
+   "genuineDeltas": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "injectedSHA256": "fc507c35b3d3e3e3cb7b80c4ebc6edd921de8c42f068ed3b1a8b6309b10419d2",
+   "nextOpen": {
+    "blocks": [
+     {
+      "body": "第5份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "AF820DEB-F65B-4F72-9C34-0D3D9AEEBC8F"
+     },
+     {
+      "body": "第5份B一乙尾。",
+      "date": "2026-12-08",
+      "id": "4701F6EB-166D-45CA-BEC1-F9EF09ADEFEE"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第5份A一A二甲尾。第5份B一乙尾。"
+   },
+   "onActivate": {
+    "blocks": [
+     {
+      "body": "第5份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "AF820DEB-F65B-4F72-9C34-0D3D9AEEBC8F"
+     },
+     {
+      "body": "第5份B一乙尾。",
+      "date": "2026-12-08",
+      "id": "4701F6EB-166D-45CA-BEC1-F9EF09ADEFEE"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第5份A一A二甲尾。第5份B一乙尾。"
+   },
+   "originalDeltaSHA256": "371509bb79bd98b1bd99448a4d8f8f4acdbb202aa80fda716b479c2b78ecf617",
+   "preservedDigests": [
+    "fc507c35b3d3e3e3cb7b80c4ebc6edd921de8c42f068ed3b1a8b6309b10419d2"
+   ],
+   "primaryBytesAfter": "9fee4f47a681e9f480d0351e8f8924a5fd73b22b101996661a77b8370069e18e",
+   "round": 5
+  },
+  {
+   "activated": true,
+   "actuallyRecovered": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "atOpen": {
+    "blocks": [
+     {
+      "body": "第5份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "AF820DEB-F65B-4F72-9C34-0D3D9AEEBC8F"
+     },
+     {
+      "body": "第5份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "4701F6EB-166D-45CA-BEC1-F9EF09ADEFEE"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": true,
+    "issue": null,
+    "readable": true,
+    "text": "第5份A一A二甲尾。第5份B一B二乙尾。"
+   },
+   "case": "extra-tail",
+   "expectedRecovered": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "genuineDeltas": [
+    "A一",
+    "B一",
+    "A二",
+    "B二"
+   ],
+   "injectedSHA256": "34960cb2e57e4a94cde121a5d9c3115edf5070094027367721b553a8422219e5",
+   "nextOpen": {
+    "blocks": [
+     {
+      "body": "第5份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "AF820DEB-F65B-4F72-9C34-0D3D9AEEBC8F"
+     },
+     {
+      "body": "第5份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "4701F6EB-166D-45CA-BEC1-F9EF09ADEFEE"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第5份A一A二甲尾。第5份B一B二乙尾。"
+   },
+   "onActivate": {
+    "blocks": [
+     {
+      "body": "第5份A一A二甲尾。",
+      "date": "2026-12-07",
+      "id": "AF820DEB-F65B-4F72-9C34-0D3D9AEEBC8F"
+     },
+     {
+      "body": "第5份B一B二乙尾。",
+      "date": "2026-12-08",
+      "id": "4701F6EB-166D-45CA-BEC1-F9EF09ADEFEE"
+     }
+    ],
+    "hasRecoveryButton": false,
+    "hasUnsavedChanges": false,
+    "issue": null,
+    "readable": true,
+    "text": "第5份A一A二甲尾。第5份B一B二乙尾。"
+   },
+   "originalDeltaSHA256": "371509bb79bd98b1bd99448a4d8f8f4acdbb202aa80fda716b479c2b78ecf617",
+   "preservedDigests": [
+    "34960cb2e57e4a94cde121a5d9c3115edf5070094027367721b553a8422219e5"
+   ],
+   "primaryBytesAfter": "133e129ed3b94c5bfefdfe7b71014bb913bde2efa468f46ed6be8d60a1e23519",
+   "round": 5
+  }
+ ]
+}
