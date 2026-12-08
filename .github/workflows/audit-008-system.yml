@@ -1,0 +1,67 @@
+name: Stable candidate native Music, browser and Pinyin
+on:
+  push:
+    branches: [audit/stable-009-media-transfer]
+    paths: ['audit/candidate.json']
+  workflow_dispatch:
+    inputs:
+      candidate_artifact_id:
+        description: Existing Stable engineering artifact ID
+        required: true
+        type: string
+      source_sha:
+        description: Full source SHA embedded in that candidate
+        required: true
+        type: string
+      version:
+        description: Candidate product version
+        required: true
+        type: string
+      build:
+        description: Candidate build number
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        scenario: [music, warehouse, ime]
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Retrieve the exact original engineering candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_ARTIFACT_ID: ${{ inputs.candidate_artifact_id }}
+          CANDIDATE_SOURCE_SHA: ${{ inputs.source_sha }}
+          CANDIDATE_VERSION: ${{ inputs.version }}
+          CANDIDATE_BUILD: ${{ inputs.build }}
+        run: python3 -B audit/prepare_candidate.py
+      - name: Exercise the actual player or local browser receiver
+        timeout-minutes: 10
+        run: |
+          /usr/bin/open "$NEARPANE_CANDIDATE_APP"
+          sleep 2
+          common=("$NEARPANE_CANDIDATE_APP" "$PWD/evidence/${{ matrix.scenario }}"
+            --expected-source "$NEARPANE_EXPECTED_SOURCE"
+            --version "$NEARPANE_CANDIDATE_VERSION" --build "$NEARPANE_CANDIDATE_BUILD")
+          case "${{ matrix.scenario }}" in
+            music) python3 -B audit/music_use.py "${common[@]}" --lyrics ;;
+            warehouse) python3 -B audit/file_use.py "${common[@]}" --warehouse ;;
+            ime) APP="$NEARPANE_CANDIDATE_APP" OUT="$PWD/evidence/ime" bash audit/ime.sh ;;
+          esac
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: native-candidate-${{ matrix.scenario }}-${{ github.run_id }}
+          path: evidence
+          retention-days: 14

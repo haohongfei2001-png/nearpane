@@ -1,0 +1,263 @@
+#!/bin/bash
+# Exercise Apple's native Simplified Pinyin using actual HID key codes in an isolated GUI runner.
+set -eu
+: "${APP:?}" "${OUT:?}"
+[[ "$(uname -s)" == Darwin && "${GITHUB_ACTIONS:-}" == true ]]
+dir=$(cd "$(dirname "$0")" && pwd -P); mkdir -p "$OUT"
+APP=$(cd "$APP" && pwd -P); OUT=$(cd "$OUT" && pwd -P); export APP OUT
+temp=$(mktemp -d); trap 'rm -rf "$temp"' EXIT
+cp "$dir/ime-core.m" "$temp/core.m"
+cp "$dir/ime-textedit.h" "$dir/native-quit.h" "$temp/"
+cat > "$temp/ime.m" <<'OBJC'
+#import <Carbon/Carbon.h>
+#define main native_first_main
+#include "core.m"
+#undef main
+#include "native-quit.h"
+static NSString * const editorID=@"notebook-editor-document";
+static int ace=0, skipped=0;
+static TISInputSourceRef chosen;
+static id tisValue(TISInputSourceRef source,CFStringRef key){return source?(__bridge id)TISGetInputSourceProperty(source,key):nil;}
+static NSString *imeID(TISInputSourceRef source){return scalar(tisValue(source,kTISPropertyInputSourceID));}
+static NSString *currentIME(void){TISInputSourceRef current=TISCopyCurrentKeyboardInputSource();NSString *s=imeID(current);if(current)CFRelease(current);return s;}
+static TISInputSourceRef lookupSource(NSString *ident,BOOL allInstalled){
+ NSDictionary *f=@{(__bridge NSString *)kTISPropertyInputSourceID:ident};
+ NSArray *sources=CFBridgingRelease(TISCreateInputSourceList((__bridge CFDictionaryRef)f,allInstalled));
+ for(id box in sources){TISInputSourceRef source=(__bridge TISInputSourceRef)box;if([imeID(source) isEqual:ident]){CFRetain(source);return source;}}
+ return NULL;
+}
+static NSDictionary *describeMode(NSString *ident){
+ TISInputSourceRef all=lookupSource(ident,YES),live=lookupSource(ident,NO);
+ NSDictionary *result=@{@"id":ident,@"installed":@(all!=NULL),@"listedEnabled":@(live!=NULL),
+   @"enabled":tisValue(all,kTISPropertyInputSourceIsEnabled)?:@NO,@"enableCapable":tisValue(all,kTISPropertyInputSourceIsEnableCapable)?:@NO,
+   @"selectCapable":tisValue(all,kTISPropertyInputSourceIsSelectCapable)?:@NO};
+ if(all)CFRelease(all);if(live)CFRelease(live);return result;
+}
+static NSArray *ownedMenuNodes(id start,NSString *desired){
+ NSMutableArray *found=[NSMutableArray new],*queue=[NSMutableArray new];NSMutableSet *seen=[NSMutableSet new];
+ if(start)[queue addObject:start];
+ for(NSUInteger i=0;i<queue.count&&i<360;i++){id e=queue[i];if([seen containsObject:e])continue;[seen addObject:e];
+    AXUIElementRef el=(__bridge AXUIElementRef)e;if([scalar(attr(el,@"AXRole")) isEqual:desired])[found addObject:e];
+    id kids=attr(el,@"AXChildren");if([kids isKindOfClass:NSArray.class])[queue addObjectsFromArray:kids];
+ }
+ return found;
+}
+static BOOL chooseInputMenu(void){
+ NSArray *agents=@[@"com.apple.TextInputMenuAgent",@"com.apple.controlcenter",@"com.apple.systemuiserver"];
+ for(NSString *bid in agents)for(NSRunningApplication *owner in [NSRunningApplication runningApplicationsWithBundleIdentifier:bid]){
+   if(owner.terminated)continue;
+   AXUIElementRef ax=AXUIElementCreateApplication(owner.processIdentifier);AXUIElementSetMessagingTimeout(ax,0.6);
+   NSMutableArray *bars=[NSMutableArray new];for(NSString *key in @[@"AXExtrasMenuBar",@"AXMenuBar"]){id b=attr(ax,key);if(b)[bars addObject:b];}
+   for(id bar in bars){
+     NSArray *items=ownedMenuNodes(bar,@"AXMenuBarItem");NSMutableArray *available=[NSMutableArray new];
+     for(id box in items){AXUIElementRef x=(__bridge AXUIElementRef)box;NSString *ident=scalar(attr(x,@"AXIdentifier")), *title=scalar(attr(x,@"AXTitle")), *desc=scalar(attr(x,@"AXDescription"));
+       NSString *token=[[NSString stringWithFormat:@"%@ %@ %@",ident,title,desc] lowercaseString];[available addObject:token];
+       BOOL exactOwner=[bid caseInsensitiveCompare:@"com.apple.TextInputMenuAgent"]==NSOrderedSame && items.count==1;
+       BOOL known=NO;for(NSString *m in @[@"input menu",@"input source",@"inputmenu",@"menuextra.textinput",@"textinputmenu",@"输入法",@"输入菜单"])if([token containsString:m])known=YES;
+       if(!known&&!exactOwner)continue;
+       AXError pressRC=AXUIElementPerformAction(x,kAXPressAction);waitMS(400);
+       NSMutableArray *names=[NSMutableArray new];BOOL selected=NO;
+       for(id row in ownedMenuNodes(box,@"AXMenuItem")){
+          AXUIElementRef menu=(__bridge AXUIElementRef)row;NSString *name=scalar(attr(menu,@"AXTitle"));
+          [names addObject:name];NSString *low=name.lowercaseString;
+          BOOL matches=([low containsString:@"pinyin"] && [low containsString:@"simplified"])||[name isEqual:@"简体拼音"]||[name containsString:@"拼音 - 简体"];
+          if(matches){AXError rc=AXUIElementPerformAction(menu,kAXPressAction);waitMS(550);
+            selected=[currentIME() isEqual:@"com.apple.inputmethod.SCIM.ITABC"];
+            logEvent(@"systemInputMenuSelection",@{@"selectedLabel":name,@"ax":@(rc),@"current":currentIME()});break;}
+       }
+       logEvent(@"systemInputMenu",@{@"owner":bid,@"status":@(pressRC),@"labels":names,@"inputItem":token,@"selected":@(selected)});
+       if(selected){CFRelease(ax);return YES;}
+       id menu=attr(x,@"AXChildren");if([menu isKindOfClass:NSArray.class])for(id node in menu){
+          if([scalar(attr((__bridge AXUIElementRef)node,@"AXRole")) isEqual:@"AXMenu"])AXUIElementPerformAction((__bridge AXUIElementRef)node,CFSTR("AXCancel"));}
+     }
+     if(available.count)logEvent(@"systemInputMenuInventory",@{@"agent":bid,@"items":available});
+   }
+   CFRelease(ax);
+ }
+ return NO;
+}
+static NSArray *candidateWindows(void){
+    NSArray *all=CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly,kCGNullWindowID));
+    NSMutableArray *rows=[NSMutableArray new];
+    for(NSDictionary *w in all){pid_t pid=[w[(__bridge NSString *)kCGWindowOwnerPID] intValue];
+      NSRunningApplication *ap=[NSRunningApplication runningApplicationWithProcessIdentifier:pid];
+      NSString *name=scalar(w[(__bridge NSString *)kCGWindowOwnerName]), *bid=ap.bundleIdentifier ?: @"";
+      NSString *combined=[NSString stringWithFormat:@"%@ %@",bid,name];
+      NSString *low=combined.lowercaseString;
+      BOOL relevant=NO;for(NSString *term in @[@"inputmethod",@"input method",@"imk",@"pinyin",@"scim",@"keyboardim",@"textinput",@"输入法",@"拼音"])
+         if([low containsString:term]){relevant=YES;break;}
+      if(relevant)[rows addObject:@{@"id":w[(__bridge NSString *)kCGWindowNumber] ?: @0,@"bundle":bid,@"owner":name,
+        @"bounds":w[(__bridge NSString *)kCGWindowBounds] ?: @{},@"layer":w[(__bridge NSString *)kCGWindowLayer] ?: @0}];
+    }return rows;
+}
+static NSString *fullText(void){
+    inventory();AXUIElementRef f=(__bridge AXUIElementRef)elements[editorID];id v=f?attr(f,@"AXValue"):nil;return [v isKindOfClass:NSString.class]?v:@"";
+}
+static NSString *tail(NSString *s){return s.length>90?[s substringFromIndex:s.length-90]:s;}
+static NSString *suffixFrom(NSString *before,NSString *after){return [after hasPrefix:before]?[after substringFromIndex:before.length]:[NSString stringWithFormat:@"<prefix changed> %@",tail(after)];}
+static BOOL front(void){return NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier==app.processIdentifier;}
+static BOOL physical(NSString *idn){
+    inventory();AXUIElementRef el=(__bridge AXUIElementRef)elements[idn];if(!el)return NO;
+    id p=attr(el,@"AXPosition"),s=attr(el,@"AXSize");CGPoint o;CGSize z;
+    if(!p||!s||CFGetTypeID((__bridge CFTypeRef)p)!=AXValueGetTypeID()||CFGetTypeID((__bridge CFTypeRef)s)!=AXValueGetTypeID()||
+      !AXValueGetValue((__bridge AXValueRef)p,kAXValueCGPointType,&o)||!AXValueGetValue((__bridge AXValueRef)s,kAXValueCGSizeType,&z))return NO;
+    CGPoint c=CGPointMake(o.x+z.width/2,o.y+z.height/2);AXUIElementRef d=AXUIElementCreateSystemWide(),hit=NULL;
+    AXError ec=AXUIElementCopyElementAtPosition(d,c.x,c.y,&hit);CFRelease(d);
+    if(ec!=kAXErrorSuccess||!hit)return NO;
+    id b=CFBridgingRelease(hit);pid_t pid=0;AXUIElementGetPid((__bridge AXUIElementRef)b,&pid);if(pid!=app.processIdentifier)return NO;
+    BOOL confirmed=NO;for(int depth=0;b&&depth<12;depth++){AXUIElementRef n=(__bridge AXUIElementRef)b;if(CFEqual(n,el)||[scalar(attr(n,@"AXIdentifier")) isEqual:idn]){confirmed=YES;break;}b=attr(n,@"AXParent");}
+    if(!confirmed)return NO;
+    CGEventType kinds[]={kCGEventMouseMoved,kCGEventLeftMouseDown,kCGEventLeftMouseUp};
+    for(int i=0;i<3;i++){CGEventRef e=CGEventCreateMouseEvent(NULL,kinds[i],c,kCGMouseButtonLeft);if(!e)return NO;
+      if(i>0)CGEventSetIntegerValueField(e,kCGMouseEventClickState,1);CGEventPost(kCGHIDEventTap,e);CFRelease(e);waitMS(40);}
+    waitMS(380);logEvent(@"realPointer",@{@"id":idn,@"point":@[@(c.x),@(c.y)]});return YES;
+}
+static BOOL keyDownUp(int code){
+    if(!front()||![currentIME() isEqual:imeID(chosen)])return NO;
+    for(int i=0;i<2;i++){CGEventRef e=CGEventCreateKeyboardEvent(NULL,code,i==0);if(!e)return NO;CGEventPost(kCGHIDEventTap,e);CFRelease(e);waitMS(50);}
+    return YES;
+}
+static BOOL focusEditor(void){
+    inventory();AXUIElementRef f=(__bridge AXUIElementRef)elements[editorID];if(!f)return NO;
+    AXUIElementSetAttributeValue(f,kAXFocusedAttribute,kCFBooleanTrue);waitMS(120);
+    id text=attr(f,@"AXValue");if(![text isKindOfClass:NSString.class])return NO;
+    CFRange range=CFRangeMake([text length],0);AXValueRef ax=AXValueCreate(kAXValueCFRangeType,&range);
+    AXUIElementSetAttributeValue(f,kAXSelectedTextRangeAttribute,ax);CFRelease(ax);waitMS(90);
+    return front()&&[attr(f,@"AXFocused") boolValue];
+}
+static NSString *markerRange(void){
+    inventory();AXUIElementRef f=(__bridge AXUIElementRef)elements[editorID];
+    id a=f?attr(f,@"AXMarkedTextRange"):nil;CFRange r;
+    if(a && CFGetTypeID((__bridge CFTypeRef)a)==AXValueGetTypeID() && AXValueGetValue((__bridge AXValueRef)a,kAXValueCFRangeType,&r))
+      return [NSString stringWithFormat:@"%ld+%ld",(long)r.location,(long)r.length];
+    return @"unavailable";
+}
+static void go(NSString *idn){if(!physical(idn))press(idn);}
+static void shot(NSString *name){run(@"/usr/sbin/screencapture",@[@"-x",@"-t",@"png",[out stringByAppendingPathComponent:[name stringByAppendingString:@".png"]]]);}
+static void trial(NSString *route,NSUInteger index){
+    go(@"main-nav-library");go(@"settings-nav-memoArchive");
+    if([route isEqual:@"same-window-search"]){inventory();if(!elements[@"notebook-search"])go(@"notebook-show-search");}
+    if(!focusEditor()){logEvent(@"trialBlocked",@{@"route":route,@"reason":@"editor not focused and frontmost"});skipped++;return;}
+    // This separator is fixture setup. The composition itself receives only n i h a o, then the stated terminating gesture.
+    NSString *separator=[NSString stringWithFormat:@" A8-%lu。",(unsigned long)index];
+    inventory();AXUIElementRef seedEditor=(__bridge AXUIElementRef)elements[editorID];AXError seedStatus=kAXErrorNoValue;
+    if(seedEditor)seedStatus=AXUIElementSetAttributeValue(seedEditor,kAXSelectedTextAttribute,(__bridge CFStringRef)separator);
+    waitMS(180);NSString *before=fullText();logEvent(@"fixturePrefix",@{@"route":route,@"ax":@(seedStatus),@"separatorObserved":@([before hasSuffix:separator]),@"beforeLength":@(before.length)});
+    if(![currentIME() isEqual:imeID(chosen)]){OSStatus rc=TISSelectInputSource(chosen);waitMS(400);logEvent(@"reselect",@{@"rc":@(rc),@"actual":currentIME()});}
+    if(!focusEditor()||![currentIME() isEqual:imeID(chosen)]){skipped++;logEvent(@"trialBlocked",@{@"route":route,@"reason":@"input source/focus not verified"});return;}
+    NSArray *ws0=candidateWindows();
+    int codes[]={45,34,4,0,31};for(int j=0;j<5;j++){if(!keyDownUp(codes[j])){logEvent(@"trialBlocked",@{@"route":route,@"reason":@"lost source/focus before completing HID sequence"});skipped++;return;}}
+    waitMS(500);NSString *marked=fullText();NSArray *ws=candidateWindows();NSString *mr=markerRange();NSString *tag=[NSString stringWithFormat:@"%02lu-%@",(unsigned long)index,route];
+    shot([tag stringByAppendingString:@"-before-commit"]);BOOL acted=NO;
+    if([route isEqual:@"space"])acted=keyDownUp(49);
+    else if([route isEqual:@"escape"])acted=keyDownUp(53);
+    else if([route isEqual:@"same-window-search"]){
+       BOOL clicked=physical(@"notebook-search");inventory();
+       AXUIElementRef search=(__bridge AXUIElementRef)elements[@"notebook-search"];id focused=attr(root,@"AXFocusedUIElement");
+       NSString *fid=focused?scalar(attr((__bridge AXUIElementRef)focused,@"AXIdentifier")):@"";
+       BOOL inSearch=search&&([attr(search,@"AXFocused") boolValue]||[fid isEqual:@"notebook-search"]);
+       BOOL editorStayed=elements[editorID]!=nil;NSString *atBlur=fullText();
+       BOOL returned=clicked&&inSearch&&editorStayed&&physical(editorID);acted=returned;
+       logEvent(@"sameViewBlur",@{@"searchClick":@(clicked),@"searchFocused":@(inSearch),@"focusID":fid,@"editorRemainedMounted":@(editorStayed),@"duringBlurSuffix":suffixFrom(before,atBlur),@"clickedBackIntoEditor":@(returned)});
+    }else {
+      // A direct element press would skip hit testing. Only a verified click qualifies for the composition-switch observation.
+      acted=physical(@"settings-nav-tasksArchive");inventory();BOOL left=elements[@"tasks-search"]!=nil && elements[editorID]==nil;
+      logEvent(@"navigation",@{@"naturalClick":@(acted),@"taskArchiveAndNoNotebook":@(left)});acted=acted&&left;
+      if(acted){BOOL back=physical(@"settings-nav-memoArchive");inventory();acted=back&&elements[editorID]!=nil;}
+    }
+    waitMS(450);NSString *after=fullText();NSString *delta=suffixFrom(before,after);shot([tag stringByAppendingString:@"-result"]);
+    if(acted&&[route isEqual:@"space"]&&[delta rangeOfCharacterFromSet:[NSCharacterSet characterSetWithRange:NSMakeRange(0x4e00,0x5200)]].location!=NSNotFound)ace++;
+    logEvent(@"trial",@{@"route":route,@"index":@(index),@"source":currentIME(),@"issuedFinalActionAndVerifiedNavigationWhenApplicable":@(acted),@"controlHanCommitsSoFar":@(ace),
+      @"physicalLetterSequence":@"nihao",@"beforeTail":tail(before),@"duringSuffix":suffixFrom(before,marked),@"afterSuffix":delta,
+      @"AXMarkedTextRangeBeforeFinal":mr,@"preExistingIMEWindows":ws0,@"IMEWindowsDuring":ws,@"IMEWindowsAfter":candidateWindows()});
+}
+#include "ime-textedit.h"
+static void collectIMEText(id value,NSMutableArray *items){
+ if([value isKindOfClass:NSArray.class]){for(id v in value)collectIMEText(v,items);return;}
+ if(![value isKindOfClass:NSDictionary.class])return;
+ for(NSString *k in @[@"body",@"replacement"]){id txt=value[k];if([txt isKindOfClass:NSString.class]&&([txt containsString:@"A8-"]||[txt containsString:@"ni hao"]||[txt containsString:@"你好"]))
+     [items addObject:@{@"field":k,@"text":tail(txt),@"id":scalar(value[@"id"] ?: value[@"blockID"])}];}
+ for(id v in [value allValues])if([v isKindOfClass:NSDictionary.class]||[v isKindOfClass:NSArray.class])collectIMEText(v,items);
+}
+static void diskIME(NSString *phase){
+ NSURL *support=[[NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask]firstObject];NSMutableArray *files=[NSMutableArray new];
+ for(NSString *sub in @[@"Nearpane Alpha Profiles",@"Nearpane"]){NSURL *base=[support URLByAppendingPathComponent:sub];NSDirectoryEnumerator *e=[NSFileManager.defaultManager enumeratorAtURL:base includingPropertiesForKeys:@[NSURLIsSymbolicLinkKey] options:NSDirectoryEnumerationSkipsHiddenFiles errorHandler:nil];
+   for(NSURL *p in e){NSNumber *sym;[p getResourceValue:&sym forKey:NSURLIsSymbolicLinkKey error:nil];if(sym.boolValue){[e skipDescendants];continue;}
+    NSString *name=p.lastPathComponent;if(![name isEqual:@"sidebar-notebook.json"]&&![name isEqual:@"sidebar-notebook.journal-v2.jsonl"])continue;
+    NSData *d=[NSData dataWithContentsOfURL:p];if(!d.length||d.length>8*1024*1024)continue;NSMutableArray *a=[NSMutableArray new];
+    if([name hasSuffix:@".jsonl"]){NSString *t=[[NSString alloc]initWithData:d encoding:NSUTF8StringEncoding];for(NSString *line in [t componentsSeparatedByString:@"\n"]){if(line.length)collectIMEText([NSJSONSerialization JSONObjectWithData:[line dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil],a);}}
+    else collectIMEText([NSJSONSerialization JSONObjectWithData:d options:0 error:nil],a);
+    [files addObject:@{@"file":name,@"fixtureValues":a}];}}
+ logEvent(@"notebookDiskComposition",@{@"phase":phase,@"files":files});
+}
+static void verifyReopen(NSString *expected,NSString *path){
+ run(@"/usr/bin/open",@[path]);waitMS(650);pid_t old=app.processIdentifier;diskIME(@"beforeQuit");
+ if(!quitThroughProductMenu()){logEvent(@"reopenNotVerified",@{@"pid":@(old),@"detail":@"product menu exit unavailable or BSD PID still present"});return;}
+ diskIME(@"verifiedExit");run(@"/usr/bin/open",@[path]);BOOL linked=NO;
+ for(int n=0;n<35&&!linked;n++){for(NSRunningApplication *candidate in NSWorkspace.sharedWorkspace.runningApplications)
+    if([[candidate.bundleURL.path stringByResolvingSymlinksInPath] isEqual:path]&&candidate.processIdentifier!=old&&pidExists(candidate.processIdentifier)){
+      CFRelease(root);app=candidate;root=AXUIElementCreateApplication(candidate.processIdentifier);AXUIElementSetMessagingTimeout(root,1);linked=YES;break;}
+    if(!linked)[[NSRunLoop currentRunLoop]runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];}
+ if(!linked){logEvent(@"reopenNotVerified",@{@"detail":@"fresh candidate PID not found"});return;}
+ waitMS(800);go(@"product-permission-guidance-close");go(@"main-nav-library");go(@"settings-nav-memoArchive");NSString *nowText=fullText();
+ logEvent(@"reopenedComposition",@{@"previousPID":@(old),@"newPID":@(app.processIdentifier),@"wholeTextEqualsBeforeQuit":@([expected isEqual:nowText]),@"beforeLength":@(expected.length),@"afterLength":@(nowText.length),@"afterTail":tail(nowText)});
+ diskIME(@"afterReopen");shot(@"08-fresh-candidate-notebook");
+}
+int main(void){@autoreleasepool{
+ out=NSProcessInfo.processInfo.environment[@"OUT"];NSString *path=NSProcessInfo.processInfo.environment[@"APP"];NSString *lp=[out stringByAppendingPathComponent:@"ime-events.jsonl"];
+ [NSFileManager.defaultManager createFileAtPath:lp contents:nil attributes:nil];logFile=[NSFileHandle fileHandleForWritingAtPath:lp];
+ for(NSRunningApplication *p in NSWorkspace.sharedWorkspace.runningApplications)if([[p.bundleURL.path stringByResolvingSymlinksInPath] isEqual:path]){app=p;break;}
+ if(!app||!AXIsProcessTrusted()||!CGPreflightPostEventAccess()){logEvent(@"blocked",@{@"reason":@"missing candidate or automation permission"});return 77;}
+ root=AXUIElementCreateApplication(app.processIdentifier);AXUIElementSetMessagingTimeout(root,1.0);
+ run(@"/usr/bin/open",@[path]);waitMS(1000);go(@"product-permission-guidance-close");go(@"main-nav-modules");
+ NSString *tasksID=@"module-enabled-com.holdsnow.nearpane.tasks";inventory();AXUIElementRef sw=(__bridge AXUIElementRef)elements[tasksID];
+ if(sw&&[scalar(attr(sw,@"AXValue")) isEqual:@"0"])go(tasksID);
+ go(@"main-nav-library");go(@"settings-nav-memoArchive");
+ TISInputSourceRef original=TISCopyCurrentKeyboardInputSource();
+ NSArray *sources=CFBridgingRelease(TISCreateInputSourceList(NULL,true));NSMutableArray *choices=[NSMutableArray new];
+ for(id b in sources){TISInputSourceRef source=(__bridge TISInputSourceRef)b;NSString *ident=imeID(source);
+   if([ident containsString:@"SCIM"]||[ident.lowercaseString containsString:@"pinyin"]){[choices addObject:@{@"id":ident,@"name":scalar(tisValue(source,kTISPropertyLocalizedName)),@"selectable":tisValue(source,kTISPropertyInputSourceIsSelectCapable)?:@NO}];}
+   if([ident isEqual:@"com.apple.inputmethod.SCIM.ITABC"]&&[tisValue(source,kTISPropertyInputSourceIsSelectCapable) boolValue])chosen=source;
+ }
+ logEvent(@"sources",@{@"original":imeID(original),@"found":choices,@"target":imeID(chosen),@"OS":NSProcessInfo.processInfo.operatingSystemVersionString});
+ if(!chosen||!original){logEvent(@"blocked",@{@"reason":@"Apple Simplified Pinyin or original source unavailable"});if(original)CFRelease(original);CFRelease(root);return 77;}
+ CFRetain(chosen);
+ NSString *groupID=@"com.apple.inputmethod.SCIM",*modeID=imeID(chosen);
+ TISInputSourceRef parent=lookupSource(groupID,YES);
+ BOOL wasEnabled=[tisValue(chosen,kTISPropertyInputSourceIsEnabled) boolValue],parentWasEnabled=[tisValue(parent,kTISPropertyInputSourceIsEnabled) boolValue];
+ logEvent(@"preflightModes",@{@"parent":describeMode(groupID),@"mode":describeMode(modeID)});
+ OSStatus parentEnable=parent&&!parentWasEnabled?TISEnableInputSource(parent):noErr;
+ waitMS(750);
+ // The initial inert object predated enabling its parent. Requery first and select the live enabled reference last.
+ TISInputSourceRef fresh=lookupSource(modeID,YES);
+ OSStatus e=fresh&&!wasEnabled?TISEnableInputSource(fresh):noErr;
+ if(fresh)CFRelease(fresh);
+ OSStatus pick=paramErr;
+ for(int attempt=0;attempt<5;attempt++){
+   waitMS(250+attempt*160);TISInputSourceRef enabled=lookupSource(modeID,NO);
+   if(enabled){pick=TISSelectInputSource(enabled);CFRelease(enabled);waitMS(220);}
+   logEvent(@"modeAttempt",@{@"attempt":@(attempt+1),@"parentEnableStatus":@(parentEnable),@"modeEnableStatus":@(e),@"selectStatus":@(pick),@"parent":describeMode(groupID),@"mode":describeMode(modeID),@"selected":currentIME()});
+   if([currentIME() isEqual:modeID]){pick=noErr;break;}
+ }
+ if(![currentIME() isEqual:modeID]&&chooseInputMenu())pick=noErr;
+ logEvent(@"select",@{@"enableStatus":@(e),@"selectStatus":@(pick),@"selected":currentIME(),@"previouslyEnabled":@(wasEnabled)});
+ NSString *textBeforeQuit=nil;
+ if(pick==noErr&&[currentIME() isEqual:imeID(chosen)]){
+   trial(@"space",1);trial(@"escape",2);trial(@"switch",3);trial(@"switch",4);trial(@"space",5);
+   trial(@"same-window-search",6);trial(@"same-window-search",7);textBeforeQuit=fullText();
+   referenceTextEdit();
+ }else logEvent(@"blocked",@{@"reason":@"TIS selection not established"});
+ OSStatus restore=TISSelectInputSource(original);waitMS(250);NSString *restored=currentIME();
+ OSStatus disabled=(!wasEnabled&&![restored isEqual:imeID(chosen)])?TISDisableInputSource(chosen):noErr;
+ OSStatus parentDisable=(parent&&!parentWasEnabled&&[restored isEqual:imeID(original)]&&![restored hasPrefix:groupID])?TISDisableInputSource(parent):noErr;
+ logEvent(@"restoredSourceTree",@{@"parentDisable":@(parentDisable),@"parent":describeMode(groupID),@"mode":describeMode(modeID)});
+ if(parent)CFRelease(parent);
+ logEvent(@"finish",@{@"positiveHanControls":@(ace),@"skippedTrials":@(skipped),@"original":imeID(original),@"actualRestored":restored,@"restoreStatus":@(restore),@"disableStatus":@(disabled),@"interpretation":@"No Chinese space-key control or no composition evidence means no validation of system IME; Apple Pinyin only, not WeChat Pinyin."});
+ if(ace>0&&textBeforeQuit.length)verifyReopen(textBeforeQuit,path);
+ CFRelease(chosen);CFRelease(original);CFRelease(root);return ace>0?0:77;
+}}
+OBJC
+/usr/bin/xcrun clang -O1 -fobjc-arc -framework Carbon -framework AppKit -framework ApplicationServices "$temp/ime.m" -o "$temp/ime"
+native_exit=0
+"$temp/ime" || native_exit=$?
+python3 -B "$dir/check_ime.py" "$OUT" --native-exit "$native_exit"
