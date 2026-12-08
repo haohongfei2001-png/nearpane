@@ -262,14 +262,49 @@ enum UnifiedWorkbenchAcceptance {
                                   detail: "The real screenshot workspace exposes three mode controls and has no second camera cell among the images.", required: true)
                         pictures.append(try await capture(panel, name: "12b-sidebar-switched-to-screenshots", to: output))
                         try await selectDomain(BuiltinCatalog.memo, in: panel)
-                        let restored = nativeTextEditor("quick-notes-editor", in: panel)
-                        try check("domain-switch-commits-composition-and-retains-notebook", restored?.string == expectedText &&
-                                  restored?.hasMarkedText() == false &&
-                                  restored?.selectedRange() == selection && modules.quickNotesVerificationState.notebookID == originalNotebook &&
+                        guard let restored = nativeTextEditor("quick-notes-editor", in: panel) else {
+                            throw Failure("The original notebook editor did not return after the physical domain switch.")
+                        }
+                        // Direct setMarkedText does not create a real system IME
+                        // candidate session. AppKit may retain its provisional
+                        // range; that range must NOT be written to the notebook
+                        // before the native text client actually commits it.
+                        let stillMarked = restored.hasMarkedText()
+                        let restoredModel = modules.quickNotesVerificationState
+                        let correctModel = restoredModel.records.contains {
+                            $0.kind == "note" && $0.body == (stillMarked ? text : expectedText)
+                        }
+                        let diagnostic: [String: Any] = [
+                            "sameEditor": restored === editor,
+                            "visibleTextMatches": restored.string == expectedText,
+                            "retainedMarkedRange": stillMarked,
+                            "selectionMatches": restored.selectedRange() == selection,
+                            "notebookIdentityMatches": restoredModel.notebookID == originalNotebook,
+                            "modelMatchesNativeCommitState": correctModel,
+                            "realSystemInputMethod": false
+                        ]
+                        try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
+                            .write(to: output.appendingPathComponent("domain-switch-notebook-composition.json"), options: .atomic)
+                        try check("domain-switch-retains-composition-and-notebook",
+                                  restored === editor && restored.string == expectedText &&
+                                  restored.selectedRange() == selection && restoredModel.notebookID == originalNotebook && correctModel,
+                                  detail: "Physical domain switches retain the native editor, selection and document. A synthetic marked range stays provisional until AppKit commits it.", required: true)
+                        if stillMarked {
+                            try check("restored-notebook-native-focus", panel.makeFirstResponder(restored),
+                                      detail: "The restored native text client accepts focus.", required: true)
+                            if restored.hasMarkedText() {
+                                let committed = try await commitMarkedText("中", identifier: "quick-notes-editor", in: panel, diagnostics: output)
+                                try check("restored-notebook-native-composition-commit", committed,
+                                          detail: "The retained marked range is committed via NSTextInputClient.insertText, not a model write.", required: true)
+                            }
+                        }
+                        try check("domain-switch-committed-notebook-model",
+                                  !restored.hasMarkedText() && restored.string == expectedText &&
+                                  modules.quickNotesVerificationState.notebookID == originalNotebook &&
                                   modules.quickNotesVerificationState.records.contains { $0.kind == "note" && $0.body == expectedText },
-                                  detail: "Switching through real buttons commits the in-progress native marked text and preserves the selection and original document identity.", required: true)
+                                  detail: "The actual native commit is reflected in the same continuous notebook without duplication or loss.", required: true)
                         let middleSelection = NSRange(location: 4, length: 2)
-                        restored?.setSelectedRange(middleSelection)
+                        restored.setSelectedRange(middleSelection)
                         try await selectDomain(BuiltinCatalog.screenshots, in: panel)
                         try await selectDomain(BuiltinCatalog.memo, in: panel)
                         try check("domain-switch-retains-native-selection", nativeTextEditor("quick-notes-editor", in: panel)?.selectedRange() == middleSelection,

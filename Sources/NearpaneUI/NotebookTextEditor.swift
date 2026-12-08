@@ -419,6 +419,19 @@ struct NotebookTextEditor: NSViewRepresentable {
             return accepted
         }
 
+        override func resignFirstResponder() -> Bool {
+            // AppKit may move focus before a SwiftUI domain/navigation button's
+            // action runs. Observe the actual native transition, not the marked
+            // display snapshot or a later dormant editor.
+            let wasComposing = hasMarkedText()
+            let owner = delegate as? Coordinator
+            let accepted = super.resignFirstResponder()
+            if accepted, wasComposing, !hasMarkedText(), let owner, delegate === owner {
+                owner.synchronizeCommittedText(in: self)
+            }
+            return accepted
+        }
+
         @objc private func windowBecameKey(_ notification: Notification) {
             guard window?.firstResponder === self else { return }
             synchronizeBeforeInput()
