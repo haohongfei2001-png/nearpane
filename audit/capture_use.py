@@ -354,8 +354,8 @@ def main():
                 s0=ref["width"]/w
                 scales=[(pixelW,pixelH),(round(dw*s0), round(dh*s0))]
                 r.update({"display":d,"normalizedFixturePatch":crop,"patchSignature":patch,"screenDimensionsMatch":any(abs(actual["width"]-a)<=2 and abs(actual["height"]-b)<=2 for a,b in scales),"screenContainsExpectedMarkerAtFixture":patch[marker]>.65})
-        for mode,i in [("window",0),("window",1),("region",0),("fullScreen",0)]:
-            sample_record(mode+str(i),lambda r,m=mode,n=i:capture(m,n,r))
+        for capture_mode,i in [("window",0),("window",1),("region",0),("fullScreen",0)]:
+            sample_record(capture_mode+str(i),lambda r,m=capture_mode,n=i:capture(m,n,r))
     except (Blocked,subprocess.SubprocessError,OSError,ValueError,sqlite3.Error) as e:
         report["incompleteReason"]=str(e)
         if isinstance(e,subprocess.CalledProcessError):report["failedToolMessage"]=(e.stderr or b"").decode(errors="replace")[-1400:]
