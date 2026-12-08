@@ -1,2 +1,2 @@
-2026-12-08T12:13Z
-single linked capture closure after capture_mode shadowing fix
+2026-12-08T12:20Z
+physical mouse capture controls; use actually frontmost fixture for region and full-screen
