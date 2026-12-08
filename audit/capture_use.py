@@ -125,6 +125,16 @@ def main():
             pause(lambda:find(i),"Control unavailable: "+i,timeout);v=ctl("press",host,"id",i)
             if not v:fail("Control disappeared: "+i)
             time.sleep(.3);return v
+        def physical_press(i,timeout=4):
+            node=pause(lambda:find(i),"Control unavailable: "+i,timeout)
+            frame=node.get("frame") or []
+            if len(frame)!=4:fail("Control has no physical frame: "+i)
+            point=[frame[0]+frame[2]/2,frame[1]+frame[3]/2]
+            hit=ctl("point",*point)
+            if hit.get("pid")!=host:fail("Physical point is covered before click: "+i)
+            posted=ctl("click",*point)
+            time.sleep(.45)
+            return {"identifier":i,"frame":frame,"point":point,"actualHit":hit,"posted":posted}
         # Reach the camera with ordinary module controls. No OS permission or consent dialog is accepted.
         mod="com.holdsnow.nearpane.riftlet"
         # Registered in LaunchServices can precede installed menu, displayed rail and AX windows.
@@ -254,18 +264,18 @@ def main():
                     run(["/usr/sbin/screencapture","-x",out/(name+"-blocked.png")],timeout=5)
                 except (OSError,subprocess.SubprocessError,ValueError):record["additionalUIReadback"]="unavailable"
             save()
-            if find(cancel):press(cancel)
+            if find(cancel):physical_press(cancel)
         def start(camera_mode,r):
-            if find(cancel):press(cancel)
+            if find(cancel):physical_press(cancel)
             r["requestedMode"]=camera_mode
-            r["modeDispatch"]=press("tray-capture-mode-"+camera_mode).get("press")
+            r["modePhysicalClick"]=physical_press("tray-capture-mode-"+camera_mode)
             save()
             pause(lambda:find(cancel),"Mode was pressed, but the active cancel control was not witnessed",4)
             r["activeObserved"]=True
             snapshot(r["stage"]+"-active")
         def cancel_test(r):
             before,files=model();before_gallery=gallery_ids();start("window",r)
-            r["cancelDispatch"]=press(cancel).get("press")
+            r["cancelPhysicalClick"]=physical_press(cancel)
             pause(lambda:not find(cancel),"Cancel did not leave active selection")
             r["returnedToWindowMode"]=bool(find("tray-capture-mode-window"))
             snapshot("cancel-after")
@@ -354,7 +364,7 @@ def main():
                 s0=ref["width"]/w
                 scales=[(pixelW,pixelH),(round(dw*s0), round(dh*s0))]
                 r.update({"display":d,"normalizedFixturePatch":crop,"patchSignature":patch,"screenDimensionsMatch":any(abs(actual["width"]-a)<=2 and abs(actual["height"]-b)<=2 for a,b in scales),"screenContainsExpectedMarkerAtFixture":patch[marker]>.65})
-        for capture_mode,i in [("window",0),("window",1),("region",0),("fullScreen",0)]:
+        for capture_mode,i in [("window",1),("window",0),("region",1),("fullScreen",1)]:
             sample_record(capture_mode+str(i),lambda r,m=capture_mode,n=i:capture(m,n,r))
     except (Blocked,subprocess.SubprocessError,OSError,ValueError,sqlite3.Error) as e:
         report["incompleteReason"]=str(e)
@@ -367,7 +377,7 @@ def main():
                     if not any(p["pid"]==owned_host for p in j(ax,"apps",bundle)):break
                     time.sleep(.2)
             except (OSError,ValueError,subprocess.SubprocessError):report["releaseOwnedHost"]="not observed"
-        attempted=any("modeDispatch" in v for v in report["scenarios"].values())
+        attempted=any("modeDispatch" in v or "modePhysicalClick" in v for v in report["scenarios"].values())
         any_original=any("actualPixels" in v for v in report["scenarios"].values())
         retry_fixture=bool(mode.linked_build and not mode.prepared_empty_library and owned_host and attempted and
                            not any_original and not report.get("queueRelativeToRunnerSupport") and not report.get("queueExistedBeforeCamera"))
