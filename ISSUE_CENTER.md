@@ -1338,3 +1338,6 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 - **未满足读回分类：** 622 次分别为当前不可用域的 expected-control 208、管理窗已达上限后的重复尺寸期望 106、待办编辑器可见集合并非一 100、记事本搜索结果控件计数 208。原图中任务行、搜索字段及正文均有独立画面／正向读回；这些夹具期望不另立产品问题。
 - **资源观察：** 239 个样本 RSS 约 **156.0–206.1 MiB**、均值约 **185.9 MiB**，首／末四分位均值约 **162.3／203.3 MiB**；CPU 均值 22.83%、峰值 74.5%。本小时持续扩大合成正文和待办，仅记录压力趋势，不单独定性日常能耗或内存泄漏。
 - **接续：** 同一 run 的 `rolling-4-hour` 已在原 Mac 串行进入正式持续交互，不重复启动。活动 run 的工作流快照仍使用旧候选解析器，故 rolling-4 最终必须以其 `candidate.json` 的实际 source 单独登记；QA 分支修复 `4cdf2ec` 尚未进入该已启动快照。下一检查点优先读回 rolling-4 的候选、逐动作时间和原图，再决定无重叠切换到修复后的新 run，不能把当前在途或其上传等待计入体验时长。
+
+
+**rolling-4 后无重叠交接已排定（2026-12-09 17:58，北京时间）：** QA 提交 [aa8b8b9](https://github.com/haohongfei2001-png/nearpane/commit/aa8b8b980b40eab2cb7a6b8ed77eb74bb574824d) 触发后继 [run 48275098978](https://github.com/haohongfei2001-png/nearpane/actions/runs/48275098978)。该 run 当前只有 Ubuntu handoff 在等 [旧 run 48237027220](https://github.com/haohongfei2001-png/nearpane/actions/runs/48237027220) 的完整 `rolling-4-hour` artifact；产物存在后才取消旧矩阵并确认停止，随后才允许后继 Mac 正式小时启动。当前 rolling-4 startup / 16268273629 摘要为 `sha256:38e0b60161231c9a737b5672c9591a0ba6342900791a30a717ff95491f0b2224`，实际仍打开 `64d8eb3`，取包时 PR HEAD 为 `cb6fc0afa5236011566b8b5871b919bfe3c81d9e`；65.384027 秒试跑不计持续时长。这样保留当前正式段且不并发启动相同 Mac 巡检，后继才会采用候选解析修复 `4cdf2ec`。
