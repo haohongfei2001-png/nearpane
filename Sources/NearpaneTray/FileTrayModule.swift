@@ -753,11 +753,37 @@ fileprivate struct FileArchiveLoadedContent {
             FileQuickLookSheet(file: file, savedFilesDirectory: module.savedFilesDirectory)
         }
     }
+    // Separate the visual, input, menu and accessibility type-checking
+    // boundaries. Keep the same row identity and native gestures on older SDKs.
     private func row(_ file: SavedTrayFile, order: [UUID], originHint: String?) -> some View {
+        let selected = state.selection.ids.contains(file.id)
+        let source = originHint.map { "收录来源：" + (file.originDescription ?? $0) } ?? ""
+        let help = "双击打开保存副本；可拖到其他应用。" + (source.isEmpty ? "" : "\n" + source)
+        let traits: AccessibilityTraits = selected ? [.isSelected] : []
+        return interactiveRow(file, order: order, originHint: originHint, selected: selected)
+            .contextMenu { rowMenu(file) }
+            .accessibilityElement(children: .combine)
+            .accessibilityAction(.default) { select(file, order: order, flags: []) }
+            .accessibilityLabel(file.url.lastPathComponent)
+            .accessibilityValue(source)
+            .accessibilityAddTraits(traits)
+            .accessibilityIdentifier("file-archive-item-" + file.id.uuidString)
+            .help(help)
+    }
+
+    private func interactiveRow(_ file: SavedTrayFile, order: [UUID], originHint: String?, selected: Bool) -> some View {
+        rowContent(file, originHint: originHint, selected: selected)
+            .contentShape(Rectangle())
+            .onTapGesture(count: 2) { NSWorkspace.shared.open(file.url) }
+            .onTapGesture { select(file, order: order, flags: ArchiveSelectionInput.currentModifiers()) }
+            .onDrag { NSItemProvider(object: file.url as NSURL) }
+    }
+
+    private func rowContent(_ file: SavedTrayFile, originHint: String?, selected: Bool) -> some View {
         HStack(spacing: 10) {
             if state.selecting {
-                Image(systemName: state.selection.ids.contains(file.id) ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(state.selection.ids.contains(file.id) ? Color.accentColor : .secondary)
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(selected ? Color.accentColor : .secondary)
                     .accessibilityHidden(true)
             }
             SavedFileIcon(url: file.url, size: 24)
@@ -773,34 +799,22 @@ fileprivate struct FileArchiveLoadedContent {
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(.horizontal, 10).padding(.vertical, 8)
-        .background(state.selection.ids.contains(file.id) ? Color.accentColor.opacity(0.13) : .clear,
+        .background(selected ? Color.accentColor.opacity(0.13) : .clear,
                     in: RoundedRectangle(cornerRadius: 7))
-        .contentShape(Rectangle())
-        .onTapGesture(count: 2) { NSWorkspace.shared.open(file.url) }
-        .onTapGesture {
-            select(file, order: order, flags: ArchiveSelectionInput.currentModifiers())
-        }
-        .onDrag { NSItemProvider(object: file.url as NSURL) }
-        .contextMenu {
-            Button("快速查看") { previewFile = file }
-            Button("附加到草稿") { module.attach(file) }.disabled(!module.active)
-            Button("打开保存副本") { NSWorkspace.shared.open(file.url) }
-            Button("在 Finder 中显示保存副本") { NSWorkspace.shared.activateFileViewerSelecting([file.url]) }
-            Button("重命名…") { renaming = file; proposedName = file.url.lastPathComponent; showRename = true }
-            Divider()
-            Button("移到废纸篓", role: .destructive) {
-                remove(state.selection.ids.contains(file.id) ? state.selection.ids : [file.id])
-            }.disabled(module.mutations > 0)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityAction { select(file, order: order, flags: []) }
-        .accessibilityLabel(file.url.lastPathComponent)
-        .accessibilityValue(originHint.map { "收录来源：" + (file.originDescription ?? $0) } ?? "")
-        .accessibilityAddTraits(state.selection.ids.contains(file.id) ? [.isSelected] : [])
-        .accessibilityIdentifier("file-archive-item-" + file.id.uuidString)
-        .help("双击打开保存副本；可拖到其他应用。"
-            + (originHint.map { "\n收录来源：" + (file.originDescription ?? $0) } ?? ""))
     }
+
+    @ViewBuilder private func rowMenu(_ file: SavedTrayFile) -> some View {
+        Button("快速查看") { previewFile = file }
+        Button("附加到草稿") { module.attach(file) }.disabled(!module.active)
+        Button("打开保存副本") { NSWorkspace.shared.open(file.url) }
+        Button("在 Finder 中显示保存副本") { NSWorkspace.shared.activateFileViewerSelecting([file.url]) }
+        Button("重命名…") { renaming = file; proposedName = file.url.lastPathComponent; showRename = true }
+        Divider()
+        Button("移到废纸篓", role: .destructive) {
+            remove(state.selection.ids.contains(file.id) ? state.selection.ids : [file.id])
+        }.disabled(module.mutations > 0)
+    }
+
     private func select(_ file: SavedTrayFile, order: [UUID], flags: NSEvent.ModifierFlags) {
         state.selection.select(file.id, in: order, extending: flags.contains(.shift),
             toggling: state.selecting || flags.contains(.command))

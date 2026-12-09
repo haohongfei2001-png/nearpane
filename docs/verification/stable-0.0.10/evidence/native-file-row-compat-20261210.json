@@ -1,0 +1,20 @@
+{
+  "baseSource": "7b7c33ff7317115acfb48f61220d82ad792b270a",
+  "sourceTree": "4edd26acf9590fed31a88f47cb04da359d3a8567",
+  "exitCode": 0,
+  "summary": [
+    "\u2714 Test run with 19 tests in 5 suites passed after 2.540 seconds."
+  ],
+  "failures": [],
+  "logSHA256": "6e8cbbe4e2c566e3ab0c5fc45a354db5eabd66f7afff93fcaf34a6141384f7d5",
+  "cloudFailure": {
+    "run": 48393889450,
+    "job": 148624870095,
+    "source": "7b7c33ff7317115acfb48f61220d82ad792b270a",
+    "macOS": "26.7.2 (25G332)",
+    "xcode": "26.6 (17F113)",
+    "swift": "6.3.3",
+    "stage": "compilation, no source tests executed",
+    "reason": "FileTrayModule.swift:784:22: compiler unable to type-check contextMenu expression in reasonable time"
+  }
+}

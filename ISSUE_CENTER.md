@@ -2066,3 +2066,9 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 - **NP-010-ARCHIVE-SELECTION-INPUT-001（新增，已实现、本机相关原生回归通过）：** 截图仓库原生 AX 普通激活发生时，旧代码从全局硬件修饰键读取 Command，实测 selectedID 为空、选择集合仅一项，导致详情没有打开。文件仓库共享同一问题形式，可能意外改变批量操作目标。改为读取活动窗口归属、可见范围及鼠标事件自身 Shift/Command，并将显式 AX 激活作为普通操作；保留主动选择模式和真实修饰键语义。初期增加背景原生辅助视图导致截图 AX 节点无法读回，该方案已撤销。原生截图详情打开／返回／再进入、文件实际滚轮／单击／Quick Look／恢复均通过。保留真实用户滚轮并等待弹性回弹稳定，避免直接设置 clip bounds 后把旧绑定或回弹误判成刷新跳转。
 - **完整相关本机复验：** 源树 `eec23872f6d6fd3bdc2a6f161dd089136326b8e7`，450 tests／76 suites 全部通过，exit 0，34.346 秒原生测试阶段。之前 448 项失败、450 项单次弹性回弹失败及中间定向失败保留；见 [原生复验记录](docs/verification/stable-0.0.10/evidence/native-archive-lifecycle-20261210.json)。该验证未替代新 SHA 云端执行、公证/Gatekeeper、实际 Sparkle 安装与重启、真实跨应用交付或持续巡检。
 - **仍为发布阻断：** NP-010-QUIT-UPDATE-BLOCK-001 的真实旧签名版本至新正式签名版本的 Sparkle 升级仍未执行；不将此前两次隔离签名宿主正常退出改写为升级成功。正式 0.0.9 日用安装、更新源、官网和独立 Beta R4 均不修改。
+
+
+### Stable 0.0.10 开发接续：云端 Swift 6.3.3 编译兼容性（2026-12-10，北京时间）
+
+- **NP-010-ARCHIVE-SELECTION-INPUT-001／编译回归：** `7b7c33ff` 的云端 [run 48393889450](https://github.com/haohongfei2001-png/nearpane/actions/runs/48393889450) 在 macOS 26.7.2 / Xcode 26.6 / Swift 6.3.3 不能推断文件仓库行的 contextMenu 表达式，测试步骤和独立应用构建均失败，实际没有运行源码测试；不能将本机 450 项通过替代该平台结果。
+- 现拆分原生行视图、手势、菜单与无障碍的编译边界，显式声明 AX 默认操作及 AccessibilityTraits；保留单击／双击／拖出、菜单行为、选择身份、样式与帮助内容，不增加类型擦除或新控件。本机变更源树 `4edd26acf9590fed31a88f47cb04da359d3a8567` 已运行文件／截图仓库相关 19 tests／5 suites，exit 0；云端 Swift 6.3.3 是否通过以新运行实际结果为准。证据 [native-file-row-compat-20261210.json](docs/verification/stable-0.0.10/evidence/native-file-row-compat-20261210.json)。
