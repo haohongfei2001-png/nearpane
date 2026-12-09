@@ -1,0 +1,163 @@
+import AppKit
+import SwiftUI
+import Testing
+@testable import NearpaneUI
+
+/// Exercise the native first responder used for the next input, not just a
+/// SwiftUI focus flag. The panels are outside all displays and never activate
+/// the application or post global keyboard events.
+@MainActor @Suite(.serialized)
+struct TaskAdditionFocusTests {
+    @Test func aRequestedEditorAcquiresFocusWhenItJoinsAWindow() async throws {
+        _ = NSApplication.shared
+        var text = ""
+        func content(_ request: Int) -> some View {
+            NotebookTextEditor(text: Binding(get: { text }, set: { text = $0 }),
+                identifier: "pending-task-editor", focusRequest: request)
+        }
+        let panel = makePanel(size: CGSize(width: 400, height: 200))
+        defer { panel.close() }
+        let container = NSView(frame: CGRect(x: 0, y: 0, width: 400, height: 200))
+        let previous = NSTextView(frame: CGRect(x: 0, y: 110, width: 300, height: 40))
+        let host = NSHostingView(rootView: content(0))
+        host.frame = CGRect(x: 0, y: 0, width: 300, height: 100)
+        container.addSubview(previous); container.addSubview(host)
+        panel.contentView = container; panel.makeKeyAndOrderFront(nil)
+        try await settle(host) { editor(in: host, id: "pending-task-editor") != nil }
+        let target = try #require(editor(in: host, id: "pending-task-editor"))
+        try #require(panel.makeFirstResponder(previous))
+
+        // Match a virtualized row's update before it has joined its window.
+        host.removeFromSuperview()
+        host.rootView = content(1)
+        try await settle(host) {
+            (target.delegate as? NotebookTextEditor.Coordinator)?.lastFocusRequest == 1
+        }
+        try #require(target.window == nil)
+        await nextMainTurn()
+        container.addSubview(host)
+        host.layoutSubtreeIfNeeded()
+        await nextMainTurn()
+        #expect(panel.firstResponder === target)
+        let receiver = try #require(panel.firstResponder as? NSTextView)
+        receiver.insertText("new", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(text == "new")
+        #expect(previous.string.isEmpty)
+    }
+
+    @Test func addingPastTheViewportRoutesTheFirstInputOnlyToEachNewTask() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("task-add-focus-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        var original: [UUID: String] = [:]
+        for index in 0..<14 {
+            let body = "existing-task-\(index)"
+            let id = try #require(notebook.appendTaskBlock(body: body))
+            original[id] = body
+        }
+        let last = try #require(notebook.taskRecords.last)
+        let navigation = SettingsNavigation()
+        navigation.rememberNotebookBookmark(.init(query: "", selectedDate: nil,
+            targetBlockID: last.id, handledLinkRevision: nil), for: .tasksArchive)
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .tasks, navigation: navigation)
+            .frame(maxWidth: .infinity, maxHeight: .infinity))
+        let panel = makePanel(size: CGSize(width: 740, height: 420))
+        defer { panel.close() }
+        panel.contentView = host; panel.makeKeyAndOrderFront(nil)
+        try await settle(host) { editor(in: host, id: "task-board-editor-" + last.id.uuidString)?.window === panel }
+        let oldEditor = try #require(editor(in: host, id: "task-board-editor-" + last.id.uuidString))
+        try #require(panel.makeFirstResponder(oldEditor))
+        oldEditor.setSelectedRange(NSRange(location: (oldEditor.string as NSString).length, length: 0))
+
+        var added: [UUID: String] = [:]
+        for marker in ["first", "second", "third"] {
+            let before = Set(notebook.taskRecords.map(\.id))
+            let add = try #require(accessibilityNode(host, identifier: "tasks-add"))
+            _ = performPress(add) // Exactly one production button action; check its business result below.
+            try await settle(host) { notebook.taskRecords.count == before.count + 1 }
+            let id = try #require(notebook.taskRecords.first { !before.contains($0.id) }?.id)
+            let identifier = "task-board-editor-" + id.uuidString
+            let focused = await wait(host) {
+                (panel.firstResponder as? NSTextView)?.accessibilityIdentifier() == identifier
+            }
+            #expect(focused, "A newly added task must receive the first input after scrolling into view.")
+            let receiver = try #require(panel.firstResponder as? NSTextView)
+            print("TaskAdditionFocus marker=\(marker) expected=\(identifier) actual=\(receiver.accessibilityIdentifier() ?? "nil")")
+            receiver.insertText(marker, replacementRange: NSRange(location: NSNotFound, length: 0))
+            added[id] = marker
+        }
+        for (id, body) in original { #expect(notebook.record(id)?.body == body) }
+        for (id, body) in added { #expect(notebook.record(id)?.body == body) }
+        #expect(await notebook.finishSaving())
+        let reopened = SidebarNotebook(directory: directory)
+        for (id, body) in original { #expect(reopened.record(id)?.body == body) }
+        for (id, body) in added { #expect(reopened.record(id)?.body == body) }
+    }
+
+    private func makePanel(size: CGSize) -> NSPanel {
+        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000) :
+            CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
+        let panel = TaskFocusPanel(contentRect: CGRect(origin: origin, size: size),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
+        return panel
+    }
+
+    private func editor(in view: NSView, id: String) -> NotebookTextEditor.TextView? {
+        if let editor = view as? NotebookTextEditor.TextView, editor.accessibilityIdentifier() == id { return editor }
+        for child in view.subviews { if let editor = editor(in: child, id: id) { return editor } }
+        return nil
+    }
+
+    private func wait(_ host: NSView, _ condition: () -> Bool) async -> Bool {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        repeat {
+            host.layoutSubtreeIfNeeded()
+            if condition() { return true }
+            try? await Task.sleep(for: .milliseconds(20))
+        } while ContinuousClock.now < deadline
+        return condition()
+    }
+    private func settle(_ host: NSView, _ condition: () -> Bool) async throws {
+        let satisfied = await wait(host, condition)
+        try #require(satisfied)
+    }
+    private func nextMainTurn() async {
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+    }
+
+    private func accessibilityNode(_ host: NSView, identifier: String) -> NSObject? {
+        var pending: [NSObject] = [host]
+        var seen = Set<ObjectIdentifier>()
+        while let item = pending.popLast(), seen.count < 2400 {
+            guard seen.insert(ObjectIdentifier(item)).inserted else { continue }
+            if objectValue(item, "accessibilityIdentifier") as? String == identifier { return item }
+            if let view = item as? NSView { pending.append(contentsOf: view.subviews) }
+            for name in ["accessibilityChildren", "accessibilityContents"] {
+                pending.append(contentsOf: objectValue(item, name) as? [NSObject] ?? [])
+            }
+        }
+        return nil
+    }
+    private func objectValue(_ object: NSObject, _ name: String) -> Any? {
+        let selector = NSSelectorFromString(name)
+        guard object.responds(to: selector) else { return nil }
+        return object.perform(selector)?.takeUnretainedValue()
+    }
+    private func performPress(_ object: NSObject) -> Bool {
+        if let accessible = object as? any NSAccessibilityProtocol { return accessible.accessibilityPerformPress() }
+        let selector = NSSelectorFromString("accessibilityPerformPress")
+        guard object.responds(to: selector) else { return false }
+        typealias Press = @convention(c) (AnyObject, Selector) -> Bool
+        return unsafeBitCast(object.method(for: selector), to: Press.self)(object, selector)
+    }
+}
+
+@MainActor private final class TaskFocusPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+}
