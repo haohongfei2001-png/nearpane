@@ -1,0 +1,73 @@
+name: Stable 0.0.9 signed search overwrite regression
+on:
+  push:
+    branches: [audit/stable-009-usage-20261209]
+    paths: ['.github/workflows/audit-009-signed-physical-search.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  interaction:
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [physical-search]
+    runs-on: macos-26
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: audit
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 46abd330577d4419d9e6ac33303a854033854fac
+          path: media-tools
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Install the original pinned Developer ID engineering build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p evidence "$RUNNER_TEMP/signed"
+          gh api repos/haohongfei2001-png/nearpane/actions/artifacts/16250567881/zip > "$RUNNER_TEMP/input.zip"
+          echo "4fd21f326ea68047743bac40743f98e7070d5ccaa0b7b29b97749a3bd297b1a9  $RUNNER_TEMP/input.zip" | shasum -a 256 -c -
+          unzip -p "$RUNNER_TEMP/input.zip" signed-candidate.zip > "$RUNNER_TEMP/signed.zip"
+          echo "cf3ef764c4b517776f632905884ec49f1fa951e7ffc9b112823373bf68839588  $RUNNER_TEMP/signed.zip" | shasum -a 256 -c -
+          ditto -x -k "$RUNNER_TEMP/signed.zip" "$RUNNER_TEMP/signed"
+          app=$(find "$RUNNER_TEMP/signed" -type d -name Nearpane.app -print -quit)
+          plist="$app/Contents/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :NearpaneStageEngineSourceRevision' "$plist")" = f31b1ba48a368f79fa4d9bcc8acda77a26d55f95
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")" = 0.0.9
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")" = 129
+          codesign --verify --deep --strict "$app"
+          echo "NEARPANE_CANDIDATE_APP=$app" >> "$GITHUB_ENV"
+          echo "NEARPANE_EXPECTED_SOURCE=f31b1ba48a368f79fa4d9bcc8acda77a26d55f95" >> "$GITHUB_ENV"
+          echo "NEARPANE_CANDIDATE_VERSION=0.0.9" >> "$GITHUB_ENV"
+          echo "NEARPANE_CANDIDATE_BUILD=129" >> "$GITHUB_ENV"
+      - name: Record signed app identity and open the GUI
+        run: |
+          app="$NEARPANE_CANDIDATE_APP"
+          codesign -dv --verbose=4 "$app" 2> evidence/codesign.txt
+          grep -F 'Authority=Developer ID Application:' evidence/codesign.txt
+          grep -F 'TeamIdentifier=ZB9D4T66QB' evidence/codesign.txt
+          test "$NEARPANE_EXPECTED_SOURCE" = f31b1ba48a368f79fa4d9bcc8acda77a26d55f95
+          echo "APP=$app" >> "$GITHUB_ENV"
+          /usr/bin/open "$app"
+      - name: Exercise this warehouse workflow with native input
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          export INPUT_TOOL="$RUNNER_TEMP/desktop-input"
+          xcrun clang -O1 -fobjc-arc -framework AppKit -framework ApplicationServices audit/file_ax.m -o "$INPUT_TOOL"
+          open "$APP"
+          sleep 3
+          sed 's/info\["NearpaneSourceRevision"\]/(info.get("NearpaneSourceRevision") or info["NearpaneStageEngineSourceRevision"])/g' "audit/usage-009-${{ matrix.scenario }}.py" > "$RUNNER_TEMP/verified-case.py"
+          python3 "$RUNNER_TEMP/verified-case.py"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: np009-developer-id-${{ matrix.scenario }}-${{ github.run_id }}
+          path: evidence
+          retention-days: 14
