@@ -1,0 +1,135 @@
+"""Exercise the real TextEdit full-screen Space and prove which Nearpane controls are physically reachable."""
+import json
+import os
+from pathlib import Path
+import plistlib
+import subprocess
+import time
+
+out = Path("evidence/native-fullscreen")
+out.mkdir(parents=True)
+app = Path(os.environ["APP"]).resolve()
+info = plistlib.loads((app/"Contents/Info.plist").read_bytes())
+def event(kind, **data):
+    with (out/"events.jsonl").open("a") as stream:
+        print(json.dumps({"event":kind,"uptime":time.monotonic(),**data},ensure_ascii=False),file=stream)
+
+def ctl(*args):
+    return json.loads(subprocess.check_output([os.environ["INPUT_TOOL"],*map(str,args)],timeout=10))
+
+def node(identifier, mode="id"):
+    return ctl("find",pid,mode,identifier)
+
+def click(identifier, mode="id", optional=False):
+    control = node(identifier,mode)
+    if not control.get("frame"):
+        if optional: return False
+        raise RuntimeError("Missing control: "+identifier)
+    x,y,w,h=control["frame"]
+    point=(x+w/2,y+h/2)
+    h=ctl("rowhit",*point,identifier)
+    matched=any(a.get("id")==identifier if mode=="id" else identifier in (a.get("description"),a.get("title"),a.get("value")) for a in h.get("ancestors",[]))
+    event("hit",identifier=identifier,point=point,pid=h.get("pid"),matched=matched,role=h.get("role"))
+    if not matched or h.get("pid")!=pid:
+        if optional:return False
+        raise RuntimeError("Covered control: "+identifier)
+    ctl("click",*point)
+    time.sleep(.22)
+    return True
+
+def type_text(text):
+    result=ctl("keyboard",pid,"text",text)
+    event("input",text=text,result=result)
+    if not result.get("posted"):
+        raise RuntimeError("Candidate is not the front application")
+    time.sleep(.4)
+
+def snap(stage):
+    state={key:node(key).get("value") for key in ("notebook-editor-document","notebook-search","notebook-search-count")}
+    event("state",stage=stage,**state)
+    subprocess.run(["screencapture","-x",str(out/(stage+".png"))],check=True)
+    return state
+
+if os.environ.get("RUNNER_ENVIRONMENT")!="github-hosted":
+    raise RuntimeError("Requires a disposable runner")
+hosts=[a for a in ctl("apps",info["CFBundleIdentifier"]) if Path(a["path"]).resolve()==app]
+if len(hosts)!=1: raise RuntimeError("Candidate host is ambiguous")
+pid=hosts[0]["pid"]; access=ctl("access")
+event("identity",source=info["NearpaneSourceRevision"],version=info["CFBundleShortVersionString"],pid=pid,access=access)
+if not all(access.get(k) for k in ("ax","post","screen")):raise RuntimeError("Incomplete desktop access")
+ctl("activate",pid)
+click("product-permission-guidance-close",optional=True)
+
+import tempfile
+import uuid
+root=Path(tempfile.mkdtemp())
+probe=root/"visible.m"
+probe.write_text(r'''
+#import <AppKit/AppKit.h>
+#import <ApplicationServices/ApplicationServices.h>
+int main(int argc,const char **v){ @autoreleasepool{
+ if(argc!=3)return 2;int host=atoi(v[1]),te=atoi(v[2]);NSMutableArray *found=[NSMutableArray array];
+ NSArray *wins=CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly|kCGWindowListExcludeDesktopElements,kCGNullWindowID));
+ for(NSDictionary *w in wins){int pid=[w[(id)kCGWindowOwnerPID] intValue];if(pid!=host && pid!=te)continue;
+   [found addObject:@{@"pid":@(pid),@"num":w[(id)kCGWindowNumber],@"layer":w[(id)kCGWindowLayer],@"name":w[(id)kCGWindowName]?:@"",@"rect":w[(id)kCGWindowBounds]}];}
+ NSDictionary *d=@{@"front":@(NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier),@"visible":found};
+ NSData *j=[NSJSONSerialization dataWithJSONObject:d options:0 error:nil];fwrite(j.bytes,1,j.length,stdout);return 0;
+}}
+''')
+bin=root/"visible"
+subprocess.run(["xcrun","clang","-fobjc-arc","-framework","AppKit","-framework","ApplicationServices",str(probe),"-o",str(bin)],check=True)
+def osa(code):
+    p=subprocess.run(["osascript","-e",code],text=True,capture_output=True,timeout=10)
+    return (p.stdout.strip(),p.stderr.strip(),p.returncode)
+click("main-nav-settings");click("settings-nav-displays")
+setting=node("np.fullscreen.enabled")
+if not setting.get("frame"):raise RuntimeError("Full-screen preference missing")
+if str(setting.get("value")).lower() in ("0","false"):click("np.fullscreen.enabled")
+event("preference",initial=setting.get("value"),enabled=node("np.fullscreen.enabled").get("value"),permissionNotice=node("np.fullscreen.permission-needed"),guide=node("np.fullscreen.open-permissions"))
+filename="NP009-fullscreen-"+uuid.uuid4().hex[:7]+".txt"
+f=root/filename;f.write_text("Nearpane full-screen control")
+subprocess.run(["open","-a","TextEdit",str(f)],check=True)
+stop=time.monotonic()+12;te=None
+while time.monotonic()<stop:
+    arr=ctl("apps","com.apple.TextEdit")
+    if arr:
+        te=arr[0]["pid"]; windows=json.loads(subprocess.check_output([str(bin),str(pid),str(te)]))["visible"]
+        matches=[w for w in windows if w["pid"]==te and filename.removesuffix(".txt") in w["name"]]
+        if matches:break
+    time.sleep(.35)
+if not te or not matches:raise RuntimeError("TextEdit witness window missing")
+marker=matches[0]["num"]
+def fs():
+    return osa('tell application "System Events" to tell process "TextEdit" to get value of attribute "AXFullScreen" of first window')[0]
+def snapshot(stage):
+    scene=json.loads(subprocess.check_output([str(bin),str(pid),str(te)]))
+    reachable=[]
+    for c in ctl("dump",pid):
+        ident=c.get("identifier","")
+        if not (ident=="nearpane-open-panel" or ident.startswith(("np.fullscreen.","np.sidebar.open.","nearpane-domain-"))):continue
+        if ident.startswith("nearpane-domain-workspace") or not c.get("frame") or c.get("role")!="AXButton":continue
+        x,y,w,h=c['frame'];x+=w/2;y+=h/2
+        hit=ctl("rowhit",x,y,ident)
+        ok=hit.get("pid")==pid and any(a.get("id")==ident for a in hit.get("ancestors",[]))
+        reachable.append({"id":ident,"point":[x,y],"hit":ok,"hitPID":hit.get("pid")})
+    event("scene",stage=stage,textEditFullscreen=fs(),textEditVisible=any(w["num"]==marker for w in scene["visible"]),cg=scene,controls=reachable)
+    subprocess.run(["screencapture","-x",str(out/(stage+".png"))],check=True)
+    return reachable
+snapshot("01-normal")
+flip='tell application "System Events" to keystroke "f" using {control down, command down}'
+def toggle(expect):
+    ctl("activate",te);time.sleep(.45)
+    a=osa(flip);event("fullscreen-shortcut",target=expect,response=a)
+    until=time.monotonic()+9
+    while time.monotonic()<until and fs()!=expect:time.sleep(.35)
+    return fs()==expect
+if not toggle("true"):
+    snapshot("02-no-system-transition");raise RuntimeError("OS did not enter native full screen")
+for stage,delay in (("02-fullscreen",1.0),("03-settled",3.0),("04-recheck",4.0)):
+    time.sleep(delay);controls=snapshot(stage)
+available=[c for c in controls if c["hit"] and (c["id"].startswith(("np.fullscreen.open.","np.sidebar.open.")) or c["id"]=="nearpane-open-panel")]
+if available:
+    selected=next((c for c in available if "memo" in c["id"]),available[0])
+    ctl("click",*selected["point"]);time.sleep(1.1)
+    snapshot("05-clicked-entry")
+toggle("false");time.sleep(1.8);snapshot("06-exit-fullscreen")
