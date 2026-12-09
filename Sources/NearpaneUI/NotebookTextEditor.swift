@@ -233,13 +233,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
         if focusRequest != context.coordinator.lastFocusRequest {
             context.coordinator.lastFocusRequest = focusRequest
-            if focusRequest > 0 {
-                DispatchQueue.main.async { [weak editor] in
-                    guard let editor, let window = editor.window else { return }
-                    window.makeFirstResponder(editor)
-                    editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))
-                }
-            }
+            (editor as? TextView)?.requestFocusWhenAttached(focusRequest > 0)
         }
     }
 
@@ -287,6 +281,24 @@ struct NotebookTextEditor: NSViewRepresentable {
         override var undoManager: UndoManager? { editingSession?.history ?? super.undoManager }
         private var detachedCompositionCoordinator: Coordinator?
         private var nativeInputDepth = 0
+        private var pendingFocusRequest = false
+
+        // Lazy rows can update before their native editor joins a window.
+        // Keep only the outstanding request; attachment completes it once.
+        fileprivate func requestFocusWhenAttached(_ requested: Bool) {
+            pendingFocusRequest = requested
+            schedulePendingFocus()
+        }
+
+        private func schedulePendingFocus() {
+            guard pendingFocusRequest else { return }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.pendingFocusRequest, let window = self.window,
+                      window.makeFirstResponder(self) else { return }
+                self.pendingFocusRequest = false
+                self.setSelectedRange(NSRange(location: (self.string as NSString).length, length: 0))
+            }
+        }
 
         fileprivate func attachCoordinator(_ coordinator: Coordinator) {
             detachedCompositionCoordinator = nil
@@ -461,6 +473,7 @@ struct NotebookTextEditor: NSViewRepresentable {
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            if window != nil { schedulePendingFocus() }
             let center = NotificationCenter.default
             center.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: observedKeyWindow)
             observedKeyWindow = window
