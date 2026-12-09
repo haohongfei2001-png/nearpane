@@ -708,6 +708,13 @@ struct NotebookTextEditor: NSViewRepresentable {
                 guard let self, let editor, editor.delegate === self, !editor.hasMarkedText(),
                       request == self.parent.scrollRequest, request != self.lastScrollRequest,
                       let target = self.parent.scrollRange else { return }
+                if let notebook = self.parent.documentHistory?.notebook,
+                   self.parent.revision != notebook.textRevision {
+                    // A commit can shift a later date/search target before
+                    // SwiftUI supplies its new projection. Keep the request
+                    // outstanding; updateNSView retries with that exact range.
+                    return
+                }
                 // Search/date navigation must not change an IME's live marked
                 // selection. Consume only the latest request when it actually
                 // runs, including after a normal commit or cancellation that

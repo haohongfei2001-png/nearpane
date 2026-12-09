@@ -200,7 +200,8 @@ struct NotebookLibraryView: View {
     }
 
     private var documentNavigationRange: NSRange? {
-        if searchNavigationActive, searchIsCurrent, matchingRanges.indices.contains(selectedMatchIndex) {
+        if searchNavigationActive {
+            guard searchIsCurrent, matchingRanges.indices.contains(selectedMatchIndex) else { return nil }
             return matchingRanges[selectedMatchIndex]
         }
         let projection = notebook.continuousProjection

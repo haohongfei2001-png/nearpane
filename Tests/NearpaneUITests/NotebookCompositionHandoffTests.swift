@@ -109,7 +109,12 @@ import Testing
         let editor = try await fixture.mainEditor()
         try await fixture.settle { editor.string == original }
         let coordinator = try #require(editor.delegate as? NotebookTextEditor.Coordinator)
-        try fixture.beginComposition(in: editor, text: "ni'hao")
+        try fixture.beginComposition(in: editor, text: "ni'hao", at: 1)
+        // Explicitly model the native interval after focus resignation but
+        // before the IME's final insert/cancel callback. This does not depend on
+        // which window a preceding test left key.
+        try #require(fixture.window.makeFirstResponder(nil))
+        try #require(editor.hasMarkedText())
         let marked = editor.markedRange(), selection = editor.selectedRange()
         let revision = fixture.notebook.textRevision
 
@@ -138,11 +143,13 @@ import Testing
             // Cancellation has no new model publication to retry navigation.
             #expect(fixture.notebook.textRevision == revision)
         }
+        let finalTarget = target + (commit ? ("你好" as NSString).length : 0)
         try await fixture.settle {
-            !editor.hasMarkedText() && editor.selectedRange() == NSRange(location: target, length: 0)
+            !editor.hasMarkedText() && editor.selectedRange() == NSRange(location: finalTarget, length: 0)
                 && coordinator.lastScrollRequest == coordinator.parent.scrollRequest
         }
-        let expected = original + (commit ? "你好" : "")
+        let expected = (original as NSString).replacingCharacters(in: NSRange(location: 1, length: 0),
+                                                                with: commit ? "你好" : "")
         #expect(editor.string == expected && fixture.notebook.continuousText == expected)
         #expect(await fixture.notebook.finishSaving())
         #expect(SidebarNotebook(directory: fixture.directory).continuousText == expected)
@@ -326,10 +333,10 @@ import Testing
             return try #require(findEditor(in: sidebar))
         }
 
-        func beginComposition(in editor: NotebookTextEditor.TextView, text: String) throws {
+        func beginComposition(in editor: NotebookTextEditor.TextView, text: String, at location: Int? = nil) throws {
             try #require(window.makeFirstResponder(editor))
             editor.setMarkedText(text, selectedRange: NSRange(location: (text as NSString).length, length: 0),
-                replacementRange: NSRange(location: (editor.string as NSString).length, length: 0))
+                replacementRange: NSRange(location: location ?? (editor.string as NSString).length, length: 0))
             try #require(editor.hasMarkedText())
         }
 
