@@ -118,7 +118,7 @@ private typealias ViewState<T> = State<T>
                     } else {
                         GeometryReader { geometry in
                             let layout = ScreenshotArchiveLayout(width: geometry.size.width, showingDetail: selectedEntry != nil)
-                            library
+                            library(layout: layout)
                                 .frame(width: layout.libraryWidth, height: geometry.size.height)
                                 .opacity(layout.showsLibrary ? 1 : 0)
                                 .disabled(!layout.showsLibrary)
@@ -231,11 +231,24 @@ private typealias ViewState<T> = State<T>
         }
     }
 
-    private var library: some View {
+    private struct LibraryPresentation: Equatable {
+        let selectedID: UUID?
+        let columns: Int
+        let visible: Bool
+    }
+
+    private func library(layout: ScreenshotArchiveLayout) -> some View {
         @Bindable var navigation = navigation
-        return ScrollView {
+        let minimumColumnWidth: CGFloat = 140
+        let columnSpacing: CGFloat = 16
+        let padding: CGFloat = 4
+        let presentation = LibraryPresentation(selectedID: selectedEntry?.id,
+            columns: max(1, Int((layout.libraryWidth - padding * 2 + columnSpacing)
+                / (minimumColumnWidth + columnSpacing))), visible: layout.showsLibrary)
+        return ScrollViewReader { proxy in
+        ScrollView {
             LazyVStack(alignment: .leading, spacing: 8) {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 16)], alignment: .leading, spacing: 14) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: minimumColumnWidth), spacing: columnSpacing)], alignment: .leading, spacing: 14) {
                     ForEach(ScreenshotArchiveDay.sections(entries)) { section in
                         Section {
                             ForEach(section.entries) { entry in
@@ -278,10 +291,28 @@ private typealias ViewState<T> = State<T>
                         .disabled(loadingMore).frame(maxWidth: .infinity)
                         .onAppear { Task { await loadMore() } }
                 }
-            }.padding(4)
+            }.padding(padding)
         }
         .scrollIndicators(.never)
         .scrollPosition(id: $navigation.scrollID, anchor: .top)
+        .accessibilityIdentifier("screenshot-archive-grid")
+        .onChange(of: presentation, initial: true) { previous, current in
+            // Opening the detail changes the grid's column count. Its former
+            // top-row anchor can then put the clicked image outside the clip.
+            // Reveal it once after reflow, and restore the retained identity
+            // when returning from detail or Settings. Ordinary scrolling and
+            // archive refreshes do not create another reveal request.
+            guard current.visible,
+                  let target = current.selectedID ?? previous.selectedID
+                    ?? navigation.selectedID ?? navigation.scrollID else { return }
+            let selection = navigation.selectedID
+            DispatchQueue.main.async {
+                guard navigation.selectedID == selection,
+                      entries.contains(where: { $0.id == target }) else { return }
+                proxy.scrollTo(target)
+            }
+        }
+        }
     }
 
     private func removeSelection(invalidOnly: Bool) {

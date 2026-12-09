@@ -1502,6 +1502,22 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         return MainWindowGeometry.fitting(newFrame, in: settingsWorkArea(on: screen)) ?? newFrame
     }
 
+    func windowDidResize(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === settings?.window,
+              !window.inLiveResize else { return }
+        // Accessibility, system tiling and programmatic size changes do not
+        // send didEndLiveResize. Reconcile the same native window after its
+        // final layout, without moving it during a user's live resize.
+        constrainSettingsWindow()
+    }
+
+    func windowDidMove(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === settings?.window else { return }
+        // Native layout tools can set size and origin in separate calls. The
+        // later move must use the same final-frame constraint as the resize.
+        constrainSettingsWindow()
+    }
+
     func windowDidEndLiveResize(_ notification: Notification) {
         guard let window = notification.object as? NSWindow, window === settings?.window else { return }
         constrainSettingsWindow()

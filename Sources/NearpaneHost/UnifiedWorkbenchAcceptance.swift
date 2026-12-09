@@ -335,12 +335,44 @@ enum UnifiedWorkbenchAcceptance {
                           allModuleOrder.firstIndex(of: BuiltinCatalog.desktop)! < allModuleOrder.firstIndex(of: BuiltinCatalog.screenshots)! &&
                           allModuleOrder.firstIndex(of: BuiltinCatalog.clock)! < allModuleOrder.firstIndex(of: BuiltinCatalog.voice)!,
                           detail: "The same production move command places Spaces and clock at user-selected positions; the following native image records the result. Not a physical drag test.")
+                let clockWasPinned = host.registry.preferences.first { $0.id == BuiltinCatalog.clock }?.pinned == true
+                let unpinnedClock = await host.setFavorite(BuiltinCatalog.clock, false)
+                try check("overflow-current-domain-fixture", unpinnedClock &&
+                          !DualSurfacePolicy.favorites(host.registry.preferences).contains { $0.id == BuiltinCatalog.clock },
+                          detail: "The isolated fixture uses an enabled clock outside the saved favorites, so selection must start in More.", required: true)
+                let preferencesBeforeOverflowUse = host.registry.preferences
                 edge.place(on: screen, primary: screen.id, content: .full)
                 edge.presentIfNeeded()
                 if let panel = edge.window {
                     panel.appearance = NSAppearance(named: .aqua)
-                    try await selectDomain(BuiltinCatalog.clock, in: panel)
+                    try await ExperienceV24Acceptance.click("nearpane-domain-more", in: panel)
+                    try await ExperienceV24Acceptance.click("nearpane-domain-" + BuiltinCatalog.clock, in: panel)
+                    try await waitForDomains([BuiltinCatalog.clock], in: panel)
+                    let currentControlsVisible = try await visibleAccessibilityControls(
+                        ["nearpane-domain-" + BuiltinCatalog.clock, "nearpane-domain-more"], in: panel,
+                        diagnostics: output, name: "overflow-current-domain-controls")
+                    try check("overflow-current-domain-remains-visible", currentControlsVisible &&
+                              nativeControlFrame("nearpane-domain-overflow-close", in: panel) == nil &&
+                              visibleDomainIDs(in: panel) == [BuiltinCatalog.clock],
+                              detail: "After physical More and clock clicks, the uncovered clock workspace and its enabled current-domain button are visible alongside a separate More control. The native image records its selected appearance.", required: true)
                     pictures.append(try await capture(panel, name: "13-clock-domain-with-all-tools-enabled", to: output))
+                    try await ExperienceV24Acceptance.click("nearpane-domain-" + BuiltinCatalog.clock, in: panel)
+                    try await waitForDomains([], in: panel)
+                    try check("overflow-current-domain-repeat-closes", visibleDomainIDs(in: panel).isEmpty &&
+                              nativeControlFrame("nearpane-domain-" + BuiltinCatalog.clock, in: panel) == nil &&
+                              nativeControlFrame("nearpane-domain-more", in: panel) != nil &&
+                              host.registry.preferences == preferencesBeforeOverflowUse,
+                              detail: "A physical repeat directly closes the nonfavorite domain and removes its temporary button, retaining More and all saved module preferences.", required: true)
+                    try await ExperienceV24Acceptance.click("nearpane-domain-more", in: panel)
+                    try check("overflow-remains-reachable-after-current-close",
+                              nativeControlFrame("nearpane-domain-overflow-close", in: panel) != nil &&
+                              nativeControlFrame("nearpane-domain-" + BuiltinCatalog.clock, in: panel) != nil,
+                              detail: "The retained More button physically opens the same-window overlay after the current domain is closed.", required: true)
+                    try await selectDomain(BuiltinCatalog.clock, in: panel)
+                    let restoredClockFavorite = await host.setFavorite(BuiltinCatalog.clock, clockWasPinned)
+                    try check("overflow-current-domain-fixture-restored", restoredClockFavorite &&
+                              host.registry.preferences.first { $0.id == BuiltinCatalog.clock }?.pinned == clockWasPinned,
+                              detail: "Restore the fixture's original clock favorite choice before continuing the existing all-module scenes.", required: true)
                     try await ExperienceV24Acceptance.click("nearpane-domain-more", in: panel)
                     try check("all-modules-overflow", panel.isVisible && singleMainWindow() &&
                               containsAccessibilityIdentifier("nearpane-domain-overflow-board", in: panel),

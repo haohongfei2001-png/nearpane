@@ -95,7 +95,8 @@ public struct FullscreenWorkspaceLayout: Equatable, Sendable {
                  notesMinimumHeight: Double = 80, voiceMinimumHeight: Double = 80,
                  activeModuleID: String? = nil, favoriteButtonCount: Int = 0,
                  trayImageCount: Int = 0, trayHasHistory: Bool = false,
-                 buttonBoardExpanded: Bool = false, captureSessionActive: Bool = false,
+                 buttonBoardExpanded: Bool = false, showsActiveOverflowButton: Bool = false,
+                 captureSessionActive: Bool = false,
                  usesDualSurface: Bool = false) {
         guard screen.visibleFrame.geometry.isValid else { return nil }
         let edge = settings.edge ?? .right
@@ -122,6 +123,7 @@ public struct FullscreenWorkspaceLayout: Equatable, Sendable {
                 settings: settings, content: .toolsOnly, enabledModuleIDs: enabled,
                 favoriteButtonCount: min(favoriteButtonCount, enabled.count),
                 activeModuleID: activeModuleID, overflowExpanded: buttonBoardExpanded,
+                showsActiveOverflowButton: showsActiveOverflowButton,
                 captureSessionActive: captureSessionActive, voiceCompact: voiceCompact,
                 trayRows: trayRows, trayImageCount: trayImageCount, trayHasHistory: trayHasHistory,
                 trayFeedbackHeight: trayFeedbackHeight, fileRows: fileRows,

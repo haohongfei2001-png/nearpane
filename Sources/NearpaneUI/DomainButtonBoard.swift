@@ -55,8 +55,13 @@ private struct DomainButtons: View {
 
     private var favorites: [ModulePreference] { DualSurfacePolicy.favorites(preferences) }
     private var favoriteIDs: Set<String> { Set(favorites.map(\.id)) }
+    private var compactPreferences: [ModulePreference] {
+        guard let id = DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: selection.activeModuleID),
+              let current = preferences.first(where: { $0.id == id }) else { return favorites }
+        return favorites + [current]
+    }
     private var manifests: [ModuleManifest] {
-        (overflow ? preferences : favorites).compactMap { preference in
+        (overflow ? preferences : compactPreferences).compactMap { preference in
             host.registry.manifests.first { $0.id == preference.id }
         }
     }

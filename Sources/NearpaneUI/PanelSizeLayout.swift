@@ -18,6 +18,7 @@ struct PanelSizeLayout {
           displayAspectRatio: Double? = nil, activeModuleID: String? = nil,
           trayImageCount: Int = 0,
           favoriteButtonCount: Int = 0, enabledButtonCount: Int = 0,
+          showsActiveOverflowButton: Bool = false,
           buttonBoardExpanded: Bool = false, captureSessionActive: Bool = false, usesDualSurface: Bool = false) {
         guard let full = settings.panel(on: screen, fallbackEdge: edge) else { return nil }
         referenceHeight = full.height
@@ -29,7 +30,8 @@ struct PanelSizeLayout {
             let composition = DualSurfaceLayout(width: full.width, height: full.height,
                 settings: settings, content: content, enabledModuleIDs: toolOrder,
                 favoriteButtonCount: favoriteButtonCount, activeModuleID: activeModuleID,
-                overflowExpanded: buttonBoardExpanded, captureSessionActive: captureSessionActive,
+                overflowExpanded: buttonBoardExpanded, showsActiveOverflowButton: showsActiveOverflowButton,
+                captureSessionActive: captureSessionActive,
                 voiceCompact: voiceCompact, trayRows: trayRows, trayImageCount: trayImageCount,
                 trayFeedbackHeight: trayFeedbackHeight, fileRows: fileRows,
                 fileFeedbackHeight: fileFeedbackHeight, lyricsHeight: lyricsHeight,

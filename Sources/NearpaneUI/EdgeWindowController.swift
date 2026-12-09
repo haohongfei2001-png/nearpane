@@ -273,6 +273,8 @@ public final class EdgeWindowController: NSWindowController {
             .filter { preference in host.registry.manifests.contains { $0.id == preference.id } }
         let favoriteButtonCount = DualSurfacePolicy.favorites(preferences).count
         let enabledButtonCount = preferences.count
+        let showsActiveOverflowButton = DualSurfacePolicy.activeOverflowModuleID(preferences,
+            activeModuleID: activeDomainID) != nil
         let voice = activeDomainID == BuiltinCatalog.voice
         let tray = activeDomainID == BuiltinCatalog.screenshots
         let horizontal = (config.edge ?? host.configuration.edge).isHorizontal
@@ -292,6 +294,7 @@ public final class EdgeWindowController: NSWindowController {
                                            trayImageCount: activeDomainID == BuiltinCatalog.screenshots ? (modules?.trayImageCount ?? 0) : 0,
                                            favoriteButtonCount: favoriteButtonCount,
                                            enabledButtonCount: enabledButtonCount,
+                                           showsActiveOverflowButton: showsActiveOverflowButton,
                                            buttonBoardExpanded: display.domainSelection.overflowExpanded,
                                            captureSessionActive: captureActive,
                                            usesDualSurface: true) else {
@@ -321,6 +324,7 @@ public final class EdgeWindowController: NSWindowController {
                 settings: settings, content: content, enabledModuleIDs: preferences.map(\.id),
                 favoriteButtonCount: favoriteButtonCount, activeModuleID: activeDomainID,
                 overflowExpanded: display.domainSelection.overflowExpanded,
+                showsActiveOverflowButton: showsActiveOverflowButton,
                 captureSessionActive: captureActive, voiceCompact: modules?.voiceCompact ?? false,
                 trayRows: modules?.trayRowCount ?? 0, trayImageCount: modules?.trayImageCount ?? 0,
                 trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0,

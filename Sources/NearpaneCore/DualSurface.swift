@@ -67,6 +67,15 @@ public enum DualSurfacePolicy {
         Array(enabled(preferences, content: content, fullscreen: fullscreen).filter(\.pinned).prefix(favoriteLimit))
     }
 
+    /// Keep the current domain directly identifiable and closable when it is not
+    /// one of the saved shortcuts. This is a transient button, not a new favorite.
+    public static func activeOverflowModuleID(_ preferences: [ModulePreference], activeModuleID: String?) -> String? {
+        guard let activeModuleID,
+              preferences.contains(where: { $0.id == activeModuleID && $0.enabled }),
+              !favorites(preferences).contains(where: { $0.id == activeModuleID }) else { return nil }
+        return activeModuleID
+    }
+
     public static func enabled(_ preferences: [ModulePreference], content: PanelContent = .full,
                                fullscreen: Bool = false) -> [ModulePreference] {
         preferences.filter { $0.enabled && allows($0.id, content: content, fullscreen: fullscreen) }
@@ -139,6 +148,7 @@ public struct DualSurfaceLayout: Equatable, Sendable {
     public init(width: Double, height: Double, settings: DisplaySettings = .init(),
                 content: PanelContent = .full, enabledModuleIDs: [String],
                 favoriteButtonCount: Int, activeModuleID: String?, overflowExpanded: Bool = false,
+                showsActiveOverflowButton: Bool = false,
                 captureSessionActive: Bool = false,
                 voiceCompact: Bool = false, trayRows: Int = 0, trayImageCount: Int = 0,
                 trayHasHistory: Bool = false, trayFeedbackHeight: Double = 0,
@@ -162,9 +172,10 @@ public struct DualSurfaceLayout: Equatable, Sendable {
         self.activeModuleID = active
         let favoriteCount = min(DualSurfacePolicy.favoriteLimit, max(0, min(enabled.count, favoriteButtonCount)))
         let showsOverflow = enabled.count > favoriteCount
+        let currentButtonCount = showsActiveOverflowButton && active != nil && showsOverflow ? 1 : 0
         let showsCancel = captureSessionActive && active != BuiltinCatalog.screenshots
         let buttonExtent = enabled.isEmpty ? 0 : DualSurfacePolicy.buttonBoardExtent(
-            itemCount: favoriteCount + (showsCancel ? 1 : 0), horizontal: horizontal,
+            itemCount: favoriteCount + currentButtonCount + (showsCancel ? 1 : 0), horizontal: horizontal,
             showsOverflow: showsOverflow, thickness: thickness)
         let overflowExtent = overflowExpanded && showsOverflow ? DualSurfacePolicy.buttonBoardExtent(
             itemCount: enabled.count + (captureSessionActive ? 1 : 0), horizontal: horizontal,
