@@ -4,7 +4,7 @@
 **性质：** 开发文档，不是 Nearpane 面向用户的产品功能，不进入应用界面，不替代用户反馈中心。  
 **最近更新：** 2026-12-09（Stable 0.0.9 已正式发行并取得最终 GO，修复、真实验收及未解决项见 §4.6；新增问题与持续观察见 [使用巡检](#stable-009-usage)）。
 **本轮已关闭的发布阻断：** [记事本打开查找后，搜索词可覆盖选中的原文并保存](#np-note-search-focus-001)；`c909f825` 未插桩签名包的光标／部分选择／全选、逐键输入和正常重启已验证。
-**当前未关闭的 Stable 缺陷：** [截图拖动历史 malloc 损坏](#np-tray-drag-crash-001)的首次破坏仍未定位；有限未复现不构成根因修复声明。
+**当前未关闭的 Stable 缺陷：** [退出取消、更新安装停滞（P0）](#np-010-quit-update-block-001)；[截图拖动历史 malloc 损坏](#np-tray-drag-crash-001)的首次破坏仍未定位；有限未复现不构成根因修复声明。
 **0.0.10 产品审查：** 正式129上已确认跨表面撤销、待办恢复、仓库返回位置、入口误跳、截图命中与反馈等新发现；优化候选和待研究假设均见 [统一预研入口](#stable-010-product-review)。
 **开发真源：** 本文件随 `haohongfei2001-png/nearpane` 仓库维护。
 
@@ -1698,6 +1698,17 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 - **音乐边界与阴性对照：** 两个本地 WAV 已由真实 Apple Music 打开，播放器 UI 的暂停／恢复和 A→B 轨道切换均由 Apple Music 脚本读回确认；但该 ad-hoc 工程包中 Nearpane 音乐工作区无法呈现轨道标题、Host 播放控制未能派发，完整歌词导入入口也不可达。模块页原图同时显示音乐板“暂不可用／重新安装”，与工程签名包已知随附模块验签限制一致，因此本段明确记为**工程包限制**，不报正式发行缺陷，也不把外部播放器回退冒充 Nearpane 控制通过。
 - **资源观察：** 239 个样本 RSS 约 **152.8–195.6 MiB**、均值约 **180.4 MiB**，首／末四分位均值约 **159.5／190.9 MiB**；CPU 均值 25.42%、峰值 80.6%。本小时持续扩大合成正文与待办，仍只记录压力趋势，不据此单独定性日常内存泄漏或能耗。
 - **正式发行包已无重叠接管：** 工程包小时完整入库后，旧 run 的 Mac job 才被取消并确认结束；[后继 run 48295846159](https://github.com/haohongfei2001-png/nearpane/actions/runs/48295846159) 随后才启动 Mac，没有并发记账。[正式 Release rolling-0-startup / 16284969314](https://github.com/haohongfei2001-png/nearpane/actions/runs/48295846159/artifacts/16284969314) 摘要核为 `sha256:5184d44dc771c3a9ff4f88a172f5ff62371aecfa733eb0b1532d8211ec47d0d2`；`candidate.json` 固定公开 Release `nearpane-v0.0.9` 的 Stable 0.0.9（129）`ef3ba8739587fe2cc17217132878a9bd9b20d6f9`，包类型为 Developer ID notarized public Release ZIP，Release asset 855009971，ZIP SHA-256 `945537c23b0e36e7bace7389e917e7994d7402fb38b953d4b497e2c3942a55d2`。65.030907 秒 startup／pilot 不计长时；其 AX 和原图已确认正式包音乐工作区可加载，显示“播放音乐时自动显示”和“选择播放器”，与工程包限制形成阴性对照。正式 3600 秒段正在串行运行，下一检查点从正式包的音乐真实控制、P0 搜索覆盖选区、待办焦点和新出现现象继续。
+
+<a id="np-010-quit-update-block-001"></a>
+### NP-010-QUIT-UPDATE-BLOCK-001 — 退出被宿主反复取消，已下载更新无法安装
+
+- **优先级：P0（0.0.10 发布阻断）；当前状态：待开发。**
+- **真实复现（2026-12-10，UTC+8）：** 日用 Mac 的正式 Stable 0.0.7（127）运行约31小时，Sparkle Autoupdate/Updater 自 12月9日 22:39 起持续存在约1小时46分钟。正式 0.0.9（129）ZIP 已下载并解压到 Sparkle Installation 暂存区，暂存 App 的 Info.plist 确认为 0.0.9/129、同一 bundle identifier；/Applications 中仍为 127。用户报告状态栏无法退出、无法更新。
+- **直接证据：** macOS AppKit 日志在 00:23:46、00:23:55、00:24:18 多次记录 `applicationShouldTerminate: NSTerminateLater` → `replyToApplicationShouldTerminate:NO` → `App termination canceled`。菜单退出请求已到达宿主，并非单纯鼠标或主线程无响应。更新日志记录已解压 129，存在 stale bookmark 警告但继续，不能将其直接定为根因。
+- **源码定位：** 127 tag `nearpane-modules-0.0.7-127` 的 `Sources/NearpaneHost/NearpaneApp.swift` 中 `applicationShouldTerminate` 有多个主动拒绝退出分支；`ApplicationUpdater.swift` 的 `permitsTermination()`、`terminationWasCancelled()` 与 `installerRequestedTermination`、pending on-quit 安装状态关联；`EmbeddedModules.swift` 的 `updateRelaunchBlock()` 依赖记事本保存、文件/截图/语音忙碌与窗口管理/调度恢复状态。当前 009 完成工作树的更新器文件与 127 tag 无差异。已确认退出拒绝及安装停滞同时发生，尚未确定实际触发的具体 guard；不能直接声称已确认死锁或 129 同样实机复现。
+- **目标：** 区分普通退出、显式安装重启与自动退出安装。正常退出应可靠保存已接受的资料并完成必要任务收尾；短时忙碌可有界等待，失败须清楚告知具体原因并提供安全恢复/重试，不得无反馈永久拒绝。更新取消、失败或过期回调须释放对应状态，不得阻止后续普通退出/检查更新。Stable 不得被未启用或仅 Beta 的功能阻塞；不以忽略写盘失败、强杀、删除资料、关闭签名校验或移除安全保护作为修复。
+- **验收：** 实际签名旧版有日用历史/记事本/文件等持久资料的等价测试 profile，真实生产 Sparkle 渠道从旧版本下载、等待正常退出、安装、重新启动并核对版本和数据；另覆盖用户显式安装、安装取消后普通退出与再次更新、卡住的模块/保存失败/窗口恢复异常、重复退出、长时间运行、无活跃任务及未启用模块。各路径有明确终态与有界恢复，保留数据及签名/公证校验。至少验证 127→129 的故障恢复（作为历史对照）及 0.0.10 真实升级回归；临时手动覆盖成功不等于根因关闭。
+- **关系：** 与 NP-FEEDBACK-QUIT-RESUME-001 关联但不合并为已知反馈根因。先核对正式 129 源码及真实行为，再实施通用生命周期修复。不得覆盖正式 0.0.9 发行资产或引入 Beta 调度能力。
 
 <a id="stable-010-product-review"></a>
 ## Stable 0.0.10 产品预研（2026-12-09）
