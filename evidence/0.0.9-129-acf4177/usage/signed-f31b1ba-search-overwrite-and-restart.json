@@ -1,0 +1,404 @@
+[
+  {
+    "event": "identity",
+    "uptime": 135.566732958,
+    "source": "f31b1ba48a368f79fa4d9bcc8acda77a26d55f95",
+    "version": "0.0.9",
+    "pid": 1917,
+    "access": {
+      "post": true,
+      "screen": true,
+      "ax": 1
+    }
+  },
+  {
+    "event": "hit",
+    "uptime": 136.0314075,
+    "identifier": "product-permission-guidance-close",
+    "point": [
+      636,
+      111
+    ],
+    "pid": 1917,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "hit",
+    "uptime": 139.445712208,
+    "identifier": "main-nav-library",
+    "point": [
+      82,
+      184
+    ],
+    "pid": 1917,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "hit",
+    "uptime": 140.583365291,
+    "identifier": "settings-nav-memoArchive",
+    "point": [
+      82,
+      286
+    ],
+    "pid": 1917,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "hit",
+    "uptime": 141.711519958,
+    "identifier": "notebook-editor-document",
+    "point": [
+      471,
+      425
+    ],
+    "pid": 1917,
+    "matched": true,
+    "role": "AXTextArea"
+  },
+  {
+    "event": "selection",
+    "uptime": 146.067287791,
+    "case": "caret",
+    "selected": "",
+    "body": "freshbaseanchor"
+  },
+  {
+    "event": "hit",
+    "uptime": 146.147401416,
+    "identifier": "notebook-show-search",
+    "point": [
+      675.5,
+      139.5
+    ],
+    "pid": 1917,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "evidence",
+    "uptime": 147.120788041,
+    "stage": "caret-opened",
+    "body": "freshbaseanchor",
+    "query": "",
+    "focus": {
+      "AXRole": "AXTextArea",
+      "AXIdentifier": "notebook-editor-document"
+    }
+  },
+  {
+    "event": "evidence",
+    "uptime": 149.691434875,
+    "stage": "caret-typed",
+    "body": "freshbaseanchorfindme",
+    "query": "",
+    "focus": {
+      "AXRole": "AXTextArea",
+      "AXIdentifier": "notebook-editor-document"
+    }
+  },
+  {
+    "event": "hit",
+    "uptime": 150.259084541,
+    "identifier": "notebook-search",
+    "point": [
+      322,
+      139
+    ],
+    "pid": 1917,
+    "matched": true,
+    "role": "AXTextField"
+  },
+  {
+    "event": "evidence",
+    "uptime": 152.993573458,
+    "stage": "caret-explicit-field",
+    "body": "freshbaseanchorfindme",
+    "query": "control",
+    "focus": {
+      "AXRole": "AXTextField",
+      "AXIdentifier": "notebook-search"
+    }
+  },
+  {
+    "event": "hit",
+    "uptime": 153.253973458,
+    "identifier": "关闭搜索",
+    "point": [
+      434.5,
+      139.5
+    ],
+    "pid": 1917,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "hit",
+    "uptime": 154.249762125,
+    "identifier": "notebook-editor-document",
+    "point": [
+      471,
+      425
+    ],
+    "pid": 1917,
+    "matched": true,
+    "role": "AXTextArea"
+  },
+  {
+    "event": "selection",
+    "uptime": 159.629610583,
+    "case": "partial",
+    "selected": "anchor",
+    "body": "freshbaseanchor"
+  },
+  {
+    "event": "hit",
+    "uptime": 159.717084666,
+    "identifier": "notebook-show-search",
+    "point": [
+      675.5,
+      139.5
+    ],
+    "pid": 1917,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "evidence",
+    "uptime": 160.640600208,
+    "stage": "partial-opened",
+    "body": "freshbaseanchor",
+    "query": "",
+    "focus": {
+      "AXRole": "AXTextArea",
+      "AXIdentifier": "notebook-editor-document"
+    }
+  },
+  {
+    "event": "evidence",
+    "uptime": 162.799388166,
+    "stage": "partial-typed",
+    "body": "freshbasefindme",
+    "query": "",
+    "focus": {
+      "AXRole": "AXTextArea",
+      "AXIdentifier": "notebook-editor-document"
+    }
+  },
+  {
+    "event": "hit",
+    "uptime": 163.021425708,
+    "identifier": "notebook-search",
+    "point": [
+      322,
+      139
+    ],
+    "pid": 1917,
+    "matched": true,
+    "role": "AXTextField"
+  },
+  {
+    "event": "evidence",
+    "uptime": 166.399483958,
+    "stage": "partial-explicit-field",
+    "body": "freshbasefindme",
+    "query": "control",
+    "focus": {
+      "AXRole": "AXTextField",
+      "AXIdentifier": "notebook-search"
+    }
+  },
+  {
+    "event": "hit",
+    "uptime": 166.869333416,
+    "identifier": "关闭搜索",
+    "point": [
+      434.5,
+      139.5
+    ],
+    "pid": 1917,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "hit",
+    "uptime": 167.753123708,
+    "identifier": "notebook-editor-document",
+    "point": [
+      471,
+      425
+    ],
+    "pid": 1917,
+    "matched": true,
+    "role": "AXTextArea"
+  },
+  {
+    "event": "selection",
+    "uptime": 172.289104958,
+    "case": "all",
+    "selected": "freshbaseanchor",
+    "body": "freshbaseanchor"
+  },
+  {
+    "event": "hit",
+    "uptime": 172.381882791,
+    "identifier": "notebook-show-search",
+    "point": [
+      675.5,
+      139.5
+    ],
+    "pid": 1917,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "evidence",
+    "uptime": 173.2615125,
+    "stage": "all-opened",
+    "body": "freshbaseanchor",
+    "query": "",
+    "focus": {
+      "AXRole": "AXTextArea",
+      "AXIdentifier": "notebook-editor-document"
+    }
+  },
+  {
+    "event": "evidence",
+    "uptime": 175.408787708,
+    "stage": "all-typed",
+    "body": "findme",
+    "query": "",
+    "focus": {
+      "AXRole": "AXTextArea",
+      "AXIdentifier": "notebook-editor-document"
+    }
+  },
+  {
+    "event": "hit",
+    "uptime": 175.560666333,
+    "identifier": "notebook-search",
+    "point": [
+      322,
+      139
+    ],
+    "pid": 1917,
+    "matched": true,
+    "role": "AXTextField"
+  },
+  {
+    "event": "evidence",
+    "uptime": 178.387909833,
+    "stage": "all-explicit-field",
+    "body": "findme",
+    "query": "control",
+    "focus": {
+      "AXRole": "AXTextField",
+      "AXIdentifier": "notebook-search"
+    }
+  },
+  {
+    "event": "hit",
+    "uptime": 178.732773083,
+    "identifier": "关闭搜索",
+    "point": [
+      434.5,
+      139.5
+    ],
+    "pid": 1917,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "hit",
+    "uptime": 179.631749708,
+    "identifier": "main-nav-modules",
+    "point": [
+      82,
+      142
+    ],
+    "pid": 1917,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "hit",
+    "uptime": 180.498724791,
+    "identifier": "main-nav-library",
+    "point": [
+      82,
+      184
+    ],
+    "pid": 1917,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "hit",
+    "uptime": 181.338593708,
+    "identifier": "settings-nav-memoArchive",
+    "point": [
+      82,
+      286
+    ],
+    "pid": 1917,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "evidence",
+    "uptime": 182.3090545,
+    "stage": "full-selection-before-relaunch",
+    "body": "findme",
+    "query": null,
+    "focus": {
+      "AXRole": "AXWindow",
+      "AXTitle": "Nearpane",
+      "AXIdentifier": "nearpane-main-window"
+    }
+  },
+  {
+    "event": "relaunched",
+    "uptime": 183.022810791,
+    "previous": 1917,
+    "current": 2948
+  },
+  {
+    "event": "hit",
+    "uptime": 185.393288875,
+    "identifier": "main-nav-library",
+    "point": [
+      82,
+      184
+    ],
+    "pid": 2948,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "hit",
+    "uptime": 186.341506833,
+    "identifier": "settings-nav-memoArchive",
+    "point": [
+      82,
+      286
+    ],
+    "pid": 2948,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "evidence",
+    "uptime": 187.30584575,
+    "stage": "full-selection-after-relaunch",
+    "body": "findme",
+    "query": null,
+    "focus": {
+      "AXRole": "AXWindow",
+      "AXTitle": "Nearpane",
+      "AXIdentifier": "nearpane-main-window"
+    }
+  }
+]

@@ -1,0 +1,431 @@
+[
+  {
+    "event": "identity",
+    "uptime": 300.979177375,
+    "source": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+    "version": "0.0.9",
+    "pid": 4429,
+    "access": {
+      "post": true,
+      "screen": true,
+      "ax": 1
+    }
+  },
+  {
+    "event": "hit",
+    "uptime": 301.1727995,
+    "identifier": "product-permission-guidance-close",
+    "point": [
+      636,
+      111
+    ],
+    "pid": 4429,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "hit",
+    "uptime": 302.272888916,
+    "identifier": "main-nav-modules",
+    "point": [
+      82,
+      142
+    ],
+    "pid": 4429,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "hit",
+    "uptime": 303.203965833,
+    "identifier": "module-enabled-com.holdsnow.nearpane.files",
+    "point": [
+      728,
+      314
+    ],
+    "pid": 4429,
+    "matched": true,
+    "role": "AXCheckBox"
+  },
+  {
+    "event": "hit",
+    "uptime": 305.236747416,
+    "identifier": "nearpane-domain-com.holdsnow.nearpane.files",
+    "point": [
+      838,
+      69
+    ],
+    "pid": 4429,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "file-imported",
+    "uptime": 312.513015583,
+    "name": "NP009-ac8fdb-Alpha.txt",
+    "digest": "d05c41c488ebec27fa07f9b9b47703e0d030d1dfede0303c78a6ec49af1cbe97"
+  },
+  {
+    "event": "file-imported",
+    "uptime": 318.29071425,
+    "name": "NP009-ac8fdb-Beta.txt",
+    "digest": "d368a71511f1591dcc97df46242655fa696774dff6dca817d47fc2e5b8680f17"
+  },
+  {
+    "event": "file-imported",
+    "uptime": 324.03704675,
+    "name": "NP009-ac8fdb-Keep.txt",
+    "digest": "9d0dc55e81c3a6a6e35365976e347d34ee9f91cf9056d8a2d3952a766efd2a0c"
+  },
+  {
+    "event": "hit",
+    "uptime": 324.880798125,
+    "identifier": "main-nav-library",
+    "point": [
+      82,
+      184
+    ],
+    "pid": 4429,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "hit",
+    "uptime": 325.804067291,
+    "identifier": "settings-nav-fileArchive",
+    "point": [
+      82,
+      286
+    ],
+    "pid": 4429,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "archive",
+    "uptime": 327.826753833,
+    "stage": "01-all",
+    "rows": {
+      "NP009-ac8fdb-Keep.txt": "file-archive-item-B7A850DC-19B5-445E-93EB-F83358D49996",
+      "NP009-ac8fdb-Beta.txt": "file-archive-item-D0390639-D976-41EE-BE13-A18DA00E0A8F",
+      "NP009-ac8fdb-Alpha.txt": "file-archive-item-1EE0C778-6123-48D1-B5D7-C74347E2D7EF"
+    },
+    "labels": [],
+    "query": "",
+    "deleteVisible": false
+  },
+  {
+    "event": "stored-before",
+    "uptime": 328.34670375,
+    "copies": {
+      "NP009-ac8fdb-Alpha.txt": {
+        "parent": "1EE0C778-6123-48D1-B5D7-C74347E2D7EF",
+        "digest": "d05c41c488ebec27fa07f9b9b47703e0d030d1dfede0303c78a6ec49af1cbe97"
+      },
+      "NP009-ac8fdb-Beta.txt": {
+        "parent": "D0390639-D976-41EE-BE13-A18DA00E0A8F",
+        "digest": "d368a71511f1591dcc97df46242655fa696774dff6dca817d47fc2e5b8680f17"
+      },
+      "NP009-ac8fdb-Keep.txt": {
+        "parent": "B7A850DC-19B5-445E-93EB-F83358D49996",
+        "digest": "9d0dc55e81c3a6a6e35365976e347d34ee9f91cf9056d8a2d3952a766efd2a0c"
+      }
+    }
+  },
+  {
+    "event": "hit",
+    "uptime": 328.431526041,
+    "identifier": "file-archive-select",
+    "point": [
+      233,
+      151
+    ],
+    "pid": 4429,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "hit",
+    "uptime": 329.408775791,
+    "identifier": "file-archive-item-1EE0C778-6123-48D1-B5D7-C74347E2D7EF",
+    "point": [
+      471,
+      281
+    ],
+    "pid": 4429,
+    "matched": true,
+    "role": "AXStaticText"
+  },
+  {
+    "event": "archive",
+    "uptime": 330.309347458,
+    "stage": "02-alpha-selected",
+    "rows": {
+      "NP009-ac8fdb-Keep.txt": "file-archive-item-B7A850DC-19B5-445E-93EB-F83358D49996",
+      "NP009-ac8fdb-Beta.txt": "file-archive-item-D0390639-D976-41EE-BE13-A18DA00E0A8F",
+      "NP009-ac8fdb-Alpha.txt": "file-archive-item-1EE0C778-6123-48D1-B5D7-C74347E2D7EF"
+    },
+    "labels": [],
+    "query": "",
+    "deleteVisible": true
+  },
+  {
+    "event": "hit",
+    "uptime": 330.553468333,
+    "identifier": "file-archive-search",
+    "point": [
+      614,
+      152
+    ],
+    "pid": 4429,
+    "matched": true,
+    "role": "AXTextField"
+  },
+  {
+    "event": "input",
+    "uptime": 331.749836916,
+    "text": "Beta",
+    "result": {
+      "posted": true
+    }
+  },
+  {
+    "event": "archive",
+    "uptime": 332.432955125,
+    "stage": "03-filter-beta",
+    "rows": {
+      "NP009-ac8fdb-Beta.txt": "file-archive-item-D0390639-D976-41EE-BE13-A18DA00E0A8F"
+    },
+    "labels": [
+      "已选 1 项"
+    ],
+    "query": "Beta",
+    "deleteVisible": true
+  },
+  {
+    "event": "hit",
+    "uptime": 332.675210208,
+    "identifier": "file-archive-select-all",
+    "point": [
+      233,
+      152
+    ],
+    "pid": 4429,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "archive",
+    "uptime": 333.6464545,
+    "stage": "04-select-all-visible",
+    "rows": {
+      "NP009-ac8fdb-Beta.txt": "file-archive-item-D0390639-D976-41EE-BE13-A18DA00E0A8F"
+    },
+    "labels": [
+      "已选 2 项"
+    ],
+    "query": "Beta",
+    "deleteVisible": true
+  },
+  {
+    "event": "hit",
+    "uptime": 333.875965083,
+    "identifier": "file-archive-delete",
+    "point": [
+      425.5,
+      151.5
+    ],
+    "pid": 4429,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "archive",
+    "uptime": 335.717811125,
+    "stage": "05-after-deletion",
+    "rows": {},
+    "labels": [
+      "没有匹配的文件"
+    ],
+    "query": "Beta",
+    "deleteVisible": false
+  },
+  {
+    "event": "hit",
+    "uptime": 335.8635475,
+    "identifier": "file-archive-search",
+    "point": [
+      614,
+      151
+    ],
+    "pid": 4429,
+    "matched": true,
+    "role": "AXTextField"
+  },
+  {
+    "event": "archive",
+    "uptime": 337.929117083,
+    "stage": "06-clear-filter",
+    "rows": {
+      "NP009-ac8fdb-Keep.txt": "file-archive-item-B7A850DC-19B5-445E-93EB-F83358D49996"
+    },
+    "labels": [],
+    "query": "",
+    "deleteVisible": false
+  },
+  {
+    "event": "originals",
+    "uptime": 338.090164,
+    "hashes": {
+      "NP009-ac8fdb-Alpha.txt": "d05c41c488ebec27fa07f9b9b47703e0d030d1dfede0303c78a6ec49af1cbe97",
+      "NP009-ac8fdb-Beta.txt": "d368a71511f1591dcc97df46242655fa696774dff6dca817d47fc2e5b8680f17",
+      "NP009-ac8fdb-Keep.txt": "9d0dc55e81c3a6a6e35365976e347d34ee9f91cf9056d8a2d3952a766efd2a0c"
+    }
+  },
+  {
+    "event": "hit",
+    "uptime": 338.15457925,
+    "identifier": "main-nav-modules",
+    "point": [
+      82,
+      142
+    ],
+    "pid": 4429,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "hit",
+    "uptime": 338.989322666,
+    "identifier": "main-nav-library",
+    "point": [
+      82,
+      184
+    ],
+    "pid": 4429,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "hit",
+    "uptime": 339.802880458,
+    "identifier": "settings-nav-fileArchive",
+    "point": [
+      82,
+      286
+    ],
+    "pid": 4429,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "archive",
+    "uptime": 341.345140833,
+    "stage": "07-reopened-archive",
+    "rows": {
+      "NP009-ac8fdb-Keep.txt": "file-archive-item-B7A850DC-19B5-445E-93EB-F83358D49996"
+    },
+    "labels": [],
+    "query": "",
+    "deleteVisible": false
+  },
+  {
+    "event": "trash-view",
+    "uptime": 347.408826541,
+    "stage": "08-trash-names",
+    "labels": {
+      "NP009-ac8fdb-Alpha.txt": {
+        "savedName": true,
+        "uuid": true
+      },
+      "NP009-ac8fdb-Beta.txt": {
+        "savedName": true,
+        "uuid": true
+      },
+      "NP009-ac8fdb-Keep.txt": {
+        "savedName": true,
+        "uuid": false
+      }
+    },
+    "disk": {
+      "NP009-ac8fdb-Alpha.txt": {
+        "savedExists": false,
+        "trashPayload": true,
+        "trashDigest": "d05c41c488ebec27fa07f9b9b47703e0d030d1dfede0303c78a6ec49af1cbe97",
+        "sourceDigest": "d05c41c488ebec27fa07f9b9b47703e0d030d1dfede0303c78a6ec49af1cbe97"
+      },
+      "NP009-ac8fdb-Beta.txt": {
+        "savedExists": false,
+        "trashPayload": true,
+        "trashDigest": "d368a71511f1591dcc97df46242655fa696774dff6dca817d47fc2e5b8680f17",
+        "sourceDigest": "d368a71511f1591dcc97df46242655fa696774dff6dca817d47fc2e5b8680f17"
+      },
+      "NP009-ac8fdb-Keep.txt": {
+        "savedExists": true,
+        "trashPayload": false,
+        "trashDigest": null,
+        "sourceDigest": "9d0dc55e81c3a6a6e35365976e347d34ee9f91cf9056d8a2d3952a766efd2a0c"
+      }
+    }
+  },
+  {
+    "event": "context-put-back",
+    "uptime": 351.4213015,
+    "present": true,
+    "finder": 356
+  },
+  {
+    "event": "put-back",
+    "uptime": 353.168852875,
+    "restored": true,
+    "digest": "d05c41c488ebec27fa07f9b9b47703e0d030d1dfede0303c78a6ec49af1cbe97"
+  },
+  {
+    "event": "hit",
+    "uptime": 354.5366195,
+    "identifier": "main-nav-modules",
+    "point": [
+      82,
+      142
+    ],
+    "pid": 4429,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "hit",
+    "uptime": 355.37455,
+    "identifier": "main-nav-library",
+    "point": [
+      82,
+      184
+    ],
+    "pid": 4429,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "hit",
+    "uptime": 356.196823625,
+    "identifier": "settings-nav-fileArchive",
+    "point": [
+      82,
+      286
+    ],
+    "pid": 4429,
+    "matched": true,
+    "role": "AXButton"
+  },
+  {
+    "event": "archive",
+    "uptime": 357.970191875,
+    "stage": "10-reopened-after-put-back",
+    "rows": {
+      "NP009-ac8fdb-Keep.txt": "file-archive-item-B7A850DC-19B5-445E-93EB-F83358D49996",
+      "NP009-ac8fdb-Alpha.txt": "file-archive-item-1EE0C778-6123-48D1-B5D7-C74347E2D7EF"
+    },
+    "labels": [],
+    "query": "",
+    "deleteVisible": false
+  }
+]
