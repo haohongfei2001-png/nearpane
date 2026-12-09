@@ -15,6 +15,7 @@ struct NativeActionButton: NSViewRepresentable {
 
     func updateNSView(_ button: Button, context: Context) {
         button.operation = action
+        button.isEnabled = context.environment.isEnabled
         button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: symbolSize, weight: .regular))
         button.setAccessibilityLabel(label)
