@@ -1,0 +1,18 @@
+{
+  "label": "fixed-focus-ready",
+  "baseline": "e1180795f388bce091b349bdb7a1e8d8b6417110",
+  "startedUTC": "2026-12-09T08:10:04Z",
+  "scope": "offscreen nonactivating AppKit and SwiftUI native input-client tests; no system keyboard or user app activation",
+  "preflight": {
+    "installed": 1,
+    "other": 0,
+    "externalMarker": false
+  },
+  "sources": {
+    "Sources/NearpaneUI/NotebookLibraryView.swift": "db770253c10efb0f71dfc10ae3c30f48693a38690343710736127b0730e9786a",
+    "Sources/NearpaneUI/NotebookTextEditor.swift": "c43a401d99c3e1a73d9ad31c38b1ae8199a425130258543b9365b02507d6645a",
+    "Tests/NearpaneUITests/NotebookInputRoutingTests.swift": "b1107fa532a7be73f85d45e522bddb657d454bb6a514a7fbf3fb126c30105286"
+  },
+  "exitCode": 1,
+  "finishedUTC": "2026-12-09T08:10:18Z"
+}

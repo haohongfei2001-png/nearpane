@@ -1,0 +1,21 @@
+{
+  "base": "50962c14d82f7089a1e8db687aa6b58b0ed60b63",
+  "started": "2026-12-09T08:19:21.914129+00:00",
+  "sha256": {
+    "Sources/NearpaneTray/FileTrayModule.swift": "4b7fc048fb7dc474d9e8369849bca01db77b168e24ce5f29bbc06bd596b6a606",
+    "Sources/NearpaneTray/TrayFiles.swift": "5b6e5dca96e9f4a1a93cebaa016b84720795f80b1f5e3c29097ff3feed60acd4",
+    "Sources/NearpaneUI/HostLyrics.swift": "f0c61627991821c591ffe6f5409fe63c05a7d8c08d9d5c1bdb41d993d9b85d9f",
+    "Tests/NearpaneTrayTests/FileArchiveManagementTests.swift": "c777be1ad818bdd0660fe387ea8b04a9eef56c36aed763727d97e70df347bb33"
+  },
+  "command": [
+    "bash",
+    "scripts/test.sh",
+    "--skip-update",
+    "--filter",
+    "FileArchiveManagementTests|FileArchiveIndexTests|TrayFilesTests|FileTrayModuleTests|NativeActionButtonTests"
+  ],
+  "priorAttempt": "Foundation still returns /private/var inventory aliases for a /var temporary root. Assertions now compare physical resolved payload URLs and retain exact UUID/date/provenance equality separately; all earlier failures retained.",
+  "exitCode": 0,
+  "finished": "2026-12-09T08:19:27.080347+00:00",
+  "logSHA256": "6994447571f12440161ee3dbc9e189618f7b651852dc9491166acfe2490cfb00"
+}

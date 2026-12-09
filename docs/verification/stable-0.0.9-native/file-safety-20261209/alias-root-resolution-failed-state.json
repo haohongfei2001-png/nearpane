@@ -1,0 +1,21 @@
+{
+  "base": "50962c14d82f7089a1e8db687aa6b58b0ed60b63",
+  "started": "2026-12-09T08:15:07.798735+00:00",
+  "sha256": {
+    "Sources/NearpaneTray/FileTrayModule.swift": "4b7fc048fb7dc474d9e8369849bca01db77b168e24ce5f29bbc06bd596b6a606",
+    "Sources/NearpaneTray/TrayFiles.swift": "5b6e5dca96e9f4a1a93cebaa016b84720795f80b1f5e3c29097ff3feed60acd4",
+    "Sources/NearpaneUI/HostLyrics.swift": "f0c61627991821c591ffe6f5409fe63c05a7d8c08d9d5c1bdb41d993d9b85d9f",
+    "Tests/NearpaneTrayTests/FileArchiveManagementTests.swift": "690df3dcb2ca9cfa2e43d89442a0fdc85836f76fd82b8b2941c5344d7d04d426"
+  },
+  "command": [
+    "bash",
+    "scripts/test.sh",
+    "--skip-update",
+    "--filter",
+    "FileArchiveManagementTests|FileArchiveIndexTests|TrayFilesTests|FileTrayModuleTests|NativeActionButtonTests"
+  ],
+  "priorAttempt": "Full native compile passed; three equality assertions differed only by /var vs /private/var aliases. Both temporary fixture roots now resolve their physical path before save, with exact record equality retained.",
+  "exitCode": 1,
+  "finished": "2026-12-09T08:15:12.964886+00:00",
+  "logSHA256": "a2e1b7b751f96e525c56aafde92381255838190139a50bef278756e2884b60d6"
+}

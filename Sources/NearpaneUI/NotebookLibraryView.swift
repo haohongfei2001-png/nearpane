@@ -20,6 +20,7 @@ struct NotebookLibraryView: View {
     @ViewState private var focusRevision: UInt64 = 0
     @ViewState private var pendingRemoval: UUID?
     @ViewState private var showsSearch = false
+    @FocusState private var searchFocused: Bool
     @ViewState private var showsDateNavigation = false
     @ViewState private var matchingRanges: [NSRange] = []
     @ViewState private var searchedQuery = ""
@@ -94,8 +95,10 @@ struct NotebookLibraryView: View {
                         TextField("搜索记事本", text: $query)
                             .textFieldStyle(.plain)
                             .accessibilityIdentifier("notebook-search")
+                            .focused($searchFocused)
+                            .onAppear { searchFocused = true }
                             .onSubmit { selectSearchMatch(step: 1) }
-                        Button { query = ""; showsSearch = false } label: {
+                        Button { searchFocused = false; query = ""; showsSearch = false } label: {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
                         }
                         .buttonStyle(.plain).accessibilityLabel("关闭搜索")
@@ -175,10 +178,12 @@ struct NotebookLibraryView: View {
                     Text("\(selectedMatchIndex + 1) / \(matchingRanges.count)")
                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                         .accessibilityIdentifier("notebook-search-count")
-                    Button { selectSearchMatch(step: -1) } label: { Image(systemName: "chevron.up") }
-                        .accessibilityLabel("上一个匹配").accessibilityIdentifier("notebook-search-previous")
-                    Button { selectSearchMatch(step: 1) } label: { Image(systemName: "chevron.down") }
-                        .accessibilityLabel("下一个匹配").accessibilityIdentifier("notebook-search-next")
+                    NativeActionButton(symbol: "chevron.up", label: "上一个匹配",
+                        identifier: "notebook-search-previous", symbolSize: 11) { selectSearchMatch(step: -1) }
+                        .frame(width: 16, height: 24)
+                    NativeActionButton(symbol: "chevron.down", label: "下一个匹配",
+                        identifier: "notebook-search-next", symbolSize: 11) { selectSearchMatch(step: 1) }
+                        .frame(width: 16, height: 24)
                 }
                 .buttonStyle(.borderless)
             }
@@ -233,13 +238,14 @@ struct NotebookLibraryView: View {
         }
     }
 
-    private func selectSearchMatch(step: Int) {
-        guard searchIsCurrent, !matchingRanges.isEmpty else { return }
+    @discardableResult private func selectSearchMatch(step: Int) -> Bool {
+        guard searchIsCurrent, !matchingRanges.isEmpty else { return false }
         NotebookTextEditor.finishMarkedText()
         selectedMatchIndex = (selectedMatchIndex + step + matchingRanges.count) % matchingRanges.count
         selectedDate = nil; targetBlockID = nil
         searchNavigationActive = true
         focusRevision &+= 1
+        return true
     }
 
     private var tasks: some View {

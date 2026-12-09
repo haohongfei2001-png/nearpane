@@ -1,0 +1,104 @@
+{
+  "started": "2026-12-09T08:20:51.661855+00:00",
+  "phase": "finished",
+  "controllerPID": 86315,
+  "ownedFileName": "NP009-Restore-90689986-5ECE-4949-BD24-1BC2326CF9F9.txt",
+  "priorFinderWindowIDs": [],
+  "ownedFileNodes": [
+    {
+      "depth": 7,
+      "AXEnabled": true,
+      "id": "NP009-Restore-90689986-5ECE-4949-BD24-1BC2326CF9F9.txt",
+      "AXSelected": true,
+      "AXDescription": "NP009-Restore-90689986-5ECE-4949-BD24-1BC2326CF9F9.txt",
+      "role": "AXImage",
+      "AXTitle": "NP009-Restore-90689986-5ECE-4949-BD24-1BC2326CF9F9.txt",
+      "AXFocused": false,
+      "frame": [
+        1005,
+        603,
+        64,
+        64
+      ],
+      "actions": [
+        "AXOpen",
+        "AXShowMenu"
+      ]
+    },
+    {
+      "length": 54,
+      "depth": 4,
+      "AXEnabled": true,
+      "id": "",
+      "role": "AXStaticText",
+      "frame": [
+        707,
+        745,
+        378,
+        28
+      ],
+      "value": "NP009-Restore-90689986-5ECE-4949-BD24-1BC2326CF9F9.txt",
+      "AXFocused": false,
+      "tail": "NP009-Restore-90689986-5ECE-4949-BD24-1BC2326CF9F9.txt",
+      "actions": [
+        "AXOpen",
+        "AXShowMenu"
+      ]
+    }
+  ],
+  "ownedSelectedRows": [
+    {
+      "depth": 7,
+      "AXEnabled": true,
+      "id": "NP009-Restore-90689986-5ECE-4949-BD24-1BC2326CF9F9.txt",
+      "AXSelected": true,
+      "AXDescription": "NP009-Restore-90689986-5ECE-4949-BD24-1BC2326CF9F9.txt",
+      "role": "AXImage",
+      "AXTitle": "NP009-Restore-90689986-5ECE-4949-BD24-1BC2326CF9F9.txt",
+      "AXFocused": false,
+      "frame": [
+        1005,
+        603,
+        64,
+        64
+      ],
+      "actions": [
+        "AXOpen",
+        "AXShowMenu"
+      ]
+    }
+  ],
+  "putBackMenu": {
+    "depth": 3,
+    "AXMinimized": false,
+    "AXEnabled": true,
+    "id": "_NS:616",
+    "AXSelected": false,
+    "role": "AXMenuItem",
+    "AXTitle": "放回原处",
+    "frame": [
+      0,
+      1080,
+      0,
+      0
+    ],
+    "AXFocused": false,
+    "actions": [
+      "AXCancel",
+      "AXPress",
+      "AXPick"
+    ]
+  },
+  "putBackResult": {
+    "exitCode": 0,
+    "result": {
+      "axError": 0
+    }
+  },
+  "storageVerificationExitCode": -5,
+  "storageVerificationError": "Swift/ErrorType.swift:254: Fatal error: Error raised at top level: Error Domain=NSCocoaErrorDomain Code=259 \"The file couldn’t be opened because it isn’t in the correct format.\"\n",
+  "status": "FAIL",
+  "error": "Restored store contract failed",
+  "foregroundRestoreExitCode": 0,
+  "finished": "2026-12-09T08:20:52.813612+00:00"
+}

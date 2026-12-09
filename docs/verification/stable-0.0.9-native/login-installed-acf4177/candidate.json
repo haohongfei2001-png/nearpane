@@ -1,0 +1,28 @@
+{
+  "candidate": {
+    "releaseID": 474724640,
+    "releaseTag": "nearpane-engineering-0.0.9-129-acf4177",
+    "releaseAssetID": 853884804,
+    "releaseAssetName": "Nearpane-0.0.9-129-arm64.zip",
+    "releaseAssetSHA256": "d4ae0de4b2ab42e76235ac88ff426202c2ad6acf7387b90055afa9c327accb92",
+    "sourceSHA": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+    "version": "0.0.9",
+    "build": "129",
+    "notarized": false
+  },
+  "artifactName": "Nearpane Stable 0.0.9 (129) \u2014 unpublished acf4177 signed lyrics audit",
+  "artifactID": 474724640,
+  "artifactDigest": "sha256:d4ae0de4b2ab42e76235ac88ff426202c2ad6acf7387b90055afa9c327accb92",
+  "artifactSHA256": "d4ae0de4b2ab42e76235ac88ff426202c2ad6acf7387b90055afa9c327accb92",
+  "archiveSHA256": "d4ae0de4b2ab42e76235ac88ff426202c2ad6acf7387b90055afa9c327accb92",
+  "host": {
+    "CFBundleIdentifier": "com.holdsnow.nearpane.alpha",
+    "CFBundleShortVersionString": "0.0.9",
+    "CFBundleVersion": "129",
+    "NearpaneReleasePreset": "0.0.9",
+    "NearpaneStageEngineSourceRevision": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8"
+  },
+  "macOS": "ProductName:\t\tmacOS\nProductVersion:\t\t26.7.2\nBuildVersion:\t\t25G332",
+  "machine": "arm64",
+  "scope": "Original Developer ID signed engineering candidate, unchanged bundle and signature. Not a formal release or notarization qualification."
+}

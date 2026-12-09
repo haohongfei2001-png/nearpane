@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "status": "BLOCKED",
+  "nonce": "c7fa8c33-0e46-44ba-b3c7-8658990f0be3",
+  "scope": "Ordinary signed Host; real owned-window boundary and normal-exit increment only",
+  "sourceApp": "/Users/runner/work/nearpane/nearpane/build/stable-development/package/Nearpane.app",
+  "isolatedHome": "/Users/runner/Library/Caches/nearpane-native-acceptance.boundary107.9gznct9v/home",
+  "checks": [
+    {
+      "name": "original-signed-host-and-owned-helper-identities",
+      "status": "PASS",
+      "unix": 1796800000.3631868
+    },
+    {
+      "name": "external-visible-ordinary-windows-excluded-before-host-start",
+      "status": "PASS",
+      "unix": 1796800000.449412
+    },
+    {
+      "name": "normal-no-argument-host-owns-the-new-private-profile",
+      "status": "PASS",
+      "unix": 1796800001.749774
+    },
+    {
+      "name": "actual-window-avoidance-and-original-journal-agree",
+      "status": "PASS",
+      "unix": 1796800002.918622
+    },
+    {
+      "name": "real-appexpose-preserved-window-geometry-and-recovery-records",
+      "status": "PASS",
+      "unix": 1796800008.433555
+    }
+  ],
+  "hostAcceptanceArguments": [],
+  "hostReSigned": false,
+  "launchScope": "engineering-original-host-via-python-child",
+  "launchSourceProcess": {
+    "pid": 31536,
+    "parentPID": 31532,
+    "executable": "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/bin/python3.15",
+    "method": "Popen",
+    "childPID": 31696,
+    "observedHostParentPID": 31536
+  },
+  "hostEnvironmentOverrides": [
+    "CFFIXED_USER_HOME"
+  ],
+  "hostAccessibility": {
+    "state": "granted",
+    "source": "production-host-journal-and-confirmed-AX-CG-window-adjustment",
+    "hostPID": 31696,
+    "helperPermissionIsHostPermission": false,
+    "observationIssue": "The sole Host settings window is not observable for safe cleanup"
+  },
+  "manualAXGeometryRestoration": false,
+  "journalEdited": false,
+  "normalQuitRequests": [
+    {
+      "label": "cleanup-normal-quit",
+      "issued": true,
+      "accepted": true,
+      "unix": 1796800028.9927511
+    }
+  ],
+  "temporarilyHideOtherApps": true,
+  "hiddenApplications": [],
+  "cleanup": {
+    "avoidanceDisabledThroughSettings": true,
+    "ownedHostChildReaped": true,
+    "targetExitedNormally": true,
+    "unhiddenPIDs": [],
+    "originalProcessEndedPIDs": [],
+    "externalVisibilityIssues": {},
+    "originalForegroundRequested": true,
+    "complete": true,
+    "hostExitConfirmed": true
+  },
+  "build": "129",
+  "version": "0.0.9",
+  "sourceRevision": "e1180795f388bce091b349bdb7a1e8d8b6417110",
+  "sourceHashes": {
+    "binary": "422b52ae171e6ff959e9a113b965157e07605d29c58513ea9524b7f1bb8358d6",
+    "info": "76a58de07779b875781a16e907415a91b738ddf17f29d8dc9ecd6999542a221b"
+  },
+  "signing": "original ad-hoc engineering candidate",
+  "helperSourceSHA256": {
+    "public-boundary-107-native.swift": "4ec58b2ee7167f0d60d617775a9e5eba592cb446f2d7c9f08b5c045f1eb57f07",
+    "public-boundary-107-target.swift": "1f331d9c35968331335cc9e6d8003957989c03e74cc608e21d493266601ef929",
+    "public-000-session.swift": "2b062a0f2cd6c0967e533fedb1c17475c058dcc49e2ee75210a056c8ef42533e",
+    "public-000-ui.swift": "085c2c058cb4dc101bdc3c830eaa565937ceda4f4d82452ff7f4338e339a0566"
+  },
+  "targetBinarySHA256": "6b3500a96d7ee734c9961993332ff6d56a30f0a1a8eb8a9e00e710cdbffcc24d",
+  "hostIdentity": {
+    "birthMicros": 385122,
+    "birthSeconds": 1796800001,
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "bundlePath": "/Users/runner/work/nearpane/nearpane/build/stable-development/package/Nearpane.app",
+    "executablePath": "/Users/runner/work/nearpane/nearpane/build/stable-development/package/Nearpane.app/Contents/MacOS/NearpaneHost",
+    "liveCDHash": "61e2843b67521b76c75d8f8db29f76799f9dccf4",
+    "liveSignatureValid": true,
+    "pid": 31696,
+    "uid": 501
+  },
+  "targetIdentity": {
+    "birth": 1796800000449940,
+    "bundleID": "com.nearpane.acceptance.boundary107",
+    "bundlePath": "/Users/runner/Library/Caches/nearpane-native-acceptance.boundary107.9gznct9v/kit/NearpaneBoundaryTarget.app",
+    "executablePath": "/Users/runner/Library/Caches/nearpane-native-acceptance.boundary107.9gznct9v/kit/NearpaneBoundaryTarget.app/Contents/MacOS/NearpaneBoundaryTarget",
+    "pid": 31585
+  },
+  "isolatedGeneration": "/Users/runner/Library/Caches/nearpane-native-acceptance.boundary107.9gznct9v/home/Library/Application Support/Nearpane Alpha Profiles/generations/dfa75098-2f55-4dad-9e2d-a0cd5b33c7d0",
+  "originalGeometry": {
+    "276": [
+      0,
+      31,
+      1024,
+      674
+    ],
+    "277": [
+      70,
+      101,
+      954,
+      514
+    ]
+  },
+  "error": "Real system overview did not return to a stable ordinary desktop"
+}

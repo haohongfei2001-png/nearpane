@@ -3,6 +3,56 @@ import Testing
 @testable import NearpaneTray
 
 struct FileArchiveManagementTests {
+    @Test @MainActor func filteredBulkDeletionKeepsPreviouslySelectedHiddenFiles() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let sources = ["Alpha.txt", "Beta.txt", "Keep.txt"].map { root.appendingPathComponent($0) }
+        for source in sources { try Data(source.lastPathComponent.utf8).write(to: source) }
+        let module = FileTrayModule(existingRoot: root.appendingPathComponent("files"))
+        try module.start()
+        await module.importFiles(sources)
+        let all = try await module.archiveSnapshot(matching: "")
+        let alpha = try #require(all.files.first { $0.url.lastPathComponent == "Alpha.txt" })
+        let beta = try #require(all.files.first { $0.url.lastPathComponent == "Beta.txt" })
+        let state = FileArchiveNavigationState()
+        state.selecting = true
+        state.selection.select(alpha.id, in: all.order, extending: false, toggling: false)
+        state.query = "Beta"
+        #expect(state.selection.ids.isEmpty && state.selection.anchor == nil)
+        let matching = try await module.archiveSnapshot(matching: state.query)
+        state.selectAll(in: matching.order)
+        #expect(state.selection.ids == [beta.id])
+        let trash = root.appendingPathComponent("trash")
+        try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: false)
+        module.moveSavedFileToTrash = { url in
+            try FileManager.default.moveItem(at: url, to: trash.appendingPathComponent(url.lastPathComponent))
+        }
+        #expect(await module.removeFiles(state.selection.ids) == [beta.id])
+        state.query = ""
+        #expect(state.selection.ids.isEmpty)
+        await module.refresh()
+        #expect(Set(module.archivedFiles.map { $0.url.lastPathComponent }) == ["Alpha.txt", "Keep.txt"])
+        let reopened = TrayFileStore(root: root.appendingPathComponent("files"))
+        #expect(Set(try await reopened.recent().map { $0.url.lastPathComponent }) == ["Alpha.txt", "Keep.txt"])
+        for source in sources { #expect(try Data(contentsOf: source) == Data(source.lastPathComponent.utf8)) }
+        module.stop(); await module.finishStopping()
+    }
+
+    @Test @MainActor func selectAllReplacesItsScopeAndSameQueryPreservesTheCurrentSelection() {
+        let ids = (0..<3).map { _ in UUID() }
+        let state = FileArchiveNavigationState()
+        state.query = "Beta"
+        state.selection.select(ids[0], in: ids, extending: false, toggling: false)
+        state.selectAll(in: [ids[1]])
+        #expect(state.selection.ids == [ids[1]] && state.selection.anchor == ids[1])
+        state.query = "Beta"
+        #expect(state.selection.ids == [ids[1]])
+        state.query = "No match"
+        state.selectAll(in: [])
+        #expect(state.selection.ids.isEmpty && state.selection.anchor == nil)
+    }
+
     @Test func concreteAndProtocolStorageCallsUseTheSameMutationsAndPartialInventory() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -33,8 +83,8 @@ struct FileArchiveManagementTests {
         #expect(try await store.recent().isEmpty)
         #expect(try await storage.recent(now: .now).isEmpty)
         #expect(try Data(contentsOf: source) == Data("source bytes".utf8))
-        #expect(try Data(contentsOf: trash.appendingPathComponent(first.id.uuidString).appendingPathComponent("first.txt")) == Data("source bytes".utf8))
-        #expect(try Data(contentsOf: trash.appendingPathComponent(second.id.uuidString).appendingPathComponent("second.txt")) == Data("source bytes".utf8))
+        #expect(try Data(contentsOf: trash.appendingPathComponent("first.txt")) == Data("source bytes".utf8))
+        #expect(try Data(contentsOf: trash.appendingPathComponent("second.txt")) == Data("source bytes".utf8))
     }
 
     @Test func rangeAndToggleSelectionKeepStableIdentitiesAcrossReorderAndRemoval() {
@@ -50,8 +100,8 @@ struct FileArchiveManagementTests {
         #expect(selection.ids == Set([order[3], order[4], order[6]]))
     }
 
-    @Test func trashMovesOnlyTheChosenOwnedContainerAndKeepsOtherAndExternalCopies() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    @Test func trashKeepsTheFileNameAndRestorationKeepsItsIdentityDateAndSource() async throws {
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let source = root.appendingPathComponent("same.txt"), bytes = Data("external original".utf8)
@@ -61,14 +111,61 @@ struct FileArchiveManagementTests {
         let trash = root.appendingPathComponent("trash")
         try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: false)
         try Data("Finder metadata".utf8).write(to: first.url.deletingLastPathComponent().appendingPathComponent(".DS_Store"))
-        try await store.trash(first) { directory in
-            try FileManager.default.moveItem(at: directory, to: trash.appendingPathComponent(directory.lastPathComponent))
+        try await store.trash(first) { file in
+            #expect(file == first.url && file.lastPathComponent == "same.txt")
+            try FileManager.default.moveItem(at: file, to: trash.appendingPathComponent(file.lastPathComponent))
         }
         #expect(try await store.recent().map(\.id) == [second.id])
         #expect(try Data(contentsOf: source) == bytes)
         #expect(try Data(contentsOf: second.url) == bytes)
-        #expect(try Data(contentsOf: trash.appendingPathComponent(first.id.uuidString).appendingPathComponent("same.txt")) == bytes)
+        #expect(try Data(contentsOf: trash.appendingPathComponent("same.txt")) == bytes)
         #expect(try await store.inventory().incomplete == false)
+        #expect(FileManager.default.fileExists(atPath: first.url.deletingLastPathComponent().path))
+        let reopened = TrayFileStore(root: store.root)
+        #expect(try await reopened.inventory().incomplete == false)
+        #expect(try await reopened.recent().map(\.id) == [second.id])
+        // Finder's Put Back restores the named file to the retained directory.
+        try FileManager.default.moveItem(at: trash.appendingPathComponent("same.txt"), to: first.url)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: store.root.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: store.root.path) }
+        let readableWithFailedRepair = try await reopened.inventory()
+        let readable = try #require(readableWithFailedRepair.files.first { $0.id == first.id })
+        #expect(readable.id == first.id && readable.savedAt == first.savedAt && readable.importedFrom == first.importedFrom)
+        #expect(readable.url.resolvingSymlinksInPath() == first.url.resolvingSymlinksInPath())
+        #expect(readableWithFailedRepair.incomplete)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: store.root.path)
+        let restored = try #require(try await reopened.recent().first { $0.id == first.id })
+        #expect(restored.id == first.id && restored.savedAt == first.savedAt && restored.importedFrom == first.importedFrom)
+        #expect(restored.url.resolvingSymlinksInPath() == first.url.resolvingSymlinksInPath())
+        #expect(try Data(contentsOf: restored.url) == bytes)
+        #expect(try await reopened.inventory().incomplete == false)
+        try FileManager.default.removeItem(at: restored.url)
+        #expect(try await reopened.inventory().incomplete)
+    }
+
+    @Test func failedTrashPreservesTheRecordAndMissingActivePayloadStillReportsFailure() async throws {
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let source = root.appendingPathComponent("Keep.txt"), bytes = Data("keep original".utf8)
+        try bytes.write(to: source)
+        let store = TrayFileStore(root: root.appendingPathComponent("files"))
+        let saved = try await store.save(source)
+        let metadata = store.root.appendingPathComponent(".nearpane-record-" + saved.id.uuidString + ".json")
+        let originalMetadata = try Data(contentsOf: metadata)
+        await #expect(throws: (any Error).self) {
+            try await store.trash(saved) { _ in throw CocoaError(.fileWriteNoPermission) }
+        }
+        #expect(try Data(contentsOf: metadata) == originalMetadata)
+        let current = try await store.recent()
+        #expect(current.count == 1)
+        let unchanged = try #require(current.first)
+        #expect(unchanged.id == saved.id && unchanged.savedAt == saved.savedAt && unchanged.importedFrom == saved.importedFrom)
+        #expect(unchanged.url.resolvingSymlinksInPath() == saved.url.resolvingSymlinksInPath())
+        #expect(try await store.inventory().incomplete == false)
+        try FileManager.default.removeItem(at: saved.url)
+        #expect(try await store.inventory().incomplete == true)
+        #expect(try Data(contentsOf: source) == bytes)
     }
 
     @Test func renameKeepsImportDateAndIdentityAcrossRestartWithoutChangingTheSource() async throws {
@@ -125,9 +222,12 @@ struct FileArchiveManagementTests {
         let rejected = records[1].id
         let trash = root.appendingPathComponent("trash")
         try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: false)
-        module.moveSavedFileToTrash = { directory in
-            if directory.lastPathComponent == rejected.uuidString { throw CocoaError(.fileWriteNoPermission) }
-            try FileManager.default.moveItem(at: directory, to: trash.appendingPathComponent(directory.lastPathComponent))
+        module.moveSavedFileToTrash = { file in
+            let id = file.deletingLastPathComponent().lastPathComponent
+            if id == rejected.uuidString { throw CocoaError(.fileWriteNoPermission) }
+            let destination = trash.appendingPathComponent(id)
+            try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: false)
+            try FileManager.default.moveItem(at: file, to: destination.appendingPathComponent(file.lastPathComponent))
         }
         let removed = await module.removeFiles(Set(records.map(\.id)))
         #expect(removed == Set([records[0].id, records[2].id]))

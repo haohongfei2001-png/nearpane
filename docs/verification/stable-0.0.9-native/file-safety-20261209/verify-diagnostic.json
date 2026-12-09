@@ -1,0 +1,16 @@
+{
+  "actualDate" : 818497109.57979095,
+  "actualSource" : "file:\/\/\/tmp\/nearpane009-validation\/file-safety-20261209\/finder-owned-record\/NP009-Restore-90689986-5ECE-4949-BD24-1BC2326CF9F9.txt",
+  "actualURL" : "\/private\/tmp\/nearpane009-validation\/file-safety-20261209\/finder-owned-record\/files\/9814664F-9574-47C3-B2A2-F674ECBB2412\/NP009-Restore-90689986-5ECE-4949-BD24-1BC2326CF9F9.txt",
+  "count" : 1,
+  "expectedDate" : 818497109.57979095,
+  "expectedSource" : "file:\/\/\/tmp\/nearpane009-validation\/file-safety-20261209\/finder-owned-record\/NP009-Restore-90689986-5ECE-4949-BD24-1BC2326CF9F9.txt",
+  "expectedURL" : "\/private\/tmp\/nearpane009-validation\/file-safety-20261209\/finder-owned-record\/files\/9814664F-9574-47C3-B2A2-F674ECBB2412\/NP009-Restore-90689986-5ECE-4949-BD24-1BC2326CF9F9.txt",
+  "incomplete" : false,
+  "sameBytes" : true,
+  "sameDate" : true,
+  "sameID" : true,
+  "sameResolvedURL" : true,
+  "sameSource" : true,
+  "trashGone" : true
+}
