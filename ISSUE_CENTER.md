@@ -1692,6 +1692,7 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 
 基线为正式 0.0.9（129），固定源码 `ef3ba8739587fe2cc17217132878a9bd9b20d6f9`。本轮仅研究、使用正式成品并记录，未启动 0.0.10 产品实现。下列条目为唯一开发入口，详细证据与方案见 [预研目录](docs/research/stable-0.0.10-product-review/README.md)。状态均为候选待开发或待研究；原有条目继承各自最新状态，不能以本轮短时未复现关闭历史问题。
 
+<a id="np-010-domain-entry-001"></a>
 ### NP-010-DOMAIN-ENTRY-001 — 常用入口的固定上限增加切换成本，按钮区占用超过正文
 
 1. **问题名称：** 常用入口的固定上限与真实按钮容量不匹配；入口控制占用超过可用正文。四项硬限、更多中转、当前临时按钮、图钉替换和按钮/内容面积属于同一设计问题，合并处理。
@@ -1716,6 +1717,7 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 
 11. **关联、依赖与规范影响：** 关联`NP-DUAL-SURFACE-001`与已关闭`NP-DUAL-SURFACE-OVERFLOW-STATE-001`，不重开其选中态消失旧根因。需在0.0.10设计决定时修改`design/DUAL-SURFACE-INTERACTION.md`中的四常用硬上限及第五项替换规则；本轮只记录建议，不擅改权威。`NP-010-AUTO-PRESENTATION-001`独立处理操作所有权，入口精简不能以重新打断内容操作为代价。截图即时动作另见`NP-010-CAPTURE-ENTRY-001`，不混为同一实现任务。
 
+<a id="np-010-main-window-ia-001"></a>
 ### NP-010-MAIN-WINDOW-IA-001 — 主窗口进入管理页，仓库入口与正在使用的内容脱节
 
 1. **问题名称：** 主窗口默认目的地与侧栏当前内容脱节，内容阅读与模块设置的路由语义不一致。
@@ -1740,6 +1742,7 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 
 11. **关联、依赖与规范影响：** 关联现行“仓库为产品本体”“唯一主窗口”“管理与使用分离”原则，以及`NP-010-DOMAIN-ENTRY-001`的快捷进入。保留`NP-NOTE-CROSS-SURFACE-001`、`NP-NOTE-SEARCH-FOCUS-001`、`NP-MAIN-WINDOW-ZOOM-001`已修复范围，不能以布局优化回退其编辑/焦点/避让。PR #60为未合并Draft设计，可参考空间组织，但非当前权威、非成品证据。应先明确通用打开与上下文进入规则，再决定是否调整顶层排序；不因名称偏好改动所有信息架构。
 
+<a id="np-010-library-availability-001"></a>
 ### NP-010-LIBRARY-AVAILABILITY-001 — 停用模块同时撤下历史入口，模块标题仍指向不可达内容
 
 1. **问题名称：** 模块运行状态与历史资料可达性耦合；停用记事本的标题入口实际跳往截图仓库。
@@ -1765,7 +1768,10 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 11. **关联、依赖与规范影响：** `NP-MODULE-REPOSITORY-001`当前已按现行规则正确实现并验证，不重开为旧缺陷。历史可达性方案明确需要修改旧启停联动裁决；本轮仅提出建议，不修改权威。无效标题路由的纠正无需等待这项规范重审。关联`NP-010-MAIN-WINDOW-IA-001`的目的地一致性及主窗返回行为；可共享导航可达性机制，但保留两种不同用户影响及各自证据。
 
 
+<a id="np-010-note-undo-001"></a>
 ### NP-010-NOTE-UNDO-001 — 同一记事本跨表面编辑后撤销失效
+
+已有 NP-NOTE-UNDO-INPUT-001 解决的是同一表面新输入的命令落到错误撤销管理器；该范围仍保持已验证。本条新增的是另一表面实际编辑后返回时，外部同步清空旧表面的历史，不能混为同一根因或笼统重开旧问题。
 
 1. **名称：** 跨表面撤销不连续。
 2. **范围：** 侧栏与主窗口记事本。
@@ -1779,6 +1785,7 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 10. **证据／验证：** 主审正式成品、独立资料原生确认；菜单 AXEnabled=false，实际撤销无效。跨日期、全屏与输入法组合未覆盖。
 11. **关联：** NP-NOTE-CROSS-SURFACE-001、NP-NOTE-001；[源码 L637–651](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/NotebookTextEditor.swift#L637-L651)。原防覆盖修复继续保留。
 
+<a id="np-010-task-recovery-001"></a>
 ### NP-010-TASK-RECOVERY-001 — 待办删除后没有即时恢复路径
 
 1. **名称：** 删除任务不能撤销。
@@ -1793,6 +1800,7 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 10. **证据／验证：** 主审正式成品、独立资料实际点击与撤销确认；仅合成任务，无用户数据事故证据。
 11. **关联：** NP-TASK-WAREHOUSE-001、NP-TASK-PERSISTENCE-001；[删除入口 L89–98](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/TaskBoardCard.swift#L89-L98)。保存成功不等于可撤回误删。
 
+<a id="np-010-library-context-001"></a>
 ### NP-010-LIBRARY-CONTEXT-001 — 仓库切换后丢失用户筛选上下文
 
 1. **名称：** 仓库返回上下文不完整。
@@ -1807,6 +1815,7 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 10. **证据／验证：** 主审正式成品已确认两种返回丢失；文件由正常开关自动收录，非注入库存。[返回前](docs/research/stable-0.0.10-product-review/evidence/05-file-position-before.png)、[返回后](docs/research/stable-0.0.10-product-review/evidence/06-file-position-return.png)、[回执](docs/research/stable-0.0.10-product-review/evidence/file-position-observation.json)。动态刷新闪动仍待测。
 11. **关联：** NP-MODULE-REPOSITORY-001、NP-FILE-WAREHOUSE-001；[书签 L377–396](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/NotebookLibraryView.swift#L377-L396)。原查询/选择恢复范围不覆盖本缺口。
 
+<a id="np-010-task-presentation-001"></a>
 ### NP-010-TASK-PRESENTATION-001 — 待办未按当前行动与使用表面组织内容
 
 1. **名称：** 待办长期积累与长内容呈现不足。
@@ -1823,6 +1832,7 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 
 
 
+<a id="np-010-tray-hit-001"></a>
 ### NP-010-TRAY-HIT-001 — 窄长截图的点击与拖拽命中区随图像缩到数个点
 
 - **分类与状态：** 已确认的交互与体验不足；0.0.10 候选，待开发。本轮研究不改动 0.0.9 成品。
@@ -1839,6 +1849,7 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 10. **证据与验证状态：** [真实窄长截图与目标](docs/research/stable-0.0.10-product-review/evidence/03-narrow-screenshot-target.png)；原生 AX 读回见本轮主报告。该操作和图像由主审实际取得，本分册作者只做源码复核。正式 release 发布时间 `2026-12-09T11:24:45Z`，源 `ef3ba8739587fe2cc17217132878a9bd9b20d6f9`。源码：[拟合与目标 frame](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/TraySurface.swift#L131-L158)、[原生点击范围](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/TraySurface.swift#L573-L599)。[Apple macOS 控件尺寸参考](https://developer.apple.com/design/human-interface-guidelines/accessibility.md)用于辅助判断，不将iOS尺寸规则机械套用。
 11. **关联：** NP-TRAY-DRAG-READINESS-001解决原图准备，NP-TRAY-DRAG-CRASH-001保留历史拖动崩溃；本条是命中几何，不替代或关闭它们。保留视觉权威关于图像比例、原图传输和邻项正确身份的要求。与NP-010-DOMAIN-ENTRY-001共享“内容操作优先”目标，但不依赖其设计定案。
 
+<a id="np-010-tray-feedback-001"></a>
 ### NP-010-TRAY-FEEDBACK-001 — 截图失败只显示微小不可点击标记，恢复路径难以发现
 
 - **分类与状态：** 已确认的交互与体验不足；0.0.10 候选，待开发。本条不将不支持目标上的传输失败登记为附加功能缺陷。
@@ -1855,3 +1866,62 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 10. **证据与验证状态：** [真实点击后的板面反馈](docs/research/stable-0.0.10-product-review/evidence/04-screenshot-failure-feedback.png)、[前置截图目标](docs/research/stable-0.0.10-product-review/evidence/03-narrow-screenshot-target.png)；由主审操作取得，本分册只复核源码。身份为正式0.0.9（129）、`ef3ba8739587fe2cc17217132878a9bd9b20d6f9`。源码：[板面图标与help](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/TraySurface.swift#L66-L76)、[反馈数据与几何](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/TrayModule.swift#L228-L241)、[失败诊断和恢复说明](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/TrayModule.swift#L1542-L1592)。该次目标为TextEdit，**不支持网页附加本身不是Bug**；Browser插件缺少来源上下文，真实网页附加本轮未重新复核。[Apple Feedback参考](https://developer.apple.com/design/human-interface-guidelines/feedback.md)仅支持就地、适度、可恢复的设计方向。
 11. **关联：** NP-TRAY-ATTACH-CRITICAL-001关注传输关键路径，NP-PERMISSION-GUIDANCE-001关注授权时机，本条补充结果可知与恢复可达。与NP-010-TRAY-HIT-001共享同一实机样本，但根因分别是交互几何和反馈表达，应独立验收，避免把它们重复算作两次附加失败。
 
+<a id="np-010-capture-entry-001"></a>
+### NP-010-CAPTURE-ENTRY-001 — 默认截图方式与当前主要操作路径脱节
+
+1. **问题名称：** 默认方式的设置没有在双板主操作中表达出对应效果。
+2. **所属模块及影响范围：** 截图设置、截图领域入口、三个截图模式按钮。
+3. **当前实际表现：** 正式129界面把默认方式从窗口改为区域，设置读回确为区域；重新选择截图领域仍显示窗口、区域、全屏三个等位按钮，没有自动开始、排序或突出变化。区域截图按钮本身已经真实使用成功。
+4. **真实使用场景：** 熟练用户希望以后优先截区域，修改“默认截图方式”后返回日常入口，却无法判断设置改变了什么。
+5. **问题或机会：** 设置应有可理解的操作结果；当前偏好沿用了旧相机入口的语义。
+6. **用户影响：** 增加配置负担与错误预期，不代表截图功能或模式选择失效。
+7. **原因：** 新领域入口调用 prepareCaptureDomain，只准备选择界面；三个模式均显式指定动作。旧 toggleMenu/captureFromFullscreen 仍读取默认值，不能写成整个代码从未使用偏好。
+8. **建议方向：** 比较移除不对应主要入口的设置，与建立明确可见、可配置的即时动作。保留领域选择的统一性，不能直接把选择领域偷偷改为立即截图。正式决定前列清所有仍消费默认值的入口。
+9. **优先级：** P2，设置与操作语义的设计优化候选。
+10. **证据及验证状态：** [正式界面读回](docs/research/stable-0.0.10-product-review/evidence/capture-default-observation.json)；[TrayModule.swift](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/TrayModule.swift)中的 prepareCaptureDomain、setDefaultMode、performCapture 与旧入口；[EdgeSurfaceView.swift](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/EdgeSurfaceView.swift)。本轮已恢复测试资料的窗口默认值。
+11. **关联：** NP-010-DOMAIN-ENTRY-001、双板权威；需明确设计裁决后开发，本轮不改变截图首击语义。
+
+<a id="np-010-file-inspection-001"></a>
+### NP-010-FILE-INSPECTION-001 — 文件交付前缺少留在当前工作空间内辨认内容的入口
+
+1. **问题名称：** 文件仓库主要提供列表与外部打开，轻量辨认内容仍需要切换应用。
+2. **所属模块及影响范围：** 文件仓库、选择正确附件的工作流。
+3. **当前实际表现：** 主窗口实际显示文件名、图标及时间。正式视图与全局菜单源码提供附加、外部打开保存副本、Finder、改名和废纸篓，未提供产品级 Quick Look 或内联预览入口。
+4. **真实使用场景：** 几份名称接近的资料需要确认内容后附加；本轮以41份合成文本验证列表与收录，尚未量测多份真实PDF辨认耗时。
+5. **问题或机会：** 主窗口能够承担“找到、看清、交付”的连续步骤。
+6. **用户影响：** 对需要辨认内容的使用者可减少外部窗口和焦点切换；不宣称所有用户都需要预览。
+7. **原因：** 当前仓库围绕保存副本和转移建立，对系统原生预览能力利用有限。
+8. **建议方向：** 先比较有可见鼠标入口的系统 Quick Look 与小型选中项预览；保留外部打开，不自行建设复杂文档编辑器，不把快捷键作为唯一入口。
+9. **优先级：** P2，可选工作流优化，非0.0.10核心四组工作的前置。
+10. **证据及验证状态：** [文件主窗口](docs/research/stable-0.0.10-product-review/evidence/05-file-position-before.png)；[FileTrayModule.swift](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/FileTrayModule.swift)、NativeEditingMenu.swift及NearpaneApp.makeStatusMenu。入口缺失为相关视图和全局菜单源码确认；实际效率收益仍需同资料任务对照。
+11. **关联：** NP-FILE-WAREHOUSE-001、NP-010-MAIN-WINDOW-IA-001；遵守截图和文件内容预览的现行范围，不扩展成所有模块悬停大预览。
+
+<a id="np-010-note-export-001"></a>
+### NP-010-NOTE-EXPORT-001 — 连续记事本的可读输出尚未形成普通用户入口
+
+1. **问题名称：** 长期积累的记事本文字缺少包含日期组织的直接可读导出。
+2. **所属模块及影响范围：** 连续记事本主窗口、与外部写作及资料保存的协作。
+3. **当前实际表现：** 现有界面围绕正文编辑、日期定位、搜索及内部恢复资料；相关视图和全局菜单源码未发现TXT或Markdown导出。复制正文可以带走文字，但日期是独立显示结构，不能把复制全文等同于完整日期组织输出。
+4. **真实使用场景：** 长期写入后，希望把内容交给其他写作工具、AI对话或保留独立可读副本。
+5. **问题或机会：** 自动保存和内部恢复解决可靠性；用户能带走自己的内容解决长期使用与协作。
+6. **用户影响：** 可降低大量内容累积后的迁移和整理成本；本轮没有发现由此导致的数据丢失。
+7. **原因：** 当前边界集中在内部文档、恢复与迁移，用户输出动作没有对应的可读文件结果。
+8. **建议方向：** 在仓库设置一个轻量“导出记事本…”或分享入口，先确定纯文本及日期表达；不增加多笔记、文件夹、复杂格式面板或云同步前置。
+9. **优先级：** P2，可选内容协作机会；优先完成撤销和工作连续性。
+10. **证据及验证状态：** [内容模块分册](docs/research/stable-0.0.10-product-review/content-modules.md)；[NotebookLibraryView.swift](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/NotebookLibraryView.swift)、SettingsView.swift及NativeEditingMenu.swift。相关视图和全局菜单源码确认；尚未进行数月真实笔记迁移的效率测量。
+11. **关联：** NP-NOTE-001、NP-010-NOTE-UNDO-001；与“一本连续记事本、侧栏纯正文”相容，不需要修改这一产品原则。
+
+<a id="np-010-auto-presentation-001"></a>
+### NP-010-AUTO-PRESENTATION-001 — 自动呈现后的实际操作是否取得内容控制权，仍需验证
+
+1. **问题名称：** 内容操作与领域手动选择之间可能存在自动切换保护范围差异。
+2. **所属模块及影响范围：** 双板选择状态、音乐自动呈现、文件自动收录。
+3. **当前实际表现：** 源码以 manuallySelected 区分领域按钮选择与自动呈现。自动打开内容中的音乐控制、附加等动作，在已审路径中没有等价地标记“用户正在使用”。本轮未成功制造自动音乐会话后新下载替换的实机场景。
+4. **真实使用场景：** 音乐自动出现后，用户开始操作进度或菜单，此时新下载到达文件板。
+5. **问题或机会：** 若内容被替换，系统会在用户已明确参与的工作中夺走表面；若始终禁止自动呈现，又可能失去伴随功能的价值。
+6. **用户影响：** 当前仅是需要核实的注意力打断风险，不能登记为已发生的打断或数据丢失。
+7. **原因假设：** “选择过领域按钮”被用作“正在使用领域”的代理，二者不完全相同。暂停保留会话通常高度不归零，简单继续播放也不一定触发自动展示。
+8. **建议方向：** 先复核自动打开→直接操作内容→新文件到来，并与手动按钮选择对照。只有证实真实摩擦后，才按一次内容交互持有/自然结束的明确规则处理；避免叠加通用超时锁。外层拖入会主动选择文件，文件板/仓库内层拖入路径不同，须分别记录。
+9. **优先级：** P2研究假设；若确认高频抢占，再依据实际影响升P1。不是本轮已确认缺陷。
+10. **证据及验证状态：** [桌面交互分册](docs/research/stable-0.0.10-product-review/desktop-interaction.md)；[DualSurface.swift](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneCore/DualSurface.swift)、EdgeSurfaceView.swift的自动事件与手动选择。音乐原生授权受当前运行环境限制，完整复现未完成。
+11. **关联：** NP-010-DOMAIN-ENTRY-001、现行用户主动选择优先规则；本轮保留已有手动选择保护，不以推演要求生产重构。
