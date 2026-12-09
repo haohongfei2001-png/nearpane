@@ -112,3 +112,10 @@ Quick Look 的 [文本](evidence/file-quick-look-text.png) 与 [PDF](evidence/fi
 ## macOS 26 云端复验收敛
 
 `06962570` [run 48406821095](https://github.com/haohongfei2001-png/nearpane/actions/runs/48406821095) completed/success，**450 tests／76 suites passed**，57.023 s。实际编译、独立 Stable 预设、四类原生应用场景通过；普通窗口避让／真实浏览器全屏／Stage Manager 未运行。[回执](evidence/cloud-native-06962570.json)。与本机 450/450 构成跨工具链相关回归证据，不替代生产升级或历史崩溃根因验证。
+
+
+## 固定公证候选与干净 Mac 安装
+
+`0481d85844d4f463cc747de7622e0d68703e8582` 是本轮实际签名、公证与安装验收对象。Developer ID、应用／音乐模块／DMG Apple notarization、应用／DMG Gatekeeper 均通过；[公证候选](evidence/notarized-candidate-0481d85.json)。[run 48433400480](https://github.com/haohongfei2001-png/nearpane/actions/runs/48433400480) 下载固定 unpublished engineering draft DMG，在新 macOS 26.7.2 实际标准安装、首次启动、正常退出、重启持久化及再次正常退出全部通过，`PASS_CLEAN_INSTALL_START_RESTART`，证据 [clean install](evidence/clean-install-0481d85.json)。不替代现有个人资料升级或 Sparkle 安装回归，正式发行仍 HOLD。
+
+发布工具兼容性测试：合法 HTTPError 响应体取代空指针模拟，确认过期重定向响应释放。Python 3.9 更新运行时、发布包、安装 smoke、appcast 共 43 tests 通过；候选生产源码与签名包未改变。

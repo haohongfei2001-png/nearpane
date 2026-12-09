@@ -1,0 +1,34 @@
+{
+  "status": "PASS_CLEAN_INSTALL_START_RESTART",
+  "decision": "HOLD",
+  "checks": {
+    "DeveloperIDStapleGatekeeperAndInstalledSource": "PASS",
+    "GatekeeperEnabledOnRunner": "PASS",
+    "authenticatedFixedAssetBytes": "PASS",
+    "exactStandardAppleFirstOpenConfirmationRequest": "ACCEPTED_OBSERVE_LAUNCH_SEPARATELY",
+    "firstNormalExitAndWriterRelease": "PASS",
+    "noPriorProductState": "PASS",
+    "normalFirstLaunchAndBundledMusicInstallation": "PASS",
+    "restartNormalExitAndWriterRelease": "PASS",
+    "restartProfileAndModulePersistence": "PASS",
+    "usableWindowServerSession": "PASS"
+  },
+  "download": {
+    "assetID": 857792719,
+    "byteCount": 29455503,
+    "draft": true,
+    "name": "Nearpane-0.0.10-130-arm64.dmg",
+    "releaseID": 475972127,
+    "serverDigest": "sha256:5a1a77415d1171e1b53af37854ac7cf5db681984f57592818d4c08cd3df129bd",
+    "sha256": "5a1a77415d1171e1b53af37854ac7cf5db681984f57592818d4c08cd3df129bd",
+    "tag": "nearpane-engineering-0.0.10-130-0481d85"
+  },
+  "systemVersion": "Version 26.7.2 (Build 25G332)",
+  "sourceRevision": "0481d85844d4f463cc747de7622e0d68703e8582",
+  "run": 48433400480,
+  "job": 148765728145,
+  "artifactID": 16349481218,
+  "artifactSHA256": "fc866c6c2d2d71f06554b92f34ed424fb0ffadfc566cf5f43acc00f0c01e9e5d",
+  "rawReceiptSHA256": "058e86d237dece6f2e1898cd8e096906d3065fb3b0c2e39a143dd0dac83e7c11",
+  "scope": "actual fresh cloud Mac DMG download, quarantine, Gatekeeper, normal first launch, normal exit and restart persistence; no live user profile or Sparkle update"
+}

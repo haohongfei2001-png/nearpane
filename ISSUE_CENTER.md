@@ -2127,3 +2127,11 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 ### Stable 0.0.10 云端完整原生回归通过（2026-12-10，北京时间）
 
 冻结源码 `069625702491f10238d9923a4c5847b884fbf405` 的 [Stable development run 48406821095](https://github.com/haohongfei2001-png/nearpane/actions/runs/48406821095) 取得 completed/success。macOS 26、Swift 6.3.3 实际执行 **450 tests／76 suites 全部通过**（57.023 秒）；此前工作板按压／拖动和滚轮失败均通过。滚轮夹具实测从 (372,-70) 修正至 (70,65)，真实 native scroll 位移 0→80。独立应用构建、Stable 组装、主窗口／双表面编辑、记事本恢复与退出、全屏工具板、设置权限原生场景均通过。NP-010-AUTO-PRESENTATION-001 与 NP-010-ARCHIVE-SELECTION-INPUT-001 的本轮相关跨系统源码回归完成；不冒称真实网页附件、普通窗口避让、浏览器真实全屏或 Stage Manager 在本 run 执行（后三区域为 skipped）。历史拖拽 malloc 根因与 P0 真正 Sparkle 安装仍开放。详见 [云端原始回执](docs/verification/stable-0.0.10/evidence/cloud-native-06962570.json)。
+
+
+### Stable 0.0.10 公证候选与干净系统安装通过（2026-12-10，北京时间）
+
+- 完整云端相关原生回归通过后，仅追加巡检、证据和发行说明，冻结 `0481d85844d4f463cc747de7622e0d68703e8582`。实际 clean release 编译及 Developer ID 签名通过，Apple 对应用、音乐模块、DMG 均返回 Accepted；应用及 DMG 的 Gatekeeper 核验 PASS，DMG 装载内应用及贴票身份核对完成。最终 DMG 29,455,503 字节、SHA-256 `5a1a77415d1171e1b53af37854ac7cf5db681984f57592818d4c08cd3df129bd`；最终 ZIP 25,311,242 字节、SHA-256 `2f0aed32a2df556d261057e052d2094f03bdc71cf23106b124edf6c705ffa2a4`。证据 [公证候选](docs/verification/stable-0.0.10/evidence/notarized-candidate-0481d85.json)。
+- 未公开 engineering draft Release 475972127、DMG asset 857792719 固定到上述完整 SHA；[安装验收 run 48433400480](https://github.com/haohongfei2001-png/nearpane/actions/runs/48433400480) 在干净 macOS 26.7.2（25G332）实际下载安装公证包，全部适用检查通过，终态 `PASS_CLEAN_INSTALL_START_RESTART`。Gatekeeper 开启、无旧产品状态、下载字节、Developer ID／贴票／源身份、标准 Apple 首次打开、真实首次启动和预装音乐模块安装、两次正常退出与 writer lease 释放、重启 profile 和模块选择保持均有证据。标准首次打开确认只记已接受请求，实际启动独立验证。见 [安装证据](docs/verification/stable-0.0.10/evidence/clean-install-0481d85.json)。
+- 发布工具 Python 3.9 测试发现模拟 HTTPError 没有实际可关闭的响应体，现改为合法 BytesIO 并验证原响应释放；不改变真实下载逻辑、签名要求或公证候选。更新运行时／发布包／安装检查／appcast 的 11+18+5+9=43 项测试全部通过。
+- **NP-010-QUIT-UPDATE-BLOCK-001 仍保持发布阻断：** 上述完整公证、干净启动、正常退出及重启不等于 129→130 Sparkle 实际自动安装。当前生产 feed 固定，130 尚未公开；不能预先改生产 feed 或用本地替换签名包冒称真实更新。历史 NP-TRAY-DRAG-CRASH-001 仍未定位首次堆损坏。草稿为 HOLD，正式安装 129、正式 Release、官网、更新源及 Beta R4 不变。
