@@ -1,0 +1,72 @@
+name: Stable 0.0.9 actual Music lyric navigation
+on:
+  push:
+    branches: [audit/stable-009-usage-20261209]
+    paths: ['.github/workflows/audit-009-real-lyrics.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  interaction:
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [lyrics]
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: audit
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 46abd330577d4419d9e6ac33303a854033854fac
+          path: media-tools
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Install the original pinned Developer ID engineering build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 media-tools/audit/prepare_candidate.py
+      - name: Record signed app identity and open the GUI
+        run: |
+          app="$NEARPANE_CANDIDATE_APP"
+          codesign -dv --verbose=4 "$app" 2> evidence/codesign.txt
+          grep -F 'Authority=Developer ID Application:' evidence/codesign.txt
+          grep -F 'TeamIdentifier=ZB9D4T66QB' evidence/codesign.txt
+          test "$NEARPANE_EXPECTED_SOURCE" = f31b1ba48a368f79fa4d9bcc8acda77a26d55f95
+          echo "APP=$app" >> "$GITHUB_ENV"
+          /usr/bin/open "$app"
+      - name: Read rendered lyrics after clicking the full reader in real Apple Music playback
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("media-tools/audit/music_lyrics.py")
+          s=p.read_text()
+          old='        require(press(host,"id","nearpane-lyrics-full"),"Cannot open complete lyrics through the host.")'
+          new='''        def click_in_reader(identifier):
+                      target=node(host,"id",identifier)
+                      if not target.get("frame"):return False
+                      x,y,w,h=target["frame"]; px=x+w/2; py=y+h/2
+                      h=ctl("rowhit",px,py,identifier)
+                      ok=h.get("pid")==host and any(a.get("id")==identifier for a in h.get("ancestors",[]))
+                      emit("lyric-pointer",identifier=identifier,point=[px,py],verified=ok)
+                      if ok:ctl("click",px,py)
+                      return ok
+                  require(click_in_reader("nearpane-lyrics-full"),"No verified full-reader pointer target.")'''
+          assert s.count(old)==1
+          import textwrap
+          new="\n".join("        "+line for line in textwrap.dedent(new.replace("        def click_in_reader","                  def click_in_reader",1)).splitlines())
+          s=s.replace(old,new).replace('press(host,"text",name);time.sleep(.4); after=evidence', 'require(click_in_reader("lyrics-current-line"),"Return button not reachable");time.sleep(.4); after=evidence')
+          compile(s,str(p),"exec");p.write_text(s)
+          PY
+          python3 -B media-tools/audit/music_use.py "$APP" "$PWD/evidence/music" --expected-source "$NEARPANE_EXPECTED_SOURCE" --version "$NEARPANE_CANDIDATE_VERSION" --build "$NEARPANE_CANDIDATE_BUILD" --lyrics
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: np009-music-reader-${{ matrix.scenario }}-${{ github.run_id }}
+          path: evidence
+          retention-days: 14
