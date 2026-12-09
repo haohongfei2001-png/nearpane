@@ -29,7 +29,8 @@ def main():
     tmp = Path(tempfile.mkdtemp(prefix="nearpane-download-audit-", dir=os.environ["RUNNER_TEMP"]))
     helper = tmp / "native-control"
     downloads = Path.home() / "Downloads"
-    store = Path.home() / "Library/Application Support/Riftlet/files"
+    support = Path.home() / "Library/Application Support"
+    legacy_store = support / "Riftlet/files"
     token = uuid.uuid4().hex
     files = {kind: f"nearpane-audit-{token}-{kind}.txt" for kind in ("baseline", "enabled", "disabled")}
     payloads = {kind: ("Nearpane synthetic download " + token + " " + kind + "\n").encode() for kind in files}
@@ -89,11 +90,25 @@ def main():
         return node_value and node_value.get("AXEnabled") and str(node_value.get("value")).lower() in (("1", "true") if enabled else ("0", "false"))
     def contains_name(nodes, name):
         return any(any(name in str(n.get(k, "")) for k in ("AXTitle", "AXDescription", "value", "AXValue")) for n in nodes)
+    def product_stores():
+        # The signed host owns an active generation, not the historical
+        # unversioned Riftlet directory. Resolve only actual profile pointers.
+        roots = []
+        for pointer in sorted(support.glob("Nearpane*Profiles/profile-index.json")):
+            index = json.loads(pointer.read_text())
+            active = index["active"]
+            assert index["format"] == 1 and str(uuid.UUID(active)) == active
+            generation = pointer.parent / "generations" / active
+            assert generation.is_dir(), "Active product generation does not exist"
+            roots.append(generation / "Riftlet/files")
+        if not roots and legacy_store.is_dir():
+            roots.append(legacy_store)
+        assert len(roots) <= 1, "Ambiguous active product profile on disposable runner"
+        return roots
     def file_copies(kind):
-        if not store.is_dir():
-            return []
         results = []
-        for path in store.glob("*/" + files[kind]):
+        paths = [p for root in product_stores() for p in root.glob("*/" + files[kind])]
+        for path in paths:
             try:
                 uuid.UUID(path.parent.name)
             except ValueError:
@@ -182,6 +197,8 @@ def main():
             return not any(s in text for s in ("正在连接下载文件夹", "启用文件板后开始收录"))
         wait_for(connected, "Real watcher did not finish connection", 15)
         tree("collection-enabled")
+        report["activeStore"] = [str(p.relative_to(support)) for p in product_stores()]
+        assert len(report["activeStore"]) == 1, "No unique active product storage root"
         time.sleep(3)
         assert not file_copies("baseline"), "Opt-in incorrectly imported pre-existing history"
 

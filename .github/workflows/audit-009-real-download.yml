@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 permissions:
   actions: read
-  contents: read
+  contents: write
 jobs:
   real-chrome-download:
     runs-on: macos-26
