@@ -2,7 +2,8 @@
 
 **用途：** 产品所有者与 Nearpane 开发过程使用的唯一内部问题台账。  
 **性质：** 开发文档，不是 Nearpane 面向用户的产品功能，不进入应用界面，不替代用户反馈中心。  
-**最近更新：** 2026-12-08（Stable 0.0.7 正式版与 0.0.8 工程候选持续巡检，见 §4.3–4.5）
+**最近更新：** 2026-12-09，见 [Stable 0.0.9 使用巡检](#stable-009-usage)。
+**本轮发现的发布阻断：** [记事本打开查找后，搜索词可覆盖选中的原文并保存](#np-note-search-focus-001)。
 **开发真源：** 本文件随 `haohongfei2001-png/nearpane` 仓库维护。
 
 ## 1. 定位与维护原则
@@ -1202,6 +1203,8 @@
 - **结案仍未覆盖或不能外推的场景：** 这 24 小时累计只属于同 SHA 的 Release-preset 工程候选；签名／公证发行包的定向原生证据、历史正式签名 0.0.7 证据、源码风险和未验证现象继续分开。没有人工手持输入、物理外接双屏／不同缩放与拔插、整机睡眠／唤醒、锁屏／解锁的连续 24 小时对照；显示器电源关闭不能替代整机睡眠。相机已有真实入口点击，但“拍摄—保存—仓库—重开”的完整签名包闭环仍未形成；通用长时夹具也没有完成截图仓库、真实系统拼音、真实隐藏／取消隐藏或 Stage Manager 动态切换，这些只能沿用各自定向轮次的严格边界。真实 Apple Music、仓库拖出、小竖条／Space、TextEdit 拼音对照和双 WindowServer 屏证据均来自单独定向运行，不并入 24 小时计时。
 - **结论边界：** 本专项已达到可核查的 24 小时原生程序化交互／观察目标并完成最后产物审查；不据此宣称全部产品问题已经发现，也不把 blocked、partial、程序化回退或历史截图当作真实业务阳性。所有事实只归属冻结 0.0.8（128）／`a1b712f`；未经同版本重新实测，不认定 0.0.9 仍有相同问题。
 
+<a id="stable-009-usage"></a>
+
 ## Stable 0.0.9 使用巡检（2026-12-09 起）
 
 本轮以 PR #64 的 `acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8`、0.0.9（129）起测。平台为 Apple Silicon、macOS 26.7.2。下列证据区分两种范围：直接打开带 Stable 预设的 ad-hoc 开发包（`com.holdsnow.nearpane.alpha`），以及同提交完整开发版在隔离测试资料中的原生界面。后续换候选须标注提交。0.0.8 的观测与计时独立。
@@ -1218,6 +1221,8 @@
 
 ### 记事本查找入口与文件交付复查（2026-12-09）
 
+<a id="np-note-search-focus-001"></a>
+
 **NP-NOTE-SEARCH-FOCUS-001 · P0 · 发布阻断 · 待开发。** 0.0.9（129）`acf4177`，Apple Silicon / macOS 26.7.2，带 Stable 预设的开发包。在仓库编辑记事本，点放大镜后直接键入 `Q2`。同一进程两次均实际命中放大镜并展开搜索框，输入却写到了笔记末尾，两次读回的搜索词皆为空。切换到模块页后再返回，误写正文仍在。明确第二次点击搜索框后，输入 `M7` 再输入 `Q2` 能查到两处，前后导航依次为 1/2、2/2、1/2，正文保持原值。用户预期打开搜索后的第一段键入属于查询，关闭或取消搜索也不会改动原有文字。此项与 NP-NOTE-SEARCH-001 的匹配算法分开。证据：[原生鼠标/键盘操作、两处回读与前后原图](https://github.com/haohongfei2001-png/nearpane/actions/runs/48229497827/artifacts/16248458279)。
 
 **NP-FILE-DRAG-001 · 签名候选的浏览器接收对照。** 在旧一批 0.0.9（129）Developer ID 候选 `f31b1ba` 上，Finder 原件拖入文件板后，文件仓库同一条记录分别以文件名和图标为起点，从前台及后台开始，各向本地 Chrome 草稿连续拖入两次。8/8 次收到同一文件名、50 字节和同一 SHA-256，8 次均保留既有草稿；同机侧栏拖入也成功。该签名提交的重复拖出路径取得独立浏览器读回。与当前候选、新目标和拒收后重试分别记录。[接收端回执与原生窗口命中](https://github.com/haohongfei2001-png/nearpane/actions/runs/48092792592/artifacts/16249211554)。
@@ -1226,7 +1231,7 @@
 
 **NP-FILE-FILTER-DELETE-001 · P1 · 待开发。** 同一 0.0.9（129）`acf4177`。将三份测试文件 Alpha、Beta、Keep 从 Finder 拖入文件板。在文件仓库选中 Alpha，搜索 Beta；列表只显示 Beta。点「全选」后工具栏显示「已选 2 项」，但没有列明还选中了哪个隐藏文件。点删除、清空搜索，再退出仓库返回，均只剩 Keep。Alpha 和 Beta 两条仓库记录一起被移除，三个 Finder 原件的 SHA-256 均保持原值。一次面向当前搜索结果的批量操作可以误删视野之外的仓库记录。验收时复走这条路径，若操作范围是当前结果，清空搜索后应保留 Alpha、Keep；若支持跨筛选选择，删除前应能辨明并调整隐藏项目。[操作顺序、选中数、删除前后原图与文件校验](https://github.com/haohongfei2001-png/nearpane/actions/runs/48229685869/artifacts/16249482058)。
 
-**同提交优化构建复现。** 还在 0.0.9（129）`acf4177` 的 arm64 优化工程包（应用 ZIP SHA-256 `c948ae11cfbc39c8e2921004e123f769405bb15064230e82dc5e38c7df727a2a`）分三台干净的 Mac 独立操作。NP-NOTE-SEARCH-FOCUS-001 再次出现：两次检索键入均追加进正文，退出重开仍有 `Q2Q2`。NP-FILE-FILTER-DELETE-001 再次出现：筛选后只显示 Beta、工具栏已选两项，删除后重返仓库只余 Keep。两项均保留 P1 待开发。[优化包记事本回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/48230499928/artifacts/16249308184) · [优化包文件仓库回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/48230499928/artifacts/16250146170)。
+**同提交优化构建复现。** 还在 0.0.9（129）`acf4177` 的 arm64 优化工程包（应用 ZIP SHA-256 `c948ae11cfbc39c8e2921004e123f769405bb15064230e82dc5e38c7df727a2a`）分三台干净的 Mac 独立操作。NP-NOTE-SEARCH-FOCUS-001 再次出现：两次检索键入均追加进正文，退出重开仍有 `Q2Q2`。NP-FILE-FILTER-DELETE-001 再次出现：筛选后只显示 Beta、工具栏已选两项，删除后重返仓库只余 Keep。本次对照时两项均列 P1；后续选区与重启实测已将记事本项升为 P0。[优化包记事本回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/48230499928/artifacts/16249308184) · [优化包文件仓库回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/48230499928/artifacts/16250146170)。
 
 **NP-FILE-AUTO-IMPORT-001 · 浏览器真实下载路径。** 从默认关闭开始，通过设置齿轮手动开启、关闭、再开启「自动收录下载文件」，分别让 Chrome 从本地测试站下载一份新文件，首次开启前也下载一份。四个时点的仓库数量依次为 0、1、1、2，最终只有两份在开启期间抵达的文件。两份仓库副本逐一与 Chrome 下载完成的原件校验，SHA-256 一致；四份原件全部保留。开发包和同提交优化包各完整通过一次。两台机器均未出现系统下载目录授权对话框，拒绝后恢复仍待验证。[开发包操作与文件哈希](https://github.com/haohongfei2001-png/nearpane/actions/runs/48230312774/artifacts/16250206019) · [优化包独立复跑](https://github.com/haohongfei2001-png/nearpane/actions/runs/48230499928/artifacts/16248798310) · [保留的逐步输入与读回](https://github.com/haohongfei2001-png/nearpane/blob/7fb32370d58a55cd535d460e9df5b11a4610836c/evidence/0.0.9-129-acf4177/warehouse-usage-receipts.json)。
 
@@ -1238,10 +1243,12 @@
 
 **原生全屏与普通桌面的区别。** 开启「显示小竖栏」后，设置同时明确显示「需要辅助功能权限」。让系统「文本编辑」进入原生全屏，独立读到窗口全屏属性为真、目标窗口可见且覆盖 1024×768。进入后数次取样，屏幕上没有 Nearpane 窗口或可点击的全屏入口；退出全屏后，普通侧栏重新出现。此对照明确属于宿主缺辅助功能权限的单屏环境，仍须在宿主已获授权时验证全屏竖条。[偏好、实际全屏窗口、系统命中与截图](https://github.com/haohongfei2001-png/nearpane/actions/runs/48231682897/artifacts/16250172489)。
 
-**签名构建交叉验证及长期证据。** 从原始 Developer ID 签名工程包（较早提交 `f31b1ba`，同为 0.0.9 / 129，应用压缩包 SHA-256 `cf3ef764c4b517776f632905884ec49f1fa951e7ffc9b112823373bf68839588`）重新开始，分别复现三个相同现象：查找误写在重启后保留；筛选后删除连带不可见记录；两处记事本的 ⌘Z 均不改变刚输入的内容，同机「文本编辑」可正常撤销。三个 P1 均有当前优化包与此签名候选的独立复现。[签名包记事本搜索](https://github.com/haohongfei2001-png/nearpane/actions/runs/48232619294/artifacts/16251050870) · [签名包跨筛选删除](https://github.com/haohongfei2001-png/nearpane/actions/runs/48232619294/artifacts/16250314691) · [签名包撤销和系统对照](https://github.com/haohongfei2001-png/nearpane/actions/runs/48232619294/artifacts/16251400357) · [当前优化包的永久原图与操作回执](https://github.com/haohongfei2001-png/nearpane/tree/17138b44210cbf601c5ee1e297ca1ddb08cee241/evidence/0.0.9-129-acf4177/usage)。
+**签名构建交叉验证及长期证据。** 从原始 Developer ID 签名工程包（较早提交 `f31b1ba`，同为 0.0.9 / 129，应用压缩包 SHA-256 `cf3ef764c4b517776f632905884ec49f1fa951e7ffc9b112823373bf68839588`）重新开始，分别复现三个相同现象：查找误写在重启后保留；筛选后删除连带不可见记录；两处记事本的 ⌘Z 均不改变刚输入的内容，同机「文本编辑」可正常撤销。这三项均有当前优化包与此签名候选的独立复现。[签名包记事本搜索](https://github.com/haohongfei2001-png/nearpane/actions/runs/48232619294/artifacts/16251050870) · [签名包跨筛选删除](https://github.com/haohongfei2001-png/nearpane/actions/runs/48232619294/artifacts/16250314691) · [签名包撤销和系统对照](https://github.com/haohongfei2001-png/nearpane/actions/runs/48232619294/artifacts/16251400357) · [当前优化包的永久原图与操作回执](https://github.com/haohongfei2001-png/nearpane/tree/17138b44210cbf601c5ee1e297ca1ddb08cee241/evidence/0.0.9-129-acf4177/usage)。
 
 **NP-FILE-TRASH-NAME-001 · P2 · 待开发。** 在当前优化包中从文件仓库删除 Alpha.txt 与 Beta.txt 后，打开 Finder「废纸篓」，顶层出现两个蓝色文件夹，只显示截断的 UUID，原文件名均不在这一层。两份文件实际各自在对应目录中，字节与删除前相同。如想挽回误删项，用户得逐一打开文件夹辨认。用已记录的 UUID 在 Finder 对其中一个文件夹执行「放回原处」后，对应副本回到原位置，哈希一致；重新进入 Nearpane 仓库，Alpha 和未删除的 Keep 均可见，Beta 仍在废纸篓。此项与 NP-FILE-FILTER-DELETE-001 分开：即使删除范围符合预期，找回某个文件时仍需辨认内部编号。验收以 Finder 中能按原文件名识别并恢复所选副本为准。[废纸篓实景、原生「放回原处」操作与仓库回读](https://github.com/haohongfei2001-png/nearpane/actions/runs/48232889884/artifacts/16249619613)。
 
 **全屏授权引导复查。** 从「侧栏 → 全屏时」进入权限页，点返回会回到原侧栏设置。点辅助功能「允许…」后，系统确实弹出针对 Nearpane 的授权请求。按「打开系统设置」、在系统列表找到 Nearpane 并点击其关闭的开关，macOS 随即要求本机管理员口令。此次到达系统认证页，宿主仍处于未授权状态；已授权全屏竖条保留为待测。[系统提示、应用专属开关和认证界面原图](https://github.com/haohongfei2001-png/nearpane/actions/runs/48232686097/artifacts/16250173743)。
 
 **NP-NOTE-SEARCH-FOCUS-001 从 P1 升为 P0。** 在 0.0.9（129）`acf4177` 优化包用鼠标点击查找、按实际字母键逐个输入 `findme`。每种初始状态均先读回原文 `freshbaseanchor`、原生选区和打开查找后的焦点。只有光标时，正文变为 `freshbaseanchorfindme`；选中 `anchor` 时，正文只剩 `freshbasefindme`；全选整段时，正文只剩 `findme`。三次搜索词都为空，系统焦点三次都留在正文。再点搜索框逐键输入对照词 `control`，三次都正确进入查询。这组逐键证据补全了此前一次整串输入且全选时未观察到整段替换的记录。普通查找会覆盖已有资料，按本台账 §2 升为发布阻断；前文 P1 为发现时的分级。修复后需从三个选区起点重复验证，查找词应全部进入查询，退出重开原文逐字保留。[原生焦点、选区、逐键前后原图](https://github.com/haohongfei2001-png/nearpane/actions/runs/48233116943/artifacts/16251140905)。
+
+**P0 整段覆盖已确认持久化。** 在当前优化包 `acf4177` 和较早的 Developer ID 工程包 `f31b1ba` 分别从空白测试资料开始，全选 `freshbaseanchor` → 点查找 → 逐键输入 `findme`。两种包的原文均被完整替换，查询均为空。随后切离页面再返回，正常退出并以全新进程打开，两个独立环境都只读到 `findme`。进入查找时系统实际焦点仍为正文。此结果覆盖单段笔记，未将其外推到其他日期的记录。[当前构建复查](https://github.com/haohongfei2001-png/nearpane/actions/runs/48233280886/artifacts/16250194450) · [签名构建独立复查](https://github.com/haohongfei2001-png/nearpane/actions/runs/48233350140/artifacts/16250559898) · [全选覆盖后重新打开的原图](https://github.com/haohongfei2001-png/nearpane/blob/b9af070f688dad985d126d724fa8e4130460e2a6/evidence/0.0.9-129-acf4177/usage/whole-note-reopened-after-search.png) · [两种构建的长期回执及 Finder 还原证据](https://github.com/haohongfei2001-png/nearpane/tree/b9af070f688dad985d126d724fa8e4130460e2a6/evidence/0.0.9-129-acf4177/usage)。
