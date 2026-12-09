@@ -78,12 +78,15 @@ import RiftletCore
                 try tray.start(); await tray.connect()
                 tray.recordScrollOffset(1, browsing: true)
                 host = NSHostingView(rootView: AnyView(TraySurface(tray, left: true).frame(width: 300, height: 280)))
-                window = NSWindow(contentRect: NSRect(x: 70, y: 300, width: 300, height: 280),
-                    styleMask: [.titled, .closable], backing: .buffered, defer: false)
+                // Keep the source and independent receiver available together
+                // when native Stage Manager groups ordinary application windows.
+                window = NSPanel(contentRect: NSRect(x: 70, y: 300, width: 300, height: 280),
+                    styleMask: [.titled, .closable, .nonactivatingPanel], backing: .buffered, defer: false)
+                window.level = .floating
+                window.collectionBehavior = [.canJoinAllApplications, .fullScreenAuxiliary]
                 window.isReleasedWhenClosed = false; window.delegate = self
                 window.title = "Nearpane 持拖刷新诊断"; window.identifier = .init("nearpane-drag-refresh-fixture")
                 window.contentView = host; window.makeKeyAndOrderFront(nil)
-                NSApp.activate(ignoringOtherApps: true)
                 host.layoutSubtreeIfNeeded()
                 let timer = Timer(timeInterval: 0.03, repeats: true) { [weak self] _ in
                     MainActor.assumeIsolated { self?.sample() }
@@ -188,7 +191,7 @@ import RiftletCore
         guard !FileManager.default.fileExists(atPath: output.path) else { exit(2) }
         do { try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true) }
         catch { exit(2) }
-        let app = NSApplication.shared; app.setActivationPolicy(.regular)
+        let app = NSApplication.shared; app.setActivationPolicy(.accessory)
         let fixture = Fixture(output: output); app.delegate = fixture
         withExtendedLifetime(fixture) { app.run() }
     }
