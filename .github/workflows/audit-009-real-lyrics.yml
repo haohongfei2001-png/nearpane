@@ -62,20 +62,21 @@ jobs:
           p=Path("media-tools/audit/music_lyrics.py")
           s=p.read_text()
           old='        require(press(host,"id","nearpane-lyrics-full"),"Cannot open complete lyrics through the host.")'
-          new='''        def click_in_reader(identifier):
+          new='''        def click_in_reader(identifier,spot="middle"):
                       target=node(host,"id",identifier)
                       if not target.get("frame"):return False
-                      x,y,w,h=target["frame"]; px=x+w/2; py=y+h/2
+                      x,y,w,h=target["frame"]; px=x+min(18,w/3) if spot=="label" else x+w/2; py=y+h/2
                       h=ctl("rowhit",px,py,identifier)
                       ok=h.get("pid")==host and any(a.get("id")==identifier for a in h.get("ancestors",[]))
-                      emit("lyric-pointer",identifier=identifier,point=[px,py],verified=ok)
+                      emit("lyric-pointer",identifier=identifier,spot=spot,point=[px,py],frame=target["frame"],verified=ok)
                       if ok:ctl("click",px,py)
                       return ok
-                  for attempt in (1,2):
+                  for attempt in (1,2,3):
                       if node(host,"id","lyrics-current-line"):break
-                      if not click_in_reader("nearpane-lyrics-full"):break
+                      if not click_in_reader("nearpane-lyrics-full","label" if attempt==3 else "middle"):break
                       time.sleep(.7)
                       emit("reader-after-click",attempt=attempt,entered=bool(node(host,"id","lyrics-current-line")))
+                      command(["/usr/sbin/screencapture","-x",out/("full-reader-after-pointer-"+str(attempt)+".png")])
                   if not node(host,"id","lyrics-current-line"):
                       native=ctl("press",host,"id","nearpane-lyrics-full")
                       time.sleep(.65)
