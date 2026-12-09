@@ -70,8 +70,8 @@ probe.write_text(r'''
 int main(int argc,const char **v){ @autoreleasepool{
  if(argc!=3)return 2;int host=atoi(v[1]),te=atoi(v[2]);NSMutableArray *found=[NSMutableArray array];
  NSArray *wins=CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly|kCGWindowListExcludeDesktopElements,kCGNullWindowID));
- for(NSDictionary *w in wins){int pid=[w[(id)kCGWindowOwnerPID] intValue];if(pid!=host && pid!=te)continue;
-   [found addObject:@{@"pid":@(pid),@"num":w[(id)kCGWindowNumber],@"layer":w[(id)kCGWindowLayer],@"name":w[(id)kCGWindowName]?:@"",@"rect":w[(id)kCGWindowBounds]}];}
+ for(NSDictionary *w in wins){int pid=[w[(id)kCGWindowOwnerPID] intValue];if(te!=-1 && pid!=host && pid!=te)continue;
+   [found addObject:@{@"pid":@(pid),@"owner":w[(id)kCGWindowOwnerName]?:@"",@"num":w[(id)kCGWindowNumber],@"layer":w[(id)kCGWindowLayer],@"name":w[(id)kCGWindowName]?:@"",@"rect":w[(id)kCGWindowBounds]}];}
  NSDictionary *d=@{@"front":@(NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier),@"visible":found};
  NSData *j=[NSJSONSerialization dataWithJSONObject:d options:0 error:nil];fwrite(j.bytes,1,j.length,stdout);return 0;
 }}
@@ -101,7 +101,15 @@ if node("np.fullscreen.permission-needed").get("frame"):
             for a in ctl("apps",bundle):
                 tree=ctl("dump",a["pid"])
                 seen[bundle]={"pid":a["pid"],"tree":tree}
-        event("system",stage=stage,apps=seen)
+        windows=json.loads(subprocess.check_output([str(bin),str(pid),"-1"]))["visible"]
+        for w in windows:
+            if w["pid"]==pid or w["pid"] in {a["pid"] for a in seen.values()}:continue
+            if w["owner"] in ("Dock","Window Server","Finder","Control Centre","Control Center","Wallpaper","SystemUIServer"):continue
+            t=ctl("dump",w["pid"])
+            lines=json.dumps(t,ensure_ascii=False).lower()
+            if "nearpane" in lines and ("accessibility" in lines or "辅助功能" in lines):
+                seen[w["owner"]]={"pid":w["pid"],"tree":t}
+        event("system",stage=stage,apps=seen,windowOwners=sorted(set(w["owner"] for w in windows)))
         subprocess.run(["screencapture","-x",str(out/(stage+".png"))],check=True)
         return seen
     def physical_system(target,p):
@@ -120,7 +128,7 @@ if node("np.fullscreen.permission-needed").get("frame"):
             for label in ("Open System Settings","打开系统设置","Open System Settings…","打开系统设置…"):
                 b=ctl("find",e["pid"],"text",label)
                 if b.get("role")=="AXButton" and physical_system(b,e["pid"]):
-                    event("system-open",bundle=bundle,matched=label);time.sleep(1);break
+                    event("system-open",bundle=bundle,matched=label);time.sleep(2.8);break
         observed=system_snapshot("accessibility-pane")
         e=observed.get("com.apple.systempreferences")
         if not e:return
