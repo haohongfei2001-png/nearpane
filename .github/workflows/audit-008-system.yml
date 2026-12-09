@@ -21,6 +21,12 @@ on:
         description: Candidate build number
         required: true
         type: string
+      scenario:
+        description: Existing native scenario to run; all preserves the original matrix
+        required: false
+        default: all
+        type: choice
+        options: [all, music, warehouse, ime]
 permissions:
   actions: read
   # GitHub requires repository write access to read an unpublished draft release asset.
@@ -31,7 +37,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        scenario: [music, warehouse, ime]
+        scenario: ${{ fromJSON(inputs.scenario == 'music' && '["music"]' || inputs.scenario == 'warehouse' && '["warehouse"]' || inputs.scenario == 'ime' && '["ime"]' || '["music","warehouse","ime"]') }}
     runs-on: macos-26
     timeout-minutes: 20
     steps:

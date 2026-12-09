@@ -11,6 +11,15 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
     report["fullLyrics"]=result
     def require(ok,why):
         if not ok:raise RuntimeError(why)
+    def has_current(rows):
+        return any(re.search(r"\bPATROL\s+LINE\s+50\b", row, re.I) for row in rows)
+    def paused_at(state, seconds):
+        try:
+            return (state.get("exit") == 0 and state.get("state") == "paused"
+                    and state.get("title") == title
+                    and abs(float(state["seconds"]) - seconds) < 1)
+        except (KeyError, TypeError, ValueError):
+            return False
     def wait(fn,limit=5):
         end=time.monotonic()+limit
         while time.monotonic()<end:
@@ -109,34 +118,42 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
             elif chooser() and not node(host,"id","nearpane-lyrics-full"):keyboard("return");time.sleep(.55)
         command(["/usr/sbin/screencapture","-x",out/"long-lyrics-after-submit.png"])
         require(wait(lambda:node(host,"id","nearpane-lyrics-full"),7),"The long local lyric did not produce an enabled management route.")
-        require(press(host,"id","nearpane-lyrics-full"),"Cannot open complete lyrics through the host.")
-        time.sleep(.45); first=evidence("lyrics-first-paused")
         def current_button():
-            return node(host,"text","回到当前句") or node(host,"text","Current line")
+            return (node(host,"id","lyrics-current-line")
+                    or node(host,"text","回到当前句") or node(host,"text","Current line"))
+        # The native page transition can succeed even when SwiftUI AXPress
+        # returns an error. Keep that result and never repeat the first action.
+        result["openFullLyricsAXSuccess"] = press(host,"id","nearpane-lyrics-full")
         button=wait(current_button)
-        require(button and button.get("role")=="AXButton","The current-line button was not found.")
+        require(button and button.get("role")=="AXButton",
+                "The complete-lyrics page did not expose its current-line control.")
+        time.sleep(.45); first=evidence("lyrics-first-paused")
         name="回到当前句" if node(host,"text","回到当前句") else "Current line"
         press(host,"text",name);time.sleep(.4); after=evidence("lyrics-after-return")
         # A genuine scroll followed by the same button action provides a separate control.
         bounds=node(host,"id","nearpane-main-window").get("frame")
         if bounds:
             x,y,w,h=bounds;px=round(x+w*.55);py=round(y+h*.55)
-            hit=ctl("point",px,py)
-            if hit.get("pid")==host:
+            for attempt in range(3):
+                hit=ctl("point",px,py)
+                if hit.get("pid") != host:break
                 ctl("wheel",px,py,-6);time.sleep(.4)
-                evidence("lyrics-after-wheel")
+                label="lyrics-after-wheel" if attempt == 0 else "lyrics-after-wheel-"+str(attempt+1)
+                result["scrolledRows"]=evidence(label)
+                if result["scrolledRows"] and not has_current(result["scrolledRows"]):break
+            # Keep an ineffective scroll as a failed precondition. Merely
+            # finding line 50 after the button must not pass an inert control.
+            if result.get("scrolledRows"):
                 press(host,"text",name);time.sleep(.4);result["controlRows"]=evidence("lyrics-after-wheel-return")
         result["firstRows"],result["afterReturnRows"]=first,after
         result["musicAfterNavigation"]=read("after-paused-lyrics-navigation")
-        def has_current(rows):
-            return any(re.search(r"\bPATROL\s+LINE\s+50\b", row, re.I) for row in rows)
         result["checks"]={
             "pausedCurrentLineOnOpen":has_current(first),
             "pausedCurrentLineAfterReturn":has_current(after),
+            "manualScrollLeavesCurrentLine":bool(result.get("scrolledRows"))
+                and not has_current(result["scrolledRows"]),
             "pausedCurrentLineAfterScrollReturn":has_current(result.get("controlRows",[])),
-            "navigationPreservesPausedPosition":result["musicAfterNavigation"].get("state")=="paused"
-                and result["musicAfterNavigation"].get("title")==title
-                and abs(float(result["musicAfterNavigation"].get("seconds") or -1)-50.6)<1,
+            "navigationPreservesPausedPosition":paused_at(result["musicAfterNavigation"],50.6),
         }
         result["lineSeek"]={"status":"BLOCKED","reason":"No separately timed visible lyric and native menu action were reached."}
         # Right-click the rendered, named body text only when both live AX and OCR identify it.
@@ -174,13 +191,16 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
                                 time.sleep(.2)
                                 actual=read("after-lyric-line-seek")
                                 seek["musicReadback"]=actual
-                                if actual.get("title")==title and abs(float(actual.get("seconds") or -1)-target_seconds)<1:
+                                if paused_at(actual,target_seconds):
                                     seek["status"]="OBSERVED";break
                             if seek["status"]!="OBSERVED":seek["status"]="INCONCLUSIVE"
                 if ctl("front").get("pid")==host:ctl("keyboard",host,"escape")
                 break
         result["musicAfter"]=read("after-long-lyrics")
         result["checks"]["nativeLyricLineSeek"]=result["lineSeek"]["status"]=="OBSERVED"
+        result["checks"]["nativeLyricLineSeekPreservesPause"]=(
+            result["lineSeek"]["status"]=="OBSERVED"
+            and paused_at(result["musicAfter"],result["lineSeek"]["targetSeconds"]))
         result["status"]="OBSERVED" if all(result["checks"].values()) else "INCONCLUSIVE"
     except (OSError,TypeError,KeyError,RuntimeError,ValueError,TimeoutError,subprocess.SubprocessError) as e:
         result["reason"]=str(e)
