@@ -1044,6 +1044,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                 // timed-out old task must not overlap a later quit or reload
                 // the profile while its stores are still closing.
                 await stoppedHost?.start()
+                modules?.boundary?.resumeAfterCancelledQuit()
                 return
             }
             terminationCommitted = true

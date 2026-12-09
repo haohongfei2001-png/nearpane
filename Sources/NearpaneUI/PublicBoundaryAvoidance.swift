@@ -96,6 +96,14 @@ public final class PublicBoundaryAvoidance {
         }
     }
 
+    /// Called after the cancelled termination's accepted work has finished.
+    /// Reopen settings and observation, while retaining restoration-only mode
+    /// until the user explicitly changes the avoidance setting.
+    public func resumeAfterCancelledQuit() {
+        guard finishCompleted, let host else { return }
+        start(host: host)
+    }
+
     public func setEnabled(_ value: Bool) {
         guard !finishing else { return }
         do {
