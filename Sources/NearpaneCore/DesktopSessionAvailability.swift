@@ -14,6 +14,13 @@ public struct DesktopSessionAvailability: Equatable, Sendable {
     public var sessionRestricted: Bool { resigned || lockAnnounced || !consoleActive || consoleLocked }
     public var unavailable: Bool { desktopAsleep || sessionRestricted }
 
+    /// A resume notification may precede WindowServer's readable console and
+    /// display state. Keep observing that transition until it settles; an
+    /// explicit sleep, lock or inactive-session event still stops the reads.
+    public var awaitingSystemReadback: Bool {
+        unavailable && !sleeping && !screensSleeping && !resigned && !lockAnnounced
+    }
+
     public mutating func observe(_ event: Event, hasAwakeDisplay: Bool, consoleActive: Bool, consoleLocked: Bool) {
         switch event {
         case .willSleep: sleeping = true

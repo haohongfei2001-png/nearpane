@@ -1,0 +1,380 @@
+{
+  "id": "NP-EDIT-MENU-LOCALIZATION-001",
+  "recordedEpoch": 1796690089.2756329,
+  "environment": "macOS 27.0 (26A428), Apple Silicon, signed Stable 0.0.7 (127)",
+  "installed": {
+    "version": "0.0.7",
+    "build": "127",
+    "source": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+    "hostSHA256": "319f25ad2c0fa3e2e8d2fd441a3d385eb80d7d83e883e4ec85cd49998ff4b993",
+    "localizedResources": [],
+    "declaredLocalizations": null,
+    "developmentRegion": null,
+    "mixedLocalizations": null,
+    "publicBundleRead": [],
+    "preferredAtBundleRead": [
+      "en"
+    ]
+  },
+  "preferredLanguagesAtReview": [
+    "zh-Hans-CN"
+  ],
+  "localeAtReview": "zh_CN",
+  "appLanguageOverrideFound": false,
+  "signedAXSnapshots": [
+    {
+      "localReceipt": "work/ui/page-main-nav-library.json",
+      "receiptSHA256": "8d68d72ee177834e01f0e966f42fb33bc87e4bb53bd4f6a7dd8797f69e94de05",
+      "menu": "nearpane.standard.edit",
+      "bar": "编辑",
+      "commandTitles": {
+        "undo:": "Undo",
+        "redo:": "Redo",
+        "cut:": "剪切",
+        "copy:": "复制",
+        "paste:": "粘贴",
+        "selectAll:": "全选",
+        "_NSMenuItemAutoFillIdentifier": "AutoFill",
+        "startDictation:": "Start Dictation",
+        "orderFrontCharacterPalette:": "Emoji & Symbols"
+      },
+      "visibility": "AX tree read; dropdown visibility was not recorded"
+    },
+    {
+      "localReceipt": "work/ui/page-main-nav-modules.json",
+      "receiptSHA256": "543919d58cd3c38510e8fb13ec1bdecdc1e973e89ada3a91528611bb7a91b6ee",
+      "menu": "nearpane.standard.edit",
+      "bar": "编辑",
+      "commandTitles": {
+        "undo:": "Undo",
+        "redo:": "Redo",
+        "cut:": "剪切",
+        "copy:": "复制",
+        "paste:": "粘贴",
+        "selectAll:": "全选",
+        "_NSMenuItemAutoFillIdentifier": "AutoFill",
+        "startDictation:": "Start Dictation",
+        "orderFrontCharacterPalette:": "Emoji & Symbols"
+      },
+      "visibility": "AX tree read; dropdown visibility was not recorded"
+    },
+    {
+      "localReceipt": "work/ui/settings-nav-app.json",
+      "receiptSHA256": "ff09e8a7ed419db0cf860ee2e5d3085ffdffb9c0b0d5c3410ce6120e0202edbb",
+      "menu": "nearpane.standard.edit",
+      "bar": "编辑",
+      "commandTitles": {
+        "undo:": "Undo",
+        "redo:": "Redo",
+        "cut:": "剪切",
+        "copy:": "复制",
+        "paste:": "粘贴",
+        "selectAll:": "全选",
+        "_NSMenuItemAutoFillIdentifier": "AutoFill",
+        "startDictation:": "Start Dictation",
+        "orderFrontCharacterPalette:": "Emoji & Symbols"
+      },
+      "visibility": "AX tree read; dropdown visibility was not recorded"
+    },
+    {
+      "localReceipt": "work/ui/settings-nav-dimensions.json",
+      "receiptSHA256": "f3aaa21b8d097cb9f362b493ab00ecf6d0eb7606db492e38f524b0b2678403d1",
+      "menu": "nearpane.standard.edit",
+      "bar": "编辑",
+      "commandTitles": {
+        "undo:": "Undo",
+        "redo:": "Redo",
+        "cut:": "剪切",
+        "copy:": "复制",
+        "paste:": "粘贴",
+        "selectAll:": "全选",
+        "_NSMenuItemAutoFillIdentifier": "AutoFill",
+        "startDictation:": "Start Dictation",
+        "orderFrontCharacterPalette:": "Emoji & Symbols"
+      },
+      "visibility": "AX tree read; dropdown visibility was not recorded"
+    },
+    {
+      "localReceipt": "work/ui/settings-nav-displays.json",
+      "receiptSHA256": "d7feced2eb0f231ffd0e025fd458ad5b75a5c60d86e0e708cf286e6515daf98d",
+      "menu": "nearpane.standard.edit",
+      "bar": "编辑",
+      "commandTitles": {
+        "undo:": "Undo",
+        "redo:": "Redo",
+        "cut:": "剪切",
+        "copy:": "复制",
+        "paste:": "粘贴",
+        "selectAll:": "全选",
+        "_NSMenuItemAutoFillIdentifier": "AutoFill",
+        "startDictation:": "Start Dictation",
+        "orderFrontCharacterPalette:": "Emoji & Symbols"
+      },
+      "visibility": "AX tree read; dropdown visibility was not recorded"
+    },
+    {
+      "localReceipt": "work/ui/settings-nav-permissions.json",
+      "receiptSHA256": "d15f254f9918657424fd5cfa884dcbb6d2593f2d2b58e169f0288de9d1f1bcf6",
+      "menu": "nearpane.standard.edit",
+      "bar": "编辑",
+      "commandTitles": {
+        "undo:": "Undo",
+        "redo:": "Redo",
+        "cut:": "剪切",
+        "copy:": "复制",
+        "paste:": "粘贴",
+        "selectAll:": "全选",
+        "_NSMenuItemAutoFillIdentifier": "AutoFill",
+        "startDictation:": "Start Dictation",
+        "orderFrontCharacterPalette:": "Emoji & Symbols"
+      },
+      "visibility": "AX tree read; dropdown visibility was not recorded"
+    },
+    {
+      "localReceipt": "work/ui/settings-run/settings-nav-app.json",
+      "receiptSHA256": "e6e8219a2d7868b930d8eb775eb78fed59021ec93c7b3789730e7be032288808",
+      "menu": "nearpane.standard.edit",
+      "bar": "编辑",
+      "commandTitles": {
+        "undo:": "Undo",
+        "redo:": "Redo",
+        "cut:": "剪切",
+        "copy:": "复制",
+        "paste:": "粘贴",
+        "selectAll:": "全选",
+        "_NSMenuItemAutoFillIdentifier": "AutoFill",
+        "startDictation:": "Start Dictation",
+        "orderFrontCharacterPalette:": "Emoji & Symbols"
+      },
+      "visibility": "AX tree read; dropdown visibility was not recorded"
+    },
+    {
+      "localReceipt": "work/ui/settings-run/settings-nav-dimensions.json",
+      "receiptSHA256": "91ba9c034acda31318ad210408de45488f319c32c4d5913f1f1b73691f183dc9",
+      "menu": "nearpane.standard.edit",
+      "bar": "编辑",
+      "commandTitles": {
+        "undo:": "Undo",
+        "redo:": "Redo",
+        "cut:": "剪切",
+        "copy:": "复制",
+        "paste:": "粘贴",
+        "selectAll:": "全选",
+        "_NSMenuItemAutoFillIdentifier": "AutoFill",
+        "startDictation:": "Start Dictation",
+        "orderFrontCharacterPalette:": "Emoji & Symbols"
+      },
+      "visibility": "AX tree read; dropdown visibility was not recorded"
+    },
+    {
+      "localReceipt": "work/ui/settings-run/settings-nav-displays.json",
+      "receiptSHA256": "bd5276e27a1dd3b9e632178fa9191abf739c2bcc77f551b46eb0eac5cf403f9c",
+      "menu": "nearpane.standard.edit",
+      "bar": "编辑",
+      "commandTitles": {
+        "undo:": "Undo",
+        "redo:": "Redo",
+        "cut:": "剪切",
+        "copy:": "复制",
+        "paste:": "粘贴",
+        "selectAll:": "全选",
+        "_NSMenuItemAutoFillIdentifier": "AutoFill",
+        "startDictation:": "Start Dictation",
+        "orderFrontCharacterPalette:": "Emoji & Symbols"
+      },
+      "visibility": "AX tree read; dropdown visibility was not recorded"
+    },
+    {
+      "localReceipt": "work/ui/settings-run/settings-nav-general.json",
+      "receiptSHA256": "39cf626dfa15c01ce6d72296370f53be5d63a0fd7692b7c9af2275400dfddf4d",
+      "menu": "nearpane.standard.edit",
+      "bar": "编辑",
+      "commandTitles": {
+        "undo:": "Undo",
+        "redo:": "Redo",
+        "cut:": "剪切",
+        "copy:": "复制",
+        "paste:": "粘贴",
+        "selectAll:": "全选",
+        "_NSMenuItemAutoFillIdentifier": "AutoFill",
+        "startDictation:": "Start Dictation",
+        "orderFrontCharacterPalette:": "Emoji & Symbols"
+      },
+      "visibility": "AX tree read; dropdown visibility was not recorded"
+    },
+    {
+      "localReceipt": "work/ui/settings-run/settings-nav-permissions.json",
+      "receiptSHA256": "6fb59d3d91e1ba81bf592447fb99f864d7a207f3a6523bab6ad64ced4b911a76",
+      "menu": "nearpane.standard.edit",
+      "bar": "编辑",
+      "commandTitles": {
+        "undo:": "Undo",
+        "redo:": "Redo",
+        "cut:": "剪切",
+        "copy:": "复制",
+        "paste:": "粘贴",
+        "selectAll:": "全选",
+        "_NSMenuItemAutoFillIdentifier": "AutoFill",
+        "startDictation:": "Start Dictation",
+        "orderFrontCharacterPalette:": "Emoji & Symbols"
+      },
+      "visibility": "AX tree read; dropdown visibility was not recorded"
+    }
+  ],
+  "signedBusinessActions": [
+    {
+      "localReceipt": "work/ui/edit-menu.jsonl#L1",
+      "epoch": 1796664373.234758,
+      "privatePID": 97440,
+      "menuAXOpenAndTargetAXPress": {
+        "copy:": true,
+        "cut:": true,
+        "paste:": true,
+        "undo:": true,
+        "redo:": true,
+        "selectAll:": true
+      },
+      "finalSyntheticTextOnDisk": true,
+      "titleStoredByActionDriver": false
+    },
+    {
+      "localReceipt": "work/ui/edit-menu.jsonl#L2",
+      "epoch": 1796664511.3103878,
+      "privatePID": 99602,
+      "menuAXOpenAndTargetAXPress": {
+        "copy:": true,
+        "cut:": true,
+        "paste:": true,
+        "undo:": true,
+        "redo:": true,
+        "selectAll:": true
+      },
+      "finalSyntheticTextOnDisk": true,
+      "titleStoredByActionDriver": false
+    },
+    {
+      "localReceipt": "work/ui/edit-menu.jsonl#L6",
+      "epoch": 1796668248.863289,
+      "privatePID": 67808,
+      "menuAXOpenAndTargetAXPress": {
+        "copy:": true,
+        "cut:": true,
+        "paste:": true,
+        "undo:": true,
+        "redo:": true,
+        "selectAll:": true
+      },
+      "finalSyntheticTextOnDisk": true,
+      "titleStoredByActionDriver": false
+    },
+    {
+      "localReceipt": "work/ui/edit-menu.jsonl#L7",
+      "epoch": 1796668310.354409,
+      "privatePID": 67808,
+      "menuAXOpenAndTargetAXPress": {
+        "copy:": true,
+        "cut:": true,
+        "paste:": true,
+        "undo:": true,
+        "redo:": true,
+        "selectAll:": true
+      },
+      "finalSyntheticTextOnDisk": true,
+      "titleStoredByActionDriver": false
+    },
+    {
+      "localReceipt": "work/ui/edit-menu.jsonl#L8",
+      "epoch": 1796668349.074791,
+      "privatePID": 67808,
+      "menuAXOpenAndTargetAXPress": {
+        "copy:": true,
+        "cut:": true,
+        "paste:": true,
+        "undo:": true,
+        "redo:": true,
+        "selectAll:": true
+      },
+      "finalSyntheticTextOnDisk": true,
+      "titleStoredByActionDriver": false
+    },
+    {
+      "localReceipt": "work/ui/edit-menu.jsonl#L9",
+      "epoch": 1796668400.902621,
+      "privatePID": 67808,
+      "menuAXOpenAndTargetAXPress": {
+        "copy:": true,
+        "cut:": true,
+        "paste:": true,
+        "undo:": true,
+        "redo:": true,
+        "selectAll:": true
+      },
+      "finalSyntheticTextOnDisk": true,
+      "titleStoredByActionDriver": false
+    },
+    {
+      "localReceipt": "work/ui/edit-menu.jsonl#L10",
+      "epoch": 1796668492.404855,
+      "privatePID": 67808,
+      "menuAXOpenAndTargetAXPress": {
+        "copy:": true,
+        "cut:": true,
+        "paste:": true,
+        "undo:": true,
+        "redo:": true,
+        "selectAll:": true
+      },
+      "finalSyntheticTextOnDisk": true,
+      "titleStoredByActionDriver": false
+    }
+  ],
+  "rawTitleNotSavedByBusinessDriver": true,
+  "screenshotOfOpenMenu": false,
+  "comparison": {
+    "sameAbsent": {
+      "coldProcesses": 5,
+      "appBundlePreferred": [
+        "en"
+      ],
+      "undo": "Undo",
+      "redo": "Redo"
+    },
+    "advertiseOnly": {
+      "coldProcesses": 5,
+      "appBundlePreferred": [
+        "zh-Hans"
+      ],
+      "undo": "撤销",
+      "redo": "重做"
+    },
+    "zhResource": {
+      "coldProcesses": 5,
+      "appBundlePreferred": [
+        "zh-Hans"
+      ],
+      "undo": "撤销",
+      "redo": "重做"
+    },
+    "englishOnly": {
+      "coldProcesses": 5,
+      "appBundlePreferred": [
+        "en"
+      ],
+      "undo": "Undo",
+      "redo": "Redo"
+    }
+  },
+  "comparisonSameBinary": true,
+  "comparisonNoUIInput": true,
+  "comparisonProbeSource": "#import <Foundation/Foundation.h>\nint main(int argc,char **argv){@autoreleasepool{\n NSBundle *b=NSBundle.mainBundle;\n NSBundle *target=[NSBundle bundleWithPath:@\"/Applications/Nearpane.app\"];\n NSUndoManager *u=[NSUndoManager new];\n NSDictionary *receipt=@{@\"declared\":[b objectForInfoDictionaryKey:@\"CFBundleLocalizations\"]?:@[],\n    @\"bundleLocalizations\":b.localizations?:@[],@\"bundlePreferred\":b.preferredLocalizations?:@[],\n    @\"targetLocalizations\":target.localizations?:@[],@\"targetPreferred\":target.preferredLocalizations?:@[],\n    @\"systemPreferred\":[NSLocale preferredLanguages],@\"undo\":[u undoMenuTitleForUndoActionName:@\"\"],\n    @\"redo\":[u redoMenuTitleForUndoActionName:@\"\"],@\"undoItem\":u.undoMenuItemTitle?:[NSNull null],@\"redoItem\":u.redoMenuItemTitle?:[NSNull null]};\n [[NSFileHandle fileHandleWithStandardOutput] writeData:[NSJSONSerialization dataWithJSONObject:receipt options:0 error:nil]];\n}return 0;}\n",
+  "officialEditingSources": [
+    "Sources/NearpaneUI/NativeEditingMenu.swift:15-31",
+    "Sources/NearpaneHost/NearpaneApp.swift:651",
+    "Resources/Info.plist"
+  ],
+  "automaticMenuItemScope": "Apple-provided AutoFill, dictation, and character palette are controls supplied by the platform and were not operated or classified as additional defects.",
+  "appleProvenance": [
+    "https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/UndoArchitecture/Articles/SettingUndoNames.html",
+    "https://developer.apple.com/documentation/bundleresources/information-property-list/cfbundlelocalizations"
+  ]
+}

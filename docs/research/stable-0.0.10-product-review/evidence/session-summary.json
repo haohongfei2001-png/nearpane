@@ -1,0 +1,34 @@
+{
+  "version": "0.0.9",
+  "build": "129",
+  "tag": "nearpane-v0.0.9",
+  "source": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9",
+  "zipSHA256": "945537c23b0e36e7bace7389e917e7994d7402fb38b953d4b497e2c3942a55d2",
+  "codesignVerification": "passed deep strict on unchanged official bundle",
+  "sessionStartUTC": "2026-12-09T12:15:46.142934Z",
+  "sessionEndUTC": "2026-12-09T12:46:38.433927Z",
+  "timezone": "Asia/Shanghai",
+  "os": "macOS 27.0 (26A428)",
+  "logicalDisplay": [
+    1920,
+    1080
+  ],
+  "captureScale": 2,
+  "officialProcessPID": 8215,
+  "profile": "independent synthetic data via CFFIXED_USER_HOME",
+  "systemPermissions": "existing system TCC state, not a new OS account",
+  "otherNearpane": "existing daily 0.0.7 (127) remained running",
+  "nativeActions": "public native AX actions and pointer/scroll/key events; outcomes read back, screenshots captured with macOS",
+  "laterLaunchServicesRetry": "did not observe a new 129 process; official bundle LSMultipleInstancesProhibited=true; old daily process remained after normal quit requests; no force termination or policy change",
+  "musicBoundary": "129 returned automation denial while OS settings showed same-name Nearpane Music permission enabled; process/identity attribution unresolved; no completed play/lyrics/track-switch loop",
+  "browserBoundary": "originating browser context unavailable in Browser connector; no live web draft retest",
+  "cleanup": {
+    "officialReviewExited": true,
+    "ownedTextEditWindowClosed": true,
+    "ownedFinderWindowClosed": true,
+    "uiLeaseReleased": true,
+    "ownedPauseMarkerRemoved": true,
+    "originalDailyAppPreserved": true,
+    "previousForegroundRestored": true
+  }
+}

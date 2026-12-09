@@ -15,13 +15,23 @@ final class ModuleSwitchCoordinator {
     @ObservationIgnored private let prepareSpacesOverride: PrepareSpaces?
     @ObservationIgnored private var request: UUID?
     @ObservationIgnored private var completionWatch: Task<Void, Never>?
+    private static let unsavedPreferenceMessage = "模块状态已更改，但设置尚未保存。请检查资料目录。"
+
+    func visibleIssue(_ id: String, host: HostSession) -> String? {
+        let issue = issues[id]
+        if issue == Self.unsavedPreferenceMessage,
+           host.registry.preferences.first(where: { $0.id == id }) == host.configuration.modules.first(where: { $0.id == id }) {
+            return nil // A later full configuration save also saved this module.
+        }
+        return issue
+    }
 
     init(navigation: NativeSidebarNavigation = .shared, prepareSpaces: PrepareSpaces? = nil) {
         self.navigation = navigation
         prepareSpacesOverride = prepareSpaces
     }
 
-    func setEnabled(_ id: String, _ enabled: Bool, host: HostSession, modules: EmbeddedModules?) {
+    func setEnabled(_ id: String, _ enabled: Bool, host: HostSession, modules: EmbeddedModules?) async {
         guard !changing.contains(id) else { return }
         issues[id] = nil
         if enabled, PublicReleasePreset.moduleIDs.contains(id),
@@ -29,19 +39,24 @@ final class ModuleSwitchCoordinator {
             issues[id] = "请先下载模块；安装完成后即可启用。"
             return
         }
-        if [BuiltinCatalog.memo, BuiltinCatalog.tasks].contains(id), !enabled, modules?.prepareNotebookShutdown() == false {
-            issues[id] = "书写内容尚未保存，请先重试保存。"
-            return
+        if [BuiltinCatalog.memo, BuiltinCatalog.tasks].contains(id), !enabled {
+            // These modules only stop presenting their host-owned document. They
+            // do not release it, so an unrelated failed save must not veto the
+            // other board's switch. Actual shutdown still drains and checks it.
+            NotebookTextEditor.finishMarkedText(matching: { identifier in
+                id == BuiltinCatalog.tasks ? identifier.hasPrefix("task-board") :
+                    identifier == "quick-notes-editor" || identifier == "notebook-editor-document"
+            })
         }
         let stage = modules?.windowPreviews.currentDesktop?.stageEngine
         guard id == BuiltinCatalog.desktop, !enabled, stage != nil || prepareSpacesOverride != nil else {
-            apply(id, enabled, host: host, modules: modules)
+            await apply(id, enabled, host: host, modules: modules)
             return
         }
         stopSpaces(host: host, modules: modules)
     }
 
-    func stopSpaces(host: HostSession, modules: EmbeddedModules?, removing: (@MainActor () throws -> Void)? = nil) {
+    func stopSpaces(host: HostSession, modules: EmbeddedModules?, removing: (@MainActor () async throws -> Void)? = nil) {
         let id = BuiltinCatalog.desktop
         guard !changing.contains(id) else { return }
         issues[id] = nil
@@ -73,11 +88,11 @@ final class ModuleSwitchCoordinator {
                 if let prepareOverride { try await prepareOverride(current) }
                 else if let stage { try await stage.prepareForGroupEdit(current: current) }
                 guard current() else { throw StageSwitchError.interrupted }
-                // No suspension between the last return/current check and the
-                // persisted preference: another sidebar action cannot slip in.
-                apply(id, false, host: host, modules: modules)
-                if let removing, issues[id] == nil {
-                    do { try removing(); host.presentationChanged?() }
+                // Keep this navigation operation open until its preference is durable.
+                await apply(id, false, host: host, modules: modules)
+                if let removing, issues[id] == nil, request == operation,
+                   navigation.isCurrent(token), host.registry.preferences.first(where: { $0.id == id })?.enabled == false {
+                    do { try await removing(); host.presentationChanged?() }
                     catch { issues[id] = error.localizedDescription }
                 }
             } catch {
@@ -110,8 +125,12 @@ final class ModuleSwitchCoordinator {
             do {
                 try await installation.install(id)
                 if let host, host.registry.preferences.first(where: { $0.id == id })?.enabled == true {
-                    apply(id, true, host: host, modules: modules)
+                    await apply(id, true, host: host, modules: modules)
                 }
+                // Installation completes independently of runtime access. The
+                // shared guide can prepare the new module before first use.
+                modules?.permissions.scheduleRefresh()
+                if let host { modules?.guidePermissionsForInstalledModule(id, host: host) }
                 host?.presentationChanged?()
             } catch { issues[id] = error.localizedDescription }
         }
@@ -121,14 +140,14 @@ final class ModuleSwitchCoordinator {
         guard PublicReleasePreset.moduleIDs.contains(id), let installation = modules?.installation,
               !changing.contains(id) else { return }
         if id == BuiltinCatalog.desktop {
-            stopSpaces(host: host, modules: modules) { try installation.remove(id) }
+            stopSpaces(host: host, modules: modules) { try await installation.remove(id) }
             return
         }
         changing.insert(id); issues[id] = nil
         Task { @MainActor [weak self, weak host, weak modules] in
             guard let self, let host else { return }
             defer { changing.remove(id) }
-            guard host.handle(.setEnabled(id, false)) == .accepted, !host.configurationSaveFailed else {
+            guard await host.handle(.setEnabled(id, false)) == .accepted, !host.configurationSaveFailed else {
                 issues[id] = "尚未保存停用状态，请重试后删除。"; return
             }
             #if canImport(NearpaneTray)
@@ -137,7 +156,7 @@ final class ModuleSwitchCoordinator {
             #if canImport(NearpaneLyricsModule)
             if id == BuiltinCatalog.lyrics { await modules?.lyrics?.finishStopping() }
             #endif
-            do { try installation.remove(id); host.presentationChanged?() }
+            do { try await installation.remove(id); modules?.permissions.scheduleRefresh(); host.presentationChanged?() }
             catch { issues[id] = error.localizedDescription }
         }
     }
@@ -148,14 +167,23 @@ final class ModuleSwitchCoordinator {
         request = nil
     }
 
-    private func apply(_ id: String, _ enabled: Bool, host: HostSession, modules: EmbeddedModules?) {
-        let result = host.handle(.setEnabled(id, enabled))
-        if result != .accepted {
+    private func apply(_ id: String, _ enabled: Bool, host: HostSession, modules: EmbeddedModules?) async {
+        let result = await host.handle(.setEnabled(id, enabled))
+        guard result != .rejected(.superseded) else { return }
+        if result == .rejected(.configurationWriteFailed) {
+            issues[id] = Self.unsavedPreferenceMessage
+        } else if result != .accepted {
             issues[id] = "暂时无法更改模块状态，请稍后重试。"
         } else if host.configurationSaveFailed {
-            issues[id] = "模块状态已更改，但设置尚未保存。请检查资料目录。"
+            issues[id] = Self.unsavedPreferenceMessage
         } else if id == BuiltinCatalog.desktop && !enabled {
             modules?.stopWindowContentPreview()
+        }
+        if result == .accepted, !host.configurationSaveFailed {
+            modules?.permissions.scheduleRefresh()
+            if host.registry.preferences.first(where: { $0.id == id })?.enabled == true {
+                modules?.permissions.guide(moduleID: id)
+            }
         }
     }
 }
@@ -185,13 +213,13 @@ struct ModuleSwitchNotice: View {
                 Text(id == BuiltinCatalog.desktop ? "正在让已隐藏的窗口返回…" : "正在处理模块…").font(.caption).foregroundStyle(.secondary)
             }.accessibilityIdentifier("module-changing-" + id)
                 .padding(.bottom, 12)
-        } else if !installationOwnsNotice, let issue = switches.issues[id] {
+        } else if !installationOwnsNotice, let issue = switches.visibleIssue(id, host: host) {
             HStack(alignment: .top, spacing: 10) {
                 Text(issue).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if id == BuiltinCatalog.desktop,
                    host.registry.preferences.contains(where: { $0.id == id && $0.enabled }) {
-                    Button("重试停用") { switches.setEnabled(id, false, host: host, modules: modules) }
+                    Button("重试停用") { Task { await switches.setEnabled(id, false, host: host, modules: modules) } }
                         .controlSize(.small).fixedSize()
                 }
             }.accessibilityIdentifier("module-switch-issue-" + id)

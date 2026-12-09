@@ -115,7 +115,7 @@ import Testing
         var other = DisplaySettings()
         other.visualStyleRevision = 0
         other.measures[.panelHeight] = Measure(73, .percent)
-        host.setDisplaySettings(other, id: "main")
+        await host.setDisplaySettings(other, id: "main")
         var expectedOther = other
         expectedOther.visualStyleRevision = WorkbenchVisualPolicy.revision
         expectedOther.measures = [:]
@@ -124,7 +124,7 @@ import Testing
         settings.visualStyleRevision = 0
         settings.measures[.reservedWidth] = Measure(113)
         settings.measures[.textPadding] = Measure(11.25)
-        host.setDisplaySettings(settings, id: screen.id)
+        await host.setDisplaySettings(settings, id: screen.id)
         // The legacy dimension draft is still a pure compatibility value; the
         // Host commits its normalized form without discarding retired inputs.
         var expectedSettings = settings
@@ -145,10 +145,10 @@ import Testing
         #expect(didChange == 0 && store.value.displays[screen.id] == expectedSettings)
 
         settings.measures[.rowGap] = Measure(5.5) // An independent settings change while the size editor is open.
-        host.setDisplaySettings(settings, id: screen.id)
+        await host.setDisplaySettings(settings, id: screen.id)
         expectedSettings.retiredVisualOverrides[.rowGap] = Measure(5.5)
         let edited = try #require(draft.settings(over: settings, on: screen))
-        host.setDisplaySettings(edited, id: screen.id)
+        await host.setDisplaySettings(edited, id: screen.id)
         var expectedEdited = expectedSettings
         expectedEdited.measures[.panelWidth] = Measure(186.375)
         expectedEdited.retiredVisualOverrides[.panelHeight] = Measure(1.5625, .percent)
@@ -163,7 +163,7 @@ import Testing
         draft = PanelSizeDraft()
         let reset = try #require(draft.settings(over: edited, on: screen))
         #expect(host.configuration.displays[screen.id] == expectedEdited)
-        host.setDisplaySettings(reset, id: screen.id)
+        await host.setDisplaySettings(reset, id: screen.id)
         #expect(store.value.displays[screen.id] == expectedSettings && store.value.displays["main"] == expectedOther)
     }
 

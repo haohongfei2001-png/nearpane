@@ -421,6 +421,7 @@ struct DesktopWindowTarget: Equatable {
         let published: TimeInterval
     }
     @ObservationIgnored private var desktopVisualFrames = [DesktopWindowKey: DesktopVisualFrameStamp]()
+    @ObservationIgnored private var desktopVisualStreamFailures = [DesktopWindowKey: String]()
 
     /// Read-only evidence for the isolated desktop fixture. A previous/resize
     /// fallback never supplies this receipt; the original SCStream receive time
@@ -476,6 +477,7 @@ struct DesktopWindowTarget: Equatable {
             "productionImageAvailable": productionImage, "checks": Dictionary(uniqueKeysWithValues: checks),
             "rejection": checks.first(where: { !$0.1 })?.0 ?? "none",
             "pictureEligibility": eligibility ?? "no-live-stream", "windowLifetime": currentLifetime?.uuidString ?? "absent"]
+        if let failure = desktopVisualStreamFailures[target.key] { result["streamFailure"] = failure }
         if let live {
             result["stream"] = ["identity": live.identity.uuidString, "sequence": live.sequence,
                 "epoch": live.stream.epoch, "publishedEpoch": live.publishedEpoch.map { $0 as Any } ?? NSNull(),
@@ -1168,6 +1170,9 @@ struct DesktopWindowTarget: Equatable {
                 #endif
                 live.cancel()
                 retry[live.target.key] = now + 2
+                #if DEBUG
+                desktopVisualStreamFailures[live.target.key] = "firstFrameTimeout"
+                #endif
             }
             let screen = sample?.displays.first { $0.id == display }
             let owners = Dictionary(grouping: sample?.windows.compactMap(DesktopWindowKey.init) ?? [], by: \.number)
@@ -1273,18 +1278,23 @@ struct DesktopWindowTarget: Equatable {
                     }
                     guard let ticket = captureGate.begin(after: contentRead) else { break }
                     captureGate.mark(ticket, .construction, pid: key.pid, window: key.number)
-                    guard let pipe = await WindowFrameStream(window: window, target: target, audit: audit) else {
+                    guard let pipe = await WindowFrameStream(window: window, target: target, audit: audit,
+                        onPreparationFailure: { [weak self] failure in
+                            #if DEBUG
+                            self?.desktopVisualStreamFailures[key] = failure
+                            #endif
+                        }) else {
                         captureGate.finish(ticket); continue
                     }
-                    // A click can arrive during detached construction. Defer new
-                    // physical admission until it finishes without making the
-                    // window action wait for this read-only capture. A real
-                    // teardown can still revoke the construction ticket.
+                    // A click can arrive during detached construction. Defer
+                    // physical admission without making dispatch wait for this
+                    // read-only capture; teardown can still revoke the ticket.
                     guard await Self.awaitDispatchTurn(current: {
                         captureGate.current(ticket) && currentRun()
                     }) else {
                         captureGate.mark(ticket, .stopping)
-                        let stopped = await pipe.stop(); captureGate.finish(ticket, stopped: stopped, observeStop: pipe.whenNativeStopped)
+                        let stopped = await pipe.stop()
+                        captureGate.finish(ticket, stopped: stopped, observeStop: pipe.whenNativeStopped)
                         continue
                     }
                     // Construction may cross a click, hide, close, display change or
@@ -1428,7 +1438,18 @@ struct DesktopWindowTarget: Equatable {
         if await Self.awaitDispatchTurn(current: { self.captureIsCurrent(live, allowed: allowed) }),
            admitted(live, snapshot: snapshot(), allowed: allowed) || canAwaitFirstHeldFrame(live, snapshot: snapshot(), allowed: allowed) {
             captureGate.mark(live.captureTicket, .starting)
-            do { try await pipe.start(); started = true } catch {}
+            do {
+                try await pipe.start()
+                started = true
+                #if DEBUG
+                desktopVisualStreamFailures.removeValue(forKey: key)
+                #endif
+            } catch {
+                #if DEBUG
+                let failure = error as NSError
+                desktopVisualStreamFailures[key] = "startCapture:\(failure.domain):\(failure.code)"
+                #endif
+            }
         }
         if started { captureGate.mark(live.captureTicket, .streaming) }
         capturesInFlight -= 1

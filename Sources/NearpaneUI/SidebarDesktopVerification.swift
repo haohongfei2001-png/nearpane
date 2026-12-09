@@ -373,8 +373,11 @@ import NearpaneCore
         var settings = DisplaySettings()
         settings.edge = edge
         settings.measures[.panelWidth] = .init(360, .points)
-        host.setDisplaySettings(settings, id: screen.id)
-        host.setWindowThumbnails(true)
+        await host.setDisplaySettings(settings, id: screen.id)
+        await host.setWindowThumbnails(true)
+        modules.domainSelection.selectManually(BuiltinCatalog.desktop,
+            favoriteIDs: Set(DualSurfacePolicy.favorites(host.registry.preferences).map(\.id)))
+        modules.domainSelection.collapseOverflow()
         previews.setVisible(true, on: screen.id)
         controller.place(on: screen, primary: screen.id, content: .full)
         controller.presentIfNeeded()
@@ -449,18 +452,25 @@ import NearpaneCore
 
     public func present(edge: SurfaceEdge, spaceCount: Int, dark: Bool, documentLayout: String = "natural",
                         groupMemberCounts: [Int]? = nil, documentCount: Int? = nil,
-                        commandUptime: TimeInterval, horizontalHeight: Double? = nil) async throws {
+                        commandUptime: TimeInterval, horizontalHeight: Double? = nil,
+                        activeModuleID: String? = nil, documentGroupMemberCounts: [Int]? = nil) async throws {
         sceneRequestUptime = commandUptime
         acceptedCaptureState = nil
         renderReadiness = [:]
         packagedReaderOrder = [:]
         let windowCount = groupMemberCounts?.reduce(0, +) ?? spaceCount
-        let expectedDocumentCount = groupMemberCounts.map { max(1, $0.reduce(0, +)) } ?? documentCount ?? max(3, spaceCount)
+        // Selecting another domain can leave the same real document cohort in
+        // place. Its physical grouping is independent of the visible cards.
+        let documentGroups = groupMemberCounts ?? documentGroupMemberCounts
+        let expectedDocumentCount = documentGroups.map { max(1, $0.reduce(0, +)) } ?? documentCount ?? max(3, spaceCount)
         if let counts = groupMemberCounts {
             guard counts.count == spaceCount, counts.allSatisfy({ $0 > 0 }) else { throw CocoaError(.coderInvalidValue) }
         }
+        if let counts = documentGroupMemberCounts {
+            guard !counts.isEmpty, counts.allSatisfy({ $0 > 0 }) else { throw CocoaError(.coderInvalidValue) }
+        }
         let command = Documents.Command(layout: documentLayout, edge: edge.rawValue,
-            dark: dark, count: expectedDocumentCount, groupSizes: groupMemberCounts)
+            dark: dark, count: expectedDocumentCount, groupSizes: documentGroups)
         documentCommandUnchanged = acceptedDocumentCommand == command
         // Record full-command transitions separately from per-window pixels.
         // A group-count change can retain an unchanged first document; only a
@@ -493,29 +503,42 @@ import NearpaneCore
             guard edge.isHorizontal, (160...280).contains(horizontalHeight) else { throw CocoaError(.coderInvalidValue) }
             settings.measures[.panelHeight] = .init(horizontalHeight, .points)
         }
-        host.setDisplaySettings(settings, id: screen.id)
-        host.setWindowThumbnails(true)
+        await host.setDisplaySettings(settings, id: screen.id)
+        await host.setWindowThumbnails(true)
+        let active = activeModuleID ?? (spaceCount > 0 ? BuiltinCatalog.desktop : BuiltinCatalog.lyrics)
+        let preferences = DualSurfacePolicy.enabled(host.registry.preferences, content: .full)
+            .filter { preference in host.registry.manifests.contains { $0.id == preference.id } }
+        let favorites = DualSurfacePolicy.favorites(preferences)
+        guard preferences.contains(where: { $0.id == active }), spaceCount == 0 || active == BuiltinCatalog.desktop else {
+            throw CocoaError(.coderInvalidValue)
+        }
+        modules.domainSelection.selectManually(active, favoriteIDs: Set(favorites.map(\.id)))
+        modules.domainSelection.collapseOverflow()
         previews.setVisible(spaceCount > 0, on: screen.id)
         previews.currentDesktop?.changed()
-        controller.place(on: screen, primary: screen.id, content: spaceCount > 0 ? .full : .toolsOnly)
+        controller.place(on: screen, primary: screen.id, content: .full)
         controller.window?.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         controller.presentIfNeeded()
         // Source publication, native layout and capture delivery are independent.
         // The final barrier below checks all three against this command before
         // admitting a screenshot; a same-count prior snapshot cannot pass it.
-        let enabled = Set(host.registry.preferences.filter(\.enabled).map(\.id))
         let resolved = host.panelPresentationSettings(on: screen.id)
         let notesWidth = edge.isHorizontal ? 240 : (resolved.panel(on: screen, fallbackEdge: edge)?.width ?? 240)
         guard let expected = PanelSizeLayout(settings: resolved, screen: screen, edge: edge,
-            content: spaceCount > 0 ? .full : .toolsOnly,
-            voice: enabled.contains(BuiltinCatalog.voice), tray: enabled.contains(BuiltinCatalog.screenshots), floating: false,
-            toolOrder: host.registry.preferences.filter(\.enabled).map(\.id), voiceCompact: modules.voiceCompact,
-            trayRows: modules.trayRowCount(horizontal: edge.isHorizontal), trayFeedbackHeight: modules.trayFeedbackHeight,
+            content: .full,
+            voice: active == BuiltinCatalog.voice, tray: active == BuiltinCatalog.screenshots, floating: false,
+            toolOrder: preferences.map(\.id), voiceCompact: modules.voiceCompact,
+            trayRows: modules.trayRowCount, trayFeedbackHeight: modules.trayFeedbackHeight,
             fileRows: modules.fileRows, fileFeedbackHeight: modules.fileFeedbackHeight, lyricsHeight: modules.lyricsHeight,
             notesHeight: modules.notebook.sidebarHeight(width: notesWidth),
-            notesMinimumHeight: modules.notebook.sidebarMinimumHeight, voiceMinimumHeight: modules.voiceMinimumHeight, pinnedCount: host.registry.pinnedModules.count,
-            expanded: host.registry.expandedID != nil, spaceCount: spaceCount,
-            displayAspectRatio: screen.frame.width / max(1, screen.frame.height), usage: modules.sidebarUsage) else {
+            notesMinimumHeight: modules.notebook.sidebarMinimumHeight, voiceMinimumHeight: modules.voiceMinimumHeight,
+            spaceCount: spaceCount,
+            displayAspectRatio: screen.frame.width / max(1, screen.frame.height), activeModuleID: active,
+            trayImageCount: active == BuiltinCatalog.screenshots ? modules.trayImageCount : 0,
+            favoriteButtonCount: favorites.count, enabledButtonCount: preferences.count,
+            showsActiveOverflowButton: DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: active) != nil,
+            buttonBoardExpanded: false, captureSessionActive: modules.tray.captureSessionActive,
+            usesDualSurface: true) else {
             throw CocoaError(.coderInvalidValue)
         }
         expectedPanelFrame = NSRect(x: expected.frame.x, y: expected.frame.y,

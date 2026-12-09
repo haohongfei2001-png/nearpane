@@ -1,0 +1,48 @@
+{
+  "source": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+  "pid": 70297,
+  "results": [
+    {
+      "round": 1,
+      "focusID": null,
+      "exitCode": 0,
+      "ax": {
+        "axError": 0
+      },
+      "beforeCompleted": true,
+      "afterCompleted": false,
+      "beforeUpdatedAt": 818487651.88263,
+      "afterUpdatedAt": 818489501.104049,
+      "taskCountBefore": 7,
+      "taskCountAfter": 7
+    },
+    {
+      "round": 2,
+      "focusID": "task-board-editor-90A0A10E-666D-44AD-A512-810CF26EE014",
+      "exitCode": 6,
+      "ax": {
+        "axError": -25200
+      },
+      "beforeCompleted": false,
+      "afterCompleted": true,
+      "beforeUpdatedAt": 818489501.104049,
+      "afterUpdatedAt": 818489501.758801,
+      "taskCountBefore": 7,
+      "taskCountAfter": 7
+    },
+    {
+      "round": 3,
+      "focusID": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+      "exitCode": 6,
+      "ax": {
+        "axError": -25200
+      },
+      "beforeCompleted": true,
+      "afterCompleted": false,
+      "beforeUpdatedAt": 818489501.758801,
+      "afterUpdatedAt": 818489502.424741,
+      "taskCountBefore": 7,
+      "taskCountAfter": 7
+    }
+  ]
+}

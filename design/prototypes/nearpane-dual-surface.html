@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nearpane 0.0.7 — 统一功能按钮交互原型</title>
+<style>
+:root{color-scheme:light;--ink:#24262b;--muted:#777d86;--soft:#a3a8af;--line:rgba(28,34,43,.10);--glass:rgba(250,251,253,.88);--blue:#397bd2;--blue-soft:#eaf2fc;--shadow:0 18px 54px rgba(20,27,38,.16),0 2px 8px rgba(20,27,38,.08);--radius:17px}
+*{box-sizing:border-box}body{margin:0;background:#e9edf2;color:var(--ink);font:13px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif}
+button,input,textarea{font:inherit}button{border:0;cursor:pointer;color:inherit}button:focus-visible,[contenteditable]:focus-visible{outline:2px solid #6aa2e8;outline-offset:2px}
+.topbar{height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;background:rgba(255,255,255,.68);border-bottom:1px solid rgba(30,40,55,.07);backdrop-filter:blur(20px)}
+.brand{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:650;letter-spacing:.1px}.brandmark{width:19px;height:19px;border-radius:6px;background:linear-gradient(140deg,#9fc9f2,#397bd2);position:relative}.brandmark:after{content:"";position:absolute;inset:4px 5px;border:1.5px solid white;border-radius:4px;transform:rotate(-12deg)}
+.top-actions{display:flex;gap:8px;align-items:center}.top-actions button,.select{background:rgba(255,255,255,.72);border:1px solid var(--line);border-radius:9px;padding:7px 10px;color:#555c66;font-size:11px}
+.stage{min-height:calc(100vh - 52px);padding:34px 28px 50px;display:flex;justify-content:center;align-items:flex-start;gap:30px;position:relative;overflow:hidden;background:radial-gradient(ellipse at 25% 5%,rgba(255,255,255,.8),transparent 45%),linear-gradient(135deg,#e7ebf0,#dce2e9)}
+.stage:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.14) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.14) 1px,transparent 1px);background-size:44px 44px;opacity:.24;pointer-events:none}
+.stage-inner{width:min(1120px,100%);position:relative;display:grid;grid-template-columns:minmax(420px,1fr) 330px;gap:28px;align-items:start}
+.workspace{height:760px;min-height:620px;border-radius:24px;background:linear-gradient(145deg,#f4f6f8,#e3e8ed);box-shadow:inset 0 0 0 1px rgba(255,255,255,.65);position:relative;overflow:hidden;padding:24px}
+.window{position:absolute;border-radius:12px;background:rgba(255,255,255,.86);box-shadow:0 10px 32px rgba(40,50,65,.10);border:1px solid rgba(255,255,255,.9);overflow:hidden}
+.window.one{width:62%;height:58%;left:12%;top:17%}.window.two{width:38%;height:32%;right:7%;bottom:9%}
+.windowbar{height:30px;border-bottom:1px solid rgba(30,40,55,.07);display:flex;align-items:center;gap:5px;padding:0 11px}.dot{width:7px;height:7px;border-radius:50%;background:#d1d5db}.window-content{padding:22px;color:#7b8490}.window-content .line{height:8px;background:#edf0f3;border-radius:5px;margin:0 0 12px;width:78%}.window-content .line:nth-child(2){width:52%}.window-content .line:nth-child(3){width:88%}.workspace-label{position:absolute;left:24px;top:20px;color:#8b929b;font-size:11px;letter-spacing:.3px}
+.device-caption{margin:14px 2px 0;color:#707883;font-size:11px;display:flex;justify-content:space-between}
+.panel-wrap{position:relative;display:flex;justify-content:flex-end}
+.sidebar{width:240px;min-height:610px;padding:12px;border-radius:21px;background:var(--glass);border:1px solid rgba(255,255,255,.83);box-shadow:var(--shadow);backdrop-filter:blur(34px) saturate(1.25);-webkit-backdrop-filter:blur(34px) saturate(1.25);display:flex;flex-direction:column;gap:10px;transition:width .2s ease,min-height .2s ease,padding .2s ease;position:relative}
+.button-grid{width:176px;align-self:center;display:grid;grid-template-columns:repeat(3,56px);justify-content:center;gap:4px}
+.function-button{height:57px;min-width:0;border-radius:12px;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:background .12s ease,color .12s ease;position:relative;user-select:none}
+.function-button:hover{background:rgba(40,50,65,.055)}.function-button:active{background:rgba(40,50,65,.10);transform:scale(.985)}
+.function-button.active{background:var(--blue-soft);color:var(--blue)}.function-button .glyph{font-size:19px;line-height:22px;color:#59616d;font-weight:400}.function-button.active .glyph{color:var(--blue)}.function-button .name{font-size:10px;color:#747b85;white-space:nowrap}.function-button.active .name{color:#316db9;font-weight:600}
+.function-button .state-dot{position:absolute;right:13px;top:9px;width:5px;height:5px;border-radius:50%;background:var(--blue);display:none}.function-button.active .state-dot{display:block}
+.manage-row{display:flex;justify-content:center;align-items:center;height:29px;color:#777e88;font-size:11px;gap:6px;border-radius:8px;background:transparent}.manage-row:hover{background:rgba(40,50,65,.045);color:#3f4854}
+.rule{height:1px;background:var(--line);margin:0 1px}
+.module-area{flex:1;min-height:280px;display:flex;flex-direction:column;gap:8px;overflow:auto;scrollbar-width:none}.module-area::-webkit-scrollbar{display:none}
+.empty-state{flex:1;display:flex;align-items:center;justify-content:center;color:#a0a6ae;font-size:11px}
+.module-card{flex:1;min-height:280px;border-radius:16px;background:rgba(255,255,255,.76);border:1px solid rgba(255,255,255,.9);padding:14px;display:flex;flex-direction:column;gap:12px;animation:appear .15s ease}
+@keyframes appear{from{opacity:.55;transform:translateY(3px)}to{opacity:1;transform:none}}
+.card-head{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:620}.card-head .close{font-size:17px;color:#8a9099;background:transparent;padding:0 3px}
+.album{height:150px;border-radius:12px;background:linear-gradient(145deg,#b3c7df,#334e75 60%,#202b43);position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.8);font-size:42px}.album:after{content:"";position:absolute;width:120px;height:120px;border:1px solid rgba(255,255,255,.24);border-radius:50%;box-shadow:0 0 0 16px rgba(255,255,255,.05),0 0 0 34px rgba(255,255,255,.035)}
+.track{font-size:14px;font-weight:620}.artist{font-size:10px;color:#838a94;margin-top:-8px}.player-controls{display:flex;align-items:center;justify-content:center;gap:28px;color:#606975;font-size:17px}.player-controls button{background:transparent;font-size:18px;color:inherit}.player-controls .play{width:34px;height:34px;border-radius:50%;background:#252a31;color:white;font-size:14px}
+.note-paper{flex:1;min-height:230px;background:#fff;border-radius:10px;padding:18px 15px;box-shadow:0 1px 3px rgba(20,30,40,.04);outline:none;font-size:12px;line-height:1.8;color:#343940;white-space:pre-wrap;overflow:auto}.note-paper:empty:before{content:"";display:block}
+.file-drop{border:1px dashed rgba(80,95,115,.25);border-radius:12px;flex:1;display:flex;align-items:center;justify-content:center;color:#a0a6ae;font-size:11px}
+.todo-list{display:flex;flex-direction:column;gap:10px;padding:4px 0}.todo-item{display:flex;align-items:center;gap:8px;font-size:11px;color:#525a65}.todo-item input{accent-color:var(--blue)}
+.space-card{border-radius:10px;background:#eef1f5;padding:10px;display:grid;grid-template-columns:1fr 1fr;gap:6px}.space-window{height:55px;background:#fff;border:1px solid #dce1e7;border-radius:5px}
+.screenshot-tray{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.shot{width:48px;height:42px;border-radius:7px;background:linear-gradient(140deg,#d7e2ef,#a9b9cd);border:1px solid rgba(255,255,255,.9);position:relative}.shot:nth-child(2){background:linear-gradient(140deg,#eee4d9,#b9a48e)}.shot:nth-child(3){background:linear-gradient(140deg,#d6e7df,#91b5a3)}.camera-action{border:1px solid rgba(55,123,210,.24);background:#f4f8fd;color:#397bd2;border-radius:9px;padding:8px 10px;font-size:11px}
+.rail{width:44px;height:82px;border-radius:22px;background:rgba(248,250,253,.91);border:1px solid rgba(255,255,255,.9);box-shadow:0 8px 26px rgba(20,27,38,.18);display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;margin-top:80px}
+.rail-mark{width:4px;height:30px;border-radius:4px;background:linear-gradient(#a9c9eb,#4b84c9)}
+.rail:hover{background:#fff}
+.sidebar.collapsed{display:none}.panel-wrap.collapsed{justify-content:flex-end}
+.manager{position:fixed;z-index:20;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 32px));height:min(680px,calc(100vh - 32px));border-radius:18px;background:rgba(250,251,253,.99);box-shadow:0 0 0 100vmax rgba(25,32,42,.20),0 18px 54px rgba(25,32,42,.22);padding:20px;display:none;flex-direction:column;gap:14px;backdrop-filter:blur(20px)}
+.manager.open{display:flex}.manager-head{display:flex;align-items:center;justify-content:space-between;font-weight:650;font-size:13px}.manager-head button{background:transparent;color:#7c838d;font-size:18px}
+.manager-sub{font-size:10px;color:#89909a;margin-top:-8px}.manage-list{display:flex;flex-direction:column;gap:5px;overflow:auto;min-height:0;flex:1}
+.manage-item{height:42px;flex-shrink:0;display:flex;align-items:center;gap:9px;padding:0 9px;border:1px solid rgba(30,40,55,.07);border-radius:10px;background:#fff}.manage-item.dragging{opacity:.45}.drag{color:#a2a8b0;cursor:grab;font-size:14px}.mi-icon{width:24px;text-align:center;font-size:16px;color:#58616d}.mi-name{flex:1;font-size:11px}.manage-item button{background:transparent;color:#7c838d;font-size:10px;padding:5px}.manage-item .hide{border:1px solid var(--line);border-radius:7px}.manager-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}.manager-foot button{border-radius:9px;padding:8px 10px;font-size:10px;background:#f0f2f5;color:#59616d}.manager-foot .done{background:#242a32;color:white}
+.toast{position:absolute;left:50%;bottom:18px;transform:translateX(-50%) translateY(10px);background:#252a31;color:#fff;padding:8px 13px;border-radius:9px;font-size:11px;opacity:0;pointer-events:none;transition:.2s;white-space:nowrap;z-index:8}.toast.show{opacity:1;transform:translateX(-50%)}
+.sidebar.horizontal{width:100%;min-height:210px;height:210px;flex-direction:row;align-items:stretch;gap:12px}.sidebar.horizontal .button-grid{display:flex;flex-direction:row;align-items:center;gap:3px;width:auto;align-self:auto}.sidebar.horizontal .function-button{width:58px;height:60px}.sidebar.horizontal .manage-row{width:65px;writing-mode:horizontal-tb}.sidebar.horizontal .rule{width:1px;height:auto;margin:3px 0}.sidebar.horizontal .module-area{min-width:220px}.sidebar.horizontal .module-card{min-height:0;padding:10px;display:grid;grid-template-columns:160px 1fr;grid-template-rows:22px 1fr;gap:6px 12px}.sidebar.horizontal .card-head{grid-column:1/-1}.sidebar.horizontal .album{height:105px}.sidebar.horizontal .note-paper{min-height:100px}.sidebar.horizontal .file-drop{min-height:100px}.sidebar.horizontal .screenshot-tray{flex-direction:column;align-items:flex-start}
+.stage.horizontal-mode .stage-inner{grid-template-columns:1fr}.stage.horizontal-mode .workspace{height:300px;min-height:300px}.stage.horizontal-mode .window.one{height:58%;width:55%}.stage.horizontal-mode .panel-wrap{justify-content:stretch}.stage.horizontal-mode .sidebar{min-height:210px}
+.manager-add{display:flex;gap:6px;flex-wrap:wrap}.manager-add button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 9px;font-size:10px;color:#59616d}.manager-add button:disabled{opacity:.35;cursor:default}
+
+.sidebar{position:relative}
+.button-grid{position:relative;z-index:3}
+.overflow-grid{position:absolute;z-index:8;left:-2px;right:-2px;top:-2px;min-height:100%;padding:9px;border-radius:15px;background:rgba(249,251,254,.98);border:1px solid rgba(255,255,255,.96);box-shadow:0 8px 22px rgba(30,40,55,.15);grid-template-columns:repeat(3,56px);justify-content:center;align-content:start;gap:4px}
+.shot-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.shot-mode{height:44px;border-radius:10px;background:#f0f2f5;color:#5f6874;font-size:11px;border:1px solid transparent}
+.shot-mode.selected{background:var(--blue-soft);border-color:rgba(57,123,210,.3);color:var(--blue)}
+.shot-hint{height:28px;color:#9aa1aa;font-size:10px;display:flex;align-items:center;justify-content:center}
+.cancel-overlay{height:38px;border-radius:10px;background:#f2f5f9;display:flex;align-items:center;gap:10px;padding:0 10px;color:#7a838f;font-size:10px}
+.cancel-overlay input{flex:1;accent-color:#397bd2;min-width:60px}
+.cancel-overlay button{background:transparent;color:#397bd2;font-size:10px}
+.recent-files{display:flex;flex-direction:column;gap:6px}
+.file-item{height:38px;display:flex;align-items:center;gap:9px;padding:0 9px;background:#f4f6f8;border-radius:8px;color:#626b77;font-size:10px}
+.file-empty{height:72px;display:flex;align-items:center;justify-content:center;color:#a0a6ae;font-size:10px}
+.sidebar.horizontal .overflow-grid{left:0;right:auto;top:-4px;bottom:-4px;min-height:0;width:max-content;max-width:70vw;grid-template-columns:repeat(4,56px);grid-auto-flow:row}
+@media(max-width:900px){.stage-inner{grid-template-columns:1fr}.workspace{height:250px;min-height:250px}.window.one{height:65%;top:20%}.window.two{display:none}.panel-wrap{justify-content:center}.sidebar{width:min(100%,360px)}.sidebar.horizontal{overflow-x:auto}.stage{padding:20px 12px}.topbar{padding:0 12px}}
+@media(max-width:420px){.sidebar:not(.horizontal){width:100%}.button-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.stage-inner{gap:16px}.workspace{height:180px;min-height:180px}}
+</style>
+</head>
+<body>
+<header class="topbar">
+ <div class="brand"><span class="brandmark"></span>Nearpane <span style="font-weight:400;color:#858c96">0.0.7 · 交互原型</span></div>
+ <div class="top-actions">
+  <button onclick="simulateMusicStart()">模拟播放开始</button>
+  <button onclick="files.unshift('刚下载的文件');revealDomain('files');renderContent();toast('新文件到达，文件板自动呈现')">模拟新文件到达</button>
+  <button id="orientation">切换横向布局</button>
+  <button id="screenSize">屏幕：标准</button>
+  <button id="collapseTop">收起侧栏</button>
+ </div>
+</header>
+<main class="stage" id="stage">
+ <div class="stage-inner">
+  <section>
+   <div class="workspace">
+    <div class="workspace-label">DESKTOP WORKSPACE</div>
+    <div class="window one"><div class="windowbar"><i class="dot"></i><i class="dot"></i><i class="dot"></i></div><div class="window-content"><div class="line"></div><div class="line"></div><div class="line"></div><div class="line" style="width:63%"></div></div></div>
+    <div class="window two"><div class="windowbar"><i class="dot"></i><i class="dot"></i><i class="dot"></i></div><div class="window-content"><div class="line"></div><div class="line"></div></div></div>
+   </div>
+   <div class="device-caption"><span>桌面背景示意 · 侧栏为独立伴随表面</span><span id="sizeLabel">1440 × 900 · 纵向</span></div>
+  </section>
+  <section class="panel-wrap" id="panelWrap">
+   <aside class="sidebar" id="sidebar">
+    <div class="button-grid" id="buttonGrid"></div>
+    <button class="manage-row" id="manageOpen"><span style="font-size:15px">＋</span>管理功能</button>
+    <div class="rule"></div>
+    <div class="module-area" id="moduleArea"><div class="empty-state">选择一个功能开始使用</div></div>
+    <div style="height:1px;background:var(--line)"></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:1px 3px;color:#7d848e;font-size:10px">
+     <span>Nearpane</span><button id="collapseInline" style="background:transparent;color:#737b86;font-size:11px">收起侧栏　⌄</button>
+    </div>
+    <section class="manager" id="manager">
+     <div style="display:flex;align-items:center;gap:18px;border-bottom:1px solid var(--line);padding-bottom:12px"><strong style="font-size:13px">Nearpane</strong><span style="font-size:11px;color:var(--blue);font-weight:650">模块</span><span style="font-size:11px;color:#858c96">仓库</span><span style="font-size:11px;color:#858c96">设置</span><span style="flex:1"></span><button id="managerClose" style="background:transparent;color:#7c838d;font-size:18px">×</button></div>
+     <div class="manager-head"><span>侧栏功能</span><span style="font-size:10px;color:#858c96;font-weight:400">管理显示与顺序</span></div>
+     <div class="manager-sub">拖动调整侧栏顺序 · 隐藏只移除入口，不停用模块或删除资料</div>
+     <div class="manage-list" id="manageList"></div>
+     <div style="height:1px;background:var(--line)"></div>
+     <div style="font-size:10px;color:#858c96">添加功能</div>
+     <div class="manager-add" id="managerAdd"></div>
+     <div class="manager-foot"><button id="resetOrder">恢复默认排列</button><button class="done" id="managerDone">完成</button></div>
+    </section>
+   </aside>
+   <button class="rail" id="rail" aria-label="展开 Nearpane" style="display:none"><span class="rail-mark"></span></button>
+   <div class="toast" id="toast"></div>
+  </section>
+ </div>
+</main>
+<script>
+const defaults=[
+ {id:"voice",name:"语音",glyph:"◖",pinned:true,kind:"domain"},
+ {id:"shot",name:"截图",glyph:"◎",pinned:true,kind:"domain"},
+ {id:"files",name:"文件",glyph:"▱",pinned:true,kind:"domain"},
+ {id:"music",name:"音乐",glyph:"♫",pinned:true,kind:"domain"},
+ {id:"todo",name:"待办",glyph:"✓",pinned:false,kind:"domain"},
+ {id:"spaces",name:"空间",glyph:"▦",pinned:false,kind:"domain"},
+ {id:"note",name:"记事本",glyph:"▤",pinned:false,kind:"domain"},
+ {id:"clock",name:"时钟",glyph:"◷",pinned:false,kind:"domain"}
+];
+let items=defaults.map(x=>({...x})),active=null,collapsed=false,horizontal=false,compact=false,overflowOpen=false,shotMode=null,shotCount=0,files=[],dragId=null;
+const $=id=>document.getElementById(id);
+function toast(msg){const el=$("toast");el.textContent=msg;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("show"),1700)}
+function revealDomain(id){const it=items.find(x=>x.id===id);if(it&&!it.pinned)overflowOpen=true;activate(id,true)}
+function renderButtons(){
+ const grid=$("buttonGrid");grid.innerHTML="";
+ const pinned=items.filter(x=>x.pinned);
+ pinned.slice(0,4).forEach(it=>grid.appendChild(makeButton(it)));
+ const more=document.createElement("button");more.className="function-button more-button"+(overflowOpen?" active":"");more.innerHTML='<span class="glyph">•••</span><span class="name">更多</span>';more.onclick=()=>{overflowOpen=!overflowOpen;renderButtons()};grid.appendChild(more);
+ let overlay=$("overflowGrid");if(!overlay){overlay=document.createElement("div");overlay.id="overflowGrid";overlay.className="overflow-grid";grid.appendChild(overlay)}
+ overlay.innerHTML="";
+ if(overflowOpen){
+  items.forEach(it=>overlay.appendChild(makeButton(it)));
+  const fold=document.createElement("button");fold.className="function-button more-button";fold.innerHTML='<span class="glyph">⌃</span><span class="name">收起</span>';fold.onclick=()=>{overflowOpen=false;renderButtons()};overlay.appendChild(fold);
+  overlay.style.display="grid";
+ }else overlay.style.display="none";
+}
+function makeButton(it){
+ const b=document.createElement("button");b.className="function-button"+(active===it.id?" active":"");b.draggable=it.pinned;
+ b.innerHTML=`<span class="state-dot"></span><span class="glyph">${it.glyph}</span><span class="name">${it.name}</span>`;
+ b.title=it.name+" · 切换领域";
+ b.onclick=()=>activate(it.id);
+ if(it.pinned){b.ondragstart=e=>{dragId=it.id;e.dataTransfer.setData("text/plain",it.id)};b.ondragover=e=>e.preventDefault();b.ondrop=e=>{e.preventDefault();reorder(e.dataTransfer.getData("text/plain")||dragId,it.id)}}
+ return b;
+}
+function reorder(from,to){if(!from||from===to)return;const a=items.findIndex(x=>x.id===from),b=items.findIndex(x=>x.id===to);if(a<0||b<0)return;const [m]=items.splice(a,1);items.splice(b,0,m);renderButtons();if($("manager").classList.contains("open"))renderManager();toast("按钮顺序已调整")}
+function activate(id,automatic=false){
+ if(id==="shot"&&active==="shot"&&!automatic){active=null;shotMode=null;renderButtons();renderContent();return}
+ if(active===id&&!automatic){active=null;shotMode=null;renderButtons();renderContent();return}
+ active=id;shotMode=null;
+ const it=items.find(x=>x.id===id);if(it&&!it.pinned)overflowOpen=true;
+ renderButtons();renderContent();
+}
+function capture(mode){shotMode=null;shotCount++;renderContent();toast("截图已加入托盘")}
+function renderContent(){
+ const area=$("moduleArea");
+ if(!active){area.innerHTML='<div class="empty-state">选择一个功能领域</div>';return}
+ const close='<button class="close" aria-label="关闭" onclick="activate(active)">×</button>';
+ let body="";
+ if(active==="shot"){
+  const modes=["窗口","区域","全屏"];
+  body=`<div class="module-card"><div class="card-head"><span>截图</span>${close}</div>
+   <div class="shot-modes">${modes.map(m=>`<button class="shot-mode ${shotMode===m?"selected":""}" onclick="shotMode='${m}';renderContent()">${m}</button>`).join("")}</div>
+   ${shotMode?`<div class="cancel-overlay"><span>${shotMode}截图</span><input aria-label="滑动取消截图" type="range" min="0" max="100" value="0" oninput="if(this.value>92){shotMode=null;renderContent();toast('已取消截图')}"><button onclick="shotMode=null;renderContent()">取消</button></div>`:`<div class="shot-hint">选择截图方式</div>`}
+   <div class="card-head" style="margin-top:8px"><span>最近截图</span><span style="font-size:10px;color:#858c96">${Math.min(shotCount,4)} / 4</span></div>
+   <div class="screenshot-tray">${Array.from({length:Math.min(shotCount,4)},(_,i)=>`<div class="shot" title="截图 ${i+1}"></div>`).join("")}</div>
+   <button class="camera-action" onclick="capture(shotMode||'窗口')">◎　${shotMode?shotMode+'截图':'模拟完成截图'}</button></div>`;
+ }
+ if(active==="files")body=`<div class="module-card"><div class="card-head"><span>文件</span>${close}</div><div style="font-size:10px;color:#858c96">最近文件 · 最多显示四个</div><div class="recent-files">${files.slice(0,4).map(f=>`<div class="file-item"><span>▤</span><span>${f}</span></div>`).join("")||'<div class="file-empty">将文件拖入侧栏，或等待新下载</div>'}</div><button class="camera-action" onclick="files.unshift('新下载文件 '+(files.length+1));renderContent();toast('新文件已加入文件板')">＋　模拟新下载</button></div>`;
+ if(active==="music")body=`<div class="module-card"><div class="card-head"><span>正在播放</span>${close}</div><div class="album">♫</div><div class="track">Night Drive</div><div class="artist">The Midnight</div><div class="player-controls"><button>◁</button><button class="play" onclick="this.textContent=this.textContent==='Ⅱ'?'▶':'Ⅱ'">Ⅱ</button><button>▷</button></div></div>`;
+ if(active==="note")body=`<div class="module-card"><div class="card-head"><span>记事本</span>${close}</div><div class="note-paper" contenteditable="true" spellcheck="false"></div></div>`;
+ if(active==="todo")body=`<div class="module-card"><div class="card-head"><span>待办</span>${close}</div><div class="todo-list"><label class="todo-item"><input type="checkbox"> 整理今天的工作</label><label class="todo-item"><input type="checkbox"> 回复重要消息</label><label class="todo-item"><input type="checkbox"> 完成阅读</label></div></div>`;
+ if(active==="spaces")body=`<div class="module-card"><div class="card-head"><span>空间</span>${close}</div><div class="space-card"><div class="space-window"></div><div class="space-window"></div></div><div style="font-size:10px;color:#8b929c">工作组 1</div><div class="space-card"><div class="space-window"></div></div></div>`;
+ if(active==="voice")body=`<div class="module-card"><div class="card-head"><span>语音</span>${close}</div><div style="flex:1;display:flex;align-items:center;justify-content:center;color:#7c8795">◖　语音输入状态演示</div></div>`;
+ if(active==="clock")body=`<div class="module-card"><div class="card-head"><span>时钟</span>${close}</div><div style="font-size:32px;text-align:center;margin:auto">09:41</div></div>`;
+ area.innerHTML=body;
+}
+function renderManager(){
+ const list=$("manageList"),add=$("managerAdd");list.innerHTML="";add.innerHTML="";
+ items.forEach(it=>{
+  const row=document.createElement("div");row.className="manage-item";row.draggable=true;
+  row.innerHTML=`<span class="drag">⠿</span><span class="mi-icon">${it.glyph}</span><span class="mi-name">${it.name}</span><button class="hide">${it.pinned?"从常用区移出":"加入常用区"}</button>`;
+  row.querySelector(".hide").onclick=()=>{it.pinned=!it.pinned;renderButtons();renderManager()};
+  row.ondragstart=e=>{dragId=it.id;e.dataTransfer.setData("text/plain",it.id)};row.ondragover=e=>e.preventDefault();row.ondrop=e=>{e.preventDefault();reorder(e.dataTransfer.getData("text/plain")||dragId,it.id)};
+  list.appendChild(row);
+ });
+}
+$("manageOpen").onclick=()=>{$("manager").classList.add("open");renderManager()};
+$("managerClose").onclick=$("managerDone").onclick=()=>{$("manager").classList.remove("open")};
+$("resetOrder").onclick=()=>{items=defaults.map(x=>({...x}));renderButtons();renderManager();toast("已恢复默认按钮排列")};
+function collapse(){collapsed=!collapsed;$("sidebar").classList.toggle("collapsed",collapsed);$("rail").style.display=collapsed?"flex":"none";$("collapseTop").textContent=collapsed?"恢复侧栏":"收起侧栏";$("manager").classList.remove("open")}
+$("collapseTop").onclick=$("collapseInline").onclick=collapse;$("rail").onclick=collapse;
+$("orientation").onclick=()=>{horizontal=!horizontal;$("sidebar").classList.toggle("horizontal",horizontal);$("stage").classList.toggle("horizontal-mode",horizontal);$("orientation").textContent=horizontal?"切换纵向布局":"切换横向布局";$("sizeLabel").textContent=horizontal?"1440 × 900 · 横向":"1440 × 900 · 纵向"};
+$("screenSize").onclick=()=>{compact=!compact;$("stage").style.maxWidth=compact?"820px":"none";$("stage").style.margin=compact?"0 auto":"0";$("screenSize").textContent=compact?"屏幕：标准":"屏幕：紧凑";$("sizeLabel").textContent=compact?"1024 × 768 · 紧凑":"1440 × 900 · "+(horizontal?"横向":"纵向")};
+// Automatic domain reveal: file drop/download and active music session.
+$("panelWrap").addEventListener("dragover",e=>e.preventDefault());
+$("panelWrap").addEventListener("drop",e=>{if(e.dataTransfer.files?.length){e.preventDefault();files.unshift(...Array.from(e.dataTransfer.files).map(f=>f.name));files=files.slice(0,20);revealDomain("files");toast("文件已进入文件板")}});
+window.simulateMusicStart=()=>{revealDomain("music");toast("检测到播放活动，音乐板已呈现")};
+renderButtons();renderContent();
+</script>
+</body>
+</html>

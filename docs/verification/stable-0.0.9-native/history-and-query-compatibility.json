@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-08",
+  "candidateSource": "f33ff0a0cd6baa450c1348355f3c1beed633df3c",
+  "screenshotHistory": {
+    "scope": "Linked the existing native candidate objects, using the production store, module and collection in a never-shown NSWindow. No system mouse events or external transfer.",
+    "records": 2,
+    "visibleCounts": {
+      "expired": 0,
+      "afterNativeWheelIntoHistory": 2,
+      "afterFirstAcceptedCopyVisibilityTransaction": 2,
+      "afterSecondAcceptedCopyVisibilityTransaction": 2,
+      "afterBothRepeatDragAdmissions": 2,
+      "afterWheelToLatest": 0,
+      "afterWheelIntoHistoryAgain": 2
+    },
+    "storedState": "Both original records remain swallowed; image metadata and original chronology unchanged.",
+    "bothRepeatDragAdmissions": true,
+    "productionChange": "None: default-tray consumption must not remove the item from continuous history."
+  },
+  "notebookQueryForms": {
+    "scope": "Directly compiled current NotebookTextSearch.swift. Reused all35 published queries and globalUTF16 expected ranges over explicitly constructed synthetic text. Original frozen fixture body was not included in the source evidence and is not claimed to have been replayed.",
+    "sourceSHA256": "93ccc448b30fa280258eb76786a2c77f5f55d577fde83ba5d3921543d9cab04b",
+    "sourceEvidence": "docs/verification/stable-0.0.7-patrol/notebook-query-forms.json",
+    "locale": "zh_CN",
+    "queries": 35,
+    "passed": 35,
+    "forms": [
+      "exact",
+      "uppercase",
+      "padded",
+      "fullwidth",
+      "joinedChinese",
+      "composedAndDecomposedAccent",
+      "ZWJEmoji"
+    ],
+    "bodyTemplate": [
+      "🧑🏽‍💻 ProbeN | Café |   跨",
+      "日词条 ProbeN"
+    ],
+    "construction": "Join the two pieces directly, replacing N by group1 through5.",
+    "productionChange": "None: current unified UTF16 full-document search already fixes the old padding, character-width and cross-block locator mismatches."
+  },
+  "productBoundary": "Neither probe is a running product interaction or an external drag delivery. Actual candidate observations remain separate."
+}

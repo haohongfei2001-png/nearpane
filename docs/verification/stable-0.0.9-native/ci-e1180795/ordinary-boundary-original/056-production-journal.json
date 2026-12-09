@@ -1,0 +1,46 @@
+{
+  "sha256": "78e0ee0db318fbd8e35259d9f26cca0bccc0af704f60878dc0cacd86c0d94475",
+  "value": {
+    "windows": [
+      {
+        "launch": 1796800000449940,
+        "pendingFrames": [],
+        "applied": {
+          "height": 674,
+          "width": 778,
+          "y": 31,
+          "x": 0
+        },
+        "bundle": "com.nearpane.acceptance.boundary107",
+        "original": {
+          "height": 674,
+          "width": 1024,
+          "y": 31,
+          "x": 0
+        },
+        "pid": 31585,
+        "window": 276
+      },
+      {
+        "launch": 1796800000449940,
+        "pendingFrames": [],
+        "applied": {
+          "height": 514,
+          "width": 778,
+          "y": 101,
+          "x": 0
+        },
+        "bundle": "com.nearpane.acceptance.boundary107",
+        "original": {
+          "height": 514,
+          "width": 954,
+          "y": 101,
+          "x": 70
+        },
+        "pid": 31585,
+        "window": 277
+      }
+    ],
+    "format": 1
+  }
+}

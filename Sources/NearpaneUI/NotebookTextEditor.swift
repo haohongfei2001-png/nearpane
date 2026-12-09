@@ -1,6 +1,51 @@
 import AppKit
 import SwiftUI
 
+/// Let the native typesetter shape and wrap each date's portion of a paragraph.
+/// The ranges are only layout boundaries: no separator enters text storage or
+/// the character/glyph mapping used by selection, composition and undo.
+private final class NotebookDateTypesetter: NSATSTypesetter {
+    var offsets: [Int] = []
+
+    override func layoutParagraph(at origin: UnsafeMutablePointer<NSPoint>) -> Int {
+        let paragraph = paragraphGlyphRange
+        let separator = paragraphSeparatorGlyphRange
+        guard let manager = layoutManager, paragraph.length > 0, !offsets.isEmpty else {
+            return super.layoutParagraph(at: origin)
+        }
+        let characters = manager.characterRange(forGlyphRange: paragraph, actualGlyphRange: nil)
+        guard characters.length > 0 else { return super.layoutParagraph(at: origin) }
+        let boundaries = offsets[lowerBound(characters.location + 1)..<lowerBound(NSMaxRange(characters))]
+        let cuts = boundaries.map { manager.glyphIndexForCharacter(at: $0) }
+            .filter { $0 > paragraph.location && $0 < NSMaxRange(paragraph) }
+        guard !cuts.isEmpty else { return super.layoutParagraph(at: origin) }
+
+        defer { setParagraphGlyphRange(paragraph, separatorGlyphRange: separator) }
+        var start = paragraph.location
+        for end in cuts where end > start {
+            setParagraphGlyphRange(NSRange(location: start, length: end - start),
+                separatorGlyphRange: NSRange(location: end, length: 0))
+            let next = super.layoutParagraph(at: origin)
+            // Preserve AppKit's continuation when a text container fills up.
+            guard next >= end else { return next }
+            start = end
+        }
+        setParagraphGlyphRange(NSRange(location: start, length: NSMaxRange(paragraph) - start),
+            separatorGlyphRange: separator)
+        return super.layoutParagraph(at: origin)
+    }
+
+    private func lowerBound(_ offset: Int) -> Int {
+        var low = 0, high = offsets.count
+        while low < high {
+            let middle = low + (high - low) / 2
+            if offsets[middle] < offset { low = middle + 1 }
+            else { high = middle }
+        }
+        return low
+    }
+}
+
 #if DEBUG
 /// Actual event delivery, observed by the native acceptance runner only.
 @MainActor public protocol NotebookNativeMouseWitness: AnyObject {
@@ -11,6 +56,39 @@ import SwiftUI
 /// The sidebar and library use the same native plain-text editor. Updating a
 /// different view of a record never resets the active IME composition or caret.
 struct NotebookTextEditor: NSViewRepresentable {
+    struct DateMarker: Equatable {
+        var offset: Int
+        var title: String
+    }
+
+    /// One notebook shares its insertion point across sidebar and main window.
+    /// This is transient editor state, never date/session activity or disk data.
+    @MainActor final class Position {
+        var selection: NSRange?
+    }
+
+    /// Owned by one presentation surface, never shared by two mounted hosts.
+    /// Keeping the native editor and its coordinator retains AppKit's actual
+    /// undo targets, including the notebook's date-structure undo actions.
+    @MainActor final class Session {
+        fileprivate let history = UndoManager()
+        fileprivate var scroll: PaperScrollView?
+        fileprivate var editorCoordinator: Coordinator?
+        fileprivate var scrollOrigin = CGPoint.zero
+
+        fileprivate func coordinator(for parent: NotebookTextEditor) -> Coordinator {
+            if let editorCoordinator {
+                editorCoordinator.parent = parent.coordinatorParent
+                // View-local command counters restart when a library page is
+                // rebuilt. Zero means no new navigation, not a jump to the end.
+                editorCoordinator.lastScrollRequest = 0
+                return editorCoordinator
+            }
+            let value = Coordinator(parent.coordinatorParent)
+            editorCoordinator = value
+            return value
+        }
+    }
     struct ContextMenuAction {
         let id: String
         let title: String
@@ -20,36 +98,73 @@ struct NotebookTextEditor: NSViewRepresentable {
 
     @Binding var text: String
     let identifier: String
+    var isSidebarEditor = false
     var fontSize: CGFloat = 14
     var lineSpacing: CGFloat = 0
     var foreground: NSColor? = nil
     var focusRequest: Int = 0
     var startsAtEnd = false
-    var onFocusChanged: (Bool, NSTextView) -> Void = { _, _ in }
+    var onFocusChanged: (Bool) -> Void = { _ in }
+    var onEditorFocusChanged: (Bool, NSTextView) -> Void = { _, _ in }
     var contextMenuActions: [ContextMenuAction] = []
     var revision: UInt64? = nil
-    var onTextEdit: ((NotebookTextChange, String, UndoManager?) -> NotebookTextAcceptance?)? = nil
-    var ownsUndoHistory = false
-    var showsDateDividers = false
-    var dateDividers: [NotebookDateDivider] = []
-    var initialSelection: NSRange? = nil
-    var initialVisibleRange: NSRange? = nil
-    var revealRange: NSRange? = nil
-    var revealRevision: UInt64 = 0
-    var onPositionChanged: ((NSRange, NSRange) -> Void)? = nil
+    var dateMarkers: [DateMarker] = []
+    var position: Position? = nil
+    var session: Session? = nil
+    var scrollRequest: UInt64 = 0
+    var scrollRange: NSRange? = nil
+    var onTextEdit: ((NotebookTextChange, String) -> NotebookTextAcceptance?)? = nil
 
-    @MainActor static func finishMarkedText() {
+    @MainActor static func finishMarkedText(matching acceptsIdentifier: (String) -> Bool = { _ in true }) {
         guard let editor = NSApp?.keyWindow?.firstResponder as? NSTextView,
-              let coordinator = editor.delegate as? Coordinator, editor.hasMarkedText() else { return }
-        let composed = editor.string
-        editor.unmarkText()
-        coordinator.parent.text = composed
-        coordinator.applyTypographyIfNeeded(to: editor)
+              let coordinator = editor.delegate as? Coordinator, editor.hasMarkedText(),
+              acceptsIdentifier(editor.accessibilityIdentifier() ?? "") else { return }
+        finishNativeEditing(editor, coordinator: coordinator)
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
+    /// Let AppKit deactivate the input context while the real client and its
+    /// delegate are still attached. An IME's marked display can contain syllable
+    /// separators which are absent from its eventual insertText callback.
+    @MainActor private static func finishNativeEditing(_ editor: NSTextView, coordinator: Coordinator) {
+        let wasComposing = editor.hasMarkedText()
+        let previousText = editor.string
+        if let window = editor.window, window.firstResponder === editor {
+            guard window.makeFirstResponder(nil) else { return }
+        }
+        // Read only AFTER the responder transition and native unmarking. Never
+        // promote a pre-transition snapshot of provisional input to user text.
+        guard !editor.hasMarkedText(), wasComposing || editor.string != previousText else { return }
+        coordinator.synchronizeCommittedText(in: editor)
+    }
+
+    /// A domain button must finish the sidebar's live composition before its
+    /// editor leaves the view tree, without touching the management editor.
+    @MainActor static func finishSidebarEditing() {
+        guard let window = NSApp?.keyWindow,
+              let editor = window.firstResponder as? NSTextView,
+              let coordinator = editor.delegate as? Coordinator,
+              coordinator.parent.isSidebarEditor else { return }
+        finishMarkedText()
+        window.makeFirstResponder(nil)
+    }
+
+    /// Session owns the coordinator. Its binding copy must not own Session back.
+    private var coordinatorParent: Self {
+        var copy = self
+        copy.session = nil
+        return copy
+    }
+
+    func makeCoordinator() -> Coordinator { session?.coordinator(for: self) ?? Coordinator(self) }
 
     func makeNSView(context: Context) -> NSScrollView {
+        if let session, let scroll = session.scroll, let editor = scroll.documentView as? TextView {
+            editor.attachCoordinator(context.coordinator)
+            editor.contextMenuOwner = context.coordinator
+            scroll.restoredOrigin = session.scrollOrigin
+            scroll.needsLayout = true
+            return scroll
+        }
         let scroll = PaperScrollView()
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = false
@@ -57,22 +172,11 @@ struct NotebookTextEditor: NSViewRepresentable {
         scroll.scrollerStyle = .overlay
         scroll.borderType = .noBorder
         scroll.horizontalScrollElasticity = .none
-        let editor: TextView
-        if showsDateDividers {
-            let storage = NSTextStorage()
-            let layout = DateLayoutManager()
-            let container = NSTextContainer(size: NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
-            storage.addLayoutManager(layout)
-            layout.addTextContainer(container)
-            layout.typesetter = DateTypesetter()
-            editor = TextView(frame: .zero, textContainer: container)
-        } else {
-            editor = TextView(frame: .zero)
-        }
+        let editor = TextView(frame: .zero)
+        editor.editingSession = session
         editor.isRichText = false
         editor.importsGraphics = false
         editor.allowsUndo = true
-        if ownsUndoHistory { editor.localUndoManager = UndoManager() }
         editor.drawsBackground = false
         editor.textContainerInset = NSSize(width: 0, height: 3)
         editor.textContainer?.lineFragmentPadding = 0
@@ -90,200 +194,360 @@ struct NotebookTextEditor: NSViewRepresentable {
         context.coordinator.applyTypographyIfNeeded(to: editor)
         editor.delegate = context.coordinator
         editor.contextMenuOwner = context.coordinator
+        editor.dateMarkers = dateMarkers
+        editor.layoutManager?.delegate = editor
         scroll.documentView = editor
-        context.coordinator.applyDateDividers(to: editor)
-        if let selection = initialSelection {
-            editor.setSelectedRange(context.coordinator.clamped(selection, in: editor))
-        }
-        if let range = initialVisibleRange {
-            let range = context.coordinator.clamped(range, in: editor)
-            DispatchQueue.main.async { [weak editor] in editor?.scrollRangeToVisible(range) }
-        } else if startsAtEnd {
-            let end = NSRange(location: (editor.string as NSString).length, length: 0)
-            editor.setSelectedRange(end)
-            DispatchQueue.main.async { [weak editor] in editor?.scrollRangeToVisible(end) }
+        session?.scroll = scroll
+        if let saved = position?.selection ?? (startsAtEnd ? NSRange(location: (editor.string as NSString).length, length: 0) : nil) {
+            let count = (editor.string as NSString).length
+            let start = min(max(0, saved.location), count)
+            let selected = NSRange(location: start, length: min(max(0, saved.length), count - start))
+            editor.setSelectedRange(selected)
+            DispatchQueue.main.async { [weak editor] in editor?.scrollRangeToVisible(selected) }
         }
         return scroll
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
-        context.coordinator.parent = self
-        guard let editor = scroll.documentView as? TextView else { return }
+        context.coordinator.parent = session == nil ? self : coordinatorParent
+        guard let editor = scroll.documentView as? NSTextView else { return }
         editor.setAccessibilityIdentifier(identifier)
         var replacedText = false
         let alreadyCurrent = revision != nil && context.coordinator.displayedRevision == revision &&
             context.coordinator.recordIdentifier == identifier
-        if !alreadyCurrent && !editor.hasMarkedText() && editor.string != text {
-            let selection = editor.selectedRange()
-            // A different surface changed this document. Old native UTF-16
-            // offsets cannot safely undo that external replacement. Notebook
-            // history is local so unrelated task editors keep their own undo.
-            if editor.localUndoManager != nil { editor.undoManager?.removeAllActions() }
-            editor.string = text
-            replacedText = true
-            let count = (text as NSString).length
-            editor.setSelectedRange(NSRange(location: min(selection.location, count),
-                length: min(selection.length, max(0, count - min(selection.location, count)))))
-            // A different record must not inherit the old record's undo actions.
-            if context.coordinator.recordIdentifier != identifier { editor.undoManager?.removeAllActions() }
+        if !alreadyCurrent {
+            replacedText = context.coordinator.synchronizeModelText(in: editor)
         }
         if !editor.hasMarkedText() { context.coordinator.displayedRevision = revision }
         context.coordinator.applyTypographyIfNeeded(to: editor, force: replacedText)
         context.coordinator.recordIdentifier = identifier
-        context.coordinator.applyDateDividers(to: editor)
-        if revealRevision != context.coordinator.lastRevealRevision {
-            context.coordinator.lastRevealRevision = revealRevision
-            if let range = revealRange {
-                let range = context.coordinator.clamped(range, in: editor)
-                editor.setSelectedRange(range)
-                editor.scrollRangeToVisible(range)
+        if let native = editor as? TextView, !editor.hasMarkedText() { native.dateMarkers = dateMarkers }
+        if scrollRequest > 0, scrollRequest != context.coordinator.lastScrollRequest, let scrollRange {
+            context.coordinator.lastScrollRequest = scrollRequest
+            let count = (editor.string as NSString).length
+            let start = min(max(0, scrollRange.location), count)
+            let range = NSRange(location: start, length: min(max(0, scrollRange.length), count - start))
+            DispatchQueue.main.async { [weak editor] in
+                editor?.setSelectedRange(range)
+                editor?.scrollRangeToVisible(range)
             }
         }
         if focusRequest != context.coordinator.lastFocusRequest {
             context.coordinator.lastFocusRequest = focusRequest
-            if focusRequest > 0 {
-                DispatchQueue.main.async { [weak editor] in
-                    guard let editor, let window = editor.window else { return }
-                    window.makeFirstResponder(editor)
-                    editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))
-                }
-            }
+            (editor as? TextView)?.requestFocusWhenAttached(focusRequest > 0)
         }
     }
 
     static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
         guard let editor = scroll.documentView as? NSTextView else { return }
-        // Finish only this editor's live composition. Unconditionally writing a
-        // dormant view would overwrite an edit made from the other surface.
-        if editor.hasMarkedText() {
-            let composed = editor.string
-            editor.unmarkText()
-            coordinator.parent.text = composed
+        // Only the focused or composing editor may finish native input. A
+        // dormant view must not overwrite a newer edit from another surface.
+        if editor.hasMarkedText() || editor.window?.firstResponder === editor {
+            finishNativeEditing(editor, coordinator: coordinator)
         }
-        coordinator.parent.onFocusChanged(false, editor)
-        coordinator.publishPosition(of: editor)
-        editor.delegate = nil
+        coordinator.parent.position?.selection = editor.selectedRange()
+        if editor.window?.firstResponder === editor { editor.window?.makeFirstResponder(nil) }
+        coordinator.parent.onEditorFocusChanged(false, editor)
+        (editor as? TextView)?.editingSession?.scrollOrigin = scroll.contentView.bounds.origin
+        if let native = editor as? TextView { native.detachCoordinator(coordinator) }
+        else { editor.delegate = nil }
         (editor as? TextView)?.contextMenuOwner = nil
-    }
-
-    /// Dates occupy native layout space, never characters. Splitting only the
-    /// typesetter's paragraph range also supports a date boundary inside a
-    /// sentence; the system still owns shaping, bidi, hit testing and selection.
-    final class DateTypesetter: NSATSTypesetter {
-        static let dividerHeight: CGFloat = 32
-
-        override func layoutParagraph(at lineFragmentOrigin: UnsafeMutablePointer<NSPoint>) -> Int {
-            guard let layout = layoutManager as? DateLayoutManager else {
-                return super.layoutParagraph(at: lineFragmentOrigin)
-            }
-            let paragraph = paragraphGlyphRange, separator = paragraphSeparatorGlyphRange
-            let characters = paragraphCharacterRange
-            let end = NSMaxRange(paragraph)
-            let boundaries = layout.dividers.compactMap { divider -> Int? in
-                // Do not generate glyphs for the rest of a long notebook merely
-                // to lay out this one paragraph near the viewport.
-                guard NSLocationInRange(divider.location, characters),
-                      divider.location < (layout.textStorage?.length ?? 0) else { return nil }
-                let glyph = layout.glyphIndexForCharacter(at: divider.location)
-                return glyph >= paragraph.location && glyph < end ? glyph : nil
-            }
-            guard !boundaries.isEmpty else { return super.layoutParagraph(at: lineFragmentOrigin) }
-            defer { setParagraphGlyphRange(paragraph, separatorGlyphRange: separator) }
-            let starts = Array(Set([paragraph.location] + boundaries)).sorted()
-            var next = paragraph.location
-            for (index, start) in starts.enumerated() {
-                let limit = index + 1 < starts.count ? starts[index + 1] : end
-                setParagraphGlyphRange(NSRange(location: start, length: limit - start),
-                    separatorGlyphRange: limit == end ? separator : NSRange(location: limit, length: 0))
-                if boundaries.contains(start) { lineFragmentOrigin.pointee.y += Self.dividerHeight }
-                next = super.layoutParagraph(at: lineFragmentOrigin)
-                if next < limit { return next }
-            }
-            return next
-        }
-    }
-
-    final class DateLayoutManager: NSLayoutManager {
-        private(set) var dividers: [NotebookDateDivider] = []
-
-        func setDividers(_ next: [NotebookDateDivider]) {
-            guard next != dividers else { return }
-            let old = dividers
-            dividers = next
-            let common = zip(old, next).prefix { $0.0 == $0.1 }.count
-            let start = min(old.dropFirst(common).first?.location ?? Int.max,
-                            next.dropFirst(common).first?.location ?? Int.max)
-            let length = textStorage?.length ?? 0
-            let location = min(start, length)
-            invalidateLayout(forCharacterRange: NSRange(location: location, length: length - location),
-                             actualCharacterRange: nil)
-            invalidateDisplay(forCharacterRange: NSRange(location: location, length: length - location))
-        }
-
-        override func drawGlyphs(forGlyphRange glyphsToShow: NSRange, at origin: NSPoint) {
-            super.drawGlyphs(forGlyphRange: glyphsToShow, at: origin)
-            let attributes: [NSAttributedString.Key: Any] = [
-                .font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.secondaryLabelColor]
-            let visible = characterRange(forGlyphRange: glyphsToShow, actualGlyphRange: nil)
-            for divider in dividers where NSLocationInRange(divider.location, visible) &&
-                    divider.location < (textStorage?.length ?? 0) {
-                let glyph = glyphIndexForCharacter(at: divider.location)
-                guard NSLocationInRange(glyph, glyphsToShow) else { continue }
-                let line = lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil, withoutAdditionalLayout: true)
-                let label = divider.title as NSString
-                let size = label.size(withAttributes: attributes)
-                let point = NSPoint(x: origin.x + line.minX, y: origin.y + line.minY - DateTypesetter.dividerHeight + 8)
-                label.draw(at: point, withAttributes: attributes)
-                let rule = NSRect(x: point.x + size.width + 12, y: point.y + size.height / 2,
-                    width: max(0, line.width - size.width - 12), height: 0.5)
-                NSColor.separatorColor.withAlphaComponent(0.45).setFill()
-                rule.fill()
-            }
-        }
     }
 
     /// Empty paper is an editing target across the whole viewport. Updating only
     /// the native minimum size leaves text, marked text and selection untouched.
     @MainActor final class PaperScrollView: NSScrollView {
+        var restoredOrigin: CGPoint?
         override func layout() {
             super.layout()
-            guard let editor = documentView as? NSTextView, contentSize.height > 0,
-                  editor.minSize.height != contentSize.height else { return }
-            editor.minSize = NSSize(width: 0, height: contentSize.height)
-            editor.sizeToFit()
+            guard let editor = documentView as? NSTextView, contentSize.height > 0 else { return }
+            if editor.minSize.height != contentSize.height {
+                editor.minSize = NSSize(width: 0, height: contentSize.height)
+                editor.sizeToFit()
+            }
+            if let origin = restoredOrigin, window != nil, contentSize.width > 0 {
+                restoredOrigin = nil
+                if let container = editor.textContainer { editor.layoutManager?.ensureLayout(for: container) }
+                contentView.scroll(to: origin)
+                reflectScrolledClipView(contentView)
+            }
         }
     }
 
     /// Keep AppKit's standard selection/editing menu and add only the actions
     /// supplied by this record's surface. The library's empty default is unchanged.
-    @MainActor final class TextView: NSTextView {
+    // This text view owns and lays out its text system on the main actor. The
+    // Objective-C delegate protocol itself does not declare that isolation.
+    @MainActor final class TextView: NSTextView, @MainActor NSLayoutManagerDelegate {
+        fileprivate weak var editingSession: Session?
+        override var undoManager: UndoManager? { editingSession?.history ?? super.undoManager }
+
+        // The window's default undo: / redo: actions use its own history.
+        // This editor retains a surface-specific history across view teardown,
+        // so standard nil-target menu commands must stop at the actual client.
+        @objc func undo(_ sender: Any?) {
+            guard isEditable, allowsUndo, let history = undoManager, history.canUndo else { return }
+            history.undo()
+        }
+
+        @objc func redo(_ sender: Any?) {
+            guard isEditable, allowsUndo, let history = undoManager, history.canRedo else { return }
+            history.redo()
+        }
+
+        override func validateMenuItem(_ item: NSMenuItem) -> Bool {
+            if item.action == #selector(undo(_:)) { return isEditable && allowsUndo && undoManager?.canUndo == true }
+            if item.action == #selector(redo(_:)) { return isEditable && allowsUndo && undoManager?.canRedo == true }
+            return super.validateMenuItem(item)
+        }
+
+        private var detachedCompositionCoordinator: Coordinator?
+        private var nativeInputDepth = 0
+        private var pendingFocusRequest = false
+
+        // Lazy rows can update before their native editor joins a window.
+        // Keep only the outstanding request; attachment completes it once.
+        fileprivate func requestFocusWhenAttached(_ requested: Bool) {
+            pendingFocusRequest = requested
+            schedulePendingFocus()
+        }
+
+        private func schedulePendingFocus() {
+            guard pendingFocusRequest else { return }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.pendingFocusRequest, let window = self.window,
+                      window.makeFirstResponder(self) else { return }
+                self.pendingFocusRequest = false
+                self.setSelectedRange(NSRange(location: (self.string as NSString).length, length: 0))
+            }
+        }
+
+        fileprivate func attachCoordinator(_ coordinator: Coordinator) {
+            detachedCompositionCoordinator = nil
+            delegate = coordinator
+        }
+
+        fileprivate func detachCoordinator(_ coordinator: Coordinator) {
+            guard delegate === coordinator else { return }
+            // Input methods may deliver the final native insert after both
+            // responder resignation and SwiftUI teardown. Keep only that live
+            // composition connected; a dormant editor still detaches normally.
+            detachedCompositionCoordinator = hasMarkedText() ? coordinator : nil
+            if detachedCompositionCoordinator == nil { delegate = nil }
+        }
+
+        fileprivate func completeDetachedComposition(synchronize: Bool = false) {
+            guard nativeInputDepth == 0, !hasMarkedText() else { return }
+            if let coordinator = delegate as? Coordinator {
+                if synchronize, coordinator.compositionBase != nil { coordinator.synchronizeCommittedText(in: self) }
+                coordinator.compositionBase = nil
+            }
+            guard let coordinator = detachedCompositionCoordinator else { return }
+            // Synchronization may remount the retained editor. That new mounted
+            // owner keeps receiving subsequent input instead of being detached.
+            guard detachedCompositionCoordinator === coordinator else { return }
+            detachedCompositionCoordinator = nil
+            if delegate === coordinator { delegate = nil }
+        }
+
+        override func insertText(_ insertString: Any, replacementRange: NSRange) {
+            nativeInputDepth += 1
+            defer {
+                nativeInputDepth -= 1
+                completeDetachedComposition()
+            }
+            super.insertText(insertString, replacementRange: replacementRange)
+        }
+
+        override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+            if !hasMarkedText() { (delegate as? Coordinator)?.compositionBase = self.string }
+            nativeInputDepth += 1
+            defer {
+                nativeInputDepth -= 1
+                // An empty marked replacement can cancel input. Never publish
+                // its old native document over the other surface's newer edit.
+                completeDetachedComposition()
+            }
+            super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+        }
+
+        override func unmarkText() {
+            nativeInputDepth += 1
+            defer {
+                nativeInputDepth -= 1
+                completeDetachedComposition(synchronize: true)
+            }
+            super.unmarkText()
+        }
+        static let dateMarkerHeight: CGFloat = 27
+        private var layoutDateMarkers: [DateMarker] = []
+        var dateMarkers: [DateMarker] = [] {
+            didSet {
+                let text = string as NSString
+                let resolved = dateMarkers.map { marker -> DateMarker in
+                    var marker = marker
+                    // If a resumed session starts by pressing Return, reuse
+                    // that real newline and put the heading on its following
+                    // line. No synthetic empty line is needed before Return.
+                    if marker.offset > 0, marker.offset < text.length,
+                       Self.isLineSeparator(text.character(at: marker.offset)) {
+                        let isCR = text.character(at: marker.offset) == 0x000D
+                        marker.offset += 1
+                        if isCR, marker.offset < text.length, text.character(at: marker.offset) == 0x000A { marker.offset += 1 }
+                    }
+                    return marker
+                }
+                guard resolved != layoutDateMarkers else { return }
+                layoutDateMarkers = resolved
+                guard let layoutManager else { return }
+                let typesetter: NotebookDateTypesetter
+                if let existing = layoutManager.typesetter as? NotebookDateTypesetter { typesetter = existing }
+                else {
+                    typesetter = NotebookDateTypesetter()
+                    layoutManager.typesetter = typesetter
+                }
+                typesetter.offsets = resolved.map(\.offset)
+                // Moving a boundary can join or split a native ligature. Both
+                // its glyphs and its line layout must be regenerated together.
+                let range = NSRange(location: 0, length: text.length)
+                layoutManager.invalidateGlyphs(forCharacterRange: range, changeInLength: 0, actualCharacterRange: nil)
+                layoutManager.invalidateLayout(forCharacterRange: range, actualCharacterRange: nil)
+                needsDisplay = true
+            }
+        }
+
+        private static func isLineSeparator(_ character: unichar) -> Bool {
+            switch character {
+            case 0x000A, 0x000D, 0x0085, 0x2028, 0x2029: true
+            default: false
+            }
+        }
+
+        /// Reserve only display space. The headers never enter text storage,
+        /// copy/paste, IME, the undo stack or the persisted user text. Native
+        /// paragraph layout puts each date at the start of its own visual line.
+        func layoutManager(_ layoutManager: NSLayoutManager,
+            shouldSetLineFragmentRect lineFragmentRect: UnsafeMutablePointer<NSRect>,
+            lineFragmentUsedRect: UnsafeMutablePointer<NSRect>, baselineOffset: UnsafeMutablePointer<CGFloat>,
+            in textContainer: NSTextContainer, forGlyphRange glyphRange: NSRange) -> Bool {
+            guard !dateMarkers.isEmpty else { return false }
+            let characters = layoutManager.characterRange(forGlyphRange: glyphRange, actualGlyphRange: nil)
+            let count = markers(in: characters).count
+            guard count > 0 else { return false }
+            let extra = Self.dateMarkerHeight * CGFloat(count)
+            lineFragmentRect.pointee.size.height += extra
+            lineFragmentUsedRect.pointee.origin.y += extra
+            baselineOffset.pointee += extra
+            return true
+        }
+
+        private func markers(in range: NSRange) -> ArraySlice<DateMarker> {
+            func lowerBound(_ offset: Int) -> Int {
+                var low = 0, high = layoutDateMarkers.count
+                while low < high {
+                    let middle = low + (high - low) / 2
+                    if layoutDateMarkers[middle].offset < offset { low = middle + 1 }
+                    else { high = middle }
+                }
+                return low
+            }
+            return layoutDateMarkers[lowerBound(range.location)..<lowerBound(NSMaxRange(range))]
+        }
+
+        override func draw(_ dirtyRect: NSRect) {
+            super.draw(dirtyRect)
+            guard !dateMarkers.isEmpty, let layoutManager, let textContainer, let storage = textStorage,
+                  storage.length > 0 else { return }
+            let origin = textContainerOrigin
+            let visible = NSRect(x: dirtyRect.minX - origin.x, y: dirtyRect.minY - origin.y,
+                                 width: dirtyRect.width, height: dirtyRect.height)
+            let glyphs = layoutManager.glyphRange(forBoundingRect: visible, in: textContainer)
+            let characters = layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+            var lineCounts: [Int: Int] = [:]
+            for marker in markers(in: characters) where marker.offset < storage.length {
+                let glyph = layoutManager.glyphIndexForCharacter(at: marker.offset)
+                var range = NSRange()
+                let line = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: &range)
+                let index = lineCounts[range.location, default: 0]
+                lineCounts[range.location] = index + 1
+                let point = layoutManager.location(forGlyphAt: glyph)
+                let title = marker.title as NSString
+                let attributes: [NSAttributedString.Key: Any] = [
+                    .font: NSFont.systemFont(ofSize: 11, weight: .medium),
+                    .foregroundColor: NSColor.secondaryLabelColor]
+                let labelWidth = title.size(withAttributes: attributes).width
+                let x = min(origin.x + line.minX + point.x, max(origin.x, bounds.width - labelWidth - 8))
+                let y = origin.y + line.minY + CGFloat(index) * Self.dateMarkerHeight + 5
+                title.draw(at: NSPoint(x: x, y: y), withAttributes: attributes)
+                NSColor.separatorColor.withAlphaComponent(0.35).setStroke()
+                let rule = NSBezierPath()
+                rule.lineWidth = 0.5
+                rule.move(to: NSPoint(x: x + labelWidth + 10, y: y + 8))
+                rule.line(to: NSPoint(x: max(x + labelWidth + 10, bounds.width - 4), y: y + 8))
+                rule.stroke()
+            }
+        }
         weak var contextMenuOwner: Coordinator?
-        var localUndoManager: UndoManager?
-        override var undoManager: UndoManager? { localUndoManager ?? super.undoManager }
         private weak var observedUndoManager: UndoManager?
         private weak var observedUndoStorage: NSTextStorage?
+        private weak var observedKeyWindow: NSWindow?
         private var undoChangedCharacters = false
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            observeUndoManager()
-            NotificationCenter.default.removeObserver(self, name: NSWindow.didResignKeyNotification, object: nil)
+            if window != nil { schedulePendingFocus() }
+            let center = NotificationCenter.default
+            center.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: observedKeyWindow)
+            center.removeObserver(self, name: NSWindow.didResignKeyNotification, object: observedKeyWindow)
+            observedKeyWindow = window
             if let window {
-                NotificationCenter.default.addObserver(self, selector: #selector(editingWindowResignedKey(_:)),
+                center.addObserver(self, selector: #selector(windowBecameKey(_:)),
+                    name: NSWindow.didBecomeKeyNotification, object: window)
+                center.addObserver(self, selector: #selector(editingWindowResignedKey(_:)),
                     name: NSWindow.didResignKeyNotification, object: window)
             }
-        }
-
-        @objc private func editingWindowResignedKey(_ notification: Notification) {
-            guard let owner = notification.object as? NSWindow, owner === window,
-                  owner.firstResponder === self else { return }
-            contextMenuOwner?.parent.onFocusChanged(false, self)
+            observeUndoManager()
         }
 
         override func becomeFirstResponder() -> Bool {
             let accepted = super.becomeFirstResponder()
-            if accepted { observeUndoManager() }
+            if accepted {
+                synchronizeBeforeInput()
+                observeUndoManager()
+            }
             return accepted
+        }
+
+        override func resignFirstResponder() -> Bool {
+            // AppKit may move focus before a SwiftUI domain/navigation button's
+            // action runs. Observe the actual native transition, not the marked
+            // display snapshot or a later dormant editor.
+            let wasComposing = hasMarkedText()
+            let owner = delegate as? Coordinator
+            let accepted = super.resignFirstResponder()
+            if accepted, wasComposing, !hasMarkedText(), let owner, delegate === owner {
+                owner.synchronizeCommittedText(in: self)
+            }
+            if accepted { owner?.parent.onEditorFocusChanged(false, self) }
+            return accepted
+        }
+
+        @objc private func windowBecameKey(_ notification: Notification) {
+            guard window?.firstResponder === self else { return }
+            synchronizeBeforeInput()
+        }
+
+        @objc private func editingWindowResignedKey(_ notification: Notification) {
+            guard window?.firstResponder === self else { return }
+            (delegate as? Coordinator)?.parent.onEditorFocusChanged(false, self)
+        }
+
+        private func synchronizeBeforeInput() {
+            // Focus can move before SwiftUI renders the other surface's edit.
+            // Refresh at the native boundary, before the next input uses an old
+            // range. Unchanged text keeps its original native undo history.
+            guard let owner = delegate as? Coordinator else { return }
+            if owner.synchronizeModelText(in: self) { owner.applyTypographyIfNeeded(to: self, force: true) }
         }
 
         private func observeUndoManager() {
@@ -330,7 +594,7 @@ struct NotebookTextEditor: NSViewRepresentable {
             NotificationCenter.default.removeObserver(self, name: NSTextStorage.didProcessEditingNotification,
                                                        object: observedUndoStorage)
             observedUndoStorage = nil
-            guard undoChangedCharacters else { return }
+            guard undoChangedCharacters || (delegate as? Coordinator)?.pendingUndoRestore != nil else { return }
             undoChangedCharacters = false
             // AppKit can restore its storage without sending a final text-view
             // delegate callback. Publish synchronously at the completed undo
@@ -368,9 +632,11 @@ struct NotebookTextEditor: NSViewRepresentable {
     @MainActor final class Coordinator: NSObject, NSTextViewDelegate, NSMenuItemValidation {
         var parent: NotebookTextEditor
         var lastFocusRequest = 0
+        var lastScrollRequest: UInt64 = 0
         var recordIdentifier = ""
         var displayedRevision: UInt64?
-        var lastRevealRevision: UInt64 = 0
+        var pendingUndoRestore: (@MainActor @Sendable (String) -> Void)?
+        fileprivate var compositionBase: String?
         private var pendingNativeRange: NSRange?
         private var pendingOriginalLength = 0
         private var ambiguousNativeEdit = false
@@ -379,24 +645,20 @@ struct NotebookTextEditor: NSViewRepresentable {
         private var appliedForeground: NSColor?
         init(_ parent: NotebookTextEditor) { self.parent = parent }
 
-        func clamped(_ range: NSRange, in editor: NSTextView) -> NSRange {
-            let count = (editor.string as NSString).length
-            let location = min(max(0, range.location), count)
-            return NSRange(location: location, length: min(max(0, range.length), count - location))
-        }
-
-        func applyDateDividers(to editor: NSTextView) {
-            guard !editor.hasMarkedText(), let layout = editor.layoutManager as? DateLayoutManager else { return }
-            layout.setDividers(parent.dateDividers)
-        }
-
-        func publishPosition(of editor: NSTextView) {
-            guard let publish = parent.onPositionChanged, let layout = editor.layoutManager,
-                  let container = editor.textContainer else { return }
-            let visible = editor.visibleRect.offsetBy(dx: -editor.textContainerOrigin.x,
-                                                      dy: -editor.textContainerOrigin.y)
-            let glyphs = layout.glyphRange(forBoundingRect: visible, in: container)
-            publish(editor.selectedRange(), layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil))
+        @discardableResult func synchronizeModelText(in editor: NSTextView) -> Bool {
+            guard !editor.hasMarkedText() else { return false }
+            let value = parent.text
+            guard editor.string != value else { return false }
+            let selection = editor.selectedRange()
+            editor.string = value
+            let count = (value as NSString).length
+            let start = min(selection.location, count)
+            editor.setSelectedRange(NSRange(location: start, length: min(selection.length, count - start)))
+            // External changes invalidate only this surface's native ranges.
+            // Its own accepted input never enters this path.
+            editor.undoManager?.removeAllActions()
+            displayedRevision = parent.revision
+            return true
         }
 
         /// Display attributes are uniform and never enter the String binding or
@@ -466,23 +728,30 @@ struct NotebookTextEditor: NSViewRepresentable {
 
         func textDidChange(_ notification: Notification) {
             guard let editor = notification.object as? NSTextView else { return }
-            if editor.undoManager?.isUndoing == true || editor.undoManager?.isRedoing == true {
+            parent.onEditorFocusChanged(true, editor)
+            guard !editor.hasMarkedText() else {
                 pendingNativeRange = nil
                 ambiguousNativeEdit = false
-                return // Reconcile once at the actual native undo completion.
+                return
             }
-            parent.onFocusChanged(true, editor)
+            defer { (editor as? TextView)?.completeDetachedComposition() }
             let value = editor.string
             let native: NSString = editor.textStorage?.mutableString ?? (value as NSString)
+            let base = compositionBase
+            compositionBase = nil
             var accepted = false
-            if !ambiguousNativeEdit, let range = pendingNativeRange, let accept = parent.onTextEdit {
+            if base == nil, !ambiguousNativeEdit, let range = pendingNativeRange, let accept = parent.onTextEdit {
                 let insertedLength = native.length - pendingOriginalLength + range.length
                 if insertedLength >= 0, range.location <= native.length,
                    insertedLength <= native.length - range.location {
                     let replacement = native.substring(with: NSRange(location: range.location, length: insertedLength))
-                    if let acceptance = accept(NotebookTextChange(range: range, replacement: replacement),
-                                               value, editor.undoManager) {
+                    let undoing = editor.undoManager?.isUndoing == true || editor.undoManager?.isRedoing == true
+                    if let acceptance = accept(NotebookTextChange(range: range, replacement: replacement,
+                        isUndoRedo: undoing), value) {
                         displayedRevision = acceptance.revision
+                        if let undo = acceptance.undo, let manager = editor.undoManager {
+                            registerStructureUndo(undo, manager: manager)
+                        }
                         accepted = true
                     }
                 }
@@ -492,11 +761,17 @@ struct NotebookTextEditor: NSViewRepresentable {
             if !accepted {
                 // Programmatic replacements and compound native edits retain the
                 // complete-text fallback; ordinary typing uses the exact range.
-                if let accept = parent.onTextEdit,
-                   let result = accept(NotebookTextProjection.difference(from: parent.text, to: value),
-                                       value, editor.undoManager) {
-                    displayedRevision = result.revision
-                } else {
+                var change = NotebookTextProjection.difference(from: base ?? parent.text, to: value)
+                change.baseText = base
+                change.isUndoRedo = editor.undoManager?.isUndoing == true || editor.undoManager?.isRedoing == true
+                if let accept = parent.onTextEdit, let acceptance = accept(change, value) {
+                    displayedRevision = acceptance.revision
+                    if let undo = acceptance.undo, let manager = editor.undoManager {
+                        registerStructureUndo(undo, manager: manager)
+                    }
+                } else if base == nil || parent.onTextEdit == nil {
+                    // A rejected composition must not fall back to replacing
+                    // the whole model with its obsolete native snapshot.
                     parent.text = value
                     displayedRevision = nil
                 }
@@ -504,25 +779,64 @@ struct NotebookTextEditor: NSViewRepresentable {
             applyTypographyIfNeeded(to: editor)
         }
 
+        func synchronizeCommittedText(in editor: NSTextView) {
+            guard !editor.hasMarkedText(), compositionBase != nil || parent.text != editor.string else { return }
+            // Native focus finalization need not produce a delegate notification.
+            // Reconcile its final accepted value through the same range/undo path.
+            pendingNativeRange = nil
+            ambiguousNativeEdit = false
+            textDidChange(Notification(name: NSText.didChangeNotification, object: editor))
+        }
+
+        private func registerStructureUndo(_ action: NotebookTextUndo, manager: UndoManager) {
+            manager.registerUndo(withTarget: self) { [weak manager] coordinator in
+                MainActor.assumeIsolated {
+                    coordinator.pendingUndoRestore = action.undo
+                    if let manager {
+                        coordinator.registerStructureUndo(.init(undo: action.redo, redo: action.undo), manager: manager)
+                    }
+                }
+            }
+        }
+
         func synchronizeCompletedUndo(in editor: NSTextView) {
             pendingNativeRange = nil
             pendingOriginalLength = 0
             ambiguousNativeEdit = false
             let value = editor.string
-            if parent.text != value { parent.text = value }
-            displayedRevision = nil
+            if let restore = pendingUndoRestore {
+                pendingUndoRestore = nil
+                restore(value)
+                displayedRevision = nil
+            } else if parent.text != value {
+                var change = NotebookTextProjection.difference(from: parent.text, to: value)
+                change.isUndoRedo = true
+                if let accept = parent.onTextEdit, let acceptance = accept(change, value) {
+                    displayedRevision = acceptance.revision
+                } else { parent.text = value; displayedRevision = nil }
+            }
             applyTypographyIfNeeded(to: editor)
         }
 
+        func textViewDidChangeSelection(_ notification: Notification) {
+            guard let editor = notification.object as? NSTextView,
+                  editor.window?.firstResponder === editor else { return }
+            parent.position?.selection = editor.selectedRange()
+        }
+
         func textDidBeginEditing(_ notification: Notification) {
-            guard let editor = notification.object as? NSTextView else { return }
-            parent.onFocusChanged(true, editor)
+            if let editor = notification.object as? NSTextView {
+                parent.position?.selection = editor.selectedRange()
+                parent.onEditorFocusChanged(true, editor)
+            }
+            parent.onFocusChanged(true)
         }
         func textDidEndEditing(_ notification: Notification) {
-            guard let editor = notification.object as? NSTextView else { return }
-            applyTypographyIfNeeded(to: editor)
-            publishPosition(of: editor)
-            parent.onFocusChanged(false, editor)
+            if let editor = notification.object as? NSTextView {
+                applyTypographyIfNeeded(to: editor)
+                parent.onEditorFocusChanged(false, editor)
+            }
+            parent.onFocusChanged(false)
         }
     }
 }

@@ -27,6 +27,8 @@ public final class TrayModule: HostModule {
     @ObservationIgnored private let open: Open
     @ObservationIgnored private let openReadOnlyArchive: Open
     @ObservationIgnored private var owner: TrayOwner?
+    /// Preferences belong to the retained module data, not its active capture session.
+    @ObservationIgnored private var preferencesRoot: URL?
     @ObservationIgnored private var epoch = UUID()
     @ObservationIgnored private var interaction = UUID()
     @ObservationIgnored private var revision = 0
@@ -40,6 +42,9 @@ public final class TrayModule: HostModule {
     @ObservationIgnored var moveArchiveFileToTrash: @Sendable (URL) throws -> Void = { url in
         try FileManager.default.trashItem(at: url, resultingItemURL: nil)
     }
+    @ObservationIgnored private var dragOriginalUses: [UUID: UUID] = [:]
+    @ObservationIgnored private var dragOriginalWaiters: [UUID: [UUID: CheckedContinuation<Void, Never>]] = [:]
+    @ObservationIgnored private var archiveDeletionCounts: [UUID: Int] = [:]
     @ObservationIgnored private var acceptedRows: [UUID: Int64] = [:]
     @ObservationIgnored private var settle: Task<Void, Never>?
     @ObservationIgnored private var observe: Task<Void, Never>?
@@ -60,6 +65,13 @@ public final class TrayModule: HostModule {
     @ObservationIgnored private var lifecycleObservers: [(NotificationCenter, NSObjectProtocol)] = []
     @ObservationIgnored var visibilityNow: () -> Date = { .now }
     private var displayPreferences = TrayDisplayPreferences()
+    private var capturePreferencesIssue: String?
+    private var displayPreferencesIssue: String?
+    private var filePreferencesIssue: String?
+    public var preferencesIssue: String? {
+        let issues = [capturePreferencesIssue, displayPreferencesIssue, filePreferencesIssue].compactMap { $0 }
+        return issues.isEmpty ? nil : issues.joined(separator: "\n")
+    }
     public var screenshotDisplaySeconds: TimeInterval? { displayPreferences.screenshotSeconds }
     public var fileDisplaySeconds: TimeInterval? { displayPreferences.fileSeconds }
     @ObservationIgnored private(set) var historyScrollOffset: CGFloat = 0
@@ -80,12 +92,19 @@ public final class TrayModule: HostModule {
         return sequence.displayOrder(chronology: chronology).map(TrayContentSlot.shot)
             + ((!connected || captureEntry) ? [.camera] : [])
     }
+    /// The screenshot domain renders the capture controls in its own header.
+    /// The legacy camera sentinel remains in the sequence model for chronology
+    /// compatibility, but is not a thumbnail cell or a second function button.
+    var latestImageSlots: [TrayContentSlot] { latestSlots.filter { if case .shot = $0 { true } else { false } } }
+    var imageSlots: [TrayContentSlot] { slots.filter { if case .shot = $0 { true } else { false } } }
     var hasCompactLatestRow: Bool { sequence.defaultIDs.isEmpty }
     var hasScrollableOverflow: Bool { slots.count > latestSlots.count }
     var displayedRows: [AssetRecord] { warehouseRows }
     public var hasRecentHistory: Bool { hasScrollableOverflow }
     // Scrolling opens the same sequence once; changes to individual records
     // cannot repeatedly change the outer height while a gesture is in progress.
+    /// The continuous image-and-camera projection remains available to callers
+    /// that present the entry inline. The domain header uses the image viewport.
     public var rowCount: Int {
         visibleRowCount(columns: 2)
     }
@@ -95,6 +114,14 @@ public final class TrayModule: HostModule {
         if browsingWarehouse { return min(maximumRows, max(1, (slots.count + columns - 1) / columns)) }
         return hasCompactLatestRow ? 0 : min(maximumRows, (latestSlots.count + columns - 1) / columns)
     }
+    /// Retained history needs a real scroll hit area even after every current
+    /// image expires. Its empty resting viewport unfolds the same chronology on
+    /// the first wheel gesture; no expired item is made current again.
+    public var imageViewportCount: Int {
+        let current = browsingWarehouse ? warehouseRows.count : sequence.defaultIDs.count
+        return min(TraySequence.defaultCapacity, max(current, warehouseRows.isEmpty ? 0 : 1))
+    }
+    public var imageRowCount: Int { (imageViewportCount + 1) / 2 }
     func recordScrollOffset(_ value: CGFloat, browsing: Bool) {
         historyScrollOffset = max(0, value)
         browsingWarehouse = !captureSessionActive && browsing
@@ -215,7 +242,7 @@ public final class TrayModule: HostModule {
     /// the current user action may present it in the board's feedback row.
     var boardFeedback: String? {
         guard !captureSessionActive else { return nil }
-        if let immediate = captureIssue ?? (presentsGeneralIssue ? generalIssue : nil) { return immediate }
+        if let immediate = captureIssue ?? dragPreparationIssue?.message ?? (presentsGeneralIssue ? generalIssue : nil) ?? warehouseReadIssue { return immediate }
         guard let message = presentedAttachmentFeedback,
               !message.hasPrefix("已"), !message.hasPrefix("正在") else { return nil }
         return message
@@ -267,19 +294,26 @@ public final class TrayModule: HostModule {
     public private(set) var captureSelection: TrayCapture?
     public private(set) var defaultCapture: TrayCapture = .window
     private var storedGeneralIssue: String?
+    @ObservationIgnored private var generalIssueIsCollection = false
     private var backgroundAttachmentIssue: String?
+    private var warehouseReadIssue: String?
+    private var dragPreparationIssue: (assetID: UUID, message: String)?
     private var presentsGeneralIssue = true
     private var generalIssue: String? {
         get { storedGeneralIssue }
         set {
             storedGeneralIssue = newValue
+            generalIssueIsCollection = false
             // A later file/attachment action owns the visible feedback, even
             // when it reports the same message as its previous attempt.
             if newValue != nil { captureIssue = nil; presentsGeneralIssue = true }
         }
     }
     private var captureIssue: String?
-    public var issue: String? { captureIssue ?? generalIssue ?? backgroundAttachmentIssue }
+    private var captureIssueRequiresPermission = false
+    @ObservationIgnored public var screenCapturePermissionRequired: (() -> Void)?
+    @ObservationIgnored public var attachmentPermissionRequired: (() -> Void)?
+    public var issue: String? { captureIssue ?? dragPreparationIssue?.message ?? generalIssue ?? warehouseReadIssue ?? preferencesIssue ?? backgroundAttachmentIssue }
     private(set) var menuOrder = TrayCapture.menuCases
     private var hidden = false
     private(set) var arrival: TrayArrival?
@@ -319,7 +353,7 @@ public final class TrayModule: HostModule {
     public func updateRequiresTrayToFinish() async -> Bool {
         func busy() -> Bool {
             fileImports > 0 || connecting || drainingOwners > 0 || pointer.isHolding || pressTask != nil ||
-                !resolvingPresses.isEmpty || owner?.hasInteractiveWork == true
+                !resolvingPresses.isEmpty || !dragOriginalUses.isEmpty || owner?.hasInteractiveWork == true
         }
         if busy() { return true }
         guard let owner else { return false }
@@ -327,6 +361,9 @@ public final class TrayModule: HostModule {
         return inputActive || self.owner !== owner || busy()
     }
     public private(set) var collectionEnabled = false
+    public var collectionSourceDirectory: URL? {
+        collectionEnabled ? collection?.sourceDirectory : nil
+    }
 
     @ObservationIgnored var captureLocation: @MainActor () -> any CaptureLocationProviding = { SystemCaptureLocationProvider() }
     @ObservationIgnored private var collectionAttempt = UUID()
@@ -343,7 +380,7 @@ public final class TrayModule: HostModule {
         do {
             let paused = try await owner.store.capturePaused()
             guard !paused || (productAttachments && restoring == nil) else {
-                generalIssue = "截图收录已暂停。选择当前系统截图目录即可继续；已有截图保留。"; return
+                reportCollectionIssue("截图收录已暂停。选择当前系统截图目录即可继续；已有截图保留。"); return
             }
             guard self.owner === owner, collection == nil, collectionAttempt == ticket else { return }
             let currentSource: URL
@@ -358,7 +395,7 @@ public final class TrayModule: HostModule {
             let current = try TrayCollection(owner: owner, selected: selected, provider: provider, consent: consent) { [weak self] notice in
                 guard let self, self.collectionAttempt == ticket else { return }
                 self.haltCollection()
-                self.generalIssue = notice
+                self.reportCollectionIssue(notice)
             }
             collection = current
             // Restoring a saved choice preserves its pause. Selecting a source
@@ -372,12 +409,12 @@ public final class TrayModule: HostModule {
                 try consent.save(in: owner.root)
             }
             hasSavedCollection = consent != nil
-            collectionEnabled = true; generalIssue = nil
+            collectionEnabled = true; clearCollectionIssue()
         } catch {
             if self.owner === owner, collectionAttempt == ticket {
                 haltCollection()
-                generalIssue = (error as? CaptureFolderFailure)?.localizedDescription
-                    ?? CaptureDiagnostic.classify(error, context: failureContext).userMessage
+                reportCollectionIssue((error as? CaptureFolderFailure)?.localizedDescription
+                    ?? CaptureDiagnostic.classify(error, context: failureContext).userMessage)
             }
         }
     }
@@ -391,8 +428,8 @@ public final class TrayModule: HostModule {
             await collect(from: selected, provider: captureLocation(), restoring: consent)
         } catch {
             hasSavedCollection = true
-            generalIssue = (error as? CaptureFolderFailure)?.localizedDescription
-                ?? "原截图目录暂时无法核对。可在目录恢复后重新检查，或选择新目录。"
+            reportCollectionIssue((error as? CaptureFolderFailure)?.localizedDescription
+                ?? "原截图目录暂时无法核对。可在目录恢复后重新检查，或选择新目录。")
         }
     }
 
@@ -404,9 +441,20 @@ public final class TrayModule: HostModule {
     /// Explicit stop forgets the picker grant. Closing the Host only stops this watch.
     public func stopCollecting() {
         haltCollection()
-        guard productAttachments, let owner else { return }
-        do { try CaptureFolderConsent.forget(in: owner.root); hasSavedCollection = false }
-        catch { generalIssue = "本次收录已停止，但未能移除保存的目录授权。" }
+        guard productAttachments, let owner else { clearCollectionIssue(); return }
+        do {
+            try CaptureFolderConsent.forget(in: owner.root)
+            hasSavedCollection = false
+            clearCollectionIssue()
+        } catch { reportCollectionIssue("本次收录已停止，但未能移除保存的目录授权。") }
+    }
+    private func reportCollectionIssue(_ message: String) {
+        generalIssue = message
+        generalIssueIsCollection = true
+    }
+    private func clearCollectionIssue() {
+        // A subsequent file, capture or preference failure owns its feedback.
+        if generalIssueIsCollection { generalIssue = nil }
     }
     private func haltCollection() {
         collectionAttempt = UUID()
@@ -433,7 +481,7 @@ public final class TrayModule: HostModule {
     public convenience init(existingRoot: URL, testSession: URL? = nil, localOnly: Bool = false, productAttachments: Bool = false,
                             moduleResources: URL? = nil) {
         let product = productAttachments && testSession == nil && !localOnly
-        self.init(productAttachments: product, archiveOpen: { change, error in
+        self.init(productAttachments: product, preferencesRoot: existingRoot, archiveOpen: { change, error in
             // Saved user media remains readable after the official module is
             // removed. No adapter program, preparation, permission or watcher.
             try await TrayOwner.existing(root: existingRoot, localOnly: true, recoverImports: false,
@@ -446,13 +494,18 @@ public final class TrayModule: HostModule {
         fileStore = TrayFileStore(root: product ? existingRoot.appendingPathComponent("files", isDirectory: true)
             : existingRoot.deletingLastPathComponent().appendingPathComponent("Nearpane/Tray Files", isDirectory: true))
     }
-    init(productAttachments: Bool = false, fileStore: (any TrayFileStorage)? = nil, archiveOpen: Open? = nil,
+    init(productAttachments: Bool = false, fileStore: (any TrayFileStorage)? = nil, preferencesRoot: URL? = nil, archiveOpen: Open? = nil,
          activationNotifications: NotificationCenter? = nil, open: @escaping Open) {
         self.productAttachments = productAttachments
         self.activationNotifications = activationNotifications ?? NSWorkspace.shared.notificationCenter
         self.fileStore = fileStore
+        self.preferencesRoot = preferencesRoot
         self.open = open
         self.openReadOnlyArchive = archiveOpen ?? open
+        if let preferencesRoot {
+            loadCapturePreferences(in: preferencesRoot)
+            loadDisplayPreferences(in: preferencesRoot)
+        }
     }
     public func start() throws {
         guard !active else { return }
@@ -529,6 +582,12 @@ public final class TrayModule: HostModule {
             value.captureIssueChanged = { [weak self] message in
                 guard let self, self.epoch == entry else { return }
                 captureIssue = message
+                captureIssueRequiresPermission = false
+            }
+            value.capturePermissionRequired = { [weak self] in
+                guard let self, self.epoch == entry else { return }
+                captureIssueRequiresPermission = true
+                screenCapturePermissionRequired?()
             }
             value.reviewCaptureWindow = reviewCaptureWindow
             if productAttachments {
@@ -548,11 +607,17 @@ public final class TrayModule: HostModule {
                 currentFeedbackAsset = last.flatMap { UUID(uuidString: String(decoding: $0, as: UTF8.self)) }
             }
             owner = value; connected = true; captureEntry = value.captureEntry
+            preferencesRoot = value.root
             loadDisplayPreferences(in: value.root)
             observeVisibilityClock()
             // The preference chooses the initial one of exactly three modes.
             // Temporary switches never rewrite the saved default.
             defaultCapture = TrayCapture.allCases.first { $0.mode == value.defaultMode } ?? .window
+            // A preference can change while the asynchronous connection opens.
+            // Re-read the saved choice without creating another capture session.
+            if FileManager.default.fileExists(atPath: value.root.appendingPathComponent("capture-entry-settings.json").path) {
+                loadCapturePreferences(in: value.root)
+            }
             menuOrder = TrayCapture.menuCases
             // No target discovery, external observation, capture or upload on opening a library.
             await refresh()
@@ -606,7 +671,7 @@ public final class TrayModule: HostModule {
         acceptedRows = [:]; swallowing = []; expanded = false
         captureSelection = nil; captureSessionActive = false
         captureEntry = false; mayAttach = false; connected = false; connecting = false; generalIssue = nil; captureIssue = nil
-        backgroundAttachmentIssue = nil
+        backgroundAttachmentIssue = nil; warehouseReadIssue = nil; dragPreparationIssue = nil
     }
     // A permission loss during mouse-down must survive a fast disconnect/reopen.
     // Serialize with explicit reauthorization and disable in the user's action order.
@@ -810,34 +875,84 @@ public final class TrayModule: HostModule {
     }
 
     public func setScreenshotDisplaySeconds(_ seconds: TimeInterval?) {
-        guard let owner else { return }
         do {
             // File and screenshot preferences share a compatibility document,
             // never a cached write that overwrites the other board's choice.
-            var next = try TrayDisplayPreferences.load(in: owner.root)
-            next.screenshotSeconds = seconds
-            try next.save(in: owner.root)
-            displayPreferences = next
-            sequence.reset()
-            recomputeVisibleScreenshots()
-        } catch { generalIssue = "未能保存截图显示时间，原设置保持不变。" }
+            try editPreferences { root in
+                var next = try TrayDisplayPreferences.load(in: root)
+                next.screenshotSeconds = seconds
+                try next.save(in: root)
+                displayPreferences = next
+            }
+            if generalIssue == displayPreferencesIssue { generalIssue = nil }
+            displayPreferencesIssue = nil
+            if connected {
+                sequence.reset()
+                recomputeVisibleScreenshots()
+            }
+        } catch {
+            displayPreferencesIssue = "未能保存截图显示时间，原设置保持不变。"
+            generalIssue = displayPreferencesIssue
+        }
     }
 
     public func setFileDisplaySeconds(_ seconds: TimeInterval?) {
-        guard let owner else { return }
-        var next = displayPreferences; next.fileSeconds = seconds
         do {
-            try next.save(in: owner.root)
-            displayPreferences = next
-            Task { await refreshFiles() }
-        } catch { generalIssue = "未能保存文件显示时间，原设置保持不变。" }
+            try editPreferences { root in
+                var next = try TrayDisplayPreferences.load(in: root)
+                next.fileSeconds = seconds
+                try next.save(in: root)
+                displayPreferences = next
+            }
+            if generalIssue == filePreferencesIssue { generalIssue = nil }
+            filePreferencesIssue = nil
+            if active { Task { await refreshFiles() } }
+        } catch {
+            filePreferencesIssue = "未能保存文件显示时间，原设置保持不变。"
+            generalIssue = filePreferencesIssue
+        }
+    }
+
+    /// Read/write only the two preference documents. This never opens the queue,
+    /// creates a capture controller, requests a permission, or starts collection.
+    private func editPreferences(_ change: (URL) throws -> Void) throws {
+        guard let root = owner?.root ?? archiveOwner?.root ?? preferencesRoot else { throw LibraryError.absent }
+        if owner != nil || archiveOwner != nil {
+            try change(root)
+        } else if productAttachments {
+            // This path already belongs to the host profile. Resolve normal
+            // filesystem aliases instead of rejecting a valid migrated folder
+            // or macOS's /var and /tmp ancestors.
+            let directory = root.standardizedFileURL.resolvingSymlinksInPath()
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
+                                                    attributes: [.posixPermissions: 0o700])
+            try change(directory)
+        } else {
+            // Legacy standalone libraries still share their existing ownership
+            // lock. Editing their settings must not race the standalone app.
+            guard (try? root.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { throw LibraryError.absent }
+            let ownership = try ApplicationInstanceOwnership(root: root)
+            try withExtendedLifetime(ownership) { try change(root) }
+        }
+    }
+
+    private func loadCapturePreferences(in root: URL) {
+        do {
+            let saved = try ScreenshotEntryPreferences.load(from: root.appendingPathComponent("capture-entry-settings.json"))
+            defaultCapture = TrayCapture.allCases.first { $0.mode == saved.defaultMode } ?? .window
+            if generalIssue == capturePreferencesIssue { generalIssue = nil }
+            capturePreferencesIssue = nil
+        } catch { capturePreferencesIssue = "默认截图方式暂时无法读取，原设置已保留。" }
     }
 
     private func loadDisplayPreferences(in root: URL) {
-        do { displayPreferences = try TrayDisplayPreferences.load(in: root) }
+        do {
+            displayPreferences = try TrayDisplayPreferences.load(in: root)
+            if generalIssue == displayPreferencesIssue { generalIssue = nil }
+            displayPreferencesIssue = nil
+        }
         catch {
-            displayPreferences = .init()
-            generalIssue = "截图显示时间设置无法读取，原文件已保留；本次暂用两分钟。"
+            displayPreferencesIssue = "截图显示时间暂时无法读取，原设置已保留。"
         }
     }
 
@@ -940,12 +1055,38 @@ public final class TrayModule: HostModule {
             acceptanceEvent?("trayButton")
         }
     }
+    /// The 0.0.8 screenshot domain opens its mode controls directly from the
+    /// unified button board. Unlike the legacy camera tile, opening the domain
+    /// must not silently start the default capture mode.
+    public func prepareCaptureDomain() async {
+        guard active else { return }
+        if !connected {
+            if let connectionTask { await connectionTask.value }
+            else { await connect() }
+        }
+        guard active, connected, captureEntry else { return }
+        cancelArrival()
+        dismissBoardAttachmentFeedback()
+    }
     public func setDefaultCapture(_ action: TrayCapture) {
-        guard let mode = action.mode, let owner else { return }
+        guard let mode = action.mode else { return }
         do {
-            try owner.setDefaultMode(mode)
+            try editPreferences { root in
+                if let owner { try owner.setDefaultMode(mode) }
+                else {
+                    let url = root.appendingPathComponent("capture-entry-settings.json")
+                    var preferences = try ScreenshotEntryPreferences.load(from: url)
+                    preferences.defaultMode = mode
+                    try preferences.save(to: url)
+                }
+            }
             defaultCapture = action
-        } catch { generalIssue = "未能保存默认截图方式，原设置保持不变。" }
+            if generalIssue == capturePreferencesIssue { generalIssue = nil }
+            capturePreferencesIssue = nil
+        } catch {
+            capturePreferencesIssue = "未能保存默认截图方式，原设置保持不变。"
+            generalIssue = capturePreferencesIssue
+        }
     }
 
     func captureLabel(for action: TrayCapture) -> String {
@@ -953,21 +1094,80 @@ public final class TrayModule: HostModule {
         return action.label
     }
     func capture(_ action: TrayCapture) {
-        guard active, !hidden, expanded, captureEntry else { return }
+        // In 0.0.8 the screenshot mode controls are the visible content of the
+        // selected domain, not a nested camera popover. Their availability is
+        // governed by module/session state, never the legacy menu-expanded bit.
+        guard active, !hidden, captureEntry else { return }
         if captureSelection == action { collapseMenu() }
         else { dismissBoardAttachmentFeedback(); owner?.capture(action) }
     }
     /// An explicitly opened compact tool uses the same source, process barrier and import queue.
     /// The ordinary tray can remain suppressed throughout the full-screen interaction.
     public func captureFromFullscreen() {
-        guard active, connected, captureEntry, CGPreflightScreenCaptureAccess() else { return }
+        guard active, connected, captureEntry else { return }
         dismissBoardAttachmentFeedback()
         owner?.capture(defaultCapture)
+    }
+
+    /// A grant change clears only an actual permission error. Other capture or
+    /// attachment failures retain their own explanation and retry behavior.
+    public func refreshSystemPermissions() async {
+        if captureIssueRequiresPermission, owner?.hasScreenCaptureAccess == true {
+            captureIssueRequiresPermission = false
+            captureIssue = nil
+        }
+        if active, connected { _ = await refreshAttachmentAccess() }
     }
     func thumbnail(_ row: AssetRecord, pixels: Int, completion: @escaping (CGImage?) -> Void) {
         guard let owner else { completion(nil); return }
         owner.thumbnails.image(for: row.image, maxPixelSize: pixels, completion: completion)
     }
+    func reportDragPreparationIssue(_ message: String?, assetID: UUID, session: UUID) {
+        guard active, session == archiveSession else { return }
+        if let message { dragPreparationIssue = (assetID, message) }
+        else if dragPreparationIssue?.assetID == assetID { dragPreparationIssue = nil }
+    }
+
+    func archiveDeletionIsPending(_ id: UUID) -> Bool { archiveDeletionCounts[id] != nil }
+
+    /// Unlike an attachment selection, a drag must not change queue visibility
+    /// before the destination accepts it. Protect only the original file here.
+    func beginNativeDrag(_ row: AssetRecord, session: UUID) -> UUID? {
+        guard session == archiveSession, !archiveDeletionIsPending(row.id),
+              warehouseRows.contains(where: { $0.id == row.id && $0.image == row.image }) else { return nil }
+        return retainDragOriginal(row.id)
+    }
+
+    private func retainDragOriginal(_ id: UUID) -> UUID {
+        let use = UUID()
+        dragOriginalUses[use] = id
+        return use
+    }
+
+    func releaseDragOriginal(_ use: UUID) {
+        guard let id = dragOriginalUses.removeValue(forKey: use), !dragOriginalUses.values.contains(id) else { return }
+        let waiters = dragOriginalWaiters.removeValue(forKey: id) ?? [:]
+        for waiter in waiters.values { waiter.resume() }
+    }
+
+    private func awaitDragOriginals(_ id: UUID) async throws {
+        try Task.checkCancellation()
+        guard dragOriginalUses.values.contains(id) else { return }
+        let waiting = UUID()
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if Task.isCancelled { continuation.resume() }
+                else { dragOriginalWaiters[id, default: [:]][waiting] = continuation }
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                self?.dragOriginalWaiters[id]?.removeValue(forKey: waiting)?.resume()
+                if self?.dragOriginalWaiters[id]?.isEmpty == true { self?.dragOriginalWaiters[id] = nil }
+            }
+        }
+        try Task.checkCancellation()
+    }
+
     func finishDrag(_ row: AssetRecord, session: UUID) async {
         guard session == archiveSession, let owner, row.visibility == .visible else { return }
         do {
@@ -980,11 +1180,11 @@ public final class TrayModule: HostModule {
                 await owner.store.endTraySelection(ticket)
             }
             guard self.owner === owner, session == archiveSession else { return }
-            generalIssue = nil
+            reportDragPreparationIssue(nil, assetID: row.id, session: session)
             await refresh()
         } catch {
             guard self.owner === owner, session == archiveSession else { return }
-            generalIssue = "图片已拖出，但托盘显示暂时未能更新。"
+            reportDragPreparationIssue("图片已拖出，但托盘显示暂时未能更新。", assetID: row.id, session: session)
         }
     }
     func archivePage(offset: Int, session: UUID) async throws -> ScreenshotArchivePage {
@@ -993,6 +1193,26 @@ public final class TrayModule: HostModule {
         let mode = await owner.store.mode
         guard (self.owner === owner || archiveOwner === owner), session == archiveSession else { throw CancellationError() }
         return ScreenshotArchivePage(batch, policy: owner.receiptPolicy, mode: mode)
+    }
+
+    func archiveBatch(query: HistoryQuery, offset: Int, throughSequence: Int64?, session: UUID) async throws -> ScreenshotArchiveBatch {
+        guard session == archiveSession, let owner = owner ?? archiveOwner else { throw CancellationError() }
+        let batch = try await owner.store.historyPage(query: query, offset: offset, throughSequence: throughSequence)
+        let mode = await owner.store.mode
+        guard (self.owner === owner || archiveOwner === owner), session == archiveSession else { throw CancellationError() }
+        return ScreenshotArchiveBatch(batch, policy: owner.receiptPolicy, mode: mode)
+    }
+
+    func archiveEntry(id: UUID, session: UUID) async throws -> ScreenshotArchiveEntry? {
+        let batch = try await archiveBatch(query: HistoryQuery(text: id.uuidString), offset: 0,
+                                           throughSequence: nil, session: session)
+        return batch.entries.first { $0.id == id }
+    }
+
+    func archiveRecordIsInvalid(_ image: ImportedAsset, session: UUID) async -> Bool {
+        guard session == archiveSession, let owner = owner ?? archiveOwner else { return false }
+        let invalid = await ScreenshotArchiveMedia.shared.recordIsInvalid(image, root: owner.root)
+        return session == archiveSession && invalid
     }
 
     func archiveImage(_ asset: ImportedAsset, pixels: Int, session: UUID) async -> CGImage? {
@@ -1006,48 +1226,101 @@ public final class TrayModule: HostModule {
         let bytes = await ScreenshotArchiveMedia.shared.originalBytes(asset, root: owner.root)
         return session == archiveSession && !Task.isCancelled ? bytes : nil
     }
+
+    /// The user has already begun this drag. Its recipient may request bytes
+    /// after the archive closes or the module stops, independently of UI reads.
+    /// One verified payload belongs to this provider, never to the whole archive.
+    func prepareArchiveDragData(_ asset: ImportedAsset, session: UUID) -> Task<Data?, Never>? {
+        guard session == archiveSession, !archiveDeletionIsPending(asset.id),
+              let root = (owner ?? archiveOwner)?.root else { return nil }
+        let use = retainDragOriginal(asset.id)
+        return Task {
+            defer { releaseDragOriginal(use) }
+            return await ScreenshotArchiveMedia.shared.originalBytes(asset, root: root)
+        }
+    }
+
     func archiveOriginalURL(_ asset: ImportedAsset, session: UUID) async -> URL? {
         guard await archiveOriginalData(asset, session: session) != nil,
               session == archiveSession, let owner = owner ?? archiveOwner else { return nil }
         return owner.root.appendingPathComponent("media", isDirectory: true).appendingPathComponent(asset.fileName)
     }
 
-    /// Explicit archive deletion moves our verified original to the system
-    /// Trash. It does not erase the immutable transfer audit or external files.
+    /// Explicit archive deletion moves only verified owned originals to Trash.
+    /// Invalid-record cleanup is separately labelled and never touches a file.
     @discardableResult func deleteArchiveImage(_ record: AssetRecord, session: UUID) async -> Bool {
-        guard session == archiveSession, let owner = owner ?? archiveOwner else { return false }
-        let move = moveArchiveFileToTrash
-        do {
-            try await owner.performWork {
-                guard await ScreenshotArchiveMedia.shared.originalBytes(record.image, root: owner.root) != nil else {
-                    throw CocoaError(.fileReadCorruptFile)
-                }
-                try await owner.store.retireUserSelectedMedia(record.id, revision: record.visibilityRevision, batch: UUID())
-                do {
-                    try await ScreenshotArchiveMedia.shared.trashOriginal(record.image, root: owner.root, using: move)
-                } catch {
-                    // Reinstate only when the original still exists with its
-                    // exact bytes. A move that completed before an error must
-                    // not leave a clickable record pointing to missing media.
-                    if await ScreenshotArchiveMedia.shared.originalBytes(record.image, root: owner.root) != nil {
-                        try await owner.store.reinstateMedia(record.id)
-                    }
-                    throw error
-                }
-                owner.thumbnails.clear()
+        await deleteArchiveImages([record], session: session).contains(record.id)
+    }
+
+    @discardableResult func deleteArchiveImages(_ records: [AssetRecord], session: UUID,
+                                                invalidRecordsOnly: Bool = false) async -> Set<UUID> {
+        guard session == archiveSession, let owner = owner ?? archiveOwner else { return [] }
+        // Admission is synchronous with native drag admission on the UI actor.
+        // A pending delete cannot race a new drag during its async file checks.
+        let ids = Set(records.map(\.id))
+        let dragging = Set(dragOriginalUses.values).intersection(ids)
+        for id in ids { archiveDeletionCounts[id, default: 0] += 1 }
+        defer {
+            for id in ids {
+                if archiveDeletionCounts[id] == 1 { archiveDeletionCounts[id] = nil }
+                else { archiveDeletionCounts[id, default: 1] -= 1 }
             }
-            if session == archiveSession {
-                archiveRevision &+= 1
-                if active, connected { await refresh() }
-            }
-            return true
-        } catch {
-            if session == archiveSession {
-                archiveRevision &+= 1
-                if active, connected { await refresh() }
-            }
-            return false
         }
+        let move = moveArchiveFileToTrash
+        let batch = UUID()
+        let removed: Set<UUID> = (try? await owner.performWork { () async throws -> Set<UUID> in
+            var removed = Set<UUID>()
+            // Finish unrelated selected records before waiting for a held drag.
+            for original in records.filter({ !dragging.contains($0.id) }) + records.filter({ dragging.contains($0.id) }) {
+                do {
+                    try await awaitDragOriginals(original.id)
+                    let record: AssetRecord
+                    if dragging.contains(original.id) {
+                        // An accepted drag may have just shelved this same image.
+                        // Preserve the explicit delete intent across that revision.
+                        guard let current = try await owner.store.asset(id: original.id), current.image == original.image else {
+                            throw CocoaError(.fileReadCorruptFile)
+                        }
+                        record = current
+                    } else { record = original }
+                    if invalidRecordsOnly {
+                        guard await ScreenshotArchiveMedia.shared.recordIsInvalid(record.image, root: owner.root) else {
+                            throw CocoaError(.fileReadUnknown)
+                        }
+                        try await owner.store.retireUserSelectedMedia(record.id, revision: record.visibilityRevision, batch: batch)
+                    } else {
+                        guard await ScreenshotArchiveMedia.shared.originalBytes(record.image, root: owner.root) != nil else {
+                            throw CocoaError(.fileReadCorruptFile)
+                        }
+                        try await owner.store.retireUserSelectedMedia(record.id, revision: record.visibilityRevision, batch: batch)
+                        do {
+                            try await ScreenshotArchiveMedia.shared.trashOriginal(record.image, root: owner.root, using: move)
+                        } catch {
+                            if await ScreenshotArchiveMedia.shared.originalBytes(record.image, root: owner.root) != nil {
+                                try await owner.store.reinstateMedia(record.id)
+                            }
+                            throw error
+                        }
+                    }
+                    removed.insert(record.id)
+                } catch { /* Other selected records remain independently removable. */ }
+            }
+            return removed
+        }) ?? []
+        owner.thumbnails.clear()
+        if session == archiveSession {
+            archiveRevision &+= 1
+            if active, connected {
+                // This completed deletion is already known even if the next
+                // history read fails. Never offer its cached URL for a new drag.
+                warehouseRows.removeAll { removed.contains($0.id) }
+                exitingRows.removeAll { removed.contains($0.id) }
+                acceptedRows = acceptedRows.filter { !removed.contains($0.key) }
+                recomputeVisibleScreenshots()
+                await refresh()
+            }
+        }
+        return removed
     }
     func archiveRestoration(_ record: AssetRecord, session: UUID) async -> String? {
         guard session == archiveSession, let owner = owner ?? archiveOwner else { return nil }
@@ -1159,6 +1432,7 @@ public final class TrayModule: HostModule {
             mayAttach = false
             automationPermissionState = unavailable.state; checkedAttachmentBrowser = nil
             attachmentAccessNotice = unavailable.state.attachmentNotice
+            if unavailable.state == .denied { attachmentPermissionRequired?() }
             owner.webAdapter?.retirePreparedTargets()
             cancelInteraction()
             observe?.cancel()
@@ -1177,6 +1451,7 @@ public final class TrayModule: HostModule {
             case .nativeEventFailed(-1743):
                 permissionInspection = UUID()
                 automationPermissionState = .denied; checkedAttachmentBrowser = nil
+                attachmentPermissionRequired?()
                 notice = "请在系统设置「隐私与安全性 → 自动化」中允许 Nearpane 控制当前浏览器，再点截图重试；原图已保留。"
             case .nativeEventFailed(-1744):
                 permissionInspection = UUID()
@@ -1243,19 +1518,15 @@ public final class TrayModule: HostModule {
                     ticket = try await owner.store.beginTraySelection(assetID: press.id,
                         expectedRevision: current?.visibilityRevision ?? press.revision,
                         fromHistory: fromHistory, entireWarehouse: true)
-                    await refresh()
+                    // The selection transaction already verifies the actual row.
+                    // Rendering every historical record is not an input prerequisite;
+                    // the transfer's change callback publishes its visible result.
                 }
                 let selection = try await owner.authority.accept(id: click, assetID: press.id,
                     visibilityRevision: ticket?.originalRevision ?? press.revision,
                     target: press.target, isCurrent: { self.active && !self.hidden && self.interaction == press.epoch &&
                         (ticket != nil || self.acceptedRows[press.id] == press.revision) && self.mayAttach })
                 if productAttachments {
-                    do {
-                        try await owner.store.saveCheckpoint(Data(press.id.uuidString.utf8), for: Self.feedbackKey)
-                    } catch {
-                        owner.authority.cancel(id: click)
-                        throw error
-                    }
                     guard self.owner === owner, interaction == press.epoch, mayAttach else {
                         owner.authority.cancel(id: click)
                         throw CancellationError()
@@ -1271,6 +1542,12 @@ public final class TrayModule: HostModule {
                     try await owner.transfer.reattach(selection, replacing: recovery.operationID, traySelection: ticket)
                 } else {
                     try await owner.transfer.select(selection, traySelection: ticket)
+                }
+                // This bookmark restores the last explanation after relaunch. It
+                // neither authorizes input nor proves delivery, and a failed write
+                // must not prevent an otherwise valid user-requested attachment.
+                if productAttachments, currentFeedbackAsset == press.id {
+                    try? await owner.store.saveCheckpoint(Data(press.id.uuidString.utf8), for: Self.feedbackKey)
                 }
             }
             guard self.owner === owner else { return }
@@ -1317,6 +1594,7 @@ public final class TrayModule: HostModule {
                 self.browserJavaScriptDenied = true
                 message = "请在 \(browser)「查看 → 开发者」中允许 Apple 事件中的 JavaScript，再点截图重试；原图已保留。"
             case .permissionDenied:
+                self.attachmentPermissionRequired?()
                 message = "请在系统设置「隐私与安全性 → 自动化」中允许 Nearpane 控制 \(browser)，再点截图重试；原图已保留。"
             case .permissionNotRequested:
                 message = "尚未允许 Nearpane 控制 \(browser)。请再点截图，在 macOS 提示中授权后重试；原图已保留。"
@@ -1380,6 +1658,7 @@ public final class TrayModule: HostModule {
                     presentedAttachmentFeedback = feedback
                 }
             }
+            warehouseReadIssue = nil
             acceptedRows = Dictionary(uniqueKeysWithValues: next.filter { $0.visibility == .visible }
                 .map { ($0.id, $0.visibilityRevision) })
             exitingRows = rows.filter { starts.contains($0.id) }
@@ -1404,10 +1683,10 @@ public final class TrayModule: HostModule {
             }
         } catch {
             if self.owner === owner && request == revision {
-                acceptedRows = [:]
-                // A stale historical snapshot is not a fresh click authorization.
-                warehouseRows = []; rows = []
-                generalIssue = "暂时无法读取截图仓库；资料未删除，请稍后重试。"
+                // Keep the last successful presentation and its scroll anchor.
+                // Each attachment/deletion still validates the current store row;
+                // a failed read does not mean that the user's library is empty.
+                warehouseReadIssue = "暂时无法读取截图仓库，请稍后重试。"
             }
         }
     }

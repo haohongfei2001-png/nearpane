@@ -37,14 +37,6 @@ public final class HostSession {
     public let permissions: MockPermissionBroker
     public let router: InteractionRouter
     public private(set) var configuration = HostConfiguration()
-    /// A presentation choice, not withdrawal of the desktop or its live modules.
-    public var sidebarMinimized: Bool { configuration.sidebarMinimized }
-    public func setSidebarMinimized(_ minimized: Bool) {
-        guard isRunning, sidebarMinimized != minimized else { return }
-        var next = configuration
-        next.sidebarMinimized = minimized
-        persistDisplayPresentation(next)
-    }
     // A new session starts with its own revision. The status menu and Settings
     // share this counter so an acceptance cleanup can recognize its own hide.
     @ObservationIgnored public private(set) var surfaceVisibilityRevision = DispatchTime.now().uptimeNanoseconds
@@ -56,8 +48,10 @@ public final class HostSession {
     public private(set) var providerFailed = false
     public private(set) var lastAction: ActionResult?
     @ObservationIgnored private let store: any ConfigurationStore
-    @ObservationIgnored private var configurationWriteRevision: UInt64 = 0
-    @ObservationIgnored private var displayWritePending = false
+    @ObservationIgnored private var configurationSave: Task<Bool, Never>?
+    @ObservationIgnored private var configurationSaveRevision: UInt64 = 0
+    @ObservationIgnored private var pendingModulePreferences: [ModulePreference]?
+    @ObservationIgnored private var modulePreferencesSaveFailed = false
     @ObservationIgnored private let provider: any DesktopObservationProvider
     @ObservationIgnored private let automaticDesktopRefreshAllowed: @MainActor () -> Bool
     public let isPublicRelease: Bool
@@ -73,24 +67,23 @@ public final class HostSession {
                 coreFactories: [String: @MainActor () -> any HostModule] = [:],
                 publicRelease: Bool = false,
                 independentWorkspace: Bool = false,
-                moduleMayStart: @escaping @MainActor (String) -> Bool = { _ in true },
+                moduleMayStart: @escaping @MainActor (String) async -> Bool = { _ in true },
                 automaticDesktopRefreshAllowed: @escaping @MainActor () -> Bool = { true }) {
         let diagnostics = Diagnostics()
         let bus = SnapshotBus(diagnostics: diagnostics)
-        // The separately identified Workspace exercises the approved R4 tools
-        // without claiming a public installation or changing its module trust.
+        // Beta owns an independent module preset; it does not borrow Stable's
+        // public release identity or downloadable-module qualification.
         let allowedModules: Set<String>? = publicRelease ? PublicReleasePreset.hostModuleIDs :
             (independentWorkspace ? PublicReleasePreset.hostModuleIDs(for: PublicReleasePreset.r4Build) : nil)
-        // Keep the Workspace's existing four-module preset. Newly registered
-        // embedded boards remain opt-in, just as they do in the public product.
         let workspaceDefaults = PublicReleasePreset.moduleIDs(for: PublicReleasePreset.r4Build).union([BuiltinCatalog.memo])
         let registry = ModuleRegistry(bus: bus, diagnostics: diagnostics,
             defaultEnabled: publicRelease ? PublicReleasePreset.initiallyEnabled : (independentWorkspace ? workspaceDefaults : nil),
             mayStart: { id in
                 // Embedded boards never pass through the downloadable-module
-                // installation/signature gate, including in the Workspace.
-                ((publicRelease || independentWorkspace) &&
-                    [BuiltinCatalog.memo, BuiltinCatalog.files, BuiltinCatalog.tasks].contains(id)) || moduleMayStart(id)
+                // installation gate in either supported product preset.
+                if (publicRelease || independentWorkspace) &&
+                    [BuiltinCatalog.memo, BuiltinCatalog.files, BuiltinCatalog.tasks].contains(id) { return true }
+                return await moduleMayStart(id)
             })
         let permissions = MockPermissionBroker()
         self.diagnostics = diagnostics; self.bus = bus; self.registry = registry; self.permissions = permissions
@@ -121,27 +114,32 @@ public final class HostSession {
 
     public func start() async {
         guard !isRunning else { return }
+        refreshGeneration += 1
+        let starting = refreshGeneration
+        _ = await finishConfigurationSaving()
+        guard starting == refreshGeneration, !Task.isCancelled else { return }
         do {
-            configuration = try store.load()
+            let loaded = try await store.load()
+            guard starting == refreshGeneration, !Task.isCancelled else { return }
+            configuration = loaded
             configuration.displays = configuration.displays.mapValues { $0.applyingWorkbenchVisualPolicy() }
             clockNeedsAttention = store.clockNeedsAttention
             configurationProtected = false
         } catch {
+            guard starting == refreshGeneration, !Task.isCancelled else { return }
             configuration = HostConfiguration()
             configurationProtected = true
             diagnostics.record(.configurationReadFailed)
         }
+        pendingModulePreferences = nil
+        modulePreferencesSaveFailed = false
         let storedModules = configuration.modules
-        // Earlier menu versions persisted "hide" for the user's collapse choice.
-        // Migrate that choice once at load; runtime withdrawal still uses its
-        // original lifecycle and never goes through this conversion.
-        let migratedSidebar = !configurationProtected && configuration.surfaceHidden
-        if migratedSidebar {
-            configuration.sidebarMinimized = true
-            configuration.surfaceHidden = false
-        }
         configuration.modules = QuickNotesModuleMigration.merge(storedModules)
         registry.restore(configuration.modules)
+        let normalized = Dictionary(uniqueKeysWithValues: registry.preferences.map { ($0.id, $0) })
+        configuration.modules = configuration.modules.map { normalized[$0.id] ?? $0 }
+        // Record a new profile once. Restarting after the user deletes a preinstalled
+        // module must not replay its initial enabled preset.
         if hasModulePreset {
             configuration.modules = PublicReleasePreset.persistedModules(configuration.modules, registered: registry.preferences)
         }
@@ -149,8 +147,11 @@ public final class HostSession {
         configurationSaveFailed = false
         // Commit only the migration, not a new installation preset over old preferences.
         // A rejected write remains visible and leaves the original file recoverable.
-        if configuration.modules != storedModules || migratedSidebar { save() }
-        registry.startEnabled()
+        if configuration.modules != storedModules { await saveStartupConfiguration() }
+        guard starting == refreshGeneration, !Task.isCancelled else { return }
+        await registry.startEnabled()
+        guard starting == refreshGeneration else { return }
+        guard !Task.isCancelled else { registry.stopAll(); return }
         isRunning = true
         providerFailed = false
         if let mock = provider as? MockDesktopObservationProvider { mock.fixture = configuration.fixture }
@@ -160,13 +161,8 @@ public final class HostSession {
     }
 
     public func stop() {
-        guard isRunning else { return }
-        if displayWritePending, let file = store as? FileConfigurationStore {
-            do { try file.finishSaving(); configurationSaveFailed = false }
-            catch { configurationSaveFailed = true; diagnostics.record(.configurationWriteFailed) }
-            displayWritePending = false
-            configurationWriteRevision &+= 1
-        }
+        refreshGeneration += 1
+        guard isRunning else { registry.stopAll(); return }
         isRunning = false
         desktopSettlingDeadline = 0
         desktopSettlingReadsRemaining = 0
@@ -174,7 +170,6 @@ public final class HostSession {
         glassPreviews.removeAll()
         fullscreenStatus.removeAll()
         cancelWorkspaceGesture()
-        refreshGeneration += 1
         desktopTask?.cancel()
         (provider as? any LiveDesktopObservationProvider)?.discardVisitedSpaces()
         desktopPauses.removeAll()
@@ -185,10 +180,10 @@ public final class HostSession {
     }
 
     @discardableResult
-    public func handle(_ action: HostAction, userInitiated: Bool = true) -> ActionResult {
+    public func handle(_ action: HostAction, userInitiated: Bool = true) async -> ActionResult {
         guard isRunning else { return .rejected(.hostStopped) }
-        let result = router.route(action, userInitiated: userInitiated)
-        lastAction = result
+        var result = await router.route(action, userInitiated: userInitiated)
+        guard isRunning else { return .rejected(.hostStopped) }
         if result == .accepted {
             switch action {
             case .setEnabled(let id, _):
@@ -199,116 +194,172 @@ public final class HostSession {
                     (provider as? any LiveDesktopObservationProvider)?.discardVisitedSpaces()
                     restartDesktopUpdates()
                 }
-                persistModulePreferences()
-                presentationChanged?()
+                if await persistModulePreferences() { if isRunning { presentationChanged?() } }
+                else { result = .rejected(.configurationWriteFailed) }
             case .setPinned, .move:
-                persistModulePreferences()
-                presentationChanged?()
+                if await persistModulePreferences() { if isRunning { presentationChanged?() } }
+                else { result = .rejected(.configurationWriteFailed) }
             default: break
             }
         }
+        lastAction = result
         return result
     }
 
-    @discardableResult public func moveModule(_ id: String, before target: String?) -> Bool {
+    @discardableResult public func setFavorite(_ id: String, _ favorite: Bool) async -> Bool {
         guard isRunning, !configurationProtected else { return false }
         do {
-            try registry.move(id, before: target)
-            persistModulePreferences()
-            presentationChanged?()
-            return !configurationSaveFailed
+            try registry.setFavorite(id, favorite)
+            let saved = await persistModulePreferences()
+            if saved, isRunning { presentationChanged?() }
+            return saved
         } catch { return false }
     }
 
-    public func setDisplaySettings(_ value: DisplaySettings, id: String) {
-        let value = value.applyingWorkbenchVisualPolicy()
-        guard configuration.displays[id] != value else { return }
-        var next = configuration
-        next.displays[id] = value
-        persistDisplayPresentation(next)
+    @discardableResult public func restoreDefaultModuleOrder() async -> Bool {
+        guard isRunning, !configurationProtected else { return false }
+        registry.restoreDefaultOrder()
+        let saved = await persistModulePreferences()
+        if saved, isRunning { presentationChanged?() }
+        return saved
     }
 
-    private func persistDisplayPresentation(_ next: HostConfiguration) {
-        guard let file = store as? FileConfigurationStore else { _ = persistSettings(next); return }
-        guard isRunning, !configurationProtected else { return }
+    @discardableResult public func moveModule(_ id: String, before target: String?) async -> Bool {
+        guard isRunning, !configurationProtected else { return false }
         do {
-            let valid = try next.validated()
-            configurationWriteRevision &+= 1
-            let revision = configurationWriteRevision
-            try file.saveInBackground(valid) { [weak self] succeeded in
-                guard let self, self.isRunning, self.configurationWriteRevision == revision else { return }
-                self.displayWritePending = false
-                self.configurationSaveFailed = !succeeded
-                if !succeeded { self.diagnostics.record(.configurationWriteFailed) }
-            }
-            displayWritePending = true
-            configuration = next
-            presentationChanged?()
-        } catch {
-            configurationSaveFailed = true
-            diagnostics.record(.configurationWriteFailed)
-        }
+            try registry.move(id, before: target)
+            let saved = await persistModulePreferences()
+            if saved, isRunning { presentationChanged?() }
+            return saved
+        } catch { return false }
+    }
+
+    @discardableResult public func setDisplaySettings(_ value: DisplaySettings, id: String) async -> Bool {
+        await updateDisplaySettings(id: id) { $0 = value }
+    }
+
+    /// Controls submit their field edit, not a whole display snapshot captured
+    /// before another control's asynchronous save has completed.
+    @discardableResult public func updateDisplaySettings(id: String,
+        _ change: @escaping @MainActor (inout DisplaySettings) -> Void) async -> Bool {
+        await persistSettings(updatePresentation: false, change: { next in
+            var settings = next.displays[id] ?? .init()
+            change(&settings)
+            next.displays[id] = settings.applyingWorkbenchVisualPolicy()
+        }, committed: { [weak self] previous, next in
+            guard self?.isRunning == true else { return }
+            let old = (previous.displays[id] ?? .init()).applyingWorkbenchVisualPolicy()
+            let value = (next.displays[id] ?? .init()).applyingWorkbenchVisualPolicy()
+            guard old != value else { return }
+            var withoutGlassChange = value
+            withoutGlassChange.glass = old.glass
+            if withoutGlassChange == old { self?.glassPreviewChanged?(id) }
+            else { self?.presentationChanged?() }
+        })
     }
 
     public private(set) var clockNeedsAttention = false
-    public func setClockTimeZone(_ id: String?) {
-        guard (clockNeedsAttention || configuration.clockTimeZoneID != id), id.map(TimeZone.knownTimeZoneIdentifiers.contains) ?? true else { return }
-        var next = configuration
-        next.clockTimeZoneID = id
-        if persistSettings(next, updatePresentation: false, clockOnly: true) { clockNeedsAttention = false }
+    public func setClockTimeZone(_ id: String?) async {
+        guard id.map(TimeZone.knownTimeZoneIdentifiers.contains) ?? true else { return }
+        if await persistSettings(updatePresentation: false, clockOnly: true, change: { $0.clockTimeZoneID = id }) {
+            clockNeedsAttention = false
+        }
     }
     public func updatePanelContents(_ contents: [String: PanelContent]) {
         if panelContents != contents { panelContents = contents }
     }
-    public func setCandidateTrayConnected(_ connected: Bool) {
-        var next = configuration
-        next.candidateTrayConnected = connected
-        persistSettings(next)
+    public func setCandidateTrayConnected(_ connected: Bool) async {
+        await persistSettings(change: { $0.candidateTrayConnected = connected })
     }
-    public func setAccent(_ accent: ProductAccent) {
-        guard configuration.accent != accent else { return }
-        var next = configuration
-        next.accent = accent
-        persistSettings(next, updatePresentation: false)
+    public func setAccent(_ accent: ProductAccent) async {
+        await persistSettings(updatePresentation: false, change: { $0.accent = accent })
     }
     public private(set) var unsavedWorkspacePreferences: WorkspacePreferences?
     public var workspacePreferencesDraft: WorkspacePreferences { unsavedWorkspacePreferences ?? configuration.workspaces }
 
-    @discardableResult public func setWorkspacePreferences(_ value: WorkspacePreferences) -> Bool {
-        var next = configuration; next.workspaces = value
-        let saved = persistSettings(next)
-        unsavedWorkspacePreferences = saved ? nil : value
+    @discardableResult public func setWorkspacePreferences(_ value: WorkspacePreferences) async -> Bool {
+        await updateWorkspacePreferences { $0 = value }
+    }
+
+    @discardableResult public func updateWorkspacePreferences(
+        _ change: @escaping @MainActor (inout WorkspacePreferences) -> Void) async -> Bool {
+        await persistSettings(change: { [self] next in
+            var preferences = unsavedWorkspacePreferences ?? next.workspaces
+            change(&preferences)
+            unsavedWorkspacePreferences = preferences
+            next.workspaces = preferences
+        }, committed: { [weak self] _, _ in self?.unsavedWorkspacePreferences = nil })
+    }
+
+    /// The tail orders user edits before their snapshot is formed. A second
+    /// control therefore observes the first successful write, and a failed write
+    /// cannot publish a configuration that never reached disk.
+    @discardableResult private func persistSettings(updatePresentation: Bool = true, clockOnly: Bool = false,
+        change: @escaping @MainActor (inout HostConfiguration) -> Void,
+        committed: @escaping @MainActor (HostConfiguration, HostConfiguration) -> Void = { _, _ in }) async -> Bool {
+        guard isRunning, !configurationProtected else { return false }
+        let previous = configurationSave
+        configurationSaveRevision += 1
+        let revision = configurationSaveRevision
+        let task = Task { @MainActor [self] in
+            _ = await previous?.value
+            let old = configuration
+            var next = old
+            change(&next)
+            // Module actions update their runtime immediately. Keep their exact
+            // unsaved preference snapshot until a complete configuration write
+            // includes it; an unrelated successful edit must not resurrect the
+            // previous on/off state at the next launch.
+            let modulesToSave = clockOnly ? nil : pendingModulePreferences
+            if let modulesToSave {
+                let remembered = hasModulePreset ? next.modules.map(\.id) : BuiltinCatalog.manifests.map(\.id)
+                let inactive = Set(remembered).subtracting(registry.manifests.map(\.id))
+                var current = modulesToSave.makeIterator()
+                next.modules = next.modules.compactMap { inactive.contains($0.id) ? $0 : current.next() } + Array(current)
+            }
+            if next == old, !(clockOnly && clockNeedsAttention) {
+                if let modulesToSave, pendingModulePreferences == modulesToSave {
+                    pendingModulePreferences = nil
+                    if modulePreferencesSaveFailed { configurationSaveFailed = false }
+                    modulePreferencesSaveFailed = false
+                }
+                committed(old, next)
+                return true
+            }
+            do {
+                let valid = try next.validated()
+                if clockOnly { try await store.saveClock(valid) } else { try await store.save(valid) }
+                configuration = valid
+                if let modulesToSave, pendingModulePreferences == modulesToSave {
+                    pendingModulePreferences = nil
+                    modulePreferencesSaveFailed = false
+                }
+                // A clock sidecar write never saved pending module preferences.
+                configurationSaveFailed = modulePreferencesSaveFailed
+                committed(old, valid)
+                if updatePresentation, isRunning { presentationChanged?() }
+                return true
+            } catch {
+                if modulesToSave != nil { modulePreferencesSaveFailed = true }
+                configurationSaveFailed = true
+                diagnostics.record(.configurationWriteFailed)
+                return false
+            }
+        }
+        configurationSave = task
+        let saved = await task.value
+        if revision == configurationSaveRevision { configurationSave = nil }
         return saved
     }
-    @discardableResult private func persistSettings(_ next: HostConfiguration, updatePresentation: Bool = true,
-                                                    clockOnly: Bool = false) -> Bool {
-        guard isRunning, !configurationProtected else { return false }
-        do {
-            let valid = try next.validated()
-            configurationWriteRevision &+= 1
-            if clockOnly {
-                if displayWritePending, let file = store as? FileConfigurationStore {
-                    displayWritePending = false
-                    try file.finishSaving()
-                }
-                // A clock-only write must not hide an unsaved display choice.
-                // An explicit retry first commits the current complete settings.
-                if configurationSaveFailed { try store.save(valid) }
-                try store.saveClock(valid)
-            }
-            else {
-                displayWritePending = false
-                try store.save(valid)
-            }
-            configuration = next
-            configurationSaveFailed = false
-            if updatePresentation { presentationChanged?() }
-            return true
-        } catch {
-            configurationSaveFailed = true
-            diagnostics.record(.configurationWriteFailed)
-            return false
+
+    /// Normal termination and profile replacement wait without blocking AppKit.
+    @discardableResult public func finishConfigurationSaving() async -> Bool {
+        while let task = configurationSave {
+            let revision = configurationSaveRevision
+            _ = await task.value
+            if revision == configurationSaveRevision { configurationSave = nil }
         }
+        return !configurationSaveFailed
     }
 
     public func workspaceSnapshot(primary: String?, now: Date, uptime: Double) -> WorkspaceSnapshot? {
@@ -334,57 +385,58 @@ public final class HostSession {
         } catch { workspaceIssue = error as? WorkspaceFailure ?? .unavailable }
     }
 
-    public func setPlacement(edge: SurfaceEdge, displayID: String?) {
-        guard isRunning else { return }
-        configuration.edge = edge
-        configuration.preferredDisplayID = displayID
-        save()
+    @discardableResult public func setPlacement(edge: SurfaceEdge, displayID: String?) async -> Bool {
+        // The placement caller refreshes the existing panels after success.
+        // A failed save must leave their effective placement and the controls unchanged.
+        return await persistSettings(updatePresentation: false, change: { $0.edge = edge; $0.preferredDisplayID = displayID })
     }
 
-    @discardableResult public func setShowsMenuBarIcon(_ visible: Bool) -> Bool {
-        guard configuration.showsMenuBarIcon != visible else { return true }
-        var next = configuration
-        next.showsMenuBarIcon = visible
-        return persistSettings(next, updatePresentation: false)
+    @discardableResult public func setShowsMenuBarIcon(_ visible: Bool) async -> Bool {
+        await persistSettings(updatePresentation: false, change: { $0.showsMenuBarIcon = visible })
     }
 
-    public func setSurfaceHidden(_ hidden: Bool) {
-        guard isRunning, configuration.surfaceHidden != hidden else { return }
-        cancelWorkspaceGesture()
-        configuration.surfaceHidden = hidden
-        surfaceVisibilityRevision += 1
-        if hidden { (provider as? any LiveDesktopObservationProvider)?.discardVisitedSpaces() }
-        if provider is any LiveDesktopObservationProvider { invalidateDesktop() }
-        save()
+    public func setSurfaceHidden(_ hidden: Bool) async {
+        await persistSettings(updatePresentation: false, change: { $0.surfaceHidden = hidden }, committed: { [self] old, next in
+            guard old.surfaceHidden != next.surfaceHidden else { return }
+            cancelWorkspaceGesture()
+            surfaceVisibilityRevision += 1
+            if next.surfaceHidden { (provider as? any LiveDesktopObservationProvider)?.discardVisitedSpaces() }
+            if provider is any LiveDesktopObservationProvider { invalidateDesktop() }
+        })
     }
 
-    @discardableResult public func setOverviewShortcut(_ choice: OverviewShortcutChoice) -> Bool {
-        var next = configuration
-        next.overviewShortcut = choice
-        return persistSettings(next, updatePresentation: false)
+    /// Persist the user's sidebar minimization without withdrawing the panel or
+    /// suspending any module/session. The controller renders this as the 44 pt rail.
+    @discardableResult public func setSurfaceMinimized(_ minimized: Bool) async -> Bool {
+        await persistSettings(change: { $0.surfaceMinimized = minimized })
+    }
+
+    @discardableResult public func toggleSurfaceMinimized() async -> Bool {
+        await persistSettings(change: { $0.surfaceMinimized.toggle() })
+    }
+
+    @discardableResult public func setOverviewShortcut(_ choice: OverviewShortcutChoice) async -> Bool {
+        await persistSettings(updatePresentation: false, change: { $0.overviewShortcut = choice })
     }
 
     public func selectFixture(_ fixture: DesktopFixture) async {
         guard isRunning else { return }
-        configuration.fixture = fixture
-        save()
+        guard await persistSettings(updatePresentation: false, change: { $0.fixture = fixture }) else { return }
         guard let mock = provider as? MockDesktopObservationProvider else { return }
         mock.fixture = fixture
         await refreshDesktop()
     }
 
-    public func setWindowThumbnails(_ enabled: Bool) {
-        guard isRunning, configuration.showsWindowThumbnails != enabled else { return }
-        configuration.showsWindowThumbnails = enabled
-        save()
+    @discardableResult public func setWindowThumbnails(_ enabled: Bool) async -> Bool {
+        await persistSettings(updatePresentation: false, change: { $0.showsWindowThumbnails = enabled })
     }
 
-    public func setExperimentalSpaceObservation(_ enabled: Bool) {
-        guard isRunning, configuration.experimentalSpaceObservation != enabled else { return }
-        if !enabled { (provider as? any LiveDesktopObservationProvider)?.discardVisitedSpaces() }
-        configuration.experimentalSpaceObservation = enabled
-        save()
-        invalidateDesktop()
+    public func setExperimentalSpaceObservation(_ enabled: Bool) async {
+        await persistSettings(updatePresentation: false, change: { $0.experimentalSpaceObservation = enabled }, committed: { [self] old, next in
+            guard old.experimentalSpaceObservation != next.experimentalSpaceObservation else { return }
+            if !next.experimentalSpaceObservation { (provider as? any LiveDesktopObservationProvider)?.discardVisitedSpaces() }
+            invalidateDesktop()
+        })
     }
 
     /// Discard the prior topology before starting another read. No desktop actions are routed.
@@ -500,21 +552,14 @@ public final class HostSession {
         }
     }
 
-    private func save() {
+    private func saveStartupConfiguration() async {
         guard !configurationProtected else { return }
-        configurationWriteRevision &+= 1
-        displayWritePending = false
-        do { try store.save(configuration); configurationSaveFailed = false }
+        do { try await store.save(configuration); configurationSaveFailed = false }
         catch { configurationSaveFailed = true; diagnostics.record(.configurationWriteFailed) }
     }
 
-    private func persistModulePreferences() {
-        // Keep retired sample settings in their old slots for an Alpha rollback.
-        // Those IDs have no factory or action route in the ordinary candidate.
-        let remembered = hasModulePreset ? configuration.modules.map(\.id) : BuiltinCatalog.manifests.map(\.id)
-        let inactive = Set(remembered).subtracting(registry.manifests.map(\.id))
-        var current = registry.preferences.makeIterator()
-        configuration.modules = configuration.modules.compactMap { inactive.contains($0.id) ? $0 : current.next() } + Array(current)
-        save()
+    private func persistModulePreferences() async -> Bool {
+        pendingModulePreferences = registry.preferences
+        return await persistSettings(updatePresentation: false, change: { _ in })
     }
 }

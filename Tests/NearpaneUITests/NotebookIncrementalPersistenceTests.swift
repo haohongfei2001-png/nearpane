@@ -59,6 +59,9 @@ import Testing
                                             replacement: insertion)
             text += insertion
             #expect(notebook.acceptContinuousEdit(change, text: text) != nil)
+            // Returning to either surface while a write is pending must not
+            // turn small ordered edits into synchronous full-document saves.
+            #expect(notebook.activate(asynchronously: true))
         }
         let inputDuration = inputStarted.duration(to: .now)
         #expect(await notebook.finishSaving())
@@ -89,6 +92,31 @@ import Testing
         let reopened = SidebarNotebook(directory: root)
         #expect(reopened.continuousText == "甲🧪乙")
         #expect(reopened.record(task)?.isCompleted == true)
+    }
+
+    @Test func taskInputAndManagementDrainInOrderBesideQueuedNotebookEdits() async throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        let original = String(repeating: "已经保存的记事🧪。", count: 20_000)
+        #expect(notebook.updateContinuousText(original))
+        let removed = try #require(notebook.appendTaskBlock(body: "即将删除的待办"))
+        #expect(notebook.updateContinuousText(original + "继续", asynchronously: true))
+        let id = try #require(notebook.appendTaskBlock(asynchronously: true))
+        var taskText = ""
+        for insertion in ["中", "文", "🧪", "输入", "与保存"] {
+            let change = NotebookTextChange(range: NSRange(location: (taskText as NSString).length, length: 0),
+                replacement: insertion)
+            taskText += insertion
+            #expect(notebook.acceptRecordEdit(id, change: change, body: taskText) != nil)
+        }
+        #expect(notebook.setCompleted(id, completed: true, asynchronously: true))
+        #expect(notebook.deleteRecord(removed, asynchronously: true))
+        #expect(await notebook.finishSaving())
+        let reopened = SidebarNotebook(directory: root)
+        #expect(reopened.continuousText == original + "继续")
+        #expect(reopened.taskRecords.map(\.id) == [id])
+        #expect(reopened.record(id)?.body == taskText && reopened.record(id)?.isCompleted == true)
     }
 
     @Test func failedQueuedEditsStayInMemoryUntilAnOrderedSnapshotRetrySucceeds() async throws {
@@ -134,13 +162,22 @@ import Testing
         try broken.write(to: journal)
         let reopened = SidebarNotebook(directory: root, migrateOnLoad: false)
         #expect(reopened.continuousText == "原文")
+        #expect(reopened.hasPartialJournalRecovery && reopened.issue?.contains("正文可能不完整") == true)
         let preserved = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
             .filter { $0.lastPathComponent.hasPrefix("sidebar-notebook.journal-preserved-") }
         #expect(try preserved.contains { try Data(contentsOf: $0) == broken })
         #expect(reopened.acceptContinuousEdit(.init(range: NSRange(location: 2, length: 0), replacement: "新"),
                                               text: "原文新") != nil)
         #expect(await reopened.finishSaving())
-        #expect(SidebarNotebook(directory: root).continuousText == "原文新")
+        let recovered = SidebarNotebook(directory: root)
+        #expect(recovered.continuousText == "原文新")
+        #expect(recovered.hasPartialJournalRecovery && recovered.issue?.contains("正文可能不完整") == true)
+        #expect(recovered.acknowledgePartialJournalRecovery())
+        #expect(await recovered.finishSaving())
+        let acknowledged = SidebarNotebook(directory: root)
+        #expect(acknowledged.continuousText == "原文新")
+        #expect(!acknowledged.hasPartialJournalRecovery && acknowledged.issue == nil)
+        #expect(try preserved.contains { try Data(contentsOf: $0) == broken })
     }
 
     @Test func backgroundCompactionKeepsBothSnapshotsAndFollowingDeltasRecoverable() async throws {
@@ -163,6 +200,82 @@ import Testing
         #expect(try Data(contentsOf: primary) == Data(contentsOf: root.appendingPathComponent("sidebar-notebook.recovery.json")))
         #expect(SidebarNotebook(directory: root).continuousText == text)
     }
+
+    @Test func corruptedLiveJournalCannotReplaceCompleteNotebookDuringCompaction() async throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        #expect(notebook.updateContinuousText("起点"))
+        #expect(notebook.acceptContinuousEdit(.init(range: NSRange(location: 2, length: 0), replacement: "甲"),
+                                              text: "起点甲") != nil)
+        #expect(await notebook.finishSaving())
+        let journal = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        let invalid = Data("{ damaged live predecessor\n".utf8)
+        try invalid.write(to: journal)
+        let addition = String(repeating: "a", count: 1_048_576)
+        let expected = "起点甲" + addition
+        #expect(notebook.acceptContinuousEdit(.init(range: NSRange(location: 3, length: 0), replacement: addition),
+                                              text: expected) != nil)
+        // Do not type another character or manually retry. The compaction
+        // failure must trigger an authoritative checkpoint automatically.
+        let deadline = ContinuousClock.now.advanced(by: .seconds(15))
+        while notebook.hasUnsavedChanges, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(!notebook.hasUnsavedChanges && notebook.issue == nil)
+        #expect(notebook.continuousText == expected)
+        let primary = root.appendingPathComponent("sidebar-notebook.json")
+        let recovery = root.appendingPathComponent("sidebar-notebook.recovery.json")
+        #expect(try Data(contentsOf: primary) == Data(contentsOf: recovery))
+        let preserved = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("sidebar-notebook.journal-preserved-") }
+        #expect(try preserved.contains { try Data(contentsOf: $0).starts(with: invalid) })
+        let reopened = SidebarNotebook(directory: root)
+        #expect(reopened.continuousText == expected)
+        #expect(!reopened.hasPartialJournalRecovery)
+        #expect(reopened.updateContinuousText(expected + "乙"))
+        #expect(SidebarNotebook(directory: root).continuousText == expected + "乙")
+    }
+
+    @Test func editsAfterAPartialJournalAndFailedRecoveryMirrorRemainReplayable() async throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        #expect(SidebarNotebook(directory: root).updateContinuousText("原文"))
+        let journal = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        let recovery = root.appendingPathComponent("sidebar-notebook.recovery.json")
+        let interrupted = Data("{\"schemaVersion\":2,\"blockID\":\"".utf8)
+        try interrupted.write(to: journal)
+        try FileManager.default.removeItem(at: recovery)
+        try FileManager.default.createDirectory(at: recovery, withIntermediateDirectories: false)
+
+        let notebook = SidebarNotebook(directory: root, migrateOnLoad: false)
+        #expect(notebook.readable && notebook.continuousText == "原文")
+        // The primary checkpoint succeeds; the unreadable mirror means the old
+        // partial log must remain available instead of being cleared.
+        #expect(notebook.updateContinuousText("原文甲", asynchronously: true))
+        #expect(await notebook.finishSaving())
+        #expect(notebook.issue?.contains("恢复副本") == true)
+        #expect(notebook.issue?.contains("正文可能不完整") == true)
+        #expect(try Data(contentsOf: journal) == interrupted)
+        for suffix in ["乙", "丙"] {
+            let before = notebook.continuousText
+            let edit = NotebookTextChange(range: NSRange(location: (before as NSString).length, length: 0),
+                replacement: suffix)
+            #expect(notebook.acceptContinuousEdit(edit, text: before + suffix) != nil)
+        }
+        #expect(await notebook.finishSaving())
+        #expect(!notebook.hasUnsavedChanges && notebook.continuousText == "原文甲乙丙")
+
+        let reopened = SidebarNotebook(directory: root, migrateOnLoad: false)
+        #expect(reopened.continuousText == "原文甲乙丙")
+        let preserved = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("sidebar-notebook.journal-preserved-") }
+        #expect(try preserved.contains { try Data(contentsOf: $0) == interrupted })
+        try FileManager.default.removeItem(at: recovery)
+        #expect(await reopened.finishSaving())
+        #expect(SidebarNotebook(directory: root).continuousText == "原文甲乙丙")
+    }
+
     @Test(arguments: [false, true])
     func v1JournalUpgradeEstablishesCurrentSnapshotBeforeDeltaAndReplaysInterruptedMirrorsOnce(blockRecovery: Bool) async throws {
         let root = directory()

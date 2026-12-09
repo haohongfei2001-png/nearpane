@@ -106,7 +106,7 @@ import SaytileKit
                                BuiltinCatalog.clock, BuiltinCatalog.desktop])
             if crowded || edges[0].isHorizontal { enabled.insert(BuiltinCatalog.lyrics) }
             for pref in host.registry.preferences where pref.enabled != enabled.contains(pref.id) {
-                guard host.handle(.setEnabled(pref.id, enabled.contains(pref.id))) == .accepted else {
+                guard await host.handle(.setEnabled(pref.id, enabled.contains(pref.id))) == .accepted else {
                     throw Rejected("Host declined module configuration")
                 }
             }

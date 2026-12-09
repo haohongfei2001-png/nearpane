@@ -1,0 +1,279 @@
+{
+  "disableMemo": {
+    "code": 0,
+    "seconds": 0.129,
+    "result": {
+      "inputPosted": true
+    },
+    "time": "2026-12-09T12:37:05.924142+00:00"
+  },
+  "disabledRow": [
+    {
+      "AXHelp": "打开仓库",
+      "depth": 3,
+      "AXEnabled": true,
+      "id": "module-open-com.holdsnow.nearpane.memo",
+      "frame": [
+        712,
+        683,
+        622,
+        38
+      ],
+      "AXDescription": "记事本、一本连续书写、自动保存的记事本。",
+      "role": "AXButton",
+      "actions": [
+        "AXPress"
+      ]
+    },
+    {
+      "depth": 3,
+      "AXEnabled": true,
+      "id": "module-enabled-com.holdsnow.nearpane.memo",
+      "frame": [
+        1348,
+        692,
+        44,
+        20
+      ],
+      "AXDescription": "启用记事本",
+      "role": "AXCheckBox",
+      "value": 0,
+      "actions": [
+        "AXPress"
+      ]
+    }
+  ],
+  "clickDisabledTitle": {
+    "code": 0,
+    "seconds": 0.133,
+    "result": {
+      "inputPosted": true
+    },
+    "time": "2026-12-09T12:37:06.123568+00:00"
+  },
+  "destination": [
+    {
+      "AXHelp": "文件板",
+      "depth": 5,
+      "AXEnabled": true,
+      "id": "nearpane-domain-com.holdsnow.nearpane.files",
+      "AXSelected": true,
+      "AXDescription": "文件板",
+      "role": "AXButton",
+      "frame": [
+        1675,
+        40,
+        56,
+        56
+      ],
+      "actions": [
+        "AXScrollToVisible",
+        "AXPress"
+      ]
+    },
+    {
+      "depth": 2,
+      "AXEnabled": true,
+      "id": "main-nav-library",
+      "AXSelected": true,
+      "AXDescription": "仓库",
+      "frame": [
+        510,
+        343,
+        164,
+        38
+      ],
+      "role": "AXButton",
+      "actions": [
+        "AXPress"
+      ]
+    },
+    {
+      "depth": 3,
+      "AXEnabled": true,
+      "id": "settings-nav-screenshotArchive",
+      "AXSelected": true,
+      "AXDescription": "截图",
+      "frame": [
+        510,
+        448,
+        164,
+        32
+      ],
+      "role": "AXButton",
+      "actions": [
+        "AXPress"
+      ]
+    },
+    {
+      "depth": 3,
+      "AXEnabled": true,
+      "id": "settings-nav-fileArchive",
+      "frame": [
+        510,
+        483,
+        164,
+        32
+      ],
+      "AXDescription": "文件",
+      "role": "AXButton",
+      "actions": [
+        "AXPress"
+      ]
+    }
+  ],
+  "backToModules": {
+    "code": 0,
+    "seconds": 0.125,
+    "result": {
+      "inputPosted": true
+    },
+    "time": "2026-12-09T12:37:06.367248+00:00"
+  },
+  "restoreMemo": {
+    "code": 0,
+    "seconds": 0.146,
+    "result": {
+      "inputPosted": true
+    },
+    "time": "2026-12-09T12:37:06.513513+00:00"
+  },
+  "pinTasks": {
+    "code": 0,
+    "seconds": 0.174,
+    "result": {
+      "inputPosted": true
+    },
+    "time": "2026-12-09T12:37:06.688006+00:00"
+  },
+  "afterPin": [
+    {
+      "id": "nearpane-domain-button-board",
+      "help": null,
+      "frame": [
+        1583,
+        34,
+        240,
+        128
+      ]
+    },
+    {
+      "id": "nearpane-domain-com.holdsnow.nearpane.riftlet",
+      "help": "截图板",
+      "frame": [
+        1615,
+        40,
+        56,
+        56
+      ]
+    },
+    {
+      "id": "nearpane-domain-com.holdsnow.nearpane.files",
+      "help": "文件板",
+      "frame": [
+        1675,
+        40,
+        56,
+        56
+      ]
+    },
+    {
+      "id": "nearpane-domain-com.holdsnow.nearpane.lyrictile",
+      "help": "音乐板",
+      "frame": [
+        1735,
+        40,
+        56,
+        56
+      ]
+    },
+    {
+      "id": "nearpane-domain-com.holdsnow.nearpane.tasks",
+      "help": "待办板",
+      "frame": [
+        1615,
+        100,
+        56,
+        56
+      ]
+    },
+    {
+      "id": "nearpane-domain-more",
+      "help": "显示更多功能",
+      "frame": [
+        1675,
+        100,
+        56,
+        56
+      ]
+    },
+    {
+      "id": "nearpane-domain-workspace-com.holdsnow.nearpane.files",
+      "help": null,
+      "frame": [
+        1583,
+        170,
+        240,
+        144
+      ]
+    },
+    {
+      "id": "module-favorite-com.holdsnow.nearpane.riftlet",
+      "help": "从常用按钮移除",
+      "frame": [
+        1265,
+        347,
+        26,
+        26
+      ]
+    },
+    {
+      "id": "module-favorite-com.holdsnow.nearpane.files",
+      "help": "从常用按钮移除",
+      "frame": [
+        1308,
+        417,
+        26,
+        26
+      ]
+    },
+    {
+      "id": "module-favorite-com.holdsnow.nearpane.lyrictile",
+      "help": "从常用按钮移除",
+      "frame": [
+        1265,
+        487,
+        26,
+        26
+      ]
+    },
+    {
+      "id": "module-favorite-com.holdsnow.nearpane.memo",
+      "help": "加入常用按钮并替换最后一个常用入口",
+      "frame": [
+        1308,
+        557,
+        26,
+        26
+      ]
+    },
+    {
+      "id": "module-favorite-com.holdsnow.nearpane.tasks",
+      "help": "从常用按钮移除",
+      "frame": [
+        1308,
+        627,
+        26,
+        26
+      ]
+    }
+  ],
+  "restoreMemoFavorite": {
+    "code": 0,
+    "seconds": 0.124,
+    "result": {
+      "inputPosted": true
+    },
+    "time": "2026-12-09T12:37:06.867875+00:00"
+  }
+}

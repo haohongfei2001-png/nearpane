@@ -1,0 +1,12 @@
+{
+  "source": "f953bc2065af4039c9a8159ba906b40863e06378",
+  "summary": "Six explicitly skipped opt-in tests; retained separately from the Swift Testing final summary without inventing an executed-count subtraction.",
+  "logLines": [
+    "➜ Test offscreenDictionaryTermUsesProductionContentAndReopensFixtureWord() skipped.",
+    "➜ Test observeSignedInactiveSiblingAcrossItsOwnMinimizeAndRestore() skipped.",
+    "➜ Test twoRealWindowSurfacesKeepTheirPixelsWhileCaptureIsStopped() skipped.",
+    "➜ Test observeActualPanelAcrossStageManagerApplications() skipped.",
+    "➜ Test coldFileJournalAndIndependentReopen() skipped.",
+    "➜ Test recordLocalModelAvailabilityAndReplayThreeSyntheticFilesWhenInstalled() skipped."
+  ]
+}

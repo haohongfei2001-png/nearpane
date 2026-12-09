@@ -1,0 +1,756 @@
+{
+  "version": "Stable 0.0.7 (127)",
+  "source": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "os": "macOS 27.0 (26A428)",
+  "groups": [
+    {
+      "group": 1,
+      "name": "巡检同名-d836032310-1.txt",
+      "pid": 3953,
+      "manager": 9296,
+      "times": {
+        "two-file-drop": "2026-12-08T07:06:04.157+08:00",
+        "paired-result": "2026-12-08T07:06:14.453+08:00"
+      },
+      "physicalCompleted": "2026-12-08T07:08:41.667+08:00",
+      "sourceNativeBatchVerified": true,
+      "numberOfNativeSourceDrags": 1,
+      "nativeDragEndOperation": 1,
+      "products": [
+        {
+          "role": "A",
+          "uuid": "86E35838-50B3-411C-9EC0-66540C26E094",
+          "bytes": 46,
+          "sha256": "555aadc256620772fbf28c28c7d3a3ab4323c454f290eb709effe7ad11c6ea60",
+          "initialDirectoryMtimeNS": 1796684763827244000,
+          "revisitedDirectoryMtimeNS": 1796684766000000000,
+          "storedDateShiftSeconds": 2.172756,
+          "ageAtSameCheckpointUsingInitialSeconds": 524.71442,
+          "ageAtSameCheckpointUsingRevisitedSeconds": 522.541664,
+          "sourceAndCopyStillIntact": true,
+          "distinctFileNodes": true,
+          "extraDirectoryEntries": 0
+        },
+        {
+          "role": "B",
+          "uuid": "D6704325-4BA7-4CF8-9D4D-1D8A4F0FD2B2",
+          "bytes": 46,
+          "sha256": "5830d5f3582772ff1e19af3c9b47c63b79ee1f13905cc4146a31161d401a2722",
+          "initialDirectoryMtimeNS": 1796684763833267000,
+          "revisitedDirectoryMtimeNS": 1796684766000000000,
+          "storedDateShiftSeconds": 2.166733,
+          "ageAtSameCheckpointUsingInitialSeconds": 524.708397,
+          "ageAtSameCheckpointUsingRevisitedSeconds": 522.541664,
+          "sourceAndCopyStillIntact": true,
+          "distinctFileNodes": true,
+          "extraDirectoryEntries": 0
+        }
+      ],
+      "firstMap": {
+        "0": "B",
+        "1": "A"
+      },
+      "secondMap": {
+        "1": "A",
+        "0": "B"
+      },
+      "orderSwapped": false,
+      "semanticsEqual": true,
+      "managerGeometryRestored": true,
+      "dedicatedFinderWindowsClosed": true,
+      "accessibilityRows": [
+        [
+          {
+            "role": "AXRow"
+          },
+          {
+            "role": "AXCell"
+          },
+          {
+            "role": "AXImage"
+          },
+          {
+            "role": "AXStaticText",
+            "value": "巡检同名-d836032310-1.txt"
+          },
+          {
+            "description": "显示原件",
+            "role": "AXButton"
+          }
+        ],
+        [
+          {
+            "role": "AXRow"
+          },
+          {
+            "role": "AXCell"
+          },
+          {
+            "role": "AXImage"
+          },
+          {
+            "role": "AXStaticText",
+            "value": "巡检同名-d836032310-1.txt"
+          },
+          {
+            "description": "显示原件",
+            "role": "AXButton"
+          }
+        ]
+      ],
+      "axSelection": [
+        {
+          "row": 0,
+          "window": 16125,
+          "uuid": "D6704325-4BA7-4CF8-9D4D-1D8A4F0FD2B2",
+          "sha256": "5830d5f3582772ff1e19af3c9b47c63b79ee1f13905cc4146a31161d401a2722",
+          "returnCode": 0
+        },
+        {
+          "row": 1,
+          "window": 16129,
+          "uuid": "86E35838-50B3-411C-9EC0-66540C26E094",
+          "sha256": "555aadc256620772fbf28c28c7d3a3ab4323c454f290eb709effe7ad11c6ea60",
+          "returnCode": 0
+        }
+      ],
+      "pointerSelection": [
+        {
+          "row": 1,
+          "window": 16234,
+          "manager": 9296,
+          "point": [
+            951,
+            257
+          ],
+          "uuid": "86E35838-50B3-411C-9EC0-66540C26E094",
+          "sha256Verified": true
+        },
+        {
+          "row": 0,
+          "window": 16238,
+          "manager": 9296,
+          "point": [
+            951,
+            225
+          ],
+          "uuid": "D6704325-4BA7-4CF8-9D4D-1D8A4F0FD2B2",
+          "sha256Verified": true
+        }
+      ]
+    },
+    {
+      "group": 2,
+      "name": "巡检同名-2e45d60678-2.txt",
+      "pid": 3953,
+      "manager": 9296,
+      "times": {
+        "two-file-drop": "2026-12-08T07:06:28.164+08:00",
+        "paired-result": "2026-12-08T07:06:39.014+08:00"
+      },
+      "physicalCompleted": "2026-12-08T07:09:09.409+08:00",
+      "sourceNativeBatchVerified": true,
+      "numberOfNativeSourceDrags": 1,
+      "nativeDragEndOperation": 1,
+      "products": [
+        {
+          "role": "A",
+          "uuid": "885FE13D-D3CC-484B-8082-73170FB7645D",
+          "bytes": 46,
+          "sha256": "116fd10c761018c14b9d21455f8e3bbc1a2184e0220d07aeec7087c0558af518",
+          "initialDirectoryMtimeNS": 1796684787814121000,
+          "revisitedDirectoryMtimeNS": 1796684790000000000,
+          "storedDateShiftSeconds": 2.185879,
+          "ageAtSameCheckpointUsingInitialSeconds": 500.727543,
+          "ageAtSameCheckpointUsingRevisitedSeconds": 498.541664,
+          "sourceAndCopyStillIntact": true,
+          "distinctFileNodes": true,
+          "extraDirectoryEntries": 0
+        },
+        {
+          "role": "B",
+          "uuid": "C28648AF-D454-4D60-A5F0-AE8ADB7A1153",
+          "bytes": 46,
+          "sha256": "93d1ef026fb7c84fd27379d86943daf55cf920bbf6c8be97a62e35d7f902615d",
+          "initialDirectoryMtimeNS": 1796684787824659000,
+          "revisitedDirectoryMtimeNS": 1796684790000000000,
+          "storedDateShiftSeconds": 2.175341,
+          "ageAtSameCheckpointUsingInitialSeconds": 500.717005,
+          "ageAtSameCheckpointUsingRevisitedSeconds": 498.541664,
+          "sourceAndCopyStillIntact": true,
+          "distinctFileNodes": true,
+          "extraDirectoryEntries": 0
+        }
+      ],
+      "firstMap": {
+        "1": "A",
+        "0": "B"
+      },
+      "secondMap": {
+        "0": "A",
+        "1": "B"
+      },
+      "orderSwapped": true,
+      "semanticsEqual": true,
+      "managerGeometryRestored": true,
+      "dedicatedFinderWindowsClosed": true,
+      "accessibilityRows": [
+        [
+          {
+            "role": "AXRow"
+          },
+          {
+            "role": "AXCell"
+          },
+          {
+            "role": "AXImage"
+          },
+          {
+            "role": "AXStaticText",
+            "value": "巡检同名-2e45d60678-2.txt"
+          },
+          {
+            "description": "显示原件",
+            "role": "AXButton"
+          }
+        ],
+        [
+          {
+            "role": "AXRow"
+          },
+          {
+            "role": "AXCell"
+          },
+          {
+            "role": "AXImage"
+          },
+          {
+            "role": "AXStaticText",
+            "value": "巡检同名-2e45d60678-2.txt"
+          },
+          {
+            "description": "显示原件",
+            "role": "AXButton"
+          }
+        ]
+      ],
+      "axSelection": [
+        {
+          "row": 1,
+          "window": 16143,
+          "uuid": "885FE13D-D3CC-484B-8082-73170FB7645D",
+          "sha256": "116fd10c761018c14b9d21455f8e3bbc1a2184e0220d07aeec7087c0558af518",
+          "returnCode": 0
+        },
+        {
+          "row": 0,
+          "window": 16147,
+          "uuid": "C28648AF-D454-4D60-A5F0-AE8ADB7A1153",
+          "sha256": "93d1ef026fb7c84fd27379d86943daf55cf920bbf6c8be97a62e35d7f902615d",
+          "returnCode": 0
+        }
+      ],
+      "pointerSelection": [
+        {
+          "row": 0,
+          "window": 16251,
+          "manager": 9296,
+          "point": [
+            951,
+            225
+          ],
+          "uuid": "885FE13D-D3CC-484B-8082-73170FB7645D",
+          "sha256Verified": true
+        },
+        {
+          "row": 1,
+          "window": 16255,
+          "manager": 9296,
+          "point": [
+            951,
+            257
+          ],
+          "uuid": "C28648AF-D454-4D60-A5F0-AE8ADB7A1153",
+          "sha256Verified": true
+        }
+      ]
+    },
+    {
+      "group": 3,
+      "name": "巡检同名-604575b3e7-3.txt",
+      "pid": 3953,
+      "manager": 9296,
+      "times": {
+        "two-file-drop": "2026-12-08T07:07:04.334+08:00",
+        "paired-result": "2026-12-08T07:07:13.980+08:00"
+      },
+      "physicalCompleted": "2026-12-08T07:12:49.352+08:00",
+      "sourceNativeBatchVerified": true,
+      "numberOfNativeSourceDrags": 1,
+      "nativeDragEndOperation": 1,
+      "products": [
+        {
+          "role": "A",
+          "uuid": "54DD01B3-E259-4DAD-B0B7-A827040FB0B3",
+          "bytes": 46,
+          "sha256": "840073e881886bafc65596759b59cebed71cc727915279a17cfc9618002ac199",
+          "initialDirectoryMtimeNS": 1796684823992171000,
+          "revisitedDirectoryMtimeNS": 1796684826000000000,
+          "storedDateShiftSeconds": 2.007829,
+          "ageAtSameCheckpointUsingInitialSeconds": 464.549493,
+          "ageAtSameCheckpointUsingRevisitedSeconds": 462.541664,
+          "sourceAndCopyStillIntact": true,
+          "distinctFileNodes": true,
+          "extraDirectoryEntries": 0
+        },
+        {
+          "role": "B",
+          "uuid": "483ED331-3180-47D2-816B-B3CAAEE3EC50",
+          "bytes": 46,
+          "sha256": "9765bc481719e240bbeab22f8580bfde45f34ddc18ab39a31c6d5beeb6317e83",
+          "initialDirectoryMtimeNS": 1796684823997357000,
+          "revisitedDirectoryMtimeNS": 1796684826000000000,
+          "storedDateShiftSeconds": 2.002643,
+          "ageAtSameCheckpointUsingInitialSeconds": 464.544307,
+          "ageAtSameCheckpointUsingRevisitedSeconds": 462.541664,
+          "sourceAndCopyStillIntact": true,
+          "distinctFileNodes": true,
+          "extraDirectoryEntries": 0
+        }
+      ],
+      "firstMap": {
+        "0": "B",
+        "1": "A"
+      },
+      "secondMap": {
+        "1": "A",
+        "0": "B"
+      },
+      "orderSwapped": false,
+      "semanticsEqual": true,
+      "managerGeometryRestored": true,
+      "dedicatedFinderWindowsClosed": true,
+      "accessibilityRows": [
+        [
+          {
+            "role": "AXRow"
+          },
+          {
+            "role": "AXCell"
+          },
+          {
+            "role": "AXImage"
+          },
+          {
+            "role": "AXStaticText",
+            "value": "巡检同名-604575b3e7-3.txt"
+          },
+          {
+            "description": "显示原件",
+            "role": "AXButton"
+          }
+        ],
+        [
+          {
+            "role": "AXRow"
+          },
+          {
+            "role": "AXCell"
+          },
+          {
+            "role": "AXImage"
+          },
+          {
+            "role": "AXStaticText",
+            "value": "巡检同名-604575b3e7-3.txt"
+          },
+          {
+            "description": "显示原件",
+            "role": "AXButton"
+          }
+        ]
+      ],
+      "axSelection": [
+        {
+          "row": 0,
+          "window": 16166,
+          "uuid": "483ED331-3180-47D2-816B-B3CAAEE3EC50",
+          "sha256": "9765bc481719e240bbeab22f8580bfde45f34ddc18ab39a31c6d5beeb6317e83",
+          "returnCode": 0
+        },
+        {
+          "row": 1,
+          "window": 16170,
+          "uuid": "54DD01B3-E259-4DAD-B0B7-A827040FB0B3",
+          "sha256": "840073e881886bafc65596759b59cebed71cc727915279a17cfc9618002ac199",
+          "returnCode": 0
+        }
+      ],
+      "pointerSelection": [
+        {
+          "row": 1,
+          "window": 16364,
+          "manager": 9296,
+          "point": [
+            951,
+            257
+          ],
+          "uuid": "54DD01B3-E259-4DAD-B0B7-A827040FB0B3",
+          "sha256Verified": true
+        },
+        {
+          "row": 0,
+          "window": 16368,
+          "manager": 9296,
+          "point": [
+            951,
+            225
+          ],
+          "uuid": "483ED331-3180-47D2-816B-B3CAAEE3EC50",
+          "sha256Verified": true
+        }
+      ]
+    },
+    {
+      "group": 4,
+      "name": "巡检同名-90f40929ed-4.txt",
+      "pid": 3953,
+      "manager": 9296,
+      "times": {
+        "two-file-drop": "2026-12-08T07:07:20.967+08:00",
+        "paired-result": "2026-12-08T07:07:32.387+08:00"
+      },
+      "physicalCompleted": "2026-12-08T07:13:04.735+08:00",
+      "sourceNativeBatchVerified": true,
+      "numberOfNativeSourceDrags": 1,
+      "nativeDragEndOperation": 1,
+      "products": [
+        {
+          "role": "A",
+          "uuid": "746E2900-C9F3-47A8-843D-465C9F984114",
+          "bytes": 46,
+          "sha256": "3070c2086c55a1038d15bb037dd79d6449fb86e8e9145277110422eda620a168",
+          "initialDirectoryMtimeNS": 1796684840641367000,
+          "revisitedDirectoryMtimeNS": 1796684843000000000,
+          "storedDateShiftSeconds": 2.358633,
+          "ageAtSameCheckpointUsingInitialSeconds": 447.900297,
+          "ageAtSameCheckpointUsingRevisitedSeconds": 445.541664,
+          "sourceAndCopyStillIntact": true,
+          "distinctFileNodes": true,
+          "extraDirectoryEntries": 0
+        },
+        {
+          "role": "B",
+          "uuid": "54546FCC-BA1D-4197-8598-6FFFE453402B",
+          "bytes": 46,
+          "sha256": "21a0c58348685907a32ac7c09f48659eb0414e4f79bb8eb3beb815a1ddd18524",
+          "initialDirectoryMtimeNS": 1796684840651319000,
+          "revisitedDirectoryMtimeNS": 1796684843000000000,
+          "storedDateShiftSeconds": 2.348681,
+          "ageAtSameCheckpointUsingInitialSeconds": 447.890345,
+          "ageAtSameCheckpointUsingRevisitedSeconds": 445.541664,
+          "sourceAndCopyStillIntact": true,
+          "distinctFileNodes": true,
+          "extraDirectoryEntries": 0
+        }
+      ],
+      "firstMap": {
+        "1": "A",
+        "0": "B"
+      },
+      "secondMap": {
+        "0": "B",
+        "1": "A"
+      },
+      "orderSwapped": false,
+      "semanticsEqual": true,
+      "managerGeometryRestored": true,
+      "dedicatedFinderWindowsClosed": true,
+      "accessibilityRows": [
+        [
+          {
+            "role": "AXRow"
+          },
+          {
+            "role": "AXCell"
+          },
+          {
+            "role": "AXImage"
+          },
+          {
+            "role": "AXStaticText",
+            "value": "巡检同名-90f40929ed-4.txt"
+          },
+          {
+            "description": "显示原件",
+            "role": "AXButton"
+          }
+        ],
+        [
+          {
+            "role": "AXRow"
+          },
+          {
+            "role": "AXCell"
+          },
+          {
+            "role": "AXImage"
+          },
+          {
+            "role": "AXStaticText",
+            "value": "巡检同名-90f40929ed-4.txt"
+          },
+          {
+            "description": "显示原件",
+            "role": "AXButton"
+          }
+        ]
+      ],
+      "axSelection": [
+        {
+          "row": 1,
+          "window": 16184,
+          "uuid": "746E2900-C9F3-47A8-843D-465C9F984114",
+          "sha256": "3070c2086c55a1038d15bb037dd79d6449fb86e8e9145277110422eda620a168",
+          "returnCode": 0
+        },
+        {
+          "row": 0,
+          "window": 16188,
+          "uuid": "54546FCC-BA1D-4197-8598-6FFFE453402B",
+          "sha256": "21a0c58348685907a32ac7c09f48659eb0414e4f79bb8eb3beb815a1ddd18524",
+          "returnCode": 0
+        }
+      ],
+      "pointerSelection": [
+        {
+          "row": 0,
+          "window": 16376,
+          "manager": 9296,
+          "point": [
+            951,
+            225
+          ],
+          "uuid": "54546FCC-BA1D-4197-8598-6FFFE453402B",
+          "sha256Verified": true
+        },
+        {
+          "row": 1,
+          "window": 16380,
+          "manager": 9296,
+          "point": [
+            951,
+            257
+          ],
+          "uuid": "746E2900-C9F3-47A8-843D-465C9F984114",
+          "sha256Verified": true
+        }
+      ]
+    },
+    {
+      "group": 5,
+      "name": "巡检同名-fd090a82c1-5.txt",
+      "pid": 3953,
+      "manager": 9296,
+      "times": {
+        "two-file-drop": "2026-12-08T07:07:58.994+08:00",
+        "paired-result": "2026-12-08T07:08:08.940+08:00"
+      },
+      "physicalCompleted": "2026-12-08T07:13:20.131+08:00",
+      "sourceNativeBatchVerified": true,
+      "numberOfNativeSourceDrags": 1,
+      "nativeDragEndOperation": 1,
+      "products": [
+        {
+          "role": "A",
+          "uuid": "D9A03D25-D4BE-426D-A5AD-9792A4A307F1",
+          "bytes": 46,
+          "sha256": "40e1ffe51b09ece495b5b7d451096325151bf91c1b87320cc06a7499bd3b0803",
+          "initialDirectoryMtimeNS": 1796684878655033000,
+          "revisitedDirectoryMtimeNS": 1796684881000000000,
+          "storedDateShiftSeconds": 2.344967,
+          "ageAtSameCheckpointUsingInitialSeconds": 409.886631,
+          "ageAtSameCheckpointUsingRevisitedSeconds": 407.541664,
+          "sourceAndCopyStillIntact": true,
+          "distinctFileNodes": true,
+          "extraDirectoryEntries": 0
+        },
+        {
+          "role": "B",
+          "uuid": "88260A84-B456-4B95-A66F-E7395913D15B",
+          "bytes": 46,
+          "sha256": "dc422615fe142761a749e0b5c727a38170cad182b8d6da1b3641846974ac53e5",
+          "initialDirectoryMtimeNS": 1796684878659531000,
+          "revisitedDirectoryMtimeNS": 1796684881000000000,
+          "storedDateShiftSeconds": 2.340469,
+          "ageAtSameCheckpointUsingInitialSeconds": 409.882133,
+          "ageAtSameCheckpointUsingRevisitedSeconds": 407.541664,
+          "sourceAndCopyStillIntact": true,
+          "distinctFileNodes": true,
+          "extraDirectoryEntries": 0
+        }
+      ],
+      "firstMap": {
+        "0": "B",
+        "1": "A"
+      },
+      "secondMap": {
+        "1": "A",
+        "0": "B"
+      },
+      "orderSwapped": false,
+      "semanticsEqual": true,
+      "managerGeometryRestored": true,
+      "dedicatedFinderWindowsClosed": true,
+      "accessibilityRows": [
+        [
+          {
+            "role": "AXRow"
+          },
+          {
+            "role": "AXCell"
+          },
+          {
+            "role": "AXImage"
+          },
+          {
+            "role": "AXStaticText",
+            "value": "巡检同名-fd090a82c1-5.txt"
+          },
+          {
+            "description": "显示原件",
+            "role": "AXButton"
+          }
+        ],
+        [
+          {
+            "role": "AXRow"
+          },
+          {
+            "role": "AXCell"
+          },
+          {
+            "role": "AXImage"
+          },
+          {
+            "role": "AXStaticText",
+            "value": "巡检同名-fd090a82c1-5.txt"
+          },
+          {
+            "description": "显示原件",
+            "role": "AXButton"
+          }
+        ]
+      ],
+      "axSelection": [
+        {
+          "row": 0,
+          "window": 16209,
+          "uuid": "88260A84-B456-4B95-A66F-E7395913D15B",
+          "sha256": "dc422615fe142761a749e0b5c727a38170cad182b8d6da1b3641846974ac53e5",
+          "returnCode": 0
+        },
+        {
+          "row": 1,
+          "window": 16213,
+          "uuid": "D9A03D25-D4BE-426D-A5AD-9792A4A307F1",
+          "sha256": "40e1ffe51b09ece495b5b7d451096325151bf91c1b87320cc06a7499bd3b0803",
+          "returnCode": 0
+        }
+      ],
+      "pointerSelection": [
+        {
+          "row": 1,
+          "window": 16388,
+          "manager": 9296,
+          "point": [
+            951,
+            257
+          ],
+          "uuid": "D9A03D25-D4BE-426D-A5AD-9792A4A307F1",
+          "sha256Verified": true
+        },
+        {
+          "row": 0,
+          "window": 16392,
+          "manager": 9296,
+          "point": [
+            951,
+            225
+          ],
+          "uuid": "88260A84-B456-4B95-A66F-E7395913D15B",
+          "sha256Verified": true
+        }
+      ]
+    }
+  ],
+  "firstPairInteriorPixels": {
+    "differentInComparedRows": 0,
+    "differentInRightControl": 0,
+    "differentInLeftIconAndName": 0,
+    "rowHeight": 64,
+    "comparedRGBPixelCount": 111552,
+    "comparedHeight": 56,
+    "width": 1992
+  },
+  "firstPairImageSHA256": "fc0e9d09c4479d4e783c1a6fd438e22a66ab962607ac1d463cb4d191e953d3e5",
+  "cloudManagedSyntheticCopy": {
+    "hasDomainIdentifier": true,
+    "timeout": false,
+    "errorDomain": "",
+    "hasItemIdentifier": true,
+    "localVolume": true,
+    "ubiquitousItem": true,
+    "errorCode": 0
+  },
+  "productDirectoryMtimeShiftSeconds": [
+    2.002643,
+    2.358633
+  ],
+  "separatelyObservedWorkspaceDirectory": [
+    {
+      "atSecond": 0.0,
+      "twoDirectoryMtimesNS": [
+        1796685056301318722,
+        1796685056396652549
+      ]
+    },
+    {
+      "atSecond": 2.459,
+      "twoDirectoryMtimesNS": [
+        1796685058000000000,
+        1796685058000000000
+      ]
+    },
+    {
+      "atSecond": 4.249,
+      "twoDirectoryMtimesNS": [
+        1796685060000000000,
+        1796685060000000000
+      ]
+    }
+  ],
+  "systemTempControlStates": 1,
+  "workspaceControlStates": 3,
+  "providerForTwoLocations": {
+    "workspace": {
+      "hasDomainIdentifier": true,
+      "timeout": false,
+      "errorDomain": "",
+      "hasItemIdentifier": true,
+      "localVolume": true,
+      "ubiquitousItem": true,
+      "errorCode": 0
+    },
+    "systemTemp": {
+      "hasDomainIdentifier": false,
+      "timeout": false,
+      "errorDomain": "NSCocoaErrorDomain",
+      "hasItemIdentifier": false,
+      "localVolume": true,
+      "ubiquitousItem": null,
+      "errorCode": 4
+    }
+  },
+  "actualWriterOfMetadataUnknown": true
+}

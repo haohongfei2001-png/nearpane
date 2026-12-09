@@ -1,0 +1,357 @@
+{
+  "version": "Stable 0.0.7 (127)",
+  "source": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "os": "macOS 27.0 (26A428)",
+  "issue": "NP-SIDEBAR-MINIMIZE-001",
+  "nativeFullscreen": {
+    "enteredFromSpace": [
+      [
+        {
+          "type": 0,
+          "active": 4
+        }
+      ],
+      1
+    ],
+    "controlsVisited": [
+      {
+        "time": "2026-12-08T01:48:12+0800",
+        "module": "待办板",
+        "activeSpace": {
+          "type": 4,
+          "active": 427
+        },
+        "physicalHit": true,
+        "releasedToCompact": true,
+        "targetSurface": "task-board",
+        "targetHitSamples": 9
+      },
+      {
+        "time": "2026-12-08T01:48:13+0800",
+        "module": "记事本",
+        "activeSpace": {
+          "type": 4,
+          "active": 427
+        },
+        "physicalHit": true,
+        "releasedToCompact": true,
+        "targetSurface": "quick-notes-timeline",
+        "targetHitSamples": 9
+      },
+      {
+        "time": "2026-12-08T01:48:14+0800",
+        "module": "截图板",
+        "activeSpace": {
+          "type": 4,
+          "active": 427
+        },
+        "physicalHit": true,
+        "releasedToCompact": true,
+        "targetSurface": "tray-content",
+        "targetHitSamples": 9
+      },
+      {
+        "time": "2026-12-08T01:48:15+0800",
+        "module": "音乐板",
+        "activeSpace": {
+          "type": 4,
+          "active": 427
+        },
+        "physicalHit": true,
+        "releasedToCompact": true,
+        "targetSurface": "nearpane-lyrics-card",
+        "targetHitSamples": 9
+      },
+      {
+        "time": "2026-12-08T01:48:16+0800",
+        "module": "文件板",
+        "activeSpace": {
+          "type": 4,
+          "active": 427
+        },
+        "physicalHit": true,
+        "releasedToCompact": true,
+        "targetSurface": "file-board-content",
+        "targetHitSamples": 9
+      }
+    ],
+    "after": [
+      [
+        {
+          "type": 0,
+          "active": 4
+        }
+      ],
+      0
+    ],
+    "nativeExitCount": 1,
+    "originalForegroundRestored": true
+  },
+  "independentRecoveryTrials": [
+    {
+      "condition": "wait on original active desktop",
+      "time": "2026-12-08T01:52:46+0800",
+      "activeDesktopSpace": 4,
+      "durationSeconds": 2.035,
+      "observations": 9,
+      "onScreenPanelObservations": 0
+    },
+    {
+      "condition": "open management window",
+      "time": "2026-12-08T01:52:48+0800",
+      "activeDesktopSpace": 4,
+      "durationSeconds": 1.893,
+      "observations": 8,
+      "onScreenPanelObservations": 0
+    },
+    {
+      "condition": "show display settings",
+      "time": "2026-12-08T01:52:50+0800",
+      "activeDesktopSpace": 4,
+      "durationSeconds": 2.035,
+      "observations": 9,
+      "onScreenPanelObservations": 0
+    },
+    {
+      "condition": "select another edge",
+      "time": "2026-12-08T01:52:53+0800",
+      "activeDesktopSpace": 4,
+      "durationSeconds": 1.996,
+      "observations": 9,
+      "onScreenPanelObservations": 0
+    },
+    {
+      "condition": "restore original edge",
+      "time": "2026-12-08T01:52:55+0800",
+      "activeDesktopSpace": 4,
+      "durationSeconds": 2.013,
+      "observations": 9,
+      "onScreenPanelObservations": 0
+    },
+    {
+      "condition": "toggle fullscreen presentation",
+      "time": "2026-12-08T01:52:58+0800",
+      "activeDesktopSpace": 4,
+      "durationSeconds": 1.857,
+      "observations": 8,
+      "onScreenPanelObservations": 0
+    },
+    {
+      "condition": "restore fullscreen presentation",
+      "time": "2026-12-08T01:53:00+0800",
+      "activeDesktopSpace": 4,
+      "durationSeconds": 2.079,
+      "observations": 9,
+      "onScreenPanelObservations": 0
+    },
+    {
+      "condition": "wait on original active desktop",
+      "time": "2026-12-08T01:53:47+0800",
+      "activeDesktopSpace": 4,
+      "durationSeconds": 2.069,
+      "observations": 9,
+      "onScreenPanelObservations": 0
+    },
+    {
+      "condition": "open management window",
+      "time": "2026-12-08T01:53:49+0800",
+      "activeDesktopSpace": 4,
+      "durationSeconds": 2.051,
+      "observations": 9,
+      "onScreenPanelObservations": 0
+    },
+    {
+      "condition": "show display settings",
+      "time": "2026-12-08T01:53:51+0800",
+      "activeDesktopSpace": 4,
+      "durationSeconds": 2.066,
+      "observations": 9,
+      "onScreenPanelObservations": 0
+    },
+    {
+      "condition": "select another edge",
+      "time": "2026-12-08T01:53:54+0800",
+      "activeDesktopSpace": 4,
+      "durationSeconds": 2.031,
+      "observations": 9,
+      "onScreenPanelObservations": 0
+    },
+    {
+      "condition": "restore original edge",
+      "time": "2026-12-08T01:53:57+0800",
+      "activeDesktopSpace": 4,
+      "durationSeconds": 2.042,
+      "observations": 9,
+      "onScreenPanelObservations": 0
+    },
+    {
+      "condition": "toggle fullscreen presentation",
+      "time": "2026-12-08T01:53:59+0800",
+      "activeDesktopSpace": 4,
+      "durationSeconds": 1.967,
+      "observations": 9,
+      "onScreenPanelObservations": 0
+    },
+    {
+      "condition": "restore fullscreen presentation",
+      "time": "2026-12-08T01:54:01+0800",
+      "activeDesktopSpace": 4,
+      "durationSeconds": 1.901,
+      "observations": 9,
+      "onScreenPanelObservations": 0
+    },
+    {
+      "condition": "wait on original active desktop",
+      "time": "2026-12-08T02:00:00+0800",
+      "activeDesktopSpace": 4,
+      "durationSeconds": 2.055,
+      "observations": 9,
+      "onScreenPanelObservations": 0
+    },
+    {
+      "condition": "open management window",
+      "time": "2026-12-08T02:00:02+0800",
+      "activeDesktopSpace": 4,
+      "durationSeconds": 2.068,
+      "observations": 9,
+      "onScreenPanelObservations": 0
+    },
+    {
+      "condition": "show display settings",
+      "time": "2026-12-08T02:00:05+0800",
+      "activeDesktopSpace": 4,
+      "durationSeconds": 2.073,
+      "observations": 9,
+      "onScreenPanelObservations": 0
+    },
+    {
+      "condition": "select another edge",
+      "time": "2026-12-08T02:00:07+0800",
+      "activeDesktopSpace": 4,
+      "durationSeconds": 2.017,
+      "observations": 9,
+      "onScreenPanelObservations": 0
+    },
+    {
+      "condition": "restore original edge",
+      "time": "2026-12-08T02:00:10+0800",
+      "activeDesktopSpace": 4,
+      "durationSeconds": 2.073,
+      "observations": 9,
+      "onScreenPanelObservations": 0
+    },
+    {
+      "condition": "toggle fullscreen presentation",
+      "time": "2026-12-08T02:00:12+0800",
+      "activeDesktopSpace": 4,
+      "durationSeconds": 1.925,
+      "observations": 9,
+      "onScreenPanelObservations": 0
+    },
+    {
+      "condition": "restore fullscreen presentation",
+      "time": "2026-12-08T02:00:14+0800",
+      "activeDesktopSpace": 4,
+      "durationSeconds": 1.999,
+      "observations": 9,
+      "onScreenPanelObservations": 0
+    }
+  ],
+  "samplingLimits": "Each intervention was observed for roughly two seconds. The intervals between individual reads and long-term recovery are not covered by these trials.",
+  "laterSameWindowObservations": [
+    {
+      "returnRecorded": "2026-12-08T01:48:18+0800",
+      "onScreenPanelsAtReturn": 0,
+      "samples": [
+        {
+          "collectorStartSecondsAfterTestReturn": 41.933,
+          "windowSnapshotSecondsAfterTestReturn": 42.107,
+          "space": 4,
+          "spaceType": 0,
+          "windowID": 4853,
+          "hostPID": 14001,
+          "windowSpaceMembership": [
+            6,
+            5,
+            4
+          ],
+          "alpha": 1,
+          "onScreen": false
+        },
+        {
+          "collectorStartSecondsAfterTestReturn": 87.642,
+          "windowSnapshotSecondsAfterTestReturn": 87.763,
+          "space": 4,
+          "spaceType": 0,
+          "windowID": 4853,
+          "hostPID": 14001,
+          "windowSpaceMembership": [
+            6,
+            5,
+            4
+          ],
+          "alpha": 1,
+          "onScreen": true
+        }
+      ]
+    },
+    {
+      "returnRecorded": "2026-12-08T01:57:31+0800",
+      "onScreenPanelsAtReturn": 0,
+      "samples": [
+        {
+          "collectorStartSecondsAfterTestReturn": 35.624,
+          "windowSnapshotSecondsAfterTestReturn": 35.781,
+          "space": 4,
+          "spaceType": 0,
+          "windowID": 4853,
+          "hostPID": 14001,
+          "windowSpaceMembership": [
+            6,
+            5,
+            4
+          ],
+          "alpha": 1,
+          "onScreen": true
+        }
+      ]
+    },
+    {
+      "returnRecorded": "2026-12-08T02:05:28+0800",
+      "onScreenPanelsAtReturn": 0,
+      "samples": [
+        {
+          "collectorStartSecondsAfterTestReturn": 13.942,
+          "windowSnapshotSecondsAfterTestReturn": 14.096,
+          "space": 4,
+          "spaceType": 0,
+          "windowID": 6880,
+          "hostPID": 39066,
+          "windowSpaceMembership": [
+            6,
+            5,
+            4
+          ],
+          "alpha": 1,
+          "onScreen": false
+        },
+        {
+          "collectorStartSecondsAfterTestReturn": 59.38,
+          "windowSnapshotSecondsAfterTestReturn": 59.583,
+          "space": 4,
+          "spaceType": 0,
+          "windowID": 6880,
+          "hostPID": 39066,
+          "windowSpaceMembership": [
+            6,
+            5,
+            4
+          ],
+          "alpha": 1,
+          "onScreen": true
+        }
+      ]
+    }
+  ],
+  "attribution": "Intervening actions occurred. A separate pair of overlapping full-screen cycles around 01:52/01:53 is excluded from recovery-time comparisons. Sampler time points do not identify which user operation or internal event restored the window."
+}

@@ -35,7 +35,7 @@ struct NotebookLayoutIsolationTests {
         let screen = ScreenGeometry(id: "notebook-isolation", frame: .init(width: 1440, height: 900),
                                     visibleFrame: .init(y: 30, width: 1440, height: 870))
         for edge in [SurfaceEdge.left, .top] {
-            host.setPlacement(edge: edge, displayID: screen.id)
+            await host.setPlacement(edge: edge, displayID: screen.id)
             panel.place(on: screen, primary: screen.id, content: .toolsOnly)
         }
         #expect(panel.window?.isVisible == false)

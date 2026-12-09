@@ -43,37 +43,39 @@ extension SidebarNotebook {
 /// identities still preserve native composition and durable edit metadata.
 struct QuickNotesCard: View {
     let notebook: SidebarNotebook
+    var editorSession: NotebookTextEditor.Session? = nil
     let openLibrary: (UUID?) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if notebook.readable {
                 NotebookTextEditor(
-                    text: Binding(get: { notebook.continuousText },
-                                  set: {
+                    text: Binding(get: { [notebook] in notebook.continuousText },
+                                  set: { [notebook] in
                                       notebook.markBoardInUse()
                                       _ = notebook.updateContinuousText($0, asynchronously: true)
                                   }),
                     identifier: "quick-notes-editor",
+                    isSidebarEditor: true,
                     fontSize: QuickNotesMetrics.bodySize, lineSpacing: QuickNotesMetrics.bodySpacing,
                     foreground: SidebarTextColor.primary, startsAtEnd: true,
-                    revision: notebook.textRevision,
-                    onTextEdit: { change, text, undo in
+                    revision: notebook.textRevision, position: notebook.editingPosition, session: editorSession,
+                    onTextEdit: { [notebook] in
                         notebook.markBoardInUse()
-                        return notebook.acceptContinuousEdit(change, text: text, undoManager: undo)
-                    }, ownsUndoHistory: true)
+                        return notebook.acceptContinuousEdit($0, text: $1)
+                    })
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.horizontal, QuickNotesMetrics.inset)
                     .padding(.vertical, 9)
                     .accessibilityIdentifier("quick-notes-timeline")
                     .onAppear {
-                        _ = notebook.activate()
+                        _ = notebook.activate(asynchronously: true)
                     }
             } else {
                 ScrollView { NotebookSaveStatus(notebook: notebook).padding(QuickNotesMetrics.inset) }
             }
             if notebook.readable, notebook.issue != nil {
-                NotebookSaveStatus(notebook: notebook).padding(.horizontal, 12).padding(.bottom, 8)
+                NotebookSaveStatus(notebook: notebook, allowsRecoveryReview: false).padding(.horizontal, 12).padding(.bottom, 8)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -85,6 +87,7 @@ struct QuickNotesCard: View {
 
 struct NotebookSaveStatus: View {
     let notebook: SidebarNotebook
+    var allowsRecoveryReview = true
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             if let issue = notebook.issue {
@@ -92,11 +95,23 @@ struct NotebookSaveStatus: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if notebook.hasUnsavedChanges {
-                Button("重试保存") { _ = notebook.retrySave() }
+                Button("重试保存") { _ = notebook.retrySave(asynchronously: true) }
                     .font(.caption).buttonStyle(.borderless)
+                    .accessibilityIdentifier("notebook-retry-save")
             } else if notebook.recoveryAvailable {
                 Button("恢复最近保存的副本") { _ = notebook.recoverLastSavedCopy() }
                     .font(.caption).buttonStyle(.borderless)
+                    .accessibilityIdentifier("notebook-recover-saved-copy")
+            }
+            if allowsRecoveryReview, notebook.readable, notebook.hasPartialJournalRecovery {
+                HStack(spacing: 12) {
+                    Button("查看保留记录") { notebook.revealPreservedJournalRecords() }
+                        .accessibilityIdentifier("notebook-reveal-preserved-journal")
+                    Button("已知晓") { _ = notebook.acknowledgePartialJournalRecovery() }
+                        .disabled(notebook.hasUnsavedChanges)
+                        .accessibilityIdentifier("notebook-acknowledge-partial-recovery")
+                }
+                .font(.caption).buttonStyle(.borderless)
             }
         }
     }

@@ -3,122 +3,136 @@ import SwiftUI
 
 private typealias ViewState<Value> = State<Value>
 
-/// Screen placement and fullscreen presentation share one destination.
+/// One effective edge and size for the selected screen. Historical defaults and
+/// per-screen overrides remain compatible without exposing two competing controls.
 struct DisplayPlacementSettings: View {
     let host: HostSession, screens: [ScreenGeometry]
     let request: (String) -> Void, dismiss: (String) -> Void
     let stillCurrent: (ScreenGeometry) -> Bool
     let placementChanged: () -> Void
     var openPermissions: (() -> Void)? = nil
+    var boundary: PublicBoundaryAvoidance? = nil
+    var permissions: ProductPermissions? = nil
     @ViewState private var chosen = ""
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                VStack(alignment: .leading, spacing: 14) {
-                    heading("默认位置")
-                    Picker("停靠位置", selection: Binding(get: { host.configuration.edge }, set: {
-                        host.setPlacement(edge: $0, displayID: host.configuration.preferredDisplayID)
-                        placementChanged()
+        Form {
+            if screens.count > 1 || host.configuration.preferredDisplayID != nil {
+                Section("显示器") {
+                    Picker("侧栏显示在", selection: Binding(get: { host.configuration.preferredDisplayID ?? "" }, set: { id in
+                        Task {
+                            if await host.setPlacement(edge: host.configuration.edge, displayID: id.isEmpty ? nil : id) {
+                                chosen = ""
+                                placementChanged()
+                            }
+                        }
                     })) {
-                        Text("左侧").tag(SurfaceEdge.left)
-                        Text("右侧").tag(SurfaceEdge.right)
-                        Text("上方").tag(SurfaceEdge.top)
-                        Text("下方").tag(SurfaceEdge.bottom)
-                    }.pickerStyle(.segmented)
-                    Picker("主驻留显示器", selection: Binding(get: { host.configuration.preferredDisplayID ?? "" }, set: {
-                        host.setPlacement(edge: host.configuration.edge, displayID: $0.isEmpty ? nil : $0)
-                        placementChanged()
-                    })) {
-                        Text("跟随菜单栏所在屏幕").tag("")
+                        Text("主显示器").tag("")
                         ForEach(Array(screens.enumerated()), id: \.element.id) { index, screen in
                             Text("显示器 \(index + 1) · \(Int(screen.frame.width)) × \(Int(screen.frame.height))").tag(screen.id)
                         }
                         if let missing = host.configuration.preferredDisplayID, !screens.contains(where: { $0.id == missing }) {
-                            Text("首选显示器暂未连接（已保留选择）").tag(missing)
+                            Text("未连接的显示器").tag(missing)
                         }
-                    }.pickerStyle(.menu)
-                    Text("完整侧栏仅在主驻留屏显示。拔除首选屏时暂用可用屏，重新连接后恢复选择。")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                if let screen = selectedScreen {
-                    Divider().opacity(0.5)
-                    screenPlacement(screen)
-                    if primaryID == screen.id {
-                        Divider().opacity(0.5)
-                        FullscreenToolPreferencesView(host: host, display: screen.id, openPermissions: openPermissions)
+                    }.accessibilityIdentifier("sidebar-display")
+                    if !host.isPublicRelease && screens.count > 1 {
+                        Picker("调整显示器", selection: Binding(get: { selectedScreen?.id ?? "" }, set: { chosen = $0 })) {
+                            ForEach(Array(screens.enumerated()), id: \.element.id) { index, screen in
+                                Text("显示器 \(index + 1)").tag(screen.id)
+                            }
+                        }.accessibilityIdentifier("display-placement-screen")
                     }
                 }
             }
-            .frame(maxWidth: 650, alignment: .leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 4)
-        }
-    }
-
-    private var selectedScreen: ScreenGeometry? {
-        screens.first(where: { $0.id == chosen })
-            ?? screens.first(where: { $0.id == host.configuration.preferredDisplayID }) ?? screens.first
+            if let screen = selectedScreen {
+                let settings = host.configuration.displays[screen.id] ?? .init()
+                let edge = settings.edge ?? host.configuration.edge
+                Section("位置与大小") {
+                    Picker("停靠位置", selection: Binding(get: { edge }, set: { value in update(screen) { $0.edge = value } })) {
+                        Text("左侧").tag(SurfaceEdge.left)
+                        Text("右侧").tag(SurfaceEdge.right)
+                        Text("上方").tag(SurfaceEdge.top)
+                        Text("下方").tag(SurfaceEdge.bottom)
+                    }.pickerStyle(.segmented).accessibilityIdentifier("sidebar-position")
+                    SidebarThicknessSetting(host: host, screen: screen, stillCurrent: stillCurrent)
+                }
+                if screen.id == primaryID {
+                    if let boundary { PublicBoundarySettings(boundary: boundary, openPermissions: openPermissions) }
+                    FullscreenToolPreferencesView(host: host, display: screen.id,
+                        openPermissions: openPermissions, permissions: permissions)
+                } else if !host.isPublicRelease && host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.desktop && $0.enabled }) {
+                    Section("空间调度") {
+                        Picker("显示方式", selection: Binding(get: { settings.policy }, set: { value in update(screen) { $0.policy = value } })) {
+                            Text("手动唤出").tag(SecondaryPolicy.onDemand)
+                            Text("有多个窗口时").tag(SecondaryPolicy.contextualAuto)
+                            Text("始终显示").tag(SecondaryPolicy.pinned)
+                        }
+                        Picker("呈现方式", selection: Binding(get: { settings.placement }, set: { value in update(screen) { $0.placement = value } })) {
+                            Text("贴边驻留").tag(SpacePanelPlacement.docked)
+                            Text("浮动").tag(SpacePanelPlacement.floating)
+                        }
+                        if settings.placement == .floating && settings.floatingPosition != nil {
+                            Button("回到默认位置") { update(screen) { $0.floatingPosition = nil } }
+                        }
+                        HStack {
+                            Button("显示空间调度") { if stillCurrent(screen) { request(screen.id) } }
+                            Button("收起空间调度") { if stillCurrent(screen) { dismiss(screen.id) } }
+                        }
+                    }
+                }
+            } else {
+                Text("连接显示器后可调整侧栏。").foregroundStyle(.secondary)
+            }
+        }.formStyle(.grouped).toggleStyle(.switch).controlSize(.small)
     }
 
     private var primaryID: String? {
         screens.first(where: { $0.id == host.configuration.preferredDisplayID })?.id ?? screens.first?.id
     }
-
-    private func screenPlacement(_ screen: ScreenGeometry) -> some View {
-        let settings = host.configuration.displays[screen.id] ?? .init()
-        let spacesEnabled = host.registry.preferences.contains { $0.id == BuiltinCatalog.desktop && $0.enabled }
-        return VStack(alignment: .leading, spacing: 14) {
-            heading("每屏位置")
-            if screens.count > 1 {
-                Picker("显示器", selection: Binding(get: { screen.id }, set: { chosen = $0 })) {
-                    ForEach(Array(screens.enumerated()), id: \.element.id) { index, display in
-                        Text("显示器 \(index + 1)" + (display.id == primaryID ? " · 主驻留屏" : "")).tag(display.id)
-                    }
-                }.pickerStyle(.menu).accessibilityIdentifier("display-placement-screen")
-            }
-            Picker("停靠位置", selection: Binding(get: { settings.edge }, set: { value in update(screen) { $0.edge = value } })) {
-                Text("跟随默认").tag(nil as SurfaceEdge?)
-                Text("左侧").tag(SurfaceEdge?.some(.left))
-                Text("右侧").tag(SurfaceEdge?.some(.right))
-                Text("上方").tag(SurfaceEdge?.some(.top))
-                Text("下方").tag(SurfaceEdge?.some(.bottom))
-            }.pickerStyle(.segmented).accessibilityIdentifier("sidebar-position")
-            Text("选择「跟随默认」时，这一屏幕沿用上方的默认停靠位置。")
-                .font(.caption).foregroundStyle(.secondary)
-            if primaryID != screen.id && spacesEnabled {
-                Picker("Spaces 显示方式", selection: Binding(get: { settings.policy }, set: { value in update(screen) { $0.policy = value } })) {
-                    Text("手动唤出").tag(SecondaryPolicy.onDemand)
-                    Text("有多个窗口时").tag(SecondaryPolicy.contextualAuto)
-                    Text("始终显示").tag(SecondaryPolicy.pinned)
-                }
-                Picker("呈现方式", selection: Binding(get: { settings.placement }, set: { value in update(screen) { $0.placement = value } })) {
-                    Text("贴边驻留").tag(SpacePanelPlacement.docked)
-                    Text("浮动").tag(SpacePanelPlacement.floating)
-                }
-                if settings.placement == .floating {
-                    Text("按住 Option 拖动 Spaces 面板，可调整它的位置。")
-                        .font(.caption).foregroundStyle(.secondary)
-                    if settings.floatingPosition != nil {
-                        Button("回到默认位置") { update(screen) { $0.floatingPosition = nil } }
-                    }
-                }
-                HStack(spacing: 12) {
-                    Button("显示 Spaces") { if stillCurrent(screen) { request(screen.id) } }
-                    Button("收起 Spaces") { if stillCurrent(screen) { dismiss(screen.id) } }
-                }
-            }
-        }
+    private var selectedScreen: ScreenGeometry? {
+        if !host.isPublicRelease, let selected = screens.first(where: { $0.id == chosen }) { return selected }
+        return screens.first(where: { $0.id == primaryID })
     }
-
-    private func heading(_ text: String) -> some View {
-        Text(text).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
-    }
-
-    private func update(_ screen: ScreenGeometry, _ change: (inout DisplaySettings) -> Void) {
+    private func update(_ screen: ScreenGeometry, _ change: @escaping @MainActor (inout DisplaySettings) -> Void) {
         guard stillCurrent(screen) else { return }
-        var next = host.configuration.displays[screen.id] ?? .init()
-        change(&next)
-        host.setDisplaySettings(next, id: screen.id)
+        Task { await host.updateDisplaySettings(id: screen.id, change) }
+    }
+}
+
+struct SidebarThicknessSetting: View {
+    let host: HostSession
+    let screen: ScreenGeometry
+    let stillCurrent: (ScreenGeometry) -> Bool
+    @ViewState private var draftValue: Double?
+
+    var body: some View {
+        let settings = host.configuration.displays[screen.id] ?? .init()
+        let horizontal = (settings.edge ?? host.configuration.edge).isHorizontal
+        let extent = horizontal ? screen.visibleFrame.height : screen.visibleFrame.width
+        LabeledContent(horizontal ? "高度" : "宽度") {
+            VStack(alignment: .leading, spacing: 8) {
+                Slider(value: Binding(get: {
+                    draftValue ?? (horizontal ? WorkbenchVisualPolicy.height(in: extent, settings: settings) : WorkbenchVisualPolicy.width(in: extent, settings: settings))
+                }, set: { draftValue = $0 }),
+                    in: horizontal ? WorkbenchVisualPolicy.heightRange(in: extent) : WorkbenchVisualPolicy.widthRange(in: extent),
+                    step: 10, onEditingChanged: { editing in
+                        guard !editing else {
+                            draftValue = horizontal ? WorkbenchVisualPolicy.height(in: extent, settings: settings) : WorkbenchVisualPolicy.width(in: extent, settings: settings)
+                            return
+                        }
+                        let value = draftValue ?? (horizontal ? WorkbenchVisualPolicy.height(in: extent, settings: settings) : WorkbenchVisualPolicy.width(in: extent, settings: settings))
+                        draftValue = nil
+                        guard stillCurrent(screen) else { return }
+                        Task {
+                            await host.updateDisplaySettings(id: screen.id) {
+                                $0.measures[horizontal ? .panelHeight : .panelWidth] = Measure(value.rounded())
+                                $0.measures[.reservedWidth] = nil
+                            }
+                        }
+                    })
+                    .accessibilityLabel(horizontal ? "侧栏高度" : "侧栏宽度").accessibilityIdentifier("sidebar-width")
+                HStack { Text("紧凑"); Spacer(); Text("宽松") }.font(.caption).foregroundStyle(.secondary)
+            }.frame(maxWidth: 360)
+        }
     }
 }

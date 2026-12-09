@@ -61,6 +61,8 @@ public struct SurfaceLayout: Equatable, Sendable {
     public let spaceCardSize: SurfaceRect
     public let contentWidth: Double
     public let contentHeight: Double
+    public var buttonBoard: SurfaceRect? = nil
+    public var overflowBoard: SurfaceRect? = nil
 
     public var windowArea: SurfaceRect {
         guard let moduleRail else { return desktop }
@@ -81,6 +83,35 @@ public struct SurfaceLayout: Equatable, Sendable {
         }
     }
 
+    /// Preserve the domain frames while accounting for the outer button-board surface.
+    public func withContentExtent(width: Double, height: Double) -> Self {
+        Self(voice: voice, screenshots: screenshots, additionalTools: additionalTools,
+             desktop: desktop, moduleRail: moduleRail, expanded: expanded,
+             railCapacity: railCapacity, overflowCount: overflowCount,
+             isHorizontal: isHorizontal, collapsedTools: collapsedTools, spaceCardSize: spaceCardSize,
+             contentWidth: width.isFinite ? max(0, width) : 0,
+             contentHeight: height.isFinite ? max(0, height) : 0,
+             buttonBoard: buttonBoard, overflowBoard: overflowBoard)
+    }
+
+    public func withButtonBoards(buttonBoard: SurfaceRect?, overflowBoard: SurfaceRect?) -> Self {
+        var next = self
+        next.buttonBoard = buttonBoard
+        next.overflowBoard = overflowBoard
+        return next
+    }
+
+    func withAdditionalTool(_ moduleID: String, frame: SurfaceRect) -> Self {
+        var tools = additionalTools
+        tools[moduleID] = frame
+        return Self(voice: voice, screenshots: screenshots, additionalTools: tools,
+                    desktop: desktop, moduleRail: moduleRail, expanded: expanded,
+                    railCapacity: railCapacity, overflowCount: overflowCount,
+                    isHorizontal: isHorizontal, collapsedTools: collapsedTools, spaceCardSize: spaceCardSize,
+                    contentWidth: contentWidth, contentHeight: contentHeight,
+                    buttonBoard: buttonBoard, overflowBoard: overflowBoard)
+    }
+
     /// Keep the native glass mask aligned if a physically tiny surface must scroll.
     public func translated(x: Double = 0, y: Double = 0) -> Self {
         func shift(_ rect: SurfaceRect) -> SurfaceRect {
@@ -91,7 +122,8 @@ public struct SurfaceLayout: Equatable, Sendable {
                     moduleRail: moduleRail.map(shift), expanded: expanded.map(shift),
                     railCapacity: railCapacity, overflowCount: overflowCount,
                     isHorizontal: isHorizontal, collapsedTools: collapsedTools, spaceCardSize: spaceCardSize,
-                    contentWidth: contentWidth, contentHeight: contentHeight)
+                    contentWidth: contentWidth, contentHeight: contentHeight,
+                    buttonBoard: buttonBoard.map(shift), overflowBoard: overflowBoard.map(shift))
     }
 }
 
@@ -102,6 +134,7 @@ public enum LayoutComposer {
                                voiceCompact: Bool = false, trayRows: Int = 0, trayFeedbackHeight: Double = 0, fileRows: Int = 0, fileFeedbackHeight: Double = 0,
                                lyricsHeight: Double = 0, notesHeight: Double = 128,
                                notesMinimumHeight: Double = 80, voiceMinimumHeight: Double = 80,
+                               captureControlsHeight: Double = 0, trayImageCount: Int? = nil,
                                toolOrder: [String] = [BuiltinCatalog.voice, BuiltinCatalog.screenshots],
                                edge: SurfaceEdge? = nil, spaceCount: Int = 1,
                                displayAspectRatio: Double = 16.0 / 9.0,
@@ -113,12 +146,13 @@ public enum LayoutComposer {
         let thickness = horizontal ? h : w
         let available = horizontal ? w : h
         let feedbackHeight = trayFeedbackHeight.isFinite ? max(0, trayFeedbackHeight) : 0
-        let horizontalTrayWidth = WorkbenchVisualPolicy.horizontalTrayWidth(settings: settings)
-        let horizontalTrayPadding = settings.points(.trayPadding, in: WorkbenchVisualPolicy.horizontalTrayReferenceWidth)
-        let horizontalTrayGap = settings.points(.rowGap, in: h)
-        let trayHeight = (trayRows == 0 ? WorkbenchVisualPolicy.emptyTrayHeight
-            : horizontal ? max(76, Double(trayRows) * 63 + Double(max(0, trayRows - 1)) * horizontalTrayGap + 2 * horizontalTrayPadding)
-            : (trayRows > 1 ? 144 : 76)) + feedbackHeight
+        let captureControls = captureControlsHeight.isFinite ? max(0, captureControlsHeight) : 0
+        // The direct camera-cell surface is still used by standalone module
+        // consumers. The dual surface explicitly supplies an image count and
+        // reserves its capture header separately, including an empty warehouse.
+        let imageOnly = trayImageCount != nil
+        let emptyTrayHeight = imageOnly ? 0 : WorkbenchVisualPolicy.emptyTrayHeight
+        let trayHeight = captureControls + (trayRows <= 0 ? emptyTrayHeight : (trayRows > 1 ? 144 : 76)) + feedbackHeight
         let fileHeight = (fileRows == 0 ? WorkbenchVisualPolicy.emptyTrayHeight : (fileRows > 1 ? 144 : 76)) + max(0, fileFeedbackHeight.isFinite ? fileFeedbackHeight : 0)
         let hasTools = [.full, .compact, .toolsOnly, .voiceOnly, .trayOnly].contains(content)
         let hasAuxiliaryTools = content == .full || content == .toolsOnly
@@ -150,7 +184,7 @@ public enum LayoutComposer {
                     ? (voiceCompact && !usage.voiceInUse ? WorkbenchVisualPolicy.horizontalPausedVoiceWidth : WorkbenchVisualPolicy.horizontalVoiceWidth)
                     : 144
             case BuiltinCatalog.screenshots where hasTools && trayEnabled && content != .voiceOnly:
-                length = horizontal ? horizontalTrayWidth : trayHeight
+                length = horizontal ? WorkbenchVisualPolicy.horizontalScreenshotWidth : trayHeight
             case BuiltinCatalog.files where hasAuxiliaryTools: length = horizontal ? 216 : fileHeight
             case BuiltinCatalog.tasks where hasAuxiliaryTools: length = horizontal ? 224 : 160
             case BuiltinCatalog.lyrics where hasAuxiliaryTools:
@@ -179,7 +213,8 @@ public enum LayoutComposer {
             // line, button or content cell merely to make the arithmetic fit.
             lengths[id] = minimum
         }
-        let compactTray = horizontal ? horizontalTrayWidth : 76 + feedbackHeight
+        let compactTray = horizontal ? WorkbenchVisualPolicy.horizontalScreenshotWidth
+            : min(trayHeight, captureControls + (trayRows > 0 ? 76 : emptyTrayHeight) + feedbackHeight)
         func compactLength(_ id: String) -> Double? {
             switch id {
             case BuiltinCatalog.voice: horizontal ? WorkbenchVisualPolicy.horizontalPausedVoiceWidth : voiceMinimum
@@ -219,9 +254,15 @@ public enum LayoutComposer {
         var frames: [String: SurfaceRect] = [:]
         for (index, id) in ids.enumerated() {
             let length = lengths[id] ?? 0
-            // Current visible rows determine the outer board thickness. History
-            // unfolds within the same sequence only after scrolling begins.
-            let compactHeight = id == BuiltinCatalog.screenshots ? trayHeight : fileHeight
+            // The warehouse's latest end must end before its historical rows.
+            // Giving it the horizontal bar's full thickness exposes expired
+            // images below a compact entry row without any user scrolling.
+            let screenshotAvailable = max(0, h - feedbackHeight - captureControls)
+            let screenshotHeight = trayImageCount.map {
+                WorkbenchVisualPolicy.horizontalScreenshotHeight(images: $0, available: screenshotAvailable)
+            } ?? WorkbenchVisualPolicy.horizontalScreenshotHeight(rows: trayRows, available: screenshotAvailable)
+            let compactHeight = id == BuiltinCatalog.screenshots
+                ? (horizontal ? screenshotHeight + feedbackHeight + captureControls : trayHeight) : fileHeight
             let cardHeight = horizontal && [BuiltinCatalog.screenshots, BuiltinCatalog.files].contains(id)
                 ? min(h, compactHeight) : h
             frames[id] = horizontal

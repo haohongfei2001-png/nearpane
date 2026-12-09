@@ -1,0 +1,707 @@
+{
+  "scope": "Synthetic offscreen AppKit window; unchanged NativeActionButton source. No keyboard or pointer input.",
+  "sourceRevision": "c909f825bc9879b626ab2f9fb79da266613cd871",
+  "getter": {
+    "actions": [
+      {
+        "callsAfter": 1,
+        "callsBefore": 0,
+        "name": "button.enabled.accepted",
+        "returned": true
+      },
+      {
+        "callsAfter": 2,
+        "callsBefore": 1,
+        "name": "cell.enabled.accepted",
+        "returned": false
+      },
+      {
+        "callsAfter": 3,
+        "callsBefore": 2,
+        "name": "button.enabled.rejected",
+        "returned": false
+      },
+      {
+        "callsAfter": 4,
+        "callsBefore": 3,
+        "name": "cell.enabled.rejected",
+        "returned": false
+      },
+      {
+        "callsAfter": 4,
+        "callsBefore": 4,
+        "name": "button.disabled",
+        "returned": false
+      },
+      {
+        "callsAfter": 4,
+        "callsBefore": 4,
+        "name": "cell.disabled",
+        "returned": false
+      }
+    ],
+    "button": {
+      "class": "main.NativeActionButton.Button",
+      "frame": "{{4005, 3143}, {26, 30}}",
+      "isAccessibilityElement": false,
+      "legacyChildren": [
+        "NSButtonCell"
+      ],
+      "legacyDescription": "nil",
+      "legacyEnabled": true,
+      "legacyIdentifier": "nil",
+      "legacyRole": "AXUnknown",
+      "modernChildren": [
+        "NSButtonCell"
+      ],
+      "modernEnabled": true,
+      "modernIdentifier": "synthetic-native-button",
+      "modernLabel": "合成辅助功能动作",
+      "modernRole": "AXUnknown"
+    },
+    "buttonHit": {
+      "class": "NSButtonCell",
+      "frame": "{{4005, 3143}, {26, 30}}",
+      "isAccessibilityElement": true,
+      "legacyChildren": [],
+      "legacyDescription": "Circle",
+      "legacyEnabled": true,
+      "legacyIdentifier": "nil",
+      "legacyRole": "AXButton",
+      "modernChildren": [],
+      "modernEnabled": true,
+      "modernIdentifier": "nil",
+      "modernLabel": "Circle",
+      "modernRole": "AXButton"
+    },
+    "cell": {
+      "class": "NSButtonCell",
+      "frame": "{{4005, 3143}, {26, 30}}",
+      "isAccessibilityElement": true,
+      "legacyChildren": [],
+      "legacyDescription": "Circle",
+      "legacyEnabled": true,
+      "legacyIdentifier": "nil",
+      "legacyRole": "AXButton",
+      "modernChildren": [],
+      "modernEnabled": true,
+      "modernIdentifier": "nil",
+      "modernLabel": "Circle",
+      "modernRole": "AXButton"
+    },
+    "cellControlViewIsButton": true,
+    "disabledButton": {
+      "class": "main.NativeActionButton.Button",
+      "frame": "{{4005, 3143}, {26, 30}}",
+      "isAccessibilityElement": false,
+      "legacyChildren": [
+        "NSButtonCell"
+      ],
+      "legacyDescription": "nil",
+      "legacyEnabled": false,
+      "legacyIdentifier": "nil",
+      "legacyRole": "AXUnknown",
+      "modernChildren": [
+        "NSButtonCell"
+      ],
+      "modernEnabled": false,
+      "modernIdentifier": "synthetic-native-button",
+      "modernLabel": "合成辅助功能动作",
+      "modernRole": "AXUnknown"
+    },
+    "disabledCell": {
+      "class": "NSButtonCell",
+      "frame": "{{4005, 3143}, {26, 30}}",
+      "isAccessibilityElement": true,
+      "legacyChildren": [],
+      "legacyDescription": "Circle",
+      "legacyEnabled": false,
+      "legacyIdentifier": "nil",
+      "legacyRole": "AXButton",
+      "modernChildren": [],
+      "modernEnabled": false,
+      "modernIdentifier": "nil",
+      "modernLabel": "Circle",
+      "modernRole": "AXButton"
+    },
+    "host": {
+      "class": "SwiftUI.NSHostingView<SwiftUI.ModifiedContent<main.NativeActionButton, SwiftUI._FrameLayout>>",
+      "frame": "{{3968, 3128}, {100, 60}}",
+      "isAccessibilityElement": true,
+      "legacyChildren": [
+        "NSButtonCell"
+      ],
+      "legacyDescription": "nil",
+      "legacyEnabled": false,
+      "legacyIdentifier": "nil",
+      "legacyRole": "AXUnknown",
+      "modernChildren": [],
+      "modernEnabled": false,
+      "modernIdentifier": "nil",
+      "modernLabel": "nil",
+      "modernRole": "AXGroup"
+    },
+    "hostingHit": {
+      "class": "SwiftUI.NSHostingView<SwiftUI.ModifiedContent<main.NativeActionButton, SwiftUI._FrameLayout>>",
+      "frame": "{{3968, 3128}, {100, 60}}",
+      "isAccessibilityElement": true,
+      "legacyChildren": [
+        "NSButtonCell"
+      ],
+      "legacyDescription": "nil",
+      "legacyEnabled": false,
+      "legacyIdentifier": "nil",
+      "legacyRole": "AXUnknown",
+      "modernChildren": [],
+      "modernEnabled": false,
+      "modernIdentifier": "nil",
+      "modernLabel": "nil",
+      "modernRole": "AXGroup"
+    },
+    "macOS": "Version 27.0 (Build 26A428)",
+    "offscreenWindow": true,
+    "physicalInput": false,
+    "pid": 98527,
+    "productSourceCopiedWithoutModification": true,
+    "unignoredDescendant": {
+      "class": "NSButtonCell",
+      "frame": "{{4005, 3143}, {26, 30}}",
+      "isAccessibilityElement": true,
+      "legacyChildren": [],
+      "legacyDescription": "Circle",
+      "legacyEnabled": true,
+      "legacyIdentifier": "nil",
+      "legacyRole": "AXButton",
+      "modernChildren": [],
+      "modernEnabled": true,
+      "modernIdentifier": "nil",
+      "modernLabel": "Circle",
+      "modernRole": "AXButton"
+    },
+    "window": {
+      "class": "NSPanel",
+      "frame": "{{3968, 3128}, {100, 60}}",
+      "isAccessibilityElement": true,
+      "legacyChildren": [
+        "SwiftUI.NSHostingView<SwiftUI.ModifiedContent<main.NativeActionButton, SwiftUI._FrameLayout>>"
+      ],
+      "legacyDescription": "nil",
+      "legacyEnabled": false,
+      "legacyIdentifier": "nil",
+      "legacyRole": "AXWindow",
+      "modernChildren": [
+        "SwiftUI.NSHostingView<SwiftUI.ModifiedContent<main.NativeActionButton, SwiftUI._FrameLayout>>"
+      ],
+      "modernEnabled": false,
+      "modernIdentifier": "nil",
+      "modernLabel": "",
+      "modernRole": "AXWindow"
+    },
+    "productSourceSHA256": "c7fb11ec21305b60049eedeada8ba4bf2595d473289532a98dc3915fe000aba1",
+    "probeSourceSHA256": "0d147ab7080b0085b56d216ab82b424313877670dcfab5df9603dcfd36ae4a80",
+    "probeBinarySHA256": "2c620484d4ba0ede539f5c65de272a5066e4e0609300aff9a7a1106d576afb4d"
+  },
+  "getterProbeSource": "import AppKit\nimport SwiftUI\n\n@main\n@MainActor\nstruct AXButtonGetterProbe {\n    static func legacy(_ object: NSObject, _ attribute: String) -> Any? {\n        let selector = NSSelectorFromString(\"accessibilityAttributeValue:\")\n        guard object.responds(to: selector) else { return nil }\n        return object.perform(selector, with: attribute)?.takeUnretainedValue()\n    }\n\n    static func snapshot(_ object: NSObject) -> [String: Any] {\n        let node = object as? any NSAccessibilityProtocol\n        return [\n            \"class\": String(reflecting: type(of: object)),\n            \"modernRole\": node?.accessibilityRole()?.rawValue ?? \"nil\",\n            \"legacyRole\": legacy(object, \"AXRole\") as? String ?? \"nil\",\n            \"modernIdentifier\": node?.accessibilityIdentifier() ?? \"nil\",\n            \"legacyIdentifier\": legacy(object, \"AXIdentifier\") as? String ?? \"nil\",\n            \"modernLabel\": node?.accessibilityLabel() ?? \"nil\",\n            \"legacyDescription\": legacy(object, \"AXDescription\") as? String ?? \"nil\",\n            \"modernEnabled\": node?.isAccessibilityEnabled() ?? false,\n            \"legacyEnabled\": legacy(object, \"AXEnabled\") as? Bool ?? false,\n            \"isAccessibilityElement\": node?.isAccessibilityElement() ?? false,\n            \"frame\": node.map { NSStringFromRect($0.accessibilityFrame()) } ?? \"nil\",\n            \"modernChildren\": (node?.accessibilityChildren() ?? []).map { String(reflecting: type(of: $0 as AnyObject)) },\n            \"legacyChildren\": (legacy(object, \"AXChildren\") as? [Any] ?? []).map { String(reflecting: type(of: $0 as AnyObject)) }\n        ]\n    }\n\n    static func main() async throws {\n        guard CommandLine.arguments.count == 2 else { fatalError(\"output.json required\") }\n        _ = NSApplication.shared\n        NSApp.setActivationPolicy(.accessory)\n        var calls = 0\n        var accepts = true\n        let content = NativeActionButton(symbol: \"circle\", label: \"合成辅助功能动作\", identifier: \"synthetic-native-button\") {\n            calls += 1\n            return accepts\n        }.frame(width: 24, height: 28)\n        let hosting = NSHostingView(rootView: content)\n        hosting.sizingOptions = []\n        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }\n        let origin = NSPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)\n        let panel = NSPanel(contentRect: NSRect(origin: origin, size: NSSize(width: 100, height: 60)),\n                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)\n        panel.isReleasedWhenClosed = false\n        panel.hidesOnDeactivate = false\n        hosting.frame = NSRect(x: 0, y: 0, width: 100, height: 60)\n        panel.contentView = hosting\n        panel.orderFront(nil)\n        defer { panel.orderOut(nil); panel.close() }\n        try await Task.sleep(for: .milliseconds(250))\n        hosting.layoutSubtreeIfNeeded()\n        var pending = [hosting as NSView]\n        var found: NativeActionButton.Button?\n        while let view = pending.popLast() {\n            if let button = view as? NativeActionButton.Button { found = button; break }\n            pending.append(contentsOf: view.subviews)\n        }\n        guard let button = found, let cell = button.cell else { fatalError(\"real hosted button/cell missing\") }\n        var record: [String: Any] = [\"button\": snapshot(button), \"cell\": snapshot(cell),\n            \"cellControlViewIsButton\": cell.controlView === button,\n            \"window\": snapshot(panel), \"host\": snapshot(hosting),\n            \"physicalInput\": false, \"offscreenWindow\": true,\n            \"productSourceCopiedWithoutModification\": true]\n        let point = panel.convertPoint(toScreen: button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil))\n        for (name, view) in [(\"buttonHit\", button as NSView), (\"hostingHit\", hosting as NSView)] {\n            if let hit = view.accessibilityHitTest(point) as? NSObject { record[name] = snapshot(hit) }\n        }\n        let unignored = NSAccessibility.unignoredDescendant(of: button)\n        if let object = unignored as? NSObject { record[\"unignoredDescendant\"] = snapshot(object) }\n        var actions: [[String: Any]] = []\n        func action(_ name: String, body: () -> Bool) {\n            let before = calls\n            let result = body()\n            actions.append([\"name\": name, \"returned\": result, \"callsBefore\": before, \"callsAfter\": calls])\n        }\n        action(\"button.enabled.accepted\") { button.accessibilityPerformPress() }\n        action(\"cell.enabled.accepted\") { cell.accessibilityPerformPress() }\n        accepts = false\n        action(\"button.enabled.rejected\") { button.accessibilityPerformPress() }\n        action(\"cell.enabled.rejected\") { cell.accessibilityPerformPress() }\n        button.isEnabled = false\n        record[\"disabledButton\"] = snapshot(button)\n        record[\"disabledCell\"] = snapshot(cell)\n        action(\"button.disabled\") { button.accessibilityPerformPress() }\n        action(\"cell.disabled\") { cell.accessibilityPerformPress() }\n        record[\"actions\"] = actions\n        record[\"macOS\"] = ProcessInfo.processInfo.operatingSystemVersionString\n        record[\"pid\"] = ProcessInfo.processInfo.processIdentifier\n        try JSONSerialization.data(withJSONObject: record, options: [.prettyPrinted, .sortedKeys])\n            .write(to: URL(fileURLWithPath: CommandLine.arguments[1]), options: .withoutOverwriting)\n        print(\"AX_GETTER_PROBE_COMPLETE\")\n    }\n}\n",
+  "patchedAcceptanceSourceSHA256": "f4b9a6d9bf1d71a9fbceb40e7b992b641813cfc148ba19ab183c169b7a807aed",
+  "helperExtraction": {
+    "method": "Exact source slices, bodies unchanged; wrapped in a separate @MainActor enum for isolated AppKit validation. The complete Host/QuickNotes workflow is not rebuilt by this probe.",
+    "sourceSHA256": "54d691854defa9356c3880c5f2c9fc57537247f8b7b240262e20368fa3fe7b49",
+    "harnessSource": "import AppKit\nimport SwiftUI\n\n@MainActor\nfinal class UnknownActionView: NSView {\n    var calls = 0\n    override func accessibilityPerformPress() -> Bool { calls += 1; return true }\n}\n\n@main\n@MainActor\nstruct OwnedCellProbe {\n    static func main() async throws {\n        guard CommandLine.arguments.count == 2 else { fatalError(\"new output directory required\") }\n        let output = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)\n        guard !FileManager.default.fileExists(atPath: output.path) else { fatalError(\"output exists\") }\n        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)\n        _ = NSApplication.shared\n        NSApp.setActivationPolicy(.accessory)\n        var calls = 0\n        var accepts = true\n        let content = NativeActionButton(symbol: \"circle\", label: \"合成辅助功能动作\", identifier: \"synthetic-native-button\") {\n            calls += 1\n            return accepts\n        }.frame(width: 24, height: 28)\n        let hosting = NSHostingView(rootView: content)\n        hosting.sizingOptions = []\n        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }\n        let origin = NSPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)\n        let panel = NSPanel(contentRect: NSRect(origin: origin, size: NSSize(width: 100, height: 120)),\n                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)\n        panel.isReleasedWhenClosed = false\n        panel.hidesOnDeactivate = false\n        let container = NSView(frame: NSRect(x: 0, y: 0, width: 100, height: 120))\n        hosting.frame = NSRect(x: 0, y: 0, width: 100, height: 60)\n        container.addSubview(hosting)\n        let unknown = UnknownActionView(frame: NSRect(x: 10, y: 70, width: 24, height: 28))\n        unknown.setAccessibilityIdentifier(\"synthetic-unknown-action\")\n        unknown.setAccessibilityRole(.unknown)\n        unknown.setAccessibilityEnabled(true)\n        unknown.setAccessibilityElement(true)\n        container.addSubview(unknown)\n        panel.contentView = container\n        panel.orderFront(nil)\n        defer { panel.orderOut(nil); panel.close() }\n        try await Task.sleep(for: .milliseconds(250))\n        hosting.layoutSubtreeIfNeeded()\n        var pending = [hosting as NSView]\n        var found: NativeActionButton.Button?\n        while let view = pending.popLast() {\n            if let button = view as? NativeActionButton.Button { found = button; break }\n            pending.append(contentsOf: view.subviews)\n        }\n        guard let button = found else { fatalError(\"hosted button missing\") }\n        var results: [[String: Any]] = []\n        for (name, enabled, accepted) in [(\"accept\", true, true), (\"refuse\", true, false), (\"disabled\", false, true)] {\n            button.isEnabled = enabled\n            accepts = accepted\n            let before = calls\n            let directory = output.appendingPathComponent(name, isDirectory: true)\n            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)\n            let result = try await AcceptanceHelperProbe.press(\"synthetic-native-button\", in: panel, diagnostics: directory)\n            results.append([\"case\": name, \"returned\": result, \"callsBefore\": before, \"callsAfter\": calls,\n                \"passed\": result == (enabled && accepted) && calls - before == (enabled ? 1 : 0)])\n        }\n        let unknownDirectory = output.appendingPathComponent(\"unknown\", isDirectory: true)\n        try FileManager.default.createDirectory(at: unknownDirectory, withIntermediateDirectories: false)\n        let unknownResult = try await AcceptanceHelperProbe.press(\"synthetic-unknown-action\", in: panel, diagnostics: unknownDirectory)\n        results.append([\"case\": \"unowned-AXUnknown\", \"returned\": unknownResult, \"callsAfter\": unknown.calls,\n                        \"passed\": !unknownResult && unknown.calls == 0])\n        let result: [String: Any] = [\"results\": results, \"physicalInput\": false, \"offscreenWindow\": true,\n            \"macOS\": ProcessInfo.processInfo.operatingSystemVersionString,\n            \"passed\": results.allSatisfy { $0[\"passed\"] as? Bool == true }]\n        try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys])\n            .write(to: output.appendingPathComponent(\"result.json\"))\n        print(String(data: try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]), encoding: .utf8)!)\n    }\n}\n"
+  },
+  "priorCI": {
+    "source": "62eb",
+    "artifact": "nearpane-62eb-native.zip",
+    "member": "quick-notes-evidence/native/ui/ax-task-board-toggle-BD0E0899-4849-4DD9-AA03-A32741E864B6.json",
+    "memberSHA256": "14ba7684e14104501aa39efba086888e55184474706dc97ca9e66b4e6fe818ac",
+    "metadata": {
+      "actionDispatched": false,
+      "actions": [],
+      "identifier": "task-board-toggle-BD0E0899-4849-4DD9-AA03-A32741E864B6",
+      "matchingNodes": [
+        24
+      ],
+      "nodeCount": 90,
+      "requestedRoles": [],
+      "requestedTitles": [],
+      "resolvedControls": [],
+      "targetWindowScoped": true,
+      "truncated": false,
+      "windowNumber": 203,
+      "windowVisible": true
+    },
+    "relatedNodes": [
+      {
+        "availablePublicSelectors": [
+          "isAccessibilityEnabled",
+          "accessibilityPerformPress",
+          "accessibilityChildren",
+          "accessibilityContents",
+          "accessibilityVisibleChildren",
+          "accessibilityChildrenInNavigationOrder",
+          "accessibilityParent",
+          "accessibilityWindow",
+          "accessibilityTitle",
+          "accessibilityValue",
+          "accessibilityTitleUIElement",
+          "accessibilityPerformIncrement"
+        ],
+        "bridge": "NSAccessibilityProtocol",
+        "class": "NSButtonCell",
+        "enabled": true,
+        "enabledKnown": true,
+        "frame": "{{263, 526}, {26, 30}}",
+        "identifier": "",
+        "label": "",
+        "node": 17,
+        "parent": 12,
+        "relation": "accessibilityChildrenInNavigationOrder",
+        "role": "AXButton",
+        "title": "",
+        "titleElementText": "",
+        "value": ""
+      },
+      {
+        "availablePublicSelectors": [
+          "isAccessibilityEnabled",
+          "accessibilityPerformPress",
+          "accessibilityChildren",
+          "accessibilityContents",
+          "accessibilityVisibleChildren",
+          "accessibilityChildrenInNavigationOrder",
+          "accessibilityParent",
+          "accessibilityWindow",
+          "accessibilityTitle",
+          "accessibilityValue",
+          "accessibilityTitleUIElement",
+          "accessibilityPerformIncrement"
+        ],
+        "bridge": "NSAccessibilityProtocol",
+        "class": "NearpaneUI.NativeActionButton.Button",
+        "enabled": true,
+        "enabledKnown": true,
+        "frame": "{{263, 526}, {26, 30}}",
+        "identifier": "task-board-toggle-BD0E0899-4849-4DD9-AA03-A32741E864B6",
+        "label": "完成待办",
+        "node": 24,
+        "parent": 12,
+        "relation": "NSView.subviews",
+        "role": "AXUnknown",
+        "title": "",
+        "titleElementText": "",
+        "value": ""
+      }
+    ]
+  },
+  "helperValidation": {
+    "result": {
+      "macOS": "Version 27.0 (Build 26A428)",
+      "offscreenWindow": true,
+      "passed": true,
+      "physicalInput": false,
+      "results": [
+        {
+          "callsAfter": 1,
+          "callsBefore": 0,
+          "case": "accept",
+          "passed": true,
+          "returned": true
+        },
+        {
+          "callsAfter": 2,
+          "callsBefore": 1,
+          "case": "refuse",
+          "passed": true,
+          "returned": false
+        },
+        {
+          "callsAfter": 2,
+          "callsBefore": 2,
+          "case": "disabled",
+          "passed": true,
+          "returned": false
+        },
+        {
+          "callsAfter": 0,
+          "case": "unowned-AXUnknown",
+          "passed": true,
+          "returned": false
+        }
+      ]
+    },
+    "cases": {
+      "accept": {
+        "actionDispatched": true,
+        "actions": [
+          {
+            "attempt": 0,
+            "identifier": "synthetic-native-button",
+            "label": "合成辅助功能动作",
+            "match": {
+              "node": 4,
+              "role": "AXButton",
+              "roleNode": 3,
+              "route": "identifier-owned-button-cell",
+              "sectionNode": -1,
+              "titleNode": -1
+            },
+            "method": "NSAccessibilityProtocol.accessibilityPerformPress",
+            "pressedNode": 4,
+            "returned": true,
+            "role": "AXUnknown",
+            "title": "",
+            "titleElementText": ""
+          }
+        ],
+        "identifier": "synthetic-native-button",
+        "matchingNodes": [
+          4
+        ],
+        "nodeCount": 8,
+        "nodes": [
+          {
+            "availablePublicSelectors": [
+              "isAccessibilityEnabled",
+              "accessibilityPerformPress",
+              "accessibilityChildren",
+              "accessibilityContents",
+              "accessibilityVisibleChildren",
+              "accessibilityChildrenInNavigationOrder",
+              "accessibilityParent",
+              "accessibilityWindow",
+              "accessibilityTitle",
+              "accessibilityValue",
+              "accessibilityTitleUIElement",
+              "accessibilityPerformIncrement"
+            ],
+            "bridge": "NSAccessibilityProtocol",
+            "class": "NSButtonCell",
+            "enabled": true,
+            "enabledKnown": true,
+            "frame": "{{4005, 3143}, {26, 30}}",
+            "identifier": "",
+            "label": "Circle",
+            "node": 3,
+            "parent": 1,
+            "relation": "accessibilityChildrenInNavigationOrder",
+            "role": "AXButton",
+            "title": "",
+            "titleElementText": "",
+            "value": ""
+          },
+          {
+            "availablePublicSelectors": [
+              "isAccessibilityEnabled",
+              "accessibilityPerformPress",
+              "accessibilityChildren",
+              "accessibilityContents",
+              "accessibilityVisibleChildren",
+              "accessibilityChildrenInNavigationOrder",
+              "accessibilityParent",
+              "accessibilityWindow",
+              "accessibilityTitle",
+              "accessibilityValue",
+              "accessibilityTitleUIElement",
+              "accessibilityPerformIncrement"
+            ],
+            "bridge": "NSAccessibilityProtocol",
+            "class": "main.NativeActionButton.Button",
+            "enabled": true,
+            "enabledKnown": true,
+            "frame": "{{4005, 3143}, {26, 30}}",
+            "identifier": "synthetic-native-button",
+            "label": "合成辅助功能动作",
+            "node": 4,
+            "parent": 1,
+            "relation": "NSView.subviews",
+            "role": "AXUnknown",
+            "title": "",
+            "titleElementText": "",
+            "value": ""
+          }
+        ],
+        "requestedRoles": [],
+        "requestedTitles": [],
+        "resolvedControls": [
+          {
+            "node": 4,
+            "role": "AXButton",
+            "roleNode": 3,
+            "route": "identifier-owned-button-cell",
+            "sectionNode": -1,
+            "titleNode": -1
+          }
+        ],
+        "targetWindowScoped": true,
+        "truncated": false,
+        "windowNumber": 21747,
+        "windowVisible": true,
+        "retainedNodes": "Only exact-ID view and its resolved role-provider cell; original complete per-case AX tree remains in the Mac output directory."
+      },
+      "refuse": {
+        "actionDispatched": false,
+        "actions": [
+          {
+            "attempt": 0,
+            "identifier": "synthetic-native-button",
+            "label": "合成辅助功能动作",
+            "match": {
+              "node": 4,
+              "role": "AXButton",
+              "roleNode": 3,
+              "route": "identifier-owned-button-cell",
+              "sectionNode": -1,
+              "titleNode": -1
+            },
+            "method": "NSAccessibilityProtocol.accessibilityPerformPress",
+            "pressedNode": 4,
+            "returned": false,
+            "role": "AXUnknown",
+            "title": "",
+            "titleElementText": ""
+          }
+        ],
+        "identifier": "synthetic-native-button",
+        "matchingNodes": [
+          4
+        ],
+        "nodeCount": 8,
+        "nodes": [
+          {
+            "availablePublicSelectors": [
+              "isAccessibilityEnabled",
+              "accessibilityPerformPress",
+              "accessibilityChildren",
+              "accessibilityContents",
+              "accessibilityVisibleChildren",
+              "accessibilityChildrenInNavigationOrder",
+              "accessibilityParent",
+              "accessibilityWindow",
+              "accessibilityTitle",
+              "accessibilityValue",
+              "accessibilityTitleUIElement",
+              "accessibilityPerformIncrement"
+            ],
+            "bridge": "NSAccessibilityProtocol",
+            "class": "NSButtonCell",
+            "enabled": true,
+            "enabledKnown": true,
+            "frame": "{{4005, 3143}, {26, 30}}",
+            "identifier": "",
+            "label": "Circle",
+            "node": 3,
+            "parent": 1,
+            "relation": "accessibilityChildrenInNavigationOrder",
+            "role": "AXButton",
+            "title": "",
+            "titleElementText": "",
+            "value": ""
+          },
+          {
+            "availablePublicSelectors": [
+              "isAccessibilityEnabled",
+              "accessibilityPerformPress",
+              "accessibilityChildren",
+              "accessibilityContents",
+              "accessibilityVisibleChildren",
+              "accessibilityChildrenInNavigationOrder",
+              "accessibilityParent",
+              "accessibilityWindow",
+              "accessibilityTitle",
+              "accessibilityValue",
+              "accessibilityTitleUIElement",
+              "accessibilityPerformIncrement"
+            ],
+            "bridge": "NSAccessibilityProtocol",
+            "class": "main.NativeActionButton.Button",
+            "enabled": true,
+            "enabledKnown": true,
+            "frame": "{{4005, 3143}, {26, 30}}",
+            "identifier": "synthetic-native-button",
+            "label": "合成辅助功能动作",
+            "node": 4,
+            "parent": 1,
+            "relation": "NSView.subviews",
+            "role": "AXUnknown",
+            "title": "",
+            "titleElementText": "",
+            "value": ""
+          }
+        ],
+        "requestedRoles": [],
+        "requestedTitles": [],
+        "resolvedControls": [
+          {
+            "node": 4,
+            "role": "AXButton",
+            "roleNode": 3,
+            "route": "identifier-owned-button-cell",
+            "sectionNode": -1,
+            "titleNode": -1
+          }
+        ],
+        "targetWindowScoped": true,
+        "truncated": false,
+        "windowNumber": 21747,
+        "windowVisible": true,
+        "retainedNodes": "Only exact-ID view and its resolved role-provider cell; original complete per-case AX tree remains in the Mac output directory."
+      },
+      "disabled": {
+        "actionDispatched": false,
+        "actions": [
+          {
+            "enabled": false,
+            "enabledKnown": true,
+            "identifier": "synthetic-native-button",
+            "match": {
+              "node": 4,
+              "role": "AXButton",
+              "roleNode": 3,
+              "route": "identifier-owned-button-cell",
+              "sectionNode": -1,
+              "titleNode": -1
+            },
+            "method": "native enabled state is false or unavailable",
+            "pressedNode": 4,
+            "returned": false,
+            "role": "AXUnknown"
+          }
+        ],
+        "identifier": "synthetic-native-button",
+        "matchingNodes": [
+          4
+        ],
+        "nodeCount": 8,
+        "nodes": [
+          {
+            "availablePublicSelectors": [
+              "isAccessibilityEnabled",
+              "accessibilityPerformPress",
+              "accessibilityChildren",
+              "accessibilityContents",
+              "accessibilityVisibleChildren",
+              "accessibilityChildrenInNavigationOrder",
+              "accessibilityParent",
+              "accessibilityWindow",
+              "accessibilityTitle",
+              "accessibilityValue",
+              "accessibilityTitleUIElement",
+              "accessibilityPerformIncrement"
+            ],
+            "bridge": "NSAccessibilityProtocol",
+            "class": "NSButtonCell",
+            "enabled": false,
+            "enabledKnown": true,
+            "frame": "{{4005, 3143}, {26, 30}}",
+            "identifier": "",
+            "label": "Circle",
+            "node": 3,
+            "parent": 1,
+            "relation": "accessibilityChildrenInNavigationOrder",
+            "role": "AXButton",
+            "title": "",
+            "titleElementText": "",
+            "value": ""
+          },
+          {
+            "availablePublicSelectors": [
+              "isAccessibilityEnabled",
+              "accessibilityPerformPress",
+              "accessibilityChildren",
+              "accessibilityContents",
+              "accessibilityVisibleChildren",
+              "accessibilityChildrenInNavigationOrder",
+              "accessibilityParent",
+              "accessibilityWindow",
+              "accessibilityTitle",
+              "accessibilityValue",
+              "accessibilityTitleUIElement",
+              "accessibilityPerformIncrement"
+            ],
+            "bridge": "NSAccessibilityProtocol",
+            "class": "main.NativeActionButton.Button",
+            "enabled": false,
+            "enabledKnown": true,
+            "frame": "{{4005, 3143}, {26, 30}}",
+            "identifier": "synthetic-native-button",
+            "label": "合成辅助功能动作",
+            "node": 4,
+            "parent": 1,
+            "relation": "NSView.subviews",
+            "role": "AXUnknown",
+            "title": "",
+            "titleElementText": "",
+            "value": ""
+          }
+        ],
+        "requestedRoles": [],
+        "requestedTitles": [],
+        "resolvedControls": [
+          {
+            "node": 4,
+            "role": "AXButton",
+            "roleNode": 3,
+            "route": "identifier-owned-button-cell",
+            "sectionNode": -1,
+            "titleNode": -1
+          }
+        ],
+        "targetWindowScoped": true,
+        "truncated": false,
+        "windowNumber": 21747,
+        "windowVisible": true,
+        "retainedNodes": "Only exact-ID view and its resolved role-provider cell; original complete per-case AX tree remains in the Mac output directory."
+      },
+      "unknown": {
+        "actionDispatched": false,
+        "actions": [],
+        "identifier": "synthetic-unknown-action",
+        "matchingNodes": [
+          2
+        ],
+        "nodeCount": 8,
+        "nodes": [
+          {
+            "availablePublicSelectors": [
+              "isAccessibilityEnabled",
+              "accessibilityPerformPress",
+              "accessibilityChildren",
+              "accessibilityContents",
+              "accessibilityVisibleChildren",
+              "accessibilityChildrenInNavigationOrder",
+              "accessibilityParent",
+              "accessibilityWindow",
+              "accessibilityTitle",
+              "accessibilityValue",
+              "accessibilityTitleUIElement",
+              "accessibilityPerformIncrement"
+            ],
+            "bridge": "NSAccessibilityProtocol",
+            "class": "main.UnknownActionView",
+            "enabled": true,
+            "enabledKnown": true,
+            "frame": "{{3978, 3198}, {24, 28}}",
+            "identifier": "synthetic-unknown-action",
+            "label": "",
+            "node": 2,
+            "parent": 1,
+            "relation": "accessibilityChildrenInNavigationOrder",
+            "role": "AXUnknown",
+            "title": "",
+            "titleElementText": "",
+            "value": ""
+          }
+        ],
+        "requestedRoles": [],
+        "requestedTitles": [],
+        "resolvedControls": [],
+        "targetWindowScoped": true,
+        "truncated": false,
+        "windowNumber": 21747,
+        "windowVisible": true,
+        "retainedNodes": "Only exact-ID view and its resolved role-provider cell; original complete per-case AX tree remains in the Mac output directory."
+      }
+    },
+    "probeBinarySHA256": "3881041ea12ee557b17ac937d2deadca14d20e1eec6aa015056f17c615f72960",
+    "processAbsent": true
+  }
+}

@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
   "product": "Nearpane",
-  "version": "0.0.5",
-  "build": 123,
+  "version": "0.0.9",
+  "build": 129,
   "status": "GO",
-  "publishedAt": "2026-12-05T23:16:37Z",
-  "sourceCommit": "2d0789cd61cc1067d6008e56419e1c685acca9df",
+  "publishedAt": "2026-12-09T11:24:45Z",
+  "sourceCommit": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9",
   "minimumMacOS": "26.0",
   "architecture": "arm64",
-  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.5",
+  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.9",
   "download": {
-    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.5/Nearpane-0.0.5-123-arm64.dmg",
-    "bytes": 28093585,
-    "sha256": "0c5e674f016890f51decad9161040b043e312d1ea8383a309f256d902abc0ca7"
+    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.9/Nearpane-0.0.9-129-arm64.dmg",
+    "bytes": 29121603,
+    "sha256": "fcad923afea2d5c1d9007da645391674324b0111e8aa8ed7aa385b9d71d96259"
   },
   "verification": {
     "signed": true,
@@ -28,7 +28,7 @@
       "Apple Music"
     ],
     "browsers": [
-      "Google Chrome 158.0.8127.38",
+      "Google Chrome 158.0.8127.108",
       "Microsoft Edge 158.0.4370.45"
     ],
     "aiDestinations": [
@@ -36,7 +36,7 @@
     ]
   },
   "acceptanceScope": {
-    "result": "ACCEPTED_WITH_LIMITATION",
-    "limitation": "123 exact Developer ID signed and notarized DMG passed clean install, native start and normal restart. The installed final app passed real window capture, original-byte Chrome attachment and live phased/unphased scrolling. Same-tree full 1320-test and native notebook input, migration, strict SIGKILL recovery and complete state readback passed. Chrome and Edge real ChatGPT home, conversation and project attachment, existing drafts, history, repeat use, drag and Chrome 110% zoom are covered. Unchanged music and module installation paths retain scoped 120 evidence. Physical trackpad subjective feel remains unassessed; native scroll events were exercised on the actual Mac. Original production-key archive/feed signatures are verified; no new end-to-end older-version automatic installation cycle is asserted."
+    "result": "GO",
+    "limitation": "Final 129 source ef3ba passed Developer ID/notarization/Gatekeeper and exact fresh macOS 26.7.2 install, normal exit and restart. Complete source/native CI f953 succeeded; its 6 explicit opt-in skips and Stage Manager NOT_RUN remain stated. c909 real signed search focus, original task preservation, confirmed Chinese and restart results inherit unchanged Release runtime source; real Chrome draft attachment and music paths retain their exact earlier 129 evidence scopes. Final public module bytes and default production network installation passed. Production-key Host archive and feed signatures passed; canonical public website, complete DMG and production-signed feed byte readbacks passed; the unchanged final release gate returned GO. Physical trackpad feel, every multi-display case and a new complete 127-to-129 automatic-install cycle are not asserted. Historical NP-TRAY-DRAG-CRASH-001 first allocator corruption remains OPEN; Beta R4 is separate."
   }
 }

@@ -1,0 +1,52 @@
+{
+  "before": {
+    "time": "2026-12-09T12:19:06.289399+00:00",
+    "controls": [
+      {
+        "id": "quick-notes-editor",
+        "value": "审查笔记 A：阅读资料时先记下一句话。\n审查笔记 B：转到主窗口继续补充。",
+        "AXFocused": true
+      },
+      {
+        "id": "notebook-editor-document",
+        "value": "审查笔记 A：阅读资料时先记下一句话。\n审查笔记 B：转到主窗口继续补充。",
+        "AXFocused": false
+      },
+      {
+        "id": "undo:",
+        "AXEnabled": false,
+        "AXFocused": false
+      },
+      {
+        "id": "redo:",
+        "AXEnabled": false,
+        "AXFocused": false
+      }
+    ]
+  },
+  "after": {
+    "time": "2026-12-09T12:19:06.828802+00:00",
+    "controls": [
+      {
+        "id": "quick-notes-editor",
+        "value": "审查笔记 A：阅读资料时先记下一句话。\n审查笔记 B：转到主窗口继续补充。",
+        "AXFocused": true
+      },
+      {
+        "id": "notebook-editor-document",
+        "value": "审查笔记 A：阅读资料时先记下一句话。\n审查笔记 B：转到主窗口继续补充。",
+        "AXFocused": false
+      },
+      {
+        "id": "undo:",
+        "AXEnabled": false,
+        "AXFocused": false
+      },
+      {
+        "id": "redo:",
+        "AXEnabled": false,
+        "AXFocused": false
+      }
+    ]
+  }
+}

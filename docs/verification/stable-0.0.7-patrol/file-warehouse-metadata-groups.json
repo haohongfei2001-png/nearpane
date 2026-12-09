@@ -1,0 +1,152 @@
+{
+  "version": "0.0.7 (127)",
+  "source": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "system": "macOS 27.0 (26A428)",
+  "hostPID": 3953,
+  "groups": [
+    {
+      "group": 1,
+      "baselineEpoch": 1796679857.665799,
+      "baselineCount": 2,
+      "during": [
+        {
+          "epoch": 1796679859.383262,
+          "matchingRows": 1
+        },
+        {
+          "epoch": 1796679859.83519,
+          "matchingRows": 1
+        },
+        {
+          "epoch": 1796679860.2950652,
+          "matchingRows": 1
+        }
+      ],
+      "fixtureIn": "90B78F70-B9D4-487A-87C9-FD97DB0896D6",
+      "afterEpoch": 1796679862.116092,
+      "restoredCount": 2,
+      "allRestoredUUIDsAndSHA256": {
+        "90B78F70-B9D4-487A-87C9-FD97DB0896D6": "c5f75419764d43f49be0e2a6837b0d6bf87f56085930e26201fec6ec9f81e2b6",
+        "B2FB54B8-042A-4101-909F-1C57022F8009": "48b73f1ee93936eb3ef0f7f538eac7c63067cede27c30f20503397cdd9997efd"
+      },
+      "metadataAbsent": true
+    },
+    {
+      "group": 2,
+      "baselineEpoch": 1796679863.364331,
+      "baselineCount": 4,
+      "during": [
+        {
+          "epoch": 1796679865.134094,
+          "matchingRows": 3
+        },
+        {
+          "epoch": 1796679865.584936,
+          "matchingRows": 3
+        },
+        {
+          "epoch": 1796679865.991699,
+          "matchingRows": 3
+        }
+      ],
+      "fixtureIn": "4360BFCC-0350-44DE-8526-0574EC59934A",
+      "afterEpoch": 1796679867.8111129,
+      "restoredCount": 4,
+      "allRestoredUUIDsAndSHA256": {
+        "4360BFCC-0350-44DE-8526-0574EC59934A": "56c03b305c3b817d1566943f2f12aad7b93fc4539d2c0091fb0de816428be784",
+        "F60B4FBC-0356-4ADE-B01C-E0CEDEB25E8D": "6aa9b3d5698899b5db7dcc44afe09c0a4a551888969338a630162bd02812c316",
+        "FA8600FD-B503-4658-8871-3628AC9430A1": "56c03b305c3b817d1566943f2f12aad7b93fc4539d2c0091fb0de816428be784",
+        "AD44AEE0-B8F1-470E-853A-0EBE585F63AF": "6aa9b3d5698899b5db7dcc44afe09c0a4a551888969338a630162bd02812c316"
+      },
+      "metadataAbsent": true
+    },
+    {
+      "group": 3,
+      "baselineEpoch": 1796679869.043862,
+      "baselineCount": 4,
+      "during": [
+        {
+          "epoch": 1796679870.712592,
+          "matchingRows": 3
+        },
+        {
+          "epoch": 1796679871.124567,
+          "matchingRows": 3
+        },
+        {
+          "epoch": 1796679871.551224,
+          "matchingRows": 3
+        }
+      ],
+      "fixtureIn": "C5E206AA-9ED1-4B9A-85FE-FB30B2BF24F5",
+      "afterEpoch": 1796679873.379304,
+      "restoredCount": 4,
+      "allRestoredUUIDsAndSHA256": {
+        "C5E206AA-9ED1-4B9A-85FE-FB30B2BF24F5": "41f64200b1bc008b18667dfcdcbb1683704d131f369b67e19f0b3febf9689a68",
+        "34E8AB17-A9B6-45B5-94E4-F29BEC994C92": "4e073c09ad7b624d0dcd1b86d6b2704bd1622ebe56d088f25a1bdf851d9a81d9",
+        "58F6F867-2391-4711-92CB-989875959118": "41f64200b1bc008b18667dfcdcbb1683704d131f369b67e19f0b3febf9689a68",
+        "369CF14F-AFDC-499E-9E8E-30EA19F7EFF8": "4e073c09ad7b624d0dcd1b86d6b2704bd1622ebe56d088f25a1bdf851d9a81d9"
+      },
+      "metadataAbsent": true
+    },
+    {
+      "group": 4,
+      "baselineEpoch": 1796679874.56823,
+      "baselineCount": 4,
+      "during": [
+        {
+          "epoch": 1796679876.299768,
+          "matchingRows": 3
+        },
+        {
+          "epoch": 1796679876.784066,
+          "matchingRows": 3
+        },
+        {
+          "epoch": 1796679877.2002828,
+          "matchingRows": 3
+        }
+      ],
+      "fixtureIn": "EEAF95D2-2313-4485-855A-B0E20EE9DD59",
+      "afterEpoch": 1796679879.0055912,
+      "restoredCount": 4,
+      "allRestoredUUIDsAndSHA256": {
+        "EEAF95D2-2313-4485-855A-B0E20EE9DD59": "2a717afe4bba3dfa72d8de810c54ba860c9020e5590d078d507d3df970c36c33",
+        "F67522D8-E48C-4DF8-9E4F-AA056682F09A": "c815d05c76d103a27eb14da9f976327e088b139c152c3873808e4738f50c79f7",
+        "8D7A5BF5-8FEF-4F3E-B675-6BC87E91919A": "2a717afe4bba3dfa72d8de810c54ba860c9020e5590d078d507d3df970c36c33",
+        "879B8B20-0322-4E46-8A1B-BEAB3A905DF5": "c815d05c76d103a27eb14da9f976327e088b139c152c3873808e4738f50c79f7"
+      },
+      "metadataAbsent": true
+    },
+    {
+      "group": 5,
+      "baselineEpoch": 1796679880.214904,
+      "baselineCount": 4,
+      "during": [
+        {
+          "epoch": 1796679882.041142,
+          "matchingRows": 3
+        },
+        {
+          "epoch": 1796679882.468818,
+          "matchingRows": 3
+        },
+        {
+          "epoch": 1796679882.882884,
+          "matchingRows": 3
+        }
+      ],
+      "fixtureIn": "E8DF33AB-ED8C-42CF-97E4-AE3441ED7AC2",
+      "afterEpoch": 1796679884.637651,
+      "restoredCount": 4,
+      "allRestoredUUIDsAndSHA256": {
+        "E8DF33AB-ED8C-42CF-97E4-AE3441ED7AC2": "b8e2eddaf1235242bda3f4c0ca4d2cff11b3245f4109faa6d2bc8e62ceb39d88",
+        "6B1861B6-5BB3-43E3-B15D-FD4DE2FD70CE": "f03dfbcb2880c2b60f806f466621dd7d542e75179e0e46611f611019d2060e63",
+        "A5E3AFA8-A8EB-4982-972F-C8F23812A4CF": "f03dfbcb2880c2b60f806f466621dd7d542e75179e0e46611f611019d2060e63",
+        "88ED10C7-60A3-42D2-BD34-D8D64C0187CF": "b8e2eddaf1235242bda3f4c0ca4d2cff11b3245f4109faa6d2bc8e62ceb39d88"
+      },
+      "metadataAbsent": true
+    }
+  ],
+  "receiptSHA256": "4f23453b0a54e3ee443d18617a3835f0f785995150199f1db4d9a9a57a271d4a"
+}

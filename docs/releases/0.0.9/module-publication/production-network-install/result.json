@@ -1,0 +1,28 @@
+{
+  "archiveByteCount" : 284769,
+  "archiveSHA256" : "6aba7ad8819d4a586bae8634888a84b120a8951cda8e78d138f0f8d482a6e55b",
+  "bundledDirectoryProvided" : false,
+  "extractionOverrideUsed" : false,
+  "fetchOverrideUsed" : false,
+  "hostBuild" : 129,
+  "hostExecutableSHA256" : "936d65b37c7966d72c776308822a8351d2de3cbe1ac0ea28a30251bbea0090f6",
+  "installInvocationCount" : 1,
+  "isInstalled" : true,
+  "moduleID" : "com.holdsnow.nearpane.riftlet",
+  "moduleRoot" : "\/private\/tmp\/nearpane009-final-aaf79aae\/release-ef3ba8739587\/module-publication\/production-network-install\/module-root",
+  "moduleRootExistedBefore" : false,
+  "permitsStart" : true,
+  "receipt" : {
+    "archiveSHA256" : "6aba7ad8819d4a586bae8634888a84b120a8951cda8e78d138f0f8d482a6e55b",
+    "format" : 1,
+    "id" : "com.holdsnow.nearpane.riftlet",
+    "installedAt" : 818506986.97786295,
+    "version" : "0.0.9"
+  },
+  "receiptPath" : "\/private\/tmp\/nearpane009-final-aaf79aae\/release-ef3ba8739587\/module-publication\/production-network-install\/module-root\/Installed\/com.holdsnow.nearpane.riftlet\/install-receipt.json",
+  "requestedURL" : "https:\/\/github.com\/haohongfei2001-png\/nearpane\/releases\/download\/nearpane-modules-0.0.9-129\/Nearpane-0.0.9-129-riftlet.zip",
+  "signatureOverrideUsed" : false,
+  "source" : "Final candidate compiled NearpaneCore; default production network transport and trust checks",
+  "sourceRevision" : "ef3ba8739587fe2cc17217132878a9bd9b20d6f9",
+  "version" : "0.0.9"
+}

@@ -1,9 +1,15 @@
 import Foundation
 
+struct NotebookTextUndo: Sendable {
+    var undo: @MainActor @Sendable (String) -> Void
+    var redo: @MainActor @Sendable (String) -> Void
+}
+
 struct NotebookTextAcceptance: Sendable {
-    /// Nil means the accepted edit changed the displayed block boundary (for
-    /// example, midnight writing); refresh from the model on the next update.
+    /// Nil means the model differs from the native display (for example, a
+    /// date boundary or concurrent edit); refresh it on the next view update.
     var revision: UInt64?
+    var undo: NotebookTextUndo? = nil
 }
 
 /// Native text edits use UTF-16, the same coordinates as NSTextView. Keeping the
@@ -11,6 +17,10 @@ struct NotebookTextAcceptance: Sendable {
 struct NotebookTextChange: Sendable {
     var range: NSRange
     var replacement: String
+    var isUndoRedo = false
+    /// Native composition can outlive its view. This transient base identifies
+    /// its own edit without replacing newer input from the other surface.
+    var baseText: String? = nil
 
     func isValid(in text: String) -> Bool {
         let value = text as NSString
@@ -47,12 +57,12 @@ struct NotebookJournalEntry: Codable, Sendable {
         self.blockID = blockID
         self.body = nil
         self.updatedAt = updatedAt
+        self.writingSession = writingSession
         self.previousUpdatedAt = previousUpdatedAt
         self.previousLength = previousLength
         location = change.range.location
         length = change.range.length
         replacement = change.replacement
-        self.writingSession = writingSession
     }
 }
 
@@ -65,6 +75,7 @@ final class NotebookPersistence: @unchecked Sendable {
         var error: String?
         var warning: String?
         var didWriteSnapshot = false
+        var requiresAuthoritativeCheckpoint = false
     }
     struct ReplayResult { var applied = false; var invalid = false }
 
@@ -77,6 +88,8 @@ final class NotebookPersistence: @unchecked Sendable {
     private var nextCompactionBytes = 1_048_576
     private var lastResult: Result?
     private var failure: String?
+    private var requiresAuthoritativeCheckpoint = false
+    private enum CheckpointError: Error { case incompleteJournal }
     private var recoveryWarning: String?
 
     init(directory: URL) {
@@ -124,6 +137,7 @@ final class NotebookPersistence: @unchecked Sendable {
             // Later ranges depend on the failed edit. Keep memory authoritative
             // until a complete snapshot can restore the durable sequence.
             result.error = failure
+            result.requiresAuthoritativeCheckpoint = requiresAuthoritativeCheckpoint
             lastResult = result
             return result
         }
@@ -135,15 +149,23 @@ final class NotebookPersistence: @unchecked Sendable {
                     attributes: [.posixPermissions: 0o600]) else { throw CocoaError(.fileWriteUnknown) }
                 journalBytes = 0
             }
-            if journalBytes == nil {
-                let attributes = try FileManager.default.attributesOfItem(atPath: journalFile.path)
-                journalBytes = (attributes[.size] as? NSNumber)?.intValue ?? 0
-            }
             var bytes = try JSONEncoder().encode(entry)
             bytes.append(0x0A)
-            let handle = try FileHandle(forWritingTo: journalFile)
+            let handle = try FileHandle(forUpdating: journalFile)
             defer { try? handle.close() }
-            try handle.seekToEnd()
+            let end = try handle.seekToEnd()
+            if journalBytes == nil {
+                journalBytes = Int(end)
+                if end > 0 {
+                    try handle.seek(toOffset: end - 1)
+                    let last = try handle.read(upToCount: 1)?.last
+                    try handle.seek(toOffset: end)
+                    // A recovered primary can coexist with an interrupted log
+                    // while its backup is unavailable. Keep those bytes, but
+                    // never concatenate the next accepted edit onto a half line.
+                    if last != 0x0A { bytes.insert(0x0A, at: 0) }
+                }
+            }
             try handle.write(contentsOf: bytes)
             try handle.synchronize()
             journalBytes = (journalBytes ?? 0) + bytes.count
@@ -154,6 +176,15 @@ final class NotebookPersistence: @unchecked Sendable {
                     try compactOnQueue()
                     recoveryWarning = nil
                     result.warning = nil
+                } catch CheckpointError.incompleteJournal {
+                    // The live model still owns every accepted edit. Never
+                    // replace it on disk with a partial replay, even if the
+                    // remaining journal entries were individually valid.
+                    let message = "增量记录受损，需要重新保存当前正文。"
+                    failure = message
+                    result.error = message
+                    requiresAuthoritativeCheckpoint = true
+                    result.requiresAuthoritativeCheckpoint = true
                 } catch {
                     recoveryWarning = "记录已保存，但恢复副本暂时无法更新。"
                     result.warning = recoveryWarning
@@ -161,6 +192,7 @@ final class NotebookPersistence: @unchecked Sendable {
                 }
             }
         } catch {
+            journalBytes = nil // A failed write may have appended only part of a line.
             result.error = error.localizedDescription
             failure = result.error
         }
@@ -171,6 +203,9 @@ final class NotebookPersistence: @unchecked Sendable {
     private func saveOnQueue(_ contents: SidebarNotebook.Contents, original: Data?, legacyVersion: Int,
                              damagedJournals: [Data], sequence: UInt64) -> Result {
         var result = Result(sequence: sequence, warning: recoveryWarning)
+        // This is the one authoritative retry, not a recurring auto-retry if
+        // the disk is actually unwritable.
+        requiresAuthoritativeCheckpoint = false
         do {
             try contents.validate()
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
@@ -213,7 +248,10 @@ final class NotebookPersistence: @unchecked Sendable {
         for source in [legacyJournalFile, journalFile] where FileManager.default.fileExists(atPath: source.path) {
             let bytes = try Data(contentsOf: source)
             let replay = Self.replay(bytes, into: &contents)
-            if replay.invalid { try preserveJournal(bytes) }
+            // Leave both snapshots and all log bytes intact until the live
+            // model supplies a complete checkpoint. The writer's normal failed
+            // write recovery preserves the log before replacing the snapshot.
+            if replay.invalid { throw CheckpointError.incompleteJournal }
         }
         try contents.validate()
         let snapshot = try JSONEncoder().encode(contents)

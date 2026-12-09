@@ -87,7 +87,7 @@ import NearpaneCore
         for (width, corner, expectedWidth) in [(180.0, nil as Measure?, 220.0), (240, nil, 240), (240, Measure(8, .percent), 240)] {
             settings.measures[.panelWidth] = Measure(width)
             settings.measures[.cornerRadius] = corner
-            host.setDisplaySettings(settings, id: screen.id)
+            await host.setDisplaySettings(settings, id: screen.id)
             panel.place(on: screen, primary: screen.id, content: .full)
             #expect(Double(try #require(panel.window?.frame.width)) == expectedWidth)
             let committed = try #require(host.configuration.displays[screen.id])

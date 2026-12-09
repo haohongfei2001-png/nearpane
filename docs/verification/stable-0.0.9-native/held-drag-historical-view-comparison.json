@@ -1,0 +1,250 @@
+{
+  "issue": "NP-TRAY-DRAG-CRASH-001",
+  "result": "STRUCTURAL_DIFFERENCE_OBSERVED_FIRST_CORRUPTOR_NOT_IDENTIFIED",
+  "scope": "Frozen 0.0.7 view/HitView/collection implementation on the same current backend as the cb6 fixture; not a complete 0.0.7 binary",
+  "launch": {
+    "fixturePID": 96566,
+    "receiverPID": 96565,
+    "fixtureApp": "/tmp/nearpane009-held-refresh-historical/HistoricalHeldDrag.app",
+    "receiverApp": "/tmp/nearpane009-validation/NearpaneDropFixture-acf4177.app",
+    "frozenViewSource": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+    "backend": "cb6fc0afa5236011566b8b5871b919bfe3c81d9e",
+    "environment": {
+      "DYLD_INSERT_LIBRARIES": "/usr/lib/libgmalloc.dylib",
+      "MallocScribble": "1",
+      "MallocStackLogging": "1"
+    },
+    "scope": "Frozen 0.0.7 TraySurface/HitView and collection code on current cb6 backend, not whole 0.0.7 binary"
+  },
+  "frozenSourceManifest": {
+    "revision": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+    "files": {
+      "TraySurface.swift": {
+        "rawSHA256": "8e2062f72c0a0c2568c2beeaa477394f1d26ea4737ce86729e63e433113455d7",
+        "adaptedSHA256": "efdc4f7fd0a47b3552db57f6515331b7ad6823ec34d86cca8c87ac699a07a7c9"
+      },
+      "TrayWarehouseScroll.swift": {
+        "rawSHA256": "b080b473281442a2fc367229ed631448636211b3dd19f8f741c0c87915b11a7c",
+        "adaptedSHA256": "b160a409a619ecd955378660e1b60bfb91f460171e179abc0ad81707705d3408"
+      }
+    },
+    "adaptations": [
+      "Prefix @testable import NearpaneTray to both frozen files",
+      "Bridge the unchanged two-field TrayWarehouseAnchor value type to NearpaneTray.TrayWarehouseAnchor; frozen drag and collection method bodies unchanged"
+    ]
+  },
+  "fixtureExecutableSHA256": "f07cf44a38a903831dab2646cd594c5d84383bd3fb706dbb9984c44cf3969838",
+  "fixtureSourceSHA256": "6beef270176b6237970bebd60f24914cd2b32f00a1713159b9f864931706441e",
+  "sourceBefore": {
+    "bundlePath": "/tmp/nearpane009-held-refresh-historical/HistoricalHeldDrag.app",
+    "MallocScribble": "1",
+    "MallocStackLogging": "1",
+    "pid": 96566,
+    "refreshing": false,
+    "rounds": 0,
+    "scope": "Actual TraySurface in a synthetic native module fixture; not the signed Host",
+    "sources": [
+      {
+        "assetID": "39248E0A-105B-4CB3-B5A8-D028A4FA0354",
+        "bytes": 1347,
+        "frameQuartz": [
+          85,
+          240.5,
+          103,
+          58
+        ],
+        "id": "held-drag-source-39248E0A-105B-4CB3-B5A8-D028A4FA0354",
+        "sequence": 1,
+        "sha256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8"
+      },
+      {
+        "assetID": "EB14789B-E04F-49AD-BB62-B91A517C5858",
+        "bytes": 1369,
+        "frameQuartz": [
+          232,
+          240.5,
+          103,
+          58
+        ],
+        "id": "held-drag-source-EB14789B-E04F-49AD-BB62-B91A517C5858",
+        "sequence": 2,
+        "sha256": "6906c98dbc61c343c96e2b305c159f8230921dddc65ea408e8fdcf895d256de8"
+      },
+      {
+        "assetID": "7AC209F0-854B-4056-97A9-B3679A38C2A9",
+        "bytes": 1360,
+        "frameQuartz": [
+          85,
+          309.5,
+          103,
+          58
+        ],
+        "id": "held-drag-source-7AC209F0-854B-4056-97A9-B3679A38C2A9",
+        "sequence": 3,
+        "sha256": "647fdb9052b9a4be237ca671c69de08def26b16b5f31062b2b086eecece23349"
+      },
+      {
+        "assetID": "E6CE41F3-74A1-4C43-8887-32CD90D3D8D1",
+        "bytes": 1347,
+        "frameQuartz": [
+          232,
+          309.5,
+          103,
+          58
+        ],
+        "id": "held-drag-source-E6CE41F3-74A1-4C43-8887-32CD90D3D8D1",
+        "sequence": 4,
+        "sha256": "feb64a325aa580e1c723de239e18beaddea31ba1c4dc879a1581ef60a3ed5114"
+      },
+      {
+        "assetID": "1E30880F-1DAD-46FC-9696-C32FA783DA50",
+        "bytes": 1357,
+        "frameQuartz": [
+          85,
+          378.5,
+          103,
+          58
+        ],
+        "id": "held-drag-source-1E30880F-1DAD-46FC-9696-C32FA783DA50",
+        "sequence": 5,
+        "sha256": "cecd95eb648d265bedb95232ca506cec1f5be5bde82a6eeea6e36641b627a8ae"
+      },
+      {
+        "assetID": "68ACE828-E635-4A16-843E-1591C1D25BAB",
+        "bytes": 1365,
+        "frameQuartz": [
+          232,
+          378.5,
+          103,
+          58
+        ],
+        "id": "held-drag-source-68ACE828-E635-4A16-843E-1591C1D25BAB",
+        "sequence": 6,
+        "sha256": "0c53a96657038899bc2c004eee1310bb4c13aa08afd95cb51215ab161cadbb05"
+      }
+    ]
+  },
+  "request": {
+    "operation": "heldDrag",
+    "pid": 96566,
+    "bundlePath": "/tmp/nearpane009-held-refresh-historical/HistoricalHeldDrag.app",
+    "identifier": "held-drag-source-39248E0A-105B-4CB3-B5A8-D028A4FA0354",
+    "destination": [
+      1102,
+      571
+    ],
+    "destinationPID": 96565,
+    "refreshReceipt": "/tmp/nearpane009-held-refresh-historical/source/held-refresh-1.json"
+  },
+  "nativeInput": {
+    "sourceProcessAlive": 1,
+    "inputPosted": true,
+    "receipt": {
+      "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+      "sourceAssetID": "39248E0A-105B-4CB3-B5A8-D028A4FA0354",
+      "rowsBefore": 6,
+      "nativeCollectionCounts": [
+        7
+      ],
+      "addedRecordInProjection": true,
+      "dragPasteboardMatchesOriginal": true,
+      "rowsAfter": 7,
+      "addedRecordInNativeCollection": true,
+      "sourceBytesMatch": true,
+      "nativeSourceActive": true,
+      "updateDeferredDuringDrag": false,
+      "sameSourceViewStillInHierarchy": false,
+      "round": 1,
+      "refreshWhileButtonDown": true
+    },
+    "dragPasteboardChanged": 1,
+    "refreshObservedWhileHeld": true,
+    "cancelRequested": 0
+  },
+  "heldRefresh": {
+    "addedRecordInNativeCollection": true,
+    "addedRecordInProjection": true,
+    "dragPasteboardMatchesOriginal": true,
+    "nativeCollectionCounts": [
+      7
+    ],
+    "nativeSourceActive": true,
+    "refreshWhileButtonDown": true,
+    "round": 1,
+    "rowsAfter": 7,
+    "rowsBefore": 6,
+    "sameSourceViewStillInHierarchy": false,
+    "sourceAssetID": "39248E0A-105B-4CB3-B5A8-D028A4FA0354",
+    "sourceBytesMatch": true,
+    "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+    "updateDeferredDuringDrag": false
+  },
+  "ended": {
+    "round": 1,
+    "updateStillDeferred": false
+  },
+  "independentReceiver": {
+    "accepted": true,
+    "files": [
+      {
+        "byteCount": 1347,
+        "name": "synthetic-1-5DC5535A-B3D1-4A6B-ACC4-0DC8B6274506.png",
+        "pixelHeight": 180,
+        "pixelWidth": 320,
+        "readError": null,
+        "receivedType": "public.file-url",
+        "sha256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+        "url": "file:///tmp/nearpane009-held-refresh-historical/source/library/media/synthetic-1-5DC5535A-B3D1-4A6B-ACC4-0DC8B6274506.png"
+      }
+    ],
+    "offeredTypes": [
+      "public.file-url",
+      "CorePasteboardFlavorType 0x6675726C",
+      "dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn",
+      "NSFilenamesPboardType",
+      "dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu",
+      "Apple URL pasteboard type"
+    ],
+    "round": 1,
+    "run": "8B302605-DDC9-46B7-9697-447E18C4623C",
+    "sequence": 530,
+    "verification": "complete"
+  },
+  "currentFirstHeldRefresh": {
+    "addedRecordInNativeCollection": true,
+    "addedRecordInProjection": true,
+    "dragPasteboardMatchesOriginal": true,
+    "nativeCollectionCounts": [
+      7
+    ],
+    "nativeSourceActive": true,
+    "refreshWhileButtonDown": true,
+    "round": 1,
+    "rowsAfter": 7,
+    "rowsBefore": 6,
+    "sameSourceViewStillInHierarchy": true,
+    "sourceAssetID": "93E4E2F5-0489-423F-B723-DA4C9CC94B92",
+    "sourceBytesMatch": true,
+    "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+    "updateDeferredDuringDrag": true
+  },
+  "guardMallocLog": "GuardMalloc[HistoricalHeldDrag-96566]: Allocations will be placed on 16 byte boundaries.\nGuardMalloc[HistoricalHeldDrag-96566]:  - Some buffer overruns may not be noticed.\nGuardMalloc[HistoricalHeldDrag-96566]:  - Applications using vector instructions (e.g., SSE) should work.\nGuardMalloc[HistoricalHeldDrag-96566]: version 064578.57.1\nsandbox_extension_issue_file_to_process failed for /tmp/nearpane009-held-refresh-historical/HistoricalHeldDrag.app: 1 (Operation not permitted)\nsandbox_extension_consume failed: 1 (Operation not permitted)\n",
+  "sourceExit": {
+    "exitCode": 0
+  },
+  "receiverExit": {
+    "exitCode": 0
+  },
+  "sourceClosed": {
+    "clean": true,
+    "rounds": 1
+  },
+  "matchingDiagnosticReports": [],
+  "conclusions": [
+    "The old held source left the view hierarchy after the actual 6-to-7 inventory insertion; the current source stayed in hierarchy.",
+    "The old source was STILL ALIVE AND ACTIVE in the weak observer. The independent receiver read the complete original, and both apps exited 0.",
+    "No GuardMalloc fault or early preview release was observed. Removal from hierarchy is not evidence of deallocation or use-after-free.",
+    "Old-entry/current-backend update-busy=false differs from the current complete entry, but does not isolate the getter one-line change. Its targeted TrayDomainTests are a separate proof.",
+    "The historical first heap-corrupting write remains unidentified; no additional stress rounds were run."
+  ]
+}

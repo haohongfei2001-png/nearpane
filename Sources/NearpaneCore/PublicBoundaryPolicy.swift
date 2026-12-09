@@ -30,17 +30,62 @@ public enum PublicBoundaryPolicy {
         return nil
     }
 
-    public static func reservation(configuration: HostConfiguration, screens: [ScreenGeometry]) throws -> PublicBoundaryReservation? {
-        guard let first = screens.first,
-              let selected = screens.first(where: { $0.id == configuration.preferredDisplayID }) ?? screens.first else { return nil }
+    /// Resolve every display that actually has a docked Host surface. The preferred
+    /// display owns the primary panel; secondary displays reserve only when their
+    /// own placement is docked. Floating displays must not have their work area shrunk.
+    public static func reservations(configuration: HostConfiguration, screens: [ScreenGeometry],
+                                    presentationFrames: [String: SurfaceRect] = [:]) throws -> [PublicBoundaryReservation] {
+        guard let first = screens.first else { return [] }
+        let primaryID = screens.first(where: { $0.id == configuration.preferredDisplayID })?.id ?? first.id
         func quartz(_ rect: SurfaceRect) -> SurfaceRect {
-            .init(x: rect.x, y: first.frame.y + first.frame.height - rect.y - rect.height, width: rect.width, height: rect.height)
+            .init(x: rect.x, y: first.frame.y + first.frame.height - rect.y - rect.height,
+                  width: rect.width, height: rect.height)
         }
-        let screen = quartz(selected.frame), usable = quartz(selected.visibleFrame)
-        let settings = (configuration.displays[selected.id] ?? .init()).applyingWorkbenchVisualPolicy()
-        let work = try DesktopWorkArea(display: selected.id, screen: screen, usable: usable, primary: true,
-                                       settings: settings, fallbackEdge: configuration.edge)
-        return .init(displayID: selected.id, screen: screen, usable: usable, ordinary: work.ordinary.integralInterior)
+        // Explicit optional element type keeps the throwing compactMap result unambiguous.
+        let resolved: [PublicBoundaryReservation] = try screens.compactMap { selected -> PublicBoundaryReservation? in
+            let screen = quartz(selected.frame), usable = quartz(selected.visibleFrame)
+            let settings = (configuration.displays[selected.id] ?? .init()).applyingWorkbenchVisualPolicy()
+            let work = try DesktopWorkArea(display: selected.id, screen: screen, usable: usable,
+                primary: selected.id == primaryID, settings: settings, fallbackEdge: configuration.edge)
+            guard work.ordinary != usable else { return nil }
+            var ordinary = work.ordinary
+            // The presenter supplies AppKit global points after any temporary
+            // Stage Manager clearance. Only deepen the existing configured edge
+            // strip; a short/minimized panel must never shrink that reservation.
+            if let presented = presentationFrames[selected.id], presented.geometry.isValid,
+               let overlap = quartz(presented).geometry.intersection(usable.geometry) {
+                let occupied = SurfaceRect(overlap)
+                switch settings.edge ?? configuration.edge {
+                case .left:
+                    let boundary = max(ordinary.x, occupied.x + occupied.width)
+                    ordinary.width -= boundary - ordinary.x
+                    ordinary.x = boundary
+                case .right:
+                    ordinary.width = min(ordinary.x + ordinary.width, occupied.x) - ordinary.x
+                case .top:
+                    let boundary = max(ordinary.y, occupied.y + occupied.height)
+                    ordinary.height -= boundary - ordinary.y
+                    ordinary.y = boundary
+                case .bottom:
+                    ordinary.height = min(ordinary.y + ordinary.height, occupied.y) - ordinary.y
+                }
+            }
+            let reserved = ordinary.integralInterior
+            guard reserved.geometry.isValid else { throw WorkspaceFailure.minimumSize }
+            return PublicBoundaryReservation(displayID: selected.id, screen: screen, usable: usable,
+                                              ordinary: reserved)
+        }
+        // Screen enumeration order is not a reservation identity. Keep the
+        // worker's change comparison deterministic across display reordering.
+        return resolved.sorted { $0.displayID < $1.displayID }
+    }
+
+    /// Compatibility accessor for callers that need only the preferred display.
+    public static func reservation(configuration: HostConfiguration, screens: [ScreenGeometry]) throws -> PublicBoundaryReservation? {
+        let firstID = screens.first?.id
+        let primaryID = screens.first(where: { $0.id == configuration.preferredDisplayID })?.id ?? firstID
+        let values = try reservations(configuration: configuration, screens: screens)
+        return values.first(where: { $0.displayID == primaryID }) ?? values.first
     }
 
     public static func close(_ a: SurfaceRect, _ b: SurfaceRect, tolerance: Double = 1) -> Bool {
@@ -53,7 +98,6 @@ public enum PublicBoundaryPolicy {
         let cx = frame.x + frame.width / 2, cy = frame.y + frame.height / 2
         let centeredHere = cx >= reservation.screen.x && cx < reservation.screen.x + reservation.screen.width &&
             cy >= reservation.screen.y && cy < reservation.screen.y + reservation.screen.height
-        if centeredHere { return try ManagedWindowBoundary.correction(frame: frame, in: reservation.ordinary, minimum: minimum) }
         // A window spanning two displays must also leave the reserved strip clear.
         // Move it toward the nearest side of that strip, preserving its size and
         // its owning display instead of pulling it into the primary display.
@@ -70,13 +114,55 @@ public enum PublicBoundaryPolicy {
             strip = .init(x: usable.x, y: ordinary.y + ordinary.height,
                           width: usable.width, height: usable.y + usable.height - ordinary.y - ordinary.height); horizontal = true
         }
+        // Avoidance owns the reserved strip, not the rest of this display.
+        // A valid cross-display window that leaves the strip clear is already
+        // usable; do not force it back inside the center display.
         guard frame.geometry.intersection(strip.geometry) != nil else { return nil }
+        if centeredHere {
+            return try ManagedWindowBoundary.correction(frame: frame, in: reservation.ordinary, minimum: minimum)
+        }
         if horizontal {
             let before = strip.y - frame.height, after = strip.y + strip.height
             return .init(x: frame.x, y: abs(before - frame.y) < abs(after - frame.y) ? before : after, width: frame.width, height: frame.height)
         }
         let before = strip.x - frame.width, after = strip.x + strip.width
         return .init(x: abs(before - frame.x) < abs(after - frame.x) ? before : after, y: frame.y, width: frame.width, height: frame.height)
+    }
+
+    /// Apply all display reservations in sequence. A window spanning displays may
+    /// need more than one correction; each move is re-evaluated against the next
+    /// display without ever assigning it to a different monitor.
+    public static func correction(_ frame: SurfaceRect, reservations: [PublicBoundaryReservation],
+                                  minimum: SurfaceRect = .init(width: 1, height: 1)) throws -> SurfaceRect? {
+        let centerX = frame.x + frame.width / 2, centerY = frame.y + frame.height / 2
+        func containsCenter(_ reservation: PublicBoundaryReservation) -> Bool {
+            centerX >= reservation.screen.x && centerX < reservation.screen.x + reservation.screen.width &&
+                centerY >= reservation.screen.y && centerY < reservation.screen.y + reservation.screen.height
+        }
+        func distanceSquared(_ reservation: PublicBoundaryReservation) -> Double {
+            let dx = centerX - (reservation.screen.x + reservation.screen.width / 2)
+            let dy = centerY - (reservation.screen.y + reservation.screen.height / 2)
+            return dx * dx + dy * dy
+        }
+        // Process the window's owning display first, then nearby displays whose
+        // reserved strips it may span. This makes results independent of screen order.
+        let ordered = reservations.sorted { lhs, rhs in
+            let leftOwns = containsCenter(lhs), rightOwns = containsCenter(rhs)
+            if leftOwns != rightOwns { return leftOwns }
+            let leftDistance = distanceSquared(lhs), rightDistance = distanceSquared(rhs)
+            if leftDistance != rightDistance { return leftDistance < rightDistance }
+            return lhs.displayID < rhs.displayID
+        }
+        var result = frame
+        var changed = false
+        for reservation in ordered {
+            if let next = try correction(result, reservation: reservation, minimum: minimum),
+               !close(result, next) {
+                result = next
+                changed = true
+            }
+        }
+        return changed ? result : nil
     }
 
     public static func recoveryTarget(_ original: SurfaceRect, visibleAreas: [SurfaceRect]) -> SurfaceRect? {
@@ -152,12 +238,13 @@ public struct PublicBoundaryRecord: Codable, Equatable, Sendable, Identifiable {
         PublicBoundaryPolicy.close(current, applied) || pendingFrames.contains { PublicBoundaryPolicy.close(current, $0) }
     }
 
-    /// A successful absence or a different owner proves the original window is
-    /// gone. An unreadable WindowServer response must preserve recovery data.
-    public func isClosed(_ lookup: PublicBoundaryWindowLookup) -> Bool {
+    /// A minimized AppKit window can disappear from WindowServer while its live
+    /// AX window still owns the ordinary restore frame. Absence is closure only
+    /// when Accessibility also positively reports the original window gone.
+    public func isClosed(_ lookup: PublicBoundaryWindowLookup, accessibilityWindowExists: Bool? = nil) -> Bool {
         switch lookup {
         case .unavailable: false
-        case .absent: true
+        case .absent: accessibilityWindowExists == false
         case .present(let owner): owner > 0 && owner != pid
         }
     }

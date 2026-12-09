@@ -8,6 +8,9 @@ import Testing
         for manifest in BuiltinCatalog.productManifests {
             try harness.registry.register(manifest) { TrackingModule() }
         }
+        // Host startup restores the complete catalog before interaction; this
+        // also migrates the old unconstrained pin flags to four actual favorites.
+        harness.registry.restore([])
         let enabledBefore = Dictionary(uniqueKeysWithValues: harness.registry.preferences.map { ($0.id, $0.enabled) })
         try harness.registry.move(BuiltinCatalog.lyrics, before: BuiltinCatalog.voice)
         #expect(harness.registry.preferences.map(\.id).prefix(3) == [BuiltinCatalog.lyrics, BuiltinCatalog.voice, BuiltinCatalog.screenshots])

@@ -8,12 +8,17 @@ import Testing
 private actor RecoveringLyricsTransport: LyricsHTTPTransport {
     private var connected = false
     private var found = true
+    private var invalidResponse = false
     private(set) var requests = 0
     func connect() { connected = true }
     func setFound(_ value: Bool) { found = value }
+    func setInvalidResponse(_ value: Bool) { invalidResponse = value }
     func get(_ request: URLRequest) async throws -> LyricsHTTPResponse {
         requests += 1
         guard connected else { throw URLError(.notConnectedToInternet) }
+        if invalidResponse {
+            return .init(status: 200, headers: ["content-type": "text/html"], body: Data("<html>Unavailable</html>".utf8))
+        }
         if !found {
             return .init(status: request.url?.path == "/api/search" ? 200 : 404,
                          headers: ["content-type": "application/json"], body: Data("[]".utf8))
@@ -29,6 +34,84 @@ private actor RecoveringLyricsTransport: LyricsHTTPTransport {
 
 @MainActor
 struct LyricNetworkRecoveryTests {
+    @Test func localImportReportsTheActualProblemAndRetainsThePreviousBinding() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let suite = "nearpane-local-lyrics-error-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { try? FileManager.default.removeItem(at: root); defaults.removePersistentDomain(forName: suite) }
+        let transport = RecoveringLyricsTransport()
+        let repository = LyricRepository(storageURL: root,
+            provider: .init(configuration: .init(minimumRequestIntervalMS: 0), transport: transport))
+        let model = LyricAppModel(repository: repository, defaults: defaults)
+        let value = pausedSong(), selection = try #require(value.selection)
+        model.receive(value)
+        await model.lyricTask?.value
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let good = root.appendingPathComponent("valid.lrc")
+        try Data("[offset:0]\n[00:00.00]Keep this authored lyric".utf8).write(to: good)
+        model.importLyrics(from: good, for: selection)
+        await model.lyricTask?.value
+        let hash = try #require(model.document?.contentHash)
+        let invalid = root.appendingPathComponent("invalid.lrc")
+        let inputs: [(Data, LyricDomain.SourceFailure)] = [
+            (Data("[ar:Fixture]\r\n[offset:not-a-number]\r\n[00:00.00]Still readable".utf8), .malformedDocument(.invalidOffset(line: 2))),
+            (Data("[00:75.00]Invalid seconds".utf8), .malformedDocument(.invalidTimestamp(line: 1))),
+            (Data([0xFF, 0xFE, 0x80]), .malformedDocument(.invalidEncoding))]
+        for (data, failure) in inputs {
+            try data.write(to: invalid)
+            model.importLyrics(from: invalid, for: selection)
+            await model.lyricTask?.value
+            #expect(model.actionMessage?.contains(LyricAppModel.message(for: failure)) == true)
+            #expect(model.document?.contentHash == hash)
+            guard case .document(let persisted) = try await repository.resolve(selection) else {
+                Issue.record("Failed import replaced the saved binding"); return
+            }
+            #expect(persisted.contentHash == hash)
+        }
+        model.importLyrics(from: root.appendingPathComponent("missing.lrc"), for: selection)
+        await model.lyricTask?.value
+        #expect(model.actionMessage?.contains(LyricAppModel.message(for: LyricDomain.SourceFailure.unreadableFile)) == true)
+        #expect(model.document?.contentHash == hash)
+        model.importLyrics(from: good, for: selection)
+        await model.lyricTask?.value
+        #expect(model.actionMessage == nil && model.document?.contentHash == hash)
+        model.receive(.empty)
+    }
+
+    @Test func invalidOnlineResponseIsAServiceErrorAndCanBeRetried() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let suite = "nearpane-service-error-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { try? FileManager.default.removeItem(at: root); defaults.removePersistentDomain(forName: suite) }
+        let transport = RecoveringLyricsTransport()
+        await transport.connect(); await transport.setInvalidResponse(true)
+        let repository = LyricRepository(storageURL: root,
+            provider: .init(configuration: .init(minimumRequestIntervalMS: 0), transport: transport))
+        let model = LyricAppModel(repository: repository, defaults: defaults)
+        model.receive(pausedSong())
+        await model.lyricTask?.value
+        model.searchCandidates()
+        await model.candidateTask?.value
+        #expect(model.actionMessage == LyricAppModel.message(for: LyricDomain.SourceFailure.invalidServiceResponse))
+        await transport.setInvalidResponse(false)
+        model.searchCandidates()
+        await model.candidateTask?.value
+        #expect(model.actionMessage == nil && model.candidates.count == 1)
+        model.receive(.empty)
+    }
+
+    @Test func lyricErrorCopyDistinguishesContentFilesAndTheNetworkInBothLanguages() {
+        let offset = LyricDomain.SourceFailure.malformedDocument(.invalidOffset(line: 2))
+        #expect(LyricAppModel.message(for: offset, language: .chinese).contains("第 2 行的 offset 必须是整数毫秒"))
+        #expect(LyricAppModel.message(for: offset, language: .english).contains("line 2"))
+        let content = LyricAppModel.message(for: LyricDomain.SourceFailure.invalidDocument(reason: "Internal parser detail"), language: .chinese)
+        #expect(content.contains("内容格式") && !content.contains("Internal") && !content.contains("无法读取"))
+        let service = LyricAppModel.message(for: LyricDomain.SourceFailure.invalidServiceResponse, language: .chinese)
+        let file = LyricAppModel.message(for: LyricDomain.SourceFailure.unreadableFile, language: .chinese)
+        #expect(service.contains("歌词服务") && !service.contains("文件"))
+        #expect(file.contains("歌词文件") && !file.contains("服务"))
+    }
+
     @Test func explicitRetryBypassesOnlyTheEarlierNotFoundResult() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let suite = "nearpane-explicit-lyric-retry-" + UUID().uuidString

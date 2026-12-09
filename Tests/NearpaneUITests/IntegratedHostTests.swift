@@ -171,35 +171,35 @@ struct IntegratedHostTests {
         domains.voice.stageDraft(id, text: "下次")
         domains.voice.stageDraft(id, text: draft)
         #expect(domains.tray.rows.map(\.id) == queue && domains.tray.expanded)
-        #expect(host.handle(.setEnabled(BuiltinCatalog.voice, false)) == .accepted)
+        #expect(await host.handle(.setEnabled(BuiltinCatalog.voice, false)) == .accepted)
         #expect(domains.tray.connected && domains.tray.expanded && domains.tray.rows.map(\.id) == queue)
-        #expect(host.handle(.setEnabled(BuiltinCatalog.voice, true)) == .accepted)
+        #expect(await host.handle(.setEnabled(BuiltinCatalog.voice, true)) == .accepted)
         await domains.voice.waitForTransition()
         #expect(await domains.voice.editText(id) == draft)
         #expect(domains.voice.transcript == "已校对的原话。\n" + secondLine)
-        host.setPlacement(edge: .left, displayID: "fixture-display")
+        await host.setPlacement(edge: .left, displayID: "fixture-display")
         await host.selectFixture(.threeDisplays)
         let target = DesktopTarget(sessionID: UUID(), revision: 1, runtimeID: "fixture-only")
         #expect(host.bus.desktop == nil && !host.providerFailed)
-        #expect(host.handle(.activateWindow(target)) == .rejected(.snapshotUnavailable))
-        #expect(host.handle(.switchSpace(target)) == .rejected(.snapshotUnavailable))
+        #expect(await host.handle(.activateWindow(target)) == .rejected(.snapshotUnavailable))
+        #expect(await host.handle(.switchSpace(target)) == .rejected(.snapshotUnavailable))
         let projections = host.bus.moduleSnapshots.values.map(\.snapshot.message).joined()
         #expect(!projections.contains(secondLine) && !projections.contains("fixture-"))
-        #expect(host.handle(.setEnabled(BuiltinCatalog.screenshots, false)) == .accepted)
+        #expect(await host.handle(.setEnabled(BuiltinCatalog.screenshots, false)) == .accepted)
         #expect(!domains.tray.connected && !domains.tray.expanded && domains.voice.rows.count == 2)
-        host.setSurfaceHidden(true)
+        await host.setSurfaceHidden(true)
         host.stop(); await domains.finishStopping()
         let json = try String(contentsOf: config.url, encoding: .utf8)
         #expect(!json.contains(secondLine) && !json.contains(draft) && !json.contains(queue[0].uuidString))
         let reopened = EmbeddedModules(support: support), next = reopened.makeHost(store: config)
         await next.start(); await reopened.voice.waitForTransition()
-        #expect(next.sidebarMinimized && !next.configuration.surfaceHidden && next.configuration.edge == .left && next.configuration.fixture == .threeDisplays)
+        #expect(next.configuration.surfaceHidden && !next.configuration.surfaceMinimized && next.configuration.edge == .left && next.configuration.fixture == .threeDisplays)
         #expect(next.bus.desktop == nil && next.registry.states[BuiltinCatalog.screenshots] == .disabled)
         #expect(await reopened.voice.editText(id) == draft)
         #expect(reopened.voice.control.state == .paused && reopened.voice.transcript.hasPrefix("已校对的原话。"))
         #expect(await reopened.voice.discardDraft(id))
         #expect(await reopened.voice.editText(id) == "已校对的原话。")
-        next.handle(.setEnabled(BuiltinCatalog.screenshots, true))
+        await next.handle(.setEnabled(BuiltinCatalog.screenshots, true))
         #expect(!reopened.tray.connected)
         await reopened.tray.connect()
         #expect(reopened.tray.rows.map(\.id) == queue && !reopened.tray.mayAttach && !reopened.tray.collectionEnabled)
@@ -219,7 +219,7 @@ struct IntegratedHostTests {
         await host.refreshDesktop()
         #expect(host.providerFailed && host.bus.desktop == nil && Set(order) == expected)
         #expect(await domains.voice.saveEdit(id, text: "隔离编辑"))
-        host.setExperimentalSpaceObservation(true)
+        await host.setExperimentalSpaceObservation(true)
         await host.refreshDesktop()
         #expect(domains.voice.transcript.hasPrefix("隔离编辑") && domains.voice.control.state == .paused)
         #expect(domains.tray.connected && domains.tray.rows.map(\.id) == order && !domains.tray.mayAttach)
@@ -348,18 +348,18 @@ struct IntegratedHostTests {
         #expect(host.registry.states[BuiltinCatalog.voice] == .degraded)
         await domains.tray.connect()
         #expect(domains.tray.connected && Set(domains.tray.rows.map(\.id)) == ids)
-        host.handle(.setEnabled(BuiltinCatalog.voice, true))
+        await host.handle(.setEnabled(BuiltinCatalog.voice, true))
         await domains.voice.waitForTransition()
         #expect(host.registry.states[BuiltinCatalog.voice] == .degraded)
         try FileManager.default.moveItem(at: obstruction, to: support.appendingPathComponent("preserved-fixture"))
-        host.handle(.setEnabled(BuiltinCatalog.voice, true))
+        await host.handle(.setEnabled(BuiltinCatalog.voice, true))
         await domains.voice.waitForTransition()
         #expect(host.registry.states[BuiltinCatalog.voice] == .resident && domains.voice.active)
         #expect(domains.tray.connected && Set(domains.tray.rows.map(\.id)) == ids)
         host.stop(); await domains.finishStopping()
     }
 
-    @Test func realHiddenPanelCanMountBothDomainsAndReflowWithoutOrderingFront() async throws {
+    @Test func realHiddenPanelSwitchesDomainsAndReflowsWithoutOrderingFront() async throws {
         _ = NSApplication.shared
         let root = fixtureRoot(); defer { try? FileManager.default.removeItem(at: root) }
         let support = root.appendingPathComponent("Nearpane")
@@ -367,6 +367,7 @@ struct IntegratedHostTests {
         let domains = EmbeddedModules(support: support), host = domains.makeHost(store: MemoryConfigurationStore())
         await host.start(); await domains.voice.waitForTransition(); await domains.tray.connect()
         try #require(domains.tray.rows.count == 3 && domains.voice.rows.count == 2)
+        let voice = domains.voice, tray = domains.tray
         let controller = EdgeWindowController(host: host, modules: domains)
         let frame = SurfaceRect(width: 1920, height: 960)
         let screen = ScreenGeometry(id: "fixture", frame: frame, visibleFrame: frame)
@@ -378,65 +379,66 @@ struct IntegratedHostTests {
         content.layoutSubtreeIfNeeded()
         #expect(window.frame.width == 240 && window.frame.height > 0 && window.frame.height < 960 && !window.isVisible)
         let hosting = try #require(content.subviews.first { $0 is NSHostingView<EdgeSurfaceView> })
-        for state in ["collapsed", "expanded"] {
-            if state == "expanded" { domains.tray.toggleMenu() }
+        for (moduleID, state) in [(BuiltinCatalog.voice, "voice"), (BuiltinCatalog.screenshots, "screenshots")] {
+            controller.domainSelection.selectManually(moduleID,
+                favoriteIDs: Set(DualSurfacePolicy.favorites(host.registry.preferences).map(\.id)))
+            controller.domainSelection.collapseOverflow()
+            controller.place(on: screen, primary: screen.id, content: .full)
             hosting.layoutSubtreeIfNeeded(); hosting.displayIfNeeded()
-            #expect(hosting.bounds.size == window.frame.size && !window.isVisible)
-            #expect(domains.tray.expanded == (state == "expanded"))
+            #expect(controller.window === window && hosting.bounds.size == window.frame.size && !window.isVisible)
+            #expect(controller.domainSelection.activeModuleID == moduleID)
+            #expect(domains.voice === voice && domains.tray === tray)
+            #expect(domains.tray.rows.count == 3 && domains.voice.rows.count == 2)
             let export = ProcessInfo.processInfo.environment["NEARPANE_RENDER_FIXTURES"] == "1"
-            if state == "collapsed" || export {
-                // The view is attached to a never-shown panel, so no screen capture or desktop pixels are read.
-                try await Task.sleep(for: .milliseconds(240))
-                hosting.layoutSubtreeIfNeeded()
-                let rect = hosting.bounds
-                let rep = try #require(hosting.bitmapImageRepForCachingDisplay(in: rect))
-                hosting.cacheDisplay(in: rect, to: rep)
-                // In a hidden window the behind-window material has no desktop. Supply a documented
-                // neutral backdrop for the transparent view pixels rather than capturing anything behind it.
-                let source = try #require(rep.cgImage)
-                let flat = try #require(CGContext(data: nil, width: source.width, height: source.height,
-                    bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
-                    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
-                let pixels = CGRect(x: 0, y: 0, width: source.width, height: source.height)
-                flat.setFillColor(CGColor(gray: darkExport ? 0.13 : 0.95, alpha: 1)); flat.fill(pixels)
-                flat.draw(source, in: pixels)
-                if state == "collapsed" {
-                    // The outer sidebar fits here. A gesture over its nested
-                    // tray must not rubber-band the complete module panel.
-                    func firstScrollView(_ view: NSView) -> NSScrollView? {
-                        if let scroll = view as? NSScrollView { return scroll }
-                        return view.subviews.lazy.compactMap(firstScrollView).first
-                    }
-                    let sidebar = try #require(firstScrollView(hosting))
-                    let document = try #require(sidebar.documentView)
-                    #expect(document.frame.height <= sidebar.contentView.bounds.height + 0.5)
-                    #expect(sidebar.verticalScrollElasticity == .none)
-                    // No observed Spaces means no roster viewport at all. The V2
-                    // panel ends at its last actual tool; sampling imaginary pixels
-                    // after that edge would read outside this content-fitting bitmap.
-                    let preferences = host.registry.preferences
-                    let settings = host.panelPresentationSettings(on: screen.id)
-                    let fullFrame = try #require(settings.panel(on: screen, fallbackEdge: host.configuration.edge))
-                    let layout = LayoutComposer.compose(width: rect.width, height: fullFrame.height,
-                        pinnedCount: host.registry.pinnedModules.count, expanded: host.registry.expandedID != nil,
-                        settings: settings, content: .full,
-                        voiceEnabled: preferences.contains { $0.id == BuiltinCatalog.voice && $0.enabled },
-                        trayEnabled: preferences.contains { $0.id == BuiltinCatalog.screenshots && $0.enabled },
-                        referenceHeight: fullFrame.height, voiceCompact: domains.voiceCompact,
-                        trayRows: domains.trayRowCount, lyricsHeight: domains.lyricsHeight,
-                        notesHeight: domains.notebook.sidebarHeight(width: rect.width),
-                        toolOrder: preferences.filter(\.enabled).map(\.id), spaceCount: 0,
-                        displayAspectRatio: frame.width / frame.height)
-                    #expect(layout.windowArea.height == 0)
-                    #expect(abs(layout.contentHeight - rect.height) < 1)
-                }
-                guard export else { continue }
-                let bitmap = NSBitmapImageRep(cgImage: try #require(flat.makeImage()))
-                let data = try #require(bitmap.representation(using: .png, properties: [:]))
-                let folder = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("build/verification/hidden")
-                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                try data.write(to: folder.appendingPathComponent("host-\(state)\(darkExport ? "-dark" : "").png"))
+            // The view is attached to a never-shown panel, so no screen capture or desktop pixels are read.
+            try await Task.sleep(for: .milliseconds(240))
+            hosting.layoutSubtreeIfNeeded()
+            let rect = hosting.bounds
+            let rep = try #require(hosting.bitmapImageRepForCachingDisplay(in: rect))
+            hosting.cacheDisplay(in: rect, to: rep)
+            // In a hidden window the behind-window material has no desktop. Supply a documented
+            // neutral backdrop for the transparent view pixels rather than capturing anything behind it.
+            let source = try #require(rep.cgImage)
+            let flat = try #require(CGContext(data: nil, width: source.width, height: source.height,
+                bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+            let pixels = CGRect(x: 0, y: 0, width: source.width, height: source.height)
+            flat.setFillColor(CGColor(gray: darkExport ? 0.13 : 0.95, alpha: 1)); flat.fill(pixels)
+            flat.draw(source, in: pixels)
+            // Each selected domain fits here. Gestures over its nested content
+            // must not rubber-band the complete module panel.
+            func firstScrollView(_ view: NSView) -> NSScrollView? {
+                if let scroll = view as? NSScrollView { return scroll }
+                return view.subviews.lazy.compactMap(firstScrollView).first
             }
+            let sidebar = try #require(firstScrollView(hosting))
+            let document = try #require(sidebar.documentView)
+            #expect(document.frame.height <= sidebar.contentView.bounds.height + 0.5)
+            #expect(sidebar.verticalScrollElasticity == .none)
+            let preferences = DualSurfacePolicy.enabled(host.registry.preferences, content: .full)
+            let settings = host.panelPresentationSettings(on: screen.id)
+            let fullFrame = try #require(settings.panel(on: screen, fallbackEdge: host.configuration.edge))
+            let composition = DualSurfaceLayout(width: rect.width, height: fullFrame.height,
+                settings: settings, content: .full, enabledModuleIDs: preferences.map(\.id),
+                favoriteButtonCount: DualSurfacePolicy.favorites(preferences).count,
+                activeModuleID: moduleID, voiceCompact: domains.voiceCompact,
+                trayRows: domains.trayRowCount, trayImageCount: domains.trayImageCount,
+                trayFeedbackHeight: domains.trayFeedbackHeight,
+                lyricsHeight: domains.lyricsHeight, notesHeight: domains.notebook.sidebarHeight(width: rect.width),
+                notesMinimumHeight: domains.notebook.sidebarMinimumHeight,
+                voiceMinimumHeight: domains.voiceMinimumHeight,
+                edge: settings.edge ?? host.configuration.edge, spaceCount: 0,
+                displayAspectRatio: frame.width / frame.height)
+            let layout = composition.content
+            #expect(layout.windowArea.height == 0)
+            #expect(moduleID == BuiltinCatalog.voice ? layout.screenshots.height == 0 : layout.voice.height == 0)
+            #expect(abs(layout.contentHeight - rect.height) < 1)
+            guard export else { continue }
+            let bitmap = NSBitmapImageRep(cgImage: try #require(flat.makeImage()))
+            let data = try #require(bitmap.representation(using: .png, properties: [:]))
+            let folder = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("build/verification/hidden")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try data.write(to: folder.appendingPathComponent("host-\(state)\(darkExport ? "-dark" : "").png"))
         }
         #expect(!window.isVisible && !window.isKeyWindow && !window.isMainWindow)
         controller.close(); host.stop(); await domains.finishStopping()
@@ -473,8 +475,8 @@ struct IntegratedHostTests {
         let side = ScreenGeometry(id: "side", frame: portrait, visibleFrame: portrait)
         var sideSettings = DisplaySettings()
         sideSettings.policy = .pinned
-        host.setPlacement(edge: .right, displayID: resident.id)
-        host.setDisplaySettings(sideSettings, id: side.id)
+        await host.setPlacement(edge: .right, displayID: resident.id)
+        await host.setDisplaySettings(sideSettings, id: side.id)
         panels.update(screens: [resident, side])
         #expect(host.panelContents[side.id] == .spacesOnly)
 
@@ -496,11 +498,11 @@ struct IntegratedHostTests {
         try #require(try await store.applyRecognition(ticket: ticket, text: "迟到的识别版本", isFinal: true))
         try await store.finishRecognition(ticket: ticket)
         await domains.voice.refresh()
-        host.setSurfaceHidden(true)
+        await host.setSurfaceHidden(true)
         panels.update(screens: [side, resident])
         #expect(!main.hasPlacement && panels.secondaryIDs.isEmpty)
         try await verifyDomains()
-        host.setSurfaceHidden(false)
+        await host.setSurfaceHidden(false)
         panels.update(screens: [side, resident])
         #expect(main.hasPlacement && panels.secondaryIDs == [side.id] && host.panelContents[side.id] == .spacesOnly)
         #expect(host.configuration.preferredDisplayID == resident.id && main.window?.isVisible == false)

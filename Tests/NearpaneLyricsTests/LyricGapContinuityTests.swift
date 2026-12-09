@@ -1,5 +1,9 @@
 import Foundation
 import Testing
+#if DEBUG
+import AppKit
+import SwiftUI
+#endif
 @testable import LyricCore
 @testable import LyricPlayback
 @testable import LyricUI
@@ -145,6 +149,62 @@ struct LyricGapContinuityTests {
     }
 
     #if DEBUG
+    @Test @MainActor func fullLyricsInitiallyRevealsDistantPausedLine() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let suite = "nearpane-full-lyrics-scroll-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let model = LyricAppModel(storageURL: root, defaults: defaults)
+        let playback = anchor(at: 50_500, state: .paused)
+        let source = document(lanes: [.init(id: "lead", kind: .lead, languageBCP47: nil,
+            cues: (0..<80).map { index in
+                cue("line-\(index)", start: Int64(index) * 1000, end: Int64(index + 1) * 1000)
+            })])
+        model.installVerificationSnapshot(.init(player: .appleMusic, selection: playback.selection,
+            anchor: playback, state: .paused), document: source)
+        try #require(model.currentCue?.id == "line-50")
+        let size = NSSize(width: 560, height: 500)
+        let screen = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let origin = screen.isNull ? CGPoint(x: 10_000, y: 10_000) :
+            CGPoint(x: screen.maxX + 2048, y: screen.maxY + 2048)
+        let panel = NSPanel(contentRect: NSRect(origin: origin, size: size),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        defer { panel.orderOut(nil); panel.close() }
+        let hosting = NSHostingView(rootView: LyricAuxiliaryView(model: model, page: .fullLyrics, embedded: true)
+            .frame(width: size.width, height: size.height)
+            .transaction { $0.disablesAnimations = true })
+        hosting.sizingOptions = []
+        panel.contentView = hosting
+        panel.orderFront(nil)
+        func descendants(_ view: NSView) -> [NSView] {
+            [view] + view.subviews.flatMap { descendants($0) }
+        }
+        func isVisible(_ id: String) -> Bool {
+            descendants(hosting).contains { view in
+                guard view.accessibilityIdentifier() == "lyrics-line-" + id,
+                      !view.isHiddenOrHasHiddenAncestor, let scroll = view.enclosingScrollView else { return false }
+                let frame = scroll.contentView.convert(view.bounds, from: view)
+                let intersection = frame.intersection(scroll.contentView.bounds)
+                return intersection.width > 1 && intersection.height > 1
+            }
+        }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+        while !isVisible("line-50"), ContinuousClock.now < deadline {
+            hosting.layoutSubtreeIfNeeded()
+            hosting.displayIfNeeded()
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(isVisible("line-50"))
+        #expect(!isVisible("line-0"))
+        #expect(model.snapshot.state == .paused && model.currentCue?.id == "line-50")
+        #expect(model.playbackPositionMS == 50_500)
+    }
+
     @Test @MainActor func gapKeepsTheActualPanelAndItsNeighbouringLinesInPlace() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

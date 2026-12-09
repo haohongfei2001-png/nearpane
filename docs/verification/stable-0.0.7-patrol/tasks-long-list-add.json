@@ -1,0 +1,78 @@
+{
+  "version": "Stable 0.0.7 (127)",
+  "source": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "environment": "macOS 27.0 (26A428), signed app, isolated synthetic tasks",
+  "method": "Empty query; start at the first visible task in the warehouse; press Add. Check whether the new UUID is within the visible viewport, scroll to it, enter a unique synthetic body, and check persistence.",
+  "trials": [
+    {
+      "time": "2026-12-08T02:43:31+0800",
+      "trial": 1,
+      "pid": 67808,
+      "initialTaskCount": 48,
+      "firstIDVisible": true,
+      "newIDVisible": false,
+      "selectedAfterScroll": true,
+      "edited": true,
+      "id": "4C4E355D-2847-49A8-8B7B-BAE51E2DA8C6",
+      "initialVisibleCount": 12,
+      "finalVisibleCount": 13,
+      "wheelInputs": 9
+    },
+    {
+      "time": "2026-12-08T02:44:09+0800",
+      "trial": 2,
+      "pid": 67808,
+      "initialTaskCount": 49,
+      "firstIDVisible": true,
+      "newIDVisible": false,
+      "selectedAfterScroll": true,
+      "edited": true,
+      "id": "9DFF538E-DD59-471A-9BBF-C4CD4015B2D7",
+      "initialVisibleCount": 12,
+      "finalVisibleCount": 13,
+      "wheelInputs": 9
+    },
+    {
+      "time": "2026-12-08T02:45:30+0800",
+      "trial": 3,
+      "pid": 67808,
+      "initialTaskCount": 50,
+      "firstIDVisible": true,
+      "newIDVisible": false,
+      "selectedAfterScroll": true,
+      "edited": true,
+      "id": "274C93EC-AD90-42C1-BE02-8D07E8FF687A",
+      "initialVisibleCount": 12,
+      "finalVisibleCount": 13,
+      "wheelInputs": 10
+    },
+    {
+      "time": "2026-12-08T02:46:43+0800",
+      "trial": 4,
+      "pid": 67808,
+      "initialTaskCount": 51,
+      "firstIDVisible": true,
+      "newIDVisible": false,
+      "selectedAfterScroll": true,
+      "edited": true,
+      "id": "2F8712B8-6CD6-48EC-B68E-981CE97A2140",
+      "initialVisibleCount": 12,
+      "finalVisibleCount": 13,
+      "wheelInputs": 10
+    },
+    {
+      "time": "2026-12-08T02:47:53+0800",
+      "trial": 5,
+      "pid": 67808,
+      "initialTaskCount": 52,
+      "firstIDVisible": true,
+      "newIDVisible": false,
+      "selectedAfterScroll": true,
+      "edited": true,
+      "id": "88081FE9-C4DC-4542-BCF8-27CB20842440",
+      "initialVisibleCount": 12,
+      "finalVisibleCount": 13,
+      "wheelInputs": 10
+    }
+  ]
+}

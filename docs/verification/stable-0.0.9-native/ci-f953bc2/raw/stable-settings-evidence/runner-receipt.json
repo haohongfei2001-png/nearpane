@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "sourceCommit": "f953bc2065af4039c9a8159ba906b40863e06378",
+  "status": "PASS",
+  "scope": "Production native settings; isolated generated data; no release or system-permission qualification",
+  "fixtureSession": "cee66ba0-4d39-4953-b0bf-244d5d23135f",
+  "candidateSHA256": "0027b12ce4a1c3d2f63a2b32cf7578ac3de46f56004639b3d008b194d4d0044c",
+  "fixtureExecutableSHA256": "f34593ec1caaeb13c9c5c365a54693d5a5a240780b4d8270c94f9048af342188"
+}

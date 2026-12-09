@@ -1,0 +1,216 @@
+{
+  "version": "0.0.7 (127)",
+  "revision": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "macOS": "27.0 (26A428)",
+  "scope": "Signed host with an isolated profile, a synthetic test folder and a synthetic regular file inside.",
+  "folderDrops": [
+    {
+      "trial": 1,
+      "epoch": 1796671739.107736,
+      "noNewEntries": true,
+      "sourceUnchanged": true,
+      "sidebarMessage": [],
+      "archiveMessage": [
+        "文件未保存：The file couldn’t be opened because the specified URL type isn’t supported."
+      ]
+    },
+    {
+      "trial": 2,
+      "epoch": 1796671758.466628,
+      "noNewEntries": true,
+      "sourceUnchanged": true,
+      "sidebarMessage": [],
+      "archiveMessage": [
+        "文件未保存：The file couldn’t be opened because the specified URL type isn’t supported."
+      ]
+    },
+    {
+      "trial": 3,
+      "epoch": 1796671777.253637,
+      "noNewEntries": true,
+      "sourceUnchanged": true,
+      "sidebarMessage": [],
+      "archiveMessage": [
+        "文件未保存：The file couldn’t be opened because the specified URL type isn’t supported."
+      ]
+    },
+    {
+      "trial": 4,
+      "epoch": 1796671795.827979,
+      "noNewEntries": true,
+      "sourceUnchanged": true,
+      "sidebarMessage": [],
+      "archiveMessage": [
+        "文件未保存：The file couldn’t be opened because the specified URL type isn’t supported."
+      ]
+    },
+    {
+      "trial": 5,
+      "epoch": 1796671814.805909,
+      "noNewEntries": true,
+      "sourceUnchanged": true,
+      "sidebarMessage": [],
+      "archiveMessage": [
+        "文件未保存：The file couldn’t be opened because the specified URL type isn’t supported."
+      ]
+    }
+  ],
+  "subsequentRegularFileDrops": [
+    {
+      "trial": 1,
+      "epoch": 1796671743.998952,
+      "exactRegularCopy": true,
+      "sourceUnchanged": true,
+      "issueCleared": true
+    },
+    {
+      "trial": 2,
+      "epoch": 1796671763.014647,
+      "exactRegularCopy": true,
+      "sourceUnchanged": true,
+      "issueCleared": true
+    },
+    {
+      "trial": 3,
+      "epoch": 1796671781.649056,
+      "exactRegularCopy": true,
+      "sourceUnchanged": true,
+      "issueCleared": true
+    },
+    {
+      "trial": 4,
+      "epoch": 1796671800.351021,
+      "exactRegularCopy": true,
+      "sourceUnchanged": true,
+      "issueCleared": true
+    },
+    {
+      "trial": 5,
+      "epoch": 1796671819.304944,
+      "exactRegularCopy": true,
+      "sourceUnchanged": true,
+      "issueCleared": true
+    }
+  ],
+  "additionalIndependentAXRowContrast": {
+    "failedFolderDrops": [
+      {
+        "event": "folder-only-result",
+        "epoch": 1796671979.9333901,
+        "trial": 1,
+        "warehouseRowCheck": "AXStaticText",
+        "noNewEntries": true,
+        "memberAbsent": true,
+        "sourceUnchanged": true,
+        "sidebarMessage": [],
+        "archiveMessage": [
+          "文件未保存：The file couldn’t be opened because the specified URL type isn’t supported."
+        ]
+      },
+      {
+        "event": "folder-only-result",
+        "epoch": 1796671998.599652,
+        "trial": 2,
+        "warehouseRowCheck": "AXStaticText",
+        "noNewEntries": true,
+        "memberAbsent": true,
+        "sourceUnchanged": true,
+        "sidebarMessage": [],
+        "archiveMessage": [
+          "文件未保存：The file couldn’t be opened because the specified URL type isn’t supported."
+        ]
+      },
+      {
+        "event": "folder-only-result",
+        "epoch": 1796672017.3588989,
+        "trial": 3,
+        "warehouseRowCheck": "AXStaticText",
+        "noNewEntries": true,
+        "memberAbsent": true,
+        "sourceUnchanged": true,
+        "sidebarMessage": [],
+        "archiveMessage": [
+          "文件未保存：The file couldn’t be opened because the specified URL type isn’t supported."
+        ]
+      },
+      {
+        "event": "folder-only-result",
+        "epoch": 1796672037.7140741,
+        "trial": 4,
+        "warehouseRowCheck": "AXStaticText",
+        "noNewEntries": true,
+        "memberAbsent": true,
+        "sourceUnchanged": true,
+        "sidebarMessage": [],
+        "archiveMessage": [
+          "文件未保存：The file couldn’t be opened because the specified URL type isn’t supported."
+        ]
+      },
+      {
+        "event": "folder-only-result",
+        "epoch": 1796672060.8633,
+        "trial": 5,
+        "warehouseRowCheck": "AXStaticText",
+        "noNewEntries": true,
+        "memberAbsent": true,
+        "sourceUnchanged": true,
+        "sidebarMessage": [],
+        "archiveMessage": [
+          "文件未保存：The file couldn’t be opened because the specified URL type isn’t supported."
+        ]
+      }
+    ],
+    "successfulMemberDrops": [
+      {
+        "event": "folder-only-recovery",
+        "epoch": 1796671984.467978,
+        "trial": 1,
+        "warehouseRowCheck": "AXStaticText",
+        "exactRegularCopy": true,
+        "visible": true,
+        "issueCleared": true,
+        "sourceUnchanged": true
+      },
+      {
+        "event": "folder-only-recovery",
+        "epoch": 1796672003.129945,
+        "trial": 2,
+        "warehouseRowCheck": "AXStaticText",
+        "exactRegularCopy": true,
+        "visible": true,
+        "issueCleared": true,
+        "sourceUnchanged": true
+      },
+      {
+        "event": "folder-only-recovery",
+        "epoch": 1796672021.867558,
+        "trial": 3,
+        "warehouseRowCheck": "AXStaticText",
+        "exactRegularCopy": true,
+        "visible": true,
+        "issueCleared": true,
+        "sourceUnchanged": true
+      },
+      {
+        "event": "folder-only-recovery",
+        "epoch": 1796672042.1164029,
+        "trial": 4,
+        "warehouseRowCheck": "AXStaticText",
+        "exactRegularCopy": true,
+        "visible": true,
+        "issueCleared": true,
+        "sourceUnchanged": true
+      },
+      {
+        "event": "folder-only-recovery",
+        "epoch": 1796672065.219795,
+        "trial": 5,
+        "warehouseRowCheck": "AXStaticText",
+        "exactRegularCopy": true,
+        "visible": true,
+        "issueCleared": true,
+        "sourceUnchanged": true
+      }
+    ]
+  }
+}

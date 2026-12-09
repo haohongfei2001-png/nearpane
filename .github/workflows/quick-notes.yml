@@ -21,10 +21,10 @@ concurrency:
   cancel-in-progress: true
 jobs:
   host:
-    # Beta convergence runs the complete source suite and all six live modules
-    # in its Release R4 lane. Keep this dedicated Notes workflow available by
-    # dispatch without rebuilding the same suite for unrelated R4 changes.
-    if: ${{ github.event_name != 'pull_request' || github.head_ref != 'pro/independent-stage-engine-20261126' && github.head_ref != 'feature/0.0.1-experience-v23' && github.head_ref != 'feature/0.0.2-experience-v24' && github.head_ref != 'fix/two-module-maturity' && github.head_ref != 'fix/maturity-release-validation' }}
+    # Active Stable experience branches have their own native workflow, including
+    # notebook editing/recovery and dual-surface switching in the current branch.
+    # Manual dispatch still runs this complete suite, including Spaces previews.
+    if: ${{ github.event_name != 'pull_request' || github.head_ref != 'pro/independent-stage-engine-20261126' && github.head_ref != 'feature/0.0.1-experience-v23' && github.head_ref != 'feature/0.0.2-experience-v24' && github.head_ref != 'fix/two-module-maturity' && github.head_ref != 'fix/maturity-release-validation' && github.head_ref != 'feature/stable-007-core-experience' && github.head_ref != 'feature/stable-008-dual-surface' && github.head_ref != 'fix/stable-009-maturity' }}
     runs-on: macos-26
     timeout-minutes: 60
     env:

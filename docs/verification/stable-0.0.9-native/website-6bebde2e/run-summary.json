@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "sourceCommit": "6bebde2e2fc8fc1db6cd36ecdd239768294e94aa",
+  "conclusion": "success",
+  "workflow": {
+    "id": 48294259470,
+    "name": "Nearpane website visual regression",
+    "event": "push",
+    "attempt": 1,
+    "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48294259470",
+    "createdAt": "2026-12-09T11:43:22Z",
+    "updatedAt": "2026-12-09T11:44:34Z"
+  },
+  "job": {
+    "id": 148269393989,
+    "name": "visual-regression",
+    "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48294259470/job/148269393989",
+    "conclusion": "success",
+    "startedAt": "2026-12-09T11:43:25Z",
+    "completedAt": "2026-12-09T11:44:33Z",
+    "steps": [
+      {
+        "name": "Set up job",
+        "conclusion": "success"
+      },
+      {
+        "name": "Run actions/checkout@v4",
+        "conclusion": "success"
+      },
+      {
+        "name": "Run actions/setup-node@v4",
+        "conclusion": "success"
+      },
+      {
+        "name": "Install CJK fonts for faithful screenshot rendering",
+        "conclusion": "success"
+      },
+      {
+        "name": "Install isolated browser test dependencies",
+        "conclusion": "success"
+      },
+      {
+        "name": "Validate release manifest",
+        "conclusion": "success"
+      },
+      {
+        "name": "Serve authored website",
+        "conclusion": "success"
+      },
+      {
+        "name": "Run desktop and mobile browser regression",
+        "conclusion": "success"
+      },
+      {
+        "name": "Upload visual evidence",
+        "conclusion": "success"
+      },
+      {
+        "name": "Post Run actions/setup-node@v4",
+        "conclusion": "success"
+      },
+      {
+        "name": "Post Run actions/checkout@v4",
+        "conclusion": "success"
+      },
+      {
+        "name": "Complete job",
+        "conclusion": "success"
+      }
+    ]
+  },
+  "artifact": {
+    "id": 16279394477,
+    "name": "nearpane-website-visual-evidence",
+    "byteCount": 3031561,
+    "sha256": "647a6f4d4ad884846b80263ba02784451c74a112858cbcd2c739e4404d19db75",
+    "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48294259470/artifacts/16279394477",
+    "expiresAtReported": "2027-03-09T11:43:22Z",
+    "downloadedArchiveVerified": true,
+    "archiveMemberCount": 18,
+    "screenshotCount": 17
+  },
+  "monitoring": {
+    "originalPushRunOnly": true,
+    "rerunTriggered": false,
+    "nativeTestsTriggered": false,
+    "macOperated": false
+  },
+  "previousFailure": {
+    "run": 48292465951,
+    "job": 148263215019,
+    "sourceCommit": "b6423a52bea97582db08bc16213630daa80e21dd",
+    "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48292465951/job/148263215019",
+    "artifactID": 16278876225,
+    "artifactSHA256": "df9954991b934aa01d180bcaa17f1592f74f0c3444dc69a0b83c1b947c337604",
+    "cause": "Historical package allowlist omitted the already published 0.0.7 (127) and 0.0.5 (123) entries. Failure was an exact historical URL assertion, before completing the remaining viewports.",
+    "fix": "Add only these two version/build entries in website/tests/browser.cjs; preserve exact URL, historical label, version/build label, original release link, uniqueness and count assertions."
+  },
+  "scope": "The authored website was served locally to an isolated headless Chrome profile. Existing DOM, responsive-overflow, image-loading, interaction, exact release URL and HOLD-state checks all passed. Screenshots were produced; this test does not perform a pixel-baseline comparison or qualify public CDN/download bytes, native application behavior, or unresolved historical allocator corruption.",
+  "receipt": {
+    "path": "verification.json",
+    "sha256": "2fb7b20016aa8a1ebde5135625836300361e1d6cc21886df41c54a7571c452b4",
+    "byteCount": 2457,
+    "rawBytesPreserved": true,
+    "browser": "Chrome/158.0.8127.91",
+    "viewportCount": 4,
+    "holdHistoricalDownloadCount": 7,
+    "pageErrors": []
+  }
+}

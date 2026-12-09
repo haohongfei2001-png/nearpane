@@ -1,0 +1,321 @@
+{
+  "result": "PROBE_VALIDATION_PASS_NOT_PRODUCT_RESOURCE_SAMPLE",
+  "calibration": {
+    "status": "PASS",
+    "scenario": "live child -> unreaped zombie -> reaped child; another child lived entirely between snapshots",
+    "machinePath": "/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python",
+    "childPID": 91918,
+    "machTimebase": [
+      125,
+      3
+    ],
+    "getrusageReapedSeconds": 0.38487799999999994,
+    "probeReapedSeconds": 0.384879625,
+    "afterReapMinusLiveFamilySeconds": 0.0008809166666666757,
+    "missedChildCPUSeconds": 0.19548004166666666,
+    "snapshots": {
+      "before": {
+        "retries": 0,
+        "timebaseNumerator": 125,
+        "beginMach": 3501254454826,
+        "endMach": 3501254455700,
+        "timebaseDenominator": 3,
+        "processes": [
+          {
+            "parent": 91903,
+            "exitMach": 0,
+            "userTicks": 259116,
+            "birthSec": 1796808404,
+            "pid": 91916,
+            "startMach": 3501253845580,
+            "executable": "/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python",
+            "birthUsec": 251088,
+            "reapedChildUserTicks": 0,
+            "uid": 501,
+            "reapedChildSystemTicks": 0,
+            "systemTicks": 109654,
+            "residentBytes": 10469376,
+            "footprintBytes": 6881616
+          }
+        ]
+      },
+      "held": {
+        "processes": [
+          {
+            "birthSec": 1796808404,
+            "exitMach": 0,
+            "startMach": 3501253845580,
+            "executable": "/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python",
+            "pid": 91916,
+            "parent": 91903,
+            "userTicks": 263718,
+            "systemTicks": 123581,
+            "reapedChildUserTicks": 0,
+            "footprintBytes": 6914384,
+            "residentBytes": 10518528,
+            "uid": 501,
+            "reapedChildSystemTicks": 0,
+            "birthUsec": 251088
+          },
+          {
+            "reapedChildSystemTicks": 0,
+            "birthSec": 1796808404,
+            "userTicks": 1951532,
+            "birthUsec": 277561,
+            "executable": "/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python",
+            "systemTicks": 2578746,
+            "uid": 501,
+            "exitMach": 0,
+            "pid": 91918,
+            "parent": 91916,
+            "residentBytes": 8060928,
+            "footprintBytes": 4882768,
+            "reapedChildUserTicks": 0,
+            "startMach": 3501254480938
+          }
+        ],
+        "endMach": 3501259248268,
+        "timebaseNumerator": 125,
+        "retries": 0,
+        "timebaseDenominator": 3,
+        "beginMach": 3501259246402
+      },
+      "zombie": {
+        "beginMach": 3501263108197,
+        "timebaseNumerator": 125,
+        "endMach": 3501263111419,
+        "timebaseDenominator": 3,
+        "retries": 0,
+        "processes": [
+          {
+            "footprintBytes": 6914384,
+            "exitMach": 0,
+            "userTicks": 264182,
+            "parent": 91903,
+            "systemTicks": 124144,
+            "executable": "/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python",
+            "reapedChildSystemTicks": 0,
+            "residentBytes": 10518528,
+            "startMach": 3501253845580,
+            "birthUsec": 251088,
+            "uid": 501,
+            "reapedChildUserTicks": 0,
+            "birthSec": 1796808404,
+            "pid": 91916
+          },
+          {
+            "reapedChildSystemTicks": 0,
+            "userTicks": 1966679,
+            "exitMach": 3501259286354,
+            "uid": 501,
+            "systemTicks": 2578911,
+            "parent": 91916,
+            "residentBytes": 8093696,
+            "footprintBytes": 0,
+            "reapedChildUserTicks": 0,
+            "pid": 91918,
+            "birthUsec": 277561,
+            "birthSec": 1796808404,
+            "startMach": 3501254480938
+          }
+        ]
+      },
+      "reaped": {
+        "retries": 0,
+        "processes": [
+          {
+            "uid": 501,
+            "parent": 91903,
+            "birthSec": 1796808404,
+            "birthUsec": 251088,
+            "reapedChildSystemTicks": 2578911,
+            "residentBytes": 10534912,
+            "exitMach": 0,
+            "systemTicks": 126295,
+            "reapedChildUserTicks": 1966679,
+            "executable": "/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python",
+            "startMach": 3501253845580,
+            "pid": 91916,
+            "userTicks": 266834,
+            "footprintBytes": 6930768
+          }
+        ],
+        "beginMach": 3501263300830,
+        "timebaseNumerator": 125,
+        "endMach": 3501263302283,
+        "timebaseDenominator": 3
+      },
+      "missed": {
+        "beginMach": 3501268288681,
+        "endMach": 3501268289586,
+        "timebaseNumerator": 125,
+        "timebaseDenominator": 3,
+        "processes": [
+          {
+            "residentBytes": 10534912,
+            "reapedChildUserTicks": 4043567,
+            "exitMach": 0,
+            "footprintBytes": 6930768,
+            "reapedChildSystemTicks": 5193544,
+            "birthSec": 1796808404,
+            "parent": 91903,
+            "uid": 501,
+            "userTicks": 277907,
+            "executable": "/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python",
+            "birthUsec": 251088,
+            "pid": 91916,
+            "startMach": 3501253845580,
+            "systemTicks": 148482
+          }
+        ],
+        "retries": 0
+      }
+    }
+  },
+  "calibrationProgram": "import ctypes, json, os, pathlib, resource, subprocess, sys, time\nlib=ctypes.CDLL(\"/usr/lib/libproc.dylib\")\ndef path(pid):\n    buf=ctypes.create_string_buffer(4096)\n    if lib.proc_pidpath(pid,buf,len(buf))<=0: raise RuntimeError(\"pidpath\")\n    return os.fsdecode(buf.value)\nworker=r\"\"\"\nimport json,resource,subprocess,sys\nchild=None\nbusy=\"import sys,time; t=time.process_time();\\nwhile time.process_time()-t < .18: pass\\nprint('ready',flush=True); sys.stdin.readline()\"\ndef report():\n r=resource.getrusage(resource.RUSAGE_CHILDREN)\n print(json.dumps({\"childrenSeconds\":r.ru_utime+r.ru_stime}),flush=True)\nprint('ready',flush=True)\nfor command in sys.stdin:\n command=command.strip()\n if command=='spawn':\n  child=subprocess.Popen([sys.executable,'-c',busy],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)\n  assert child.stdout.readline().strip()=='ready'\n  print(json.dumps({\"childPID\":child.pid}),flush=True)\n elif command=='exit':\n  child.stdin.write('\\n');child.stdin.flush()\n  print('exit-signalled',flush=True)\n elif command=='reap':\n  child.wait();child=None;report()\n elif command=='burst':\n  p=subprocess.Popen([sys.executable,'-c',busy],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)\n  p.communicate('\\n');report()\n elif command=='report': report()\n elif command=='quit': break\n\"\"\"\np=subprocess.Popen([sys.executable,\"-u\",\"-c\",worker],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)\nassert p.stdout.readline().strip()==\"ready\"\nexe=path(p.pid)\ndef cmd(text):\n p.stdin.write(text+\"\\n\");p.stdin.flush()\n return p.stdout.readline().strip()\ndef snap():\n return json.loads(subprocess.check_output([\"/tmp/nearpane009-family-counters\",str(p.pid),exe],text=True))\ndef cpu(s):\n n=sum(r[\"userTicks\"]+r[\"systemTicks\"]+r[\"reapedChildUserTicks\"]+r[\"reapedChildSystemTicks\"] for r in s[\"processes\"])\n return n*s[\"timebaseNumerator\"]/s[\"timebaseDenominator\"]/1e9\ndef reaped(s):\n r=s[\"processes\"][0]\n return (r[\"reapedChildUserTicks\"]+r[\"reapedChildSystemTicks\"])*s[\"timebaseNumerator\"]/s[\"timebaseDenominator\"]/1e9\ntry:\n before=snap()\n child=json.loads(cmd(\"spawn\"))[\"childPID\"]\n held=snap()\n assert child in [r[\"pid\"] for r in held[\"processes\"]]\n assert cmd(\"exit\")==\"exit-signalled\"\n time.sleep(.15)\n zombie=snap()\n assert child in [r[\"pid\"] for r in zombie[\"processes\"]], \"unreaped zombie absent\"\n assert any(r[\"pid\"]==child and r[\"exitMach\"]>0 for r in zombie[\"processes\"]), \"no zombie final rusage\"\n after_getrusage=json.loads(cmd(\"reap\"))[\"childrenSeconds\"]\n reaped_sample=snap()\n assert len(reaped_sample[\"processes\"])==1\n assert abs(reaped(reaped_sample)-after_getrusage) < .003\n assert 0 <= cpu(reaped_sample)-cpu(held) < .05\n second_getrusage=json.loads(cmd(\"burst\"))[\"childrenSeconds\"]\n missed=snap()\n assert len(missed[\"processes\"])==1\n assert reaped(missed)-reaped(reaped_sample) > .15\n assert abs((reaped(missed)-reaped(reaped_sample))-(second_getrusage-after_getrusage)) < .003\n report={\"status\":\"PASS\",\"scenario\":\"live child -> unreaped zombie -> reaped child; another child lived entirely between snapshots\",\n \"machinePath\":exe,\"childPID\":child,\"machTimebase\":[before[\"timebaseNumerator\"],before[\"timebaseDenominator\"]],\n \"getrusageReapedSeconds\":second_getrusage,\"probeReapedSeconds\":reaped(missed),\n \"afterReapMinusLiveFamilySeconds\":cpu(reaped_sample)-cpu(held),\n \"missedChildCPUSeconds\":reaped(missed)-reaped(reaped_sample),\n \"snapshots\":{\"before\":before,\"held\":held,\"zombie\":zombie,\"reaped\":reaped_sample,\"missed\":missed}}\n pathlib.Path(\"/tmp/nearpane009-family-probe-calibration.json\").write_text(json.dumps(report,indent=2)+\"\\n\")\n print(json.dumps({k:v for k,v in report.items() if k!=\"snapshots\"},indent=2))\nfinally:\n cmd(\"quit\");p.wait(timeout=5)\n",
+  "smokeContext": {
+    "context": {
+      "scope": "probe validation only; synthetic sleep process, no product claim"
+    },
+    "pid": 91961,
+    "executable": "/bin/sleep",
+    "requestedSeconds": 2.0,
+    "platform": "macOS-27.0-arm64-arm-64bit",
+    "probeSHA256": "e9c9107ec6d376eaed8ac9e09aa4bdc4814a30fab6f3a8ebf85633ceb0b7578c",
+    "samplerSHA256": "b802dae5fbb8883714858052a6625a774827f5556abe38ea3803ebf64bb3734f"
+  },
+  "smokeSummary": {
+    "elapsedSeconds": 2.01359325,
+    "sampleCount": 3,
+    "cpuDelta": {
+      "hostUserSeconds": 0.0,
+      "hostSystemSeconds": 0.0,
+      "hostReapedChildUserSeconds": 0.0,
+      "hostReapedChildSystemSeconds": 0.0,
+      "currentDescendantsOwnUserSeconds": 0.0,
+      "currentDescendantsOwnSystemSeconds": 0.0,
+      "currentDescendantsReapedChildUserSeconds": 0.0,
+      "currentDescendantsReapedChildSystemSeconds": 0.0
+    },
+    "hostCPUSeconds": 0.0,
+    "coveredFamilyCPUSeconds": 0.0,
+    "hostSingleCorePercent": 0.0,
+    "coveredFamilySingleCorePercent": 0.0,
+    "hostResidentBytes": {
+      "min": 1081344,
+      "max": 1081344
+    },
+    "hostPhysicalFootprintBytes": {
+      "min": 1081584,
+      "max": 1081584
+    },
+    "sampledFamilyResidentBytes": {
+      "min": 1081344,
+      "max": 1081344
+    },
+    "sampledFamilyPhysicalFootprintBytes": {
+      "min": 1081584,
+      "max": 1081584
+    },
+    "observedDistinctChildBirthsLowerBound": 0,
+    "observedChildren": [],
+    "maxSnapshotReadSpanSeconds": 0.00021375,
+    "totalTreeRetries": 0,
+    "scope": "Host + kernel-reaped descendants + currently attached descendant processes",
+    "limitations": [
+      "Process-tree reads are bracketed, not one atomic kernel family snapshot; read span is reported.",
+      "External launchd/XPC services, WindowServer, and descendants reparented away are excluded.",
+      "Child births are only a sampled lower bound. Reaped-child CPU includes births missed between samples.",
+      "RSS and physical footprint are different kernel ledgers; family sums are not unique physical memory.",
+      "Memory is sampled current usage; short-lived helper peaks are not recovered from child CPU rollup.",
+      "Exited unreaped children contribute final CPU, but their cached memory counters are excluded.",
+      "One observed UI/data/signature state is not a full module matrix or evidence of cross-version savings."
+    ]
+  },
+  "smokeSamples": [
+    {
+      "beginMach": 3501906633419,
+      "timebaseDenominator": 3,
+      "retries": 0,
+      "processes": [
+        {
+          "systemTicks": 27894,
+          "parent": 91954,
+          "residentBytes": 1081344,
+          "uid": 501,
+          "userTicks": 12200,
+          "reapedChildSystemTicks": 0,
+          "pid": 91961,
+          "reapedChildUserTicks": 0,
+          "exitMach": 0,
+          "startMach": 3501905264782,
+          "birthUsec": 393612,
+          "executable": "/bin/sleep",
+          "footprintBytes": 1081584,
+          "birthSec": 1796808431
+        }
+      ],
+      "endMach": 3501906634623,
+      "timebaseNumerator": 125,
+      "wallUTC": "2026-12-09T09:27:11Z"
+    },
+    {
+      "endMach": 3501930866021,
+      "beginMach": 3501930862674,
+      "timebaseDenominator": 3,
+      "processes": [
+        {
+          "executable": "/bin/sleep",
+          "parent": 91954,
+          "birthSec": 1796808431,
+          "pid": 91961,
+          "userTicks": 12200,
+          "systemTicks": 27894,
+          "birthUsec": 393612,
+          "uid": 501,
+          "footprintBytes": 1081584,
+          "exitMach": 0,
+          "reapedChildUserTicks": 0,
+          "residentBytes": 1081344,
+          "startMach": 3501905264782,
+          "reapedChildSystemTicks": 0
+        }
+      ],
+      "retries": 0,
+      "timebaseNumerator": 125,
+      "wallUTC": "2026-12-09T09:27:12Z"
+    },
+    {
+      "retries": 0,
+      "beginMach": 3501954955731,
+      "timebaseNumerator": 125,
+      "processes": [
+        {
+          "executable": "/bin/sleep",
+          "reapedChildSystemTicks": 0,
+          "reapedChildUserTicks": 0,
+          "birthSec": 1796808431,
+          "exitMach": 0,
+          "startMach": 3501905264782,
+          "footprintBytes": 1081584,
+          "uid": 501,
+          "parent": 91954,
+          "pid": 91961,
+          "residentBytes": 1081344,
+          "userTicks": 12200,
+          "birthUsec": 393612,
+          "systemTicks": 27894
+        }
+      ],
+      "timebaseDenominator": 3,
+      "endMach": 3501954960861,
+      "wallUTC": "2026-12-09T09:27:13Z"
+    }
+  ],
+  "compiledProbeSHA256": "e9c9107ec6d376eaed8ac9e09aa4bdc4814a30fab6f3a8ebf85633ceb0b7578c",
+  "compiledSourceSHA256": "33ba50dbe99f47b942b4f1a2ba03b31fd2f0a2ca1b2f53b57befe054de2d9497",
+  "limits": [
+    "Calibration uses independent synthetic Python processes and getrusage seconds. Smoke uses /bin/sleep, not Nearpane.",
+    "No current signed Host 75-second sample is included. Schedule it after final candidate build and GUI work."
+  ]
+}

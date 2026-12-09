@@ -1,0 +1,45 @@
+{
+  "expectedAppKitFrames": {
+    "167": [
+      0,
+      153,
+      778,
+      514
+    ]
+  },
+  "samples": [
+    {
+      "windowID": 167,
+      "kind": "command",
+      "uptime": 907.1093007916667,
+      "frameAppKit": [
+        0,
+        153,
+        778,
+        514
+      ]
+    },
+    {
+      "windowID": 167,
+      "kind": "windowDidMiniaturize",
+      "uptime": 907.6658717500001,
+      "frameAppKit": [
+        0,
+        153,
+        778,
+        514
+      ]
+    },
+    {
+      "windowID": 167,
+      "kind": "windowDidResize",
+      "uptime": 907.7643904166667,
+      "frameAppKit": [
+        0,
+        153,
+        778,
+        514
+      ]
+    }
+  ]
+}

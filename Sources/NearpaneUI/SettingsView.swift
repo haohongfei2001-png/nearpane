@@ -18,59 +18,20 @@ struct InstalledBuild {
     var label: String { "版本 " + version + "（" + build + "）" }
 }
 
-struct BundledDomainSource: Decodable {
-    struct UpstreamBuild: Decodable {
-        let version, channel: String
-        let build: Int
-    }
-    let releaseTag: String?
-    let upstreamBuild: UpstreamBuild?
-    let commit: String
-
-    var label: String {
-        if let upstreamBuild {
-            let channel = switch upstreamBuild.channel {
-            case "internal": "内测"
-            case "development": "开发"
-            case "beta": "测试"
-            case "release": "正式"
-            default: upstreamBuild.channel
-            }
-            return "\(upstreamBuild.version)（\(upstreamBuild.build)，\(channel)） · \(commit.prefix(8))"
-        }
-        return (releaseTag ?? "源码") + " · " + commit.prefix(8)
-    }
-}
-
-/// Display the releases actually present in this signed bundle, including when running offline.
+/// The application version belongs to About, without implementation component versions.
 public struct BundledDomainVersions: View {
     public init() {}
 
-    private func version(_ name: String) -> String {
-        guard let file = Bundle.main.url(forResource: "source", withExtension: "json", subdirectory: "Upstream/" + name),
-              let bytes = try? Data(contentsOf: file),
-              let source = try? JSONDecoder().decode(BundledDomainSource.self, from: bytes) else { return "版本信息不可用" }
-        return source.label
-    }
-
     public var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(InstalledBuild(bundle: .main).label).font(.callout).foregroundStyle(.secondary)
-            DisclosureGroup("组件信息") {
-                Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
-                    if !PublicReleasePreset.isActive { GridRow { Text("Saytile"); Text(version("saytile")) } }
-                    GridRow { Text("Riftlet"); Text(version("riftlet")) }
-                }.font(.caption).foregroundStyle(.secondary).padding(.top, 8)
-            }
-        }
-        .textSelection(.enabled)
+        LabeledContent("Nearpane", value: InstalledBuild(bundle: .main).label)
+            .textSelection(.enabled)
+            .accessibilityIdentifier("settings-installed-version")
     }
 }
 
 public struct SettingsView: View {
     private let host: HostSession
     private let navigation: SettingsNavigation
-    private let installedBuild = InstalledBuild(bundle: .main)
     private let domains: EmbeddedModules?
     private let moduleSwitches: ModuleSwitchCoordinator
     private let profileImport: AnyView?
@@ -112,25 +73,44 @@ public struct SettingsView: View {
                 .background(Color(nsColor: .windowBackgroundColor))
             }
         }
-        .onAppear {
-            navigation.updateAvailablePages(availablePages)
+        .scrollIndicators(.never)
+        .onAppear(perform: recoverUnavailableDestination)
+        .onChange(of: navigation.page) { _, _ in recoverUnavailableDestination() }
+        .onChange(of: availablePages) { _, _ in recoverUnavailableDestination() }
+        .onChange(of: domains?.boundary?.enabled) { _, enabled in
+            if enabled == true { domains?.permissions.guide(.accessibility) }
+            else { domains?.permissions.scheduleRefresh() }
         }
-        .onChange(of: availablePages) { _, pages in navigation.updateAvailablePages(pages) }
-        .scrollIndicators(.hidden, axes: .vertical)
-        .refreshWindowPermissions()
+        .onChange(of: host.configuration.displays.mapValues { $0.fullscreenTools.enabled }) { previous, current in
+            // Saving width or appearance can materialize an existing default.
+            let defaultEnabled = DisplaySettings().fullscreenTools.enabled
+            let changed = Set(previous.keys).union(current.keys).filter {
+                (previous[$0] ?? defaultEnabled) != (current[$0] ?? defaultEnabled)
+            }
+            guard !changed.isEmpty else { return }
+            if changed.contains(where: { current[$0] ?? defaultEnabled }) {
+                domains?.permissions.guide(.accessibility)
+            } else {
+                domains?.permissions.scheduleRefresh()
+            }
+        }
         .productAccent(host.configuration.accent)
-        .frame(minWidth: 740, minHeight: 520)
+
         .background(Color(nsColor: .windowBackgroundColor))
         .nativeVerificationAccessibility()
+    }
+
+    private func recoverUnavailableDestination() {
+        navigation.recoverUnavailableDestination(availablePages: availablePages)
     }
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Image(systemName: "rectangle.righthalf.inset.filled")
-                    .font(.system(size: 17, weight: .medium)).foregroundStyle(host.configuration.accent.color)
+                BundledApplicationIconView()
+                    .frame(width: 24, height: 24).accessibilityHidden(true)
                 Text("Nearpane").font(.system(size: 15, weight: .semibold))
-            }.padding(.horizontal, 18).padding(.top, 22).padding(.bottom, 20)
+            }.padding(.horizontal, 18).padding(.top, 20).padding(.bottom, 16)
             VStack(spacing: 4) {
                 ForEach(MainWindowSection.allCases) { section in
                     navigationButton(section.title, symbol: section.symbol, selected: navigation.section == section,
@@ -138,43 +118,47 @@ public struct SettingsView: View {
                 }
             }.padding(.horizontal, 10)
             Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 1)
-                .padding(.horizontal, 18).padding(.vertical, 18)
+                .padding(.horizontal, 18).padding(.vertical, 12)
             ScrollView {
                 VStack(alignment: .leading, spacing: 3) {
                     switch navigation.section {
                     case .modules:
-                        Text("已启用").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
-                            .padding(.horizontal, 10).padding(.bottom, 7)
-                        ForEach(enabledModules) { manifest in
-                            navigationButton(ModulePresentation.title(manifest), symbol: manifest.symbol,
-                                             selected: navigation.moduleID == manifest.id,
-                                             identifier: "main-module-nav-" + manifest.id, compact: true) {
-                                navigation.showModule(manifest.id)
-                            }
-                        }
-                        if enabledModules.isEmpty {
-                            Text("从模块页选择需要的工具").font(.caption).foregroundStyle(.secondary)
-                                .padding(.horizontal, 10)
-                        }
+                        EmptyView()
                     case .library:
                         navigationGroup(pages: [.voiceArchive, .screenshotArchive, .fileArchive, .memoArchive, .tasksArchive, .wordArchive])
                     case .settings:
-                        navigationGroup(pages: [.general, .dimensions, .displays, .permissions, .data, .app, .diagnostics])
+                        navigationGroup(pages: [.general, .displays, .dimensions, .permissions, .app])
+                        if profileImport != nil && !host.isPublicRelease { navigationGroup(pages: [.data]) }
+                        if !settingsModules.isEmpty {
+                            Text("模块设置").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+                                .padding(.horizontal, 10).padding(.top, 12).padding(.bottom, 4)
+                            ForEach(settingsModules) { manifest in
+                                navigationButton(ModulePresentation.title(manifest), symbol: manifest.symbol,
+                                    selected: navigation.moduleID == manifest.id,
+                                    identifier: "main-module-nav-" + manifest.id, compact: true) {
+                                    navigation.selectModule(manifest.id)
+                                }
+                            }
+                        }
                     }
                 }.padding(.horizontal, 10)
-            }.accessibilityLabel("Nearpane 页面导航")
-            Text(installedBuild.label)
-                .font(.system(size: 10)).foregroundStyle(.tertiary)
-                .textSelection(.enabled).padding(18)
-                .accessibilityIdentifier("settings-installed-version")
+            }.scrollIndicators(.never).accessibilityLabel("Nearpane 页面导航")
         }
     }
 
-    private var enabledModules: [ModuleManifest] {
-        let enabled = host.registry.preferences.filter(\.enabled).compactMap { pref in
-            host.registry.manifests.first { $0.id == pref.id }
+    private var settingsModules: [ModuleManifest] {
+        let configurable = Set([BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.lyrics, BuiltinCatalog.clock])
+        return host.registry.preferences.compactMap { preference in
+            return host.registry.manifests.first { $0.id == preference.id && configurable.contains($0.id) }
+        }.filter { manifest in
+            switch manifest.id {
+            case BuiltinCatalog.voice: return availablePages.contains(.voice)
+            case BuiltinCatalog.screenshots: return availablePages.contains(.tray)
+            case BuiltinCatalog.files: return availablePages.contains(.files)
+            case BuiltinCatalog.lyrics: return availablePages.contains(.lyrics)
+            default: return true
+            }
         }
-        return enabled
     }
 
     private var pageTitle: String {
@@ -200,21 +184,14 @@ public struct SettingsView: View {
     private var pageHeader: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
-                if lyricsDetailTitle != nil {
-                    Button { navigation.showLyrics() } label: {
-                        Label("歌词", systemImage: "chevron.left").font(.system(size: 12, weight: .medium))
+                if navigation.canGoBack {
+                    Button { navigation.goBack() } label: {
+                        Image(systemName: "chevron.left").font(.system(size: 13, weight: .semibold))
+                            .frame(width: 28, height: 28).contentShape(Rectangle())
                     }.buttonStyle(.plain).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("main-back-to-lyrics")
-                    Text("/").foregroundStyle(.quaternary)
-                } else if navigation.moduleID != nil {
-                    Button { navigation.showModules() } label: {
-                        Label("模块", systemImage: "chevron.left").font(.system(size: 12, weight: .medium))
-                    }.buttonStyle(.plain).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("main-back-to-modules")
-                    Text("/").foregroundStyle(.quaternary)
-                } else if navigation.section != .modules {
-                    Text(navigation.section.title).font(.system(size: 12)).foregroundStyle(.secondary)
-                    Text("/").foregroundStyle(.quaternary)
+                        .help("返回" + (navigation.backTitle ?? ""))
+                        .accessibilityLabel("返回" + (navigation.backTitle ?? ""))
+                        .accessibilityIdentifier("main-go-back")
                 }
                 Text(pageTitle).font(.system(size: 22, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
@@ -229,37 +206,26 @@ public struct SettingsView: View {
                 }.pickerStyle(.segmented).frame(maxWidth: 340)
                     .accessibilityIdentifier("module-spaces-pages")
             }
-            if let id = navigation.moduleID {
-                ModuleSwitchNotice(switches: moduleSwitches, id: id, host: host, modules: domains)
-            }
             if host.configurationProtected || host.configurationSaveFailed {
                 Label(host.configurationProtected ? "无法读取原配置，原文件已保留。" : "设置尚未保存，请检查资料目录。",
                       systemImage: "exclamationmark.circle")
                     .font(.callout).foregroundStyle(.orange)
             }
-        }.padding(.horizontal, 28).padding(.top, 26).padding(.bottom, 20)
+        }.padding(.horizontal, 24).padding(.top, 22).padding(.bottom, 12)
     }
 
     @ViewBuilder private var headerAction: some View {
-        if let id = navigation.moduleID,
-           let preference = host.registry.preferences.first(where: { $0.id == id }) {
-            if let installation = domains?.installation, PublicReleasePreset.moduleIDs.contains(id) {
-                OfficialModuleControls(host: host, modules: domains, switches: moduleSwitches, installation: installation, id: id)
-                    .accessibilityIdentifier("module-detail-enabled-" + id)
-            } else {
-            Toggle(preference.enabled ? "已启用" : "启用", isOn: Binding(get: {
-                host.registry.preferences.first(where: { $0.id == id })?.enabled == true
-            }, set: { value in
-                moduleSwitches.setEnabled(id, value, host: host, modules: domains)
-            }))
-            .toggleStyle(.switch).controlSize(.small).fixedSize()
-            .disabled(moduleSwitches.changing.contains(id))
-            .accessibilityIdentifier("module-detail-enabled-" + id)
-            }
+        if navigation.moduleID != nil {
+            Button("管理模块") { navigation.showModules() }
+                .controlSize(.small).accessibilityIdentifier("settings-manage-module")
         } else if navigation.page == .voiceArchive {
             Button { navigation.showModule(BuiltinCatalog.voice) } label: { Image(systemName: "gearshape") }
                 .buttonStyle(.borderless).help("语音设置").accessibilityLabel("语音设置")
                 .accessibilityIdentifier("archive-voice-settings")
+        } else if navigation.page == .fileArchive {
+            Button { navigation.showModule(BuiltinCatalog.files) } label: { Image(systemName: "gearshape") }
+                .buttonStyle(.borderless).help("文件板设置").accessibilityLabel("文件板设置")
+                .accessibilityIdentifier("archive-file-settings")
         } else if navigation.page == .screenshotArchive {
             Button { navigation.showModule(BuiltinCatalog.screenshots) } label: { Image(systemName: "gearshape") }
                 .buttonStyle(.borderless).help("截图设置").accessibilityLabel("截图设置")
@@ -309,25 +275,33 @@ public struct SettingsView: View {
                 }
             }
             switch page {
-            case .voice, .tray, .files, .voiceArchive, .screenshotArchive, .fileArchive: return hasDomains
-            case .memoArchive, .wordArchive: return domains != nil
-            case .tasksArchive: return domains != nil
+            // Preference documents belong to the Host profile. Reading or
+            // editing them does not require a running or installed capability.
+            case .voice: return hasDomains
+            case .tray, .files: return hasDomains
+            case .voiceArchive: return hasDomains && moduleEnabled(BuiltinCatalog.voice)
+            case .screenshotArchive: return hasDomains && moduleEnabled(BuiltinCatalog.screenshots)
+            case .fileArchive: return hasDomains && moduleEnabled(BuiltinCatalog.files)
+            case .memoArchive, .wordArchive: return domains != nil && moduleEnabled(BuiltinCatalog.memo)
+            case .tasksArchive: return domains != nil && moduleEnabled(BuiltinCatalog.tasks)
+            case .module: return navigation.moduleID.map { id in host.registry.manifests.contains { $0.id == id } } ?? false
+            case .windowManagement, .windowRules, .desktop: return moduleEnabled(BuiltinCatalog.desktop)
             case .lyrics:
                 #if canImport(NearpaneLyricsModule)
                 return domains?.lyrics != nil
                 #else
                 return false
                 #endif
-            case .diagnostics:
-                #if DEBUG
-                return domains?.candidate != true
-                #else
-                return false
-                #endif
+            case .diagnostics: return false
+            case .data: return !host.isPublicRelease && profileImport != nil
             case .app: return applicationServices != nil
             default: return true
             }
         }
+    }
+
+    private func moduleEnabled(_ id: String) -> Bool {
+        host.registry.preferences.contains { $0.id == id && $0.enabled }
     }
 
     private var hasDomains: Bool {
@@ -339,38 +313,13 @@ public struct SettingsView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if !availablePages.contains(navigation.page) {
+        if navigation.page == .data && host.isPublicRelease {
+            Button("打开仓库", action: navigation.showLibrary).padding(24)
+        } else if !availablePages.contains(navigation.page) {
             MainWindowEmptyState(symbol: "square.grid.2x2", title: "此版本未提供这个模块",
                                  message: "请在「模块」中选择可用的工具。已有资料会继续保留。")
-        } else if host.isPublicRelease, let id = navigation.moduleID,
-                  PublicReleasePreset.moduleIDs.contains(id), domains?.installation?.isInstalled(id) != true {
-            moduleInstallationGuidance(id)
-        } else if host.isPublicRelease, let id = navigation.moduleID,
-                  host.registry.preferences.first(where: { $0.id == id })?.enabled != true {
-            MainWindowEmptyState(symbol: "pause.circle", title: "模块已停用",
-                                 message: "点击右上角重新启用。已有资料和仓库浏览位置会继续保留。")
         } else {
             pageContent
-        }
-    }
-
-    @ViewBuilder private func moduleInstallationGuidance(_ id: String) -> some View {
-        let installation = domains?.installation
-        switch installation?.state(id) ?? .notInstalled {
-        case .downloading:
-            MainWindowEmptyState(symbol: "arrow.down.circle", title: "正在下载模块",
-                                 message: "下载并安装完成后即可启用。你可以继续使用其他模块。")
-        case .verifying:
-            MainWindowEmptyState(symbol: "shippingbox", title: "正在安装模块",
-                                 message: "Nearpane 正在校验并安装官方模块，已有设置和历史内容会继续保留。")
-        default:
-            if installation?.hasBundledArchive(id) == true {
-                MainWindowEmptyState(symbol: "shippingbox", title: "重新安装后即可使用",
-                                     message: "点击右上角「重新安装」，即可恢复 Nearpane 随附的音乐板，无需下载。已有设置和历史内容会继续保留。")
-            } else {
-                MainWindowEmptyState(symbol: "arrow.down.circle", title: "下载后即可使用",
-                                     message: "点击右上角的下载按钮。安装完成后即可启用，已有设置和历史内容会继续保留。")
-            }
         }
     }
 
@@ -396,14 +345,13 @@ public struct SettingsView: View {
             #endif
         case .files:
             fileSettings
-        case .general: MainWindowGeneralSettings(host: host, boundary: domains?.boundary, menuVisibilityChanged: menuVisibilityChanged)
+        case .general: MainWindowGeneralSettings(host: host, menuVisibilityChanged: menuVisibilityChanged)
         case .modules: ModuleManagementView(host: host, modules: domains, switches: moduleSwitches, open: { navigation.showModule($0) })
         case .module: genericModule
         case .lyrics:
             #if canImport(NearpaneLyricsModule)
             if let lyrics = domains?.lyrics {
-                HostLyricsManagementView(lyrics: lyrics, page: navigation.lyricsPage)
-                    .padding(.horizontal, 28).padding(.bottom, 24)
+                HostLyricsManagementView(lyrics: lyrics, page: navigation.lyricsPage, openPermissions: navigation.showPermissions)
             }
             #else
             EmptyView()
@@ -413,7 +361,7 @@ public struct SettingsView: View {
                 NotebookLibraryView(notebook: notebook, kind: navigation.page == .wordArchive ? .vocabulary : (navigation.page == .tasksArchive ? .tasks : .notes), navigation: navigation)
                     .id(navigation.page)
             }
-        case .permissions: permissions
+        case .permissions: MainWindowPermissions(host: host, domains: domains)
         case .data: dataManagement
         case .voice:
             #if canImport(NearpaneVoice)
@@ -429,97 +377,12 @@ public struct SettingsView: View {
             #endif
         case .tray:
             #if canImport(NearpaneTray)
-            if let tray = domains?.tray {
-                Form {
-                    Text(domains?.candidate == true ? "收录的截图保存在 Nearpane 的截图档案。" : "使用已有的 Riftlet 资料库。连接期间由 Nearpane 独占；断开后原库仍由 Riftlet 使用。")
-                    if tray.connected {
-                        Picker("默认截图方式", selection: Binding(get: { tray.defaultCapture }, set: { tray.setDefaultCapture($0) })) {
-                            Text("窗口截图").tag(TrayCapture.window)
-                            Text("区域截图").tag(TrayCapture.region)
-                            Text("全屏截图").tag(TrayCapture.fullScreen)
-                        }
-                        Text("点击托盘的截图入口立即开始；会话内切换方式不会改变默认设置。")
-                            .font(.callout).foregroundStyle(.secondary)
-                        Picker("截图在托盘中的显示时间", selection: Binding(get: { tray.screenshotDisplaySeconds }, set: { tray.setScreenshotDisplaySeconds($0) })) {
-                            ForEach([30.0, 60, 120, 300, 600, 1800], id: \.self) { seconds in
-                                Text(seconds < 60 ? "30 秒" : "\(Int(seconds / 60)) 分钟").tag(Optional(seconds))
-                            }
-                            if let saved = tray.screenshotDisplaySeconds, ![30.0, 60, 120, 300, 600, 1800].contains(saved) {
-                                Text("\(saved.formatted()) 秒（已保存）").tag(Optional(saved))
-                            }
-                            Text("不自动收起").tag(Optional<Double>.none)
-                        }
-                        Text("从每张截图收录时独立计时；修改后立即按原收录时间重算。到期不删除，向下滚动仍可附加或拖拽。")
-                            .font(.callout).foregroundStyle(.secondary)
-                        if tray.collectionEnabled {
-                            Button("停止收录系统截图") { tray.stopCollecting() }
-                        } else if domains?.candidate != true || tray.productAttachments {
-                            Text("托盘内拍摄的截图会自动收录。若还想收录 macOS 系统截图，请选择系统截图工具「选项」中设置的保存文件夹。")
-                                .font(.callout).foregroundStyle(.secondary)
-                            Button("选择系统截图保存文件夹…") {
-                                let picker = NSOpenPanel()
-                                picker.canChooseDirectories = true; picker.canChooseFiles = false
-                                picker.canCreateDirectories = false; picker.allowsMultipleSelection = false
-                                picker.begin { response in
-                                    if response == .OK, let url = picker.url { Task { await tray.collect(from: url) } }
-                                }
-                            }
-                        }
-                        if tray.productAttachments && tray.hasSavedCollection && !tray.collectionEnabled {
-                            Button("重新核对原截图目录") { Task { await tray.recheckCollection() } }
-                            Button("忘记原截图目录") { tray.stopCollecting() }
-                        }
-                        if !host.isPublicRelease {
-                            Button("断开资料库") {
-                                tray.disconnect()
-                                if domains?.candidate == true { host.setCandidateTrayConnected(false) }
-                            }
-                        }
-                        if !tray.localOnly {
-                            if tray.productAttachments && (!tray.mayAttach || tray.attachmentAccessNotice != nil) {
-                                Menu("浏览器访问帮助…") {
-                                    Button("Google Chrome") { Task { await tray.authorizeAttachments(in: .chrome) } }
-                                    Button("Microsoft Edge") { Task { await tray.authorizeAttachments(in: .edge) } }
-                                }
-                                Button("打开 macOS 自动化设置") {
-                                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
-                                        NSWorkspace.shared.open(url)
-                                    }
-                                }
-                            } else if !tray.productAttachments && !tray.mayAttach {
-                                Button(tray.savedAttachmentConsent ? "重新核对草稿附加" : "允许附加到当前浏览器草稿…") {
-                                    Task { await tray.authorizeAttachments() }
-                                }
-                            }
-                            if let notice = tray.attachmentAccessNotice { Text(notice).foregroundStyle(.secondary) }
-                            if let feedback = tray.attachmentFeedback { Text(feedback).font(.callout) }
-                            Text("打开目标草稿后点击图片即可附加，所需系统权限会在使用时引导；不会自动发送消息。当前点击附加支持 Chrome、Microsoft Edge 中的 ChatGPT，也可直接拖拽原图到其他应用。")
-                            Text("若浏览器提示不允许 JavaScript，请在「查看 → 开发者」中开启「允许 Apple 事件中的 JavaScript」，回到目标草稿后再次点击。结果待确认时请先查看草稿；需要再次使用同一图片，可从历史中重新点击。")
-                                .font(.callout).foregroundStyle(.secondary)
-                        } else { Text("当前仅收录截图。附加到草稿须使用已绑定的专用测试会话。") }
-                    } else {
-                        Button(tray.connecting ? "正在连接…" : (domains?.candidate == true ? "重新连接截图托盘" : "连接已有 Riftlet 资料库")) {
-                            Task {
-                                await tray.connect()
-                                if domains?.candidate == true && tray.connected { host.setCandidateTrayConnected(true) }
-                            }
-                        }.disabled(!tray.active || tray.connecting)
-                    }
-                    if let issue = tray.issue { Text(issue).foregroundStyle(.secondary) }
-                }.formStyle(.grouped)
-                    .task { _ = await tray.refreshAttachmentAccess() }
-                    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-                        Task { _ = await tray.refreshAttachmentAccess() }
-                    }
-            }
-            #else
-            EmptyView()
+            if let tray = domains?.tray { TrayBehaviorSettings(module: tray, openPermissions: navigation.showPermissions) }
             #endif
         case .displays: appearance
         case .dimensions:
             WorkspaceDisplaySettings(host: host, screens: screens, request: requestSecondary,
                                      dismiss: dismissSpaces, stillCurrent: inventory.contains)
-                .padding(.horizontal, 28).padding(.bottom, 24)
         case .windowRules: WorkspacePolicySettings(host: host)
         case .windowManagement:
             if PublicReleasePreset.isR4 {
@@ -549,21 +412,7 @@ public struct SettingsView: View {
 
     @ViewBuilder private var fileSettings: some View {
         #if canImport(NearpaneTray)
-        if let files = domains?.fileTray {
-            Form {
-                Picker("文件在板中的显示时间", selection: Binding(get: { files.fileDisplaySeconds }, set: { files.setFileDisplaySeconds($0) })) {
-                    ForEach([60.0, 300, 600, 1800], id: \.self) { seconds in
-                        Text("\(Int(seconds / 60)) 分钟").tag(Optional(seconds))
-                    }
-                    if let saved = files.fileDisplaySeconds, ![60.0, 300, 600, 1800].contains(saved) {
-                        Text("\(saved.formatted()) 秒（已保存）").tag(Optional(saved))
-                    }
-                    Text("不自动收起").tag(Optional<Double>.none)
-                }
-                Button("在仓库中查看文件", action: navigation.showFileArchive)
-                Button("打开暂存文件夹") { NSWorkspace.shared.open(files.savedFilesDirectory) }
-            }.padding(.horizontal, 28).padding(.bottom, 24)
-        }
+        if let files = domains?.fileTray { FileBehaviorSettings(module: files) }
         #endif
     }
 
@@ -577,16 +426,9 @@ public struct SettingsView: View {
                         HStack {
                             Text(state).font(.callout).foregroundStyle(.secondary)
                             if host.registry.states[id] == .degraded {
-                                Button("重新启动") { moduleSwitches.setEnabled(id, true, host: host, modules: domains) }
+                                Button("重新启动") { Task { await moduleSwitches.setEnabled(id, true, host: host, modules: domains) } }
                             }
                         }
-                    }
-                    if manifest.kind == .builtin && !BuiltinCatalog.sidebarTools.contains(id), id != BuiltinCatalog.clock,
-                       let preference = host.registry.preferences.first(where: { $0.id == id }) {
-                        Toggle("显示在侧栏", isOn: Binding(get: {
-                            host.registry.preferences.first(where: { $0.id == id })?.pinned == true
-                        }, set: { host.handle(.setPinned(id, $0)) }))
-                        .toggleStyle(.switch).controlSize(.small).disabled(!preference.enabled)
                     }
                     if id == BuiltinCatalog.clock { ClockDetails(host: host) }
                     if let library = manifest.capabilities.library {
@@ -597,6 +439,7 @@ public struct SettingsView: View {
                     Button("外观与布局", action: navigation.showAppearance).font(.callout)
                 }.padding(.horizontal, 28).padding(.bottom, 24).frame(maxWidth: .infinity, alignment: .leading)
             }
+            .scrollIndicators(.never)
         }
     }
 
@@ -608,36 +451,6 @@ public struct SettingsView: View {
         case .notes: navigation.showNotebookLibrary()
         case .tasks: navigation.showNotebookLibrary("tasks")
         case .vocabulary: navigation.showNotebookLibrary("vocabulary")
-        }
-    }
-
-    private var permissions: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                Text("按使用需要授权。更改系统权限后，Nearpane 会重新读取当前状态。")
-                    .font(.callout).foregroundStyle(.secondary)
-                if !host.isPublicRelease { WindowAccessSteps(showPictures: true) }
-                if let boundary = domains?.boundary { PublicBoundarySettings(boundary: boundary, includesFullscreenAccess: true, showsBehaviorToggle: false) }
-                Divider().opacity(0.5)
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("模块权限").font(.system(size: 12, weight: .semibold))
-                    if hasDomains {
-                        if !host.isPublicRelease { permissionLink("麦克风与语音识别", detail: "语音", module: BuiltinCatalog.voice) }
-                        permissionLink("截图目录与浏览器附加", detail: "截图", module: BuiltinCatalog.screenshots)
-                    }
-                    #if canImport(NearpaneLyricsModule)
-                    if domains?.lyrics != nil { permissionLink("播放器访问", detail: "歌词", module: BuiltinCatalog.lyrics) }
-                    #endif
-                }
-            }.padding(.horizontal, 28).padding(.bottom, 24)
-        }
-    }
-
-    private func permissionLink(_ title: String, detail: String, module: String) -> some View {
-        HStack {
-            Text(title).font(.callout)
-            Spacer()
-            Button(detail + "设置") { navigation.showModule(module) }.buttonStyle(.link)
         }
     }
 
@@ -653,13 +466,14 @@ public struct SettingsView: View {
                 }
             }.padding(.horizontal, 28).padding(.bottom, 24)
         }
+        .scrollIndicators(.never)
     }
 
     private var desktopOptions: some View {
         Form {
             DesktopItemsSettingsSection()
             Picker("窗口总览快捷键", selection: Binding(get: { host.configuration.overviewShortcut }, set: { choice in
-                if host.setOverviewShortcut(choice) { DesktopOverviewShortcut.shared.configure(choice) }
+                Task { if await host.setOverviewShortcut(choice) { DesktopOverviewShortcut.shared.configure(host.configuration.overviewShortcut) } }
             })) {
                 Text("Nearpane　⌃⌥⌘↑").tag(OverviewShortcutChoice.nearpane)
                 Text("使用 ⌃↑").tag(OverviewShortcutChoice.controlUp)
@@ -673,8 +487,9 @@ public struct SettingsView: View {
             }
             let enabled = host.registry.preferences.first(where: { $0.id == BuiltinCatalog.desktop })?.enabled == true
             Toggle("显示当前桌面的窗口缩略图", isOn: Binding(get: { host.configuration.showsWindowThumbnails }, set: { show in
-                host.setWindowThumbnails(show)
-                if !show { domains?.windowPreviews.gallery.clear() }
+                Task {
+                    if await host.setWindowThumbnails(show), !host.configuration.showsWindowThumbnails { domains?.windowPreviews.gallery.clear() }
+                }
             })).disabled(!enabled)
             Text("本屏窗口按比例显示，组合卡保留组内窗口的相对位置。点击成员可将该窗口置前。")
                 .font(.caption).foregroundStyle(.secondary)
@@ -690,8 +505,8 @@ public struct SettingsView: View {
     private var appearance: some View {
         DisplayPlacementSettings(host: host, screens: screens,
             request: requestSecondary, dismiss: dismissSpaces,
-            stillCurrent: inventory.contains, placementChanged: placementChanged, openPermissions: navigation.showPermissions)
-            .padding(.horizontal, 28).padding(.bottom, 24)
+            stillCurrent: inventory.contains, placementChanged: placementChanged, openPermissions: navigation.showPermissions,
+            boundary: domains?.boundary, permissions: domains?.permissions)
     }
 
     private var mockSettings: some View {
@@ -734,5 +549,6 @@ public struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }.padding(16)
         }
+        .scrollIndicators(.never)
     }
 }

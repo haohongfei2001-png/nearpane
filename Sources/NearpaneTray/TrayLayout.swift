@@ -34,13 +34,15 @@ struct TrayBoardViewport {
 
 /// The V2.3 warehouse owns layout; image fitting never crops or stretches a shot.
 public enum TrayLayout {
-    static func warehouseCellWidth(viewport: CGFloat, padding: CGFloat, gap: CGFloat, displayScale: CGFloat, columns: Int = 2) -> CGFloat {
-        // NSClipView aligns its viewport to backing pixels. The natural cells
-        // must fit that width so FlowLayout and the camera anchor agree on rows.
+    static func warehouseCellWidth(viewport: CGFloat, padding: CGFloat, gap: CGFloat, displayScale: CGFloat,
+                                   columns: Int = 2) -> CGFloat {
+        // NSClipView aligns its viewport to backing pixels. A fractional pair
+        // must fit that native width or FlowLayout wraps the camera into a
+        // third/fourth row while the warehouse still addresses two columns.
         let scale = max(1, displayScale)
-        let columns = max(1, columns)
         let nativeWidth = (viewport * scale).rounded(.down) / scale
-        return max(1, (((nativeWidth - 2 * padding - CGFloat(columns - 1) * gap) / CGFloat(columns)) * scale).rounded(.down) / scale)
+        let count = CGFloat(max(1, columns))
+        return max(1, (((nativeWidth - 2 * padding - gap * (count - 1)) / count) * scale).rounded(.down) / scale)
     }
 
     public static func fitted(pixels: CGSize, cell: CGSize) -> CGSize {

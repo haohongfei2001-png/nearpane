@@ -206,9 +206,11 @@ jobs:
           if-no-files-found: warn
   sidebar-differences:
     name: Packaged sidebar controls and group pressure
-    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.native_lane == 'sidebar-differences' || inputs.native_lane == 'sidebar-scroll-remainder') }}
-    runs-on: xcode-27
-    timeout-minutes: 30
+    if: ${{ (github.event_name == 'workflow_dispatch' && (inputs.native_lane == 'sidebar-differences' || inputs.native_lane == 'sidebar-scroll-remainder')) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[sidebar-integration]')) }}
+    runs-on: ${{ github.event_name == 'push' && 'macos-26' || 'xcode-27' }}
+    timeout-minutes: 45
+    env:
+      SIDEBAR_INTEGRATION: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[sidebar-integration]') }}
     steps:
       - name: Resolve the requested original sidebar source
         if: ${{ inputs.sidebar_source != '' }}
@@ -237,12 +239,112 @@ jobs:
           out.write_text(json.dumps({"workflowSource":os.environ["GITHUB_SHA"],"checkout":actual})+"\n")
           PYTHON
       - name: Build the complete Debug Host
-        run: bash scripts/build-app.sh debug
+        run: |
+          mkdir -p build/sidebar-integration
+          set -o pipefail
+          bash scripts/build-app.sh debug 2>&1 | tee build/sidebar-integration/build.log
+      - name: Verify exact Beta source and preview regressions
+        if: ${{ env.SIDEBAR_INTEGRATION == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PYTHON'
+          import hashlib, json, os, pathlib, plistlib, subprocess
+          root = pathlib.Path('build/sidebar-integration')
+          app = pathlib.Path('build/debug/Nearpane.app')
+          info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
+          actual = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+          assert actual == os.environ['GITHUB_SHA'] == info['NearpaneStageEngineSourceRevision']
+          assert info['NearpaneStageEngineSourceState'] == 'clean'
+          proof = {'sourceCommit': actual, 'workflowCommit': os.environ['GITHUB_SHA'],
+              'preset': os.environ['NEARPANE_PUBLIC_PRESET'], 'sourceState': info['NearpaneStageEngineSourceState'],
+              'hostSHA256': hashlib.sha256((app / 'Contents/MacOS/NearpaneHost').read_bytes()).hexdigest(),
+              'swift': subprocess.check_output(['xcrun', 'swift', '--version'], text=True),
+              'macOS': subprocess.check_output(['sw_vers'], text=True)}
+          (root / 'source-proof.json').write_text(json.dumps(proof, indent=2) + '\n')
+          PYTHON
+          developer_dir="$(xcode-select -p)"
+          toolchain_bin="$(dirname "$(xcrun --find swiftc)")"
+          testing_frameworks="$developer_dir/Library/Developer/Frameworks"
+          testing_flags=(--disable-xctest --enable-swift-testing)
+          if [ -d "$testing_frameworks/Testing.framework" ]; then
+            testing_flags+=(-Xswiftc -F -Xswiftc "$testing_frameworks"
+              -Xlinker -F -Xlinker "$testing_frameworks"
+              -Xlinker -rpath -Xlinker "$testing_frameworks"
+              -Xswiftc -external-plugin-path
+              -Xswiftc "$toolchain_bin/../lib/swift/host/plugins/testing#$toolchain_bin/swift-plugin-server")
+          fi
+          swift test --build-system native --manifest-cache none --disable-build-manifest-caching --disable-sandbox \
+            --scratch-path .build/app-native --cache-path .build/cache --config-path .build/config --security-path .build/security \
+            "${testing_flags[@]}" --no-parallel \
+            --filter 'CurrentDesktopReadContinuityTests|DesktopPreviewOwnerTests|DesktopPreviewContinuityTests|WindowFrameStreamTests|HiddenWindowTests' \
+            2>&1 | tee build/sidebar-integration/preview-tests.log
+          for suite in CurrentDesktopReadContinuityTests DesktopPreviewOwnerTests DesktopPreviewContinuityTests WindowFrameStreamTests HiddenWindowTests; do
+            grep -F "Suite $suite passed" build/sidebar-integration/preview-tests.log
+          done
+      - name: Replay all native sidebar scenes twice after verified cleanup
+        if: ${{ env.SIDEBAR_INTEGRATION == 'true' }}
+        env:
+          NEARPANE_VISUAL_CANDIDATE_SOURCE: ${{ github.sha }}
+          NP_SPACES_LAUNCH_TRACE: '1'
+        run: |
+          python3 - <<'PYTHON'
+          import json, os, pathlib, shutil, subprocess, sys
+          root = pathlib.Path('build/sidebar-integration')
+          raw = pathlib.Path('build/sidebar-desktop-evidence')
+          expected = os.environ['NEARPANE_VISUAL_CANDIDATE_SOURCE']
+          summary = {'schema': 1, 'status': 'RUNNING', 'sourceCommit': expected, 'plannedRuns': 2, 'runs': []}
+          def read(path):
+              try:
+                  return json.loads(path.read_text())
+              except (ValueError, OSError):
+                  return {}
+          def save():
+              (root / 'repeat-summary.json').write_text(json.dumps(summary, indent=2) + '\n')
+          save()
+          for index in (1, 2):
+              assert not raw.exists(), 'Previous native evidence must be preserved separately'
+              with (root / f'run-{index}.log').open('w') as log:
+                  result = subprocess.run([sys.executable, '-B', 'scripts/acceptance/sidebar-desktop/environment.py',
+                      'build/debug/Nearpane.app'], stdout=log, stderr=subprocess.STDOUT)
+              output = root / f'run-{index}'
+              if raw.exists():
+                  shutil.move(str(raw), str(output))
+              environment = read(output / 'environment.json')
+              runner = read(output / 'runner-receipt.json')
+              native = read(output / 'native/native-desktop-visual-receipt.json')
+              active = environment.get('active', {})
+              selected = environment.get('selectedWallpaper', {})
+              mode_ok = all(active.get(key, {}).get('width') == 1920 and active.get(key, {}).get('height') == 1080
+                  for key in ('currentMode', 'displayBounds', 'screenFrame'))
+              environment_ok = (mode_ok and active.get('reduceTransparency') is False and bool(selected.get('path'))
+                  and active.get('wallpaper', {}).get('path') == selected['path']
+                  and native.get('reducesTransparency') is False
+                  and native.get('display', {}).get('width') == 1920 and native.get('display', {}).get('height') == 1080)
+              restored = bool(environment.get('restored')) and not environment.get('restoreErrors')
+              reaped = runner.get('documentsChild', {}).get('reaped') is True
+              source_ok = runner.get('sourceCommit') == expected and runner.get('captureCheckout') == expected and native.get('sourceCommit') == expected
+              passed = (result.returncode == 0 and environment_ok and restored and reaped and source_ok
+                  and runner.get('sceneCount') == 37 and len(native.get('screenshots', [])) == 37
+                  and all(item.get('status') == 'PASS' for item in (environment, runner, native)))
+              summary['runs'].append({'run': index, 'status': 'PASS' if passed else 'FAIL', 'exitCode': result.returncode,
+                  'directory': output.name, 'sceneCount': runner.get('sceneCount'), 'environmentValid': environment_ok,
+                  'environmentRestored': restored, 'documentsChildReaped': reaped, 'exactSourceMatched': source_ok,
+                  'nativeError': native.get('error'), 'environmentError': environment.get('error')})
+              save()
+              if not (environment_ok and restored and reaped and source_ok):
+                  summary['stoppedReason'] = 'Source, native environment or owned-child cleanup did not validate'
+                  break
+          summary['status'] = 'PASS' if len(summary['runs']) == 2 and all(run['status'] == 'PASS' for run in summary['runs']) else 'FAIL'
+          save()
+          print(json.dumps(summary, indent=2))
+          raise SystemExit(0 if summary['status'] == 'PASS' else 1)
+          PYTHON
       - name: Verify native note completion and disclosure
-        if: ${{ inputs.native_lane != 'sidebar-scroll-remainder' }}
+        if: ${{ env.SIDEBAR_INTEGRATION != 'true' && inputs.native_lane != 'sidebar-scroll-remainder' }}
         run: python3 -B scripts/acceptance/quick-notes/run.py build/debug/Nearpane.app --usage-only
       - name: Verify group pressure and persistent content at four edges
-        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        if: ${{ env.SIDEBAR_INTEGRATION != 'true' && !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         env:
           NEARPANE_SIDEBAR_SCROLL_REMAINDER: ${{ inputs.native_lane == 'sidebar-scroll-remainder' }}
         run: python3 -B scripts/acceptance/sidebar-desktop/run.py build/debug/Nearpane.app --pressure-only
@@ -255,6 +357,8 @@ jobs:
             build/quick-notes-usage-evidence
             build/sidebar-pressure-evidence
             build/sidebar-pressure-provenance.json
+            build/sidebar-integration
+            build/sidebar-desktop-evidence
           if-no-files-found: warn
           retention-days: 30
   rapid-selection:

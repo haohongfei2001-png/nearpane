@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import RiftletCore
 import Observation
@@ -7,8 +8,13 @@ private typealias ViewState<T> = State<T>
 /// Browsing position belongs to the retained main window, not a library session.
 /// Keeping only identifiers lets the archive close its files while Settings is open.
 @MainActor @Observable public final class ScreenshotArchiveNavigationState {
-    public var pageNumber = 0
     public var selectedID: UUID?
+    public var query = ""
+    var loadedCount = 200
+    var throughSequence: Int64?
+    var scrollID: UUID?
+    var selection = ArchiveSelection()
+    var selecting = false
     public init() {}
 }
 
@@ -53,138 +59,322 @@ private typealias ViewState<T> = State<T>
     let module: TrayModule
     let session: UUID
     let navigation: ScreenshotArchiveNavigationState
-    @ViewState private var page: ScreenshotArchivePage?
+    @ViewState private var entries: [ScreenshotArchiveEntry] = []
+    @ViewState private var selectedEntry: ScreenshotArchiveEntry?
+    @ViewState private var hasOlder = false
+    @ViewState private var hasNewCaptures = false
+    @ViewState private var loaded = false
+    @ViewState private var loadingMore = false
     @ViewState private var failed = false
     @ViewState private var retry = 0
+    @ViewState private var readToken = UUID()
+    @ViewState private var detailPresentation = UUID()
     @ViewState private var copyNotice: String?
     @ViewState private var restoration: String?
     @ViewState private var confirmingRecovery = false
     @ViewState private var deleting = false
+    @ViewState private var invalidRecord = false
+    @ViewState private var openingOriginal = false
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
-        Group {
-            if failed {
-                ContentUnavailableView {
-                    Label("暂时无法读取截图仓库", systemImage: "photo.badge.exclamationmark")
-                } actions: { Button("重新读取") { retry += 1 } }
-            } else if let page {
-                if page.entries.isEmpty {
-                    ContentUnavailableView("还没有截图", systemImage: "photo.stack",
-                                           description: Text("收录到 Nearpane 的截图会显示在这里。"))
+        @Bindable var navigation = navigation
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                if navigation.selecting || !navigation.selection.ids.isEmpty {
+                    Button("全选已载入") { navigation.selection.ids = Set(entries.map(\.id)) }
+                        .disabled(entries.isEmpty).accessibilityIdentifier("screenshot-archive-select-all")
+                    Button("取消选择") { navigation.selecting = false; navigation.selection = .init() }
+                    if !navigation.selection.ids.isEmpty {
+                        Text("已选 \(navigation.selection.ids.count) 项").font(.caption).foregroundStyle(.secondary)
+                        Menu {
+                            Button("移到废纸篓", role: .destructive) { removeSelection(invalidOnly: false) }
+                            Button("移除失效记录", role: .destructive) { removeSelection(invalidOnly: true) }
+                        } label: { Image(systemName: "trash") }
+                        .disabled(deleting).accessibilityIdentifier("screenshot-archive-delete-selected")
+                    }
                 } else {
-                    GeometryReader { geometry in
-                        if let entry = page.entries.first(where: { $0.id == navigation.selectedID }) {
-                            // Keep the library in sight when two 140-point cards and
-                            // a readable inspector fit. Narrow settings show one pane.
-                            if geometry.size.width >= 600 {
-                                HStack(spacing: 16) {
-                                    library(page)
-                                    Divider()
-                                    detail(entry)
-                                        .frame(width: min(300, geometry.size.width * 0.40))
+                    Button("选择") { navigation.selecting = true }.disabled(entries.isEmpty)
+                        .accessibilityIdentifier("screenshot-archive-select")
+                }
+                if hasNewCaptures {
+                    Button("查看新截图") {
+                        navigation.throughSequence = nil
+                        navigation.scrollID = nil
+                        retry += 1
+                    }.accessibilityIdentifier("screenshot-archive-new-captures")
+                }
+                Spacer(minLength: 8)
+                TextField("搜索截图", text: $navigation.query).textFieldStyle(.roundedBorder)
+                    .frame(maxWidth: 220).accessibilityIdentifier("screenshot-archive-search")
+            }
+            Group {
+                if failed && !loaded {
+                    ContentUnavailableView {
+                        Label("暂时无法读取截图仓库", systemImage: "photo.badge.exclamationmark")
+                    } actions: { Button("重新读取") { retry += 1 } }
+                } else if loaded {
+                    if entries.isEmpty && selectedEntry == nil {
+                        ContentUnavailableView(navigation.query.isEmpty ? "还没有截图" : "没有匹配的截图", systemImage: "photo.stack")
+                    } else {
+                        GeometryReader { geometry in
+                            let layout = ScreenshotArchiveLayout(width: geometry.size.width, showingDetail: selectedEntry != nil)
+                            library(layout: layout)
+                                .frame(width: layout.libraryWidth, height: geometry.size.height)
+                                .opacity(layout.showsLibrary ? 1 : 0)
+                                .disabled(!layout.showsLibrary)
+                                .allowsHitTesting(layout.showsLibrary)
+                                .accessibilityHidden(!layout.showsLibrary)
+                                .frame(width: geometry.size.width, height: geometry.size.height, alignment: .leading)
+                                .overlay(alignment: .trailing) {
+                                    if let entry = selectedEntry {
+                                        HStack(spacing: ScreenshotArchiveLayout.paneSpacing) {
+                                            if layout.showsDivider {
+                                                Divider().frame(width: ScreenshotArchiveLayout.dividerWidth)
+                                            }
+                                            detail(entry).frame(width: layout.detailWidth, height: geometry.size.height)
+                                        }
+                                    }
                                 }
-                            } else {
-                                detail(entry)
-                            }
-                        } else {
-                            library(page)
                         }
                     }
+                } else {
+                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-            } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            if let copyNotice { Text(copyNotice).font(.caption).foregroundStyle(.secondary) }
+            if failed && loaded {
+                HStack {
+                    Text("暂时无法更新截图，已保留当前浏览位置。").font(.caption).foregroundStyle(.secondary)
+                    Button("重试") { retry += 1 }
+                }
             }
         }
-        .task(id: LoadKey(page: navigation.pageNumber, revision: module.archiveRevision, retry: retry)) {
-            do {
-                let next = try await module.archivePage(offset: navigation.pageNumber * ScreenshotArchivePage.size, session: session)
-                try Task.checkCancellation()
-                if next.entries.isEmpty, navigation.pageNumber > 0 {
-                    page = nil; navigation.pageNumber -= 1; return
-                }
-                page = next
-                if !next.entries.contains(where: { $0.id == navigation.selectedID }) { navigation.selectedID = nil }
-                failed = false
-            } catch {
-                if !Task.isCancelled { failed = true; page = nil }
-            }
+        .task(id: LoadKey(query: navigation.query, revision: module.archiveRevision, retry: retry)) { await reload() }
+        .task(id: navigation.selectedID) { await refreshDetail() }
+        .onChange(of: navigation.query) { _, _ in
+            navigation.throughSequence = nil
+            navigation.loadedCount = 200
+            navigation.scrollID = nil
+            navigation.selectedID = nil
+            navigation.selection = .init()
         }
-        .onChange(of: navigation.selectedID) { _, _ in copyNotice = nil }
+        .onChange(of: navigation.selectedID) { _, _ in
+            copyNotice = nil
+            detailPresentation = UUID()
+        }
+        .onDisappear { detailPresentation = UUID() }
     }
 
     private struct LoadKey: Equatable {
-        let page: Int
+        let query: String
         let revision: UInt64
         let retry: Int
     }
 
-    private func library(_ page: ScreenshotArchivePage) -> some View {
-        VStack(spacing: 8) {
-            ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 16)],
-                          alignment: .leading, spacing: 14) {
-                    ForEach(page.dateSections(), id: \.period) { section in
+    private func reload() async {
+        let token = UUID()
+        readToken = token
+        do {
+            // Keep typing responsive, and cancel an obsolete database query.
+            if !navigation.query.isEmpty { try await Task.sleep(for: .milliseconds(160)) }
+            var refreshed: [ScreenshotArchiveEntry] = []
+            var last: ScreenshotArchiveBatch?
+            var ceiling = navigation.throughSequence
+            repeat {
+                let page = try await module.archiveBatch(query: HistoryQuery(text: navigation.query), offset: refreshed.count,
+                    throughSequence: ceiling, session: session)
+                try Task.checkCancellation()
+                guard readToken == token else { return }
+                refreshed.append(contentsOf: page.entries)
+                ceiling = page.throughSequence
+                last = page
+            } while last?.hasOlder == true && refreshed.count < navigation.loadedCount
+            entries = refreshed
+            navigation.throughSequence = ceiling
+            navigation.selection.retain(Set(refreshed.map(\.id)))
+            hasOlder = last?.hasOlder ?? false
+            hasNewCaptures = last?.hasNewCaptures ?? false
+            failed = false
+            loaded = true
+            await refreshDetail()
+        } catch {
+            if !Task.isCancelled && readToken == token { failed = true }
+        }
+    }
+
+    private func refreshDetail() async {
+        let selected = navigation.selectedID
+        guard let selected else { selectedEntry = nil; return }
+        if let current = entries.first(where: { $0.id == selected }) { selectedEntry = current; return }
+        do {
+            // The detail is keyed by record identity, independently of the
+            // loaded list. New arrivals cannot dismiss the image being read.
+            let current = try await module.archiveEntry(id: selected, session: session)
+            guard !Task.isCancelled, navigation.selectedID == selected else { return }
+            selectedEntry = current
+            if current == nil { navigation.selectedID = nil; navigation.selection.ids.remove(selected) }
+        } catch { /* Preserve a still-open detail during a transient read failure. */ }
+    }
+
+    private func loadMore() async {
+        guard hasOlder, !loadingMore else { return }
+        loadingMore = true
+        defer { loadingMore = false }
+        let token = readToken
+        do {
+            let next = try await module.archiveBatch(query: HistoryQuery(text: navigation.query), offset: entries.count,
+                throughSequence: navigation.throughSequence, session: session)
+            guard !Task.isCancelled, token == readToken else { return }
+            let existing = Set(entries.map(\.id))
+            entries.append(contentsOf: next.entries.filter { !existing.contains($0.id) })
+            navigation.loadedCount = entries.count
+            hasOlder = next.hasOlder
+            hasNewCaptures = next.hasNewCaptures
+        } catch {
+            if token == readToken { copyNotice = "暂时无法读取更早截图，请重试。" }
+        }
+    }
+
+    private struct LibraryPresentation: Equatable {
+        let selectedID: UUID?
+        let columns: Int
+        let visible: Bool
+    }
+
+    private func library(layout: ScreenshotArchiveLayout) -> some View {
+        @Bindable var navigation = navigation
+        let minimumColumnWidth: CGFloat = 140
+        let columnSpacing: CGFloat = 16
+        let padding: CGFloat = 4
+        let presentation = LibraryPresentation(selectedID: selectedEntry?.id,
+            columns: max(1, Int((layout.libraryWidth - padding * 2 + columnSpacing)
+                / (minimumColumnWidth + columnSpacing))), visible: layout.showsLibrary)
+        return ScrollViewReader { proxy in
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 8) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: minimumColumnWidth), spacing: columnSpacing)], alignment: .leading, spacing: 14) {
+                    ForEach(ScreenshotArchiveDay.sections(entries)) { section in
                         Section {
                             ForEach(section.entries) { entry in
-                                Button { navigation.selectedID = entry.id } label: {
+                                Button {
+                                    let flags = NSEvent.modifierFlags
+                                    navigation.selection.select(entry.id, in: entries.map(\.id), extending: flags.contains(.shift),
+                                        toggling: navigation.selecting || flags.contains(.command))
+                                    if !navigation.selecting && !flags.contains(.shift) && !flags.contains(.command) {
+                                        navigation.selectedID = entry.id
+                                    }
+                                } label: {
                                     VStack(alignment: .leading, spacing: 3) {
-                                        ArchiveImage(module: module, session: session, entry: entry,
-                                                     pixels: 480, selected: navigation.selectedID == entry.id)
-                                            .frame(height: 108)
-                                            .padding(.bottom, 2)
-                                        Text(entry.date, format: .dateTime.hour().minute())
-                                            .monospacedDigit()
+                                        ArchiveImage(module: module, session: session, entry: entry, pixels: 480,
+                                            selected: navigation.selection.ids.contains(entry.id))
+                                            .frame(height: 108).padding(.bottom, 2)
+                                            .overlay(alignment: .topTrailing) {
+                                                if navigation.selecting {
+                                                    Image(systemName: navigation.selection.ids.contains(entry.id) ? "checkmark.circle.fill" : "circle")
+                                                        .foregroundStyle(.tint).padding(6)
+                                                }
+                                            }
+                                        Text(entry.date, format: .dateTime.hour().minute()).monospacedDigit()
                                         Text(entry.attachment ?? entry.visibility)
                                     }
-                                    .foregroundStyle(.secondary)
-                                    .font(.caption)
-                                    .contentShape(Rectangle())
+                                    .foregroundStyle(.secondary).font(.caption).contentShape(Rectangle())
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.plain).id(entry.id)
                                 .help(entry.date.formatted(date: .complete, time: .standard))
                                 .accessibilityLabel("截图 \(entry.record.sequence)，\(entry.date.formatted())，\(entry.attachment ?? entry.visibility)")
                                 .accessibilityIdentifier("archive-capture-\(entry.id.uuidString)")
                             }
                         } header: {
-                            Text(section.period.title).font(.subheadline.weight(.medium))
+                            Text(section.title()).font(.subheadline.weight(.medium))
                                 .foregroundStyle(.secondary).padding(.top, 6)
                         }
                     }
-                }.padding(4)
-            }
-            if navigation.pageNumber > 0 || page.hasOlder {
-                HStack {
-                    Button("上一页") { move(-1) }.disabled(navigation.pageNumber == 0)
-                    Spacer()
-                    Text("第 \(navigation.pageNumber + 1) 页").font(.caption)
-                    Spacer()
-                    Button("下一页") { move(1) }.disabled(!page.hasOlder)
+                }.scrollTargetLayout()
+                if hasOlder {
+                    Button("载入更早截图") { Task { await loadMore() } }
+                        .disabled(loadingMore).frame(maxWidth: .infinity)
+                        .onAppear { Task { await loadMore() } }
                 }
+            }.padding(padding)
+        }
+        .scrollIndicators(.never)
+        .scrollPosition(id: $navigation.scrollID, anchor: .top)
+        .accessibilityIdentifier("screenshot-archive-grid")
+        .onChange(of: presentation, initial: true) { previous, current in
+            // Opening the detail changes the grid's column count. Its former
+            // top-row anchor can then put the clicked image outside the clip.
+            // Reveal it once after reflow, and restore the retained identity
+            // when returning from detail or Settings. Ordinary scrolling and
+            // archive refreshes do not create another reveal request.
+            guard current.visible,
+                  let target = current.selectedID ?? previous.selectedID
+                    ?? navigation.selectedID ?? navigation.scrollID else { return }
+            let selection = navigation.selectedID
+            DispatchQueue.main.async {
+                guard navigation.selectedID == selection,
+                      entries.contains(where: { $0.id == target }) else { return }
+                proxy.scrollTo(target)
             }
+        }
         }
     }
 
-    private func move(_ direction: Int) {
-        page = nil
-        navigation.pageNumber = max(0, navigation.pageNumber + direction)
-        navigation.selectedID = nil
+    private func removeSelection(invalidOnly: Bool) {
+        let records = entries.filter { navigation.selection.ids.contains($0.id) }.map(\.record)
+        guard !records.isEmpty else { return }
+        deleting = true
+        Task {
+            let removed = await module.deleteArchiveImages(records, session: session, invalidRecordsOnly: invalidOnly)
+            navigation.selection.ids.subtract(removed)
+            if let selected = navigation.selectedID, removed.contains(selected) { navigation.selectedID = nil }
+            copyNotice = removed.count == records.count ? nil : (invalidOnly
+                ? "已移除失效记录；可用或正在使用的截图保持不变。"
+                : "部分截图未能删除。失效截图可用“移除失效记录”清理。")
+            deleting = false
+        }
+    }
+
+    private func isCurrentDetail(_ id: UUID, presentation: UUID) -> Bool {
+        navigation.selectedID == id && detailPresentation == presentation && module.archiveSession == session
     }
 
     private func detail(_ entry: ScreenshotArchiveEntry) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Button { navigation.selectedID = nil } label: { Label("返回截图仓库", systemImage: "chevron.left") }
+                Button { navigation.selectedID = nil } label: { Label("返回", systemImage: "chevron.left") }
+                    .accessibilityLabel("返回截图仓库")
+                    .accessibilityIdentifier("screenshot-library-back")
                 Spacer()
                 Button {
+                    openingOriginal = true
+                    let presentation = detailPresentation
                     Task {
-                        copyNotice = await module.copyArchiveImage(entry.record.image, session: session) ? "已复制原图" : "原图暂时不可用"
+                        defer { openingOriginal = false }
+                        let original = await module.archiveOriginalURL(entry.record.image, session: session)
+                        let opened = original.map { NSWorkspace.shared.open($0) } ?? false
+                        if !opened && isCurrentDetail(entry.id, presentation: presentation) { copyNotice = "原图暂时无法打开" }
+                    }
+                } label: { Label("查看原图", systemImage: "arrow.up.right.square") }
+                .disabled(openingOriginal)
+                .help("在系统应用中查看完整分辨率原图")
+                .accessibilityIdentifier("screenshot-library-open-original")
+                Button {
+                    let presentation = detailPresentation
+                    Task {
+                        let copied = await module.copyArchiveImage(entry.record.image, session: session)
+                        guard isCurrentDetail(entry.id, presentation: presentation) else { return }
+                        copyNotice = copied ? "已复制原图" : "原图暂时不可用"
                     }
                 } label: { Label("复制", systemImage: "doc.on.doc") }
                 .accessibilityIdentifier("screenshot-library-copy")
             }
-            ArchiveImage(module: module, session: session, entry: entry, pixels: 1536)
-                .frame(maxHeight: .infinity)
-            if let copyNotice { Text(copyNotice).font(.caption).foregroundStyle(.secondary) }
+            GeometryReader { preview in
+                ArchiveImage(module: module, session: session, entry: entry,
+                    pixels: ScreenshotArchivePreview.pixels(for: entry.record.image, in: preview.size, displayScale: displayScale))
+                    .frame(width: preview.size.width, height: preview.size.height)
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityIdentifier("screenshot-library-preview")
             Text("截图 \(entry.record.sequence)").font(.title3.weight(.semibold))
             Text(entry.date.formatted(date: .long, time: .standard)).monospacedDigit()
             Text("\(entry.record.image.pixelWidth) × \(entry.record.image.pixelHeight) px · \(ByteCountFormatter.string(fromByteCount: entry.record.image.byteCount, countStyle: .file))")
@@ -192,25 +382,34 @@ private typealias ViewState<T> = State<T>
             Text([entry.visibility, entry.attachment].compactMap { $0 }.joined(separator: " · "))
             Button(role: .destructive) {
                 deleting = true
+                let presentation = detailPresentation
                 Task {
-                    let removed = await module.deleteArchiveImage(entry.record, session: session)
+                    let removed = invalidRecord
+                        ? await module.deleteArchiveImages([entry.record], session: session, invalidRecordsOnly: true).contains(entry.id)
+                        : await module.deleteArchiveImage(entry.record, session: session)
+                    if removed {
+                        if navigation.selectedID == entry.id { navigation.selectedID = nil }
+                        navigation.selection.ids.remove(entry.id)
+                    }
                     deleting = false
-                    if navigation.selectedID == entry.id {
+                    if isCurrentDetail(entry.id, presentation: presentation) {
                         copyNotice = removed ? nil : "暂时无法删除。请稍后重试，或检查原图是否仍可访问。"
                     }
                 }
-            } label: { Label(deleting ? "正在移到废纸篓…" : "移到废纸篓", systemImage: "trash") }
+            } label: { Label(deleting ? "正在删除…" : (invalidRecord ? "移除失效记录" : "移到废纸篓"), systemImage: "trash") }
                 .disabled(deleting)
-                .help("将 Nearpane 保存的原图移到废纸篓；外部原文件和已有附件不受影响。")
+                .help(invalidRecord ? "只移除失效记录，任何文件都不会被删除。" : "将 Nearpane 保存的原图移到废纸篓；外部原文件和已有附件不受影响。")
                 .accessibilityIdentifier("screenshot-library-delete")
             if let restoration {
                 if confirmingRecovery {
                     Text("请先检查原草稿里的已有附件，避免重复。核对后仍需再次点击托盘中的原图；到期图片可在托盘历史中找到。")
                         .font(.caption).foregroundStyle(.secondary)
                     Button("已核对，准备重新附加") {
+                        let presentation = detailPresentation
                         Task {
-                            copyNotice = await module.restoreArchiveImage(entry.record, session: session, confirmedRecovery: true)
-                                ? "已准备重新附加，请返回原草稿后再点击原图。" : "未能准备再次附加，原图已保留。"
+                            let restored = await module.restoreArchiveImage(entry.record, session: session, confirmedRecovery: true)
+                            guard isCurrentDetail(entry.id, presentation: presentation) else { return }
+                            copyNotice = restored ? "已准备重新附加，请返回原草稿后再点击原图。" : "未能准备再次附加，原图已保留。"
                             confirmingRecovery = false
                         }
                     }
@@ -218,10 +417,14 @@ private typealias ViewState<T> = State<T>
                     Button(restoration) {
                         if restoration == "核对后重新附加" { confirmingRecovery = true }
                         else {
+                            let presentation = detailPresentation
                             Task {
-                                copyNotice = await module.restoreArchiveImage(entry.record, session: session, confirmedRecovery: false)
-                                    ? "已恢复到托盘" : "未能恢复，原图已保留。"
-                                self.restoration = await module.archiveRestoration(entry.record, session: session)
+                                let restored = await module.restoreArchiveImage(entry.record, session: session, confirmedRecovery: false)
+                                guard isCurrentDetail(entry.id, presentation: presentation) else { return }
+                                copyNotice = restored ? "已恢复到托盘" : "未能恢复，原图已保留。"
+                                let nextRestoration = await module.archiveRestoration(entry.record, session: session)
+                                guard isCurrentDetail(entry.id, presentation: presentation) else { return }
+                                self.restoration = nextRestoration
                             }
                         }
                     }.accessibilityIdentifier("screenshot-library-restore")
@@ -230,7 +433,13 @@ private typealias ViewState<T> = State<T>
         }.font(.callout).frame(maxWidth: .infinity, alignment: .leading)
             .task(id: entry.record.id.uuidString + "-" + String(entry.record.visibilityRevision)) {
                 confirmingRecovery = false
-                restoration = await module.archiveRestoration(entry.record, session: session)
+                invalidRecord = false
+                restoration = nil
+                let nextRestoration = await module.archiveRestoration(entry.record, session: session)
+                let nextInvalid = await module.archiveRecordIsInvalid(entry.record.image, session: session)
+                guard !Task.isCancelled, navigation.selectedID == entry.id, module.archiveSession == session else { return }
+                restoration = nextRestoration
+                invalidRecord = nextInvalid
             }
     }
 }
@@ -245,6 +454,13 @@ private typealias ViewState<T> = State<T>
     @Environment(\.colorScheme) private var colorScheme
     @ViewState private var image: CGImage?
     @ViewState private var loaded = false
+    @ViewState private var renderedAsset: ImportedAsset?
+    @ViewState private var renderedPixels = 0
+
+    private struct PreviewKey: Equatable {
+        let asset: ImportedAsset
+        let pixels: Int
+    }
 
     var body: some View {
         ZStack {
@@ -255,19 +471,29 @@ private typealias ViewState<T> = State<T>
                     shape.strokeBorder(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(contrast == .increased ? 0.55 : 0.15)),
                                        lineWidth: selected || contrast == .increased ? 2 : 1)
                 }
-            if let image {
+            if let image, renderedAsset == entry.record.image {
                 Image(decorative: image, scale: 1).resizable().scaledToFit().padding(10)
-            } else if loaded {
+            } else if loaded && renderedAsset == entry.record.image {
                 Label("图像不可用", systemImage: "photo").foregroundStyle(.secondary).font(.caption)
             }
         }
         .onDrag { module.archiveDragProvider(entry.record.image, session: session) }
-        .task(id: entry.record.image) {
-            loaded = false
-            image = nil
+        .task(id: PreviewKey(asset: entry.record.image, pixels: pixels)) {
+            guard pixels > 0 else { return }
+            if renderedAsset == entry.record.image, image != nil {
+                // Keep the existing image visible through resizing; decode a
+                // sharper replacement only once the size settles.
+                if pixels <= renderedPixels { return }
+                do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
+            } else {
+                loaded = false
+                image = nil
+            }
             let rendered = await module.archiveImage(entry.record.image, pixels: pixels, session: session)
             guard !Task.isCancelled else { return }
             image = rendered
+            renderedAsset = entry.record.image
+            renderedPixels = pixels
             loaded = true
         }
     }

@@ -1,0 +1,123 @@
+{
+  "version": "0.0.7 (127)",
+  "source": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "environment": "macOS 27.0 (26A428), signed host, private profile",
+  "scope": "Five physical pointer inputs at the centre of a disabled login item control in the signed private host. Compare value, enabled state, placement guidance and approval entry before and after each.",
+  "observations": [
+    {
+      "time": "2026-12-08T03:16:48+0800",
+      "epoch": 1796671008.140741,
+      "trial": 1,
+      "event": "control",
+      "sameHost": true,
+      "pointerDelivered": true,
+      "clickCode": 0,
+      "before": {
+        "disabled": true,
+        "value": 0,
+        "hint": true,
+        "approval": false
+      },
+      "after": {
+        "disabled": true,
+        "value": 0,
+        "hint": true,
+        "approval": false
+      },
+      "stillDisabled": true,
+      "approvalOffered": false
+    },
+    {
+      "time": "2026-12-08T03:16:50+0800",
+      "epoch": 1796671010.251023,
+      "trial": 2,
+      "event": "control",
+      "sameHost": true,
+      "pointerDelivered": true,
+      "clickCode": 0,
+      "before": {
+        "disabled": true,
+        "value": 0,
+        "hint": true,
+        "approval": false
+      },
+      "after": {
+        "disabled": true,
+        "value": 0,
+        "hint": true,
+        "approval": false
+      },
+      "stillDisabled": true,
+      "approvalOffered": false
+    },
+    {
+      "time": "2026-12-08T03:16:52+0800",
+      "epoch": 1796671012.406654,
+      "trial": 3,
+      "event": "control",
+      "sameHost": true,
+      "pointerDelivered": true,
+      "clickCode": 0,
+      "before": {
+        "disabled": true,
+        "value": 0,
+        "hint": true,
+        "approval": false
+      },
+      "after": {
+        "disabled": true,
+        "value": 0,
+        "hint": true,
+        "approval": false
+      },
+      "stillDisabled": true,
+      "approvalOffered": false
+    },
+    {
+      "time": "2026-12-08T03:16:54+0800",
+      "epoch": 1796671014.528818,
+      "trial": 4,
+      "event": "control",
+      "sameHost": true,
+      "pointerDelivered": true,
+      "clickCode": 0,
+      "before": {
+        "disabled": true,
+        "value": 0,
+        "hint": true,
+        "approval": false
+      },
+      "after": {
+        "disabled": true,
+        "value": 0,
+        "hint": true,
+        "approval": false
+      },
+      "stillDisabled": true,
+      "approvalOffered": false
+    },
+    {
+      "time": "2026-12-08T03:16:56+0800",
+      "epoch": 1796671016.686246,
+      "trial": 5,
+      "event": "control",
+      "sameHost": true,
+      "pointerDelivered": true,
+      "clickCode": 0,
+      "before": {
+        "disabled": true,
+        "value": 0,
+        "hint": true,
+        "approval": false
+      },
+      "after": {
+        "disabled": true,
+        "value": 0,
+        "hint": true,
+        "approval": false
+      },
+      "stillDisabled": true,
+      "approvalOffered": false
+    }
+  ]
+}

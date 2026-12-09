@@ -1,0 +1,415 @@
+{
+  "showTasks": {
+    "code": 0,
+    "seconds": 0.178,
+    "result": {
+      "inputPosted": true
+    },
+    "time": "2026-12-09T12:45:09.647406+00:00"
+  },
+  "sidebar": [
+    {
+      "id": "sidebar-module-scroll",
+      "AXFocused": false,
+      "frame": [
+        1544,
+        34,
+        240,
+        296
+      ],
+      "depth": 2,
+      "role": "AXScrollArea",
+      "actions": [
+        "AXScrollLeftByPage",
+        "AXScrollRightByPage",
+        "AXScrollUpByPage",
+        "AXScrollDownByPage"
+      ]
+    },
+    {
+      "depth": 3,
+      "AXEnabled": true,
+      "id": "nearpane-domain-button-board",
+      "frame": [
+        1544,
+        34,
+        240,
+        128
+      ],
+      "AXDescription": "功能按钮板",
+      "role": "AXGroup",
+      "actions": []
+    },
+    {
+      "AXHelp": "截图板",
+      "depth": 5,
+      "AXEnabled": true,
+      "id": "nearpane-domain-com.holdsnow.nearpane.riftlet",
+      "frame": [
+        1576,
+        40,
+        56,
+        56
+      ],
+      "AXDescription": "截图板",
+      "role": "AXButton",
+      "actions": [
+        "AXScrollToVisible",
+        "AXPress"
+      ]
+    },
+    {
+      "AXHelp": "文件板",
+      "depth": 5,
+      "AXEnabled": true,
+      "id": "nearpane-domain-com.holdsnow.nearpane.files",
+      "frame": [
+        1636,
+        40,
+        56,
+        56
+      ],
+      "AXDescription": "文件板",
+      "role": "AXButton",
+      "actions": [
+        "AXScrollToVisible",
+        "AXPress"
+      ]
+    },
+    {
+      "AXHelp": "音乐板",
+      "depth": 5,
+      "AXEnabled": true,
+      "id": "nearpane-domain-com.holdsnow.nearpane.lyrictile",
+      "frame": [
+        1696,
+        40,
+        56,
+        56
+      ],
+      "AXDescription": "音乐板",
+      "role": "AXButton",
+      "actions": [
+        "AXScrollToVisible",
+        "AXPress"
+      ]
+    },
+    {
+      "AXHelp": "记事本",
+      "depth": 5,
+      "AXEnabled": true,
+      "id": "nearpane-domain-com.holdsnow.nearpane.memo",
+      "frame": [
+        1576,
+        100,
+        56,
+        56
+      ],
+      "AXDescription": "记事本",
+      "role": "AXButton",
+      "actions": [
+        "AXScrollToVisible",
+        "AXPress"
+      ]
+    },
+    {
+      "AXHelp": "待办板",
+      "depth": 5,
+      "AXEnabled": true,
+      "id": "nearpane-domain-com.holdsnow.nearpane.tasks",
+      "AXSelected": true,
+      "AXDescription": "待办板",
+      "role": "AXButton",
+      "frame": [
+        1636,
+        100,
+        56,
+        56
+      ],
+      "actions": [
+        "AXScrollToVisible",
+        "AXPress"
+      ]
+    },
+    {
+      "AXHelp": "显示更多功能",
+      "depth": 5,
+      "AXEnabled": true,
+      "id": "nearpane-domain-more",
+      "frame": [
+        1696,
+        100,
+        56,
+        56
+      ],
+      "AXDescription": "更多",
+      "role": "AXButton",
+      "actions": [
+        "AXScrollToVisible",
+        "AXPress"
+      ]
+    },
+    {
+      "actions": [],
+      "id": "nearpane-domain-workspace-com.holdsnow.nearpane.tasks",
+      "frame": [
+        1544,
+        170,
+        240,
+        160
+      ],
+      "depth": 3,
+      "role": "AXGroup",
+      "AXEnabled": true
+    },
+    {
+      "actions": [],
+      "id": "task-board",
+      "frame": [
+        1556,
+        182,
+        216,
+        136
+      ],
+      "depth": 4,
+      "role": "AXGroup",
+      "AXEnabled": true
+    },
+    {
+      "depth": 7,
+      "AXEnabled": true,
+      "id": "task-board-toggle-024E2042-C8CE-43A6-B631-7C3530425331",
+      "role": "AXButton",
+      "AXDescription": "完成待办",
+      "AXTitle": "",
+      "frame": [
+        1556,
+        182,
+        24,
+        28
+      ],
+      "AXFocused": false,
+      "actions": [
+        "AXPress",
+        "AXScrollToVisible"
+      ]
+    },
+    {
+      "length": 230,
+      "depth": 8,
+      "id": "task-board-editor-024E2042-C8CE-43A6-B631-7C3530425331",
+      "role": "AXTextArea",
+      "AXDescription": "待办正文",
+      "frame": [
+        1586,
+        182,
+        156,
+        326
+      ],
+      "AXFocused": false,
+      "value": "第1条：整理本周阅读资料和待核对的计算步骤。\n第2条：整理本周阅读资料和待核对的计算步骤。\n第3条：整理本周阅读资料和待核对的计算步骤。\n第4条：整理本周阅读资料和待核对的计算步骤。\n第5条：整理本周阅读资料和待核对的计算步骤。\n第6条：整理本周阅读资料和待核对的计算步骤。\n第7条：整理本周阅读资料和待核对的计算步骤。\n第8条：整理本周阅读资料和待核对的计算步骤。\n第9条：整理本周阅读资料和待核对的计算步骤。\n第10条：整理本周阅读资料和待核对的计算步骤。",
+      "tail": "整理本周阅读资料和待核对的计算步骤。\n第4条：整理本周阅读资料和待核对的计算步骤。\n第5条：整理本周阅读资料和待核对的计算步骤。\n第6条：整理本周阅读资料和待核对的计算步骤。\n第7条：整理本周阅读资料和待核对的计算步骤。\n第8条：整理本周阅读资料和待核对的计算步骤。\n第9条：整理本周阅读资料和待核对的计算步骤。\n第10条：整理本周阅读资料和待核对的计算步骤。",
+      "actions": [
+        "AXShowMenu"
+      ]
+    },
+    {
+      "depth": 7,
+      "AXEnabled": true,
+      "id": "task-board-delete-024E2042-C8CE-43A6-B631-7C3530425331",
+      "frame": [
+        1748,
+        182,
+        24,
+        28
+      ],
+      "AXDescription": "删除待办",
+      "role": "AXButton",
+      "actions": [
+        "AXScrollToVisible",
+        "AXPress"
+      ]
+    },
+    {
+      "depth": 7,
+      "AXEnabled": true,
+      "id": "task-board-toggle-7CB4ED12-421E-430E-85BA-52BF2E16228A",
+      "role": "AXButton",
+      "AXDescription": "取消完成",
+      "AXTitle": "",
+      "frame": [
+        1556,
+        268,
+        24,
+        28
+      ],
+      "AXFocused": false,
+      "actions": [
+        "AXPress",
+        "AXScrollToVisible"
+      ]
+    },
+    {
+      "length": 16,
+      "depth": 8,
+      "id": "task-board-editor-7CB4ED12-421E-430E-85BA-52BF2E16228A",
+      "role": "AXTextArea",
+      "AXDescription": "待办正文",
+      "frame": [
+        1586,
+        268,
+        156,
+        41
+      ],
+      "AXFocused": false,
+      "value": "已完成历史事项 01：核对资料。",
+      "tail": "已完成历史事项 01：核对资料。",
+      "actions": [
+        "AXShowMenu"
+      ]
+    },
+    {
+      "depth": 7,
+      "AXEnabled": true,
+      "id": "task-board-delete-7CB4ED12-421E-430E-85BA-52BF2E16228A",
+      "frame": [
+        1748,
+        268,
+        24,
+        28
+      ],
+      "AXDescription": "删除待办",
+      "role": "AXButton",
+      "actions": [
+        "AXScrollToVisible",
+        "AXPress"
+      ]
+    },
+    {
+      "depth": 7,
+      "AXEnabled": true,
+      "id": "task-board-toggle-0510C4AB-CBD5-4BAC-B7F7-A80A48C73321",
+      "role": "AXButton",
+      "AXDescription": "取消完成",
+      "AXTitle": "",
+      "frame": [
+        1556,
+        315,
+        24,
+        28
+      ],
+      "AXFocused": false,
+      "actions": [
+        "AXPress",
+        "AXScrollToVisible"
+      ]
+    },
+    {
+      "length": 16,
+      "depth": 8,
+      "id": "task-board-editor-0510C4AB-CBD5-4BAC-B7F7-A80A48C73321",
+      "role": "AXTextArea",
+      "AXDescription": "待办正文",
+      "frame": [
+        1586,
+        315,
+        156,
+        41
+      ],
+      "AXFocused": false,
+      "value": "已完成历史事项 02：核对资料。",
+      "tail": "已完成历史事项 02：核对资料。",
+      "actions": [
+        "AXShowMenu"
+      ]
+    },
+    {
+      "depth": 7,
+      "AXEnabled": true,
+      "id": "task-board-delete-0510C4AB-CBD5-4BAC-B7F7-A80A48C73321",
+      "frame": [
+        1748,
+        315,
+        24,
+        28
+      ],
+      "AXDescription": "删除待办",
+      "role": "AXButton",
+      "actions": [
+        "AXScrollToVisible",
+        "AXPress"
+      ]
+    },
+    {
+      "depth": 7,
+      "AXEnabled": true,
+      "id": "task-board-toggle-DEFE901E-3C78-4CB9-B40B-8D4EA5FF67F0",
+      "role": "AXButton",
+      "AXDescription": "取消完成",
+      "AXTitle": "",
+      "frame": [
+        1556,
+        362,
+        24,
+        28
+      ],
+      "AXFocused": false,
+      "actions": [
+        "AXPress",
+        "AXScrollToVisible"
+      ]
+    },
+    {
+      "length": 16,
+      "depth": 8,
+      "id": "task-board-editor-DEFE901E-3C78-4CB9-B40B-8D4EA5FF67F0",
+      "role": "AXTextArea",
+      "AXDescription": "待办正文",
+      "frame": [
+        1586,
+        362,
+        156,
+        41
+      ],
+      "AXFocused": false,
+      "value": "已完成历史事项 03：核对资料。",
+      "tail": "已完成历史事项 03：核对资料。",
+      "actions": [
+        "AXShowMenu"
+      ]
+    },
+    {
+      "depth": 7,
+      "AXEnabled": true,
+      "id": "task-board-delete-DEFE901E-3C78-4CB9-B40B-8D4EA5FF67F0",
+      "frame": [
+        1748,
+        362,
+        24,
+        28
+      ],
+      "AXDescription": "删除待办",
+      "role": "AXButton",
+      "actions": [
+        "AXScrollToVisible",
+        "AXPress"
+      ]
+    },
+    {
+      "depth": 5,
+      "AXEnabled": true,
+      "id": "task-board-add",
+      "frame": [
+        1744,
+        290,
+        28,
+        28
+      ],
+      "AXDescription": "添加待办",
+      "role": "AXButton",
+      "actions": [
+        "AXPress"
+      ]
+    }
+  ]
+}

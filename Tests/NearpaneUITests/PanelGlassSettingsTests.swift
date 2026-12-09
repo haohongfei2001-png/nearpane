@@ -103,7 +103,7 @@ import NearpaneCore
         let material = try #require(surface.subviews.first as? PanelGlassMaterial)
         for width in [20.0, 240] {
             config.measures[.panelWidth] = .init(width)
-            host.setDisplaySettings(config, id: screen.id)
+            await host.setDisplaySettings(config, id: screen.id)
             panel.place(on: screen, primary: "main-fixture", content: .spacesOnly)
             #expect(material.isHidden)
             let supportedWidth = WorkbenchVisualPolicy.width(in: screen.visibleFrame.width, settings: config)
@@ -163,7 +163,7 @@ import NearpaneCore
         #expect(host.panelPresentationSettings(on: "right").glass == .init())
         var settings = DisplaySettings()
         settings.glass = glass
-        host.setDisplaySettings(settings, id: "right")
+        await host.setDisplaySettings(settings, id: "right")
         let saved = try JSONEncoder().encode(store.value)
         let restored = try JSONDecoder().decode(HostConfiguration.self, from: saved).validated()
         let migrated = settings.applyingWorkbenchVisualPolicy()

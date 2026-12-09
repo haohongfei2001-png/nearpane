@@ -1,0 +1,144 @@
+{
+  "issue": "NP-LYRICS-LINE-SEEK-001",
+  "version": "Stable 0.0.7 (127)",
+  "source": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "os": "macOS 27.0 (26A428)",
+  "byteIdenticalLRCX": "214041323d3ab748de45151884a77ae8865614d096030d34e9e38c02fd8f2172",
+  "realPlayer": "Apple Music, local test carrier",
+  "input": "physical right mouse down and up on synthetic cue text after AX hit-test",
+  "firstVerifiedNativeMenu": {
+    "epoch": 1796667570.317545,
+    "selectedCueMS": 40000,
+    "windowServerID": 7440,
+    "menuGeometryPoints": {
+      "id": 7440,
+      "y": 670,
+      "height": 316,
+      "x": 529,
+      "width": 294
+    },
+    "completeProductWindowSHA256": "68b72631f025f1a42e7a7ae51ff54d7eda02b9f5f5f00077b89d0c1821a08a9a",
+    "publicImageCropInFullWindowPixels": [
+      360,
+      1096,
+      650,
+      660
+    ],
+    "publicImageSHA256": "52f2e2c0c6a8bfa6025f029959c404c988299d252f599c8eb43d2290114de7d7",
+    "present": [
+      "Look Up",
+      "Translate",
+      "Copy",
+      "Share",
+      "Font",
+      "Spelling and Grammar",
+      "Substitutions",
+      "Speech",
+      "Services"
+    ],
+    "expectedItemPresent": false
+  },
+  "inputComparison": "separate five genuine progress-slider drags had independently verified Music positions",
+  "limits": "Other coordinates that lacked a readable menu are excluded. Text selection vs SwiftUI context-menu precedence is a hypothesis.",
+  "sevenSubsequentTextClicks": [
+    {
+      "epoch": 1796667843.626601,
+      "intendedOriginalCueSeconds": 22,
+      "actualCueNamedByMenuSeconds": 22,
+      "popupWindowID": 7664,
+      "popupDimensionsPt": [
+        293,
+        316
+      ],
+      "originalScreenshotSHA256": "6ff4c033f8206a7605db10e3b9ec1ccc08f5c0196beaf6f9779617e73750e170",
+      "musicPositionBefore": 9.072,
+      "musicPositionAfter": 10.473,
+      "expectedMenuCommandPresent": false
+    },
+    {
+      "epoch": 1796667848.1063192,
+      "intendedOriginalCueSeconds": 24,
+      "actualCueNamedByMenuSeconds": 24,
+      "popupWindowID": 7667,
+      "popupDimensionsPt": [
+        293,
+        316
+      ],
+      "originalScreenshotSHA256": "7db535ef444aea72d46f66f7a580ed814e953afdd0baace70b68464c73bd8332",
+      "musicPositionBefore": 13.543,
+      "musicPositionAfter": 14.953,
+      "expectedMenuCommandPresent": false
+    },
+    {
+      "epoch": 1796667852.4358459,
+      "intendedOriginalCueSeconds": 12,
+      "actualCueNamedByMenuSeconds": 12,
+      "popupWindowID": 7671,
+      "popupDimensionsPt": [
+        265,
+        316
+      ],
+      "originalScreenshotSHA256": "64b5a8b29e52609904fafc66523eece083bd513312857ab23a77ab2fd5a0902f",
+      "musicPositionBefore": 17.898,
+      "musicPositionAfter": 19.283,
+      "expectedMenuCommandPresent": false
+    },
+    {
+      "epoch": 1796667856.9328551,
+      "intendedOriginalCueSeconds": 28,
+      "actualCueNamedByMenuSeconds": 28,
+      "popupWindowID": 7674,
+      "popupDimensionsPt": [
+        293,
+        316
+      ],
+      "originalScreenshotSHA256": "caa1ee3fbcc81b4cf04907d40c919c19357f4e8e65e727b6f580284b6fed8f99",
+      "musicPositionBefore": 22.395,
+      "musicPositionAfter": 23.78,
+      "expectedMenuCommandPresent": false
+    },
+    {
+      "epoch": 1796667861.2377322,
+      "intendedOriginalCueSeconds": 32,
+      "actualCueNamedByMenuSeconds": 32,
+      "popupWindowID": 7677,
+      "popupDimensionsPt": [
+        293,
+        316
+      ],
+      "originalScreenshotSHA256": "0bd029f55359e258d6371b394b38471433f31ba22f2f1ab70dc5afaf7d5e2606",
+      "musicPositionBefore": 26.724,
+      "musicPositionAfter": 28.084,
+      "expectedMenuCommandPresent": false
+    },
+    {
+      "epoch": 1796667865.7094111,
+      "intendedOriginalCueSeconds": 38,
+      "actualCueNamedByMenuSeconds": 38,
+      "popupWindowID": 7680,
+      "popupDimensionsPt": [
+        268,
+        316
+      ],
+      "originalScreenshotSHA256": "a844189c1232859b48022510c42e2bf48822fe6cb76f757b6dc7fdf51e4acf70",
+      "musicPositionBefore": 31.179,
+      "musicPositionAfter": 32.556,
+      "expectedMenuCommandPresent": false
+    },
+    {
+      "epoch": 1796667870.164292,
+      "intendedOriginalCueSeconds": 14,
+      "actualCueNamedByMenuSeconds": 20,
+      "popupWindowID": 7684,
+      "popupDimensionsPt": [
+        293,
+        316
+      ],
+      "originalScreenshotSHA256": "cf7405c997ce96a72094674c3b1efd905540a3af1a354f381eef205b5bee8db3",
+      "musicPositionBefore": 35.651,
+      "musicPositionAfter": 37.011,
+      "expectedMenuCommandPresent": false
+    }
+  ],
+  "additionalNotes": "Seven complete menus were visually inspected. Six matched their pre-click AX cue label. For the seventh, AX planned the 14 s cue, while the menu named the 20 s cue. Auto-follow was active; the reason for the difference was not determined."
+}

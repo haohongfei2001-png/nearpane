@@ -1,0 +1,19 @@
+{
+  "base": "50962c14d82f7089a1e8db687aa6b58b0ed60b63",
+  "started": "2026-12-09T08:07:48.939704+00:00",
+  "sha256": {
+    "Sources/NearpaneTray/FileTrayModule.swift": "4b7fc048fb7dc474d9e8369849bca01db77b168e24ce5f29bbc06bd596b6a606",
+    "Sources/NearpaneTray/TrayFiles.swift": "147c23e7604f261bf4f96428addfe9180d85afd05a0669be08a86db5fef9243a",
+    "Sources/NearpaneUI/HostLyrics.swift": "f0c61627991821c591ffe6f5409fe63c05a7d8c08d9d5c1bdb41d993d9b85d9f",
+    "Tests/NearpaneTrayTests/FileArchiveManagementTests.swift": "5bf2dbb37188d957db7d137f9adc0445573da9f53ff22df1eb590dd6ab298c75"
+  },
+  "command": [
+    "bash",
+    "scripts/test.sh",
+    "--filter",
+    "FileArchiveManagementTests|FileArchiveIndexTests|TrayFilesTests|FileTrayModuleTests|NativeActionButtonTests"
+  ],
+  "exitCode": 143,
+  "finished": "2026-12-09T08:10:49.738755+00:00",
+  "logSHA256": "80791864268f8bed8aacb0272bd2d418539bef618abbdd34d78b18fcb337140e"
+}

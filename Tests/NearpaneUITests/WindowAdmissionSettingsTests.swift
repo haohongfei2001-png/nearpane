@@ -128,7 +128,7 @@ import Testing
         var prefs = host.workspacePreferencesDraft
         prefs.excludedApps.insert(reader.app.bundle)
         prefs.windows[persisted] = .exclude
-        #expect(host.setWorkspacePreferences(prefs))
+        #expect(await host.setWorkspacePreferences(prefs))
         selection.open()
         await selection.select(reader.app)
         selection.toggle(reader.row)
@@ -164,7 +164,7 @@ import Testing
         var prefs = host.workspacePreferencesDraft
         prefs.windows[prior] = .exclude
         prefs.excludedApps.insert(reader.app.bundle)
-        #expect(host.setWorkspacePreferences(prefs))
+        #expect(await host.setWorkspacePreferences(prefs))
         reader.retained = id
         reader.refresh = { [reader.row] }
         await selection.setRule(.include, host: host, isManaged: { _ in false })

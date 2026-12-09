@@ -1,23 +1,26 @@
 import Foundation
 import RiftletCore
 
-/// Presentation only: expiry never mutates capture files, queue visibility or transfer receipts.
+/// Expiry changes presentation only. Download collection is independently opt-in.
 struct TrayDisplayPreferences: Codable, Equatable {
     var version = 1
     var screenshotSeconds: TimeInterval? = 120
     var fileSeconds: TimeInterval? = nil
+    var collectDownloads = false
     static let filename = "tray-display-settings.json"
 
-    init(screenshotSeconds: TimeInterval? = 120, fileSeconds: TimeInterval? = nil) {
+    init(screenshotSeconds: TimeInterval? = 120, fileSeconds: TimeInterval? = nil, collectDownloads: Bool = false) {
         self.screenshotSeconds = screenshotSeconds; self.fileSeconds = fileSeconds
+        self.collectDownloads = collectDownloads
     }
-    private enum CodingKeys: String, CodingKey { case version, screenshotSeconds, fileSeconds }
+    private enum CodingKeys: String, CodingKey { case version, screenshotSeconds, fileSeconds, collectDownloads }
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         version = try values.decode(Int.self, forKey: .version)
         guard values.contains(.screenshotSeconds) else { throw CocoaError(.coderReadCorrupt) }
         screenshotSeconds = try values.decodeIfPresent(Double.self, forKey: .screenshotSeconds)
         fileSeconds = values.contains(.fileSeconds) ? try values.decodeIfPresent(Double.self, forKey: .fileSeconds) : 600
+        collectDownloads = try values.decodeIfPresent(Bool.self, forKey: .collectDownloads) ?? false
     }
     func encode(to encoder: Encoder) throws {
         var values = encoder.container(keyedBy: CodingKeys.self)
@@ -26,6 +29,7 @@ struct TrayDisplayPreferences: Codable, Equatable {
         else { try values.encodeNil(forKey: .screenshotSeconds) }
         if let fileSeconds { try values.encode(fileSeconds, forKey: .fileSeconds) }
         else { try values.encodeNil(forKey: .fileSeconds) }
+        try values.encode(collectDownloads, forKey: .collectDownloads)
     }
     func validate() throws {
         guard version == 1,

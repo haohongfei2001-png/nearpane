@@ -1,0 +1,18 @@
+{
+  "source": "62eb5263df2aec48137aeb4738f7659561f31ecc",
+  "run": 48274403564,
+  "job": 148200275404,
+  "artifact": 16270862458,
+  "artifactSHA256": "8583dbd8235be26b3cd95b7f2cf3ba203f815c1ad69873f47531f64286dd948b",
+  "conclusion": "failure",
+  "sourceTests": {
+    "result": "PASS",
+    "tests": 1575,
+    "suites": 247,
+    "seconds": 120.213
+  },
+  "failure": "task-completion-in-place: actions=[], no resolved control; reading native centers did not connect NSButton ID to its actual owned NSButtonCell role",
+  "normalExitRestartCrashFollowups": "NOT_RUN",
+  "nextCorrection": "Actual public cell.controlView identity supplies semantic role; original button accessibilityPerformPress receives one dispatch. No product control change.",
+  "correctedCIPending": true
+}

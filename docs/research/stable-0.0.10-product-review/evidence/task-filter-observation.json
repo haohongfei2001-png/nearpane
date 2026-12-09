@@ -1,0 +1,31 @@
+{
+  "time": "2026-12-09T12:19:56.767899+00:00",
+  "before": [
+    {
+      "AXDescription": "全部",
+      "value": 0
+    },
+    {
+      "AXDescription": "未完成",
+      "value": 1
+    },
+    {
+      "AXDescription": "已完成",
+      "value": 0
+    }
+  ],
+  "after": [
+    {
+      "AXDescription": "全部",
+      "value": 1
+    },
+    {
+      "AXDescription": "未完成",
+      "value": 0
+    },
+    {
+      "AXDescription": "已完成",
+      "value": 0
+    }
+  ]
+}

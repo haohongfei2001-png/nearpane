@@ -1,0 +1,66 @@
+{
+  "recordedAt": "2026-12-09",
+  "scope": "Signed Release acf4177 on the authorized macOS device, isolated synthetic notebook. Actual accessibility selection/text/count readback and hardware event clicks. No personal notebook content.",
+  "source": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+  "pid": 71390,
+  "query": "NP009FIND",
+  "expectedOffsets": [
+    29,
+    45,
+    62
+  ],
+  "initialSelectionObserved": {
+    "range": [
+      29,
+      9
+    ],
+    "selectedText": "NP009FIND",
+    "count": "1 / 3"
+  },
+  "firstNextAXError": -25200,
+  "steps": [
+    {
+      "stage": "after-first-AX-next-returned-error",
+      "range": [
+        45,
+        9
+      ],
+      "selectedText": "NP009FIND",
+      "count": "2 / 3"
+    },
+    {
+      "stage": "notebook-search-next",
+      "range": [
+        62,
+        9
+      ],
+      "selectedText": "NP009FIND",
+      "count": "3 / 3"
+    },
+    {
+      "stage": "notebook-search-next",
+      "range": [
+        29,
+        9
+      ],
+      "selectedText": "NP009FIND",
+      "count": "1 / 3"
+    },
+    {
+      "stage": "notebook-search-previous",
+      "range": [
+        62,
+        9
+      ],
+      "selectedText": "NP009FIND",
+      "count": "3 / 3"
+    }
+  ],
+  "body": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n",
+  "functionalResult": "PASS; independent AX return-value defect remains",
+  "cleanup": {
+    "candidateExitedNormally": true,
+    "session": "ui-acf4177-search"
+  },
+  "limitation": "The first AXPress returned kAXErrorFailure (-25200) despite advancing exactly once. Functional navigation passed; the accessibility-action return defect remains open."
+}

@@ -1,0 +1,81 @@
+name: Stage Manager observation
+on:
+  push:
+    branches: [feature/stable-007-core-experience]
+    paths:
+      - 'scripts/acceptance/stage-manager-coexistence.py'
+      - 'scripts/acceptance/stage-manager-control.swift'
+      - '.github/workflows/stage-manager-observation.yml'
+      - '.github/scripts/stage-manager-cache.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: stage-manager-observation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  observe:
+    if: github.ref == 'refs/heads/feature/stable-007-core-experience'
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select a native baseline with successful Stable source tests
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B .github/scripts/stage-manager-cache.py
+      - name: Check out the exact validated source with the current Settings drivers
+        env:
+          VALIDATED_REVISION: ${{ steps.source.outputs.validated_revision }}
+        run: |
+          # Observation can progress while unrelated product work is in flight.
+          # The cached production binary and all its inputs remain from one
+          # passed revision; this does not qualify uncompiled branch changes.
+          cp scripts/acceptance/stage-manager-control.swift "$RUNNER_TEMP/stage-manager-control.swift"
+          cp scripts/acceptance/stage-manager-coexistence.py "$RUNNER_TEMP/stage-manager-coexistence.py"
+          git checkout --detach "$VALIDATED_REVISION"
+          cp "$RUNNER_TEMP/stage-manager-control.swift" scripts/acceptance/stage-manager-control.swift
+          cp "$RUNNER_TEMP/stage-manager-coexistence.py" scripts/acceptance/stage-manager-coexistence.py
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        id: compiled-cache
+        with:
+          # Keep exactly the Stable workflow paths and order: cache version includes them.
+          path: |
+            .build/native
+            .build/app-native
+            .build/cache
+            .build/domain-cache-v1
+            .build/update-runtime
+            .build/window-engine
+            .build/helper-runtime
+          key: stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-${{ steps.source.outputs.validated_revision }}
+      - name: Require the exact compiled cache
+        env:
+          CACHE_HIT: ${{ steps.compiled-cache.outputs.cache-hit }}
+        run: |
+          printf '%s\n' "$CACHE_HIT" > build/stage-manager-observation/cache-hit.txt
+          if [ "$CACHE_HIT" != true ]; then
+            echo '::error::Exact validated Stable cache is missing. Run Stable development before this observation.'
+            exit 1
+          fi
+      - name: Observe Stage Manager using the validated production panel
+        timeout-minutes: 6
+        env:
+          NEARPANE_STAGE_MANAGER_COMPILED_REVISION: ${{ steps.source.outputs.validated_revision }}
+          NEARPANE_STAGE_MANAGER_DRIVER_REVISION: ${{ github.sha }}
+        run: python3 -B scripts/acceptance/stage-manager-coexistence.py
+      - name: Preserve source selection and Stage diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Nearpane-stage-manager-${{ github.sha }}
+          path: |
+            build/stage-manager-observation
+            build/stable-development/stage-manager
+          retention-days: 14
+          if-no-files-found: warn

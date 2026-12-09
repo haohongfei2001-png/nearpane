@@ -11,6 +11,8 @@ const repository = 'https://github.com/haohongfei2001-png/nearpane';
 // These immutable, previously published products remain available while a new
 // release is on HOLD. They must never substitute for the current download CTA.
 const historicalReleases = [
+  { version: '0.0.7', build: 127 },
+  { version: '0.0.5', build: 123 },
   { version: '0.0.4', build: 120 },
   { version: '0.0.3', build: 118 },
   { version: '0.0.2', build: 107 },
@@ -74,7 +76,7 @@ async function assertRelease(page, expected) {
       args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--no-first-run', '--disable-extensions']
     });
     const report = { kind: 'isolated-static-site-browser-test', sourceCommit: process.env.NEARPANE_WEBSITE_SOURCE_COMMIT || null, browser: await browser.version(), baseURL: process.env.NEARPANE_WEBSITE_URL || 'http://127.0.0.1:4173/', date: new Date().toISOString(), checks: [], screenshots: [], errors: [] };
-    for (const viewport of [{ name: 'desktop-1440', width: 1440, height: 900 }, { name: 'desktop-1536', width: 1536, height: 960 }, { name: 'mobile', width: 390, height: 844 }]) {
+    for (const viewport of [{ name: 'desktop-1152', width: 1152, height: 900 }, { name: 'desktop-1440', width: 1440, height: 900 }, { name: 'desktop-1536', width: 1536, height: 960 }, { name: 'mobile', width: 390, height: 844 }]) {
       const page = await browser.newPage();
       await page.setViewport({ width: viewport.width, height: viewport.height, deviceScaleFactor: 1 });
       page.on('pageerror', error => report.errors.push(String(error)));
@@ -87,15 +89,54 @@ async function assertRelease(page, expected) {
         'The sidebar notebook shows only writing, with no dates, tasks or search controls');
       assert.match(await page.$eval('.notebook-copy', el => el.innerText), /全文搜索.*仓库/);
       assert(await page.$eval('.main-nav a[href="#notebook"]', el => el.textContent.includes('记事本')));
+      const moduleOverview = (await page.$eval('#custom', el => el.innerText)).replace(/\s+/g, ' ');
+      assert.match(moduleOverview, /音乐板.*预装.*默认启用/);
+      assert.match(moduleOverview, /截图板 Riftlet.*按需下载/);
+      assert.match(moduleOverview, /文件板.*内置.*默认关闭/);
+      assert.match(moduleOverview, /记事本.*内置.*默认启用/);
+      assert.match(moduleOverview, /待办板.*内置.*默认关闭/);
       await assertRelease(page, manifest);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      const heroSpaces = await page.evaluate(() => document.querySelectorAll('.space-row').length);
-      assert.equal(heroSpaces, 4, 'Hero must restore the four original R2 workspace previews');
-      const previewImages = await page.evaluate(() => [...document.querySelectorAll('.space-row img')].map(img => ({src: img.getAttribute('src'), loaded: img.complete && img.naturalWidth > 0})));
-      assert.equal(previewImages.length, 4);
-      assert(await page.$eval('.hero-machine', el => el.getBoundingClientRect().width <= 541 || innerWidth < 981), 'Desktop hero product panel must retain the compact R2 width');
-      assert(await page.$eval('.space-row img', img => img.naturalWidth >= 175 && img.naturalHeight >= 97), 'Workspace preview must not be upscaled from a tiny placeholder');
-      assert(previewImages.every(image => image.loaded && image.src.startsWith('assets/spaces/space-')), 'All original R2 workspace preview images must load');
+      const panel = await page.$eval('.hero-panel-image', img => ({
+        src: img.getAttribute('src'),
+        loaded: img.complete && img.naturalWidth === 555 && img.naturalHeight === 810,
+        visible: getComputedStyle(img).display !== 'none' && img.getBoundingClientRect().width > 0,
+        ratio: img.getBoundingClientRect().height / img.getBoundingClientRect().width
+      }));
+      assert.equal(panel.src, 'assets/r2-original-product-panel.webp');
+      assert(panel.loaded, 'The exact original R2 product panel must load at its native 555×810 resolution');
+      assert(panel.visible, 'The original R2 product panel must be the visible hero artwork');
+      assert(Math.abs(panel.ratio - 810/555) < 0.02, 'The original R2 panel aspect ratio must remain intact');
+      assert.equal(await page.$eval('.hero-machine-r2 .mac-surface', el => getComputedStyle(el).display === 'none'), true,
+        'Do not display a reconstructed HTML/CSS panel over or beside the original R2 artwork');
+      const brand = await page.evaluate(() => {
+        const headerLogo = document.querySelector('.header .wordmark img');
+        const footerLogo = document.querySelector('.closing-logo img');
+        return {
+          headerSrc: headerLogo?.getAttribute('src') || null,
+          headerLoaded: Boolean(headerLogo?.complete && headerLogo?.naturalWidth > 0),
+          headerText: document.querySelector('.header .wordmark')?.textContent?.trim() || '',
+          footerSrc: footerLogo?.getAttribute('src') || null,
+          footerAlt: footerLogo?.getAttribute('alt') || null,
+          headerWidth: document.querySelector('.header-inner')?.getBoundingClientRect().width || 0
+        };
+      });
+      assert.equal(brand.headerSrc, 'assets/brand/nearpane-logo.png', 'Homepage header must use the current approved blue image-based brand');
+      assert(brand.headerLoaded, 'Approved homepage brand image must load');
+      assert.equal(brand.headerText, '', 'Do not restore the superseded black/orange text wordmark');
+      assert.equal(brand.footerSrc, 'assets/brand/nearpane-logo.png', 'Homepage closing mark must use the same approved brand asset');
+      assert.equal(brand.footerAlt, 'Nearpane');
+      assert(brand.headerWidth <= 1250.5, 'R2 header content width must remain aligned to the original 1250px container');
+      assert.equal(await page.$eval('.hero-panel-image', el => getComputedStyle(el).display !== 'none'), true,
+        'The original R2 product panel image must remain the visible hero artwork');
+      assert.equal(await page.$eval('.hero-machine-r2 .mac-surface', el => getComputedStyle(el).display), 'none',
+        'Do not show the hidden reconstructed duplicate alongside the original artwork');
+      assert(await page.evaluate(() => Boolean(document.querySelector('#capture').compareDocumentPosition(document.querySelector('#notebook')) & Node.DOCUMENT_POSITION_FOLLOWING)), 'Notebook section must follow the capture section in document order');
+      assert.equal(await page.$eval('.notebook-caption', el => getComputedStyle(el).position), 'static', 'Notebook caption must stay in normal document flow');
+      await page.screenshot({ path: path.join(out, viewport.name + '-hero.png') });
+      report.screenshots.push(viewport.name + '-hero.png');
+      assert.equal(await page.$eval('.hero-device-link a', node => node.getAttribute('href')), '#spaces',
+        'The original R2 product-panel link must lead to the full Spaces introduction');
       const localAnchors = await page.evaluate(() => [...document.querySelectorAll('a[href^="#"]')].map(link => link.getAttribute('href')).filter(href => href.length > 1));
       assert(await page.evaluate(anchors => anchors.every(id => document.getElementById(id.slice(1))), localAnchors), 'All in-page navigation targets must exist');
       const heroImageRequests = [];
@@ -103,17 +144,16 @@ async function assertRelease(page, expected) {
       assert.equal(await page.$eval('#music-scene', img => img.getAttribute('src')), 'assets/music/desktop-controls.webp');
       assert.equal(await page.$eval('#music-scene', img => img.complete && img.naturalWidth === 3840), true, 'Original 4K music capture must load at native dimensions');
       const heroCaption = await page.$eval('.hero-media-bottom span', node => node.textContent);
-      assert.match(heroCaption, /示意/);
-      assert.match(heroCaption, /尚未开放/, 'The preserved Spaces/voice demo must not imply released capabilities');
+      assert.match(heroCaption, /空间与语音示意/);
+      assert.match(heroCaption, /本版尚未开放/);
+      assert.match(await page.$eval('#spaces', el => el.innerText), /Spaces 模块正在开发中/, 'The full Spaces section must state that the module is still in development');
       assert.equal(await page.$eval('.hero-media-bottom a', node => node.getAttribute('href')), '#spaces');
-      await page.screenshot({ path: path.join(out, viewport.name + '-hero.png') });
-      report.screenshots.push(viewport.name + '-hero.png');
       await page.$eval('#music', el => el.scrollIntoView());
       await page.$eval('#music-scene', img => img.decode());
       await (await page.$('#music')).screenshot({ path: path.join(out, viewport.name + '-music.png') });
       report.screenshots.push(viewport.name + '-music.png');
-      await page.click('[data-music-view="reading"]');
-      assert.equal(await page.$eval('[data-music-view="reading"]', el => el.getAttribute('aria-pressed')), 'true');
+      await page.$eval('[data-music-view="reading"]', el => el.click());
+      await page.waitForFunction(() => document.querySelector('[data-music-view="reading"]')?.getAttribute('aria-pressed') === 'true');
       assert((await page.$eval('#music-scene', el => el.getAttribute('src'))).endsWith('desktop-reading.webp'));
       await page.$eval('#music-scene', img => img.decode());
       await (await page.$('.music-showcase')).screenshot({ path: path.join(out, viewport.name + '-reading.png') });

@@ -6,7 +6,9 @@ struct PublicBoundaryPolicyTests {
     @Test func closedWindowProofDoesNotDiscardUnreadableRecovery() {
         let record = PublicBoundaryRecord(pid: 42, launch: 1, window: 7, bundle: "test.application",
                                           original: .init(width: 800, height: 600), applied: .init(width: 700, height: 600))
-        #expect(record.isClosed(.absent))
+        #expect(record.isClosed(.absent, accessibilityWindowExists: false))
+        #expect(!record.isClosed(.absent))
+        #expect(!record.isClosed(.absent, accessibilityWindowExists: true))
         #expect(record.isClosed(.present(owner: 43)))
         #expect(!record.isClosed(.present(owner: 42)))
         #expect(!record.isClosed(.unavailable))
@@ -111,6 +113,79 @@ struct PublicBoundaryPolicyTests {
             #expect(try PublicBoundaryPolicy.correction(corrected, reservation: reservation) == nil)
             if edge.isHorizontal { #expect(corrected.width == reservation.usable.width) }
             else { #expect(corrected.height == reservation.usable.height) }
+        }
+    }
+
+    @Test func eachDockedDisplayGetsItsOwnReservationAndFloatingDisplaysStayUntouched() throws {
+        let primary = ScreenGeometry(id: "primary", frame: .init(width: 1440, height: 900),
+            visibleFrame: .init(x: 0, y: 30, width: 1440, height: 840))
+        let secondary = ScreenGeometry(id: "secondary", frame: .init(x: 1440, y: 0, width: 1920, height: 1080),
+            visibleFrame: .init(x: 1440, y: 30, width: 1920, height: 1020))
+        let tertiary = ScreenGeometry(id: "tertiary", frame: .init(x: 3360, y: 0, width: 1280, height: 1024),
+            visibleFrame: .init(x: 3360, y: 24, width: 1280, height: 976))
+        var configuration = HostConfiguration()
+        configuration.preferredDisplayID = "primary"
+        var primarySettings = DisplaySettings(); primarySettings.edge = .right
+        var secondarySettings = DisplaySettings(); secondarySettings.edge = .left; secondarySettings.placement = .docked
+        var tertiarySettings = DisplaySettings(); tertiarySettings.edge = .bottom; tertiarySettings.placement = .docked
+        configuration.displays["primary"] = primarySettings
+        configuration.displays["secondary"] = secondarySettings
+        configuration.displays["tertiary"] = tertiarySettings
+
+        let reservations = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [primary, secondary, tertiary])
+        #expect(reservations.count == 3)
+        #expect(reservations.map(\.displayID) == ["primary", "secondary", "tertiary"])
+        let reordered = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [primary, tertiary, secondary])
+        #expect(reordered == reservations)
+        let primaryReservation = try #require(reservations.first(where: { $0.displayID == "primary" }))
+        let secondaryReservation = try #require(reservations.first(where: { $0.displayID == "secondary" }))
+        #expect(primaryReservation.ordinary.width < primaryReservation.usable.width)
+        #expect(secondaryReservation.ordinary.width < secondaryReservation.usable.width)
+
+        let primaryCorrection = try #require(try PublicBoundaryPolicy.correction(primaryReservation.usable, reservations: reservations))
+        let secondaryCorrection = try #require(try PublicBoundaryPolicy.correction(secondaryReservation.usable, reservations: reservations))
+        #expect(primaryCorrection == primaryReservation.ordinary)
+        #expect(secondaryCorrection == secondaryReservation.ordinary)
+
+        // A single window spanning the two inward-facing reserved strips must
+        // be moved fully into a usable area, not left overlapping the second display.
+        let crossing = SurfaceRect(x: 1200, y: 100, width: 600, height: 500)
+        let crossingCorrection = try #require(try PublicBoundaryPolicy.correction(crossing, reservations: reservations))
+        let reversedCorrection = try #require(try PublicBoundaryPolicy.correction(crossing, reservations: Array(reservations.reversed())))
+        #expect(crossingCorrection == reversedCorrection)
+        #expect(crossingCorrection.x >= secondaryReservation.ordinary.x)
+
+        configuration.displays["secondary"]?.placement = .floating
+        let floating = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [primary, secondary, tertiary])
+        #expect(floating.count == 2 && !floating.contains(where: { $0.displayID == "secondary" }))
+        #expect(try PublicBoundaryPolicy.correction(secondary.visibleFrame, reservations: floating) == nil)
+    }
+
+    @Test func avoidanceDoesNotContainWindowsThatLeaveTheReservedStripClear() throws {
+        let usable = SurfaceRect(x: -1000, y: -200, width: 1000, height: 800)
+        let screen = usable
+        let cases: [(SurfaceRect, SurfaceRect, SurfaceRect)] = [
+            (.init(x: -800, y: -200, width: 800, height: 800),
+             .init(x: -400, y: -100, width: 600, height: 500),
+             .init(x: -900, y: -100, width: 600, height: 500)),
+            (.init(x: -1000, y: -200, width: 800, height: 800),
+             .init(x: -1200, y: -100, width: 600, height: 500),
+             .init(x: -700, y: -100, width: 600, height: 500)),
+            (.init(x: -1000, y: 0, width: 1000, height: 600),
+             .init(x: -800, y: 250, width: 500, height: 500),
+             .init(x: -800, y: -100, width: 500, height: 500)),
+            (.init(x: -1000, y: -200, width: 1000, height: 600),
+             .init(x: -800, y: -350, width: 500, height: 500),
+             .init(x: -800, y: 100, width: 500, height: 500))
+        ]
+        for (ordinary, clear, blocked) in cases {
+            let reservation = PublicBoundaryReservation(displayID: "display", screen: screen,
+                usable: usable, ordinary: ordinary)
+            #expect(try PublicBoundaryPolicy.correction(clear, reservation: reservation) == nil)
+            #expect(try PublicBoundaryPolicy.correction(clear, reservations: [reservation]) == nil)
+            let corrected = try #require(try PublicBoundaryPolicy.correction(blocked, reservation: reservation))
+            #expect(corrected != blocked)
+            #expect(try PublicBoundaryPolicy.correction(corrected, reservation: reservation) == nil)
         }
     }
 

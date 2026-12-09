@@ -220,7 +220,7 @@ extension WindowAdmissionReader: AdmissionReading {}
             guard let matches = current?.filter({ $0.number == selected.number }), matches.count == 1,
                   matches[0].id == selected.element, ruleID == selected, !isManaged(selected)
             else { throw AdmissionSelectionError.changed }
-            var prefs = host.workspacePreferencesDraft
+            let prefs = host.workspacePreferencesDraft
             if rule == .include {
                 guard prefs.excludedApps.contains(owner.bundle) else { throw AdmissionSelectionError.changed }
                 guard !prefs.windows.contains(where: { id, rule in
@@ -228,8 +228,7 @@ extension WindowAdmissionReader: AdmissionReading {}
                         id.launch == selected.launch && id.number == selected.number
                 }) else { failure = "此前的排除规则仍占用这个窗口编号。请先在「窗口规则」核对。"; return }
             }
-            prefs.windows[selected] = rule
-            if host.setWorkspacePreferences(prefs) {
+            if await host.updateWorkspacePreferences({ $0.windows[selected] = rule }) {
                 ruleNotice = rule == .exclude ? "已保存此窗的排除规则。" : "已保存单窗例外。可继续预览并单独授权。"
             } else { failure = "窗口规则未保存。请在「窗口规则」中重试。" }
         } catch { if request == generation { report(error) } }
@@ -468,7 +467,7 @@ enum AdmissionPlacement: String, CaseIterable {
                         .accessibilityIdentifier("admission-window-" + (choice.number.map(String.init) ?? choice.id.uuidString))
                     }
                 }
-            }.frame(height: min(96, CGFloat(selection.choices.count) * 24))
+            }.scrollIndicators(.never).frame(height: min(96, CGFloat(selection.choices.count) * 24))
         }
         if !selection.picks.isEmpty {
             Text(selection.picks.map { pick in

@@ -1,3 +1,4 @@
+import AppKit
 import CryptoKit
 import Darwin
 import Foundation
@@ -88,15 +89,76 @@ struct ScreenshotArchivePage {
     }
 }
 
+/// Keep the history usable while giving the selected screenshot the remaining
+/// width. A compact detail covers the retained list instead of rebuilding it.
+struct ScreenshotArchiveLayout {
+    static let paneSpacing: CGFloat = 12
+    static let dividerWidth: CGFloat = 1
+    static var splitSpacing: CGFloat { paneSpacing * 2 + dividerWidth }
+    let libraryWidth: CGFloat
+    let detailWidth: CGFloat
+    let showsLibrary: Bool
+    let showsDivider: Bool
+
+    init(width: CGFloat, showingDetail: Bool) {
+        let width = max(0, width)
+        showsDivider = showingDetail && width >= 600
+        showsLibrary = !showingDetail || showsDivider
+        libraryWidth = showsDivider ? min(360, floor(width * 0.32)) : width
+        detailWidth = showingDetail ? (showsDivider ? width - libraryWidth - Self.splitSpacing : width) : 0
+    }
+}
+
+enum ScreenshotArchivePreview {
+    /// Decode for the image's fitted size on this display, preserving its
+    /// aspect ratio. Buckets avoid a new bitmap for every point of live resize.
+    static func pixels(for image: ImportedAsset, in bounds: CGSize, displayScale: CGFloat) -> Int {
+        guard image.pixelWidth > 0, image.pixelHeight > 0, bounds.width > 20, bounds.height > 20 else { return 0 }
+        let scale = min((bounds.width - 20) / CGFloat(image.pixelWidth),
+                        (bounds.height - 20) / CGFloat(image.pixelHeight)) * max(1, displayScale)
+        let original = max(image.pixelWidth, image.pixelHeight)
+        let fitted = min(CGFloat(original), ceil(CGFloat(original) * scale))
+        return min(original, max(1, Int(ceil(fitted / 512)) * 512))
+    }
+}
+
 /// The archive includes old media that may have gone missing or been replaced since import.
 /// Read from one no-follow descriptor and decode only the bytes matching Riftlet's manifest.
 actor ScreenshotArchiveMedia {
+    typealias OriginalReader = @Sendable (ImportedAsset, URL) -> Data?
     static let shared = ScreenshotArchiveMedia()
+    private static let previewQueue = DispatchQueue(label: "Nearpane.archive-previews", qos: .utility)
+    private final class CachedPreview: NSObject {
+        let image: CGImage
+        init(_ image: CGImage) { self.image = image }
+    }
+    private let previews = NSCache<NSString, CachedPreview>()
+    private var pendingPreviews: [String: Task<CGImage?, Never>] = [:]
+    private let readOriginal: OriginalReader
 
-    func originalBytes(_ image: ImportedAsset, root: URL) -> Data? {
-        guard !Task.isCancelled, image.byteCount > 0,
-              image.byteCount <= ScreenshotImportLimits.bytes, !image.fileName.isEmpty,
-              image.fileName != ".", image.fileName != "..",
+    init(readOriginal: OriginalReader? = nil) {
+        self.readOriginal = readOriginal ?? Self.readOriginalBytes
+        previews.totalCostLimit = 48 * 1024 * 1024
+        previews.countLimit = 128
+    }
+
+    /// Originals use an independent executor. A queue of thumbnails must never
+    /// prevent a user copy/drag from reaching its full-resolution bytes.
+    func originalBytes(_ image: ImportedAsset, root: URL) async -> Data? {
+        guard !Task.isCancelled else { return nil }
+        let readOriginal = self.readOriginal
+        let reading = Task.detached(priority: .userInitiated) { readOriginal(image, root) }
+        return await withTaskCancellationHandler {
+            let bytes = await reading.value
+            return Task.isCancelled ? nil : bytes
+        } onCancel: {
+            reading.cancel()
+        }
+    }
+
+    private static func openOriginal(_ image: ImportedAsset, root: URL) -> Int32? {
+        guard image.byteCount > 0, image.byteCount <= ScreenshotImportLimits.bytes,
+              !image.fileName.isEmpty, image.fileName != ".", image.fileName != "..",
               !image.fileName.contains("/"), !image.fileName.utf8.contains(0) else { return nil }
         let directoryFlags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC
         let rootFD = open(root.path, directoryFlags)
@@ -106,35 +168,93 @@ actor ScreenshotArchiveMedia {
         guard mediaFD >= 0 else { return nil }
         defer { close(mediaFD) }
         let file = openat(mediaFD, image.fileName, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
-        guard file >= 0 else { return nil }
+        return file >= 0 ? file : nil
+    }
+
+    private static func readOriginalBytes(_ image: ImportedAsset, root: URL) -> Data? {
+        guard !Task.isCancelled, let file = openOriginal(image, root: root) else { return nil }
         let handle = FileHandle(fileDescriptor: file, closeOnDealloc: true)
         var info = stat()
         guard fstat(file, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
               info.st_size == image.byteCount, info.st_nlink == 1,
               let bytes = try? handle.read(upToCount: Int(info.st_size)),
               bytes.count == info.st_size,
+              !Task.isCancelled,
               SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == image.sha256,
               !Task.isCancelled else { return nil }
         return bytes
     }
 
-    func preview(_ image: ImportedAsset, root: URL, pixels: Int) -> CGImage? {
-        guard pixels > 0, let bytes = originalBytes(image, root: root),
-              let source = CGImageSourceCreateWithData(bytes as CFData, [kCGImageSourceShouldCache: false] as CFDictionary)
-        else { return nil }
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: min(pixels, 1536),
-            kCGImageSourceShouldCacheImmediately: true
-        ] as CFDictionary)
+    private static func fingerprint(_ image: ImportedAsset, root: URL) -> String? {
+        guard let fd = openOriginal(image, root: root) else { return nil }
+        defer { close(fd) }
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              info.st_size == image.byteCount, info.st_nlink == 1 else { return nil }
+        return "\(info.st_dev):\(info.st_ino):\(info.st_size):\(info.st_mtimespec.tv_sec):\(info.st_mtimespec.tv_nsec):\(info.st_ctimespec.tv_sec):\(info.st_ctimespec.tv_nsec)"
     }
 
-    /// This is the verified Nearpane-owned media leaf, never the import source
-    /// remembered in a journal. Trash preserves a user's ordinary recovery path.
+    func preview(_ image: ImportedAsset, root: URL, pixels: Int) async -> CGImage? {
+        guard pixels > 0, !Task.isCancelled, let stamp = Self.fingerprint(image, root: root) else { return nil }
+        let size = min(pixels, max(image.pixelWidth, image.pixelHeight))
+        let key = root.path + "/" + image.fileName + ":" + image.sha256 + ":" + stamp + ":" + String(size)
+        if let cached = previews.object(forKey: key as NSString) { return cached.image }
+        if let pending = pendingPreviews[key] { return await pending.value }
+        let pending = Task<CGImage?, Never> {
+            await withCheckedContinuation { continuation in
+                Self.previewQueue.async {
+                    guard let bytes = Self.readOriginalBytes(image, root: root),
+                          let source = CGImageSourceCreateWithData(bytes as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+                          let rendered = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                            kCGImageSourceCreateThumbnailFromImageAlways: true,
+                            kCGImageSourceCreateThumbnailWithTransform: true,
+                            kCGImageSourceThumbnailMaxPixelSize: size,
+                            kCGImageSourceShouldCacheImmediately: true
+                          ] as CFDictionary), Self.fingerprint(image, root: root) == stamp else {
+                        continuation.resume(returning: nil); return
+                    }
+                    continuation.resume(returning: rendered)
+                }
+            }
+        }
+        pendingPreviews[key] = pending
+        let rendered = await pending.value
+        pendingPreviews[key] = nil
+        if let rendered { previews.setObject(CachedPreview(rendered), forKey: key as NSString,
+                                              cost: rendered.bytesPerRow * rendered.height) }
+        return Task.isCancelled ? nil : rendered
+    }
+
+    /// A separate explicit action can retire a missing/changed record while
+    /// leaving every file untouched. Permission and transient I/O failures are
+    /// not classified as missing data.
+    func recordIsInvalid(_ image: ImportedAsset, root: URL) async -> Bool {
+        await Task.detached(priority: .utility) {
+            guard !image.fileName.isEmpty, image.fileName != ".", image.fileName != "..",
+                  !image.fileName.contains("/"), !image.fileName.utf8.contains(0) else { return false }
+            let flags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC
+            let rootFD = open(root.path, flags)
+            guard rootFD >= 0 else { return false }
+            defer { close(rootFD) }
+            let mediaFD = openat(rootFD, "media", flags)
+            if mediaFD < 0 { return errno == ENOENT }
+            defer { close(mediaFD) }
+            var info = stat()
+            if fstatat(mediaFD, image.fileName, &info, AT_SYMLINK_NOFOLLOW) != 0 { return errno == ENOENT }
+            if info.st_mode & S_IFMT != S_IFREG || info.st_nlink != 1 || info.st_size != image.byteCount { return true }
+            let fd = openat(mediaFD, image.fileName, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+            guard fd >= 0 else { return false }
+            let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+            guard image.byteCount >= 0, image.byteCount <= ScreenshotImportLimits.bytes,
+                  let data = try? handle.read(upToCount: Int(image.byteCount)), data.count == image.byteCount else { return false }
+            return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() != image.sha256
+        }.value
+    }
+
+    /// This is the verified Nearpane-owned media leaf, never the import source.
     func trashOriginal(_ image: ImportedAsset, root: URL,
-                       using move: @Sendable (URL) throws -> Void) throws {
-        guard originalBytes(image, root: root) != nil,
+                       using move: @Sendable (URL) throws -> Void) async throws {
+        guard await originalBytes(image, root: root) != nil,
               root.standardizedFileURL == root.resolvingSymlinksInPath() else {
             throw CocoaError(.fileReadCorruptFile)
         }
@@ -143,5 +263,36 @@ actor ScreenshotArchiveMedia {
             throw CocoaError(.fileReadNoPermission)
         }
         try move(media.appendingPathComponent(image.fileName))
+        previews.removeAllObjects()
+    }
+}
+
+struct ScreenshotArchiveBatch {
+    let entries: [ScreenshotArchiveEntry]
+    let hasOlder: Bool
+    let throughSequence: Int64
+    let hasNewCaptures: Bool
+
+    init(_ page: LibraryHistoryPage, policy: ReceiptPolicy, mode: StoreMode) {
+        entries = page.records.map { ScreenshotArchiveEntry($0, policy: policy, mode: mode) }
+        hasOlder = page.hasNext
+        throughSequence = page.throughSequence
+        hasNewCaptures = page.hasNewCaptures
+    }
+}
+
+struct ScreenshotArchiveDay: Identifiable {
+    let date: Date
+    let entries: [ScreenshotArchiveEntry]
+    var id: Date { date }
+    func title(now: Date = .now, calendar: Calendar = .current) -> String {
+        if calendar.isDate(date, inSameDayAs: now) { return "今天" }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
+           calendar.isDate(date, inSameDayAs: yesterday) { return "昨天" }
+        return date.formatted(date: .abbreviated, time: .omitted)
+    }
+    static func sections(_ entries: [ScreenshotArchiveEntry], calendar: Calendar = .current) -> [Self] {
+        Dictionary(grouping: entries, by: { calendar.startOfDay(for: $0.date) })
+            .map { Self(date: $0.key, entries: $0.value) }.sorted { $0.date > $1.date }
     }
 }

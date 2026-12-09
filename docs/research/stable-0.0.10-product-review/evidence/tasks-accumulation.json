@@ -1,0 +1,140 @@
+{
+  "longEditor": [
+    {
+      "length": 230,
+      "depth": 6,
+      "id": "task-board-editor-024E2042-C8CE-43A6-B631-7C3530425331",
+      "role": "AXTextArea",
+      "AXDescription": "待办正文",
+      "frame": [
+        667,
+        331.5,
+        620,
+        166
+      ],
+      "AXFocused": true,
+      "value": "第1条：整理本周阅读资料和待核对的计算步骤。\n第2条：整理本周阅读资料和待核对的计算步骤。\n第3条：整理本周阅读资料和待核对的计算步骤。\n第4条：整理本周阅读资料和待核对的计算步骤。\n第5条：整理本周阅读资料和待核对的计算步骤。\n第6条：整理本周阅读资料和待核对的计算步骤。\n第7条：整理本周阅读资料和待核对的计算步骤。\n第8条：整理本周阅读资料和待核对的计算步骤。\n第9条：整理本周阅读资料和待核对的计算步骤。\n第10条：整理本周阅读资料和待核对的计算步骤。",
+      "tail": "整理本周阅读资料和待核对的计算步骤。\n第4条：整理本周阅读资料和待核对的计算步骤。\n第5条：整理本周阅读资料和待核对的计算步骤。\n第6条：整理本周阅读资料和待核对的计算步骤。\n第7条：整理本周阅读资料和待核对的计算步骤。\n第8条：整理本周阅读资料和待核对的计算步骤。\n第9条：整理本周阅读资料和待核对的计算步骤。\n第10条：整理本周阅读资料和待核对的计算步骤。",
+      "actions": [
+        "AXShowMenu"
+      ]
+    }
+  ],
+  "created": [
+    {
+      "id": "7CB4ED12-421E-430E-85BA-52BF2E16228A",
+      "text": "已完成历史事项 01：核对资料。",
+      "completedActionAXError": 0
+    },
+    {
+      "id": "0510C4AB-CBD5-4BAC-B7F7-A80A48C73321",
+      "text": "已完成历史事项 02：核对资料。",
+      "completedActionAXError": 0
+    },
+    {
+      "id": "DEFE901E-3C78-4CB9-B40B-8D4EA5FF67F0",
+      "text": "已完成历史事项 03：核对资料。",
+      "completedActionAXError": 0
+    },
+    {
+      "id": "0127F22F-5C02-456B-8E99-D3CC5612997A",
+      "text": "已完成历史事项 04：核对资料。",
+      "completedActionAXError": 0
+    },
+    {
+      "id": "4851092C-9880-453D-9A21-CB64269F0471",
+      "text": "已完成历史事项 05：核对资料。",
+      "completedActionAXError": 0
+    },
+    {
+      "id": "45EE4893-B7B7-4667-8338-B7A8BF2D0CAA",
+      "text": "已完成历史事项 06：核对资料。",
+      "completedActionAXError": 0
+    },
+    {
+      "id": "8A0808FF-B567-4957-9A6B-46523DC52374",
+      "text": "已完成历史事项 07：核对资料。",
+      "completedActionAXError": 0
+    },
+    {
+      "id": "F2F31E59-FF51-4859-BBE9-04C4489F9CDC",
+      "text": "已完成历史事项 08：核对资料。",
+      "completedActionAXError": 0
+    },
+    {
+      "id": "B09CA0DB-A8A5-47D0-AE45-316681A89875",
+      "text": "已完成历史事项 09：核对资料。",
+      "completedActionAXError": 0
+    },
+    {
+      "id": "3FABE9C2-9A76-4931-97B0-5B483FE02234",
+      "text": "已完成历史事项 10：核对资料。",
+      "completedActionAXError": 0
+    },
+    {
+      "id": "28F1602D-EF75-42EF-8570-7B13B67F081E",
+      "text": "已完成历史事项 11：核对资料。",
+      "completedActionAXError": 0
+    },
+    {
+      "id": "3CE108F0-6E53-4188-898C-7A86C8DB7875",
+      "text": "已完成历史事项 12：核对资料。",
+      "completedActionAXError": 0
+    },
+    {
+      "id": "545D9FC3-C3DB-48EC-8694-A32BC9BC0F5D",
+      "text": "已完成历史事项 13：核对资料。",
+      "completedActionAXError": 0
+    },
+    {
+      "id": "14D70B6D-BE3D-41D8-A146-78F9F620C732",
+      "text": "已完成历史事项 14：核对资料。",
+      "completedActionAXError": 0
+    },
+    {
+      "id": "6C26183D-83A7-4638-89A9-B375F44BECB2",
+      "text": "已完成历史事项 15：核对资料。",
+      "completedActionAXError": 0
+    },
+    {
+      "id": "432A8EFA-7C0A-45CD-B10A-945BF8431CD3",
+      "text": "已完成历史事项 16：核对资料。",
+      "completedActionAXError": 0
+    },
+    {
+      "id": "7310B52B-791F-42B8-9CE8-36E85250D52A",
+      "text": "已完成历史事项 17：核对资料。",
+      "completedActionAXError": 0
+    },
+    {
+      "id": "992067D2-D43B-46E8-99C8-7DC6DCA85EB3",
+      "text": "已完成历史事项 18：核对资料。",
+      "completedActionAXError": 0
+    },
+    {
+      "id": "93986BAC-96CB-44AD-8105-68AE39FBAE2B",
+      "text": "已完成历史事项 19：核对资料。",
+      "completedActionAXError": 0
+    },
+    {
+      "id": "4730C1F8-ECA4-4E4C-A7B4-A81E8C182A45",
+      "text": "已完成历史事项 20：核对资料。",
+      "completedActionAXError": 0
+    },
+    {
+      "id": "AFA48BE6-50CC-41FA-84FD-C7C747A7C1DE",
+      "text": "今天还需要处理 21：核对资料。",
+      "completedActionAXError": null
+    },
+    {
+      "id": "B370B956-4D7D-4FCB-97F1-3AB7E73E1EBC",
+      "text": "今天还需要处理 22：核对资料。",
+      "completedActionAXError": null
+    },
+    {
+      "id": "109394D3-A0F7-47EB-8FBE-2473BBD8A468",
+      "text": "今天还需要处理 23：核对资料。",
+      "completedActionAXError": null
+    }
+  ]
+}

@@ -86,6 +86,8 @@ private actor NoCaptureAttachment: AttachmentAdapter {
     }
     init(defaultMode: ScreenshotMode = .region,
          permission: (any InteractiveScreenshotPermissionChecking)? = nil,
+         hostPermission: @escaping @MainActor () -> Bool = { true },
+         beforeOpen: @escaping @MainActor () async -> Void = {},
          windows: @escaping @MainActor () -> [InteractiveScreenshotWindow] = { [] }) throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-capture-" + UUID().uuidString)
@@ -99,8 +101,10 @@ private actor NoCaptureAttachment: AttachmentAdapter {
             permission: permission ?? CaptureFixturePermission(), capturer: output, displays: { [display] }, windows: windows, presentsPanels: false)
         self.controller = controller
         module = TrayModule { changed, report in
-            TrayOwner(store: store, root: root, adapter: NoCaptureAttachment(), policy: .init(), captureEntry: true,
+            await beforeOpen()
+            return TrayOwner(store: store, root: root, adapter: NoCaptureAttachment(), policy: .init(), captureEntry: true,
                 defaultMode: defaultMode, makeInteractiveCapture: { _ in controller },
+                screenCaptureAccess: hostPermission,
                 pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
         }
     }
@@ -197,7 +201,7 @@ struct TrayCaptureSessionTests {
         #expect(!panel.isVisible && controller.selectionWindowIDs.isEmpty)
     }
 
-    @Test func screenshotPermissionRecoveryClearsOnlyItsOwnFeedback() async throws {
+    @Test func captureServiceRecoveryDoesNotMisreportGrantedHostPermission() async throws {
         let permission = CaptureRecoveryPermission()
         let f = try CaptureFixture(permission: permission)
         try f.module.start(); await f.module.connect()
@@ -206,8 +210,10 @@ struct TrayCaptureSessionTests {
         f.module.toggleMenu()
         #expect(!f.module.captureSessionActive)
         let denied = try #require(f.module.issue)
-        #expect(denied.contains("Nearpane") && !denied.contains("Riftlet"))
-        #expect(denied.contains("再次点击截图入口") && denied.contains("重新打开 Nearpane"))
+        // The Host preflight is granted in this fixture. An upstream failure
+        // must not tell the user to regrant TCC or restart the app.
+        #expect(denied.contains("截图服务") && !denied.contains("Riftlet"))
+        #expect(!denied.contains("权限") && !denied.contains("重新打开"))
         #expect(permission.requests == 1 && !f.controller.isActive && !f.module.expanded)
         #expect(f.module.captureSelection == nil && f.output.requests.isEmpty)
         #expect(f.module.boardFeedback == denied && f.module.activeCaptureFeedback == nil)
@@ -262,6 +268,23 @@ struct TrayCaptureSessionTests {
         #expect(saved.count == 2)
         #expect(saved.first(where: { $0.id == original.id })?.image.sha256 == original.image.sha256)
         #expect(try await f.store.asset(id: original.id)?.activeOperationID == nil)
+        await f.close()
+    }
+
+    @Test func missingHostGrantUsesSharedGuideAndRefreshesWithoutRestart() async throws {
+        var granted = false, guides = 0
+        let f = try CaptureFixture(hostPermission: { granted })
+        f.module.screenCapturePermissionRequired = { guides += 1 }
+        try f.module.start(); await f.module.connect()
+        f.module.toggleMenu()
+        #expect(guides == 1)
+        #expect(!f.controller.isActive && f.output.requests.isEmpty)
+        #expect(f.module.issue?.contains("屏幕录制权限") == true)
+        granted = true
+        await f.module.refreshSystemPermissions()
+        #expect(f.module.issue == nil)
+        f.module.toggleMenu()
+        #expect(f.controller.isActive && guides == 1)
         await f.close()
     }
 
@@ -370,6 +393,58 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
+    @Test func selectingScreenshotDomainWaitsForTheExistingConnectionWithoutStartingCapture() async throws {
+        let gate = AsyncStream<Void>.makeStream()
+        let entered = AsyncStream<Void>.makeStream()
+        let f = try CaptureFixture(beforeOpen: {
+            entered.continuation.yield()
+            var release = gate.stream.makeAsyncIterator()
+            _ = await release.next()
+        })
+        try f.module.start()
+        let connecting = Task { await f.module.connect() }
+        var signal = entered.stream.makeAsyncIterator()
+        _ = await signal.next()
+        var prepared = false
+        let preparationStarted = AsyncStream<Void>.makeStream()
+        let preparing = Task {
+            preparationStarted.continuation.yield()
+            await f.module.prepareCaptureDomain(); prepared = true
+        }
+        var preparationSignal = preparationStarted.stream.makeAsyncIterator()
+        _ = await preparationSignal.next()
+        #expect(f.module.connecting && !f.module.connected && !prepared)
+        gate.continuation.yield()
+        await preparing.value; await connecting.value
+        #expect(prepared && f.module.connected && f.module.captureEntry)
+        #expect(!f.controller.isActive && f.module.captureSelection == nil)
+        await f.close()
+    }
+
+    @Test func dualSurfacePreparesCaptureControlsWithoutOpeningLegacyMenuOrStartingCapture() async throws {
+        let f = try CaptureFixture()
+        try f.module.start()
+        await f.module.connect()
+        #expect(f.module.connected && f.module.captureEntry)
+        await f.module.prepareCaptureDomain()
+        #expect(!f.module.expanded)
+        #expect(f.module.captureSelection == nil)
+        #expect(!f.controller.isActive)
+        // Choosing a mode is the operation that starts the actual capture session.
+        f.module.capture(.window)
+        try await until { f.controller.isActive }
+        #expect(f.module.captureSelection == .window)
+        f.module.collapseMenu()
+        #expect(!f.controller.isActive)
+        #expect(!f.module.expanded)
+        // The selected domain itself remains the capture surface; after a
+        // cancelled session its mode controls remain immediately usable.
+        f.module.capture(.region)
+        try await until { f.controller.isActive && f.module.captureSelection == .region }
+        f.module.collapseMenu()
+        await f.close()
+    }
+
     @Test func passiveDismissalAndExpiryKeepTheActiveCancelTarget() async throws {
         let f = try CaptureFixture(); try await f.open()
         f.module.dismissCaptureMenuIfIdle()
@@ -396,9 +471,9 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
-    @Test func cancelControlIsReachableInTheNativeBoardAndRestoresItsWindowLevel() async throws {
+    @Test(arguments: [CGSize(width: 96, height: 72), CGSize(width: 114, height: 44), CGSize(width: 228, height: 44)])
+    func cancelControlIsReachableInTheNativeBoardAndRestoresItsWindowLevel(size: CGSize) async throws {
         let f = try CaptureFixture(); try await f.open()
-        let size = CGSize(width: 96, height: 72)
         let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
         let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000) : CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
         let panel = NSPanel(contentRect: CGRect(origin: origin, size: size),
@@ -417,13 +492,14 @@ struct TrayCaptureSessionTests {
                 + "expanded=\(f.module.expanded), identifiers=\(ids)"
         }
         view.layoutSubtreeIfNeeded()
-        try await render(view, name: "capture-controls-default-started")
+        let dimension = "\(Int(size.width))x\(Int(size.height))"
+        try await render(view, name: "capture-controls-default-started-" + dimension)
         try await until("raising capture controls above selection", diagnostics: diagnostic) {
             view.layoutSubtreeIfNeeded(); return panel.level == InteractiveScreenshotController.controlsWindowLevel
         }
-        try await render(view, name: "capture-controls-region-cancel")
+        try await render(view, name: "capture-controls-region-cancel-" + dimension)
         f.module.capture(.window)
-        try await render(view, name: "capture-controls-window-cancel")
+        try await render(view, name: "capture-controls-window-cancel-" + dimension)
         var cancel: NSObject?
         try await until("publishing the switched X accessibility target", diagnostics: diagnostic) {
             cancel = Self.accessibilityNode("tray-capture-cancel", in: panel)

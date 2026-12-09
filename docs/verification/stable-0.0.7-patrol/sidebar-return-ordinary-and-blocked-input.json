@@ -1,0 +1,425 @@
+{
+  "issue": "NP-SIDEBAR-MINIMIZE-001",
+  "signed": "Stable 0.0.7 (127)",
+  "frozen": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "system": "macOS 27.0 (26A428), signed app, isolated generated data, built-in screen",
+  "episodes": [
+    {
+      "nativeDidExit": "2026-12-08T05:51:11.839+08:00",
+      "nativeFixtureReceiptSHA256": "c4afe3626344397e48a198ce8418e9b17b450f22b0ee6aab0b54595d7f93fcab",
+      "fullscreen": 1155,
+      "ordinary": 4,
+      "hostPID": 3953,
+      "ordinaryPanel": 9295,
+      "fullscreenRail": 9935,
+      "originalPanelExpandedAndOnScreen": true,
+      "ordinaryPanelMemberSet": [
+        4,
+        5,
+        6
+      ],
+      "lastFullPoll": "2026-12-08T05:51:11.809+08:00",
+      "firstOrdinaryPoll": "2026-12-08T05:51:12.035+08:00",
+      "lastOffscreenPoll": "2026-12-08T05:56:59.000+08:00",
+      "firstOnscreenPoll": "2026-12-08T05:56:59.958+08:00",
+      "secondsFromSpaceTransition": [
+        346.965,
+        348.149
+      ],
+      "secondsFromNativeExit": [
+        347.161,
+        348.119
+      ],
+      "sameObservationSession": true,
+      "scope": "All reported intermediate active Space readings were ordinary 4. Membership includes hidden windows. An unobserved sub-poll transition cannot be excluded.",
+      "changesAndCheckpoints": [
+        {
+          "time": "2026-12-08T05:51:12.035+08:00",
+          "kind": "changed",
+          "previousPoll": "2026-12-08T05:51:11.809+08:00",
+          "pollsSinceRecord": 1,
+          "originalPanelOn": false,
+          "fullscreenRailOn": false,
+          "active": 4,
+          "frontIsHost": false
+        },
+        {
+          "time": "2026-12-08T05:51:12.258+08:00",
+          "kind": "changed",
+          "previousPoll": "2026-12-08T05:51:12.035+08:00",
+          "pollsSinceRecord": 1,
+          "originalPanelOn": false,
+          "fullscreenRailOn": false,
+          "active": 4,
+          "frontIsHost": true
+        },
+        {
+          "time": "2026-12-08T05:51:57.648+08:00",
+          "kind": "checkpoint",
+          "previousPoll": "2026-12-08T05:51:56.685+08:00",
+          "pollsSinceRecord": 61,
+          "originalPanelOn": false,
+          "fullscreenRailOn": false,
+          "active": 4,
+          "frontIsHost": true
+        },
+        {
+          "time": "2026-12-08T05:52:42.667+08:00",
+          "kind": "checkpoint",
+          "previousPoll": "2026-12-08T05:52:41.707+08:00",
+          "pollsSinceRecord": 47,
+          "originalPanelOn": false,
+          "fullscreenRailOn": false,
+          "active": 4,
+          "frontIsHost": true
+        },
+        {
+          "time": "2026-12-08T05:53:27.742+08:00",
+          "kind": "checkpoint",
+          "previousPoll": "2026-12-08T05:53:26.787+08:00",
+          "pollsSinceRecord": 47,
+          "originalPanelOn": false,
+          "fullscreenRailOn": false,
+          "active": 4,
+          "frontIsHost": true
+        },
+        {
+          "time": "2026-12-08T05:54:12.844+08:00",
+          "kind": "checkpoint",
+          "previousPoll": "2026-12-08T05:54:11.885+08:00",
+          "pollsSinceRecord": 47,
+          "originalPanelOn": false,
+          "fullscreenRailOn": false,
+          "active": 4,
+          "frontIsHost": true
+        },
+        {
+          "time": "2026-12-08T05:54:43.544+08:00",
+          "kind": "changed",
+          "previousPoll": "2026-12-08T05:54:42.589+08:00",
+          "pollsSinceRecord": 32,
+          "originalPanelOn": false,
+          "fullscreenRailOn": false,
+          "active": 4,
+          "frontIsHost": false
+        },
+        {
+          "time": "2026-12-08T05:54:45.381+08:00",
+          "kind": "changed",
+          "previousPoll": "2026-12-08T05:54:45.152+08:00",
+          "pollsSinceRecord": 8,
+          "originalPanelOn": false,
+          "fullscreenRailOn": false,
+          "active": 4,
+          "frontIsHost": true
+        },
+        {
+          "time": "2026-12-08T05:55:30.736+08:00",
+          "kind": "checkpoint",
+          "previousPoll": "2026-12-08T05:55:29.782+08:00",
+          "pollsSinceRecord": 61,
+          "originalPanelOn": false,
+          "fullscreenRailOn": false,
+          "active": 4,
+          "frontIsHost": true
+        },
+        {
+          "time": "2026-12-08T05:56:15.841+08:00",
+          "kind": "checkpoint",
+          "previousPoll": "2026-12-08T05:56:14.886+08:00",
+          "pollsSinceRecord": 47,
+          "originalPanelOn": false,
+          "fullscreenRailOn": false,
+          "active": 4,
+          "frontIsHost": true
+        },
+        {
+          "time": "2026-12-08T05:56:59.958+08:00",
+          "kind": "changed",
+          "previousPoll": "2026-12-08T05:56:59.000+08:00",
+          "pollsSinceRecord": 46,
+          "originalPanelOn": true,
+          "fullscreenRailOn": false,
+          "active": 4,
+          "frontIsHost": true
+        }
+      ],
+      "windowServerSliceSHA256": "6bdafb47559ae2606a7240ecc9740827869fb22b246d277993bd41af95495e73",
+      "managerMinimize": {
+        "time": "2026-12-08T05:56:54.356+08:00",
+        "window": 9296,
+        "role": "management window yellow button",
+        "restoreObserved": true,
+        "reportSHA256": "a2f4ec1be1df8d5253ccc548fc4157b794b742bcd230410d42001c751e382363"
+      },
+      "edgeChanges": [
+        {
+          "time": "2026-12-08T05:54:41.741+08:00",
+          "original": "右侧",
+          "selected": "下方",
+          "returnToOriginalObserved": true
+        },
+        {
+          "time": "2026-12-08T05:55:36.579+08:00",
+          "original": "右侧",
+          "selected": "左侧",
+          "returnToOriginalObserved": true
+        },
+        {
+          "time": "2026-12-08T05:56:50.554+08:00",
+          "original": "右侧",
+          "selected": "上方",
+          "returnToOriginalObserved": true
+        }
+      ],
+      "recordedGenericActions": 148,
+      "genericWorkflowGroups": [
+        {
+          "ended": "2026-12-08T05:51:25.621+08:00",
+          "domains": [
+            "composition_paths",
+            "setting",
+            "settings_switch",
+            "documents",
+            "modules"
+          ]
+        },
+        {
+          "ended": "2026-12-08T05:52:44.181+08:00",
+          "domains": [
+            "task_lifecycle",
+            "note",
+            "documents",
+            "reopen",
+            "module_detail",
+            "native",
+            "setting"
+          ]
+        },
+        {
+          "ended": "2026-12-08T05:53:21.246+08:00",
+          "domains": [
+            "settings_switch",
+            "note",
+            "longtext",
+            "documents"
+          ]
+        },
+        {
+          "ended": "2026-12-08T05:54:03.598+08:00",
+          "domains": [
+            "setting",
+            "tasks",
+            "note",
+            "disclosure",
+            "documents"
+          ]
+        },
+        {
+          "ended": "2026-12-08T05:54:50.472+08:00",
+          "domains": [
+            "at_edge",
+            "setting",
+            "space",
+            "tasks",
+            "settings_switch"
+          ]
+        },
+        {
+          "ended": "2026-12-08T05:55:43.824+08:00",
+          "domains": [
+            "modules",
+            "reopen",
+            "at_edge",
+            "note",
+            "documents"
+          ]
+        },
+        {
+          "ended": "2026-12-08T05:56:20.856+08:00",
+          "domains": [
+            "module_detail",
+            "warehouse",
+            "modules",
+            "reopen"
+          ]
+        },
+        {
+          "ended": "2026-12-08T05:56:56.599+08:00",
+          "domains": [
+            "at_edge",
+            "minimize",
+            "module_detail",
+            "reopen"
+          ]
+        }
+      ],
+      "originalManagerRegainedFocus": true,
+      "knownConfigurationLimit": "The preceding original panel was expanded. No per-poll hidden/minimized preference snapshot was recorded; the recorded main-window minimize and three edge changes are shown separately."
+    },
+    {
+      "nativeDidExit": "2026-12-08T07:49:20.555+08:00",
+      "nativeFixtureReceiptSHA256": "17af62a67122df33d212505c564eb1e4735c80840fce2bfebadc3ebb5e288aca",
+      "fullscreen": 1363,
+      "ordinary": 4,
+      "hostPID": 3953,
+      "ordinaryPanel": 9295,
+      "fullscreenRail": 9935,
+      "originalPanelExpandedAndOnScreen": true,
+      "ordinaryPanelMemberSet": [
+        4,
+        5,
+        6
+      ],
+      "lastFullPoll": "2026-12-08T07:49:20.425+08:00",
+      "firstOrdinaryPoll": "2026-12-08T07:49:20.658+08:00",
+      "lastOffscreenPoll": "2026-12-08T07:51:13.341+08:00",
+      "firstOnscreenPoll": "2026-12-08T07:51:14.300+08:00",
+      "secondsFromSpaceTransition": [
+        112.683,
+        113.875
+      ],
+      "secondsFromNativeExit": [
+        112.787,
+        113.745
+      ],
+      "sameObservationSession": true,
+      "scope": "All reported intermediate active Space readings were ordinary 4. Membership includes hidden windows. An unobserved sub-poll transition cannot be excluded.",
+      "changesAndCheckpoints": [
+        {
+          "time": "2026-12-08T07:49:20.658+08:00",
+          "kind": "changed",
+          "previousPoll": "2026-12-08T07:49:20.425+08:00",
+          "pollsSinceRecord": 1,
+          "originalPanelOn": false,
+          "fullscreenRailOn": false,
+          "active": 4,
+          "frontIsHost": false
+        },
+        {
+          "time": "2026-12-08T07:49:20.884+08:00",
+          "kind": "changed",
+          "previousPoll": "2026-12-08T07:49:20.658+08:00",
+          "pollsSinceRecord": 1,
+          "originalPanelOn": false,
+          "fullscreenRailOn": false,
+          "active": 4,
+          "frontIsHost": true
+        },
+        {
+          "time": "2026-12-08T07:50:06.232+08:00",
+          "kind": "checkpoint",
+          "previousPoll": "2026-12-08T07:50:05.258+08:00",
+          "pollsSinceRecord": 61,
+          "originalPanelOn": false,
+          "fullscreenRailOn": false,
+          "active": 4,
+          "frontIsHost": true
+        },
+        {
+          "time": "2026-12-08T07:50:51.287+08:00",
+          "kind": "checkpoint",
+          "previousPoll": "2026-12-08T07:50:50.333+08:00",
+          "pollsSinceRecord": 47,
+          "originalPanelOn": false,
+          "fullscreenRailOn": false,
+          "active": 4,
+          "frontIsHost": true
+        },
+        {
+          "time": "2026-12-08T07:51:14.300+08:00",
+          "kind": "changed",
+          "previousPoll": "2026-12-08T07:51:13.341+08:00",
+          "pollsSinceRecord": 24,
+          "originalPanelOn": true,
+          "fullscreenRailOn": false,
+          "active": 4,
+          "frontIsHost": true
+        }
+      ],
+      "windowServerSliceSHA256": "d2eb0fdcdfbe91e2c13d7102b0b73ab305ce5ac714a2dc13ad60b78f0cb7f1bf",
+      "signedMenuActions": [
+        {
+          "label": "侧栏最小化",
+          "dispatch": "2026-12-08T07:50:07.019+08:00",
+          "axError": 0,
+          "samples": 8,
+          "requestedMinimized": true,
+          "samplesAtRequestedValue": 7,
+          "hiddenAlwaysFalse": true,
+          "originalPanelOffscreenThroughout": true,
+          "lastRead": "2026-12-08T07:50:09.384+08:00"
+        },
+        {
+          "label": "恢复侧栏",
+          "dispatch": "2026-12-08T07:50:11.751+08:00",
+          "axError": 0,
+          "samples": 20,
+          "requestedMinimized": false,
+          "samplesAtRequestedValue": 19,
+          "hiddenAlwaysFalse": true,
+          "originalPanelOffscreenThroughout": true,
+          "lastRead": "2026-12-08T07:50:18.067+08:00"
+        }
+      ],
+      "managerMinimize": {
+        "time": "2026-12-08T07:51:12.936+08:00",
+        "window": 9296,
+        "role": "management window yellow button",
+        "restoreObserved": true,
+        "reportSHA256": "91a36bc6c8f32b7d0331215b3c42eccb224b79915843e79641a546126bd06775"
+      },
+      "fileImport": {
+        "boardGuardTime": "2026-12-08T07:50:33.448+08:00",
+        "secondsWaitingForBoard": 3.036,
+        "boardFound": false,
+        "sourceFixtureEvents": [
+          "ready"
+        ],
+        "sourceDragStarted": false,
+        "fileBoardInputDispatched": false,
+        "actualManagementNavigation": [
+          {
+            "control": "main-nav-modules",
+            "rc": 0
+          }
+        ],
+        "receiptSHA256": "7a3369f5990496a40b70cf1052715ab9cca2c2af9fd466e35c96321f582d5b43"
+      },
+      "hoverPreflights": [
+        {
+          "time": "2026-12-08T07:49:28.997+08:00",
+          "pointerSent": false,
+          "guard": "ordinary signed foreground and sidebar required"
+        },
+        {
+          "time": "2026-12-08T07:49:43.331+08:00",
+          "pointerSent": false,
+          "guard": "ordinary signed foreground and sidebar required"
+        },
+        {
+          "time": "2026-12-08T07:49:57.662+08:00",
+          "pointerSent": false,
+          "guard": "ordinary signed foreground and sidebar required"
+        },
+        {
+          "time": "2026-12-08T07:50:40.741+08:00",
+          "pointerSent": false,
+          "guard": "ordinary signed foreground and sidebar required"
+        },
+        {
+          "time": "2026-12-08T07:50:49.026+08:00",
+          "pointerSent": false,
+          "guard": "ordinary signed foreground and sidebar required"
+        },
+        {
+          "time": "2026-12-08T07:50:57.330+08:00",
+          "pointerSent": false,
+          "guard": "ordinary signed foreground and sidebar required"
+        }
+      ],
+      "hoverObservationLimit": "The first six preflights have no mouse input. A later fixture reached item 142; no browser draft or attachment outcome is claimed.",
+      "outcome": "The source file drag was never issued. The menu commands did execute between the first and last tooltip guards; this was not an idle interval."
+    }
+  ]
+}

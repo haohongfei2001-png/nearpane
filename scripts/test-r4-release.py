@@ -136,7 +136,8 @@ class SuccessorTests(unittest.TestCase):
                 retry.assert_not_called()
 
     def test_asset_names_are_disjoint_and_worker_is_module_owned(self):
-        self.assertEqual((release.VERSION, release.BUILD, release.TAG), ("0.1.0", 126, "nearpane-v0.1.0"))
+        self.assertEqual((release.VERSION, release.BUILD, release.TAG), ("0.1.0", 130, "nearpane-v0.1.0"))
+        self.assertGreater(release.BUILD, max(release.release_versions.PREDECESSOR_VERSIONS))
         self.assertIn("beta_download_readback", release.REQUIRED_CHECKS)
         self.assertNotIn("website_download_readback", release.REQUIRED_CHECKS)
         self.assertEqual(len(release.MODULES), 3)
@@ -386,6 +387,8 @@ class SuccessorTests(unittest.TestCase):
         for build in (108, 113):
             with patch.object(release, "BUILD", build), self.assertRaises(ValueError):
                 release.previous_catalog(raw, "0.0.3", 113)
+        for version, build in (("0.0.5", 123), ("0.0.7", 127), ("0.0.9", 129)):
+            release.previous_catalog(json.dumps(self.predecessor_catalog(version, build)).encode(), version, build)
 
     def test_predecessor_host_keeps_signature_source_and_original_catalog_binding(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -507,6 +510,9 @@ class SuccessorTests(unittest.TestCase):
     def test_predecessor_compatibility_follows_the_compiled_host_and_rejects_unparsed_rules(self):
         tools = release.release_versions
         self.assertTrue(tools.supported_predecessor("0.0.3", 118))
+        self.assertTrue(tools.supported_predecessor("0.0.5", 123))
+        self.assertTrue(tools.supported_predecessor("0.0.7", 127))
+        self.assertTrue(tools.supported_predecessor("0.0.9", 129))
         self.assertFalse(tools.supported_predecessor("0.0.3", 119))
         self.assertFalse(tools.supported_predecessor("0.0.2", 118))
         with tempfile.TemporaryDirectory() as directory:
@@ -514,17 +520,18 @@ class SuccessorTests(unittest.TestCase):
             core = root / "Sources/NearpaneCore"
             core.mkdir(parents=True)
             preset = (release.ROOT / "Sources/NearpaneCore/PublicReleasePreset.swift").read_text()
+            future_build = max(tools.PREDECESSOR_VERSIONS) + 1
             preset, version_count = re.subn(r'static let currentVersion = "[^"]+"',
-                                            'static let currentVersion = "0.0.6"', preset)
+                                            'static let currentVersion = "9.9.9"', preset)
             preset, build_count = re.subn(r'static let currentBuild = [0-9]+',
-                                          'static let currentBuild = 126', preset)
+                                          f'static let currentBuild = {future_build}', preset)
             self.assertEqual((version_count, build_count), (1, 1))
             (core / "PublicReleasePreset.swift").write_text(preset)
             source = (release.ROOT / "Sources/NearpaneCore/OfficialModules.swift").read_text()
             catalog = core / "OfficialModules.swift"
             catalog.write_text(source)
             versions = tools.reviewed_predecessors(root)
-            self.assertEqual(versions[126], "0.0.6")
+            self.assertEqual(versions[future_build], "9.9.9")
             self.assertEqual(versions[120], "0.0.4")
             self.assertEqual(versions[117], "0.0.3")
             self.assertNotIn(119, versions)

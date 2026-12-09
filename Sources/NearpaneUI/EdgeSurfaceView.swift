@@ -13,6 +13,9 @@ public struct EdgeSurfaceView: View {
     private let display: SurfaceDisplay?
     private let openManagement: ((String, String?) -> Void)?
     @ViewState private var scrollOffset = 0.0
+    @ViewState private var localDomainSelection = DualSurfaceSelection()
+    @ViewState private var localNotebookEditorSession = NotebookTextEditor.Session()
+    @ViewState private var fileDropTargeted = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     public init(host: HostSession, modules: EmbeddedModules? = nil,
@@ -24,6 +27,50 @@ public struct EdgeSurfaceView: View {
         self.host = host; self.modules = modules; self.display = display; self.openManagement = openManagement
     }
 
+    private var domainSelection: DualSurfaceSelection {
+        display?.domainSelection ?? modules?.domainSelection ?? localDomainSelection
+    }
+    private var content: PanelContent { display?.content ?? .full }
+    private var eligiblePreferences: [ModulePreference] {
+        DualSurfacePolicy.enabled(host.registry.preferences, content: content,
+                                  fullscreen: display?.isFullscreenPresentation == true)
+            .filter { preference in host.registry.manifests.contains { $0.id == preference.id } }
+    }
+    private var favoriteDomainIDs: Set<String> {
+        Set(DualSurfacePolicy.favorites(eligiblePreferences).map(\.id))
+    }
+    private var selectedModuleNeedsRecovery: Bool {
+        guard let id = domainSelection.activeModuleID else { return false }
+        return ModulePresentation.needsRecovery(id, registry: host.registry, installation: modules?.installation)
+    }
+    private var captureActive: Bool {
+        #if canImport(NearpaneTray)
+        modules?.tray.captureSessionActive == true
+        #else
+        false
+        #endif
+    }
+    private func presentDomain(_ id: String, automatic: Bool = false) {
+        guard eligiblePreferences.contains(where: { $0.id == id }),
+              !ModulePresentation.needsRecovery(id, registry: host.registry, installation: modules?.installation) else { return }
+        if automatic {
+            _ = domainSelection.presentAutomatically(id, favoriteIDs: favoriteDomainIDs)
+        } else {
+            domainSelection.selectManually(id, favoriteIDs: favoriteDomainIDs)
+        }
+    }
+
+    #if canImport(NearpaneTray)
+    private func acceptFileDrop(_ providers: [NSItemProvider]) -> Bool {
+        let filesEnabled = eligiblePreferences.contains { $0.id == BuiltinCatalog.files }
+        guard filesEnabled, let files = modules?.fileTray else { return false }
+        guard files.importDroppedFiles(providers) else { return false }
+        presentDomain(BuiltinCatalog.files)
+        domainSelection.collapseOverflow()
+        return true
+    }
+    #endif
+
     private var settings: DisplaySettings {
         let id = display?.id ?? host.configuration.preferredDisplayID ?? ""
         var settings = host.panelPresentationSettings(on: id)
@@ -34,163 +81,252 @@ public struct EdgeSurfaceView: View {
         SurfaceGlassLevels(settings.glass, dark: scheme == .dark, reduceTransparency: reduceTransparency).innerMaterial
     }
     private var selectedEdge: SurfaceEdge { display?.presentationEdge ?? settings.edge ?? host.configuration.edge }
-    private var protectsFullscreenCapture: Bool {
-        #if canImport(NearpaneTray)
-        display?.isFullscreenPresentation == true && modules?.tray.captureSessionActive == true
-        #else
-        false
-        #endif
-    }
 
     public var body: some View {
         GeometryReader { geometry in
             let horizontal = selectedEdge.isHorizontal
-            let notesEnabled = enabled(BuiltinCatalog.memo)
+            let preferences = eligiblePreferences
+            let notesEnabled = preferences.contains { $0.id == BuiltinCatalog.memo }
             let notesHeight = notesEnabled
-                ? (modules?.notebook.sidebarHeight(width: horizontal ? 240 : geometry.size.width) ?? 80) : 80
-            let notesMinimumHeight = notesEnabled ? (modules?.notebook.sidebarMinimumHeight ?? 80) : 80
-            let layout = LayoutComposer.compose(width: horizontal ? (display?.referenceWidth ?? geometry.size.width) : geometry.size.width,
+                ? (modules?.notebook.sidebarHeight(width: horizontal ? 240 : geometry.size.width) ?? 112) : 112
+            // Measure against the available work area, not the window's previous
+            // content-sized frame. Selection and content growth cannot shrink-loop.
+            let composition = DualSurfaceLayout(
+                width: horizontal ? (display?.referenceWidth ?? geometry.size.width) : geometry.size.width,
                 height: horizontal ? geometry.size.height : (display?.referenceHeight ?? geometry.size.height),
-                pinnedCount: display?.secondary == true ? 0 : host.registry.pinnedModules.count,
-                expanded: host.registry.expandedID != nil, settings: settings, content: display?.content ?? .full,
-                voiceEnabled: enabled(BuiltinCatalog.voice), trayEnabled: enabled(BuiltinCatalog.screenshots),
-                referenceHeight: display?.referenceHeight, voiceCompact: modules?.voiceCompact ?? false,
-                trayRows: modules?.trayRowCount(horizontal: horizontal) ?? 0, trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0, fileRows: modules?.fileRows ?? 0, fileFeedbackHeight: modules?.fileFeedbackHeight ?? 0,
-                lyricsHeight: modules?.lyricsHeight ?? 0,
-                notesHeight: notesHeight, notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: modules?.voiceMinimumHeight ?? 80,
-                toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
-                edge: selectedEdge, spaceCount: display?.spaceCountResolved == true ? (display?.spaceCount ?? 0) : 0,
-                displayAspectRatio: display?.displayAspectRatio ?? 16.0 / 9.0,
-                usage: modules?.sidebarUsage ?? .init())
+                settings: settings, content: content,
+                enabledModuleIDs: preferences.map(\.id), favoriteButtonCount: favoriteDomainIDs.count,
+                activeModuleID: selectedModuleNeedsRecovery ? nil : domainSelection.activeModuleID,
+                overflowExpanded: domainSelection.overflowExpanded,
+                showsActiveOverflowButton: DualSurfacePolicy.activeOverflowModuleID(preferences,
+                    activeModuleID: domainSelection.activeModuleID) != nil,
+                captureSessionActive: captureActive,
+                voiceCompact: modules?.voiceCompact ?? false, trayRows: modules?.trayRowCount ?? 0,
+                trayImageCount: modules?.trayImageCount ?? 0,
+                trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0,
+                fileRows: modules?.fileRows ?? 0, fileFeedbackHeight: modules?.fileFeedbackHeight ?? 0,
+                lyricsHeight: modules?.lyricsHeight ?? 0, notesHeight: notesHeight,
+                notesMinimumHeight: notesEnabled ? (modules?.notebook.sidebarMinimumHeight ?? 80) : 80,
+                voiceMinimumHeight: modules?.voiceMinimumHeight ?? 80, edge: selectedEdge,
+                spaceCount: display?.spaceCountResolved == true ? (display?.spaceCount ?? 0) : 0,
+                displayAspectRatio: display?.displayAspectRatio ?? 16.0 / 9.0)
+            let layout = composition.content
+            let activeID = composition.activeModuleID
+            let captureHeaderClipped = horizontal
+                ? layout.screenshots.x + layout.screenshots.width > geometry.size.width + 0.5
+                    || layout.screenshots.y + WorkbenchVisualPolicy.captureControlsHeight > geometry.size.height + 0.5
+                : layout.screenshots.y + WorkbenchVisualPolicy.captureControlsHeight > geometry.size.height + 0.5
+            let captureScrollAnchor = captureActive && activeID == BuiltinCatalog.screenshots
+                && composition.overflowBoard == nil && captureHeaderClipped
+                ? BuiltinCatalog.screenshots : "nearpane-board-origin"
             let overflows = horizontal ? layout.contentWidth > geometry.size.width + 0.5
                 : layout.contentHeight > geometry.size.height + 0.5
             let visibleLayout = layout.translated(x: horizontal && overflows ? scrollOffset : 0,
                                                   y: !horizontal && overflows ? scrollOffset : 0)
-            // Each module owns its material. The gaps have no full-sidebar shell.
-            ScrollViewReader { reader in
-                ScrollView(horizontal ? .horizontal : .vertical) {
-                    moduleContents(layout: layout, width: horizontal ? geometry.size.height : geometry.size.width)
-                        .frame(width: horizontal ? max(geometry.size.width, layout.contentWidth) : geometry.size.width,
-                               height: horizontal ? geometry.size.height : max(geometry.size.height, layout.contentHeight),
-                               alignment: .topLeading)
-                        .background {
-                            GeometryReader { content in
-                                let rect = content.frame(in: .named("nearpane-module-scroll"))
-                                Color.clear.preference(key: SidebarScrollOffsetKey.self,
-                                    value: Double(horizontal ? rect.minX : rect.minY))
-                            }
-                        }
-                        .overlayScrollbars()
-                }
-                // A fitted sidebar stays aligned with its material while its
-                // child trays scroll. Oversized sidebars still scroll normally.
-                .scrollBounceBehavior(.basedOnSize, axes: horizontal ? .horizontal : .vertical)
-                .scrollIndicators(.hidden, axes: .vertical)
-                .scrollIndicators(overflows ? .automatic : .hidden, axes: .horizontal)
-                .scrollDisabled(protectsFullscreenCapture)
-                .coordinateSpace(name: "nearpane-module-scroll")
-                .onPreferenceChange(SidebarScrollOffsetKey.self) { [offset = $scrollOffset] value in
-                    offset.wrappedValue = value
-                }
-                .accessibilityIdentifier("sidebar-module-scroll")
-                .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
-                .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
-                .clipped()
-                .onChange(of: visibleLayout, initial: true) { _, next in
-                    display?.updateMaterial?(next, notesHeight)
-                }
-                .onChange(of: notesHeight) { _, next in display?.updateMaterial?(visibleLayout, next) }
-                .onChange(of: selectedEdge) { _, _ in scrollOffset = 0 }
-                .onChange(of: display?.revealModuleID, initial: true) { _, id in
-                    guard let id = protectsFullscreenCapture ? BuiltinCatalog.screenshots : id else { return }
-                    // Rail entries reveal the original board, never a preview or a second domain.
-                    DispatchQueue.main.async { reader.scrollTo(id, anchor: horizontal ? .leading : .top) }
-                }
-                .onChange(of: protectsFullscreenCapture, initial: true) { _, active in
-                    guard display?.isFullscreenPresentation == true else { return }
-                    // An active selector cannot strand the real three-mode cancel control
-                    // outside the outer viewport. Restore the requested board after exit.
-                    guard let id = active ? BuiltinCatalog.screenshots : display?.revealModuleID else { return }
-                    DispatchQueue.main.async { reader.scrollTo(id, anchor: horizontal ? .leading : .top) }
-                }
-                #if canImport(NearpaneTray)
-                .contentShape(Rectangle())
-                .simultaneousGesture(SpatialTapGesture().onEnded { event in
-                    let r = visibleLayout.screenshots
-                    if !CGRect(x: r.x, y: r.y, width: r.width, height: r.height).contains(event.location) {
-                        modules?.tray.dismissCaptureMenuIfIdle()
-                    }
-                })
-                #endif
+            ScrollViewReader { proxy in
+                withDomainUpdates(
+                    withLayoutUpdates(
+                        scrollSurface(composition: composition, preferences: preferences, size: geometry.size),
+                        composition: composition, visibleLayout: visibleLayout, notesHeight: notesHeight,
+                        size: geometry.size, proxy: proxy, captureScrollAnchor: captureScrollAnchor),
+                    activeID: activeID, proxy: proxy, captureScrollAnchor: captureScrollAnchor)
             }
         }
+        .scrollIndicators(.never)
         .productAccent(host.configuration.accent)
         .nativeVerificationAccessibility()
     }
 
-    private func moduleContents(layout: SurfaceLayout, width: Double) -> some View {
-        ZStack(alignment: .topLeading) {
-            if layout.voice.width > 0, layout.voice.height > 0 {
-                voice
-                    .surfaceCard(width: width, settings: settings, moduleID: BuiltinCatalog.voice)
-                    .contextMenu {
-                        Button("语音仓库…") { modules?.openManagementPage?(BuiltinCatalog.voice, "library") }
-                        Button("语音设置…") { modules?.openManagementPage?(BuiltinCatalog.voice, nil) }
+    // Opaque view boundaries keep the native scroll surface and its event
+    // chains small enough for each supported SwiftUI compiler to type-check.
+    private func scrollSurface(composition: DualSurfaceLayout, preferences: [ModulePreference],
+                               size: CGSize) -> some View {
+        let horizontal = selectedEdge.isHorizontal
+        let layout = composition.content
+        return ScrollView(horizontal ? .horizontal : .vertical) {
+            moduleContents(composition: composition, preferences: preferences)
+                .frame(width: horizontal ? max(size.width, layout.contentWidth) : size.width,
+                       height: horizontal ? size.height : max(size.height, layout.contentHeight),
+                       alignment: .topLeading)
+                .id("nearpane-board-origin")
+                .background {
+                    GeometryReader { child in
+                        let rect = child.frame(in: .named("nearpane-module-scroll"))
+                        Color.clear.preference(key: SidebarScrollOffsetKey.self,
+                            value: Double(horizontal ? rect.minX : rect.minY))
                     }
-                    .place(in: layout.voice).id(BuiltinCatalog.voice)
+                }
+        }
+        .scrollBounceBehavior(.basedOnSize, axes: horizontal ? .horizontal : .vertical)
+        .scrollDisabled(captureActive)
+        .scrollIndicators(.never)
+        .coordinateSpace(name: "nearpane-module-scroll")
+        .onPreferenceChange(SidebarScrollOffsetKey.self) { [offset = $scrollOffset] in offset.wrappedValue = $0 }
+        .accessibilityIdentifier("sidebar-module-scroll")
+        .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .clipped()
+    }
+
+    private func withLayoutUpdates<Surface: View>(_ surface: Surface,
+        composition: DualSurfaceLayout, visibleLayout: SurfaceLayout, notesHeight: Double,
+        size: CGSize, proxy: ScrollViewProxy, captureScrollAnchor: String) -> some View {
+        return surface
+        .onChange(of: visibleLayout, initial: true) { _, next in display?.updateMaterial?(next, notesHeight) }
+        .onChange(of: notesHeight) { _, next in display?.updateMaterial?(visibleLayout, next) }
+        .onChange(of: selectedEdge) { _, _ in
+            scrollOffset = 0
+            proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
+        }
+        .onChange(of: composition.overflowBoard != nil) { _, _ in
+            scrollOffset = 0
+            proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
+        }
+        .onChange(of: captureScrollAnchor) { _, target in
+            proxy.scrollTo(target, anchor: .topLeading)
+        }
+        .onChange(of: size) { _, _ in
+            if captureActive { proxy.scrollTo(captureScrollAnchor, anchor: .topLeading) }
+        }
+    }
+
+    private func withDomainUpdates<Surface: View>(_ surface: Surface, activeID: String?,
+        proxy: ScrollViewProxy, captureScrollAnchor: String) -> some View {
+        return surface
+        .onChange(of: display?.revealModuleID, initial: true) { _, id in
+            if let id { presentDomain(id) }
+        }
+        .onChange(of: host.registry.preferences) { _, preferences in
+            domainSelection.reconcile(availableModuleIDs: Set(preferences.filter(\.enabled).map(\.id)))
+        }
+        .onChange(of: selectedModuleNeedsRecovery, initial: true) { _, needsRecovery in
+            if needsRecovery {
+                domainSelection.closeDomain()
             }
-            if layout.screenshots.width > 0, layout.screenshots.height > 0 {
-                screenshots
-                    .surfaceCard(width: width, settings: settings, moduleID: BuiltinCatalog.screenshots)
-                    .contextMenu {
-                        Button("截图仓库…") { modules?.openManagementPage?(BuiltinCatalog.screenshots, "library") }
-                        Button("截图设置…") { modules?.openManagementPage?(BuiltinCatalog.screenshots, nil) }
-                    }
-                    .place(in: layout.screenshots).id(BuiltinCatalog.screenshots)
-            }
+        }
+        .onChange(of: activeID, initial: true) { old, next in
+            scrollOffset = 0
+            proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
             #if canImport(NearpaneTray)
-            if let files = modules?.fileTray, let rect = layout.additionalTools[BuiltinCatalog.files] {
-                FileTraySurface(files, settings: settings)
-                    .surfaceCard(width: width, settings: settings, moduleID: BuiltinCatalog.files)
-                    .place(in: rect).id(BuiltinCatalog.files)
+            if old == BuiltinCatalog.screenshots, next != BuiltinCatalog.screenshots {
+                modules?.tray.dismissCaptureMenuIfIdle()
             }
+            if next == BuiltinCatalog.screenshots { Task { await modules?.tray.prepareCaptureDomain() } }
             #endif
-            if let rect = layout.additionalTools[BuiltinCatalog.tasks], let notebook = modules?.notebook {
-                TaskBoardCard(notebook: notebook)
-                    .surfaceCard(width: width, settings: settings, moduleID: BuiltinCatalog.tasks)
-                    .place(in: rect).id(BuiltinCatalog.tasks)
+            updateDesktopExposure(activeID: next)
+        }
+        .onChange(of: display?.interactionVisible) { _, _ in updateDesktopExposure(activeID: activeID) }
+        .onChange(of: modules?.lyricsHeight ?? 0) { old, next in
+            // The primary session receives the real playback event
+            // before Host startup; secondary surfaces keep local choices.
+            if display?.secondary == true, next > 0, old <= 0 {
+                presentDomain(BuiltinCatalog.lyrics, automatic: true)
             }
-            #if canImport(NearpaneLyricsModule)
-            if let lyrics = modules?.lyrics, let rect = layout.additionalTools[BuiltinCatalog.lyrics] {
-                HostLyricsCard(lyrics: lyrics)
-                .surfaceCard(width: width, settings: settings, moduleID: BuiltinCatalog.lyrics)
-                .place(in: rect).id(BuiltinCatalog.lyrics)
+            if next <= 0, domainSelection.activeModuleID == BuiltinCatalog.lyrics,
+               !domainSelection.manuallySelected { domainSelection.closeDomain() }
+        }
+        #if canImport(NearpaneTray)
+        .onChange(of: modules?.fileTray.importedFilesRevision ?? 0) { old, next in
+            if next != old { presentDomain(BuiltinCatalog.files, automatic: true) }
+        }
+        .onChange(of: captureActive, initial: true) { _, active in
+            if active {
+                scrollOffset = 0
+                proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
+                presentDomain(BuiltinCatalog.screenshots, automatic: true)
             }
-            #endif
-            if let rect = layout.additionalTools[BuiltinCatalog.memo], let notebook = modules?.notebook {
-                notes(notebook)
-                .surfaceCard(width: width, settings: settings, moduleID: BuiltinCatalog.memo)
-                .place(in: rect).id(BuiltinCatalog.memo)
+        }
+        .onDrop(of: [.fileURL], isTargeted: $fileDropTargeted, perform: acceptFileDrop)
+        #endif
+    }
+
+    private func updateDesktopExposure(activeID: String?) {
+        guard let display, let id = display.id else { return }
+        display.pointer?.windowPreviews?.setVisible(
+            activeID == BuiltinCatalog.desktop && display.interactionVisible, on: id)
+    }
+
+    private func moduleContents(composition: DualSurfaceLayout, preferences: [ModulePreference]) -> some View {
+        let layout = composition.content
+        let activeID = composition.activeModuleID
+        let showsOverflow = composition.overflowBoard != nil
+        return ZStack(alignment: .topLeading) {
+            if let id = activeID, let rect = layout.frame(for: id) {
+                activeWorkspace(id: id, layout: layout)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("nearpane-domain-workspace-" + id)
+                    .place(in: rect)
+                    .id(id)
+                    .accessibilityHidden(showsOverflow)
+                    .allowsHitTesting(!showsOverflow)
             }
-            if let rect = layout.additionalTools[BuiltinCatalog.clock] {
-                clock(horizontal: layout.isHorizontal)
-                    .surfaceCard(width: width, settings: settings, moduleID: BuiltinCatalog.clock).place(in: rect).id(BuiltinCatalog.clock)
+            if let rect = composition.buttonBoard {
+                DomainButtonBoard(host: host, selection: domainSelection, preferences: preferences,
+                    edge: selectedEdge, thickness: selectedEdge.isHorizontal ? rect.height : rect.width,
+                    settings: settings, modules: modules,
+                    captureSessionActive: captureActive, openManagement: openManagement)
+                    .place(in: rect)
+                    .opacity(showsOverflow ? 0 : 1)
+                    .allowsHitTesting(!showsOverflow)
+                    .accessibilityHidden(showsOverflow)
             }
-            if let rail = layout.moduleRail { moduleRail(width: rail.width, height: rail.height).place(in: rail) }
-            // Stay mounted at zero height as an observer so an empty display can
-            // publish newly arrived groups without creating a blank placeholder.
-            if display?.content != .toolsOnly {
-                desktop(horizontal: layout.isHorizontal, cardSize: layout.spaceCardSize).place(in: layout.windowArea)
-            }
-            if display?.secondary != true, let rect = layout.expanded, let id = host.registry.expandedID {
-                Color.clear.contentShape(Rectangle()).onTapGesture { host.handle(.collapse) }.place(in: layout.windowArea)
-                expandedModule(id, width: width).place(in: rect)
+            if let rect = composition.overflowBoard {
+                DomainButtonOverflowBoard(host: host, selection: domainSelection, preferences: preferences,
+                    edge: selectedEdge, thickness: selectedEdge.isHorizontal ? rect.height : rect.width,
+                    settings: settings, modules: modules,
+                    captureSessionActive: captureActive, openManagement: openManagement)
+                    .place(in: rect)
+                    .zIndex(50)
             }
         }
     }
 
+    @ViewBuilder private func activeWorkspace(id: String, layout: SurfaceLayout) -> some View {
+        let width = layout.isHorizontal ? layout.contentHeight : layout.contentWidth
+        if id == BuiltinCatalog.desktop {
+            desktop(horizontal: layout.isHorizontal, cardSize: layout.spaceCardSize)
+        } else {
+            Group {
+                switch id {
+                case BuiltinCatalog.voice:
+                    voice.contextMenu {
+                        Button("语音仓库…") { modules?.openManagementPage?(id, "library") }
+                        Button("语音设置…") { modules?.openManagementPage?(id, nil) }
+                    }
+                case BuiltinCatalog.screenshots:
+                    screenshots.contextMenu {
+                        Button("截图仓库…") { modules?.openManagementPage?(id, "library") }
+                        Button("截图设置…") { modules?.openManagementPage?(id, nil) }
+                    }
+                case BuiltinCatalog.files:
+                    #if canImport(NearpaneTray)
+                    if let files = modules?.fileTray { FileTraySurface(files, settings: settings) }
+                    #else
+                    EmptyView()
+                    #endif
+                case BuiltinCatalog.tasks:
+                    if let notebook = modules?.notebook { TaskBoardCard(notebook: notebook) }
+                case BuiltinCatalog.memo:
+                    if let notebook = modules?.notebook { notes(notebook) }
+                case BuiltinCatalog.lyrics:
+                    #if canImport(NearpaneLyricsModule)
+                    if let lyrics = modules?.lyrics { HostLyricsCard(lyrics: lyrics, presented: display?.interactionVisible != false) }
+                    #else
+                    EmptyView()
+                    #endif
+                case BuiltinCatalog.clock:
+                    clock(horizontal: layout.isHorizontal)
+                default:
+                    expandedModule(id, width: width)
+                }
+            }
+            .surfaceCard(width: width, settings: settings, moduleID: id)
+        }
+    }
+
     private func notes(_ notebook: SidebarNotebook) -> some View {
-        QuickNotesCard(notebook: notebook) { record in
+        QuickNotesCard(notebook: notebook,
+            editorSession: display?.notebookEditorSession ?? localNotebookEditorSession) { record in
             modules?.openManagementPage?(BuiltinCatalog.memo, record.map { "record:" + $0.uuidString } ?? "library")
         }
     }
@@ -267,7 +403,7 @@ public struct EdgeSurfaceView: View {
     @ViewBuilder private var screenshots: some View {
         #if canImport(NearpaneTray)
         if let tray = modules?.tray, host.registry.states[BuiltinCatalog.screenshots] == .resident {
-            TraySurface(tray, left: selectedEdge == .left, settings: settings, horizontal: selectedEdge.isHorizontal)
+            TraySurface(tray, left: selectedEdge == .left, settings: settings, edge: selectedEdge, showsCaptureControls: true)
         } else { unavailableTray }
         #else
         unavailableTray
@@ -287,40 +423,6 @@ public struct EdgeSurfaceView: View {
                        }, horizontal: horizontal, cardSize: cardSize)
     }
 
-    private func moduleRail(width:Double,height:Double) -> some View {
-        ScrollView(.horizontal, showsIndicators: true) {
-            HStack(spacing: 4) {
-                ForEach(host.registry.pinnedModules) { module in
-                    Button {
-                        host.handle(host.registry.expandedID == module.id ? .collapse : .expand(module.id))
-                    } label: {
-                        let minimumWidth = max(settings.points(.railButtonWidth,in:width), settings.points(.hitSize,in:width))
-                        let railHeight = min(height, max(26, settings.points(.hitSize,in:width)))
-                        Group {
-                            if module.id == BuiltinCatalog.clock, clockVisible {
-                                TimelineView(.everyMinute) { tick in
-                                    Text(LocalClock.time(tick.date)).font(.callout).monospacedDigit().fixedSize()
-                                }
-                                .frame(minWidth: minimumWidth).frame(height: railHeight)
-                            } else {
-                                Image(systemName:module.symbol)
-                                    .font(settings.measures[.iconSize].map { .system(size:$0.points(in:width)) } ?? .body)
-                                    .frame(width: minimumWidth, height: railHeight)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help(module.name)
-                    .accessibilityLabel(module.name)
-                    .accessibilityIdentifier(module.id)
-                    .foregroundStyle(host.registry.expandedID == module.id ? host.configuration.accent.color : Color(nsColor: SidebarTextColor.secondary))
-                }
-            }.padding(.horizontal, 8)
-        }
-        .background { Rectangle().fill(.regularMaterial).opacity(innerMaterialStrength) }
-    }
-
     private var clockVisible: Bool {
         host.isRunning && !host.configuration.surfaceHidden && display?.interactionVisible != false
     }
@@ -332,7 +434,7 @@ public struct EdgeSurfaceView: View {
             HStack {
                 Text(manifest?.name ?? "Sample").font(.callout)
                 Spacer()
-                Button { host.handle(.collapse) } label: { Image(systemName: "xmark") }
+                Button { domainSelection.closeDomain() } label: { Image(systemName: "xmark") }
                     .buttonStyle(.plain).accessibilityLabel("关闭模块").accessibilityIdentifier("nearpane-module-close")
             }
             ScrollView {
@@ -342,12 +444,13 @@ public struct EdgeSurfaceView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(projection?.message ?? "Module unavailable.").font(.callout)
                         Text("Sample refreshes: \(projection?.refreshCount ?? 0)").font(.caption).monospacedDigit()
-                        Button("Refresh sample") { host.handle(.module(id, .refresh)) }
+                        Button("Refresh sample") { Task { await host.handle(.module(id, .refresh)) } }
                         Text("This is a Host lifecycle sample. Module data remains owned by its future adapter.")
                             .font(.caption2).foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
                     }
                 }
             }
+            .scrollIndicators(.never)
             Spacer(minLength: 0)
         }
         .padding(settings.points(.modulePadding,in:width))
@@ -374,124 +477,24 @@ private extension View {
     }
 }
 
-/// A single button remains reachable when the normal controls no longer fit. Its image
-/// is the icon Finder resolves for this very bundle (including the system fallback).
+/// A single restore control remains reachable when the normal workspace is folded.
 struct FoldedSurfaceButton: View {
     let host: HostSession
     let modules: EmbeddedModules?
     let display: SurfaceDisplay
     let open: () -> Void
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    private static let appIcon = NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath)
-
-    static func minimizedModules(host: HostSession, content: PanelContent) -> [ModuleManifest] {
-        host.registry.preferences.filter(\.enabled).compactMap { preference in
-            let spaces = preference.id == BuiltinCatalog.desktop
-            guard (content != .toolsOnly || !spaces), (content != .spacesOnly || spaces) else { return nil }
-            return host.registry.manifests.first { $0.id == preference.id }
-        }
-    }
-
-    private var symbols: [String] {
-        var result: [String] = []
-        if !display.secondary {
-            #if canImport(NearpaneVoice)
-            if let voice = modules?.voice, voice.active {
-                switch voice.capture {
-                case .speaking: result.append("waveform")
-                case .listening: result.append("mic")
-                default: result.append("pause")
-                }
-            }
-            if let tray = modules?.tray, tray.connected {
-                result.append(tray.visibleIDs.isEmpty ? "photo" : "photo.stack")
-            }
-            #endif
-        }
-        if !display.secondary, (modules?.lyricsHeight ?? 0) > 0 { result.append("music.note") }
-        if display.content == .full || display.content == .spacesOnly { result.append("rectangle.3.group") }
-        return result
-    }
 
     var body: some View {
-        if host.sidebarMinimized {
-            ScrollView(.vertical) {
-                VStack(spacing: FullscreenRailMetrics.gap) {
-                    let entries = Self.minimizedModules(host: host, content: display.content)
-                    if entries.isEmpty {
-                        railButton(symbol: "sidebar.right", title: "恢复侧栏", id: "nearpane-open-panel")
-                    } else {
-                        ForEach(entries, id: \.id) { entry in
-                            minimizedControl(entry)
-                        }
-                    }
-                }.padding(FullscreenRailMetrics.padding)
+        let settings = host.panelPresentationSettings(on: display.id ?? "")
+        SidebarToolRail(tools: [.restore],
+            edge: settings.edge ?? host.configuration.edge, modules: modules, settings: settings,
+            identifierPrefix: "np.sidebar.open.", firstEntryIdentifier: "nearpane-open-panel") { _ in
+                open()
             }
-            .scrollIndicators(.hidden)
-            .background { SurfaceGlass(radius: FullscreenRailMetrics.cornerRadius,
-                                       settings: host.panelPresentationSettings(on: display.id ?? "").glass) }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("已最小化的 Nearpane 侧栏")
-            .accessibilityIdentifier("nearpane-minimized-sidebar")
-            #if canImport(NearpaneTray)
-            .trayCaptureControlLevel(active: modules?.tray.captureSessionActive == true)
-            #endif
-        } else {
-        GeometryReader { g in
-            let horizontal = g.size.width >= g.size.height
-            let axis = horizontal ? AnyLayout(HStackLayout(spacing: 4)) : AnyLayout(VStackLayout(spacing: 4))
-            let available = max(g.size.width, g.size.height) - PanelSizeMetrics.glassInset * 2
-            let count = display.sizeForm == .compact ? max(0, Int((available + 4) / (PanelSizeMetrics.iconSide + 4)) - 1) : 0
-            Button(action: open) {
-                axis {
-                    Image(nsImage: Self.appIcon).resizable().scaledToFit()
-                        .frame(width: PanelSizeMetrics.iconSide, height: PanelSizeMetrics.iconSide)
-                    ForEach(Array(symbols.prefix(count)), id: \.self) { symbol in
-                        Image(systemName: symbol).font(.caption).foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
-                            .frame(width: PanelSizeMetrics.iconSide, height: PanelSizeMetrics.iconSide)
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .background {
-                SurfaceGlassPalette(dark: scheme == .dark, increasedContrast: contrast == .increased,
-                                    reduceTransparency: reduceTransparency,
-                                    settings: host.panelPresentationSettings(on: display.id ?? "").glass).folded
-            }
-            .help("展开 Nearpane")
-            .accessibilityLabel("展开 Nearpane")
-            .accessibilityIdentifier("nearpane-open-panel")
-        }
-        }
-    }
-
-    private func railButton(symbol: String, title: String, id: String) -> some View {
-        Button(action: open) {
-            Image(systemName: symbol).font(.system(size: 16, weight: .medium))
-                .frame(width: FullscreenRailMetrics.controlSide, height: FullscreenRailMetrics.controlSide)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(FullscreenRailButtonStyle())
-        .help(title).accessibilityLabel(title).accessibilityIdentifier(id)
-    }
-
-    @ViewBuilder private func minimizedControl(_ entry: ModuleManifest) -> some View {
-        #if canImport(NearpaneTray)
-        if entry.id == BuiltinCatalog.screenshots, let tray = modules?.tray, tray.captureSessionActive {
-            TrayCaptureCancelControl(module: tray, size: FullscreenRailMetrics.controlSide,
-                permitsAction: { host.isRunning && host.sidebarMinimized && !host.configuration.surfaceHidden })
-        } else {
-            railButton(symbol: entry.symbol, title: "展开" + ModulePresentation.title(entry),
-                       id: "nearpane-open-panel-" + entry.id)
-        }
-        #else
-        railButton(symbol: entry.symbol, title: "展开" + ModulePresentation.title(entry),
-                   id: "nearpane-open-panel-" + entry.id)
-        #endif
+            .accessibilityLabel("精简侧栏")
+            .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
+            .productAccent(host.configuration.accent)
+            .nativeVerificationAccessibility()
     }
 }

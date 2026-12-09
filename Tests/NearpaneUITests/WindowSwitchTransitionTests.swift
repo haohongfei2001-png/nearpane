@@ -65,8 +65,13 @@ import Testing
         let size = 64, frame = CGRect(x: 0, y: 0, width: size, height: size)
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: size, height: size, mipmapped: false)
         descriptor.usage = [.shaderRead, .renderTarget, .shaderWrite]
-        descriptor.storageMode = .shared
+        // Shared textures are an Apple-GPU facility. Keep the render target on
+        // the GPU and copy its actual pixels into a CPU-readable buffer on both
+        // Intel and Apple silicon; an empty command buffer is not that copy.
+        descriptor.storageMode = .private
         let texture = try #require(device.makeTexture(descriptor: descriptor))
+        let bytesPerRow = size * 4
+        let readback = try #require(device.makeBuffer(length: bytesPerRow * size, options: .storageModeShared))
         let queue = try #require(device.makeCommandQueue())
         let renderer = CARenderer(mtlTexture: texture, options: [kCARendererMetalCommandQueue: queue])
         let root = CALayer(), cover = CALayer()
@@ -78,29 +83,63 @@ import Testing
         let start = CACurrentMediaTime() + 0.05
         WindowSwitchCover.dissolve(cover, beginningAt: start)
         CATransaction.flush()
-        var samples = [[Int]]()
+        print("WindowSwitch CARenderer device=\(device.name), unifiedMemory=\(device.hasUnifiedMemory), textureStorageMode=\(texture.storageMode.rawValue), readback=GPU-blit/shared-buffer")
+        var samples = [[Int]](), outsideSamples = [[Int]]()
         for i in 0...12 {
             renderer.beginFrame(atTime: start + Double(i) / 60, timeStamp: nil)
             renderer.addUpdate(frame); renderer.render(); renderer.endFrame()
             let fence = try #require(queue.makeCommandBuffer())
+            let blit = try #require(fence.makeBlitCommandEncoder())
+            blit.copy(from: texture, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOriginMake(0, 0, 0),
+                sourceSize: MTLSizeMake(size, size, 1), to: readback, destinationOffset: 0,
+                destinationBytesPerRow: bytesPerRow, destinationBytesPerImage: bytesPerRow * size)
+            blit.endEncoding()
             fence.commit(); fence.waitUntilCompleted()
+            try #require(fence.status == .completed,
+                "GPU readback failed on \(device.name): \(String(describing: fence.error))")
+            let pixels = readback.contents().assumingMemoryBound(to: UInt8.self)
             func rgb(_ x: Int, _ y: Int) -> [Int] {
-                var pixel = [UInt8](repeating: 0, count: 4)
-                texture.getBytes(&pixel, bytesPerRow: 4, from: MTLRegionMake2D(x, y, 1, 1), mipmapLevel: 0)
-                return [Int(pixel[2]), Int(pixel[1]), Int(pixel[0])]
+                let offset = y * bytesPerRow + x * 4
+                return [Int(pixels[offset + 2]), Int(pixels[offset + 1]), Int(pixels[offset])]
             }
             samples.append(rgb(32, 32))
-            #expect(rgb(2, 2) == [0, 0, 255])
+            let outside = rgb(2, 2)
+            outsideSamples.append(outside)
+            #expect(outside == [0, 0, 255])
         }
         #expect(samples.first == [255, 0, 0] && samples.last == [0, 0, 255])
         #expect(Set(samples).count >= 7)
         #expect(samples.allSatisfy { $0[0] + $0[2] >= 240 && $0[1] <= 2 })
         #expect(zip(samples, samples.dropFirst()).allSatisfy { $0[0] >= $1[0] && $0[2] <= $1[2] })
+        let passed = outsideSamples.allSatisfy { $0 == [0, 0, 255] } &&
+            samples.first == [255, 0, 0] && samples.last == [0, 0, 255] && Set(samples).count >= 7 &&
+            samples.allSatisfy { $0[0] + $0[2] >= 240 && $0[1] <= 2 } &&
+            zip(samples, samples.dropFirst()).allSatisfy { $0[0] >= $1[0] && $0[2] <= $1[2] }
+        let data = try JSONSerialization.data(withJSONObject: ["scope": "isolated CARenderer, synthetic surfaces",
+            "status": passed ? "PASS" : "FAIL", "metalDevice": device.name,
+            "unifiedMemory": device.hasUnifiedMemory, "textureStorageMode": texture.storageMode.rawValue,
+            "readback": "same-queue GPU blit to shared MTLBuffer; completed before CPU access",
+            "sampleStepHz": 60, "durationSeconds": WindowSwitchCover.duration, "centerSRGB": samples,
+            "outsidePatchSRGB": outsideSamples.first ?? [], "outsidePatchSamplesSRGB": outsideSamples],
+            options: [.prettyPrinted, .sortedKeys])
         if let path = ProcessInfo.processInfo.environment["NEARPANE_SWITCH_RGBA_RECEIPT"] {
-            let data = try JSONSerialization.data(withJSONObject: ["scope": "isolated CARenderer, synthetic surfaces",
-                "sampleStepHz": 60, "durationSeconds": WindowSwitchCover.duration, "centerSRGB": samples,
-                "outsidePatchSRGB": [0, 0, 255]], options: [.prettyPrinted, .sortedKeys])
             try data.write(to: URL(fileURLWithPath: path), options: .withoutOverwriting)
+        }
+        if let path = ProcessInfo.processInfo.environment["NEARPANE_VISUAL_V2_SAMPLE_DIR"] {
+            let output = URL(fileURLWithPath: path, isDirectory: true)
+            try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+            try data.write(to: output.appendingPathComponent("window-switch-compositor.json"), options: .atomic)
+            if !passed {
+                let bytes = Data(bytes: readback.contents(), count: bytesPerRow * size)
+                let provider = try #require(CGDataProvider(data: bytes as CFData))
+                let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+                let format = CGBitmapInfo.byteOrder32Little.union(CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue))
+                let image = try #require(CGImage(width: size, height: size, bitsPerComponent: 8, bitsPerPixel: 32,
+                    bytesPerRow: bytesPerRow, space: colorSpace, bitmapInfo: format, provider: provider,
+                    decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+                let png = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+                try png.write(to: output.appendingPathComponent("window-switch-compositor-last-frame.png"), options: .atomic)
+            }
         }
     }
 }

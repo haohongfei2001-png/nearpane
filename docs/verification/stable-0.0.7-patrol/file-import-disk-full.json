@@ -1,0 +1,126 @@
+{
+  "version": "0.0.7 (127)",
+  "source": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "environment": "macOS 27.0 (26A428), isolated 24 MiB HFS+ test volume",
+  "failure": [
+    {
+      "epoch": 1796667743.509799,
+      "event": "enospc-ui",
+      "trial": 1,
+      "actualBytes": 6291456,
+      "freeBytes": 2535424,
+      "warehouseMessage": "文件未保存：“NP127-test.bin” couldn’t be copied to “.<temporary UUID>” because there isn’t enough space.",
+      "noDestination": true,
+      "noPartialDirectories": true,
+      "controlIntact": true,
+      "sha256": "2e50a2aa3282b21da6d103d9f139a295f926adf3c5220ddd0ddbf8694aeb017f"
+    },
+    {
+      "epoch": 1796667752.4085388,
+      "event": "enospc-ui",
+      "trial": 2,
+      "actualBytes": 6291456,
+      "freeBytes": 2535424,
+      "warehouseMessage": "文件未保存：“NP127-test.bin” couldn’t be copied to “.<temporary UUID>” because there isn’t enough space.",
+      "noDestination": true,
+      "noPartialDirectories": true,
+      "controlIntact": true,
+      "sha256": "3bbd5416fb3ae0e9d4e9b5e9b3889b6c85bdbfcf1db4d52abe060bc9e80d4940"
+    },
+    {
+      "epoch": 1796667761.143401,
+      "event": "enospc-ui",
+      "trial": 3,
+      "actualBytes": 6291456,
+      "freeBytes": 2535424,
+      "warehouseMessage": "文件未保存：“NP127-test.bin” couldn’t be copied to “.<temporary UUID>” because there isn’t enough space.",
+      "noDestination": true,
+      "noPartialDirectories": true,
+      "controlIntact": true,
+      "sha256": "24645631ac99b7d1161a8d4892abe840acbc475db29aed27a39a98ac1ce350a4"
+    },
+    {
+      "epoch": 1796667769.715721,
+      "event": "enospc-ui",
+      "trial": 4,
+      "actualBytes": 6291456,
+      "freeBytes": 2535424,
+      "warehouseMessage": "文件未保存：“NP127-test.bin” couldn’t be copied to “.<temporary UUID>” because there isn’t enough space.",
+      "noDestination": true,
+      "noPartialDirectories": true,
+      "controlIntact": true,
+      "sha256": "d52b6c50abb58281bc9a6d946c3a10c6a054188467d676efff7025b316c73154"
+    },
+    {
+      "epoch": 1796667778.278631,
+      "event": "enospc-ui",
+      "trial": 5,
+      "actualBytes": 6291456,
+      "freeBytes": 2535424,
+      "warehouseMessage": "文件未保存：“NP127-test.bin” couldn’t be copied to “.<temporary UUID>” because there isn’t enough space.",
+      "noDestination": true,
+      "noPartialDirectories": true,
+      "controlIntact": true,
+      "sha256": "bedc274592b66d92384afe1a3f68ad071311892137f679e85ec169a53119ada7"
+    }
+  ],
+  "recovery": [
+    {
+      "epoch": 1796667747.8275461,
+      "event": "retry",
+      "trial": 1,
+      "spaceAfterRelease": 24555520,
+      "visible": true,
+      "storedSameSHA": true,
+      "sourceIntact": true,
+      "controlIntact": true
+    },
+    {
+      "epoch": 1796667756.582742,
+      "event": "retry",
+      "trial": 2,
+      "spaceAfterRelease": 24555520,
+      "visible": true,
+      "storedSameSHA": true,
+      "sourceIntact": true,
+      "controlIntact": true
+    },
+    {
+      "epoch": 1796667765.313691,
+      "event": "retry",
+      "trial": 3,
+      "spaceAfterRelease": 24555520,
+      "visible": true,
+      "storedSameSHA": true,
+      "sourceIntact": true,
+      "controlIntact": true
+    },
+    {
+      "epoch": 1796667773.898436,
+      "event": "retry",
+      "trial": 4,
+      "spaceAfterRelease": 24555520,
+      "visible": true,
+      "storedSameSHA": true,
+      "sourceIntact": true,
+      "controlIntact": true
+    },
+    {
+      "epoch": 1796667782.397541,
+      "event": "retry",
+      "trial": 5,
+      "spaceAfterRelease": 24555520,
+      "visible": true,
+      "storedSameSHA": true,
+      "sourceIntact": true,
+      "controlIntact": true
+    }
+  ],
+  "cleanup": {
+    "epoch": 1796667783.276425,
+    "event": "cleanup",
+    "restoredOriginalIdentity": true,
+    "ownedHostExited": true,
+    "imageDetached": true
+  }
+}

@@ -1,0 +1,184 @@
+{
+  "id": "NP-TASK-ACCESSIBILITY-001",
+  "version": "Nearpane Stable 0.0.7 (127)",
+  "frozenSource": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "environment": "macOS 27.0 (26A428), Accessibility permission granted, signed installed app, isolated synthetic data, ordinary Space",
+  "scope": "Same app lifetime, distinct requests and records. Product control tasks-add in the management window, user-visible accessibility label 添加待办. No VoiceOver session, internal callback instrumentation or automatic retry was used.",
+  "sdkDefinition": "AXError.h: kAXErrorSuccess = 0, kAXErrorFailure = -25200; -25202 is invalidUIElement and -25204 is cannotComplete.",
+  "pressSourceSHA256": "6dfbe520b44dac09c71fdcbe5f09b87830156fdaef73afaec081adcdf3e3eae4",
+  "mainClientSourceSHA256": "0e805d022e1392c7024e4f62775328db44abc206517984497a724cae806bdcfc",
+  "trials": [
+    {
+      "stepLogSHA256": "b937af63e8e32e2032320a09f7270e8d24e5775eaefea2170fccd054d76986b3",
+      "observationAt": "2026-12-08T06:10:35.858+08:00",
+      "signedHostPID": 3953,
+      "initialTaskCount": 95,
+      "newTaskUUID": "1D9A5400-F57D-4676-A216-052941D3DC1F",
+      "onlyOneNewTaskAtEnd": true,
+      "allPriorTasksIntact": true,
+      "oldNotesIntact": true,
+      "independentTaskUUIDAndTestTextMatched": true,
+      "physicalCenterPreflightReturn": 11,
+      "physicalEventsPosted": 0,
+      "uiRole": "AXButton",
+      "enabled": true,
+      "client": "main-ax",
+      "AXPressRequests": 1,
+      "axError": -25200
+    },
+    {
+      "stepLogSHA256": "367bd02c3fbe06b75bfbcd9df73c168ac8054b182318012becbec530c6bd4798",
+      "observationAt": "2026-12-08T06:52:21.773+08:00",
+      "signedHostPID": 3953,
+      "initialTaskCount": 100,
+      "newTaskUUID": "E619F2EF-87CE-4120-BFFD-4504052DE5C0",
+      "onlyOneNewTaskAtEnd": true,
+      "allPriorTasksIntact": true,
+      "oldNotesIntact": true,
+      "independentTaskUUIDAndTestTextMatched": true,
+      "physicalCenterPreflightReturn": 11,
+      "physicalEventsPosted": 0,
+      "uiRole": "AXButton",
+      "enabled": true,
+      "client": "press-observe",
+      "AXPressRequests": 1,
+      "axError": -25200,
+      "window": 9296,
+      "sourceRect": [
+        1329,
+        150,
+        10.5,
+        10.5
+      ],
+      "hitTestOnly": [
+        {
+          "window": 9295,
+          "id": "",
+          "role": "AXWindow",
+          "xy": [
+            1331.1,
+            152.1
+          ],
+          "pid": 3953
+        },
+        {
+          "window": 9295,
+          "id": "",
+          "role": "AXWindow",
+          "xy": [
+            1331.1,
+            155.25
+          ],
+          "pid": 3953
+        },
+        {
+          "window": 9295,
+          "id": "",
+          "role": "AXWindow",
+          "xy": [
+            1331.1,
+            158.4
+          ],
+          "pid": 3953
+        },
+        {
+          "window": 9295,
+          "id": "",
+          "role": "AXWindow",
+          "xy": [
+            1334.25,
+            152.1
+          ],
+          "pid": 3953
+        },
+        {
+          "window": 9295,
+          "id": "",
+          "role": "AXWindow",
+          "xy": [
+            1334.25,
+            155.25
+          ],
+          "pid": 3953
+        },
+        {
+          "window": 9295,
+          "id": "",
+          "role": "AXWindow",
+          "xy": [
+            1334.25,
+            158.4
+          ],
+          "pid": 3953
+        },
+        {
+          "window": 9296,
+          "id": "tasks-add",
+          "role": "AXButton",
+          "xy": [
+            1337.4,
+            152.1
+          ],
+          "pid": 3953
+        },
+        {
+          "window": 9296,
+          "id": "tasks-add",
+          "role": "AXButton",
+          "xy": [
+            1337.4,
+            155.25
+          ],
+          "pid": 3953
+        },
+        {
+          "window": 9296,
+          "id": "tasks-add",
+          "role": "AXButton",
+          "xy": [
+            1337.4,
+            158.4
+          ],
+          "pid": 3953
+        }
+      ],
+      "advertisedActions": [
+        "AXPress"
+      ],
+      "requestTime": "2026-12-08T06:52:21.161+08:00",
+      "returnedTime": "2026-12-08T06:52:21.183+08:00",
+      "durationMS": 22.436,
+      "firstDiskSampleAfterReturnMS": 517.834,
+      "diskFirstSampleNewUUIDs": [
+        "E619F2EF-87CE-4120-BFFD-4504052DE5C0"
+      ],
+      "diskFirstSampleEmptyUUIDs": [
+        "E619F2EF-87CE-4120-BFFD-4504052DE5C0"
+      ],
+      "finalEmptyNewUUIDs": [],
+      "afterReturnReferences": [
+        {
+          "offsetMS": 25.6,
+          "originalRoleReadAX": 0,
+          "freshButtonFound": true,
+          "sameButtonCFEqual": true,
+          "sameManagerCFEqual": true
+        },
+        {
+          "offsetMS": 188.187,
+          "originalRoleReadAX": 0,
+          "freshButtonFound": true,
+          "sameButtonCFEqual": true,
+          "sameManagerCFEqual": true
+        },
+        {
+          "offsetMS": 510.826,
+          "originalRoleReadAX": 0,
+          "freshButtonFound": true,
+          "sameButtonCFEqual": true,
+          "sameManagerCFEqual": true
+        }
+      ]
+    }
+  ]
+}

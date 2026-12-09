@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "productVersion": "0.0.9 (129)",
+  "source": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+  "candidate": "Developer ID signed Stable preset; launched directly with an isolated synthetic home",
+  "system": "macOS 27.0 (26A428)",
+  "inputSource": "com.tencent.inputmethod.wetype.pinyin",
+  "operation": "Physical key codes n i h a o in the management editor, switch to Tasks while still composing, return to Notebook; normal window close/reopen; normal process quit/restart",
+  "status": "FAIL",
+  "observation": "Native main editor displays a final nihao suffix absent from the sidebar/model journal; the suffix is missing after normal process restart.",
+  "scope": "Synthetic data only. Not a LaunchServices, installation or TCC acceptance. Exact native callback order not yet established.",
+  "beforeQuit": {
+    "pid": 63670,
+    "steps": [
+      {
+        "stage": "before-close",
+        "at": "2026-12-09T05:31:08.915639+00:00",
+        "ui": [
+          {
+            "id": "quick-notes-editor",
+            "value": "你好。 nihao。"
+          },
+          {
+            "id": "notebook-editor-document",
+            "value": "你好。 nihao。nihao"
+          }
+        ],
+        "files": {
+          "sidebar-notebook.json": "{\"undatedBlocks\":[],\"calculation\":\"\",\"schemaVersion\":6,\"taskRecords\":[],\"notebookID\":\"9B0073CC-49F4-4151-9E01-7A0F781D063E\",\"days\":[{\"dateKey\":\"2026-12-09\",\"blocks\":[{\"body\":\"你好\",\"id\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"isCompleted\":false,\"kind\":\"note\",\"joinsPrevious\":true,\"dateOrigin\":\"captured\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"createdAt\":818486527.578286,\"updatedAt\":818486527.578286,\"localDayKey\":\"2026-12-09\"}],\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"firstEntryAt\":818486527.578286}],\"words\":[],\"writingSession\":{\"startedAt\":818486527.578286,\"localDayKey\":\"2026-12-09\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"lastEditedAt\":818486527.578286}}",
+          "sidebar-notebook.journal-v2.jsonl": "{\"previousLength\":2,\"length\":0,\"location\":2,\"writingSession\":{\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"lastEditedAt\":818486593.744315,\"startedAt\":818486527.578286,\"localDayKey\":\"2026-12-09\"},\"blockID\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"schemaVersion\":2,\"updatedAt\":818486593.744315,\"previousUpdatedAt\":818486527.578286,\"replacement\":\"。\"}\n{\"schemaVersion\":2,\"previousUpdatedAt\":818486593.744315,\"replacement\":\" nihao\",\"location\":3,\"updatedAt\":818486594.719344,\"blockID\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"length\":0,\"previousLength\":3,\"writingSession\":{\"lastEditedAt\":818486594.719344,\"startedAt\":818486527.578286,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"localDayKey\":\"2026-12-09\"}}\n{\"schemaVersion\":2,\"previousUpdatedAt\":818486594.719344,\"replacement\":\"。\",\"location\":9,\"updatedAt\":818486807.828554,\"blockID\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"length\":0,\"previousLength\":9,\"writingSession\":{\"startedAt\":818486527.578286,\"lastEditedAt\":818486807.828554,\"localDayKey\":\"2026-12-09\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\"}}\n"
+        }
+      },
+      {
+        "stage": "after-normal-window-close",
+        "at": "2026-12-09T05:31:09.560166+00:00",
+        "ui": [
+          {
+            "id": "quick-notes-editor",
+            "value": "你好。 nihao。"
+          }
+        ],
+        "files": {
+          "sidebar-notebook.json": "{\"undatedBlocks\":[],\"calculation\":\"\",\"schemaVersion\":6,\"taskRecords\":[],\"notebookID\":\"9B0073CC-49F4-4151-9E01-7A0F781D063E\",\"days\":[{\"dateKey\":\"2026-12-09\",\"blocks\":[{\"body\":\"你好\",\"id\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"isCompleted\":false,\"kind\":\"note\",\"joinsPrevious\":true,\"dateOrigin\":\"captured\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"createdAt\":818486527.578286,\"updatedAt\":818486527.578286,\"localDayKey\":\"2026-12-09\"}],\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"firstEntryAt\":818486527.578286}],\"words\":[],\"writingSession\":{\"startedAt\":818486527.578286,\"localDayKey\":\"2026-12-09\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"lastEditedAt\":818486527.578286}}",
+          "sidebar-notebook.journal-v2.jsonl": "{\"previousLength\":2,\"length\":0,\"location\":2,\"writingSession\":{\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"lastEditedAt\":818486593.744315,\"startedAt\":818486527.578286,\"localDayKey\":\"2026-12-09\"},\"blockID\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"schemaVersion\":2,\"updatedAt\":818486593.744315,\"previousUpdatedAt\":818486527.578286,\"replacement\":\"。\"}\n{\"schemaVersion\":2,\"previousUpdatedAt\":818486593.744315,\"replacement\":\" nihao\",\"location\":3,\"updatedAt\":818486594.719344,\"blockID\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"length\":0,\"previousLength\":3,\"writingSession\":{\"lastEditedAt\":818486594.719344,\"startedAt\":818486527.578286,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"localDayKey\":\"2026-12-09\"}}\n{\"schemaVersion\":2,\"previousUpdatedAt\":818486594.719344,\"replacement\":\"。\",\"location\":9,\"updatedAt\":818486807.828554,\"blockID\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"length\":0,\"previousLength\":9,\"writingSession\":{\"startedAt\":818486527.578286,\"lastEditedAt\":818486807.828554,\"localDayKey\":\"2026-12-09\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\"}}\n"
+        }
+      },
+      {
+        "stage": "after-normal-window-reopen",
+        "at": "2026-12-09T05:31:10.208372+00:00",
+        "ui": [
+          {
+            "id": "quick-notes-editor",
+            "value": "你好。 nihao。"
+          },
+          {
+            "id": "notebook-editor-document",
+            "value": "你好。 nihao。nihao"
+          }
+        ],
+        "files": {
+          "sidebar-notebook.json": "{\"undatedBlocks\":[],\"calculation\":\"\",\"schemaVersion\":6,\"taskRecords\":[],\"notebookID\":\"9B0073CC-49F4-4151-9E01-7A0F781D063E\",\"days\":[{\"dateKey\":\"2026-12-09\",\"blocks\":[{\"body\":\"你好\",\"id\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"isCompleted\":false,\"kind\":\"note\",\"joinsPrevious\":true,\"dateOrigin\":\"captured\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"createdAt\":818486527.578286,\"updatedAt\":818486527.578286,\"localDayKey\":\"2026-12-09\"}],\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"firstEntryAt\":818486527.578286}],\"words\":[],\"writingSession\":{\"startedAt\":818486527.578286,\"localDayKey\":\"2026-12-09\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"lastEditedAt\":818486527.578286}}",
+          "sidebar-notebook.journal-v2.jsonl": "{\"previousLength\":2,\"length\":0,\"location\":2,\"writingSession\":{\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"lastEditedAt\":818486593.744315,\"startedAt\":818486527.578286,\"localDayKey\":\"2026-12-09\"},\"blockID\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"schemaVersion\":2,\"updatedAt\":818486593.744315,\"previousUpdatedAt\":818486527.578286,\"replacement\":\"。\"}\n{\"schemaVersion\":2,\"previousUpdatedAt\":818486593.744315,\"replacement\":\" nihao\",\"location\":3,\"updatedAt\":818486594.719344,\"blockID\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"length\":0,\"previousLength\":3,\"writingSession\":{\"lastEditedAt\":818486594.719344,\"startedAt\":818486527.578286,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"localDayKey\":\"2026-12-09\"}}\n{\"schemaVersion\":2,\"previousUpdatedAt\":818486594.719344,\"replacement\":\"。\",\"location\":9,\"updatedAt\":818486807.828554,\"blockID\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"length\":0,\"previousLength\":9,\"writingSession\":{\"startedAt\":818486527.578286,\"lastEditedAt\":818486807.828554,\"localDayKey\":\"2026-12-09\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\"}}\n"
+        }
+      }
+    ]
+  },
+  "normalQuit": {
+    "pid": 63670,
+    "exitedNormally": true,
+    "finished": "2026-12-09T05:35:18.986638+00:00",
+    "files": {
+      "sidebar-notebook.json": "{\"undatedBlocks\":[],\"calculation\":\"\",\"schemaVersion\":6,\"taskRecords\":[],\"notebookID\":\"9B0073CC-49F4-4151-9E01-7A0F781D063E\",\"days\":[{\"dateKey\":\"2026-12-09\",\"blocks\":[{\"body\":\"你好\",\"id\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"isCompleted\":false,\"kind\":\"note\",\"joinsPrevious\":true,\"dateOrigin\":\"captured\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"createdAt\":818486527.578286,\"updatedAt\":818486527.578286,\"localDayKey\":\"2026-12-09\"}],\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"firstEntryAt\":818486527.578286}],\"words\":[],\"writingSession\":{\"startedAt\":818486527.578286,\"localDayKey\":\"2026-12-09\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"lastEditedAt\":818486527.578286}}",
+      "sidebar-notebook.journal-v2.jsonl": "{\"previousLength\":2,\"length\":0,\"location\":2,\"writingSession\":{\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"lastEditedAt\":818486593.744315,\"startedAt\":818486527.578286,\"localDayKey\":\"2026-12-09\"},\"blockID\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"schemaVersion\":2,\"updatedAt\":818486593.744315,\"previousUpdatedAt\":818486527.578286,\"replacement\":\"。\"}\n{\"schemaVersion\":2,\"previousUpdatedAt\":818486593.744315,\"replacement\":\" nihao\",\"location\":3,\"updatedAt\":818486594.719344,\"blockID\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"length\":0,\"previousLength\":3,\"writingSession\":{\"lastEditedAt\":818486594.719344,\"startedAt\":818486527.578286,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"localDayKey\":\"2026-12-09\"}}\n{\"schemaVersion\":2,\"previousUpdatedAt\":818486594.719344,\"replacement\":\"。\",\"location\":9,\"updatedAt\":818486807.828554,\"blockID\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"length\":0,\"previousLength\":9,\"writingSession\":{\"startedAt\":818486527.578286,\"lastEditedAt\":818486807.828554,\"localDayKey\":\"2026-12-09\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\"}}\n"
+    }
+  },
+  "afterRestart": {
+    "source": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+    "pid": 65428,
+    "at": "2026-12-09T05:36:31.775808+00:00",
+    "ui": [
+      {
+        "role": "AXTextArea",
+        "id": "quick-notes-editor",
+        "value": "你好。 nihao。"
+      },
+      {
+        "role": "AXTextArea",
+        "id": "notebook-editor-document",
+        "value": "你好。 nihao。"
+      }
+    ]
+  }
+}

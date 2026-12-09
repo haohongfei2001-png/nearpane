@@ -1,6 +1,9 @@
 #if canImport(RiftletFeedback)
 import Foundation
+import AppKit
+import SwiftUI
 import Testing
+import CSQLite
 import RiftletFeedback
 import NearpaneCore
 @testable import NearpaneUI
@@ -66,9 +69,169 @@ private actor FeedbackCleanFailure {
     }
 }
 
+private actor FeedbackRecoverableDraftStorage {
+    private var failing = true
+    private(set) var attempts = 0
+    func restore() { failing = false }
+    func persist(_ draft: FeedbackDraft, store: FeedbackStore) async throws {
+        attempts += 1
+        if failing { throw FeedbackFailure.storageUnavailable }
+        try await store.saveDraft(draft)
+    }
+}
+
+private actor FeedbackOpenGate {
+    private var pending: CheckedContinuation<Void, Never>?
+    private(set) var started = false
+
+    func open(_ directory: URL) async throws -> FeedbackStore {
+        started = true
+        await withCheckedContinuation { pending = $0 }
+        return try FeedbackStore(directory: directory)
+    }
+
+    func release() {
+        let continuation = pending
+        pending = nil
+        continuation?.resume()
+    }
+}
+
 @Suite("Nearpane private feedback")
 @MainActor
 struct ProductFeedbackUITests {
+    @Test func loadingSavedDraftDoesNotOfferAnEditorThatDiscardsInput() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("NearpaneFeedbackOpen-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let seed = try FeedbackStore(directory: root)
+        var original = ProductFeedbackContent()
+        original.text = "已保存的反馈草稿"
+        try await seed.saveDraft(.init(kind: .problem, text: original.body(systemVersion: "27"), revision: 7))
+        try await seed.closeForTesting(clean: true)
+        let gate = FeedbackOpenGate(), transport = FeedbackRecorder()
+        let controller = ProductFeedbackController(directory: root, appVersion: "0.0.9", systemVersion: "27",
+            transport: transport, secrets: MemoryFeedbackSecrets(), openStore: { try await gate.open($0) })
+        controller.expanded = true
+        let opening = Task { await controller.start() }
+        for _ in 0..<100 where !(await gate.started) { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(await gate.started)
+        let (window, host) = feedbackWindow(controller)
+        defer { window.close() }
+        for _ in 0..<10 { host.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(20)) }
+        #expect(!controller.ready)
+        #expect(feedbackEditors(in: host).isEmpty)
+        await gate.release()
+        await opening.value
+        let editor = try await loadedEditor(in: host, controller: controller)
+        #expect(editor.string == original.text)
+        editor.insertText("继续编辑", replacementRange: NSRange(location: (editor.string as NSString).length, length: 0))
+        #expect(controller.content.text == original.text + "继续编辑")
+        controller.expanded = false
+        #expect(await controller.prepareForTermination())
+        #expect(try persistedDraft(in: root).text.hasSuffix(original.text + "继续编辑"))
+        #expect(await transport.requests.isEmpty)
+    }
+
+    @Test func failedInitialStorageOpenShowsRecoveryAndPreservesTheDraftAfterRetry() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("NearpaneFeedbackBlocked-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Data("not a storage directory".utf8).write(to: root)
+        let transport = FeedbackRecorder()
+        let controller = ProductFeedbackController(directory: root, appVersion: "0.0.9", systemVersion: "27",
+            transport: transport, secrets: MemoryFeedbackSecrets())
+        controller.expanded = true
+        await controller.start()
+        try #require(!controller.ready && controller.notice != nil)
+        let (window, host) = feedbackWindow(controller)
+        defer { window.close() }
+        for _ in 0..<10 { host.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(20)) }
+        #expect(feedbackEditors(in: host).isEmpty)
+        try FileManager.default.removeItem(at: root)
+        let seed = try FeedbackStore(directory: root)
+        var original = ProductFeedbackContent()
+        original.text = "恢复后读取原草稿"
+        try await seed.saveDraft(.init(kind: .suggestion, text: original.body(systemVersion: "27"), revision: 3))
+        try await seed.closeForTesting(clean: true)
+        await controller.start()
+        let editor = try await loadedEditor(in: host, controller: controller)
+        #expect(editor.string == original.text && controller.content.kind == .suggestion)
+        #expect(controller.notice == nil)
+        controller.expanded = false
+        #expect(await controller.prepareForTermination())
+        #expect(try persistedDraft(in: root).text.hasSuffix(original.text))
+        #expect(await transport.requests.isEmpty)
+    }
+
+    private func feedbackWindow(_ controller: ProductFeedbackController) -> (NSWindow, NSHostingView<ProductFeedbackSettings>) {
+        _ = NSApplication.shared
+        let host = NSHostingView(rootView: ProductFeedbackSettings(controller: controller))
+        let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 600, height: 700),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        return (window, host)
+    }
+
+    private func feedbackEditors(in view: NSView) -> [NSTextView] {
+        guard !view.isHiddenOrHasHiddenAncestor else { return [] }
+        if let editor = view as? NSTextView { return editor.isEditable ? [editor] : [] }
+        return view.subviews.flatMap { feedbackEditors(in: $0) }
+    }
+
+    private func loadedEditor(in host: NSView, controller: ProductFeedbackController) async throws -> NSTextView {
+        for _ in 0..<100 where feedbackEditors(in: host).isEmpty {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        try #require(controller.ready)
+        return try #require(feedbackEditors(in: host).first)
+    }
+
+    @Test func previewCannotHideAnUnsavedDraftAndStorageRecoveryRetriesWithoutAnotherEdit() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("NearpaneFeedbackRetry-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let gate = FeedbackRecoverableDraftStorage(), transport = FeedbackRecorder()
+        let controller = ProductFeedbackController(directory: root, appVersion: "0.0.9", systemVersion: "27",
+            transport: transport, secrets: MemoryFeedbackSecrets(),
+            persistDraft: { draft, store in try await gate.persist(draft, store: store) })
+        await controller.start()
+        controller.edit { $0.text = "保持正文，恢复磁盘后自动保存。" }
+        for _ in 0..<80 where controller.draftSaveIssue == nil { try await Task.sleep(for: .milliseconds(25)) }
+        try #require(controller.draftSaveIssue != nil)
+        controller.preparePreview()
+        #expect(controller.preview != nil && controller.draftSaveIssue != nil)
+        await gate.restore()
+        for _ in 0..<120 where controller.draftSaveIssue != nil { try await Task.sleep(for: .milliseconds(25)) }
+        #expect(controller.draftSaveIssue == nil)
+        #expect(await gate.attempts >= 2)
+        // FeedbackStore owns an exclusive writer lock for its lifetime. Verify
+        // committed bytes through an independent read-only SQLite connection;
+        // opening a second store here tests writer exclusion, not persistence.
+        let persisted = try persistedDraft(in: root)
+        #expect(persisted.text.hasSuffix(controller.content.text))
+        #expect(await transport.requests.isEmpty)
+        #expect(await controller.prepareForTermination())
+    }
+
+    private func persistedDraft(in root: URL) throws -> FeedbackDraft {
+        var rawDatabase: OpaquePointer?
+        let opened = sqlite3_open_v2(root.appendingPathComponent("feedback.sqlite").path,
+                                    &rawDatabase, SQLITE_OPEN_READONLY | SQLITE_OPEN_NOMUTEX, nil)
+        defer { if let rawDatabase { sqlite3_close(rawDatabase) } }
+        try #require(opened == SQLITE_OK)
+        let database = try #require(rawDatabase)
+        var statement: OpaquePointer?
+        let prepared = sqlite3_prepare_v2(database, "SELECT payload FROM draft WHERE id = 1", -1, &statement, nil)
+        defer { sqlite3_finalize(statement) }
+        try #require(prepared == SQLITE_OK)
+        let stepped = sqlite3_step(statement)
+        try #require(stepped == SQLITE_ROW)
+        let bytes = try #require(sqlite3_column_blob(statement, 0))
+        let count = Int(sqlite3_column_bytes(statement, 0))
+        try #require(count > 0)
+        return try JSONDecoder().decode(FeedbackDraft.self, from: Data(bytes: bytes, count: count))
+    }
+
     @Test func updateDeferredAfterFeedbackDrainsRestoresTheEditableDraftWithoutSending() async throws {
         let transport = FeedbackRecorder()
         let (root, controller) = try fixture(transport: transport)

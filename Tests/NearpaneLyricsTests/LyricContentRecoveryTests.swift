@@ -38,6 +38,31 @@ private actor ContentRecoveryTransport: LyricsHTTPTransport {
 }
 
 struct LyricContentRecoveryTests {
+    @Test func failedBindingAndTimingWritesRetainTheSavedValuesUntilRetry() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = repository(root, transport: ContentRecoveryTransport(), online: false)
+        let song = selection()
+        let original = try await store.importLyrics(Data("[00:00.00]Original imported lyrics".utf8), format: .lrc, for: song)
+        try await store.setAdvance(500, for: song.recording, document: original)
+        let indexFile = root.appendingPathComponent("index-v1.json")
+        let savedIndex = try Data(contentsOf: indexFile)
+        try FileManager.default.removeItem(at: indexFile)
+        try FileManager.default.createDirectory(at: indexFile, withIntermediateDirectories: false)
+        let replacement = Data("[00:00.00]Replacement imported lyrics".utf8)
+        await #expect(throws: (any Error).self) { _ = try await store.importLyrics(replacement, format: .lrc, for: song) }
+        await #expect(throws: (any Error).self) { try await store.setAdvance(900, for: song.recording, document: original) }
+        #expect(try await resolve(store, song).contentHash == original.contentHash)
+        #expect(await store.adjustment(for: song.recording, document: original)?.userAdvanceMS == 500)
+        try FileManager.default.removeItem(at: indexFile)
+        try savedIndex.write(to: indexFile, options: .atomic)
+        let revised = try await store.importLyrics(replacement, format: .lrc, for: song)
+        try await store.setAdvance(900, for: song.recording, document: revised)
+        let reopened = repository(root, transport: ContentRecoveryTransport(), online: false)
+        #expect(try await resolve(reopened, song).contentHash == revised.contentHash)
+        #expect(await reopened.adjustment(for: song.recording, document: revised)?.userAdvanceMS == 900)
+    }
+
     private func recording(_ fingerprint: String = "test-player:content-41") -> LyricDomain.RecordingIdentity {
         .init(fingerprint: fingerprint, platformIDs: [], isrc: nil, title: "Content Recovery Fixture",
               artists: ["Fixture Artist"], album: "Fixture Album", durationMS: 180_000, versionTags: [])

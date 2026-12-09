@@ -7,12 +7,14 @@ struct DesktopFullscreenObservationTests {
 
     func window(full: Bool?, number: UInt32 = 7, axNumber: UInt32? = 7, z: Int = 0,
                 frame: SurfaceRect? = nil, axFrame: SurfaceRect? = nil,
-                confidence: IdentityConfidence = .geometryOnly) -> WindowObservation {
-        let display = fixture.portrait
+                confidence: IdentityConfidence = .geometryOnly, element: UUID = UUID(),
+                display selected: DisplayObservation? = nil, onScreen: Bool? = true,
+                active: Bool? = nil) -> WindowObservation {
+        let display = selected ?? fixture.portrait
         let bounds = frame ?? display.frame
         let metadata = ObservedWindowMetadata(number: number, pid: 120, launchMicroseconds: 995,
-            element: UUID(), globalFrame: bounds, frontToBack: z, minimized: false, fullScreen: full,
-            axFrame: axFrame ?? bounds, isOnscreen: true, axStandardWindowNumber: axNumber)
+            element: element, globalFrame: bounds, frontToBack: z, minimized: false, fullScreen: full,
+            axFrame: axFrame ?? bounds, isOnscreen: onScreen, axStandardWindowNumber: axNumber, onActiveDesktop: active)
         return .init(id: "sample-\(number)", displayID: display.id,
             bounds: .init(x: bounds.x - display.frame.x, y: bounds.y - display.frame.y, width: bounds.width, height: bounds.height),
             membership: .unknown, confidence: confidence, metadata: metadata)
@@ -52,7 +54,7 @@ struct DesktopFullscreenObservationTests {
         #expect(observe(reported) == .ordinary(workspace: reported.workspaceID(display: "portrait", record: "9")))
     }
 
-    @Test func missingAttributesRebuiltIdentityThumbnailAndIncompleteDisplayCannotOpenTools() {
+    @Test func missingAttributesRebuiltIdentityThumbnailAndCrossDisplayFrameCannotOpenTools() throws {
         let thumbnail = SurfaceRect(x: -64, y: 602, width: 49, height: 76)
         let cases = [window(full: nil), window(full: true, axNumber: nil), window(full: true, axNumber: 55),
                      window(full: true, confidence: .ambiguous),
@@ -61,9 +63,47 @@ struct DesktopFullscreenObservationTests {
         for candidate in cases { #expect(observe(fixture.sample([candidate])) == .unknown) }
         let foremost = window(full: true)
         let other = window(full: true, number: 9, axNumber: 9, z: 2)
-        #expect(observe(fixture.sample([foremost, other])) == .unknown)
+        let owner = ManagedWindowID(pid: 120, launch: 995, number: 7,
+                                    element: try #require(foremost.metadata?.element))
+        #expect(observe(fixture.sample([foremost, other])) == .native(window: owner))
         #expect(observe(fixture.sample([window(full: false), other])) == .unknown)
         #expect(observe(fixture.sample([])) == .unknown)
+    }
+
+    @Test func multipleNativeWindowsKeepAStableAnchorWithoutInferringModeFromTheirLayout() throws {
+        let left = window(full: true, frame: .init(x: -800, y: 0, width: 394, height: 1280))
+        let right = window(full: true, number: 9, axNumber: 9, z: 1,
+                           frame: .init(x: -394, y: 0, width: 394, height: 1280))
+        let element = try #require(left.metadata?.element)
+        let anchor = ManagedWindowID(pid: 120, launch: 995, number: 7, element: element)
+        let together = fixture.sample([left, right])
+        #expect(observe(together) == .native(window: anchor))
+        #expect(ManagedWindowID(left) == nil && ManagedWindowID(right) == nil)
+        let otherFocused = fixture.sample([
+            window(full: true, z: 1, frame: left.metadata?.globalFrame, element: element),
+            window(full: true, number: 9, axNumber: 9, z: 0, frame: right.metadata?.globalFrame,
+                   element: try #require(right.metadata?.element))
+        ])
+        #expect(observe(otherFocused) == .native(window: anchor))
+        // A lone positively identified native window does not become ordinary
+        // merely because its content occupies only part of the display. System
+        // overview visibility is handled separately by DisplayPanels.
+        #expect(observe(fixture.sample([left])) == .native(window: anchor))
+        for flag in [false, nil] as [Bool?] {
+            var companion = together
+            companion.windows[1].metadata?.fullScreen = flag
+            #expect(observe(companion) == .native(window: anchor))
+        }
+        let separated = window(full: true, number: 9, axNumber: 9, z: 1,
+                               frame: .init(x: -300, y: 0, width: 300, height: 1280))
+        #expect(observe(fixture.sample([left, separated])) == .native(window: anchor))
+        let overlap = window(full: true, number: 9, axNumber: 9, z: 1,
+                             frame: .init(x: -500, y: 0, width: 500, height: 1280))
+        #expect(observe(fixture.sample([left, overlap])) == .native(window: anchor))
+        let third = window(full: true, number: 10, axNumber: 10, z: 2)
+        #expect(observe(fixture.sample([left, right, third])) == .native(window: anchor))
+        let unidentified = window(full: true, number: 9, axNumber: nil, z: 1)
+        #expect(observe(fixture.sample([left, unidentified])) == .native(window: anchor))
     }
 
     func toolbar(owner: ManagedWindowID?, pid: Int32 = 120, launch: UInt64 = 995,
@@ -92,13 +132,14 @@ struct DesktopFullscreenObservationTests {
         let decoded = try JSONDecoder().decode(DesktopSnapshot.self, from: JSONEncoder().encode(snapshot))
         #expect(observe(decoded) == .native(window: owner))
 
-        // Old readers and unproved geometry keep their existing unknown result.
+        // A toolbar's optional diagnostic receipt is not an extra permission
+        // for the already identified native fullscreen owner's tool surface.
         snapshot.windows[0].metadata?.fullscreenToolbarOwner = nil
         let legacy = try JSONDecoder().decode(DesktopSnapshot.self, from: JSONEncoder().encode(snapshot))
-        #expect(observe(legacy) == .unknown)
+        #expect(observe(legacy) == .native(window: owner))
     }
 
-    @Test func toolbarReceiptCannotAuthorizeAnotherOwnerGenerationWindowDisplayOrOrdinarySurface() throws {
+    @Test func toolbarReceiptsCannotGrantWindowAuthorityAndDoNotWithdrawAnIdentifiedFullscreenSurface() throws {
         let main = window(full: true, z: 1)
         let element = try #require(main.metadata?.element)
         let owner = ManagedWindowID(pid: 120, launch: 995, number: 7, element: element)
@@ -107,20 +148,32 @@ struct DesktopFullscreenObservationTests {
             toolbar(owner: .init(pid: 120, launch: 995, number: 7, element: UUID())),
             toolbar(owner: owner, display: fixture.landscape.id),
             toolbar(owner: owner, frame: .init(x: -810, y: 20, width: 800, height: 52))]
-        for chrome in incorrect { #expect(observe(fixture.sample([chrome, main])) == .unknown) }
+        for (index, chrome) in incorrect.enumerated() {
+            // Missing optional evidence is fine; contradictory evidence still
+            // makes the reader payload malformed and must not be accepted.
+            #expect(observe(fixture.sample([chrome, main])) == (index == 0 ? .native(window: owner) : .unknown))
+            #expect(ManagedWindowID(chrome) == nil)
+        }
         var standard = window(full: false, number: 8, axNumber: 8)
         standard.metadata?.fullscreenToolbarOwner = owner
         #expect(observe(fixture.sample([standard, main])) == .unknown)
         #expect(observe(fixture.sample([toolbar(owner: owner), window(full: false, z: 1)])) == .unknown)
+        #expect(observe(fixture.sample([toolbar(owner: nil), window(full: false, z: 1)])) == .ordinary(workspace: nil))
         let second = window(full: true, number: 9, axNumber: 9, z: 2)
-        #expect(observe(fixture.sample([toolbar(owner: owner), main, second])) == .unknown)
+        #expect(observe(fixture.sample([toolbar(owner: owner), main, second])) == .native(window: owner))
     }
 
-    @Test func matchingSmallFramesAndAnAXFullscreenFlagCannotExposeToolsOnTheDesktop() throws {
-        let thumbnail = SurfaceRect(x: -64, y: 602, width: 49, height: 76)
+    @Test func positiveNativeModeDoesNotRequireFullDisplayContentBounds() throws {
+        let content = SurfaceRect(x: -720, y: 88, width: 720, height: 1192)
         for stageManager in [true, false] {
-            let small = fixture.sample([window(full: true, frame: thumbnail)], stageManager: stageManager)
-            #expect(observe(small) == .unknown)
+            let known = window(full: true, frame: content)
+            let identity = ManagedWindowID(pid: 120, launch: 995, number: 7,
+                                           element: try #require(known.metadata?.element))
+            #expect(observe(fixture.sample([known], stageManager: stageManager)) == .native(window: identity))
+            #expect(observe(fixture.sample([window(full: true, frame: content, onScreen: false)],
+                                          stageManager: stageManager)) == .unknown)
+            #expect(observe(fixture.sample([window(full: true, frame: content, active: false)],
+                                          stageManager: stageManager)) == .unknown)
         }
         let usable = SurfaceRect(x: -800, y: 20, width: 800, height: 1260)
         let full = window(full: true, frame: usable)
@@ -128,6 +181,32 @@ struct DesktopFullscreenObservationTests {
             Issue.record("A corroborated fullscreen surface covering the usable display should be admitted")
             return
         }
+    }
+
+    @Test func actualBrowserNativeContentFrameAndOrdinaryMaximizedWindowHaveDifferentModes() throws {
+        // Raw b8b24d63 cloud observation: the browser's own native-fullscreen
+        // window has identical AX/CG bounds [0,88,1024,680] on a 1024x768 screen.
+        let display = DisplayObservation(id: "actual-browser-display", frame: .init(width: 1024, height: 768),
+            rotationDegrees: 0, backingScale: 1, usable: .init(y: 31, width: 1024, height: 674))
+        let content = SurfaceRect(x: 0, y: 88, width: 1024, height: 680)
+        func sample(_ items: WindowObservation...) -> DesktopSnapshot {
+            var snapshot = fixture.sample(items)
+            snapshot.displays = [display]; snapshot.scopes = []; snapshot.native?.spaces = .disabled
+            return snapshot
+        }
+        let full = window(full: true, frame: content, display: display)
+        let owner = ManagedWindowID(pid: 120, launch: 995, number: 7,
+                                    element: try #require(full.metadata?.element))
+        let native = sample(full)
+        #expect(native.isStructurallyValid)
+        #expect(observe(native, display: display.id) == .native(window: owner))
+        #expect(ManagedWindowID(full) == nil)
+        let companion = window(full: true, number: 9, axNumber: 9, z: 1,
+            frame: .init(x: 512, y: 88, width: 512, height: 680), display: display)
+        #expect(observe(sample(full, companion), display: display.id) == .native(window: owner))
+        #expect(observe(sample(window(full: false, frame: content, display: display)), display: display.id) == .ordinary(workspace: nil))
+        #expect(observe(sample(window(full: false, frame: display.frame, display: display)), display: display.id) == .ordinary(workspace: nil))
+        #expect(observe(sample(window(full: nil, frame: content, display: display)), display: display.id) == .unknown)
     }
 
     @Test func ordinaryReturnWithStageManagerPeripheralSurfacesKeepsUnknownWorkWindowsConservative() throws {
@@ -177,9 +256,9 @@ struct DesktopFullscreenObservationTests {
         transition.observe(.init(session: sample.sessionID, revision: 2, validUntil: 52, observation: returned), uptime: 42)
         #expect(transition.phase == .ordinary && transition.returnEvidence == .unconfirmedSource)
 
-        #expect(observe(snapshot([main] + peripheral, stage: false), display: display.id) == .unknown)
+        #expect(observe(snapshot([main] + peripheral, stage: false), display: display.id) == .ordinary(workspace: nil))
         for bounds in [display.frame, SurfaceRect(x: 1200, y: 400, width: 180, height: 160)] {
-            #expect(observe(snapshot([main, surface(bounds)]), display: display.id) == .unknown)
+            #expect(observe(snapshot([main, surface(bounds)]), display: display.id) == .ordinary(workspace: nil))
         }
         #expect(observe(snapshot([ordinary(z: 1), surface(shapes[0], z: 0)]), display: display.id) == .unknown)
     }
@@ -194,11 +273,12 @@ struct DesktopFullscreenObservationTests {
         for status in [AXReadStatus.partial, .denied] {
             snapshot.native = .init(population: .workWindows, accessibility: status, spaces: .observed,
                 rows: [], windowLimitReached: false, beganUptime: 40, endedUptime: 41)
-            #expect(observe(snapshot) == .unknown)
+            if status == .denied { #expect(observe(snapshot) == .unknown) }
+            else if case .native = observe(snapshot) {} else { Issue.record("An unrelated AX failure must not withdraw identified fullscreen tools") }
         }
         snapshot.native = .init(population: .workWindows, accessibility: .available, spaces: .observed,
             rows: [], windowLimitReached: true, beganUptime: 40, endedUptime: 41)
-        #expect(observe(snapshot) == .unknown)
+        if case .native = observe(snapshot) {} else { Issue.record("The roster size cannot revoke an identified fullscreen surface") }
     }
 
     @Test func completeEmptyPresentationReceiptReturnsFromFullscreenWithoutNamingAnySpace() throws {

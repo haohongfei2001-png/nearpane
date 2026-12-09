@@ -1,0 +1,1261 @@
+{
+  "sourceCommit": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "version": "0.0.7 (127)",
+  "os": "macOS 27.0 (26A428)",
+  "scope": "Signed isolated host, five native synthetic screenshot targets, Quartz continuous events and non-browser foreground. No physical trackpad, external draft receipt or continuous frame rate observed.",
+  "finalCleanup": {
+    "event": "private-folder-cleanup",
+    "epoch": 1796681537.4115388,
+    "privatePreferenceRemoved": true,
+    "stopped": true
+  },
+  "receiptSHA256": "544de0115a140ca13f5d240150e333dc8d623aac5edadaa8abc96dc4554e16e8",
+  "rounds": [
+    {
+      "host": 3953,
+      "sequence": 112,
+      "historicalUUID": "8CEF3701-3B78-4F4F-A9DB-08F0106CFB93",
+      "historicalSHA": "efc66071ed24f9b56b1cf684265bae3560d900412631cdb3ecfbc27df4b69404",
+      "newUUID": "c305d308-0fd5-44f5-8687-b49ef78e51d5",
+      "newSequence": 150,
+      "newSHA": "469c6c167682cd375ddc446404e27fc0b52c8197339a73dbac225e9e77810399",
+      "indexFromNewest": 37,
+      "visibleCount": 130,
+      "productBytesMatched": true,
+      "uploadEpoch": 1796681486.504603,
+      "firstNewRowEpoch": 1796681486.74965,
+      "newestVerified": true,
+      "oldRelativeOrderPreserved": true,
+      "scrollActiveAtPublication": true,
+      "clickBeforeMomentumEnd": true,
+      "oldThumbnailAndQueuePreserved": true,
+      "normalQueueBefore": {
+        "uuid": "8CEF3701-3B78-4F4F-A9DB-08F0106CFB93",
+        "visibility": "visible",
+        "status": "pending",
+        "revision": 0,
+        "operations": 0
+      },
+      "normalQueueAfter": {
+        "uuid": "8CEF3701-3B78-4F4F-A9DB-08F0106CFB93",
+        "visibility": "visible",
+        "status": "pending",
+        "revision": 0,
+        "operations": 0
+      },
+      "gesture": {
+        "start": 1796681487.5032089,
+        "end": 1796681487.7070222,
+        "rc": 0,
+        "receipt": {
+          "distance": 0,
+          "label": "附加到草稿，截图 112",
+          "insideMatched": true,
+          "postWheelY": 161,
+          "preWheelY": 161,
+          "input": "owner-checked click without drag",
+          "targetStayedForeground": true
+        }
+      },
+      "before": {
+        "viewport": [
+          1095,
+          37,
+          240,
+          144
+        ],
+        "epoch": 1796681484.968024,
+        "visible": [
+          110,
+          111,
+          112,
+          113
+        ],
+        "anchorMidY": 152.5
+      },
+      "beforePublish": {
+        "viewport": [
+          1095,
+          37,
+          240,
+          144
+        ],
+        "epoch": 1796681486.504578,
+        "visible": [
+          110,
+          111,
+          112,
+          113
+        ],
+        "anchorMidY": 161
+      },
+      "afterPublish": [
+        {
+          "viewport": [
+            1095,
+            37,
+            240,
+            144
+          ],
+          "epoch": 1796681487.047244,
+          "visible": [
+            110,
+            111,
+            112,
+            113
+          ],
+          "anchorMidY": 161
+        },
+        {
+          "viewport": [
+            1095,
+            37,
+            240,
+            144
+          ],
+          "epoch": 1796681487.503176,
+          "visible": [
+            110,
+            111,
+            112,
+            113
+          ],
+          "anchorMidY": 161
+        }
+      ],
+      "afterClick": {
+        "viewport": [
+          1095,
+          37,
+          240,
+          144
+        ],
+        "epoch": 1796681488.051968,
+        "visible": [
+          110,
+          111,
+          112,
+          113
+        ],
+        "anchorMidY": 161
+      },
+      "afterReturnToLatest": {
+        "viewport": [
+          1095,
+          37,
+          240,
+          144
+        ],
+        "epoch": 1796681490.675413,
+        "visible": [
+          149,
+          150,
+          "camera"
+        ],
+        "anchorMidY": null
+      },
+      "rawEvents": [
+        {
+          "phase": 1,
+          "momentum": 0,
+          "epoch": 1796681485.9646158,
+          "px": 2
+        },
+        {
+          "px": 3,
+          "momentum": 0,
+          "epoch": 1796681486.027427,
+          "phase": 2
+        },
+        {
+          "px": 0,
+          "momentum": 0,
+          "epoch": 1796681486.082969,
+          "phase": 4
+        },
+        {
+          "px": 2,
+          "momentum": 1,
+          "epoch": 1796681486.133819,
+          "phase": 0
+        },
+        {
+          "px": 1,
+          "momentum": 2,
+          "phase": 0,
+          "epoch": 1796681486.2652168
+        },
+        {
+          "px": 1,
+          "momentum": 2,
+          "phase": 0,
+          "epoch": 1796681486.399736
+        },
+        {
+          "px": 1,
+          "momentum": 2,
+          "phase": 0,
+          "epoch": 1796681486.530864
+        },
+        {
+          "px": 1,
+          "momentum": 2,
+          "phase": 0,
+          "epoch": 1796681486.6622539
+        },
+        {
+          "px": 1,
+          "phase": 0,
+          "momentum": 2,
+          "epoch": 1796681486.803652
+        },
+        {
+          "px": 1,
+          "phase": 0,
+          "momentum": 2,
+          "epoch": 1796681486.934887
+        },
+        {
+          "px": 1,
+          "phase": 0,
+          "momentum": 2,
+          "epoch": 1796681487.065794
+        },
+        {
+          "px": 1,
+          "phase": 0,
+          "momentum": 2,
+          "epoch": 1796681487.1971421
+        },
+        {
+          "px": 1,
+          "phase": 0,
+          "momentum": 2,
+          "epoch": 1796681487.328342
+        },
+        {
+          "px": 1,
+          "phase": 0,
+          "momentum": 2,
+          "epoch": 1796681487.459237
+        },
+        {
+          "px": 1,
+          "phase": 0,
+          "momentum": 2,
+          "epoch": 1796681487.5914578
+        },
+        {
+          "px": 0,
+          "phase": 0,
+          "momentum": 3,
+          "epoch": 1796681487.731638
+        }
+      ]
+    },
+    {
+      "host": 3953,
+      "sequence": 113,
+      "historicalUUID": "AA21B404-27B9-49F8-9323-1CD2A8AB3552",
+      "historicalSHA": "e2bf2c877c46bd3783794450ae7642ed5efcbf704920fa83a774a9ca565257e5",
+      "newUUID": "0b679843-895b-479d-a26b-052e5af82c8f",
+      "newSequence": 151,
+      "newSHA": "469c6c167682cd375ddc446404e27fc0b52c8197339a73dbac225e9e77810399",
+      "indexFromNewest": 37,
+      "visibleCount": 131,
+      "productBytesMatched": true,
+      "uploadEpoch": 1796681497.530625,
+      "firstNewRowEpoch": 1796681497.7790148,
+      "newestVerified": true,
+      "oldRelativeOrderPreserved": true,
+      "scrollActiveAtPublication": true,
+      "clickBeforeMomentumEnd": true,
+      "oldThumbnailAndQueuePreserved": true,
+      "normalQueueBefore": {
+        "uuid": "AA21B404-27B9-49F8-9323-1CD2A8AB3552",
+        "visibility": "visible",
+        "status": "pending",
+        "revision": 0,
+        "operations": 0
+      },
+      "normalQueueAfter": {
+        "uuid": "AA21B404-27B9-49F8-9323-1CD2A8AB3552",
+        "visibility": "visible",
+        "status": "pending",
+        "revision": 0,
+        "operations": 0
+      },
+      "gesture": {
+        "start": 1796681498.538122,
+        "end": 1796681498.773113,
+        "rc": 0,
+        "receipt": {
+          "distance": 0,
+          "postWheelY": 161,
+          "label": "附加到草稿，截图 113",
+          "preWheelY": 161,
+          "input": "owner-checked click without drag",
+          "insideMatched": true,
+          "targetStayedForeground": true
+        }
+      },
+      "before": {
+        "viewport": [
+          1095,
+          37,
+          240,
+          144
+        ],
+        "epoch": 1796681496.819433,
+        "visible": [
+          110,
+          111,
+          112,
+          113
+        ],
+        "anchorMidY": 152.5
+      },
+      "beforePublish": {
+        "viewport": [
+          1095,
+          37,
+          240,
+          144
+        ],
+        "epoch": 1796681497.53059,
+        "visible": [
+          110,
+          111,
+          112,
+          113
+        ],
+        "anchorMidY": 161
+      },
+      "afterPublish": [
+        {
+          "viewport": [
+            1095,
+            37,
+            240,
+            144
+          ],
+          "epoch": 1796681498.0860622,
+          "visible": [
+            110,
+            111,
+            112,
+            113
+          ],
+          "anchorMidY": 161
+        },
+        {
+          "viewport": [
+            1095,
+            37,
+            240,
+            144
+          ],
+          "epoch": 1796681498.538089,
+          "visible": [
+            110,
+            111,
+            112,
+            113
+          ],
+          "anchorMidY": 161
+        }
+      ],
+      "afterClick": {
+        "viewport": [
+          1095,
+          37,
+          240,
+          144
+        ],
+        "epoch": 1796681499.234464,
+        "visible": [
+          110,
+          111,
+          112,
+          113
+        ],
+        "anchorMidY": 161
+      },
+      "afterReturnToLatest": {
+        "viewport": [
+          1095,
+          37,
+          240,
+          144
+        ],
+        "epoch": 1796681501.791483,
+        "visible": [
+          149,
+          150,
+          151,
+          "camera"
+        ],
+        "anchorMidY": null
+      },
+      "rawEvents": [
+        {
+          "px": 2,
+          "momentum": 0,
+          "phase": 1,
+          "epoch": 1796681496.935801
+        },
+        {
+          "px": 3,
+          "epoch": 1796681496.9998689,
+          "phase": 2,
+          "momentum": 0
+        },
+        {
+          "px": 0,
+          "epoch": 1796681497.050978,
+          "phase": 4,
+          "momentum": 0
+        },
+        {
+          "px": 2,
+          "epoch": 1796681497.101762,
+          "phase": 0,
+          "momentum": 1
+        },
+        {
+          "epoch": 1796681497.232788,
+          "momentum": 2,
+          "px": 1,
+          "phase": 0
+        },
+        {
+          "epoch": 1796681497.36515,
+          "momentum": 2,
+          "px": 1,
+          "phase": 0
+        },
+        {
+          "epoch": 1796681497.499866,
+          "momentum": 2,
+          "px": 1,
+          "phase": 0
+        },
+        {
+          "epoch": 1796681497.636979,
+          "momentum": 2,
+          "px": 1,
+          "phase": 0
+        },
+        {
+          "phase": 0,
+          "epoch": 1796681497.801511,
+          "momentum": 2,
+          "px": 1
+        },
+        {
+          "phase": 0,
+          "epoch": 1796681497.9324741,
+          "momentum": 2,
+          "px": 1
+        },
+        {
+          "phase": 0,
+          "epoch": 1796681498.0668821,
+          "momentum": 2,
+          "px": 1
+        },
+        {
+          "phase": 0,
+          "epoch": 1796681498.198125,
+          "momentum": 2,
+          "px": 1
+        },
+        {
+          "phase": 0,
+          "epoch": 1796681498.333997,
+          "momentum": 2,
+          "px": 1
+        },
+        {
+          "phase": 0,
+          "epoch": 1796681498.46705,
+          "momentum": 2,
+          "px": 1
+        },
+        {
+          "phase": 0,
+          "epoch": 1796681498.600202,
+          "momentum": 2,
+          "px": 1
+        },
+        {
+          "phase": 0,
+          "epoch": 1796681498.731145,
+          "momentum": 2,
+          "px": 1
+        },
+        {
+          "phase": 0,
+          "epoch": 1796681498.862427,
+          "momentum": 3,
+          "px": 0
+        }
+      ]
+    },
+    {
+      "host": 3953,
+      "sequence": 114,
+      "historicalUUID": "00B7F786-FC7A-4999-9F23-829C5E874F8D",
+      "historicalSHA": "efc66071ed24f9b56b1cf684265bae3560d900412631cdb3ecfbc27df4b69404",
+      "newUUID": "142ccbfb-d4f2-48f9-844d-59de12b43962",
+      "newSequence": 152,
+      "newSHA": "469c6c167682cd375ddc446404e27fc0b52c8197339a73dbac225e9e77810399",
+      "indexFromNewest": 37,
+      "visibleCount": 132,
+      "productBytesMatched": true,
+      "uploadEpoch": 1796681508.735337,
+      "firstNewRowEpoch": 1796681508.982839,
+      "newestVerified": true,
+      "oldRelativeOrderPreserved": true,
+      "scrollActiveAtPublication": true,
+      "clickBeforeMomentumEnd": true,
+      "oldThumbnailAndQueuePreserved": true,
+      "normalQueueBefore": {
+        "uuid": "00B7F786-FC7A-4999-9F23-829C5E874F8D",
+        "visibility": "visible",
+        "status": "pending",
+        "revision": 0,
+        "operations": 0
+      },
+      "normalQueueAfter": {
+        "uuid": "00B7F786-FC7A-4999-9F23-829C5E874F8D",
+        "visibility": "visible",
+        "status": "pending",
+        "revision": 0,
+        "operations": 0
+      },
+      "gesture": {
+        "start": 1796681509.714187,
+        "end": 1796681509.926487,
+        "rc": 0,
+        "receipt": {
+          "input": "owner-checked click without drag",
+          "distance": 0,
+          "preWheelY": 161.5,
+          "label": "附加到草稿，截图 114",
+          "postWheelY": 161.5,
+          "insideMatched": true,
+          "targetStayedForeground": true
+        }
+      },
+      "before": {
+        "viewport": [
+          1095,
+          37,
+          240,
+          144
+        ],
+        "epoch": 1796681508.034296,
+        "visible": [
+          112,
+          113,
+          114,
+          115
+        ],
+        "anchorMidY": 152.5
+      },
+      "beforePublish": {
+        "viewport": [
+          1095,
+          37,
+          240,
+          144
+        ],
+        "epoch": 1796681508.735302,
+        "visible": [
+          112,
+          113,
+          114,
+          115
+        ],
+        "anchorMidY": 161.5
+      },
+      "afterPublish": [
+        {
+          "viewport": [
+            1095,
+            37,
+            240,
+            144
+          ],
+          "epoch": 1796681509.270617,
+          "visible": [
+            112,
+            113,
+            114,
+            115
+          ],
+          "anchorMidY": 161.5
+        },
+        {
+          "viewport": [
+            1095,
+            37,
+            240,
+            144
+          ],
+          "epoch": 1796681509.714154,
+          "visible": [
+            112,
+            113,
+            114,
+            115
+          ],
+          "anchorMidY": 161.5
+        }
+      ],
+      "afterClick": {
+        "viewport": [
+          1095,
+          37,
+          240,
+          144
+        ],
+        "epoch": 1796681510.353941,
+        "visible": [
+          112,
+          113,
+          114,
+          115
+        ],
+        "anchorMidY": 161.5
+      },
+      "afterReturnToLatest": {
+        "viewport": [
+          1095,
+          37,
+          240,
+          144
+        ],
+        "epoch": 1796681512.9883578,
+        "visible": [
+          150,
+          151,
+          152,
+          "camera"
+        ],
+        "anchorMidY": null
+      },
+      "rawEvents": [
+        {
+          "momentum": 0,
+          "epoch": 1796681508.1483068,
+          "px": 2,
+          "phase": 1
+        },
+        {
+          "phase": 2,
+          "px": 3,
+          "momentum": 0,
+          "epoch": 1796681508.203872
+        },
+        {
+          "phase": 4,
+          "px": 0,
+          "momentum": 0,
+          "epoch": 1796681508.260026
+        },
+        {
+          "phase": 0,
+          "px": 2,
+          "momentum": 1,
+          "epoch": 1796681508.3159242
+        },
+        {
+          "px": 1,
+          "momentum": 2,
+          "epoch": 1796681508.4473639,
+          "phase": 0
+        },
+        {
+          "px": 1,
+          "momentum": 2,
+          "epoch": 1796681508.582169,
+          "phase": 0
+        },
+        {
+          "px": 1,
+          "momentum": 2,
+          "epoch": 1796681508.713882,
+          "phase": 0
+        },
+        {
+          "px": 1,
+          "momentum": 2,
+          "epoch": 1796681508.8492808,
+          "phase": 0
+        },
+        {
+          "epoch": 1796681508.99874,
+          "phase": 0,
+          "px": 1,
+          "momentum": 2
+        },
+        {
+          "epoch": 1796681509.1300678,
+          "phase": 0,
+          "px": 1,
+          "momentum": 2
+        },
+        {
+          "epoch": 1796681509.267559,
+          "phase": 0,
+          "px": 1,
+          "momentum": 2
+        },
+        {
+          "epoch": 1796681509.399482,
+          "phase": 0,
+          "px": 1,
+          "momentum": 2
+        },
+        {
+          "epoch": 1796681509.530809,
+          "phase": 0,
+          "px": 1,
+          "momentum": 2
+        },
+        {
+          "epoch": 1796681509.661628,
+          "phase": 0,
+          "px": 1,
+          "momentum": 2
+        },
+        {
+          "epoch": 1796681509.792172,
+          "phase": 0,
+          "px": 1,
+          "momentum": 2
+        },
+        {
+          "epoch": 1796681509.9192119,
+          "phase": 0,
+          "px": 1,
+          "momentum": 2
+        },
+        {
+          "epoch": 1796681510.051025,
+          "phase": 0,
+          "px": 0,
+          "momentum": 3
+        }
+      ]
+    },
+    {
+      "host": 3953,
+      "sequence": 115,
+      "historicalUUID": "92D90250-D2B0-4134-80C7-A9ADFA58F333",
+      "historicalSHA": "e2bf2c877c46bd3783794450ae7642ed5efcbf704920fa83a774a9ca565257e5",
+      "newUUID": "58d3e955-d4a6-4f4a-9cd6-9ab89554283b",
+      "newSequence": 153,
+      "newSHA": "469c6c167682cd375ddc446404e27fc0b52c8197339a73dbac225e9e77810399",
+      "indexFromNewest": 37,
+      "visibleCount": 133,
+      "productBytesMatched": true,
+      "uploadEpoch": 1796681519.938812,
+      "firstNewRowEpoch": 1796681520.1886048,
+      "newestVerified": true,
+      "oldRelativeOrderPreserved": true,
+      "scrollActiveAtPublication": true,
+      "clickBeforeMomentumEnd": true,
+      "oldThumbnailAndQueuePreserved": true,
+      "normalQueueBefore": {
+        "uuid": "92D90250-D2B0-4134-80C7-A9ADFA58F333",
+        "visibility": "visible",
+        "status": "pending",
+        "revision": 0,
+        "operations": 0
+      },
+      "normalQueueAfter": {
+        "uuid": "92D90250-D2B0-4134-80C7-A9ADFA58F333",
+        "visibility": "visible",
+        "status": "pending",
+        "revision": 0,
+        "operations": 0
+      },
+      "gesture": {
+        "start": 1796681520.979948,
+        "end": 1796681521.194837,
+        "rc": 0,
+        "receipt": {
+          "insideMatched": true,
+          "targetStayedForeground": true,
+          "input": "owner-checked click without drag",
+          "label": "附加到草稿，截图 115",
+          "distance": 0,
+          "postWheelY": 161.5,
+          "preWheelY": 161.5
+        }
+      },
+      "before": {
+        "viewport": [
+          1095,
+          37,
+          240,
+          144
+        ],
+        "epoch": 1796681519.2761679,
+        "visible": [
+          112,
+          113,
+          114,
+          115
+        ],
+        "anchorMidY": 152.5
+      },
+      "beforePublish": {
+        "viewport": [
+          1095,
+          37,
+          240,
+          144
+        ],
+        "epoch": 1796681519.938772,
+        "visible": [
+          112,
+          113,
+          114,
+          115
+        ],
+        "anchorMidY": 161.5
+      },
+      "afterPublish": [
+        {
+          "viewport": [
+            1095,
+            37,
+            240,
+            144
+          ],
+          "epoch": 1796681520.509682,
+          "visible": [
+            112,
+            113,
+            114,
+            115
+          ],
+          "anchorMidY": 161.5
+        },
+        {
+          "viewport": [
+            1095,
+            37,
+            240,
+            144
+          ],
+          "epoch": 1796681520.979915,
+          "visible": [
+            112,
+            113,
+            114,
+            115
+          ],
+          "anchorMidY": 161.5
+        }
+      ],
+      "afterClick": {
+        "viewport": [
+          1095,
+          37,
+          240,
+          144
+        ],
+        "epoch": 1796681521.6105092,
+        "visible": [
+          112,
+          113,
+          114,
+          115
+        ],
+        "anchorMidY": 161.5
+      },
+      "afterReturnToLatest": {
+        "viewport": [
+          1095,
+          37,
+          240,
+          144
+        ],
+        "epoch": 1796681524.137103,
+        "visible": [
+          151,
+          152,
+          153,
+          "camera"
+        ],
+        "anchorMidY": null
+      },
+      "rawEvents": [
+        {
+          "momentum": 0,
+          "px": 2,
+          "epoch": 1796681519.432322,
+          "phase": 1
+        },
+        {
+          "px": 3,
+          "phase": 2,
+          "epoch": 1796681519.488378,
+          "momentum": 0
+        },
+        {
+          "px": 0,
+          "phase": 4,
+          "epoch": 1796681519.549909,
+          "momentum": 0
+        },
+        {
+          "px": 2,
+          "phase": 0,
+          "epoch": 1796681519.6010098,
+          "momentum": 1
+        },
+        {
+          "epoch": 1796681519.73385,
+          "momentum": 2,
+          "px": 1,
+          "phase": 0
+        },
+        {
+          "epoch": 1796681519.864828,
+          "momentum": 2,
+          "px": 1,
+          "phase": 0
+        },
+        {
+          "epoch": 1796681520.001576,
+          "momentum": 2,
+          "px": 1,
+          "phase": 0
+        },
+        {
+          "epoch": 1796681520.138297,
+          "momentum": 2,
+          "px": 1,
+          "phase": 0
+        },
+        {
+          "px": 1,
+          "epoch": 1796681520.26911,
+          "momentum": 2,
+          "phase": 0
+        },
+        {
+          "px": 1,
+          "epoch": 1796681520.400204,
+          "momentum": 2,
+          "phase": 0
+        },
+        {
+          "px": 1,
+          "epoch": 1796681520.533365,
+          "momentum": 2,
+          "phase": 0
+        },
+        {
+          "px": 1,
+          "epoch": 1796681520.664644,
+          "momentum": 2,
+          "phase": 0
+        },
+        {
+          "px": 1,
+          "epoch": 1796681520.795659,
+          "momentum": 2,
+          "phase": 0
+        },
+        {
+          "px": 1,
+          "epoch": 1796681520.9278212,
+          "momentum": 2,
+          "phase": 0
+        },
+        {
+          "px": 1,
+          "epoch": 1796681521.0586529,
+          "momentum": 2,
+          "phase": 0
+        },
+        {
+          "px": 1,
+          "epoch": 1796681521.189839,
+          "momentum": 2,
+          "phase": 0
+        },
+        {
+          "px": 0,
+          "epoch": 1796681521.3218021,
+          "momentum": 3,
+          "phase": 0
+        }
+      ]
+    },
+    {
+      "host": 3953,
+      "sequence": 110,
+      "historicalUUID": "44DE7777-9C2F-4534-ABC6-956C216C3D1D",
+      "historicalSHA": "efc66071ed24f9b56b1cf684265bae3560d900412631cdb3ecfbc27df4b69404",
+      "newUUID": "556db052-b738-4798-b7d5-92c153c9ef55",
+      "newSequence": 154,
+      "newSHA": "469c6c167682cd375ddc446404e27fc0b52c8197339a73dbac225e9e77810399",
+      "indexFromNewest": 43,
+      "visibleCount": 134,
+      "productBytesMatched": true,
+      "uploadEpoch": 1796681532.067317,
+      "firstNewRowEpoch": 1796681532.317346,
+      "newestVerified": true,
+      "oldRelativeOrderPreserved": true,
+      "scrollActiveAtPublication": true,
+      "clickBeforeMomentumEnd": true,
+      "oldThumbnailAndQueuePreserved": true,
+      "normalQueueBefore": {
+        "uuid": "44DE7777-9C2F-4534-ABC6-956C216C3D1D",
+        "visibility": "visible",
+        "status": "pending",
+        "revision": 0,
+        "operations": 0
+      },
+      "normalQueueAfter": {
+        "uuid": "44DE7777-9C2F-4534-ABC6-956C216C3D1D",
+        "visibility": "visible",
+        "status": "pending",
+        "revision": 0,
+        "operations": 0
+      },
+      "gesture": {
+        "start": 1796681533.1032379,
+        "end": 1796681533.352583,
+        "rc": 0,
+        "receipt": {
+          "input": "owner-checked click without drag",
+          "postWheelY": 175,
+          "insideMatched": true,
+          "targetStayedForeground": true,
+          "label": "附加到草稿，截图 110",
+          "preWheelY": 175,
+          "distance": 0
+        }
+      },
+      "before": {
+        "viewport": [
+          1095,
+          37,
+          240,
+          144
+        ],
+        "epoch": 1796681531.352155,
+        "visible": [
+          108,
+          109,
+          110,
+          111
+        ],
+        "anchorMidY": 165.5
+      },
+      "beforePublish": {
+        "viewport": [
+          1095,
+          37,
+          240,
+          144
+        ],
+        "epoch": 1796681532.067283,
+        "visible": [
+          106,
+          107,
+          108,
+          109,
+          110,
+          111
+        ],
+        "anchorMidY": 175
+      },
+      "afterPublish": [
+        {
+          "viewport": [
+            1095,
+            37,
+            240,
+            144
+          ],
+          "epoch": 1796681532.6331441,
+          "visible": [
+            106,
+            107,
+            108,
+            109,
+            110,
+            111
+          ],
+          "anchorMidY": 175
+        },
+        {
+          "viewport": [
+            1095,
+            37,
+            240,
+            144
+          ],
+          "epoch": 1796681533.103188,
+          "visible": [
+            106,
+            107,
+            108,
+            109,
+            110,
+            111
+          ],
+          "anchorMidY": 175
+        }
+      ],
+      "afterClick": {
+        "viewport": [
+          1095,
+          37,
+          240,
+          144
+        ],
+        "epoch": 1796681533.7559428,
+        "visible": [
+          106,
+          107,
+          108,
+          109,
+          110,
+          111
+        ],
+        "anchorMidY": 175
+      },
+      "afterReturnToLatest": {
+        "viewport": [
+          1095,
+          37,
+          240,
+          144
+        ],
+        "epoch": 1796681536.328116,
+        "visible": [
+          152,
+          153,
+          154,
+          "camera"
+        ],
+        "anchorMidY": null
+      },
+      "rawEvents": [
+        {
+          "epoch": 1796681531.482552,
+          "phase": 1,
+          "px": 2,
+          "momentum": 0
+        },
+        {
+          "phase": 2,
+          "px": 3,
+          "epoch": 1796681531.535475,
+          "momentum": 0
+        },
+        {
+          "phase": 4,
+          "px": 0,
+          "epoch": 1796681531.591747,
+          "momentum": 0
+        },
+        {
+          "phase": 0,
+          "px": 2,
+          "epoch": 1796681531.642785,
+          "momentum": 1
+        },
+        {
+          "epoch": 1796681531.769576,
+          "px": 1,
+          "phase": 0,
+          "momentum": 2
+        },
+        {
+          "epoch": 1796681531.900872,
+          "px": 1,
+          "phase": 0,
+          "momentum": 2
+        },
+        {
+          "epoch": 1796681532.031701,
+          "px": 1,
+          "phase": 0,
+          "momentum": 2
+        },
+        {
+          "epoch": 1796681532.163073,
+          "px": 1,
+          "phase": 0,
+          "momentum": 2
+        },
+        {
+          "epoch": 1796681532.3293629,
+          "px": 1,
+          "phase": 0,
+          "momentum": 2
+        },
+        {
+          "epoch": 1796681532.463204,
+          "px": 1,
+          "phase": 0,
+          "momentum": 2
+        },
+        {
+          "epoch": 1796681532.59475,
+          "px": 1,
+          "phase": 0,
+          "momentum": 2
+        },
+        {
+          "epoch": 1796681532.726119,
+          "px": 1,
+          "phase": 0,
+          "momentum": 2
+        },
+        {
+          "epoch": 1796681532.857146,
+          "px": 1,
+          "phase": 0,
+          "momentum": 2
+        },
+        {
+          "epoch": 1796681533.001775,
+          "px": 1,
+          "phase": 0,
+          "momentum": 2
+        },
+        {
+          "epoch": 1796681533.144792,
+          "px": 1,
+          "phase": 0,
+          "momentum": 2
+        },
+        {
+          "epoch": 1796681533.276174,
+          "px": 1,
+          "phase": 0,
+          "momentum": 2
+        },
+        {
+          "epoch": 1796681533.4079561,
+          "px": 0,
+          "phase": 0,
+          "momentum": 3
+        }
+      ]
+    }
+  ]
+}

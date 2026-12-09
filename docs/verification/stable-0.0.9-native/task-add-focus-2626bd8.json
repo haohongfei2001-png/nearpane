@@ -1,0 +1,307 @@
+{
+  "schemaVersion": 1,
+  "issue": "NP-TASK-ADD-FOCUS-001",
+  "recordedAt": "2026-12-09T08:43:39Z",
+  "status": "nativeLifecycleFixVerified; signedLongListPageVerificationPending",
+  "sources": {
+    "oldProduct": "50962c14d82f7089a1e8db687aa6b58b0ed60b63",
+    "finalOldTestHarness": "4bf64c82ec2f422461e2c6679d34a567451c375b",
+    "fixed": "2626bd8a9f55fc569399b044d982a42ef96eb72e",
+    "branch": "audit/stable-009-task-add-focus",
+    "finalTestHarness": "c46a630c9944c41708886d310fffffa464697963",
+    "productionFileSHA256": "be7d77cd2b2b394b59d1c254e2c423b6b183427b44956ab850ed3e4e21eb04a8"
+  },
+  "environment": {
+    "platform": "authorized native macOS 27 arm64; Swift Testing target arm64e-apple-macos14.0",
+    "windows": "self-owned offscreen nonactivating key NSPanel; no application activation or global input",
+    "productionSource": "NotebookTextEditor focus request and window attachment only; e118 IME remains unchanged"
+  },
+  "conclusions": {
+    "controlledAttachmentOldFailsNewPasses": true,
+    "firstNativeInputOnlyChangesRequestedModelOnFix": true,
+    "cancelBeforeAttachmentDoesNotMoveFocus": true,
+    "fulfilledRequestDoesNotRecaptureFocusAfterManualChangeAndRemount": true,
+    "fourteenTaskListThreeAddsOldPasses": true,
+    "fourteenTaskListThreeAddsNewPasses": true,
+    "oldLongListUserFailureReproducedInThisNativeHarness": false,
+    "signedProductLongListVerifiedOnFix": false
+  },
+  "change": "Keep an explicit unfulfilled native focus request through a missing-window update; complete it on attachment once AppKit accepts first responder. Request zero cancels. No timer, polling, fixed retry count, forced app activation or old editor blur.",
+  "nativeResults": {
+    "task-add-focus-old-f35ec22": {
+      "state": {
+        "source": "f35ec2259b9092cfff3fe2cb798402b706b747bb",
+        "newTestHarnessOnOldProduct": false,
+        "started": "2026-12-09T08:07:53.254300+00:00",
+        "phase": "failed",
+        "testSHA256": "a9ca7b47c825100a96b730d8ecaff29be1243f0c2066381bc1a7c1a8e4116eb4",
+        "exitCode": 1,
+        "finished": "2026-12-09T08:08:00.520462+00:00"
+      },
+      "logBytes": 1126380,
+      "logSHA256": "506d34c02b4cf02d0591781f3d32c935ddae76a475115dd33272cc46ce47ad76",
+      "events": [
+        "/Users/hhf/Developer/nearpane-009-task-ax-audit-42fdd2f7/Tests/NearpaneUITests/TaskAdditionFocusTests.swift:86:122: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used",
+        "    |                                                                                                                          `- warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used",
+        "◇ Test run started.",
+        "◇ Suite TaskAdditionFocusTests started.",
+        "◇ Test aRequestedEditorAcquiresFocusWhenItJoinsAWindow() started.",
+        "✘ Test aRequestedEditorAcquiresFocusWhenItJoinsAWindow() recorded an issue at TaskAdditionFocusTests.swift:41:9: Expectation failed: panel.firstResponder === target",
+        "✘ Test aRequestedEditorAcquiresFocusWhenItJoinsAWindow() recorded an issue at TaskAdditionFocusTests.swift:44:9: Expectation failed: text == \"new\"",
+        "✘ Test aRequestedEditorAcquiresFocusWhenItJoinsAWindow() recorded an issue at TaskAdditionFocusTests.swift:45:9: Expectation failed: previous.string.isEmpty",
+        "✘ Test aRequestedEditorAcquiresFocusWhenItJoinsAWindow() failed after 0.126 seconds with 3 issues.",
+        "◇ Test addingPastTheViewportRoutesTheFirstInputOnlyToEachNewTask() started.",
+        "✘ Test addingPastTheViewportRoutesTheFirstInputOnlyToEachNewTask() recorded an issue at TaskAdditionFocusTests.swift:76:27: Expectation failed: accessibilityNode(host, identifier: \"tasks-add\")",
+        "↳             lastResult → Result(sequence: 14, error: nil, warning: nil, didWriteSnapshot: true, requiresAuthoritativeCheckpoint: false)",
+        "↳               some → Result(sequence: 14, error: nil, warning: nil, didWriteSnapshot: true, requiresAuthoritativeCheckpoint: false)",
+        "✘ Test addingPastTheViewportRoutesTheFirstInputOnlyToEachNewTask() failed after 0.251 seconds with 1 issue.",
+        "✘ Suite TaskAdditionFocusTests failed after 0.377 seconds with 4 issues.",
+        "✘ Test run with 2 tests in 1 suite failed after 0.377 seconds with 4 issues."
+      ],
+      "classification": "Delayed-window focus product failure; long-list action NOT_RUN because initial AX helper did not expose tasks-add."
+    },
+    "task-add-focus-old-45f5541": {
+      "state": {
+        "source": "45f5541de127ed1cd30530ef6ca8ed1b4b2728ca",
+        "newTestHarnessOnOldProduct": false,
+        "started": "2026-12-09T08:11:41.866977+00:00",
+        "phase": "failed",
+        "testSHA256": "f9dccb6c84ec3c9d4cd75e518942b9931a4b02d169d2fcc315280975a3f1ad96",
+        "exitCode": 1,
+        "finished": "2026-12-09T08:12:09.713846+00:00"
+      },
+      "logBytes": 16839,
+      "logSHA256": "83bd7c646ade6a1bf128ac123e4f4c9161f953c6ceb05026bb6ad874c586910f",
+      "events": [
+        "/Users/hhf/Developer/nearpane-009-task-ax-audit-42fdd2f7/Tests/NearpaneUITests/TaskAdditionFocusTests.swift:87:122: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used",
+        "    |                                                                                                                          `- warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used",
+        "◇ Test run started.",
+        "◇ Suite TaskAdditionFocusTests started.",
+        "◇ Test aRequestedEditorAcquiresFocusWhenItJoinsAWindow() started.",
+        "✘ Test aRequestedEditorAcquiresFocusWhenItJoinsAWindow() recorded an issue at TaskAdditionFocusTests.swift:41:9: Expectation failed: panel.firstResponder === target",
+        "✘ Test aRequestedEditorAcquiresFocusWhenItJoinsAWindow() recorded an issue at TaskAdditionFocusTests.swift:44:9: Expectation failed: text == \"new\"",
+        "✘ Test aRequestedEditorAcquiresFocusWhenItJoinsAWindow() recorded an issue at TaskAdditionFocusTests.swift:45:9: Expectation failed: previous.string.isEmpty",
+        "✘ Test aRequestedEditorAcquiresFocusWhenItJoinsAWindow() failed after 0.320 seconds with 3 issues.",
+        "◇ Test addingPastTheViewportRoutesTheFirstInputOnlyToEachNewTask() started.",
+        "✘ Test addingPastTheViewportRoutesTheFirstInputOnlyToEachNewTask() recorded an issue at TaskAdditionFocusTests.swift:127:13: Expectation failed: satisfied",
+        "✘ Test addingPastTheViewportRoutesTheFirstInputOnlyToEachNewTask() failed after 2.393 seconds with 1 issue.",
+        "✘ Suite TaskAdditionFocusTests failed after 2.714 seconds with 4 issues.",
+        "✘ Test run with 2 tests in 1 suite failed after 2.714 seconds with 4 issues."
+      ],
+      "classification": "Delayed-window focus product failure; long-list action NOT_RUN before native AX environment was explicitly published."
+    },
+    "task-add-focus-old-4bf64c8": {
+      "state": {
+        "source": "4bf64c82ec2f422461e2c6679d34a567451c375b",
+        "newTestHarnessOnOldProduct": false,
+        "started": "2026-12-09T08:14:17.436805+00:00",
+        "phase": "failed",
+        "testSHA256": "7b441e6423a7c6aaae14f720b52ca20cae109e30a8827f097805edbc617a7808",
+        "exitCode": 1,
+        "finished": "2026-12-09T08:14:24.633428+00:00"
+      },
+      "logBytes": 18013,
+      "logSHA256": "2a0cf9edde92fd634fa4e3a6b3312e92dfeedf08cdd06e338404eb7468fb4ee1",
+      "events": [
+        "/Users/hhf/Developer/nearpane-009-task-ax-audit-42fdd2f7/Tests/NearpaneUITests/TaskAdditionFocusTests.swift:107:122: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used",
+        "    |                                                                                                                          `- warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used",
+        "◇ Test run started.",
+        "◇ Suite TaskAdditionFocusTests started.",
+        "◇ Test aRequestedEditorAcquiresFocusWhenItJoinsAWindow(cancelBeforeAttachment:) started.",
+        "◇ Test case passing 1 argument cancelBeforeAttachment → false to aRequestedEditorAcquiresFocusWhenItJoinsAWindow(cancelBeforeAttachment:) started.",
+        "✘ Test aRequestedEditorAcquiresFocusWhenItJoinsAWindow(cancelBeforeAttachment:) recorded an issue with 1 argument cancelBeforeAttachment → false at TaskAdditionFocusTests.swift:53:9: Expectation failed: panel.firstResponder === target",
+        "✘ Test aRequestedEditorAcquiresFocusWhenItJoinsAWindow(cancelBeforeAttachment:) recorded an issue with 1 argument cancelBeforeAttachment → false at TaskAdditionFocusTests.swift:56:9: Expectation failed: text == \"new\"",
+        "✘ Test aRequestedEditorAcquiresFocusWhenItJoinsAWindow(cancelBeforeAttachment:) recorded an issue with 1 argument cancelBeforeAttachment → false at TaskAdditionFocusTests.swift:57:9: Expectation failed: previous.string.isEmpty",
+        "◇ Test case passing 1 argument cancelBeforeAttachment → true to aRequestedEditorAcquiresFocusWhenItJoinsAWindow(cancelBeforeAttachment:) started.",
+        "✘ Test aRequestedEditorAcquiresFocusWhenItJoinsAWindow(cancelBeforeAttachment:) with 2 test cases failed after 0.150 seconds with 3 issues.",
+        "◇ Test addingPastTheViewportRoutesTheFirstInputOnlyToEachNewTask() started.",
+        "TaskAdditionFocus phase=waiting-existing-editor",
+        "TaskAdditionFocus phase=waiting-add marker=first",
+        "TaskAdditionFocus phase=after-add count=15",
+        "TaskAdditionFocus marker=first expected=task-board-editor-7B3CA716-A112-4B1B-9273-30ECDACC30E3 actual=task-board-editor-7B3CA716-A112-4B1B-9273-30ECDACC30E3",
+        "TaskAdditionFocus phase=waiting-add marker=second",
+        "TaskAdditionFocus phase=after-add count=16",
+        "TaskAdditionFocus marker=second expected=task-board-editor-4BFB5885-281A-41C1-9BF6-CECA2E4D05F1 actual=task-board-editor-4BFB5885-281A-41C1-9BF6-CECA2E4D05F1",
+        "TaskAdditionFocus phase=waiting-add marker=third",
+        "TaskAdditionFocus phase=after-add count=17",
+        "TaskAdditionFocus marker=third expected=task-board-editor-C884C477-2158-4E8B-A9FA-6C7950C8813B actual=task-board-editor-C884C477-2158-4E8B-A9FA-6C7950C8813B",
+        "✔ Test addingPastTheViewportRoutesTheFirstInputOnlyToEachNewTask() passed after 0.283 seconds.",
+        "✘ Suite TaskAdditionFocusTests failed after 0.434 seconds with 3 issues.",
+        "✘ Test run with 2 tests in 1 suite failed after 0.434 seconds with 3 issues."
+      ],
+      "originalLog": "task-add-focus-native-old-4bf64c8.log"
+    },
+    "task-add-focus-fixed-2626bd8": {
+      "state": {
+        "source": "2626bd8a9f55fc569399b044d982a42ef96eb72e",
+        "newTestHarnessOnOldProduct": false,
+        "started": "2026-12-09T08:18:45.273536+00:00",
+        "phase": "passed",
+        "testSHA256": "7b441e6423a7c6aaae14f720b52ca20cae109e30a8827f097805edbc617a7808",
+        "exitCode": 0,
+        "finished": "2026-12-09T08:18:55.636738+00:00"
+      },
+      "logBytes": 18118,
+      "logSHA256": "ec8d08813891d8eba39c4fe6fc9e132fbe42be4b6d7f293217f4bec1435d2bf7",
+      "events": [
+        "/Users/hhf/Developer/nearpane-009-task-ax-audit-42fdd2f7/Sources/NearpaneUI/NotebookTextEditor.swift:120:66: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used",
+        "    |                                                                  `- warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used",
+        "/Users/hhf/Developer/nearpane-009-task-ax-audit-42fdd2f7/Tests/NearpaneUITests/TaskAdditionFocusTests.swift:107:122: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used",
+        "    |                                                                                                                          `- warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used",
+        "/Users/hhf/Developer/nearpane-009-task-ax-audit-42fdd2f7/Tests/NearpaneUITests/TaskAdditionFocusTests.swift:107:122: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used",
+        "    |                                                                                                                          `- warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used",
+        "◇ Test run started.",
+        "◇ Suite TaskAdditionFocusTests started.",
+        "◇ Test aRequestedEditorAcquiresFocusWhenItJoinsAWindow(cancelBeforeAttachment:) started.",
+        "◇ Test case passing 1 argument cancelBeforeAttachment → false to aRequestedEditorAcquiresFocusWhenItJoinsAWindow(cancelBeforeAttachment:) started.",
+        "◇ Test case passing 1 argument cancelBeforeAttachment → true to aRequestedEditorAcquiresFocusWhenItJoinsAWindow(cancelBeforeAttachment:) started.",
+        "✔ Test aRequestedEditorAcquiresFocusWhenItJoinsAWindow(cancelBeforeAttachment:) with 2 test cases passed after 0.161 seconds.",
+        "◇ Test addingPastTheViewportRoutesTheFirstInputOnlyToEachNewTask() started.",
+        "TaskAdditionFocus phase=waiting-existing-editor",
+        "TaskAdditionFocus phase=waiting-add marker=first",
+        "TaskAdditionFocus phase=after-add count=15",
+        "TaskAdditionFocus marker=first expected=task-board-editor-5D07D1C9-08D3-4B88-822A-78DD634E346F actual=task-board-editor-5D07D1C9-08D3-4B88-822A-78DD634E346F",
+        "TaskAdditionFocus phase=waiting-add marker=second",
+        "TaskAdditionFocus phase=after-add count=16",
+        "TaskAdditionFocus marker=second expected=task-board-editor-F71B3207-C2B9-44CF-9369-0FAA102F2BC9 actual=task-board-editor-F71B3207-C2B9-44CF-9369-0FAA102F2BC9",
+        "TaskAdditionFocus phase=waiting-add marker=third",
+        "TaskAdditionFocus phase=after-add count=17",
+        "TaskAdditionFocus marker=third expected=task-board-editor-2A270B22-1A78-42AB-A8B1-668F862FD2F8 actual=task-board-editor-2A270B22-1A78-42AB-A8B1-668F862FD2F8",
+        "✔ Test addingPastTheViewportRoutesTheFirstInputOnlyToEachNewTask() passed after 0.265 seconds.",
+        "✔ Suite TaskAdditionFocusTests passed after 0.427 seconds.",
+        "✔ Test run with 2 tests in 1 suite passed after 0.427 seconds."
+      ],
+      "originalLog": "task-add-focus-native-new-2626bd8.log"
+    }
+  },
+  "priorRealFailure": [
+    {
+      "source": "acf4177",
+      "run": 48236304801,
+      "artifact": 16251109495
+    },
+    {
+      "source": "64d8eb3899f4580a7541ebe9db17239d249f5303",
+      "run": 48236546794,
+      "artifact": 16253125402
+    }
+  ],
+  "nextScope": "Use the next integrated signed Release for fourteen-plus visible records and three Add actions followed by first real keyboard input without clicking the new row; verify focused UUID, unchanged old records, persistence and normal reopen.",
+  "realTeardownReview": {
+    "finalSource": "c46a630c9944c41708886d310fffffa464697963",
+    "productionUnchangedFrom2626": true,
+    "result": "3 tests / 4 cases PASS; 0.457s",
+    "actualLifecycle": "Replace the actual AnyView editor root with EmptyView; SwiftUI dismantles it and its native window/delegate clear. The queued old handoff does not take focus. Rebuilding a real Representable with the same retained Session and positive request then focuses the same editor and accepts its next input.",
+    "rejectedDiagnostic": "Calling dismantleNSView manually while leaving its live hosting root requesting focus is not a Representable teardown. That root can legitimately update and request focus again. The failures at 3309 and b7 are retained as invalid-lifecycle diagnostic results, not product qualification.",
+    "rejectedPatch": "b7b1597 added cancellation/token reset to compensate for that artificial test. It was reverted in c46; only the original 2626 pending-attachment production change remains.",
+    "results": {
+      "task-add-focus-cancel-old-3309f86": {
+        "state": {
+          "source": "3309f86c9c5f6cae89121674baf7ed899fc75615",
+          "newTestHarnessOnOldProduct": false,
+          "started": "2026-12-09T08:35:44.582030+00:00",
+          "phase": "failed",
+          "testSHA256": "c18a1e88dede51b1ab6b62d819423abda9011e820bff4e9d7fb72204c1888bca",
+          "exitCode": 1,
+          "finished": "2026-12-09T08:35:51.505478+00:00"
+        },
+        "logBytes": 25560,
+        "logSHA256": "bcef3494579e03e182e921aba6e5d5379ded4274245f138711700d65e21e88ad",
+        "events": [
+          "◇ Test run started.",
+          "◇ Suite TaskAdditionFocusTests started.",
+          "◇ Test dismantlingCancelsFocusBeforeTheQueuedNativeHandoff() started.",
+          "✘ Test dismantlingCancelsFocusBeforeTheQueuedNativeHandoff() recorded an issue at TaskAdditionFocusTests.swift:150:9: Expectation failed: panel.firstResponder === previous",
+          "✘ Test dismantlingCancelsFocusBeforeTheQueuedNativeHandoff() recorded an issue at TaskAdditionFocusTests.swift:153:9: Expectation failed: previous.string == \"manual\"",
+          "✘ Test dismantlingCancelsFocusBeforeTheQueuedNativeHandoff() recorded an issue at TaskAdditionFocusTests.swift:166:9: Expectation failed: panel.firstResponder === resumed",
+          "✘ Test dismantlingCancelsFocusBeforeTheQueuedNativeHandoff() recorded an issue at TaskAdditionFocusTests.swift:169:9: Expectation failed: text == \"new\"",
+          "✘ Test dismantlingCancelsFocusBeforeTheQueuedNativeHandoff() recorded an issue at TaskAdditionFocusTests.swift:170:9: Expectation failed: previous.string == \"manual\"",
+          "✘ Test dismantlingCancelsFocusBeforeTheQueuedNativeHandoff() failed after 0.129 seconds with 5 issues.",
+          "✘ Suite TaskAdditionFocusTests failed after 0.129 seconds with 5 issues.",
+          "✘ Test run with 1 test in 1 suite failed after 0.129 seconds with 5 issues."
+        ],
+        "originalLog": "task-add-focus-manual-dismantle-3309f86.log"
+      },
+      "task-add-focus-final-b7b1597": {
+        "state": {
+          "source": "b7b1597d85ef0b5d5dfd2e7ef74104a08f42fca3",
+          "newTestHarnessOnOldProduct": false,
+          "started": "2026-12-09T08:37:51.348488+00:00",
+          "phase": "failed",
+          "testSHA256": "c18a1e88dede51b1ab6b62d819423abda9011e820bff4e9d7fb72204c1888bca",
+          "exitCode": 1,
+          "finished": "2026-12-09T08:38:01.860358+00:00"
+        },
+        "logBytes": 27832,
+        "logSHA256": "4253f4e85f878676a4758c62d4c06d63916f117e471678c9b41a4b228ef3a64e",
+        "events": [
+          "◇ Test run started.",
+          "◇ Suite TaskAdditionFocusTests started.",
+          "◇ Test aRequestedEditorAcquiresFocusWhenItJoinsAWindow(cancelBeforeAttachment:) started.",
+          "◇ Test case passing 1 argument cancelBeforeAttachment → false to aRequestedEditorAcquiresFocusWhenItJoinsAWindow(cancelBeforeAttachment:) started.",
+          "◇ Test case passing 1 argument cancelBeforeAttachment → true to aRequestedEditorAcquiresFocusWhenItJoinsAWindow(cancelBeforeAttachment:) started.",
+          "✔ Test aRequestedEditorAcquiresFocusWhenItJoinsAWindow(cancelBeforeAttachment:) with 2 test cases passed after 0.153 seconds.",
+          "◇ Test addingPastTheViewportRoutesTheFirstInputOnlyToEachNewTask() started.",
+          "TaskAdditionFocus phase=waiting-existing-editor",
+          "TaskAdditionFocus phase=waiting-add marker=first",
+          "TaskAdditionFocus phase=after-add count=15",
+          "TaskAdditionFocus marker=first expected=task-board-editor-1F68D4E3-9EBF-41F8-880C-2AD4F125F1E6 actual=task-board-editor-1F68D4E3-9EBF-41F8-880C-2AD4F125F1E6",
+          "TaskAdditionFocus phase=waiting-add marker=second",
+          "TaskAdditionFocus phase=after-add count=16",
+          "TaskAdditionFocus marker=second expected=task-board-editor-8388EBAF-2531-4843-A14F-7906094ECDA7 actual=task-board-editor-8388EBAF-2531-4843-A14F-7906094ECDA7",
+          "TaskAdditionFocus phase=waiting-add marker=third",
+          "TaskAdditionFocus phase=after-add count=17",
+          "TaskAdditionFocus marker=third expected=task-board-editor-60673056-9BF3-42D1-9C03-C456668DB4D1 actual=task-board-editor-60673056-9BF3-42D1-9C03-C456668DB4D1",
+          "✔ Test addingPastTheViewportRoutesTheFirstInputOnlyToEachNewTask() passed after 0.261 seconds.",
+          "◇ Test dismantlingCancelsFocusBeforeTheQueuedNativeHandoff() started.",
+          "✘ Test dismantlingCancelsFocusBeforeTheQueuedNativeHandoff() recorded an issue at TaskAdditionFocusTests.swift:150:9: Expectation failed: panel.firstResponder === previous",
+          "✘ Test dismantlingCancelsFocusBeforeTheQueuedNativeHandoff() recorded an issue at TaskAdditionFocusTests.swift:153:9: Expectation failed: previous.string == \"manual\"",
+          "✘ Test dismantlingCancelsFocusBeforeTheQueuedNativeHandoff() recorded an issue at TaskAdditionFocusTests.swift:166:9: Expectation failed: panel.firstResponder === resumed",
+          "✘ Test dismantlingCancelsFocusBeforeTheQueuedNativeHandoff() recorded an issue at TaskAdditionFocusTests.swift:170:9: Expectation failed: previous.string == \"manual\"",
+          "✘ Test dismantlingCancelsFocusBeforeTheQueuedNativeHandoff() failed after 0.036 seconds with 5 issues.",
+          "✘ Suite TaskAdditionFocusTests failed after 0.452 seconds with 5 issues.",
+          "✘ Test run with 3 tests in 1 suite failed after 0.452 seconds with 5 issues."
+        ],
+        "originalLog": "task-add-focus-rejected-cancel-b7b1597.log"
+      },
+      "task-add-focus-real-c46a630": {
+        "state": {
+          "source": "c46a630c9944c41708886d310fffffa464697963",
+          "newTestHarnessOnOldProduct": false,
+          "started": "2026-12-09T08:43:29.097135+00:00",
+          "phase": "passed",
+          "testSHA256": "b350f5c1bed504ef48b91f5e29e2f4c76394b47e5be8285d750ffa341a2e2dbe",
+          "exitCode": 0,
+          "finished": "2026-12-09T08:43:39.690535+00:00"
+        },
+        "logBytes": 16427,
+        "logSHA256": "78dde979ff6b51cbaf0d80c665ba32f32b717cf96c9ae2ebe49b5a8fb5b7f3e2",
+        "events": [
+          "◇ Test run started.",
+          "◇ Suite TaskAdditionFocusTests started.",
+          "◇ Test aRequestedEditorAcquiresFocusWhenItJoinsAWindow(cancelBeforeAttachment:) started.",
+          "◇ Test case passing 1 argument cancelBeforeAttachment → false to aRequestedEditorAcquiresFocusWhenItJoinsAWindow(cancelBeforeAttachment:) started.",
+          "◇ Test case passing 1 argument cancelBeforeAttachment → true to aRequestedEditorAcquiresFocusWhenItJoinsAWindow(cancelBeforeAttachment:) started.",
+          "✔ Test aRequestedEditorAcquiresFocusWhenItJoinsAWindow(cancelBeforeAttachment:) with 2 test cases passed after 0.145 seconds.",
+          "◇ Test addingPastTheViewportRoutesTheFirstInputOnlyToEachNewTask() started.",
+          "TaskAdditionFocus phase=waiting-existing-editor",
+          "TaskAdditionFocus phase=waiting-add marker=first",
+          "TaskAdditionFocus phase=after-add count=15",
+          "TaskAdditionFocus marker=first expected=task-board-editor-9FA08772-E4B1-406A-B810-283BF23935DF actual=task-board-editor-9FA08772-E4B1-406A-B810-283BF23935DF",
+          "TaskAdditionFocus phase=waiting-add marker=second",
+          "TaskAdditionFocus phase=after-add count=16",
+          "TaskAdditionFocus marker=second expected=task-board-editor-E32F22C1-3AA8-4C0D-84FB-E9B76ED4EA6F actual=task-board-editor-E32F22C1-3AA8-4C0D-84FB-E9B76ED4EA6F",
+          "TaskAdditionFocus phase=waiting-add marker=third",
+          "TaskAdditionFocus phase=after-add count=17",
+          "TaskAdditionFocus marker=third expected=task-board-editor-44FE0B43-2D0C-48A7-97E4-4AB9090B3137 actual=task-board-editor-44FE0B43-2D0C-48A7-97E4-4AB9090B3137",
+          "✔ Test addingPastTheViewportRoutesTheFirstInputOnlyToEachNewTask() passed after 0.255 seconds.",
+          "◇ Test realTeardownDiscardsTheOldHandoffAndTheNextMountCanFocus() started.",
+          "✔ Test realTeardownDiscardsTheOldHandoffAndTheNextMountCanFocus() passed after 0.055 seconds.",
+          "✔ Suite TaskAdditionFocusTests passed after 0.457 seconds.",
+          "✔ Test run with 3 tests in 1 suite passed after 0.457 seconds."
+        ],
+        "originalLog": "task-add-focus-real-teardown-c46a630.log"
+      }
+    }
+  }
+}

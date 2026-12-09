@@ -44,6 +44,7 @@ public enum HostAction: Sendable {
 public enum ActionRejection: String, Sendable {
     case userIntentRequired, unknownModule, unsupported, moduleUnavailable, permissionRequired
     case moduleFailed, snapshotUnavailable, staleSnapshot, identityUnknown, hostStopped
+    case configurationWriteFailed, superseded
 }
 public enum ActionResult: Equatable, Sendable {
     case accepted
@@ -61,11 +62,11 @@ public final class InteractionRouter {
         self.registry = registry; self.permissions = permissions; self.bus = bus; self.diagnostics = diagnostics
     }
 
-    public func route(_ action: HostAction, userInitiated: Bool, now: Date = Date()) -> ActionResult {
+    public func route(_ action: HostAction, userInitiated: Bool, now: Date = Date()) async -> ActionResult {
         guard userInitiated else { return reject(.userIntentRequired) }
         do {
             switch action {
-            case .setEnabled(let id, let enabled): try registry.setEnabled(id, enabled)
+            case .setEnabled(let id, let enabled): try await registry.setEnabled(id, enabled)
             case .setPinned(let id, let pinned): try registry.setPinned(id, pinned)
             case .move(let id, let offset): try registry.move(id, by: offset)
             case .expand(let id): try registry.expand(id)
@@ -93,6 +94,8 @@ public final class InteractionRouter {
                 return reject(.unsupported)
             }
             return .accepted
+        } catch is CancellationError {
+            return .rejected(.superseded)
         } catch let error as RegistryError {
             switch error {
             case .unknownModule: return reject(.unknownModule)

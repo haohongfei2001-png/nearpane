@@ -1,0 +1,48 @@
+{
+  "date": "2026-12-08",
+  "scope": "Actual production SwiftUI feedback form in a hidden native AppKit window; not a packaged-candidate UI run",
+  "baselineCommit": "f33ff0a0cd6baa450c1348355f3c1beed633df3c",
+  "beforeSourceSHA256": "af8ac03db4c05d839de81722c30fa224017c9aee117f2bd6e9d09d8316d01d44",
+  "afterSourceSHA256": "f1352e36628a89c5603c3f8dea3b1dacbfe5ee9bff22b71552c4542c84c03c67",
+  "testSourceSHA256": "a8c7c29846343dcaaa846a7a3f2c9fd1582e5ffc7f7e0dafc54f19c35c47038e",
+  "before": {
+    "compiled": true,
+    "executed": true,
+    "storageReady": false,
+    "editableNativeFields": 1,
+    "attemptedNativeInput": "载入前的合成文字",
+    "nativeTextAfterBindingUpdate": "",
+    "acceptedModelText": ""
+  },
+  "after": {
+    "compiled": true,
+    "executed": true,
+    "storageReady": false,
+    "editableNativeFields": 0
+  },
+  "bothAfterStorageRecovery": {
+    "storageReady": true,
+    "editableNativeFields": 1,
+    "restoredNativeText": "原先保存的草稿",
+    "acceptedEditedText": "原先保存的草稿继续编辑",
+    "normalSave": true
+  },
+  "nativeRegression": {
+    "productionSourceCompiled": true,
+    "suite": "ProductFeedbackUITests",
+    "testsPassed": 14,
+    "suitesPassed": 1,
+    "testExecutionSeconds": 2.093,
+    "exitCode": 0,
+    "newScenarios": [
+      "Delayed storage open exposes no editable placeholder, then loads the existing draft and persists a native text edit",
+      "Failed initial storage open exposes recovery, then restores the original kind and body after retry"
+    ],
+    "dependencyScope": "Existing f33ff0a native NearpaneCore, WindowGeometryCore and RiftletFeedback objects; changed UI source and all feedback UI tests rebuilt",
+    "verification": "Persisted draft read through independent read-only SQLite connection; all transport assertions use in-process recorders or disabled transport"
+  },
+  "desktopActivation": false,
+  "externalNetworkSends": 0,
+  "userDataAccess": false,
+  "candidateRetest": "Pending integration into the next full candidate"
+}

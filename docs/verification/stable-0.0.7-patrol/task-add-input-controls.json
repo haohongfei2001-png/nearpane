@@ -1,0 +1,79 @@
+{
+  "signedRelease": "0.0.7 (127)",
+  "frozenSource": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "macOS": "27.0 (26A428)",
+  "observations": [
+    {
+      "time": "2026-12-08T07:01:43.216+08:00",
+      "method": "AXPress",
+      "receiptSHA256": "7251644f20d77565fce0252f6bd9eb146a1f5642f52bb9b8d283d427917f5fed",
+      "hostPID": 3953,
+      "managementWindow": 9296,
+      "reportedCenter": {
+        "window": 9295,
+        "id": "",
+        "role": "AXWindow",
+        "xy": [
+          1334.25,
+          155.25
+        ],
+        "pid": 3953
+      },
+      "sourceAction": "tasks-add",
+      "AXPressCount": 1,
+      "physicalClicks": 0,
+      "AXError": -25200,
+      "toolExit": 1,
+      "distinctNewTask": "4FE94DCC-ABF3-40A8-8456-80603162DD58",
+      "exactlyOneNewTaskAtClickAndEnd": true,
+      "previousTasksAndNotesPreserved": true,
+      "afterAction": [
+        {
+          "millisecondsAfterReturn": 13.648,
+          "sameButton": true,
+          "sameManager": true,
+          "originalRoleReadAX": 0
+        },
+        {
+          "millisecondsAfterReturn": 189.472,
+          "sameButton": true,
+          "sameManager": true,
+          "originalRoleReadAX": 0
+        },
+        {
+          "millisecondsAfterReturn": 508.625,
+          "sameButton": true,
+          "sameManager": true,
+          "originalRoleReadAX": 0
+        }
+      ]
+    },
+    {
+      "time": "2026-12-08T07:11:28.562+08:00",
+      "method": "physical",
+      "receiptSHA256": "ced004032d558d748157f7a7d8bde42147e20f9b2cba3814a53002be29011dda",
+      "hostPID": 3953,
+      "managementWindow": 9296,
+      "reportedCenter": {
+        "window": 9296,
+        "id": "tasks-add",
+        "role": "AXButton",
+        "xy": [
+          1334.25,
+          155.25
+        ],
+        "pid": 3953
+      },
+      "sourceAction": "tasks-add",
+      "AXPressCount": 0,
+      "physicalClicks": 1,
+      "AXError": null,
+      "toolExit": 0,
+      "distinctNewTask": "7A8B5621-963C-4EF2-8DE4-69D9D55E3C74",
+      "exactlyOneNewTaskAtClickAndEnd": true,
+      "previousTasksAndNotesPreserved": true,
+      "afterAction": []
+    }
+  ],
+  "limits": "No retry, no demonstration of duplicate creation or VoiceOver behavior."
+}

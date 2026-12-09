@@ -127,7 +127,9 @@ public actor PlaybackController {
         let epoch = lifecycle
         qualifications = ClockQualifications.load()
         systemBuild = await PlayerEnvironment.systemBuild()
-        let newObserver = await PlaybackEnvironmentObserver { [weak self] signal in Task { await self?.signal(signal) } }
+        let newObserver = await PlaybackEnvironmentObserver { [weak self] signal in
+            Task { await self?.signal(signal, expectedLifecycle: epoch) }
+        }
         guard running, lifecycle == epoch else { await newObserver.stop(); return }
         observer = newObserver
         loopTask = Task { [weak self] in
@@ -225,17 +227,25 @@ public actor PlaybackController {
         return try encoder.encode(report)
     }
 
-    private func signal(_ signal: EnvironmentSignal) async {
-        guard running else { return }
+    func signal(_ signal: EnvironmentSignal, expectedLifecycle: UUID? = nil) async {
+        guard running, expectedLifecycle == nil || expectedLifecycle == lifecycle else { return }
+        let epoch = lifecycle
         switch signal {
         case .sleep:
             pauseRecoveryPermit?.invalidate(); pauseRecoveryPermit = nil
-            observationEpoch &+= 1
-            sleeping = true; streamTask?.cancel(); streamTask = nil; await remote.stop()
+            observationEpoch &+= 1; sourceRevision &+= 1
+            let sampleEpoch = observationEpoch
+            sleeping = true; streamTask?.cancel(); streamTask = nil
+            if let artworkRequest { artworkAttempts.removeValue(forKey: artworkRequest) }
+            artworkTask?.cancel(); artworkTask = nil; artworkRequest = nil; artworkRequestID = nil
             for id in observations.keys { observations[id]?.quality = .stale; observations[id]?.capabilities = .init() }
+            await remote.stop()
+            // Wake or module restart may already have produced fresh playback
+            // while the old helper drained. Never stale that new observation.
+            guard running, lifecycle == epoch, sleeping, observationEpoch == sampleEpoch else { return }
             await reconcile()
         case .wake:
-            observationEpoch &+= 1
+            observationEpoch &+= 1; sourceRevision &+= 1
             for id in remoteClocks.keys { remoteClocks[id]?.invalidate(wall: Date()) }
             sleeping = false; due.removeAll(); currentReadDue = 0; currentSource = nil; sourcePIDStart = 0
             streamRetryAt = 0; await tick(epoch: lifecycle)
@@ -243,14 +253,19 @@ public actor PlaybackController {
             // NSWorkspace events wake an otherwise five-second idle heartbeat.
             // Stop the private helper immediately when its native sources exit;
             // Apple/Spotify observation never needs a replacement global get.
+            let sampleEpoch = observationEpoch
             let live = await PlayerEnvironment.running()
+            guard running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch else { return }
             if !live.contains(where: { !$0.player.usesAppleEvents }) {
                 streamTask?.cancel(); streamTask = nil
-                await remote.stop(); await acceptCurrent(nil)
+                await remote.stop()
+                guard running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch else { return }
+                await acceptCurrent(nil)
             }
             for id in PlayerID.allCases { due[id] = 0 }
             currentReadDue = 0; await tick(epoch: lifecycle)
         case .playbackChanged:
+            guard !sleeping else { return }
             for id in PlayerID.allCases { due[id] = 0 }
             currentReadDue = 0; await tick(epoch: lifecycle)
         }
@@ -295,6 +310,7 @@ public actor PlaybackController {
             }
         } else {
             streamTask?.cancel(); streamTask = nil; await remote.stop()
+            guard running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch else { return }
             currentSource = nil; sourcePIDStart = 0
         }
         for id in PlayerID.allCases {
@@ -395,11 +411,14 @@ public actor PlaybackController {
         observations[id] = observation; errors.removeValue(forKey: id)
     }
     @discardableResult private func acceptCurrent(_ payload: MediaRemotePayload?) async -> Bool {
+        guard running, !sleeping else { return false }
+        let epoch = lifecycle, sampleEpoch = observationEpoch
         sourceRevision &+= 1
         let revision = sourceRevision
         let start: UInt64
         if let pid = payload?.pid { start = await currentSourceProcessStart(pid) } else { start = 0 }
-        guard revision == sourceRevision else { return false }
+        guard running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch,
+              revision == sourceRevision else { return false }
         let previousPlayer = currentSource?.player
         currentSource = payload; sourcePIDStart = start
         if let player = payload?.player, payload?.state == .playing, player != previousPlayer {
@@ -527,6 +546,7 @@ public actor PlaybackController {
         for continuation in continuations.values { continuation.yield(value) }
     }
     private func requestArtwork(_ observation: PlayerObservation, selection: LyricDomain.Selection) {
+        guard running, !sleeping else { return }
         let key = selection.recording.fingerprint
         let now = ProcessInfo.processInfo.systemUptime
         guard artworkRequest != key, now >= (artworkAttempts[key] ?? 0) else { return }

@@ -1,0 +1,621 @@
+{
+  "schemaVersion": 1,
+  "functionalVerification": "PASS",
+  "generatedUTC": "2026-12-09T10:23:03.228453+00:00",
+  "candidate": {
+    "source": "c909f825bc9879b626ab2f9fb79da266613cd871",
+    "diagnosticOnly": false,
+    "started": "2026-12-09T10:09:29.469988+00:00",
+    "phase": "ready",
+    "buildExit": 0,
+    "prepareExit": 0,
+    "codesignVerify": 0,
+    "metadata": {
+      "CFBundleIdentifier": "com.holdsnow.nearpane.alpha",
+      "CFBundleShortVersionString": "0.0.9",
+      "CFBundleVersion": "129",
+      "NearpaneSourceRevision": "c909f825bc9879b626ab2f9fb79da266613cd871",
+      "NearpaneSourceState": "clean"
+    },
+    "executableSHA256": "38990504416d12651219da2be2a441fa89a3c891c434abe24f06997481eaef79",
+    "traceInstrumentationAbsent": true,
+    "signature": [
+      "Identifier=com.holdsnow.nearpane.alpha",
+      "Authority=Developer ID Application: hongfei hao (ZB9D4T66QB)",
+      "Authority=Developer ID Certification Authority",
+      "Authority=Apple Root CA",
+      "Timestamp=Dec 9, 2026 at 18:10:49",
+      "TeamIdentifier=ZB9D4T66QB"
+    ],
+    "moduleInstallExit": 0,
+    "app": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app",
+    "trackedClean": true,
+    "finished": "2026-12-09T10:10:52.515068+00:00"
+  },
+  "nativeFunctionalEvidence": {
+    "source": "c909f825bc9879b626ab2f9fb79da266613cd871",
+    "app": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app",
+    "started": "2026-12-09T10:12:04.290421+00:00",
+    "cases": [
+      {
+        "selectionMode": "cursor",
+        "nativeSelectedRangeBeforeOpen": [
+          89,
+          0
+        ],
+        "openedSearch": {
+          "id": "notebook-search",
+          "AXEnabled": true,
+          "tail": "",
+          "AXDescription": "搜索记事本",
+          "frame": [
+            745.5,
+            309,
+            193.5,
+            16
+          ],
+          "selectedRange": [
+            0,
+            0
+          ],
+          "AXFocused": true,
+          "actions": [
+            "AXShowMenu",
+            "AXConfirm"
+          ],
+          "length": 0,
+          "value": "",
+          "depth": 2,
+          "role": "AXTextField"
+        },
+        "openedBodyFocused": false,
+        "steps": [
+          {
+            "query": "a",
+            "searchFocused": true,
+            "bodyFocused": false,
+            "bodyUnchanged": true
+          },
+          {
+            "query": "al",
+            "searchFocused": true,
+            "bodyFocused": false,
+            "bodyUnchanged": true
+          },
+          {
+            "query": "alp",
+            "searchFocused": true,
+            "bodyFocused": false,
+            "bodyUnchanged": true
+          },
+          {
+            "query": "alph",
+            "searchFocused": true,
+            "bodyFocused": false,
+            "bodyUnchanged": true
+          },
+          {
+            "query": "alpha",
+            "searchFocused": true,
+            "bodyFocused": false,
+            "bodyUnchanged": true
+          }
+        ],
+        "passed": true
+      },
+      {
+        "selectionMode": "partial-selection",
+        "nativeSelectedRangeBeforeOpen": [
+          84,
+          5
+        ],
+        "openedSearch": {
+          "id": "notebook-search",
+          "AXEnabled": true,
+          "tail": "",
+          "AXDescription": "搜索记事本",
+          "frame": [
+            745.5,
+            309,
+            193.5,
+            16
+          ],
+          "selectedRange": [
+            0,
+            0
+          ],
+          "AXFocused": true,
+          "actions": [
+            "AXShowMenu",
+            "AXConfirm"
+          ],
+          "length": 0,
+          "value": "",
+          "depth": 2,
+          "role": "AXTextField"
+        },
+        "openedBodyFocused": false,
+        "steps": [
+          {
+            "query": "a",
+            "searchFocused": true,
+            "bodyFocused": false,
+            "bodyUnchanged": true
+          },
+          {
+            "query": "al",
+            "searchFocused": true,
+            "bodyFocused": false,
+            "bodyUnchanged": true
+          },
+          {
+            "query": "alp",
+            "searchFocused": true,
+            "bodyFocused": false,
+            "bodyUnchanged": true
+          },
+          {
+            "query": "alph",
+            "searchFocused": true,
+            "bodyFocused": false,
+            "bodyUnchanged": true
+          },
+          {
+            "query": "alpha",
+            "searchFocused": true,
+            "bodyFocused": false,
+            "bodyUnchanged": true
+          }
+        ],
+        "passed": true
+      },
+      {
+        "selectionMode": "all-selection",
+        "nativeSelectedRangeBeforeOpen": [
+          0,
+          89
+        ],
+        "openedSearch": {
+          "id": "notebook-search",
+          "AXEnabled": true,
+          "tail": "",
+          "AXDescription": "搜索记事本",
+          "frame": [
+            745.5,
+            309,
+            193.5,
+            16
+          ],
+          "selectedRange": [
+            0,
+            0
+          ],
+          "AXFocused": true,
+          "actions": [
+            "AXShowMenu",
+            "AXConfirm"
+          ],
+          "length": 0,
+          "value": "",
+          "depth": 2,
+          "role": "AXTextField"
+        },
+        "openedBodyFocused": false,
+        "steps": [
+          {
+            "query": "a",
+            "searchFocused": true,
+            "bodyFocused": false,
+            "bodyUnchanged": true
+          },
+          {
+            "query": "al",
+            "searchFocused": true,
+            "bodyFocused": false,
+            "bodyUnchanged": true
+          },
+          {
+            "query": "alp",
+            "searchFocused": true,
+            "bodyFocused": false,
+            "bodyUnchanged": true
+          },
+          {
+            "query": "alph",
+            "searchFocused": true,
+            "bodyFocused": false,
+            "bodyUnchanged": true
+          },
+          {
+            "query": "alpha",
+            "searchFocused": true,
+            "bodyFocused": false,
+            "bodyUnchanged": true
+          }
+        ],
+        "passed": true
+      }
+    ],
+    "prior": {
+      "inputSource": "com.tencent.inputmethod.wetype.pinyin",
+      "frontBundle": "/Applications/Google Chrome.app",
+      "screenCapture": true,
+      "postEvents": true,
+      "frontPID": 718,
+      "ax": 1
+    },
+    "priorSCIM": {
+      "id": "com.apple.inputmethod.SCIM",
+      "name": "Chinese, Simplified",
+      "enabled": false
+    },
+    "pid": 97819,
+    "confirmedChinese": {
+      "physicalKeys": [
+        45,
+        34,
+        4,
+        0,
+        31,
+        49
+      ],
+      "before": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好",
+      "pendingPresentation": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好ni hao",
+      "accepted": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好你好",
+      "queryWasNotUsed": true,
+      "survivedNormalRestart": true
+    },
+    "baseline": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好你好",
+    "searchNavigation": {
+      "query": "a",
+      "expectedUTF16Offsets": [
+        12,
+        15,
+        19,
+        24,
+        27,
+        30,
+        78,
+        83
+      ],
+      "initial": {
+        "count": [
+          1,
+          8
+        ],
+        "selectedRange": [
+          12,
+          1
+        ],
+        "body": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好你好",
+        "query": "a"
+      },
+      "actions": [
+        {
+          "operation": "press",
+          "identifier": "notebook-search-next",
+          "dispatchCount": 1,
+          "receipt": {
+            "axError": 0
+          },
+          "after": {
+            "count": [
+              2,
+              8
+            ],
+            "selectedRange": [
+              15,
+              1
+            ],
+            "body": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好你好",
+            "query": "a"
+          },
+          "stableAfter400ms": {
+            "count": [
+              2,
+              8
+            ],
+            "selectedRange": [
+              15,
+              1
+            ],
+            "body": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好你好",
+            "query": "a"
+          }
+        },
+        {
+          "operation": "press",
+          "identifier": "notebook-search-previous",
+          "dispatchCount": 1,
+          "receipt": {
+            "axError": 0
+          },
+          "after": {
+            "count": [
+              1,
+              8
+            ],
+            "selectedRange": [
+              12,
+              1
+            ],
+            "body": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好你好",
+            "query": "a"
+          },
+          "stableAfter400ms": {
+            "count": [
+              1,
+              8
+            ],
+            "selectedRange": [
+              12,
+              1
+            ],
+            "body": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好你好",
+            "query": "a"
+          }
+        },
+        {
+          "operation": "click",
+          "identifier": "notebook-search-next",
+          "dispatchCount": 1,
+          "receipt": {
+            "inputPosted": true
+          },
+          "after": {
+            "count": [
+              2,
+              8
+            ],
+            "selectedRange": [
+              15,
+              1
+            ],
+            "body": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好你好",
+            "query": "a"
+          },
+          "stableAfter400ms": {
+            "count": [
+              2,
+              8
+            ],
+            "selectedRange": [
+              15,
+              1
+            ],
+            "body": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好你好",
+            "query": "a"
+          }
+        }
+      ],
+      "passed": true
+    },
+    "originalTasksReadback": {
+      "expected": {
+        "2EABE3AE-2384-4E55-912B-D2B76F23A46B": "NP009 fixture task 1",
+        "E0F4D6A3-56F4-40A1-A502-420504B6480D": "NP009 fixture task 2",
+        "A21553AD-8492-46B1-8644-1F3A38E0EC01": "NP009 fixture task 3",
+        "61E07C55-5A7B-4112-BF4A-C82FA0C17375": "NP009 fixture task 4",
+        "166D7875-AF39-411C-86E0-8EA9750A9804": "NP009 fixture task 5",
+        "757D5A91-5BB9-424B-B9F2-19498DDCF7A9": "NP009 fixture task 6",
+        "3DD0EAEF-5EA7-45A9-8BAC-EB8D8943370B": "NP009 fixture task 7",
+        "12B123AF-52BA-44F8-939C-563F8B9643AA": "NP009 fixture task 8\nLong task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. ",
+        "B14BA86C-1D7A-4263-A5EA-7CFF5E9ED62F": "NP009 fixture task 9",
+        "67F8F308-368E-4090-B3A1-058D6F97E87A": "NP009 fixture task 10",
+        "2C9435E6-F9D9-4D78-B4EC-33505D66FC1B": "NP009 fixture task 11",
+        "0F4D0D3D-2243-4DB8-B10A-E634793512A8": "NP009 fixture task 12",
+        "2CB47AAC-8F2D-4DAE-BBA5-746B7B40E11D": "NP009 fixture task 13",
+        "F2F9530E-0165-4450-80E2-4400114B62CF": "NP009 fixture task 14",
+        "5C29E85E-A026-40A5-960C-C8EA11107105": "NP009 fixture task 15"
+      },
+      "observed": {
+        "2EABE3AE-2384-4E55-912B-D2B76F23A46B": "NP009 fixture task 1",
+        "E0F4D6A3-56F4-40A1-A502-420504B6480D": "NP009 fixture task 2",
+        "A21553AD-8492-46B1-8644-1F3A38E0EC01": "NP009 fixture task 3",
+        "61E07C55-5A7B-4112-BF4A-C82FA0C17375": "NP009 fixture task 4",
+        "166D7875-AF39-411C-86E0-8EA9750A9804": "NP009 fixture task 5",
+        "757D5A91-5BB9-424B-B9F2-19498DDCF7A9": "NP009 fixture task 6",
+        "3DD0EAEF-5EA7-45A9-8BAC-EB8D8943370B": "NP009 fixture task 7",
+        "12B123AF-52BA-44F8-939C-563F8B9643AA": "NP009 fixture task 8\nLong task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. ",
+        "B14BA86C-1D7A-4263-A5EA-7CFF5E9ED62F": "NP009 fixture task 9",
+        "67F8F308-368E-4090-B3A1-058D6F97E87A": "NP009 fixture task 10",
+        "2C9435E6-F9D9-4D78-B4EC-33505D66FC1B": "NP009 fixture task 11",
+        "0F4D0D3D-2243-4DB8-B10A-E634793512A8": "NP009 fixture task 12",
+        "2CB47AAC-8F2D-4DAE-BBA5-746B7B40E11D": "NP009 fixture task 13",
+        "F2F9530E-0165-4450-80E2-4400114B62CF": "NP009 fixture task 14",
+        "5C29E85E-A026-40A5-960C-C8EA11107105": "NP009 fixture task 15"
+      },
+      "observedCount": 15,
+      "missing": [],
+      "previouslyMissingTwoPassed": true,
+      "allObservedExact": true
+    },
+    "firstNormalExit": 0,
+    "afterNormalRestart": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好你好",
+    "phase": "failed",
+    "error": "AssertionError()",
+    "finished": "2026-12-09T10:12:18.059358+00:00"
+  },
+  "controllerBoundary": {
+    "functionalVerification": "PASS",
+    "state": "state.json",
+    "controllerFinalState": "failed",
+    "onlyRemainingAssertion": "Idle preparation expected Cmd-W to remove the main-window AX node; the node remained. The original state and final AX tree are retained. All required content, focus, action, task and restart assertions had already passed.",
+    "requiresFunctionalReplay": false
+  },
+  "idlePreparation": {
+    "separateProcess": true,
+    "context": {
+      "source": "c909f825bc9879b626ab2f9fb79da266613cd871",
+      "build": {
+        "source": "c909f825bc9879b626ab2f9fb79da266613cd871",
+        "diagnosticOnly": false,
+        "started": "2026-12-09T10:09:29.469988+00:00",
+        "phase": "ready",
+        "buildExit": 0,
+        "prepareExit": 0,
+        "codesignVerify": 0,
+        "metadata": {
+          "CFBundleIdentifier": "com.holdsnow.nearpane.alpha",
+          "CFBundleShortVersionString": "0.0.9",
+          "CFBundleVersion": "129",
+          "NearpaneSourceRevision": "c909f825bc9879b626ab2f9fb79da266613cd871",
+          "NearpaneSourceState": "clean"
+        },
+        "executableSHA256": "38990504416d12651219da2be2a441fa89a3c891c434abe24f06997481eaef79",
+        "traceInstrumentationAbsent": true,
+        "signature": [
+          "Identifier=com.holdsnow.nearpane.alpha",
+          "Authority=Developer ID Application: hongfei hao (ZB9D4T66QB)",
+          "Authority=Developer ID Certification Authority",
+          "Authority=Apple Root CA",
+          "Timestamp=Dec 9, 2026 at 18:10:49",
+          "TeamIdentifier=ZB9D4T66QB"
+        ],
+        "moduleInstallExit": 0,
+        "app": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app",
+        "trackedClean": true,
+        "finished": "2026-12-09T10:10:52.515068+00:00"
+      },
+      "pid": 98032,
+      "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+      "actualPSCommand": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+      "profile": "/Users/hhf/Library/Caches/nearpane-native-acceptance.stable009-final-aaf79aae/home/Library/Application Support/Nearpane Alpha Profiles/generations/ddde9ccc-654a-45dc-829d-61f20725c77d",
+      "launchMode": "--background; no main-window show action",
+      "launchAgeSecondsAtObservation": 2.145296417,
+      "windowServerEvidence": [
+        {
+          "kCGWindowName": "",
+          "kCGWindowLayer": 3,
+          "kCGWindowMemoryUsage": 2432,
+          "kCGWindowIsOnscreen": true,
+          "kCGWindowSharingState": 1,
+          "kCGWindowOwnerPID": 98032,
+          "kCGWindowOwnerName": "Nearpane",
+          "kCGWindowNumber": 21745,
+          "kCGWindowStoreType": 1,
+          "kCGWindowBounds": {
+            "X": 6,
+            "Height": 128,
+            "Y": 34,
+            "Width": 240
+          },
+          "kCGWindowAlpha": 1
+        }
+      ],
+      "AXWindows": [
+        {
+          "AXMinimized": false,
+          "depth": 0,
+          "id": "",
+          "role": "AXWindow",
+          "AXTitle": "",
+          "frame": [
+            6,
+            34,
+            240,
+            128
+          ],
+          "AXFocused": false,
+          "AXFullScreen": false,
+          "actions": [
+            "AXRaise"
+          ]
+        }
+      ],
+      "observedSurfaceIDs": [
+        "nearpane-domain-button-board",
+        "nearpane-domain-com.holdsnow.nearpane.files",
+        "nearpane-domain-com.holdsnow.nearpane.memo",
+        "nearpane-domain-com.holdsnow.nearpane.riftlet",
+        "nearpane-domain-more"
+      ],
+      "configuration": {
+        "accent": "system",
+        "candidateTrayConnected": true,
+        "displays": {},
+        "edge": "left",
+        "experimentalSpaceObservation": false,
+        "fixture": "internalScopes3Plus1",
+        "modules": [
+          {
+            "id": "com.holdsnow.nearpane.riftlet",
+            "enabled": true,
+            "pinned": true
+          },
+          {
+            "id": "com.holdsnow.nearpane.files",
+            "enabled": true,
+            "pinned": true
+          },
+          {
+            "id": "com.holdsnow.nearpane.memo",
+            "enabled": true,
+            "pinned": true
+          },
+          {
+            "id": "com.holdsnow.nearpane.tasks",
+            "enabled": true,
+            "pinned": false
+          },
+          {
+            "id": "com.holdsnow.nearpane.lyrictile",
+            "enabled": false,
+            "pinned": true
+          }
+        ],
+        "overviewShortcut": "nearpane",
+        "preferredDisplayID": "3CABDCB3-3795-41D2-9FFD-27A521ADD5F8",
+        "showsMenuBarIcon": true,
+        "showsWindowThumbnails": true,
+        "surfaceHidden": false,
+        "surfaceMinimized": false,
+        "version": 1,
+        "workspaces": {
+          "excludedApps": [],
+          "newWindow": "newWorkspace",
+          "overflow": "newAboveEight",
+          "windows": []
+        }
+      },
+      "syntheticFixture": {
+        "tasks": 18,
+        "originalTasks": 15,
+        "savedFileCopies": 2,
+        "externalOriginals": 3,
+        "noteUTF16": 89,
+        "screenshotModule": "Installed through current signed package production trust checks; runtime activity is only as observed, not a full-module load benchmark."
+      },
+      "systemVersion": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0\nBuildVersion:\t\t26A428\n",
+      "permissionsAndInputSource": {
+        "inputSource": "com.tencent.inputmethod.wetype.pinyin",
+        "frontBundle": "/Applications/Google Chrome.app",
+        "screenCapture": true,
+        "postEvents": true,
+        "frontPID": 718,
+        "ax": 1
+      },
+      "dailyInstalledHostPreservedPID": 97431,
+      "capturedUTC": "2026-12-09T10:15:28.847199+00:00"
+    },
+    "raw": "/private/tmp/nearpane009-final-aaf79aae/final-idle-preparation/context.json",
+    "SHA256": "5b294a0806a0a9a2c34193ee3e24c7db43e80bf66c35c1212866deaab080e79b"
+  },
+  "rawEvidence": {
+    "directory": "/private/tmp/nearpane009-final-aaf79aae/final-native-verification",
+    "actions": "/private/tmp/nearpane009-final-aaf79aae/final-native-verification/actions.jsonl",
+    "actionsSHA256": "2a78be4fae2f9a6cb3b894c35c5c64e2b9d5710eab2ebd25213720448da74b0b",
+    "stateSHA256": "e7ea722ac7568d3df19cf41c4b0d17024fe7260f784a895b9656cff86e7467b2",
+    "historicalDriverSHA256": "71719d70e564884dad92561d69ac0714caf80ec8ac2da3711238f3bf3dd3071c"
+  },
+  "inheritance": {
+    "earlierNativeEvidence": "native-aaf79a-and-cb6-targeted-20261209.json",
+    "IMEAttribution": "apple-pinyin-native-comparison-20261209.json",
+    "codeChangesSinceCB6": [
+      "Sources/NearpaneUI/NativeSearchField.swift: explicitly editable",
+      "Sources/NearpaneHost/UnifiedWorkbenchAcceptance.swift: internal acceptance discovery only"
+    ],
+    "noProductionShutdownChange": true,
+    "noDailyInstallationOrDataChanged": true
+  }
+}

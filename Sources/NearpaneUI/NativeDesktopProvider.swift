@@ -1,6 +1,5 @@
 import AppKit
 import ApplicationServices
-import CryptoKit
 import NearpaneCore
 import WindowGeometryCore
 
@@ -55,11 +54,9 @@ import WindowGeometryCore
             let reader = DesktopOverviewReader(executable: executable, expectedHash: expected)
             return { request in try await reader.read(request) }
         }
+        let integrity = DesktopReaderIntegrity(executable: executable, expectedSHA256: expected)
         return { request in
-            try await Task.detached(priority: Task.currentPriority) {
-                let bytes = try Data(contentsOf: executable, options: .mappedIfSafe)
-                guard SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == expected else { throw ReaderFailure.unavailable }
-            }.value
+            try await integrity.verify()
             return try await DesktopReaderProcess.read(executable: executable, request: request, overview: overview)
         }
     }

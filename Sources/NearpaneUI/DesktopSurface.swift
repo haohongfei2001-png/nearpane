@@ -10,6 +10,8 @@ private typealias ViewState<T> = State<T>
     var referenceWidth: Double?
     var presentationEdge: SurfaceEdge?
     var revealModuleID: String?
+    var domainSelection = DualSurfaceSelection()
+    let notebookEditorSession = NotebookTextEditor.Session()
     var isFullscreenPresentation = false
     var content: PanelContent = .full
     var secondary = false
@@ -339,9 +341,8 @@ struct DesktopSurface: View {
                                     now: now, uptime: uptime)
                                 #endif
                             }
-                            .overlayScrollbars()
                         }
-                        .scrollIndicators(.hidden, axes: .vertical)
+                        .scrollIndicators(.never)
                         .frame(width: area.size.width, height: area.size.height, alignment: .topLeading)
                         .task(id: BadgeRefresh(session: snapshot.sessionID, members: badgeRows(windows, in: snapshot, on: screen).compactMap(DesktopWindowKey.init), visible: currentCardsPresented)) {
                             if currentCardsPresented {

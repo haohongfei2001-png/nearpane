@@ -4,13 +4,14 @@ import Foundation
 /// Visibility folds items in this sequence; it never creates a second history
 /// region, inserts a camera between images, or changes a record's timestamps.
 struct TraySequence {
+    static let defaultCapacity = 4
     private(set) var defaultIDs: [UUID] = [] // oldest to newest
     private var knownIDs = Set<UUID>()
     private var initialized = false
     private var displaced: UUID?
     private var restoreAfter: UUID?
 
-    mutating func update(chronology: [UUID], eligible: Set<UUID>, capacity: Int = 3) {
+    mutating func update(chronology: [UUID], eligible: Set<UUID>, capacity: Int = TraySequence.defaultCapacity) {
         let existing = Set(chronology)
         let previous = defaultIDs
         let arrivals = existing.subtracting(knownIDs)
@@ -59,7 +60,7 @@ struct TraySequence {
     mutating func retainAfterFailure(_ id: UUID, chronology: [UUID], eligible: Set<UUID>) {
         guard eligible.contains(id) else { return }
         let retained = Set(defaultIDs).union([id])
-        defaultIDs = Array(chronology.filter { retained.contains($0) }.suffix(3))
+        defaultIDs = Array(chronology.filter { retained.contains($0) }.suffix(Self.defaultCapacity))
         if displaced == id { displaced = nil; restoreAfter = nil }
     }
 

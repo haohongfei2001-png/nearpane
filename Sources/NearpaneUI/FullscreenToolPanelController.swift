@@ -72,6 +72,7 @@ private struct ToolPresentation: Equatable {
     public init(host: HostSession, domains: EmbeddedModules?) {
         self.host = host
         self.domains = domains
+        if let domains { display.domainSelection = domains.domainSelection }
     }
 
     public func show(on screen: ScreenGeometry, expanded: FullscreenToolKind?, presentationID: UUID? = nil,
@@ -82,9 +83,15 @@ private struct ToolPresentation: Equatable {
         guard let cutouts = displayObstructions(on: screen) else { hide(); return }
         let obstructions = confirmedControls + cutouts
         let settings = settings(on: screen.id)
+        if let moduleID = expanded?.moduleID,
+           state?.expanded != expanded || state?.presentationID != presentationID {
+            let favorites = Set(DualSurfacePolicy.favorites(host.registry.preferences, content: .toolsOnly, fullscreen: true).map(\.id))
+            display.domainSelection.selectManually(moduleID, favoriteIDs: favorites)
+        }
         guard host.isRunning, !host.configuration.surfaceHidden, let domains, permitInteraction(),
-              let workspace = workspace(on: screen, settings: settings, domains: domains) else { hide(); return }
-        let tools = workspace.visibleModuleIDs.compactMap(FullscreenToolKind.init(moduleID:))
+              let workspace = workspace(on: screen, settings: settings, domains: domains,
+                                        activeModuleID: display.domainSelection.activeModuleID) else { hide(); return }
+        let tools: [FullscreenToolKind] = [.restore]
         guard let frame = settings.fullscreenToolFrame(on: screen, expanded: expanded != nil, count: tools.count,
                   confirmedControls: obstructions, workspace: workspace) else { hide(); return }
         let next = ToolPresentation(display: screen.id, presentationID: presentationID, expanded: expanded,
@@ -99,15 +106,15 @@ private struct ToolPresentation: Equatable {
         display.id = screen.id; display.primaryID = screen.id
         display.presentationEdge = next.edge
         display.isFullscreenPresentation = true
-        display.referenceHeight = workspace.viewportHeight
-        display.referenceWidth = workspace.width
+        display.referenceHeight = workspace.referenceHeight
+        display.referenceWidth = workspace.referenceWidth
         display.content = .toolsOnly; display.secondary = false; display.sizeForm = .full
         display.spaceCount = 0; display.spaceCountResolved = true
         if state != next || geometryChanged {
             state = next
             generation = UUID()
             let binding = generation
-            display.revealModuleID = expanded?.moduleID
+            display.revealModuleID = nil
             let view = FullscreenToolPanelView(host: host, domains: domains, state: next, display: display,
                 permit: { [weak self] in self?.isCurrent(binding) == true },
                 open: { [weak self] tool in
@@ -212,11 +219,12 @@ private struct ToolPresentation: Equatable {
             guard binding == generation, let screen, let state, let domains,
                   state.expanded != nil, permitted?() == true else { return }
             let settings = settings(on: screen.id)
-            guard let workspace = workspace(on: screen, settings: settings, domains: domains),
+            guard let workspace = workspace(on: screen, settings: settings, domains: domains,
+                                              activeModuleID: display.domainSelection.activeModuleID),
                   let frame = settings.fullscreenToolFrame(on: screen, expanded: true, count: state.tools.count,
                       confirmedControls: controls, workspace: workspace) else { return }
-            display.referenceHeight = workspace.viewportHeight
-            display.referenceWidth = workspace.width
+            display.referenceHeight = workspace.referenceHeight
+            display.referenceWidth = workspace.referenceWidth
             place(frame)
         }
     }
@@ -259,21 +267,29 @@ private struct ToolPresentation: Equatable {
         return rectangles.filter { !$0.isEmpty }.map(SurfaceRect.init)
     }
 
-    private func workspace(on screen: ScreenGeometry, settings: DisplaySettings, domains: EmbeddedModules) -> FullscreenWorkspaceLayout? {
-        let enabled = host.registry.preferences.filter { preference in
-            preference.enabled && host.registry.manifests.contains { $0.id == preference.id }
-        }.map(\.id)
+    private func workspace(on screen: ScreenGeometry, settings: DisplaySettings, domains: EmbeddedModules,
+                           activeModuleID: String?) -> FullscreenWorkspaceLayout? {
+        let preferences = DualSurfacePolicy.enabled(host.registry.preferences, content: .toolsOnly, fullscreen: true)
+            .filter { preference in host.registry.manifests.contains { $0.id == preference.id } }
+        let enabled = preferences.map(\.id)
         let showsNotebook = enabled.contains(BuiltinCatalog.memo)
         let noteWidth = settings.edge?.isHorizontal == true ? 240
             : WorkbenchVisualPolicy.width(in: screen.visibleFrame.width, settings: settings)
         return FullscreenWorkspaceLayout(on: screen, settings: settings,
             enabledModuleIDs: enabled, pinnedCount: host.registry.pinnedModules.count,
             expandedSample: host.registry.expandedID != nil,
-            voiceCompact: domains.voiceCompact, trayRows: domains.trayRowCount(horizontal: settings.edge?.isHorizontal == true),
+            voiceCompact: domains.voiceCompact, trayRows: domains.trayRowCount,
             trayFeedbackHeight: domains.trayFeedbackHeight, fileRows: domains.fileRows, fileFeedbackHeight: domains.fileFeedbackHeight, lyricsHeight: domains.lyricsHeight,
             notesHeight: showsNotebook ? domains.notebook.sidebarHeight(width: noteWidth) : 44,
             notesMinimumHeight: showsNotebook ? domains.notebook.sidebarMinimumHeight : 80,
-            voiceMinimumHeight: domains.voiceMinimumHeight, usage: domains.sidebarUsage)
+            voiceMinimumHeight: domains.voiceMinimumHeight,
+            activeModuleID: activeModuleID,
+            favoriteButtonCount: DualSurfacePolicy.favorites(preferences).count,
+            trayImageCount: activeModuleID == BuiltinCatalog.screenshots ? domains.trayImageCount : 0,
+            buttonBoardExpanded: display.domainSelection.overflowExpanded,
+            showsActiveOverflowButton: DualSurfacePolicy.activeOverflowModuleID(preferences,
+                activeModuleID: activeModuleID) != nil,
+            captureSessionActive: captureIsActive, usesDualSurface: true)
     }
 
     private func isCurrent(_ binding: UUID) -> Bool {
@@ -281,7 +297,8 @@ private struct ToolPresentation: Equatable {
               host.isRunning, !host.configuration.surfaceHidden,
               let state, let screen, let domains, permitted?() == true else { return false }
         let prefs = host.configuration.displays[state.display]?.fullscreenTools ?? .init()
-        return prefs.enabled && workspace(on: screen, settings: settings(on: state.display), domains: domains) != nil
+        return prefs.enabled && workspace(on: screen, settings: settings(on: state.display), domains: domains,
+                                          activeModuleID: display.domainSelection.activeModuleID) != nil
     }
 
     public func hide() {
@@ -360,14 +377,7 @@ private struct FullscreenToolPanelView: View {
         false
         #endif
     }
-    private var collapseGlyph: String {
-        switch state.edge {
-        case .left: "chevron.left"
-        case .right: "chevron.right"
-        case .top: "chevron.up"
-        case .bottom: "chevron.down"
-        }
-    }
+    private var collapseGlyph: String { state.edge.sidebarCollapseGlyph }
 
     var body: some View {
         Group {
@@ -381,24 +391,10 @@ private struct FullscreenToolPanelView: View {
                 .accessibilityLabel("全屏工具板")
                 .accessibilityIdentifier("np.fullscreen.workspace")
             } else {
-                ScrollViewReader { reader in
-                    ScrollView(.vertical) {
-                        VStack(spacing: FullscreenRailMetrics.gap) {
-                            ForEach(state.tools, id: \.rawValue) { tool in railControl(tool).id(tool.rawValue) }
-                        }.padding(FullscreenRailMetrics.padding)
-                    }
-                    .scrollIndicators(.hidden)
-                    .scrollDisabled(activeCapture)
-                    .onChange(of: activeCapture, initial: true) { _, active in
-                        if active { DispatchQueue.main.async { reader.scrollTo(FullscreenToolKind.capture.rawValue, anchor: .center) } }
-                    }
-                }
-                .background { SurfaceGlass(radius: FullscreenRailMetrics.cornerRadius, settings: settings.glass) }
-                .accessibilityElement(children: .contain).accessibilityLabel("全屏精简侧栏")
-                .accessibilityIdentifier("np.fullscreen.rail")
-                #if canImport(NearpaneTray)
-                .trayCaptureControlLevel(active: activeCapture)
-                #endif
+                SidebarToolRail(tools: state.tools, edge: state.edge, modules: domains,
+                    settings: settings, identifierPrefix: "np.fullscreen.open.", permit: permit, open: open)
+                    .accessibilityElement(children: .contain).accessibilityLabel("全屏精简侧栏")
+                    .accessibilityIdentifier("np.fullscreen.rail")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -426,35 +422,6 @@ private struct FullscreenToolPanelView: View {
             .frame(height: FullscreenWorkspaceLayout.headerHeight)
     }
 
-    @ViewBuilder private func railControl(_ tool: FullscreenToolKind) -> some View {
-        #if canImport(NearpaneTray)
-        if tool == .capture, activeCapture {
-            TrayCaptureCancelControl(module: domains.tray, size: FullscreenRailMetrics.controlSide, permitsAction: permit)
-        } else { openControl(tool) }
-        #else
-        openControl(tool)
-        #endif
-    }
-
-    private func openControl(_ tool: FullscreenToolKind) -> some View {
-        let identity: (String, String) = switch tool {
-        case .capture: ("camera", "截图板")
-        case .lyrics: ("music.note", "音乐板")
-        case .voice: ("waveform", "语音板")
-        case .notes: ("square.and.pencil", "记事本")
-        case .tasks: ("checklist", "待办板")
-        case .files: ("doc.on.doc", "文件板")
-        case .clock: ("clock", "时钟")
-        case .workspace: ("rectangle.stack", "工具板")
-        }
-        return Button { if permit() { open(tool) } } label: {
-            Image(systemName: identity.0).font(.system(size: 16, weight: .regular))
-                .frame(width: FullscreenRailMetrics.controlSide, height: FullscreenRailMetrics.controlSide)
-                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        }.buttonStyle(FullscreenRailButtonStyle())
-            .help("展开" + identity.1).accessibilityLabel("展开" + identity.1)
-            .accessibilityIdentifier("np.fullscreen.open." + tool.rawValue)
-    }
 }
 
 struct FullscreenRailButtonStyle: ButtonStyle {

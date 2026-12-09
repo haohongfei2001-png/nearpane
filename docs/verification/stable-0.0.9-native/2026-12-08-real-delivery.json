@@ -1,0 +1,510 @@
+{
+  "source": "f33ff0a0cd6baa450c1348355f3c1beed633df3c",
+  "date": "2026-12-08",
+  "scope": "Unmodified signed debug candidate, isolated synthetic profile, actual native input on authorized Apple Silicon Mac",
+  "geometry": {
+    "collapsed": [
+      {
+        "AXMinimized": false,
+        "depth": 0,
+        "id": "",
+        "role": "AXWindow",
+        "AXTitle": "",
+        "frame": [
+          1224,
+          37,
+          240,
+          68
+        ],
+        "AXFocused": false,
+        "AXFullScreen": false,
+        "actions": [
+          "AXRaise"
+        ]
+      },
+      {
+        "AXMinimized": false,
+        "depth": 0,
+        "id": "nearpane-main-window",
+        "role": "AXWindow",
+        "AXTitle": "Nearpane",
+        "frame": [
+          52,
+          56,
+          1052,
+          878
+        ],
+        "AXFocused": true,
+        "AXFullScreen": false,
+        "actions": [
+          "AXRaise"
+        ]
+      }
+    ],
+    "moveBaseline": {
+      "code": 0,
+      "seconds": 0.055,
+      "result": {
+        "sizeError": 0,
+        "positionError": 0
+      },
+      "time": "2026-12-08T00:23:30.712784+00:00"
+    },
+    "before": [
+      {
+        "AXMinimized": false,
+        "depth": 0,
+        "id": "",
+        "role": "AXWindow",
+        "AXTitle": "",
+        "frame": [
+          1224,
+          37,
+          240,
+          68
+        ],
+        "AXFocused": false,
+        "AXFullScreen": false,
+        "actions": [
+          "AXRaise"
+        ]
+      },
+      {
+        "AXMinimized": false,
+        "depth": 0,
+        "id": "nearpane-main-window",
+        "role": "AXWindow",
+        "AXTitle": "Nearpane",
+        "frame": [
+          172,
+          56,
+          1052,
+          878
+        ],
+        "AXFocused": true,
+        "AXFullScreen": false,
+        "actions": [
+          "AXRaise"
+        ]
+      }
+    ],
+    "after": [
+      {
+        "AXMinimized": false,
+        "depth": 0,
+        "id": "",
+        "role": "AXWindow",
+        "AXTitle": "",
+        "frame": [
+          1104,
+          37,
+          240,
+          128
+        ],
+        "AXFocused": false,
+        "AXFullScreen": false,
+        "actions": [
+          "AXRaise"
+        ]
+      },
+      {
+        "AXMinimized": false,
+        "depth": 0,
+        "id": "nearpane-main-window",
+        "role": "AXWindow",
+        "AXTitle": "Nearpane",
+        "frame": [
+          52,
+          56,
+          1052,
+          878
+        ],
+        "AXFocused": true,
+        "AXFullScreen": false,
+        "actions": [
+          "AXRaise"
+        ]
+      }
+    ]
+  },
+  "fullscreenReturn": {
+    "exit": {
+      "code": 0,
+      "seconds": 0.068,
+      "result": {
+        "axError": 0
+      },
+      "time": "2026-12-08T00:43:00.036402+00:00"
+    },
+    "samples": [
+      {
+        "seconds": 0.332846833,
+        "fixtureFullscreen": [
+          false,
+          false
+        ],
+        "fixtureOnActiveSpace": [
+          false,
+          false
+        ],
+        "surfaceHasPlacement": false,
+        "surfaceWindowVisible": false,
+        "onScreenWindowNumbers": [
+          17989
+        ]
+      },
+      {
+        "seconds": 1.1054700830000002,
+        "fixtureFullscreen": [
+          false,
+          false
+        ],
+        "fixtureOnActiveSpace": [
+          true,
+          true
+        ],
+        "surfaceHasPlacement": false,
+        "surfaceWindowVisible": false,
+        "onScreenWindowNumbers": [
+          17989
+        ]
+      },
+      {
+        "seconds": 3.108357958,
+        "fixtureFullscreen": [
+          false,
+          false
+        ],
+        "fixtureOnActiveSpace": [
+          true,
+          true
+        ],
+        "surfaceHasPlacement": true,
+        "surfaceWindowVisible": true,
+        "onScreenWindowNumbers": [
+          17893
+        ]
+      },
+      {
+        "seconds": 6.104552708,
+        "fixtureFullscreen": [
+          false,
+          false
+        ],
+        "fixtureOnActiveSpace": [
+          true,
+          true
+        ],
+        "surfaceHasPlacement": true,
+        "surfaceWindowVisible": true,
+        "onScreenWindowNumbers": [
+          17893
+        ]
+      }
+    ],
+    "actualFilesClick": {
+      "code": 0,
+      "seconds": 0.145,
+      "result": {
+        "inputPosted": true
+      },
+      "time": "2026-12-08T00:43:06.287009+00:00"
+    },
+    "fileCards": 2
+  },
+  "minimizedReturn": {
+    "beforeFullscreen": [
+      true,
+      false
+    ],
+    "exit": {
+      "code": 0,
+      "seconds": 0.066,
+      "result": {
+        "axError": 0
+      },
+      "time": "2026-12-08T00:44:54.326159+00:00"
+    },
+    "samples": [
+      {
+        "seconds": 0.305098584,
+        "fixtureFullscreen": [
+          false,
+          false
+        ],
+        "onActiveSpace": [
+          false,
+          false
+        ],
+        "surfaceHasPlacement": false,
+        "controlIDs": [
+          "np.fullscreen.panel",
+          "np.fullscreen.rail",
+          "np.fullscreen.open.restore",
+          "nearpane-open-panel"
+        ]
+      },
+      {
+        "seconds": 1.00507725,
+        "fixtureFullscreen": [
+          false,
+          false
+        ],
+        "onActiveSpace": [
+          true,
+          true
+        ],
+        "surfaceHasPlacement": false,
+        "controlIDs": [
+          "np.fullscreen.panel",
+          "np.fullscreen.rail",
+          "np.fullscreen.open.restore",
+          "nearpane-open-panel"
+        ]
+      },
+      {
+        "seconds": 3.0050403749999997,
+        "fixtureFullscreen": [
+          false,
+          false
+        ],
+        "onActiveSpace": [
+          true,
+          true
+        ],
+        "surfaceHasPlacement": true,
+        "controlIDs": [
+          "np.sidebar.open.restore",
+          "nearpane-open-panel"
+        ]
+      },
+      {
+        "seconds": 6.005063292,
+        "fixtureFullscreen": [
+          false,
+          false
+        ],
+        "onActiveSpace": [
+          true,
+          true
+        ],
+        "surfaceHasPlacement": true,
+        "controlIDs": [
+          "np.sidebar.open.restore",
+          "nearpane-open-panel"
+        ]
+      }
+    ],
+    "restoreClick": {
+      "code": 0,
+      "seconds": 0.125,
+      "result": {
+        "inputPosted": true
+      },
+      "time": "2026-12-08T00:45:00.555488+00:00"
+    },
+    "immediateFilesClick": {
+      "code": 8,
+      "seconds": 0.081,
+      "result": {
+        "error": "The observed native target is covered"
+      },
+      "time": "2026-12-08T00:45:00.942518+00:00"
+    },
+    "limitation": "The minimized state returned and the restore click showed the expanded board. The next file click was blocked by the helper hit guard, so immediate business interaction after that restore is not claimed passed."
+  },
+  "dropReceipts": [
+    {
+      "round": 1,
+      "accepted": true,
+      "verification": "complete",
+      "files": [
+        {
+          "byteCount": 5312,
+          "name": "fixture-a.txt",
+          "pixelHeight": null,
+          "pixelWidth": null,
+          "readError": null,
+          "receivedType": "public.file-url",
+          "sha256": "4cec32548aeafd3a9f1c242a5b9ff36541bbe55bdc2c2c7b459e9f1862ad06f9"
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "accepted": true,
+      "verification": "complete",
+      "files": [
+        {
+          "byteCount": 5312,
+          "name": "fixture-a.txt",
+          "pixelHeight": null,
+          "pixelWidth": null,
+          "readError": null,
+          "receivedType": "public.file-url",
+          "sha256": "4cec32548aeafd3a9f1c242a5b9ff36541bbe55bdc2c2c7b459e9f1862ad06f9"
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "accepted": true,
+      "verification": "complete",
+      "files": [
+        {
+          "byteCount": 5312,
+          "name": "fixture-a.txt",
+          "pixelHeight": null,
+          "pixelWidth": null,
+          "readError": null,
+          "receivedType": "public.file-url",
+          "sha256": "4cec32548aeafd3a9f1c242a5b9ff36541bbe55bdc2c2c7b459e9f1862ad06f9"
+        }
+      ]
+    },
+    {
+      "round": 4,
+      "accepted": false,
+      "verification": "notPerformed",
+      "files": []
+    },
+    {
+      "round": 5,
+      "accepted": true,
+      "verification": "complete",
+      "files": [
+        {
+          "byteCount": 5312,
+          "name": "fixture-a.txt",
+          "pixelHeight": null,
+          "pixelWidth": null,
+          "readError": null,
+          "receivedType": "public.file-url",
+          "sha256": "4cec32548aeafd3a9f1c242a5b9ff36541bbe55bdc2c2c7b459e9f1862ad06f9"
+        }
+      ]
+    },
+    {
+      "round": 6,
+      "accepted": true,
+      "verification": "complete",
+      "files": [
+        {
+          "byteCount": 5312,
+          "name": "fixture-a.txt",
+          "pixelHeight": null,
+          "pixelWidth": null,
+          "readError": null,
+          "receivedType": "public.file-url",
+          "sha256": "4cec32548aeafd3a9f1c242a5b9ff36541bbe55bdc2c2c7b459e9f1862ad06f9"
+        }
+      ]
+    },
+    {
+      "round": 7,
+      "accepted": true,
+      "verification": "complete",
+      "files": [
+        {
+          "byteCount": 469066,
+          "name": "1ae757ce-ea76-4d49-bcc6-35ecbc08875b.png",
+          "pixelHeight": 1128,
+          "pixelWidth": 1664,
+          "readError": null,
+          "receivedType": "public.file-url",
+          "sha256": "df77f934d2d7a5dcc81b74fe4110cfd25d2147ac6e472fad3f33e28d9642e67c"
+        }
+      ]
+    },
+    {
+      "round": 8,
+      "accepted": true,
+      "verification": "complete",
+      "files": [
+        {
+          "byteCount": 331653,
+          "name": "3eefbc09-faa4-4858-b40f-6c436352a849.png",
+          "pixelHeight": 996,
+          "pixelWidth": 1532,
+          "readError": null,
+          "receivedType": "public.file-url",
+          "sha256": "75ed62d2b7d9124f140e01656fa5a724fe96f4fb5f026f24f09ff012a1108f38"
+        }
+      ]
+    },
+    {
+      "round": 9,
+      "accepted": true,
+      "verification": "complete",
+      "files": [
+        {
+          "byteCount": 469066,
+          "name": "received-811BFD90-4EB7-44B8-8C66-E71FAD026CAA-0009-01.png",
+          "pixelHeight": 1128,
+          "pixelWidth": 1664,
+          "readError": null,
+          "receivedType": "public.png",
+          "sha256": "df77f934d2d7a5dcc81b74fe4110cfd25d2147ac6e472fad3f33e28d9642e67c"
+        }
+      ]
+    },
+    {
+      "round": 10,
+      "accepted": true,
+      "verification": "complete",
+      "files": [
+        {
+          "byteCount": 469066,
+          "name": "received-811BFD90-4EB7-44B8-8C66-E71FAD026CAA-0010-01.png",
+          "pixelHeight": 1128,
+          "pixelWidth": 1664,
+          "readError": null,
+          "receivedType": "public.png",
+          "sha256": "df77f934d2d7a5dcc81b74fe4110cfd25d2147ac6e472fad3f33e28d9642e67c"
+        }
+      ]
+    },
+    {
+      "round": 11,
+      "accepted": true,
+      "verification": "complete",
+      "files": [
+        {
+          "byteCount": 469066,
+          "name": "received-811BFD90-4EB7-44B8-8C66-E71FAD026CAA-0011-01.png",
+          "pixelHeight": 1128,
+          "pixelWidth": 1664,
+          "readError": null,
+          "receivedType": "public.png",
+          "sha256": "df77f934d2d7a5dcc81b74fe4110cfd25d2147ac6e472fad3f33e28d9642e67c"
+        }
+      ]
+    }
+  ],
+  "captureReference": {
+    "actualPixels": [
+      1664,
+      1128
+    ],
+    "channels": 5207040,
+    "differentChannels": 839288,
+    "matchedOffset": [
+      112,
+      76
+    ],
+    "meanChannelDifference": 0.19896063790560473,
+    "referencePixels": [
+      1440,
+      904
+    ]
+  },
+  "screenshotTimingCorrection": "Screenshot 1 remained in the UI after cancel and left the default range after its configured 120 seconds. Actual wheel input displayed both history images. Successful copy changed their labels to Again attach; old-label-only lookups are not product failures.",
+  "quit": {
+    "started": "2026-12-08T00:21:48.246686+00:00",
+    "phase": "finished",
+    "candidatePID": 87334,
+    "restoredPatrolPID": 3984,
+    "finished": "2026-12-08T00:49:22.575199+00:00"
+  },
+  "remaining": "Fresh integrated candidate, actual player/browser attachment, broader desktop edges, long operation, Release build, notarization, install/update and formal delivery remain open."
+}

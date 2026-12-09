@@ -1,12 +1,15 @@
 import SwiftUI
 import NearpaneCore
 
+private typealias GlassState<Value> = State<Value>
+
 /// One optical control for the whole sidebar. Layer balance and geometry are design tokens.
 struct PanelGlassEditor: View {
     let saved: PanelGlassSettings
     let apply: (PanelGlassSettings) -> Void
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduced
+    @GlassState private var draftTransparency: Double?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -18,23 +21,29 @@ struct PanelGlassEditor: View {
                     next.overallTransparency = custom ? 24 : nil
                     apply(next)
                 })) {
-                    Text("随系统外观").tag(false)
+                    Text("默认").tag(false)
                     Text("自定").tag(true)
-                }.pickerStyle(.segmented).labelsHidden().frame(width: 200)
+                }.pickerStyle(.segmented).labelsHidden()
                     .accessibilityIdentifier("glass-mode")
             }
             if let transparency = saved.overallTransparency {
-                Slider(value: Binding(get: { min(100, max(0, transparency)) }, set: { value in
-                    var next = PanelGlassSettings()
-                    next.overallTransparency = value
-                    apply(next)
-                }), in: 0...100, step: 5)
+                Slider(value: Binding(get: { draftTransparency ?? min(100, max(0, transparency)) },
+                    set: { draftTransparency = $0 }), in: 0...100, step: 5,
+                    onEditingChanged: { editing in
+                        guard !editing else { draftTransparency = transparency; return }
+                        let value = draftTransparency ?? transparency
+                        draftTransparency = nil
+                        var next = PanelGlassSettings()
+                        next.overallTransparency = value
+                        apply(next)
+                    })
                     .accessibilityLabel("侧栏透明度").accessibilityIdentifier("glass-overall")
                 HStack { Text("更清晰"); Spacer(); Text("更通透") }
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Text(reduced ? "系统已开启「降低透明度」，当前使用实色背景。" : "玻璃材质随浅色和深色外观调整，文字与控件始终清晰。")
-                .font(.caption).foregroundStyle(.secondary)
+            if reduced {
+                Text("系统已开启「降低透明度」。").font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 }

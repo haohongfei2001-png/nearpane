@@ -222,6 +222,7 @@ import Testing
         #expect(!modules.sidebarUsage.activeTools.contains(BuiltinCatalog.tasks))
         try taskModule.resume()
         #expect(!notebook.isUsingTasksBoard)
+        #expect(await notebook.finishSaving())
         #expect(SidebarNotebook(directory: root).record(task)?.body == "独立待办继续处理补记")
         #expect(SidebarNotebook(directory: root).record(nextTask)?.body == "另一待办继续补记处理")
     }
@@ -254,6 +255,74 @@ import Testing
         #expect(notebook.search("全文搜索").isEmpty)
         #expect(notebook.taskRecords.map(\.id) == [task])
         #expect(notebook.days.last?.blocks.map(\.id) == [first, tail])
+    }
+
+    @Test func emptyMainDocumentIsImmediatelyWritableAndDatesRemainDisplayOnly() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("notebook-document-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        let hosting = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .notes)
+            .frame(width: 900, height: 700))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 700),
+            styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = hosting
+        window.makeKeyAndOrderFront(nil)
+        func editors(_ view: NSView) -> [NotebookTextEditor.TextView] {
+            (view as? NotebookTextEditor.TextView).map { [$0] } ?? view.subviews.flatMap { editors($0) }
+        }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while editors(hosting).isEmpty && ContinuousClock.now < deadline {
+            hosting.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let editor = try #require(editors(hosting).first)
+        #expect(editors(hosting).count == 1)
+        #expect(editor.string.isEmpty && editor.isEditable && editor.dateMarkers.isEmpty)
+        #expect(notebook.days.isEmpty && notebook.contents.writingSession == nil)
+        try #require(window.makeFirstResponder(editor))
+        editor.insertText("直接在空白页书写。", replacementRange: NSRange(location: 0, length: 0))
+        #expect(notebook.continuousText == "直接在空白页书写。")
+        #expect(notebook.contents.writingSession != nil)
+        #expect(await notebook.finishSaving())
+
+        // Two historical dates are metadata in the same native text container,
+        // including a real UTF-16 selection spanning both dates.
+        let now = Date()
+        let first = SidebarNotebook.Record(body: "第一日🧪\n", createdAt: now.addingTimeInterval(-86_400))
+        let last = SidebarNotebook.Record(body: "第二日正文", createdAt: now, joinsPrevious: true)
+        #expect(notebook.edit { $0.records = [first, last] })
+        let text = notebook.continuousText
+        let refreshDeadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while (editor.string != text || editor.dateMarkers.count != 2) && ContinuousClock.now < refreshDeadline {
+            hosting.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(editors(hosting).count == 1 && editor.string == text)
+        #expect(editor.dateMarkers.count == 2)
+        let selection = NSRange(location: 2, length: (text as NSString).length - 3)
+        editor.setSelectedRange(selection)
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        #expect(editor.writeSelection(to: board, types: editor.writablePasteboardTypes))
+        #expect(board.string(forType: .string) == (text as NSString).substring(with: selection))
+        let history = try #require(editor.undoManager)
+        history.removeAllActions()
+        history.groupsByEvent = false
+        history.beginUndoGrouping()
+        editor.insertText("跨日期编辑", replacementRange: selection)
+        history.endUndoGrouping()
+        #expect(notebook.continuousText == editor.string)
+        history.undo()
+        #expect(notebook.continuousText == text && editor.string == text)
+        #expect(notebook.notebookRecords.map(\.id) == [first.id, last.id])
+        #expect(notebook.record(first.id)?.body == first.body)
+        #expect(notebook.record(last.id)?.body == last.body)
+        #expect(notebook.record(first.id)?.createdAt == first.createdAt)
+        #expect(notebook.record(last.id)?.createdAt == last.createdAt)
+        #expect(await notebook.finishSaving())
     }
 
     @Test func sideBoardUsesInternalScrollingInsteadOfShrinkingTextOrCreatingPreviewCards() throws {

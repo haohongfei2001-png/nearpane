@@ -178,9 +178,7 @@ import SwiftUI
         ordinary.liveContext = { [weak self] display in self?.context(for: display) }
         ordinary.saveExclusion = { [weak host] id in
             guard let host else { throw OrdinaryRefusal.storage }
-            var preferences = host.workspacePreferencesDraft
-            preferences.windows[id] = .exclude
-            guard host.setWorkspacePreferences(preferences) else { throw OrdinaryRefusal.storage }
+            guard await host.updateWorkspacePreferences({ $0.windows[id] = .exclude }) else { throw OrdinaryRefusal.storage }
         }
     }
     /// A saved acceptance scope is a restriction, never a fallback to the remaining screen.
@@ -459,9 +457,7 @@ public struct CandidateWorkRectView: View {
             ForEach(session.windows, id: \.self) { id in
                 let excluded = (try? host.configuration.workspaces.excluded(id, bundle: "org.nearpane.lab.NearpaneFixtureWindows")) != false
                 Toggle("允许纳入管理范围 · 窗口 #\(String(id.number))", isOn: Binding(get: { !excluded }, set: { include in
-                    var prefs = host.workspacePreferencesDraft
-                    prefs.windows[id] = include ? .include : .exclude
-                    host.setWorkspacePreferences(prefs)
+                    Task { await host.updateWorkspacePreferences { $0.windows[id] = include ? .include : .exclude } }
                 }))
             }
             if session.mode == "active" && session.count == 2 {

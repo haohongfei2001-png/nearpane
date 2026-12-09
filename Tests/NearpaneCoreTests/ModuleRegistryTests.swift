@@ -5,36 +5,39 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct ModuleRegistryTests {
-    @Test func eachStartValidatesOnceAndARejectedRestartKeepsTheModuleDisabled() throws {
+    @Test func eachStartValidatesOnceAndARejectedRestartKeepsTheModuleDisabled() async throws {
         let diagnostics = Diagnostics()
         let bus = SnapshotBus(diagnostics: diagnostics)
-        var validations = 0
-        var allowed = true
+        @MainActor final class Validation {
+            var count = 0
+            var allowed = true
+        }
+        let validation = Validation()
         let registry = ModuleRegistry(bus: bus, diagnostics: diagnostics, mayStart: { _ in
-            validations += 1
-            return allowed
+            validation.count += 1
+            return validation.allowed
         })
         let runtime = TrackingModule()
         try registry.register(.init(id: "a", name: "Test", symbol: "circle")) { runtime }
-        try registry.setEnabled("a", true)
-        #expect(validations == 1)
+        try await registry.setEnabled("a", true)
+        #expect(validation.count == 1)
         #expect(runtime.starts == 1)
 
-        try registry.setEnabled("a", false)
-        allowed = false
-        #expect(throws: RegistryError.notInstalled) { try registry.setEnabled("a", true) }
-        #expect(validations == 2)
+        try await registry.setEnabled("a", false)
+        validation.allowed = false
+        await #expect(throws: RegistryError.notInstalled) { try await registry.setEnabled("a", true) }
+        #expect(validation.count == 2)
         #expect(runtime.starts == 1)
         #expect(registry.preferences.first?.enabled == false)
         #expect(registry.states["a"] == .disabled)
 
-        allowed = true
-        try registry.setEnabled("a", true)
-        #expect(validations == 3)
+        validation.allowed = true
+        try await registry.setEnabled("a", true)
+        #expect(validation.count == 3)
         #expect(runtime.starts == 2)
         registry.stopAll()
-        registry.startEnabled()
-        #expect(validations == 4)
+        await registry.startEnabled()
+        #expect(validation.count == 4)
         #expect(runtime.starts == 3)
         registry.stopAll()
     }
@@ -44,15 +47,15 @@ struct ModuleRegistryTests {
         let runtime = TrackingModule()
         try h.add("a", module: runtime)
         #expect(h.registry.states["a"] == .available)
-        try h.registry.setEnabled("a", true)
-        try h.registry.setEnabled("a", true)
+        try await h.registry.setEnabled("a", true)
+        try await h.registry.setEnabled("a", true)
         #expect(runtime.starts == 1)
         #expect(h.registry.states["a"] == .resident)
         h.registry.stopAll()
         #expect(runtime.stops == 1)
         #expect(h.registry.preferences[0].enabled)
         #expect(h.bus.moduleSnapshots["a"] == nil)
-        try h.registry.setEnabled("a", false)
+        try await h.registry.setEnabled("a", false)
         #expect(!(h.registry.preferences[0].enabled))
     }
 
@@ -81,7 +84,7 @@ struct ModuleRegistryTests {
     @Test func testOnlyOneExpandedModuleAndCollapsePreservesRuntimeState() async throws {
         let h = RegistryHarness()
         try h.add("a"); try h.add("b")
-        try h.registry.setEnabled("a", true); try h.registry.setEnabled("b", true)
+        try await h.registry.setEnabled("a", true); try await h.registry.setEnabled("b", true)
         try h.registry.expand("a")
         try h.registry.perform(.refresh, on: "a")
         try h.registry.expand("b")
@@ -91,8 +94,11 @@ struct ModuleRegistryTests {
         try h.registry.expand("a")
         #expect(h.bus.moduleSnapshots["a"]?.snapshot.refreshCount == 1)
         try h.registry.setPinned("a", false)
-        #expect(h.registry.expandedID == nil)
-        #expect(throws: (any Error).self) { try h.registry.expand("a") }
+        #expect(h.registry.expandedID == "a")
+        #expect(h.registry.states["a"] == .expanded)
+        h.registry.collapse()
+        try h.registry.expand("a") // More is presentation, not a runtime restriction.
+        #expect(h.bus.moduleSnapshots["a"]?.snapshot.refreshCount == 1)
     }
 
     @Test func testDisabledModuleCannotExpandOrHandleActions() async throws {
@@ -108,7 +114,7 @@ struct ModuleRegistryTests {
         let h = RegistryHarness()
         let module = TrackingModule()
         try h.add("a", module: module)
-        try h.registry.setEnabled("a", true)
+        try await h.registry.setEnabled("a", true)
         let old = try #require(h.bus.moduleSnapshots["a"])
         h.registry.suspend("a")
         #expect(h.registry.states["a"] == .suspended)
@@ -126,7 +132,7 @@ struct ModuleRegistryTests {
             let h = RegistryHarness()
             let bad = TrackingModule(failure: failure)
             try h.add("bad", module: bad); try h.add("healthy")
-            try h.registry.setEnabled("healthy", true); try h.registry.setEnabled("bad", true)
+            try await h.registry.setEnabled("healthy", true); try await h.registry.setEnabled("bad", true)
             #expect(h.registry.states["bad"] == .degraded)
             #expect(bad.stops == 1)
             #expect(h.registry.states["healthy"] == .resident)
@@ -139,11 +145,11 @@ struct ModuleRegistryTests {
         let h = RegistryHarness()
         let bad = TrackingModule(failure: .action)
         try h.add("bad", module: bad); try h.add("healthy")
-        try h.registry.setEnabled("healthy", true); try h.registry.setEnabled("bad", true)
+        try await h.registry.setEnabled("healthy", true); try await h.registry.setEnabled("bad", true)
         #expect(throws: (any Error).self) { try h.registry.perform(.refresh, on: "bad") }
         #expect(h.registry.states["bad"] == .degraded)
         bad.failure = nil
-        try h.registry.setEnabled("bad", true)
+        try await h.registry.setEnabled("bad", true)
         #expect(h.registry.states["bad"] == .resident)
         h.registry.suspend("bad")
         bad.failure = .resume
@@ -154,11 +160,11 @@ struct ModuleRegistryTests {
 
     @Test func testLateEventsCannotReviveDisabledOrRestartedModule() async throws {
         let h = RegistryHarness()
-        try h.add("a"); try h.registry.setEnabled("a", true)
+        try h.add("a"); try await h.registry.setEnabled("a", true)
         let event = try #require(h.bus.moduleSnapshots["a"])
-        try h.registry.setEnabled("a", false)
+        try await h.registry.setEnabled("a", false)
         #expect(!(h.bus.publish(event)))
-        try h.registry.setEnabled("a", true)
+        try await h.registry.setEnabled("a", true)
         #expect(!(h.bus.publish(event)))
         #expect(h.bus.moduleSnapshots["a"]?.instanceID != event.instanceID)
     }

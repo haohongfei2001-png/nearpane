@@ -11,15 +11,15 @@ import Testing
         #expect(host.registry.states[BuiltinCatalog.memo] == .resident)
         #expect(host.registry.states[BuiltinCatalog.tasks] == .disabled)
         #expect(host.registry.pinnedModules.isEmpty)
-        #expect(host.handle(.setEnabled(BuiltinCatalog.calendar, true)) != .accepted)
+        #expect(await host.handle(.setEnabled(BuiltinCatalog.calendar, true)) != .accepted)
         #expect(host.permissions.requests.isEmpty)
-        #expect(host.handle(.setEnabled(BuiltinCatalog.clock, true)) == .accepted)
+        #expect(await host.handle(.setEnabled(BuiltinCatalog.clock, true)) == .accepted)
         let before = Date.now
-        #expect(host.handle(.module(BuiltinCatalog.clock, .refresh)) == .accepted)
+        #expect(await host.handle(.module(BuiltinCatalog.clock, .refresh)) == .accepted)
         let snapshot = try #require(host.bus.moduleSnapshots[BuiltinCatalog.clock]?.snapshot)
         #expect([LocalClock.time(before), LocalClock.time(.now)].contains(snapshot.message))
-        #expect(host.handle(.expand(BuiltinCatalog.clock)) == .accepted)
-        host.handle(.collapse)
+        #expect(await host.handle(.expand(BuiltinCatalog.clock)) == .accepted)
+        await host.handle(.collapse)
         host.stop()
     }
 
@@ -32,16 +32,16 @@ import Testing
                           .init(id: BuiltinCatalog.screenshots, enabled: true),
                           .init(id: BuiltinCatalog.desktop, enabled: true), oldNote,
                           .init(id: BuiltinCatalog.clock, enabled: true), oldCalendar]
-        try store.save(config)
+        try await store.save(config)
         let host = HostSession(store: store, includeSampleModules: false)
         await host.start()
         #expect(host.registry.pinnedModules.isEmpty)
         var presentations = 0
         host.presentationChanged = { presentations += 1 }
-        host.setClockTimeZone("Asia/Shanghai")
+        await host.setClockTimeZone("Asia/Shanghai")
         #expect(presentations == 0)
-        host.setClockTimeZone("Invalid/Zone")
-        host.handle(.setPinned(BuiltinCatalog.clock, false))
+        await host.setClockTimeZone("Invalid/Zone")
+        await host.handle(.setPinned(BuiltinCatalog.clock, false))
         #expect(store.value.modules.filter { ![BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.files].contains($0.id) }.map(\.id) == config.modules.map(\.id))
         #expect(store.value.modules.contains(oldNote) && store.value.modules.contains(oldCalendar))
         host.stop()
@@ -53,7 +53,7 @@ import Testing
             content: .toolsOnly, voiceEnabled: false, trayEnabled: false, toolOrder: [BuiltinCatalog.clock])
         #expect(layout.additionalTools[BuiltinCatalog.clock]?.height == 32)
         #expect(host.registry.states[BuiltinCatalog.notes] == nil)
-        host.setClockTimeZone(nil)
+        await host.setClockTimeZone(nil)
         #expect(store.value.clockTimeZoneID == nil)
         host.stop()
     }

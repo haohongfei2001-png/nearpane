@@ -17,15 +17,23 @@ enum UnifiedWorkbenchAcceptance {
 
     static func run(session: NativeAcceptanceSession, host: HostSession,
                     modules: EmbeddedModules, navigation: SettingsNavigation,
-                    window: NSWindow, menu: NSMenu? = nil, openMainWindow: () -> NSWindow?) async throws {
+                    window: NSWindow, primarySurface: EdgeWindowController,
+                    menu: NSMenu? = nil, openMainWindow: () -> NSWindow?) async throws {
         let output = session.directory.appendingPathComponent("workbench", isDirectory: true)
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
         var checks: [[String: Any]] = []
         var pictures: [[String: Any]] = []
+        var mainWindowGeometry: [[String: Any]] = []
         let originalPreferences = host.registry.preferences
         let originalCounts = try CandidateProfile.inspectStores(in: session.support, counts: true)
         let originalNumber = window.windowNumber
         var sidebar: EdgeWindowController?
+        var syntheticDesktopSession: UUID?
+        defer {
+            if let syntheticDesktopSession, host.bus.desktop?.sessionID == syntheticDesktopSession {
+                host.bus.resetDesktopSession()
+            }
+        }
 
         func check(_ name: String, _ success: Bool, detail: String, required: Bool = false) throws {
             checks.append(["check": name, "passed": success, "detail": detail])
@@ -42,12 +50,14 @@ enum UnifiedWorkbenchAcceptance {
                 "assistiveAccessibilityEnvironmentEnabled": NativeVerificationAccessibility.isEnabled,
                 "accessibilityScope": "Public SwiftUI accessibilityEnabled environment on DEBUG CI alpha fixture views; normal product defaults, system permissions and player lease unchanged",
                 "accessibilityDispatch": "Public native AX press via NSAccessibilityProtocol or an exact BOOL selector bridge; semantic identifier, role, native enabled state, dispatch return and product-state result are required",
-                "evidenceScope": "Packaged Nearpane native UI; isolated generated content; in-process accessibility actions",
+                "evidenceScope": "Packaged Nearpane native UI; isolated generated content; native accessibility actions, physical domain-button clicks and NSTextInputClient editing",
                 "playbackScope": "Synthetic snapshots only; does not certify a real music player's controls or metadata",
                 "spacesScope": "No real window dispatch was performed; PR 16 remains separately qualified",
                 "nativeMenuDispatchAttempted": menu != nil,
                 "interactionPolicy": "Failed native input stays FAIL; labelled programmatic routing may continue independent visual inspection",
-                "checks": checks, "screenshots": pictures
+                "checks": checks, "screenshots": pictures,
+                "mainWindowGeometry": mainWindowGeometry,
+                "mainWindowGeometryScope": "Real NSWindow resize then independent move, production delegate readback and physical navigation; external AX setters and title-bar dragging are not exercised"
             ]
             if let error { receipt["error"] = error }
             if let data = try? JSONSerialization.data(withJSONObject: receipt, options: [.prettyPrinted, .sortedKeys]) {
@@ -64,7 +74,7 @@ enum UnifiedWorkbenchAcceptance {
         func enabled(_ id: String) -> Bool { host.registry.preferences.contains { $0.id == id && $0.enabled } }
         func enableOnly(_ ids: Set<String>) async {
             for preference in host.registry.preferences where preference.enabled != ids.contains(preference.id) {
-                host.handle(.setEnabled(preference.id, ids.contains(preference.id)))
+                await host.handle(.setEnabled(preference.id, ids.contains(preference.id)))
             }
             await modules.voice.waitForTransition()
             await Task.yield()
@@ -77,15 +87,19 @@ enum UnifiedWorkbenchAcceptance {
             pictures.append(try await capture(window, name: name, to: output))
         }
         func input(_ identifier: String, name: String, expected: () -> Bool,
-                   fallback: () -> Void) async throws {
+                   fallback: () async -> Void) async throws {
             let dispatched = try await press(identifier, in: window, diagnostics: output)
+            if dispatched {
+                let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+                while !expected(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+            }
             let succeeded = dispatched && expected()
             checks.append(["check": name, "passed": succeeded, "evidenceKind": "native-accessibility",
                            "actionDispatched": dispatched, "identifier": identifier,
                            "diagnostic": "ax-" + identifier + ".json",
                            "detail": "Actual native accessibility press and resulting product state; a fallback cannot pass this check."])
             if !succeeded {
-                fallback()
+                await fallback()
                 try await Task.sleep(for: .milliseconds(180))
                 checks.append(["check": name + "-visual-route-fallback", "passed": expected(),
                                "evidenceKind": "programmatic-route",
@@ -110,7 +124,7 @@ enum UnifiedWorkbenchAcceptance {
                             expected: { navigation.selectedPageIdentifier == "tray" },
                             fallback: { navigation.showModule(BuiltinCatalog.screenshots) })
             try await picture("04-screenshot-module")
-            try await input("main-back-to-modules", name: "module-detail-return",
+            try await input("main-go-back", name: "module-detail-return",
                             expected: { navigation.selectedPageIdentifier == "modules" }, fallback: navigation.showModules)
 
             try await input("main-nav-library", name: "library-navigation",
@@ -149,8 +163,8 @@ enum UnifiedWorkbenchAcceptance {
                           detail: "The production main-window opener reused its NSWindow and window number.")
             }
             if let menu {
-                for (selector, expected) in [("showModules", "modules"), ("showLibrary", "screenshotArchive"),
-                                             ("showGeneralSettings", "general"), ("showWindowManagement", "windowManagement"),
+                for (selector, expected) in [("openMainWindow", "general"),
+                                             ("showGeneralSettings", "general"),
                                              ("checkForUpdates", "app")] {
                     guard let item = menu.items.first(where: { $0.action.map(NSStringFromSelector) == selector }),
                           let action = item.action else { throw Failure("Native menu route missing: " + selector) }
@@ -161,6 +175,15 @@ enum UnifiedWorkbenchAcceptance {
                 }
             }
             guard let moduleRoute = modules.openManagementPage else { throw Failure("Module management navigation was not connected.") }
+            // Module pages follow the actual enabled state. The initial fixture
+            // enables screenshots and voice, so enable lyrics before exercising
+            // its production routes; the original preferences are restored below.
+            if !enabled(BuiltinCatalog.lyrics) {
+                let result = await host.handle(.setEnabled(BuiltinCatalog.lyrics, true))
+                try check("lyrics-module-enabled-for-navigation", result == .accepted && enabled(BuiltinCatalog.lyrics),
+                          detail: "The fixture explicitly enables the lyric module before opening its pages.", required: true)
+                await Task.yield()
+            }
             for (moduleID, page, expected) in [
                 (BuiltinCatalog.voice, "library", "voiceArchive"),
                 (BuiltinCatalog.screenshots, "library", "screenshotArchive"),
@@ -185,33 +208,118 @@ enum UnifiedWorkbenchAcceptance {
             let memoBefore = enabled(BuiltinCatalog.memo)
             try await input("module-enabled-" + BuiltinCatalog.memo, name: "module-toggle-native-action",
                             expected: { enabled(BuiltinCatalog.memo) != memoBefore },
-                            fallback: { host.handle(.setEnabled(BuiltinCatalog.memo, !memoBefore)) })
-            host.handle(.setEnabled(BuiltinCatalog.memo, memoBefore))
+                            fallback: { await host.handle(.setEnabled(BuiltinCatalog.memo, !memoBefore)) })
+            await host.handle(.setEnabled(BuiltinCatalog.memo, memoBefore))
 
-            let moved = host.moveModule(BuiltinCatalog.screenshots, before: BuiltinCatalog.voice)
+            let moved = await host.moveModule(BuiltinCatalog.screenshots, before: BuiltinCatalog.voice)
             let reordered = host.registry.preferences.map(\.id)
             try check("module-reorder-command", moved && reordered.firstIndex(of: BuiltinCatalog.screenshots)! < reordered.firstIndex(of: BuiltinCatalog.voice)!,
                       detail: "The same move command used by drop handling changed the stored order; this is not a physical drag test.")
-            let saved = try FileConfigurationStore(url: session.support.appendingPathComponent("Nearpane/host-configuration.json")).load()
+            let saved = try await FileConfigurationStore(url: session.support.appendingPathComponent("Nearpane/host-configuration.json")).load()
             try check("module-order-persisted", saved.modules == host.registry.preferences,
                       detail: "A fresh configuration read matches the enabled flags and exact order.")
 
             if let screen = SystemScreens.geometry().first {
-                let edge = EdgeWindowController(host: host, modules: modules)
+                let edge = primarySurface
                 sidebar = edge
-                for (name, combination) in [
-                    ("11-sidebar-voice-screenshots", Set([BuiltinCatalog.voice, BuiltinCatalog.screenshots])),
-                    ("12-sidebar-screenshots-notes", Set([BuiltinCatalog.screenshots, BuiltinCatalog.memo])),
-                    ("13-sidebar-screenshots", Set([BuiltinCatalog.screenshots]))
+                for (name, combination, selected) in [
+                    ("11-sidebar-voice", Set([BuiltinCatalog.voice, BuiltinCatalog.screenshots]), BuiltinCatalog.voice),
+                    ("12-sidebar-notebook", Set([BuiltinCatalog.screenshots, BuiltinCatalog.memo]), BuiltinCatalog.memo),
+                    ("13-sidebar-screenshots", Set([BuiltinCatalog.screenshots]), BuiltinCatalog.screenshots)
                 ] {
                     await enableOnly(combination)
                     edge.place(on: screen, primary: screen.id, content: .toolsOnly)
                     edge.presentIfNeeded()
                     guard let panel = edge.window else { throw Failure("The real sidebar panel was not constructed.") }
                     panel.appearance = NSAppearance(named: .aqua)
+                    try await selectDomain(selected, in: panel)
                     pictures.append(try await capture(panel, name: name, to: output))
                     try check(name + "-unique", NSApp.windows.filter { $0 === panel }.count == 1 && panel.isVisible,
-                              detail: "One actual EdgeWindowController panel renders the selected module combination.")
+                              detail: "One actual EdgeWindowController panel contains its button board and the single selected domain.")
+                    try check(name + "-one-active-domain", visibleDomainIDs(in: panel) == [selected],
+                              detail: "Native accessibility and onscreen frames expose only the domain selected by a physical button click.", required: true)
+                    if selected == BuiltinCatalog.memo {
+                        let originalNotebook = modules.quickNotesVerificationState.notebookID
+                        let text = "侧栏连续正文\n切换功能后继续编辑。"
+                        let typed = try await replaceText(text, identifier: "quick-notes-editor", in: panel, diagnostics: output)
+                        try check("sidebar-notebook-native-input", typed,
+                                  detail: "An AppKit mouse event focuses the production sidebar NSTextView, then native insertText edits its document.", required: true)
+                        let marked = try beginMarkedText("中", identifier: "quick-notes-editor", in: panel, diagnostics: output)
+                        try check("sidebar-notebook-native-composition", marked,
+                                  detail: "The actual NSTextInputClient has a live marked range when the domain switch begins. This does not claim a real system IME candidate-window test.", required: true)
+                        guard let editor = nativeTextEditor("quick-notes-editor", in: panel) else {
+                            throw Failure("The visible sidebar editor disappeared after native input.")
+                        }
+                        let expectedText = text + "中"
+                        let selection = editor.selectedRange()
+                        try await selectDomain(BuiltinCatalog.screenshots, in: panel)
+                        try check("domain-switch-releases-editor-focus", panel.firstResponder !== editor &&
+                                  visibleDomainIDs(in: panel) == [BuiltinCatalog.screenshots],
+                                  detail: "The same native panel switches to screenshots; its hidden notebook no longer receives keyboard input.", required: true)
+                        try check("domain-switch-does-not-start-capture", !modules.tray.captureSessionActive,
+                                  detail: "Selecting the screenshot domain only reveals its three mode buttons.", required: true)
+                        let captureModes = try await visibleAccessibilityControls(
+                            ["tray-capture-mode-window", "tray-capture-mode-region", "tray-capture-mode-fullScreen"],
+                            in: panel, diagnostics: output, name: "dual-surface-capture-modes")
+                        try check("screenshot-domain-has-three-reachable-modes", captureModes &&
+                                  nativeControlFrame("tray-camera-entry", in: panel) == nil,
+                                  detail: "The real screenshot workspace exposes three mode controls and has no second camera cell among the images.", required: true)
+                        pictures.append(try await capture(panel, name: "12b-sidebar-switched-to-screenshots", to: output))
+                        try await selectDomain(BuiltinCatalog.memo, in: panel)
+                        guard let restored = nativeTextEditor("quick-notes-editor", in: panel) else {
+                            throw Failure("The original notebook editor did not return after the physical domain switch.")
+                        }
+                        // Direct setMarkedText does not create a real system IME
+                        // candidate session. AppKit may retain its provisional
+                        // range; that range must NOT be written to the notebook
+                        // before the native text client actually commits it.
+                        let stillMarked = restored.hasMarkedText()
+                        let restoredModel = modules.quickNotesVerificationState
+                        let correctModel = restoredModel.records.contains {
+                            $0.kind == "note" && $0.body == (stillMarked ? text : expectedText)
+                        }
+                        let diagnostic: [String: Any] = [
+                            "sameEditor": restored === editor,
+                            "visibleTextMatches": restored.string == expectedText,
+                            "retainedMarkedRange": stillMarked,
+                            "selectionMatches": restored.selectedRange() == selection,
+                            "notebookIdentityMatches": restoredModel.notebookID == originalNotebook,
+                            "modelMatchesNativeCommitState": correctModel,
+                            "realSystemInputMethod": false
+                        ]
+                        try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
+                            .write(to: output.appendingPathComponent("domain-switch-notebook-composition.json"), options: .atomic)
+                        try check("domain-switch-retains-composition-and-notebook",
+                                  restored === editor && restored.string == expectedText &&
+                                  restored.selectedRange() == selection && restoredModel.notebookID == originalNotebook && correctModel,
+                                  detail: "Physical domain switches retain the native editor, selection and document. A synthetic marked range stays provisional until AppKit commits it.", required: true)
+                        if stillMarked {
+                            try check("restored-notebook-native-focus", panel.makeFirstResponder(restored),
+                                      detail: "The restored native text client accepts focus.", required: true)
+                            if restored.hasMarkedText() {
+                                let committed = try await commitMarkedText("中", identifier: "quick-notes-editor", in: panel, diagnostics: output)
+                                try check("restored-notebook-native-composition-commit", committed,
+                                          detail: "The retained marked range is committed via NSTextInputClient.insertText, not a model write.", required: true)
+                            }
+                        }
+                        try check("domain-switch-committed-notebook-model",
+                                  !restored.hasMarkedText() && restored.string == expectedText &&
+                                  modules.quickNotesVerificationState.notebookID == originalNotebook &&
+                                  modules.quickNotesVerificationState.records.contains { $0.kind == "note" && $0.body == expectedText },
+                                  detail: "The actual native commit is reflected in the same continuous notebook without duplication or loss.", required: true)
+                        let middleSelection = NSRange(location: 4, length: 2)
+                        restored.setSelectedRange(middleSelection)
+                        try await selectDomain(BuiltinCatalog.screenshots, in: panel)
+                        try await selectDomain(BuiltinCatalog.memo, in: panel)
+                        try check("domain-switch-retains-native-selection", nativeTextEditor("quick-notes-editor", in: panel)?.selectedRange() == middleSelection,
+                                  detail: "An actual NSTextView selection in the middle of the text survives a second physical domain switch without resetting to the end.", required: true)
+                        pictures.append(try await capture(panel, name: "12c-sidebar-notebook-restored", to: output))
+                        try await ExperienceV24Acceptance.click("nearpane-domain-" + BuiltinCatalog.memo, in: panel)
+                        try await waitForDomains([], in: panel)
+                        try check("repeated-domain-button-closes-workspace", visibleDomainIDs(in: panel).isEmpty &&
+                                  nativeControlFrame("nearpane-domain-" + BuiltinCatalog.memo, in: panel) != nil,
+                                  detail: "A second physical click closes only the active workspace and leaves the function buttons available.", required: true)
+                    }
                 }
                 if let panel = edge.window {
                     panel.appearance = NSAppearance(named: .darkAqua)
@@ -219,20 +327,96 @@ enum UnifiedWorkbenchAcceptance {
                 }
                 await enableOnly(Set(host.registry.manifests.map(\.id)))
                 _ = modules.installLyricsVerificationState("playing")
-                let spacesMoved = host.moveModule(BuiltinCatalog.desktop, before: BuiltinCatalog.screenshots)
-                let clockMoved = host.moveModule(BuiltinCatalog.clock, before: BuiltinCatalog.voice)
+                if let panel = edge.window {
+                    try await Task.sleep(for: .milliseconds(180))
+                    try check("music-arrival-preserves-manual-domain", visibleDomainIDs(in: panel) == [BuiltinCatalog.screenshots],
+                              detail: "A synthetic playback arrival reaches the live UI while screenshots were manually selected; it does not replace the user's workspace.", required: true)
+                }
+                let spacesMoved = await host.moveModule(BuiltinCatalog.desktop, before: BuiltinCatalog.screenshots)
+                let clockMoved = await host.moveModule(BuiltinCatalog.clock, before: BuiltinCatalog.voice)
                 let allModuleOrder = host.registry.preferences.map(\.id)
                 try check("spaces-clock-reorder-command", spacesMoved && clockMoved &&
                           allModuleOrder.firstIndex(of: BuiltinCatalog.desktop)! < allModuleOrder.firstIndex(of: BuiltinCatalog.screenshots)! &&
                           allModuleOrder.firstIndex(of: BuiltinCatalog.clock)! < allModuleOrder.firstIndex(of: BuiltinCatalog.voice)!,
                           detail: "The same production move command places Spaces and clock at user-selected positions; the following native image records the result. Not a physical drag test.")
+                let clockWasPinned = host.registry.preferences.first { $0.id == BuiltinCatalog.clock }?.pinned == true
+                let unpinnedClock = await host.setFavorite(BuiltinCatalog.clock, false)
+                try check("overflow-current-domain-fixture", unpinnedClock &&
+                          !DualSurfacePolicy.favorites(host.registry.preferences).contains { $0.id == BuiltinCatalog.clock },
+                          detail: "The isolated fixture uses an enabled clock outside the saved favorites, so selection must start in More.", required: true)
+                let preferencesBeforeOverflowUse = host.registry.preferences
                 edge.place(on: screen, primary: screen.id, content: .full)
                 edge.presentIfNeeded()
                 if let panel = edge.window {
                     panel.appearance = NSAppearance(named: .aqua)
-                    pictures.append(try await capture(panel, name: "13-all-tools-clock-spaces-layout", to: output))
-                    try check("all-modules-layout", panel.isVisible && singleMainWindow(),
-                              detail: "The actual full sidebar lays out all registered modules, clock and Spaces. Synthetic content; no real window dispatch.")
+                    try await ExperienceV24Acceptance.click("nearpane-domain-more", in: panel)
+                    try await ExperienceV24Acceptance.click("nearpane-domain-" + BuiltinCatalog.clock, in: panel)
+                    try await waitForDomains([BuiltinCatalog.clock], in: panel)
+                    let currentControlsVisible = try await visibleAccessibilityControls(
+                        ["nearpane-domain-" + BuiltinCatalog.clock, "nearpane-domain-more"], in: panel,
+                        diagnostics: output, name: "overflow-current-domain-controls")
+                    try check("overflow-current-domain-remains-visible", currentControlsVisible &&
+                              nativeControlFrame("nearpane-domain-overflow-close", in: panel) == nil &&
+                              visibleDomainIDs(in: panel) == [BuiltinCatalog.clock],
+                              detail: "After physical More and clock clicks, the uncovered clock workspace and its enabled current-domain button are visible alongside a separate More control. The native image records its selected appearance.", required: true)
+                    pictures.append(try await capture(panel, name: "13-clock-domain-with-all-tools-enabled", to: output))
+                    try await ExperienceV24Acceptance.click("nearpane-domain-" + BuiltinCatalog.clock, in: panel)
+                    try await waitForDomains([], in: panel)
+                    try check("overflow-current-domain-repeat-closes", visibleDomainIDs(in: panel).isEmpty &&
+                              nativeControlFrame("nearpane-domain-" + BuiltinCatalog.clock, in: panel) == nil &&
+                              nativeControlFrame("nearpane-domain-more", in: panel) != nil &&
+                              host.registry.preferences == preferencesBeforeOverflowUse,
+                              detail: "A physical repeat directly closes the nonfavorite domain and removes its temporary button, retaining More and all saved module preferences.", required: true)
+                    try await ExperienceV24Acceptance.click("nearpane-domain-more", in: panel)
+                    try check("overflow-remains-reachable-after-current-close",
+                              nativeControlFrame("nearpane-domain-overflow-close", in: panel) != nil &&
+                              nativeControlFrame("nearpane-domain-" + BuiltinCatalog.clock, in: panel) != nil,
+                              detail: "The retained More button physically opens the same-window overlay after the current domain is closed.", required: true)
+                    try await selectDomain(BuiltinCatalog.clock, in: panel)
+                    let restoredClockFavorite = await host.setFavorite(BuiltinCatalog.clock, clockWasPinned)
+                    try check("overflow-current-domain-fixture-restored", restoredClockFavorite &&
+                              host.registry.preferences.first { $0.id == BuiltinCatalog.clock }?.pinned == clockWasPinned,
+                              detail: "Restore the fixture's original clock favorite choice before continuing the existing all-module scenes.", required: true)
+                    try await ExperienceV24Acceptance.click("nearpane-domain-more", in: panel)
+                    try check("all-modules-overflow", panel.isVisible && singleMainWindow() &&
+                              containsAccessibilityIdentifier("nearpane-domain-overflow-board", in: panel),
+                              detail: "The real More button opens the function overlay in the same panel; the selected clock workspace remains underneath.", required: true)
+                    pictures.append(try await capture(panel, name: "13-all-tools-button-overlay", to: output))
+                    // This acceptance Host deliberately has no real desktop
+                    // reader. Supply the same marked, non-actionable observation
+                    // used by the native roster tests before expecting cards.
+                    guard host.bus.desktop == nil, !host.providerFailed else {
+                        throw Failure("The synthetic desktop scene requires the isolated, unavailable desktop reader.")
+                    }
+                    let now = Date(), uptime = ProcessInfo.processInfo.systemUptime
+                    let fixtureWindows = (1...2).map { index in
+                        let bounds = SurfaceRect(x: screen.frame.x + screen.frame.width * Double(index) * 0.1,
+                            y: screen.frame.y + screen.frame.height * 0.15,
+                            width: screen.frame.width * 0.55, height: screen.frame.height * 0.6)
+                        return WindowObservation(id: "workbench-synthetic-window-\(index)", displayID: screen.id,
+                            bounds: bounds, membership: .unknown, confidence: .unknown,
+                            metadata: .init(number: UInt32(index), pid: 100_000, launchMicroseconds: 100,
+                                element: nil, globalFrame: bounds, frontToBack: index - 1,
+                                minimized: false, fullScreen: false, isOnscreen: true,
+                                onActiveDesktop: true, hasCatalogGeometry: true))
+                    }
+                    let desktopFixture = DesktopSnapshot.observed(.init(session: UUID(), revision: 1,
+                        parentPID: getpid(), fixtureWindows: fixtureWindows.compactMap { $0.metadata?.number },
+                        anchors: [], experimentalSpaces: false), from: now, to: now, build: "synthetic-workbench",
+                        topology: "one-synthetic-display", consistent: true, separateSpaces: true,
+                        displays: [.init(id: screen.id, frame: screen.frame, rotationDegrees: 0,
+                            backingScale: 1, usable: screen.visibleFrame)], scopes: [], windows: fixtureWindows,
+                        evidence: .init(population: .markedFixture, accessibility: .denied, spaces: .unavailable,
+                            rows: [], windowLimitReached: false, beganUptime: uptime, endedUptime: uptime))
+                    syntheticDesktopSession = desktopFixture.sessionID
+                    try check("synthetic-desktop-observation", host.bus.acceptDesktop(desktopFixture),
+                              detail: "Two labelled synthetic window observations seed the isolated roster; Accessibility is denied and Spaces is unavailable. No real window is read or dispatched.", required: true)
+                    try await selectDomain(BuiltinCatalog.desktop, in: panel)
+                    pictures.append(try await capture(panel, name: "13-spaces-domain", to: output))
+                    try check("one-domain-with-all-modules-enabled", visibleDomainIDs(in: panel) == [BuiltinCatalog.desktop],
+                              detail: "Spaces is selected through its real function button. Other enabled domains are not simultaneously exposed. Synthetic desktop content; no real window dispatch.", required: true)
+                    host.bus.resetDesktopSession()
+                    syntheticDesktopSession = nil
                 }
                 // Exercise the real borderless controller on every edge. Model
                 // geometry alone cannot verify AppKit placement or native clipping.
@@ -241,17 +425,18 @@ enum UnifiedWorkbenchAcceptance {
                                   BuiltinCatalog.memo, BuiltinCatalog.clock])
                 for moduleID in [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.lyrics,
                                  BuiltinCatalog.memo, BuiltinCatalog.clock] {
-                    _ = host.moveModule(moduleID, before: nil)
+                    _ = await host.moveModule(moduleID, before: nil)
                 }
                 for side in [SurfaceEdge.left, .right, .top, .bottom] {
                     var displaySettings = DisplaySettings()
                     displaySettings.edge = side
-                    host.setDisplaySettings(displaySettings, id: screen.id)
+                    await host.setDisplaySettings(displaySettings, id: screen.id)
                     edge.place(on: screen, primary: screen.id, content: .toolsOnly)
                     edge.presentIfNeeded()
                     try await Task.sleep(for: .milliseconds(180))
                     guard let panel = edge.window else { throw Failure("The four-edge sidebar panel was unavailable.") }
                     panel.appearance = NSAppearance(named: .aqua)
+                    try await selectDomain(BuiltinCatalog.screenshots, in: panel)
                     let frame = panel.frame
                     let visible = screen.visibleFrame
                     let clearance: Double
@@ -266,13 +451,78 @@ enum UnifiedWorkbenchAcceptance {
                     try check("sidebar-native-edge-" + side.rawValue,
                               panel.isVisible && abs(clearance - WorkbenchVisualPolicy.outerEdgeInset) <= 1 && abs(thickness - expectedThickness) <= 1,
                               detail: "Actual NSPanel frame \(frame); default edge clearance \(WorkbenchVisualPolicy.outerEdgeInset) pt and thickness \(expectedThickness) pt. Isolated content; no ordinary-window reservation qualification.")
+                    if side == .left {
+                        let originalFrame = window.frame
+                        let desktopFrame = NSRect(x: visible.x, y: visible.y, width: visible.width, height: visible.height)
+                        defer { window.setFrame(originalFrame, display: window.isVisible) }
+                        navigation.showModules()
+                        window.makeKeyAndOrderFront(nil)
+
+                        func observeMainWindow(_ phase: String, requested: NSRect? = nil) -> Bool {
+                            let main = window.frame, sidebarFrame = panel.frame
+                            let overlap = main.intersection(sidebarFrame)
+                            let clear = window.isVisible && panel.isVisible && singleMainWindow() &&
+                                window.windowNumber == originalNumber && !window.inLiveResize && NSEvent.pressedMouseButtons == 0 &&
+                                desktopFrame.insetBy(dx: -1, dy: -1).contains(main) && main.minX >= sidebarFrame.maxX - 1 &&
+                                (overlap.isNull || overlap.width <= 1 || overlap.height <= 1)
+                            mainWindowGeometry.append([
+                                "phase": phase, "uptime": ProcessInfo.processInfo.systemUptime,
+                                "windowNumber": window.windowNumber, "mainFrame": NSStringFromRect(main),
+                                "sidebarFrame": NSStringFromRect(sidebarFrame), "visibleFrame": NSStringFromRect(desktopFrame),
+                                "requestedFrame": requested.map(NSStringFromRect) as Any? ?? NSNull(),
+                                "liveResize": window.inLiveResize, "pressedMouseButtons": NSEvent.pressedMouseButtons,
+                                "clear": clear
+                            ])
+                            return clear
+                        }
+                        func waitForMainWindow(_ phase: String) async throws -> Bool {
+                            let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+                            var previous = window.frame, stable = 0
+                            while ContinuousClock.now < deadline {
+                                try await Task.sleep(for: .milliseconds(40))
+                                let clear = observeMainWindow(phase)
+                                stable = clear && window.frame == previous ? stable + 1 : 0
+                                if stable >= 2 { return true }
+                                previous = window.frame
+                            }
+                            return false
+                        }
+
+                        let enlarged = NSRect(origin: window.frame.origin, size: desktopFrame.size)
+                        window.setFrame(enlarged, display: true)
+                        _ = observeMainWindow("resize-requested", requested: enlarged)
+                        let resizeConverged = try await waitForMainWindow("resize-readback")
+                        try check("main-window-resize-clears-sidebar", resizeConverged,
+                                  detail: "A real NSWindow size change converged through its production delegate without another open, navigation or placement action. Requested and observed frames are in mainWindowGeometry.", required: true)
+
+                        // Let the resize finish first: its pending callback must
+                        // not conceal a missing response to a later move.
+                        let resizedFrame = window.frame
+                        let moved = NSRect(x: desktopFrame.minX, y: resizedFrame.minY,
+                                           width: resizedFrame.width, height: resizedFrame.height)
+                        window.setFrameOrigin(moved.origin)
+                        _ = observeMainWindow("move-requested", requested: moved)
+                        let moveConverged = try await waitForMainWindow("move-readback")
+                        try check("main-window-later-move-clears-sidebar", moveConverged &&
+                                  abs(window.frame.width - resizedFrame.width) <= 1 && abs(window.frame.height - resizedFrame.height) <= 1,
+                                  detail: "An independent same-size move into the actual left sidebar converged without repeating the resize or invoking the constraint directly.", required: true)
+
+                        try await ExperienceV24Acceptance.click("main-nav-settings", in: window)
+                        try check("main-window-resize-navigation-hit", navigation.selectedSectionIdentifier == "settings",
+                                  detail: "A physical HID click reached the retained main window's Settings control and changed its navigation after geometry had already passed.", required: true)
+                        try await ExperienceV24Acceptance.click("main-nav-modules", in: window)
+                        let navigationConverged = try await waitForMainWindow("after-physical-navigation")
+                        try check("main-window-resize-navigation-restored", navigation.selectedSectionIdentifier == "modules" && navigationConverged,
+                                  detail: "A second physical click restores the existing module page, with the same main window still clear of the sidebar after its navigation layout settles.", required: true)
+                        pictures.append(try await capture(window, name: "main-window-resize-clearance", to: output))
+                    }
                     pictures.append(try await capture(panel, name: "sidebar-native-" + side.rawValue, to: output))
                     if side == .bottom {
                         panel.appearance = NSAppearance(named: .darkAqua)
                         pictures.append(try await capture(panel, name: "sidebar-native-bottom-dark", to: output))
                     }
                 }
-                host.setDisplaySettings(previousDisplaySettings, id: screen.id)
+                await host.setDisplaySettings(previousDisplaySettings, id: screen.id)
                 await enableOnly([BuiltinCatalog.screenshots, BuiltinCatalog.lyrics])
                 for state in ["playing", "paused", "noLyrics"] {
                     try check("lyrics-fixture-" + state, modules.installLyricsVerificationState(state),
@@ -280,6 +530,7 @@ enum UnifiedWorkbenchAcceptance {
                     edge.place(on: screen, primary: screen.id, content: .toolsOnly)
                     edge.presentIfNeeded()
                     guard let panel = edge.window else { throw Failure("The lyric sidebar panel was unavailable.") }
+                    try await selectDomain(BuiltinCatalog.lyrics, in: panel)
                     pictures.append(try await capture(panel, name: "lyrics-" + state + "-sidebar", to: output))
                     let expected = state == "noLyrics" ? 104.0 : 192.0
                     try check("lyrics-height-" + state, modules.lyricsVerificationHeight == expected,
@@ -288,14 +539,16 @@ enum UnifiedWorkbenchAcceptance {
                         try await Task.sleep(for: .milliseconds(650))
                         try check("paused-card-survives-refresh", modules.lyricsVerificationHeight == expected,
                                   detail: "Native fixture view remained present across refreshes; long pauses are separately covered by clock-driven source tests.")
-                        // Isolate the actual lyric card solely to locate its center
-                        // from native geometry; no handcrafted view or hover flag.
                         await enableOnly([BuiltinCatalog.lyrics])
                         edge.place(on: screen, primary: screen.id, content: .toolsOnly)
                         edge.presentIfNeeded()
+                        try await selectDomain(BuiltinCatalog.lyrics, in: panel)
                         _ = await movePointer(to: NSPoint(x: panel.frame.minX - 40, y: panel.frame.midY))
                         let cleared = modules.clearLyricsVerificationControls()
-                        let moved = await movePointer(to: NSPoint(x: panel.frame.midX, y: panel.frame.midY))
+                        guard let lyricFrame = visibleDomainFrame(BuiltinCatalog.lyrics, in: panel) else {
+                            throw Failure("The selected lyric workspace has no visible native frame.")
+                        }
+                        let moved = await movePointer(to: NSPoint(x: lyricFrame.midX, y: lyricFrame.midY))
                         try check("paused-native-hover-controls", cleared && moved && modules.lyricsVerificationControlsVisible,
                                   detail: "A native cursor move into the actual paused lyric card exercised SwiftUI hover after clearing only fixture controls.")
                         pictures.append(try await capture(panel, name: "lyrics-paused-native-hover", to: output))
@@ -339,10 +592,10 @@ enum UnifiedWorkbenchAcceptance {
             try check("history-survives-disable", originalCounts == countsAfter,
                       detail: "Voice recording and screenshot asset counts stayed unchanged after all module combinations and disable.")
 
-            for preference in originalPreferences { host.handle(.setEnabled(preference.id, preference.enabled)) }
+            for preference in originalPreferences { await host.handle(.setEnabled(preference.id, preference.enabled)) }
             var next: String?
             for preference in originalPreferences.reversed() {
-                _ = host.moveModule(preference.id, before: next)
+                _ = await host.moveModule(preference.id, before: next)
                 next = preference.id
             }
             try check("configuration-restored", host.registry.preferences == originalPreferences,
@@ -361,10 +614,147 @@ enum UnifiedWorkbenchAcceptance {
             guard failures == 0 else { throw Failure("\(failures) verification checks failed; native images and separate input diagnostics were preserved.") }
             writeReceipt("PASS")
         } catch {
+            // Preserve the live native state before withdrawing the panel. A
+            // missing semantic workspace must remain distinguishable from a
+            // failed button action or an editor that did not remount.
+            if let panel = sidebar?.window, panel.isVisible {
+                let editor = nativeTextEditor("quick-notes-editor", in: panel)
+                let failure: [String: Any] = [
+                    "error": error.localizedDescription,
+                    "windowNumber": panel.windowNumber, "windowFrame": NSStringFromRect(panel.frame),
+                    "visibleDomainIDs": visibleDomainIDs(in: panel).sorted(),
+                    "nativeNotebookEditorVisible": editor != nil,
+                    "nativeNotebookEditorFrame": editor.map {
+                        NSStringFromRect(panel.convertToScreen($0.convert($0.bounds, to: nil)))
+                    } ?? "unavailable",
+                    "nodes": nativeAccessibilityDiagnostics(in: panel)
+                ]
+                if let data = try? JSONSerialization.data(withJSONObject: failure, options: [.prettyPrinted, .sortedKeys]) {
+                    try? data.write(to: output.appendingPathComponent("failed-sidebar-state.json"), options: .atomic)
+                }
+                if let picture = try? await capture(panel, name: "failed-sidebar-state", to: output) {
+                    pictures.append(picture)
+                }
+            }
             sidebar?.hide()
             writeReceipt("FAIL", error: error.localizedDescription)
             throw error
         }
+    }
+
+    /// Observe the real selected workspace, excluding clipped or hidden native
+    /// accessibility nodes. No model selection is read or changed by these helpers.
+    static func visibleDomainFrame(_ moduleID: String, in window: NSWindow) -> NSRect? {
+        visibleDomainFrames(in: window)[moduleID]
+    }
+
+    static func visibleDomainIDs(in window: NSWindow) -> Set<String> {
+        Set(visibleDomainFrames(in: window).keys)
+    }
+
+    private static func visibleDomainFrames(in window: NSWindow) -> [String: NSRect] {
+        guard window.isVisible else { return [:] }
+        func visible(_ frame: NSRect?) -> Bool {
+            guard let frame, frame.origin.x.isFinite, frame.origin.y.isFinite,
+                  frame.width.isFinite, frame.height.isFinite else { return false }
+            let shown = frame.intersection(window.frame)
+            return shown.width > 1 && shown.height > 1
+        }
+        let rows = nativeSemanticFrames(in: window)
+        // The covering function board makes the workspace inaccessible even
+        // when an embedded native editor remains mounted underneath it.
+        guard !rows.contains(where: {
+            $0.identifier == "nearpane-domain-overflow-close" && visible($0.frame)
+        }) else { return [:] }
+        let prefix = "nearpane-domain-workspace-"
+        var frames: [String: NSRect] = [:]
+        for row in rows where row.identifier.hasPrefix(prefix) && visible(row.frame) {
+            frames[String(row.identifier.dropFirst(prefix.count))] = row.frame
+        }
+        // The native roster's AXScrollArea can absorb the outer SwiftUI
+        // workspace marker. Its actual window/group cards remain exposed.
+        // Require those visible contents even if an empty wrapper survives;
+        // the function-board button is never evidence of a desktop workspace.
+        let desktopCards = rows.compactMap { row -> NSRect? in
+            let card = row.role == "AXButton" &&
+                (row.identifier.hasPrefix("current-desktop-window:") ||
+                 row.identifier.hasPrefix("native-held-group:"))
+            let group = row.role == "AXGroup" &&
+                (row.identifier.hasPrefix("observed-window-group:") ||
+                 row.identifier.hasPrefix("current-split-view:"))
+            guard card || group, let frame = row.frame, visible(frame) else { return nil }
+            return frame.intersection(window.frame)
+        }
+        frames.removeValue(forKey: BuiltinCatalog.desktop)
+        if let first = desktopCards.first {
+            frames[BuiltinCatalog.desktop] = desktopCards.dropFirst().reduce(first) { $0.union($1) }
+        }
+        // Embedded native scroll surfaces expose their own identities; SwiftUI
+        // need not retain a second AX node for the enclosing workspace marker.
+        // Require the actual visible editor/lyric viewport, not a selected button.
+        if frames[BuiltinCatalog.memo] == nil,
+           let editor = nativeTextEditor("quick-notes-editor", in: window),
+           let viewport = editor.enclosingScrollView, viewport.window === window,
+           !viewport.isHiddenOrHasHiddenAncestor {
+            let shown = viewport.visibleRect.intersection(viewport.bounds)
+            if shown.width > 1 && shown.height > 1 {
+                let frame = window.convertToScreen(viewport.convert(shown, to: nil))
+                if visible(frame) { frames[BuiltinCatalog.memo] = frame }
+            }
+        }
+        if frames[BuiltinCatalog.lyrics] == nil,
+           let row = rows.first(where: {
+               $0.identifier == "nearpane-lyrics-card" && $0.role == "AXScrollArea" && visible($0.frame)
+           }) {
+            frames[BuiltinCatalog.lyrics] = row.frame
+        }
+        return frames
+    }
+
+    static func waitForDomains(_ expected: Set<String>, in window: NSWindow) async throws {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while ContinuousClock.now < deadline {
+            window.contentView?.layoutSubtreeIfNeeded()
+            if visibleDomainIDs(in: window) == expected { return }
+            try await Task.sleep(for: .milliseconds(40))
+        }
+        throw Failure("Visible domains did not match \(expected.sorted()): \(visibleDomainIDs(in: window).sorted())")
+    }
+
+    /// Use the shipping More and domain buttons via observed physical CGEvents.
+    /// A missing control or an inert click fails; there is no selection fallback.
+    static func selectDomain(_ moduleID: String, in window: NSWindow) async throws {
+        let identifier = "nearpane-domain-" + moduleID
+        let alreadySelected = visibleDomainIDs(in: window) == [moduleID]
+        if !alreadySelected {
+            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+            while nativeControlFrame(identifier, in: window) == nil &&
+                  nativeControlFrame("nearpane-domain-more", in: window) == nil && ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(40))
+            }
+            if nativeControlFrame(identifier, in: window) == nil {
+                try await ExperienceV24Acceptance.click("nearpane-domain-more", in: window)
+            }
+            try await ExperienceV24Acceptance.click(identifier, in: window)
+        } else if nativeControlFrame("nearpane-domain-overflow-close", in: window) != nil {
+            try await ExperienceV24Acceptance.click("nearpane-domain-overflow-close", in: window)
+        }
+        try await waitForDomains([moduleID], in: window)
+        guard nativeControlFrame("nearpane-domain-overflow-close", in: window) == nil else {
+            throw Failure("The selected domain is still covered by the function overlay: " + moduleID)
+        }
+    }
+
+    static func nativeTextEditor(_ identifier: String, in window: NSWindow) -> NSTextView? {
+        var pending = window.contentView.map { [$0] } ?? []
+        while let view = pending.popLast() {
+            if let editor = view as? NSTextView, editor.window === window,
+               editor.accessibilityIdentifier() == identifier,
+               editor.isEditable, !editor.isHiddenOrHasHiddenAncestor,
+               editor.visibleRect.width > 1, editor.visibleRect.height > 1 { return editor }
+            pending.append(contentsOf: view.subviews)
+        }
+        return nil
     }
 
     static func movePointer(to screenPoint: NSPoint) async -> Bool {
@@ -384,10 +774,29 @@ enum UnifiedWorkbenchAcceptance {
         let role: String
         let identifier: String
         let label: String
+        let title: String
+        let value: String
+        let titleElementText: String
         let enabled: Bool
         let enabledKnown: Bool
         let bridge: String
         let relation: String
+    }
+
+    private struct AccessibilityControlMatch {
+        let index: Int
+        let route: String
+        var titleNode: Int? = nil
+        var sectionNode: Int? = nil
+        var roleNode: Int? = nil
+        var role: String? = nil
+
+        var diagnostic: [String: Any] {
+            var value: [String: Any] = ["node": index, "route": route,
+                "titleNode": titleNode ?? -1, "sectionNode": sectionNode ?? -1]
+            if let roleNode, let role { value["roleNode"] = roleNode; value["role"] = role }
+            return value
+        }
     }
 
     /// SwiftUI may vend Objective-C accessibility objects without declaring the
@@ -456,20 +865,31 @@ enum UnifiedWorkbenchAcceptance {
             let identifier = node?.accessibilityIdentifier()
                 ?? objectValue(object, "accessibilityIdentifier") as? String
                 ?? legacyValue(object, "AXIdentifier") as? String ?? ""
-            let label = node?.accessibilityLabel()
-                ?? objectValue(object, "accessibilityLabel") as? String
-                ?? legacyValue(object, "AXDescription") as? String
-                ?? legacyValue(object, "AXTitle") as? String ?? ""
+            let label = accessibilityText(object, selector: "accessibilityLabel", legacy: "AXDescription")
+            let title = accessibilityText(object, selector: "accessibilityTitle", legacy: "AXTitle")
+            let value = accessibilityText(object, selector: "accessibilityValue", legacy: "AXValue")
+            let titleElement = node?.accessibilityTitleUIElement()
+                ?? objectValue(object, "accessibilityTitleUIElement") ?? legacyValue(object, "AXTitleUIElement")
+            let titleElementText = titleElement.map { element in
+                [accessibilityText(element as AnyObject, selector: "accessibilityLabel", legacy: "AXDescription"),
+                 accessibilityText(element as AnyObject, selector: "accessibilityTitle", legacy: "AXTitle"),
+                 accessibilityText(element as AnyObject, selector: "accessibilityValue", legacy: "AXValue")]
+                    .first(where: { !$0.isEmpty }) ?? ""
+            } ?? ""
             let enabled = node?.isAccessibilityEnabled()
                 ?? booleanValue(object, "isAccessibilityEnabled")
                 ?? legacyValue(object, "AXEnabled") as? Bool
             let index = result.count
             result.append(.init(object: object, parent: parent, role: role, identifier: identifier,
-                                label: String(label.prefix(120)), enabled: enabled ?? false, enabledKnown: enabled != nil,
+                                label: label, title: title, value: value, titleElementText: titleElementText,
+                                enabled: enabled ?? false, enabledKnown: enabled != nil,
                                 bridge: node != nil ? "NSAccessibilityProtocol" : "public selectors with typed BOOL bridge",
                                 relation: relation))
             if let view = object as? NSView {
                 queue.append(contentsOf: view.subviews.map { ($0, index, "NSView.subviews") })
+            }
+            if let button = object as? NSButton, let cell = button.cell, cell.controlView === button {
+                queue.append((cell, index, "NSControl.cell"))
             }
             // These are complementary public AX relationships, not fallbacks:
             // a scroll area may have children=[] but nonempty contents.
@@ -614,9 +1034,102 @@ enum UnifiedWorkbenchAcceptance {
                                   "notebook": idleNotebook ? "emptyEditableOriginal" : "unconfirmed"])
     }
 
+    /// Form's in-process tree can put a title in a section but its AppKit control
+    /// directly in the scroll area. The last route requires the exact visible
+    /// title, its semantic section, and one role-matching control in the same
+    /// measured row. It never uses a control index or a fixed screen coordinate.
+    private static func matchingControlNodes(_ identifier: String, named titles: [String], roles: Set<String>,
+                                             rows: [AccessibilityNode], in window: NSWindow) -> [AccessibilityControlMatch] {
+        var exact: [Int: AccessibilityControlMatch] = [:]
+        for index in rows.indices where rows[index].identifier == identifier {
+            // AppKit can expose the button view's identifier/action but the
+            // owned NSButtonCell's role. Both modern and legacy view getters
+            // may be AXUnknown. Prove the public ownership relation; matching
+            // frames or accepting an arbitrary AXUnknown view is insufficient.
+            // Keep the view as the action target: the cell can return false
+            // after sending the action, bypassing the view's acceptance result.
+            if rows[index].role == "AXUnknown", let button = rows[index].object as? NSButton,
+               button.window === window, !button.isHiddenOrHasHiddenAncestor,
+               let cell = button.cell as? NSButtonCell, cell.controlView === button,
+               let cellIndex = rows.firstIndex(where: { $0.object === cell }), roles.contains(rows[cellIndex].role) {
+                exact[index] = .init(index: index, route: "identifier-owned-button-cell",
+                    roleNode: cellIndex, role: rows[cellIndex].role)
+                continue
+            }
+            var candidate: Int? = index
+            var depth = 0
+            while let current = candidate, !roles.contains(rows[current].role), depth < 8 {
+                candidate = rows[current].parent; depth += 1
+            }
+            if let candidate, roles.contains(rows[candidate].role) {
+                exact[candidate] = .init(index: candidate, route: "identifier")
+            }
+        }
+        if !exact.isEmpty { return exact.keys.sorted().compactMap { exact[$0] } }
+        let names = Set(titles.filter { !$0.isEmpty })
+        guard !names.isEmpty else { return [] }
+        let named = rows.indices.filter { index in
+            let row = rows[index]
+            return roles.contains(row.role)
+                && !names.isDisjoint(with: [row.label, row.title, row.titleElementText])
+        }
+        if named.count == 1 { return [.init(index: named[0], route: "public-control-title")] }
+        guard named.isEmpty, window.isVisible else { return [] }
+
+        func visibleFrame(_ index: Int) -> NSRect? {
+            if let view = rows[index].object as? NSView, view.isHiddenOrHasHiddenAncestor { return nil }
+            guard let frame = accessibilityFrame(rows[index].object),
+                  frame.origin.x.isFinite, frame.origin.y.isFinite, frame.width.isFinite, frame.height.isFinite,
+                  frame.width > 1, frame.height > 1, window.frame.contains(frame) else { return nil }
+            return frame
+        }
+        let labels = rows.indices.filter { index in
+            let row = rows[index]
+            return row.role == "AXStaticText" && visibleFrame(index) != nil
+                && !names.isDisjoint(with: [row.label, row.title, row.value])
+        }
+        guard labels.count == 1, let titleIndex = labels.first,
+              let titleFrame = visibleFrame(titleIndex) else { return [] }
+        var section = rows[titleIndex].parent
+        var depth = 0
+        while let current = section, rows[current].role != "AXGroup", depth < 8 {
+            section = rows[current].parent; depth += 1
+        }
+        guard let section, rows[section].role == "AXGroup", !(rows[section].object is NSView),
+              let sectionFrame = visibleFrame(section), sectionFrame.contains(titleFrame) else { return [] }
+        let rowControls = rows.indices.filter { index in
+            guard roles.contains(rows[index].role), let frame = visibleFrame(index),
+                  sectionFrame.contains(frame), frame.minX >= titleFrame.maxX else { return false }
+            return min(frame.maxY, titleFrame.maxY) > max(frame.minY, titleFrame.minY)
+        }
+        guard rowControls.count == 1 else { return [] }
+        return [.init(index: rowControls[0], route: "form-section-title-row", titleNode: titleIndex, sectionNode: section)]
+    }
+
+    static func nativeControlObservations(_ identifier: String, named titles: [String], roles: Set<String>,
+                                           in window: NSWindow) -> [[String: Any]] {
+        let rows = accessibilityNodes(in: window, includeHitTests: true)
+        return matchingControlNodes(identifier, named: titles, roles: roles, rows: rows, in: window).map { match in
+            let row = rows[match.index]
+            let semantic = rows[match.roleNode ?? match.index]
+            let frame = accessibilityFrame(row.object)
+            var value = match.diagnostic
+            value["role"] = semantic.role
+            if match.roleNode != nil { value["nativeRole"] = row.role }
+            value["enabled"] = row.enabled && semantic.enabled
+            value["frame"] = frame.map(NSStringFromRect) ?? "unavailable"
+            value["visible"] = frame.map { window.isVisible && $0.width > 1 && $0.height > 1 && window.frame.contains($0) } ?? false
+            value["titleFrame"] = match.titleNode.flatMap { accessibilityFrame(rows[$0].object) }.map(NSStringFromRect) ?? "unavailable"
+            value["sectionFrame"] = match.sectionNode.flatMap { accessibilityFrame(rows[$0].object) }.map(NSStringFromRect) ?? "unavailable"
+            return value
+        }
+    }
+
     static func nativeAccessibilityDiagnostics(in window: NSWindow) -> [[String: Any]] {
-        accessibilityNodes(in: window, includeHitTests: true).prefix(300).map { row in
-            ["identifier": row.identifier, "role": row.role, "label": row.label,
+        accessibilityNodes(in: window, includeHitTests: true).prefix(300).enumerated().map { index, row in
+            ["node": index, "parent": row.parent ?? -1, "relation": row.relation,
+             "identifier": row.identifier, "role": row.role, "label": row.label,
+             "title": row.title, "value": row.value, "titleElementText": row.titleElementText,
              "class": String(describing: type(of: row.object)),
              "frame": accessibilityFrame(row.object).map(NSStringFromRect) ?? "unavailable"]
         }
@@ -637,16 +1150,12 @@ enum UnifiedWorkbenchAcceptance {
 
     /// Read the frame of the actual semantic control reached from this window's
     /// accessibility tree. No layout, scroll or model state is changed here.
-    static func nativeControlFrame(_ identifier: String, in window: NSWindow) -> NSRect? {
+    static func nativeControlFrame(_ identifier: String, in window: NSWindow, named titles: [String] = [],
+                                   roles: Set<String> = ["AXButton", "AXCheckBox", "AXRadioButton", "AXSwitch"]) -> NSRect? {
         let rows = accessibilityNodes(in: window, includeHitTests: true)
-        let interactive = Set(["AXButton", "AXCheckBox", "AXRadioButton", "AXSwitch"])
-        for (index, row) in rows.enumerated() where row.identifier == identifier {
-            var candidate: Int? = index
-            var depth = 0
-            while let current = candidate, !interactive.contains(rows[current].role), depth < 8 {
-                candidate = rows[current].parent; depth += 1
-            }
-            guard let candidate, interactive.contains(rows[candidate].role), rows[candidate].enabled,
+        for match in matchingControlNodes(identifier, named: titles, roles: roles, rows: rows, in: window) {
+            let candidate = match.index
+            guard rows[candidate].enabled,
                   let frame = accessibilityFrame(rows[candidate].object),
                   frame.origin.x.isFinite, frame.origin.y.isFinite,
                   frame.width.isFinite, frame.height.isFinite, frame.width > 1, frame.height > 1 else { continue }
@@ -734,6 +1243,14 @@ enum UnifiedWorkbenchAcceptance {
         return object.perform(selector)?.takeUnretainedValue()
     }
 
+    private static func accessibilityText(_ object: AnyObject, selector: String, legacy: String) -> String {
+        for raw in [objectValue(object, selector), legacyValue(object, legacy)] {
+            let text = raw as? String ?? (raw as? NSAttributedString)?.string ?? (raw as? NSNumber)?.stringValue ?? ""
+            if !text.isEmpty { return String(text.prefix(200)) }
+        }
+        return ""
+    }
+
     private static func legacyValue(_ value: AnyObject, _ attribute: String) -> Any? {
         guard let object = value as? NSObject else { return nil }
         let selector = NSSelectorFromString("accessibilityAttributeValue:")
@@ -741,37 +1258,37 @@ enum UnifiedWorkbenchAcceptance {
         return object.perform(selector, with: attribute)?.takeUnretainedValue()
     }
 
-    static func press(_ identifier: String, in window: NSWindow, diagnostics output: URL) async throws -> Bool {
+    static func press(_ identifier: String, in window: NSWindow, diagnostics output: URL,
+                      named titles: [String] = [], roles: Set<String> = []) async throws -> Bool {
         var rows: [AccessibilityNode] = []
         var actions: [[String: Any]] = []
         var dispatched = false
+        var invokedOwnedButton = false
         var includeHitTests = false
-        let interactive = Set(["AXButton", "AXCheckBox", "AXRadioButton", "AXSwitch", "AXMenuItem"])
+        let interactive: Set<String> = roles.isEmpty
+            ? ["AXButton", "AXCheckBox", "AXRadioButton", "AXSwitch", "AXMenuItem"] : roles
         for attempt in 0..<20 {
             window.contentView?.layoutSubtreeIfNeeded()
-            if attempt > 0 && !rows.contains(where: { $0.identifier == identifier }) { includeHitTests = true }
+            // NSViewRepresentable may expose its native view with the right ID
+            // but AXUnknown while the actionable semantic node is discoverable
+            // only through native hit testing. An ID alone is not a resolved
+            // control; retain the exact role, window and enabled checks below.
+            if attempt > 0 && matchingControlNodes(identifier, named: titles,
+                roles: interactive, rows: rows, in: window).isEmpty { includeHitTests = true }
             rows = accessibilityNodes(in: window, includeHitTests: includeHitTests)
             var attempted = Set<ObjectIdentifier>()
-            for (index, match) in rows.enumerated() where match.identifier == identifier {
-                // An identifier can be attached to a SwiftUI label. Only its real
-                // interactive ancestor may receive the action; never press text.
-                var candidate: Int? = index
-                var depth = 0
-                while let current = candidate, !interactive.contains(rows[current].role), depth < 8 {
-                    candidate = rows[current].parent; depth += 1
-                }
-                guard let candidate, interactive.contains(rows[candidate].role) else {
-                    if attempt == 0 {
-                        actions.append(["matchedNode": index, "role": match.role, "identifier": match.identifier,
-                                        "method": "no interactive ancestor", "returned": false])
-                    }
-                    continue
-                }
+            for match in matchingControlNodes(identifier, named: titles, roles: interactive, rows: rows, in: window) {
+                let candidate = match.index
                 let target = rows[candidate]
+                let semantic = rows[match.roleNode ?? candidate]
                 guard attempted.insert(ObjectIdentifier(target.object)).inserted else { continue }
-                guard target.enabled else {
+                if !titles.isEmpty {
+                    guard let frame = accessibilityFrame(target.object), frame.width > 1, frame.height > 1,
+                          window.isVisible, window.frame.contains(frame) else { continue }
+                }
+                guard target.enabled && semantic.enabled else {
                     if attempt == 0 {
-                        actions.append(["matchedNode": index, "pressedNode": candidate, "role": target.role,
+                        actions.append(["pressedNode": candidate, "match": match.diagnostic, "role": target.role,
                                         "identifier": target.identifier, "enabled": target.enabled, "enabledKnown": target.enabledKnown,
                                         "method": "native enabled state is false or unavailable", "returned": false])
                     }
@@ -781,28 +1298,134 @@ enum UnifiedWorkbenchAcceptance {
                 let method: String
                 if let node = target.object as? any NSAccessibilityProtocol {
                     result = node.accessibilityPerformPress(); method = "NSAccessibilityProtocol.accessibilityPerformPress"
+                    invokedOwnedButton = match.roleNode != nil
                 } else if let pressed = booleanValue(target.object, "accessibilityPerformPress") {
                     result = pressed; method = "public accessibilityPerformPress selector via typed BOOL IMP"
                 } else {
                     result = false; method = "typed accessibility press unavailable"
                 }
-                actions.append(["attempt": attempt, "matchedNode": index, "pressedNode": candidate,
+                actions.append(["attempt": attempt, "pressedNode": candidate, "match": match.diagnostic,
                                 "role": target.role, "identifier": target.identifier,
-                                "label": target.label, "method": method, "returned": result])
+                                "label": target.label, "title": target.title, "titleElementText": target.titleElementText,
+                                "method": method, "returned": result])
                 if result { dispatched = true; break }
+                if invokedOwnedButton { break }
             }
-            if dispatched { try await Task.sleep(for: .milliseconds(180)); break }
+            if dispatched || invokedOwnedButton { try await Task.sleep(for: .milliseconds(180)); break }
             try await Task.sleep(for: .milliseconds(100))
         }
-        try writeAccessibilityDiagnostics(identifier, rows: rows, actions: actions, dispatched: dispatched, in: window, to: output)
+        try writeAccessibilityDiagnostics(identifier, rows: rows, actions: actions, dispatched: dispatched, in: window, to: output,
+                                          titles: titles, roles: roles)
         return dispatched
+    }
+
+    enum SettingsAction: String {
+        case press = "accessibilityPerformPress"
+        case increment = "accessibilityPerformIncrement"
+    }
+
+    struct SettingsActionObservation {
+        let invoked: Bool
+        let reportedSuccess: Bool?
+        let expectedBeforeAction: Bool
+        let observedExpectedResult: Bool
+        let actionDurationMilliseconds: Double?
+        let resultLatencyMilliseconds: Double?
+
+        var passed: Bool { invoked && !expectedBeforeAction && observedExpectedResult }
+        var diagnostic: [String: Any] {
+            var value: [String: Any] = ["actionDispatched": invoked, "actionInvoked": invoked,
+                "actionInvocationCount": invoked ? 1 : 0, "expectedBeforeAction": expectedBeforeAction,
+                "observedExpectedResult": observedExpectedResult]
+            if let reportedSuccess { value["actionReportedSuccess"] = reportedSuccess }
+            else { value["actionReportedSuccess"] = NSNull() }
+            if let actionDurationMilliseconds { value["actionDurationMilliseconds"] = actionDurationMilliseconds }
+            if let resultLatencyMilliseconds { value["resultLatencyMilliseconds"] = resultLatencyMilliseconds }
+            return value
+        }
+    }
+
+    /// SwiftUI's native controls can return false after performing the public
+    /// action. Wait for an eligible target, invoke once, then observe the real
+    /// state transition. A false return must never cause another toggle/increment.
+    /// The existing workbench press helper retains its original behavior.
+    static func performSettingsAction(_ identifier: String, in window: NSWindow, diagnostics output: URL,
+                                      named titles: [String] = [], roles requestedRoles: Set<String> = [],
+                                      action: SettingsAction = .press,
+                                      expecting expected: () -> Bool) async throws -> SettingsActionObservation {
+        let roles: Set<String> = !requestedRoles.isEmpty ? requestedRoles
+            : action == .increment ? ["AXSlider"] : ["AXButton", "AXCheckBox", "AXRadioButton", "AXSwitch", "AXMenuItem"]
+        var rows: [AccessibilityNode] = []
+        var actions: [[String: Any]] = []
+        var invoked = false
+        var reported: Bool?
+        var before = expected()
+        var actionStarted: TimeInterval?
+        var actionDuration: Double?
+        for attempt in 0..<20 {
+            window.contentView?.layoutSubtreeIfNeeded()
+            rows = accessibilityNodes(in: window, includeHitTests: true)
+            let matches = matchingControlNodes(identifier, named: titles, roles: roles, rows: rows, in: window)
+            if matches.count == 1, let match = matches.first,
+               rows[match.index].enabled, rows[match.roleNode ?? match.index].enabled,
+               let frame = accessibilityFrame(rows[match.index].object),
+               window.isVisible, frame.width > 1, frame.height > 1, window.frame.contains(frame) {
+                let target = rows[match.index]
+                before = expected()
+                guard !before else { break }
+                let method: String
+                let started = ProcessInfo.processInfo.systemUptime
+                if let node = target.object as? any NSAccessibilityProtocol {
+                    switch action {
+                    case .press: reported = node.accessibilityPerformPress()
+                    case .increment: reported = node.accessibilityPerformIncrement()
+                    }
+                    method = "NSAccessibilityProtocol." + action.rawValue
+                } else {
+                    reported = booleanValue(target.object, action.rawValue)
+                    method = "public " + action.rawValue + " selector via typed BOOL IMP"
+                }
+                if let reported {
+                    invoked = true
+                    actionStarted = started
+                    actionDuration = (ProcessInfo.processInfo.systemUptime - started) * 1000
+                    actions.append(["attempt": attempt, "actedNode": match.index, "match": match.diagnostic,
+                        "role": target.role, "class": String(reflecting: Swift.type(of: target.object)),
+                        "valueBefore": target.value, "expectedBeforeAction": before,
+                        "method": method, "invoked": true, "returned": reported])
+                    break
+                }
+            }
+            if attempt < 19 { try await Task.sleep(for: .milliseconds(100)) }
+        }
+        var observed = expected()
+        if invoked {
+            for _ in 0..<20 {
+                try await Task.sleep(for: .milliseconds(50))
+                observed = expected()
+                if observed { break }
+            }
+        }
+        let observation = SettingsActionObservation(invoked: invoked, reportedSuccess: reported,
+            expectedBeforeAction: before, observedExpectedResult: observed,
+            actionDurationMilliseconds: actionDuration,
+            resultLatencyMilliseconds: actionStarted.map { (ProcessInfo.processInfo.systemUptime - $0) * 1000 })
+        try writeAccessibilityDiagnostics(identifier, rows: rows, actions: actions, dispatched: invoked,
+            in: window, to: output, titles: titles, roles: roles, observation: observation)
+        return observation
     }
 
     private static func writeAccessibilityDiagnostics(_ identifier: String, rows: [AccessibilityNode],
                                                      actions: [[String: Any]], dispatched: Bool,
-                                                     in window: NSWindow, to output: URL) throws {
-        let dump: [String: Any] = [
+                                                     in window: NSWindow, to output: URL,
+                                                     titles: [String] = [], roles: Set<String> = [],
+                                                     observation: SettingsActionObservation? = nil) throws {
+        var dump: [String: Any] = [
             "identifier": identifier, "actionDispatched": dispatched, "actions": actions,
+            "requestedTitles": titles, "requestedRoles": roles.sorted(),
+            "resolvedControls": matchingControlNodes(identifier, named: titles,
+                roles: roles.isEmpty ? ["AXButton", "AXCheckBox", "AXRadioButton", "AXSwitch", "AXMenuItem"] : roles,
+                rows: rows, in: window).map(\.diagnostic),
             "windowNumber": window.windowNumber, "windowVisible": window.isVisible, "targetWindowScoped": true,
             "nodeCount": rows.count, "truncated": rows.count > 400,
             "matchingNodes": rows.enumerated().filter { $0.element.identifier == identifier }.map { $0.offset },
@@ -810,12 +1433,16 @@ enum UnifiedWorkbenchAcceptance {
                 ["node": index, "parent": row.parent ?? -1,
                  "class": String(reflecting: Swift.type(of: row.object)), "bridge": row.bridge, "relation": row.relation,
                  "role": row.role, "identifier": row.identifier, "label": row.label,
+                 "frame": accessibilityFrame(row.object).map(NSStringFromRect) ?? "unavailable",
+                 "title": row.title, "value": row.value, "titleElementText": row.titleElementText,
                  "enabled": row.enabled, "enabledKnown": row.enabledKnown,
                  "availablePublicSelectors": ["isAccessibilityEnabled", "accessibilityPerformPress", "accessibilityChildren",
-                    "accessibilityContents", "accessibilityVisibleChildren", "accessibilityChildrenInNavigationOrder", "accessibilityParent", "accessibilityWindow"]
+                    "accessibilityContents", "accessibilityVisibleChildren", "accessibilityChildrenInNavigationOrder", "accessibilityParent", "accessibilityWindow",
+                    "accessibilityTitle", "accessibilityValue", "accessibilityTitleUIElement", "accessibilityPerformIncrement"]
                     .filter { (row.object as? NSObject)?.responds(to: NSSelectorFromString($0)) == true }]
             }
         ]
+        if let observation { dump.merge(observation.diagnostic) { _, new in new } }
         let data = try JSONSerialization.data(withJSONObject: dump, options: [.prettyPrinted, .sortedKeys])
         try data.write(to: output.appendingPathComponent("ax-" + identifier + ".json"), options: .atomic)
     }
@@ -841,7 +1468,7 @@ enum UnifiedWorkbenchAcceptance {
             try await Task.sleep(for: .milliseconds(100))
         }
         var diagnostic: [String: Any] = ["identifier": identifier,
-            "evidenceKind": "AppKit mouse event and NSTextInputClient.insertText",
+            "evidenceKind": "Quartz physical mouse event and NSTextInputClient.insertText",
             "windowNumber": window.windowNumber, "editorFound": editor != nil,
             "directModelWrite": false]
         guard let editor else {
@@ -850,43 +1477,65 @@ enum UnifiedWorkbenchAcceptance {
             return false
         }
         let visible = editor.visibleRect.intersection(editor.bounds)
-        let point = editor.convert(NSPoint(x: visible.midX, y: visible.midY), to: nil)
+        let windowPoint = editor.convert(NSPoint(x: visible.midX, y: visible.midY), to: nil)
+        let screenPoint = window.convertPoint(toScreen: windowPoint)
+        let quartzPoint = CGPoint(x: screenPoint.x,
+                                  y: (NSScreen.screens.first?.frame.maxY ?? 0) - screenPoint.y)
         let shown = window.isVisible && !editor.isHiddenOrHasHiddenAncestor && visible.width > 1 && visible.height > 1
         diagnostic["nativeEditorVisible"] = shown
-        let witness = editor as? any NotebookNativeMouseWitness
-        let mouseDownBefore = witness?.notebookMouseDownCount ?? 0
-        var receivedMouseDown = false
-        let monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
-            MainActor.assumeIsolated {
-                if event.window === window, let content = window.contentView,
-                   let hit = content.hitTest(content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow) {
-                    receivedMouseDown = hit === editor || hit.isDescendant(of: editor)
-                }
-            }
-            return event
+        diagnostic["windowPoint"] = NSStringFromPoint(windowPoint)
+        diagnostic["screenPoint"] = NSStringFromPoint(screenPoint)
+        diagnostic["quartzPoint"] = NSStringFromPoint(NSPoint(x: quartzPoint.x, y: quartzPoint.y))
+        guard let witness = editor as? any NotebookNativeMouseWitness else {
+            diagnostic["mouseWitnessAvailable"] = false
+            let bytes = try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
+            try bytes.write(to: output.appendingPathComponent("input-" + identifier + ".json"), options: .atomic)
+            return false
         }
-        defer { if let monitor { NSEvent.removeMonitor(monitor) } }
+        let mouseDownBefore = witness.notebookMouseDownCount
+        diagnostic["mouseWitnessAvailable"] = true
+        func post(_ type: CGEventType) -> Bool {
+            guard let event = CGEvent(mouseEventSource: nil, mouseType: type,
+                                      mouseCursorPosition: quartzPoint, mouseButton: .left) else { return false }
+            event.post(tap: CGEventTapLocation.cghidEventTap)
+            return true
+        }
+        var released = false
+        defer { if !released { _ = post(.leftMouseUp) } }
+        var delivered = false
         if shown {
             window.orderFront(nil)
-            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                if let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
-                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-                    context: nil, eventNumber: 1, clickCount: 1, pressure: 1) {
-                    NSApp.postEvent(event, atStart: false)
-                }
+            guard await movePointer(to: screenPoint) else {
+                diagnostic["pointerReachedEditor"] = false
+                let bytes = try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
+                try bytes.write(to: output.appendingPathComponent("input-" + identifier + ".json"), options: .atomic)
+                return false
             }
-            try await Task.sleep(for: .milliseconds(200))
+            diagnostic["pointerReachedEditor"] = true
+            try await Task.sleep(for: .milliseconds(60))
+            guard post(.leftMouseDown) else { throw Failure("Could not post a physical mouse-down to " + identifier) }
+            let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+            while ContinuousClock.now < deadline {
+                delivered = witness.notebookMouseDownCount > mouseDownBefore
+                if delivered { break }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            guard post(.leftMouseUp) else { throw Failure("Could not release the physical mouse button for " + identifier) }
+            released = true
+            let releaseDeadline = ContinuousClock.now.advanced(by: .seconds(1))
+            while CGEventSource.buttonState(.combinedSessionState, button: .left),
+                  ContinuousClock.now < releaseDeadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
         }
         let focused = window.firstResponder === editor
-        let delivered = witness.map { $0.notebookMouseDownCount > mouseDownBefore } ?? receivedMouseDown
         diagnostic["editorFocusedAfterMouseDispatch"] = focused
         diagnostic["nativeMouseDownHitEditor"] = delivered
-        diagnostic["localMonitorHitTest"] = receivedMouseDown
-        diagnostic["actualNotebookMouseDownObserved"] = witness.map { $0.notebookMouseDownCount > mouseDownBefore } as Any? ?? NSNull()
+        diagnostic["actualNotebookMouseDownObserved"] = witness.notebookMouseDownCount > mouseDownBefore
         diagnostic["windowKeyAfterMouseDispatch"] = window.isKeyWindow
         diagnostic["editorFrame"] = NSStringFromRect(editor.frame)
         diagnostic["editorVisibleRect"] = NSStringFromRect(visible)
-        diagnostic["clickPoint"] = NSStringFromPoint(point)
+        diagnostic["clickPoint"] = NSStringFromPoint(windowPoint)
         if shown && focused && delivered {
             editor.insertText(text, replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
             try await Task.sleep(for: .milliseconds(180))

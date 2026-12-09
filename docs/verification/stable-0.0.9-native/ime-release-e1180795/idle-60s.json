@@ -1,0 +1,960 @@
+{
+  "source": "e1180795f388bce091b349bdb7a1e8d8b6417110",
+  "app": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app",
+  "hostPID": 76089,
+  "scope": "60-second no-input sample after real IME/restart; management window closed; memo sidebar visible; Chrome frontmost; isolated synthetic home",
+  "intervalSeconds": 1,
+  "cpuMethod": "Delta of ps TIME cumulative user+system CPU; percentages are CPU seconds / wall seconds * 100 (one logical core = 100%). ps TIME precision is 0.01 seconds.",
+  "processCountScope": "New PID/start-time identities observed at one-second snapshots through exact bundle/home paths or descendant PPIDs. Very short processes between snapshots can be missed; not an exhaustive exec count.",
+  "taskRecords": 7,
+  "notebookUTF16Length": 90,
+  "logicalCPUCount": 10,
+  "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=23920739)\t100%; charged; 0:00 remaining present: true",
+  "samples": [
+    {
+      "offsetSeconds": 0.030318665999999994,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.02,
+          "rssKiB": 164656,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 1.06783475,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.04,
+          "rssKiB": 164656,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 2.069751125,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.04,
+          "rssKiB": 164656,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 3.069652833,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.04,
+          "rssKiB": 164656,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 4.060724583,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.07,
+          "rssKiB": 164576,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 5.069343625,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.07,
+          "rssKiB": 164576,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 6.0673505,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.07,
+          "rssKiB": 164576,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 7.073268833,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.08,
+          "rssKiB": 164576,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 8.07632,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.09,
+          "rssKiB": 164576,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 9.067499541,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.1,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 10.066868333,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.1,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 11.070891,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.12,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 12.068994291000001,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.12,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 13.068799791,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.13,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 14.045718625000001,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.15,
+          "rssKiB": 164576,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        },
+        {
+          "pid": 76461,
+          "ppid": 76089,
+          "cpuSeconds": 0.03,
+          "rssKiB": 23696,
+          "started": "Wed Dec 9 15:05:51 2026",
+          "executable": "/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/Helpers/NearpaneDesktopReader"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 15.064243791,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.16,
+          "rssKiB": 164576,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 16.069265416,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.16,
+          "rssKiB": 164576,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 17.068678208,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.18,
+          "rssKiB": 164576,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 18.072372166,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.18,
+          "rssKiB": 164576,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 19.069348958,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.19,
+          "rssKiB": 164576,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 20.06918625,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.21,
+          "rssKiB": 164576,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 21.06879425,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.22,
+          "rssKiB": 164576,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 22.069937166,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.22,
+          "rssKiB": 164576,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 23.063886083,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.23,
+          "rssKiB": 164576,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 24.068594625,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.24,
+          "rssKiB": 164576,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 25.067152,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.25,
+          "rssKiB": 164576,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 26.056889916,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.25,
+          "rssKiB": 164576,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 27.068441458,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.27,
+          "rssKiB": 164576,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 28.068793791,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.27,
+          "rssKiB": 164576,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 29.069628875,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.28,
+          "rssKiB": 164576,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 30.062265833,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.3,
+          "rssKiB": 164576,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 31.065910166000002,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.3,
+          "rssKiB": 164576,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 32.070378458,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.31,
+          "rssKiB": 164576,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 33.069465708,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.33,
+          "rssKiB": 164576,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 34.070009833,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.33,
+          "rssKiB": 164576,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 35.048680916,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.34,
+          "rssKiB": 164592,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        },
+        {
+          "pid": 76500,
+          "ppid": 76089,
+          "cpuSeconds": 0.02,
+          "rssKiB": 12864,
+          "started": "Wed Dec 9 15:06:12 2026",
+          "executable": "/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/Helpers/NearpaneDesktopReader"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 36.066218791,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.36,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 37.074518166,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.36,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 38.070651166,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.36,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 39.069430125,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.38,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 40.071929,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.39,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 41.065895375000004,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.39,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 42.069952125,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.41,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 43.068227875,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.42,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 44.070126166,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.42,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 45.071112708,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.42,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 46.071696333,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.44,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 47.06920325,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.44,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 48.070462541,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.45,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 49.069288666,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.47,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 50.068432125,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.47,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 51.061673958,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.48,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 52.070139791,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.5,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 53.06929675,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.5,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 54.078272750000004,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.5,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 55.071436125,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.52,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 56.048941791,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.53,
+          "rssKiB": 164592,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        },
+        {
+          "pid": 76539,
+          "ppid": 76089,
+          "cpuSeconds": 0.02,
+          "rssKiB": 15808,
+          "started": "Wed Dec 9 15:06:33 2026",
+          "executable": "/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/Helpers/NearpaneDesktopReader"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 57.070135041,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.53,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 58.062895458,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.55,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 59.072573208,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.55,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    },
+    {
+      "offsetSeconds": 60.069928833,
+      "processes": [
+        {
+          "pid": 76089,
+          "ppid": 76077,
+          "cpuSeconds": 3.56,
+          "rssKiB": 164624,
+          "started": "Wed Dec 9 15:01:39 2026",
+          "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "buildProcesses": []
+    }
+  ],
+  "startedUTC": "2026-12-09T07:05:37.800718+00:00",
+  "loadAverageStart": [
+    1.1474609375,
+    1.65869140625,
+    2.1396484375
+  ],
+  "elapsedSeconds": 60.039610167,
+  "loadAverageEnd": [
+    1.16455078125,
+    1.58935546875,
+    2.0810546875
+  ],
+  "finishedUTC": "2026-12-09T07:06:37.873240+00:00",
+  "processSummary": [
+    {
+      "pid": 76089,
+      "started": "Wed Dec 9 15:01:39 2026",
+      "executable": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/MacOS/NearpaneHost",
+      "presentAtFirstSample": true,
+      "firstSeenSeconds": 0.030318665999999994,
+      "lastSeenSeconds": 60.069928833,
+      "observedCPUSeconds": 0.54,
+      "meanCPUPercentOfOneCore": 0.8994062394775576,
+      "rssMinKiB": 164576,
+      "rssMaxKiB": 164656
+    },
+    {
+      "pid": 76461,
+      "started": "Wed Dec 9 15:05:51 2026",
+      "executable": "/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/Helpers/NearpaneDesktopReader",
+      "presentAtFirstSample": false,
+      "firstSeenSeconds": 14.045718625000001,
+      "lastSeenSeconds": 14.045718625000001,
+      "observedCPUSeconds": 0.03,
+      "meanCPUPercentOfOneCore": 0.04996701330430875,
+      "rssMinKiB": 23696,
+      "rssMaxKiB": 23696
+    },
+    {
+      "pid": 76500,
+      "started": "Wed Dec 9 15:06:12 2026",
+      "executable": "/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/Helpers/NearpaneDesktopReader",
+      "presentAtFirstSample": false,
+      "firstSeenSeconds": 35.048680916,
+      "lastSeenSeconds": 35.048680916,
+      "observedCPUSeconds": 0.02,
+      "meanCPUPercentOfOneCore": 0.033311342202872504,
+      "rssMinKiB": 12864,
+      "rssMaxKiB": 12864
+    },
+    {
+      "pid": 76539,
+      "started": "Wed Dec 9 15:06:33 2026",
+      "executable": "/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app/Contents/Helpers/NearpaneDesktopReader",
+      "presentAtFirstSample": false,
+      "firstSeenSeconds": 56.048941791,
+      "lastSeenSeconds": 56.048941791,
+      "observedCPUSeconds": 0.02,
+      "meanCPUPercentOfOneCore": 0.033311342202872504,
+      "rssMinKiB": 15808,
+      "rssMaxKiB": 15808
+    }
+  ],
+  "newObservedProcessIdentities": 3,
+  "observedBuildProcesses": false,
+  "observedTotalCPUSeconds": 0.6100000000000001,
+  "meanObservedTotalCPUPercentOfOneCore": 1.0159959371876115
+}

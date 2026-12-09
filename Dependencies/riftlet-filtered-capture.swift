@@ -10,9 +10,20 @@ import VideoToolbox
 /// substitute its focused window: overlapping windows of one app are distinct.
 /// Source: CGWindowListOption.optionOnScreenOnly (Apple Quartz Window Services).
 enum InteractiveScreenshotWindowDiscovery {
+    @MainActor
     static func windows(from info: [[String: Any]], primaryScreenTop: CGFloat,
-                        excludingPID: Int32) -> [InteractiveScreenshotWindow] {
-        info.compactMap { value in
+                        excludingPID: Int32, displayBounds: [CGRect]? = nil,
+                        isSystemHost: @MainActor (Int32) -> Bool = isBackgroundSystemHost) -> [InteractiveScreenshotWindow] {
+        // WindowServer's rectangle includes transparent pixels. System UI
+        // processes can own elevated display-sized backing surfaces that are
+        // not selectable application windows (e.g. notification overlays).
+        // Classify only these large elevated surfaces; retain ordinary windows,
+        // smaller system panels and genuine application popup/modal windows.
+        let displays = displayBounds ?? NSScreen.screens.map {
+            InteractiveScreenshotGeometry.quartzRect(fromAppKit: $0.frame, primaryScreenTop: primaryScreenTop)
+        }
+        var systemOwners: [Int32: Bool] = [:]
+        return info.compactMap { value in
             guard let id = (value[kCGWindowNumber as String] as? NSNumber)?.uint32Value, id != 0,
                   let pid = (value[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
                   pid > 0, pid != excludingPID,
@@ -33,8 +44,27 @@ enum InteractiveScreenshotWindowDiscovery {
             guard primaryScreenTop.isFinite,
                   CGRectMakeWithDictionaryRepresentation(dictionary as CFDictionary, &bounds),
                   InteractiveScreenshotGeometry.isUsable(bounds) else { return nil }
+            if layer > NSWindow.Level.normal.rawValue,
+               displays.contains(where: { InteractiveScreenshotGeometry.isUsable($0) &&
+                   bounds.insetBy(dx: -1, dy: -1).contains($0) }) {
+                let systemHost: Bool
+                if let known = systemOwners[pid] { systemHost = known }
+                else { systemHost = isSystemHost(pid); systemOwners[pid] = systemHost }
+                if systemHost { return nil }
+            }
             return InteractiveScreenshotWindow(id: id, ownerPID: pid,
                 rect: InteractiveScreenshotGeometry.appKitRect(fromQuartz: bounds, primaryScreenTop: primaryScreenTop))
+        }
+    }
+
+    // No process-name, machine or OS-build exception: identify background
+    // system-owned UI by its installed system bundle and activation policy.
+    @MainActor private static func isBackgroundSystemHost(_ pid: Int32) -> Bool {
+        guard let app = NSRunningApplication(processIdentifier: pid),
+              app.activationPolicy != .regular,
+              app.bundleIdentifier?.hasPrefix("com.apple.") == true else { return false }
+        return [app.bundleURL, app.executableURL].compactMap { $0?.path }.contains {
+            $0.hasPrefix("/System/Library/")
         }
     }
 }

@@ -1,0 +1,1289 @@
+{
+ "scope": "冻结模型及原始定位函数；时间仅作为模型参数",
+ "source": {
+  "commit": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "units": {
+   "SidebarNotebook": {
+    "wholeSHA256": "f898349cff97f09b64a932e5e670ee271f78cebc9856f6cfa360a03f8b4b7a80",
+    "compiledPartSHA256": "7f9142057b2b130b51595d172bb4b0b071302b992910dc9489c4a7bc23a19037"
+   },
+   "QuickNoteRecords": {
+    "wholeSHA256": "6ca4f51348e751d2e01b400a5a9038cd8886a00fc4a4cd8f37525c7442bcc55e",
+    "compiledPartSHA256": "6ca4f51348e751d2e01b400a5a9038cd8886a00fc4a4cd8f37525c7442bcc55e"
+   },
+   "NotebookTextProjection": {
+    "wholeSHA256": "f11893670c7ac35be50242ec55971dc7227f823bbc90be9c657d4f1025390878",
+    "compiledPartSHA256": "f11893670c7ac35be50242ec55971dc7227f823bbc90be9c657d4f1025390878"
+   },
+   "NotebookPersistence": {
+    "wholeSHA256": "4d193243381a2930f41625e19eb74f2d7b75ce3f2cfd5a0b2c7149636c801908",
+    "compiledPartSHA256": "4d193243381a2930f41625e19eb74f2d7b75ce3f2cfd5a0b2c7149636c801908"
+   },
+   "NotebookLibraryView": {
+    "wholeSHA256": "4999d8008500eb2e1a1b15d9d98adf4d621c0be0b2785f493c162ff50285c4ec",
+    "slices": [
+     {
+      "first": 166,
+      "sha256": "fefd295d23c2f24557997f647dc5708a492d488e5e0a818ec0978d0af627b73b"
+     },
+     {
+      "first": 327,
+      "sha256": "f6aaef52b02b4c8029ed3e0bc525526056cbdb428b6945750fb19dc4902ca17d"
+     }
+    ]
+   }
+  }
+ },
+ "cases": [
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     8,
+     6
+    ],
+    [
+     32,
+     6
+    ]
+   ],
+   "group": 1,
+   "kind": "exact",
+   "query": "Probe1",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "2F54DFBC-817B-45CE-85EC-A5F2EC604B6F",
+     "selected": "Probe1",
+     "selection": [
+      8,
+      6
+     ]
+    },
+    {
+     "day": "2026-12-08",
+     "id": "FAA694BE-3475-4E7C-B38C-F1769A0B9C8D",
+     "selected": "Probe1",
+     "selection": [
+      32,
+      6
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     8,
+     6
+    ],
+    [
+     32,
+     6
+    ]
+   ],
+   "group": 1,
+   "kind": "uppercase",
+   "query": "PROBE1",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "2F54DFBC-817B-45CE-85EC-A5F2EC604B6F",
+     "selected": "Probe1",
+     "selection": [
+      8,
+      6
+     ]
+    },
+    {
+     "day": "2026-12-08",
+     "id": "FAA694BE-3475-4E7C-B38C-F1769A0B9C8D",
+     "selected": "Probe1",
+     "selection": [
+      32,
+      6
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     8,
+     6
+    ],
+    [
+     32,
+     6
+    ]
+   ],
+   "group": 1,
+   "kind": "padded",
+   "query": " Probe1 ",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "2F54DFBC-817B-45CE-85EC-A5F2EC604B6F",
+     "selected": "",
+     "selection": [
+      0,
+      0
+     ]
+    },
+    {
+     "day": "2026-12-08",
+     "id": "FAA694BE-3475-4E7C-B38C-F1769A0B9C8D",
+     "selected": "",
+     "selection": [
+      28,
+      0
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     8,
+     6
+    ],
+    [
+     32,
+     6
+    ]
+   ],
+   "group": 1,
+   "kind": "width",
+   "query": "Ｐｒｏｂｅ１",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "2F54DFBC-817B-45CE-85EC-A5F2EC604B6F",
+     "selected": "",
+     "selection": [
+      0,
+      0
+     ]
+    },
+    {
+     "day": "2026-12-08",
+     "id": "FAA694BE-3475-4E7C-B38C-F1769A0B9C8D",
+     "selected": "",
+     "selection": [
+      28,
+      0
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     27,
+     4
+    ]
+   ],
+   "group": 1,
+   "kind": "joined-days",
+   "query": "跨日词条",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "2F54DFBC-817B-45CE-85EC-A5F2EC604B6F",
+     "selected": "",
+     "selection": [
+      0,
+      0
+     ]
+    },
+    {
+     "day": "2026-12-08",
+     "id": "FAA694BE-3475-4E7C-B38C-F1769A0B9C8D",
+     "selected": "",
+     "selection": [
+      28,
+      0
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     17,
+     5
+    ]
+   ],
+   "group": 1,
+   "kind": "accent",
+   "query": "CAFÉ",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "2F54DFBC-817B-45CE-85EC-A5F2EC604B6F",
+     "selected": "Café",
+     "selection": [
+      17,
+      5
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     0,
+     7
+    ]
+   ],
+   "group": 1,
+   "kind": "zwj",
+   "query": "🧑🏽‍💻",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "2F54DFBC-817B-45CE-85EC-A5F2EC604B6F",
+     "selected": "🧑🏽‍💻",
+     "selection": [
+      0,
+      7
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     8,
+     6
+    ],
+    [
+     32,
+     6
+    ]
+   ],
+   "group": 2,
+   "kind": "exact",
+   "query": "Probe2",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "98A04301-314D-438B-9DF7-C5B17B1CB508",
+     "selected": "Probe2",
+     "selection": [
+      8,
+      6
+     ]
+    },
+    {
+     "day": "2026-12-08",
+     "id": "39DE87B5-797B-4532-A8A4-BEB86284AA5C",
+     "selected": "Probe2",
+     "selection": [
+      32,
+      6
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     8,
+     6
+    ],
+    [
+     32,
+     6
+    ]
+   ],
+   "group": 2,
+   "kind": "uppercase",
+   "query": "PROBE2",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "98A04301-314D-438B-9DF7-C5B17B1CB508",
+     "selected": "Probe2",
+     "selection": [
+      8,
+      6
+     ]
+    },
+    {
+     "day": "2026-12-08",
+     "id": "39DE87B5-797B-4532-A8A4-BEB86284AA5C",
+     "selected": "Probe2",
+     "selection": [
+      32,
+      6
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     8,
+     6
+    ],
+    [
+     32,
+     6
+    ]
+   ],
+   "group": 2,
+   "kind": "padded",
+   "query": " Probe2 ",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "98A04301-314D-438B-9DF7-C5B17B1CB508",
+     "selected": "",
+     "selection": [
+      0,
+      0
+     ]
+    },
+    {
+     "day": "2026-12-08",
+     "id": "39DE87B5-797B-4532-A8A4-BEB86284AA5C",
+     "selected": "",
+     "selection": [
+      28,
+      0
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     8,
+     6
+    ],
+    [
+     32,
+     6
+    ]
+   ],
+   "group": 2,
+   "kind": "width",
+   "query": "Ｐｒｏｂｅ２",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "98A04301-314D-438B-9DF7-C5B17B1CB508",
+     "selected": "",
+     "selection": [
+      0,
+      0
+     ]
+    },
+    {
+     "day": "2026-12-08",
+     "id": "39DE87B5-797B-4532-A8A4-BEB86284AA5C",
+     "selected": "",
+     "selection": [
+      28,
+      0
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     27,
+     4
+    ]
+   ],
+   "group": 2,
+   "kind": "joined-days",
+   "query": "跨日词条",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "98A04301-314D-438B-9DF7-C5B17B1CB508",
+     "selected": "",
+     "selection": [
+      0,
+      0
+     ]
+    },
+    {
+     "day": "2026-12-08",
+     "id": "39DE87B5-797B-4532-A8A4-BEB86284AA5C",
+     "selected": "",
+     "selection": [
+      28,
+      0
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     17,
+     5
+    ]
+   ],
+   "group": 2,
+   "kind": "accent",
+   "query": "CAFÉ",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "98A04301-314D-438B-9DF7-C5B17B1CB508",
+     "selected": "Café",
+     "selection": [
+      17,
+      5
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     0,
+     7
+    ]
+   ],
+   "group": 2,
+   "kind": "zwj",
+   "query": "🧑🏽‍💻",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "98A04301-314D-438B-9DF7-C5B17B1CB508",
+     "selected": "🧑🏽‍💻",
+     "selection": [
+      0,
+      7
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     8,
+     6
+    ],
+    [
+     32,
+     6
+    ]
+   ],
+   "group": 3,
+   "kind": "exact",
+   "query": "Probe3",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "C3F2EBD0-19F5-421F-A9E0-C1A1EFFB4D72",
+     "selected": "Probe3",
+     "selection": [
+      8,
+      6
+     ]
+    },
+    {
+     "day": "2026-12-08",
+     "id": "A9AB4566-D643-495A-8D38-D36EF700B059",
+     "selected": "Probe3",
+     "selection": [
+      32,
+      6
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     8,
+     6
+    ],
+    [
+     32,
+     6
+    ]
+   ],
+   "group": 3,
+   "kind": "uppercase",
+   "query": "PROBE3",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "C3F2EBD0-19F5-421F-A9E0-C1A1EFFB4D72",
+     "selected": "Probe3",
+     "selection": [
+      8,
+      6
+     ]
+    },
+    {
+     "day": "2026-12-08",
+     "id": "A9AB4566-D643-495A-8D38-D36EF700B059",
+     "selected": "Probe3",
+     "selection": [
+      32,
+      6
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     8,
+     6
+    ],
+    [
+     32,
+     6
+    ]
+   ],
+   "group": 3,
+   "kind": "padded",
+   "query": " Probe3 ",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "C3F2EBD0-19F5-421F-A9E0-C1A1EFFB4D72",
+     "selected": "",
+     "selection": [
+      0,
+      0
+     ]
+    },
+    {
+     "day": "2026-12-08",
+     "id": "A9AB4566-D643-495A-8D38-D36EF700B059",
+     "selected": "",
+     "selection": [
+      28,
+      0
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     8,
+     6
+    ],
+    [
+     32,
+     6
+    ]
+   ],
+   "group": 3,
+   "kind": "width",
+   "query": "Ｐｒｏｂｅ３",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "C3F2EBD0-19F5-421F-A9E0-C1A1EFFB4D72",
+     "selected": "",
+     "selection": [
+      0,
+      0
+     ]
+    },
+    {
+     "day": "2026-12-08",
+     "id": "A9AB4566-D643-495A-8D38-D36EF700B059",
+     "selected": "",
+     "selection": [
+      28,
+      0
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     27,
+     4
+    ]
+   ],
+   "group": 3,
+   "kind": "joined-days",
+   "query": "跨日词条",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "C3F2EBD0-19F5-421F-A9E0-C1A1EFFB4D72",
+     "selected": "",
+     "selection": [
+      0,
+      0
+     ]
+    },
+    {
+     "day": "2026-12-08",
+     "id": "A9AB4566-D643-495A-8D38-D36EF700B059",
+     "selected": "",
+     "selection": [
+      28,
+      0
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     17,
+     5
+    ]
+   ],
+   "group": 3,
+   "kind": "accent",
+   "query": "CAFÉ",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "C3F2EBD0-19F5-421F-A9E0-C1A1EFFB4D72",
+     "selected": "Café",
+     "selection": [
+      17,
+      5
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     0,
+     7
+    ]
+   ],
+   "group": 3,
+   "kind": "zwj",
+   "query": "🧑🏽‍💻",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "C3F2EBD0-19F5-421F-A9E0-C1A1EFFB4D72",
+     "selected": "🧑🏽‍💻",
+     "selection": [
+      0,
+      7
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     8,
+     6
+    ],
+    [
+     32,
+     6
+    ]
+   ],
+   "group": 4,
+   "kind": "exact",
+   "query": "Probe4",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "0502D162-3E6E-4B1D-9FA3-A7C0901FE596",
+     "selected": "Probe4",
+     "selection": [
+      8,
+      6
+     ]
+    },
+    {
+     "day": "2026-12-08",
+     "id": "1FB093F1-B247-4A02-853F-D0F0BFA74D61",
+     "selected": "Probe4",
+     "selection": [
+      32,
+      6
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     8,
+     6
+    ],
+    [
+     32,
+     6
+    ]
+   ],
+   "group": 4,
+   "kind": "uppercase",
+   "query": "PROBE4",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "0502D162-3E6E-4B1D-9FA3-A7C0901FE596",
+     "selected": "Probe4",
+     "selection": [
+      8,
+      6
+     ]
+    },
+    {
+     "day": "2026-12-08",
+     "id": "1FB093F1-B247-4A02-853F-D0F0BFA74D61",
+     "selected": "Probe4",
+     "selection": [
+      32,
+      6
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     8,
+     6
+    ],
+    [
+     32,
+     6
+    ]
+   ],
+   "group": 4,
+   "kind": "padded",
+   "query": " Probe4 ",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "0502D162-3E6E-4B1D-9FA3-A7C0901FE596",
+     "selected": "",
+     "selection": [
+      0,
+      0
+     ]
+    },
+    {
+     "day": "2026-12-08",
+     "id": "1FB093F1-B247-4A02-853F-D0F0BFA74D61",
+     "selected": "",
+     "selection": [
+      28,
+      0
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     8,
+     6
+    ],
+    [
+     32,
+     6
+    ]
+   ],
+   "group": 4,
+   "kind": "width",
+   "query": "Ｐｒｏｂｅ４",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "0502D162-3E6E-4B1D-9FA3-A7C0901FE596",
+     "selected": "",
+     "selection": [
+      0,
+      0
+     ]
+    },
+    {
+     "day": "2026-12-08",
+     "id": "1FB093F1-B247-4A02-853F-D0F0BFA74D61",
+     "selected": "",
+     "selection": [
+      28,
+      0
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     27,
+     4
+    ]
+   ],
+   "group": 4,
+   "kind": "joined-days",
+   "query": "跨日词条",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "0502D162-3E6E-4B1D-9FA3-A7C0901FE596",
+     "selected": "",
+     "selection": [
+      0,
+      0
+     ]
+    },
+    {
+     "day": "2026-12-08",
+     "id": "1FB093F1-B247-4A02-853F-D0F0BFA74D61",
+     "selected": "",
+     "selection": [
+      28,
+      0
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     17,
+     5
+    ]
+   ],
+   "group": 4,
+   "kind": "accent",
+   "query": "CAFÉ",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "0502D162-3E6E-4B1D-9FA3-A7C0901FE596",
+     "selected": "Café",
+     "selection": [
+      17,
+      5
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     0,
+     7
+    ]
+   ],
+   "group": 4,
+   "kind": "zwj",
+   "query": "🧑🏽‍💻",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "0502D162-3E6E-4B1D-9FA3-A7C0901FE596",
+     "selected": "🧑🏽‍💻",
+     "selection": [
+      0,
+      7
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     8,
+     6
+    ],
+    [
+     32,
+     6
+    ]
+   ],
+   "group": 5,
+   "kind": "exact",
+   "query": "Probe5",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "B91DC5ED-D17A-43C0-A8DF-B88A33515282",
+     "selected": "Probe5",
+     "selection": [
+      8,
+      6
+     ]
+    },
+    {
+     "day": "2026-12-08",
+     "id": "B37B1D83-5B62-47CD-87DC-C4FBC22FAD5F",
+     "selected": "Probe5",
+     "selection": [
+      32,
+      6
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     8,
+     6
+    ],
+    [
+     32,
+     6
+    ]
+   ],
+   "group": 5,
+   "kind": "uppercase",
+   "query": "PROBE5",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "B91DC5ED-D17A-43C0-A8DF-B88A33515282",
+     "selected": "Probe5",
+     "selection": [
+      8,
+      6
+     ]
+    },
+    {
+     "day": "2026-12-08",
+     "id": "B37B1D83-5B62-47CD-87DC-C4FBC22FAD5F",
+     "selected": "Probe5",
+     "selection": [
+      32,
+      6
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     8,
+     6
+    ],
+    [
+     32,
+     6
+    ]
+   ],
+   "group": 5,
+   "kind": "padded",
+   "query": " Probe5 ",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "B91DC5ED-D17A-43C0-A8DF-B88A33515282",
+     "selected": "",
+     "selection": [
+      0,
+      0
+     ]
+    },
+    {
+     "day": "2026-12-08",
+     "id": "B37B1D83-5B62-47CD-87DC-C4FBC22FAD5F",
+     "selected": "",
+     "selection": [
+      28,
+      0
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     8,
+     6
+    ],
+    [
+     32,
+     6
+    ]
+   ],
+   "group": 5,
+   "kind": "width",
+   "query": "Ｐｒｏｂｅ５",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "B91DC5ED-D17A-43C0-A8DF-B88A33515282",
+     "selected": "",
+     "selection": [
+      0,
+      0
+     ]
+    },
+    {
+     "day": "2026-12-08",
+     "id": "B37B1D83-5B62-47CD-87DC-C4FBC22FAD5F",
+     "selected": "",
+     "selection": [
+      28,
+      0
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     27,
+     4
+    ]
+   ],
+   "group": 5,
+   "kind": "joined-days",
+   "query": "跨日词条",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "B91DC5ED-D17A-43C0-A8DF-B88A33515282",
+     "selected": "",
+     "selection": [
+      0,
+      0
+     ]
+    },
+    {
+     "day": "2026-12-08",
+     "id": "B37B1D83-5B62-47CD-87DC-C4FBC22FAD5F",
+     "selected": "",
+     "selection": [
+      28,
+      0
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     17,
+     5
+    ]
+   ],
+   "group": 5,
+   "kind": "accent",
+   "query": "CAFÉ",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "B91DC5ED-D17A-43C0-A8DF-B88A33515282",
+     "selected": "Café",
+     "selection": [
+      17,
+      5
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  },
+  {
+   "days": [
+    "2026-12-07",
+    "2026-12-08"
+   ],
+   "expectedUTF16": [
+    [
+     0,
+     7
+    ]
+   ],
+   "group": 5,
+   "kind": "zwj",
+   "query": "🧑🏽‍💻",
+   "results": [
+    {
+     "day": "2026-12-07",
+     "id": "B91DC5ED-D17A-43C0-A8DF-B88A33515282",
+     "selected": "🧑🏽‍💻",
+     "selection": [
+      0,
+      7
+     ]
+    }
+   ],
+   "savedBodyMatches": true
+  }
+ ]
+}

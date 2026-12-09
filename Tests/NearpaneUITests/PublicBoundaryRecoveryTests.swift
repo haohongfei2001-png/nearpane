@@ -15,6 +15,27 @@ struct PublicBoundaryRecoveryTests {
         return support.resolvingSymlinksInPath().standardizedFileURL
     }
 
+    @Test func failedPreferenceSaveRemainsVisibleAcrossWindowUpdatesAndCanBeRetried() async throws {
+        let support = try temporarySupport()
+        defer { try? FileManager.default.removeItem(at: support) }
+        let boundary = PublicBoundaryAvoidance(support: support, worker: SimulatedBoundaryRecoveryWorker())
+        let preference = support.appendingPathComponent("PublicBoundary/preferences.json")
+        try FileManager.default.createDirectory(at: preference, withIntermediateDirectories: false)
+
+        boundary.setEnabled(false)
+        let issue = try #require(boundary.settingsIssue)
+        #expect(boundary.enabled)
+        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
+        #expect(boundary.settingsIssue == issue)
+
+        try FileManager.default.removeItem(at: preference)
+        boundary.setEnabled(false)
+        #expect(!boundary.enabled && boundary.settingsIssue == nil)
+        let persisted = try JSONSerialization.jsonObject(with: Data(contentsOf: preference))
+        let saved = try #require(persisted as? [String: Any])
+        #expect(saved["enabled"] as? Bool == false)
+    }
+
     @Test func aPartialQuitKeepsRestoredWindowsAndDoesNotRewriteTheSavedPreference() async throws {
         let support = try temporarySupport()
         defer { try? FileManager.default.removeItem(at: support) }
@@ -31,7 +52,7 @@ struct PublicBoundaryRecoveryTests {
         #expect(boundary.status.contains("暂不可访问"))
         #expect(!boundary.status.contains("全屏"))
         for _ in 0..<3 {
-            await boundary.refresh(processes: [], reservation: nil, visibleAreas: [], trusted: true)
+            await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
         }
         let partial = await worker.readback()
         #expect(partial.originalWindows == ["first"])
@@ -41,10 +62,10 @@ struct PublicBoundaryRecoveryTests {
         // Turning the setting off is still restoration-only; only an explicit
         // subsequent enable may resize the already restored first window.
         boundary.setEnabled(false)
-        await boundary.refresh(processes: [], reservation: nil, visibleAreas: [], trusted: true)
+        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
         #expect(await worker.readback().adjustments == 0)
         boundary.setEnabled(true)
-        await boundary.refresh(processes: [], reservation: nil, visibleAreas: [], trusted: true)
+        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
         #expect(!boundary.recoveringAfterQuit)
         #expect(await worker.readback().adjustments == 1)
     }
@@ -63,14 +84,14 @@ struct PublicBoundaryRecoveryTests {
 
         await worker.allowSecondWindow()
         await worker.setJournalBlocked(true)
-        await boundary.refresh(processes: [], reservation: nil, visibleAreas: [], trusted: true)
+        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
         #expect(boundary.pendingRecoveryCount == 0 && boundary.recoveringAfterQuit)
         #expect(boundary.status.contains("恢复记录尚未确认保存"))
         #expect(!boundary.status.hasPrefix("窗口已恢复"))
         #expect(!(await boundary.finish(processes: [], visibleAreas: [], trusted: true)))
 
         await worker.setJournalBlocked(false)
-        await boundary.refresh(processes: [], reservation: nil, visibleAreas: [], trusted: true)
+        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
         #expect(boundary.enabled && boundary.recoveringAfterQuit)
         #expect(boundary.pendingRecoveryCount == 0 && !boundary.needsPermission)
         #expect(boundary.status.contains("请重试退出"))
@@ -120,11 +141,11 @@ struct PublicBoundaryRecoveryTests {
         #expect(await worker.readback().originalWindows.isEmpty)
 
         await worker.setDesktop(.unknown)
-        await boundary.refresh(processes: [], reservation: nil, visibleAreas: [], trusted: true)
+        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
         #expect(await worker.readback().originalWindows.isEmpty)
         #expect(boundary.pendingRecoveryCount == 2)
         await worker.setDesktop(.ordinary)
-        await boundary.refresh(processes: [], reservation: nil, visibleAreas: [], trusted: true)
+        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
         let restored = await worker.readback()
         #expect(restored.originalWindows == ["first", "second"])
         #expect(restored.adjustments == 0 && restored.pending.isEmpty)
@@ -158,10 +179,10 @@ struct PublicBoundaryRecoveryTests {
         await worker.allowSecondWindow()
         #expect(await boundary.reserveForStage(processes: [], visibleAreas: [], trusted: true))
         #expect(!boundary.recoveringAfterQuit)
-        await boundary.refresh(processes: [], reservation: nil, visibleAreas: [], trusted: true)
+        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
         #expect(await worker.readback().adjustments == 0)
         boundary.resumeAfterStage()
-        await boundary.refresh(processes: [], reservation: nil, visibleAreas: [], trusted: true)
+        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
         #expect(await worker.readback().adjustments == 2)
         #expect(boundary.enabled && !boundary.recoveringAfterQuit)
         #expect(try Data(contentsOf: preference) == saved)
@@ -176,7 +197,7 @@ struct PublicBoundaryRecoveryTests {
         #expect(!(await boundary.reserveForStage(processes: [], visibleAreas: [], trusted: true)))
         boundary.resumeAfterStage()
         await worker.allowSecondWindow()
-        await boundary.refresh(processes: [], reservation: nil, visibleAreas: [], trusted: true)
+        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
         #expect(await worker.readback().adjustments == 0)
         #expect(boundary.recoveringAfterQuit)
         #expect(await boundary.finish(processes: [], visibleAreas: [], trusted: true))
@@ -406,7 +427,7 @@ private actor SimulatedBoundaryRecoveryWorker: PublicBoundaryWorking {
     func setDesktop(_ value: MissionControlVisibility) { desktop = value }
     func readback() -> Readback { .init(originalWindows: originalWindows, pending: pending, adjustments: adjustments) }
 
-    func tick(processes: [PublicBoundaryProcess], reservation: PublicBoundaryReservation?, visibleAreas: [SurfaceRect],
+    func tick(processes: [PublicBoundaryProcess], reservations: [PublicBoundaryReservation], visibleAreas: [SurfaceRect],
               enabled: Bool, preferenceRevision: UInt64, trusted: Bool) -> PublicBoundaryReport {
         guard let adjust = gate.allowsAdjustment(enabled: enabled, preferenceRevision: preferenceRevision) else {
             return report(trusted: trusted)

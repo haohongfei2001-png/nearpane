@@ -7,13 +7,17 @@ public enum ProductFeedbackKind: String, Codable, CaseIterable, Sendable {
 }
 
 public enum ProductFeedbackArea: String, Codable, CaseIterable, Sendable {
-    case general, voice, screenshots, windows, appearance, updates
+    case general, screenshots, files, music, notebook, tasks, voice, windows, appearance, updates
 
     public var label: String {
         switch self {
         case .general: return "整体体验"
         case .voice: return "语音与文字"
-        case .screenshots: return "截图与附件"
+        case .screenshots: return "截图板"
+        case .files: return "文件板"
+        case .music: return "音乐板"
+        case .notebook: return "记事本"
+        case .tasks: return "待办板"
         case .windows: return "窗口与工作空间"
         case .appearance: return "外观与交互"
         case .updates: return "更新与资料导入"
@@ -33,8 +37,9 @@ public struct ProductFeedbackContent: Equatable, Sendable {
 
     public init() {}
 
-    /// The shared receiver accepts a fixed v1 envelope. Product and component
-    /// are immutable leading fields in its previewed text, without a new schema.
+    /// Keep the accepted v1 wire bytes stable while the receiver is migrated.
+    /// The Nearpane receiver understands these leading fields and schema 2's
+    /// explicit identity alike. Frozen outbox records are never rewritten.
     public func body(systemVersion: String) -> String {
         let system = includeSystemVersion ? Self.numericVersion(systemVersion) : "not-included"
         return "product=Nearpane\ncomponent=\(area.rawValue)\nmacOS=\(system)\n\n" + text

@@ -8,9 +8,9 @@ public struct LyricParser: LyricDocumentParsing {
     public func parse(_ bytes: Data, format: LyricDomain.Format,
                       recording: LyricDomain.RecordingIdentity,
                       source: LyricDomain.SourceProvenance) throws -> LyricDomain.Document {
-        guard bytes.count <= ParserLimits.bytes else { throw invalid("Lyrics exceed 2 MiB.") }
+        guard bytes.count <= ParserLimits.bytes else { throw LyricDomain.SourceFailure.malformedDocument(.tooLarge) }
         guard let decoded = String(data: bytes, encoding: .utf8) else {
-            throw invalid("Lyrics must be valid UTF-8.")
+            throw LyricDomain.SourceFailure.malformedDocument(.invalidEncoding)
         }
         let text = decoded.hasPrefix("\u{feff}") ? String(decoded.dropFirst()) : decoded
         let parsed: ParsedLyrics

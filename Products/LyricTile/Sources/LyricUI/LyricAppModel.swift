@@ -38,7 +38,8 @@ public final class LyricAppModel: ObservableObject {
     /// Actual pointer/keyboard interaction, separate from accessibility's always-visible controls.
     @Published public var panelInteractionActive = false
     @Published public var songMenuIsOpen = false
-    @Published public var isVisible = false { didSet { if oldValue != isVisible { restartTimeline() } } }
+    @Published public var isVisible = false { didSet { if oldValue != isVisible { restartTimeline(refreshImmediately: isVisible) } } }
+    private(set) var isFullLyricsVisible = false
     @Published public var seekPreviewMS: Int64?
     @Published public private(set) var browsedCueIndex: Int?
     @Published public var settings: LyricSettings { didSet { settingsChanged(from: oldValue) } }
@@ -257,6 +258,11 @@ public final class LyricAppModel: ObservableObject {
         controlsVisible = visible
         if !visible { scheduleReturnToCurrent() }
         restartTimeline()
+    }
+    func setFullLyricsVisible(_ visible: Bool) {
+        guard isFullLyricsVisible != visible else { return }
+        isFullLyricsVisible = visible
+        restartTimeline(refreshImmediately: visible)
     }
     public func selectPlayer(_ player: PlayerID?) { settings.preferredPlayer = player?.rawValue }
     public func openPlayer() {
@@ -486,11 +492,14 @@ public final class LyricAppModel: ObservableObject {
                 let bytes = try await Task.detached(priority: .userInitiated) {
                     let scope = url.startAccessingSecurityScopedResource()
                     defer { if scope { url.stopAccessingSecurityScopedResource() } }
-                    let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-                    guard size <= 2 * 1024 * 1024 else { throw LyricDomain.SourceFailure.invalidDocument(reason: LyricLocalization.text("歌词文件超过 2 MiB", "The lyric file exceeds 2 MiB")) }
-                    let data = try Data(contentsOf: url, options: .mappedIfSafe)
-                    guard data.count <= 2 * 1024 * 1024 else { throw LyricDomain.SourceFailure.invalidDocument(reason: LyricLocalization.text("歌词文件超过 2 MiB", "The lyric file exceeds 2 MiB")) }
-                    return data
+                    do {
+                        let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+                        guard size <= 2 * 1024 * 1024 else { throw LyricDomain.SourceFailure.malformedDocument(.tooLarge) }
+                        let data = try Data(contentsOf: url, options: .mappedIfSafe)
+                        guard data.count <= 2 * 1024 * 1024 else { throw LyricDomain.SourceFailure.malformedDocument(.tooLarge) }
+                        return data
+                    } catch let error as LyricDomain.SourceFailure { throw error }
+                    catch { throw LyricDomain.SourceFailure.unreadableFile }
                 }.value
                 guard let self, self.isCurrent(selection, lyricRequest: requestID) else { return }
                 let document = try await repository.importLyrics(bytes, format: Self.format(for: url), for: selection)
@@ -626,8 +635,12 @@ public final class LyricAppModel: ObservableObject {
     }
     private func finishFailure(_ error: Error, for selection: LyricDomain.Selection, requestID: UUID, reportAction: Bool = false) {
         guard isCurrent(selection, lyricRequest: requestID) else { return }
-        isResolving = false; lyricFailure = Self.message(for: error); refreshFrame()
-        if reportAction { actionMessage = Self.message(for: error) }
+        var message = Self.message(for: error)
+        if lyricRequestKind == .localImport, document != nil, error is LyricDomain.SourceFailure {
+            message += LyricLocalization.text(" 原有歌词已保留。", " Your previous lyrics are kept.")
+        }
+        isResolving = false; lyricFailure = message; refreshFrame()
+        if reportAction { actionMessage = message }
         if !reportAction, lyricRequestKind == .automatic, settings.onlineLyrics, document == nil,
            let delay = Self.lyricRecoveryDelay(for: error, attempt: lyricRetryAttempt) {
             nextLyricRetryUptime = lookupUptime() + delay
@@ -706,12 +719,16 @@ public final class LyricAppModel: ObservableObject {
         guard value.isFinite, value >= 0, value < Double(Int64.max) else { return nil }
         return durationMS.map { min($0, Int64(value)) } ?? Int64(value)
     }
-    private func restartTimeline() {
+    private func restartTimeline(refreshImmediately: Bool = false) {
         timelineTask?.cancel(); timelineTask = nil
-        guard ownsSession, isVisible, snapshot.state == .playing, snapshot.anchor?.positionMS != nil else { return }
+        guard ownsSession, isVisible || isFullLyricsVisible,
+              snapshot.state == .playing, snapshot.anchor?.positionMS != nil else { return }
         timelineTask = Task { [weak self] in
+            guard !Task.isCancelled else { return }
+            if refreshImmediately { self?.refreshFrame() }
             while !Task.isCancelled {
-                guard let self, self.ownsSession, self.isVisible, self.snapshot.state == .playing else { return }
+                guard let self, self.ownsSession, self.isVisible || self.isFullLyricsVisible,
+                      self.snapshot.state == .playing else { return }
                 let delay = self.nextRefreshDelay()
                 do { try await Task.sleep(for: .seconds(delay)) } catch { return }
                 guard !Task.isCancelled else { return }
@@ -755,7 +772,7 @@ public final class LyricAppModel: ObservableObject {
     private func isCurrent(_ selection: LyricDomain.Selection, lyricRequest requestID: UUID) -> Bool {
         !Task.isCancelled && lyricRequestID == requestID && isCurrent(selection)
     }
-    private static func sameSession(_ left: LyricDomain.Selection?, _ right: LyricDomain.Selection?) -> Bool {
+    static func sameSession(_ left: LyricDomain.Selection?, _ right: LyricDomain.Selection?) -> Bool {
         guard let left, let right else { return left == nil && right == nil }
         return left.playerBundleID == right.playerBundleID && left.sessionID == right.sessionID
             && left.generation == right.generation && left.recording.fingerprint == right.recording.fingerprint
@@ -792,17 +809,30 @@ public final class LyricAppModel: ObservableObject {
         default: .plainText
         }
     }
-    private static func message(for error: Error) -> String {
+    nonisolated static func message(for error: Error, language: LyricLanguage? = nil) -> String {
+        func localized(_ chinese: String, _ english: String) -> String {
+            LyricLocalization.text(chinese, english, language: language)
+        }
         guard let failure = error as? LyricDomain.SourceFailure else { return error.localizedDescription }
         return switch failure {
-        case .notFound: LyricLocalization.text("还没有找到歌词", "No lyrics found")
-        case .rateLimited(let seconds): LyricLocalization.text("歌词服务暂时繁忙，请在约 \(max(1, seconds)) 秒后再试。", "The lyric service is busy. Try again in about \(max(1, seconds)) seconds.")
-        case .transportUnavailable: LyricLocalization.text("暂时连接不到歌词服务，稍后可以重试。", "Unable to reach the lyric service. Try again later.")
-        case .invalidDocument(let reason): LyricLocalization.text("歌词文件无法读取：\(reason)", "Unable to read the lyric file: \(reason)")
-        case .unsupportedFormat: LyricLocalization.text("暂不支持这个歌词格式。", "This lyric format is not supported yet.")
-        case .unsupportedTimingProfile: LyricLocalization.text("歌词使用了暂不支持的时间格式。", "This lyric timing format is not supported yet.")
-        case .staleGeneration: LyricLocalization.text("歌曲已经切换，请为当前歌曲重试。", "The track has changed. Try again for the current track.")
-        case .accessUnavailable: LyricLocalization.text("此歌词来源暂不可用，可以导入本地歌词。", "This lyric source is unavailable. You can import a local lyric file.")
+        case .notFound: localized("还没有找到歌词", "No lyrics found")
+        case .rateLimited(let seconds): localized("歌词服务暂时繁忙，请在约 \(max(1, seconds)) 秒后再试。", "The lyric service is busy. Try again in about \(max(1, seconds)) seconds.")
+        case .transportUnavailable: localized("暂时连接不到歌词服务，稍后可以重试。", "Unable to reach the lyric service. Try again later.")
+        case .invalidServiceResponse: localized("歌词服务返回的内容暂时无法使用，请稍后重新查找。", "The lyric service returned unusable content. Try searching again later.")
+        case .unreadableFile: localized("无法打开选中的歌词文件，请确认文件仍在原处且可以读取。", "The selected lyric file could not be opened. Check that it still exists and is readable.")
+        case .invalidDocument: localized("歌词内容格式不正确，请检查文件内容后重试。", "The lyric content is not in a valid format. Check the file contents and try again.")
+        case .malformedDocument(let issue):
+            switch issue {
+            case .invalidOffset(let line): localized("第 \(line) 行的 offset 必须是整数毫秒，例如 [offset:0]。", "The offset on line \(line) must be an integer in milliseconds, for example [offset:0].")
+            case .invalidTimestamp(let line): localized("第 \(line) 行的时间标记格式不正确，例如应写为 [01:23.45]。", "The timestamp on line \(line) is invalid. Use a time such as [01:23.45].")
+            case .missingTimestamps: localized("没有找到有效的歌词时间标记，请检查 [分:秒] 格式。", "No valid lyric timestamps were found. Check the [minutes:seconds] format.")
+            case .invalidEncoding: localized("歌词文件不是有效的 UTF-8 文本，请转换编码后重试。", "The lyric file is not valid UTF-8 text. Convert its encoding and try again.")
+            case .tooLarge: localized("歌词文件超过 2 MiB，请选择较小的歌词文件。", "The lyric file exceeds 2 MiB. Choose a smaller lyric file.")
+            }
+        case .unsupportedFormat: localized("暂不支持这个歌词格式。", "This lyric format is not supported yet.")
+        case .unsupportedTimingProfile: localized("歌词使用了暂不支持的时间格式。", "This lyric timing format is not supported yet.")
+        case .staleGeneration: localized("歌曲已经切换，请为当前歌曲重试。", "The track has changed. Try again for the current track.")
+        case .accessUnavailable: localized("此歌词来源暂不可用，可以导入本地歌词。", "This lyric source is unavailable. You can import a local lyric file.")
         }
     }
 }

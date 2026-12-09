@@ -335,7 +335,7 @@ import Testing
         #expect(decoded.days[0].blocks[0].timeZoneIdentifier == "America/Los_Angeles")
     }
 
-    @Test func changingTimeZoneOnTheSameDateKeepsOneDividerAndTheOriginalTextDate() throws {
+    @Test func changingTimeZoneWithoutChangingTheDateKeepsOneDateMarker() throws {
         let root = directory()
         defer { try? FileManager.default.removeItem(at: root) }
         let now = Date()
@@ -350,8 +350,9 @@ import Testing
         let notebook = SidebarNotebook(directory: root)
         #expect(notebook.updateSidebarBody(old.id, body: "原时区的正文，新时区继续写"))
         #expect(notebook.record(old.id)?.body == "原时区的正文，新时区继续写")
-        #expect(notebook.days.count == 1 && notebook.dateDividers.count == 1)
-        #expect(notebook.record(old.id)?.timeZoneIdentifier == alternateZone)
+        let today = notebook.days.filter { $0.dateKey == key }
+        #expect(today.count == 1 && notebook.documentDateMarkers.count == 1)
+        #expect(today[0].timeZoneIdentifier == alternateZone)
         #expect(notebook.contents.writingSession?.timeZoneIdentifier == TimeZone.current.identifier)
     }
 
@@ -428,6 +429,7 @@ import Testing
         let root = directory()
         defer { try? FileManager.default.removeItem(at: root) }
         let notebook = SidebarNotebook(directory: root)
+        #expect(notebook.updateContinuousText("恢复副本里的连续记事"))
         let id = try #require(notebook.appendTaskBlock(body: "恢复副本里的待办"))
         #expect(notebook.setCompleted(id, completed: true))
         let primary = root.appendingPathComponent("sidebar-notebook.json")
@@ -437,13 +439,33 @@ import Testing
         let reopened = SidebarNotebook(directory: root)
         #expect(!reopened.readable && reopened.recoveryAvailable)
         #expect(reopened.recoverLastSavedCopy())
+        #expect(reopened.continuousText == "恢复副本里的连续记事")
         #expect(reopened.record(id)?.body == "恢复副本里的待办")
         #expect(reopened.record(id)?.isCompleted == true)
         let preserved = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
             .filter { $0.lastPathComponent.hasPrefix("sidebar-notebook.unreadable-") }
         #expect(preserved.count == 1)
         #expect(try Data(contentsOf: try #require(preserved.first)) == corrupt)
-        #expect(SidebarNotebook(directory: root).record(id)?.body == "恢复副本里的待办")
+        let nextLaunch = SidebarNotebook(directory: root)
+        #expect(nextLaunch.record(id)?.body == "恢复副本里的待办")
+        #expect(nextLaunch.continuousText == "恢复副本里的连续记事")
+    }
+
+    @Test func invalidRecoveryCopyDoesNotOfferOrPerformRecovery() throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let primary = root.appendingPathComponent("sidebar-notebook.json")
+        let recovery = root.appendingPathComponent("sidebar-notebook.recovery.json")
+        let damagedPrimary = Data("{ original unreadable notebook".utf8)
+        let damagedRecovery = Data("{ unreadable saved copy".utf8)
+        try damagedPrimary.write(to: primary)
+        try damagedRecovery.write(to: recovery)
+        let notebook = SidebarNotebook(directory: root)
+        #expect(!notebook.readable && !notebook.recoveryAvailable)
+        #expect(!notebook.recoverLastSavedCopy())
+        #expect(try Data(contentsOf: primary) == damagedPrimary)
+        #expect(try Data(contentsOf: recovery) == damagedRecovery)
     }
 
     @Test func futureSchemaIsReadOnlyAndDoesNotDowngradeThePrimary() throws {

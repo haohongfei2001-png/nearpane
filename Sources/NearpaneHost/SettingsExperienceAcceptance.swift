@@ -1,0 +1,300 @@
+#if DEBUG && canImport(SaytileKit) && canImport(RiftletCore)
+import AppKit
+import Foundation
+import NearpaneCore
+import NearpaneUI
+
+/// A short settings-only pass through the retained production window. No player,
+/// screenshot, window-control, permission-request or update action is performed.
+@MainActor
+enum SettingsExperienceAcceptance {
+    private struct Failure: LocalizedError {
+        let errorDescription: String?
+        init(_ message: String) { errorDescription = message }
+    }
+
+    static func run(session: NativeAcceptanceSession, host: HostSession,
+                    modules: EmbeddedModules, navigation: SettingsNavigation,
+                    window: NSWindow, openMainWindow: () -> NSWindow?) async throws {
+        let output = session.directory.appendingPathComponent("settings-experience", isDirectory: true)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        let originalNumber = window.windowNumber
+        let configFile = session.support.appendingPathComponent("Nearpane/host-configuration.json")
+        var checks: [[String: Any]] = []
+        var pictures: [[String: Any]] = []
+
+        func check(_ name: String, _ passed: Bool, _ detail: String) {
+            checks.append(["check": name, "passed": passed, "detail": detail])
+        }
+        func singleWindow() -> Bool {
+            let windows = NSApp.windows.filter { $0.identifier?.rawValue == "nearpane-main-window" }
+            return windows.count == 1 && windows.first === window && window.windowNumber == originalNumber
+        }
+        func picture(_ name: String, size: NSSize = .init(width: 920, height: 660),
+                     appearance: NSAppearance.Name = .aqua) async throws {
+            window.appearance = NSAppearance(named: appearance)
+            window.setContentSize(size)
+            window.center()
+            var image = try await UnifiedWorkbenchAcceptance.capture(window, name: name, to: output)
+            image["page"] = navigation.selectedPageIdentifier
+            image["module"] = navigation.moduleID ?? ""
+            pictures.append(image)
+            let accessibility = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
+            try JSONSerialization.data(withJSONObject: accessibility, options: [.prettyPrinted, .sortedKeys])
+                .write(to: output.appendingPathComponent(name + "-accessibility.json"), options: .atomic)
+        }
+        func input(_ id: String, _ name: String, expected: () -> Bool, fallback: (() -> Void)? = nil) async throws {
+            let identity = controlIdentity(id)
+            let action = try await UnifiedWorkbenchAcceptance.performSettingsAction(id, in: window, diagnostics: output,
+                named: identity?.titles ?? [], roles: identity?.roles ?? [], expecting: expected)
+            checks.append(action.diagnostic.merging(["check": name, "passed": action.passed, "identifier": id,
+                "evidenceKind": "native-accessibility",
+                "detail": "Invoke the supported public action once, record its reported return, and require the actual before-to-after product state transition. A visual fallback cannot pass."]) { _, new in new })
+            if !action.passed, let fallback {
+                fallback()
+                try await Task.sleep(for: .milliseconds(180))
+            }
+        }
+        func visible(_ id: String, _ name: String) {
+            if let identity = controlIdentity(id) {
+                let observations = UnifiedWorkbenchAcceptance.nativeControlObservations(id, named: identity.titles,
+                    roles: identity.roles, in: window)
+                checks.append(["check": name, "passed": observations.contains { $0["visible"] as? Bool == true },
+                    "identifier": id, "requestedTitles": identity.titles, "requestedRoles": identity.roles.sorted(),
+                    "controlMatches": observations,
+                    "detail": "The visible native control is identified by its ID or unique public title and role; the exact match route is recorded."])
+            } else {
+                check(name, UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier(id, in: window),
+                      "The native page exposes its actual content control: " + id)
+            }
+        }
+        func contentVisible(_ id: String) -> Bool {
+            if let identity = controlIdentity(id) {
+                return UnifiedWorkbenchAcceptance.nativeControlObservations(id, named: identity.titles,
+                    roles: identity.roles, in: window).contains { $0["visible"] as? Bool == true }
+            }
+            return UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier(id, in: window)
+        }
+        func receipt(_ status: String, error: String? = nil) {
+            var value: [String: Any] = ["schema": 1, "status": status,
+                "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
+                "platform": ProcessInfo.processInfo.operatingSystemVersionString,
+                "scope": "Production native settings window, linked Stable domains, disposable data, native AX actions and durable preferences",
+                "excluded": "Official release signature qualification, network downloads, system permission grants, real players, screenshots and window avoidance",
+                "publicReleaseHost": host.isPublicRelease,
+                "checks": checks, "screenshots": pictures]
+            if let error { value["error"] = error }
+            if let bytes = try? JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys]) {
+                try? bytes.write(to: output.appendingPathComponent("native-settings-receipt.json"), options: .atomic)
+            }
+        }
+
+        do {
+            check("stable-catalog", host.isPublicRelease && Set(host.registry.manifests.map(\.id)).isSubset(of: PublicReleasePreset.hostModuleIDs),
+                  "This fixture uses the Stable product catalog and does not qualify or display Beta modules.")
+            // New Stable profiles intentionally leave these modules disabled.
+            // Exercise their pages only after the normal Host action enables
+            // the fixture's linked domains; production defaults stay intact.
+            for id in [BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.tasks] {
+                let result = await host.handle(.setEnabled(id, true))
+                let ready = result == .accepted
+                    && host.registry.preferences.contains { $0.id == id && $0.enabled }
+                    && host.registry.states[id] == .resident
+                check("fixture-module-enabled-" + id, ready,
+                      "The normal Host enable action must accept the request and start this fixture module before its settings or archive is exercised.")
+                guard ready else { throw Failure("Settings fixture could not enable module: " + id) }
+            }
+            await modules.tray.connect()
+            check("fixture-screenshot-library-connected", modules.tray.connected,
+                  "The explicitly enabled screenshot domain connects to the generated archive before navigation.")
+            guard modules.tray.connected else { throw Failure("Settings fixture screenshot archive did not connect.") }
+            await Task.yield()
+            check("single-window-initial", window.isVisible && singleWindow(), "The production retained main window is visible.")
+            navigation.showGeneral()
+            try await picture("01-general-light")
+            visible("settings-login-item", "general-content-loaded")
+            let originalMenu = host.configuration.showsMenuBarIcon
+            try await input("settings-menu-bar-icon", "menu-icon-preference", expected: {
+                host.configuration.showsMenuBarIcon != originalMenu
+            })
+            let savedGeneral = try await FileConfigurationStore(url: configFile).load()
+            check("menu-icon-saved", savedGeneral.showsMenuBarIcon == host.configuration.showsMenuBarIcon && savedGeneral.showsMenuBarIcon != originalMenu,
+                  "The actual switch result was read back from the isolated on-disk configuration.")
+            try await picture("02-general-compact-dark", size: .init(width: 740, height: 520), appearance: .darkAqua)
+
+            try await input("settings-nav-dimensions", "appearance-navigation", expected: {
+                navigation.selectedPageIdentifier == "dimensions"
+            }, fallback: navigation.showAppearance)
+            try await picture("03-appearance-light")
+            visible("nearpane-accent", "appearance-content-loaded")
+            try await picture("04-appearance-compact-dark", size: .init(width: 740, height: 520), appearance: .darkAqua)
+
+            try await input("settings-nav-displays", "position-navigation", expected: {
+                navigation.selectedPageIdentifier == "displays"
+            }, fallback: navigation.showDisplays)
+            try await picture("05-position-light")
+            visible("sidebar-position", "position-content-loaded")
+            visible("sidebar-width", "width-control-loaded")
+            if let screen = SystemScreens.geometry().first(where: { $0.id == host.configuration.preferredDisplayID }) ?? SystemScreens.geometry().first {
+                let widthBefore = WorkbenchVisualPolicy.width(in: screen.visibleFrame.width,
+                    settings: host.configuration.displays[screen.id] ?? DisplaySettings())
+                let widthAction = try await UnifiedWorkbenchAcceptance.performSettingsAction("sidebar-width", in: window, diagnostics: output,
+                    named: controlIdentity("sidebar-width")?.titles ?? [], action: .increment, expecting: {
+                        WorkbenchVisualPolicy.width(in: screen.visibleFrame.width,
+                            settings: host.configuration.displays[screen.id] ?? DisplaySettings()) > widthBefore
+                    })
+                let widthAfter = WorkbenchVisualPolicy.width(in: screen.visibleFrame.width,
+                    settings: host.configuration.displays[screen.id] ?? DisplaySettings())
+                let widthSaved = try await FileConfigurationStore(url: configFile).load()
+                let savedWidth = WorkbenchVisualPolicy.width(in: screen.visibleFrame.width,
+                    settings: widthSaved.displays[screen.id] ?? DisplaySettings())
+                checks.append(widthAction.diagnostic.merging(["check": "native-width-increment-and-save",
+                    "passed": widthAction.passed && widthAfter > widthBefore && savedWidth == widthAfter,
+                    "identifier": "sidebar-width",
+                    "evidenceKind": "Native AXSlider.accessibilityPerformIncrement",
+                    "widthBefore": widthBefore, "widthAfter": widthAfter, "widthSaved": savedWidth,
+                    "detail": "The actual visible slider increments once; its reported return is separate from the observed Host width and disk changes. No model setter is called by this test."]) { _, new in new })
+                let before = (host.configuration.displays[screen.id] ?? DisplaySettings()).fullscreenTools.enabled
+                try await input("np.fullscreen.enabled", "fullscreen-preference", expected: {
+                    (host.configuration.displays[screen.id] ?? DisplaySettings()).fullscreenTools.enabled != before
+                })
+                let saved = try await FileConfigurationStore(url: configFile).load()
+                check("fullscreen-preference-saved", saved.displays[screen.id]?.fullscreenTools.enabled == !before,
+                      "The display-local preference persists; no real fullscreen or avoidance claim is made.")
+            } else { check("display-available", false, "No native display was available for the position page.") }
+            try await picture("06-position-compact-dark", size: .init(width: 740, height: 520), appearance: .darkAqua)
+
+            navigation.showPermissions()
+            try await picture("07-permissions-light")
+            visible("settings-permission-accessibility", "permission-status-loaded")
+            navigation.showApplicationServices()
+            try await picture("09-about-update-light")
+            visible("np.update.status", "update-content-loaded")
+
+            navigation.showScreenshotArchive()
+            try await picture("10-screenshot-library")
+            let archiveRows = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
+            let sample = archiveRows.first { ($0["identifier"] as? String)?.hasPrefix("archive-capture-") == true }
+            let sampleID = sample?["identifier"] as? String
+            let sampleTitle = (sample?["label"] as? String)?.components(separatedBy: "，").first
+            if let sampleID {
+                try await input(sampleID, "select-screenshot-before-settings", expected: {
+                    UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("screenshot-library-copy", in: window)
+                })
+                try await picture("10-selected-screenshot")
+            } else {
+                check("screenshot-fixture-visible", false, "The generated archive fixture did not expose a selectable screenshot.")
+            }
+            try await input("archive-tray-settings", "archive-to-settings", expected: {
+                navigation.selectedPageIdentifier == "tray" && navigation.selectedSectionIdentifier == "settings"
+            }, fallback: { navigation.showModule(BuiltinCatalog.screenshots) })
+            try await picture("11-screenshot-settings-light")
+            visible("settings-tray-mode", "screenshot-mode-loaded")
+            visible("settings-tray-duration", "screenshot-duration-loaded")
+            check("screenshot-back-origin", navigation.canGoBack, "The archive origin is retained while editing screenshot settings.")
+            try await input("main-go-back", "settings-return-to-archive", expected: {
+                navigation.selectedPageIdentifier == "screenshotArchive"
+            }, fallback: navigation.showScreenshotArchive)
+            try await picture("11-returned-screenshot")
+            visible("screenshot-library-copy", "archive-selection-survives-settings")
+            let returnedRows = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
+            check("same-screenshot-after-return", sampleTitle?.hasPrefix("截图 ") == true
+                  && returnedRows.contains { row in
+                      row["role"] as? String == "AXStaticText"
+                          && ["label", "title", "value"].contains { (row[$0] as? String) == sampleTitle }
+                  },
+                  "The selected screenshot's visible sequence label survives archive session teardown and recreation.")
+
+            navigation.showModule(BuiltinCatalog.files)
+            try await picture("12-file-settings-light")
+            visible("settings-file-duration", "file-duration-loaded")
+            check("file-settings-independent", navigation.moduleID == BuiltinCatalog.files,
+                  "File settings have their own destination, independent of screenshots.")
+            navigation.showModule(BuiltinCatalog.lyrics)
+            try await picture("13-music-settings-light")
+            visible("nearpane-lyrics-translation", "music-settings-present-while-stopped")
+            try await picture("14-music-settings-compact-dark", size: .init(width: 740, height: 520), appearance: .darkAqua)
+            navigation.showModule(BuiltinCatalog.memo)
+            try await picture("15-notebook-library")
+            check("notebook-opens-its-content", navigation.selectedPageIdentifier == "memoArchive",
+                  "A module without dedicated preferences opens its existing content instead of an empty settings page.")
+            navigation.showModule(BuiltinCatalog.tasks)
+            try await picture("16-task-library")
+            check("tasks-open-their-content", navigation.selectedPageIdentifier == "tasksArchive",
+                  "Tasks retain a separate content destination.")
+
+            // Repeat native navigation without screenshot delays. The end point
+            // is the destination's rendered control, not just its navigation enum.
+            // Timing starts at the native action and excludes AX target discovery,
+            // screenshots and diagnostic file writes; the observation polls at 50 ms.
+            navigation.showGeneral()
+            let destinations = [("dimensions", "nearpane-accent"), ("displays", "sidebar-position"),
+                                ("permissions", "settings-permission-accessibility"), ("app", "np.update.status"),
+                                ("general", "settings-login-item")]
+            for round in 1...2 {
+                for (page, content) in destinations {
+                    let action = try await UnifiedWorkbenchAcceptance.performSettingsAction("settings-nav-" + page,
+                        in: window, diagnostics: output, expecting: {
+                            navigation.selectedPageIdentifier == page && contentVisible(content)
+                        })
+                    let responsive = action.actionDurationMilliseconds.map { $0 < 1000 } == true
+                        && action.resultLatencyMilliseconds.map { $0 < 1000 } == true
+                    checks.append(action.diagnostic.merging(["check": "responsive-navigation-\(round)-\(page)",
+                        "passed": action.passed && responsive, "destination": page, "contentControl": content,
+                        "responseBudgetMilliseconds": 1000,
+                        "detail": "A real native navigation action reaches its rendered destination without a one-second stall. The raw timings describe this runner; they do not establish frame-rate performance on other Macs."]) { _, new in new })
+                }
+            }
+
+            navigation.showModule(BuiltinCatalog.files)
+            let page = navigation.selectedPageIdentifier
+            let module = navigation.moduleID
+            for _ in 0..<3 {
+                check("repeat-open-reuses-window", openMainWindow() === window && singleWindow(),
+                      "Repeated entry focuses the same management NSWindow.")
+            }
+            window.performClose(nil)
+            check("close-hides-window", !window.isVisible, "Native close completed.")
+            let reopened = openMainWindow()
+            check("reopen-retains-context", reopened === window && window.isVisible && singleWindow()
+                  && navigation.selectedPageIdentifier == page && navigation.moduleID == module,
+                  "Closing and reopening preserves the selected file settings page and the same window controller.")
+            try await picture("17-reopened-file-settings")
+            let noDeveloperNavigation = !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("settings-nav-diagnostics", in: window)
+                && !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("main-module-nav-" + BuiltinCatalog.desktop, in: window)
+                && !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("main-module-nav-" + BuiltinCatalog.voice, in: window)
+            check("consumer-navigation", noDeveloperNavigation, "Stable settings have no diagnostics, Spaces or voice destination.")
+            let lifecycle = try await SettingsModuleLifecycleAcceptance.run(session: session, host: host,
+                modules: modules, navigation: navigation, window: window, output: output)
+            checks.append(contentsOf: lifecycle.checks)
+            pictures.append(contentsOf: lifecycle.pictures)
+            let passed = checks.allSatisfy { $0["passed"] as? Bool == true }
+            receipt(passed ? "PASS" : "FAIL")
+            if !passed { throw Failure("One or more native settings checks failed; original diagnostics and images were preserved.") }
+        } catch {
+            receipt("FAIL", error: error.localizedDescription)
+            throw error
+        }
+    }
+
+    /// These names are the production controls' visible titles or explicit AX
+    /// labels. Each lookup runs on its selected settings page and requires a
+    /// unique control of the declared role when Form omits the SwiftUI ID.
+    private static func controlIdentity(_ identifier: String) -> (titles: [String], roles: Set<String>)? {
+        let toggle: Set<String> = ["AXButton", "AXCheckBox", "AXSwitch"]
+        switch identifier {
+        case "settings-login-item": return (["登录时打开 Nearpane"], toggle)
+        case "settings-menu-bar-icon": return (["显示 Nearpane 图标"], toggle)
+        case "nearpane-accent": return (["强调色"], ["AXPopUpButton"])
+        case "sidebar-position": return (["停靠位置"], ["AXRadioGroup"])
+        case "sidebar-width": return (["侧栏宽度", "宽度"], ["AXSlider"])
+        case "np.fullscreen.enabled": return (["显示小竖栏"], toggle)
+        case "settings-tray-mode": return (["默认截图方式"], ["AXPopUpButton"])
+        case "settings-tray-duration", "settings-file-duration": return (["自动收起"], ["AXPopUpButton"])
+        case "nearpane-lyrics-translation": return (["显示翻译"], toggle)
+        default: return nil
+        }
+    }
+
+}
+#endif

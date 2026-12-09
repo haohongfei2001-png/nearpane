@@ -21,6 +21,8 @@ import Testing
                   visibleFrame: .init(y: 737 - usableHeight, width: 1024, height: usableHeight))
         }
         panel.place(on: screen(679, id: id), primary: id, content: .full)
+        panel.domainSelection.selectManually(BuiltinCatalog.desktop, favoriteIDs: [BuiltinCatalog.desktop])
+        panel.place(on: screen(679, id: id), primary: id, content: .full)
         // Exercise the live preview lifecycle without ordering a test panel
         // over another AppKit test's windows or taking the user's focus.
         preview.setVisible(true, on: id)
@@ -40,16 +42,291 @@ import Testing
         #expect(panel.window?.isVisible == false)
     }
 
-    @Test func compactLiveVoiceAndTrayKeepTheirControlsWhenTheSwitcherYields() throws {
+    @Test func userMinimizeKeepsTheSamePanelVisibleAsAnEdgeRailAndCanExpandInPlace() async throws {
+        let host = HostSession(store: MemoryConfigurationStore())
+        await host.start()
+        defer { host.stop() }
+        let controller = EdgeWindowController(host: host)
+        let panels = DisplayPanels(host: host, primary: controller, present: { _ in })
+        defer { panels.stop(); controller.close() }
+        let rect = SurfaceRect(width: 1440, height: 900)
+        let screen = ScreenGeometry(id: "primary", frame: rect, visibleFrame: rect)
+        controller.place(on: screen, primary: screen.id, content: .full)
+        let originalWindow = controller.window
+        let originalContent = try #require(originalWindow?.contentView?.subviews.first { $0 is NSHostingView<EdgeSurfaceView> })
+        #expect(controller.requestedFrame?.width == 240)
+        await panels.toggleSidebarMinimization()
+        #expect(host.configuration.surfaceMinimized && !host.configuration.surfaceHidden)
+        #expect(panels.isSidebarMinimized)
+        controller.place(on: screen, primary: screen.id, content: .full)
+        #expect(controller.window === originalWindow)
+        #expect(controller.requestedFrame?.width == 44)
+        let railHeight = try #require(controller.requestedFrame?.height)
+        #expect(railHeight == 82)
+        controller.presentIfNeeded()
+        #expect(controller.window?.isVisible == true)
+        let rail = try #require(originalWindow?.contentView?.subviews.compactMap { $0 as? NSHostingView<FoldedSurfaceButton> }.first)
+        for _ in 0..<2 {
+            // The folded rail restores the same selection; it does not have
+            // module-specific entries or create a second workspace.
+            #expect(rail.rootView.display.revealModuleID == nil)
+            rail.rootView.display.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+            rail.rootView.open()
+            #expect(controller.temporarilyExpanded && !originalContent.isHidden)
+            controller.place(on: screen, primary: screen.id, content: .full)
+            #expect(controller.window === originalWindow && originalContent.superview === originalWindow?.contentView)
+            #expect((controller.requestedFrame?.width ?? 0) > 44)
+            #expect(host.configuration.surfaceMinimized && rail.rootView.display.domainSelection.activeModuleID == BuiltinCatalog.memo)
+            controller.toggleTemporaryExpansion()
+            #expect(!controller.temporarilyExpanded && originalContent.isHidden)
+            #expect(controller.window === originalWindow && rail.rootView.display.revealModuleID == nil)
+            #expect(rail.rootView.display.domainSelection.activeModuleID == BuiltinCatalog.memo)
+            #expect(controller.requestedFrame?.width == 44 && controller.requestedFrame?.height == railHeight)
+        }
+    }
+
+    @Test func minimizedExpansionKeepsNaturalLengthAndConfiguredAnchorsOnEveryEdge() async throws {
+        let host = HostSession(store: MemoryConfigurationStore())
+        await host.start()
+        defer { host.stop() }
+        for preference in host.registry.preferences where preference.enabled && preference.id != BuiltinCatalog.screenshots {
+            #expect(await host.handle(.setEnabled(preference.id, false)) == .accepted)
+        }
+        let rect = SurfaceRect(x: -400, y: 30, width: 1440, height: 900)
+        let screen = ScreenGeometry(id: "natural-rail", frame: rect, visibleFrame: rect)
+        let safe = NSRect(x: rect.x, y: rect.y, width: rect.width, height: rect.height)
+        let controller = EdgeWindowController(host: host)
+        defer { controller.close() }
+        for edge in SurfaceEdge.allCases {
+            let anchors = edge.isHorizontal ? [PanelAnchor.top] : PanelAnchor.allCases
+            for anchor in anchors {
+                var settings = DisplaySettings()
+                settings.edge = edge; settings.anchor = anchor
+                await host.setDisplaySettings(settings, id: screen.id)
+                #expect(await host.setSurfaceMinimized(false))
+                controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+                let natural = try #require(controller.requestedFrame)
+                #expect(await host.setSurfaceMinimized(true))
+                controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+                controller.toggleTemporaryExpansion()
+                let opened = try #require(controller.requestedFrame)
+                #expect(controller.temporarilyExpanded && opened.width == natural.width)
+                #expect(abs(opened.height - natural.height - CGFloat(FullscreenRailMetrics.thickness)) < 0.01)
+                #expect(safe.contains(opened))
+                switch edge {
+                case .top: #expect(opened.maxY == natural.maxY)
+                case .bottom: #expect(opened.minY == natural.minY)
+                case .left, .right:
+                    switch anchor {
+                    case .top: #expect(abs(opened.maxY - natural.maxY) < 0.01)
+                    case .center: #expect(abs(opened.midY - natural.midY) < 0.01)
+                    case .bottom: #expect(abs(opened.minY - natural.minY) < 0.01)
+                    }
+                    let margins = try #require(settings.panel(on: screen, fallbackEdge: edge))
+                    #expect(Double(opened.minY) >= margins.y && Double(opened.maxY) <= margins.y + margins.height)
+                }
+                // Observation-driven refits must not add another close row.
+                controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+                #expect(controller.requestedFrame == opened)
+                controller.toggleTemporaryExpansion()
+                #expect(!controller.temporarilyExpanded)
+            }
+        }
+    }
+
+    @Test func minimizedRailStaysVerticalFortyFourByEightyTwoOnEveryEdge() async throws {
+        let host = HostSession(store: MemoryConfigurationStore())
+        await host.start()
+        defer { host.stop() }
+        let rect = SurfaceRect(x: -400, y: 30, width: 1440, height: 900)
+        let screen = ScreenGeometry(id: "edge-fixture", frame: rect, visibleFrame: rect)
+        let controller = EdgeWindowController(host: host)
+        defer { controller.close() }
+        #expect(await host.setSurfaceMinimized(true))
+        for edge in SurfaceEdge.allCases {
+            var settings = DisplaySettings()
+            settings.edge = edge
+            await host.setDisplaySettings(settings, id: screen.id)
+            controller.place(on: screen, primary: screen.id, content: .full)
+            let frame = try #require(controller.requestedFrame)
+            #expect(frame.width == 44 && frame.height == 82)
+            switch edge {
+            case .left: #expect(abs(Double(frame.minX) - (rect.x + settings.edgeInset(in: rect.width))) < 0.01)
+            case .right: #expect(abs(Double(frame.maxX) - (rect.x + rect.width - settings.edgeInset(in: rect.width))) < 0.01)
+            case .top: #expect(abs(Double(frame.maxY) - (rect.y + rect.height - settings.edgeInset(in: rect.height))) < 0.01)
+            case .bottom: #expect(abs(Double(frame.minY) - (rect.y + settings.edgeInset(in: rect.height))) < 0.01)
+            }
+        }
+    }
+
+    @Test func selectedVoiceAndScreenshotDomainsRetainTheirNaturalControlSizes() throws {
         let rect = SurfaceRect(width: 1470, height: 923)
         let screen = ScreenGeometry(id: "primary", frame: rect, visibleFrame: rect)
         let layout = try #require(PanelSizeLayout(settings: .init(), screen: screen, edge: .right,
-            content: .toolsOnly, voice: true, tray: true, floating: false, voiceCompact: true))
+            content: .toolsOnly, voice: true, tray: false, floating: false, voiceCompact: true,
+            activeModuleID: BuiltinCatalog.voice, favoriteButtonCount: 2, enabledButtonCount: 2, usesDualSurface: true))
         #expect(layout.form == .full)
         #expect(layout.frame.height < rect.height / 3)
+        #expect(layout.surfaceLayout.voice.height >= 80 && layout.surfaceLayout.screenshots.height == 0)
+        let empty = try #require(PanelSizeLayout(settings: .init(), screen: screen, edge: .right,
+            content: .toolsOnly, voice: false, tray: true, floating: false,
+            activeModuleID: BuiltinCatalog.screenshots, favoriteButtonCount: 2, enabledButtonCount: 2, usesDualSurface: true))
         let twoRows = try #require(PanelSizeLayout(settings: .init(), screen: screen, edge: .right,
-            content: .toolsOnly, voice: true, tray: true, floating: false, voiceCompact: true, trayRows: 2))
-        #expect(twoRows.form == .full && twoRows.frame.height > layout.frame.height)
+            content: .toolsOnly, voice: false, tray: true, floating: false, trayRows: 2,
+            activeModuleID: BuiltinCatalog.screenshots, trayImageCount: 4,
+            favoriteButtonCount: 2, enabledButtonCount: 2, usesDualSurface: true))
+        #expect(twoRows.form == .full && twoRows.frame.height > empty.frame.height)
+        #expect(twoRows.surfaceLayout.voice.height == 0 &&
+                twoRows.surfaceLayout.screenshots.height >= WorkbenchVisualPolicy.captureControlsHeight + 144)
+    }
+
+    @Test func shortViewportUsesTheSameVerticalRailAndRetainsTheSelectedDomain() async throws {
+        _ = NSApplication.shared
+        let store = MemoryConfigurationStore(), host = HostSession(store: store)
+        await host.start()
+        let controller = EdgeWindowController(host: host)
+        defer { controller.close(); host.stop() }
+        let frame = SurfaceRect(x: -1440, y: 40, width: 1440, height: 900)
+        let roomy = ScreenGeometry(id: "short-domain", frame: frame, visibleFrame: frame)
+        let short = ScreenGeometry(id: roomy.id, frame: frame,
+            visibleFrame: .init(x: frame.x, y: 400, width: frame.width, height: 100))
+        controller.place(on: roomy, primary: roomy.id, content: .full)
+        controller.domainSelection.selectManually(BuiltinCatalog.screenshots,
+            favoriteIDs: [BuiltinCatalog.screenshots])
+        controller.place(on: roomy, primary: roomy.id, content: .full)
+        let window = try #require(controller.window)
+        let content = try #require(window.contentView?.subviews.first { $0 is NSHostingView<EdgeSurfaceView> })
+        let natural = try #require(controller.requestedFrame), saved = store.value
+        #expect(natural.width > 44 && natural.height > 82 && !content.isHidden)
+
+        // This area cannot contain the normal selector plus its capture header.
+        // The fallback must be the real restore rail, not a clipped large panel.
+        controller.place(on: short, primary: short.id, content: .full)
+        let folded = try #require(controller.requestedFrame)
+        let rail = try #require(window.contentView?.subviews.compactMap { $0 as? NSHostingView<FoldedSurfaceButton> }.first)
+        #expect(folded.width == 44 && folded.height == 82)
+        #expect(folded.minY >= short.visibleFrame.y && folded.maxY <= short.visibleFrame.y + short.visibleFrame.height)
+        #expect(content.isHidden && !rail.isHidden && controller.window === window)
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.screenshots)
+        #expect(!host.configuration.surfaceMinimized && store.value == saved)
+
+        controller.place(on: roomy, primary: roomy.id, content: .full)
+        #expect(controller.requestedFrame == natural && controller.window === window)
+        #expect(!content.isHidden && rail.isHidden && !controller.temporarilyExpanded)
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.screenshots && store.value == saved)
+    }
+
+    @Test func ordinaryMoreExpansionKeepsTheOriginalTopLeftAndNativeWindowOnEveryEdge() async throws {
+        _ = NSApplication.shared
+        let manifests = BuiltinCatalog.manifests.filter { $0.id != BuiltinCatalog.lyrics }
+        let favorites = Set(manifests.prefix(4).map(\.id))
+        var configuration = HostConfiguration()
+        configuration.modules = manifests.map {
+            ModulePreference(id: $0.id, enabled: true, pinned: favorites.contains($0.id))
+        }
+        let host = HostSession(store: MemoryConfigurationStore(configuration))
+        await host.start()
+        let controller = EdgeWindowController(host: host)
+        defer { controller.close(); host.stop() }
+        let frame = SurfaceRect(x: -1600, y: 80, width: 1440, height: 900)
+        let screen = ScreenGeometry(id: "more-anchor", frame: frame, visibleFrame: frame)
+        for edge in SurfaceEdge.allCases {
+            var settings = DisplaySettings()
+            settings.edge = edge
+            // Leave enough room below the original top edge for the covering
+            // board; safe-area clamping is a separate placement concern.
+            settings.anchor = .center
+            await host.setDisplaySettings(settings, id: screen.id)
+            controller.place(on: screen, primary: screen.id, content: .full)
+            let before = try #require(controller.requestedFrame), window = try #require(controller.window)
+            let saved = host.configuration
+            controller.domainSelection.toggleOverflow()
+            controller.place(on: screen, primary: screen.id, content: .full)
+            let expanded = try #require(controller.requestedFrame)
+            #expect(controller.domainSelection.overflowExpanded && controller.window === window)
+            #expect(edge.isHorizontal ? expanded.width > before.width : expanded.height > before.height)
+            #expect(abs(expanded.minX - before.minX) < 0.01 && abs(expanded.maxY - before.maxY) < 0.01)
+            #expect(expanded.minX >= frame.x && expanded.maxX <= frame.x + frame.width)
+            #expect(expanded.minY >= frame.y && expanded.maxY <= frame.y + frame.height)
+            #expect(controller.domainSelection.activeModuleID == nil && host.configuration == saved)
+            controller.domainSelection.collapseOverflow()
+            controller.place(on: screen, primary: screen.id, content: .full)
+            #expect(controller.requestedFrame == before && controller.window === window)
+        }
+    }
+
+    @Test func shortRestoredCapturePanelDoesNotGrowSidewaysWhenWidthCannotHelp() async throws {
+        _ = NSApplication.shared
+        let order = [BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.memo,
+                     BuiltinCatalog.tasks, BuiltinCatalog.clock]
+        let favorites = Set(order.prefix(4))
+        var configuration = HostConfiguration()
+        configuration.modules = BuiltinCatalog.manifests.map {
+            ModulePreference(id: $0.id, enabled: order.contains($0.id), pinned: favorites.contains($0.id))
+        }
+        let store = MemoryConfigurationStore(configuration)
+        let host = HostSession(store: store, includeSampleModules: false)
+        await host.start()
+        let controller = EdgeWindowController(host: host)
+        defer { controller.close(); host.stop() }
+        let frame = SurfaceRect(width: 1440, height: 220)
+        let screen = ScreenGeometry(id: "short-capture-restore", frame: frame, visibleFrame: frame)
+        var settings = DisplaySettings()
+        settings.edge = .right
+        await host.setDisplaySettings(settings, id: screen.id)
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        controller.domainSelection.selectManually(BuiltinCatalog.screenshots, favoriteIDs: favorites)
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        let natural = try #require(controller.requestedFrame), window = try #require(controller.window)
+        #expect(natural.width == 240 && natural.height == 180)
+        #expect(await host.setSurfaceMinimized(true))
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        let saved = store.value
+        #expect(controller.requestedFrame?.width == 44 && controller.requestedFrame?.height == 82)
+        controller.toggleTemporaryExpansion()
+        let opened = try #require(controller.requestedFrame)
+        // A 180 pt selector/header and a 44 pt close row exceed this physical
+        // screen. More width cannot reduce their height: retain the sidebar's
+        // normal width and let the bounded content viewport scroll.
+        #expect(controller.temporarilyExpanded && controller.window === window)
+        #expect(opened.width == natural.width)
+        #expect(opened.minX >= frame.x && opened.maxX <= frame.x + frame.width)
+        #expect(opened.minY >= frame.y && opened.maxY <= frame.y + frame.height)
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.screenshots)
+        #expect(store.value == saved && host.configuration.surfaceMinimized)
+        let content = try #require(window.contentView?.subviews.first { $0 is NSHostingView<EdgeSurfaceView> })
+        #expect(!content.isHidden)
+        controller.toggleTemporaryExpansion()
+        #expect(controller.requestedFrame?.width == 44 && controller.requestedFrame?.height == 82)
+        #expect(controller.window === window && controller.domainSelection.activeModuleID == BuiltinCatalog.screenshots)
+    }
+
+    @Test func overviewRequestSelectsSpacesAndTemporarilyUnfoldsTheExistingPanelOnlyOnce() async throws {
+        let host = HostSession(store: MemoryConfigurationStore())
+        await host.start()
+        let controller = EdgeWindowController(host: host)
+        let panels = DisplayPanels(host: host, primary: controller, present: { _ in })
+        defer { panels.stop(); controller.close(); host.stop() }
+        let frame = SurfaceRect(width: 1440, height: 900)
+        let screen = ScreenGeometry(id: "overview-domain", frame: frame, visibleFrame: frame)
+        #expect(await host.setSurfaceMinimized(true))
+        panels.update(screens: [screen])
+        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        panels.update(screens: [screen])
+        let window = controller.window, runtimes = host.registry.states
+        #expect(!controller.temporarilyExpanded && controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
+        panels.request(screen.id)
+        try await waitForConfiguration { host.configuration.displays[screen.id]?.spacesDismissed == false }
+        panels.update(screens: [screen])
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.desktop)
+        #expect(!controller.domainSelection.overflowExpanded && controller.temporarilyExpanded)
+        #expect(controller.window === window && host.configuration.surfaceMinimized)
+        #expect(host.registry.states == runtimes)
+        controller.toggleTemporaryExpansion()
+        panels.update(screens: [screen])
+        #expect(!controller.temporarilyExpanded && controller.domainSelection.activeModuleID == BuiltinCatalog.desktop)
+        #expect(controller.requestedFrame?.width == 44 && controller.requestedFrame?.height == 82)
+        #expect(host.configuration.surfaceMinimized && host.registry.states == runtimes)
     }
 
     @Test func ordinaryDockCannotReopenTheWithdrawnPrimaryInTheCurrentFullscreenSpace() async {
@@ -93,7 +370,7 @@ import Testing
         var preferences = DisplaySettings()
         preferences.visualStyleRevision = 0
         preferences.measures[.panelHeight] = .init(850)
-        host.setDisplaySettings(preferences, id: screen.id)
+        await host.setDisplaySettings(preferences, id: screen.id)
         let committedPreferences = try #require(host.configuration.displays[screen.id])
         panels.update(screens: [screen])
         let originalContent = host.panelContents[screen.id]
@@ -102,9 +379,15 @@ import Testing
         panels.request(screen.id)
         panels.update(screens: [screen])
         #expect(host.panelContents[screen.id] == .toolsOnly)
-        // No display observation has supplied a Space card in this fixture.
-        // Yielding the switcher therefore cannot remove a phantom placeholder.
-        #expect(try #require(panel.requestedFrame?.height) == originalHeight)
+        // Stage Manager removes the Spaces selector. Its removal can reduce
+        // the number of button rows even when no domain is currently selected.
+        let tools = DualSurfacePolicy.enabled(host.registry.preferences, content: .toolsOnly)
+        let favorites = DualSurfacePolicy.favorites(tools)
+        let stagedFrame = try #require(panel.requestedFrame)
+        let selectorHeight = DualSurfacePolicy.buttonBoardExtent(itemCount: favorites.count,
+            horizontal: false, showsOverflow: tools.count > favorites.count, thickness: Double(stagedFrame.width))
+        #expect(stagedFrame.height == CGFloat(selectorHeight) && stagedFrame.height <= originalHeight)
+        #expect(panel.domainSelection.activeModuleID == nil)
         #expect(panel.window?.collectionBehavior.contains(.transient) == true)
         #expect(panel.window?.collectionBehavior.contains(.stationary) == false)
         panels.setMissionControl(.exposed)
@@ -132,7 +415,7 @@ import Testing
         // Notes is now part of the first-run preset. This scenario intentionally
         // exercises a Spaces-only resident with every writing/capture tool off.
         for module in [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.memo] {
-            #expect(host.handle(.setEnabled(module, false)) == .accepted)
+            #expect(await host.handle(.setEnabled(module, false)) == .accepted)
         }
         let frame = SurfaceRect(width: 1440, height: 900)
         let screen = ScreenGeometry(id: "one", frame: frame, visibleFrame: frame)
@@ -156,17 +439,22 @@ import Testing
         panels.update(screens: [screen])
         #expect(host.panelContents[screen.id] == .hidden && !controller.hasPlacement)
         panels.request(screen.id)
+        try await waitForConfiguration { host.configuration.displays[screen.id]?.spacesDismissed == false }
         panels.update(screens: [screen])
         panels.update(screens: [screen])
         #expect(host.panelContents[screen.id] == .spacesOnly && controller.hasPlacement)
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.desktop)
         #expect(try workArea() == original)
         panels.dismiss(screen.id)
         panels.update(screens: [screen])
         #expect(host.panelContents[screen.id] == .hidden && !controller.hasPlacement)
+        try await waitForConfiguration { host.configuration.displays[screen.id]?.spacesDismissed == true }
         #expect(host.configuration.displays[screen.id]?.spacesDismissed == true)
         panels.request(screen.id)
+        try await waitForConfiguration { host.configuration.displays[screen.id]?.spacesDismissed == false }
         panels.update(screens: [screen])
         #expect(host.panelContents[screen.id] == .spacesOnly && controller.hasPlacement)
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.desktop)
         #expect(try workArea() == original)
 
         // Legacy icon dimensions now migrate to the supported, directly usable surface.
@@ -175,7 +463,7 @@ import Testing
         legacy.visualStyleRevision = 0
         legacy.measures[.panelWidth] = .init(PanelSizeMetrics.minimumSide)
         legacy.measures[.panelHeight] = .init(PanelSizeMetrics.minimumSide)
-        host.setDisplaySettings(legacy, id: screen.id)
+        await host.setDisplaySettings(legacy, id: screen.id)
         let committed = try #require(host.configuration.displays[screen.id])
         panels.update(screens: [screen])
         let ready = try #require(controller.requestedFrame)
@@ -217,7 +505,7 @@ import Testing
         let good = ScreenGeometry(id: "primary", frame: r, visibleFrame: r)
         let bad = ScreenGeometry(id: "duplicate", frame: r, visibleFrame: .init(width: 0, height: 0))
         let other = ScreenGeometry(id: "duplicate", frame: r, visibleFrame: r)
-        host.setPlacement(edge: .right, displayID: "duplicate")
+        await host.setPlacement(edge: .right, displayID: "duplicate")
         var observed = [String]()
         panels.fixtureFullscreen = { id in observed.append(id); return nil }
         let unknown = ScreenGeometry(id: "unidentified-display", frame: r, visibleFrame: r)
@@ -242,8 +530,8 @@ import Testing
         settings.policy = .pinned
         settings.placement = .floating
         settings.measures[.panelWidth] = .init(250)
-        host.setDisplaySettings(settings, id: b.id)
-        host.setPlacement(edge: .right, displayID: a.id)
+        await host.setDisplaySettings(settings, id: b.id)
+        await host.setPlacement(edge: .right, displayID: a.id)
         let saved = host.configuration, states = host.registry.states
         panels.update(screens: [a,b])
         let old = try #require(presented.first { $0 !== main })
@@ -257,7 +545,7 @@ import Testing
         #expect(presented.first === main && panels.secondaryIDs == ["b"])
         #expect(main.window === primaryWindow && main.requestedFrame?.width == 240)
         #expect(host.configuration == saved && host.registry.states == states)
-        host.setSurfaceHidden(true)
+        await host.setSurfaceHidden(true)
         presented.removeAll()
         for _ in 0..<10 { panels.update(screens: [b,a]) }
         #expect(presented.isEmpty && !main.hasPlacement && panels.secondaryIDs.isEmpty)
@@ -304,7 +592,7 @@ import Testing
         var settings = DisplaySettings()
         settings.placement = .floating
         settings.measures[.panelWidth] = .init(260.5)
-        host.setDisplaySettings(settings, id: "side")
+        await host.setDisplaySettings(settings, id: "side")
         let saved = host.configuration
         let edge = try #require(panel.window)
         #expect(edge.animationBehavior == .none)
@@ -318,13 +606,10 @@ import Testing
                 #expect(events.last == "unknown")
             }
             let nativeFrame = try #require(panel.requestedFrame)
-            // No window observation has supplied a preview. Keep only AppKit's
-            // minimum host extent while the zero-height observer remains mounted.
+            // A Spaces-only display still exposes its selector before any
+            // preview is observed. No unselected domain consumes the viewport.
             #expect(host.configuration == saved && nativeFrame.width == 260.5)
-            // Keep both operands CGFloat: Swift Testing can resolve a mixed
-            // CGFloat/Double equality through AnyHashable instead of numerically.
-            let minimumHostHeight = CGFloat(PanelSizeMetrics.minimumSide)
-            #expect(nativeFrame.height == minimumHostHeight)
+            #expect(nativeFrame.height == 68)
             let reading = FullscreenDisplaySample(session: session, revision: UInt64(index + 1), validUntil: t + 12,
                                                   observation: .native(window: window), beganUptime: t)
             _ = view.sample(screen: screen, override: reading, now: Date(), uptime: t, suspended: false)
@@ -332,6 +617,7 @@ import Testing
             previousMove = try #require((panel.window as? EdgePanel)?.floatMoved)
         }
         previousMove?(.init(x: 3, y: 5))
+        try await waitForConfiguration { host.configuration.displays["side"]?.floatingPosition?.x == 3 }
         #expect(host.configuration.displays["side"]?.floatingPosition?.x == 3)
     }
 
@@ -428,7 +714,7 @@ import Testing
         var secondary = DisplaySettings()
         secondary.policy = .pinned
         secondary.measures[.panelWidth] = .init(273.5)
-        host.setDisplaySettings(secondary, id: "b")
+        await host.setDisplaySettings(secondary, id: "b")
         called.removeAll()
         panels.update(screens: screens)
         #expect(panels.secondaryIDs == ["b"] && called.count == 2)
@@ -440,10 +726,16 @@ import Testing
         panels.dismiss("b")
         panels.update(screens: screens)
         #expect(panels.secondaryIDs.isEmpty && host.registry.states == original)
+        called.removeAll()
         panels.request("b")
         panels.update(screens: screens)
         #expect(panels.secondaryIDs == ["b"])
-        host.setPlacement(edge: .left, displayID: "b")
+        // The request precedes construction of the new secondary controller.
+        // Its Spaces choice must not replace the primary's shared selection.
+        let requested = called.first { $0 !== main }
+        #expect(requested?.domainSelection.activeModuleID == BuiltinCatalog.desktop)
+        #expect(main.domainSelection.activeModuleID == nil && host.registry.states == original)
+        await host.setPlacement(edge: .left, displayID: "b")
         panels.update(screens: screens)
         #expect(panels.secondaryIDs.isEmpty && main.requestedFrame?.width == 273.5)
         #expect(main.window?.frame == main.requestedFrame || main.window?.frame == main.requestedFrame?.integral)
@@ -463,8 +755,8 @@ import Testing
         let screens = [ScreenGeometry(id: "a", frame: a, visibleFrame: a), ScreenGeometry(id: "b", frame: b, visibleFrame: b)]
         var settings = DisplaySettings()
         settings.policy = .pinned
-        host.setDisplaySettings(settings, id: "b")
-        host.setPlacement(edge: .left, displayID: "a")
+        await host.setDisplaySettings(settings, id: "b")
+        await host.setPlacement(edge: .left, displayID: "a")
         panels.update(screens: screens, presentingOnly: "b")
         #expect(!main.hasPlacement && panels.secondaryIDs == ["b"])
         #expect(host.panelContents["b"] == .spacesOnly && host.panelContents["a"] != nil)
@@ -473,7 +765,7 @@ import Testing
         panels.update(screens: [screens[0]], presentingOnly: "b")
         #expect(!main.hasPlacement && panels.secondaryIDs.isEmpty && presented.isEmpty)
         #expect(host.panelContents["b"] == nil)
-        host.setPlacement(edge: .right, displayID: "b")
+        await host.setPlacement(edge: .right, displayID: "b")
         panels.update(screens: screens, presentingOnly: "b")
         #expect(presented.count == 1 && presented.first === main && panels.secondaryIDs.isEmpty)
     }
@@ -491,7 +783,7 @@ import Testing
         defer { panel.close(); host.stop() }
         var settings = DisplaySettings()
         settings.measures = [.panelWidth: .init(260), .textSize: .init(16)]
-        host.setDisplaySettings(settings, id: screen.id)
+        await host.setDisplaySettings(settings, id: screen.id)
         let persisted = store.value, modules = host.registry.states
         panel.place(on: screen, primary: screen.id, content: .full)
         let initial = try #require(panel.requestedFrame), window = try #require(panel.window)
@@ -531,14 +823,12 @@ import Testing
             settings.visualStyleRevision = 0
             settings.measures = [.panelWidth: .init(20), .panelHeight: .init(20),
                                  .sideInset: .init(side), .topInset: .init(top), .reservedWidth: .init(96)]
-            host.setDisplaySettings(settings, id: screen.id)
+            await host.setDisplaySettings(settings, id: screen.id)
             let persisted = store.value
             let committed = try #require(host.configuration.displays[screen.id])
             panel.place(on: screen, primary: screen.id, content: .full)
             let ready = try #require(panel.requestedFrame)
             #expect(ready.width == 220 && ready.height > 0 && ready.height < area.height)
-            #expect(committed.sizeForm(width: ready.width, height: ready.height,
-                                      content: .full, voice: true, tray: true) == .full)
             #expect(ready.minX >= area.x && ready.maxX <= area.x + area.width)
             #expect(ready.minY >= area.y && ready.maxY <= area.y + area.height)
             #expect(committed.measures[.sideInset] == nil && committed.measures[.topInset] == nil)
@@ -562,7 +852,7 @@ import Testing
         var settings = DisplaySettings()
         settings.visualStyleRevision = 0
         settings.measures = [.panelHeight: .init(450), .textSize: .init(0.01, .percent), .labelSize: .init(0.01, .percent)]
-        host.setDisplaySettings(settings, id: screen.id)
+        await host.setDisplaySettings(settings, id: screen.id)
         let committed = try #require(host.configuration.displays[screen.id])
         panel.place(on: screen, primary: screen.id, content: .full)
         let ready = try #require(panel.requestedFrame)
@@ -570,8 +860,18 @@ import Testing
         #expect(committed.measures[.textSize] == Measure(12) && committed.measures[.labelSize] == Measure(10))
         #expect(committed.retiredVisualOverrides[.textSize] == settings.measures[.textSize])
         #expect(committed.retiredVisualOverrides[.labelSize] == settings.measures[.labelSize])
-        #expect(committed.sizeForm(width: ready.width, height: ready.height, content: .full, voice: true, tray: true) == .full)
+        let content = try #require(panel.window?.contentView?.subviews.first { $0 is NSHostingView<EdgeSurfaceView> })
+        #expect(!content.isHidden)
         panel.toggleTemporaryExpansion()
         #expect(!panel.temporarilyExpanded && panel.requestedFrame == ready && store.value.displays[screen.id] == committed)
+    }
+
+    /// Native input callbacks enqueue persistence. Wait for the committed value,
+    /// including a Task that has not entered the Host save queue yet.
+    private func waitForConfiguration(_ condition: () -> Bool) async throws {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        while !condition(), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
     }
 }

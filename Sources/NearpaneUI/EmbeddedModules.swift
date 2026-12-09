@@ -11,8 +11,10 @@ import AppKit
 @MainActor
 public final class EmbeddedModules {
     let moduleSwitches = ModuleSwitchCoordinator()
+    let domainSelection = DualSurfaceSelection()
     public let installation: OfficialModuleStore?
     public let boundary: PublicBoundaryAvoidance?
+    public let permissions = ProductPermissions()
     private let supportDirectory: URL
     #if canImport(NearpaneVoice)
     public let voice: VoiceModule
@@ -78,7 +80,14 @@ public final class EmbeddedModules {
     var trayRowCount: Int { trayRowCount(horizontal: false) }
     func trayRowCount(horizontal: Bool) -> Int {
         #if canImport(NearpaneTray)
-        tray.visibleRowCount(columns: horizontal ? 1 : 2)
+        tray.imageRowCount
+        #else
+        0
+        #endif
+    }
+    var trayImageCount: Int {
+        #if canImport(NearpaneTray)
+        tray.imageViewportCount
         #else
         0
         #endif
@@ -148,6 +157,104 @@ public final class EmbeddedModules {
     }
     public func desktopWindowsChanged() { windowPreviews.currentDesktop?.changed() }
 
+    /// The host and modules share one permission guide in their existing main
+    /// window. Status changes restart only the capability that needs the grant.
+    public func startPermissionGuidance(host: HostSession, presentAutomaticGuidance: Bool = true) {
+        guard installation != nil else { return }
+        permissions.changed = { [weak self, weak host] changes in
+            guard let self else { return }
+            if changes.contains(.accessibility) {
+                boundary?.refreshPermissions()
+                host?.presentationChanged?()
+            }
+            if changes.contains(.screenCapture) { WindowPermissionProbe.screen.invalidate() }
+            WindowOverviewAccess.shared.refresh()
+            #if canImport(NearpaneTray)
+            Task { @MainActor [weak self] in await self?.tray.refreshSystemPermissions() }
+            #endif
+            #if canImport(NearpaneLyricsModule)
+            if changes.contains(where: { permission in
+                guard case .automation(let bundle) = permission else { return false }
+                return (bundle == "com.apple.Music" || bundle == "com.spotify.client") &&
+                    permissions.state(for: permission) == .granted
+            }), lyrics?.requested == true {
+                lyrics?.module.model.reconnect()
+            }
+            #endif
+        }
+        #if canImport(NearpaneTray)
+        tray.screenCapturePermissionRequired = { [weak self] in self?.permissions.guide(.screenCapture) }
+        tray.attachmentPermissionRequired = { [weak self] in self?.permissions.guide(moduleID: BuiltinCatalog.screenshots) }
+        fileTray.attachmentPermissionRequired = { [weak self] in self?.permissions.guide(moduleID: BuiltinCatalog.files) }
+        #endif
+        permissions.start(presentAutomaticGuidance: presentAutomaticGuidance) { [weak self, weak host] in
+            guard let self, let host, host.isRunning else { return [] }
+            return permissionRequirements(host: host)
+        }
+    }
+
+    public func stopPermissionGuidance() { permissions.stop() }
+
+    /// Read-only requirements for the sole permission page, including installed
+    /// modules while stopped. Reading preferences never connects those modules.
+    public func permissionManagementRequirements(host: HostSession) -> [ProductPermissionRequirement] {
+        permissionRequirements(host: host, management: true)
+    }
+
+    func guidePermissionsForInstalledModule(_ id: String, host: HostSession) {
+        permissions.guide(moduleID: id, preparing: permissionRequirements(host: host, preparing: id))
+    }
+
+    private func permissionRequirements(host: HostSession, preparing moduleID: String? = nil,
+                                        management: Bool = false) -> [ProductPermissionRequirement] {
+        var enabled = Set(host.registry.preferences.filter {
+            // Embedded file/notebook/task boards have no downloadable package.
+            // Package integrity is checked once by the real module-start path;
+            // permission UI refreshes must not rehash signed payloads on main.
+            ($0.enabled || management) && (!PublicReleasePreset.moduleIDs.contains($0.id) ||
+                (installation?.isInstalled($0.id) ?? true))
+        }.map(\.id))
+        if let moduleID, installation?.isInstalled(moduleID) == true { enabled.insert(moduleID) }
+        var requirements: [ProductPermissionRequirement] = []
+        let fullscreenEnabled = !management && SystemScreens.geometry().contains {
+            (host.configuration.displays[$0.id] ?? DisplaySettings()).fullscreenTools.enabled
+        }
+        if management || boundary?.enabled == true || fullscreenEnabled {
+            requirements.append(.init(.accessibility, title: "辅助功能",
+                purpose: "为侧栏避让普通窗口，并识别全屏时的工具栏位置。"))
+        }
+        if enabled.contains(BuiltinCatalog.screenshots) {
+            requirements.append(.init(.screenCapture, title: "屏幕录制",
+                purpose: "使用窗口、区域和全屏截图；不会自动录制或上传。", modules: [BuiltinCatalog.screenshots]))
+        }
+        // Both independent boards use the Host's click-to-attach transport.
+        // Neither plain file dragging nor local intake needs browser access.
+        func includesTarget(_ bundle: String) -> Bool {
+            if NSRunningApplication.runningApplications(withBundleIdentifier: bundle).contains(where: { !$0.isTerminated }) {
+                return true
+            }
+            // A closed, installed target has an honest "应用未运行" state. Do
+            // not launch it or probe Apple Events just to render this page.
+            return management && NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) != nil
+        }
+        let attachmentModules = enabled.intersection([BuiltinCatalog.screenshots, BuiltinCatalog.files])
+        if !attachmentModules.isEmpty {
+            for (bundle, title) in [("com.google.Chrome", "Chrome"), ("com.microsoft.edgemac", "Microsoft Edge")]
+            where includesTarget(bundle) {
+                requirements.append(.init(.automation(bundle), title: title + " 自动化",
+                    purpose: "将你点击的截图或文件附加到浏览器草稿；不会发送消息。", modules: attachmentModules))
+            }
+        }
+        if enabled.contains(BuiltinCatalog.lyrics) {
+            for (bundle, title) in [("com.apple.Music", "Apple Music"), ("com.spotify.client", "Spotify")]
+            where includesTarget(bundle) {
+                requirements.append(.init(.automation(bundle), title: title + " 自动化",
+                    purpose: "读取当前歌曲，并响应你在音乐板上的播放控制。", modules: [BuiltinCatalog.lyrics]))
+            }
+        }
+        return requirements
+    }
+
     /// A healthy notebook needs no extra work or confirmation. A failed automatic
     /// save must succeed before its in-memory draft can be released by the Host.
     @discardableResult public func prepareNotebookShutdown() -> Bool {
@@ -156,12 +263,17 @@ public final class EmbeddedModules {
         return notebook.finishSavingSynchronously()
     }
 
+    @discardableResult public func finishNotebookSaving() async -> Bool {
+        NotebookTextEditor.finishMarkedText()
+        return await notebook.finishSaving()
+    }
+
     @MainActor public func updateRelaunchBlock() async -> String? {
-        guard prepareNotebookShutdown() else {
+        guard await finishNotebookSaving() else {
             return "随手记还有未保存的内容。请在仓库中重试保存后，再继续安装。"
         }
         #if canImport(NearpaneVoice)
-        if fileTray.isBusy { return "请等待文件收录完成，再继续安装。" }
+        if fileTray.isBusy { return "请等待文件保存或附加操作结束，再继续安装。" }
         if await tray.updateRequiresTrayToFinish() { return "请等待截图或草稿附加操作结束，再继续安装。" }
         if voice.updateRequiresVoiceToFinish { return "请先暂停收音，并等待语音处理或播放结束，再继续安装。" }
         #endif
@@ -218,7 +330,7 @@ public final class EmbeddedModules {
         voicePasteboard = testSession.map { NSPasteboard(name: .init("com.holdsnow.nearpane.acceptance." + $0.lastPathComponent)) } ?? .general
         fileTray = FileTrayModule(existingRoot: testSession == nil
             ? support.deletingLastPathComponent().appendingPathComponent("Riftlet/files", isDirectory: true)
-            : support.appendingPathComponent("Tray Files", isDirectory: true))
+            : support.appendingPathComponent("Tray Files", isDirectory: true), productAttachments: candidate && testSession == nil)
         tray = TrayModule(existingRoot: support.deletingLastPathComponent().appendingPathComponent("Riftlet", isDirectory: true), testSession: testSession, localOnly: testSession != nil && candidate && !boundDraft,
                          productAttachments: candidate && testSession == nil,
                          moduleResources: installation?.resources(for: BuiltinCatalog.screenshots))
@@ -278,7 +390,8 @@ public final class EmbeddedModules {
                                    if let cohort {
                                        return id == BuiltinCatalog.desktop && (try? cohort.installation.enrolledCohortWorker(cohort.grant)) != nil
                                    }
-                                   return installation?.permitsStart(id) ?? !PublicReleasePreset.isActive
+                                   if let installation { return await installation.permitsStart(id) }
+                                   return !PublicReleasePreset.isActive
                                },
                                automaticDesktopRefreshAllowed: { !NativeSidebarNavigation.shared.isDispatching })
         workRect?.connect(to: host)
@@ -300,6 +413,15 @@ public final class EmbeddedModules {
         #if canImport(NearpaneLyricsModule)
         lyrics?.openingFailed = { [weak host, weak lyrics = self.lyrics] in
             if let lyrics { host?.registry.reportFailure(BuiltinCatalog.lyrics, from: lyrics) }
+        }
+        // Playback may arrive while Host startup is still awaiting another
+        // module. Wire the event here so no mounted SwiftUI observer is required.
+        lyrics?.presentationBegan = { [weak self, weak host] in
+            guard let self, let host else { return }
+            let available = DualSurfacePolicy.enabled(host.registry.preferences)
+            guard available.contains(where: { $0.id == BuiltinCatalog.lyrics }) else { return }
+            let favorites = Set(DualSurfacePolicy.favorites(available).map(\.id))
+            self.domainSelection.presentAutomatically(BuiltinCatalog.lyrics, favoriteIDs: favorites)
         }
         #endif
         return host

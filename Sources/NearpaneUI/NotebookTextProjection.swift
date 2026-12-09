@@ -1,29 +1,18 @@
 import Foundation
 
-/// Warehouse-only layout metadata. No date characters enter the editor string,
-/// its UTF-16 selection coordinates, clipboard or durable body.
-struct NotebookDateDivider: Equatable {
-    var location: Int
-    var dateKey: String?
-    var title: String
-}
-
 /// One native document backed by the notebook's existing dated storage blocks.
 /// UTF-16 ranges match NSTextView and preserve selection across every boundary.
 struct NotebookTextProjection {
     struct Section {
         let id: UUID
         var bodyRange: NSRange
-        var dateKey: String?
     }
     var text: String
     var sections: [Section]
-    var dividers: [NotebookDateDivider]
 
     init(_ records: [SidebarNotebook.Record]) {
         text = ""
         sections = []
-        dividers = []
         var offset = 0
         for record in records {
             if !sections.isEmpty && !record.joinsPrevious {
@@ -31,12 +20,10 @@ struct NotebookTextProjection {
                 offset += 1
             }
             let length = (record.body as NSString).length
-            sections.append(.init(id: record.id, bodyRange: NSRange(location: offset, length: length),
-                                  dateKey: record.localDayKey))
+            sections.append(.init(id: record.id, bodyRange: NSRange(location: offset, length: length)))
             text += record.body
             offset += length
         }
-        dividers = Self.dividers(for: sections)
     }
 
     func replacingBody(at index: Int, with body: String, text: String) -> Self {
@@ -50,30 +37,7 @@ struct NotebookTextProjection {
                 next.sections[following].bodyRange.location += delta
             }
         }
-        if length == 0 || sections[index].bodyRange.length == 0 {
-            next.dividers = Self.dividers(for: next.sections)
-        } else {
-            let previousEnd = NSMaxRange(sections[index].bodyRange)
-            for marker in next.dividers.indices where next.dividers[marker].location >= previousEnd {
-                next.dividers[marker].location += delta
-            }
-        }
         return next
-    }
-
-    private static func dividers(for sections: [Section]) -> [NotebookDateDivider] {
-        var result: [NotebookDateDivider] = []
-        var previousKey: String?
-        var hasPrevious = false
-        for section in sections where section.bodyRange.length > 0 {
-            if !hasPrevious || section.dateKey != previousKey {
-                result.append(.init(location: section.bodyRange.location, dateKey: section.dateKey,
-                    title: section.dateKey ?? "日期不详 · 迁移的旧资料"))
-            }
-            previousKey = section.dateKey
-            hasPrevious = true
-        }
-        return result
     }
 
     /// Find the smallest changed span without cutting a surrogate pair. This
@@ -106,6 +70,115 @@ struct NotebookTextProjection {
     }
 }
 
+struct NotebookStructuralEdit: Sendable {
+    var before: [SidebarNotebook.Record]
+    var after: [SidebarNotebook.Record]
+}
+
+extension NotebookTextChange {
+    /// Transform a composition's original range onto the current document.
+    /// Remove only surviving characters from its base, preserving concurrent
+    /// inserted text even inside a replaced range. At one insertion position,
+    /// the already accepted input stays before the later native commit.
+    func rebased(onto current: String) -> Self? {
+        guard let baseText else { return self }
+        guard isValid(in: baseText) else { return nil }
+        var resolved = self
+        resolved.baseText = nil
+        guard !baseText.utf16.elementsEqual(current.utf16) else { return resolved }
+
+        let externalSpan = NotebookTextProjection.difference(from: baseText, to: current)
+        if NSMaxRange(externalSpan.range) <= range.location {
+            resolved.range.location += (externalSpan.replacement as NSString).length - externalSpan.range.length
+            return resolved
+        }
+        if NSMaxRange(range) <= externalSpan.range.location { return resolved }
+
+        let original = Array(baseText.unicodeScalars)
+        let latest = Array(current.unicodeScalars)
+        let originalText = baseText as NSString
+        let prefixCount = originalText.substring(to: externalSpan.range.location).unicodeScalars.count
+        let changedOriginal = Array(originalText.substring(with: externalSpan.range).unicodeScalars)
+        let changedLatest = Array(externalSpan.replacement.unicodeScalars)
+        guard Self.canAlign(changedOriginal, changedLatest) else {
+            // A large conflicting replacement has no cheap, reliable interior
+            // anchor. Preserve its entire new text and this native input;
+            // remove only the selected base text outside that changed span.
+            let start = min(range.location, externalSpan.range.location)
+            let end = max(NSMaxRange(range), NSMaxRange(externalSpan.range))
+            let retained = range.location < externalSpan.range.location ?
+                replacement + externalSpan.replacement : externalSpan.replacement + replacement
+            let merged = originalText.replacingCharacters(in: NSRange(location: start, length: end - start), with: retained)
+            resolved = NotebookTextProjection.difference(from: current, to: merged)
+            resolved.isUndoRedo = isUndoRedo
+            return resolved
+        }
+        let external = changedLatest.difference(from: changedOriginal)
+        var removed = Set<Int>(), inserted = Set<Int>()
+        for edit in external {
+            switch edit {
+            case .remove(let offset, _, _): removed.insert(prefixCount + offset)
+            case .insert(let offset, _, _): inserted.insert(prefixCount + offset)
+            }
+        }
+        var result: [Unicode.Scalar] = []
+        result.reserveCapacity(latest.count + replacement.unicodeScalars.count)
+        var originalIndex = 0, originalOffset = 0
+        var addedReplacement = false
+        for (index, scalar) in latest.enumerated() {
+            if inserted.contains(index) {
+                result.append(scalar)
+                continue
+            }
+            while originalIndex < original.count, removed.contains(originalIndex) {
+                originalOffset += original[originalIndex].utf16.count
+                originalIndex += 1
+            }
+            if !addedReplacement, originalOffset >= range.location {
+                result.append(contentsOf: replacement.unicodeScalars)
+                addedReplacement = true
+            }
+            if originalOffset < range.location || originalOffset >= NSMaxRange(range) { result.append(scalar) }
+            originalOffset += scalar.utf16.count
+            originalIndex += 1
+        }
+        if !addedReplacement { result.append(contentsOf: replacement.unicodeScalars) }
+        let merged = String(String.UnicodeScalarView(result))
+        resolved = NotebookTextProjection.difference(from: current, to: merged)
+        resolved.isUndoRedo = isUndoRedo
+        return resolved
+    }
+
+    /// Bound the work before asking CollectionDifference to build its mapping.
+    /// Ordinary typing never enters this path; even a whole-document concurrent
+    /// replacement must not spend seconds in the native input callback.
+    private static func canAlign(_ original: [Unicode.Scalar], _ latest: [Unicode.Scalar]) -> Bool {
+        if original.isEmpty || latest.isEmpty { return true }
+        let limit = min(1_000, original.count + latest.count)
+        guard abs(original.count - latest.count) <= limit else { return false }
+        let center = limit + 1
+        var frontier = [Int](repeating: 0, count: center * 2 + 1)
+        var work = 0
+        for distance in 0...limit {
+            for diagonal in stride(from: -distance, through: distance, by: 2) {
+                work += 1
+                guard work <= 250_000 else { return false }
+                let index = center + diagonal
+                var x = diagonal == -distance || (diagonal != distance && frontier[index - 1] < frontier[index + 1]) ?
+                    frontier[index + 1] : frontier[index - 1] + 1
+                var y = x - diagonal
+                while x < original.count, y < latest.count, original[x] == latest[y] {
+                    x += 1; y += 1; work += 1
+                    guard work <= 250_000 else { return false }
+                }
+                frontier[index] = x
+                if x >= original.count, y >= latest.count { return true }
+            }
+        }
+        return false
+    }
+}
+
 extension SidebarNotebook {
     var continuousProjection: NotebookTextProjection {
         // Register document observation even when the projection is cached.
@@ -118,54 +191,70 @@ extension SidebarNotebook {
 
     var continuousText: String { continuousProjection.text }
 
-    var dateDividers: [NotebookDateDivider] { continuousProjection.dividers }
+    var documentDateMarkers: [NotebookTextEditor.DateMarker] {
+        var previous: String?
+        var markers: [NotebookTextEditor.DateMarker] = []
+        for section in continuousProjection.sections {
+            guard let value = record(section.id), !value.body.isEmpty else { continue }
+            let title = value.localDayKey ?? "日期不详"
+            guard title != previous else { continue }
+            markers.append(.init(offset: section.bodyRange.location, title: title))
+            previous = title
+        }
+        return markers
+    }
 
-    @discardableResult func updateContinuousText(_ text: String, asynchronously: Bool = false) -> Bool {
+    @discardableResult func updateContinuousText(_ text: String, asynchronously: Bool = false,
+        at now: Date = Date(), timeZone: TimeZone = .current) -> Bool {
         guard text != continuousText else { return true }
-        return applyContinuousEdit(continuousProjection.difference(from: text), text: text, asynchronously: asynchronously)
+        return applyContinuousEdit(continuousProjection.difference(from: text), text: text, asynchronously: asynchronously, at: now, timeZone: timeZone)
     }
 
     /// The native editor already knows the affected range. Returning its accepted
     /// revision lets SwiftUI avoid comparing or resetting its own text echo.
-    func acceptContinuousEdit(_ change: NotebookTextChange, text: String,
-                              undoManager: UndoManager? = nil) -> NotebookTextAcceptance? {
-        applyContinuousEdit(change, text: text, asynchronously: true, undoManager: undoManager) ?
-            .init(revision: textRevision) : nil
+    func acceptContinuousEdit(_ change: NotebookTextChange, text: String) -> NotebookTextAcceptance? {
+        let current = continuousText
+        guard let resolved = change.rebased(onto: current), resolved.isValid(in: current) else { return nil }
+        let acceptedText = change.baseText == nil ? text :
+            (current as NSString).replacingCharacters(in: resolved.range, with: resolved.replacement)
+        guard applyContinuousEdit(resolved, text: acceptedText, asynchronously: true) else { return nil }
+        let reconciled = change.baseText != nil && !acceptedText.utf16.elementsEqual(text.utf16)
+        var acceptance = NotebookTextAcceptance(revision: reconciled ? nil : textRevision)
+        if !change.isUndoRedo, let structure = lastStructuralEdit {
+            acceptance.undo = NotebookTextUndo(
+                undo: { [weak self] text in self?.restoreContinuousUndo(structure.before, text: text) },
+                redo: { [weak self] text in self?.restoreContinuousUndo(structure.after, text: text) })
+        }
+        return acceptance
     }
 
     @discardableResult func applyContinuousEdit(_ change: NotebookTextChange, text: String,
-                                                asynchronously: Bool = true, undoManager: UndoManager? = nil) -> Bool {
+                                                asynchronously: Bool = true,
+                                                at now: Date = Date(), timeZone: TimeZone = .current) -> Bool {
         guard readable else { return false }
+        lastStructuralEdit = nil
         let projection = continuousProjection
         guard change.isValid(in: projection.text),
               (text as NSString).length == (projection.text as NSString).length - change.range.length +
                 (change.replacement as NSString).length else { return false }
         if change.range.length == 0, change.replacement.isEmpty { return true }
         let old = projection.text as NSString
-        let session = sessionForTextEdit()
-        if projection.sections.isEmpty {
-            rememberStructureForUndo(using: undoManager)
-            let item = Record(body: text, createdAt: session.lastEditedAt,
-                localDayKey: session.localDayKey, timeZoneIdentifier: session.timeZoneIdentifier)
-            return edit(asynchronously: asynchronously) {
-                $0.appendForSidebar(item, at: item.createdAt)
-                $0.writingSession = session
-            }
-        }
-
-        // Only append-forward writing can start another dated segment. Midnight
-        // within an active session leaves the captured date and time zone intact.
-        if change.range.length == 0, change.range.location == old.length,
-           let last = projection.sections.last, let previous = record(last.id),
-           previous.localDayKey != session.localDayKey {
-            rememberStructureForUndo(using: undoManager)
-            let item = Record(body: change.replacement, createdAt: session.lastEditedAt,
+        let session = writingSessionForEdit(at: now, timeZone: timeZone)
+        // Opening/focusing never creates a dated paragraph. The first actual
+        // edit creates it, and a new date is added only after editing inactivity.
+        let previous = projection.sections.last.flatMap { record($0.id) }
+        let appends = change.range.length == 0 && change.range.location == old.length
+        if projection.sections.isEmpty || (!change.isUndoRedo && appends && previous?.localDayKey != session.localDayKey) {
+            let item = Record(body: change.replacement, createdAt: now, updatedAt: now,
                 localDayKey: session.localDayKey, timeZoneIdentifier: session.timeZoneIdentifier,
                 joinsPrevious: true)
-            return edit(asynchronously: asynchronously) {
-                $0.appendForSidebar(item, at: item.createdAt)
-                $0.writingSession = session
+            let before = notebookRecords
+            let saved = edit(asynchronously: asynchronously) { data in
+                data.writingSession = session
+                data.appendForSidebar(item, at: session.startedAt)
             }
+            lastStructuralEdit = .init(before: before, after: notebookRecords)
+            return saved
         }
 
         guard let first = projection.sections.lastIndex(where: { $0.bodyRange.location <= change.range.location }),
@@ -181,7 +270,7 @@ extension SidebarNotebook {
                 (current.body as NSString).replacingCharacters(in: localRange, with: change.replacement)
             let saved = journalUpdateRecord(id, body: body,
                 change: NotebookTextChange(range: localRange, replacement: change.replacement),
-                asynchronously: asynchronously)
+                asynchronously: asynchronously, at: now, timeZone: timeZone)
             // Even a disk error keeps the accepted edit in memory.
             continuousProjectionCache = projection.replacingBody(at: first, with: body, text: text)
             return saved
@@ -189,44 +278,24 @@ extension SidebarNotebook {
 
         // A selection can cross dates and legacy paragraphs. Retain the IDs and
         // dates of both surviving ends; only fully selected middle blocks vanish.
-        rememberStructureForUndo(using: undoManager)
         let prefix = old.substring(with: NSRange(location: firstRange.location,
             length: change.range.location - firstRange.location))
         let lastEnd = NSMaxRange(projection.sections[last].bodyRange)
         let suffix = old.substring(with: NSRange(location: NSMaxRange(change.range),
             length: lastEnd - NSMaxRange(change.range)))
         var values = notebookRecords
-        let now = session.lastEditedAt
         values[first].body = prefix + change.replacement
         values[first].updatedAt = now
         values[last].body = suffix
         values[last].updatedAt = now
         values[last].joinsPrevious = true
         if last > first + 1 { values.removeSubrange((first + 1)..<last) }
-        return edit(asynchronously: asynchronously) {
+        let before = notebookRecords
+        let saved = edit(asynchronously: asynchronously) {
             $0.records = values + $0.taskRecords
             $0.writingSession = session
         }
-    }
-
-    /// AppKit owns the character undo. Only structural edits need a paired
-    /// metadata action so undoing a cross-date deletion also restores its dates
-    /// and IDs. Ordinary keystrokes retain only their native text delta.
-    private func rememberStructureForUndo(using undoManager: UndoManager?) {
-        guard let undoManager else { return }
-        let before = notebookRecords
-        undoManager.registerUndo(withTarget: self) { [weak undoManager] notebook in
-            guard let undoManager else { return }
-            notebook.restoreStructureForUndo(before, using: undoManager)
-        }
-    }
-
-    private func restoreStructureForUndo(_ records: [Record], using undoManager: UndoManager) {
-        rememberStructureForUndo(using: undoManager)
-        let session = sessionForTextEdit()
-        _ = edit(asynchronously: true) {
-            $0.records = records + $0.taskRecords
-            $0.writingSession = session
-        }
+        lastStructuralEdit = .init(before: before, after: notebookRecords)
+        return saved
     }
 }

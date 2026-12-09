@@ -1,0 +1,203 @@
+import AppKit
+import SwiftUI
+import Testing
+@testable import NearpaneUI
+
+/// Open the production search button while the document owns native focus.
+/// Input is delivered to the window's actual responder, never directly to the
+/// expected search field. The window stays outside the visible desktop.
+@MainActor @Suite(.serialized)
+struct NotebookSearchFocusTests {
+    @Test(arguments: [0, 1, 2])
+    func openingSearchProtectsTheDocumentAndRoutesTheFirstKeys(selection: Int) async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("notebook-search-focus-" + UUID().uuidString)
+        let notebook = SidebarNotebook(directory: directory)
+        let original = "freshbaseanchor"
+        try #require(notebook.updateContinuousText(original))
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .notes)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .environment(\.accessibilityEnabled, true))
+        let window = makeWindow()
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close(); try? FileManager.default.removeItem(at: directory) }
+        try await settle(host) { nativeEditor(in: host) != nil }
+        let paper = try #require(nativeEditor(in: host))
+        try #require(window.isKeyWindow && window.makeFirstResponder(paper))
+        let ranges = [NSRange(location: original.utf16.count, length: 0),
+                      NSRange(location: 9, length: 6), NSRange(location: 0, length: original.utf16.count)]
+        paper.setSelectedRange(ranges[selection])
+        let open = try #require(accessibilityNode(host, identifier: "notebook-show-search"))
+        _ = performPress(open) // One actual production action; a false AX receipt is not retried.
+        try await settle(host) { accessibilityNode(host, identifier: "notebook-search") != nil }
+        await nextMainTurn()
+
+        for character in "findme" {
+            let receiver = try #require(window.firstResponder as? NSTextView)
+            receiver.insertText(String(character), replacementRange: NSRange(location: NSNotFound, length: 0))
+        }
+        let search = try #require(accessibilityNode(host, identifier: "notebook-search"))
+        #expect((objectValue(search, "accessibilityValue") as? String ?? legacyValue(search, "AXValue") as? String) == "findme")
+        #expect(window.firstResponder !== paper)
+        #expect(paper.string == original && notebook.continuousText == original)
+        #expect(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: directory).continuousText == original)
+
+        let close = try #require(accessibilityNode(host, identifier: "notebook-close-search"))
+        _ = performPress(close)
+        try await settle(host) { accessibilityNode(host, identifier: "notebook-search") == nil }
+        try #require(window.makeFirstResponder(paper))
+        let reopen = try #require(accessibilityNode(host, identifier: "notebook-show-search"))
+        _ = performPress(reopen)
+        try await settle(host) { accessibilityNode(host, identifier: "notebook-search") != nil }
+        await nextMainTurn()
+        let receiver = try #require(window.firstResponder as? NSTextView)
+        receiver.insertText("again", replacementRange: NSRange(location: NSNotFound, length: 0))
+        let reopened = try #require(accessibilityNode(host, identifier: "notebook-search"))
+        #expect((objectValue(reopened, "accessibilityValue") as? String ?? legacyValue(reopened, "AXValue") as? String) == "again")
+        #expect(notebook.continuousText == original)
+    }
+
+    @Test func aFulfilledSearchRequestDoesNotRecaptureFocusOnUpdatesOrReattachment() async throws {
+        _ = NSApplication.shared
+        var query = ""
+        func content() -> some View {
+            NativeSearchField(text: Binding(get: { query }, set: { query = $0 }),
+                prompt: "Search", identifier: "native-search-lifecycle", focusWhenAttached: true)
+        }
+        let container = NSView(frame: CGRect(x: 0, y: 0, width: 740, height: 420))
+        let previous = NSTextView(frame: CGRect(x: 0, y: 80, width: 300, height: 100))
+        let host = NSHostingView(rootView: content())
+        host.frame = CGRect(x: 0, y: 0, width: 260, height: 28)
+        container.addSubview(previous); container.addSubview(host)
+        let window = makeWindow()
+        window.contentView = container
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        try await settle(host) {
+            guard let search = nativeSearch(in: host), let editor = search.currentEditor() else { return false }
+            return editor === window.firstResponder
+        }
+        let search = try #require(nativeSearch(in: host))
+        try #require(window.makeFirstResponder(previous))
+        query = "updated"
+        host.rootView = content()
+        try await settle(host) { search.stringValue == query }
+        await nextMainTurn()
+        #expect(window.firstResponder === previous)
+        host.removeFromSuperview(); container.addSubview(host)
+        await nextMainTurn()
+        #expect(window.firstResponder === previous)
+    }
+
+    @Test func dismantlingAnUnfulfilledSearchCancelsItsAttachmentRequest() async throws {
+        _ = NSApplication.shared
+        let host = NSHostingView(rootView: AnyView(NativeSearchField(text: .constant(""), prompt: "Search",
+            identifier: "cancelled-search", focusWhenAttached: true)))
+        host.frame = CGRect(x: 0, y: 0, width: 260, height: 28)
+        let window = makeWindow()
+        window.contentView = host
+        window.orderFront(nil)
+        defer { window.close() }
+        try #require(!window.isKeyWindow)
+        try await settle(host) { nativeSearch(in: host) != nil }
+        let search = try #require(nativeSearch(in: host))
+        await nextMainTurn()
+        #expect(search.currentEditor() == nil, "Showing a search in a background window must not activate it.")
+        host.rootView = AnyView(Color.clear)
+        try await settle(host) { search.delegate == nil && search.window == nil }
+
+        let container = NSView(frame: CGRect(x: 0, y: 0, width: 740, height: 420))
+        let previous = NSTextView(frame: CGRect(x: 0, y: 80, width: 300, height: 100))
+        container.addSubview(previous)
+        window.contentView = container
+        window.makeKeyAndOrderFront(nil)
+        try #require(window.makeFirstResponder(previous))
+        container.addSubview(search)
+        await nextMainTurn()
+        #expect(window.firstResponder === previous)
+    }
+
+    private func makeWindow() -> NSPanel {
+        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000) :
+            CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
+        let window = NotebookSearchPanel(contentRect: CGRect(origin: origin, size: CGSize(width: 740, height: 420)),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.hidesOnDeactivate = false
+        return window
+    }
+
+    private func nativeEditor(in view: NSView) -> NotebookTextEditor.TextView? {
+        if let editor = view as? NotebookTextEditor.TextView { return editor }
+        for child in view.subviews { if let editor = nativeEditor(in: child) { return editor } }
+        return nil
+    }
+
+    private func nativeSearch(in view: NSView) -> NativeSearchField.Field? {
+        if let search = view as? NativeSearchField.Field { return search }
+        for child in view.subviews { if let search = nativeSearch(in: child) { return search } }
+        return nil
+    }
+
+    private func settle(_ host: NSView, _ condition: () -> Bool) async throws {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        repeat {
+            host.layoutSubtreeIfNeeded()
+            if condition() { return }
+            try await Task.sleep(for: .milliseconds(20))
+        } while ContinuousClock.now < deadline
+        try #require(condition())
+    }
+
+    private func nextMainTurn() async {
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+    }
+
+    private func accessibilityNode(_ host: NSView, identifier: String) -> NSObject? {
+        var pending: [NSObject] = [host]
+        if let window = host.window { pending.append(window) }
+        var seen = Set<ObjectIdentifier>()
+        while let item = pending.popLast(), seen.count < 2400 {
+            guard seen.insert(ObjectIdentifier(item)).inserted else { continue }
+            if item is NSApplication { continue }
+            let nativeID = objectValue(item, "accessibilityIdentifier") as? String ?? legacyValue(item, "AXIdentifier") as? String
+            if nativeID == identifier { return item }
+            if let view = item as? NSView { pending.append(contentsOf: view.subviews) }
+            for (name, attribute) in [("accessibilityChildren", "AXChildren"), ("accessibilityContents", "AXContents"),
+                                      ("accessibilityVisibleChildren", "AXVisibleChildren"),
+                                      ("accessibilityChildrenInNavigationOrder", "AXChildrenInNavigationOrder")] {
+                pending.append(contentsOf: objectValue(item, name) as? [NSObject] ?? legacyValue(item, attribute) as? [NSObject] ?? [])
+            }
+        }
+        return nil
+    }
+
+    private func objectValue(_ object: NSObject, _ name: String) -> Any? {
+        let selector = NSSelectorFromString(name)
+        guard object.responds(to: selector) else { return nil }
+        return object.perform(selector)?.takeUnretainedValue()
+    }
+
+    private func legacyValue(_ object: NSObject, _ name: String) -> Any? {
+        let selector = NSSelectorFromString("accessibilityAttributeValue:")
+        guard object.responds(to: selector) else { return nil }
+        return object.perform(selector, with: name)?.takeUnretainedValue()
+    }
+
+    private func performPress(_ object: NSObject) -> Bool {
+        if let accessible = object as? any NSAccessibilityProtocol { return accessible.accessibilityPerformPress() }
+        let selector = NSSelectorFromString("accessibilityPerformPress")
+        guard object.responds(to: selector) else { return false }
+        typealias Press = @convention(c) (AnyObject, Selector) -> Bool
+        return unsafeBitCast(object.method(for: selector), to: Press.self)(object, selector)
+    }
+}
+
+@MainActor private final class NotebookSearchPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+}

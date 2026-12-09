@@ -1,0 +1,64 @@
+{
+  "time": "2026-12-09T12:19:55.417054+00:00",
+  "before": [
+    {
+      "id": "task-board-toggle-C333FC03-74A3-4D25-97D7-89EF75793BBB",
+      "role": "AXButton",
+      "AXTitle": "",
+      "AXDescription": "完成待办",
+      "AXEnabled": true
+    },
+    {
+      "id": "task-board-editor-C333FC03-74A3-4D25-97D7-89EF75793BBB",
+      "role": "AXTextArea",
+      "AXDescription": "待办正文",
+      "value": "测试误删：整理明天的研究问题。"
+    },
+    {
+      "id": "task-board-delete-C333FC03-74A3-4D25-97D7-89EF75793BBB",
+      "role": "AXButton",
+      "AXDescription": "删除待办",
+      "AXEnabled": true
+    },
+    {
+      "id": "undo:",
+      "role": "AXMenuItem",
+      "AXTitle": "撤销",
+      "AXEnabled": true
+    },
+    {
+      "id": "redo:",
+      "role": "AXMenuItem",
+      "AXTitle": "重做",
+      "AXEnabled": false
+    }
+  ],
+  "afterDelete": [
+    {
+      "id": "undo:",
+      "role": "AXMenuItem",
+      "AXTitle": "撤销",
+      "AXEnabled": true
+    },
+    {
+      "id": "redo:",
+      "role": "AXMenuItem",
+      "AXTitle": "重做",
+      "AXEnabled": false
+    }
+  ],
+  "afterUndo": [
+    {
+      "id": "undo:",
+      "role": "AXMenuItem",
+      "AXTitle": "撤销",
+      "AXEnabled": true
+    },
+    {
+      "id": "redo:",
+      "role": "AXMenuItem",
+      "AXTitle": "重做",
+      "AXEnabled": false
+    }
+  ]
+}

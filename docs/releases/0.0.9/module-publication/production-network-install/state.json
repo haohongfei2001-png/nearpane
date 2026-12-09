@@ -1,0 +1,9 @@
+{
+  "startedAt": "2026-12-09T11:03:04.386226+00:00",
+  "moduleRoot": "/private/tmp/nearpane009-final-aaf79aae/release-ef3ba8739587/module-publication/production-network-install/module-root",
+  "phase": "PASS",
+  "fetchOverrideUsed": false,
+  "exit": 0,
+  "receiptSHA256": "a95d62c2b35125281f4a80762e1360dd47e94ed71004454f9553b5ac0c4b61af",
+  "finishedAt": "2026-12-09T11:03:07.026570+00:00"
+}

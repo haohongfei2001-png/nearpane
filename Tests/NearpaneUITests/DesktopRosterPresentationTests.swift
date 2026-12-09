@@ -29,7 +29,7 @@ import NearpaneCore
         let host = HostSession(store: MemoryConfigurationStore(), includeSampleModules: false)
         await host.start()
         defer { host.stop() }
-        host.handle(.setEnabled(BuiltinCatalog.desktop, true))
+        await host.handle(.setEnabled(BuiltinCatalog.desktop, true))
         let originalCaptureSuspension = NativeSidebarNavigation.shared.beginStageCaptureSuspension
         let originalPreviewPreparation = NativeSidebarNavigation.shared.prepareStageNavigation
         defer {
@@ -63,9 +63,9 @@ import NearpaneCore
         display.id = UUID().uuidString
         #expect(rejection() == "displayChanged")
         display.id = displayID
-        host.handle(.setEnabled(BuiltinCatalog.desktop, false))
+        await host.handle(.setEnabled(BuiltinCatalog.desktop, false))
         #expect(rejection() == "spacesDisabled")
-        host.handle(.setEnabled(BuiltinCatalog.desktop, true))
+        await host.handle(.setEnabled(BuiltinCatalog.desktop, true))
         #expect(rejection() == nil)
         host.stop()
         #expect(rejection() == "hostUnavailable")
@@ -152,13 +152,13 @@ import NearpaneCore
         }
     }
 
-    @Test func nativeRosterKeepsDisplaySizedCardsAfterToolsAndScrollsWithoutShrinking() async throws {
+    @Test func selectedNativeRosterKeepsItsCardGeometryAndScrollsWithoutShrinking() async throws {
         _ = NSApplication.shared
         let host = HostSession(store: MemoryConfigurationStore(), includeSampleModules: false)
         await host.start()
         // This roster fixture supplies no notebook domain. Keep its original,
         // explicitly varied voice/tray/clock combinations independent of presets.
-        host.handle(.setEnabled(BuiltinCatalog.memo, false))
+        await host.handle(.setEnabled(BuiltinCatalog.memo, false))
         let controller = EdgeWindowController(host: host)
         defer { controller.close(); host.stop() }
         let frame = SurfaceRect(width: 1800, height: 1440)
@@ -167,17 +167,17 @@ import NearpaneCore
         settings.measures[.panelWidth] = Measure(220)
         settings.measures[.panelHeight] = Measure(frame.height)
         settings.glass.overallTransparency = 100
-        host.setDisplaySettings(settings, id: screen.id)
+        await host.setDisplaySettings(settings, id: screen.id)
         let clock = BuiltinCatalog.clock
         let window = try #require(controller.window)
         let surface = try #require(window.contentView)
         for (voice, tray, pinClock, primary, count) in [(true,true,true,true,6), (true,true,false,true,6),
                 (true,false,false,true,1), (false,false,true,true,1), (false,false,true,false,1), (false,false,false,true,1),
                 (true,true,true,true,18)] {
-            host.handle(.setEnabled(BuiltinCatalog.voice, voice))
-            host.handle(.setEnabled(BuiltinCatalog.screenshots, tray))
-            host.handle(.setEnabled(clock, pinClock))
-            host.handle(.setPinned(clock, pinClock))
+            await host.handle(.setEnabled(BuiltinCatalog.voice, voice))
+            await host.handle(.setEnabled(BuiltinCatalog.screenshots, tray))
+            await host.handle(.setEnabled(clock, pinClock))
+            await host.handle(.setPinned(clock, pinClock))
             let now = Date(), up = ProcessInfo.processInfo.systemUptime
             let windows = (1...count).map { n in
                 let r = SurfaceRect(x: Double(4 * n), y: 20, width: 1640, height: n.isMultiple(of: 2) ? 560 : 720)
@@ -195,29 +195,39 @@ import NearpaneCore
             try #require(host.bus.acceptDesktop(sample))
             let content: PanelContent = voice || tray || (pinClock && primary) ? .full : .spacesOnly
             controller.place(on: screen, primary: primary ? screen.id : "other-display", content: content)
+            controller.domainSelection.selectManually(BuiltinCatalog.desktop, favoriteIDs: [])
+            controller.domainSelection.collapseOverflow()
+            controller.place(on: screen, primary: primary ? screen.id : "other-display", content: content)
             // The live roster intentionally renders only for a presented panel. Exercise
             // that existing lifecycle with synthetic observations and no domain services.
             controller.presentIfNeeded()
             try #require(window.isVisible && !window.isKeyWindow)
-            surface.layoutSubtreeIfNeeded()
-            try await Task.sleep(for: .milliseconds(70))
-            surface.displayIfNeeded()
             let hosting = try #require(surface.subviews.first { $0 is NSHostingView<EdgeSurfaceView> })
+            let fullPanel = try #require(settings.panel(on: screen, fallbackEdge: .right))
+            let preferences = DualSurfacePolicy.enabled(host.registry.preferences, content: content)
+            let composition = DualSurfaceLayout(width: fullPanel.width, height: fullPanel.height,
+                settings: settings, content: content, enabledModuleIDs: preferences.map(\.id),
+                favoriteButtonCount: DualSurfacePolicy.favorites(preferences).count,
+                activeModuleID: BuiltinCatalog.desktop, edge: .right, spaceCount: count,
+                displayAspectRatio: frame.width / frame.height)
+            let layout = composition.content
+            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+            repeat {
+                surface.layoutSubtreeIfNeeded()
+                surface.displayIfNeeded()
+                if abs(hosting.bounds.height - composition.height) <= 2 { break }
+                try await Task.sleep(for: .milliseconds(20))
+            } while ContinuousClock.now < deadline
+            try #require(abs(hosting.bounds.height - composition.height) <= 2)
+            #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.desktop)
             let pixels = try #require(hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds))
             hosting.cacheDisplay(in: hosting.bounds, to: pixels)
             if let dir = ProcessInfo.processInfo.environment["NEARPANE_ROSTER_SAMPLE_DIR"] {
                 try #require(pixels.representation(using: .png, properties: [:]))
                     .write(to: URL(fileURLWithPath:dir).appendingPathComponent("roster-\(voice)-\(tray)-\(pinClock)-\(primary)-\(count).png"))
             }
-            let fullPanel = try #require(settings.panel(on: screen, fallbackEdge: .right))
-            let layout = LayoutComposer.compose(width: 220, height: fullPanel.height,
-                pinnedCount: primary ? host.registry.pinnedModules.count : 0,
-                expanded: false, settings: settings, content: content, voiceEnabled: voice, trayEnabled: tray,
-                toolOrder: host.registry.preferences.filter(\.enabled).map(\.id), spaceCount: count,
-                displayAspectRatio: frame.width / frame.height)
-            // Card size stays stable under pressure. Each singleton now fits its
-            // own complete bounds inside that canvas, independently of its old
-            // desktop position; cards still have no extra captions.
+            // Each singleton fits its complete window bounds inside the same
+            // display-shaped canvas, independently of its old desktop position.
             let scale = CGFloat(pixels.pixelsWide) / hosting.bounds.width
             let inset = 8.0, cardWidth = 220.0, rowGap = 8.0
             let displayScale = (cardWidth - 2 * inset) / frame.width
@@ -287,8 +297,8 @@ import NearpaneCore
                 func containsScroller(_ view: NSView) -> Bool {
                     view is NSScrollView || view.subviews.contains { containsScroller($0) }
                 }
-                // The tools above the roster may have their own independent scroll view.
-                // Supply the same presentation prerequisites to this isolated roster fixture.
+                // Supply the same selected-domain presentation prerequisites to
+                // this isolated roster fixture, preserving its own scroll view.
                 let display = SurfaceDisplay()
                 display.id = screen.id
                 display.interactionVisible = true

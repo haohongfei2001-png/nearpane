@@ -1,0 +1,175 @@
+{
+  "schema": 1,
+  "version": "0.0.7",
+  "build": 127,
+  "source": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "sameProcessThroughout": true,
+  "samples": 73,
+  "formalPostExitSamplesOnOriginalSpace": 53,
+  "activeSpaceRead": "Frozen, read-only CReadOnlySpaces",
+  "windowRead": "WindowServer all/onScreen and memberships plus NSAccessibility AXWindows",
+  "fullExitUTC": "2026-12-07T16:34:15.101Z",
+  "foregroundRestored": true,
+  "sampled": [
+    {
+      "ms_from_appkit_fullscreen_exit": -2465,
+      "active": 4,
+      "spaceType": 0,
+      "panels": [
+        {
+          "id": 1970,
+          "onScreen": true,
+          "memberships": [
+            6,
+            5,
+            4
+          ],
+          "width": 240,
+          "height": 640
+        }
+      ],
+      "axWindows": [
+        1970,
+        1971
+      ],
+      "mainOnScreen": true
+    },
+    {
+      "ms_from_appkit_fullscreen_exit": -913,
+      "active": 103,
+      "spaceType": 4,
+      "panels": [
+        {
+          "id": 1991,
+          "onScreen": true,
+          "memberships": [
+            6,
+            5,
+            33,
+            4,
+            103
+          ],
+          "width": 44,
+          "height": 158
+        },
+        {
+          "id": 1970,
+          "onScreen": false,
+          "memberships": [
+            6,
+            5,
+            4
+          ],
+          "width": 240,
+          "height": 640
+        }
+      ],
+      "axWindows": [
+        1991
+      ],
+      "mainOnScreen": false
+    },
+    {
+      "ms_from_appkit_fullscreen_exit": 109,
+      "active": 4,
+      "spaceType": 0,
+      "panels": [
+        {
+          "id": 1991,
+          "onScreen": false,
+          "memberships": [
+            6,
+            5,
+            33,
+            4
+          ],
+          "width": 44,
+          "height": 158
+        },
+        {
+          "id": 1970,
+          "onScreen": false,
+          "memberships": [
+            6,
+            5,
+            4
+          ],
+          "width": 240,
+          "height": 640
+        }
+      ],
+      "axWindows": [
+        1971
+      ],
+      "mainOnScreen": true
+    },
+    {
+      "ms_from_appkit_fullscreen_exit": 7035,
+      "active": 4,
+      "spaceType": 0,
+      "panels": [
+        {
+          "id": 1991,
+          "onScreen": false,
+          "memberships": [
+            6,
+            5,
+            33,
+            4
+          ],
+          "width": 44,
+          "height": 158
+        },
+        {
+          "id": 1970,
+          "onScreen": false,
+          "memberships": [
+            6,
+            5,
+            4
+          ],
+          "width": 240,
+          "height": 640
+        }
+      ],
+      "axWindows": [
+        1971
+      ],
+      "mainOnScreen": true
+    },
+    {
+      "ms_from_appkit_fullscreen_exit": 34835,
+      "active": 4,
+      "spaceType": 0,
+      "panels": [
+        {
+          "id": 1991,
+          "onScreen": false,
+          "memberships": [
+            6,
+            5,
+            33,
+            4
+          ],
+          "width": 44,
+          "height": 158
+        },
+        {
+          "id": 1970,
+          "onScreen": false,
+          "memberships": [
+            6,
+            5,
+            4
+          ],
+          "width": 240,
+          "height": 640
+        }
+      ],
+      "axWindows": [
+        1971
+      ],
+      "mainOnScreen": true
+    }
+  ]
+}

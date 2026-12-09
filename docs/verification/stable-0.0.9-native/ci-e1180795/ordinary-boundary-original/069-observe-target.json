@@ -1,0 +1,246 @@
+{
+  "geometryMutatorsAfterInitialPlacement": 0,
+  "issued": false,
+  "observationDiagnostics": [
+    {
+      "axAttempts": [
+        {
+          "attempt": 0,
+          "elements": [
+            {
+              "axFrame": [
+                0,
+                101,
+                778,
+                514
+              ],
+              "AXFullScreen": false,
+              "AXFullScreenStatus": 0,
+              "AXIdentifier": "nearpane-boundary-owned-1",
+              "AXIdentifierStatus": 0,
+              "AXMinimized": false,
+              "AXMinimizedStatus": 0,
+              "AXRole": "AXWindow",
+              "AXRoleStatus": 0,
+              "AXSubrole": "AXStandardWindow",
+              "AXSubroleStatus": 0,
+              "AXTitle": "Nearpane Boundary Acceptance 2",
+              "AXTitleStatus": 0,
+              "elementHash": "1668276592",
+              "index": 0,
+              "pid": 31585,
+              "pidStatus": 0
+            },
+            {
+              "axFrame": [
+                0,
+                31,
+                778,
+                674
+              ],
+              "AXFullScreen": false,
+              "AXFullScreenStatus": 0,
+              "AXIdentifier": "nearpane-boundary-owned-0",
+              "AXIdentifierStatus": 0,
+              "AXMinimized": false,
+              "AXMinimizedStatus": 0,
+              "AXRole": "AXWindow",
+              "AXRoleStatus": 0,
+              "AXSubrole": "AXStandardWindow",
+              "AXSubroleStatus": 0,
+              "AXTitle": "Nearpane Boundary Acceptance 1",
+              "AXTitleStatus": 0,
+              "elementHash": "1668276608",
+              "index": 1,
+              "pid": 31585,
+              "pidStatus": 0
+            }
+          ],
+          "matchingIndices": [
+            1
+          ],
+          "uptime": 1162.6029120833334,
+          "windowCount": 2,
+          "windowsStatus": 0
+        }
+      ],
+      "cgExactRows": [
+        {
+          "frame": [
+            16,
+            266,
+            463,
+            402
+          ],
+          "kCGWindowAlpha": 1,
+          "kCGWindowIsOnscreen": true,
+          "kCGWindowLayer": 0,
+          "kCGWindowNumber": 276,
+          "kCGWindowOwnerPID": 31585
+        }
+      ],
+      "cgReadSucceeded": true,
+      "manifestIdentifier": "nearpane-boundary-owned-0",
+      "manifestMinimized": false,
+      "manifestNativeFullscreen": false,
+      "manifestUptime": 1162.5504499583335,
+      "manifestWindowNumber": 276,
+      "target": {
+        "birth": 1796800000449940,
+        "bundleID": "com.nearpane.acceptance.boundary107",
+        "bundlePath": "/Users/runner/Library/Caches/nearpane-native-acceptance.boundary107.9gznct9v/kit/NearpaneBoundaryTarget.app",
+        "executablePath": "/Users/runner/Library/Caches/nearpane-native-acceptance.boundary107.9gznct9v/kit/NearpaneBoundaryTarget.app/Contents/MacOS/NearpaneBoundaryTarget",
+        "pid": 31585
+      }
+    },
+    {
+      "axAttempts": [
+        {
+          "attempt": 0,
+          "elements": [
+            {
+              "axFrame": [
+                0,
+                101,
+                778,
+                514
+              ],
+              "AXFullScreen": false,
+              "AXFullScreenStatus": 0,
+              "AXIdentifier": "nearpane-boundary-owned-1",
+              "AXIdentifierStatus": 0,
+              "AXMinimized": false,
+              "AXMinimizedStatus": 0,
+              "AXRole": "AXWindow",
+              "AXRoleStatus": 0,
+              "AXSubrole": "AXStandardWindow",
+              "AXSubroleStatus": 0,
+              "AXTitle": "Nearpane Boundary Acceptance 2",
+              "AXTitleStatus": 0,
+              "elementHash": "1668276592",
+              "index": 0,
+              "pid": 31585,
+              "pidStatus": 0
+            },
+            {
+              "axFrame": [
+                0,
+                31,
+                778,
+                674
+              ],
+              "AXFullScreen": false,
+              "AXFullScreenStatus": 0,
+              "AXIdentifier": "nearpane-boundary-owned-0",
+              "AXIdentifierStatus": 0,
+              "AXMinimized": false,
+              "AXMinimizedStatus": 0,
+              "AXRole": "AXWindow",
+              "AXRoleStatus": 0,
+              "AXSubrole": "AXStandardWindow",
+              "AXSubroleStatus": 0,
+              "AXTitle": "Nearpane Boundary Acceptance 1",
+              "AXTitleStatus": 0,
+              "elementHash": "1668276608",
+              "index": 1,
+              "pid": 31585,
+              "pidStatus": 0
+            }
+          ],
+          "matchingIndices": [
+            0
+          ],
+          "uptime": 1162.6048211250002,
+          "windowCount": 2,
+          "windowsStatus": 0
+        }
+      ],
+      "cgExactRows": [
+        {
+          "frame": [
+            545,
+            53,
+            463,
+            306
+          ],
+          "kCGWindowAlpha": 1,
+          "kCGWindowIsOnscreen": true,
+          "kCGWindowLayer": 0,
+          "kCGWindowNumber": 277,
+          "kCGWindowOwnerPID": 31585
+        }
+      ],
+      "cgReadSucceeded": true,
+      "manifestIdentifier": "nearpane-boundary-owned-1",
+      "manifestMinimized": false,
+      "manifestNativeFullscreen": false,
+      "manifestUptime": 1162.5504499583335,
+      "manifestWindowNumber": 277,
+      "target": {
+        "birth": 1796800000449940,
+        "bundleID": "com.nearpane.acceptance.boundary107",
+        "bundlePath": "/Users/runner/Library/Caches/nearpane-native-acceptance.boundary107.9gznct9v/kit/NearpaneBoundaryTarget.app",
+        "executablePath": "/Users/runner/Library/Caches/nearpane-native-acceptance.boundary107.9gznct9v/kit/NearpaneBoundaryTarget.app/Contents/MacOS/NearpaneBoundaryTarget",
+        "pid": 31585
+      }
+    }
+  ],
+  "ok": true,
+  "os": "Version 26.7.2 (Build 25G332)",
+  "schema": 1,
+  "target": {
+    "birth": 1796800000449940,
+    "bundleID": "com.nearpane.acceptance.boundary107",
+    "bundlePath": "/Users/runner/Library/Caches/nearpane-native-acceptance.boundary107.9gznct9v/kit/NearpaneBoundaryTarget.app",
+    "executablePath": "/Users/runner/Library/Caches/nearpane-native-acceptance.boundary107.9gznct9v/kit/NearpaneBoundaryTarget.app/Contents/MacOS/NearpaneBoundaryTarget",
+    "pid": 31585
+  },
+  "targetCommand": "5ab0b2bf-86c1-4b21-94c2-3caf7816f962",
+  "uptime": 1162.6057788333335,
+  "windows": [
+    {
+      "appKitMinimized": false,
+      "axFrame": [
+        0,
+        31,
+        778,
+        674
+      ],
+      "axFullscreen": false,
+      "axMinimized": false,
+      "axSubrole": "AXStandardWindow",
+      "cgFrame": [
+        16,
+        266,
+        463,
+        402
+      ],
+      "cgOnScreen": true,
+      "cgPresent": true,
+      "identifier": "nearpane-boundary-owned-0",
+      "windowID": 276
+    },
+    {
+      "appKitMinimized": false,
+      "axFrame": [
+        0,
+        101,
+        778,
+        514
+      ],
+      "axFullscreen": false,
+      "axMinimized": false,
+      "axSubrole": "AXStandardWindow",
+      "cgFrame": [
+        545,
+        53,
+        463,
+        306
+      ],
+      "cgOnScreen": true,
+      "cgPresent": true,
+      "identifier": "nearpane-boundary-owned-1",
+      "windowID": 277
+    }
+  ]
+}

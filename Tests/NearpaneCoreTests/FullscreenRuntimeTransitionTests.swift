@@ -28,16 +28,18 @@ struct FullscreenRuntimeTransitionTests {
         #expect(!firstUnknown)
         #expect(fresh.phase == .ordinary && !fresh.toolsOpen)
 
-        // The same missing permission after a witnessed native presentation
-        // revokes its overlay without claiming that the user returned to a desktop.
+        // A reader gap preserves the current presentation until its existing
+        // deadline. An actual permission/session loss invalidates it explicitly.
         var native = enter()
         native.clickStatusStrip()
         let nativeUnavailable = native.observe(nil, uptime: 102)
         #expect(!nativeUnavailable)
-        #expect(native.phase == .native && !native.toolsOpen && !native.permitsTool(at: 102))
+        #expect(native.phase == .native && native.toolsOpen && native.permitsTool(at: 102))
         let nativeUnknown = native.observe(sample(3, .unknown), uptime: 103)
         #expect(!nativeUnknown)
-        #expect(native.phase == .native)
+        #expect(native.phase == .native && native.toolsOpen)
+        native.invalidatePresentation()
+        #expect(!native.toolsOpen && !native.permitsTool(at: 103))
     }
 
     @Test func toolSelectionIsExplicitAndOnlyAnIntactReturnEmitsASingleSourceWitness() {
@@ -55,6 +57,80 @@ struct FullscreenRuntimeTransitionTests {
         #expect(state.returnEvidence == .none)
         state.observe(sample(5, .native(window: window)), uptime: 107)
         #expect(state.phase == .native && !state.toolsOpen)
+    }
+
+    @Test func transientReaderGapsKeepTheExpandedSurfaceWithoutExtendingItsDeadline() {
+        var state = enter()
+        state.clickStatusStrip()
+        let presentation = state.selectionGeneration
+        state.observe(sample(3, .unknown, until: 300), uptime: 103)
+        state.observe(nil, uptime: 104)
+        #expect(state.toolsOpen && state.selectionGeneration == presentation)
+        #expect(state.permitsTool(at: 119))
+        #expect(!state.permitsTool(at: 120))
+        state.observe(nil, uptime: 120)
+        #expect(!state.toolsOpen && state.displayedWindow == nil)
+        // The next positively known fullscreen starts collapsed.
+        state.observe(sample(4, .native(window: window), until: 140), uptime: 121)
+        #expect(state.permitsTool(at: 121) && !state.toolsOpen)
+    }
+
+    @Test func expiredExternalObservationLeavesAnOwnedRailThatCanStayExplicitlyOpen() {
+        var state = enter()
+        state.clickStatusStrip()
+        let original = state.selectionGeneration
+        state.observe(nil, uptime: 121)
+        #expect(state.presentsOwnTools && !state.toolsOpen && !state.permitsTool(at: 121))
+        #expect(state.selectionGeneration != original && state.displayedWindow == nil)
+
+        state.openOwnTools()
+        let reopened = state.selectionGeneration
+        state.observe(sample(3, .unknown, until: 140), uptime: 122)
+        state.observe(nil, uptime: 123)
+        state.observe(sample(4, .native(window: window), until: 120), uptime: 124)
+        #expect(state.toolsOpen && state.selectionGeneration == reopened)
+        #expect(!state.permitsTool(at: 124) && state.returnEvidence == .none)
+
+        // A fresh native observation does not discard work explicitly resumed
+        // from the own-tools rail, nor recreate the interrupted return witness.
+        state.observe(sample(5, .native(window: window), until: 145), uptime: 125)
+        #expect(state.toolsOpen && state.selectionGeneration == reopened)
+        #expect(state.permitsTool(at: 125))
+        state.observe(sample(6, .ordinary(workspace: source), members: [window], until: 145), uptime: 126)
+        #expect(state.phase == .ordinary && !state.toolsOpen && !state.presentsOwnTools)
+        #expect(state.returnEvidence == .unconfirmedSource)
+    }
+
+    @Test func resumedUnknownDesktopKeepsOwnToolsButCannotReuseAnOldWindowWitness() {
+        var state = enter()
+        state.clickStatusStrip()
+        state.invalidatePresentation()
+        #expect(state.presentsOwnTools && !state.toolsOpen && !state.permitsTool(at: 102))
+        state.openOwnTools()
+        let generation = state.selectionGeneration
+        state.observe(sample(3, .unknown), uptime: 103)
+        state.observe(nil, uptime: 104)
+        #expect(state.toolsOpen && state.selectionGeneration == generation)
+        #expect(state.displayedWindow == nil && state.returnEvidence == .none)
+        // A real lock/topology boundary still closes the expanded surface.
+        state.invalidatePresentation()
+        #expect(!state.toolsOpen && state.selectionGeneration != generation)
+        state.observe(sample(4, .ordinary(workspace: source), members: [window]), uptime: 105)
+        #expect(state.phase == .ordinary && state.returnEvidence == .unconfirmedSource)
+    }
+
+    @Test func ownOrdinaryWindowRestoresPresentationWithoutInventingSpaceOrReturnEvidence() {
+        var state = enter()
+        state.openOwnTools()
+        state.restoreOwnOrdinaryPresentation()
+        #expect(state.phase == .ordinary && !state.presentsOwnTools && !state.toolsOpen)
+        #expect(state.displayedWindow == nil && state.origin == nil && state.returnEvidence == .none)
+        let replayed = state.observe(sample(2, .native(window: window)), uptime: 102)
+        #expect(!replayed && state.phase == .ordinary)
+        state.observe(sample(3, .native(window: window)), uptime: 103)
+        #expect(state.presentsOwnTools && !state.toolsOpen && state.permitsTool(at: 103))
+        state.observe(sample(4, .ordinary(workspace: source), members: [window]), uptime: 104)
+        #expect(state.returnEvidence == .unconfirmedSource)
     }
 
     @Test func lockedUnknownExpiredAndReplacedWitnessesCannotRestoreThePreviousLayout() {

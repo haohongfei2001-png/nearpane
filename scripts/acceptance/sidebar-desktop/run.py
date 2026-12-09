@@ -301,7 +301,7 @@ def run_candidate(repo: Path, candidate: Path, output: Path, direction: str | No
             except subprocess.TimeoutExpired:
                 fixture.kill()
                 fixture.wait(timeout=5)
-        if pressure and fixture is not None:
+        if fixture is not None:
             receipt["documentsChild"] = {"pid": fixture.pid, "exitCode": fixture.returncode,
                                          "reaped": fixture.returncode is not None}
         for source, target in [("desktop-visual", "native"), ("visual-document-captures", "source-window-captures")]:

@@ -194,6 +194,10 @@ else
   }
   install_resources SaytileKit Nearpane_SaytileKit
   install_resources RiftletAdapters Riftlet_RiftletAdapters
+  # The built-in file board shares the reviewed handoff runtime, independently
+  # of the downloadable screenshot module's installation/enabled state.
+  mkdir -p "$resources/SharedAttachments"
+  cp "$resources/Riftlet_RiftletAdapters.bundle/Contents/Resources/chatgpt-web-20261027.js" "$resources/SharedAttachments/"
   # Saytile first asks the main bundle. This also prevents its SwiftPM development fallback from being used.
   ln -s Nearpane_SaytileKit.bundle/Contents/Resources/LocalASR "$resources/LocalASR"
   ln -s Nearpane_SaytileKit.bundle/Contents/Resources/ConnectionSample.pcm "$resources/ConnectionSample.pcm"

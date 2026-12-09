@@ -8,7 +8,10 @@ import Testing
         var zone = TimeZone(identifier: "Asia/Shanghai")!
         init(_ value: String) { instant = ISO8601DateFormatter().date(from: value)! }
         @MainActor func notebook(at root: URL) -> SidebarNotebook {
-            SidebarNotebook(directory: root, now: { self.instant }, timeZone: { self.zone })
+            SidebarNotebook(directory: root)
+        }
+        @MainActor func write(_ text: String, to notebook: SidebarNotebook) -> Bool {
+            notebook.updateContinuousText(text, at: instant, timeZone: zone)
         }
     }
 
@@ -20,9 +23,9 @@ import Testing
         #expect(notebook.activate())
         notebook.markBoardInUse()
         notebook.finishBoardUse()
-        #expect(notebook.updateContinuousText(""))
+        #expect(clock.write("", to: notebook))
         #expect(notebook.contents.writingSession == nil && notebook.days.isEmpty)
-        #expect(notebook.dateDividers.isEmpty && notebook.continuousText.isEmpty)
+        #expect(notebook.documentDateMarkers.isEmpty && notebook.continuousText.isEmpty)
         #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("sidebar-notebook.json").path))
     }
 
@@ -31,7 +34,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: root) }
         let clock = Clock("2026-12-06T15:30:00Z") // 23:30 locally.
         let notebook = clock.notebook(at: root)
-        #expect(notebook.updateContinuousText("开始🧪"))
+        #expect(clock.write("开始🧪", to: notebook))
         let original = try #require(notebook.notebookRecords.first)
         #expect(original.timeZoneIdentifier == clock.zone.identifier)
         let started = try #require(notebook.contents.writingSession?.startedAt)
@@ -39,21 +42,21 @@ import Testing
         for _ in 0..<17 {
             clock.instant.addTimeInterval(20 * 60)
             body += "继续"
-            #expect(notebook.updateContinuousText(body))
+            #expect(clock.write(body, to: notebook))
         }
         #expect(notebook.notebookRecords.map(\.id) == [original.id])
-        #expect(notebook.dateDividers.map(\.dateKey) == ["2026-12-06"])
+        #expect(notebook.documentDateMarkers.map(\.title) == ["2026-12-06"])
         #expect(notebook.contents.writingSession?.startedAt == started)
         #expect(notebook.contents.writingSession?.timeZoneIdentifier == "Asia/Shanghai")
         let beforeIdle = notebook.contents.writingSession
         clock.instant.addTimeInterval(30 * 60)
         notebook.markBoardInUse() // Focus/scrolling cannot extend a text session.
-        #expect(notebook.updateContinuousText(body))
+        #expect(clock.write(body, to: notebook))
         #expect(notebook.contents.writingSession == beforeIdle)
         body += "隔天恢复"
-        #expect(notebook.updateContinuousText(body))
+        #expect(clock.write(body, to: notebook))
         #expect(notebook.notebookRecords.count == 2)
-        #expect(notebook.dateDividers.map(\.dateKey) == ["2026-12-06", "2026-12-07"])
+        #expect(notebook.documentDateMarkers.map(\.title) == ["2026-12-06", "2026-12-07"])
         #expect(notebook.record(original.id)?.createdAt == original.createdAt)
         #expect(notebook.continuousText == body) // No inserted date or separator characters.
         #expect(clock.notebook(at: root).contents.writingSession == notebook.contents.writingSession)
@@ -64,22 +67,22 @@ import Testing
         defer { try? FileManager.default.removeItem(at: root) }
         let clock = Clock("2026-12-06T15:50:00Z")
         let first = clock.notebook(at: root)
-        #expect(first.updateContinuousText("午夜前"))
+        #expect(clock.write("午夜前", to: first))
         clock.instant.addTimeInterval(5 * 60)
-        #expect(first.updateContinuousText("午夜前还在写"))
+        #expect(clock.write("午夜前还在写", to: first))
         let durable = try #require(first.contents.writingSession)
         clock.instant.addTimeInterval(29 * 60)
         let reopened = clock.notebook(at: root)
         #expect(reopened.contents.writingSession == durable)
-        #expect(reopened.updateContinuousText("午夜前还在写重启继续"))
-        #expect(reopened.dateDividers.map(\.dateKey) == ["2026-12-06"])
+        #expect(clock.write("午夜前还在写重启继续", to: reopened))
+        #expect(reopened.documentDateMarkers.map(\.title) == ["2026-12-06"])
         clock.instant.addTimeInterval(30 * 60)
-        #expect(reopened.updateContinuousText(reopened.continuousText + "次日会话"))
+        #expect(clock.write(reopened.continuousText + "次日会话", to: reopened))
         let secondID = try #require(reopened.notebookRecords.last?.id)
         clock.instant.addTimeInterval(60 * 60)
-        #expect(reopened.updateContinuousText(reopened.continuousText + "同日新会话"))
+        #expect(clock.write(reopened.continuousText + "同日新会话", to: reopened))
         #expect(reopened.notebookRecords.last?.id == secondID)
-        #expect(reopened.dateDividers.map(\.dateKey) == ["2026-12-06", "2026-12-07"])
+        #expect(reopened.documentDateMarkers.map(\.title) == ["2026-12-06", "2026-12-07"])
         #expect(reopened.contents.writingSession?.startedAt == clock.instant)
     }
 
@@ -88,19 +91,19 @@ import Testing
         defer { try? FileManager.default.removeItem(at: root) }
         let clock = Clock("2026-12-06T15:30:00Z")
         let notebook = clock.notebook(at: root)
-        #expect(notebook.updateContinuousText("历史段落"))
+        #expect(clock.write("历史段落", to: notebook))
         let old = try #require(notebook.notebookRecords.first)
         let task = try #require(notebook.appendTaskBlock(body: "独立待办"))
         let beforeTask = notebook.contents.writingSession
         clock.instant.addTimeInterval(48 * 60 * 60)
         #expect(notebook.updateRecord(task, body: "待办变更"))
         #expect(notebook.contents.writingSession == beforeTask)
-        #expect(notebook.updateRecord(old.id, body: "改过的历史段落"))
+        #expect(notebook.journalUpdateRecord(old.id, body: "改过的历史段落", at: clock.instant, timeZone: clock.zone))
         #expect(notebook.record(old.id)?.createdAt == old.createdAt)
         #expect(notebook.record(old.id)?.localDayKey == "2026-12-06")
         #expect(notebook.contents.writingSession?.localDayKey == "2026-12-08")
-        #expect(notebook.updateContinuousText(notebook.continuousText + "现在追加"))
-        #expect(notebook.dateDividers.map(\.dateKey) == ["2026-12-06", "2026-12-08"])
+        #expect(clock.write(notebook.continuousText + "现在追加", to: notebook))
+        #expect(notebook.documentDateMarkers.map(\.title) == ["2026-12-06", "2026-12-08"])
         #expect(notebook.taskRecords.map(\.id) == [task])
     }
 
@@ -109,13 +112,13 @@ import Testing
         defer { try? FileManager.default.removeItem(at: root) }
         let clock = Clock("2026-12-06T15:30:00Z")
         let notebook = clock.notebook(at: root)
-        #expect(notebook.updateContinuousText("甲"))
+        #expect(clock.write("甲", to: notebook))
         clock.instant.addTimeInterval(24 * 60 * 60)
-        #expect(notebook.updateContinuousText("甲乙"))
+        #expect(clock.write("甲乙", to: notebook))
         clock.instant.addTimeInterval(-24 * 60 * 60)
-        #expect(notebook.updateContinuousText("甲乙丙"))
+        #expect(clock.write("甲乙丙", to: notebook))
         #expect(notebook.notebookRecords.map(\.body) == ["甲", "乙", "丙"])
-        #expect(notebook.dateDividers.map(\.dateKey) == ["2026-12-06", "2026-12-07", "2026-12-06"])
+        #expect(notebook.documentDateMarkers.map(\.title) == ["2026-12-06", "2026-12-07", "2026-12-06"])
         #expect(clock.notebook(at: root).continuousText == "甲乙丙")
     }
 
@@ -155,6 +158,16 @@ import Testing
         #expect(reopened.continuousText == "甲🧬戊己\n继续写")
         #expect(reopened.notebookRecords.map(\.id) == [first.id, last.id])
         #expect(reopened.taskRecords.map(\.id) == [task.id])
+    }
+
+    @Test func openingAnEmptyNotebookDoesNotCreateADatedWritingSession() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("empty-notebook-open-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        #expect(notebook.activate())
+        #expect(notebook.continuousText.isEmpty)
+        #expect(notebook.days.isEmpty)
+        #expect(notebook.notebookRecords.isEmpty)
     }
 
     @Test func midnightAddsMetadataWithoutChangingVisibleTextOrPreviousDate() throws {

@@ -1,0 +1,41 @@
+{
+  "status": "PASS",
+  "verified": "2026-12-09T08:22:29.980844+00:00",
+  "productionSourceSHA256": "5b6e5dca96e9f4a1a93cebaa016b84720795f80b1f5e3c29097ff3feed60acd4",
+  "actualFinderAction": "finder-putback-native.json",
+  "initialVerifier": "Incorrectly compared standardized provenance /tmp with input spelling /private/tmp; native Finder action succeeded, and all other readback checks passed. Original failed receipt and diagnostic retained.",
+  "correction": "Compare restored provenance with the original standardized import URL, matching the save contract. No production change or second Finder action.",
+  "verificationExitCode": 0,
+  "diagnostic": {
+    "actualDate": 818497109.579791,
+    "actualSource": "file:///tmp/nearpane009-validation/file-safety-20261209/finder-owned-record/NP009-Restore-90689986-5ECE-4949-BD24-1BC2326CF9F9.txt",
+    "actualURL": "/private/tmp/nearpane009-validation/file-safety-20261209/finder-owned-record/files/9814664F-9574-47C3-B2A2-F674ECBB2412/NP009-Restore-90689986-5ECE-4949-BD24-1BC2326CF9F9.txt",
+    "count": 1,
+    "expectedDate": 818497109.579791,
+    "expectedSource": "file:///tmp/nearpane009-validation/file-safety-20261209/finder-owned-record/NP009-Restore-90689986-5ECE-4949-BD24-1BC2326CF9F9.txt",
+    "expectedURL": "/private/tmp/nearpane009-validation/file-safety-20261209/finder-owned-record/files/9814664F-9574-47C3-B2A2-F674ECBB2412/NP009-Restore-90689986-5ECE-4949-BD24-1BC2326CF9F9.txt",
+    "incomplete": false,
+    "sameBytes": true,
+    "sameDate": true,
+    "sameID": true,
+    "sameResolvedURL": true,
+    "sameSource": true,
+    "trashGone": true
+  },
+  "restored": {
+    "activeRecordHasNoReadFailure": true,
+    "archiveEmptyWithoutReadFailure": true,
+    "externalOriginalUnchanged": true,
+    "id": "9814664F-9574-47C3-B2A2-F674ECBB2412",
+    "restoredBytesEqualOriginal": true,
+    "sameRecordIdentityDateAndSource": true,
+    "savedAt": 818497109.579791,
+    "savedURL": "/private/tmp/nearpane009-validation/file-safety-20261209/finder-owned-record/files/9814664F-9574-47C3-B2A2-F674ECBB2412/NP009-Restore-90689986-5ECE-4949-BD24-1BC2326CF9F9.txt",
+    "source": "/private/tmp/nearpane009-validation/file-safety-20261209/finder-owned-record/NP009-Restore-90689986-5ECE-4949-BD24-1BC2326CF9F9.txt",
+    "stage": "restored",
+    "trashDisplayName": "NP009-Restore-90689986-5ECE-4949-BD24-1BC2326CF9F9.txt",
+    "trashIsRegularFile": true,
+    "trashPayloadGone": true,
+    "trashURL": "/Users/hhf/.Trash/NP009-Restore-90689986-5ECE-4949-BD24-1BC2326CF9F9.txt"
+  }
+}

@@ -60,6 +60,54 @@ def accept_scroll_feel(receipt):
 
 
 class PublicReleaseGates(unittest.TestCase):
+    def test_engineering_host_architecture_is_explicit_without_expanding_public_distribution(self):
+        app = Path("/fixture/Nearpane.app")
+        for output, expected in (("x86_64", ["x86_64"]), ("arm64", ["arm64"]),
+                                 ("x86_64 arm64", ["arm64", "x86_64"])):
+            with self.subTest(output=output), patch.object(release, "cmd", return_value=output):
+                architectures = release.host_architectures(app, distribution=False)
+                self.assertEqual(architectures, expected)
+                self.assertEqual(release.archive_architecture(architectures), "-".join(expected))
+                if "arm64" in expected:
+                    self.assertEqual(release.host_architectures(app, distribution=True), expected)
+                else:
+                    with self.assertRaisesRegex(ValueError, "Apple silicon Host"):
+                        release.host_architectures(app, distribution=True)
+        for output in ("", "i386", "arm64 i386"):
+            with self.subTest(output=output), patch.object(release, "cmd", return_value=output):
+                with self.assertRaisesRegex(ValueError, "Unsupported Host architecture"):
+                    release.host_architectures(app, distribution=False)
+
+    def test_signed_helpers_must_cover_every_host_slice(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            bundle = Path(temporary)
+            for name in ("Host", "Helper"):
+                (bundle / name).write_bytes(next(iter(release.signing.gate.MAGICS)) + name.encode())
+            for required, helper, accepted in (
+                    (("x86_64",), "arm64 x86_64", True),
+                    (("x86_64",), "arm64", False),
+                    (("arm64",), "x86_64", False),
+                    (("arm64", "x86_64"), "arm64", False)):
+                calls = []
+                def native_command(*arguments):
+                    calls.append(arguments)
+                    if arguments[0] == "/usr/bin/lipo":
+                        return " ".join(required) if Path(arguments[-1]).name == "Host" else helper
+                    return "Signature=adhoc"
+                with self.subTest(required=required, helper=helper), patch.object(release, "cmd", side_effect=native_command):
+                    if accepted:
+                        inventory = release.signed_binary_inventory(bundle, distribution=False,
+                            required_architectures=required)
+                        self.assertEqual(set(inventory), {"Host", "Helper"})
+                        self.assertEqual(inventory["Helper"]["architectures"], ["arm64", "x86_64"])
+                        verified = {Path(args[-1]).name for args in calls if args[:3] ==
+                            ("/usr/bin/codesign", "--verify", "--strict")}
+                        self.assertEqual(verified, {"Host", "Helper"})
+                    else:
+                        with self.assertRaisesRegex(ValueError, "Missing Host architecture slices"):
+                            release.signed_binary_inventory(bundle, distribution=False,
+                                required_architectures=required)
+
     def test_current_identity_uses_info_and_preserves_historical_pin(self):
         self.assertEqual(release.VERSION, release.RELEASE_IDENTITY["CFBundleShortVersionString"])
         self.assertEqual(str(release.BUILD), release.RELEASE_IDENTITY["CFBundleVersion"])

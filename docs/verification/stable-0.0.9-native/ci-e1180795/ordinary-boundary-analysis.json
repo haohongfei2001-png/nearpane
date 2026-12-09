@@ -1,0 +1,587 @@
+{
+  "schemaVersion": 1,
+  "analysisOnly": true,
+  "source": "e1180795f388bce091b349bdb7a1e8d8b6417110",
+  "originalStatus": "BLOCKED",
+  "originalRun": 48246897550,
+  "originalArtifact": 16257787262,
+  "originalZIP_SHA256": "72a01be5c92b09ed908b0538d026138acaefd21204c6de138f5e0312e1f34948",
+  "extractionRun": 48253087716,
+  "extractionArtifact": 16258863765,
+  "extractionZIPBytes": 74157,
+  "extractionZIP_SHA256": "684c049ce02da5a6fd55b2f4d5bdc3f18e883875e06733efc2a8682d76591864",
+  "originalEntriesVerified": 114,
+  "hostIdentity": {
+    "source": "e1180795f388bce091b349bdb7a1e8d8b6417110",
+    "pid": 31696,
+    "signing": "original ad-hoc engineering candidate",
+    "binarySHA256": "422b52ae171e6ff959e9a113b965157e07605d29c58513ea9524b7f1bb8358d6",
+    "version": "0.0.9",
+    "build": "129"
+  },
+  "platform": "Version 26.7.2 (Build 25G332)",
+  "blocker": "Mission Control remained exposed after the first single Escape; await_ordinary raised Blocked before post-return geometry and minimized-quit assertions.",
+  "successfulChecks": [
+    "original-signed-host-and-owned-helper-identities",
+    "external-visible-ordinary-windows-excluded-before-host-start",
+    "normal-no-argument-host-owns-the-new-private-profile",
+    "actual-window-avoidance-and-original-journal-agree",
+    "real-appexpose-preserved-window-geometry-and-recovery-records"
+  ],
+  "missionControl": {
+    "entered": {
+      "accepted": true,
+      "before": {
+        "directChildrenStable": true,
+        "dock": {
+          "birth": 1796798860443429,
+          "bundleID": "com.apple.dock",
+          "bundlePath": "/System/Library/CoreServices/Dock.app",
+          "executablePath": "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock",
+          "pid": 322
+        },
+        "endUptime": 1161.0039400833334,
+        "marker": null,
+        "startUptime": 1160.9935150000001,
+        "visibility": "ordinary"
+      },
+      "issued": true,
+      "mode": "mc",
+      "ok": true,
+      "os": "Version 26.7.2 (Build 25G332)",
+      "schema": 1,
+      "uptime": 1161.0772649583334
+    },
+    "journalsCompared": [
+      "053-production-journal.json",
+      "056-production-journal.json",
+      "059-production-journal.json",
+      "062-production-journal.json",
+      "065-production-journal.json",
+      "068-production-journal.json"
+    ],
+    "allSixJournalObservationsByteIdentical": true,
+    "journalSHA256": "78e0ee0db318fbd8e35259d9f26cca0bccc0af704f60878dc0cacd86c0d94475",
+    "allSixAXGeometryObservationsMatchApplied": true,
+    "firstExit": {
+      "before": {
+        "directChildrenStable": true,
+        "dock": {
+          "birth": 1796798860443429,
+          "bundleID": "com.apple.dock",
+          "bundlePath": "/System/Library/CoreServices/Dock.app",
+          "executablePath": "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock",
+          "pid": 322
+        },
+        "endUptime": 1162.8851050833334,
+        "marker": "mc",
+        "startUptime": 1162.86636825,
+        "visibility": "exposed"
+      },
+      "issued": true,
+      "key": "Escape",
+      "ok": true,
+      "os": "Version 26.7.2 (Build 25G332)",
+      "schema": 1,
+      "uptime": 1162.914119125
+    },
+    "afterFirstExit": [
+      {
+        "file": "071-dock.json",
+        "uptime": 1162.948090375,
+        "visibility": "exposed",
+        "marker": "mc"
+      },
+      {
+        "file": "072-dock.json",
+        "uptime": 1163.7268700833333,
+        "visibility": "exposed",
+        "marker": "mc"
+      },
+      {
+        "file": "073-dock.json",
+        "uptime": 1164.4172417916668,
+        "visibility": "exposed",
+        "marker": "mc"
+      },
+      {
+        "file": "074-dock.json",
+        "uptime": 1165.1681056666666,
+        "visibility": "exposed",
+        "marker": "mc"
+      },
+      {
+        "file": "075-dock.json",
+        "uptime": 1165.9214103333334,
+        "visibility": "exposed",
+        "marker": "mc"
+      },
+      {
+        "file": "076-dock.json",
+        "uptime": 1166.70203325,
+        "visibility": "exposed",
+        "marker": "mc"
+      },
+      {
+        "file": "077-dock.json",
+        "uptime": 1167.4394610000002,
+        "visibility": "exposed",
+        "marker": "mc"
+      },
+      {
+        "file": "078-dock.json",
+        "uptime": 1168.1835395,
+        "visibility": "exposed",
+        "marker": "mc"
+      },
+      {
+        "file": "079-dock.json",
+        "uptime": 1168.8874050833333,
+        "visibility": "exposed",
+        "marker": "mc"
+      },
+      {
+        "file": "080-dock.json",
+        "uptime": 1169.60083975,
+        "visibility": "exposed",
+        "marker": "mc"
+      },
+      {
+        "file": "081-dock.json",
+        "uptime": 1170.3029244583333,
+        "visibility": "exposed",
+        "marker": "mc"
+      },
+      {
+        "file": "082-dock.json",
+        "uptime": 1171.0627172916668,
+        "visibility": "exposed",
+        "marker": "mc"
+      },
+      {
+        "file": "083-dock.json",
+        "uptime": 1171.8016365833334,
+        "visibility": "exposed",
+        "marker": "mc"
+      },
+      {
+        "file": "084-dock.json",
+        "uptime": 1172.504113,
+        "visibility": "exposed",
+        "marker": "mc"
+      },
+      {
+        "file": "085-dock.json",
+        "uptime": 1173.2603205416667,
+        "visibility": "exposed",
+        "marker": "mc"
+      },
+      {
+        "file": "086-dock.json",
+        "uptime": 1174.0415664583334,
+        "visibility": "exposed",
+        "marker": "mc"
+      },
+      {
+        "file": "087-dock.json",
+        "uptime": 1174.8132497083334,
+        "visibility": "exposed",
+        "marker": "mc"
+      },
+      {
+        "file": "088-dock.json",
+        "uptime": 1175.5209499583334,
+        "visibility": "exposed",
+        "marker": "mc"
+      }
+    ],
+    "firstExitToLastExposedSeconds": 12.606830833333333,
+    "cleanupExit": {
+      "before": {
+        "directChildrenStable": true,
+        "dock": {
+          "birth": 1796798860443429,
+          "bundleID": "com.apple.dock",
+          "bundlePath": "/System/Library/CoreServices/Dock.app",
+          "executablePath": "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock",
+          "pid": 322
+        },
+        "endUptime": 1175.575474125,
+        "marker": "mc",
+        "startUptime": 1175.56457425,
+        "visibility": "exposed"
+      },
+      "issued": true,
+      "key": "Escape",
+      "ok": true,
+      "os": "Version 26.7.2 (Build 25G332)",
+      "schema": 1,
+      "uptime": 1175.5986437083334
+    },
+    "firstOrdinaryAfterCleanupSeconds": 0.7747211666667226,
+    "secondOrdinaryAfterCleanupSeconds": 1.5165054166666323
+  },
+  "nativeInput": {
+    "sourceSHA256": "4ec58b2ee7167f0d60d617775a9e5eba592cb446f2d7c9f08b5c045f1eb57f07",
+    "virtualKey": 53,
+    "target": "Global CGHID event tap; no per-PID key delivery",
+    "eventFlags": 0,
+    "keyDownToKeyUpDelayInSource": 0,
+    "preconditions": [
+      "unlocked current console",
+      "AX and post-event permission",
+      "no pressed mouse buttons",
+      "shift/control/option/command absent",
+      "current foreground is exact fixture or signed Dock"
+    ],
+    "knownPreEntryForegroundPIDs": [
+      31585,
+      31585
+    ],
+    "actualForegroundAtExitLogged": false,
+    "actualRawModifierFlagsLogged": false,
+    "recipientReceiptLogged": false,
+    "knownLimitation": "issued confirms CGEvent.post was called, not that Dock received/handled Escape. Both exit commands use identical code; zero key duration is a hypothesis, not a demonstrated cause."
+  },
+  "cleanup": {
+    "receipt": {
+      "avoidanceDisabledThroughSettings": true,
+      "ownedHostChildReaped": true,
+      "targetExitedNormally": true,
+      "unhiddenPIDs": [],
+      "originalProcessEndedPIDs": [],
+      "externalVisibilityIssues": {},
+      "originalForegroundRequested": true,
+      "complete": true,
+      "hostExitConfirmed": true
+    },
+    "hostKernelExit": {
+      "pid": 31696,
+      "filter": -5,
+      "flags": 32817,
+      "fflags": 2214592512,
+      "waitStatus": 0
+    },
+    "journalBecameEmptyAfterExplicitDisable": true,
+    "finalTargetAppKitFramesEqualInitial": true,
+    "fixtureGeometryMutators": 0,
+    "qualificationRescuedByCleanup": false
+  },
+  "notEstablished": [
+    "why the first Escape was not consumed",
+    "complete Mission Control return qualification",
+    "minimized-window normal-Quit case",
+    "Developer ID Release boundary qualification"
+  ],
+  "productChangesMade": false,
+  "fixtureChangesMade": false,
+  "testReruns": 0,
+  "retainedOriginalFiles": [
+    {
+      "file": "ordinary-boundary-original/012-production-journal.json",
+      "bytes": 980,
+      "sha256": "1effb1f99ddcff6015a50e782bd1a557354c30f02d1c36303e583ff013cbf8fa",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/013-observe-target.json",
+      "bytes": 7171,
+      "sha256": "7f70864a7e07dc2d5a1b306f014d96411236d99e0673e622735656f0d7a99a20",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/017-scene.json",
+      "bytes": 1490,
+      "sha256": "e521e7cf0e75c26157493ce2ab7cf4500d782dcf3336aa8ec71f4043f0868dfc",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/018-enter-overview.json",
+      "bytes": 613,
+      "sha256": "6fa520f17a5e74d7bd2e36e1ab0df5f31c1739b9ba9b6a9a226a2d9a0d9f74e1",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/038-exit-overview.json",
+      "bytes": 579,
+      "sha256": "bed5179adad81088982d7437da4bdf1d6cf849ac8c4f4861de1ba754adc0c21c",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/040-dock.json",
+      "bytes": 481,
+      "sha256": "9588ec4582c3676e224b23eae09b3db6e7bb803df3d93a1974c777856158e080",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/041-dock.json",
+      "bytes": 481,
+      "sha256": "1f7a7a3fee07a58fcc1244f30fe242adbd99cea97118914b30f56ddc37838f6a",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/044-observe-target.json",
+      "bytes": 7201,
+      "sha256": "b250a5c0c0263a0b31971a65e85553543f2e0ac738e928a2d848c6a1ff71b153",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/045-production-journal.json",
+      "bytes": 980,
+      "sha256": "1effb1f99ddcff6015a50e782bd1a557354c30f02d1c36303e583ff013cbf8fa",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/049-scene.json",
+      "bytes": 1490,
+      "sha256": "3e9d5b7c93da6de9341ccabc55ebf292da07eb3d15f8f80d68e3d00f6c917dd7",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/050-enter-overview.json",
+      "bytes": 590,
+      "sha256": "1798b4364a22021b4a427c8c183972a7b0d4f0e279812f9b6d12264ca55af9d9",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/051-dock.json",
+      "bytes": 471,
+      "sha256": "e24d8ff9c019842d0471f49d02eca008caa724afc922a356e9a06b6e23505648",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/053-production-journal.json",
+      "bytes": 980,
+      "sha256": "1effb1f99ddcff6015a50e782bd1a557354c30f02d1c36303e583ff013cbf8fa",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/054-observe-target.json",
+      "bytes": 7212,
+      "sha256": "49368549040391d4b06876416bb4e21a913f3a1b2d25e45a7c2a6e0f31f4775b",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/056-production-journal.json",
+      "bytes": 980,
+      "sha256": "1effb1f99ddcff6015a50e782bd1a557354c30f02d1c36303e583ff013cbf8fa",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/059-production-journal.json",
+      "bytes": 980,
+      "sha256": "1effb1f99ddcff6015a50e782bd1a557354c30f02d1c36303e583ff013cbf8fa",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/062-production-journal.json",
+      "bytes": 980,
+      "sha256": "1effb1f99ddcff6015a50e782bd1a557354c30f02d1c36303e583ff013cbf8fa",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/065-production-journal.json",
+      "bytes": 980,
+      "sha256": "1effb1f99ddcff6015a50e782bd1a557354c30f02d1c36303e583ff013cbf8fa",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/068-production-journal.json",
+      "bytes": 980,
+      "sha256": "1effb1f99ddcff6015a50e782bd1a557354c30f02d1c36303e583ff013cbf8fa",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/069-observe-target.json",
+      "bytes": 7217,
+      "sha256": "ad707b05be45ec4b33a8e714fc8cece8e08e168892312074c05ca373cde52c7a",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/070-exit-overview.json",
+      "bytes": 563,
+      "sha256": "892d5dd3e57d6a138d3c186e44d26194c81e60d7de3544d2bec1010fb27eef7d",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/071-dock.json",
+      "bytes": 472,
+      "sha256": "f42a31fdb083350a8d7cd5662f8d64158fcf3703a5fd369fd6653b77eed6d9e6",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/072-dock.json",
+      "bytes": 476,
+      "sha256": "7acbe91aa3d79f353b8eb20d690284b85a39b95362e1c4656432ad60294de9eb",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/073-dock.json",
+      "bytes": 480,
+      "sha256": "927b0a6db7d97b01ec030418026c2ab96746b4c9d2c0d394e222ac0f52a2fe14",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/074-dock.json",
+      "bytes": 480,
+      "sha256": "bb9b8666d8361109c9ef0f63f09c7d3b63ba442a6ed25fd3ff2c254cc4a814be",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/075-dock.json",
+      "bytes": 480,
+      "sha256": "38c8b6ddc16c0627c9f9c9b5a6e1d3367a1f3dedf45554e8c0650b62b1e0b83f",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/076-dock.json",
+      "bytes": 475,
+      "sha256": "fac600ed9f46c10659c9d148dcf82bc362edf7090361cbe56cb5eb7be90ff7e3",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/077-dock.json",
+      "bytes": 480,
+      "sha256": "6b58d609b65737c87b5325035985491426e5c7a3843d986dc8864ff8efbc63e4",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/078-dock.json",
+      "bytes": 474,
+      "sha256": "143ae95f72e3dbb855beaf49cd2ca37a72eb9ea304b3a06ace0c9ae2ea612d8f",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/079-dock.json",
+      "bytes": 480,
+      "sha256": "ed2c67755301fd1427af1047714f435f0f7ebfb3a378b3415eab4b03c0a096ad",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/080-dock.json",
+      "bytes": 471,
+      "sha256": "51a3a153aebc269be273d4219d192822fa1ebb89db3877b2330f5b6e965bcb76",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/081-dock.json",
+      "bytes": 480,
+      "sha256": "8ec5271108212ad5a12b53ed8fd2d3022e70d86a000a76440abcdac27189b274",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/082-dock.json",
+      "bytes": 480,
+      "sha256": "41c42aa43426f5367c693c10d2201e3d97b7227cec09c82a65b8fc6c982061ba",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/083-dock.json",
+      "bytes": 480,
+      "sha256": "96e3a76337a47a49c9362c9c2548702826efaa5c7cf3d43ce5ed905498a1a526",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/084-dock.json",
+      "bytes": 473,
+      "sha256": "27aa2913fb4b613139b0e64c76d8950c3e6f6bdeb662397aecf9d052655301ab",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/085-dock.json",
+      "bytes": 480,
+      "sha256": "306925989359c828637edb24b7eb70cbc2ea6e718c917254d9ffdf8c9910ba51",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/086-dock.json",
+      "bytes": 480,
+      "sha256": "a5d308a1c1f9377ef47a0a239a5c540c305cac5978503628879516287ef56be4",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/087-dock.json",
+      "bytes": 473,
+      "sha256": "232a1fd457c3ec7bec5a5a4028492750226731ddd41eac6bc1f7c8e350505caf",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/088-dock.json",
+      "bytes": 480,
+      "sha256": "4b8bb147fe37dd7c46ae40c4182854581e988081eb458c732fe46e9d6e1c8768",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/089-exit-overview.json",
+      "bytes": 563,
+      "sha256": "e0cbfeb2b7993f3e54000a3f373b34c7a33bbdf2d0b71e4cb91753c963979313",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/090-dock.json",
+      "bytes": 475,
+      "sha256": "6e9a4ae1ba5f00a77a2ae2d7a6db93b3e6c94ae2d3fe52939f4d8a03d945fd44",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/091-dock.json",
+      "bytes": 477,
+      "sha256": "8c0c1d0f0e0d3f32bb93530843bdca07288eb412ccdd8fb66fc0c45ba5160417",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/092-dock.json",
+      "bytes": 477,
+      "sha256": "ce78b2e37a18cebc07fdaf86a64aea35a4e4a6e31d48800c9f52aba073d6a260",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/093-scene.json",
+      "bytes": 1490,
+      "sha256": "d7401b27fe46e89b217094966bdafe0b1b7e4f71b75ae36172e4836786a48ec6",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/102-cleanup-explicit-boundary-disable.json",
+      "bytes": 575,
+      "sha256": "5fe87ea364ee1d68fb29a4c593b42e413708ff598b09fd56f0a4e4255e6a3b30",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/103-production-journal.json",
+      "bytes": 980,
+      "sha256": "1effb1f99ddcff6015a50e782bd1a557354c30f02d1c36303e583ff013cbf8fa",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/104-production-journal.json",
+      "bytes": 136,
+      "sha256": "14fc133595565abd0ae2ec58962e22c5865636a5d504441fab331cb062a57813",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/106-cleanup-normal-quit-kernel-exit.json",
+      "bytes": 96,
+      "sha256": "dd63e6091306d0d2e95d7702b937c0a137914b1b359cd737583d2fa3e6e8ccf4",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/111-final-owned-target-manifest.json",
+      "bytes": 10194,
+      "sha256": "cb0f6533fb7f58166f71e1745ef02dd3e7700d12a7afb6b56d7c476c8bdeb981",
+      "origin": "original-run"
+    },
+    {
+      "file": "ordinary-boundary-original/extraction.json",
+      "bytes": 17850,
+      "sha256": "6fcd455ae76c6e0d0586518cd564600dfac6f7c0b8c20e1b3f53c32042ee6f8c",
+      "origin": "extraction-manifest"
+    },
+    {
+      "file": "ordinary-boundary-original/receipt.json",
+      "bytes": 4721,
+      "sha256": "2c69005addae8141eaa98e851896ba5c0209b9fe1b500243be19e5d8f86187a1",
+      "origin": "original-run"
+    }
+  ]
+}

@@ -42,8 +42,6 @@ import SwiftUI
     private let journalFile: URL
     private let legacyJournalFile: URL
     private let migrateOnLoad: Bool
-    @ObservationIgnored private let now: () -> Date
-    @ObservationIgnored private let timeZone: () -> TimeZone
     @ObservationIgnored private let persistence: NotebookPersistence
     @ObservationIgnored private var saveSequence: UInt64 = 0
     @ObservationIgnored private var completedSaveSequence: UInt64 = 0
@@ -61,8 +59,17 @@ import SwiftUI
     private var taskLocations: [UUID: Int] = [:]
     private var blockRecords: [UUID: Record] = [:]
     @ObservationIgnored var continuousProjectionCache: NotebookTextProjection?
+    @ObservationIgnored let editingPosition = NotebookTextEditor.Position()
+    @ObservationIgnored var lastStructuralEdit: NotebookStructuralEdit?
     private(set) var contents = Contents()
-    private(set) var issue: String?
+    private var storageIssue: String?
+    var hasPartialJournalRecovery: Bool { contents.partialJournalRecovery }
+    var issue: String? {
+        let recovery = hasPartialJournalRecovery
+            ? "增量记录受损，正文可能不完整。原始记录已保留。" : nil
+        let messages = [storageIssue, recovery].compactMap { $0 }
+        return messages.isEmpty ? nil : messages.joined(separator: "\n")
+    }
     private(set) var readable = true
     private(set) var hasUnsavedChanges = false
     private(set) var recoveryAvailable = false
@@ -90,11 +97,8 @@ import SwiftUI
         taskEditorID = nil
     }
     func finishTasksBoardUse() { taskEditorID = nil }
-    init(directory: URL, migrateOnLoad: Bool = true,
-         now: @escaping () -> Date = Date.init, timeZone: @escaping () -> TimeZone = { .current }) {
+    init(directory: URL, migrateOnLoad: Bool = true) {
         self.migrateOnLoad = migrateOnLoad
-        self.now = now
-        self.timeZone = timeZone
         persistence = NotebookPersistence(directory: directory)
         file = directory.appendingPathComponent("sidebar-notebook.json")
         recoveryFile = directory.appendingPathComponent("sidebar-notebook.recovery.json")
@@ -120,7 +124,7 @@ import SwiftUI
             if migrateOnLoad, pendingLegacyBackup != nil { _ = retrySave() }
         } catch let error as NotebookStorageError {
             readable = false
-            issue = error.errorDescription
+            storageIssue = error.errorDescription
             if case .unsupportedVersion = error { return }
             findRecoveryCopy()
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
@@ -129,12 +133,12 @@ import SwiftUI
                 FileManager.default.fileExists(atPath: journalFile.path) ||
                 FileManager.default.fileExists(atPath: legacyJournalFile.path) {
                 readable = false
-                issue = "记录文件暂时不可用。恢复副本和增量写入记录均已保留。"
+                storageIssue = "记录文件暂时不可用。恢复副本和增量写入记录均已保留。"
                 findRecoveryCopy()
             }
         } catch {
             readable = false
-            issue = "暂时无法打开已保存的工具资料。原文件已保留。"
+            storageIssue = "暂时无法打开已保存的工具资料。原文件已保留。"
             findRecoveryCopy()
         }
         rebuildBlockIndex()
@@ -142,27 +146,29 @@ import SwiftUI
 
     func cachedRecord(_ id: UUID) -> Record? { blockRecords[id] }
 
-    func sessionForTextEdit(at instant: Date? = nil) -> WritingSession {
-        let instant = instant ?? now()
-        if var session = contents.writingSession,
-           instant >= session.lastEditedAt,
-           instant.timeIntervalSince(session.lastEditedAt) < 30 * 60 {
-            session.lastEditedAt = instant
-            return session
-        }
-        let zone = timeZone()
-        return WritingSession(startedAt: instant, lastEditedAt: instant,
-            localDayKey: Self.localDayKey(for: instant, timeZone: zone), timeZoneIdentifier: zone.identifier)
+    /// Acknowledgement changes only the notice, never the retained journal.
+    @discardableResult func acknowledgePartialJournalRecovery() -> Bool {
+        guard readable, hasPartialJournalRecovery, !hasUnsavedChanges else { return false }
+        return edit(asynchronously: true) { $0.partialJournalRecovery = false }
+    }
+
+    func revealPreservedJournalRecords() {
+        let directory = journalFile.deletingLastPathComponent()
+        let files = ((try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.lastPathComponent.hasPrefix("sidebar-notebook.journal-preserved-") }
+        if files.isEmpty { NSWorkspace.shared.open(directory) }
+        else { NSWorkspace.shared.activateFileViewerSelecting(files) }
     }
 
     @discardableResult func ensureWritingPlaceholder() -> UUID? {
         guard readable else { return nil }
-        if let last = notebookRecords.last { return last.id }
-        let instant = now(), zone = timeZone()
-        let item = Record(body: "", createdAt: instant, updatedAt: instant,
-            localDayKey: Self.localDayKey(for: instant, timeZone: zone),
-            timeZoneIdentifier: zone.identifier, joinsPrevious: true)
-        contents.appendForSidebar(item, at: instant)
+        let now = Date()
+        let today = Self.localDayKey(for: now)
+        if let day = contents.days.last, day.dateKey == today,
+           day.timeZoneIdentifier == TimeZone.current.identifier,
+           let last = day.blocks.last, last.kind == .note { return last.id }
+        let item = Record(body: "", createdAt: now, updatedAt: now, joinsPrevious: true)
+        contents.appendForSidebar(item, at: now)
         rebuildBlockIndex()
         // An empty placeholder is editor state, not user content. Do not write
         // it or migrate a legacy file merely because the panel calculated layout.
@@ -172,11 +178,14 @@ import SwiftUI
 
     /// Panel geometry may instantiate the lazy notebook while the module is
     /// disabled. Commit migration and replayed journal changes only when opened.
-    @discardableResult func activate() -> Bool {
+    @discardableResult func activate(asynchronously: Bool = false) -> Bool {
         guard readable else { return false }
         guard contents.migratedFromLegacy || pendingLegacyBackup != nil || hasUnsavedChanges else { return true }
+        // A newly mounted surface must not drain the shared writer or enqueue
+        // another full checkpoint just because accepted input is still saving.
+        if asynchronously, saveSequence > completedSaveSequence, !needsSnapshotAfterFailure { return true }
         hasUnsavedChanges = true
-        return retrySave()
+        return retrySave(asynchronously: asynchronously)
     }
 
     func rebuildBlockIndex() {
@@ -249,7 +258,7 @@ import SwiftUI
         body(&next)
         guard next != contents || hasUnsavedChanges else { return true }
         do { try next.validate() }
-        catch { issue = "无法保存这次更改：" + error.localizedDescription; return false }
+        catch { storageIssue = "无法保存这次更改：" + error.localizedDescription; return false }
         // Keep the user's text visible if a disk write fails; retry never needs retyping.
         contents = next
         rebuildBlockIndex()
@@ -261,17 +270,18 @@ import SwiftUI
     /// the full document nor serializes the complete daily block. The synchronous
     /// path remains available for explicit data operations and older callers.
     @discardableResult func journalUpdateRecord(_ id: UUID, body: String,
-        change: NotebookTextChange? = nil, asynchronously: Bool = false) -> Bool {
+        change: NotebookTextChange? = nil, asynchronously: Bool = false,
+        at now: Date = Date(), timeZone: TimeZone = .current) -> Bool {
         guard readable, var current = blockRecords[id] else { return false }
         if change == nil, current.body == body { return asynchronously || finishSavingSynchronously() }
         let edit = change ?? NotebookTextProjection.difference(from: current.body, to: body)
         guard edit.isValid(in: current.body) else { return false }
+        if edit.range.length == 0, edit.replacement.isEmpty { return true }
+        if current.kind == .note { contents.writingSession = writingSessionForEdit(at: now, timeZone: timeZone) }
         let previousUpdatedAt = current.updatedAt
         let previousLength = (current.body as NSString).length
-        let instant = now()
-        let session = current.kind == .note ? sessionForTextEdit(at: instant) : nil
         let updatedAt = Date(timeIntervalSinceReferenceDate:
-            max(instant.timeIntervalSinceReferenceDate, previousUpdatedAt.timeIntervalSinceReferenceDate.nextUp))
+            max(now.timeIntervalSinceReferenceDate, previousUpdatedAt.timeIntervalSinceReferenceDate.nextUp))
         if let location = blockLocations[id] {
             contents.days[location.day].blocks[location.block].body = body
             contents.days[location.day].blocks[location.block].updatedAt = updatedAt
@@ -285,7 +295,6 @@ import SwiftUI
         current.body = body
         current.updatedAt = updatedAt
         blockRecords[id] = current
-        if let session { contents.writingSession = session }
         continuousProjectionCache = nil
         textRevision &+= 1
         hasUnsavedChanges = true
@@ -298,7 +307,7 @@ import SwiftUI
         let sequence = saveSequence
         let entry = NotebookJournalEntry(blockID: id, change: edit,
             previousUpdatedAt: previousUpdatedAt, previousLength: previousLength, updatedAt: updatedAt,
-            writingSession: session)
+            writingSession: current.kind == .note ? contents.writingSession : nil)
         if asynchronously {
             persistence.enqueue(entry, sequence: sequence) { [weak self] result in self?.completeSave(result) }
             return true
@@ -306,6 +315,26 @@ import SwiftUI
         let result = persistence.append(entry, sequence: sequence)
         completeSave(result)
         return result.error == nil
+    }
+
+    /// Called by the native undo group's companion action after AppKit has
+    /// finished all character edits. Its final text may include ordinary edits
+    /// made before/after the structural change within the same undo group.
+    func restoreContinuousUndo(_ records: [Record], text: String) {
+        guard readable else { return }
+        contents.records = records + contents.taskRecords
+        rebuildBlockIndex()
+        hasUnpersistedBlocks = true
+        hasUnsavedChanges = true
+        let projection = continuousProjection
+        if projection.text == text {
+            let session = writingSessionForEdit(at: Date(), timeZone: .current)
+            _ = edit(asynchronously: true) { $0.writingSession = session }
+        } else {
+            var change = projection.difference(from: text)
+            change.isUndoRedo = true
+            _ = applyContinuousEdit(change, text: text, asynchronously: true)
+        }
     }
 
     /// Save completion is tied to the queued operation, not to a delay or a UI
@@ -316,7 +345,13 @@ import SwiftUI
         if let error = result.error {
             needsSnapshotAfterFailure = true
             hasUnsavedChanges = true
-            issue = "保存失败：" + error
+            storageIssue = "保存失败：" + error
+            if result.requiresAuthoritativeCheckpoint, result.sequence == saveSequence {
+                // Queue exactly the latest full document after a corrupted
+                // compaction. A subsequent failed snapshot stays retryable;
+                // do not loop on a broken disk or discard accepted input.
+                _ = enqueueSnapshot()
+            }
         } else {
             if result.sequence == saveSequence {
                 hasUnsavedChanges = false
@@ -328,7 +363,7 @@ import SwiftUI
                 journalNeedsCheckpoint = false
                 contents.migratedFromLegacy = false
             }
-            issue = result.warning
+            storageIssue = result.warning
         }
     }
 
@@ -343,8 +378,9 @@ import SwiftUI
         return true
     }
 
-    @discardableResult func retrySave() -> Bool {
+    @discardableResult func retrySave(asynchronously: Bool = false) -> Bool {
         guard readable else { return false }
+        if asynchronously { return enqueueSnapshot() }
         saveSequence &+= 1
         let result = persistence.save(contents, original: pendingLegacyBackup,
             legacyVersion: pendingLegacyVersion, damagedJournals: pendingDamagedJournals, sequence: saveSequence)
@@ -365,6 +401,7 @@ import SwiftUI
             if let result { completeSave(result) }
             guard hasUnsavedChanges else { return true }
             guard readable else { return false }
+            if let result, result.sequence < saveSequence { continue }
             if needsSnapshotAfterFailure || result?.error != nil {
                 guard !retriedFailure else { return false }
                 retriedFailure = true
@@ -398,7 +435,7 @@ import SwiftUI
             let result = persistence.save(recovered, original: nil, legacyVersion: 1,
                 damagedJournals: pendingDamagedJournals, sequence: saveSequence)
             guard result.error == nil else {
-                issue = "暂时无法恢复记录：" + (result.error ?? "")
+                storageIssue = "暂时无法恢复记录：" + (result.error ?? "")
                 return false
             }
             completeSave(result)
@@ -408,9 +445,9 @@ import SwiftUI
             hasUnsavedChanges = false
             recoveryAvailable = false
             recoverableContents = nil
-            issue = nil
+            storageIssue = nil
             return true
-        } catch { issue = "暂时无法恢复记录：" + error.localizedDescription; return false }
+        } catch { storageIssue = "暂时无法恢复记录：" + error.localizedDescription; return false }
     }
 
     private func findRecoveryCopy() {
@@ -434,13 +471,14 @@ import SwiftUI
                 // An unreadable log may contain newer text than the checkpoint.
                 // Never treat a read error as an empty log and then clear it.
                 readable = false
-                issue = "暂时无法读取增量保存的正文，原文件和恢复副本均已保留。"
+                storageIssue = "暂时无法读取增量保存的正文，原文件和恢复副本均已保留。"
                 return nil
             }
             guard !data.isEmpty else { continue }
             let result = NotebookPersistence.replay(data, into: &target)
             applied = applied || result.applied
             if result.invalid {
+                target.partialJournalRecovery = true
                 let preserved = source.deletingLastPathComponent()
                     .appendingPathComponent("sidebar-notebook.journal-preserved-" + UUID().uuidString + ".jsonl")
                 journalNeedsCheckpoint = true
@@ -469,7 +507,7 @@ import SwiftUI
             hasUnsavedChanges = true
             if migrateOnLoad { _ = retrySave() }
         } catch {
-            issue = "增量写入记录无法合并：" + error.localizedDescription
+            storageIssue = "增量写入记录无法合并：" + error.localizedDescription
             hasUnsavedChanges = true
         }
     }

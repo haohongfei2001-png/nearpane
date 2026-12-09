@@ -2109,15 +2109,25 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 step = "observer-read-superseded"; return nil
             }
             step = "reader-validation"
-            guard var result = readback, self.sessionAvailable(),
-                  result.sessionID == request.session, result.revision == request.revision, result.isStructurallyValid,
-                  result.native?.boundWindows == nil, result.native?.boundWindowReadComplete == nil,
+            let matchesRequest = readback.map {
+                $0.sessionID == request.session && $0.revision == request.revision && $0.isStructurallyValid &&
+                    $0.native?.boundWindows == nil && $0.native?.boundWindowReadComplete == nil
+            } == true
+            guard var result = readback, self.sessionAvailable(), matchesRequest,
                   result.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime) else {
                 audit?.event("reader-rejected", ["reply": readback != nil, "sessionAvailable": self.sessionAvailable(),
                     "structurallyValid": readback?.isStructurallyValid == true])
                 if self.sessionAvailable() { self.holdDisplayedRoster() }
                 else { self.departingPictures = nil }
-                self.lifetimes.removeAll()
+                // A missing reply or a slow otherwise valid read did not observe
+                // these windows disappearing. Keep identity bookkeeping only:
+                // this read still returns nil, revokes management evidence and
+                // cannot admit a live frame. The next valid roster removes absent
+                // keys; session loss, malformed replies and invalidate retire them.
+                let readGap = readback == nil || (matchesRequest &&
+                    readback?.native?.windowLimitReached == false &&
+                    readback?.native?.spaces == .observed && readback?.native?.accessibility != .denied)
+                if !self.sessionAvailable() || !readGap { self.lifetimes.removeAll() }
                 if !self.sessionAvailable() {
                     self.boundSidebarPair?.revoke(.feedInvalidated)
                     self.sidebarWindows = .init()

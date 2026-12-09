@@ -10,7 +10,8 @@ enum LRCReader {
     }
 
     static func parse(_ text: String, format: LyricDomain.Format) throws -> ParsedLyrics {
-        let rows = text.components(separatedBy: .newlines)
+        let rows = text.replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n").components(separatedBy: .newlines)
         guard rows.count <= ParserLimits.cues * 4 else { throw invalid("Too many LRC rows.") }
         var cues: [LyricDomain.Cue] = []
         var extras: [String: [LyricDomain.Cue]] = [:]
@@ -25,13 +26,16 @@ enum LRCReader {
                 let tag = String(remaining[remaining.index(after: remaining.startIndex)..<close])
                 let isTimestamp = (tag.first?.isNumber == true || tag.hasPrefix("-") || tag.hasPrefix("+")) && tag.contains(":")
                 guard isTimestamp else { break }
-                timestamps.append(try LyricTime.clockMS(tag))
+                do { timestamps.append(try LyricTime.clockMS(tag)) }
+                catch { throw LyricDomain.SourceFailure.malformedDocument(.invalidTimestamp(line: rowNumber + 1)) }
                 remaining = remaining[remaining.index(after: close)...]
             }
             if timestamps.isEmpty {
                 if row.lowercased().hasPrefix("[offset:"), row.hasSuffix("]") {
                     let raw = String(row.dropFirst(8).dropLast()).trimmingCharacters(in: .whitespaces)
-                    guard let value = Int64(raw) else { throw invalid("Invalid LRC offset.") }
+                    guard let value = Int64(raw) else {
+                        throw LyricDomain.SourceFailure.malformedDocument(.invalidOffset(line: rowNumber + 1))
+                    }
                     timing = .init(sourceAdvanceMS: value, interpretation: .normalizedKnownFormat, rawOffset: raw)
                 }
                 continue // Untimed metadata/comment lines are not fabricated timed cues.
@@ -75,7 +79,7 @@ enum LRCReader {
                 }
             }
         }
-        guard !cues.isEmpty else { throw invalid("No valid LRC timestamps were found.") }
+        guard !cues.isEmpty else { throw LyricDomain.SourceFailure.malformedDocument(.missingTimestamps) }
         var cueIndexes: [Int64: [Int]] = [:]
         for index in cues.indices {
             if let time = cues[index].sourceStartMS { cueIndexes[time, default: []].append(index) }

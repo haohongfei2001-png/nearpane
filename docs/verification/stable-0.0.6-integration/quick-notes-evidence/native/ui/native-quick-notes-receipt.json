@@ -1,0 +1,94 @@
+{
+  "checks" : [
+    {
+      "check" : "native-text-input",
+      "detail" : "Real mouse-focused NSTextView received native insertText and persisted the resulting text.",
+      "evidenceKind" : "AppKit-NSTextView-input",
+      "passed" : true
+    },
+    {
+      "check" : "native-marked-text",
+      "detail" : "The production NSTextView retains a live marked-text composition.",
+      "evidenceKind" : "NSTextInputClient",
+      "passed" : true
+    },
+    {
+      "check" : "native-marked-text-commit",
+      "detail" : "Committing the native marked range stores only the final Chinese text.",
+      "evidenceKind" : "NSTextInputClient",
+      "passed" : true
+    },
+    {
+      "check" : "task-insertion-control",
+      "detail" : "The independent task repository creates a task without changing notebook paragraphs.",
+      "evidenceKind" : "native-accessibility-press",
+      "passed" : true
+    },
+    {
+      "check" : "native-task-text-input",
+      "detail" : "Task text was entered through its production NSTextView.",
+      "evidenceKind" : "AppKit-NSTextView-input",
+      "passed" : true
+    },
+    {
+      "check" : "task-completion-in-place",
+      "detail" : "Completion state changes without moving or deleting the task.",
+      "evidenceKind" : "native-accessibility-press",
+      "passed" : true
+    },
+    {
+      "check" : "continue-after-task",
+      "detail" : "Writing resumes in the same notebook paragraph after using the independent task repository.",
+      "evidenceKind" : "AppKit-NSTextView-input",
+      "passed" : true
+    },
+    {
+      "check" : "return-to-today",
+      "detail" : "The main reader can return to the current date.",
+      "evidenceKind" : "native-accessibility-press",
+      "passed" : true
+    },
+    {
+      "check" : "separate-notebook-and-task-domains",
+      "detail" : "Task insertion and completion preserve the notebook paragraph and its original identity.",
+      "evidenceKind" : "continuous-notebook-state",
+      "passed" : true
+    },
+    {
+      "check" : "notebook-search-excludes-tasks",
+      "detail" : "The notebook repository searches prose; tasks have their own repository search.",
+      "evidenceKind" : "continuous-notebook-state",
+      "passed" : true
+    },
+    {
+      "check" : "journal-durable",
+      "detail" : "Ordinary background writes have made the accepted text durable without blocking native input.",
+      "evidenceKind" : "continuous-notebook-state",
+      "passed" : true
+    },
+    {
+      "check" : "native-window-capture",
+      "detail" : "A real WindowServer-backed screenshot of the main notebook reader was captured.",
+      "evidenceKind" : "native-window-screenshot",
+      "passed" : true
+    }
+  ],
+  "dayKeys" : [
+    "2026-12-06"
+  ],
+  "hasUnsavedChanges" : false,
+  "inputEvidence" : "Native AppKit NSTextView input and accessibility button presses; no direct model write can satisfy the UI input check",
+  "mode" : "ui",
+  "notebookID" : "DD3121F5-CF03-4E04-AB22-5BF1D8DD3CF0",
+  "readable" : true,
+  "recordCount" : 2,
+  "schema" : 1,
+  "screenshots" : [
+    {
+      "captured" : true,
+      "name" : "continuous-notebook-main"
+    }
+  ],
+  "status" : "PASS",
+  "undatedRecordCount" : 0
+}

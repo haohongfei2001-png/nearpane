@@ -233,9 +233,16 @@ enum UpdateReleaseNotesText {
 
 struct EmbeddedUpdateProgress: View {
     @ObservedObject var driver: EmbeddedUpdateUserDriver
+    private static let progressPhases: [EmbeddedUpdateUserDriver.Phase] = [.checking, .downloading, .extracting, .installing]
+
+    static func hasContent(_ driver: EmbeddedUpdateUserDriver) -> Bool {
+        progressPhases.contains(driver.phase) || driver.releaseNotes != nil || driver.informationURL != nil
+            || driver.primaryTitle != nil || driver.secondaryTitle != nil
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if [.checking, .downloading, .extracting, .installing].contains(driver.phase) {
+            if Self.progressPhases.contains(driver.phase) {
                 if let progress = driver.progress { ProgressView(value: progress) }
                 else { ProgressView().controlSize(.small) }
             }
@@ -246,16 +253,19 @@ struct EmbeddedUpdateProgress: View {
                 }
             }
             if let url = driver.informationURL { Link("查看更新说明", destination: url) }
-            HStack {
-                if let title = driver.primaryTitle {
-                    Button(title) { driver.performPrimary() }.buttonStyle(.borderedProminent)
-                        .accessibilityIdentifier("np.update.primary")
-                }
-                if let title = driver.secondaryTitle {
-                    Button(title) { driver.performSecondary() }.accessibilityIdentifier("np.update.secondary")
+            if driver.primaryTitle != nil || driver.secondaryTitle != nil {
+                HStack {
+                    if let title = driver.primaryTitle {
+                        Button(title) { driver.performPrimary() }.buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("np.update.primary")
+                    }
+                    if let title = driver.secondaryTitle {
+                        Button(title) { driver.performSecondary() }.accessibilityIdentifier("np.update.secondary")
+                    }
                 }
             }
         }
+        .scrollIndicators(.never)
         .accessibilityIdentifier("np.update.embedded")
     }
 }

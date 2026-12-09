@@ -35,6 +35,8 @@ public struct OfficialModuleCatalog: Codable, Sendable {
         case 107: "0.0.2"
         case 109...118: "0.0.3"
         case 120: "0.0.4"
+        case 123: "0.0.5"
+        case 127: "0.0.7"
         default: nil
         }
     }
@@ -123,6 +125,7 @@ public final class OfficialModuleStore {
     @ObservationIgnored private let fetch: @Sendable (URL) async throws -> URL
     @ObservationIgnored private let extract: @Sendable (URL, URL, OfficialModuleArtifact) throws -> Void
     @ObservationIgnored private var busy = Set<String>()
+    @ObservationIgnored private var mutations: [String: UInt64] = [:]
 
     public convenience init(root: URL, bundle: Bundle = .main) {
         let file = bundle.url(forResource: "OfficialModules", withExtension: "json")
@@ -171,7 +174,13 @@ public final class OfficialModuleStore {
     public func spacesWorker(in host: Bundle = .main) -> URL? {
         guard host.object(forInfoDictionaryKey: "NearpaneStageEngineABI") as? Int == 1,
               let expected = host.object(forInfoDictionaryKey: "NearpaneSpacesEngineSHA256") as? String,
-              let item = artifact(BuiltinCatalog.desktop), permitsStart(item.id) else { return nil }
+              let item = artifact(BuiltinCatalog.desktop), isInstalled(item.id), !busy.contains(item.id) else { return nil }
+        do {
+            try Self.checkPath(tombstone(item))
+            guard !FileManager.default.fileExists(atPath: tombstone(item).path) else { return nil }
+            _ = try installedValidation(item)()
+            if let r4Authority, try !hasQualification(r4Authority) { return nil }
+        } catch { return nil }
         let worker = installedURL(item).appendingPathComponent("Contents/Helpers/NearpaneSpacesEngine")
         guard let bytes = try? Data(contentsOf: worker, options: .mappedIfSafe),
               SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == expected else { return nil }
@@ -183,9 +192,10 @@ public final class OfficialModuleStore {
     public func prepare() async {
         guard let catalog else { return }
         for item in catalog.modules {
+            let mutation = mutations[item.id, default: 0]
             do {
-                try safeDirectory(root)
-                try checkPath(tombstone(item))
+                try Self.safeDirectory(root)
+                try Self.checkPath(tombstone(item))
                 if FileManager.default.fileExists(atPath: tombstone(item).path) {
                     // Deletion intent is written before removal. A crash in
                     // between must not let leftover files resurrect the module.
@@ -194,15 +204,16 @@ public final class OfficialModuleStore {
                 }
                 if FileManager.default.fileExists(atPath: installedURL(item).path) {
                     do {
-                        let installed = try validateAvailable(item)
+                        let installed = try await validateAvailable(item)
+                        guard mutations[item.id, default: 0] == mutation else { continue }
                         states[item.id] = .installed(version: installed.version)
-                    } catch OfficialModuleError.integrity where catalog.hostBuild == PublicReleasePreset.r4Build &&
+                    } catch OfficialModuleError.integrity where catalog.hostBuild == PublicReleasePreset.r4Build && mutations[item.id, default: 0] == mutation &&
                         item.id == BuiltinCatalog.screenshots && !FileManager.default.fileExists(atPath: tombstone(item).path) {
                         guard let bundledDirectory else { throw OfficialModuleError.unavailable }
                         let migration = bundledDirectory.deletingLastPathComponent().appendingPathComponent("UpgradeModules")
-                        try validateInstalledRiftletForUpgrade(item, migration: migration)
+                        try await validateInstalledRiftletForUpgrade(item, migration: migration)
                         try await installBundledArchive(migration.appendingPathComponent(item.archiveName), item: item)
-                    } catch OfficialModuleError.integrity where item.preinstalled &&
+                    } catch OfficialModuleError.integrity where item.preinstalled && mutations[item.id, default: 0] == mutation &&
                         !FileManager.default.fileExists(atPath: tombstone(item).path) {
                         // A new Host seals a different module archive. Refresh the
                         // installed music payload atomically from the trusted App;
@@ -214,13 +225,16 @@ public final class OfficialModuleStore {
                           let bundledDirectory {
                     try await installBundledArchive(bundledDirectory.appendingPathComponent(item.archiveName), item: item)
                 }
-            } catch { states[item.id] = .failed(error.localizedDescription) }
+            } catch {
+                if mutations[item.id, default: 0] == mutation { states[item.id] = .failed(error.localizedDescription) }
+            }
         }
     }
 
     public func install(_ id: String) async throws {
         guard let item = artifact(id) else { throw OfficialModuleError.catalog }
         guard busy.insert(id).inserted else { throw OfficialModuleError.busy }
+        mutations[id, default: 0] &+= 1
         defer { busy.remove(id) }
         let bundled = bundledArchive(item)
         states[id] = bundled == nil ? .downloading : .verifying
@@ -238,13 +252,13 @@ public final class OfficialModuleStore {
                 try Task.checkCancellation()
                 try await installArchive(downloaded, item: item)
             }
-            try checkPath(tombstone(item))
+            try Self.checkPath(tombstone(item))
             if FileManager.default.fileExists(atPath: tombstone(item).path) {
                 try FileManager.default.removeItem(at: tombstone(item))
             }
         } catch {
             // A failed update must leave the previous valid installation usable.
-            if !FileManager.default.fileExists(atPath: tombstone(item).path), let installed = try? validateAvailable(item) {
+            if !FileManager.default.fileExists(atPath: tombstone(item).path), let installed = try? await validateAvailable(item) {
                 states[id] = .installed(version: installed.version)
             }
             else { states[id] = .failed(error.localizedDescription) }
@@ -291,30 +305,41 @@ public final class OfficialModuleStore {
     }
 
     /// Called only after the registry has stopped the domain and drained its work.
-    public func remove(_ id: String) throws {
+    public func remove(_ id: String) async throws {
         guard let item = artifact(id) else { throw OfficialModuleError.catalog }
-        guard !busy.contains(id) else { throw OfficialModuleError.busy }
-        try safeDirectory(root)
+        guard busy.insert(id).inserted else { throw OfficialModuleError.busy }
+        defer { busy.remove(id) }
+        mutations[id, default: 0] &+= 1
+        let root = root
         let installed = installedContainer(item)
-        try checkPath(installed)
-        try checkPath(tombstone(item))
-        // Publish deletion intent first, so a crash cannot silently reinstall music.
-        try Data("removed\n".utf8).write(to: tombstone(item), options: .atomic)
-        if FileManager.default.fileExists(atPath: installed.path) { try FileManager.default.removeItem(at: installed) }
+        let removed = tombstone(item)
+        try await Task.detached {
+            try Self.safeDirectory(root)
+            try Self.checkPath(installed)
+            try Self.checkPath(removed)
+            // Publish deletion intent first, so a crash cannot silently reinstall music.
+            try Data("removed\n".utf8).write(to: removed, options: .atomic)
+            if FileManager.default.fileExists(atPath: installed.path) { try FileManager.default.removeItem(at: installed) }
+        }.value
         states[id] = .notInstalled
     }
 
     /// Recheck the sealed content before each start, not just the cached UI state.
-    public func permitsStart(_ id: String) -> Bool {
+    public func permitsStart(_ id: String) async -> Bool {
         guard isInstalled(id), let item = artifact(id), !busy.contains(id) else { return false }
+        let mutation = mutations[id, default: 0]
         do {
-            try checkPath(tombstone(item))
+            try Self.checkPath(tombstone(item))
             guard !FileManager.default.fileExists(atPath: tombstone(item).path) else {
                 states[id] = .notInstalled; return false
             }
-            try validateAvailable(item); return true
+            try await validateAvailable(item)
+            return !Task.isCancelled && mutations[id, default: 0] == mutation && isInstalled(id) && !busy.contains(id)
         }
-        catch { states[id] = .failed(error.localizedDescription); return false }
+        catch {
+            if mutations[id, default: 0] == mutation { states[id] = .failed(error.localizedDescription) }
+            return false
+        }
     }
 
     private func installedURL(_ item: OfficialModuleArtifact) -> URL {
@@ -330,7 +355,7 @@ public final class OfficialModuleStore {
         return FileManager.default.fileExists(atPath: archive.path) ? archive : nil
     }
 
-    private func validateInstalledRiftletForUpgrade(_ item: OfficialModuleArtifact, migration: URL) throws {
+    private func validateInstalledRiftletForUpgrade(_ item: OfficialModuleArtifact, migration: URL) async throws {
         // Published compatible resources, including 101, have already passed
         // validateAvailable and stay in place. Only a different authenticated
         // predecessor needs replacement. Its catalog is sealed into this Host;
@@ -345,12 +370,12 @@ public final class OfficialModuleStore {
         let catalog = try JSONDecoder().decode(OfficialModuleCatalog.self, from: bytes)
         guard let previous = try catalog.validated(for: predecessor.build).modules.first(where: { $0.id == item.id })
         else { throw OfficialModuleError.integrity }
-        try validateInstalled(previous)
+        try await validateInstalled(previous)
     }
 
     @discardableResult
-    private func validateAvailable(_ item: OfficialModuleArtifact) throws -> OfficialModuleArtifact {
-        let installed = try validateInstalled(item)
+    private func validateAvailable(_ item: OfficialModuleArtifact) async throws -> OfficialModuleArtifact {
+        let installed = try await validateInstalled(item)
         if item.id == BuiltinCatalog.desktop, let r4Authority, try !hasQualification(r4Authority) {
             throw OfficialModuleError.integrity
         }
@@ -358,24 +383,38 @@ public final class OfficialModuleStore {
     }
 
     @discardableResult
-    private func validateInstalled(_ item: OfficialModuleArtifact) throws -> OfficialModuleArtifact {
+    private func validateInstalled(_ item: OfficialModuleArtifact) async throws -> OfficialModuleArtifact {
+        let validate = installedValidation(item)
+        return try await Task.detached(operation: validate).value
+    }
+
+    /// Build one immutable validation operation. Normal module operations await
+    /// it off the UI executor; the synchronous worker resolver and isolated
+    /// native fixtures use the same verifier at their existing launch boundary.
+    private func installedValidation(_ item: OfficialModuleArtifact) -> @Sendable () throws -> OfficialModuleArtifact {
         let installed = installedURL(item)
-        try checkPath(installed)
         let receiptURL = installedContainer(item).appendingPathComponent("install-receipt.json")
-        try checkPath(receiptURL)
-        let receipt = try JSONDecoder().decode(OfficialModuleReceipt.self, from: Data(contentsOf: receiptURL))
-        guard receipt.format == 1, receipt.id == item.id else { throw OfficialModuleError.integrity }
-        let accepted: OfficialModuleArtifact
-        if receipt.archiveSHA256 == item.sha256, receipt.version == item.version {
-            accepted = item
-        } else if let previous = compatibleInstalledArtifacts(item).first(where: {
-            receipt.archiveSHA256 == $0.sha256 && receipt.version == $0.version
-        }) {
-            accepted = previous
-        } else { throw OfficialModuleError.integrity }
-        try Self.checkManifest(installed, accepted)
-        try verifySignature(installed, accepted)
-        return accepted
+        let compatible = compatibleInstalledArtifacts(item), signature = verifySignature
+        // The receipt, full package traversal and system signature verifier all
+        // perform synchronous I/O. Keep that complete check off the UI executor;
+        // every actual start still validates the installed signed bytes.
+        return {
+            try Self.checkPath(installed)
+            try Self.checkPath(receiptURL)
+            let receipt = try JSONDecoder().decode(OfficialModuleReceipt.self, from: Data(contentsOf: receiptURL))
+            guard receipt.format == 1, receipt.id == item.id else { throw OfficialModuleError.integrity }
+            let accepted: OfficialModuleArtifact
+            if receipt.archiveSHA256 == item.sha256, receipt.version == item.version {
+                accepted = item
+            } else if let previous = compatible.first(where: {
+                receipt.archiveSHA256 == $0.sha256 && receipt.version == $0.version
+            }) {
+                accepted = previous
+            } else { throw OfficialModuleError.integrity }
+            try Self.checkManifest(installed, accepted)
+            try signature(installed, accepted)
+            return accepted
+        }
     }
 
     /// Compatibility follows the reviewed resource contract, not the Host build
@@ -517,13 +556,13 @@ public final class OfficialModuleStore {
         let archive = r.root.appendingPathComponent(item.archiveName)
         try checkPath(archive)
         try await installArchive(archive, item: item)
-        guard admission.matchesLiveProfile(root.deletingLastPathComponent()), permitsStart(item.id) else {
+        guard admission.matchesLiveProfile(root.deletingLastPathComponent()), await permitsStart(item.id) else {
             throw OfficialModuleError.integrity
         }
     }
 
     private func validatedFixtureWorker(_ item: OfficialModuleArtifact, authority: StageR4ReleaseAuthority) throws -> URL {
-        try validateInstalled(item)
+        _ = try installedValidation(item)()
         let worker = installedURL(item).appendingPathComponent("Contents/Helpers/NearpaneSpacesEngine")
         let bytes = try Data(contentsOf: worker, options: .mappedIfSafe)
         guard SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == authority.workerSHA256 else {
@@ -536,8 +575,8 @@ public final class OfficialModuleStore {
         states[item.id] = .verifying
         let installer = extract, signature = verifySignature
         let staging = root.appendingPathComponent(".install-" + UUID().uuidString, isDirectory: true)
-        try safeDirectory(root)
-        try safeDirectory(root.appendingPathComponent("Installed", isDirectory: true))
+        try Self.safeDirectory(root)
+        try Self.safeDirectory(root.appendingPathComponent("Installed", isDirectory: true))
         try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: staging) }
         try await Task.detached {
@@ -556,7 +595,7 @@ public final class OfficialModuleStore {
         // The receipt is a sibling of the signed bundle. No sealed contents change.
         try JSONEncoder().encode(receipt).write(to: staging.appendingPathComponent("install-receipt.json"), options: .atomic)
         let destination = installedContainer(item)
-        try checkPath(destination)
+        try Self.checkPath(destination)
         let existed = FileManager.default.fileExists(atPath: destination.path)
         if existed {
             // One atomic directory exchange keeps the old install intact on interruption.
@@ -566,12 +605,12 @@ public final class OfficialModuleStore {
         states[item.id] = .installed(version: item.version)
     }
 
-    private func safeDirectory(_ url: URL) throws {
+    nonisolated private static func safeDirectory(_ url: URL) throws {
         try checkPath(url)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         try checkPath(url)
     }
-    private func checkPath(_ url: URL) throws {
+    nonisolated private static func checkPath(_ url: URL) throws {
         guard url.isFileURL,
               url.standardizedFileURL.path == url.resolvingSymlinksInPath().standardizedFileURL.path else { throw OfficialModuleError.unsafePath }
         // Foundation can leave a nonexistent final component unresolved. Check

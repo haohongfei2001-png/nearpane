@@ -47,7 +47,7 @@ import NearpaneCore
         navigation.select(.library)
         #expect(navigation.page == .screenshotArchive)
         navigation.select(.settings)
-        #expect(navigation.page == .dimensions)
+        #expect(navigation.page == .lyrics && navigation.moduleID == BuiltinCatalog.lyrics)
         navigation.select(.modules)
         #expect(navigation.page == .modules && navigation.moduleID == nil)
     }
@@ -72,7 +72,7 @@ import NearpaneCore
             navigation.showLyrics(page)
             #expect(navigation.moduleID == BuiltinCatalog.lyrics)
             #expect(navigation.lyricsPage == page)
-            #expect(navigation.section == .modules)
+            #expect(navigation.section == .settings)
         }
         navigation.showLyrics("not-a-page")
         #expect(navigation.lyricsPage == "settings")
@@ -80,12 +80,12 @@ import NearpaneCore
         #expect(navigation.lyricsPage == "settings")
     }
 
-    @Test func contentDestinationsRemainIndependentOfModuleDetailSelection() {
+    @Test func modulesWithoutBehaviorSettingsOpenTheirContentAndReturnToTheOrigin() {
         let navigation = SettingsNavigation()
         navigation.showNotebookLibrary("tasks")
         navigation.showModule(BuiltinCatalog.memo)
-        #expect(navigation.moduleID == BuiltinCatalog.memo)
-        navigation.showLibrary()
+        #expect(navigation.page == .memoArchive && navigation.moduleID == nil)
+        navigation.goBack()
         #expect(navigation.page == .tasksArchive && navigation.moduleID == nil)
         #expect(navigation.notebookFilter == "unfinished")
         navigation.showNotebookLibrary("vocabulary")
@@ -105,7 +105,7 @@ import NearpaneCore
             #expect(navigation.selectedNotebookRecordID == nil)
         }
         navigation.showModule(BuiltinCatalog.tasks)
-        #expect(navigation.moduleID == BuiltinCatalog.tasks)
+        #expect(navigation.page == .tasksArchive && navigation.moduleID == nil)
     }
 
     @Test func sidebarRecordDeepLinkSurvivesSectionSwitchesWithoutASecondWindowRoute() {

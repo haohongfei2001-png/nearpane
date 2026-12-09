@@ -17,12 +17,15 @@ private typealias ViewState<Value> = State<Value>
 final class HostLyrics: HostModule {
     let module: NearpaneLyricsModule
     private(set) var height: Double = 0
+    private(set) var hasRenderableTrack = false
     private(set) var status = "等待播放音乐"
     private(set) var requested = false
     var openingFailed: (() -> Void)?
     @ObservationIgnored var requestManagementPage: ((String) -> Void)?
     private let verificationOnly: Bool
     @ObservationIgnored var heightDidChange: (() -> Void)?
+    /// The first valid media presentation is observable before any card mounts.
+    @ObservationIgnored var presentationBegan: (() -> Void)?
     @ObservationIgnored private var worker: Task<Void, Never>?
     @ObservationIgnored private var subscriptions = Set<AnyCancellable>()
     @ObservationIgnored private var pendingRefresh = false
@@ -50,6 +53,7 @@ final class HostLyrics: HostModule {
     func stop() {
         requested = false
         status = "已停用"
+        hasRenderableTrack = false
         let changed = height != 0
         height = 0
         updateVisibility()
@@ -114,9 +118,13 @@ final class HostLyrics: HostModule {
         let model = module.model
         let interacting = !hostHidden && mounted &&
             (model.panelInteractionActive || model.songMenuIsOpen || model.seekPreviewMS != nil)
-        let visible = requested && module.isPresented && (model.ownsSession || verificationOnly) &&
+        let sessionReady = requested && module.isPresented && (model.ownsSession || verificationOnly)
+        let hasTrack = sessionReady && model.snapshot.selection != nil
+        if hasRenderableTrack != hasTrack { hasRenderableTrack = hasTrack }
+        let visible = sessionReady &&
             policy.shouldPresent(model.snapshot, wasVisible: height > 0 && mounted && !hostHidden, isInteracting: interacting)
         let next = visible ? Double(model.panelContent == .lyrics ? LyricPanelLayout.lyricsHeight : LyricPanelLayout.compactHeight) : 0
+        let beganPresentation = height == 0 && next > 0
         let changed = height != next
         if changed { height = next }
         let nextStatus: String
@@ -127,6 +135,7 @@ final class HostLyrics: HostModule {
         else { nextStatus = model.snapshot.statusMessage ?? (visible ? "正在跟随播放器" : "播放音乐时自动显示") }
         if status != nextStatus { status = nextStatus }
         updateVisibility()
+        if beganPresentation { presentationBegan?() }
         if changed { heightDidChange?() }
         if requested && !module.isPresented && worker == nil && !verificationOnly {
             // Another client explicitly took the shared session. Do not ping-pong.
@@ -162,6 +171,7 @@ final class HostLyrics: HostModule {
 
 struct HostLyricsCard: View {
     let lyrics: HostLyrics
+    var presented = true
     @ViewState private var surfaceID = UUID()
     var body: some View {
         GeometryReader { geometry in
@@ -170,13 +180,19 @@ struct HostLyricsCard: View {
             // remains on this board; scroll the excess within it instead of
             // replacing it with a preview button.
             ScrollView(.vertical) {
-                lyrics.module.view
-                    // The board owns its cross-axis extent. A native scrollbar
-                    // proposal must not narrow the mature content until the
-                    // first wheel event causes another layout pass.
+                Group {
+                    if lyrics.hasRenderableTrack {
+                        lyrics.module.view
+                    } else {
+                        // Explicitly opening the domain must also provide a
+                        // usable idle, pending-session or permission state.
+                        HostLyricsIdleCard(lyrics: lyrics, model: lyrics.module.model)
+                    }
+                }
+                    // Native scrollbars must not change the mature content's
+                    // width when the first wheel event relays out the board.
                     .frame(width: geometry.size.width,
                            height: max(geometry.size.height, CGFloat(lyrics.height)))
-                    .overlayScrollbars()
                     .background {
                         HostLyricsScrollSemantics()
                             .allowsHitTesting(false)
@@ -184,10 +200,44 @@ struct HostLyricsCard: View {
                     }
             }
             .scrollDisabled(geometry.size.height >= CGFloat(lyrics.height))
-            .scrollIndicators(.hidden, axes: .vertical)
+            .scrollIndicators(.never)
         }
-            .onAppear { lyrics.setMounted(true, surface: surfaceID) }
+            .onAppear { lyrics.setMounted(presented, surface: surfaceID) }
+            .onChange(of: presented) { _, visible in lyrics.setMounted(visible, surface: surfaceID) }
             .onDisappear { lyrics.setMounted(false, surface: surfaceID) }
+    }
+}
+
+/// Only the idle surface observes action/permission state; it must not make
+/// the ordinary playing card redraw on every playback position update.
+private struct HostLyricsIdleCard: View {
+    let lyrics: HostLyrics
+    @ObservedObject var model: LyricAppModel
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text(model.actionMessage ?? lyrics.status)
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+                .accessibilityIdentifier("nearpane-lyrics-idle-status")
+            if model.snapshot.requiresAuthorization, let player = model.snapshot.player,
+               player == .appleMusic || player == .spotify {
+                Button(model.requestingPlayerAuthorization ? "正在连接…" : "允许访问") {
+                    model.requestPlayerAuthorization(player)
+                }
+                .disabled(!model.ownsSession || model.requestingPlayerAuthorization)
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("nearpane-lyrics-authorize-player")
+            } else if lyrics.requestManagementPage != nil {
+                Button("选择播放器") { lyrics.requestManagementPage?("source") }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("nearpane-lyrics-choose-player")
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -253,83 +303,106 @@ private struct HostLyricsScrollSemantics: NSViewRepresentable {
 struct HostLyricsSettings: View {
     let lyrics: HostLyrics
     @ObservedObject var model: LyricAppModel
+    var openPermissions: (() -> Void)? = nil
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text(lyrics.status).font(.caption).foregroundStyle(.secondary)
-            Text("在音乐 App 中播放一首歌，音乐板便会自动出现在桌面。Nearpane 需要读取曲名、封面和进度，并在你点击控制时操作播放器。")
-                .font(.callout).foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Button(model.authorizingPlayer == .appleMusic ? "等待系统授权…" : "允许访问 Apple Music…") {
-                        model.requestPlayerAuthorization(.appleMusic)
-                    }.disabled(!model.ownsSession || model.requestingPlayerAuthorization)
-                        .accessibilityIdentifier("nearpane-lyrics-authorize-apple-music")
-                    Button("系统自动化设置") { model.openAutomationSettings() }
-                        .accessibilityIdentifier("nearpane-lyrics-automation-settings")
+        Form {
+            Section("播放") {
+                Picker("跟随播放器", selection: Binding(get: { model.settings.preferredPlayer }, set: {
+                    model.selectPlayer($0.flatMap(PlayerID.init(rawValue:)))
+                })) {
+                    Text("自动").tag(String?.none)
+                    ForEach(PlayerID.allCases, id: \.self) { player in
+                        Text(player.displayName).tag(Optional(player.rawValue))
+                    }
                 }
-                authorizationFeedback(for: .appleMusic, identifier: "nearpane-lyrics-authorization-apple-music")
-            }
-            Picker("跟随播放器", selection: Binding(get: { model.settings.preferredPlayer }, set: {
-                model.selectPlayer($0.flatMap(PlayerID.init(rawValue:)))
-            })) {
-                Text("自动").tag(String?.none)
-                ForEach(PlayerID.allCases, id: \.self) { player in
-                    Text(player.displayName).tag(Optional(player.rawValue))
-                }
-            }
-            Toggle("在线查找歌词", isOn: $model.settings.onlineLyrics)
-            Text("在线查找会向 LRCLIB 发送歌曲名、歌手、专辑和时长。关闭后仍可导入本地歌词。")
-                .font(.caption).foregroundStyle(.secondary)
-            Text("歌曲暂停时保留歌词和播放控制；播放器退出后自动收起。")
-                .font(.callout).foregroundStyle(.secondary)
-            Toggle("大号歌词", isOn: $model.settings.largeText)
-            Toggle("显示歌词翻译（如有）", isOn: $model.settings.showTranslation)
-            if model.settings.preferredPlayer == PlayerID.spotify.rawValue {
-                VStack(alignment: .leading, spacing: 6) {
-                    Button(model.authorizingPlayer == .spotify ? "等待系统授权…" : "允许访问 Spotify…") {
-                        model.requestPlayerAuthorization(.spotify)
-                    }.disabled(!model.ownsSession || model.requestingPlayerAuthorization)
-                        .accessibilityIdentifier("nearpane-lyrics-authorize-spotify")
-                    authorizationFeedback(for: .spotify, identifier: "nearpane-lyrics-authorization-spotify")
+                .accessibilityIdentifier("nearpane-lyrics-player")
+                if model.snapshot.requiresAuthorization {
+                    LabeledContent("播放器访问", value: "尚未允许")
+                    Button("查看权限…") {
+                        if let openPermissions { openPermissions() }
+                        else { model.openAutomationSettings() }
+                    }
+                    .accessibilityIdentifier("nearpane-lyrics-open-permissions")
+                } else if model.ownsSession, model.snapshot.selection == nil, model.snapshot.statusMessage != nil {
+                    LabeledContent("播放器", value: "暂时无法连接")
+                    Button("重新连接") { model.reconnect() }
+                        .disabled(model.isPerformingCommand)
+                        .accessibilityIdentifier("nearpane-lyrics-reconnect")
                 }
             }
-            Text("暂时拒绝不会影响截图等其他功能。更改授权后可点击「重新连接」。")
-                .font(.caption).foregroundStyle(.secondary)
-            HStack {
-                Button("完整歌词") { model.show(.fullLyrics) }.disabled(model.document == nil)
-                Button("歌词来源") { model.show(.source) }.disabled(model.document == nil)
-                Button("时间校准") { model.show(.adjustment) }.disabled(model.document == nil)
+            Section("歌词") {
+                Picker("文字大小", selection: $model.settings.largeText) {
+                    Text("标准").tag(false)
+                    Text("大").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("nearpane-lyrics-text-size")
+                Toggle("显示翻译", isOn: $model.settings.showTranslation)
+                    .accessibilityIdentifier("nearpane-lyrics-translation")
+                Toggle("在线查找歌词", isOn: $model.settings.onlineLyrics)
+                    .accessibilityIdentifier("nearpane-lyrics-online")
+                if model.settings.onlineLyrics {
+                    Text("向 LRCLIB 发送歌曲名、歌手、专辑和时长。")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
-            if model.ownsSession {
-                Button("选择其他歌词版本") { model.show(.candidates) }.disabled(model.snapshot.selection == nil)
-                Button("重新连接") { model.reconnect() }
-                    .accessibilityIdentifier("nearpane-lyrics-reconnect")
-                Button("为当前歌曲导入歌词…") { model.importLyrics() }
-                    .disabled(model.snapshot.selection == nil)
+            if let selection = model.snapshot.selection {
+                Section("当前歌曲") {
+                    if let title = selection.recording.title, !title.isEmpty {
+                        LabeledContent("歌曲", value: title)
+                    }
+                    if model.document != nil {
+                        managementLink("完整歌词", page: .fullLyrics, identifier: "nearpane-lyrics-full")
+                        managementLink("歌词来源", page: .source, identifier: "nearpane-lyrics-source")
+                        managementLink("时间校准", page: .adjustment, identifier: "nearpane-lyrics-adjustment")
+                    }
+                    if model.ownsSession {
+                        if model.settings.onlineLyrics {
+                            managementLink("选择歌词版本", page: .candidates, identifier: "nearpane-lyrics-candidates")
+                        }
+                        Button("导入歌词…") { model.importLyrics() }
+                            .accessibilityIdentifier("nearpane-lyrics-import")
+                    }
+                }
             }
-            DisclosureGroup("歌词缓存") {
-                Text("自动缓存仅用于加快歌词匹配，不属于内容仓库。清理后仍保留已绑定的本地歌词。")
-                    .font(.caption).foregroundStyle(.secondary)
-                Button("清理自动缓存") { model.clearCache() }
+            if let message = actionMessage {
+                Section {
+                    Text(message).font(.callout).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("nearpane-lyrics-action-status")
+                }
             }
-            if let message = model.actionMessage { Text(message).font(.callout).foregroundStyle(.secondary) }
         }
+        .formStyle(.grouped)
+        .toggleStyle(.switch)
+        .controlSize(.small)
+        .scrollContentBackground(.hidden)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("nearpane-lyrics-settings")
     }
 
-    @ViewBuilder private func authorizationFeedback(for player: PlayerID, identifier: String) -> some View {
-        if let result = model.playerAuthorizationResults[player] {
-            let message: String = switch result {
-            case 0: "上次检查：已允许访问 \(player.displayName)。播放一首歌后，音乐板会自动出现。"
-            case -600: "上次检查时未发现 \(player.displayName)。请先打开播放器，再点击允许访问。"
-            case -1743: "上次检查：尚未允许访问 \(player.displayName)。可在系统设置的「隐私与安全性 → 自动化」中允许 Nearpane，再次检查。"
-            default: "暂时无法检查 \(player.displayName) 的授权（\(result)）。请打开播放器后重试。"
+    private var actionMessage: String? {
+        guard let message = model.actionMessage, !message.isEmpty else { return nil }
+        // These results already have a single owner on the permissions page.
+        // Keep song/import failures here without repeating authorization output.
+        if message == "已允许访问播放器。播放一首歌后，音乐板会自动出现。"
+            || message == "请先打开这个播放器，再点击允许访问。"
+            || message.hasPrefix("播放器访问未获允许。")
+            || message.hasPrefix("暂时无法连接播放器（") { return nil }
+        return message
+    }
+
+    private func managementLink(_ title: String, page: LyricAuxiliaryPage, identifier: String) -> some View {
+        Button { model.show(page) } label: {
+            HStack {
+                Text(title)
+                Spacer(minLength: 12)
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
             }
-            Text(message).font(.callout).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier(identifier)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
     }
 }
 
@@ -337,14 +410,11 @@ struct HostLyricsSettings: View {
 struct HostLyricsManagementView: View {
     let lyrics: HostLyrics
     let page: String
+    var openPermissions: (() -> Void)? = nil
     var body: some View {
         let destination = LyricAuxiliaryPage(rawValue: page) ?? .settings
         if destination == .settings || destination == .welcome {
-            ScrollView {
-                HostLyricsSettings(lyrics: lyrics, model: lyrics.module.model)
-                    .padding(.vertical, 4).frame(maxWidth: 620, alignment: .leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
+            HostLyricsSettings(lyrics: lyrics, model: lyrics.module.model, openPermissions: openPermissions)
         } else {
             // Match the current Host interface, without changing the standalone
             // module's language defaults or the process-wide macOS preferences.

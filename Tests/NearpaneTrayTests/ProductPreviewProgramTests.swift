@@ -35,6 +35,23 @@ import RiftletCore
             inputDiscoveryTimeout: original.inputDiscoveryTimeout, pinSource: original.pinSource)
         #expect(ProductPreviewProgram.adapt(changed).functionSource == changed.functionSource)
     }
+
+    @Test func sharedFileProgramRetainsTheNativeTargetAndOneShotInputWhileAcceptingDocuments() throws {
+        let original = try ChatGPTWebPageProgram.load()
+        let file = try SavedFileAttachmentProgram.adapt(original)
+        #expect(file.functionSource.utf8.count <= ChatGPTWebPageProgram.maximumSourceBytes)
+        #expect(file.pinSource == ProductPreviewProgram.adapt(original).pinSource)
+        #expect(file.functionSource.contains("op.committed = true; // Once-only"))
+        #expect(file.functionSource.contains("file = new File(op.chunks, op.name"))
+        #expect(file.functionSource.contains("Reflect.apply(setter, this, [files])"))
+        #expect(!file.functionSource.contains("command.uploadName.startsWith(namePrefix)"))
+        #expect(!file.functionSource.contains(#"!/^image\/[a-z0-9]"#))
+        #expect(file.functionSource.contains("if (false && fallback"))
+        #expect(file.functionSource.contains("Preserve new-card failure detection"))
+        #expect(file.functionSource.contains("const MAX_BYTES = 512 * 1024 * 1024"))
+        let changed = WebPageProgram(sourceID: original.sourceID, functionSource: original.functionSource + "\n// future resource")
+        #expect(throws: WebAdapterError.programUnavailable) { try SavedFileAttachmentProgram.adapt(changed) }
+    }
 }
 
 @MainActor

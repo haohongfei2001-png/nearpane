@@ -155,34 +155,35 @@ struct SidebarVisualV2RenderTests {
             y: desktop.isNull ? 10_000 : desktop.maxY + 2_048, width: 1440, height: 900)
         let screen = ScreenGeometry(id: "rail", frame: area, visibleFrame: area)
         host.presentationChanged = { controller.place(on: screen, primary: screen.id, content: .toolsOnly) }
+        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
         let panel = try #require(controller.window as? NSPanel)
         let mountedContent = try #require(panel.contentView).subviews
         panel.orderFront(nil)
         let originalSize = panel.frame.size
-        panels.toggleSidebarMinimization()
+        await panels.toggleSidebarMinimization()
         panel.contentView?.layoutSubtreeIfNeeded()
         #expect(panel.isVisible && controller.window === panel)
-        #expect(panel.frame.width == 44 && panel.frame.height == 44)
+        #expect(panel.frame.width == 44 && panel.frame.height == 82)
         switch edge {
         case .left: #expect(abs(Double(panel.frame.minX) - (area.x + 6)) < 0.000001)
         case .right: #expect(abs(Double(panel.frame.maxX) - (area.x + area.width - 6)) < 0.000001)
         case .top: #expect(abs(Double(panel.frame.maxY) - (area.y + area.height - 6)) < 0.000001)
         case .bottom: #expect(abs(Double(panel.frame.minY) - (area.y + 6)) < 0.000001)
         }
-        #expect(!host.configuration.surfaceHidden && host.sidebarMinimized)
+        #expect(!host.configuration.surfaceHidden && host.configuration.surfaceMinimized)
         #expect(host.configuration.displays[screen.id]?.fullscreenTools.enabled == false)
         #expect(mountedContent.allSatisfy { $0.superview === panel.contentView })
         #expect(modules.notebook === notebook && notebook.continuousText == "最小化期间保留的正文")
         let content = try #require(panel.contentView)
         let rail = try #require(nativeViews(in: content).compactMap { $0 as? NSHostingView<FoldedSurfaceButton> }.first)
-        #expect(!rail.isHidden && rail.window === panel && rail.bounds.size == CGSize(width: 44, height: 44))
+        #expect(!rail.isHidden && rail.window === panel && rail.bounds.size == CGSize(width: 44, height: 82))
         // Mount the same production root in this suite's local assistive
         // environment. Its original open closure still restores the existing
         // controller and business instances; this tests the native AX action.
         let (semanticPanel, _) = try await mounted(rail.rootView, size: rail.bounds.size, publishAccessibility: true)
         defer { semanticPanel.close() }
-        let identifier = "nearpane-open-panel-" + BuiltinCatalog.memo
+        let identifier = "nearpane-open-panel"
         let nodes = try await accessibility(in: semanticPanel, requiring: [identifier])
         let restore = try #require(nodes.first { $0.accessibilityIdentifier() == identifier })
         #expect(restore.accessibilityFrame().size == CGSize(width: 32, height: 32))
@@ -191,12 +192,15 @@ struct SidebarVisualV2RenderTests {
         #expect(restore.accessibilityPerformPress())
         await Task.yield()
         semanticPanel.close()
-        #expect(!host.sidebarMinimized && panel.isVisible && controller.window === panel)
-        #expect(panel.frame.size == originalSize)
+        #expect(host.configuration.surfaceMinimized && controller.temporarilyExpanded && panel.isVisible && controller.window === panel)
+        #expect(panel.frame.width == originalSize.width)
+        #expect(abs(panel.frame.height - originalSize.height - CGFloat(FullscreenRailMetrics.thickness)) <= 1)
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
         #expect(mountedContent.allSatisfy { $0.superview === panel.contentView })
         #expect(modules.notebook === notebook && notebook.continuousText == "最小化期间保留的正文")
-        panels.toggleSidebarMinimization()
-        #expect(host.sidebarMinimized && panel.frame.width == 44 && panel.isVisible)
+        controller.toggleTemporaryExpansion()
+        #expect(host.configuration.surfaceMinimized && !controller.temporarilyExpanded)
+        #expect(panel.frame.width == 44 && panel.frame.height == 82 && panel.isVisible)
     }
 
     @Test func nativeTaskCompletionDoesNotStartPersistentEditingSession() async throws {
@@ -216,6 +220,7 @@ struct SidebarVisualV2RenderTests {
         #expect(notebook.record(task)?.isCompleted == true)
         #expect(!notebook.isUsingTasksBoard && notebook.isUsingBoard)
         #expect(!modules.sidebarUsage.activeTools.contains(BuiltinCatalog.tasks))
+        #expect(await notebook.finishSaving())
         #expect(SidebarNotebook(directory: root).record(task)?.isCompleted == true)
     }
 
@@ -582,8 +587,7 @@ struct SidebarVisualV2RenderTests {
                             .accessibilityIdentifier("v2-space-\(index)")
                         }
                     }
-                    .overlayScrollbars()
-                }.scrollIndicators(.visible)
+                }.scrollIndicators(.never)
                 let (panel, hosting) = try await mounted(scene, size: viewport, publishAccessibility: true)
                 defer { panel.close() }
                 _ = try bitmap(hosting, name: name + "-" + String(count) + "-spaces")
@@ -592,7 +596,8 @@ struct SidebarVisualV2RenderTests {
                 let frame = first.accessibilityFrame()
                 #expect(abs(frame.width - cardSize.width) <= 1 && abs(frame.height - cardSize.height) <= 1)
                 let scroll = try #require(nativeViews(in: hosting).compactMap { $0 as? NSScrollView }.first)
-                #expect(scroll.scrollerStyle == .overlay && scroll.autohidesScrollers)
+                #expect(scroll.verticalScroller?.isHidden != false)
+                #expect(scroll.horizontalScroller?.isHidden != false)
                 let clip = scroll.contentView
                 let visibleFrame = panel.convertToScreen(clip.convert(clip.bounds, to: nil))
                 // A legacy scrollbar can preserve the card's AX size while

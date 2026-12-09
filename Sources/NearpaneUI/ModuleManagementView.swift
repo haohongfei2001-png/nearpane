@@ -30,18 +30,13 @@ struct ModuleManagementView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
-                Text("让需要的工具留在身边。启用后即可使用，停用会保留设置和历史内容。")
-                    .font(.system(size: 13)).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
                 if let installation = modules?.installation {
-                    Text("音乐板已随 Nearpane 预装。打开音乐板设置连接播放器，播放歌曲后会自动出现。截图板可按需下载；文件板、记事本和待办板可分别启用。")
-                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     if let issue = installation.catalogIssue {
                         Label(issue, systemImage: "exclamationmark.circle").font(.callout)
                     }
                 }
                 VStack(alignment: .leading, spacing: 7) {
-                    sectionHeader("已启用", count: enabled.count, detail: enabled.count > 1 ? "拖动调整侧栏顺序" : nil)
+                    sectionHeader("已启用", count: enabled.count, detail: enabled.count > 1 ? "拖动调整按钮顺序" : nil, resetOrder: enabled.count > 1)
                     if enabled.isEmpty {
                         MainWindowEmptyState(symbol: "rectangle.righthalf.inset.filled", title: "选择你的第一个工具",
                                              message: host.isPublicRelease ? "从下方启用需要的模块，侧栏会随内容自然展开。" : "从下方启用语音、截图或歌词，侧栏会随内容自然展开。")
@@ -55,7 +50,8 @@ struct ModuleManagementView: View {
                                 .contentShape(Rectangle())
                                 .dropDestination(for: String.self) { ids, _ in
                                     guard let id = ids.first, enabled.contains(where: { $0.id == id }) else { return false }
-                                    return host.moveModule(id, before: nil)
+                                    Task { await host.moveModule(id, before: nil) }
+                                    return true // The drop is accepted; its save result remains asynchronous.
                                 }
                                 .accessibilityIdentifier("module-order-end")
                         }
@@ -77,14 +73,21 @@ struct ModuleManagementView: View {
                 }
             }.padding(.horizontal, 28).padding(.bottom, 28)
         }
+        .scrollIndicators(.never)
         .accessibilityIdentifier("module-management")
     }
 
-    private func sectionHeader(_ title: String, count: Int, detail: String?) -> some View {
+    private func sectionHeader(_ title: String, count: Int, detail: String?, resetOrder: Bool = false) -> some View {
         HStack(spacing: 7) {
             Text(title).font(.system(size: 12, weight: .semibold))
             Text("\(count)").font(.system(size: 11, weight: .medium)).foregroundStyle(.tertiary)
             Spacer()
+            if resetOrder {
+                Button("恢复默认排列") { Task { await host.restoreDefaultModuleOrder() } }
+                    .font(.system(size: 11)).buttonStyle(.plain)
+                    .foregroundStyle(host.configuration.accent.color)
+                    .accessibilityIdentifier("module-reset-order")
+            }
             if let detail { Text(detail).font(.system(size: 11)).foregroundStyle(.secondary) }
         }.padding(.bottom, 2)
     }
@@ -116,8 +119,26 @@ private struct ModuleManagementRow: View {
                 }
             } else { detailButton }
             if enabled && host.registry.states[manifest.id] == .degraded {
-                Button("重试") { switches.setEnabled(manifest.id, true, host: host, modules: modules) }
+                Button("重试") { Task { await switches.setEnabled(manifest.id, true, host: host, modules: modules) } }
                     .controlSize(.small).accessibilityIdentifier("module-retry-" + manifest.id)
+            }
+            if enabled {
+                let favorites = DualSurfacePolicy.favorites(host.registry.preferences)
+                let isFavorite = favorites.contains { $0.id == manifest.id }
+                let favoriteCount = favorites.count
+                Button {
+                    Task { _ = await host.setFavorite(manifest.id, !isFavorite) }
+                } label: {
+                    Image(systemName: isFavorite ? "pin.fill" : "pin")
+                        .font(.system(size: 13, weight: .medium))
+                        .frame(width: 26, height: 26)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(isFavorite ? "从常用按钮移除" :
+                    (favoriteCount >= DualSurfacePolicy.favoriteLimit ? "加入常用按钮并替换最后一个常用入口" : "加入常用按钮"))
+                .accessibilityLabel(isFavorite ? "从常用按钮移除" : "加入常用按钮")
+                .accessibilityIdentifier("module-favorite-" + manifest.id)
             }
             if let installation = modules?.installation, PublicReleasePreset.moduleIDs.contains(manifest.id) {
                 OfficialModuleControls(host: host, modules: modules, switches: switches, installation: installation, id: manifest.id)
@@ -132,7 +153,7 @@ private struct ModuleManagementRow: View {
             } else {
             Toggle("启用" + ModulePresentation.title(manifest), isOn: Binding(get: {
                 host.registry.preferences.first(where: { $0.id == manifest.id })?.enabled == true
-            }, set: { switches.setEnabled(manifest.id, $0, host: host, modules: modules) }))
+            }, set: { value in Task { await switches.setEnabled(manifest.id, value, host: host, modules: modules) } }))
             .labelsHidden().toggleStyle(.switch).controlSize(.small)
             .disabled(switches.changing.contains(manifest.id))
             .accessibilityIdentifier("module-enabled-" + manifest.id)
@@ -147,7 +168,8 @@ private struct ModuleManagementRow: View {
         .dropDestination(for: String.self) { ids, _ in
             guard movable, let id = ids.first, id != manifest.id,
                   host.registry.preferences.contains(where: { $0.id == id && $0.enabled }) else { return false }
-            return host.moveModule(id, before: manifest.id)
+            Task { await host.moveModule(id, before: manifest.id) }
+            return true
         } isTargeted: { targeted = movable && $0 }
     }
 
@@ -162,14 +184,10 @@ private struct ModuleManagementRow: View {
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 8) {
                         Text(ModulePresentation.title(manifest)).font(.system(size: 14, weight: .semibold))
-                        if let brand = ModulePresentation.brand(manifest.id) {
-                            Text(brand).font(.system(size: 11)).foregroundStyle(.tertiary)
-                        }
                         if let state = ModulePresentation.status(host.registry.states[manifest.id] ?? .available) {
                             Text(state).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
-                        } else if enabled && manifest.kind == .builtin && !BuiltinCatalog.sidebarTools.contains(manifest.id) &&
-                                    host.registry.preferences.first(where: { $0.id == manifest.id })?.pinned == false {
-                            Text("未显示").font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
+                        } else if enabled && !DualSurfacePolicy.favorites(host.registry.preferences).contains(where: { $0.id == manifest.id }) {
+                            Text("更多").font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
                         }
                     }
                     Text(manifest.summary).font(.system(size: 12)).foregroundStyle(.secondary)
@@ -180,7 +198,7 @@ private struct ModuleManagementRow: View {
             }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
         }.buttonStyle(.plain)
             .accessibilityIdentifier("module-open-" + manifest.id)
-            .help(movable ? "打开设置；也可拖动调整侧栏顺序" : "打开模块设置")
+            .help([BuiltinCatalog.memo, BuiltinCatalog.tasks].contains(manifest.id) ? "打开仓库" : "打开模块设置")
     }
 }
 
@@ -190,6 +208,7 @@ struct OfficialModuleControls: View {
     let switches: ModuleSwitchCoordinator
     let installation: OfficialModuleStore
     let id: String
+    @ViewState private var confirmsUninstall = false
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 7) {
@@ -206,12 +225,33 @@ struct OfficialModuleControls: View {
                     .help(message).accessibilityIdentifier("module-download-retry-" + id)
                 Text(message).font(.caption2).foregroundStyle(.secondary).frame(maxWidth: 200).fixedSize(horizontal: false, vertical: true)
             case .installed:
-                Toggle("启用模块", isOn: Binding(get: {
-                    host.registry.preferences.first(where: { $0.id == id })?.enabled == true
-                }, set: { switches.setEnabled(id, $0, host: host, modules: modules) }))
-                .labelsHidden().toggleStyle(.switch).controlSize(.small)
-                .accessibilityIdentifier("module-enabled-" + id)
+                HStack(spacing: 10) {
+                    Toggle("启用模块", isOn: Binding(get: {
+                        host.registry.preferences.first(where: { $0.id == id })?.enabled == true
+                    }, set: { value in Task { await switches.setEnabled(id, value, host: host, modules: modules) } }))
+                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                    .accessibilityIdentifier("module-enabled-" + id)
+                    Menu {
+                        Button("卸载模块", role: .destructive) { confirmsUninstall = true }
+                            .accessibilityIdentifier("module-uninstall-" + id)
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 13, weight: .semibold))
+                            .frame(width: 24, height: 24)
+                            .contentShape(Rectangle())
+                    }
+                    .menuStyle(.borderlessButton)
+                    .help("模块操作")
+                    .accessibilityLabel("模块操作")
+                    .accessibilityIdentifier("module-actions-" + id)
+                }
             }
+        }
+        .confirmationDialog("卸载模块？", isPresented: $confirmsUninstall, titleVisibility: .visible) {
+            Button("卸载模块", role: .destructive) { switches.remove(id, host: host, modules: modules) }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("只移除模块程序，不删除本机已保存的用户资料。")
         }
         .disabled(switches.changing.contains(id))
     }

@@ -4,6 +4,19 @@ import Testing
 
 @Suite("Nearpane feedback content")
 struct ProductFeedbackTests {
+    @Test func independentModulesRoundTripWithoutChangingLegacyDraftIdentity() throws {
+        for area in ProductFeedbackArea.allCases {
+            var content = ProductFeedbackContent()
+            content.area = area
+            content.text = "模块反馈"
+            let preview = try content.preview(appVersion: "0.0.7", systemVersion: "27", revision: 1)
+            #expect(ProductFeedbackContent.restore(body: preview.body, kind: preview.kind) == content)
+            #expect(preview.body.hasPrefix("product=Nearpane\ncomponent=\(area.rawValue)\n"))
+        }
+        let legacy = "product=Nearpane\ncomponent=screenshots\nmacOS=not-included\n\n原有截图反馈"
+        #expect(ProductFeedbackContent.restore(body: legacy, kind: .problem).body(systemVersion: "27") == legacy)
+    }
+
     @Test func productAndPreviewAreExplicitWithOptionalSystemVersion() throws {
         var content = ProductFeedbackContent()
         content.area = .screenshots

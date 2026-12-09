@@ -1,0 +1,624 @@
+{
+  "layer": "Frozen method in isolated Swift process, inputs and presentation callbacks recorded by fixture",
+  "publicVersion": "Stable 0.0.7 (127)",
+  "macOS": "27.0",
+  "build": "26A428",
+  "originalMethod": {
+    "revision": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+    "path": "Sources/NearpaneHost/NearpaneApp.swift",
+    "sourceHash": "47f0c2cdfe114b784b4d8eb2c8ed5a9972921f3f4b00b36bd101c76695b0b306",
+    "fromLine": 631,
+    "toLine": 646,
+    "systemNotificationsPosted": 0
+  },
+  "actualComputerSleepCount": 0,
+  "actualLoginUnlockCount": 0,
+  "actualNotificationsToSignedHost": 0,
+  "results": [
+    {
+      "eligibleBeforeFurtherNotice": true,
+      "osReadyTargetMS": 110,
+      "inspectedMS": 3020,
+      "readyAtInspection": true,
+      "osReadyAfterMS": 111,
+      "appliedRenderedEligibility": [
+        false,
+        false,
+        true
+      ],
+      "scope": "frozen-method-in-private-process",
+      "round": 1,
+      "eligibleAfterScreenParameterRead": true,
+      "samples": [
+        {
+          "ms": 0,
+          "osReady": false,
+          "available": false
+        },
+        {
+          "osReady": false,
+          "available": false,
+          "ms": 0
+        },
+        {
+          "ms": 308,
+          "available": true,
+          "osReady": true
+        },
+        {
+          "osReady": true,
+          "ms": 3020,
+          "available": true
+        }
+      ]
+    },
+    {
+      "inspectedMS": 3021,
+      "eligibleAfterScreenParameterRead": true,
+      "scope": "frozen-method-in-private-process",
+      "round": 1,
+      "samples": [
+        {
+          "osReady": false,
+          "available": false,
+          "ms": 0
+        },
+        {
+          "ms": 0,
+          "osReady": false,
+          "available": false
+        },
+        {
+          "ms": 308,
+          "osReady": false,
+          "available": false
+        },
+        {
+          "ms": 1865,
+          "available": true,
+          "osReady": true
+        },
+        {
+          "available": true,
+          "osReady": true,
+          "ms": 3021
+        }
+      ],
+      "readyAtInspection": true,
+      "appliedRenderedEligibility": [
+        false,
+        false,
+        true
+      ],
+      "osReadyAfterMS": 763,
+      "osReadyTargetMS": 760,
+      "eligibleBeforeFurtherNotice": true
+    },
+    {
+      "inspectedMS": 3021,
+      "eligibleAfterScreenParameterRead": true,
+      "scope": "frozen-method-in-private-process",
+      "round": 1,
+      "samples": [
+        {
+          "ms": 0,
+          "osReady": false,
+          "available": false
+        },
+        {
+          "ms": 0,
+          "available": false,
+          "osReady": false
+        },
+        {
+          "osReady": false,
+          "available": false,
+          "ms": 308
+        },
+        {
+          "osReady": false,
+          "available": false,
+          "ms": 1865
+        },
+        {
+          "ms": 3021,
+          "available": true,
+          "osReady": true
+        }
+      ],
+      "readyAtInspection": true,
+      "appliedRenderedEligibility": [
+        false,
+        false,
+        true
+      ],
+      "osReadyAfterMS": 2365,
+      "osReadyTargetMS": 2280,
+      "eligibleBeforeFurtherNotice": false
+    },
+    {
+      "round": 2,
+      "eligibleBeforeFurtherNotice": true,
+      "appliedRenderedEligibility": [
+        false,
+        false,
+        true
+      ],
+      "inspectedMS": 3073,
+      "eligibleAfterScreenParameterRead": true,
+      "scope": "frozen-method-in-private-process",
+      "osReadyTargetMS": 110,
+      "osReadyAfterMS": 117,
+      "readyAtInspection": true,
+      "samples": [
+        {
+          "available": false,
+          "osReady": false,
+          "ms": 0
+        },
+        {
+          "ms": 0,
+          "osReady": false,
+          "available": false
+        },
+        {
+          "osReady": true,
+          "ms": 304,
+          "available": true
+        },
+        {
+          "available": true,
+          "osReady": true,
+          "ms": 3073
+        }
+      ]
+    },
+    {
+      "osReadyTargetMS": 760,
+      "eligibleAfterScreenParameterRead": true,
+      "samples": [
+        {
+          "ms": 0,
+          "available": false,
+          "osReady": false
+        },
+        {
+          "ms": 0,
+          "osReady": false,
+          "available": false
+        },
+        {
+          "available": false,
+          "ms": 304,
+          "osReady": false
+        },
+        {
+          "ms": 1859,
+          "osReady": true,
+          "available": true
+        },
+        {
+          "available": true,
+          "ms": 3074,
+          "osReady": true
+        }
+      ],
+      "scope": "frozen-method-in-private-process",
+      "readyAtInspection": true,
+      "eligibleBeforeFurtherNotice": true,
+      "appliedRenderedEligibility": [
+        false,
+        false,
+        true
+      ],
+      "inspectedMS": 3074,
+      "osReadyAfterMS": 794,
+      "round": 2
+    },
+    {
+      "readyAtInspection": true,
+      "osReadyTargetMS": 2280,
+      "osReadyAfterMS": 2412,
+      "eligibleAfterScreenParameterRead": true,
+      "scope": "frozen-method-in-private-process",
+      "round": 2,
+      "appliedRenderedEligibility": [
+        false,
+        false,
+        true
+      ],
+      "inspectedMS": 3074,
+      "eligibleBeforeFurtherNotice": false,
+      "samples": [
+        {
+          "osReady": false,
+          "available": false,
+          "ms": 0
+        },
+        {
+          "ms": 0,
+          "osReady": false,
+          "available": false
+        },
+        {
+          "ms": 304,
+          "osReady": false,
+          "available": false
+        },
+        {
+          "osReady": false,
+          "available": false,
+          "ms": 1859
+        },
+        {
+          "ms": 3074,
+          "available": true,
+          "osReady": true
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "eligibleBeforeFurtherNotice": true,
+      "appliedRenderedEligibility": [
+        false,
+        false,
+        true
+      ],
+      "inspectedMS": 3016,
+      "eligibleAfterScreenParameterRead": true,
+      "scope": "frozen-method-in-private-process",
+      "osReadyTargetMS": 110,
+      "osReadyAfterMS": 115,
+      "readyAtInspection": true,
+      "samples": [
+        {
+          "available": false,
+          "osReady": false,
+          "ms": 0
+        },
+        {
+          "ms": 0,
+          "osReady": false,
+          "available": false
+        },
+        {
+          "available": true,
+          "ms": 315,
+          "osReady": true
+        },
+        {
+          "available": true,
+          "osReady": true,
+          "ms": 3016
+        }
+      ]
+    },
+    {
+      "osReadyTargetMS": 760,
+      "eligibleAfterScreenParameterRead": true,
+      "samples": [
+        {
+          "ms": 0,
+          "available": false,
+          "osReady": false
+        },
+        {
+          "ms": 0,
+          "osReady": false,
+          "available": false
+        },
+        {
+          "osReady": false,
+          "ms": 315,
+          "available": false
+        },
+        {
+          "ms": 1843,
+          "osReady": true,
+          "available": true
+        },
+        {
+          "available": true,
+          "ms": 3016,
+          "osReady": true
+        }
+      ],
+      "scope": "frozen-method-in-private-process",
+      "readyAtInspection": true,
+      "eligibleBeforeFurtherNotice": true,
+      "appliedRenderedEligibility": [
+        false,
+        false,
+        true
+      ],
+      "inspectedMS": 3016,
+      "osReadyAfterMS": 775,
+      "round": 3
+    },
+    {
+      "readyAtInspection": true,
+      "osReadyTargetMS": 2280,
+      "osReadyAfterMS": 2365,
+      "eligibleAfterScreenParameterRead": true,
+      "scope": "frozen-method-in-private-process",
+      "round": 3,
+      "appliedRenderedEligibility": [
+        false,
+        false,
+        true
+      ],
+      "inspectedMS": 3016,
+      "eligibleBeforeFurtherNotice": false,
+      "samples": [
+        {
+          "osReady": false,
+          "available": false,
+          "ms": 0
+        },
+        {
+          "ms": 0,
+          "osReady": false,
+          "available": false
+        },
+        {
+          "ms": 315,
+          "osReady": false,
+          "available": false
+        },
+        {
+          "osReady": false,
+          "available": false,
+          "ms": 1843
+        },
+        {
+          "ms": 3016,
+          "available": true,
+          "osReady": true
+        }
+      ]
+    },
+    {
+      "eligibleBeforeFurtherNotice": true,
+      "eligibleAfterScreenParameterRead": true,
+      "appliedRenderedEligibility": [
+        false,
+        false,
+        true
+      ],
+      "samples": [
+        {
+          "available": false,
+          "osReady": false,
+          "ms": 0
+        },
+        {
+          "ms": 0,
+          "osReady": false,
+          "available": false
+        },
+        {
+          "ms": 316,
+          "osReady": true,
+          "available": true
+        },
+        {
+          "available": true,
+          "osReady": true,
+          "ms": 2951
+        }
+      ],
+      "scope": "frozen-method-in-private-process",
+      "osReadyAfterMS": 117,
+      "readyAtInspection": true,
+      "inspectedMS": 2951,
+      "osReadyTargetMS": 110,
+      "round": 4
+    },
+    {
+      "eligibleBeforeFurtherNotice": true,
+      "eligibleAfterScreenParameterRead": true,
+      "appliedRenderedEligibility": [
+        false,
+        false,
+        true
+      ],
+      "samples": [
+        {
+          "ms": 0,
+          "available": false,
+          "osReady": false
+        },
+        {
+          "ms": 0,
+          "osReady": false,
+          "available": false
+        },
+        {
+          "osReady": false,
+          "ms": 316,
+          "available": false
+        },
+        {
+          "ms": 1845,
+          "osReady": true,
+          "available": true
+        },
+        {
+          "available": true,
+          "ms": 2952,
+          "osReady": true
+        }
+      ],
+      "scope": "frozen-method-in-private-process",
+      "osReadyAfterMS": 772,
+      "readyAtInspection": true,
+      "inspectedMS": 2952,
+      "osReadyTargetMS": 760,
+      "round": 4
+    },
+    {
+      "eligibleBeforeFurtherNotice": false,
+      "eligibleAfterScreenParameterRead": true,
+      "appliedRenderedEligibility": [
+        false,
+        false,
+        true
+      ],
+      "samples": [
+        {
+          "osReady": false,
+          "available": false,
+          "ms": 0
+        },
+        {
+          "ms": 0,
+          "osReady": false,
+          "available": false
+        },
+        {
+          "available": false,
+          "ms": 316,
+          "osReady": false
+        },
+        {
+          "osReady": false,
+          "available": false,
+          "ms": 1845
+        },
+        {
+          "ms": 2952,
+          "available": true,
+          "osReady": true
+        }
+      ],
+      "scope": "frozen-method-in-private-process",
+      "osReadyAfterMS": 2292,
+      "readyAtInspection": true,
+      "inspectedMS": 2952,
+      "osReadyTargetMS": 2280,
+      "round": 4
+    },
+    {
+      "eligibleBeforeFurtherNotice": true,
+      "eligibleAfterScreenParameterRead": true,
+      "appliedRenderedEligibility": [
+        false,
+        false,
+        true
+      ],
+      "samples": [
+        {
+          "available": false,
+          "osReady": false,
+          "ms": 0
+        },
+        {
+          "ms": 0,
+          "osReady": false,
+          "available": false
+        },
+        {
+          "available": true,
+          "ms": 318,
+          "osReady": true
+        },
+        {
+          "available": true,
+          "osReady": true,
+          "ms": 2964
+        }
+      ],
+      "scope": "frozen-method-in-private-process",
+      "osReadyAfterMS": 117,
+      "readyAtInspection": true,
+      "inspectedMS": 2965,
+      "osReadyTargetMS": 110,
+      "round": 5
+    },
+    {
+      "eligibleBeforeFurtherNotice": true,
+      "eligibleAfterScreenParameterRead": true,
+      "appliedRenderedEligibility": [
+        false,
+        false,
+        true
+      ],
+      "samples": [
+        {
+          "ms": 0,
+          "available": false,
+          "osReady": false
+        },
+        {
+          "ms": 0,
+          "osReady": false,
+          "available": false
+        },
+        {
+          "osReady": false,
+          "ms": 318,
+          "available": false
+        },
+        {
+          "ms": 1847,
+          "osReady": true,
+          "available": true
+        },
+        {
+          "available": true,
+          "ms": 2965,
+          "osReady": true
+        }
+      ],
+      "scope": "frozen-method-in-private-process",
+      "osReadyAfterMS": 782,
+      "readyAtInspection": true,
+      "inspectedMS": 2965,
+      "osReadyTargetMS": 760,
+      "round": 5
+    },
+    {
+      "eligibleBeforeFurtherNotice": false,
+      "eligibleAfterScreenParameterRead": true,
+      "appliedRenderedEligibility": [
+        false,
+        false,
+        true
+      ],
+      "samples": [
+        {
+          "osReady": false,
+          "available": false,
+          "ms": 0
+        },
+        {
+          "ms": 0,
+          "osReady": false,
+          "available": false
+        },
+        {
+          "ms": 318,
+          "osReady": false,
+          "available": false
+        },
+        {
+          "osReady": false,
+          "available": false,
+          "ms": 1847
+        },
+        {
+          "ms": 2965,
+          "available": true,
+          "osReady": true
+        }
+      ],
+      "scope": "frozen-method-in-private-process",
+      "osReadyAfterMS": 2311,
+      "readyAtInspection": true,
+      "inspectedMS": 2965,
+      "osReadyTargetMS": 2280,
+      "round": 5
+    }
+  ]
+}

@@ -1,0 +1,95 @@
+{
+  "kind": "isolated-static-site-browser-test",
+  "sourceCommit": "6bebde2e2fc8fc1db6cd36ecdd239768294e94aa",
+  "browser": "Chrome/158.0.8127.91",
+  "baseURL": "http://127.0.0.1:4173/",
+  "date": "2026-12-09T11:44:04.985Z",
+  "checks": [
+    {
+      "viewport": "desktop-1152",
+      "size": [
+        1152,
+        900
+      ],
+      "musicImmediatelyAfterHero": true,
+      "heroWindowPreviewCount": 4,
+      "heroSpaceCount": 4,
+      "realImagesLoaded": true,
+      "modeSwitchPassed": true,
+      "releaseState": "GO",
+      "downloadLinksMatchManifest": true,
+      "allHelpPagesLoadWithoutOverflow": true
+    },
+    {
+      "viewport": "desktop-1440",
+      "size": [
+        1440,
+        900
+      ],
+      "musicImmediatelyAfterHero": true,
+      "heroWindowPreviewCount": 4,
+      "heroSpaceCount": 4,
+      "realImagesLoaded": true,
+      "modeSwitchPassed": true,
+      "releaseState": "GO",
+      "downloadLinksMatchManifest": true,
+      "allHelpPagesLoadWithoutOverflow": true
+    },
+    {
+      "viewport": "desktop-1536",
+      "size": [
+        1536,
+        960
+      ],
+      "musicImmediatelyAfterHero": true,
+      "heroWindowPreviewCount": 4,
+      "heroSpaceCount": 4,
+      "realImagesLoaded": true,
+      "modeSwitchPassed": true,
+      "releaseState": "GO",
+      "downloadLinksMatchManifest": true,
+      "allHelpPagesLoadWithoutOverflow": true
+    },
+    {
+      "viewport": "mobile",
+      "size": [
+        390,
+        844
+      ],
+      "musicImmediatelyAfterHero": true,
+      "heroWindowPreviewCount": 4,
+      "heroSpaceCount": 4,
+      "realImagesLoaded": true,
+      "modeSwitchPassed": true,
+      "releaseState": "GO",
+      "downloadLinksMatchManifest": true,
+      "allHelpPagesLoadWithoutOverflow": true
+    },
+    {
+      "releaseState": "HOLD",
+      "fixtureManifest": true,
+      "currentReleaseDownloadsDisabled": true,
+      "historicalDownloadsRetained": 7
+    }
+  ],
+  "screenshots": [
+    "desktop-1152-hero.png",
+    "desktop-1152-music.png",
+    "desktop-1152-reading.png",
+    "desktop-1152-release.png",
+    "desktop-1440-hero.png",
+    "desktop-1440-music.png",
+    "desktop-1440-reading.png",
+    "desktop-1440-release.png",
+    "desktop-1440-help.png",
+    "desktop-1536-hero.png",
+    "desktop-1536-music.png",
+    "desktop-1536-reading.png",
+    "desktop-1536-release.png",
+    "mobile-hero.png",
+    "mobile-music.png",
+    "mobile-reading.png",
+    "mobile-release.png"
+  ],
+  "errors": []
+}
