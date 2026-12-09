@@ -1,0 +1,848 @@
+{
+  "np009-linked-music-latest": {
+    "source": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+    "checks": {
+      "hostObservedBothTracks": true,
+      "realPlayerTrackTransition": true,
+      "hostPauseAndResume": true,
+      "fullLyrics": true,
+      "hostNextAndPrevious": true
+    },
+    "hits": [
+      {
+        "stage": "lyric-pointer",
+        "monotonic": 204.76,
+        "identifier": "nearpane-lyrics-full",
+        "spot": "middle",
+        "point": [
+          470.5,
+          530.75
+        ],
+        "frame": [
+          194,
+          523.75,
+          553,
+          14
+        ],
+        "verified": true
+      },
+      {
+        "stage": "reader-after-click",
+        "monotonic": 206.223,
+        "attempt": 1,
+        "entered": false
+      },
+      {
+        "stage": "lyric-pointer",
+        "monotonic": 206.583,
+        "identifier": "nearpane-lyrics-full",
+        "spot": "middle",
+        "point": [
+          470.5,
+          530.75
+        ],
+        "frame": [
+          194,
+          523.75,
+          553,
+          14
+        ],
+        "verified": true
+      },
+      {
+        "stage": "reader-after-click",
+        "monotonic": 207.983,
+        "attempt": 2,
+        "entered": false
+      },
+      {
+        "stage": "lyric-pointer",
+        "monotonic": 208.581,
+        "identifier": "nearpane-lyrics-full",
+        "spot": "label",
+        "point": [
+          212,
+          530.75
+        ],
+        "frame": [
+          194,
+          523.75,
+          553,
+          14
+        ],
+        "verified": true
+      },
+      {
+        "stage": "reader-after-click",
+        "monotonic": 209.911,
+        "attempt": 3,
+        "entered": true
+      },
+      {
+        "stage": "fullLyrics-viewport",
+        "monotonic": 233.99,
+        "snapshot": "lyrics-first-paused",
+        "hostFrame": [
+          0,
+          31,
+          778,
+          674
+        ],
+        "visibleCueRows": [
+          "PATROL LINE 44",
+          "PATROL LINE 45",
+          "PATROL LINE 46",
+          "PATROL LINE 47",
+          "PATROL LINE 48",
+          "PATROL LINE 49",
+          "PATROL LINE 50",
+          "PATROL LINE 51",
+          "PATROL LINE 52",
+          "PATROL LINE 53",
+          "PATROL LINE 54",
+          "PATROL LINE 55",
+          "PATROL LINE 56"
+        ],
+        "ocrExit": 0
+      },
+      {
+        "stage": "lyric-pointer",
+        "monotonic": 234.262,
+        "identifier": "lyrics-current-line",
+        "spot": "middle",
+        "point": [
+          709.5,
+          155
+        ],
+        "frame": [
+          665,
+          143,
+          89,
+          24
+        ],
+        "verified": true
+      },
+      {
+        "stage": "fullLyrics-viewport",
+        "monotonic": 239.014,
+        "snapshot": "lyrics-after-return",
+        "hostFrame": [
+          0,
+          31,
+          778,
+          674
+        ],
+        "visibleCueRows": [
+          "PATROL LINE 44",
+          "PATROL LINE 45",
+          "PATROL LINE 46",
+          "PATROL LINE 47",
+          "PATROL LINE 48",
+          "PATROL LINE 49",
+          "PATROL LINE 50",
+          "PATROL LINE 51",
+          "PATROL LINE 52",
+          "PATROL LINE 53",
+          "PATROL LINE 54",
+          "PATROL LINE 55",
+          "PATROL LINE 56"
+        ],
+        "ocrExit": 0
+      },
+      {
+        "stage": "fullLyrics-viewport",
+        "monotonic": 242.095,
+        "snapshot": "lyrics-after-wheel",
+        "hostFrame": [
+          0,
+          31,
+          778,
+          674
+        ],
+        "visibleCueRows": [
+          "PATROL LINE 46",
+          "PATROL LINE 47",
+          "PATROL LINE 48",
+          "PATROL LINE 49",
+          "PATROL LINE 50",
+          "PATROL LINE 51",
+          "PATROL LINE 52",
+          "PATROL LINE 53",
+          "PATROL LINE 54",
+          "PATROL LINE 55",
+          "PATROL LINE 56",
+          "PATROL LINE 57"
+        ],
+        "ocrExit": 0
+      },
+      {
+        "stage": "fullLyrics-viewport",
+        "monotonic": 244.555,
+        "snapshot": "lyrics-after-wheel-return",
+        "hostFrame": [
+          0,
+          31,
+          778,
+          674
+        ],
+        "visibleCueRows": [
+          "PATROL LINE 44",
+          "PATROL LINE 45",
+          "PATROL LINE 46",
+          "PATROL LINE 47",
+          "PATROL LINE 48",
+          "PATROL LINE 49",
+          "PATROL LINE 50",
+          "PATROL LINE 51",
+          "PATROL LINE 52",
+          "PATROL LINE 53",
+          "PATROL LINE 54",
+          "PATROL LINE 55",
+          "PATROL LINE 56"
+        ],
+        "ocrExit": 0
+      }
+    ],
+    "fullLyrics": {
+      "status": "OBSERVED",
+      "scope": "Current real Apple Music local track. Genuine file-panel selection and native complete-lyrics reader.",
+      "musicBefore": {
+        "exit": 0,
+        "channel": "Apple Music scripting readback",
+        "state": "paused",
+        "title": "NP-B-310dfb",
+        "seconds": "50.599998474121"
+      },
+      "controlRows": [
+        "PATROL LINE 44",
+        "PATROL LINE 45",
+        "PATROL LINE 46",
+        "PATROL LINE 47",
+        "PATROL LINE 48",
+        "PATROL LINE 49",
+        "PATROL LINE 50",
+        "PATROL LINE 51",
+        "PATROL LINE 52",
+        "PATROL LINE 53",
+        "PATROL LINE 54",
+        "PATROL LINE 55",
+        "PATROL LINE 56"
+      ],
+      "firstRows": [
+        "PATROL LINE 44",
+        "PATROL LINE 45",
+        "PATROL LINE 46",
+        "PATROL LINE 47",
+        "PATROL LINE 48",
+        "PATROL LINE 49",
+        "PATROL LINE 50",
+        "PATROL LINE 51",
+        "PATROL LINE 52",
+        "PATROL LINE 53",
+        "PATROL LINE 54",
+        "PATROL LINE 55",
+        "PATROL LINE 56"
+      ],
+      "afterReturnRows": [
+        "PATROL LINE 44",
+        "PATROL LINE 45",
+        "PATROL LINE 46",
+        "PATROL LINE 47",
+        "PATROL LINE 48",
+        "PATROL LINE 49",
+        "PATROL LINE 50",
+        "PATROL LINE 51",
+        "PATROL LINE 52",
+        "PATROL LINE 53",
+        "PATROL LINE 54",
+        "PATROL LINE 55",
+        "PATROL LINE 56"
+      ],
+      "musicAfterNavigation": {
+        "exit": 0,
+        "channel": "Apple Music scripting readback",
+        "state": "paused",
+        "title": "NP-B-310dfb",
+        "seconds": "50.599998474121"
+      },
+      "checks": {
+        "pausedCurrentLineOnOpen": true,
+        "pausedCurrentLineAfterReturn": true,
+        "pausedCurrentLineAfterScrollReturn": true,
+        "navigationPreservesPausedPosition": true,
+        "nativeLyricLineSeek": true
+      },
+      "lineSeek": {
+        "status": "OBSERVED",
+        "targetSeconds": 45,
+        "menu": {
+          "id": "lyrics-play-from-line",
+          "title": "从这一句播放",
+          "value": "",
+          "description": "",
+          "role": "AXMenuItem",
+          "frame": [
+            255,
+            246,
+            168,
+            24
+          ]
+        },
+        "dispatched": true,
+        "hit": {
+          "pid": 2079,
+          "value": "",
+          "title": "从这一句播放",
+          "rc": 0,
+          "role": "AXMenuItem",
+          "description": ""
+        },
+        "musicReadback": {
+          "exit": 0,
+          "channel": "Apple Music scripting readback",
+          "state": "paused",
+          "title": "NP-B-310dfb",
+          "seconds": "45.0"
+        }
+      },
+      "contextMenu": {
+        "target": "PATROL LINE 45",
+        "point": [
+          254,
+          247
+        ],
+        "sourceHit": {
+          "topWindow": {
+            "number": 6,
+            "layer": 20,
+            "frame": [
+              0,
+              0,
+              1024,
+              768
+            ],
+            "name": "Dock",
+            "pid": 338
+          },
+          "role": "AXTextArea",
+          "title": "",
+          "axOwnerWindowsAtPoint": [
+            {
+              "number": 31,
+              "layer": 0,
+              "frame": [
+                0,
+                31,
+                778,
+                674
+              ],
+              "name": "Nearpane",
+              "pid": 2079
+            }
+          ],
+          "rc": 0,
+          "value": "PATROL LINE 45",
+          "description": "",
+          "ancestors": [
+            {
+              "id": "lyrics-line-lrc-45-0",
+              "title": "",
+              "value": "PATROL LINE 45",
+              "description": "",
+              "role": "AXTextArea",
+              "frame": [
+                188,
+                235,
+                566,
+                22
+              ]
+            },
+            {
+              "id": "",
+              "title": "",
+              "value": "",
+              "description": "",
+              "role": "AXOpaqueProviderGroup",
+              "frame": [
+                188,
+                -325,
+                566,
+                1422
+              ]
+            },
+            {
+              "id": "",
+              "title": "",
+              "value": "",
+              "description": "",
+              "role": "AXScrollArea",
+              "frame": [
+                188,
+                186,
+                566,
+                519
+              ]
+            },
+            {
+              "id": "",
+              "title": "",
+              "value": "",
+              "description": "",
+              "role": "AXGroup",
+              "frame": [
+                0,
+                63,
+                778,
+                642
+              ]
+            },
+            {
+              "id": "nearpane-main-window",
+              "title": "Nearpane",
+              "value": "",
+              "description": "",
+              "role": "AXWindow",
+              "frame": [
+                0,
+                31,
+                778,
+                674
+              ]
+            }
+          ],
+          "pid": 2079
+        }
+      },
+      "musicAfter": {
+        "exit": 0,
+        "channel": "Apple Music scripting readback",
+        "state": "paused",
+        "title": "NP-B-310dfb",
+        "seconds": "45.0"
+      }
+    }
+  },
+  "np009-reader-signed-target": {
+    "source": "f31b1ba48a368f79fa4d9bcc8acda77a26d55f95",
+    "checks": {
+      "hostObservedBothTracks": true,
+      "realPlayerTrackTransition": true,
+      "hostPauseAndResume": true,
+      "fullLyrics": true,
+      "hostNextAndPrevious": true
+    },
+    "hits": [
+      {
+        "stage": "lyric-pointer",
+        "monotonic": 231.379,
+        "identifier": "nearpane-lyrics-full",
+        "spot": "middle",
+        "point": [
+          470.5,
+          530.75
+        ],
+        "frame": [
+          194,
+          523.75,
+          553,
+          14
+        ],
+        "verified": true
+      },
+      {
+        "stage": "reader-after-click",
+        "monotonic": 232.806,
+        "attempt": 1,
+        "entered": false
+      },
+      {
+        "stage": "lyric-pointer",
+        "monotonic": 233.12,
+        "identifier": "nearpane-lyrics-full",
+        "spot": "middle",
+        "point": [
+          470.5,
+          530.75
+        ],
+        "frame": [
+          194,
+          523.75,
+          553,
+          14
+        ],
+        "verified": true
+      },
+      {
+        "stage": "reader-after-click",
+        "monotonic": 234.611,
+        "attempt": 2,
+        "entered": false
+      },
+      {
+        "stage": "lyric-pointer",
+        "monotonic": 235.031,
+        "identifier": "nearpane-lyrics-full",
+        "spot": "label",
+        "point": [
+          212,
+          530.75
+        ],
+        "frame": [
+          194,
+          523.75,
+          553,
+          14
+        ],
+        "verified": true
+      },
+      {
+        "stage": "reader-after-click",
+        "monotonic": 236.339,
+        "attempt": 3,
+        "entered": true
+      },
+      {
+        "stage": "fullLyrics-viewport",
+        "monotonic": 252.523,
+        "snapshot": "lyrics-first-paused",
+        "hostFrame": [
+          0,
+          31,
+          778,
+          674
+        ],
+        "visibleCueRows": [
+          "PATROL LINE 44",
+          "PATROL LINE 45",
+          "PATROL LINE 46",
+          "PATROL LINE 47",
+          "PATROL LINE 48",
+          "PATROL LINE 49",
+          "PATROL LINE 50",
+          "PATROL LINE 51",
+          "PATROL LINE 52",
+          "PATROL LINE 53",
+          "PATROL LINE 54",
+          "PATROL LINE 55",
+          "PATROL LINE 56"
+        ],
+        "ocrExit": 0
+      },
+      {
+        "stage": "lyric-pointer",
+        "monotonic": 252.672,
+        "identifier": "lyrics-current-line",
+        "spot": "middle",
+        "point": [
+          709.5,
+          155
+        ],
+        "frame": [
+          665,
+          143,
+          89,
+          24
+        ],
+        "verified": true
+      },
+      {
+        "stage": "fullLyrics-viewport",
+        "monotonic": 256.793,
+        "snapshot": "lyrics-after-return",
+        "hostFrame": [
+          0,
+          31,
+          778,
+          674
+        ],
+        "visibleCueRows": [
+          "PATROL LINE 44",
+          "PATROL LINE 45",
+          "PATROL LINE 46",
+          "PATROL LINE 47",
+          "PATROL LINE 48",
+          "PATROL LINE 49",
+          "PATROL LINE 50",
+          "PATROL LINE 51",
+          "PATROL LINE 52",
+          "PATROL LINE 53",
+          "PATROL LINE 54",
+          "PATROL LINE 55",
+          "PATROL LINE 56"
+        ],
+        "ocrExit": 0
+      },
+      {
+        "stage": "fullLyrics-viewport",
+        "monotonic": 259.726,
+        "snapshot": "lyrics-after-wheel",
+        "hostFrame": [
+          0,
+          31,
+          778,
+          674
+        ],
+        "visibleCueRows": [
+          "PATROL LINE 46",
+          "PATROL LINE 47",
+          "PATROL LINE 48",
+          "PATROL LINE 49",
+          "PATROL LINE 50",
+          "PATROL LINE 51",
+          "PATROL LINE 52",
+          "PATROL LINE 53",
+          "PATROL LINE 54",
+          "PATROL LINE 55",
+          "PATROL LINE 56",
+          "PATROL LINE 57"
+        ],
+        "ocrExit": 0
+      },
+      {
+        "stage": "fullLyrics-viewport",
+        "monotonic": 261.924,
+        "snapshot": "lyrics-after-wheel-return",
+        "hostFrame": [
+          0,
+          31,
+          778,
+          674
+        ],
+        "visibleCueRows": [
+          "PATROL LINE 44",
+          "PATROL LINE 45",
+          "PATROL LINE 46",
+          "PATROL LINE 47",
+          "PATROL LINE 48",
+          "PATROL LINE 49",
+          "PATROL LINE 50",
+          "PATROL LINE 51",
+          "PATROL LINE 52",
+          "PATROL LINE 53",
+          "PATROL LINE 54",
+          "PATROL LINE 55",
+          "PATROL LINE 56"
+        ],
+        "ocrExit": 0
+      }
+    ],
+    "fullLyrics": {
+      "status": "OBSERVED",
+      "scope": "Current real Apple Music local track. Genuine file-panel selection and native complete-lyrics reader.",
+      "musicBefore": {
+        "exit": 0,
+        "channel": "Apple Music scripting readback",
+        "state": "paused",
+        "title": "NP-B-75b5ca",
+        "seconds": "50.599998474121"
+      },
+      "controlRows": [
+        "PATROL LINE 44",
+        "PATROL LINE 45",
+        "PATROL LINE 46",
+        "PATROL LINE 47",
+        "PATROL LINE 48",
+        "PATROL LINE 49",
+        "PATROL LINE 50",
+        "PATROL LINE 51",
+        "PATROL LINE 52",
+        "PATROL LINE 53",
+        "PATROL LINE 54",
+        "PATROL LINE 55",
+        "PATROL LINE 56"
+      ],
+      "firstRows": [
+        "PATROL LINE 44",
+        "PATROL LINE 45",
+        "PATROL LINE 46",
+        "PATROL LINE 47",
+        "PATROL LINE 48",
+        "PATROL LINE 49",
+        "PATROL LINE 50",
+        "PATROL LINE 51",
+        "PATROL LINE 52",
+        "PATROL LINE 53",
+        "PATROL LINE 54",
+        "PATROL LINE 55",
+        "PATROL LINE 56"
+      ],
+      "afterReturnRows": [
+        "PATROL LINE 44",
+        "PATROL LINE 45",
+        "PATROL LINE 46",
+        "PATROL LINE 47",
+        "PATROL LINE 48",
+        "PATROL LINE 49",
+        "PATROL LINE 50",
+        "PATROL LINE 51",
+        "PATROL LINE 52",
+        "PATROL LINE 53",
+        "PATROL LINE 54",
+        "PATROL LINE 55",
+        "PATROL LINE 56"
+      ],
+      "musicAfterNavigation": {
+        "exit": 0,
+        "channel": "Apple Music scripting readback",
+        "state": "paused",
+        "title": "NP-B-75b5ca",
+        "seconds": "50.599998474121"
+      },
+      "checks": {
+        "pausedCurrentLineOnOpen": true,
+        "pausedCurrentLineAfterReturn": true,
+        "pausedCurrentLineAfterScrollReturn": true,
+        "navigationPreservesPausedPosition": true,
+        "nativeLyricLineSeek": true
+      },
+      "lineSeek": {
+        "status": "OBSERVED",
+        "targetSeconds": 45,
+        "menu": {
+          "id": "lyrics-play-from-line",
+          "title": "从这一句播放",
+          "value": "",
+          "description": "",
+          "role": "AXMenuItem",
+          "frame": [
+            255,
+            246,
+            168,
+            24
+          ]
+        },
+        "dispatched": true,
+        "hit": {
+          "pid": 3022,
+          "value": "",
+          "title": "从这一句播放",
+          "rc": 0,
+          "role": "AXMenuItem",
+          "description": ""
+        },
+        "musicReadback": {
+          "exit": 0,
+          "channel": "Apple Music scripting readback",
+          "state": "paused",
+          "title": "NP-B-75b5ca",
+          "seconds": "45.0"
+        }
+      },
+      "contextMenu": {
+        "target": "PATROL LINE 45",
+        "point": [
+          254,
+          247
+        ],
+        "sourceHit": {
+          "topWindow": {
+            "number": 6,
+            "layer": 20,
+            "frame": [
+              0,
+              0,
+              1024,
+              768
+            ],
+            "name": "Dock",
+            "pid": 355
+          },
+          "role": "AXTextArea",
+          "title": "",
+          "axOwnerWindowsAtPoint": [
+            {
+              "number": 31,
+              "layer": 0,
+              "frame": [
+                0,
+                31,
+                778,
+                674
+              ],
+              "name": "Nearpane",
+              "pid": 3022
+            }
+          ],
+          "rc": 0,
+          "value": "PATROL LINE 45",
+          "description": "",
+          "ancestors": [
+            {
+              "id": "lyrics-line-lrc-45-0",
+              "title": "",
+              "value": "PATROL LINE 45",
+              "description": "",
+              "role": "AXTextArea",
+              "frame": [
+                188,
+                235,
+                566,
+                22
+              ]
+            },
+            {
+              "id": "",
+              "title": "",
+              "value": "",
+              "description": "",
+              "role": "AXOpaqueProviderGroup",
+              "frame": [
+                188,
+                -325,
+                566,
+                1422
+              ]
+            },
+            {
+              "id": "",
+              "title": "",
+              "value": "",
+              "description": "",
+              "role": "AXScrollArea",
+              "frame": [
+                188,
+                186,
+                566,
+                519
+              ]
+            },
+            {
+              "id": "",
+              "title": "",
+              "value": "",
+              "description": "",
+              "role": "AXGroup",
+              "frame": [
+                0,
+                63,
+                778,
+                642
+              ]
+            },
+            {
+              "id": "nearpane-main-window",
+              "title": "Nearpane",
+              "value": "",
+              "description": "",
+              "role": "AXWindow",
+              "frame": [
+                0,
+                31,
+                778,
+                674
+              ]
+            }
+          ],
+          "pid": 3022
+        }
+      },
+      "musicAfter": {
+        "exit": 0,
+        "channel": "Apple Music scripting readback",
+        "state": "paused",
+        "title": "NP-B-75b5ca",
+        "seconds": "45.0"
+      }
+    }
+  }
+}
