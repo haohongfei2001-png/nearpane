@@ -788,9 +788,14 @@ enum UnifiedWorkbenchAcceptance {
         let route: String
         var titleNode: Int? = nil
         var sectionNode: Int? = nil
+        var roleNode: Int? = nil
+        var role: String? = nil
 
         var diagnostic: [String: Any] {
-            ["node": index, "route": route, "titleNode": titleNode ?? -1, "sectionNode": sectionNode ?? -1]
+            var value: [String: Any] = ["node": index, "route": route,
+                "titleNode": titleNode ?? -1, "sectionNode": sectionNode ?? -1]
+            if let roleNode, let role { value["roleNode"] = roleNode; value["role"] = role }
+            return value
         }
     }
 
@@ -883,6 +888,9 @@ enum UnifiedWorkbenchAcceptance {
             if let view = object as? NSView {
                 queue.append(contentsOf: view.subviews.map { ($0, index, "NSView.subviews") })
             }
+            if let button = object as? NSButton, let cell = button.cell, cell.controlView === button {
+                queue.append((cell, index, "NSControl.cell"))
+            }
             // These are complementary public AX relationships, not fallbacks:
             // a scroll area may have children=[] but nonempty contents.
             for (selector, legacy) in [
@@ -959,16 +967,32 @@ enum UnifiedWorkbenchAcceptance {
     /// measured row. It never uses a control index or a fixed screen coordinate.
     private static func matchingControlNodes(_ identifier: String, named titles: [String], roles: Set<String>,
                                              rows: [AccessibilityNode], in window: NSWindow) -> [AccessibilityControlMatch] {
-        var exact = Set<Int>()
+        var exact: [Int: AccessibilityControlMatch] = [:]
         for index in rows.indices where rows[index].identifier == identifier {
+            // AppKit can expose the button view's identifier/action but the
+            // owned NSButtonCell's role. Both modern and legacy view getters
+            // may be AXUnknown. Prove the public ownership relation; matching
+            // frames or accepting an arbitrary AXUnknown view is insufficient.
+            // Keep the view as the action target: the cell can return false
+            // after sending the action, bypassing the view's acceptance result.
+            if rows[index].role == "AXUnknown", let button = rows[index].object as? NSButton,
+               button.window === window, !button.isHiddenOrHasHiddenAncestor,
+               let cell = button.cell as? NSButtonCell, cell.controlView === button,
+               let cellIndex = rows.firstIndex(where: { $0.object === cell }), roles.contains(rows[cellIndex].role) {
+                exact[index] = .init(index: index, route: "identifier-owned-button-cell",
+                    roleNode: cellIndex, role: rows[cellIndex].role)
+                continue
+            }
             var candidate: Int? = index
             var depth = 0
             while let current = candidate, !roles.contains(rows[current].role), depth < 8 {
                 candidate = rows[current].parent; depth += 1
             }
-            if let candidate, roles.contains(rows[candidate].role) { exact.insert(candidate) }
+            if let candidate, roles.contains(rows[candidate].role) {
+                exact[candidate] = .init(index: candidate, route: "identifier")
+            }
         }
-        if !exact.isEmpty { return exact.sorted().map { .init(index: $0, route: "identifier") } }
+        if !exact.isEmpty { return exact.keys.sorted().compactMap { exact[$0] } }
         let names = Set(titles.filter { !$0.isEmpty })
         guard !names.isEmpty else { return [] }
         let named = rows.indices.filter { index in
@@ -1014,10 +1038,12 @@ enum UnifiedWorkbenchAcceptance {
         let rows = accessibilityNodes(in: window, includeHitTests: true)
         return matchingControlNodes(identifier, named: titles, roles: roles, rows: rows, in: window).map { match in
             let row = rows[match.index]
+            let semantic = rows[match.roleNode ?? match.index]
             let frame = accessibilityFrame(row.object)
             var value = match.diagnostic
-            value["role"] = row.role
-            value["enabled"] = row.enabled
+            value["role"] = semantic.role
+            if match.roleNode != nil { value["nativeRole"] = row.role }
+            value["enabled"] = row.enabled && semantic.enabled
             value["frame"] = frame.map(NSStringFromRect) ?? "unavailable"
             value["visible"] = frame.map { window.isVisible && $0.width > 1 && $0.height > 1 && window.frame.contains($0) } ?? false
             value["titleFrame"] = match.titleNode.flatMap { accessibilityFrame(rows[$0].object) }.map(NSStringFromRect) ?? "unavailable"
@@ -1164,6 +1190,7 @@ enum UnifiedWorkbenchAcceptance {
         var rows: [AccessibilityNode] = []
         var actions: [[String: Any]] = []
         var dispatched = false
+        var invokedOwnedButton = false
         var includeHitTests = false
         let interactive: Set<String> = roles.isEmpty
             ? ["AXButton", "AXCheckBox", "AXRadioButton", "AXSwitch", "AXMenuItem"] : roles
@@ -1180,12 +1207,13 @@ enum UnifiedWorkbenchAcceptance {
             for match in matchingControlNodes(identifier, named: titles, roles: interactive, rows: rows, in: window) {
                 let candidate = match.index
                 let target = rows[candidate]
+                let semantic = rows[match.roleNode ?? candidate]
                 guard attempted.insert(ObjectIdentifier(target.object)).inserted else { continue }
                 if !titles.isEmpty {
                     guard let frame = accessibilityFrame(target.object), frame.width > 1, frame.height > 1,
                           window.isVisible, window.frame.contains(frame) else { continue }
                 }
-                guard target.enabled else {
+                guard target.enabled && semantic.enabled else {
                     if attempt == 0 {
                         actions.append(["pressedNode": candidate, "match": match.diagnostic, "role": target.role,
                                         "identifier": target.identifier, "enabled": target.enabled, "enabledKnown": target.enabledKnown,
@@ -1197,6 +1225,7 @@ enum UnifiedWorkbenchAcceptance {
                 let method: String
                 if let node = target.object as? any NSAccessibilityProtocol {
                     result = node.accessibilityPerformPress(); method = "NSAccessibilityProtocol.accessibilityPerformPress"
+                    invokedOwnedButton = match.roleNode != nil
                 } else if let pressed = booleanValue(target.object, "accessibilityPerformPress") {
                     result = pressed; method = "public accessibilityPerformPress selector via typed BOOL IMP"
                 } else {
@@ -1207,8 +1236,9 @@ enum UnifiedWorkbenchAcceptance {
                                 "label": target.label, "title": target.title, "titleElementText": target.titleElementText,
                                 "method": method, "returned": result])
                 if result { dispatched = true; break }
+                if invokedOwnedButton { break }
             }
-            if dispatched { try await Task.sleep(for: .milliseconds(180)); break }
+            if dispatched || invokedOwnedButton { try await Task.sleep(for: .milliseconds(180)); break }
             try await Task.sleep(for: .milliseconds(100))
         }
         try writeAccessibilityDiagnostics(identifier, rows: rows, actions: actions, dispatched: dispatched, in: window, to: output,
@@ -1264,7 +1294,8 @@ enum UnifiedWorkbenchAcceptance {
             rows = accessibilityNodes(in: window, includeHitTests: true)
             let matches = matchingControlNodes(identifier, named: titles, roles: roles, rows: rows, in: window)
             if matches.count == 1, let match = matches.first,
-               rows[match.index].enabled, let frame = accessibilityFrame(rows[match.index].object),
+               rows[match.index].enabled, rows[match.roleNode ?? match.index].enabled,
+               let frame = accessibilityFrame(rows[match.index].object),
                window.isVisible, frame.width > 1, frame.height > 1, window.frame.contains(frame) {
                 let target = rows[match.index]
                 before = expected()

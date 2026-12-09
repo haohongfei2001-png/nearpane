@@ -1,0 +1,243 @@
+{
+  "issue": "NP-LYRICS-ROW-HIT-001",
+  "result": "PASS_SHARED_VIEW_NATIVE_THREE_POINTS",
+  "scope": "Actual HostLyricsManagementView on WindowServer; verificationOnly synthetic paused playback and document; not Developer ID Host or a real Music session",
+  "launch": {
+    "pid": 96824,
+    "app": "/tmp/nearpane009-lyrics-row-hit/LyricsRowHit.app",
+    "scope": "Shared HostLyricsManagementView; synthetic playback/document; not signed Host or real Music"
+  },
+  "sourceCheckout": "c909f825bc9879b626ab2f9fb79da266613cd871",
+  "viewSourceGitBlob": "bbb96d6f1dc430f23a8b3e8a76230874e428f059",
+  "viewSourceSHA256": "f0c61627991821c591ffe6f5409fe63c05a7d8c08d9d5c1bdb41d993d9b85d9f",
+  "viewObjectSHA256": "728c83c8e72b4b4f62ba801a74d76fb6ff2ec54af0910f7cb23ed99a46b573d8",
+  "fixtureSourceSHA256": "42e3f51e6afe6e202ac95faa7e3bb4b24a2650da21200a220f49b7cfd2025eff",
+  "fixtureExecutableSHA256": "768827673918502110ae2b58e42b0e84b90ea61d68c9f76b6430bb33884d3d1b",
+  "rowIdentifier": "nearpane-lyrics-full",
+  "trials": [
+    {
+      "position": "text",
+      "rowBefore": {
+        "depth": 4,
+        "AXEnabled": true,
+        "id": "nearpane-lyrics-full",
+        "frame": [
+          98,
+          646,
+          684,
+          14
+        ],
+        "AXDescription": "完整歌词",
+        "role": "AXButton",
+        "actions": [
+          "AXPress"
+        ]
+      },
+      "pointQuartz": [
+        110,
+        653.0
+      ],
+      "nativeInput": {
+        "inputPosted": true
+      },
+      "pageBefore": "settings",
+      "pageAfter": "fullLyrics",
+      "requestsBefore": 0,
+      "requestsAfter": 1,
+      "actualRequest": {
+        "mouseDown": {
+          "eventTimestamp": 148388.556477666,
+          "screenX": 110,
+          "screenY": 427,
+          "sequence": 1,
+          "windowNumber": 21717,
+          "windowX": 50,
+          "windowY": 269
+        },
+        "page": "fullLyrics",
+        "uptime": 148388.61625825
+      },
+      "windowNumber": 21717,
+      "ownsPlaybackSession": false,
+      "syntheticDocumentPresent": true,
+      "visibleSyntheticLyrics": [
+        "第一行合成歌词",
+        "第二行合成歌词",
+        "第三行合成歌词"
+      ]
+    },
+    {
+      "position": "whitespace",
+      "rowBefore": {
+        "depth": 4,
+        "AXEnabled": true,
+        "id": "nearpane-lyrics-full",
+        "frame": [
+          98,
+          646,
+          684,
+          14
+        ],
+        "AXDescription": "完整歌词",
+        "role": "AXButton",
+        "actions": [
+          "AXPress"
+        ]
+      },
+      "pointQuartz": [
+        440.0,
+        653.0
+      ],
+      "nativeInput": {
+        "inputPosted": true
+      },
+      "pageBefore": "settings",
+      "pageAfter": "fullLyrics",
+      "requestsBefore": 1,
+      "requestsAfter": 2,
+      "actualRequest": {
+        "mouseDown": {
+          "eventTimestamp": 148389.119867041,
+          "screenX": 440,
+          "screenY": 427,
+          "sequence": 3,
+          "windowNumber": 21717,
+          "windowX": 380,
+          "windowY": 269
+        },
+        "page": "fullLyrics",
+        "uptime": 148389.17672720834
+      },
+      "windowNumber": 21717,
+      "ownsPlaybackSession": false,
+      "syntheticDocumentPresent": true,
+      "visibleSyntheticLyrics": [
+        "第一行合成歌词",
+        "第二行合成歌词",
+        "第三行合成歌词"
+      ]
+    },
+    {
+      "position": "arrow",
+      "rowBefore": {
+        "depth": 4,
+        "AXEnabled": true,
+        "id": "nearpane-lyrics-full",
+        "frame": [
+          98,
+          646,
+          684,
+          14
+        ],
+        "AXDescription": "完整歌词",
+        "role": "AXButton",
+        "actions": [
+          "AXPress"
+        ]
+      },
+      "pointQuartz": [
+        778,
+        653.0
+      ],
+      "nativeInput": {
+        "inputPosted": true
+      },
+      "pageBefore": "settings",
+      "pageAfter": "fullLyrics",
+      "requestsBefore": 2,
+      "requestsAfter": 3,
+      "actualRequest": {
+        "mouseDown": {
+          "eventTimestamp": 148389.641427875,
+          "screenX": 778,
+          "screenY": 427,
+          "sequence": 5,
+          "windowNumber": 21717,
+          "windowX": 718,
+          "windowY": 269
+        },
+        "page": "fullLyrics",
+        "uptime": 148389.69498683335
+      },
+      "windowNumber": 21717,
+      "ownsPlaybackSession": false,
+      "syntheticDocumentPresent": true,
+      "visibleSyntheticLyrics": [
+        "第一行合成歌词",
+        "第二行合成歌词",
+        "第三行合成歌词"
+      ]
+    }
+  ],
+  "finalState": {
+    "event": "terminated",
+    "lastMouseDown": {
+      "eventTimestamp": 148389.641427875,
+      "screenX": 778,
+      "screenY": 427,
+      "sequence": 5,
+      "windowNumber": 21717,
+      "windowX": 718,
+      "windowY": 269
+    },
+    "layer": "WindowServer-backed shared HostLyricsManagementView; synthetic playback; not signed Host",
+    "ownsPlaybackSession": false,
+    "page": "fullLyrics",
+    "pid": 96824,
+    "requests": [
+      {
+        "mouseDown": {
+          "eventTimestamp": 148388.556477666,
+          "screenX": 110,
+          "screenY": 427,
+          "sequence": 1,
+          "windowNumber": 21717,
+          "windowX": 50,
+          "windowY": 269
+        },
+        "page": "fullLyrics",
+        "uptime": 148388.61625825
+      },
+      {
+        "mouseDown": {
+          "eventTimestamp": 148389.119867041,
+          "screenX": 440,
+          "screenY": 427,
+          "sequence": 3,
+          "windowNumber": 21717,
+          "windowX": 380,
+          "windowY": 269
+        },
+        "page": "fullLyrics",
+        "uptime": 148389.17672720834
+      },
+      {
+        "mouseDown": {
+          "eventTimestamp": 148389.641427875,
+          "screenX": 778,
+          "screenY": 427,
+          "sequence": 5,
+          "windowNumber": 21717,
+          "windowX": 718,
+          "windowY": 269
+        },
+        "page": "fullLyrics",
+        "uptime": 148389.69498683335
+      }
+    ],
+    "syntheticDocumentPresent": true,
+    "uptime": 148389.88449683334,
+    "windowNumber": 21717
+  },
+  "quit": {
+    "accepted": true
+  },
+  "processAbsentAfterQuit": true,
+  "inputMethod": "Physical WindowServer pointer down/up; no AXPress/direct model.show used on the tested row",
+  "resetMethod": "Physical click on the fixture return button between cases; production row and its contentShape/action unchanged",
+  "conclusions": [
+    "Text, middle whitespace and right chevron each caused exactly one fullLyrics navigation through the real shared view callback.",
+    "Each action has a matching NSWindow mouseDown in the same window and actual three-line rendered lyric readback.",
+    "This verifies shared-view hit geometry; it does not claim the full signed Host / real playback integration."
+  ]
+}

@@ -1,0 +1,2331 @@
+{
+  "context.json": {
+    "context": {
+      "source": "c909f825bc9879b626ab2f9fb79da266613cd871",
+      "build": {
+        "source": "c909f825bc9879b626ab2f9fb79da266613cd871",
+        "diagnosticOnly": false,
+        "started": "2026-12-09T10:09:29.469988+00:00",
+        "phase": "ready",
+        "buildExit": 0,
+        "prepareExit": 0,
+        "codesignVerify": 0,
+        "metadata": {
+          "CFBundleIdentifier": "com.holdsnow.nearpane.alpha",
+          "CFBundleShortVersionString": "0.0.9",
+          "CFBundleVersion": "129",
+          "NearpaneSourceRevision": "c909f825bc9879b626ab2f9fb79da266613cd871",
+          "NearpaneSourceState": "clean"
+        },
+        "executableSHA256": "38990504416d12651219da2be2a441fa89a3c891c434abe24f06997481eaef79",
+        "traceInstrumentationAbsent": true,
+        "signature": [
+          "Identifier=com.holdsnow.nearpane.alpha",
+          "Authority=Developer ID Application: hongfei hao (ZB9D4T66QB)",
+          "Authority=Developer ID Certification Authority",
+          "Authority=Apple Root CA",
+          "Timestamp=Dec 9, 2026 at 18:10:49",
+          "TeamIdentifier=ZB9D4T66QB"
+        ],
+        "moduleInstallExit": 0,
+        "app": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app",
+        "trackedClean": true,
+        "finished": "2026-12-09T10:10:52.515068+00:00"
+      },
+      "pid": 98032,
+      "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+      "actualPSCommand": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+      "profile": "/Users/hhf/Library/Caches/nearpane-native-acceptance.stable009-final-aaf79aae/home/Library/Application Support/Nearpane Alpha Profiles/generations/ddde9ccc-654a-45dc-829d-61f20725c77d",
+      "launchMode": "--background; no main-window show action",
+      "launchAgeSecondsAtObservation": 2.145296417,
+      "windowServerEvidence": [
+        {
+          "kCGWindowName": "",
+          "kCGWindowLayer": 3,
+          "kCGWindowMemoryUsage": 2432,
+          "kCGWindowIsOnscreen": true,
+          "kCGWindowSharingState": 1,
+          "kCGWindowOwnerPID": 98032,
+          "kCGWindowOwnerName": "Nearpane",
+          "kCGWindowNumber": 21745,
+          "kCGWindowStoreType": 1,
+          "kCGWindowBounds": {
+            "X": 6,
+            "Height": 128,
+            "Y": 34,
+            "Width": 240
+          },
+          "kCGWindowAlpha": 1
+        }
+      ],
+      "AXWindows": [
+        {
+          "AXMinimized": false,
+          "depth": 0,
+          "id": "",
+          "role": "AXWindow",
+          "AXTitle": "",
+          "frame": [
+            6,
+            34,
+            240,
+            128
+          ],
+          "AXFocused": false,
+          "AXFullScreen": false,
+          "actions": [
+            "AXRaise"
+          ]
+        }
+      ],
+      "observedSurfaceIDs": [
+        "nearpane-domain-button-board",
+        "nearpane-domain-com.holdsnow.nearpane.files",
+        "nearpane-domain-com.holdsnow.nearpane.memo",
+        "nearpane-domain-com.holdsnow.nearpane.riftlet",
+        "nearpane-domain-more"
+      ],
+      "configuration": {
+        "accent": "system",
+        "candidateTrayConnected": true,
+        "displays": {},
+        "edge": "left",
+        "experimentalSpaceObservation": false,
+        "fixture": "internalScopes3Plus1",
+        "modules": [
+          {
+            "id": "com.holdsnow.nearpane.riftlet",
+            "enabled": true,
+            "pinned": true
+          },
+          {
+            "id": "com.holdsnow.nearpane.files",
+            "enabled": true,
+            "pinned": true
+          },
+          {
+            "id": "com.holdsnow.nearpane.memo",
+            "enabled": true,
+            "pinned": true
+          },
+          {
+            "id": "com.holdsnow.nearpane.tasks",
+            "enabled": true,
+            "pinned": false
+          },
+          {
+            "id": "com.holdsnow.nearpane.lyrictile",
+            "enabled": false,
+            "pinned": true
+          }
+        ],
+        "overviewShortcut": "nearpane",
+        "preferredDisplayID": "3CABDCB3-3795-41D2-9FFD-27A521ADD5F8",
+        "showsMenuBarIcon": true,
+        "showsWindowThumbnails": true,
+        "surfaceHidden": false,
+        "surfaceMinimized": false,
+        "version": 1,
+        "workspaces": {
+          "excludedApps": [],
+          "newWindow": "newWorkspace",
+          "overflow": "newAboveEight",
+          "windows": []
+        }
+      },
+      "syntheticFixture": {
+        "tasks": 18,
+        "originalTasks": 15,
+        "savedFileCopies": 2,
+        "externalOriginals": 3,
+        "noteUTF16": 89,
+        "screenshotModule": "Installed through current signed package production trust checks; runtime activity is only as observed, not a full-module load benchmark."
+      },
+      "systemVersion": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0\nBuildVersion:\t\t26A428\n",
+      "permissionsAndInputSource": {
+        "inputSource": "com.tencent.inputmethod.wetype.pinyin",
+        "frontBundle": "/Applications/Google Chrome.app",
+        "screenCapture": true,
+        "postEvents": true,
+        "frontPID": 718,
+        "ax": 1
+      },
+      "dailyInstalledHostPreservedPID": 97431,
+      "capturedUTC": "2026-12-09T10:15:28.847199+00:00"
+    },
+    "pid": 98032,
+    "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+    "requestedSeconds": 75.0,
+    "platform": "macOS-27.0-arm64-arm-64bit",
+    "probeSHA256": "e9c9107ec6d376eaed8ac9e09aa4bdc4814a30fab6f3a8ebf85633ceb0b7578c",
+    "samplerSHA256": "16977b144b743cf08b05e0a4a3908ab409aa4895eacf369abea3bb800b08275e"
+  },
+  "summary.json": {
+    "elapsedSeconds": 75.01421616666667,
+    "sampleCount": 76,
+    "cpuDelta": {
+      "hostUserSeconds": 0.4618970416666667,
+      "hostSystemSeconds": 0.21847575,
+      "hostReapedChildUserSeconds": 0.4984386666666667,
+      "hostReapedChildSystemSeconds": 0.21238779166666666,
+      "currentDescendantsOwnUserSeconds": 0.0,
+      "currentDescendantsOwnSystemSeconds": 0.0,
+      "currentDescendantsReapedChildUserSeconds": 0.0,
+      "currentDescendantsReapedChildSystemSeconds": 0.0
+    },
+    "hostCPUSeconds": 0.6803727916666666,
+    "coveredDescendantCPUSeconds": 0.7108264583333335,
+    "coveredFamilyCPUSeconds": 1.39119925,
+    "hostSingleCorePercent": 0.9069918029337447,
+    "coveredFamilySingleCorePercent": 1.8545807996034138,
+    "hostResidentBytes": {
+      "min": 106512384,
+      "max": 106577920
+    },
+    "hostPhysicalFootprintBytes": {
+      "min": 27067376,
+      "max": 27149296
+    },
+    "sampledFamilyResidentBytes": {
+      "min": 106512384,
+      "max": 145735680
+    },
+    "sampledFamilyPhysicalFootprintBytes": {
+      "min": 27067376,
+      "max": 35620520
+    },
+    "observedDistinctChildBirthsLowerBound": 4,
+    "observedChildren": [
+      {
+        "systemTicks": 306578,
+        "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/Helpers/NearpaneDesktopReader",
+        "pid": 98217,
+        "startMach": 3574944081576,
+        "userTicks": 749805,
+        "residentBytes": 39157760,
+        "footprintBytes": 8520376,
+        "exitMach": 0,
+        "reapedChildUserTicks": 0,
+        "reapedChildSystemTicks": 0,
+        "birthUsec": 684677,
+        "uid": 501,
+        "parent": 98032,
+        "birthSec": 1796811474
+      },
+      {
+        "userTicks": 775533,
+        "birthUsec": 683945,
+        "reapedChildUserTicks": 0,
+        "systemTicks": 326384,
+        "residentBytes": 39157760,
+        "birthSec": 1796811495,
+        "startMach": 3575448062903,
+        "pid": 98256,
+        "exitMach": 0,
+        "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/Helpers/NearpaneDesktopReader",
+        "reapedChildSystemTicks": 0,
+        "uid": 501,
+        "parent": 98032,
+        "footprintBytes": 8536760
+      },
+      {
+        "systemTicks": 301606,
+        "pid": 98296,
+        "parent": 98032,
+        "startMach": 3575952118032,
+        "uid": 501,
+        "residentBytes": 38387712,
+        "reapedChildUserTicks": 0,
+        "userTicks": 780749,
+        "birthSec": 1796811516,
+        "exitMach": 0,
+        "reapedChildSystemTicks": 0,
+        "footprintBytes": 8209080,
+        "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/Helpers/NearpaneDesktopReader",
+        "birthUsec": 686289
+      },
+      {
+        "reapedChildUserTicks": 0,
+        "reapedChildSystemTicks": 0,
+        "startMach": 3576458085415,
+        "residentBytes": 5783552,
+        "userTicks": 95941,
+        "birthSec": 1796811537,
+        "exitMach": 0,
+        "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/Helpers/NearpaneDesktopReader",
+        "uid": 501,
+        "birthUsec": 768312,
+        "pid": 98334,
+        "parent": 98032,
+        "systemTicks": 56100,
+        "footprintBytes": 1556936
+      }
+    ],
+    "maxSnapshotReadSpanSeconds": 0.000510625,
+    "totalTreeRetries": 0,
+    "scope": "Host + kernel-reaped descendants + currently attached descendant processes",
+    "limitations": [
+      "Process-tree reads are bracketed, not one atomic kernel family snapshot; read span is reported.",
+      "External launchd/XPC services, WindowServer, and descendants reparented away are excluded.",
+      "Child births are only a sampled lower bound. Reaped-child CPU includes births missed between samples.",
+      "RSS and physical footprint are different kernel ledgers; family sums are not unique physical memory.",
+      "Memory is sampled current usage; short-lived helper peaks are not recovered from child CPU rollup.",
+      "Exited unreaped children contribute final CPU, but their cached memory counters are excluded.",
+      "One observed UI/data/signature state is not a full module matrix or evidence of cross-version savings."
+    ]
+  },
+  "samples": [
+    {
+      "timebaseDenominator": 3,
+      "endMach": 3574754082813,
+      "beginMach": 3574754081388,
+      "processes": [
+        {
+          "reapedChildSystemTicks": 10591394,
+          "pid": 98032,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "footprintBytes": 27067376,
+          "reapedChildUserTicks": 23458939,
+          "systemTicks": 10884651,
+          "uid": 501,
+          "residentBytes": 106561536,
+          "parent": 1,
+          "exitMach": 0,
+          "birthSec": 1796811326,
+          "birthUsec": 693593,
+          "userTicks": 27481923,
+          "startMach": 3571392287934
+        }
+      ],
+      "timebaseNumerator": 125,
+      "retries": 0,
+      "wallUTC": "2026-12-09T10:17:46Z"
+    },
+    {
+      "endMach": 3574778474519,
+      "timebaseDenominator": 3,
+      "retries": 0,
+      "timebaseNumerator": 125,
+      "processes": [
+        {
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "birthSec": 1796811326,
+          "startMach": 3571392287934,
+          "systemTicks": 10919779,
+          "birthUsec": 693593,
+          "parent": 1,
+          "reapedChildSystemTicks": 10591394,
+          "pid": 98032,
+          "uid": 501,
+          "userTicks": 27562349,
+          "residentBytes": 106561536,
+          "exitMach": 0,
+          "footprintBytes": 27067376,
+          "reapedChildUserTicks": 23458939
+        }
+      ],
+      "beginMach": 3574778469249,
+      "wallUTC": "2026-12-09T10:17:47Z"
+    },
+    {
+      "beginMach": 3574802503813,
+      "timebaseNumerator": 125,
+      "timebaseDenominator": 3,
+      "endMach": 3574802512034,
+      "retries": 0,
+      "processes": [
+        {
+          "footprintBytes": 27083760,
+          "systemTicks": 11037631,
+          "birthSec": 1796811326,
+          "startMach": 3571392287934,
+          "reapedChildUserTicks": 23458939,
+          "pid": 98032,
+          "exitMach": 0,
+          "parent": 1,
+          "birthUsec": 693593,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "userTicks": 27786300,
+          "residentBytes": 106577920,
+          "reapedChildSystemTicks": 10591394,
+          "uid": 501
+        }
+      ],
+      "wallUTC": "2026-12-09T10:17:48Z"
+    },
+    {
+      "timebaseDenominator": 3,
+      "retries": 0,
+      "endMach": 3574826401148,
+      "processes": [
+        {
+          "reapedChildUserTicks": 24319308,
+          "footprintBytes": 27083760,
+          "birthUsec": 693593,
+          "startMach": 3571392287934,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "uid": 501,
+          "pid": 98032,
+          "parent": 1,
+          "residentBytes": 106577920,
+          "birthSec": 1796811326,
+          "userTicks": 27884848,
+          "exitMach": 0,
+          "reapedChildSystemTicks": 10955633,
+          "systemTicks": 11097445
+        }
+      ],
+      "beginMach": 3574826398958,
+      "timebaseNumerator": 125,
+      "wallUTC": "2026-12-09T10:17:49Z"
+    },
+    {
+      "endMach": 3574850525015,
+      "retries": 0,
+      "processes": [
+        {
+          "residentBytes": 106577920,
+          "parent": 1,
+          "systemTicks": 11131110,
+          "reapedChildSystemTicks": 10955633,
+          "startMach": 3571392287934,
+          "birthSec": 1796811326,
+          "userTicks": 27966184,
+          "birthUsec": 693593,
+          "reapedChildUserTicks": 24319308,
+          "exitMach": 0,
+          "uid": 501,
+          "pid": 98032,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "footprintBytes": 27083760
+        }
+      ],
+      "beginMach": 3574850519494,
+      "timebaseNumerator": 125,
+      "timebaseDenominator": 3,
+      "wallUTC": "2026-12-09T10:17:50Z"
+    },
+    {
+      "timebaseDenominator": 3,
+      "endMach": 3574874405714,
+      "beginMach": 3574874401291,
+      "processes": [
+        {
+          "birthUsec": 693593,
+          "residentBytes": 106577920,
+          "reapedChildSystemTicks": 10955633,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "footprintBytes": 27083760,
+          "uid": 501,
+          "reapedChildUserTicks": 24319308,
+          "parent": 1,
+          "birthSec": 1796811326,
+          "systemTicks": 11273147,
+          "pid": 98032,
+          "userTicks": 28266184,
+          "exitMach": 0,
+          "startMach": 3571392287934
+        }
+      ],
+      "retries": 0,
+      "timebaseNumerator": 125,
+      "wallUTC": "2026-12-09T10:17:51Z"
+    },
+    {
+      "timebaseNumerator": 125,
+      "endMach": 3574898303763,
+      "timebaseDenominator": 3,
+      "processes": [
+        {
+          "reapedChildUserTicks": 24319308,
+          "exitMach": 0,
+          "birthUsec": 693593,
+          "pid": 98032,
+          "birthSec": 1796811326,
+          "userTicks": 28351765,
+          "residentBytes": 106577920,
+          "reapedChildSystemTicks": 10955633,
+          "startMach": 3571392287934,
+          "footprintBytes": 27083760,
+          "parent": 1,
+          "systemTicks": 11305860,
+          "uid": 501,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "beginMach": 3574898298681,
+      "retries": 0,
+      "wallUTC": "2026-12-09T10:17:52Z"
+    },
+    {
+      "timebaseNumerator": 125,
+      "timebaseDenominator": 3,
+      "beginMach": 3574922382576,
+      "endMach": 3574922387336,
+      "retries": 0,
+      "processes": [
+        {
+          "systemTicks": 11334142,
+          "reapedChildUserTicks": 24319308,
+          "exitMach": 0,
+          "parent": 1,
+          "birthSec": 1796811326,
+          "pid": 98032,
+          "startMach": 3571392287934,
+          "reapedChildSystemTicks": 10955633,
+          "birthUsec": 693593,
+          "residentBytes": 106577920,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "uid": 501,
+          "footprintBytes": 27083760,
+          "userTicks": 28420677
+        }
+      ],
+      "wallUTC": "2026-12-09T10:17:53Z"
+    },
+    {
+      "retries": 0,
+      "endMach": 3574946215829,
+      "processes": [
+        {
+          "birthSec": 1796811326,
+          "footprintBytes": 27083760,
+          "reapedChildSystemTicks": 10955633,
+          "reapedChildUserTicks": 24319308,
+          "exitMach": 0,
+          "residentBytes": 106577920,
+          "systemTicks": 11503286,
+          "userTicks": 28714657,
+          "startMach": 3571392287934,
+          "uid": 501,
+          "pid": 98032,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "parent": 1,
+          "birthUsec": 693593
+        },
+        {
+          "systemTicks": 306578,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/Helpers/NearpaneDesktopReader",
+          "pid": 98217,
+          "startMach": 3574944081576,
+          "userTicks": 749805,
+          "residentBytes": 39157760,
+          "footprintBytes": 8520376,
+          "exitMach": 0,
+          "reapedChildUserTicks": 0,
+          "reapedChildSystemTicks": 0,
+          "birthUsec": 684677,
+          "uid": 501,
+          "parent": 98032,
+          "birthSec": 1796811474
+        }
+      ],
+      "timebaseDenominator": 3,
+      "beginMach": 3574946213561,
+      "timebaseNumerator": 125,
+      "wallUTC": "2026-12-09T10:17:54Z"
+    },
+    {
+      "processes": [
+        {
+          "systemTicks": 11546198,
+          "parent": 1,
+          "birthUsec": 693593,
+          "uid": 501,
+          "reapedChildSystemTicks": 11311694,
+          "userTicks": 28822565,
+          "birthSec": 1796811326,
+          "residentBytes": 106577920,
+          "startMach": 3571392287934,
+          "footprintBytes": 27083760,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "exitMach": 0,
+          "pid": 98032,
+          "reapedChildUserTicks": 25167383
+        }
+      ],
+      "beginMach": 3574970484762,
+      "timebaseDenominator": 3,
+      "endMach": 3574970489977,
+      "timebaseNumerator": 125,
+      "retries": 0,
+      "wallUTC": "2026-12-09T10:17:55Z"
+    },
+    {
+      "timebaseDenominator": 3,
+      "endMach": 3574994387464,
+      "beginMach": 3574994383457,
+      "timebaseNumerator": 125,
+      "retries": 0,
+      "processes": [
+        {
+          "pid": 98032,
+          "reapedChildUserTicks": 25167383,
+          "userTicks": 28877963,
+          "systemTicks": 11569393,
+          "birthUsec": 693593,
+          "footprintBytes": 27083760,
+          "startMach": 3571392287934,
+          "exitMach": 0,
+          "birthSec": 1796811326,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "reapedChildSystemTicks": 11311694,
+          "parent": 1,
+          "residentBytes": 106577920,
+          "uid": 501
+        }
+      ],
+      "wallUTC": "2026-12-09T10:17:56Z"
+    },
+    {
+      "processes": [
+        {
+          "parent": 1,
+          "reapedChildUserTicks": 25167383,
+          "residentBytes": 106577920,
+          "systemTicks": 11705885,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "startMach": 3571392287934,
+          "uid": 501,
+          "footprintBytes": 27083760,
+          "birthUsec": 693593,
+          "reapedChildSystemTicks": 11311694,
+          "pid": 98032,
+          "userTicks": 29167198,
+          "birthSec": 1796811326,
+          "exitMach": 0
+        }
+      ],
+      "endMach": 3575018481203,
+      "retries": 0,
+      "beginMach": 3575018475222,
+      "timebaseNumerator": 125,
+      "timebaseDenominator": 3,
+      "wallUTC": "2026-12-09T10:17:57Z"
+    },
+    {
+      "endMach": 3575042180750,
+      "retries": 0,
+      "timebaseNumerator": 125,
+      "timebaseDenominator": 3,
+      "beginMach": 3575042178814,
+      "processes": [
+        {
+          "parent": 1,
+          "reapedChildUserTicks": 25167383,
+          "uid": 501,
+          "reapedChildSystemTicks": 11311694,
+          "systemTicks": 11743625,
+          "userTicks": 29262539,
+          "startMach": 3571392287934,
+          "footprintBytes": 27083760,
+          "pid": 98032,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "birthUsec": 693593,
+          "exitMach": 0,
+          "birthSec": 1796811326,
+          "residentBytes": 106577920
+        }
+      ],
+      "wallUTC": "2026-12-09T10:17:58Z"
+    },
+    {
+      "endMach": 3575066524610,
+      "timebaseDenominator": 3,
+      "processes": [
+        {
+          "userTicks": 29353543,
+          "systemTicks": 11780181,
+          "reapedChildUserTicks": 25167383,
+          "reapedChildSystemTicks": 11311694,
+          "birthSec": 1796811326,
+          "uid": 501,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "birthUsec": 693593,
+          "startMach": 3571392287934,
+          "pid": 98032,
+          "parent": 1,
+          "exitMach": 0,
+          "residentBytes": 106577920,
+          "footprintBytes": 27083760
+        }
+      ],
+      "retries": 0,
+      "beginMach": 3575066519490,
+      "timebaseNumerator": 125,
+      "wallUTC": "2026-12-09T10:17:59Z"
+    },
+    {
+      "timebaseNumerator": 125,
+      "beginMach": 3575090379234,
+      "endMach": 3575090384872,
+      "timebaseDenominator": 3,
+      "retries": 0,
+      "processes": [
+        {
+          "footprintBytes": 27083760,
+          "reapedChildSystemTicks": 11687377,
+          "exitMach": 0,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "userTicks": 29659103,
+          "birthSec": 1796811326,
+          "reapedChildUserTicks": 26063998,
+          "systemTicks": 11948300,
+          "parent": 1,
+          "residentBytes": 106577920,
+          "pid": 98032,
+          "uid": 501,
+          "birthUsec": 693593,
+          "startMach": 3571392287934
+        }
+      ],
+      "wallUTC": "2026-12-09T10:18:00Z"
+    },
+    {
+      "timebaseDenominator": 3,
+      "retries": 0,
+      "processes": [
+        {
+          "birthSec": 1796811326,
+          "reapedChildSystemTicks": 11687377,
+          "birthUsec": 693593,
+          "parent": 1,
+          "footprintBytes": 27083760,
+          "uid": 501,
+          "reapedChildUserTicks": 26063998,
+          "userTicks": 29738839,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "exitMach": 0,
+          "pid": 98032,
+          "residentBytes": 106577920,
+          "startMach": 3571392287934,
+          "systemTicks": 11981352
+        }
+      ],
+      "timebaseNumerator": 125,
+      "beginMach": 3575114344877,
+      "endMach": 3575114349203,
+      "wallUTC": "2026-12-09T10:18:01Z"
+    },
+    {
+      "beginMach": 3575138457240,
+      "timebaseNumerator": 125,
+      "timebaseDenominator": 3,
+      "processes": [
+        {
+          "exitMach": 0,
+          "pid": 98032,
+          "userTicks": 29820230,
+          "birthSec": 1796811326,
+          "uid": 501,
+          "parent": 1,
+          "birthUsec": 693593,
+          "reapedChildSystemTicks": 11687377,
+          "startMach": 3571392287934,
+          "systemTicks": 12015583,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "reapedChildUserTicks": 26063998,
+          "footprintBytes": 27083760,
+          "residentBytes": 106577920
+        }
+      ],
+      "endMach": 3575138461761,
+      "retries": 0,
+      "wallUTC": "2026-12-09T10:18:02Z"
+    },
+    {
+      "processes": [
+        {
+          "uid": 501,
+          "systemTicks": 12134353,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "residentBytes": 106577920,
+          "reapedChildUserTicks": 26063998,
+          "exitMach": 0,
+          "birthUsec": 693593,
+          "userTicks": 30065017,
+          "parent": 1,
+          "pid": 98032,
+          "birthSec": 1796811326,
+          "reapedChildSystemTicks": 11687377,
+          "footprintBytes": 27083760,
+          "startMach": 3571392287934
+        }
+      ],
+      "timebaseNumerator": 125,
+      "beginMach": 3575162406751,
+      "endMach": 3575162411184,
+      "timebaseDenominator": 3,
+      "retries": 0,
+      "wallUTC": "2026-12-09T10:18:03Z"
+    },
+    {
+      "beginMach": 3575186433492,
+      "timebaseNumerator": 125,
+      "endMach": 3575186437910,
+      "retries": 0,
+      "timebaseDenominator": 3,
+      "processes": [
+        {
+          "birthUsec": 693593,
+          "exitMach": 0,
+          "reapedChildSystemTicks": 11687377,
+          "systemTicks": 12163624,
+          "startMach": 3571392287934,
+          "reapedChildUserTicks": 26063998,
+          "residentBytes": 106577920,
+          "uid": 501,
+          "pid": 98032,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "birthSec": 1796811326,
+          "userTicks": 30144744,
+          "parent": 1,
+          "footprintBytes": 27083760
+        }
+      ],
+      "wallUTC": "2026-12-09T10:18:04Z"
+    },
+    {
+      "beginMach": 3575210519712,
+      "timebaseNumerator": 125,
+      "retries": 0,
+      "endMach": 3575210525076,
+      "processes": [
+        {
+          "reapedChildUserTicks": 26929965,
+          "birthUsec": 693593,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "systemTicks": 12241049,
+          "uid": 501,
+          "startMach": 3571392287934,
+          "reapedChildSystemTicks": 12068478,
+          "footprintBytes": 27083760,
+          "parent": 1,
+          "userTicks": 30281082,
+          "exitMach": 0,
+          "residentBytes": 106577920,
+          "pid": 98032,
+          "birthSec": 1796811326
+        }
+      ],
+      "timebaseDenominator": 3,
+      "wallUTC": "2026-12-09T10:18:05Z"
+    },
+    {
+      "timebaseDenominator": 3,
+      "endMach": 3575234396291,
+      "timebaseNumerator": 125,
+      "processes": [
+        {
+          "startMach": 3571392287934,
+          "reapedChildUserTicks": 26929965,
+          "birthUsec": 693593,
+          "footprintBytes": 27083760,
+          "pid": 98032,
+          "birthSec": 1796811326,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "exitMach": 0,
+          "uid": 501,
+          "userTicks": 30565116,
+          "parent": 1,
+          "reapedChildSystemTicks": 12068478,
+          "systemTicks": 12379876,
+          "residentBytes": 106577920
+        }
+      ],
+      "retries": 0,
+      "beginMach": 3575234391373,
+      "wallUTC": "2026-12-09T10:18:06Z"
+    },
+    {
+      "retries": 0,
+      "timebaseNumerator": 125,
+      "processes": [
+        {
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "birthUsec": 693593,
+          "parent": 1,
+          "userTicks": 30645519,
+          "systemTicks": 12412537,
+          "startMach": 3571392287934,
+          "birthSec": 1796811326,
+          "exitMach": 0,
+          "reapedChildUserTicks": 26929965,
+          "uid": 501,
+          "pid": 98032,
+          "reapedChildSystemTicks": 12068478,
+          "residentBytes": 106577920,
+          "footprintBytes": 27083760
+        }
+      ],
+      "beginMach": 3575258439513,
+      "endMach": 3575258444158,
+      "timebaseDenominator": 3,
+      "wallUTC": "2026-12-09T10:18:07Z"
+    },
+    {
+      "timebaseDenominator": 3,
+      "processes": [
+        {
+          "reapedChildUserTicks": 26929965,
+          "parent": 1,
+          "uid": 501,
+          "birthSec": 1796811326,
+          "pid": 98032,
+          "userTicks": 30736530,
+          "birthUsec": 693593,
+          "startMach": 3571392287934,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "reapedChildSystemTicks": 12068478,
+          "footprintBytes": 27083760,
+          "exitMach": 0,
+          "residentBytes": 106577920,
+          "systemTicks": 12452328
+        }
+      ],
+      "endMach": 3575282337203,
+      "timebaseNumerator": 125,
+      "retries": 0,
+      "beginMach": 3575282331662,
+      "wallUTC": "2026-12-09T10:18:08Z"
+    },
+    {
+      "timebaseDenominator": 3,
+      "endMach": 3575306490803,
+      "beginMach": 3575306487602,
+      "timebaseNumerator": 125,
+      "retries": 0,
+      "processes": [
+        {
+          "reapedChildSystemTicks": 12068478,
+          "residentBytes": 106577920,
+          "exitMach": 0,
+          "birthSec": 1796811326,
+          "userTicks": 30994282,
+          "uid": 501,
+          "footprintBytes": 27083760,
+          "pid": 98032,
+          "parent": 1,
+          "startMach": 3571392287934,
+          "reapedChildUserTicks": 26929965,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "birthUsec": 693593,
+          "systemTicks": 12581817
+        }
+      ],
+      "wallUTC": "2026-12-09T10:18:09Z"
+    },
+    {
+      "retries": 0,
+      "processes": [
+        {
+          "userTicks": 31096524,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "uid": 501,
+          "exitMach": 0,
+          "systemTicks": 12644420,
+          "birthSec": 1796811326,
+          "residentBytes": 106577920,
+          "startMach": 3571392287934,
+          "pid": 98032,
+          "reapedChildSystemTicks": 12471867,
+          "parent": 1,
+          "reapedChildUserTicks": 27806620,
+          "footprintBytes": 27083760,
+          "birthUsec": 693593
+        }
+      ],
+      "endMach": 3575330275770,
+      "beginMach": 3575330271365,
+      "timebaseNumerator": 125,
+      "timebaseDenominator": 3,
+      "wallUTC": "2026-12-09T10:18:10Z"
+    },
+    {
+      "retries": 0,
+      "timebaseNumerator": 125,
+      "beginMach": 3575354327167,
+      "endMach": 3575354334693,
+      "processes": [
+        {
+          "footprintBytes": 27083760,
+          "userTicks": 31174751,
+          "birthUsec": 693593,
+          "residentBytes": 106577920,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "parent": 1,
+          "exitMach": 0,
+          "systemTicks": 12674810,
+          "startMach": 3571392287934,
+          "reapedChildUserTicks": 27806620,
+          "uid": 501,
+          "birthSec": 1796811326,
+          "pid": 98032,
+          "reapedChildSystemTicks": 12471867
+        }
+      ],
+      "timebaseDenominator": 3,
+      "wallUTC": "2026-12-09T10:18:11Z"
+    },
+    {
+      "processes": [
+        {
+          "pid": 98032,
+          "exitMach": 0,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "residentBytes": 106577920,
+          "reapedChildSystemTicks": 12471867,
+          "userTicks": 31400656,
+          "uid": 501,
+          "parent": 1,
+          "startMach": 3571392287934,
+          "reapedChildUserTicks": 27806620,
+          "birthSec": 1796811326,
+          "birthUsec": 693593,
+          "systemTicks": 12785974,
+          "footprintBytes": 27083760
+        }
+      ],
+      "timebaseNumerator": 125,
+      "endMach": 3575378390361,
+      "beginMach": 3575378387317,
+      "timebaseDenominator": 3,
+      "retries": 0,
+      "wallUTC": "2026-12-09T10:18:12Z"
+    },
+    {
+      "endMach": 3575402549251,
+      "timebaseDenominator": 3,
+      "timebaseNumerator": 125,
+      "beginMach": 3575402543950,
+      "retries": 0,
+      "processes": [
+        {
+          "uid": 501,
+          "footprintBytes": 27083760,
+          "reapedChildSystemTicks": 12471867,
+          "pid": 98032,
+          "startMach": 3571392287934,
+          "birthUsec": 693593,
+          "birthSec": 1796811326,
+          "userTicks": 31552926,
+          "reapedChildUserTicks": 27806620,
+          "parent": 1,
+          "exitMach": 0,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "residentBytes": 106577920,
+          "systemTicks": 12854217
+        }
+      ],
+      "wallUTC": "2026-12-09T10:18:13Z"
+    },
+    {
+      "beginMach": 3575426312302,
+      "timebaseDenominator": 3,
+      "timebaseNumerator": 125,
+      "endMach": 3575426314228,
+      "processes": [
+        {
+          "startMach": 3571392287934,
+          "uid": 501,
+          "systemTicks": 12883343,
+          "pid": 98032,
+          "birthUsec": 693593,
+          "userTicks": 31626964,
+          "reapedChildSystemTicks": 12471867,
+          "exitMach": 0,
+          "parent": 1,
+          "residentBytes": 106577920,
+          "birthSec": 1796811326,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "reapedChildUserTicks": 27806620,
+          "footprintBytes": 27083760
+        }
+      ],
+      "retries": 0,
+      "wallUTC": "2026-12-09T10:18:14Z"
+    },
+    {
+      "retries": 0,
+      "beginMach": 3575450296977,
+      "timebaseDenominator": 3,
+      "timebaseNumerator": 125,
+      "processes": [
+        {
+          "exitMach": 0,
+          "startMach": 3571392287934,
+          "uid": 501,
+          "birthUsec": 693593,
+          "parent": 1,
+          "userTicks": 31739711,
+          "footprintBytes": 27083760,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "reapedChildUserTicks": 27806620,
+          "systemTicks": 12955834,
+          "reapedChildSystemTicks": 12471867,
+          "birthSec": 1796811326,
+          "pid": 98032,
+          "residentBytes": 106577920
+        },
+        {
+          "userTicks": 775533,
+          "birthUsec": 683945,
+          "reapedChildUserTicks": 0,
+          "systemTicks": 326384,
+          "residentBytes": 39157760,
+          "birthSec": 1796811495,
+          "startMach": 3575448062903,
+          "pid": 98256,
+          "exitMach": 0,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/Helpers/NearpaneDesktopReader",
+          "reapedChildSystemTicks": 0,
+          "uid": 501,
+          "parent": 98032,
+          "footprintBytes": 8536760
+        }
+      ],
+      "endMach": 3575450299193,
+      "wallUTC": "2026-12-09T10:18:15Z"
+    },
+    {
+      "beginMach": 3575474501005,
+      "endMach": 3575474507060,
+      "timebaseNumerator": 125,
+      "timebaseDenominator": 3,
+      "retries": 0,
+      "processes": [
+        {
+          "footprintBytes": 27083760,
+          "birthSec": 1796811326,
+          "systemTicks": 13062682,
+          "birthUsec": 693593,
+          "reapedChildSystemTicks": 12848145,
+          "userTicks": 31962881,
+          "uid": 501,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "residentBytes": 106577920,
+          "startMach": 3571392287934,
+          "parent": 1,
+          "reapedChildUserTicks": 28667724,
+          "pid": 98032,
+          "exitMach": 0
+        }
+      ],
+      "wallUTC": "2026-12-09T10:18:16Z"
+    },
+    {
+      "retries": 0,
+      "timebaseNumerator": 125,
+      "endMach": 3575498271032,
+      "timebaseDenominator": 3,
+      "processes": [
+        {
+          "reapedChildUserTicks": 28667724,
+          "exitMach": 0,
+          "userTicks": 32021229,
+          "birthSec": 1796811326,
+          "parent": 1,
+          "systemTicks": 13086335,
+          "footprintBytes": 27083760,
+          "reapedChildSystemTicks": 12848145,
+          "uid": 501,
+          "residentBytes": 106577920,
+          "startMach": 3571392287934,
+          "pid": 98032,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "birthUsec": 693593
+        }
+      ],
+      "beginMach": 3575498266515,
+      "wallUTC": "2026-12-09T10:18:17Z"
+    },
+    {
+      "beginMach": 3575522281086,
+      "processes": [
+        {
+          "parent": 1,
+          "reapedChildUserTicks": 28667724,
+          "reapedChildSystemTicks": 12848145,
+          "residentBytes": 106577920,
+          "footprintBytes": 27083760,
+          "exitMach": 0,
+          "userTicks": 32102661,
+          "pid": 98032,
+          "systemTicks": 13120661,
+          "birthUsec": 693593,
+          "birthSec": 1796811326,
+          "startMach": 3571392287934,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "uid": 501
+        }
+      ],
+      "endMach": 3575522283736,
+      "timebaseDenominator": 3,
+      "timebaseNumerator": 125,
+      "retries": 0,
+      "wallUTC": "2026-12-09T10:18:18Z"
+    },
+    {
+      "retries": 0,
+      "timebaseNumerator": 125,
+      "processes": [
+        {
+          "birthUsec": 693593,
+          "systemTicks": 13271113,
+          "reapedChildSystemTicks": 12848145,
+          "exitMach": 0,
+          "residentBytes": 106577920,
+          "footprintBytes": 27083760,
+          "reapedChildUserTicks": 28667724,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "birthSec": 1796811326,
+          "parent": 1,
+          "pid": 98032,
+          "uid": 501,
+          "startMach": 3571392287934,
+          "userTicks": 32401229
+        }
+      ],
+      "timebaseDenominator": 3,
+      "beginMach": 3575546454722,
+      "endMach": 3575546458170,
+      "wallUTC": "2026-12-09T10:18:19Z"
+    },
+    {
+      "timebaseNumerator": 125,
+      "timebaseDenominator": 3,
+      "retries": 0,
+      "processes": [
+        {
+          "residentBytes": 106577920,
+          "userTicks": 32482021,
+          "exitMach": 0,
+          "birthUsec": 693593,
+          "startMach": 3571392287934,
+          "footprintBytes": 27083760,
+          "birthSec": 1796811326,
+          "systemTicks": 13301921,
+          "reapedChildSystemTicks": 12848145,
+          "reapedChildUserTicks": 28667724,
+          "parent": 1,
+          "uid": 501,
+          "pid": 98032,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "beginMach": 3575570461224,
+      "endMach": 3575570467026,
+      "wallUTC": "2026-12-09T10:18:20Z"
+    },
+    {
+      "processes": [
+        {
+          "exitMach": 0,
+          "systemTicks": 13379229,
+          "pid": 98032,
+          "birthUsec": 693593,
+          "reapedChildSystemTicks": 13240895,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "startMach": 3571392287934,
+          "footprintBytes": 27083760,
+          "userTicks": 32614990,
+          "parent": 1,
+          "reapedChildUserTicks": 29571215,
+          "residentBytes": 106577920,
+          "uid": 501,
+          "birthSec": 1796811326
+        }
+      ],
+      "beginMach": 3575594451474,
+      "endMach": 3575594457088,
+      "timebaseNumerator": 125,
+      "timebaseDenominator": 3,
+      "retries": 0,
+      "wallUTC": "2026-12-09T10:18:21Z"
+    },
+    {
+      "endMach": 3575618296716,
+      "timebaseNumerator": 125,
+      "beginMach": 3575618290972,
+      "retries": 0,
+      "processes": [
+        {
+          "reapedChildUserTicks": 29571215,
+          "parent": 1,
+          "startMach": 3571392287934,
+          "uid": 501,
+          "residentBytes": 106577920,
+          "pid": 98032,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "birthUsec": 693593,
+          "exitMach": 0,
+          "systemTicks": 13516521,
+          "footprintBytes": 27083760,
+          "userTicks": 32911250,
+          "reapedChildSystemTicks": 13240895,
+          "birthSec": 1796811326
+        }
+      ],
+      "timebaseDenominator": 3,
+      "wallUTC": "2026-12-09T10:18:22Z"
+    },
+    {
+      "beginMach": 3575642214409,
+      "endMach": 3575642219011,
+      "timebaseNumerator": 125,
+      "timebaseDenominator": 3,
+      "processes": [
+        {
+          "pid": 98032,
+          "parent": 1,
+          "reapedChildUserTicks": 29571215,
+          "birthUsec": 693593,
+          "footprintBytes": 27083760,
+          "userTicks": 32992319,
+          "systemTicks": 13545281,
+          "startMach": 3571392287934,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "exitMach": 0,
+          "uid": 501,
+          "birthSec": 1796811326,
+          "residentBytes": 106577920,
+          "reapedChildSystemTicks": 13240895
+        }
+      ],
+      "retries": 0,
+      "wallUTC": "2026-12-09T10:18:23Z"
+    },
+    {
+      "timebaseNumerator": 125,
+      "retries": 0,
+      "beginMach": 3575666298967,
+      "endMach": 3575666302798,
+      "timebaseDenominator": 3,
+      "processes": [
+        {
+          "footprintBytes": 27083760,
+          "uid": 501,
+          "systemTicks": 13569097,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "birthSec": 1796811326,
+          "pid": 98032,
+          "startMach": 3571392287934,
+          "reapedChildSystemTicks": 13240895,
+          "userTicks": 33051290,
+          "exitMach": 0,
+          "parent": 1,
+          "reapedChildUserTicks": 29571215,
+          "birthUsec": 693593,
+          "residentBytes": 106577920
+        }
+      ],
+      "wallUTC": "2026-12-09T10:18:24Z"
+    },
+    {
+      "timebaseDenominator": 3,
+      "timebaseNumerator": 125,
+      "processes": [
+        {
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "exitMach": 0,
+          "systemTicks": 13691067,
+          "uid": 501,
+          "startMach": 3571392287934,
+          "residentBytes": 106577920,
+          "pid": 98032,
+          "footprintBytes": 27083760,
+          "birthSec": 1796811326,
+          "reapedChildSystemTicks": 13240895,
+          "parent": 1,
+          "birthUsec": 693593,
+          "userTicks": 33300347,
+          "reapedChildUserTicks": 29571215
+        }
+      ],
+      "endMach": 3575690373064,
+      "retries": 0,
+      "beginMach": 3575690369402,
+      "wallUTC": "2026-12-09T10:18:25Z"
+    },
+    {
+      "timebaseNumerator": 125,
+      "retries": 0,
+      "endMach": 3575714517372,
+      "beginMach": 3575714511015,
+      "processes": [
+        {
+          "reapedChildUserTicks": 30466598,
+          "exitMach": 0,
+          "birthSec": 1796811326,
+          "birthUsec": 693593,
+          "systemTicks": 13765584,
+          "startMach": 3571392287934,
+          "uid": 501,
+          "residentBytes": 106577920,
+          "reapedChildSystemTicks": 13638906,
+          "parent": 1,
+          "footprintBytes": 27116528,
+          "pid": 98032,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "userTicks": 33419301
+        }
+      ],
+      "timebaseDenominator": 3,
+      "wallUTC": "2026-12-09T10:18:26Z"
+    },
+    {
+      "beginMach": 3575738383566,
+      "processes": [
+        {
+          "exitMach": 0,
+          "startMach": 3571392287934,
+          "userTicks": 33569619,
+          "reapedChildSystemTicks": 13638906,
+          "pid": 98032,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "systemTicks": 13807426,
+          "residentBytes": 106577920,
+          "birthUsec": 693593,
+          "parent": 1,
+          "reapedChildUserTicks": 30466598,
+          "uid": 501,
+          "birthSec": 1796811326,
+          "footprintBytes": 27116528
+        }
+      ],
+      "endMach": 3575738387391,
+      "timebaseDenominator": 3,
+      "retries": 0,
+      "timebaseNumerator": 125,
+      "wallUTC": "2026-12-09T10:18:27Z"
+    },
+    {
+      "endMach": 3575762399921,
+      "beginMach": 3575762394993,
+      "timebaseNumerator": 125,
+      "retries": 0,
+      "timebaseDenominator": 3,
+      "processes": [
+        {
+          "startMach": 3571392287934,
+          "parent": 1,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "systemTicks": 13926474,
+          "footprintBytes": 27116528,
+          "pid": 98032,
+          "birthUsec": 693593,
+          "exitMach": 0,
+          "birthSec": 1796811326,
+          "uid": 501,
+          "userTicks": 33830070,
+          "reapedChildUserTicks": 30466598,
+          "residentBytes": 106577920,
+          "reapedChildSystemTicks": 13638906
+        }
+      ],
+      "wallUTC": "2026-12-09T10:18:28Z"
+    },
+    {
+      "endMach": 3575786279365,
+      "processes": [
+        {
+          "birthSec": 1796811326,
+          "parent": 1,
+          "pid": 98032,
+          "systemTicks": 13955712,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "uid": 501,
+          "exitMach": 0,
+          "userTicks": 33906507,
+          "reapedChildSystemTicks": 13638906,
+          "reapedChildUserTicks": 30466598,
+          "startMach": 3571392287934,
+          "residentBytes": 106577920,
+          "birthUsec": 693593,
+          "footprintBytes": 27116528
+        }
+      ],
+      "retries": 0,
+      "beginMach": 3575786275376,
+      "timebaseDenominator": 3,
+      "timebaseNumerator": 125,
+      "wallUTC": "2026-12-09T10:18:29Z"
+    },
+    {
+      "endMach": 3575810332465,
+      "processes": [
+        {
+          "birthUsec": 693593,
+          "pid": 98032,
+          "birthSec": 1796811326,
+          "startMach": 3571392287934,
+          "reapedChildSystemTicks": 13638906,
+          "residentBytes": 106577920,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "parent": 1,
+          "uid": 501,
+          "footprintBytes": 27116528,
+          "systemTicks": 13990671,
+          "exitMach": 0,
+          "reapedChildUserTicks": 30466598,
+          "userTicks": 33992199
+        }
+      ],
+      "timebaseDenominator": 3,
+      "timebaseNumerator": 125,
+      "beginMach": 3575810327149,
+      "retries": 0,
+      "wallUTC": "2026-12-09T10:18:30Z"
+    },
+    {
+      "beginMach": 3575834314565,
+      "retries": 0,
+      "endMach": 3575834316893,
+      "timebaseNumerator": 125,
+      "timebaseDenominator": 3,
+      "processes": [
+        {
+          "parent": 1,
+          "userTicks": 34204236,
+          "reapedChildSystemTicks": 14019159,
+          "exitMach": 0,
+          "startMach": 3571392287934,
+          "birthSec": 1796811326,
+          "residentBytes": 106577920,
+          "uid": 501,
+          "reapedChildUserTicks": 31316355,
+          "birthUsec": 693593,
+          "footprintBytes": 27149296,
+          "systemTicks": 14119573,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "pid": 98032
+        }
+      ],
+      "wallUTC": "2026-12-09T10:18:31Z"
+    },
+    {
+      "retries": 0,
+      "timebaseDenominator": 3,
+      "beginMach": 3575858472488,
+      "endMach": 3575858478795,
+      "timebaseNumerator": 125,
+      "processes": [
+        {
+          "reapedChildSystemTicks": 14019159,
+          "birthSec": 1796811326,
+          "startMach": 3571392287934,
+          "birthUsec": 693593,
+          "systemTicks": 14156301,
+          "pid": 98032,
+          "residentBytes": 106577920,
+          "uid": 501,
+          "parent": 1,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "exitMach": 0,
+          "footprintBytes": 27149296,
+          "reapedChildUserTicks": 31316355,
+          "userTicks": 34291919
+        }
+      ],
+      "wallUTC": "2026-12-09T10:18:32Z"
+    },
+    {
+      "beginMach": 3575882496596,
+      "timebaseNumerator": 125,
+      "endMach": 3575882501474,
+      "timebaseDenominator": 3,
+      "processes": [
+        {
+          "startMach": 3571392287934,
+          "footprintBytes": 27149296,
+          "pid": 98032,
+          "residentBytes": 106577920,
+          "exitMach": 0,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "uid": 501,
+          "reapedChildUserTicks": 31316355,
+          "birthSec": 1796811326,
+          "systemTicks": 14191159,
+          "reapedChildSystemTicks": 14019159,
+          "parent": 1,
+          "userTicks": 34373386,
+          "birthUsec": 693593
+        }
+      ],
+      "retries": 0,
+      "wallUTC": "2026-12-09T10:18:33Z"
+    },
+    {
+      "processes": [
+        {
+          "uid": 501,
+          "reapedChildSystemTicks": 14019159,
+          "exitMach": 0,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "reapedChildUserTicks": 31316355,
+          "userTicks": 34556999,
+          "birthSec": 1796811326,
+          "residentBytes": 106577920,
+          "systemTicks": 14280618,
+          "birthUsec": 693593,
+          "footprintBytes": 27149296,
+          "startMach": 3571392287934,
+          "parent": 1,
+          "pid": 98032
+        }
+      ],
+      "timebaseNumerator": 125,
+      "timebaseDenominator": 3,
+      "retries": 0,
+      "beginMach": 3575906388987,
+      "endMach": 3575906392033,
+      "wallUTC": "2026-12-09T10:18:34Z"
+    },
+    {
+      "timebaseNumerator": 125,
+      "timebaseDenominator": 3,
+      "processes": [
+        {
+          "birthUsec": 693593,
+          "userTicks": 34737566,
+          "residentBytes": 106577920,
+          "reapedChildSystemTicks": 14019159,
+          "birthSec": 1796811326,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "parent": 1,
+          "pid": 98032,
+          "exitMach": 0,
+          "systemTicks": 14358123,
+          "startMach": 3571392287934,
+          "reapedChildUserTicks": 31316355,
+          "footprintBytes": 27149296,
+          "uid": 501
+        }
+      ],
+      "beginMach": 3575930519448,
+      "endMach": 3575930525696,
+      "retries": 0,
+      "wallUTC": "2026-12-09T10:18:35Z"
+    },
+    {
+      "retries": 0,
+      "timebaseNumerator": 125,
+      "processes": [
+        {
+          "residentBytes": 106528768,
+          "reapedChildSystemTicks": 14019159,
+          "pid": 98032,
+          "uid": 501,
+          "userTicks": 34812415,
+          "reapedChildUserTicks": 31316355,
+          "birthSec": 1796811326,
+          "systemTicks": 14409678,
+          "parent": 1,
+          "birthUsec": 693593,
+          "footprintBytes": 27100144,
+          "exitMach": 0,
+          "startMach": 3571392287934,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost"
+        },
+        {
+          "systemTicks": 301606,
+          "pid": 98296,
+          "parent": 98032,
+          "startMach": 3575952118032,
+          "uid": 501,
+          "residentBytes": 38387712,
+          "reapedChildUserTicks": 0,
+          "userTicks": 780749,
+          "birthSec": 1796811516,
+          "exitMach": 0,
+          "reapedChildSystemTicks": 0,
+          "footprintBytes": 8209080,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/Helpers/NearpaneDesktopReader",
+          "birthUsec": 686289
+        }
+      ],
+      "beginMach": 3575954306932,
+      "endMach": 3575954309741,
+      "timebaseDenominator": 3,
+      "wallUTC": "2026-12-09T10:18:36Z"
+    },
+    {
+      "retries": 0,
+      "processes": [
+        {
+          "pid": 98032,
+          "parent": 1,
+          "exitMach": 0,
+          "uid": 501,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "startMach": 3571392287934,
+          "birthUsec": 693593,
+          "reapedChildUserTicks": 32257380,
+          "footprintBytes": 27100144,
+          "reapedChildSystemTicks": 14409314,
+          "userTicks": 34934696,
+          "systemTicks": 14455952,
+          "birthSec": 1796811326,
+          "residentBytes": 106528768
+        }
+      ],
+      "endMach": 3575978482968,
+      "beginMach": 3575978477612,
+      "timebaseDenominator": 3,
+      "timebaseNumerator": 125,
+      "wallUTC": "2026-12-09T10:18:37Z"
+    },
+    {
+      "beginMach": 3576002448864,
+      "processes": [
+        {
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "exitMach": 0,
+          "residentBytes": 106528768,
+          "birthUsec": 693593,
+          "userTicks": 35199591,
+          "pid": 98032,
+          "footprintBytes": 27100144,
+          "systemTicks": 14587143,
+          "uid": 501,
+          "reapedChildSystemTicks": 14409314,
+          "reapedChildUserTicks": 32257380,
+          "birthSec": 1796811326,
+          "startMach": 3571392287934,
+          "parent": 1
+        }
+      ],
+      "endMach": 3576002454432,
+      "timebaseDenominator": 3,
+      "timebaseNumerator": 125,
+      "retries": 0,
+      "wallUTC": "2026-12-09T10:18:38Z"
+    },
+    {
+      "processes": [
+        {
+          "parent": 1,
+          "birthSec": 1796811326,
+          "userTicks": 35282901,
+          "reapedChildSystemTicks": 14409314,
+          "footprintBytes": 27100144,
+          "uid": 501,
+          "birthUsec": 693593,
+          "pid": 98032,
+          "residentBytes": 106528768,
+          "systemTicks": 14619134,
+          "reapedChildUserTicks": 32257380,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "startMach": 3571392287934,
+          "exitMach": 0
+        }
+      ],
+      "beginMach": 3576026500959,
+      "timebaseDenominator": 3,
+      "retries": 0,
+      "endMach": 3576026513214,
+      "timebaseNumerator": 125,
+      "wallUTC": "2026-12-09T10:18:39Z"
+    },
+    {
+      "beginMach": 3576050413393,
+      "retries": 0,
+      "endMach": 3576050417292,
+      "processes": [
+        {
+          "exitMach": 0,
+          "pid": 98032,
+          "reapedChildUserTicks": 32257380,
+          "userTicks": 35370589,
+          "residentBytes": 106528768,
+          "birthSec": 1796811326,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "footprintBytes": 27100144,
+          "uid": 501,
+          "reapedChildSystemTicks": 14409314,
+          "parent": 1,
+          "birthUsec": 693593,
+          "startMach": 3571392287934,
+          "systemTicks": 14653923
+        }
+      ],
+      "timebaseNumerator": 125,
+      "timebaseDenominator": 3,
+      "wallUTC": "2026-12-09T10:18:40Z"
+    },
+    {
+      "endMach": 3576074360727,
+      "processes": [
+        {
+          "uid": 501,
+          "userTicks": 35661275,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "reapedChildUserTicks": 32257380,
+          "reapedChildSystemTicks": 14409314,
+          "footprintBytes": 27100144,
+          "birthSec": 1796811326,
+          "birthUsec": 693593,
+          "pid": 98032,
+          "systemTicks": 14790611,
+          "exitMach": 0,
+          "residentBytes": 106528768,
+          "startMach": 3571392287934,
+          "parent": 1
+        }
+      ],
+      "retries": 0,
+      "beginMach": 3576074354822,
+      "timebaseNumerator": 125,
+      "timebaseDenominator": 3,
+      "wallUTC": "2026-12-09T10:18:41Z"
+    },
+    {
+      "timebaseNumerator": 125,
+      "timebaseDenominator": 3,
+      "endMach": 3576098294183,
+      "beginMach": 3576098289306,
+      "retries": 0,
+      "processes": [
+        {
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "pid": 98032,
+          "residentBytes": 106528768,
+          "parent": 1,
+          "startMach": 3571392287934,
+          "systemTicks": 14849989,
+          "uid": 501,
+          "exitMach": 0,
+          "reapedChildUserTicks": 33094822,
+          "birthUsec": 693593,
+          "footprintBytes": 27100144,
+          "userTicks": 35784556,
+          "birthSec": 1796811326,
+          "reapedChildSystemTicks": 14753947
+        }
+      ],
+      "wallUTC": "2026-12-09T10:18:42Z"
+    },
+    {
+      "processes": [
+        {
+          "footprintBytes": 27100144,
+          "userTicks": 35872412,
+          "reapedChildUserTicks": 33094822,
+          "startMach": 3571392287934,
+          "residentBytes": 106528768,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "reapedChildSystemTicks": 14753947,
+          "birthUsec": 693593,
+          "birthSec": 1796811326,
+          "systemTicks": 14886681,
+          "uid": 501,
+          "pid": 98032,
+          "exitMach": 0,
+          "parent": 1
+        }
+      ],
+      "timebaseDenominator": 3,
+      "timebaseNumerator": 125,
+      "beginMach": 3576122408700,
+      "retries": 0,
+      "endMach": 3576122413150,
+      "wallUTC": "2026-12-09T10:18:43Z"
+    },
+    {
+      "beginMach": 3576146463825,
+      "timebaseDenominator": 3,
+      "processes": [
+        {
+          "exitMach": 0,
+          "birthSec": 1796811326,
+          "parent": 1,
+          "pid": 98032,
+          "footprintBytes": 27100144,
+          "startMach": 3571392287934,
+          "userTicks": 36179926,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "birthUsec": 693593,
+          "reapedChildUserTicks": 33094822,
+          "uid": 501,
+          "residentBytes": 106528768,
+          "systemTicks": 15036195,
+          "reapedChildSystemTicks": 14753947
+        }
+      ],
+      "endMach": 3576146470514,
+      "timebaseNumerator": 125,
+      "retries": 0,
+      "wallUTC": "2026-12-09T10:18:44Z"
+    },
+    {
+      "endMach": 3576170428815,
+      "retries": 0,
+      "processes": [
+        {
+          "birthUsec": 693593,
+          "exitMach": 0,
+          "startMach": 3571392287934,
+          "systemTicks": 15060786,
+          "residentBytes": 106528768,
+          "uid": 501,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "footprintBytes": 27100144,
+          "userTicks": 36241106,
+          "birthSec": 1796811326,
+          "parent": 1,
+          "reapedChildUserTicks": 33094822,
+          "reapedChildSystemTicks": 14753947,
+          "pid": 98032
+        }
+      ],
+      "timebaseNumerator": 125,
+      "beginMach": 3576170424629,
+      "timebaseDenominator": 3,
+      "wallUTC": "2026-12-09T10:18:45Z"
+    },
+    {
+      "endMach": 3576194372514,
+      "retries": 0,
+      "beginMach": 3576194367868,
+      "timebaseNumerator": 125,
+      "timebaseDenominator": 3,
+      "processes": [
+        {
+          "birthSec": 1796811326,
+          "userTicks": 36330721,
+          "footprintBytes": 27100144,
+          "parent": 1,
+          "pid": 98032,
+          "uid": 501,
+          "reapedChildSystemTicks": 14753947,
+          "birthUsec": 693593,
+          "residentBytes": 106528768,
+          "reapedChildUserTicks": 33094822,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "startMach": 3571392287934,
+          "systemTicks": 15097787,
+          "exitMach": 0
+        }
+      ],
+      "wallUTC": "2026-12-09T10:18:46Z"
+    },
+    {
+      "endMach": 3576218434029,
+      "retries": 0,
+      "timebaseNumerator": 125,
+      "processes": [
+        {
+          "reapedChildUserTicks": 33843443,
+          "residentBytes": 106528768,
+          "birthSec": 1796811326,
+          "startMach": 3571392287934,
+          "footprintBytes": 27100144,
+          "pid": 98032,
+          "birthUsec": 693593,
+          "uid": 501,
+          "systemTicks": 15210735,
+          "reapedChildSystemTicks": 15060879,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "exitMach": 0,
+          "parent": 1,
+          "userTicks": 36556236
+        }
+      ],
+      "timebaseDenominator": 3,
+      "beginMach": 3576218430183,
+      "wallUTC": "2026-12-09T10:18:47Z"
+    },
+    {
+      "beginMach": 3576242408830,
+      "endMach": 3576242415820,
+      "timebaseNumerator": 125,
+      "timebaseDenominator": 3,
+      "retries": 0,
+      "processes": [
+        {
+          "reapedChildUserTicks": 33843443,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "parent": 1,
+          "reapedChildSystemTicks": 15060879,
+          "systemTicks": 15248775,
+          "uid": 501,
+          "residentBytes": 106528768,
+          "birthSec": 1796811326,
+          "pid": 98032,
+          "exitMach": 0,
+          "userTicks": 36653182,
+          "birthUsec": 693593,
+          "footprintBytes": 27100144,
+          "startMach": 3571392287934
+        }
+      ],
+      "wallUTC": "2026-12-09T10:18:48Z"
+    },
+    {
+      "processes": [
+        {
+          "reapedChildUserTicks": 33843443,
+          "userTicks": 36736973,
+          "birthSec": 1796811326,
+          "birthUsec": 693593,
+          "uid": 501,
+          "systemTicks": 15281988,
+          "reapedChildSystemTicks": 15060879,
+          "exitMach": 0,
+          "startMach": 3571392287934,
+          "pid": 98032,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "parent": 1,
+          "residentBytes": 106528768,
+          "footprintBytes": 27100144
+        }
+      ],
+      "timebaseDenominator": 3,
+      "beginMach": 3576266293100,
+      "endMach": 3576266296898,
+      "retries": 0,
+      "timebaseNumerator": 125,
+      "wallUTC": "2026-12-09T10:18:49Z"
+    },
+    {
+      "beginMach": 3576290378138,
+      "processes": [
+        {
+          "residentBytes": 106528768,
+          "reapedChildSystemTicks": 15060879,
+          "reapedChildUserTicks": 33843443,
+          "footprintBytes": 27100144,
+          "exitMach": 0,
+          "birthSec": 1796811326,
+          "parent": 1,
+          "pid": 98032,
+          "uid": 501,
+          "systemTicks": 15418793,
+          "userTicks": 37025683,
+          "birthUsec": 693593,
+          "startMach": 3571392287934,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost"
+        }
+      ],
+      "timebaseNumerator": 125,
+      "endMach": 3576290383476,
+      "timebaseDenominator": 3,
+      "retries": 0,
+      "wallUTC": "2026-12-09T10:18:50Z"
+    },
+    {
+      "timebaseDenominator": 3,
+      "timebaseNumerator": 125,
+      "endMach": 3576314456884,
+      "retries": 0,
+      "processes": [
+        {
+          "birthUsec": 693593,
+          "userTicks": 37110552,
+          "reapedChildSystemTicks": 15060879,
+          "systemTicks": 15458760,
+          "pid": 98032,
+          "footprintBytes": 27100144,
+          "startMach": 3571392287934,
+          "parent": 1,
+          "residentBytes": 106528768,
+          "uid": 501,
+          "exitMach": 0,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "birthSec": 1796811326,
+          "reapedChildUserTicks": 33843443
+        }
+      ],
+      "beginMach": 3576314452268,
+      "wallUTC": "2026-12-09T10:18:51Z"
+    },
+    {
+      "timebaseNumerator": 125,
+      "timebaseDenominator": 3,
+      "retries": 0,
+      "processes": [
+        {
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "footprintBytes": 27149296,
+          "userTicks": 37226171,
+          "parent": 1,
+          "birthSec": 1796811326,
+          "birthUsec": 693593,
+          "reapedChildUserTicks": 34649315,
+          "exitMach": 0,
+          "reapedChildSystemTicks": 15389710,
+          "pid": 98032,
+          "systemTicks": 15517765,
+          "uid": 501,
+          "residentBytes": 106577920,
+          "startMach": 3571392287934
+        }
+      ],
+      "beginMach": 3576338428430,
+      "endMach": 3576338432551,
+      "wallUTC": "2026-12-09T10:18:52Z"
+    },
+    {
+      "timebaseNumerator": 125,
+      "processes": [
+        {
+          "uid": 501,
+          "residentBytes": 106577920,
+          "userTicks": 37394434,
+          "exitMach": 0,
+          "pid": 98032,
+          "birthSec": 1796811326,
+          "parent": 1,
+          "footprintBytes": 27149296,
+          "startMach": 3571392287934,
+          "birthUsec": 693593,
+          "reapedChildUserTicks": 34649315,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "reapedChildSystemTicks": 15389710,
+          "systemTicks": 15599120
+        }
+      ],
+      "retries": 0,
+      "endMach": 3576362491963,
+      "timebaseDenominator": 3,
+      "beginMach": 3576362486997,
+      "wallUTC": "2026-12-09T10:18:53Z"
+    },
+    {
+      "timebaseDenominator": 3,
+      "beginMach": 3576386452671,
+      "endMach": 3576386456522,
+      "processes": [
+        {
+          "systemTicks": 15675735,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "parent": 1,
+          "uid": 501,
+          "pid": 98032,
+          "footprintBytes": 27149296,
+          "userTicks": 37581344,
+          "startMach": 3571392287934,
+          "birthSec": 1796811326,
+          "reapedChildUserTicks": 34649315,
+          "birthUsec": 693593,
+          "exitMach": 0,
+          "reapedChildSystemTicks": 15389710,
+          "residentBytes": 106577920
+        }
+      ],
+      "retries": 0,
+      "timebaseNumerator": 125,
+      "wallUTC": "2026-12-09T10:18:54Z"
+    },
+    {
+      "timebaseDenominator": 3,
+      "beginMach": 3576410484168,
+      "retries": 0,
+      "timebaseNumerator": 125,
+      "processes": [
+        {
+          "exitMach": 0,
+          "systemTicks": 15709670,
+          "pid": 98032,
+          "birthSec": 1796811326,
+          "parent": 1,
+          "birthUsec": 693593,
+          "uid": 501,
+          "residentBytes": 106577920,
+          "reapedChildUserTicks": 34649315,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "userTicks": 37668978,
+          "footprintBytes": 27149296,
+          "startMach": 3571392287934,
+          "reapedChildSystemTicks": 15389710
+        }
+      ],
+      "endMach": 3576410488213,
+      "wallUTC": "2026-12-09T10:18:55Z"
+    },
+    {
+      "beginMach": 3576434359503,
+      "timebaseDenominator": 3,
+      "processes": [
+        {
+          "reapedChildUserTicks": 34649315,
+          "uid": 501,
+          "userTicks": 37757933,
+          "exitMach": 0,
+          "reapedChildSystemTicks": 15389710,
+          "residentBytes": 106577920,
+          "parent": 1,
+          "startMach": 3571392287934,
+          "systemTicks": 15748210,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "birthSec": 1796811326,
+          "birthUsec": 693593,
+          "pid": 98032,
+          "footprintBytes": 27149296
+        }
+      ],
+      "timebaseNumerator": 125,
+      "retries": 0,
+      "endMach": 3576434363808,
+      "wallUTC": "2026-12-09T10:18:56Z"
+    },
+    {
+      "retries": 0,
+      "endMach": 3576458271976,
+      "timebaseNumerator": 125,
+      "timebaseDenominator": 3,
+      "processes": [
+        {
+          "pid": 98032,
+          "footprintBytes": 27116528,
+          "startMach": 3571392287934,
+          "residentBytes": 106512384,
+          "birthUsec": 693593,
+          "userTicks": 38051531,
+          "exitMach": 0,
+          "birthSec": 1796811326,
+          "reapedChildUserTicks": 34649315,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "parent": 1,
+          "systemTicks": 15905487,
+          "reapedChildSystemTicks": 15389710,
+          "uid": 501
+        },
+        {
+          "reapedChildUserTicks": 0,
+          "reapedChildSystemTicks": 0,
+          "startMach": 3576458085415,
+          "residentBytes": 5783552,
+          "userTicks": 95941,
+          "birthSec": 1796811537,
+          "exitMach": 0,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/Helpers/NearpaneDesktopReader",
+          "uid": 501,
+          "birthUsec": 768312,
+          "pid": 98334,
+          "parent": 98032,
+          "systemTicks": 56100,
+          "footprintBytes": 1556936
+        }
+      ],
+      "beginMach": 3576458266907,
+      "wallUTC": "2026-12-09T10:18:57Z"
+    },
+    {
+      "beginMach": 3576482398668,
+      "timebaseNumerator": 125,
+      "timebaseDenominator": 3,
+      "processes": [
+        {
+          "reapedChildSystemTicks": 15688701,
+          "uid": 501,
+          "footprintBytes": 27116528,
+          "parent": 1,
+          "pid": 98032,
+          "exitMach": 0,
+          "birthSec": 1796811326,
+          "reapedChildUserTicks": 35421467,
+          "systemTicks": 15933828,
+          "startMach": 3571392287934,
+          "birthUsec": 693593,
+          "residentBytes": 106512384,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "userTicks": 38133904
+        }
+      ],
+      "retries": 0,
+      "endMach": 3576482402811,
+      "wallUTC": "2026-12-09T10:18:58Z"
+    },
+    {
+      "timebaseDenominator": 3,
+      "retries": 0,
+      "processes": [
+        {
+          "uid": 501,
+          "startMach": 3571392287934,
+          "systemTicks": 15964448,
+          "birthSec": 1796811326,
+          "reapedChildUserTicks": 35421467,
+          "parent": 1,
+          "userTicks": 38197978,
+          "pid": 98032,
+          "birthUsec": 693593,
+          "residentBytes": 106512384,
+          "reapedChildSystemTicks": 15688701,
+          "footprintBytes": 27116528,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "exitMach": 0
+        }
+      ],
+      "endMach": 3576506467063,
+      "beginMach": 3576506461294,
+      "timebaseNumerator": 125,
+      "wallUTC": "2026-12-09T10:18:59Z"
+    },
+    {
+      "timebaseDenominator": 3,
+      "timebaseNumerator": 125,
+      "retries": 0,
+      "endMach": 3576530458616,
+      "processes": [
+        {
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "reapedChildUserTicks": 35421467,
+          "exitMach": 0,
+          "residentBytes": 106512384,
+          "birthSec": 1796811326,
+          "pid": 98032,
+          "birthUsec": 693593,
+          "footprintBytes": 27116528,
+          "uid": 501,
+          "reapedChildSystemTicks": 15688701,
+          "systemTicks": 16091642,
+          "startMach": 3571392287934,
+          "userTicks": 38475041,
+          "parent": 1
+        }
+      ],
+      "beginMach": 3576530454749,
+      "wallUTC": "2026-12-09T10:19:00Z"
+    },
+    {
+      "endMach": 3576554424001,
+      "timebaseNumerator": 125,
+      "retries": 0,
+      "timebaseDenominator": 3,
+      "beginMach": 3576554418465,
+      "processes": [
+        {
+          "residentBytes": 106512384,
+          "reapedChildUserTicks": 35421467,
+          "userTicks": 38567452,
+          "birthSec": 1796811326,
+          "pid": 98032,
+          "executable": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+          "startMach": 3571392287934,
+          "parent": 1,
+          "birthUsec": 693593,
+          "footprintBytes": 27116528,
+          "reapedChildSystemTicks": 15688701,
+          "exitMach": 0,
+          "systemTicks": 16128069,
+          "uid": 501
+        }
+      ],
+      "wallUTC": "2026-12-09T10:19:01Z"
+    }
+  ],
+  "cleanup.json": {
+    "request": {
+      "operation": "quit",
+      "pid": 98032,
+      "bundlePath": "/private/tmp/nearpane009-final-aaf79aae/final-candidate/signed/Nearpane.app"
+    },
+    "controllerExit": 0,
+    "stdout": "{\"accepted\":true}\n",
+    "stderr": "",
+    "candidateAbsent": true,
+    "dailyInstalledHost": "97431 /Applications/Nearpane.app/Contents/MacOS/NearpaneHost --background"
+  }
+}
