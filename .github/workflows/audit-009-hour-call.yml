@@ -19,7 +19,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 46abd330577d4419d9e6ac33303a854033854fac
+          ref: 264b2bfd0f436fb6acd90ef2f3bd481e1783aaf0
           path: media-tools
           sparse-checkout: audit
           persist-credentials: false
