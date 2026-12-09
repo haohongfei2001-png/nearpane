@@ -826,6 +826,9 @@
 
 **第一次真实长歌词复核的边界。** 同源码完整开发包与真实 Apple Music 联动，通过两首本地音频验证播放控制。B 曲暂停在 50.60 秒后，实际唤起原生 LRC 文件选择器，未取得已成功导入或可进入“完整歌词”的回执，因而本次并未执行回到当前句。原条目继续保留为源码风险。[Apple Music 状态与文件选择器原图](https://github.com/haohongfei2001-png/nearpane/actions/runs/47944874243/artifacts/16117216823)。
 
+
+**0.0.9 公开正式 Release 的首次定位补证（2026-12-10）。** 同一未修改公开包、真实 Apple Music 本地曲目暂停于 50.599998 秒，导入 65 行原创 LRC 后，侧栏先显示 LINE 48–52 且 LINE 50 加粗；随后完整歌词页原图显示 LINE 35–65，LINE 50 位于可视区中段并加粗，曲名和暂停位置保持。这再次确认首次打开已定位当前句，并纠正回执仅凭 AXPress `-25200` 误报 BLOCKED 的工具判断。该段没有手动滚离后点击“回到当前句”，也没有点击／右键某一歌词整行，不能把这两个路径重复算作通过。[正式 Release 原始证据](https://github.com/haohongfei2001-png/nearpane/actions/runs/48295846159/artifacts/16348676281)。
+
 ### NP-FILE-CLICK-ATTACH-001 — 文件板承诺可主动附加，文件卡片只接入拖出
 
 - **当前状态（2026-12-09）：** 已验证（完整签名应用向真实 ChatGPT 草稿单击附加的范围）。aaf79／0.0.9（129）通过生产 `SavedFileAttachmentService` 冻结本次点击的 Chrome 窗口／标签，一次真实卡片点击使独立临时聊天恰好收到一个 File。原件、库存副本与网页 File 的原名、25 字节及完整 SHA-256 相同；64 字符草稿完整保留，用户消息 0→0、submit／sendClick 均为 0，Nearpane 回报已交给草稿。接收端只观察真实 input／change，不替换产品传输或页面提交逻辑；未请求／更改权限，测试结束关闭了自建标签及窗口。该结果补齐主动单击，不借用拖出或本地接收器阳性，也不外推所有网站／格式或远端处理完成。[实际接收、身份及清理回执](docs/verification/stable-0.0.9-native/file-click-chatgpt-aaf79aae.md) · [完整合成证据](docs/verification/stable-0.0.9-native/file-click-chatgpt-aaf79aae.json)。
@@ -1039,6 +1042,9 @@
 - **已确认的路径。** [LRCReader.swift 第 34 行](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Products/LyricTile/Sources/LyricServices/LRCReader.swift#L34) 将非整数偏移识别为无效文档并生成英文原因；[LyricAppModel.swift 第 801 行](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Products/LyricTile/Sources/LyricUI/LyricAppModel.swift#L801) 将原因直接拼接进中文读文件提示。与文件板的导入反馈及旧 R4 歌词视口问题分别追踪。
 - **临时处理与修复。** 删除无效 offset 标签或改为整数，例如 `[offset:0]`，再导入。建议解析层提供可本地化的错误类别及字段位置，界面按类别给出中文原因和修正示例。回归时分别覆盖文件不可读、无效偏移、无效时间戳及有效文件，核对旧绑定、中文提示和再次导入。[合成输入及五轮回执](docs/verification/stable-0.0.7-patrol/lyrics-import-001.json)
 - **同一错误映射补证，在线服务响应误报成本地文件。** 在 macOS 27.0（26A428）的冻结原生歌词组件和独立资料中打开候选页，用进程内测试传输返回一次 HTTP 200、Content-Type 为 text/html 的响应；全程没有选择本地歌词文件。连续 6 个独立会话点击「重新查找」，6/6 在 AX 界面显示「歌词文件无法读取：The lyric service did not return bounded JSON data.」。改回有效 JSON 再点同一按钮，6/6 显示三条合成候选。真实外部歌词站点未参与。用户可能误查本地文件；建议区分服务响应、网络、磁盘访问和文件内容错误，并保留可重试操作。[冻结服务校验](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Products/LyricTile/Sources/LyricServices/LRCLIBProvider.swift#L219-L226) · [逐轮界面与恢复证据](docs/verification/stable-0.0.7-patrol/lyrics-service-error-copy.json)
+
+
+**0.0.9 公开正式 Release 的合法 LRC 完整链路补证（2026-12-10）。** Developer ID notarized public Release 0.0.9（129）`ef3ba8739587fe2cc17217132878a9bd9b20d6f9` 在真实 Apple Music 本地曲目 `NP-B-87513b` 暂停于 50.599998 秒时，实际打开 NSOpenPanel、显示并选择原创 `NP-B-87513b-Original-patrol-lines.lrc`；导入后侧栏显示 LINE 48–52、当前 LINE 50 加粗，管理窗完整歌词页实际显示 LINE 35–65。自动化回执因导航控件在页面切换时 AXPress 返回 `-25200` 而把 `fullLyrics` 标为 BLOCKED，但随后原图与 AX 均含“完整歌词”、曲名和逐行正文，故这是巡检器假阴性，不是导入失败。该证据只确认合法文件选择、绑定和可见正文；无效格式错误文案、写盘故障回滚及整行点击不由本批替代。[原图、AX 与原始回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/48295846159/artifacts/16348676281)。
 
 ### NP-FEEDBACK-CANCEL-001 — 尚未投递的反馈在取消时要求「申请删除」，并提示等待服务回执
 
@@ -2062,3 +2068,14 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 
 - job 148714246077 于 **06:18:53** 创建／进入 started 状态，但 GitHub 原始 jobs 回执始终为 `runner_id=0`、`runner_name=""`、`steps=[]`；至 **06:33:54**（精确 15 分 01 秒）自动结束为 cancelled，且没有任何 startup／hour artifact。由此可核对该段只是等待 `macos-26` runner，未进入候选解析、应用启动或物理输入；严格有效时间 **0 秒**、短缺 **2400 秒**，不是 Nearpane 产品失败。
 - 前一 rolling-11 也以相同形态从 06:03:51 等至 06:18:52（15 分 01 秒，`runner_id=0`、零步骤）后取消。连续两批的具体共同原因已收窄为 **macos-26 未在 15 分钟窗口内分配**，不能把它们算成两轮使用或用旧图补时。后继 job 148723901319（rolling-13）于 06:33:54 进入同一串行队列；不并发启动副本，继续观察是否取得非零 runner 和首份 startup。
+
+
+### 0.0.9 正式 Release 长时使用巡检检查点 — rolling-13-hour（2026-12-10 07:45，北京时间）
+
+- **固定对象与原始证据：** [rolling-13-hour / 16348676281](https://github.com/haohongfei2001-png/nearpane/actions/runs/48295846159/artifacts/16348676281)，artifact digest `sha256:0782dae181645dd4d12a41202d249aa8af8fcb181b87809a6cf44baf559ea8f9`；固定公开 Release `nearpane-v0.0.9` 的 Stable 0.0.9（129）`ef3ba8739587fe2cc17217132878a9bd9b20d6f9`，Developer ID notarized public Release ZIP、asset 855009971、ZIP SHA-256 `945537c23b0e36e7bace7389e917e7994d7402fb38b953d4b497e2c3942a55d2`、Host executable SHA-256 `936d65b37c7966d72c776308822a8351d2de3cbe1ac0ea28a30251bbea0090f6`，macOS 26.7.2（25G332）。
+- **本小时严格有效时长：** 三段正式原生交互／观察分别为 **1200.692981、1200.566595、1154.633540 秒**，合计 **3555.893116 秒（59.265 分钟）**，短缺 **0**。音乐定向段 40.112953 秒因原始回执 exit 1／PARTIAL 单列排除；startup pilot 65.451738 秒、排队、准备、上传同样不计。24 小时窗口累计严格有效时间更新为 **61252.752327 秒（1020.879 分钟，约 17 小时 00 分 52.75 秒）**，距 24 小时仍缺 **25147.247673 秒（约 6 小时 59 分 07.25 秒）**；rolling-2／5／9／11／12 的各自 2400 秒缺口保持原记录。
+- **完整音乐用户旅程及回执纠错：** 两首真实 Apple Music 本地 WAV 均为 80 秒；A 曲通过 Nearpane 暂停→恢复，Music 独立读回 paused／playing；切到 B、宿主下一首回 B、上一首回 A 均有曲名和播放位置阳性读回。B 曲暂停于 50.599998 秒后，真实 NSOpenPanel 选择原创 LRC，侧栏显示 LINE 48–52、LINE 50 加粗；完整歌词页实际显示 LINE 35–65并居中 LINE 50。原回执只因页面切换时 AXPress 返回 `-25200` 将 fullLyrics 标作 BLOCKED，但原图和 AX 明确证明页面已打开，故按实际用户结果纠正为“合法 LRC 导入及首次定位成功”；没有执行歌词整行点击／右键或滚离后的回到当前句，仍保留未覆盖边界。
+- **正式持续覆盖与阴性结果：** 同一 PID 1426 完成 1255 轮、6623 次 delivered actions、3393 次正向读回，其中 **5641 次 press** 有系统事件记录。已逐张审看 18 张正式压力 PNG、13 张音乐 PNG、18 张 startup PNG，并核对全部 AX、sequence、日志、回执和 239 个资源样本。覆盖设置／模块、文件仓库、记事本追加—离页—返回—搜索、待办新增—完成—搜索—返回、三领域切换、管理窗多尺寸及上述真实音乐闭环；未见 crash、PID 替换或已确认正文／任务丢失。
+- **585 次未满足读回的去重分类：** 278 次为管理窗尺寸组合判定，其中实际几何变化与 AX set 返回组合条件不总一致；207 次为搜索 marker 写入后立即读取旧计数，三份后置 AX 快照均显示对应查询及 **1 / 1**；100 次为长列表虚拟化／空白新行累计造成“新任务编辑器应恰为 1”的 delta 歧义，继续关联 **NP-TASK-ADD-FOCUS-001**。不把这些即时程序化读回冒称为 585 个业务失败。
+- **系统空白自动完成浮层：** startup 的 18 张图和 AX 为 0 次；第三正式段一张缩放／跨模块图及其 AX 再次出现 `SafariPlatformSupportAutoCompleteWindow`、`CompletionListTableView`、自动填充 0 个结果，覆盖主窗较大区域，下一快照消失。本批正式段仍有程序化 Unicode marker 输入前史，尚无纯普通逐键的无前史阳性；因此继续记为可重复、用户可见但测试输入限定的系统／焦点现象，不新增 Nearpane 普通用户缺陷。
+- **资源与接续：** 239 个样本 RSS 约 **146.4–189.3 MiB**、均值约 **176.2 MiB**，首／末 60 样本均值约 **162.1／183.5 MiB**；CPU 均值 32.21%、峰值 89.9%。持续扩充合成资料并高频切换，只记录压力趋势，不定性为日常泄漏。job 148763492331（rolling-14）已在同一 run 内执行；它是下一独立批次，本检查点不重复计时，后续从其新 artifact 接续。
