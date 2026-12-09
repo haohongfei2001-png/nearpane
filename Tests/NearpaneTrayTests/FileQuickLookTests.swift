@@ -4,6 +4,8 @@ import Foundation
 import QuickLookUI
 import ScreenCaptureKit
 import SwiftUI
+
+private typealias QuickLookTestState<Value> = State<Value>
 import Testing
 @testable import NearpaneTray
 
@@ -182,7 +184,7 @@ struct FileQuickLookTests {
     @MainActor private struct VisualSheet: View {
         let file: SavedTrayFile
         let root: URL
-        @State private var presented = false
+        @QuickLookTestState private var presented = false
         var body: some View {
             Text("File archive preview sample").frame(width: 800, height: 600)
                 .sheet(isPresented: $presented) { FileQuickLookSheet(file: file, savedFilesDirectory: root) }

@@ -4,6 +4,8 @@ import Darwin
 import QuickLookUI
 import SwiftUI
 
+private typealias QuickLookState<Value> = State<Value>
+
 /// A content sheet over the archive. It owns no archive navigation or selection
 /// state and previews only the record's saved copy, never its import source.
 @MainActor
@@ -11,7 +13,7 @@ struct FileQuickLookSheet: View {
     let file: SavedTrayFile
     @Environment(\.dismiss) private var dismiss
     @StateObject private var session: FileQuickLookSession
-    @State private var openFailed = false
+    @QuickLookState private var openFailed = false
 
     init(file: SavedTrayFile, savedFilesDirectory: URL) {
         self.file = file
