@@ -1,0 +1,23 @@
+{
+  "source": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9",
+  "build": 129,
+  "sampleCount": 36,
+  "intervalSeconds": 2,
+  "first": "2026-12-09T12:27:39.530204+00:00",
+  "last": "2026-12-09T12:28:51.738868+00:00",
+  "wallSeconds": 72.208,
+  "hostCPUSecondsDelta": 1.22,
+  "meanOneCorePercent": 1.689563483270552,
+  "minRSSMiB": 173.765625,
+  "maxRSSMiB": 173.84375,
+  "processesObserved": [
+    8215
+  ],
+  "condition": "操作间隙及Finder验证工况；旧127并存；音乐权限受限；不属于完整受控空闲或长期能耗测试",
+  "conclusionsExcluded": [
+    "长时间无泄漏",
+    "全天低能耗",
+    "所有助手在真实音乐工作流的资源开销",
+    "掉帧或交互延迟分位数"
+  ]
+}

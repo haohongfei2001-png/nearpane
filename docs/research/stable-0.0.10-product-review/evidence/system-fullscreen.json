@@ -1,0 +1,291 @@
+{
+  "fullscreen": {
+    "code": 0,
+    "seconds": 0.152,
+    "result": {
+      "axError": 0
+    },
+    "time": "2026-12-09T12:41:44.317443+00:00"
+  },
+  "rail": [
+    {
+      "depth": 2,
+      "AXEnabled": true,
+      "id": "np.fullscreen.rail",
+      "frame": [
+        1870,
+        36,
+        44,
+        82
+      ],
+      "AXDescription": "全屏精简侧栏",
+      "role": "AXGroup",
+      "actions": []
+    },
+    {
+      "AXHelp": "展开 Nearpane",
+      "depth": 4,
+      "AXEnabled": true,
+      "id": "nearpane-open-panel",
+      "frame": [
+        1876,
+        61,
+        32,
+        32
+      ],
+      "AXDescription": "展开 Nearpane",
+      "role": "AXButton",
+      "actions": [
+        "AXPress"
+      ]
+    }
+  ],
+  "windows": [
+    {
+      "kCGWindowLayer": 103,
+      "kCGWindowAlpha": 1,
+      "kCGWindowMemoryUsage": 2432,
+      "kCGWindowSharingState": 1,
+      "kCGWindowOwnerPID": 8215,
+      "kCGWindowNumber": 21759,
+      "kCGWindowOwnerName": "Nearpane",
+      "kCGWindowStoreType": 1,
+      "kCGWindowBounds": {
+        "X": 1643,
+        "Height": 20,
+        "Y": 87,
+        "Width": 45
+      },
+      "kCGWindowName": ""
+    },
+    {
+      "kCGWindowLayer": 0,
+      "kCGWindowAlpha": 1,
+      "kCGWindowMemoryUsage": 2432,
+      "kCGWindowSharingState": 1,
+      "kCGWindowOwnerPID": 8215,
+      "kCGWindowNumber": 21751,
+      "kCGWindowOwnerName": "Nearpane",
+      "kCGWindowStoreType": 1,
+      "kCGWindowBounds": {
+        "X": 500,
+        "Height": 692,
+        "Y": 228,
+        "Width": 920
+      },
+      "kCGWindowName": "Nearpane"
+    },
+    {
+      "kCGWindowLayer": 3,
+      "kCGWindowAlpha": 1,
+      "kCGWindowMemoryUsage": 2432,
+      "kCGWindowSharingState": 1,
+      "kCGWindowOwnerPID": 8215,
+      "kCGWindowNumber": 21750,
+      "kCGWindowOwnerName": "Nearpane",
+      "kCGWindowStoreType": 1,
+      "kCGWindowBounds": {
+        "X": 1674,
+        "Height": 256,
+        "Y": 34,
+        "Width": 240
+      },
+      "kCGWindowName": ""
+    },
+    {
+      "kCGWindowLayer": 0,
+      "kCGWindowAlpha": 1,
+      "kCGWindowMemoryUsage": 2432,
+      "kCGWindowSharingState": 1,
+      "kCGWindowOwnerPID": 8215,
+      "kCGWindowNumber": 21758,
+      "kCGWindowOwnerName": "Nearpane",
+      "kCGWindowStoreType": 1,
+      "kCGWindowBounds": {
+        "X": 0,
+        "Height": 500,
+        "Y": 580,
+        "Width": 500
+      },
+      "kCGWindowName": ""
+    },
+    {
+      "kCGWindowName": "",
+      "kCGWindowLayer": 3,
+      "kCGWindowMemoryUsage": 2432,
+      "kCGWindowIsOnscreen": true,
+      "kCGWindowSharingState": 1,
+      "kCGWindowOwnerPID": 8215,
+      "kCGWindowOwnerName": "Nearpane",
+      "kCGWindowNumber": 21870,
+      "kCGWindowStoreType": 1,
+      "kCGWindowBounds": {
+        "X": 1870,
+        "Height": 82,
+        "Y": 36,
+        "Width": 44
+      },
+      "kCGWindowAlpha": 1
+    }
+  ],
+  "open": {
+    "code": 0,
+    "seconds": 0.104,
+    "result": {
+      "inputPosted": true
+    },
+    "time": "2026-12-09T12:41:46.269314+00:00"
+  },
+  "expanded": [
+    {
+      "depth": 2,
+      "AXEnabled": true,
+      "id": "np.fullscreen.workspace",
+      "frame": [
+        1674,
+        42,
+        240,
+        294
+      ],
+      "AXDescription": "全屏工具板",
+      "role": "AXGroup",
+      "actions": []
+    },
+    {
+      "AXHelp": "收起为精简侧栏",
+      "depth": 3,
+      "AXEnabled": true,
+      "id": "np.fullscreen.close",
+      "frame": [
+        1876,
+        42,
+        32,
+        32
+      ],
+      "AXDescription": "收起为精简侧栏",
+      "role": "AXButton",
+      "actions": [
+        "AXPress"
+      ]
+    },
+    {
+      "id": "sidebar-module-scroll",
+      "AXFocused": false,
+      "frame": [
+        1674,
+        80,
+        240,
+        256
+      ],
+      "depth": 3,
+      "role": "AXScrollArea",
+      "actions": [
+        "AXScrollLeftByPage",
+        "AXScrollRightByPage",
+        "AXScrollUpByPage",
+        "AXScrollDownByPage"
+      ]
+    },
+    {
+      "actions": [],
+      "id": "nearpane-domain-workspace-com.holdsnow.nearpane.riftlet",
+      "frame": [
+        1674,
+        216,
+        240,
+        120
+      ],
+      "depth": 4,
+      "role": "AXGroup",
+      "AXEnabled": true
+    }
+  ],
+  "expandedWindows": [
+    {
+      "kCGWindowLayer": 103,
+      "kCGWindowAlpha": 1,
+      "kCGWindowMemoryUsage": 2432,
+      "kCGWindowSharingState": 1,
+      "kCGWindowOwnerPID": 8215,
+      "kCGWindowNumber": 21759,
+      "kCGWindowOwnerName": "Nearpane",
+      "kCGWindowStoreType": 1,
+      "kCGWindowBounds": {
+        "X": 1643,
+        "Height": 20,
+        "Y": 87,
+        "Width": 45
+      },
+      "kCGWindowName": ""
+    },
+    {
+      "kCGWindowLayer": 0,
+      "kCGWindowAlpha": 1,
+      "kCGWindowMemoryUsage": 2432,
+      "kCGWindowSharingState": 1,
+      "kCGWindowOwnerPID": 8215,
+      "kCGWindowNumber": 21751,
+      "kCGWindowOwnerName": "Nearpane",
+      "kCGWindowStoreType": 1,
+      "kCGWindowBounds": {
+        "X": 500,
+        "Height": 692,
+        "Y": 228,
+        "Width": 920
+      },
+      "kCGWindowName": "Nearpane"
+    },
+    {
+      "kCGWindowLayer": 3,
+      "kCGWindowAlpha": 1,
+      "kCGWindowMemoryUsage": 2432,
+      "kCGWindowSharingState": 1,
+      "kCGWindowOwnerPID": 8215,
+      "kCGWindowNumber": 21750,
+      "kCGWindowOwnerName": "Nearpane",
+      "kCGWindowStoreType": 1,
+      "kCGWindowBounds": {
+        "X": 1674,
+        "Height": 256,
+        "Y": 34,
+        "Width": 240
+      },
+      "kCGWindowName": ""
+    },
+    {
+      "kCGWindowLayer": 0,
+      "kCGWindowAlpha": 1,
+      "kCGWindowMemoryUsage": 2432,
+      "kCGWindowSharingState": 1,
+      "kCGWindowOwnerPID": 8215,
+      "kCGWindowNumber": 21758,
+      "kCGWindowOwnerName": "Nearpane",
+      "kCGWindowStoreType": 1,
+      "kCGWindowBounds": {
+        "X": 0,
+        "Height": 500,
+        "Y": 580,
+        "Width": 500
+      },
+      "kCGWindowName": ""
+    },
+    {
+      "kCGWindowName": "",
+      "kCGWindowLayer": 3,
+      "kCGWindowMemoryUsage": 2432,
+      "kCGWindowIsOnscreen": true,
+      "kCGWindowSharingState": 1,
+      "kCGWindowOwnerPID": 8215,
+      "kCGWindowOwnerName": "Nearpane",
+      "kCGWindowNumber": 21870,
+      "kCGWindowStoreType": 1,
+      "kCGWindowBounds": {
+        "X": 1674,
+        "Height": 300,
+        "Y": 36,
+        "Width": 240
+      },
+      "kCGWindowAlpha": 1
+    }
+  ]
+}

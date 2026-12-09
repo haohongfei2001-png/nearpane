@@ -1,0 +1,97 @@
+{
+  "openCapture": {
+    "code": 0,
+    "seconds": 0.154,
+    "result": {
+      "inputPosted": true
+    },
+    "time": "2026-12-09T12:40:08.067255+00:00"
+  },
+  "observed": [
+    {
+      "actions": [],
+      "id": "nearpane-domain-workspace-com.holdsnow.nearpane.riftlet",
+      "frame": [
+        1587,
+        170,
+        240,
+        120
+      ],
+      "depth": 3,
+      "role": "AXGroup",
+      "AXEnabled": true
+    },
+    {
+      "AXHelp": "窗口截图",
+      "depth": 6,
+      "AXEnabled": true,
+      "id": "tray-capture-mode-window",
+      "frame": [
+        1658,
+        178,
+        32,
+        28
+      ],
+      "AXDescription": "窗口截图",
+      "role": "AXButton",
+      "actions": [
+        "AXPress",
+        "Name:退出截图\nTarget:0x0\nSelector:(null)"
+      ]
+    },
+    {
+      "AXHelp": "区域截图",
+      "depth": 6,
+      "AXEnabled": true,
+      "id": "tray-capture-mode-region",
+      "frame": [
+        1691,
+        178,
+        32,
+        28
+      ],
+      "AXDescription": "区域截图",
+      "role": "AXButton",
+      "actions": [
+        "AXPress",
+        "Name:退出截图\nTarget:0x0\nSelector:(null)"
+      ]
+    },
+    {
+      "AXHelp": "全屏截图",
+      "depth": 6,
+      "AXEnabled": true,
+      "id": "tray-capture-mode-fullScreen",
+      "frame": [
+        1724,
+        178,
+        32,
+        28
+      ],
+      "AXDescription": "全屏截图",
+      "role": "AXButton",
+      "actions": [
+        "AXPress",
+        "Name:退出截图\nTarget:0x0\nSelector:(null)"
+      ]
+    },
+    {
+      "length": 2,
+      "depth": 4,
+      "AXEnabled": true,
+      "id": "settings-tray-mode",
+      "role": "AXPopUpButton",
+      "frame": [
+        1328.5,
+        330,
+        61.5,
+        20
+      ],
+      "value": "区域",
+      "tail": "区域",
+      "actions": [
+        "AXPress"
+      ]
+    }
+  ]
+}

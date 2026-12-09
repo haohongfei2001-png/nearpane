@@ -1,0 +1,130 @@
+{
+  "memo": {
+    "code": 0,
+    "seconds": 0.111,
+    "result": {
+      "inputPosted": true
+    },
+    "time": "2026-12-09T12:42:00.320709+00:00"
+  },
+  "before": [
+    {
+      "length": 37,
+      "depth": 6,
+      "id": "quick-notes-editor",
+      "role": "AXTextArea",
+      "AXDescription": "记事本正文",
+      "frame": [
+        1688,
+        225,
+        212,
+        95
+      ],
+      "AXFocused": false,
+      "value": "审查笔记 A：阅读资料时先记下一句话。\n审查笔记 B：转到主窗口继续补充。",
+      "tail": "审查笔记 A：阅读资料时先记下一句话。\n审查笔记 B：转到主窗口继续补充。",
+      "actions": [
+        "AXShowMenu"
+      ]
+    }
+  ],
+  "focus": {
+    "code": 0,
+    "seconds": 0.108,
+    "result": {
+      "inputPosted": true
+    },
+    "time": "2026-12-09T12:42:00.663598+00:00"
+  },
+  "toEnd": {
+    "code": 0,
+    "seconds": 0.097,
+    "result": {},
+    "time": "2026-12-09T12:42:00.761337+00:00"
+  },
+  "return": {
+    "code": 0,
+    "seconds": 0.1,
+    "result": {},
+    "time": "2026-12-09T12:42:00.861709+00:00"
+  },
+  "type": {
+    "code": 0,
+    "seconds": 0.108,
+    "result": {},
+    "time": "2026-12-09T12:42:00.969754+00:00"
+  },
+  "after": [
+    {
+      "length": 56,
+      "depth": 6,
+      "id": "quick-notes-editor",
+      "role": "AXTextArea",
+      "AXDescription": "记事本正文",
+      "frame": [
+        1688,
+        225,
+        212,
+        116
+      ],
+      "AXFocused": true,
+      "value": "审查笔记 A：阅读资料时先记下一句话。\n审查笔记 B：转\n审查笔记 C：全屏阅读期间继续记录。到主窗口继续补充。",
+      "tail": "审查笔记 A：阅读资料时先记下一句话。\n审查笔记 B：转\n审查笔记 C：全屏阅读期间继续记录。到主窗口继续补充。",
+      "actions": [
+        "AXShowMenu"
+      ]
+    }
+  ],
+  "collapse": {
+    "code": 0,
+    "seconds": 0.118,
+    "result": {
+      "inputPosted": true
+    },
+    "time": "2026-12-09T12:42:01.521522+00:00"
+  },
+  "textEditFullscreenMenu": [
+    {
+      "depth": 3,
+      "AXMinimized": false,
+      "AXEnabled": true,
+      "id": "_NS:798",
+      "AXSelected": false,
+      "role": "AXMenuItem",
+      "AXTitle": "退出全屏幕",
+      "frame": [
+        0,
+        1080,
+        0,
+        0
+      ],
+      "AXFocused": false,
+      "actions": [
+        "AXCancel",
+        "AXPress",
+        "AXPick"
+      ]
+    },
+    {
+      "depth": 3,
+      "AXMinimized": false,
+      "AXEnabled": true,
+      "id": "",
+      "AXSelected": false,
+      "role": "AXMenuItem",
+      "AXTitle": "全屏幕平铺",
+      "frame": [
+        0,
+        1080,
+        0,
+        0
+      ],
+      "AXFocused": false,
+      "actions": [
+        "AXCancel",
+        "AXPress",
+        "AXPick"
+      ]
+    }
+  ]
+}
