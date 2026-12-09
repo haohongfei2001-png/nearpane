@@ -133,11 +133,12 @@ struct HostLyricsPresentationTests {
         var action: NSObject?
         repeat {
             view.layoutSubtreeIfNeeded(); view.displayIfNeeded()
-            action = findAction("lyric-return-to-current", in: panel)
+            action = findAction("lyric-return-to-current", labels: ["回到当前句", "Return to current line"], in: panel)
             if action != nil { break }
             try await Task.sleep(for: .milliseconds(10))
         } while ContinuousClock.now < deadline
-        let button = try #require(action)
+        let button = try #require(action,
+            "Return-to-current button must be exposed: browsed=\(String(describing: model.browsedCueIndex)), controls=\(model.controlsVisible), visible=\(model.isVisible), content=\(model.panelContent), track=\(lyrics.hasRenderableTrack).")
         try #require(model.browsedCueIndex == 1 && model.controlsVisible)
         #expect(uses == 0 && !model.ownsSession,
             "Mounting and programmatic control-state changes are not content actions.")
@@ -171,23 +172,34 @@ struct HostLyricsPresentationTests {
             lanes: [.init(id: "lead", kind: .lead, languageBCP47: nil, cues: cues)], instrumental: false)
     }
 
-    private func findAction(_ identifier: String, in panel: NSPanel) -> NSObject? {
+    private func findAction(_ identifier: String, labels: Set<String>, in panel: NSPanel) -> NSObject? {
         var pending: [AnyObject] = [panel]
         if let content = panel.contentView { pending.append(content) }
         var seen = Set<ObjectIdentifier>()
+        var semanticMatches: [NSObject] = []
         while let object = pending.popLast(), seen.count < 800 {
             guard !(object is NSApplication), seen.insert(ObjectIdentifier(object)).inserted,
                   let node = object as? NSObject else { continue }
             if let window = node as? NSWindow, window !== panel { continue }
             let id = (node as? any NSAccessibilityProtocol)?.accessibilityIdentifier()
                 ?? value(node, "accessibilityIdentifier") as? String
-            if id == identifier { return node }
+            let role = (node as? any NSAccessibilityProtocol)?.accessibilityRole()?.rawValue
+                ?? value(node, "accessibilityRole") as? String
+            if role == NSAccessibility.Role.button.rawValue {
+                if id == identifier { return node }
+                let label = value(node, "accessibilityLabel") as? String ?? ""
+                let title = value(node, "accessibilityTitle") as? String ?? ""
+                if labels.contains(label) || labels.contains(title) { semanticMatches.append(node) }
+            }
             if let view = node as? NSView { pending.append(contentsOf: view.subviews) }
-            for key in ["accessibilityChildren", "accessibilityContents", "accessibilityVisibleChildren"] {
+            for key in ["accessibilityChildrenInNavigationOrder", "accessibilityChildren", "accessibilityContents", "accessibilityVisibleChildren"] {
                 pending.append(contentsOf: (value(node, key) as? [AnyObject] ?? []).prefix(100))
             }
         }
-        return nil
+        // A SwiftUI proxy need not carry its source identifier. Its exact public
+        // name and button role still identify this one real native action; the
+        // reading-state change and content-use count below prove its delivery.
+        return semanticMatches.count == 1 ? semanticMatches[0] : nil
     }
 
     private func value(_ node: NSObject, _ name: String) -> AnyObject? {

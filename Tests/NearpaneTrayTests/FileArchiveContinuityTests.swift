@@ -1,5 +1,4 @@
 import AppKit
-import CoreFoundation
 import SwiftUI
 import Testing
 @testable import NearpaneTray
@@ -24,7 +23,7 @@ struct FileArchiveContinuityTests {
         await module.importFiles(sources)
         let navigation = FileArchiveNavigationState()
         navigation.query = "Browse-"
-        let window = NSWindow(contentRect: CGRect(x: 10_000, y: 10_000, width: 720, height: 420),
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 720, height: 420),
             styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         func archive() -> AnyView {
@@ -39,7 +38,13 @@ struct FileArchiveContinuityTests {
         window.contentView = hosting
         window.center()
         window.orderFront(nil)
-        defer { window.orderOut(nil); window.close() }
+        defer {
+            if let sheet = window.attachedSheet { window.endSheet(sheet); sheet.orderOut(nil) }
+            window.orderOut(nil)
+            window.close()
+        }
+        let screen = try #require(window.screen, "Native scrolling and the preview sheet require a real screen")
+        try #require(screen.visibleFrame.contains(window.frame), "The archive fixture must be inside its visible screen")
         func scroll() -> NSScrollView? {
             hosting.layoutSubtreeIfNeeded()
             return views(hosting).compactMap { $0 as? NSScrollView }.first
@@ -80,18 +85,35 @@ struct FileArchiveContinuityTests {
         #expect(navigation.query == "Browse-")
         let preview = try #require(Native.accessibilityNode("file-archive-preview", in: window))
         #expect(Native.accessibilityPress(preview))
-        try await until("the archive presents the real Quick Look sheet") {
+        func sheetObservation() -> String {
+            guard let sheet = window.attachedSheet else {
+                return "attachedSheet=nil parentVisible=\(window.isVisible) parentKey=\(window.isKeyWindow)"
+            }
+            return "sheetVisible=\(sheet.isVisible) frame=\(sheet.frame) " +
+                "name=\(Native.accessibilityNode("file-quick-look-name", in: sheet) != nil) " +
+                "close=\(Native.accessibilityNode("file-quick-look-close", in: sheet) != nil)"
+        }
+        try await until("the archive presents the real Quick Look sheet", diagnostics: sheetObservation) {
+            hosting.layoutSubtreeIfNeeded()
+            hosting.displayIfNeeded()
             guard let sheet = window.attachedSheet, sheet.isVisible else { return false }
+            sheet.contentView?.layoutSubtreeIfNeeded()
+            sheet.contentView?.displayIfNeeded()
             return Native.accessibilityNode("file-quick-look-name", in: sheet) != nil &&
                 Native.accessibilityNode("file-quick-look-close", in: sheet) != nil
         }
         let sheet = try #require(window.attachedSheet)
         let close = try #require(Native.accessibilityNode("file-quick-look-close", in: sheet))
         let closeFrame = Native.accessibilityFrame(close)
+        print("FILE_ARCHIVE_QUICK_LOOK_AX name=file-quick-look-name close=file-quick-look-close frame=\(closeFrame)")
         #expect(closeFrame.width >= 20 && closeFrame.height >= 20 && sheet.frame.contains(closeFrame))
         #expect(navigation.query == "Browse-" && navigation.selection.ids == selected)
         #expect(Native.accessibilityPress(close))
-        try await until("the production close action dismisses Quick Look") { window.attachedSheet == nil }
+        try await until("the production close action dismisses Quick Look", diagnostics: sheetObservation) {
+            hosting.layoutSubtreeIfNeeded()
+            hosting.displayIfNeeded()
+            return window.attachedSheet == nil
+        }
         let afterPreview = try #require(scroll())
         #expect(abs(afterPreview.contentView.bounds.minY - before) < 1)
         #expect(navigation.query == "Browse-" && navigation.selection.ids == selected && navigation.scrollID == anchor)
@@ -101,7 +123,22 @@ struct FileArchiveContinuityTests {
         try await until("the archive has left the window") { scroll() == nil }
         #expect(navigation.selection.ids == selected && navigation.scrollID == anchor)
         hosting.rootView = archive()
-        try await until("the retained anchor is visible after page recreation") {
+        func restoredObservation() -> String {
+            hosting.layoutSubtreeIfNeeded()
+            let candidates = views(hosting).compactMap { $0 as? NSScrollView }
+            let positions = candidates.map {
+                "offsetY=\($0.contentView.bounds.minY) documentHeight=\($0.documentView?.bounds.height ?? 0) " +
+                    "viewportHeight=\($0.contentView.bounds.height)"
+            }.joined(separator: " | ")
+            let currentAnchor = navigation.scrollID?.uuidString ?? "nil"
+            let savedIndex = module.archivedFiles.firstIndex { $0.id == anchor }
+            let currentIndex = module.archivedFiles.firstIndex { $0.id == navigation.scrollID }
+            return "beforeY=\(before) rowPitch=\(rowPitch) savedAnchor=\(anchor) currentAnchor=\(currentAnchor) " +
+                "savedIndex=\(savedIndex.map(String.init) ?? "nil") currentIndex=\(currentIndex.map(String.init) ?? "nil") " +
+                "selection=\(navigation.selection.ids.count) files=\(module.archivedFiles.count) " +
+                "revision=\(module.archiveRevision) scrolls=[\(positions)]"
+        }
+        try await until("the retained anchor is visible after page recreation", diagnostics: restoredObservation) {
             guard let restored = scroll() else { return false }
             return abs(restored.contentView.bounds.minY - before) <= rowPitch + 1
         }
@@ -109,7 +146,7 @@ struct FileArchiveContinuityTests {
         #expect(navigation.query == "Browse-" && navigation.selection.ids == selected)
         #expect(navigation.scrollID == anchor)
         #expect(restored.contentView.bounds.minY > 500)
-        print("FILE_ARCHIVE_NATIVE_RETURN beforeY=\(before) afterY=\(restored.contentView.bounds.minY) selection=\(selected.count)")
+        print("FILE_ARCHIVE_NATIVE_RETURN \(restoredObservation())")
 
         let returnedPosition = restored.contentView.bounds.origin
         await module.refresh()
@@ -131,6 +168,7 @@ struct FileArchiveContinuityTests {
     }
 
     private func scrollDown(_ scroll: NSScrollView, in window: NSWindow) async throws {
+        try #require(window.isVisible && window.screen != nil)
         let content = try #require(window.contentView)
         for index in 0...8 {
             content.layoutSubtreeIfNeeded()
@@ -167,22 +205,10 @@ struct FileArchiveContinuityTests {
             timestamp: now, windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
         let up = try #require(NSEvent.mouseEvent(with: .leftMouseUp, location: point, modifierFlags: [],
             timestamp: now + 0.02, windowNumber: window.windowNumber, context: nil, eventNumber: 2, clickCount: 1, pressure: 0))
-        // AppKit's postEvent stops the current CFRunLoop. Give the native
-        // event queue its own turn so it cannot stop Swift Testing's async main.
-        try #require(Thread.isMainThread)
-        var dispatched = false
-        CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue) {
-            MainActor.assumeIsolated {
-                defer { CFRunLoopStop(CFRunLoopGetMain()) }
-                NSApp.postEvent(up, atStart: true)
-                NSApp.postEvent(down, atStart: true)
-                while let event = NSApp.nextEvent(matching: [.leftMouseDown, .leftMouseUp], until: Date(), inMode: .default, dequeue: true) {
-                    NSApp.sendEvent(event)
-                }
-                dispatched = true
-            }
+        NSApp.postEvent(up, atStart: true)
+        NSApp.postEvent(down, atStart: true)
+        while let event = NSApp.nextEvent(matching: [.leftMouseDown, .leftMouseUp], until: Date(), inMode: .default, dequeue: true) {
+            NSApp.sendEvent(event)
         }
-        CFRunLoopRunInMode(.defaultMode, 1, false)
-        try #require(dispatched, "Native mouse dispatch must finish inside its own run-loop turn")
     }
 }

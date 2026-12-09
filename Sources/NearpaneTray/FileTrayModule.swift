@@ -608,6 +608,7 @@ fileprivate struct FileArchiveLoadedContent {
     @FileBoardState private var showRename = false
     @FileBoardState private var dropTargeted = false
     @FileBoardState private var previewFile: SavedTrayFile?
+    @FileBoardState private var restoredInitialScroll = false
     public init(module: FileTrayModule, navigation: FileArchiveNavigationState? = nil) {
         self.module = module
         self.navigation = navigation
@@ -669,18 +670,34 @@ fileprivate struct FileArchiveLoadedContent {
                 // SwiftUI List reuses an AppKit row drag state that can remain
                 // consumed after its first transfer. Lazy rows keep each gesture
                 // independent, and materialize icons only for visible content.
-                ScrollView {
-                    LazyVStack(spacing: 2) {
-                        ForEach(files) { file in
-                            row(file, order: order, originHint: originHints[file.id]).id(file.id)
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(spacing: 2) {
+                            ForEach(files) { file in
+                                row(file, order: order, originHint: originHints[file.id]).id(file.id)
+                            }
+                        }
+                        .scrollTargetLayout()
+                        .padding(2)
+                    }
+                    .scrollIndicators(.never)
+                    .scrollPosition(id: $state.scrollID, anchor: .top)
+                    .accessibilityIdentifier("file-archive-list")
+                    .onAppear {
+                        guard !restoredInitialScroll else { return }
+                        restoredInitialScroll = true
+                        guard let anchor = state.scrollID else { return }
+                        // A retained binding can already name the right row
+                        // while a newly mounted native scroll view stays at 0.
+                        // Restore once after its lazy targets are registered;
+                        // sheet dismissal and inventory refresh do not reapply it.
+                        DispatchQueue.main.async {
+                            guard state.scrollID == anchor,
+                                  currentContent?.order.contains(anchor) == true else { return }
+                            proxy.scrollTo(anchor, anchor: .top)
                         }
                     }
-                    .scrollTargetLayout()
-                    .padding(2)
                 }
-                .scrollIndicators(.never)
-                .scrollPosition(id: $state.scrollID, anchor: .top)
-                .accessibilityIdentifier("file-archive-list")
             }
             if module.imports > 0 {
                 HStack { ProgressView().controlSize(.small); Text("正在收录文件…").font(.caption) }

@@ -1,5 +1,4 @@
 import AppKit
-import CoreFoundation
 import Testing
 import NearpaneCore
 @testable import NearpaneUI
@@ -48,27 +47,60 @@ struct DomainWorkspaceInteractionTests {
         #expect(fixture.outsideEditor.string == "a" && !fixture.selection.manuallySelected)
     }
 
-    @Test func nativeScrollMovementAdoptsWithoutChangingTheScrollReceiver() throws {
+    @Test func nativeScrollMovementAdoptsWithoutChangingTheScrollReceiver() async throws {
         let fixture = WorkspaceInputFixture()
         defer { fixture.close() }
+        // Native continuous scrolling uses a display-linked monitor. The
+        // nonactivating test panel must belong to a real screen for that path.
+        fixture.panel.center()
+        fixture.panel.orderFront(nil)
+        let screen = try #require(fixture.panel.screen, "Native wheel input requires a real screen")
+        try #require(screen.visibleFrame.contains(fixture.panel.frame) && fixture.panel.isVisible)
         fixture.editor.string = Array(repeating: "滚动中的正文", count: 80).joined(separator: "\n")
         fixture.editor.layoutManager?.ensureLayout(for: fixture.editor.textContainer!)
+        fixture.editor.sizeToFit()
+        fixture.panel.contentView?.layoutSubtreeIfNeeded()
+        try #require(fixture.scroll.documentView === fixture.editor &&
+            fixture.editor.frame.height > fixture.scroll.contentView.bounds.height + 80,
+            "The laid-out text must provide an actual scrollable document before sending input")
         fixture.scroll.contentView.scroll(to: .zero)
         fixture.scroll.reflectScrolledClipView(fixture.scroll.contentView)
         let point = fixture.scroll.convert(NSPoint(x: 50, y: 35), to: nil)
-        let screen = fixture.panel.convertPoint(toScreen: point)
-        let cg = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel,
-            wheelCount: 1, wheel1: -80, wheel2: 0, wheel3: 0))
-        cg.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
-        cg.location = CGPoint(x: screen.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - screen.y)
-        cg.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: Int64(fixture.panel.windowNumber))
-        cg.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: Int64(fixture.panel.windowNumber))
-        let wheel = try #require(NSEvent(cgEvent: cg))
-        try #require(wheel.window === fixture.panel && wheel.type == .scrollWheel,
-            "The scroll fixture must have a real owning native window before testing adoption.")
+        // The public mouse factory supplies AppKit's native window metadata.
+        // A bare CG scroll event's under-mouse fields do not establish that
+        // ownership when converted to NSEvent, even with a valid window number.
+        let positioned = try #require(NSEvent.mouseEvent(with: .mouseMoved, location: point, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: fixture.panel.windowNumber,
+            context: nil, eventNumber: 1, clickCount: 0, pressure: 0))
         let before = fixture.scroll.contentView.bounds.origin
-        NSApp.sendEvent(wheel)
-        fixture.panel.contentView?.layoutSubtreeIfNeeded()
+        for (delta, phase, expected) in [(Int32(-40), Int64(1), NSEvent.Phase.began), (-40, 2, .changed), (0, 4, .ended)] {
+            let payload = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel,
+                wheelCount: 1, wheel1: delta, wheel2: 0, wheel3: 0))
+            payload.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+            let cg = try #require(positioned.cgEvent?.copy())
+            cg.type = .scrollWheel
+            for field in [CGEventField.scrollWheelEventIsContinuous, .scrollWheelEventDeltaAxis1, .scrollWheelEventPointDeltaAxis1] {
+                cg.setIntegerValueField(field, value: payload.getIntegerValueField(field))
+            }
+            cg.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1,
+                value: payload.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1))
+            cg.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase)
+            let wheel = try #require(NSEvent(cgEvent: cg))
+            try #require(wheel.window === fixture.panel && wheel.type == .scrollWheel,
+                "The scroll fixture must have a real owning native window before testing adoption.")
+            try #require(wheel.locationInWindow == point && wheel.hasPreciseScrollingDeltas &&
+                wheel.scrollingDeltaY == CGFloat(delta) && wheel.phase.contains(expected))
+            NSApp.sendEvent(wheel)
+            fixture.panel.contentView?.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(1))
+        while fixture.scroll.contentView.bounds.origin == before, ContinuousClock.now < deadline {
+            fixture.panel.contentView?.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(15))
+        }
+        print("DOMAIN_SCROLL_NATIVE before=\(before) after=\(fixture.scroll.contentView.bounds.origin) " +
+            "document=\(fixture.editor.frame.height) viewport=\(fixture.scroll.contentView.bounds.height)")
         #expect(fixture.scroll.contentView.bounds.origin != before)
         #expect(fixture.selection.manuallySelected)
     }
@@ -91,6 +123,7 @@ struct DomainWorkspaceInteractionTests {
         panel = EdgePanel(contentRect: NSRect(x: 10_000, y: 10_000, width: 420, height: 260),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
         panel.acceptsMouseMovedEvents = true
         let root = NSView(frame: NSRect(x: 0, y: 0, width: 420, height: 260))
         panel.contentView = root
@@ -99,8 +132,17 @@ struct DomainWorkspaceInteractionTests {
         inside.target = target; inside.action = #selector(WorkspaceInputTarget.useInside)
         outside.frame = NSRect(x: 260, y: 160, width: 130, height: 32)
         outside.target = target; outside.action = #selector(WorkspaceInputTarget.useOutside)
+        scroll.hasVerticalScroller = true
+        scroll.scrollerStyle = .overlay
+        scroll.autohidesScrollers = true
         editor.isRichText = false
+        editor.minSize = NSSize(width: 0, height: scroll.contentSize.height)
+        editor.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         editor.isVerticallyResizable = true
+        editor.isHorizontallyResizable = false
+        editor.autoresizingMask = [.width]
+        editor.textContainer?.containerSize = NSSize(width: scroll.contentSize.width, height: CGFloat.greatestFiniteMagnitude)
+        editor.textContainer?.widthTracksTextView = true
         scroll.documentView = editor
         root.addSubview(inside); root.addSubview(outside)
         root.addSubview(scroll); root.addSubview(outsideEditor); root.addSubview(drag)
@@ -123,23 +165,11 @@ struct DomainWorkspaceInteractionTests {
     func click(_ view: NSView) throws {
         let point = view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
         let down = try event(.leftMouseDown, at: point), up = try event(.leftMouseUp, at: point)
-        // AppKit's postEvent stops the current CFRunLoop. Give the native
-        // event queue its own turn so it cannot stop Swift Testing's async main.
-        try #require(Thread.isMainThread)
-        var dispatched = false
-        CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue) {
-            MainActor.assumeIsolated {
-                defer { CFRunLoopStop(CFRunLoopGetMain()) }
-                NSApp.postEvent(up, atStart: true)
-                NSApp.postEvent(down, atStart: true)
-                while let next = NSApp.nextEvent(matching: [.leftMouseDown, .leftMouseUp], until: Date(), inMode: .default, dequeue: true) {
-                    NSApp.sendEvent(next)
-                }
-                dispatched = true
-            }
+        NSApp.postEvent(up, atStart: true)
+        NSApp.postEvent(down, atStart: true)
+        while let next = NSApp.nextEvent(matching: [.leftMouseDown, .leftMouseUp], until: Date(), inMode: .default, dequeue: true) {
+            NSApp.sendEvent(next)
         }
-        CFRunLoopRunInMode(.defaultMode, 1, false)
-        try #require(dispatched, "Native mouse dispatch must finish inside its own run-loop turn")
     }
     func sendMouse(_ type: NSEvent.EventType, at point: NSPoint) throws { NSApp.sendEvent(try event(type, at: point)) }
     private func event(_ type: NSEvent.EventType, at point: NSPoint) throws -> NSEvent {

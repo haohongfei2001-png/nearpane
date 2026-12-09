@@ -111,7 +111,7 @@ struct TaskPresentationContinuityTests {
         boardWindow.makeKeyAndOrderFront(nil)
         defer { boardWindow.close() }
         try await until(sidebar, "current tasks precede a collapsed completed group") {
-            self.taskIDs(in: sidebar) == pendingIDs && self.node("task-board-completed", in: sidebar) != nil
+            self.taskIDs(in: sidebar) == pendingIDs && self.completedDisclosure(count: completed.count, in: sidebar) != nil
         }
         let sidebarScroll = try #require(outerScroll(in: sidebar))
         #expect(visibleTaskIDs(in: sidebar, scroll: sidebarScroll) == pendingIDs)
@@ -125,11 +125,11 @@ struct TaskPresentationContinuityTests {
             samples.append(try await capture(window, name: "task-library-long-content.png", output: output))
             samples.append(try await capture(boardWindow, name: "task-board-current-and-completed.png", output: output))
         }
-        _ = press(try #require(node("task-board-completed", in: sidebar)))
+        #expect(press(try #require(completedDisclosure(count: completed.count, in: sidebar))))
         try await until(sidebar, "the real completed disclosure makes historical tasks reachable") {
             !self.taskIDs(in: sidebar).isDisjoint(with: completedIDs)
         }
-        _ = press(try #require(node("task-board-completed", in: sidebar)))
+        #expect(press(try #require(completedDisclosure(count: completed.count, in: sidebar))))
         try await until(sidebar, "collapsing history restores the four current editors") {
             self.taskIDs(in: sidebar) == pendingIDs
         }
@@ -160,16 +160,23 @@ struct TaskPresentationContinuityTests {
     }
 
     private func views(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
+    private func presentedViews(in host: NSView) -> [NSView] {
+        guard let window = host.window else { return [] }
+        // SwiftUI retains hidden native subtrees after a filter or page change.
+        // Assert the current presentation without requiring those cached views
+        // to be deallocated or detached from the hosting view.
+        return views(host).filter { $0.window === window && !$0.isHiddenOrHasHiddenAncestor }
+    }
     private func taskEditor(_ id: UUID, in host: NSView) -> NotebookTextEditor.TextView? {
-        views(host).compactMap { $0 as? NotebookTextEditor.TextView }
+        presentedViews(in: host).compactMap { $0 as? NotebookTextEditor.TextView }
             .first { $0.accessibilityIdentifier() == "task-board-editor-" + id.uuidString }
     }
     private func taskIDs(in host: NSView) -> Set<UUID> {
-        Set(views(host).compactMap { ($0 as? NSTextView)?.accessibilityIdentifier() }
+        Set(presentedViews(in: host).compactMap { ($0 as? NSTextView)?.accessibilityIdentifier() }
             .filter { $0.hasPrefix("task-board-editor-") }.compactMap { UUID(uuidString: String($0.dropFirst(18))) })
     }
     private func outerScroll(in host: NSView) -> NSScrollView? {
-        views(host).compactMap { $0 as? NSScrollView }.first { !($0.documentView is NSTextView) }
+        presentedViews(in: host).compactMap { $0 as? NSScrollView }.first { !($0.documentView is NSTextView) }
     }
     private func visibleTaskIDs(in host: NSView, scroll: NSScrollView) -> Set<UUID> {
         let viewport = scroll.contentView.convert(scroll.contentView.bounds, to: nil)
@@ -189,6 +196,13 @@ struct TaskPresentationContinuityTests {
             let scroll = outerScroll(in: host)
             print("TASK_PRESENTATION_TIMEOUT \(stage) offset=\(scroll?.contentView.bounds.minY ?? -1) " +
                   "document=\(scroll?.documentView?.bounds.height ?? -1) viewport=\(scroll?.contentView.bounds.height ?? -1)")
+            print("TASK_PRESENTATION_IDS " + taskIDs(in: host).map(\.uuidString).sorted().joined(separator: ","))
+            for paper in views(host).compactMap({ $0 as? NSTextView }) {
+                print("TASK_PRESENTATION_EDITOR id=\(paper.accessibilityIdentifier() ?? "nil") " +
+                      "hidden=\(paper.isHiddenOrHasHiddenAncestor) frame=\(paper.frame) " +
+                      "window=\(String(describing: paper.window?.windowNumber)) " +
+                      "delegate=\(String(describing: paper.delegate)) body=\(paper.string.prefix(32))")
+            }
             if let picker = node("tasks-status-filter", in: host) {
                 print("TASK_FILTER_AX " + nodes(picker).prefix(12).map {
                     String(describing: value($0, "accessibilityRole", legacy: "AXRole")) + " " +
@@ -243,15 +257,52 @@ struct TaskPresentationContinuityTests {
                 (value($0, "accessibilityActionNames", legacy: "AXActionNames") as? [String])?.contains("AXPress") == true
             }
     }
-    private func nodes(_ root: NSObject) -> [NSObject] {
+    private func completedDisclosure(count: Int, in host: NSView) -> NSObject? {
+        let candidates = nodes(host, materializingVisibleChildren: true).filter { object in
+            (value(object, "accessibilityRole", legacy: "AXRole") as? String)?.contains("Button") == true ||
+                (value(object, "accessibilityActionNames", legacy: "AXActionNames") as? [String])?.contains("AXPress") == true
+        }
+        // As with the filter, SwiftUI may export the button's exact label and
+        // AXPress action without exporting its structural wrapper's identifier.
+        return candidates.first {
+            value($0, "accessibilityIdentifier", legacy: "AXIdentifier") as? String == "task-board-completed"
+        } ?? candidates.first { object in
+            [("accessibilityTitle", "AXTitle"), ("accessibilityLabel", "AXDescription")].contains {
+                value(object, $0.0, legacy: $0.1) as? String == "已完成 \(count)"
+            }
+        }
+    }
+    private func nodes(_ root: NSObject, materializingVisibleChildren: Bool = false) -> [NSObject] {
         var pending = [root], result: [NSObject] = []
         // SwiftUI's virtual accessibility elements can belong to the window's
         // accessibility tree without appearing below its native hosting view.
         // Keep native subviews and the owning window as independent roots.
-        if let view = root as? NSView, let window = view.window { pending.append(window) }
+        let window = (root as? NSView)?.window
+        if let view = root as? NSView, let window {
+            pending.append(window)
+            if materializingVisibleChildren {
+                // Read-only semantic hit testing exposes visible lazy SwiftUI
+                // children. Input still goes through the matched button's AXPress.
+                for surface in presentedViews(in: view) where surface === view || surface.accessibilityRole() == .group {
+                    let visible = surface.visibleRect.intersection(surface.bounds)
+                    for y in stride(from: visible.minY + 12, to: visible.maxY, by: 24) {
+                        for x in stride(from: visible.minX + 12, to: visible.maxX, by: 24) {
+                            let point = window.convertPoint(toScreen: surface.convert(CGPoint(x: x, y: y), to: nil))
+                            if let hit = surface.accessibilityHitTest(point) as? NSObject { pending.append(hit) }
+                        }
+                    }
+                }
+            }
+        }
         var seen = Set<ObjectIdentifier>()
         while let object = pending.popLast(), seen.count < 2400 {
             guard !(object is NSApplication), seen.insert(ObjectIdentifier(object)).inserted else { continue }
+            if materializingVisibleChildren {
+                if let owner = object as? NSWindow, owner !== window { continue }
+                if let owner = value(object, "accessibilityWindow", legacy: "AXWindow") as? NSWindow, owner !== window { continue }
+                if let view = object as? NSView, view.isHiddenOrHasHiddenAncestor { continue }
+                if let parent = value(object, "accessibilityParent", legacy: "AXParent") as? NSObject { pending.append(parent) }
+            }
             result.append(object)
             if let view = object as? NSView { pending.append(contentsOf: view.subviews) }
             for (name, attribute) in [("accessibilityChildren", "AXChildren"), ("accessibilityContents", "AXContents"),

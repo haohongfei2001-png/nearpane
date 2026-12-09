@@ -92,17 +92,21 @@ import Testing
         notes.frame = CGRect(origin: .zero, size: bounds.size)
         other.contentView = notes
         other.makeKeyAndOrderFront(nil)
-        try await settle([tasks, notes]) { self.editor(in: notes) != nil }
+        try await settle([tasks, notes], "reference notebook editor is mounted") { self.editor(in: notes) != nil }
         let paper = try #require(editor(in: notes))
         try #require(other.makeFirstResponder(paper))
         paper.insertText(" kept", replacementRange: NSRange(location: (paper.string as NSString).length, length: 0))
         let noteText = notebook.continuousText
         try #require(paper.commandUndoManager?.canUndo == true && application.keyWindow === other)
-        try await settle([tasks]) { self.button(in: tasks, id: "task-board-delete-" + first.uuidString) != nil }
+        try await settle([tasks], "first task delete control is mounted") {
+            self.button(in: tasks, id: "task-board-delete-" + first.uuidString) != nil
+        }
         let firstDelete = try #require(button(in: tasks, id: "task-board-delete-" + first.uuidString))
         firstDelete.performClick(nil)
         try #require(notebook.record(first) == nil)
-        try await settle([tasks]) { self.editor(in: tasks, id: "task-board-editor-" + first.uuidString) == nil }
+        try await settle([tasks], "deleted first task editor leaves the board") {
+            self.editor(in: tasks, id: "task-board-editor-" + first.uuidString) == nil
+        }
         let context = try #require(panel.firstResponder as? TaskUndoContext.View)
         #expect(context.window === panel && application.keyWindow === panel)
         #expect(notebook.continuousText == noteText)
@@ -120,11 +124,15 @@ import Testing
         // actual panel. Delete a second row so mouse Undo leaves another undo.
         other.makeKey()
         if let tools = panel as? ToolPanel { tools.withdrawEditing() }
-        try await settle([tasks]) { self.button(in: tasks, id: "task-board-delete-" + second.uuidString) != nil }
+        try await settle([tasks], "second task delete control is mounted") {
+            self.button(in: tasks, id: "task-board-delete-" + second.uuidString) != nil
+        }
         let secondDelete = try #require(button(in: tasks, id: "task-board-delete-" + second.uuidString))
         #expect(secondDelete.accessibilityPerformPress())
         #expect(notebook.taskRecords.isEmpty && application.keyWindow === panel)
-        try await settle([tasks]) { self.button(in: tasks, id: "tasks-undo-delete") != nil }
+        try await settle([tasks], "mouse undo is visible after deleting both tasks") {
+            self.button(in: tasks, id: "tasks-undo-delete") != nil
+        }
         let mouseUndo = try #require(button(in: tasks, id: "tasks-undo-delete"))
         other.makeKey()
         if let tools = panel as? ToolPanel { tools.withdrawEditing() }
@@ -144,21 +152,39 @@ import Testing
     }
 
     private func button(in view: NSView, id: String) -> NativeActionButton.Button? {
-        nativeViews(view).compactMap { $0 as? NativeActionButton.Button }
+        presentedViews(in: view).compactMap { $0 as? NativeActionButton.Button }
             .first { $0.accessibilityIdentifier() == id }
     }
     private func editor(in view: NSView, id: String? = nil) -> NotebookTextEditor.TextView? {
-        nativeViews(view).compactMap { $0 as? NotebookTextEditor.TextView }
+        presentedViews(in: view).compactMap { $0 as? NotebookTextEditor.TextView }
             .first { id == nil || $0.accessibilityIdentifier() == id }
     }
     private func nativeViews(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(nativeViews) }
-    private func settle(_ hosts: [NSView], until condition: @MainActor () -> Bool) async throws {
+    private func presentedViews(in host: NSView) -> [NSView] {
+        guard let window = host.window else { return [] }
+        // A deleted row may remain in SwiftUI's hidden native cache. Only its
+        // presented editor/control participates in the user's current board.
+        return nativeViews(host).filter { $0.window === window && !$0.isHiddenOrHasHiddenAncestor }
+    }
+    private func settle(_ hosts: [NSView], _ stage: String, until condition: @MainActor () -> Bool) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(3))
         while !condition(), ContinuousClock.now < deadline {
             hosts.forEach { $0.layoutSubtreeIfNeeded() }
             try await Task.sleep(for: .milliseconds(20))
         }
-        try #require(condition())
+        if !condition() {
+            print("TASK_RECOVERY_TIMEOUT \(stage)")
+            for host in hosts {
+                print("TASK_RECOVERY_HOST frame=\(host.frame) window=\(String(describing: host.window?.windowNumber)) " +
+                      "responder=\(String(describing: host.window?.firstResponder))")
+                for view in nativeViews(host) where view is NSTextView || view is NativeActionButton.Button {
+                    print("TASK_RECOVERY_NATIVE type=\(type(of: view)) id=\(view.accessibilityIdentifier() ?? "nil") " +
+                          "hidden=\(view.isHiddenOrHasHiddenAncestor) frame=\(view.frame) window=\(String(describing: view.window?.windowNumber))")
+                    if let paper = view as? NSTextView { print("TASK_RECOVERY_DELEGATE \(String(describing: paper.delegate))") }
+                }
+            }
+        }
+        try #require(condition(), "Timed out: \(stage)")
     }
 }
 

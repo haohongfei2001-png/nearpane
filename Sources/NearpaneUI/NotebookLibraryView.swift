@@ -284,7 +284,8 @@ struct NotebookLibraryView: View {
             })) {
                 ForEach(TaskFilter.allCases, id: \.self) { Text($0.title).tag($0) }
             }
-            .pickerStyle(.segmented).frame(maxWidth: 240)
+            .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 240)
+            .accessibilityLabel("待办状态")
             .accessibilityIdentifier("tasks-status-filter")
             GeometryReader { geometry in
                 ScrollViewReader { proxy in

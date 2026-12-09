@@ -29,6 +29,7 @@ struct FileQuickLookSheet: View {
                 Spacer(minLength: 8)
                 Button { dismiss() } label: {
                     Image(systemName: "xmark").frame(width: 24, height: 24)
+                        .contentShape(.interaction, Rectangle())
                 }
                 .buttonStyle(.plain).keyboardShortcut(.cancelAction)
                 .help("关闭快速查看").accessibilityLabel("关闭快速查看")
@@ -61,6 +62,7 @@ struct FileQuickLookSheet: View {
             .padding(12)
         }
         .frame(width: 640, height: 480)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("file-quick-look")
         .onAppear { session.start() }
         .onDisappear { session.stop() }
