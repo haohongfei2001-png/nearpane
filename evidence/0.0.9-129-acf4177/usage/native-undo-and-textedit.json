@@ -1,0 +1,313 @@
+{
+  "run": 48231680668,
+  "events": [
+    {
+      "event": "identity",
+      "uptime": 214.93287975,
+      "source": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+      "version": "0.0.9",
+      "pid": 2911,
+      "access": {
+        "post": true,
+        "screen": true,
+        "ax": 1
+      }
+    },
+    {
+      "event": "hit",
+      "uptime": 215.101309208,
+      "identifier": "product-permission-guidance-close",
+      "point": [
+        636,
+        111
+      ],
+      "pid": 2911,
+      "matched": true,
+      "role": "AXButton"
+    },
+    {
+      "event": "hit",
+      "uptime": 216.786029375,
+      "identifier": "main-nav-library",
+      "point": [
+        82,
+        184
+      ],
+      "pid": 2911,
+      "matched": true,
+      "role": "AXButton"
+    },
+    {
+      "event": "hit",
+      "uptime": 217.621996291,
+      "identifier": "settings-nav-memoArchive",
+      "point": [
+        82,
+        286
+      ],
+      "pid": 2911,
+      "matched": true,
+      "role": "AXButton"
+    },
+    {
+      "event": "hit",
+      "uptime": 218.548087875,
+      "identifier": "notebook-editor-document",
+      "point": [
+        471,
+        425
+      ],
+      "pid": 2911,
+      "matched": true,
+      "role": "AXTextArea"
+    },
+    {
+      "event": "focus",
+      "uptime": 219.357072458,
+      "expected": "notebook-editor-document",
+      "actual": {
+        "AXRole": "AXTextArea",
+        "AXIdentifier": "notebook-editor-document"
+      }
+    },
+    {
+      "event": "editors",
+      "uptime": 220.877318583,
+      "stage": "01-main-typed",
+      "notebook-editor-document": "alpha",
+      "quick-notes-editor": null
+    },
+    {
+      "event": "shortcut",
+      "uptime": 221.712721875,
+      "restore": false,
+      "code": 0,
+      "error": "",
+      "focus": {
+        "AXRole": "AXTextArea",
+        "AXIdentifier": "notebook-editor-document"
+      }
+    },
+    {
+      "event": "editors",
+      "uptime": 222.543612583,
+      "stage": "02-main-undo",
+      "notebook-editor-document": "alpha",
+      "quick-notes-editor": null
+    },
+    {
+      "event": "shortcut",
+      "uptime": 222.8936805,
+      "restore": true,
+      "code": 0,
+      "error": "",
+      "focus": {
+        "AXRole": "AXTextArea",
+        "AXIdentifier": "notebook-editor-document"
+      }
+    },
+    {
+      "event": "editors",
+      "uptime": 223.776025666,
+      "stage": "03-main-redo",
+      "notebook-editor-document": "alpha",
+      "quick-notes-editor": null
+    },
+    {
+      "event": "hit",
+      "uptime": 224.029643375,
+      "identifier": "nearpane-domain-com.holdsnow.nearpane.memo",
+      "point": [
+        898,
+        69
+      ],
+      "pid": 2911,
+      "matched": true,
+      "role": "AXButton"
+    },
+    {
+      "event": "hit",
+      "uptime": 225.24368175,
+      "identifier": "quick-notes-editor",
+      "point": [
+        898,
+        166
+      ],
+      "pid": 2911,
+      "matched": true,
+      "role": "AXTextArea"
+    },
+    {
+      "event": "focus",
+      "uptime": 226.090610041,
+      "expected": "quick-notes-editor",
+      "actual": {
+        "AXRole": "AXTextArea",
+        "AXIdentifier": "quick-notes-editor"
+      }
+    },
+    {
+      "event": "editors",
+      "uptime": 227.732694708,
+      "stage": "04-shelf-typed",
+      "notebook-editor-document": "alphabravo",
+      "quick-notes-editor": "alphabravo"
+    },
+    {
+      "event": "shortcut",
+      "uptime": 227.896696833,
+      "restore": false,
+      "code": 0,
+      "error": "",
+      "focus": {
+        "AXRole": "AXTextArea",
+        "AXIdentifier": "quick-notes-editor"
+      }
+    },
+    {
+      "event": "editors",
+      "uptime": 228.721261791,
+      "stage": "05-shelf-undo",
+      "notebook-editor-document": "alphabravo",
+      "quick-notes-editor": "alphabravo"
+    },
+    {
+      "event": "shortcut",
+      "uptime": 228.908861,
+      "restore": true,
+      "code": 0,
+      "error": "",
+      "focus": {
+        "AXRole": "AXTextArea",
+        "AXIdentifier": "quick-notes-editor"
+      }
+    },
+    {
+      "event": "editors",
+      "uptime": 229.732706666,
+      "stage": "06-shelf-redo",
+      "notebook-editor-document": "alphabravo",
+      "quick-notes-editor": "alphabravo"
+    },
+    {
+      "event": "hit",
+      "uptime": 229.871355833,
+      "identifier": "notebook-editor-document",
+      "point": [
+        471,
+        425
+      ],
+      "pid": 2911,
+      "matched": true,
+      "role": "AXTextArea"
+    },
+    {
+      "event": "focus",
+      "uptime": 230.644685916,
+      "expected": "notebook-editor-document",
+      "actual": {
+        "AXRole": "AXTextArea",
+        "AXIdentifier": "notebook-editor-document"
+      }
+    },
+    {
+      "event": "editors",
+      "uptime": 232.446542416,
+      "stage": "07-cross-typed",
+      "notebook-editor-document": "alphadeltabravo",
+      "quick-notes-editor": "alphadeltabravo"
+    },
+    {
+      "event": "shortcut",
+      "uptime": 232.627842583,
+      "restore": false,
+      "code": 0,
+      "error": "",
+      "focus": {
+        "AXRole": "AXTextArea",
+        "AXIdentifier": "notebook-editor-document"
+      }
+    },
+    {
+      "event": "editors",
+      "uptime": 233.487055708,
+      "stage": "08-cross-undo",
+      "notebook-editor-document": "alphadeltabravo",
+      "quick-notes-editor": "alphadeltabravo"
+    },
+    {
+      "event": "shortcut",
+      "uptime": 233.6657475,
+      "restore": true,
+      "code": 0,
+      "error": "",
+      "focus": {
+        "AXRole": "AXTextArea",
+        "AXIdentifier": "notebook-editor-document"
+      }
+    },
+    {
+      "event": "editors",
+      "uptime": 234.457006375,
+      "stage": "09-cross-redo",
+      "notebook-editor-document": "alphadeltabravo",
+      "quick-notes-editor": "alphadeltabravo"
+    },
+    {
+      "event": "textedit",
+      "uptime": 237.821695166,
+      "stage": "before",
+      "values": [
+        "PRE"
+      ]
+    },
+    {
+      "event": "textedit",
+      "uptime": 240.148086041,
+      "stage": "typed",
+      "values": [
+        "PREcontrol"
+      ]
+    },
+    {
+      "event": "textedit",
+      "uptime": 241.215475666,
+      "stage": "undo",
+      "values": [
+        "PRE"
+      ]
+    },
+    {
+      "event": "textedit",
+      "uptime": 242.273825708,
+      "stage": "redo",
+      "values": [
+        "PREcontrol"
+      ]
+    },
+    {
+      "event": "hit",
+      "uptime": 243.203410833,
+      "identifier": "notebook-editor-document",
+      "point": [
+        471,
+        425
+      ],
+      "pid": 2911,
+      "matched": true,
+      "role": "AXTextArea"
+    },
+    {
+      "event": "candidate-command-control",
+      "uptime": 244.229665541,
+      "selected": "alphadeltabravo",
+      "whole": "alphadeltabravo"
+    },
+    {
+      "event": "os-processes",
+      "uptime": 244.229812125,
+      "host": 2911,
+      "textedit": 3422
+    }
+  ]
+}

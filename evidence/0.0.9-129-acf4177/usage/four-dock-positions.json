@@ -1,0 +1,783 @@
+{
+  "run": 48231124202,
+  "events": [
+    {
+      "event": "identity",
+      "uptime": 199.367151541,
+      "source": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+      "version": "0.0.9",
+      "pid": 2846,
+      "access": {
+        "post": true,
+        "screen": true,
+        "ax": 1
+      }
+    },
+    {
+      "event": "hit",
+      "uptime": 199.546960458,
+      "identifier": "product-permission-guidance-close",
+      "point": [
+        636,
+        111
+      ],
+      "pid": 2846,
+      "matched": true,
+      "role": "AXButton"
+    },
+    {
+      "event": "hit",
+      "uptime": 200.436636916,
+      "identifier": "main-nav-settings",
+      "point": [
+        82,
+        226
+      ],
+      "pid": 2846,
+      "matched": true,
+      "role": "AXButton"
+    },
+    {
+      "event": "hit",
+      "uptime": 201.37459,
+      "identifier": "settings-nav-displays",
+      "point": [
+        82,
+        321
+      ],
+      "pid": 2846,
+      "matched": true,
+      "role": "AXButton"
+    },
+    {
+      "event": "hit",
+      "uptime": 202.477729875,
+      "identifier": "右侧",
+      "point": [
+        646,
+        281
+      ],
+      "pid": 2846,
+      "matched": true,
+      "role": "AXRadioButton"
+    },
+    {
+      "event": "edge",
+      "uptime": 204.859842083,
+      "key": "right",
+      "clicked": true,
+      "values": {
+        "右侧": "1",
+        "上方": "0",
+        "下方": "0",
+        "左侧": "0"
+      },
+      "position": {
+        "frame": [
+          584,
+          271,
+          164,
+          20
+        ],
+        "role": "AXRadioGroup",
+        "hit": true,
+        "owner": 2846,
+        "ancestors": [
+          "sidebar-position",
+          "",
+          "",
+          "",
+          "nearpane-main-window"
+        ]
+      },
+      "memo": {
+        "frame": [
+          870,
+          41,
+          56,
+          56
+        ],
+        "role": "AXButton",
+        "hit": true,
+        "owner": 2846,
+        "ancestors": [
+          "nearpane-domain-com.holdsnow.nearpane.memo",
+          "",
+          "nearpane-domain-button-board",
+          "sidebar-module-scroll",
+          "",
+          ""
+        ]
+      },
+      "shelf": null
+    },
+    {
+      "event": "hit",
+      "uptime": 205.3820925,
+      "identifier": "nearpane-domain-com.holdsnow.nearpane.memo",
+      "point": [
+        898,
+        69
+      ],
+      "pid": 2846,
+      "matched": true,
+      "role": "AXButton"
+    },
+    {
+      "event": "open-memo",
+      "uptime": 206.191500458,
+      "key": "right",
+      "clicked": true
+    },
+    {
+      "event": "hit",
+      "uptime": 207.089223708,
+      "identifier": "quick-notes-editor",
+      "point": [
+        898,
+        166
+      ],
+      "pid": 2846,
+      "matched": true,
+      "role": "AXTextArea"
+    },
+    {
+      "event": "input",
+      "uptime": 208.14738725,
+      "text": "edgeright",
+      "result": {
+        "posted": true
+      }
+    },
+    {
+      "event": "notebook",
+      "uptime": 209.319218833,
+      "key": "right",
+      "marker": "edgeright",
+      "clicked": true,
+      "value": "edgeright",
+      "editor": {
+        "frame": [
+          792,
+          119,
+          212,
+          94
+        ],
+        "role": "AXTextArea",
+        "hit": true,
+        "owner": 2846,
+        "ancestors": [
+          "quick-notes-editor",
+          "quick-notes-timeline",
+          "nearpane-domain-workspace-com.holdsnow.nearpane.memo",
+          "sidebar-module-scroll",
+          "",
+          ""
+        ]
+      },
+      "memo": {
+        "frame": [
+          870,
+          40,
+          56,
+          56
+        ],
+        "role": "AXButton",
+        "hit": true,
+        "owner": 2846,
+        "ancestors": [
+          "nearpane-domain-com.holdsnow.nearpane.memo",
+          "",
+          "nearpane-domain-button-board",
+          "sidebar-module-scroll",
+          "",
+          ""
+        ]
+      }
+    },
+    {
+      "event": "hit",
+      "uptime": 209.776758791,
+      "identifier": "上方",
+      "point": [
+        687,
+        281
+      ],
+      "pid": 2846,
+      "matched": true,
+      "role": "AXRadioButton"
+    },
+    {
+      "event": "edge",
+      "uptime": 212.097970291,
+      "key": "top",
+      "clicked": true,
+      "values": {
+        "右侧": "0",
+        "上方": "1",
+        "下方": "0",
+        "左侧": "0"
+      },
+      "position": {
+        "frame": [
+          584,
+          469,
+          164,
+          20
+        ],
+        "role": "AXRadioGroup",
+        "hit": true,
+        "owner": 2846,
+        "ancestors": [
+          "sidebar-position",
+          "",
+          "",
+          "",
+          "nearpane-main-window"
+        ]
+      },
+      "memo": {
+        "frame": [
+          392,
+          135,
+          56,
+          56
+        ],
+        "role": "AXButton",
+        "hit": true,
+        "owner": 2846,
+        "ancestors": [
+          "nearpane-domain-com.holdsnow.nearpane.memo",
+          "",
+          "nearpane-domain-button-board",
+          "sidebar-module-scroll",
+          "",
+          ""
+        ]
+      },
+      "shelf": {
+        "frame": [
+          476,
+          46,
+          148,
+          174
+        ],
+        "role": "AXTextArea",
+        "hit": true,
+        "owner": 2846,
+        "ancestors": [
+          "quick-notes-editor",
+          "quick-notes-timeline",
+          "nearpane-domain-workspace-com.holdsnow.nearpane.memo",
+          "sidebar-module-scroll",
+          "",
+          ""
+        ]
+      }
+    },
+    {
+      "event": "hit",
+      "uptime": 212.488292583,
+      "identifier": "quick-notes-editor",
+      "point": [
+        550,
+        133
+      ],
+      "pid": 2846,
+      "matched": true,
+      "role": "AXTextArea"
+    },
+    {
+      "event": "input",
+      "uptime": 213.456269291,
+      "text": "edgetop",
+      "result": {
+        "posted": true
+      }
+    },
+    {
+      "event": "notebook",
+      "uptime": 214.608334083,
+      "key": "top",
+      "marker": "edgetop",
+      "clicked": true,
+      "value": "edgerightedgetop",
+      "editor": {
+        "frame": [
+          476,
+          46,
+          148,
+          174
+        ],
+        "role": "AXTextArea",
+        "hit": true,
+        "owner": 2846,
+        "ancestors": [
+          "quick-notes-editor",
+          "quick-notes-timeline",
+          "nearpane-domain-workspace-com.holdsnow.nearpane.memo",
+          "sidebar-module-scroll",
+          "",
+          ""
+        ]
+      },
+      "memo": {
+        "frame": [
+          392,
+          135,
+          56,
+          56
+        ],
+        "role": "AXButton",
+        "hit": true,
+        "owner": 2846,
+        "ancestors": [
+          "nearpane-domain-com.holdsnow.nearpane.memo",
+          "",
+          "nearpane-domain-button-board",
+          "sidebar-module-scroll",
+          "",
+          ""
+        ]
+      }
+    },
+    {
+      "event": "hit",
+      "uptime": 214.860553041,
+      "identifier": "下方",
+      "point": [
+        728,
+        479
+      ],
+      "pid": 2846,
+      "matched": true,
+      "role": "AXRadioButton"
+    },
+    {
+      "event": "edge",
+      "uptime": 217.243845291,
+      "key": "bottom",
+      "clicked": true,
+      "values": {
+        "右侧": "0",
+        "上方": "0",
+        "下方": "1",
+        "左侧": "0"
+      },
+      "position": {
+        "frame": [
+          584,
+          271,
+          164,
+          20
+        ],
+        "role": "AXRadioGroup",
+        "hit": true,
+        "owner": 2846,
+        "ancestors": [
+          "sidebar-position",
+          "",
+          "",
+          "",
+          "nearpane-main-window"
+        ]
+      },
+      "memo": {
+        "frame": [
+          392,
+          605,
+          56,
+          56
+        ],
+        "role": "AXButton",
+        "hit": true,
+        "owner": 2846,
+        "ancestors": [
+          "nearpane-domain-com.holdsnow.nearpane.memo",
+          "",
+          "nearpane-domain-button-board",
+          "sidebar-module-scroll",
+          "",
+          ""
+        ]
+      },
+      "shelf": {
+        "frame": [
+          476,
+          516,
+          148,
+          174
+        ],
+        "role": "AXTextArea",
+        "hit": true,
+        "owner": 2846,
+        "ancestors": [
+          "quick-notes-editor",
+          "quick-notes-timeline",
+          "nearpane-domain-workspace-com.holdsnow.nearpane.memo",
+          "sidebar-module-scroll",
+          "",
+          ""
+        ]
+      }
+    },
+    {
+      "event": "hit",
+      "uptime": 217.5832705,
+      "identifier": "quick-notes-editor",
+      "point": [
+        550,
+        603
+      ],
+      "pid": 2846,
+      "matched": true,
+      "role": "AXTextArea"
+    },
+    {
+      "event": "input",
+      "uptime": 218.489151958,
+      "text": "edgebottom",
+      "result": {
+        "posted": true
+      }
+    },
+    {
+      "event": "notebook",
+      "uptime": 219.615868333,
+      "key": "bottom",
+      "marker": "edgebottom",
+      "clicked": true,
+      "value": "edgerightedgetopedgebottom",
+      "editor": {
+        "frame": [
+          476,
+          516,
+          148,
+          174
+        ],
+        "role": "AXTextArea",
+        "hit": true,
+        "owner": 2846,
+        "ancestors": [
+          "quick-notes-editor",
+          "quick-notes-timeline",
+          "nearpane-domain-workspace-com.holdsnow.nearpane.memo",
+          "sidebar-module-scroll",
+          "",
+          ""
+        ]
+      },
+      "memo": {
+        "frame": [
+          392,
+          605,
+          56,
+          56
+        ],
+        "role": "AXButton",
+        "hit": true,
+        "owner": 2846,
+        "ancestors": [
+          "nearpane-domain-com.holdsnow.nearpane.memo",
+          "",
+          "nearpane-domain-button-board",
+          "sidebar-module-scroll",
+          "",
+          ""
+        ]
+      }
+    },
+    {
+      "event": "hit",
+      "uptime": 219.898611958,
+      "identifier": "左侧",
+      "point": [
+        604.5,
+        281
+      ],
+      "pid": 2846,
+      "matched": true,
+      "role": "AXRadioButton"
+    },
+    {
+      "event": "edge",
+      "uptime": 222.344844875,
+      "key": "left",
+      "clicked": true,
+      "values": {
+        "右侧": "0",
+        "上方": "0",
+        "下方": "0",
+        "左侧": "1"
+      },
+      "position": {
+        "frame": [
+          830,
+          271,
+          164,
+          20
+        ],
+        "role": "AXRadioGroup",
+        "hit": true,
+        "owner": 2846,
+        "ancestors": [
+          "sidebar-position",
+          "",
+          "",
+          "",
+          "nearpane-main-window"
+        ]
+      },
+      "memo": {
+        "frame": [
+          98,
+          40,
+          56,
+          56
+        ],
+        "role": "AXButton",
+        "hit": true,
+        "owner": 2846,
+        "ancestors": [
+          "nearpane-domain-com.holdsnow.nearpane.memo",
+          "",
+          "nearpane-domain-button-board",
+          "sidebar-module-scroll",
+          "",
+          ""
+        ]
+      },
+      "shelf": {
+        "frame": [
+          20,
+          119,
+          212,
+          94
+        ],
+        "role": "AXTextArea",
+        "hit": true,
+        "owner": 2846,
+        "ancestors": [
+          "quick-notes-editor",
+          "quick-notes-timeline",
+          "nearpane-domain-workspace-com.holdsnow.nearpane.memo",
+          "sidebar-module-scroll",
+          "",
+          ""
+        ]
+      }
+    },
+    {
+      "event": "hit",
+      "uptime": 222.684307958,
+      "identifier": "quick-notes-editor",
+      "point": [
+        126,
+        166
+      ],
+      "pid": 2846,
+      "matched": true,
+      "role": "AXTextArea"
+    },
+    {
+      "event": "input",
+      "uptime": 223.673684083,
+      "text": "edgeleft",
+      "result": {
+        "posted": true
+      }
+    },
+    {
+      "event": "notebook",
+      "uptime": 224.7551185,
+      "key": "left",
+      "marker": "edgeleft",
+      "clicked": true,
+      "value": "edgerightedgetopedgebottomedgeleft",
+      "editor": {
+        "frame": [
+          20,
+          119,
+          212,
+          94
+        ],
+        "role": "AXTextArea",
+        "hit": true,
+        "owner": 2846,
+        "ancestors": [
+          "quick-notes-editor",
+          "quick-notes-timeline",
+          "nearpane-domain-workspace-com.holdsnow.nearpane.memo",
+          "sidebar-module-scroll",
+          "",
+          ""
+        ]
+      },
+      "memo": {
+        "frame": [
+          98,
+          40,
+          56,
+          56
+        ],
+        "role": "AXButton",
+        "hit": true,
+        "owner": 2846,
+        "ancestors": [
+          "nearpane-domain-com.holdsnow.nearpane.memo",
+          "",
+          "nearpane-domain-button-board",
+          "sidebar-module-scroll",
+          "",
+          ""
+        ]
+      }
+    },
+    {
+      "event": "hit",
+      "uptime": 224.996947375,
+      "identifier": "右侧",
+      "point": [
+        892,
+        281
+      ],
+      "pid": 2846,
+      "matched": true,
+      "role": "AXRadioButton"
+    },
+    {
+      "event": "edge",
+      "uptime": 227.270209875,
+      "key": "right-restored",
+      "clicked": true,
+      "values": {
+        "右侧": "1",
+        "上方": "0",
+        "下方": "0",
+        "左侧": "0"
+      },
+      "position": {
+        "frame": [
+          584,
+          271,
+          164,
+          20
+        ],
+        "role": "AXRadioGroup",
+        "hit": true,
+        "owner": 2846,
+        "ancestors": [
+          "sidebar-position",
+          "",
+          "",
+          "",
+          "nearpane-main-window"
+        ]
+      },
+      "memo": {
+        "frame": [
+          870,
+          40,
+          56,
+          56
+        ],
+        "role": "AXButton",
+        "hit": true,
+        "owner": 2846,
+        "ancestors": [
+          "nearpane-domain-com.holdsnow.nearpane.memo",
+          "",
+          "nearpane-domain-button-board",
+          "sidebar-module-scroll",
+          "",
+          ""
+        ]
+      },
+      "shelf": {
+        "frame": [
+          792,
+          119,
+          212,
+          94
+        ],
+        "role": "AXTextArea",
+        "hit": true,
+        "owner": 2846,
+        "ancestors": [
+          "quick-notes-editor",
+          "quick-notes-timeline",
+          "nearpane-domain-workspace-com.holdsnow.nearpane.memo",
+          "sidebar-module-scroll",
+          "",
+          ""
+        ]
+      }
+    },
+    {
+      "event": "hit",
+      "uptime": 227.569060916,
+      "identifier": "quick-notes-editor",
+      "point": [
+        898,
+        166
+      ],
+      "pid": 2846,
+      "matched": true,
+      "role": "AXTextArea"
+    },
+    {
+      "event": "input",
+      "uptime": 228.54173,
+      "text": "edgerightrestored",
+      "result": {
+        "posted": true
+      }
+    },
+    {
+      "event": "notebook",
+      "uptime": 229.654981333,
+      "key": "right-restored",
+      "marker": "edgerightrestored",
+      "clicked": true,
+      "value": "edgerightedgetopedgebottomedgeleftedgerightrestored",
+      "editor": {
+        "frame": [
+          792,
+          119,
+          212,
+          94
+        ],
+        "role": "AXTextArea",
+        "hit": true,
+        "owner": 2846,
+        "ancestors": [
+          "quick-notes-editor",
+          "quick-notes-timeline",
+          "nearpane-domain-workspace-com.holdsnow.nearpane.memo",
+          "sidebar-module-scroll",
+          "",
+          ""
+        ]
+      },
+      "memo": {
+        "frame": [
+          870,
+          40,
+          56,
+          56
+        ],
+        "role": "AXButton",
+        "hit": true,
+        "owner": 2846,
+        "ancestors": [
+          "nearpane-domain-com.holdsnow.nearpane.memo",
+          "",
+          "nearpane-domain-button-board",
+          "sidebar-module-scroll",
+          "",
+          ""
+        ]
+      }
+    }
+  ]
+}

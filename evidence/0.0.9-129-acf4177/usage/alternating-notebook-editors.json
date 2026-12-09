@@ -1,0 +1,418 @@
+{
+  "run": 48230995213,
+  "events": [
+    {
+      "event": "identity",
+      "uptime": 92.530216833,
+      "source": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+      "version": "0.0.9",
+      "pid": 1436,
+      "access": {
+        "post": true,
+        "screen": true,
+        "ax": 1
+      }
+    },
+    {
+      "event": "hit",
+      "uptime": 92.786459666,
+      "identifier": "product-permission-guidance-close",
+      "point": [
+        636,
+        111
+      ],
+      "pid": 1436,
+      "matched": true,
+      "role": "AXButton"
+    },
+    {
+      "event": "hit",
+      "uptime": 94.453975291,
+      "identifier": "main-nav-modules",
+      "point": [
+        82,
+        142
+      ],
+      "pid": 1436,
+      "matched": true,
+      "role": "AXButton"
+    },
+    {
+      "event": "hit",
+      "uptime": 95.3591245,
+      "identifier": "main-nav-library",
+      "point": [
+        82,
+        184
+      ],
+      "pid": 1436,
+      "matched": true,
+      "role": "AXButton"
+    },
+    {
+      "event": "hit",
+      "uptime": 96.285748458,
+      "identifier": "settings-nav-memoArchive",
+      "point": [
+        82,
+        286
+      ],
+      "pid": 1436,
+      "matched": true,
+      "role": "AXButton"
+    },
+    {
+      "event": "hit",
+      "uptime": 97.218884333,
+      "identifier": "notebook-editor-document",
+      "point": [
+        471,
+        425
+      ],
+      "pid": 1436,
+      "matched": true,
+      "role": "AXTextArea"
+    },
+    {
+      "event": "input",
+      "uptime": 98.392458666,
+      "text": "BASE",
+      "result": {
+        "posted": true
+      }
+    },
+    {
+      "event": "editors",
+      "uptime": 98.97112275,
+      "stage": "01-base",
+      "notebook-editor-document": "BASE",
+      "quick-notes-editor": null
+    },
+    {
+      "event": "editors",
+      "uptime": 100.879006708,
+      "stage": "01-keyboard-control",
+      "notebook-editor-document": "BASEcheck",
+      "quick-notes-editor": null
+    },
+    {
+      "event": "hit",
+      "uptime": 101.325983,
+      "identifier": "nearpane-domain-com.holdsnow.nearpane.memo",
+      "point": [
+        898,
+        69
+      ],
+      "pid": 1436,
+      "matched": true,
+      "role": "AXButton"
+    },
+    {
+      "event": "editors",
+      "uptime": 102.61874,
+      "stage": "02-open-shelf",
+      "notebook-editor-document": "BASEcheck",
+      "quick-notes-editor": "BASEcheck"
+    },
+    {
+      "event": "hit",
+      "uptime": 102.757472625,
+      "identifier": "quick-notes-editor",
+      "point": [
+        898,
+        166
+      ],
+      "pid": 1436,
+      "matched": true,
+      "role": "AXTextArea"
+    },
+    {
+      "event": "focus",
+      "uptime": 103.647218916,
+      "requested": "quick-notes-editor",
+      "observed": {
+        "AXRole": "AXTextArea",
+        "AXIdentifier": "quick-notes-editor"
+      },
+      "keys": "alfa"
+    },
+    {
+      "event": "editors",
+      "uptime": 104.8618905,
+      "stage": "03-pair-1",
+      "notebook-editor-document": "BASEcheckalfa",
+      "quick-notes-editor": "BASEcheckalfa"
+    },
+    {
+      "event": "hit",
+      "uptime": 105.009440916,
+      "identifier": "notebook-editor-document",
+      "point": [
+        471,
+        425
+      ],
+      "pid": 1436,
+      "matched": true,
+      "role": "AXTextArea"
+    },
+    {
+      "event": "focus",
+      "uptime": 105.824745666,
+      "requested": "notebook-editor-document",
+      "observed": {
+        "AXRole": "AXTextArea",
+        "AXIdentifier": "notebook-editor-document"
+      },
+      "keys": "bravo"
+    },
+    {
+      "event": "editors",
+      "uptime": 107.326030791,
+      "stage": "03-pair-2",
+      "notebook-editor-document": "BASEcheckbravoalfa",
+      "quick-notes-editor": "BASEcheckbravoalfa"
+    },
+    {
+      "event": "hit",
+      "uptime": 107.488939125,
+      "identifier": "quick-notes-editor",
+      "point": [
+        898,
+        166
+      ],
+      "pid": 1436,
+      "matched": true,
+      "role": "AXTextArea"
+    },
+    {
+      "event": "focus",
+      "uptime": 108.352349041,
+      "requested": "quick-notes-editor",
+      "observed": {
+        "AXRole": "AXTextArea",
+        "AXIdentifier": "quick-notes-editor"
+      },
+      "keys": "charlie"
+    },
+    {
+      "event": "editors",
+      "uptime": 110.443389458,
+      "stage": "03-pair-3",
+      "notebook-editor-document": "BASEcheckbravoalfacharlie",
+      "quick-notes-editor": "BASEcheckbravoalfacharlie"
+    },
+    {
+      "event": "hit",
+      "uptime": 110.630782458,
+      "identifier": "notebook-editor-document",
+      "point": [
+        471,
+        425
+      ],
+      "pid": 1436,
+      "matched": true,
+      "role": "AXTextArea"
+    },
+    {
+      "event": "focus",
+      "uptime": 111.456541875,
+      "requested": "notebook-editor-document",
+      "observed": {
+        "AXRole": "AXTextArea",
+        "AXIdentifier": "notebook-editor-document"
+      },
+      "keys": "delta"
+    },
+    {
+      "event": "editors",
+      "uptime": 112.979717,
+      "stage": "03-pair-4",
+      "notebook-editor-document": "BASEcheckbravodeltaalfacharlie",
+      "quick-notes-editor": "BASEcheckbravodeltaalfacharlie"
+    },
+    {
+      "event": "hit",
+      "uptime": 113.165300125,
+      "identifier": "quick-notes-editor",
+      "point": [
+        898,
+        166
+      ],
+      "pid": 1436,
+      "matched": true,
+      "role": "AXTextArea"
+    },
+    {
+      "event": "focus",
+      "uptime": 113.957908541,
+      "requested": "quick-notes-editor",
+      "observed": {
+        "AXRole": "AXTextArea",
+        "AXIdentifier": "quick-notes-editor"
+      },
+      "keys": "echo"
+    },
+    {
+      "event": "editors",
+      "uptime": 115.313124625,
+      "stage": "03-pair-5",
+      "notebook-editor-document": "BASEcheckbravodeltaalfacharlieecho",
+      "quick-notes-editor": "BASEcheckbravodeltaalfacharlieecho"
+    },
+    {
+      "event": "hit",
+      "uptime": 115.480112875,
+      "identifier": "notebook-editor-document",
+      "point": [
+        471,
+        425
+      ],
+      "pid": 1436,
+      "matched": true,
+      "role": "AXTextArea"
+    },
+    {
+      "event": "focus",
+      "uptime": 116.258970166,
+      "requested": "notebook-editor-document",
+      "observed": {
+        "AXRole": "AXTextArea",
+        "AXIdentifier": "notebook-editor-document"
+      },
+      "keys": "foxtrot"
+    },
+    {
+      "event": "editors",
+      "uptime": 118.153865583,
+      "stage": "03-pair-6",
+      "notebook-editor-document": "BASEcheckbravodeltafoxtrotalfacharlieecho",
+      "quick-notes-editor": "BASEcheckbravodeltafoxtrotalfacharlieecho"
+    },
+    {
+      "event": "alternation",
+      "uptime": 118.238352958,
+      "differences": []
+    },
+    {
+      "event": "hit",
+      "uptime": 118.289605833,
+      "identifier": "notebook-editor-document",
+      "point": [
+        471,
+        425
+      ],
+      "pid": 1436,
+      "matched": true,
+      "role": "AXTextArea"
+    },
+    {
+      "event": "editors",
+      "uptime": 120.063705708,
+      "stage": "04-undo-in-main",
+      "notebook-editor-document": "BASEcheckbravodeltafoxtrotalfacharlieecho",
+      "quick-notes-editor": "BASEcheckbravodeltafoxtrotalfacharlieecho"
+    },
+    {
+      "event": "hit",
+      "uptime": 120.227678791,
+      "identifier": "notebook-editor-document",
+      "point": [
+        471,
+        425
+      ],
+      "pid": 1436,
+      "matched": true,
+      "role": "AXTextArea"
+    },
+    {
+      "event": "focus",
+      "uptime": 121.030135958,
+      "requested": "notebook-editor-document",
+      "observed": {
+        "AXRole": "AXTextArea",
+        "AXIdentifier": "notebook-editor-document"
+      },
+      "keys": "end"
+    },
+    {
+      "event": "hit",
+      "uptime": 122.219893333,
+      "identifier": "main-nav-modules",
+      "point": [
+        82,
+        142
+      ],
+      "pid": 1436,
+      "matched": true,
+      "role": "AXButton"
+    },
+    {
+      "event": "hit",
+      "uptime": 123.397514166,
+      "identifier": "main-nav-library",
+      "point": [
+        82,
+        184
+      ],
+      "pid": 1436,
+      "matched": true,
+      "role": "AXButton"
+    },
+    {
+      "event": "hit",
+      "uptime": 124.367926375,
+      "identifier": "settings-nav-memoArchive",
+      "point": [
+        82,
+        286
+      ],
+      "pid": 1436,
+      "matched": true,
+      "role": "AXButton"
+    },
+    {
+      "event": "editors",
+      "uptime": 125.259220666,
+      "stage": "05-library-return",
+      "notebook-editor-document": "BASEcheckbravodeltafoxtrotalfacharlieechoend",
+      "quick-notes-editor": "BASEcheckbravodeltafoxtrotalfacharlieechoend"
+    },
+    {
+      "event": "relaunched",
+      "uptime": 125.694558416,
+      "previous": 1436,
+      "current": 1988
+    },
+    {
+      "event": "hit",
+      "uptime": 127.814336458,
+      "identifier": "main-nav-library",
+      "point": [
+        82,
+        184
+      ],
+      "pid": 1988,
+      "matched": true,
+      "role": "AXButton"
+    },
+    {
+      "event": "hit",
+      "uptime": 128.687906333,
+      "identifier": "settings-nav-memoArchive",
+      "point": [
+        82,
+        286
+      ],
+      "pid": 1988,
+      "matched": true,
+      "role": "AXButton"
+    },
+    {
+      "event": "editors",
+      "uptime": 129.572608958,
+      "stage": "06-fresh-process",
+      "notebook-editor-document": "BASEcheckbravodeltafoxtrotalfacharlieechoend",
+      "quick-notes-editor": null
+    }
+  ]
+}

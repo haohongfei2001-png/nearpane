@@ -1,0 +1,370 @@
+{
+  "run": 48231682897,
+  "events": [
+    {
+      "event": "identity",
+      "uptime": 132.510706791,
+      "source": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+      "version": "0.0.9",
+      "pid": 1990,
+      "access": {
+        "post": true,
+        "screen": true,
+        "ax": 1
+      }
+    },
+    {
+      "event": "hit",
+      "uptime": 132.993801791,
+      "identifier": "product-permission-guidance-close",
+      "point": [
+        636,
+        111
+      ],
+      "pid": 1990,
+      "matched": true,
+      "role": "AXButton"
+    },
+    {
+      "event": "hit",
+      "uptime": 136.4527305,
+      "identifier": "main-nav-settings",
+      "point": [
+        82,
+        226
+      ],
+      "pid": 1990,
+      "matched": true,
+      "role": "AXButton"
+    },
+    {
+      "event": "hit",
+      "uptime": 137.427422791,
+      "identifier": "settings-nav-displays",
+      "point": [
+        82,
+        321
+      ],
+      "pid": 1990,
+      "matched": true,
+      "role": "AXButton"
+    },
+    {
+      "event": "preference",
+      "uptime": 138.755592291,
+      "initial": "1",
+      "enabled": "1",
+      "permissionNotice": {
+        "id": "np.fullscreen.permission-needed",
+        "title": "",
+        "value": "需要辅助功能权限",
+        "description": "",
+        "role": "AXStaticText",
+        "frame": [
+          194,
+          605.75,
+          88,
+          14
+        ]
+      },
+      "guide": {
+        "id": "np.fullscreen.open-permissions",
+        "title": "",
+        "value": "",
+        "description": "查看权限…",
+        "role": "AXButton",
+        "frame": [
+          675,
+          603,
+          73,
+          20
+        ]
+      }
+    },
+    {
+      "event": "scene",
+      "uptime": 144.332592583,
+      "stage": "01-normal",
+      "textEditFullscreen": "false",
+      "textEditVisible": true,
+      "cg": {
+        "front": 2312,
+        "visible": [
+          {
+            "num": 28,
+            "layer": 3,
+            "name": "",
+            "pid": 1990,
+            "rect": {
+              "X": 778,
+              "Height": 68,
+              "Y": 35,
+              "Width": 240
+            }
+          },
+          {
+            "num": 37,
+            "layer": 0,
+            "name": "NP009-fullscreen-c8f626f.txt",
+            "pid": 2312,
+            "rect": {
+              "X": 79,
+              "Height": 439,
+              "Y": 56,
+              "Width": 673
+            }
+          },
+          {
+            "num": 30,
+            "layer": 0,
+            "name": "Nearpane",
+            "pid": 1990,
+            "rect": {
+              "X": 0,
+              "Height": 674,
+              "Y": 31,
+              "Width": 778
+            }
+          }
+        ]
+      },
+      "controls": [
+        {
+          "id": "np.fullscreen.open-permissions",
+          "point": [
+            711.5,
+            613
+          ],
+          "hit": true,
+          "hitPID": 1990
+        },
+        {
+          "id": "nearpane-domain-com.holdsnow.nearpane.lyrictile",
+          "point": [
+            838,
+            69
+          ],
+          "hit": true,
+          "hitPID": 1990
+        },
+        {
+          "id": "nearpane-domain-com.holdsnow.nearpane.memo",
+          "point": [
+            898,
+            69
+          ],
+          "hit": true,
+          "hitPID": 1990
+        }
+      ]
+    },
+    {
+      "event": "fullscreen-shortcut",
+      "uptime": 145.648235666,
+      "target": "true",
+      "response": [
+        "",
+        "",
+        0
+      ]
+    },
+    {
+      "event": "scene",
+      "uptime": 150.238514958,
+      "stage": "02-fullscreen",
+      "textEditFullscreen": "true",
+      "textEditVisible": true,
+      "cg": {
+        "front": 2312,
+        "visible": [
+          {
+            "num": 43,
+            "layer": 0,
+            "name": "",
+            "pid": 2312,
+            "rect": {
+              "X": 0,
+              "Height": 32,
+              "Y": -32,
+              "Width": 1024
+            }
+          },
+          {
+            "num": 37,
+            "layer": 0,
+            "name": "NP009-fullscreen-c8f626f.txt",
+            "pid": 2312,
+            "rect": {
+              "X": 0,
+              "Height": 768,
+              "Y": 0,
+              "Width": 1024
+            }
+          }
+        ]
+      },
+      "controls": []
+    },
+    {
+      "event": "scene",
+      "uptime": 153.729116458,
+      "stage": "03-settled",
+      "textEditFullscreen": "true",
+      "textEditVisible": true,
+      "cg": {
+        "front": 2312,
+        "visible": [
+          {
+            "num": 43,
+            "layer": 0,
+            "name": "",
+            "pid": 2312,
+            "rect": {
+              "X": 0,
+              "Height": 32,
+              "Y": -32,
+              "Width": 1024
+            }
+          },
+          {
+            "num": 37,
+            "layer": 0,
+            "name": "NP009-fullscreen-c8f626f.txt",
+            "pid": 2312,
+            "rect": {
+              "X": 0,
+              "Height": 768,
+              "Y": 0,
+              "Width": 1024
+            }
+          }
+        ]
+      },
+      "controls": []
+    },
+    {
+      "event": "scene",
+      "uptime": 158.18919275,
+      "stage": "04-recheck",
+      "textEditFullscreen": "true",
+      "textEditVisible": true,
+      "cg": {
+        "front": 2312,
+        "visible": [
+          {
+            "num": 43,
+            "layer": 0,
+            "name": "",
+            "pid": 2312,
+            "rect": {
+              "X": 0,
+              "Height": 32,
+              "Y": -32,
+              "Width": 1024
+            }
+          },
+          {
+            "num": 37,
+            "layer": 0,
+            "name": "NP009-fullscreen-c8f626f.txt",
+            "pid": 2312,
+            "rect": {
+              "X": 0,
+              "Height": 768,
+              "Y": 0,
+              "Width": 1024
+            }
+          }
+        ]
+      },
+      "controls": []
+    },
+    {
+      "event": "fullscreen-shortcut",
+      "uptime": 158.92344,
+      "target": "false",
+      "response": [
+        "",
+        "",
+        0
+      ]
+    },
+    {
+      "event": "scene",
+      "uptime": 161.947508833,
+      "stage": "06-exit-fullscreen",
+      "textEditFullscreen": "false",
+      "textEditVisible": true,
+      "cg": {
+        "front": 2312,
+        "visible": [
+          {
+            "num": 28,
+            "layer": 3,
+            "name": "",
+            "pid": 1990,
+            "rect": {
+              "X": 778,
+              "Height": 68,
+              "Y": 35,
+              "Width": 240
+            }
+          },
+          {
+            "num": 37,
+            "layer": 0,
+            "name": "NP009-fullscreen-c8f626f.txt",
+            "pid": 2312,
+            "rect": {
+              "X": 79,
+              "Height": 422,
+              "Y": 56,
+              "Width": 656
+            }
+          },
+          {
+            "num": 30,
+            "layer": 0,
+            "name": "Nearpane",
+            "pid": 1990,
+            "rect": {
+              "X": 0,
+              "Height": 674,
+              "Y": 31,
+              "Width": 778
+            }
+          }
+        ]
+      },
+      "controls": [
+        {
+          "id": "np.fullscreen.open-permissions",
+          "point": [
+            711.5,
+            613
+          ],
+          "hit": true,
+          "hitPID": 1990
+        },
+        {
+          "id": "nearpane-domain-com.holdsnow.nearpane.lyrictile",
+          "point": [
+            838,
+            69
+          ],
+          "hit": true,
+          "hitPID": 1990
+        },
+        {
+          "id": "nearpane-domain-com.holdsnow.nearpane.memo",
+          "point": [
+            898,
+            69
+          ],
+          "hit": true,
+          "hitPID": 1990
+        }
+      ]
+    }
+  ]
+}
