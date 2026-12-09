@@ -91,3 +91,65 @@ click("main-nav-modules")
 click("main-nav-library")
 click("settings-nav-memoArchive",optional=True)
 snap("09-return-to-warehouse")
+
+# Test the same entry path when text was selected in the native editor. Scope all inputs to this ephemeral bundle.
+import tempfile
+native = Path(tempfile.mkdtemp())/"key"
+source = native.with_suffix(".m")
+source.write_text(r'''
+#import <AppKit/AppKit.h>
+#import <ApplicationServices/ApplicationServices.h>
+int main(int argc, const char **v) { @autoreleasepool {
+    if(argc!=3)return 2;
+    int pid=atoi(v[1]); NSString *action=@(v[2]);
+    if(NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=pid)return 3;
+    if([action isEqual:@"selected"]){
+        AXUIElementRef app=AXUIElementCreateApplication(pid); CFTypeRef focus=NULL,text=NULL;
+        AXError rc=AXUIElementCopyAttributeValue(app,kAXFocusedUIElementAttribute,&focus);
+        if(!rc && focus)rc=AXUIElementCopyAttributeValue((AXUIElementRef)focus,kAXSelectedTextAttribute,&text);
+        if(!rc && text && CFGetTypeID(text)==CFStringGetTypeID()) fputs([(__bridge NSString*)text UTF8String],stdout);
+        if(text)CFRelease(text);if(focus)CFRelease(focus);CFRelease(app);return rc==0?0:4;
+    }
+    CGKeyCode code;
+    if([action isEqual:@"select-all"])code=0;else if([action isEqual:@"quit"])code=12;else return 2;
+    for(int i=0;i<2;i++){
+        CGEventRef e=CGEventCreateKeyboardEvent(NULL,code,i==0);
+        CGEventSetFlags(e,kCGEventFlagMaskCommand);CGEventPost(kCGHIDEventTap,e);CFRelease(e);
+        [NSThread sleepForTimeInterval:.06];
+    }
+    return 0;
+}}
+''')
+subprocess.run(["xcrun","clang","-fobjc-arc","-framework","AppKit","-framework","ApplicationServices",str(source),"-o",str(native)],check=True)
+def cmdkey(key):
+    return subprocess.check_output([str(native),str(pid),key],text=True,timeout=5)
+click("关闭搜索","text",optional=True)
+click(editor)
+baseline=snap("10-before-selection")[editor]
+cmdkey("select-all")
+selected=cmdkey("selected")
+event("editor-selection",selected=selected,original=baseline)
+if not baseline or baseline not in selected:raise RuntimeError("Complete synthetic body was not actually selected")
+click("notebook-show-search")
+type_text("FINDONLY")
+changed=snap("11-after-search-with-selection")
+event("selection-outcome",body=changed[editor],query=changed[search],original=baseline)
+time.sleep(1)
+cmdkey("quit")
+deadline=time.monotonic()+15
+while time.monotonic()<deadline and any(a["pid"]==pid for a in ctl("apps",info["CFBundleIdentifier"])): time.sleep(.25)
+if any(a["pid"]==pid for a in ctl("apps",info["CFBundleIdentifier"])):raise RuntimeError("Normal quit not confirmed")
+subprocess.run(["open",str(app)],check=True)
+next_hosts=[]
+deadline=time.monotonic()+15
+while time.monotonic()<deadline:
+    next_hosts=[a for a in ctl("apps",info["CFBundleIdentifier"]) if Path(a["path"]).resolve()==app and a["pid"]!=pid]
+    if len(next_hosts)==1:break
+    time.sleep(.25)
+if len(next_hosts)!=1:raise RuntimeError("Missing fresh process after open")
+previous=pid;pid=next_hosts[0]["pid"];event("relaunched",previous=previous,current=pid)
+time.sleep(1);subprocess.run(["open",str(app)],check=True);time.sleep(.7)
+click("product-permission-guidance-close",optional=True)
+click("main-nav-library");click("settings-nav-memoArchive",optional=True)
+state=snap("12-fresh-process")
+event("persisted",body=state[editor],previousBody=baseline)
