@@ -1,0 +1,94 @@
+name: Stable 0.0.9 current linked Music reader interaction
+on:
+  push:
+    branches: [audit/stable-009-usage-20261209]
+    paths: ['.github/workflows/audit-009-linked-lyrics.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  interaction:
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [lyrics]
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: audit
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 46abd330577d4419d9e6ac33303a854033854fac
+          path: media-tools
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Open the original current, fully linked native input package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p evidence "$RUNNER_TEMP/input"
+          gh api repos/haohongfei2001-png/nearpane/actions/artifacts/16249896694/zip > "$RUNNER_TEMP/input.zip"
+          echo "b075c50a5b2e688fd44f7dd2cf97ccd95de4f84c499cbc374992643fd8afe05a  $RUNNER_TEMP/input.zip" | shasum -a 256 -c -
+          unzip -p "$RUNNER_TEMP/input.zip" Nearpane-0.0.9-129-native-input.zip > "$RUNNER_TEMP/app.zip"
+          echo "e15a3d9bfbbb69ac894f88eeaadad2418e587461e70fcb3675d4e17f0c2c236e  $RUNNER_TEMP/app.zip" | shasum -a 256 -c -
+          ditto -x -k "$RUNNER_TEMP/app.zip" "$RUNNER_TEMP/input"
+          app="$RUNNER_TEMP/input/Nearpane.app"
+          plist="$app/Contents/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :NearpaneStageEngineSourceRevision' "$plist")" = acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")" = com.holdsnow.nearpane.host
+          echo "APP=$app" >> "$GITHUB_ENV"
+          echo "NEARPANE_EXPECTED_SOURCE=acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8" >> "$GITHUB_ENV"
+          echo "NEARPANE_CANDIDATE_VERSION=0.0.9" >> "$GITHUB_ENV"
+          echo "NEARPANE_CANDIDATE_BUILD=129" >> "$GITHUB_ENV"
+          unzip -p "$RUNNER_TEMP/input.zip" native-input.json > evidence/native-input.json
+          /usr/bin/open "$app"
+      - name: Read rendered lyrics after clicking the full reader in real Apple Music playback
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("media-tools/audit/music_lyrics.py")
+          s=p.read_text()
+          old='        require(press(host,"id","nearpane-lyrics-full"),"Cannot open complete lyrics through the host.")'
+          new='''        def click_in_reader(identifier,spot="middle"):
+                      target=node(host,"id",identifier)
+                      if not target.get("frame"):return False
+                      x,y,w,h=target["frame"]; px=x+min(18,w/3) if spot=="label" else x+w/2; py=y+h/2
+                      h=ctl("rowhit",px,py,identifier)
+                      ok=h.get("pid")==host and any(a.get("id")==identifier for a in h.get("ancestors",[]))
+                      emit("lyric-pointer",identifier=identifier,spot=spot,point=[px,py],frame=target["frame"],verified=ok)
+                      if ok:ctl("click",px,py)
+                      return ok
+                  for attempt in (1,2,3):
+                      if node(host,"id","lyrics-current-line"):break
+                      if not click_in_reader("nearpane-lyrics-full","label" if attempt==3 else "middle"):break
+                      time.sleep(.7)
+                      emit("reader-after-click",attempt=attempt,entered=bool(node(host,"id","lyrics-current-line")))
+                      command(["/usr/sbin/screencapture","-x",out/("full-reader-after-pointer-"+str(attempt)+".png")])
+                  if not node(host,"id","lyrics-current-line"):
+                      native=ctl("press",host,"id","nearpane-lyrics-full")
+                      time.sleep(.65)
+                      emit("reader-native-activation",dispatch=native.get("press"),entered=bool(node(host,"id","lyrics-current-line")))
+                  require(node(host,"id","lyrics-current-line"),"The genuine full-reader route did not present its current-line control.")'''
+          assert s.count(old)==1
+          s=s.replace(old,new).replace('press(host,"text",name);time.sleep(.4); after=evidence', 'require(click_in_reader("lyrics-current-line"),"Return button not reachable");time.sleep(.4); after=evidence')
+          s=s.replace('return node(host,"text","回到当前句") or node(host,"text","Current line")', 'return node(host,"id","lyrics-current-line") or node(host,"text","回到当前句")')
+          before='        require(triggered or wait(lambda:node(host,"role","AXSheet"),1),"Cannot reach the live song\'s import action.")'
+          replacement='''        def open_dialog_seen():
+                      candidates=[host]+[t["pid"] for t in ctl("apps","com.apple.appkit.xpc.openAndSavePanelService")]
+                      return any(node(n,"role","AXSheet") or node(n,"text","Import lyrics") or node(n,"text",lyrics.name) or node(n,"text","导入歌词") for n in candidates)
+                  require(triggered or wait(open_dialog_seen,5),"Import action did not show its native chooser.")'''
+          assert before in s
+          s=s.replace(before,replacement)
+          compile(s,str(p),"exec");p.write_text(s)
+          PY
+          python3 -B media-tools/audit/music_use.py "$APP" "$PWD/evidence/music" --expected-source "$NEARPANE_EXPECTED_SOURCE" --version "$NEARPANE_CANDIDATE_VERSION" --build "$NEARPANE_CANDIDATE_BUILD" --linked-build --lyrics
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: np009-linked-music-reader-${{ matrix.scenario }}-${{ github.run_id }}
+          path: evidence
+          retention-days: 14
