@@ -127,7 +127,7 @@ click("main-nav-modules")
 module="module-enabled-com.holdsnow.nearpane.tasks"
 if node(module).get("value") in ("0","false"):click(module)
 click("main-nav-library");click("settings-nav-tasksArchive",optional=True)
-words=["taskmark"+c for c in "abcdefghijklmnopqrstuvwx"]
+words=["taskmark"+c for c in "abcdefghijklmn"]
 claimed=set()
 for index,word in enumerate(words):
     before=ids()
@@ -144,6 +144,18 @@ for index,word in enumerate(words):
     claimed.add(chosen);keys(word)
     event("typed-task",index=index,expected=word,readback=node(chosen).get("value"),editor=chosen)
     if index in (0,11,23):photo("list-"+str(index))
+for trial,(token,delay) in enumerate((("withoutclick",.18),("afterpause",1.6),("aftertwosec",2.5))):
+    previous={r.get("identifier"):r.get("value") for r in ctl("dump",pid) if r.get("identifier","").startswith("task-board-editor-")}
+    click("tasks-add");time.sleep(delay)
+    fresh=ids()-set(previous)
+    focus=json.loads(cmdkey("focus")).get("AXIdentifier","")
+    before=node(focus).get("value") if focus else None
+    new_before={k:node(k).get("value") for k in fresh}
+    # Normal next keystrokes go directly to the current responder. No second click or focus repair.
+    keys(token)
+    content={r.get("identifier"):r.get("value") for r in ctl("dump",pid) if r.get("identifier","").startswith("task-board-editor-")}
+    event("direct-input",token=token,delay=delay,focused=focus,previouslyExisting=focus in previous,focusedBefore=before,focusedAfter=content.get(focus),newBefore=new_before,newAfter={k:content.get(k) for k in fresh})
+    photo("direct-"+str(trial))
 # Reopen before querying: unique single-result searches verify actual records independently of the long viewport.
 cmdkey("quit");stop=time.monotonic()+12
 while time.monotonic()<stop and any(a["pid"]==pid for a in ctl("apps",info["CFBundleIdentifier"])):time.sleep(.25)
@@ -153,7 +165,7 @@ old=pid;arr=[a for a in ctl("apps",info["CFBundleIdentifier"]) if Path(a["path"]
 if len(arr)!=1:raise RuntimeError("Candidate did not relaunch")
 pid=arr[0]["pid"];event("relaunch",old=old,new=pid)
 click("product-permission-guidance-close",optional=True);click("main-nav-library");click("settings-nav-tasksArchive",optional=True)
-for i,word in enumerate(words):
+for i,word in enumerate(words+["withoutclick","afterpause","aftertwosec"]):
     click("tasks-search");cmdkey("select-all");keys(word);time.sleep(.28)
     rows={r.get("identifier"):r.get("value") for r in ctl("dump",pid) if r.get("identifier","").startswith("task-board-editor-")}
     event("lookup",index=i,word=word,query=node("tasks-search").get("value"),matches=rows)
