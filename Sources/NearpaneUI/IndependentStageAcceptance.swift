@@ -874,6 +874,23 @@ import Security
                         guard let helper = config.r4Controller, let panel = controller.window else {
                             throw Failure(reason: "companionVisibleControllerRequired")
                         }
+                        // The shared domain displays one module at a time. Keep
+                        // the live R4 session while exposing the real task control,
+                        // then restore its cards before the next R4 input.
+                        let domainSelection = controller.domainSelection
+                        let favorites = Set(DualSurfacePolicy.favorites(host.registry.preferences).map(\.id))
+                        domainSelection.selectManually(BuiltinCatalog.tasks, favoriteIDs: favorites)
+                        domainSelection.collapseOverflow()
+                        panels.update(screens: SystemScreens.geometry())
+                        record("companionDomainSelected", ["module": BuiltinCatalog.tasks,
+                            "heldGroups": feed.stageEngine.heldGroups.count])
+                        defer {
+                            domainSelection.selectManually(BuiltinCatalog.desktop, favoriteIDs: favorites)
+                            domainSelection.collapseOverflow()
+                            panels.update(screens: SystemScreens.geometry())
+                            record("R4DomainRestored", ["module": BuiltinCatalog.desktop,
+                                "heldGroups": feed.stageEngine.heldGroups.count])
+                        }
                         try await companion.exerciseTask(heldGroups: feed.stageEngine.heldGroups.count) { identifier in
                             await readOrPressR4Externally([identifier], panel: panel, helper: helper,
                                 configuration: url, config: config, targets: targets, output: output, cohort: nil)

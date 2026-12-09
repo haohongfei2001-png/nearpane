@@ -132,7 +132,9 @@ import NearpaneCore
             throw fail("companionNativeTaskResponseUnconfirmed")
         }
         self.task = changed
-        guard recordsPersisted() else { throw fail("companionNativeTaskSaveUnconfirmed") }
+        guard await modules.notebook.finishSaving(), recordsPersisted() else {
+            throw fail("companionNativeTaskSaveUnconfirmed")
+        }
         report["taskResponse"] = ["status": "PASS", "heldGroups": heldGroups,
             "inputToReadbackMS": (ProcessInfo.processInfo.systemUptime - inputTime) * 1000,
             "timing": "observationUpperBound",
