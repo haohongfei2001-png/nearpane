@@ -18,15 +18,22 @@ remaining=(datetime.fromisoformat("2026-12-10T04:22:30+00:00")-datetime.now(time
 env("IN_WINDOW",int(remaining>0))
 if remaining<=0:raise SystemExit(0)
 selected=None
-head=api("pulls/64")["head"]["sha"]
-# Use the newest head if it has a packaged application, including when independent CI checks failed.
-# Otherwise keep a known runnable candidate, explicitly retaining the actual PR head in the receipt.
-for source in dict.fromkeys((head,"64d8eb3899f4580a7541ebe9db17239d249f5303")):
+pr=api("pulls/64")
+head=pr["head"]["sha"]
+# Choose the newest PR commit that already has a verifiable packaged application.
+# A newly pushed head may still be building (or an independent check may fail after
+# the package was uploaded); neither case should send the next hour back to the
+# oldest known candidate while a newer runnable package is available.
+commits=api("pulls/64/commits?per_page=100")
+sources=[]
+for source in [head]+[item["sha"] for item in reversed(commits)]+["64d8eb3899f4580a7541ebe9db17239d249f5303"]:
+    if source not in sources:sources.append(source)
+for source in sources:
     name="Nearpane-stable-development-ARM64-"+source
     artifacts=api("actions/artifacts?per_page=12&name="+name)["artifacts"]
     selected=next((a for a in artifacts if a["name"]==name and not a["expired"] and a.get("digest","").startswith("sha256:") and (a.get("workflow_run") or {}).get("head_sha")==source),None)
     if selected:break
-if not selected:raise RuntimeError("No verifiable 0.0.9 build for the observed source")
+if not selected:raise RuntimeError("No verifiable 0.0.9 build for the observed PR history")
 work=Path(os.environ["RUNNER_TEMP"])
 archive=work/"nearpane-input.zip"
 with archive.open("wb") as target:
