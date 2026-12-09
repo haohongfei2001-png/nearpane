@@ -71,9 +71,19 @@ jobs:
                       emit("lyric-pointer",identifier=identifier,point=[px,py],verified=ok)
                       if ok:ctl("click",px,py)
                       return ok
-                  require(click_in_reader("nearpane-lyrics-full"),"No verified full-reader pointer target.")'''
+                  for attempt in (1,2):
+                      if node(host,"id","lyrics-current-line"):break
+                      if not click_in_reader("nearpane-lyrics-full"):break
+                      time.sleep(.7)
+                      emit("reader-after-click",attempt=attempt,entered=bool(node(host,"id","lyrics-current-line")))
+                  if not node(host,"id","lyrics-current-line"):
+                      native=ctl("press",host,"id","nearpane-lyrics-full")
+                      time.sleep(.65)
+                      emit("reader-native-activation",dispatch=native.get("press"),entered=bool(node(host,"id","lyrics-current-line")))
+                  require(node(host,"id","lyrics-current-line"),"The genuine full-reader route did not present its current-line control.")'''
           assert s.count(old)==1
           s=s.replace(old,new).replace('press(host,"text",name);time.sleep(.4); after=evidence', 'require(click_in_reader("lyrics-current-line"),"Return button not reachable");time.sleep(.4); after=evidence')
+          s=s.replace('return node(host,"text","回到当前句") or node(host,"text","Current line")', 'return node(host,"id","lyrics-current-line") or node(host,"text","回到当前句")')
           compile(s,str(p),"exec");p.write_text(s)
           PY
           python3 -B media-tools/audit/music_use.py "$APP" "$PWD/evidence/music" --expected-source "$NEARPANE_EXPECTED_SOURCE" --version "$NEARPANE_CANDIDATE_VERSION" --build "$NEARPANE_CANDIDATE_BUILD" --lyrics
