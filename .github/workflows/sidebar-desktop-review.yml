@@ -11,14 +11,14 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 45
     env:
-      CANDIDATE_SOURCE: efe978ac7efe88a0ae1855704efb7534a46ed10d
+      CANDIDATE_SOURCE: 76a8527df53755d0c43945b6141a828f2f7f756c
       NEARPANE_PUBLIC_PRESET: spaces-r4
-      NEARPANE_VISUAL_CANDIDATE_SOURCE: efe978ac7efe88a0ae1855704efb7534a46ed10d
+      NEARPANE_VISUAL_CANDIDATE_SOURCE: 76a8527df53755d0c43945b6141a828f2f7f756c
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: efe978ac7efe88a0ae1855704efb7534a46ed10d
+          ref: 76a8527df53755d0c43945b6141a828f2f7f756c
       - name: Identify exact product checkout and native toolchain
         id: toolchain
         shell: bash
@@ -31,7 +31,7 @@ jobs:
           tools = subprocess.check_output(['xcrun', 'swift', '--version']) + subprocess.check_output(['xcode-select', '-p'])
           with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
               out.write('fingerprint=' + hashlib.sha256(tools).hexdigest()[:16] + '\n')
-          proof = {'candidateSourceCommit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(), 'auditWorkflowCommit': os.environ['GITHUB_SHA'], 'auditWorkflowRef': os.environ['GITHUB_REF'], 'preset': os.environ['NEARPANE_PUBLIC_PRESET'], 'swift': tools.decode(), 'macOS': subprocess.check_output(['sw_vers'], text=True), 'xcode': subprocess.check_output(['xcodebuild', '-version'], text=True), 'scope': 'One macos-26 runner, one instrumented sidebar desktop replay; Lyric width and native first-buffer arrival candidates, two targeted stream/gate suites, DEBUG slow native-call timing, and one bounded native process sample at existing scene28; no expanded deadlines/capacity, full source suite, UWA, Notes, or release publication.'}
+          proof = {'candidateSourceCommit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(), 'auditWorkflowCommit': os.environ['GITHUB_SHA'], 'auditWorkflowRef': os.environ['GITHUB_REF'], 'preset': os.environ['NEARPANE_PUBLIC_PRESET'], 'swift': tools.decode(), 'macOS': subprocess.check_output(['sw_vers'], text=True), 'xcode': subprocess.check_output(['xcodebuild', '-version'], text=True), 'scope': 'One macos-26 runner, two existing sidebar desktop replays; current-epoch native first-frame progress, redundant per-frame global window-query removal, fixed lyric content width and actual scroll-clamp readback. Two targeted owner/continuity suites; no external process sampling, expanded deadlines/capacity, full source suite, UWA, Notes, or release publication.'}
           pathlib.Path('build/beta-sidebar-audit/source-proof.json').write_text(json.dumps(proof, indent=2) + '\n')
           PY
       - name: Restore existing native dependency and compilation cache
@@ -46,9 +46,9 @@ jobs:
             .build/update-runtime
             .build/window-engine
             .build/helper-runtime
-          key: beta-sidebar-diagnostic-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock') }}-efe978ac7efe88a0ae1855704efb7534a46ed10d
+          key: beta-sidebar-diagnostic-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock') }}-76a8527df53755d0c43945b6141a828f2f7f756c
           restore-keys: |
-            beta-sidebar-diagnostic-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock') }}-60ec8883e566949a41f3d9fcc10802389a362f79
+            beta-sidebar-diagnostic-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock') }}-efe978ac7efe88a0ae1855704efb7534a46ed10d
             public000-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock', 'scripts/helper-runtime/**') }}-
             public000-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-
             workbench-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock') }}-
@@ -74,7 +74,7 @@ jobs:
           proof['hostSHA256'] = hashlib.sha256((app / 'Contents/MacOS/NearpaneHost').read_bytes()).hexdigest()
           (root / 'source-proof.json').write_text(json.dumps(proof, indent=2) + '\n')
           PY
-      - name: Verify current-epoch delivery and original native stop ownership
+      - name: Verify preview ownership and continuity
         shell: bash
         run: |
           set -euo pipefail
@@ -91,10 +91,10 @@ jobs:
           fi
           swift test --build-system native --manifest-cache none --disable-build-manifest-caching --disable-sandbox \
             --scratch-path .build/app-native --cache-path .build/cache --config-path .build/config --security-path .build/security \
-            "${testing_flags[@]}" --filter 'WindowFrameStreamTests|StageHostPreviewCaptureGateTests' \
-            2>&1 | tee build/beta-sidebar-audit/targeted-stream-tests.log
-          for suite in WindowFrameStreamTests StageHostPreviewCaptureGateTests; do
-            grep -F "Suite $suite passed" build/beta-sidebar-audit/targeted-stream-tests.log
+            "${testing_flags[@]}" --filter 'DesktopPreviewOwnerTests|DesktopPreviewContinuityTests' \
+            2>&1 | tee build/beta-sidebar-audit/targeted-preview-tests.log
+          for suite in DesktopPreviewOwnerTests DesktopPreviewContinuityTests; do
+            grep -F "Suite $suite passed" build/beta-sidebar-audit/targeted-preview-tests.log
           done
       - name: Preserve the compiled diagnostic cache
         if: ${{ !cancelled() && steps.native-cache.outputs.cache-hit != 'true' }}
@@ -109,17 +109,17 @@ jobs:
             .build/window-engine
             .build/helper-runtime
           key: ${{ steps.native-cache.outputs.cache-primary-key }}
-      - name: Diagnose the existing native desktop transitions once
+      - name: Verify the existing native desktop transitions twice
         env:
           NP_SPACES_LAUNCH_TRACE: '1'
         shell: bash
         run: |
           python3 - <<'PY'
-          import json, os, pathlib, shutil, subprocess, sys, threading, time
+          import json, os, pathlib, shutil, subprocess, sys
           root = pathlib.Path('build/beta-sidebar-audit')
           raw = pathlib.Path('build/sidebar-desktop-evidence')
           expected = os.environ['CANDIDATE_SOURCE']
-          summary = {'schema': 1, 'status': 'RUNNING', 'candidateSourceCommit': expected, 'auditWorkflowCommit': os.environ['GITHUB_SHA'], 'plannedRuns': 1, 'runs': []}
+          summary = {'schema': 1, 'status': 'RUNNING', 'candidateSourceCommit': expected, 'auditWorkflowCommit': os.environ['GITHUB_SHA'], 'plannedRuns': 2, 'runs': []}
           def read(path):
               if not path.is_file():
                   return {}
@@ -129,67 +129,11 @@ jobs:
                   return {}
           def save():
               (root / 'repeat-summary.json').write_text(json.dumps(summary, indent=2) + '\n')
-          def sample_scene(stop, evidence, index):
-              evidence.update(status='NOT_TRIGGERED', scene='28-dynamic-eight-groups', durationSeconds=10, intervalMilliseconds=10)
-              try:
-                  while not stop.is_set():
-                      for command_path in pathlib.Path('build/native-acceptance').glob('*/visual-documents/command.json'):
-                          command = read(command_path)
-                          if command.get('layout') != 'group-focused' or command.get('count') != 8 or command.get('groupSizes') != [1] * 8:
-                              continue
-                          identifier = command_path.parent.parent.name
-                          executable = (pathlib.Path('build') / ('sidebar-desktop.' + identifier) / 'Nearpane.app/Contents/MacOS/NearpaneHost').resolve()
-                          listing = subprocess.check_output(['/bin/ps', '-Aww', '-o', 'pid=', '-o', 'command='], text=True)
-                          matches = []
-                          for line in listing.splitlines():
-                              fields = line.strip().split(None, 1)
-                              if len(fields) == 2 and fields[1].startswith(str(executable) + ' ') and fields[1].endswith('--native-settings-readback ' + identifier):
-                                  matches.append(int(fields[0]))
-                          if len(matches) != 1:
-                              raise RuntimeError('The owned scene28 Host PID was not unique: ' + str(matches))
-                          target = root / f'run-{index}-scene-28-sample.txt'
-                          evidence.update(status='SAMPLING', pid=matches[0], session=identifier, executable=str(executable),
-                                          observedCommand=command, observedWallTime=time.time(), observedMonotonic=time.monotonic())
-                          stdout_path = root / f'run-{index}-scene-28-sample.stdout.log'
-                          stderr_path = root / f'run-{index}-scene-28-sample.stderr.log'
-                          with stdout_path.open('x') as stdout, stderr_path.open('x') as stderr:
-                              process = subprocess.Popen(['/usr/bin/sample', str(matches[0]), '10', '10', '-mayDie', '-file', str(target)],
-                                                         stdout=stdout, stderr=stderr)
-                              evidence.update(samplerPID=process.pid, stdoutFile=stdout_path.name, stderrFile=stderr_path.name,
-                                              symbolicationDeadlineSeconds=120)
-                              deadline = time.monotonic() + 120
-                              while process.poll() is None and time.monotonic() < deadline:
-                                  time.sleep(.25)
-                              if process.poll() is None:
-                                  evidence.update(symbolicationDeadlineExceeded=True)
-                                  process.terminate()
-                                  try:
-                                      process.wait(timeout=5)
-                                  except subprocess.TimeoutExpired:
-                                      process.kill()
-                                      process.wait(timeout=5)
-                          evidence.update(status='CAPTURED' if process.returncode == 0 and target.is_file() else 'FAILED',
-                                          exitCode=process.returncode, stdout=stdout_path.read_text(errors='replace')[-4000:],
-                                          stderr=stderr_path.read_text(errors='replace')[-4000:], file=target.name,
-                                          filePresent=target.is_file(), endedMonotonic=time.monotonic())
-                          return
-                      stop.wait(.05)
-              except Exception as error:
-                  evidence.update(status='FAILED', error=str(error))
           save()
-          for index in (1,):
+          for index in (1, 2):
               assert not raw.exists(), 'A previous desktop output was not preserved separately'
-              sample_stop = threading.Event()
-              sample_evidence = {}
-              sampler = threading.Thread(target=sample_scene, args=(sample_stop, sample_evidence, index), daemon=True)
-              sampler.start()
               with (root / f'run-{index}.log').open('w') as log:
                   result = subprocess.run([sys.executable, '-B', 'scripts/acceptance/sidebar-desktop/environment.py', 'build/debug/Nearpane.app'], stdout=log, stderr=subprocess.STDOUT)
-              sample_stop.set()
-              sampler.join(timeout=135)
-              if sampler.is_alive():
-                  sample_evidence.update(status='FAILED', error='Bounded process sampler did not finish')
-              (root / f'run-{index}-scene-28-sample.json').write_text(json.dumps(sample_evidence, indent=2) + '\n')
               output = root / f'run-{index}'
               if raw.exists():
                   shutil.move(str(raw), str(output))
@@ -207,7 +151,7 @@ jobs:
               if not environment_ok or not source_ok:
                   summary['stoppedReason'] = 'Environment or source identity did not validate; the diagnostic replay stopped.'
                   break
-          summary['status'] = 'PASS' if len(summary['runs']) == 1 and all(run['status'] == 'PASS' for run in summary['runs']) else 'FAIL'
+          summary['status'] = 'PASS' if len(summary['runs']) == 2 and all(run['status'] == 'PASS' for run in summary['runs']) else 'FAIL'
           save()
           print(json.dumps(summary, indent=2))
           raise SystemExit(0 if summary['status'] == 'PASS' else 1)
