@@ -30,7 +30,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 media-tools/audit/prepare_candidate.py
+          mkdir -p evidence "$RUNNER_TEMP/signed"
+          gh api repos/haohongfei2001-png/nearpane/actions/artifacts/16250567881/zip > "$RUNNER_TEMP/input.zip"
+          echo "4fd21f326ea68047743bac40743f98e7070d5ccaa0b7b29b97749a3bd297b1a9  $RUNNER_TEMP/input.zip" | shasum -a 256 -c -
+          unzip -p "$RUNNER_TEMP/input.zip" signed-candidate.zip > "$RUNNER_TEMP/signed.zip"
+          echo "cf3ef764c4b517776f632905884ec49f1fa951e7ffc9b112823373bf68839588  $RUNNER_TEMP/signed.zip" | shasum -a 256 -c -
+          ditto -x -k "$RUNNER_TEMP/signed.zip" "$RUNNER_TEMP/signed"
+          app=$(find "$RUNNER_TEMP/signed" -type d -name Nearpane.app -print -quit)
+          plist="$app/Contents/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :NearpaneStageEngineSourceRevision' "$plist")" = f31b1ba48a368f79fa4d9bcc8acda77a26d55f95
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")" = 0.0.9
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")" = 129
+          codesign --verify --deep --strict "$app"
+          echo "NEARPANE_CANDIDATE_APP=$app" >> "$GITHUB_ENV"
+          echo "NEARPANE_EXPECTED_SOURCE=f31b1ba48a368f79fa4d9bcc8acda77a26d55f95" >> "$GITHUB_ENV"
+          echo "NEARPANE_CANDIDATE_VERSION=0.0.9" >> "$GITHUB_ENV"
+          echo "NEARPANE_CANDIDATE_BUILD=129" >> "$GITHUB_ENV"
       - name: Record signed app identity and open the GUI
         run: |
           app="$NEARPANE_CANDIDATE_APP"
