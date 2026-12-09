@@ -6,8 +6,8 @@ struct NotebookTextUndo: Sendable {
 }
 
 struct NotebookTextAcceptance: Sendable {
-    /// Nil means the accepted edit changed the displayed block boundary (for
-    /// example, midnight writing); refresh from the model on the next update.
+    /// Nil means the model differs from the native display (for example, a
+    /// date boundary or concurrent edit); refresh it on the next view update.
     var revision: UInt64?
     var undo: NotebookTextUndo? = nil
 }
@@ -18,6 +18,9 @@ struct NotebookTextChange: Sendable {
     var range: NSRange
     var replacement: String
     var isUndoRedo = false
+    /// Native composition can outlive its view. This transient base identifies
+    /// its own edit without replacing newer input from the other surface.
+    var baseText: String? = nil
 
     func isValid(in text: String) -> Bool {
         let value = text as NSString

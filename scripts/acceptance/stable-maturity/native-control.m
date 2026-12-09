@@ -47,6 +47,18 @@ static void walk(AXUIElementRef e, NSUInteger depth) {
         row[@"value"] = [value substringToIndex:MIN(1200, [value length])];
         row[@"tail"] = [value substringFromIndex:[value length] > 180 ? [value length] - 180 : 0];
     } else if ([value isKindOfClass:NSNumber.class]) row[@"value"] = value;
+    if ([role isEqual:@"AXTextArea"]) {
+        id selected = attr(e, kAXSelectedTextRangeAttribute);
+        CFRange range;
+        if (selected && CFGetTypeID((__bridge CFTypeRef)selected) == AXValueGetTypeID() &&
+            AXValueGetValue((__bridge AXValueRef)selected, kAXValueCFRangeType, &range)) {
+            row[@"selectedRange"] = @[@(range.location), @(range.length)];
+        }
+        id selectedText = attr(e, kAXSelectedTextAttribute);
+        if ([selectedText isKindOfClass:NSString.class]) {
+            row[@"selectedText"] = [selectedText substringToIndex:MIN(1200, [selectedText length])];
+        }
+    }
     CGRect box;
     if (rect(e, &box)) row[@"frame"] = @[@(box.origin.x), @(box.origin.y), @(box.size.width), @(box.size.height)];
     CFArrayRef actions = NULL;

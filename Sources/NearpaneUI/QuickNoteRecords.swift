@@ -492,13 +492,17 @@ extension SidebarNotebook {
     }
 
     func acceptRecordEdit(_ id: UUID, change: NotebookTextChange, body: String) -> NotebookTextAcceptance? {
-        guard let existing = record(id), change.isValid(in: existing.body) else { return nil }
+        guard let existing = record(id), let resolved = change.rebased(onto: existing.body),
+              resolved.isValid(in: existing.body) else { return nil }
+        let acceptedBody = change.baseText == nil ? body :
+            (existing.body as NSString).replacingCharacters(in: resolved.range, with: resolved.replacement)
+        let reconciled = change.baseText != nil && !acceptedBody.utf16.elementsEqual(body.utf16)
         if existing.kind == .note {
-            guard updateSidebarBody(id, body: body, asynchronously: true) else { return nil }
-            return .init(revision: record(id)?.body == body ? textRevision : nil)
+            guard updateSidebarBody(id, body: acceptedBody, asynchronously: true) else { return nil }
+            return .init(revision: !reconciled && record(id)?.body == body ? textRevision : nil)
         }
-        return journalUpdateRecord(id, body: body, change: change, asynchronously: true) ?
-            .init(revision: textRevision) : nil
+        return journalUpdateRecord(id, body: acceptedBody, change: resolved, asynchronously: true) ?
+            .init(revision: reconciled ? nil : textRevision) : nil
     }
 
     func writingSessionForEdit(at now: Date, timeZone: TimeZone) -> WritingSession {

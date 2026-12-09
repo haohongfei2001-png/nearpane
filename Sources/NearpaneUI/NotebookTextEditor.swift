@@ -158,7 +158,7 @@ struct NotebookTextEditor: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSScrollView {
         if let session, let scroll = session.scroll, let editor = scroll.documentView as? TextView {
-            editor.delegate = context.coordinator
+            editor.attachCoordinator(context.coordinator)
             editor.contextMenuOwner = context.coordinator
             scroll.restoredOrigin = session.scrollOrigin
             scroll.needsLayout = true
@@ -253,7 +253,8 @@ struct NotebookTextEditor: NSViewRepresentable {
         coordinator.parent.position?.selection = editor.selectedRange()
         if editor.window?.firstResponder === editor { editor.window?.makeFirstResponder(nil) }
         (editor as? TextView)?.editingSession?.scrollOrigin = scroll.contentView.bounds.origin
-        editor.delegate = nil
+        if let native = editor as? TextView { native.detachCoordinator(coordinator) }
+        else { editor.delegate = nil }
         (editor as? TextView)?.contextMenuOwner = nil
     }
 
@@ -284,6 +285,66 @@ struct NotebookTextEditor: NSViewRepresentable {
     @MainActor final class TextView: NSTextView, @MainActor NSLayoutManagerDelegate {
         fileprivate weak var editingSession: Session?
         override var undoManager: UndoManager? { editingSession?.history ?? super.undoManager }
+        private var detachedCompositionCoordinator: Coordinator?
+        private var nativeInputDepth = 0
+
+        fileprivate func attachCoordinator(_ coordinator: Coordinator) {
+            detachedCompositionCoordinator = nil
+            delegate = coordinator
+        }
+
+        fileprivate func detachCoordinator(_ coordinator: Coordinator) {
+            guard delegate === coordinator else { return }
+            // Input methods may deliver the final native insert after both
+            // responder resignation and SwiftUI teardown. Keep only that live
+            // composition connected; a dormant editor still detaches normally.
+            detachedCompositionCoordinator = hasMarkedText() ? coordinator : nil
+            if detachedCompositionCoordinator == nil { delegate = nil }
+        }
+
+        fileprivate func completeDetachedComposition(synchronize: Bool = false) {
+            guard nativeInputDepth == 0, !hasMarkedText() else { return }
+            if let coordinator = delegate as? Coordinator {
+                if synchronize, coordinator.compositionBase != nil { coordinator.synchronizeCommittedText(in: self) }
+                coordinator.compositionBase = nil
+            }
+            guard let coordinator = detachedCompositionCoordinator else { return }
+            // Synchronization may remount the retained editor. That new mounted
+            // owner keeps receiving subsequent input instead of being detached.
+            guard detachedCompositionCoordinator === coordinator else { return }
+            detachedCompositionCoordinator = nil
+            if delegate === coordinator { delegate = nil }
+        }
+
+        override func insertText(_ insertString: Any, replacementRange: NSRange) {
+            nativeInputDepth += 1
+            defer {
+                nativeInputDepth -= 1
+                completeDetachedComposition()
+            }
+            super.insertText(insertString, replacementRange: replacementRange)
+        }
+
+        override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+            if !hasMarkedText() { (delegate as? Coordinator)?.compositionBase = self.string }
+            nativeInputDepth += 1
+            defer {
+                nativeInputDepth -= 1
+                // An empty marked replacement can cancel input. Never publish
+                // its old native document over the other surface's newer edit.
+                completeDetachedComposition()
+            }
+            super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+        }
+
+        override func unmarkText() {
+            nativeInputDepth += 1
+            defer {
+                nativeInputDepth -= 1
+                completeDetachedComposition(synchronize: true)
+            }
+            super.unmarkText()
+        }
         static let dateMarkerHeight: CGFloat = 27
         private var layoutDateMarkers: [DateMarker] = []
         var dateMarkers: [DateMarker] = [] {
@@ -531,6 +592,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         var recordIdentifier = ""
         var displayedRevision: UInt64?
         var pendingUndoRestore: (@MainActor @Sendable (String) -> Void)?
+        fileprivate var compositionBase: String?
         private var pendingNativeRange: NSRange?
         private var pendingOriginalLength = 0
         private var ambiguousNativeEdit = false
@@ -627,10 +689,13 @@ struct NotebookTextEditor: NSViewRepresentable {
                 ambiguousNativeEdit = false
                 return
             }
+            defer { (editor as? TextView)?.completeDetachedComposition() }
             let value = editor.string
             let native: NSString = editor.textStorage?.mutableString ?? (value as NSString)
+            let base = compositionBase
+            compositionBase = nil
             var accepted = false
-            if !ambiguousNativeEdit, let range = pendingNativeRange, let accept = parent.onTextEdit {
+            if base == nil, !ambiguousNativeEdit, let range = pendingNativeRange, let accept = parent.onTextEdit {
                 let insertedLength = native.length - pendingOriginalLength + range.length
                 if insertedLength >= 0, range.location <= native.length,
                    insertedLength <= native.length - range.location {
@@ -651,14 +716,17 @@ struct NotebookTextEditor: NSViewRepresentable {
             if !accepted {
                 // Programmatic replacements and compound native edits retain the
                 // complete-text fallback; ordinary typing uses the exact range.
-                var change = NotebookTextProjection.difference(from: parent.text, to: value)
+                var change = NotebookTextProjection.difference(from: base ?? parent.text, to: value)
+                change.baseText = base
                 change.isUndoRedo = editor.undoManager?.isUndoing == true || editor.undoManager?.isRedoing == true
                 if let accept = parent.onTextEdit, let acceptance = accept(change, value) {
                     displayedRevision = acceptance.revision
                     if let undo = acceptance.undo, let manager = editor.undoManager {
                         registerStructureUndo(undo, manager: manager)
                     }
-                } else {
+                } else if base == nil || parent.onTextEdit == nil {
+                    // A rejected composition must not fall back to replacing
+                    // the whole model with its obsolete native snapshot.
                     parent.text = value
                     displayedRevision = nil
                 }
@@ -667,7 +735,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
 
         func synchronizeCommittedText(in editor: NSTextView) {
-            guard !editor.hasMarkedText(), parent.text != editor.string else { return }
+            guard !editor.hasMarkedText(), compositionBase != nil || parent.text != editor.string else { return }
             // Native focus finalization need not produce a delegate notification.
             // Reconcile its final accepted value through the same range/undo path.
             pendingNativeRange = nil
