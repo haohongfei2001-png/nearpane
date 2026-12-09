@@ -167,6 +167,42 @@ import Testing
         #expect(SidebarNotebook(directory: root).continuousText == text)
     }
 
+    @Test func corruptedLiveJournalCannotReplaceCompleteNotebookDuringCompaction() async throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        #expect(notebook.updateContinuousText("起点"))
+        #expect(notebook.acceptContinuousEdit(.init(range: NSRange(location: 2, length: 0), replacement: "甲"),
+                                              text: "起点甲") != nil)
+        #expect(await notebook.finishSaving())
+        let journal = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        let invalid = Data("{ damaged live predecessor\n".utf8)
+        try invalid.write(to: journal)
+        let addition = String(repeating: "a", count: 1_048_576)
+        let expected = "起点甲" + addition
+        #expect(notebook.acceptContinuousEdit(.init(range: NSRange(location: 3, length: 0), replacement: addition),
+                                              text: expected) != nil)
+        // Do not type another character or manually retry. The compaction
+        // failure must trigger an authoritative checkpoint automatically.
+        let deadline = ContinuousClock.now.advanced(by: .seconds(15))
+        while notebook.hasUnsavedChanges, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(!notebook.hasUnsavedChanges && notebook.issue == nil)
+        #expect(notebook.continuousText == expected)
+        let primary = root.appendingPathComponent("sidebar-notebook.json")
+        let recovery = root.appendingPathComponent("sidebar-notebook.recovery.json")
+        #expect(try Data(contentsOf: primary) == Data(contentsOf: recovery))
+        let preserved = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("sidebar-notebook.journal-preserved-") }
+        #expect(try preserved.contains { try Data(contentsOf: $0).starts(with: invalid) })
+        let reopened = SidebarNotebook(directory: root)
+        #expect(reopened.continuousText == expected)
+        #expect(!reopened.hasPartialJournalRecovery)
+        #expect(reopened.updateContinuousText(expected + "乙"))
+        #expect(SidebarNotebook(directory: root).continuousText == expected + "乙")
+    }
+
     @Test func editsAfterAPartialJournalAndFailedRecoveryMirrorRemainReplayable() async throws {
         let root = directory()
         defer { try? FileManager.default.removeItem(at: root) }

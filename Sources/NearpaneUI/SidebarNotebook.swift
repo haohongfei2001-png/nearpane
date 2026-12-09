@@ -316,11 +316,16 @@ import SwiftUI
     private func completeSave(_ result: NotebookPersistence.Result) {
         guard result.sequence >= completedSaveSequence else { return }
         completedSaveSequence = result.sequence
-        if result.detectedPartialJournalRecovery { contents.partialJournalRecovery = true }
         if let error = result.error {
             needsSnapshotAfterFailure = true
             hasUnsavedChanges = true
             storageIssue = "保存失败：" + error
+            if result.requiresAuthoritativeCheckpoint, result.sequence == saveSequence {
+                // Queue exactly the latest full document after a corrupted
+                // compaction. A subsequent failed snapshot stays retryable;
+                // do not loop on a broken disk or discard accepted input.
+                _ = enqueueSnapshot()
+            }
         } else {
             if result.sequence == saveSequence {
                 hasUnsavedChanges = false
@@ -370,6 +375,7 @@ import SwiftUI
             if let result { completeSave(result) }
             guard hasUnsavedChanges else { return true }
             guard readable else { return false }
+            if let result, result.sequence < saveSequence { continue }
             if needsSnapshotAfterFailure || result?.error != nil {
                 guard !retriedFailure else { return false }
                 retriedFailure = true

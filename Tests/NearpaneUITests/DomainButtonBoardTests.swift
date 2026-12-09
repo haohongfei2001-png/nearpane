@@ -82,8 +82,8 @@ struct DomainButtonBoardTests {
             coreFactories: [BuiltinCatalog.lyrics: { runtime }])
         try await host.registry.setEnabled(BuiltinCatalog.lyrics, true)
         defer { host.registry.stopAll() }
-        var managementRequests = 0
-        modules.openManagementPage = { _, _ in managementRequests += 1 }
+        var managementRequests: [String] = []
+        modules.openManagementPage = { id, page in managementRequests.append(id + ":" + (page ?? "")) }
         let selection = modules.domainSelection
         let panel = makePanel(selection: selection, host: host,
             preferences: [.init(id: BuiltinCatalog.lyrics, enabled: true)], modules: modules)
@@ -111,7 +111,15 @@ struct DomainButtonBoardTests {
         workspace.frame = CGRect(x: 0, y: 0, width: 228, height: 360)
         panel.contentView = workspace
         panel.setContentSize(NSSize(width: 228, height: 360))
-        _ = try await requireNode("nearpane-domain-workspace-" + BuiltinCatalog.lyrics, in: panel)
+        // SwiftUI can flatten the outer workspace into its native scroll
+        // area. Assert the actual music viewport AND the reachable idle UI,
+        // not a duplicate accessibility marker or the domain selector alone.
+        let viewport = try await requireNode("nearpane-lyrics-card", in: panel)
+        #expect(Self.value(viewport, "accessibilityRole") as? String == "AXScrollArea")
+        _ = try await requireNode("nearpane-lyrics-idle-status", in: panel)
+        let choose = try await requireNode("nearpane-lyrics-choose-player", in: panel)
+        #expect(Self.press(choose))
+        #expect(managementRequests == [BuiltinCatalog.lyrics + ":source"])
         runtime.failOnResume = true
         host.registry.suspend(BuiltinCatalog.lyrics)
         host.registry.resume(BuiltinCatalog.lyrics)
@@ -122,7 +130,14 @@ struct DomainButtonBoardTests {
             try await Task.sleep(for: .milliseconds(20))
         }
         #expect(selection.activeModuleID == nil)
-        #expect(managementRequests == 0)
+        #expect(managementRequests == [BuiltinCatalog.lyrics + ":source"])
+        let disappearanceDeadline = ContinuousClock.now.advanced(by: .seconds(2))
+        while Self.nodes(in: panel).contains(where: { Self.identifier($0) == "nearpane-lyrics-choose-player" }),
+              ContinuousClock.now < disappearanceDeadline {
+            panel.contentView?.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(!Self.nodes(in: panel).contains { Self.identifier($0) == "nearpane-lyrics-choose-player" })
         await modules.finishStopping()
     }
 

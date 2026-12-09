@@ -72,7 +72,7 @@ final class NotebookPersistence: @unchecked Sendable {
         var error: String?
         var warning: String?
         var didWriteSnapshot = false
-        var detectedPartialJournalRecovery = false
+        var requiresAuthoritativeCheckpoint = false
     }
     struct ReplayResult { var applied = false; var invalid = false }
 
@@ -85,6 +85,8 @@ final class NotebookPersistence: @unchecked Sendable {
     private var nextCompactionBytes = 1_048_576
     private var lastResult: Result?
     private var failure: String?
+    private var requiresAuthoritativeCheckpoint = false
+    private enum CheckpointError: Error { case incompleteJournal }
     private var recoveryWarning: String?
 
     init(directory: URL) {
@@ -132,6 +134,7 @@ final class NotebookPersistence: @unchecked Sendable {
             // Later ranges depend on the failed edit. Keep memory authoritative
             // until a complete snapshot can restore the durable sequence.
             result.error = failure
+            result.requiresAuthoritativeCheckpoint = requiresAuthoritativeCheckpoint
             lastResult = result
             return result
         }
@@ -167,9 +170,18 @@ final class NotebookPersistence: @unchecked Sendable {
                 // This disk-only pass runs on the writer, after the synchronized
                 // edit. No full Contents copy or encoding runs on the input path.
                 do {
-                    result.detectedPartialJournalRecovery = try compactOnQueue()
+                    try compactOnQueue()
                     recoveryWarning = nil
                     result.warning = nil
+                } catch CheckpointError.incompleteJournal {
+                    // The live model still owns every accepted edit. Never
+                    // replace it on disk with a partial replay, even if the
+                    // remaining journal entries were individually valid.
+                    let message = "增量记录受损，需要重新保存当前正文。"
+                    failure = message
+                    result.error = message
+                    requiresAuthoritativeCheckpoint = true
+                    result.requiresAuthoritativeCheckpoint = true
                 } catch {
                     recoveryWarning = "记录已保存，但恢复副本暂时无法更新。"
                     result.warning = recoveryWarning
@@ -188,6 +200,9 @@ final class NotebookPersistence: @unchecked Sendable {
     private func saveOnQueue(_ contents: SidebarNotebook.Contents, original: Data?, legacyVersion: Int,
                              damagedJournals: [Data], sequence: UInt64) -> Result {
         var result = Result(sequence: sequence, warning: recoveryWarning)
+        // This is the one authoritative retry, not a recurring auto-retry if
+        // the disk is actually unwritable.
+        requiresAuthoritativeCheckpoint = false
         do {
             try contents.validate()
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
@@ -225,24 +240,21 @@ final class NotebookPersistence: @unchecked Sendable {
         return result
     }
 
-    private func compactOnQueue() throws -> Bool {
-        var detectedPartialRecovery = false
+    private func compactOnQueue() throws {
         var contents = try JSONDecoder().decode(SidebarNotebook.Contents.self, from: Data(contentsOf: file))
         for source in [legacyJournalFile, journalFile] where FileManager.default.fileExists(atPath: source.path) {
             let bytes = try Data(contentsOf: source)
             let replay = Self.replay(bytes, into: &contents)
-            if replay.invalid {
-                try preserveJournal(bytes)
-                contents.partialJournalRecovery = true
-                detectedPartialRecovery = true
-            }
+            // Leave both snapshots and all log bytes intact until the live
+            // model supplies a complete checkpoint. The writer's normal failed
+            // write recovery preserves the log before replacing the snapshot.
+            if replay.invalid { throw CheckpointError.incompleteJournal }
         }
         try contents.validate()
         let snapshot = try JSONEncoder().encode(contents)
         try write(snapshot, to: file)
         try write(snapshot, to: recoveryFile)
         try clearJournal()
-        return detectedPartialRecovery
     }
 
     private func clearJournal() throws {
