@@ -58,8 +58,6 @@ jobs:
                       return ok
                   require(click_in_reader("nearpane-lyrics-full"),"No verified full-reader pointer target.")'''
           assert s.count(old)==1
-          import textwrap
-          new="\n".join("        "+line for line in textwrap.dedent(new.replace("        def click_in_reader","                  def click_in_reader",1)).splitlines())
           s=s.replace(old,new).replace('press(host,"text",name);time.sleep(.4); after=evidence', 'require(click_in_reader("lyrics-current-line"),"Return button not reachable");time.sleep(.4); after=evidence')
           compile(s,str(p),"exec");p.write_text(s)
           PY
