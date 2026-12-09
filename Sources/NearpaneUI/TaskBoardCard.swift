@@ -67,18 +67,10 @@ struct TaskBoardRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
-            Button {
-                NotebookTextEditor.finishMarkedText()
-                guard let current = notebook.record(task.id) else { return }
-                _ = notebook.setCompleted(task.id, completed: !current.isCompleted, asynchronously: true)
-            } label: {
-                Image(systemName: task.isCompleted ? "checkmark.circle" : "circle")
-                    .font(.system(size: 15)).foregroundStyle(.secondary)
-                    .frame(width: 24, height: 28).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(task.isCompleted ? "取消完成" : "完成待办")
-            .accessibilityIdentifier("task-board-toggle-" + task.id.uuidString)
+            TaskCompletionButton(isCompleted: task.isCompleted,
+                identifier: "task-board-toggle-" + task.id.uuidString,
+                action: toggleCompletion)
+                .frame(width: 24, height: 28)
             NotebookTextEditor(
                 text: Binding(get: { [notebook, id = task.id] in notebook.record(id)?.body ?? "" },
                               set: { [notebook, id = task.id] in _ = notebook.updateRecord(id, body: $0, asynchronously: true) }),
@@ -104,5 +96,49 @@ struct TaskBoardRow: View {
             .accessibilityLabel("删除待办")
             .accessibilityIdentifier("task-board-delete-" + task.id.uuidString)
         }
+    }
+
+    private func toggleCompletion() {
+        NotebookTextEditor.finishMarkedText()
+        guard let current = notebook.record(task.id) else { return }
+        _ = notebook.setCompleted(task.id, completed: !current.isCompleted, asynchronously: true)
+    }
+}
+
+/// Use the native button action contract for the completion control. A SwiftUI
+/// action can complete the model mutation while returning failure to AX clients.
+@MainActor
+private struct TaskCompletionButton: NSViewRepresentable {
+    let isCompleted: Bool
+    let identifier: String
+    let action: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(action: action) }
+
+    func makeNSView(context: Context) -> NSButton {
+        let button = NSButton(frame: .zero)
+        button.title = ""
+        button.setButtonType(.momentaryChange)
+        button.isBordered = false
+        button.imagePosition = .imageOnly
+        button.contentTintColor = .secondaryLabelColor
+        button.target = context.coordinator
+        button.action = #selector(Coordinator.performAction(_:))
+        return button
+    }
+
+    func updateNSView(_ button: NSButton, context: Context) {
+        context.coordinator.action = action
+        button.image = NSImage(systemSymbolName: isCompleted ? "checkmark.circle" : "circle",
+            accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 15, weight: .regular))
+        button.setAccessibilityLabel(isCompleted ? "取消完成" : "完成待办")
+        button.setAccessibilityIdentifier(identifier)
+    }
+
+    @MainActor
+    final class Coordinator: NSObject {
+        var action: () -> Void
+        init(action: @escaping () -> Void) { self.action = action }
+        @objc func performAction(_ sender: NSButton) { action() }
     }
 }
