@@ -27,19 +27,27 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
       - name: Export real Git objects without credentials or configuration
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE"
           mkdir -p /tmp/frozen-source
-          git rev-list --objects --no-object-names HEAD | git pack-objects --stdout > /tmp/frozen-source/source.pack
+          # The authorized Mac already has the exact previous source tree.
+          # Export only absent objects; import will verify that base tree first.
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" fetch --depth=1 --no-tags origin 53c8230808a17613a75ac8c9d40518df785ffcef
+          git rev-parse 'FETCH_HEAD^{tree}' > /tmp/frozen-source/base-tree
+          git rev-list --objects --no-object-names HEAD | sort -u > /tmp/source-objects
+          git rev-list --objects --no-object-names FETCH_HEAD | sort -u > /tmp/base-objects
+          comm -23 /tmp/source-objects /tmp/base-objects | git pack-objects --stdout > /tmp/frozen-source/source.pack
           printf '%s\n' "$SOURCE" > /tmp/frozen-source/revision
           git rev-parse 'HEAD^{tree}' > /tmp/frozen-source/tree
           if test -f .git/shallow; then cp .git/shallow /tmp/frozen-source/shallow; fi
           cd /tmp/frozen-source
-          sha256sum source.pack revision tree > SHA256SUMS
+          sha256sum source.pack revision tree base-tree > SHA256SUMS
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: frozen-source-${{ env.SOURCE }}
+          name: frozen-source-delta-${{ env.SOURCE }}
           path: /tmp/frozen-source
           retention-days: 3
           if-no-files-found: error
