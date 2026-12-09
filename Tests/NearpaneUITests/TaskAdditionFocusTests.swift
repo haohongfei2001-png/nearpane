@@ -104,7 +104,7 @@ struct TaskAdditionFocusTests {
             }
             #expect(focused, "A newly added task must receive the first input after scrolling into view.")
             let receiver = try #require(panel.firstResponder as? NSTextView)
-            print("TaskAdditionFocus marker=\(marker) expected=\(identifier) actual=\(receiver.accessibilityIdentifier() ?? "nil")")
+            print("TaskAdditionFocus marker=\(marker) expected=\(identifier) actual=\(receiver.accessibilityIdentifier())")
             receiver.insertText(marker, replacementRange: NSRange(location: NSNotFound, length: 0))
             added[id] = marker
         }
@@ -114,6 +114,44 @@ struct TaskAdditionFocusTests {
         let reopened = SidebarNotebook(directory: directory)
         for (id, body) in original { #expect(reopened.record(id)?.body == body) }
         for (id, body) in added { #expect(reopened.record(id)?.body == body) }
+    }
+
+    @Test func dismantlingCancelsFocusBeforeTheQueuedNativeHandoff() async throws {
+        _ = NSApplication.shared
+        var text = ""
+        let session = NotebookTextEditor.Session()
+        func content(_ request: Int) -> some View {
+            NotebookTextEditor(text: Binding(get: { text }, set: { text = $0 }),
+                identifier: "dismantled-task-editor", focusRequest: request, session: session)
+        }
+        let panel = makePanel(size: CGSize(width: 400, height: 200))
+        defer { panel.close() }
+        let container = NSView(frame: CGRect(x: 0, y: 0, width: 400, height: 200))
+        let previous = NSTextView(frame: CGRect(x: 0, y: 110, width: 300, height: 40))
+        let host = NSHostingView(rootView: content(0))
+        host.frame = CGRect(x: 0, y: 0, width: 300, height: 100)
+        container.addSubview(previous); container.addSubview(host)
+        panel.contentView = container; panel.makeKeyAndOrderFront(nil)
+        try await settle(host) { editor(in: host, id: "dismantled-task-editor") != nil }
+        let target = try #require(editor(in: host, id: "dismantled-task-editor"))
+        let scroll = try #require(target.enclosingScrollView)
+        let coordinator = try #require(target.delegate as? NotebookTextEditor.Coordinator)
+        try #require(panel.makeFirstResponder(previous))
+        host.removeFromSuperview()
+        host.rootView = content(1)
+        try await settle(host) { coordinator.lastFocusRequest == 1 }
+        await nextMainTurn()
+
+        // Attachment queues the pending request. Teardown in this same turn
+        // must cancel it even if AppKit has not detached the native view yet.
+        container.addSubview(host)
+        NotebookTextEditor.dismantleNSView(scroll, coordinator: coordinator)
+        await nextMainTurn()
+        #expect(panel.firstResponder === previous)
+        let receiver = try #require(panel.firstResponder as? NSTextView)
+        receiver.insertText("manual", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(previous.string == "manual")
+        #expect(text.isEmpty)
     }
 
     private func makePanel(size: CGSize) -> NSPanel {
