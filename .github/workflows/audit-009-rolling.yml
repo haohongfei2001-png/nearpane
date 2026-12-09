@@ -15,15 +15,15 @@ jobs:
       actions: write
       contents: read
     steps:
-      - name: Preserve rolling-4 before retiring the superseded patrol
+      - name: Preserve rolling-1 before switching to the public 0.0.9 Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 - <<'PY'
           import json, os, subprocess, time
           repo = "repos/haohongfei2001-png/nearpane/actions"
-          old = 48237027220
-          wanted = "rolling-4-hour"
+          old = 48275098978
+          wanted = "rolling-1-hour"
           def get(path):
               return json.loads(subprocess.check_output(["gh", "api", "--method", "GET", f"{repo}/{path}"]))
           deadline = time.time() + 78 * 60
