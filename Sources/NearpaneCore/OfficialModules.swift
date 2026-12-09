@@ -284,7 +284,7 @@ public final class OfficialModuleStore {
     }
     private func hasQualification(_ authority: StageR4ReleaseAuthority) throws -> Bool {
         let path = qualificationURL(authority)
-        try checkPath(path)
+        try Self.checkPath(path)
         guard FileManager.default.fileExists(atPath: path.path) else { return false }
         guard let bytes = try? credentialBytes(path) else { return false }
         return authority.verify(bytes) != nil
@@ -298,8 +298,8 @@ public final class OfficialModuleStore {
         guard authority.verify(bytes) != nil else { throw OfficialModuleError.integrity }
         try Task.checkCancellation()
         let destination = qualificationURL(authority)
-        try safeDirectory(destination.deletingLastPathComponent())
-        try checkPath(destination)
+        try Self.safeDirectory(destination.deletingLastPathComponent())
+        try Self.checkPath(destination)
         try bytes.write(to: destination, options: .atomic)
         guard try hasQualification(authority) else { throw OfficialModuleError.integrity }
     }
@@ -363,7 +363,7 @@ public final class OfficialModuleStore {
         let source = migration.appendingPathComponent("PredecessorOfficialModules.json")
         guard let predecessor, OfficialModuleCatalog.predecessorVersion(for: predecessor.build) != nil,
               predecessor.build < (catalog?.hostBuild ?? 0) else { throw OfficialModuleError.integrity }
-        try checkPath(source)
+        try Self.checkPath(source)
         let bytes = try Data(contentsOf: source)
         guard bytes.count <= 65536, SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == predecessor.catalogSHA256
         else { throw OfficialModuleError.integrity }
@@ -509,7 +509,7 @@ public final class OfficialModuleStore {
         guard let authority = r4Authority, let item = artifact(BuiltinCatalog.desktop),
               root.lastPathComponent == "Modules" else { throw OfficialModuleError.catalog }
         let profile = root.deletingLastPathComponent()
-        try checkPath(profile)
+        try Self.checkPath(profile)
         var workspace = stat()
         guard lstat(profile.deletingLastPathComponent().path, &workspace) == 0,
               workspace.st_mode & S_IFMT == S_IFDIR, workspace.st_uid == getuid(),
@@ -554,7 +554,7 @@ public final class OfficialModuleStore {
         guard r.phase == .product, let item = artifact(BuiltinCatalog.screenshots),
               !FileManager.default.fileExists(atPath: installedURL(item).path) else { throw OfficialModuleError.integrity }
         let archive = r.root.appendingPathComponent(item.archiveName)
-        try checkPath(archive)
+        try Self.checkPath(archive)
         try await installArchive(archive, item: item)
         guard admission.matchesLiveProfile(root.deletingLastPathComponent()), await permitsStart(item.id) else {
             throw OfficialModuleError.integrity

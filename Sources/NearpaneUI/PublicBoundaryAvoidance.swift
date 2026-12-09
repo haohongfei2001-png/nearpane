@@ -26,6 +26,7 @@ public final class PublicBoundaryAvoidance {
     @ObservationIgnored var stageOwnsWindows: @MainActor () -> Bool = { false }
     @ObservationIgnored private var yieldingToStage = false
     @ObservationIgnored private var stageReserved = false
+    @ObservationIgnored private var restoringAfterFailedStage = false
     @ObservationIgnored private var activeTick: Task<PublicBoundaryReport, Never>?
 
     /// Wait for the specific outstanding tick before restoring its journal.
@@ -39,13 +40,20 @@ public final class PublicBoundaryAvoidance {
         guard !finishing, !yieldingToStage, !recoveringAfterQuit else { return false }
         if stageReserved { return true }
         guard !stageOwnsWindows() else { return false }
+        let attempt = recoveryAttempt
         yieldingToStage = true
         defer { yieldingToStage = false }
         _ = await activeTick?.value
+        guard !finishing, !recoveringAfterQuit, recoveryAttempt == attempt, !stageOwnsWindows() else { return false }
         let report = await worker.finish(processes: processes, visibleAreas: visibleAreas,
             preferenceRevision: preferenceRevision, trusted: trusted)
+        guard !finishing, !recoveringAfterQuit, recoveryAttempt == attempt, !stageOwnsWindows() else { return false }
         apply(report)
-        stageReserved = !finishing && report.pending == 0 && !report.recoveryBlocked
+        stageReserved = report.pending == 0 && !report.recoveryBlocked
+        // A rejected handoff still put the worker into recovery mode. Complete
+        // that restoration before returning to the user's avoidance preference.
+        restoringAfterFailedStage = !stageReserved
+        if restoringAfterFailedStage { scheduleRefresh(immediate: true) }
         return stageReserved
     }
 
@@ -239,7 +247,7 @@ public final class PublicBoundaryAvoidance {
         guard !finishing, !yieldingToStage, !stageReserved, !stageOwnsWindows(), activeTick == nil else { return }
         let revision = preferenceRevision
         let attempt = recoveryAttempt
-        let active = enabled && !recoveringAfterQuit
+        let active = enabled && !recoveringAfterQuit && !restoringAfterFailedStage
         worker.setPreference(enabled: active, revision: revision)
         let tick = Task { [worker] in
             await worker.tick(processes: processes, reservations: reservations, visibleAreas: visibleAreas,
@@ -252,7 +260,11 @@ public final class PublicBoundaryAvoidance {
               preferenceRevision == revision, recoveryAttempt == attempt else { return }
         needsPermission = !trusted && ((enabled && !recoveringAfterQuit) || report.pending > 0)
         apply(report)
-        if report.needsFollowup { scheduleRefresh(settling: true) }
+        if restoringAfterFailedStage && report.pending == 0 && !report.recoveryBlocked {
+            restoringAfterFailedStage = false
+            preferenceRevision += 1
+            scheduleRefresh(immediate: true)
+        } else if report.needsFollowup { scheduleRefresh(settling: true) }
     }
 
     private func visibleAreas(_ screens: [ScreenGeometry]) -> [SurfaceRect] {
@@ -284,6 +296,7 @@ public final class PublicBoundaryAvoidance {
         finishCompleted = false
         recoveryAttempt += 1
         recoveringAfterQuit = true
+        restoringAfterFailedStage = false
         worker.setPreference(enabled: false, revision: preferenceRevision)
         timer?.cancel(); timer = nil
         scheduledRefresh?.cancel(); scheduledRefresh = nil

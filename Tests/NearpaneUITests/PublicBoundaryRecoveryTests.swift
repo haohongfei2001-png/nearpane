@@ -188,6 +188,40 @@ struct PublicBoundaryRecoveryTests {
         #expect(try Data(contentsOf: preference) == saved)
     }
 
+    @Test func rejectedStageHandoffRestoresEveryWindowBeforeAutomaticallyResumingAvoidance() async throws {
+        let support = try temporarySupport()
+        defer { try? FileManager.default.removeItem(at: support) }
+        let worker = SimulatedBoundaryRecoveryWorker()
+        let boundary = PublicBoundaryAvoidance(support: support, worker: worker)
+        boundary.setEnabled(true)
+        let preference = support.appendingPathComponent("PublicBoundary/preferences.json")
+        let saved = try Data(contentsOf: preference)
+        #expect(!(await boundary.reserveForStage(processes: [], visibleAreas: [], trusted: true)))
+        let partial = await worker.readback()
+        #expect(partial.originalWindows == ["first"] && partial.pending == ["second"])
+        boundary.resumeAfterStage()
+        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
+        #expect(await worker.readback().adjustments == 0)
+        #expect(!boundary.recoveringAfterQuit)
+
+        await worker.allowSecondWindow()
+        await worker.setJournalBlocked(true)
+        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
+        let uncommitted = await worker.readback()
+        #expect(uncommitted.originalWindows == ["first", "second"] && uncommitted.pending.isEmpty)
+        #expect(uncommitted.adjustments == 0)
+        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
+        #expect(await worker.readback().adjustments == 0)
+
+        await worker.setJournalBlocked(false)
+        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
+        #expect(await worker.readback().adjustments == 0)
+        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
+        #expect(await worker.readback().adjustments == 2)
+        #expect(boundary.enabled && !boundary.recoveringAfterQuit)
+        #expect(try Data(contentsOf: preference) == saved)
+    }
+
     @Test func aPendingQuitCannotBeReopenedByStageHandoffOrResume() async throws {
         let support = try temporarySupport()
         defer { try? FileManager.default.removeItem(at: support) }

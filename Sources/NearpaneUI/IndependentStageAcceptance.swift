@@ -469,10 +469,10 @@ import Security
                 try ProfileLease.checkPath(file)
                 if config.purpose == "hostCrash" || config.purpose == "restartLifecycle" {
                     guard FileManager.default.fileExists(atPath: file.path) else { throw CocoaError(.fileReadNoSuchFile) }
-                    _ = try persisted.load()
+                    _ = try await persisted.load()
                 } else {
                     guard !FileManager.default.fileExists(atPath: file.path) else { throw CocoaError(.fileWriteFileExists) }
-                    try persisted.save(configuration)
+                    try await persisted.save(configuration)
                 }
             } catch {
                 report["reason"] = "originalHostConfigurationUnavailable"; save(); return 2
