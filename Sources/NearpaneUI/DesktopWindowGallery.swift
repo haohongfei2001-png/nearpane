@@ -155,13 +155,38 @@ struct DesktopWindowTarget: Equatable {
     }
 
     @MainActor func pictureEligibility(needsMembership: Bool, owner: DesktopPreviewOwner?, audit: PreviewPipelineAudit?) -> PreviewPipelineAudit.Reason {
+        #if DEBUG
+        let began = ProcessInfo.processInfo.systemUptime
+        var step = "owner"
+        var stepBegan = began
+        var costs = [String: Double]()
+        func finishStep(_ next: String) {
+            let now = ProcessInfo.processInfo.systemUptime
+            costs[step] = (now - stepBegan) * 1_000
+            step = next; stepBegan = now
+        }
+        defer {
+            let now = ProcessInfo.processInfo.systemUptime
+            costs[step] = (now - stepBegan) * 1_000
+            if now - began >= 0.05 {
+                IndependentStageTrace.record("preview-physical-check-slow", ["pid": key.pid, "window": key.number,
+                    "beganUptime": began, "durationMS": (now - began) * 1_000, "stepsMS": costs])
+            }
+        }
+        #endif
         let observed = DesktopPreviewOwner.read(key, find: NSRunningApplication.init(processIdentifier:))
         let checked = DesktopPreviewOwner.resolve(observed, key: key, bound: owner)
         audit?.record(key, .owner, checked.evidence)
         guard checked.allowed else { return .ownerUnavailable }
+        #if DEBUG
+        finishStep("publicWindowList")
+        #endif
         if !needsMembership, !(NSWindow.windowNumbers(options: .allApplications) ?? []).contains(NSNumber(value: key.number)) {
             return .publicListMissing
         }
+        #if DEBUG
+        finishStep("surfaceMetadata")
+        #endif
         return surfaceReason(visible: !needsMembership, matchFrame: true, for: .picture)
     }
 
@@ -369,6 +394,10 @@ struct DesktopWindowTarget: Equatable {
             task?.cancel()
             StagePreviewCaptureGate.shared.mark(captureTicket, .stopping)
             captureStop.request()
+        }
+        func firstFrameTimedOut(at now: TimeInterval) -> Bool {
+            sequence == 0 && now - acquired > DesktopWindowGallery.firstFrameTimeout &&
+                !stream.receivedFirstFrame(by: acquired + DesktopWindowGallery.firstFrameTimeout)
         }
     }
     @ObservationIgnored private var streams = [DesktopWindowKey: Live]()
@@ -1128,7 +1157,7 @@ struct DesktopWindowTarget: Equatable {
             }
             let now = ProcessInfo.processInfo.systemUptime
             if let groups { observePictures(on:display,snapshot:sample,now:now,groups:groups) }
-            for live in streams.values where live.target.display == display && !live.cancelled && live.sequence == 0 && now - live.acquired > Self.firstFrameTimeout {
+            for live in streams.values where live.target.display == display && !live.cancelled && live.firstFrameTimedOut(at: now) {
                 #if DEBUG
                 IndependentStageTrace.record("preview-first-frame-timeout", [
                     "pid": live.target.key.pid, "window": live.target.key.number,
@@ -1338,6 +1367,16 @@ struct DesktopWindowTarget: Equatable {
     }
 
     private func admitted(_ live: Live, snapshot: DesktopSnapshot?, allowed: () -> Bool) -> Bool {
+        #if DEBUG
+        let began = ProcessInfo.processInfo.systemUptime
+        defer {
+            let elapsed = ProcessInfo.processInfo.systemUptime - began
+            if elapsed >= 0.05 {
+                IndependentStageTrace.record("preview-admission-check-slow", ["pid": live.target.key.pid,
+                    "window": live.target.key.number, "beganUptime": began, "durationMS": elapsed * 1_000])
+            }
+        }
+        #endif
         let result = admissionReason(live, snapshot: snapshot, allowed: allowed)
         audit?.record(live.target.key, .admission, result, epoch: live.stream.epoch, sequence: live.sequence)
         #if DEBUG
@@ -1355,9 +1394,19 @@ struct DesktopWindowTarget: Equatable {
     /// hidden-window witness are deliberately deferred until dispatch releases
     /// the actor; no timestamp or first-frame budget is refreshed by this wait.
     private func captureIsCurrent(_ live: Live, allowed: () -> Bool) -> Bool {
-        captureGate.current(live.captureTicket) && !live.cancelled && !Task.isCancelled && streams[live.target.key] === live &&
+        #if DEBUG
+        let began = ProcessInfo.processInfo.systemUptime
+        defer {
+            let elapsed = ProcessInfo.processInfo.systemUptime - began
+            if elapsed >= 0.05 {
+                IndependentStageTrace.record("preview-continuity-check-slow", ["pid": live.target.key.pid,
+                    "window": live.target.key.number, "beganUptime": began, "durationMS": elapsed * 1_000])
+            }
+        }
+        #endif
+        return captureGate.current(live.captureTicket) && !live.cancelled && !Task.isCancelled && streams[live.target.key] === live &&
             operations[live.target.display] == live.run && allowed() &&
-            (live.sequence > 0 || ProcessInfo.processInfo.systemUptime - live.acquired <= Self.firstFrameTimeout)
+            !live.firstFrameTimedOut(at: ProcessInfo.processInfo.systemUptime)
     }
 
     /// Keep an actual delivery during the brief membership transaction. Waiting
@@ -1425,6 +1474,16 @@ struct DesktopWindowTarget: Equatable {
                 let capture: Capture
                 switch update {
                 case let .frame(frame):
+                    #if DEBUG
+                    let conversionBegan = ProcessInfo.processInfo.systemUptime
+                    defer {
+                        let elapsed = ProcessInfo.processInfo.systemUptime - conversionBegan
+                        if elapsed >= 0.05 {
+                            IndependentStageTrace.record("preview-frame-conversion-slow", ["pid": key.pid,
+                                "window": key.number, "beganUptime": conversionBegan, "durationMS": elapsed * 1_000])
+                        }
+                    }
+                    #endif
                     let previous = live.publishedEpoch != epoch ? stills.peek(.current(key)) : nil
                     let priorImage = previous.flatMap { still in
                         target.sameCard(as: still.target) && still.capture.logicalSize == pipe.logicalSize ? still.capture.image : nil

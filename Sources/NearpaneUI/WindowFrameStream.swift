@@ -74,8 +74,8 @@ import os
             var issued: UInt64 = 0
             var published: UInt64?
             var publishedFrame: Frame?
-            #if DEBUG
             var firstFrameReceived: TimeInterval?
+            #if DEBUG
             var latestFrameReceived: TimeInterval?
             var lastUnavailableReason: String?
             #endif
@@ -88,6 +88,12 @@ import os
         private let terminal = OSAllocatedUnfairLock(initialState: Terminal())
         var epoch: UInt64 { delivery.withLock { $0.epoch } }
         var stopped: Bool { terminal.withLock { $0.stopped } }
+        /// Native delivery can precede the main actor's start completion and
+        /// publication. A timely buffer satisfies this epoch's first-frame
+        /// deadline even while that actor is busy. Invalid output resets it.
+        func receivedFirstFrame(by deadline: TimeInterval) -> Bool {
+            delivery.withLock { $0.firstFrameReceived.map { $0 <= deadline } ?? false }
+        }
         #if DEBUG
         var desktopVisualState: [String: Any] {
             let state = delivery.withLock {
@@ -200,8 +206,8 @@ import os
                       CVPixelBufferGetHeight(pixel) == height else { unavailable(.invalidBuffer, now: now); return }
                 let (epoch, sequence) = delivery.withLock {
                     $0.issued &+= 1
-                    #if DEBUG
                     if $0.firstFrameReceived == nil { $0.firstFrameReceived = now }
+                    #if DEBUG
                     $0.latestFrameReceived = now
                     #endif
                     // A changed frame makes the old pixel comparison ineligible.
@@ -298,6 +304,7 @@ import os
 
     var epoch: UInt64 { output.epoch }
     func published(_ frame: Frame) { output.published(frame) }
+    func receivedFirstFrame(by deadline: TimeInterval) -> Bool { output.receivedFirstFrame(by: deadline) }
     #if DEBUG
     var desktopVisualState: [String: Any] { output.desktopVisualState }
     #endif

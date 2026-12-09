@@ -76,6 +76,36 @@ import Testing
         #expect(callbacks.withLock { $0 } == 2)
     }
 
+    @Test func nativeFirstFrameDeadlineUsesArrivalBeforeConsumerPublicationAndResetsWithItsEpoch() async throws {
+        let (updates, events) = AsyncStream<WindowFrameStream.Update>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let (_, lateEvents) = AsyncStream<WindowFrameStream.Update>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let output = WindowFrameStream.Output(events, width: 4, height: 4)
+        let late = WindowFrameStream.Output(lateEvents, width: 4, height: 4)
+        let frame = try sample(80)
+        #expect(!output.receivedFirstFrame(by: 15))
+        output.receive(frame, status: .started, now: 11)
+        output.receive(frame, status: .complete, now: 17)
+        late.receive(frame, status: .started, now: 16)
+        // No consumer has run or published yet. The first stream met its
+        // original deadline; a later latest buffer cannot erase that progress.
+        #expect(output.receivedFirstFrame(by: 15))
+        #expect(!late.receivedFirstFrame(by: 15))
+        var consumer = updates.makeAsyncIterator()
+        guard case let .frame(latest)? = await consumer.next() else {
+            Issue.record("The timely native stream must retain its newest unpublished frame"); return
+        }
+        #expect(latest.received == 17)
+        output.published(latest)
+        output.receive(frame, status: .suspended, now: 18)
+        #expect(!output.receivedFirstFrame(by: 15))
+        output.receive(frame, status: .started, now: 21)
+        #expect(!output.receivedFirstFrame(by: 15))
+        #expect(output.receivedFirstFrame(by: 21))
+        output.receive(frame, status: .stopped, now: 22)
+        #expect(!output.receivedFirstFrame(by: 30))
+        events.finish(); lateEvents.finish()
+    }
+
     @Test func requestedColorSpaceSurvivesVideoToolboxAndTheProductionCard() throws {
         let config = WindowFrameStream.sRGBConfiguration()
         #expect(config.pixelFormat == kCVPixelFormatType_32BGRA)
