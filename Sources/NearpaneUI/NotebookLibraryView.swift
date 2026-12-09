@@ -20,7 +20,6 @@ struct NotebookLibraryView: View {
     @ViewState private var focusRevision: UInt64 = 0
     @ViewState private var pendingRemoval: UUID?
     @ViewState private var showsSearch = false
-    @FocusState private var searchFocused: Bool
     @ViewState private var showsDateNavigation = false
     @ViewState private var matchingRanges: [NSRange] = []
     @ViewState private var searchedQuery = ""
@@ -92,16 +91,16 @@ struct NotebookLibraryView: View {
                 if showsSearch {
                     HStack(spacing: 8) {
                         Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                        TextField("搜索记事本", text: $query)
-                            .textFieldStyle(.plain)
-                            .accessibilityIdentifier("notebook-search")
-                            .focused($searchFocused)
-                            .onAppear { searchFocused = true }
-                            .onSubmit { _ = selectSearchMatch(step: 1) }
-                        Button { searchFocused = false; query = ""; showsSearch = false } label: {
+                        NativeSearchField(text: $query, prompt: "搜索记事本",
+                            identifier: "notebook-search", focusWhenAttached: true) {
+                            _ = selectSearchMatch(step: 1)
+                        }
+                        .frame(maxWidth: .infinity)
+                        Button { query = ""; showsSearch = false } label: {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
                         }
                         .buttonStyle(.plain).accessibilityLabel("关闭搜索")
+                        .accessibilityIdentifier("notebook-close-search")
                     }
                     .padding(.horizontal, 10).padding(.vertical, 7)
                     .frame(maxWidth: 260)

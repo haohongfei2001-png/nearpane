@@ -340,7 +340,7 @@ public final class TrayModule: HostModule {
     public func updateRequiresTrayToFinish() async -> Bool {
         func busy() -> Bool {
             fileImports > 0 || connecting || drainingOwners > 0 || pointer.isHolding || pressTask != nil ||
-                !resolvingPresses.isEmpty || owner?.hasInteractiveWork == true
+                !resolvingPresses.isEmpty || !dragOriginalUses.isEmpty || owner?.hasInteractiveWork == true
         }
         if busy() { return true }
         guard let owner else { return false }

@@ -1839,6 +1839,48 @@ extension TrayDomainTests {
 }
 
 extension TrayDomainTests {
+    @Test(arguments: [NSDragOperation.copy, NSDragOperation(), NSDragOperation.move])
+    func nativeDragDefersUpdateUntilItsAcceptedRejectedOrCancelledSessionEnds(operation: NSDragOperation) async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let image = ImportedAsset(sourceKey: "drag-update", fileName: "original.png", sha256: String(repeating: "a", count: 64),
+            byteCount: 10, pixelWidth: 40, pixelHeight: 17, mediaType: "image/png", origin: .synthetic)
+        let row = try await store.importAsset(image)
+        let tray = TrayModule { changed, report in
+            TrayOwner(store: store, root: dir, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
+        }
+        try tray.start(); await tray.connect()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 60),
+            styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close(); tray.stop() }
+        let view = ObservedThumbnailDrag(frame: NSRect(x: 0, y: 0, width: 100, height: 60))
+        window.contentView = view
+        view.configure(row: row, module: tray); view.mouseButtonIsDown = { true }
+        func event(_ type: NSEvent.EventType, x: CGFloat) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: 20), modifierFlags: [],
+                timestamp: 1, windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        }
+        #expect(await !tray.updateRequiresTrayToFinish())
+        view.mouseDown(with: try event(.leftMouseDown, x: 10))
+        view.mouseDragged(with: try event(.leftMouseDragged, x: 40))
+        view.originalPrepared(dir.appendingPathComponent("media/original.png"))
+        view.cancelOriginalPreparation()
+        #expect(view.launches.count == 1 && view.held == nil && !tray.pointer.isHolding)
+        // The attachment press has ended, but AppKit still owns the user's
+        // drag. Replacing the application now would abort that handoff.
+        #expect(await tray.updateRequiresTrayToFinish())
+        view.abort(); window.contentView = nil
+        #expect(await tray.updateRequiresTrayToFinish())
+        let completion = view.finishDrag(operation)
+        await completion?.value
+        #expect(await !tray.updateRequiresTrayToFinish())
+        #expect(try await store.asset(id: row.id)?.visibility == (operation == .copy ? .swallowed : .visible))
+        #expect(try await store.historySnapshot().allSatisfy { $0.operation == nil })
+        tray.stop(); await tray.finishStopping()
+    }
+
     @Test func originalReadyResumesHeldDragWithoutAnotherMoveAndKeepsSourceUntilCompletion() async throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
