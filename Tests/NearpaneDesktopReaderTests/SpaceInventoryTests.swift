@@ -141,6 +141,53 @@ struct SpaceInventoryTests {
         // Missing ordinary membership by itself remains unknown.
         #expect(inventory.membership([11]) == .unknown)
     }
+    @Test func boundarySharesOnlyValidatedOccupantsAndResamplesOnNextBoundary() throws {
+        let inventory = try #require(SpaceInventory(scope(records), displays: displays))
+        var managedReads: [UInt32: Int] = [:], inclusiveReads: [UInt32: Int] = [:]
+        var occupantReads: [UInt64: Int] = [:]
+        var forward: [UInt64: [Any]] = [11: [42, 43], 12: [45, 45]]
+        func collect() -> SpaceBoundary {
+            SpaceBoundary.collect(inventory: inventory, windowIDs: [41, 42, 43, 44, 45, 46, 47, 42],
+                managed: { window in
+                    managedReads[window, default: 0] += 1
+                    return window == 41 ? [5] : nil
+                }, inclusive: { window in
+                    inclusiveReads[window, default: 0] += 1
+                    switch window {
+                    case 42, 43, 44: return [11]
+                    case 45, 46: return [12]
+                    case 47: return []
+                    default: return nil
+                    }
+                }, occupants: { space in
+                    occupantReads[space, default: 0] += 1
+                    return forward[space]
+                })
+        }
+        let opening = collect()
+        #expect(opening.membership[41] == .known(recordIDs: ["5"]))
+        #expect(opening.nonManaged == [42: ["11"], 43: ["11"]])
+        #expect(opening.unplaced == [47])
+        #expect(occupantReads == [11: 1, 12: 1])
+        #expect(managedReads.count == 7 && managedReads.values.allSatisfy { $0 == 1 })
+        #expect(inclusiveReads.count == 6 && inclusiveReads[41] == nil)
+        #expect(inclusiveReads.values.allSatisfy { $0 == 1 })
+
+        // No validated or rejected roster may survive this boundary.
+        forward = [11: [43, 44], 12: [45, 46]]
+        let closing = collect()
+        #expect(closing.nonManaged == [43: ["11"], 44: ["11"], 45: ["12"], 46: ["12"]])
+        #expect(occupantReads == [11: 2, 12: 2])
+        #expect(managedReads.values.allSatisfy { $0 == 2 })
+        #expect(inclusiveReads.values.allSatisfy { $0 == 2 })
+        #expect(!opening.excludesNonManagedWindow(42, through: closing,
+            firstOnscreen: false, lastOnscreen: false, active: false))
+        #expect(opening.excludesNonManagedWindow(43, through: closing,
+            firstOnscreen: false, lastOnscreen: false, active: false))
+        #expect(!opening.excludesNonManagedWindow(45, through: closing,
+            firstOnscreen: false, lastOnscreen: false, active: false))
+    }
+
     @Test func hiddenCatalogueExclusionCannotHideVisibleChangingOrUnmeasuredRows() throws {
         let inventory = try #require(SpaceInventory(scope(records), displays: displays))
         let first = SpaceBoundary(inventory: inventory, membership: [42: .unknown], nonManaged: [42:["11"]])

@@ -108,7 +108,8 @@ struct SpaceInventory: Equatable {
     func membership(_ raw: Any?) -> WindowMembership {
         guard let values = raw as? [Any], !values.isEmpty, values.count <= 256 else { return .unknown }
         let decoded = values.compactMap(Self.recordID)
-        guard decoded.count == values.count, Set(decoded).count == decoded.count, Set(decoded).isSubset(of: ids) else { return .unknown }
+        guard decoded.count == values.count, Set(decoded).count == decoded.count,
+              decoded.allSatisfy({ rawTypes[$0] != nil }) else { return .unknown }
         return .known(recordIDs: decoded.sorted())
     }
 
@@ -117,18 +118,41 @@ struct SpaceInventory: Equatable {
     /// outside this catalogue; it cannot identify a home or authorize a writer.
     func nonManagedMembership(window: UInt32, raw: Any?,
         occupants: (UInt64) -> [Any]? = { NPReadCatalogSpaceWindowNumbers($0) as? [Any] }) -> [String]? {
+        nonManagedMembership(window: window, raw: raw, verifiedOccupants: {
+            VerifiedSpaceOccupants(occupants($0))
+        })
+    }
+
+    fileprivate func nonManagedMembership(window: UInt32, raw: Any?,
+        verifiedOccupants: (UInt64) -> VerifiedSpaceOccupants?) -> [String]? {
         guard window > 0, let values = raw as? [Any], !values.isEmpty, values.count <= 256 else { return nil }
         let decoded = values.compactMap(Self.recordID)
         guard decoded.count == values.count, Set(decoded).count == decoded.count,
-              Set(decoded).isDisjoint(with: ids) else { return nil }
+              decoded.allSatisfy({ rawTypes[$0] == nil }) else { return nil }
         for record in decoded {
-            guard let space = UInt64(record), let raw = occupants(space), raw.count <= 8192 else { return nil }
-            let windows = raw.compactMap { Self.integer($0).flatMap { UInt32($0.stringValue) } }
-            guard windows.count == raw.count, !windows.contains(0), Set(windows).count == windows.count,
-                  windows.contains(window) else { return nil }
+            guard let space = UInt64(record), let occupants = verifiedOccupants(space),
+                  occupants.numbers.contains(window) else { return nil }
         }
         return decoded.sorted()
     }
+}
+
+// Only constructed from a complete, validated native list. The cache below
+// lives within a single SpaceBoundary collection, never across two witnesses.
+fileprivate struct VerifiedSpaceOccupants {
+    let numbers: Set<UInt32>
+
+    init?(_ raw: [Any]?) {
+        guard let raw, raw.count <= 8192 else { return nil }
+        var numbers = Set<UInt32>()
+        numbers.reserveCapacity(raw.count)
+        for value in raw {
+            guard let number = SpaceInventory.integer(value).flatMap({ UInt32($0.stringValue) }),
+                  number > 0, numbers.insert(number).inserted else { return nil }
+        }
+        self.numbers = numbers
+    }
+
 }
 
 struct SpaceBoundary: Equatable {
@@ -191,23 +215,34 @@ struct SpaceBoundary: Equatable {
         guard let raw = NPReadInventory(), let inventory = SpaceInventory(raw as [AnyObject], displays: displays) else {
             return Self(inventory: nil, membership: [:])
         }
+        return collect(inventory: inventory, windowIDs: windowIDs,
+            managed: { NPReadWindowSpaces($0).map { $0 as [AnyObject] } },
+            inclusive: { NPReadWindowSpacesIncludingHidden($0).map { $0 as [AnyObject] } },
+            occupants: { NPReadCatalogSpaceWindowNumbers($0) as? [Any] })
+    }
+
+    /// Native inputs remain independent per window; only validation of the same
+    /// forward roster is shared by the windows that refer to it in this boundary.
+    static func collect(inventory: SpaceInventory, windowIDs: [UInt32],
+        managed: (UInt32) -> [Any]?, inclusive: (UInt32) -> [Any]?,
+        occupants: (UInt64) -> [Any]?) -> Self {
         var result: [UInt32: WindowMembership] = [:], nonManaged: [UInt32: [String]] = [:]
         var unplaced = Set<UInt32>()
-        var occupantCache: [UInt64: [Any]] = [:], unreadable = Set<UInt64>()
-        func occupants(_ space: UInt64) -> [Any]? {
+        var occupantCache: [UInt64: VerifiedSpaceOccupants] = [:], unreadable = Set<UInt64>()
+        func verifiedOccupants(_ space: UInt64) -> VerifiedSpaceOccupants? {
             if let cached = occupantCache[space] { return cached }
-            guard !unreadable.contains(space), let raw = NPReadCatalogSpaceWindowNumbers(space) as? [Any] else {
+            guard !unreadable.contains(space), let verified = VerifiedSpaceOccupants(occupants(space)) else {
                 unreadable.insert(space); return nil
             }
-            occupantCache[space] = raw
-            return raw
+            occupantCache[space] = verified
+            return verified
         }
         for id in Set(windowIDs) {
-            result[id] = NPReadWindowSpaces(id).map { inventory.membership($0 as [AnyObject]) } ?? .unknown
-            if result[id] == .unknown, let raw = NPReadWindowSpacesIncludingHidden(id) {
-                let values = raw as [AnyObject]
+            result[id] = inventory.membership(managed(id))
+            if result[id] == .unknown, let values = inclusive(id) {
                 if values.isEmpty { unplaced.insert(id) }
-                else if let spaces = inventory.nonManagedMembership(window: id, raw: values, occupants: occupants) {
+                else if let spaces = inventory.nonManagedMembership(window: id, raw: values,
+                                                                    verifiedOccupants: verifiedOccupants) {
                     nonManaged[id] = spaces
                 }
             }
