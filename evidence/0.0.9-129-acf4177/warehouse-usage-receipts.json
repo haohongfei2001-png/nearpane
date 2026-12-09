@@ -1,0 +1,1285 @@
+{
+  "source": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+  "version": "0.0.9",
+  "build": "129",
+  "package": "Stable-preset development",
+  "cases": {
+    "notebook-search-selection": {
+      "run": 48229781577,
+      "artifact": 16249124272,
+      "events": [
+        {
+          "event": "identity",
+          "uptime": 124.728707666,
+          "source": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+          "version": "0.0.9",
+          "pid": 1634,
+          "access": {
+            "post": true,
+            "screen": true,
+            "ax": 1
+          }
+        },
+        {
+          "event": "hit",
+          "uptime": 125.006230291,
+          "identifier": "product-permission-guidance-close",
+          "point": [
+            636,
+            111
+          ],
+          "pid": 1634,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 126.240934791,
+          "identifier": "main-nav-library",
+          "point": [
+            82,
+            184
+          ],
+          "pid": 1634,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 127.214023916,
+          "identifier": "settings-nav-memoArchive",
+          "point": [
+            82,
+            286
+          ],
+          "pid": 1634,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 128.143952458,
+          "identifier": "notebook-editor-document",
+          "point": [
+            471,
+            425
+          ],
+          "pid": 1634,
+          "matched": true,
+          "role": "AXTextArea"
+        },
+        {
+          "event": "input",
+          "uptime": 129.220147958,
+          "text": "Start M7Q2 middle M7Q2 end.",
+          "result": {
+            "posted": true
+          }
+        },
+        {
+          "event": "state",
+          "uptime": 130.204960791,
+          "stage": "01-seeded",
+          "notebook-editor-document": "Start M7Q2 middle M7Q2 end.",
+          "notebook-search": null,
+          "notebook-search-count": null
+        },
+        {
+          "event": "hit",
+          "uptime": 130.785978708,
+          "identifier": "notebook-editor-document",
+          "point": [
+            471,
+            425
+          ],
+          "pid": 1634,
+          "matched": true,
+          "role": "AXTextArea"
+        },
+        {
+          "event": "state",
+          "uptime": 131.722352,
+          "stage": "02-before",
+          "notebook-editor-document": "Start M7Q2 middle M7Q2 end.",
+          "notebook-search": null,
+          "notebook-search-count": null
+        },
+        {
+          "event": "hit",
+          "uptime": 132.18852125,
+          "identifier": "notebook-show-search",
+          "point": [
+            675.5,
+            139.5
+          ],
+          "pid": 1634,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "input",
+          "uptime": 133.220006125,
+          "text": "Q2",
+          "result": {
+            "posted": true
+          }
+        },
+        {
+          "event": "state",
+          "uptime": 133.903517833,
+          "stage": "02-typed-after-opening",
+          "notebook-editor-document": "Start M7Q2 middle M7Q2 end.Q2",
+          "notebook-search": "",
+          "notebook-search-count": null
+        },
+        {
+          "event": "open-search-outcome",
+          "uptime": 134.065055,
+          "case": "02",
+          "queryReceived": false,
+          "bodyUnchanged": false
+        },
+        {
+          "event": "hit",
+          "uptime": 134.158233208,
+          "identifier": "关闭搜索",
+          "point": [
+            434.5,
+            139.5
+          ],
+          "pid": 1634,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 134.988357166,
+          "identifier": "notebook-editor-document",
+          "point": [
+            471,
+            425
+          ],
+          "pid": 1634,
+          "matched": true,
+          "role": "AXTextArea"
+        },
+        {
+          "event": "state",
+          "uptime": 136.133347541,
+          "stage": "03-before",
+          "notebook-editor-document": "Start M7Q2 middle M7Q2 end.Q2",
+          "notebook-search": null,
+          "notebook-search-count": null
+        },
+        {
+          "event": "hit",
+          "uptime": 136.368567375,
+          "identifier": "notebook-show-search",
+          "point": [
+            675.5,
+            139.5
+          ],
+          "pid": 1634,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "input",
+          "uptime": 137.423581208,
+          "text": "Q2",
+          "result": {
+            "posted": true
+          }
+        },
+        {
+          "event": "state",
+          "uptime": 138.165205,
+          "stage": "03-typed-after-opening",
+          "notebook-editor-document": "Start M7Q2 middle M7Q2 end.Q2Q2",
+          "notebook-search": "",
+          "notebook-search-count": null
+        },
+        {
+          "event": "open-search-outcome",
+          "uptime": 138.306431208,
+          "case": "03",
+          "queryReceived": false,
+          "bodyUnchanged": false
+        },
+        {
+          "event": "hit",
+          "uptime": 138.415984833,
+          "identifier": "关闭搜索",
+          "point": [
+            434.5,
+            139.5
+          ],
+          "pid": 1634,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 139.252804208,
+          "identifier": "notebook-show-search",
+          "point": [
+            675.5,
+            139.5
+          ],
+          "pid": 1634,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 140.187143375,
+          "identifier": "notebook-search",
+          "point": [
+            322,
+            139
+          ],
+          "pid": 1634,
+          "matched": true,
+          "role": "AXTextField"
+        },
+        {
+          "event": "state",
+          "uptime": 141.298801166,
+          "stage": "04-explicit-field",
+          "notebook-editor-document": "Start M7Q2 middle M7Q2 end.Q2Q2",
+          "notebook-search": "",
+          "notebook-search-count": null
+        },
+        {
+          "event": "input",
+          "uptime": 141.763327625,
+          "text": "M7",
+          "result": {
+            "posted": true
+          }
+        },
+        {
+          "event": "state",
+          "uptime": 142.389665083,
+          "stage": "05-prefix",
+          "notebook-editor-document": "Start M7Q2 middle M7Q2 end.Q2Q2",
+          "notebook-search": "M7",
+          "notebook-search-count": "1 / 2"
+        },
+        {
+          "event": "input",
+          "uptime": 142.753078791,
+          "text": "Q2",
+          "result": {
+            "posted": true
+          }
+        },
+        {
+          "event": "state",
+          "uptime": 143.351549833,
+          "stage": "06-complete-query",
+          "notebook-editor-document": "Start M7Q2 middle M7Q2 end.Q2Q2",
+          "notebook-search": "M7Q2",
+          "notebook-search-count": "1 / 2"
+        },
+        {
+          "event": "explicit-search-outcome",
+          "uptime": 143.495317583,
+          "queryReceived": true,
+          "bodyUnchanged": true,
+          "matches": "1 / 2"
+        },
+        {
+          "event": "hit",
+          "uptime": 143.591086791,
+          "identifier": "notebook-search-next",
+          "point": [
+            262,
+            181.5
+          ],
+          "pid": 1634,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "state",
+          "uptime": 144.546224625,
+          "stage": "07-next",
+          "notebook-editor-document": "Start M7Q2 middle M7Q2 end.Q2Q2",
+          "notebook-search": "M7Q2",
+          "notebook-search-count": "2 / 2"
+        },
+        {
+          "event": "hit",
+          "uptime": 144.861301875,
+          "identifier": "notebook-search-previous",
+          "point": [
+            234,
+            181.5
+          ],
+          "pid": 1634,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "state",
+          "uptime": 145.873773791,
+          "stage": "08-previous",
+          "notebook-editor-document": "Start M7Q2 middle M7Q2 end.Q2Q2",
+          "notebook-search": "M7Q2",
+          "notebook-search-count": "1 / 2"
+        },
+        {
+          "event": "hit",
+          "uptime": 146.110886291,
+          "identifier": "main-nav-modules",
+          "point": [
+            82,
+            142
+          ],
+          "pid": 1634,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 147.060890291,
+          "identifier": "main-nav-library",
+          "point": [
+            82,
+            184
+          ],
+          "pid": 1634,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 147.908411458,
+          "identifier": "settings-nav-memoArchive",
+          "point": [
+            82,
+            286
+          ],
+          "pid": 1634,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "state",
+          "uptime": 148.956196833,
+          "stage": "09-return-to-warehouse",
+          "notebook-editor-document": "Start M7Q2 middle M7Q2 end.Q2Q2",
+          "notebook-search": "M7Q2",
+          "notebook-search-count": "1 / 2"
+        },
+        {
+          "event": "hit",
+          "uptime": 150.97913225,
+          "identifier": "关闭搜索",
+          "point": [
+            434.5,
+            139.5
+          ],
+          "pid": 1634,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 151.894660125,
+          "identifier": "notebook-editor-document",
+          "point": [
+            471,
+            425
+          ],
+          "pid": 1634,
+          "matched": true,
+          "role": "AXTextArea"
+        },
+        {
+          "event": "state",
+          "uptime": 153.085334666,
+          "stage": "10-before-selection",
+          "notebook-editor-document": "Start M7Q2 middle M7Q2 end.Q2Q2",
+          "notebook-search": null,
+          "notebook-search-count": null
+        },
+        {
+          "event": "editor-selection",
+          "uptime": 153.647324875,
+          "selected": "Start M7Q2 middle M7Q2 end.Q2Q2",
+          "original": "Start M7Q2 middle M7Q2 end.Q2Q2"
+        },
+        {
+          "event": "hit",
+          "uptime": 153.748593041,
+          "identifier": "notebook-show-search",
+          "point": [
+            675.5,
+            139.5
+          ],
+          "pid": 1634,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "input",
+          "uptime": 154.997971291,
+          "text": "FINDONLY",
+          "result": {
+            "posted": true
+          }
+        },
+        {
+          "event": "state",
+          "uptime": 155.782652083,
+          "stage": "11-after-search-with-selection",
+          "notebook-editor-document": "Start M7Q2 middle M7Q2 end.Q2Q2",
+          "notebook-search": "",
+          "notebook-search-count": null
+        },
+        {
+          "event": "selection-outcome",
+          "uptime": 155.972058291,
+          "body": "Start M7Q2 middle M7Q2 end.Q2Q2",
+          "query": "",
+          "original": "Start M7Q2 middle M7Q2 end.Q2Q2"
+        },
+        {
+          "event": "relaunched",
+          "uptime": 157.636535291,
+          "previous": 1634,
+          "current": 2222
+        },
+        {
+          "event": "hit",
+          "uptime": 159.864743125,
+          "identifier": "main-nav-library",
+          "point": [
+            82,
+            184
+          ],
+          "pid": 2222,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 160.784627083,
+          "identifier": "settings-nav-memoArchive",
+          "point": [
+            82,
+            286
+          ],
+          "pid": 2222,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "state",
+          "uptime": 162.023554458,
+          "stage": "12-fresh-process",
+          "notebook-editor-document": "Start M7Q2 middle M7Q2 end.Q2Q2",
+          "notebook-search": null,
+          "notebook-search-count": null
+        },
+        {
+          "event": "persisted",
+          "uptime": 162.252665375,
+          "body": "Start M7Q2 middle M7Q2 end.Q2Q2",
+          "previousBody": "Start M7Q2 middle M7Q2 end.Q2Q2"
+        }
+      ]
+    },
+    "file-filter-delete": {
+      "run": 48229685869,
+      "artifact": 16249482058,
+      "events": [
+        {
+          "event": "identity",
+          "uptime": 213.744082958,
+          "source": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+          "version": "0.0.9",
+          "pid": 3134,
+          "access": {
+            "post": true,
+            "screen": true,
+            "ax": 1
+          }
+        },
+        {
+          "event": "hit",
+          "uptime": 214.345147625,
+          "identifier": "product-permission-guidance-close",
+          "point": [
+            636,
+            111
+          ],
+          "pid": 3134,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 215.714539166,
+          "identifier": "main-nav-modules",
+          "point": [
+            82,
+            142
+          ],
+          "pid": 3134,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 216.867417208,
+          "identifier": "module-enabled-com.holdsnow.nearpane.files",
+          "point": [
+            728,
+            314
+          ],
+          "pid": 3134,
+          "matched": true,
+          "role": "AXCheckBox"
+        },
+        {
+          "event": "hit",
+          "uptime": 219.097957833,
+          "identifier": "nearpane-domain-com.holdsnow.nearpane.files",
+          "point": [
+            838,
+            69
+          ],
+          "pid": 3134,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "file-imported",
+          "uptime": 227.846197,
+          "name": "NP009-76db26-Alpha.txt",
+          "digest": "0be0f71617b6d82562c19928ade19be8c3f20d8a61301e6ee32f2e95056b31fc"
+        },
+        {
+          "event": "file-imported",
+          "uptime": 233.121216708,
+          "name": "NP009-76db26-Beta.txt",
+          "digest": "5858a80988562eba4b234555a9c73cbc8c0743d9d7a9152e3a43d98640e7242e"
+        },
+        {
+          "event": "file-imported",
+          "uptime": 238.605520416,
+          "name": "NP009-76db26-Keep.txt",
+          "digest": "b8aa7864e757ee843a7d1db400de38259d920fe13892e68dbce1c1c903c02c5a"
+        },
+        {
+          "event": "hit",
+          "uptime": 239.482897583,
+          "identifier": "main-nav-library",
+          "point": [
+            82,
+            184
+          ],
+          "pid": 3134,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 240.409489125,
+          "identifier": "settings-nav-fileArchive",
+          "point": [
+            82,
+            286
+          ],
+          "pid": 3134,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "archive",
+          "uptime": 242.134192458,
+          "stage": "01-all",
+          "rows": {
+            "NP009-76db26-Keep.txt": "file-archive-item-C54D67CD-9565-4C69-9BFB-69F408F4387E",
+            "NP009-76db26-Beta.txt": "file-archive-item-7DA99CD1-1482-44EB-8D1D-A19FE10AD39D",
+            "NP009-76db26-Alpha.txt": "file-archive-item-510479EC-9C48-4928-8E51-7DA9F8AB7A17"
+          },
+          "labels": [],
+          "query": "",
+          "deleteVisible": false
+        },
+        {
+          "event": "hit",
+          "uptime": 243.008267333,
+          "identifier": "file-archive-select",
+          "point": [
+            233,
+            151
+          ],
+          "pid": 3134,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 244.043844083,
+          "identifier": "file-archive-item-510479EC-9C48-4928-8E51-7DA9F8AB7A17",
+          "point": [
+            471,
+            281
+          ],
+          "pid": 3134,
+          "matched": true,
+          "role": "AXStaticText"
+        },
+        {
+          "event": "archive",
+          "uptime": 245.155279458,
+          "stage": "02-alpha-selected",
+          "rows": {
+            "NP009-76db26-Keep.txt": "file-archive-item-C54D67CD-9565-4C69-9BFB-69F408F4387E",
+            "NP009-76db26-Beta.txt": "file-archive-item-7DA99CD1-1482-44EB-8D1D-A19FE10AD39D",
+            "NP009-76db26-Alpha.txt": "file-archive-item-510479EC-9C48-4928-8E51-7DA9F8AB7A17"
+          },
+          "labels": [],
+          "query": "",
+          "deleteVisible": true
+        },
+        {
+          "event": "hit",
+          "uptime": 245.58138525,
+          "identifier": "file-archive-search",
+          "point": [
+            614,
+            152
+          ],
+          "pid": 3134,
+          "matched": true,
+          "role": "AXTextField"
+        },
+        {
+          "event": "input",
+          "uptime": 246.702419458,
+          "text": "Beta",
+          "result": {
+            "posted": true
+          }
+        },
+        {
+          "event": "archive",
+          "uptime": 247.392454375,
+          "stage": "03-filter-beta",
+          "rows": {
+            "NP009-76db26-Beta.txt": "file-archive-item-7DA99CD1-1482-44EB-8D1D-A19FE10AD39D"
+          },
+          "labels": [
+            "已选 1 项"
+          ],
+          "query": "Beta",
+          "deleteVisible": true
+        },
+        {
+          "event": "hit",
+          "uptime": 247.655449291,
+          "identifier": "file-archive-select-all",
+          "point": [
+            233,
+            152
+          ],
+          "pid": 3134,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "archive",
+          "uptime": 248.776992166,
+          "stage": "04-select-all-visible",
+          "rows": {
+            "NP009-76db26-Beta.txt": "file-archive-item-7DA99CD1-1482-44EB-8D1D-A19FE10AD39D"
+          },
+          "labels": [
+            "已选 2 项"
+          ],
+          "query": "Beta",
+          "deleteVisible": true
+        },
+        {
+          "event": "hit",
+          "uptime": 249.065131916,
+          "identifier": "file-archive-delete",
+          "point": [
+            425.5,
+            151.5
+          ],
+          "pid": 3134,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "archive",
+          "uptime": 250.949291,
+          "stage": "05-after-deletion",
+          "rows": {},
+          "labels": [
+            "没有匹配的文件"
+          ],
+          "query": "Beta",
+          "deleteVisible": false
+        },
+        {
+          "event": "hit",
+          "uptime": 251.175958791,
+          "identifier": "file-archive-search",
+          "point": [
+            614,
+            151
+          ],
+          "pid": 3134,
+          "matched": true,
+          "role": "AXTextField"
+        },
+        {
+          "event": "archive",
+          "uptime": 253.490791375,
+          "stage": "06-clear-filter",
+          "rows": {
+            "NP009-76db26-Keep.txt": "file-archive-item-C54D67CD-9565-4C69-9BFB-69F408F4387E"
+          },
+          "labels": [],
+          "query": "",
+          "deleteVisible": false
+        },
+        {
+          "event": "originals",
+          "uptime": 253.609438791,
+          "hashes": {
+            "NP009-76db26-Alpha.txt": "0be0f71617b6d82562c19928ade19be8c3f20d8a61301e6ee32f2e95056b31fc",
+            "NP009-76db26-Beta.txt": "5858a80988562eba4b234555a9c73cbc8c0743d9d7a9152e3a43d98640e7242e",
+            "NP009-76db26-Keep.txt": "b8aa7864e757ee843a7d1db400de38259d920fe13892e68dbce1c1c903c02c5a"
+          }
+        },
+        {
+          "event": "hit",
+          "uptime": 253.661127041,
+          "identifier": "main-nav-modules",
+          "point": [
+            82,
+            142
+          ],
+          "pid": 3134,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 254.626863666,
+          "identifier": "main-nav-library",
+          "point": [
+            82,
+            184
+          ],
+          "pid": 3134,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 255.60160475,
+          "identifier": "settings-nav-fileArchive",
+          "point": [
+            82,
+            286
+          ],
+          "pid": 3134,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "archive",
+          "uptime": 257.171812375,
+          "stage": "07-reopened-archive",
+          "rows": {
+            "NP009-76db26-Keep.txt": "file-archive-item-C54D67CD-9565-4C69-9BFB-69F408F4387E"
+          },
+          "labels": [],
+          "query": "",
+          "deleteVisible": false
+        }
+      ]
+    },
+    "browser-download-collection": {
+      "run": 48230312774,
+      "artifact": 16250206019,
+      "events": [
+        {
+          "event": "identity",
+          "uptime": 135.923091666,
+          "source": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+          "version": "0.0.9",
+          "pid": 1851,
+          "access": {
+            "post": true,
+            "screen": true,
+            "ax": 1
+          }
+        },
+        {
+          "event": "hit",
+          "uptime": 136.546160416,
+          "identifier": "product-permission-guidance-close",
+          "point": [
+            636,
+            111
+          ],
+          "pid": 1851,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 137.835536708,
+          "identifier": "main-nav-modules",
+          "point": [
+            82,
+            142
+          ],
+          "pid": 1851,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 138.91836175,
+          "identifier": "module-enabled-com.holdsnow.nearpane.files",
+          "point": [
+            728,
+            314
+          ],
+          "pid": 1851,
+          "matched": true,
+          "role": "AXCheckBox"
+        },
+        {
+          "event": "hit",
+          "uptime": 141.308524166,
+          "identifier": "main-nav-library",
+          "point": [
+            82,
+            184
+          ],
+          "pid": 1851,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 142.2154285,
+          "identifier": "settings-nav-fileArchive",
+          "point": [
+            82,
+            286
+          ],
+          "pid": 1851,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 143.541776791,
+          "identifier": "archive-file-settings",
+          "point": [
+            746,
+            98
+          ],
+          "pid": 1851,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "setting",
+          "uptime": 144.73292675,
+          "stage": "01-default",
+          "settings-file-downloads": "0",
+          "settings-file-downloads-issue": null
+        },
+        {
+          "event": "download-served",
+          "uptime": 151.273946541,
+          "name": "NP009-2bba8ce-Before.txt",
+          "length": 33
+        },
+        {
+          "event": "browser-file",
+          "uptime": 153.534899125,
+          "phase": "Before",
+          "name": "NP009-2bba8ce-Before.txt",
+          "bytes": 33,
+          "sha256": "1de51deaf0dde62a594c8daa526b5e08d1dc71e90a9a502f1612ccf18d56c373"
+        },
+        {
+          "event": "hit",
+          "uptime": 158.958790875,
+          "identifier": "main-nav-library",
+          "point": [
+            82,
+            184
+          ],
+          "pid": 1851,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 159.897387708,
+          "identifier": "settings-nav-fileArchive",
+          "point": [
+            82,
+            286
+          ],
+          "pid": 1851,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "warehouse",
+          "uptime": 161.389218291,
+          "stage": "02-off-baseline",
+          "rows": []
+        },
+        {
+          "event": "hit",
+          "uptime": 162.822258083,
+          "identifier": "main-nav-library",
+          "point": [
+            82,
+            184
+          ],
+          "pid": 1851,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 163.848761875,
+          "identifier": "settings-nav-fileArchive",
+          "point": [
+            82,
+            286
+          ],
+          "pid": 1851,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 165.397551375,
+          "identifier": "archive-file-settings",
+          "point": [
+            746,
+            98
+          ],
+          "pid": 1851,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 166.484173166,
+          "identifier": "settings-file-downloads",
+          "point": [
+            726,
+            164
+          ],
+          "pid": 1851,
+          "matched": true,
+          "role": "AXCheckBox"
+        },
+        {
+          "event": "setting",
+          "uptime": 168.277373541,
+          "stage": "switch-True-168",
+          "settings-file-downloads": "1",
+          "settings-file-downloads-issue": null
+        },
+        {
+          "event": "download-served",
+          "uptime": 169.151516208,
+          "name": "NP009-2bba8ce-Enabled.txt",
+          "length": 34
+        },
+        {
+          "event": "browser-file",
+          "uptime": 169.507362583,
+          "phase": "Enabled",
+          "name": "NP009-2bba8ce-Enabled.txt",
+          "bytes": 34,
+          "sha256": "48dfba375a3aadd0a78035106ef3014562ae2073348599a77d33e9a83279d265"
+        },
+        {
+          "event": "hit",
+          "uptime": 174.97547975,
+          "identifier": "main-nav-library",
+          "point": [
+            82,
+            184
+          ],
+          "pid": 1851,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 176.012260791,
+          "identifier": "settings-nav-fileArchive",
+          "point": [
+            82,
+            286
+          ],
+          "pid": 1851,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "warehouse",
+          "uptime": 177.818980208,
+          "stage": "03-enabled",
+          "rows": [
+            "NP009-2bba8ce-Enabled.txt"
+          ]
+        },
+        {
+          "event": "hit",
+          "uptime": 179.045406791,
+          "identifier": "main-nav-library",
+          "point": [
+            82,
+            184
+          ],
+          "pid": 1851,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 179.964859041,
+          "identifier": "settings-nav-fileArchive",
+          "point": [
+            82,
+            286
+          ],
+          "pid": 1851,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 181.393224125,
+          "identifier": "archive-file-settings",
+          "point": [
+            746,
+            98
+          ],
+          "pid": 1851,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 182.516967208,
+          "identifier": "settings-file-downloads",
+          "point": [
+            726,
+            164
+          ],
+          "pid": 1851,
+          "matched": true,
+          "role": "AXCheckBox"
+        },
+        {
+          "event": "setting",
+          "uptime": 184.548094625,
+          "stage": "switch-False-184",
+          "settings-file-downloads": "0",
+          "settings-file-downloads-issue": null
+        },
+        {
+          "event": "download-served",
+          "uptime": 185.4321835,
+          "name": "NP009-2bba8ce-Disabled.txt",
+          "length": 35
+        },
+        {
+          "event": "browser-file",
+          "uptime": 185.700837375,
+          "phase": "Disabled",
+          "name": "NP009-2bba8ce-Disabled.txt",
+          "bytes": 35,
+          "sha256": "10a92543cd4b2854fcbf5d687406d0eb2a82527968978dae148551effc94c199"
+        },
+        {
+          "event": "hit",
+          "uptime": 191.091418958,
+          "identifier": "main-nav-library",
+          "point": [
+            82,
+            184
+          ],
+          "pid": 1851,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 192.053858041,
+          "identifier": "settings-nav-fileArchive",
+          "point": [
+            82,
+            286
+          ],
+          "pid": 1851,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "warehouse",
+          "uptime": 193.404913541,
+          "stage": "04-disabled",
+          "rows": [
+            "NP009-2bba8ce-Enabled.txt"
+          ]
+        },
+        {
+          "event": "hit",
+          "uptime": 194.559732708,
+          "identifier": "main-nav-library",
+          "point": [
+            82,
+            184
+          ],
+          "pid": 1851,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 195.513880291,
+          "identifier": "settings-nav-fileArchive",
+          "point": [
+            82,
+            286
+          ],
+          "pid": 1851,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 197.017316791,
+          "identifier": "archive-file-settings",
+          "point": [
+            746,
+            98
+          ],
+          "pid": 1851,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 198.205148708,
+          "identifier": "settings-file-downloads",
+          "point": [
+            726,
+            164
+          ],
+          "pid": 1851,
+          "matched": true,
+          "role": "AXCheckBox"
+        },
+        {
+          "event": "setting",
+          "uptime": 200.165592,
+          "stage": "switch-True-199",
+          "settings-file-downloads": "1",
+          "settings-file-downloads-issue": null
+        },
+        {
+          "event": "download-served",
+          "uptime": 200.990260458,
+          "name": "NP009-2bba8ce-Reenabled.txt",
+          "length": 36
+        },
+        {
+          "event": "browser-file",
+          "uptime": 201.481238833,
+          "phase": "Reenabled",
+          "name": "NP009-2bba8ce-Reenabled.txt",
+          "bytes": 36,
+          "sha256": "1e7fe4bd4b7f1bc58471f24dcc272ae463a512463be394ec8b30218743ccb34e"
+        },
+        {
+          "event": "hit",
+          "uptime": 206.869724458,
+          "identifier": "main-nav-library",
+          "point": [
+            82,
+            184
+          ],
+          "pid": 1851,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "hit",
+          "uptime": 207.774975166,
+          "identifier": "settings-nav-fileArchive",
+          "point": [
+            82,
+            286
+          ],
+          "pid": 1851,
+          "matched": true,
+          "role": "AXButton"
+        },
+        {
+          "event": "warehouse",
+          "uptime": 209.282676041,
+          "stage": "05-reenabled",
+          "rows": [
+            "NP009-2bba8ce-Reenabled.txt",
+            "NP009-2bba8ce-Enabled.txt"
+          ]
+        },
+        {
+          "event": "saved-copy",
+          "uptime": 209.571123041,
+          "name": "NP009-2bba8ce-Reenabled.txt",
+          "relative": "Nearpane Alpha Profiles/generations/315d2140-1085-40f5-aaee-d106d6d8f1c4/Riftlet/files/63C991FC-33DE-4A90-914E-339A9D095AFF/NP009-2bba8ce-Reenabled.txt",
+          "sha256": "1e7fe4bd4b7f1bc58471f24dcc272ae463a512463be394ec8b30218743ccb34e",
+          "matches": true
+        },
+        {
+          "event": "saved-copy",
+          "uptime": 209.572327333,
+          "name": "NP009-2bba8ce-Enabled.txt",
+          "relative": "Nearpane Alpha Profiles/generations/315d2140-1085-40f5-aaee-d106d6d8f1c4/Riftlet/files/E5319F81-992F-47A2-A5A7-FD93C43B9545/NP009-2bba8ce-Enabled.txt",
+          "sha256": "48dfba375a3aadd0a78035106ef3014562ae2073348599a77d33e9a83279d265",
+          "matches": true
+        },
+        {
+          "event": "finished",
+          "uptime": 209.576128333,
+          "originals": {
+            "NP009-2bba8ce-Before.txt": true,
+            "NP009-2bba8ce-Enabled.txt": true,
+            "NP009-2bba8ce-Disabled.txt": true,
+            "NP009-2bba8ce-Reenabled.txt": true
+          }
+        }
+      ]
+    }
+  }
+}
