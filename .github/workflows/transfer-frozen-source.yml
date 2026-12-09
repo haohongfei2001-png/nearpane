@@ -1,0 +1,45 @@
+name: Frozen source transfer for authorized signing
+on:
+  push:
+    branches: [audit/stable-009-media-transfer]
+    paths: ['.github/workflows/transfer-frozen-source.yml']
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Exact source revision to transfer
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SOURCE: ${{ inputs.source || 'acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8' }}
+    steps:
+      - name: Validate requested revision
+        run: |
+          [[ "$SOURCE" =~ ^[0-9a-f]{40}$ ]]
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.SOURCE }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Export real Git objects without credentials or configuration
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          mkdir -p /tmp/frozen-source
+          git rev-list --objects --no-object-names HEAD | git pack-objects --stdout > /tmp/frozen-source/source.pack
+          printf '%s\n' "$SOURCE" > /tmp/frozen-source/revision
+          git rev-parse 'HEAD^{tree}' > /tmp/frozen-source/tree
+          if test -f .git/shallow; then cp .git/shallow /tmp/frozen-source/shallow; fi
+          cd /tmp/frozen-source
+          sha256sum source.pack revision tree > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: frozen-source-${{ env.SOURCE }}
+          path: /tmp/frozen-source
+          retention-days: 3
+          if-no-files-found: error
