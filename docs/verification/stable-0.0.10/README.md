@@ -107,3 +107,8 @@ Quick Look 的 [文本](evidence/file-quick-look-text.png) 与 [PDF](evidence/fi
 实际 Guard Malloc 持拖刷新诊断 10 轮全部通过：6 接受、2 取消、2 拒收，独立接收端核对完整原图，库存 6→16，会话结束均释放更新忙态，两进程正常退出。未定位历史 malloc 首次破坏点，不关闭该问题。[诊断证据](evidence/native-held-drag-31aaf2c.json)。
 
 `31aaf2c` clean release 候选 Developer ID 签名和封装通过；私有复制的正式 129 与候选 130 依次实际启动、正常退出、130 重开正常退出，同一隔离资料 writer lease、旧合成记事本／待办文件字节保持，日用安装不变。实际 Sparkle 安装、公证、Gatekeeper、生产自动重启仍未执行，不能冒称正式更新成功。[签名版本切换证据](evidence/signed-transition-31aaf2c.json)。
+
+
+## macOS 26 云端复验收敛
+
+`06962570` [run 48406821095](https://github.com/haohongfei2001-png/nearpane/actions/runs/48406821095) completed/success，**450 tests／76 suites passed**，57.023 s。实际编译、独立 Stable 预设、四类原生应用场景通过；普通窗口避让／真实浏览器全屏／Stage Manager 未运行。[回执](evidence/cloud-native-06962570.json)。与本机 450/450 构成跨工具链相关回归证据，不替代生产升级或历史崩溃根因验证。

@@ -1,0 +1,48 @@
+{
+  "source": "069625702491f10238d9923a4c5847b884fbf405",
+  "run": 48406821095,
+  "job": 148671522309,
+  "runner": "macos-26",
+  "swift": "6.3.3",
+  "conclusion": "success",
+  "sourceTests": {
+    "tests": 450,
+    "suites": 76,
+    "status": "PASS",
+    "durationSeconds": 57.023
+  },
+  "nativeWheelFixture": {
+    "before": [
+      0,
+      0
+    ],
+    "after": [
+      0,
+      80
+    ],
+    "translatedFrom": [
+      372,
+      -70
+    ],
+    "translatedTo": [
+      70,
+      65
+    ]
+  },
+  "passed": [
+    "shared host and module behavior",
+    "feedback protocol and durable migration",
+    "independent app build",
+    "Stable assembly",
+    "main-window navigation and native dual-surface editing",
+    "native notebook editing, recovery and normal exit",
+    "native fullscreen and same-surface tools",
+    "integrated settings and permission management"
+  ],
+  "notRun": [
+    "ordinary window avoidance and restoration",
+    "real browser native fullscreen",
+    "Stage Manager"
+  ],
+  "scope": "Readback of actual completed GitHub Actions job and test log; not an installer or automatic-upgrade receipt"
+}

@@ -1,6 +1,6 @@
-# Nearpane 0.0.10（130）候选使用说明
+# Nearpane 0.0.10（130）使用说明
 
-本文随 0.0.10 开发候选提供，当前不代表正式发行。工程候选用于隔离验证，尚不能代替 Developer ID 签名并经 Apple 公证的正式安装包。公开下载与自动更新仍以 https://nearpane.com 和仓库正式 Release 的已发布身份为准。
+本版本的公开下载与自动更新以 https://nearpane.com 和仓库正式 Release 的实际发布身份为准。请仅使用通过 Developer ID 签名与 Apple 公证的正式安装包；开发候选不代表公开发行。
 
 ## 安装与模块
 

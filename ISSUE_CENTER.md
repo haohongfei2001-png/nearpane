@@ -2122,3 +2122,8 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 
 - job 148714246077 于 **06:18:53** 创建／进入 started 状态，但 GitHub 原始 jobs 回执始终为 `runner_id=0`、`runner_name=""`、`steps=[]`；至 **06:33:54**（精确 15 分 01 秒）自动结束为 cancelled，且没有任何 startup／hour artifact。由此可核对该段只是等待 `macos-26` runner，未进入候选解析、应用启动或物理输入；严格有效时间 **0 秒**、短缺 **2400 秒**，不是 Nearpane 产品失败。
 - 前一 rolling-11 也以相同形态从 06:03:51 等至 06:18:52（15 分 01 秒，`runner_id=0`、零步骤）后取消。连续两批的具体共同原因已收窄为 **macos-26 未在 15 分钟窗口内分配**，不能把它们算成两轮使用或用旧图补时。后继 job 148723901319（rolling-13）于 06:33:54 进入同一串行队列；不并发启动副本，继续观察是否取得非零 runner 和首份 startup。
+
+
+### Stable 0.0.10 云端完整原生回归通过（2026-12-10，北京时间）
+
+冻结源码 `069625702491f10238d9923a4c5847b884fbf405` 的 [Stable development run 48406821095](https://github.com/haohongfei2001-png/nearpane/actions/runs/48406821095) 取得 completed/success。macOS 26、Swift 6.3.3 实际执行 **450 tests／76 suites 全部通过**（57.023 秒）；此前工作板按压／拖动和滚轮失败均通过。滚轮夹具实测从 (372,-70) 修正至 (70,65)，真实 native scroll 位移 0→80。独立应用构建、Stable 组装、主窗口／双表面编辑、记事本恢复与退出、全屏工具板、设置权限原生场景均通过。NP-010-AUTO-PRESENTATION-001 与 NP-010-ARCHIVE-SELECTION-INPUT-001 的本轮相关跨系统源码回归完成；不冒称真实网页附件、普通窗口避让、浏览器真实全屏或 Stage Manager 在本 run 执行（后三区域为 skipped）。历史拖拽 malloc 根因与 P0 真正 Sparkle 安装仍开放。详见 [云端原始回执](docs/verification/stable-0.0.10/evidence/cloud-native-06962570.json)。
