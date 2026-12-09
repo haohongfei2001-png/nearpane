@@ -1,0 +1,279 @@
+{
+  "np009-64-physical-search": [
+    {
+      "event": "identity",
+      "uptime": 108.987723958,
+      "source": "64d8eb3899f4580a7541ebe9db17239d249f5303",
+      "version": "0.0.9",
+      "pid": 1562,
+      "access": {
+        "post": true,
+        "screen": true,
+        "ax": 1
+      }
+    },
+    {
+      "event": "selection",
+      "uptime": 117.488788791,
+      "case": "caret",
+      "selected": "",
+      "body": "freshbaseanchor"
+    },
+    {
+      "event": "selection",
+      "uptime": 130.826420708,
+      "case": "partial",
+      "selected": "anchor",
+      "body": "freshbaseanchor"
+    },
+    {
+      "event": "evidence",
+      "uptime": 133.611584541,
+      "stage": "partial-typed",
+      "body": "freshbasefindme",
+      "query": "",
+      "focus": {
+        "AXRole": "AXTextArea",
+        "AXIdentifier": "notebook-editor-document"
+      }
+    },
+    {
+      "event": "selection",
+      "uptime": 141.855734666,
+      "case": "all",
+      "selected": "freshbaseanchor",
+      "body": "freshbaseanchor"
+    },
+    {
+      "event": "evidence",
+      "uptime": 144.490211416,
+      "stage": "all-typed",
+      "body": "findme",
+      "query": "",
+      "focus": {
+        "AXRole": "AXTextArea",
+        "AXIdentifier": "notebook-editor-document"
+      }
+    },
+    {
+      "event": "relaunched",
+      "uptime": 151.649127375,
+      "previous": 1562,
+      "current": 2414
+    },
+    {
+      "event": "evidence",
+      "uptime": 155.381990208,
+      "stage": "full-selection-after-relaunch",
+      "body": "findme",
+      "query": null,
+      "focus": {
+        "AXRole": "AXWindow",
+        "AXTitle": "Nearpane",
+        "AXIdentifier": "nearpane-main-window"
+      }
+    }
+  ],
+  "np009-64-task-verified": [
+    {
+      "event": "identity",
+      "uptime": 122.724857125,
+      "source": "64d8eb3899f4580a7541ebe9db17239d249f5303",
+      "version": "0.0.9",
+      "pid": 1625,
+      "access": {
+        "post": true,
+        "screen": true,
+        "ax": 1
+      }
+    },
+    {
+      "event": "direct-input",
+      "uptime": 187.827943708,
+      "token": "withoutclick",
+      "delay": 0.18,
+      "focused": "task-board-editor-80E7AED3-CEE8-4D04-8709-1B6D55502460",
+      "previouslyExisting": true,
+      "focusedBefore": "taskmarkn",
+      "focusedAfter": "taskmarknwithoutclick",
+      "newBefore": {
+        "task-board-editor-61CE6BBB-6DE8-4407-A575-91B42148DE45": ""
+      },
+      "newAfter": {
+        "task-board-editor-61CE6BBB-6DE8-4407-A575-91B42148DE45": ""
+      }
+    },
+    {
+      "event": "direct-input",
+      "uptime": 193.249053291,
+      "token": "afterpause",
+      "delay": 1.6,
+      "focused": "task-board-editor-80E7AED3-CEE8-4D04-8709-1B6D55502460",
+      "previouslyExisting": true,
+      "focusedBefore": "taskmarknwithoutclick",
+      "focusedAfter": "taskmarknwithoutclickafterpause",
+      "newBefore": {
+        "task-board-editor-C0D71716-F212-40EE-8C08-1FC1A703517F": ""
+      },
+      "newAfter": {
+        "task-board-editor-C0D71716-F212-40EE-8C08-1FC1A703517F": ""
+      }
+    },
+    {
+      "event": "direct-input",
+      "uptime": 200.349399375,
+      "token": "aftertwosec",
+      "delay": 2.5,
+      "focused": "task-board-editor-80E7AED3-CEE8-4D04-8709-1B6D55502460",
+      "previouslyExisting": true,
+      "focusedBefore": "taskmarknwithoutclickafterpause",
+      "focusedAfter": "taskmarknwithoutclickafterpauseaftertwosec",
+      "newBefore": {
+        "task-board-editor-555E9700-023B-4DD5-BBD0-0988FB1E7856": ""
+      },
+      "newAfter": {
+        "task-board-editor-555E9700-023B-4DD5-BBD0-0988FB1E7856": ""
+      }
+    },
+    {
+      "event": "relaunch",
+      "uptime": 203.35523975,
+      "old": 1625,
+      "new": 3159
+    },
+    {
+      "event": "lookup",
+      "uptime": 260.353478,
+      "index": 14,
+      "word": "withoutclick",
+      "query": "withoutclick",
+      "matches": {
+        "task-board-editor-80E7AED3-CEE8-4D04-8709-1B6D55502460": "taskmarknwithoutclickafterpauseaftertwosec"
+      }
+    },
+    {
+      "event": "lookup",
+      "uptime": 263.889063416,
+      "index": 15,
+      "word": "afterpause",
+      "query": "afterpause",
+      "matches": {
+        "task-board-editor-80E7AED3-CEE8-4D04-8709-1B6D55502460": "taskmarknwithoutclickafterpauseaftertwosec"
+      }
+    },
+    {
+      "event": "lookup",
+      "uptime": 267.643125333,
+      "index": 16,
+      "word": "aftertwosec",
+      "query": "aftertwosec",
+      "matches": {
+        "task-board-editor-80E7AED3-CEE8-4D04-8709-1B6D55502460": "taskmarknwithoutclickafterpauseaftertwosec"
+      }
+    }
+  ],
+  "np009-64-native-undo": [
+    {
+      "event": "identity",
+      "uptime": 201.45571475,
+      "source": "64d8eb3899f4580a7541ebe9db17239d249f5303",
+      "version": "0.0.9",
+      "pid": 2512,
+      "access": {
+        "post": true,
+        "screen": true,
+        "ax": 1
+      }
+    },
+    {
+      "event": "editors",
+      "uptime": 211.255566625,
+      "stage": "02-main-undo",
+      "notebook-editor-document": "alpha",
+      "quick-notes-editor": null
+    },
+    {
+      "event": "editors",
+      "uptime": 218.412911958,
+      "stage": "05-shelf-undo",
+      "notebook-editor-document": "alphabravo",
+      "quick-notes-editor": "alphabravo"
+    },
+    {
+      "event": "textedit",
+      "uptime": 230.786466291,
+      "stage": "before",
+      "values": [
+        "PRE"
+      ]
+    },
+    {
+      "event": "textedit",
+      "uptime": 233.301499125,
+      "stage": "typed",
+      "values": [
+        "PREcontrol"
+      ]
+    },
+    {
+      "event": "textedit",
+      "uptime": 234.581019083,
+      "stage": "undo",
+      "values": [
+        "PRE"
+      ]
+    },
+    {
+      "event": "textedit",
+      "uptime": 235.8048945,
+      "stage": "redo",
+      "values": [
+        "PREcontrol"
+      ]
+    },
+    {
+      "event": "candidate-command-control",
+      "uptime": 237.92369125,
+      "selected": "alphadeltabravo",
+      "whole": "alphadeltabravo"
+    }
+  ],
+  "np009-64-files-filter": [
+    {
+      "event": "identity",
+      "uptime": 333.390699916,
+      "source": "64d8eb3899f4580a7541ebe9db17239d249f5303",
+      "version": "0.0.9",
+      "pid": 4938,
+      "access": {
+        "post": true,
+        "screen": true,
+        "ax": 1
+      }
+    },
+    {
+      "event": "archive",
+      "uptime": 362.308626833,
+      "stage": "04-select-all-visible",
+      "rows": {
+        "NP009-6ecc76-Beta.txt": "file-archive-item-1C204BA1-6AB9-4602-80DF-53CAC78106B9"
+      },
+      "labels": [
+        "已选 2 项"
+      ],
+      "query": "Beta",
+      "deleteVisible": true
+    },
+    {
+      "event": "archive",
+      "uptime": 370.017479083,
+      "stage": "07-reopened-archive",
+      "rows": {
+        "NP009-6ecc76-Keep.txt": "file-archive-item-7A805340-E42D-4C2C-B473-41E2F60C0531"
+      },
+      "labels": [],
+      "query": "",
+      "deleteVisible": false
+    }
+  ]
+}
