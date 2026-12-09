@@ -152,6 +152,22 @@ struct TaskAdditionFocusTests {
         receiver.insertText("manual", replacementRange: NSRange(location: NSNotFound, length: 0))
         #expect(previous.string == "manual")
         #expect(text.isEmpty)
+
+        // A new mount with the same Session must still honor its positive
+        // request; canceling the discarded attempt must not consume it forever.
+        try #require(panel.makeFirstResponder(previous))
+        host.removeFromSuperview()
+        let replacement = NSHostingView(rootView: content(1))
+        replacement.frame = host.frame
+        container.addSubview(replacement)
+        try await settle(replacement) { editor(in: replacement, id: "dismantled-task-editor")?.window === panel }
+        await nextMainTurn()
+        let resumed = try #require(editor(in: replacement, id: "dismantled-task-editor"))
+        #expect(panel.firstResponder === resumed)
+        let current = try #require(panel.firstResponder as? NSTextView)
+        current.insertText("new", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(text == "new")
+        #expect(previous.string == "manual")
     }
 
     private func makePanel(size: CGSize) -> NSPanel {
