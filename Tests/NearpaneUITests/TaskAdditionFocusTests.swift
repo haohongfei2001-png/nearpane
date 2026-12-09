@@ -73,6 +73,7 @@ struct TaskAdditionFocusTests {
         var added: [UUID: String] = [:]
         for marker in ["first", "second", "third"] {
             let before = Set(notebook.taskRecords.map(\.id))
+            try await settle(host) { accessibilityNode(host, identifier: "tasks-add") != nil }
             let add = try #require(accessibilityNode(host, identifier: "tasks-add"))
             _ = performPress(add) // Exactly one production button action; check its business result below.
             try await settle(host) { notebook.taskRecords.count == before.count + 1 }
@@ -131,13 +132,20 @@ struct TaskAdditionFocusTests {
 
     private func accessibilityNode(_ host: NSView, identifier: String) -> NSObject? {
         var pending: [NSObject] = [host]
+        if let window = host.window { pending.append(window) }
         var seen = Set<ObjectIdentifier>()
         while let item = pending.popLast(), seen.count < 2400 {
             guard seen.insert(ObjectIdentifier(item)).inserted else { continue }
-            if objectValue(item, "accessibilityIdentifier") as? String == identifier { return item }
+            if item is NSApplication { continue }
+            let nativeID = objectValue(item, "accessibilityIdentifier") as? String
+                ?? legacyValue(item, "AXIdentifier") as? String
+            if nativeID == identifier { return item }
             if let view = item as? NSView { pending.append(contentsOf: view.subviews) }
-            for name in ["accessibilityChildren", "accessibilityContents"] {
-                pending.append(contentsOf: objectValue(item, name) as? [NSObject] ?? [])
+            for (name, attribute) in [("accessibilityChildren", "AXChildren"), ("accessibilityContents", "AXContents"),
+                                      ("accessibilityVisibleChildren", "AXVisibleChildren"),
+                                      ("accessibilityChildrenInNavigationOrder", "AXChildrenInNavigationOrder")] {
+                let values = objectValue(item, name) as? [NSObject] ?? legacyValue(item, attribute) as? [NSObject] ?? []
+                pending.append(contentsOf: values)
             }
         }
         return nil
@@ -146,6 +154,11 @@ struct TaskAdditionFocusTests {
         let selector = NSSelectorFromString(name)
         guard object.responds(to: selector) else { return nil }
         return object.perform(selector)?.takeUnretainedValue()
+    }
+    private func legacyValue(_ object: NSObject, _ name: String) -> Any? {
+        let selector = NSSelectorFromString("accessibilityAttributeValue:")
+        guard object.responds(to: selector) else { return nil }
+        return object.perform(selector, with: name)?.takeUnretainedValue()
     }
     private func performPress(_ object: NSObject) -> Bool {
         if let accessible = object as? any NSAccessibilityProtocol { return accessible.accessibilityPerformPress() }
