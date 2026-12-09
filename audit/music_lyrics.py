@@ -60,11 +60,21 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
         press(host,"id","main-nav-modules")
         press(host,"id","module-open-com.holdsnow.nearpane.lyrictile")
         triggered=press(host,"id","nearpane-lyrics-import")
-        require(triggered or wait(lambda:node(host,"role","AXSheet"),1),"Cannot reach the live song's import action.")
+        # On macOS 26 the native chooser can move immediately into the independent
+        # openAndSavePanelService process. AXPress may report actionUnsupported even
+        # though the real panel is already visible, so observe both owners before
+        # classifying the product route as unreachable.
+        def panel_hosts():
+            return [host]+[p["pid"] for p in ctl("apps","com.apple.appkit.xpc.openAndSavePanelService")]
+        def panel_visible():
+            return any(node(pid,"role","AXSheet") or node(pid,"text","Import lyrics")
+                       or node(pid,"text","导入歌词") or node(pid,"text","Cancel")
+                       or node(pid,"text","取消") for pid in panel_hosts())
+        require(triggered or wait(panel_visible,3),"Cannot reach the live song's import action.")
         time.sleep(.8)
         command(["/usr/sbin/screencapture","-x",out/"long-lyrics-open-panel.png"])
         # Only interact with the foreground native open chooser; both representations occur on macOS.
-        hosts=[host]+[p["pid"] for p in ctl("apps","com.apple.appkit.xpc.openAndSavePanelService")]
+        hosts=panel_hosts()
         def chooser():
             return any(node(pid,"text","Import lyrics") or node(pid,"text","导入歌词") or node(pid,"role","AXSheet") or node(pid,"text","Cancel") or node(pid,"text","取消") for pid in hosts)
         require(chooser(),"The expected native file picker was not visible.")
