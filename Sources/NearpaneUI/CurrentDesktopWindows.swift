@@ -312,6 +312,30 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         return groupWindow(window, on: catalog.display, current: catalog.current, rejected: { _ = reject($0) })
     }
 
+    /// An already bound card may request its exact AX original even when the
+    /// shared directory missed that application's AX budget. This is only the
+    /// cold selection candidate; the worker still classifies and binds it before
+    /// any window operation. It never publishes an unclassified card or group.
+    func initialGroupSelectionWindow(_ member: NativeSidebarMember, group: UUID,
+                                     in snapshot: DesktopSnapshot) -> StageGroupWindow? {
+        guard !member.selectionOnly, let location = member.location,
+              snapshot.native?.accessibility != .denied, snapshot.native?.stageManagerEnabled == false,
+              let catalog = member.source.resolve(snapshot), catalog.current.id == location.space,
+              catalog.current.ordinaryUUID == location.spaceUUID else { return nil }
+        let numbered = snapshot.windows.filter { $0.metadata?.number == member.key.number }
+        // AXWindows omission reports false without minimized/fullscreen facts; the exact resolver still classifies that original.
+        guard numbered.count == 1, let row = numbered.first, DesktopWindowKey(row) == member.key,
+              row.displayID == member.source.display, row.membership == .known(recordIDs: [location.space]),
+              member.originalWindow == nil || row.sidebarOriginalWindow == member.originalWindow,
+              row.canRequestCurrentDesktopFocus, let metadata = row.metadata,
+              metadata.overviewSpaceID.map({ $0 == location.space }) != false,
+              metadata.overviewOrdinaryRole != false || (metadata.minimized == nil && metadata.fullScreen == nil),
+              let appearance = lifetime(of: member.key), stillGroups(member, in: group, appearance: appearance),
+              let lifetime = groupLifetime(of: member.key) else { return nil }
+        return .init(display: location.display, identity: location.window, lifetime: lifetime,
+                     nativeSpace: location.spaceUUID)
+    }
+
     func join(_ moving: NativeSidebarMember, _ target: NativeSidebarMember, in snapshot: DesktopSnapshot,
               verifiedPair: BoundSidebarPair? = nil) throws {
         guard moving.source == target.source, let first = groupWindow(moving, in: snapshot),

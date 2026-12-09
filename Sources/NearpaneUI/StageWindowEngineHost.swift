@@ -1902,7 +1902,10 @@ import NearpaneOrdinaryWindowRuntime
         guard !terminationOwnsLane else { throw bindingRejected("host/terminating") }
         guard let engine else { throw bindingRejected("host/controller") }
         var windowRejection = [String: Any]()
-        guard let window = feed.groupWindow(member, in: snapshot, rejected: { windowRejection = $0 }) else {
+        let publishedWindow = feed.groupWindow(member, in: snapshot, rejected: { windowRejection = $0 })
+        let exactOriginal = publishedWindow == nil && coldOpeningCurrent()?() == true
+            ? feed.initialGroupSelectionWindow(member, group: group, in: snapshot) : nil
+        guard let window = publishedWindow ?? exactOriginal else {
             // Use this exact failed read. Repeating groupWindow here would use a
             // later clock/projection and could contradict the rejected guard.
             throw bindingRejected("member/window", details: windowRejection)

@@ -20,6 +20,49 @@ import Testing
                 overviewSpaceID: ordinaryHome, overviewOrdinaryRole: nil))
     }
 
+    @Test(arguments: ["unknown", "otherRole", "owner", "birth", "space", "lifetime"])
+    func anOriginalGroupSelectionCanReachItsExactResolverWithoutDirectoryAXFields(_ change: String) async throws {
+        let confirmed = [window(), window(number: 81)].map { row in
+            var row = row
+            row.metadata?.overviewOrdinaryRole = true
+            row.metadata?.minimized = false
+            return row
+        }
+        let feed = CurrentDesktopWindows(read: { request in
+            await self.fixture.snapshot(confirmed, request: request, accessibility: .available)
+        }, sessionAvailable: { true }, fingerprint: { 0 })
+        feed.observe(true)
+        defer { feed.observe(false) }
+        let original = try #require(await feed.readNow())
+        let source = NativeSidebarDestination(session: original.sessionID, topology: original.topologyFingerprint,
+            display: fixture.display, space: "4", uuid: fixture.space)
+        let member = try #require(NativeSidebarMember(confirmed[0], source: source))
+        let group = try #require(feed.selectionGroup(member, in: original))
+        let lifetime = try #require(feed.groupLifetime(of: member.key))
+        var current = original
+        current.windows = [window(), window(number: 81)]
+        switch change {
+        case "otherRole":
+            current.windows[0].metadata?.overviewOrdinaryRole = false
+            current.windows[0].metadata?.minimized = false
+        case "owner": current.windows[0] = window(pid: 615)
+        case "birth": current.windows[0] = window(birth: 3401)
+        case "space": current.windows[0] = window(ordinaryHome: "5", membership: .known(recordIDs: ["5"]))
+        case "lifetime": feed.invalidate()
+        default: break
+        }
+        let candidate = feed.initialGroupSelectionWindow(member, group: group.id, in: current)
+        if change == "unknown" {
+            #expect(member.resolve(current) == nil && feed.groupWindow(member, in: current) == nil)
+            #expect(candidate?.identity == target && candidate?.lifetime == lifetime)
+            let originals: Set<NativeSpaceWindow> = [target, .init(pid: 614, birth: 3400, number: 81)]
+            var exactReads = Set<NativeSpaceWindow>()
+            let resolved = try StageWindowEngineWitness.scopedRoster(current.windows, on: fixture.display, current: "4",
+                authorized: originals, retained: [], claimed: []) { key in exactReads.insert(key); return true }
+            #expect(resolved == originals && exactReads == originals)
+        } else { #expect(candidate == nil) }
+    }
+
     @Test(arguments: ["none", "stableWatch", "created", "startingWatch", "changedSource"])
     func aStableCreationWatchDoesNotDisableBoundDirectoryProof(_ phase: String) {
         let watched: NativeSpaceWindow? = phase == "none" || phase == "startingWatch" ? nil : target
