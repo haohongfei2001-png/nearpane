@@ -168,6 +168,21 @@ PUBLISHED_MODULES_BY_TAG = {
         },
         "lyricsNotaryID": "7111a261-19dc-4484-949e-4305ff93381b",
     },
+    # Immutable 129 modules from the original verified ef3ba873 signed candidate.
+    "nearpane-modules-0.0.9-129": {
+        "hostBuild": 129, "moduleTag": "nearpane-modules-0.0.9-129",
+        "sourceRevision": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9",
+        "hostExecutableSHA256": "936d65b37c7966d72c776308822a8351d2de3cbe1ac0ea28a30251bbea0090f6",
+        "hostBundleTreeSHA256": "9f60d14de5df34389e4a38d7e0e2cabc9f730e6b4e8dbf345f55f6a45c9f3c60",
+        "catalogSHA256": "e8e24cfab140d7c33bb978f4708f8bc29bbab3f1c233f7e0f2f25ae3d978e894",
+        "modules": {
+            "com.holdsnow.nearpane.lyrictile": {
+                "sha256": "0251ed632e49ca69929895343188043fb605aed8742b1b8dc6ce9ea4aa4daed3", "byteCount": 66053},
+            "com.holdsnow.nearpane.riftlet": {
+                "sha256": "6aba7ad8819d4a586bae8634888a84b120a8951cda8e78d138f0f8d482a6e55b", "byteCount": 284769},
+        },
+        "lyricsNotaryID": "2441ef18-4d04-4cb0-8aff-d973f45e1605",
+    },
 }
 
 
