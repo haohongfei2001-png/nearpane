@@ -553,6 +553,7 @@ struct ThumbnailHit: NSViewRepresentable {
         var activeDrag: (module: TrayModule, row: AssetRecord, session: UUID)?
         private var activeDragUse: UUID?
         private var downEvent: NSEvent?
+        private weak var gestureWindow: NSWindow?
         private var pendingDragEvent: NSEvent?
         private var originalReadFailed = false
         private struct OriginalIdentity: Equatable {
@@ -570,9 +571,11 @@ struct ThumbnailHit: NSViewRepresentable {
         private var tracking: NSTrackingArea?
 
         func configure(row: AssetRecord, module: TrayModule) {
-            if self.row?.id != row.id || self.row?.visibilityRevision != row.visibilityRevision { abort() }
             let identity = OriginalIdentity(id: row.id, fingerprint: row.image.sha256, session: module.archiveSession)
             let changed = originalIdentity != identity || self.module !== module
+            // A session or original change also invalidates the held gesture,
+            // even if the visible row happens to have the same identifier.
+            if changed || self.row?.visibilityRevision != row.visibilityRevision { abort() }
             // A cached thumbnail can complete synchronously: install identity
             // before requesting it, not after a callback has rejected the new row.
             self.module = module; self.row = row
@@ -643,12 +646,23 @@ struct ThumbnailHit: NSViewRepresentable {
         }
         override var needsPanelToBecomeKey: Bool { false }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            if window !== newWindow {
+                // A delayed original read must not start a system drag using
+                // a mouse-down from a detached/reparented collection cell.
+                // abort does not retire an already admitted AppKit session.
+                abort()
+                cancelOriginalPreparation()
+            }
+            super.viewWillMove(toWindow: newWindow)
+        }
         override func mouseDown(with event: NSEvent) {
             onContentUse?()
             abort()
             if let row, let module { configure(row: row, module: module) }
             downPoint = convert(event.locationInWindow, from: nil)
             downEvent = event
+            gestureWindow = window
             prepareOriginal() // Retry a previous failed prefetch on a new user gesture.
             guard let row, let module, !module.localOnly,
                   module.pointer.begin(assetID: row.id) else { return }
@@ -657,7 +671,7 @@ struct ThumbnailHit: NSViewRepresentable {
         }
         override func mouseUp(with event: NSEvent) {
             let unfinishedDrag = pendingDragEvent != nil
-            downPoint = nil; downEvent = nil; pendingDragEvent = nil; needsDisplay = true
+            downPoint = nil; downEvent = nil; gestureWindow = nil; pendingDragEvent = nil; needsDisplay = true
             if unfinishedDrag {
                 if originalReadFailed { reportUnavailableOriginal() }
                 else if let row, let module, let session = module.archiveSession {
@@ -689,7 +703,9 @@ struct ThumbnailHit: NSViewRepresentable {
                   mouseButtonIsDown(), let dragURL, let row, let module,
                   let session = module.archiveSession, activeDrag == nil,
                   originalIdentity == OriginalIdentity(id: row.id, fingerprint: row.image.sha256, session: session),
-                  window != nil, !bounds.isEmpty else { return }
+                  let sourceWindow = window, sourceWindow === gestureWindow,
+                  sourceWindow.isVisible, !isHiddenOrHasHiddenAncestor,
+                  downEvent.windowNumber == sourceWindow.windowNumber, !bounds.isEmpty else { return }
             guard let use = module.beginNativeDrag(row, session: session) else {
                 if module.archiveDeletionIsPending(row.id) {
                     module.reportDragPreparationIssue("这张截图正在删除。", assetID: row.id, session: session)
@@ -697,7 +713,7 @@ struct ThumbnailHit: NSViewRepresentable {
                 abort()
                 return
             }
-            downPoint = nil; self.downEvent = nil; pendingDragEvent = nil; needsDisplay = true
+            downPoint = nil; self.downEvent = nil; gestureWindow = nil; pendingDragEvent = nil; needsDisplay = true
             activeDrag = (module, row, session)
             activeDragUse = use
             let frame = imageFrame
@@ -744,7 +760,7 @@ struct ThumbnailHit: NSViewRepresentable {
             cancelAttachmentPress()
             // Retire an earlier mouse-down. A system drag already in flight keeps
             // its frozen activeDrag until AppKit reports completion or cancellation.
-            downPoint = nil; downEvent = nil; pendingDragEvent = nil; needsDisplay = true
+            downPoint = nil; downEvent = nil; gestureWindow = nil; pendingDragEvent = nil; needsDisplay = true
         }
         private func cancelAttachmentPress() {
             if let held {

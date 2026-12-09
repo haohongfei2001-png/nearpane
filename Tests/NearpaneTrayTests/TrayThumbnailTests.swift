@@ -114,6 +114,26 @@ struct TrayThumbnailTests {
         #expect(view.downPoint == nil && view.held == nil)
     }
 
+    @Test func detachedThumbnailRetiresHeldGestureBeforeItCanMoveToAnotherWindow() throws {
+        let first = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 60),
+                             styleMask: .borderless, backing: .buffered, defer: false)
+        let second = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 60),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        first.isReleasedWhenClosed = false; second.isReleasedWhenClosed = false
+        defer { first.close(); second.close() }
+        let view = ThumbnailHit.HitView(frame: NSRect(x: 0, y: 0, width: 100, height: 60))
+        first.contentView?.addSubview(view)
+        try #require(view.window === first)
+        let target = Task<TargetLease, Error> { throw CancellationError() }
+        view.held = .init(id: UUID(), revision: 1, epoch: UUID(), feedbackEpoch: UUID(), target: target)
+        view.downPoint = .init(x: 10, y: 10)
+        view.removeFromSuperview()
+        second.contentView?.addSubview(view)
+        try #require(view.window === second)
+        #expect(target.isCancelled && view.held == nil && view.downPoint == nil)
+        #expect(view.activeDrag == nil && view.dragLoad == nil)
+    }
+
     @Test func lateSmallDecodeCannotReplaceRestoredCachedFullSize() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-thumb-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)

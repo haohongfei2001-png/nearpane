@@ -80,3 +80,9 @@ Quick Look 的 [文本](evidence/file-quick-look-text.png) 与 [PDF](evidence/fi
 原生控件、WindowServer 图像、合成内容和真实外部工作流分别记录。歌词状态夹具不表示实际控制了 Apple Music；文件按钮产生附件反馈不表示真实网页收到了附件；截图 padding 拖动不用于关闭历史 `NP-TRAY-DRAG-CRASH-001`。没有通过重复计数或缩短观察将短时测试改称长时稳定性证明。
 
 持续巡检新增的 0.0.9 正式包证据原样继承；它与本轮候选代码的测试范围不同。
+
+## 2026-12-10 云端 447 项回归接续
+
+[run 48368813324](https://github.com/haohongfei2001-png/nearpane/actions/runs/48368813324) 实际运行 447 tests／75 suites，8 个失败断言分布于 `TrayWarehouseTests.remountAndCaptureCancellationRestoreTheSameHistoryImageAndOffset`、`DomainWorkspaceInteractionTests.nativeContentPressAndDragAdoptWithoutConsumingTheirEvents`、`nativeScrollMovementAdoptsWithoutChangingTheScrollReceiver`。同一 run 的编译、Stable 组装、主窗口与侧栏、记事本、全屏工具及设置原生场景通过；整轮 FAIL。当前改动只修正可确认的滚动结束边界及跨系统夹具前提，保留实际操作和最终状态断言。同时补充缩略图窗口重新挂载的未开始手势失效保护，不把它认定为已定位历史堆损坏。
+
+上一轮 `a6d36cb` 在本机 Developer ID 签名的独立 Stable 0.0.10（130）工程包完成两次正常退出（0.399 秒／0.459 秒）、writer lease 释放、同 profile 重开及合成笔记字节保持。避让关闭；没有执行 Sparkle 安装、公证、自动重启、Gatekeeper 或真实日用资料迁移。Mac 远程在本轮新改动执行前断开，后续新 SHA 原生验证尚待执行。

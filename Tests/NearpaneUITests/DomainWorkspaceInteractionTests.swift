@@ -8,6 +8,7 @@ struct DomainWorkspaceInteractionTests {
     @Test func nativeContentPressAndDragAdoptWithoutConsumingTheirEvents() throws {
         let fixture = WorkspaceInputFixture()
         defer { fixture.close() }
+        try fixture.requireVisiblePanel()
         try fixture.click(fixture.outside)
         #expect(fixture.target.outside == 1 && !fixture.selection.manuallySelected)
         fixture.editor.string = "后台内容更新"
@@ -52,10 +53,7 @@ struct DomainWorkspaceInteractionTests {
         defer { fixture.close() }
         // Native continuous scrolling uses a display-linked monitor. The
         // nonactivating test panel must belong to a real screen for that path.
-        fixture.panel.center()
-        fixture.panel.orderFront(nil)
-        let screen = try #require(fixture.panel.screen, "Native wheel input requires a real screen")
-        try #require(screen.visibleFrame.contains(fixture.panel.frame) && fixture.panel.isVisible)
+        try fixture.requireVisiblePanel()
         fixture.editor.string = Array(repeating: "滚动中的正文", count: 80).joined(separator: "\n")
         fixture.editor.layoutManager?.ensureLayout(for: fixture.editor.textContainer!)
         fixture.editor.sizeToFit()
@@ -88,8 +86,15 @@ struct DomainWorkspaceInteractionTests {
             let wheel = try #require(NSEvent(cgEvent: cg))
             try #require(wheel.window === fixture.panel && wheel.type == .scrollWheel,
                 "The scroll fixture must have a real owning native window before testing adoption.")
-            try #require(wheel.locationInWindow == point && wheel.hasPreciseScrollingDeltas &&
-                wheel.scrollingDeltaY == CGFloat(delta) && wheel.phase.contains(expected))
+            // Screen coordinates and a requested pixel delta can be quantized
+            // differently by Quartz across macOS/display configurations.
+            // Require the real native receiver, direction and touch phase;
+            // the assertions below still require actual movement and adoption.
+            let local = fixture.scroll.convert(wheel.locationInWindow, from: nil)
+            try #require(fixture.scroll.bounds.contains(local))
+            try #require(wheel.hasPreciseScrollingDeltas)
+            try #require(delta == 0 ? wheel.scrollingDeltaY == 0 : wheel.scrollingDeltaY < 0)
+            try #require(wheel.phase.contains(expected))
             NSApp.sendEvent(wheel)
             fixture.panel.contentView?.layoutSubtreeIfNeeded()
             try await Task.sleep(for: .milliseconds(20))
@@ -120,7 +125,7 @@ struct DomainWorkspaceInteractionTests {
 
     init() {
         _ = NSApplication.shared
-        panel = EdgePanel(contentRect: NSRect(x: 10_000, y: 10_000, width: 420, height: 260),
+        panel = EdgePanel(contentRect: NSRect(x: 0, y: 0, width: 420, height: 260),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
@@ -149,8 +154,14 @@ struct DomainWorkspaceInteractionTests {
         observer.used = { [selection] in selection.adoptCurrentDomain("files") }
         observer.active = true
         reset()
+        panel.center()
         panel.orderFront(nil)
         root.layoutSubtreeIfNeeded()
+    }
+
+    func requireVisiblePanel() throws {
+        let screen = try #require(panel.screen, "Native pointer input requires a real screen")
+        try #require(screen.visibleFrame.contains(panel.frame) && panel.isVisible)
     }
 
     func reset() {
@@ -164,6 +175,9 @@ struct DomainWorkspaceInteractionTests {
     }
     func click(_ view: NSView) throws {
         let point = view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
+        let root = try #require(panel.contentView)
+        let hit = try #require(root.hitTest(root.convert(point, from: nil)))
+        try #require(hit === view || hit.isDescendant(of: view), "The click must hit the actual intended control.")
         let down = try event(.leftMouseDown, at: point), up = try event(.leftMouseUp, at: point)
         NSApp.postEvent(up, atStart: true)
         NSApp.postEvent(down, atStart: true)

@@ -229,7 +229,10 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             let distance = distanceFromLatest(in: scroll)
             module.warehouseScrollAnchor = geometry.anchor(at: max(0, scroll.contentView.bounds.minY))
             module.recordScrollOffset(distance, browsing: true)
-            if !scroll.deliveringWheel && !wheelActive { scheduleSettle() }
+            // The last wheel event can precede the last native animation frame.
+            // Once the input stream has ended, wait for quiet bounds movement
+            // too. Do not start settling during an active touch or inertia.
+            if !scroll.deliveringWheel && (settleTimer != nil || !wheelActive) { scheduleSettle() }
         }
 
         func update(_ next: TrayWarehouseScroll, in scroll: CaptureAwareScrollView) {

@@ -751,10 +751,21 @@ struct TrayWarehouseTests {
         second.update(height: 120, captureActive: false)
         #expect(tray.browsingWarehouse && abs(second.scroll.contentView.bounds.minY - offset) <= 0.5)
         #expect(tray.warehouseScrollAnchor == saved)
-        // Drive the native scroll animation to the camera end. A programmatic
-        // clip jump immediately after a three-point wheel event races AppKit's
-        // queued animation, which can move the clip back into history afterward.
-        try second.wheel(-Int32(ceil(second.latestOffset + 1)))
+        // Use a real display-backed window for the native scroll animation.
+        // The user may need successive wheel ticks; no programmatic jump may
+        // substitute for reaching the camera end under actual AppKit scrolling.
+        second.window.center()
+        second.window.orderFront(nil)
+        let screen = try #require(second.window.screen)
+        try #require(screen.visibleFrame.contains(second.window.frame) && second.window.isVisible)
+        #expect(tray.browsingWarehouse && tray.warehouseScrollAnchor == saved)
+        let beforeReturn = second.scroll.contentView.bounds.minY
+        for _ in 0..<20 where tray.browsingWarehouse &&
+            second.scroll.contentView.bounds.minY < second.latestOffset - 0.5 {
+            try second.wheel(-120)
+            serviceNativeScroll(for: 0.05)
+        }
+        #expect(second.scroll.contentView.bounds.minY > beforeReturn || !tray.browsingWarehouse)
         #expect(serviceNativeScroll(until: {
             !tray.browsingWarehouse && tray.warehouseScrollAnchor == nil
         }))
