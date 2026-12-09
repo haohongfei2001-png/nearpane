@@ -168,13 +168,15 @@ while time.monotonic()<limit:
     candidates=ctl("apps","com.apple.TextEdit")
     if candidates:
         te=candidates[0]["pid"]
-        areas=[r for r in ctl("dump",te) if r.get("role")=="AXTextArea" and r.get("value")=="PRE" and r.get("frame")]
+        field=ctl("find",te,"text","PRE")
+        areas=[field] if field.get("role")=="AXTextArea" and field.get("frame") else []
         if areas:
             rect=areas[0]["frame"];x,y,w,h=rect
             if ctl("point",x+w/2,y+h/2).get("pid")==te:
                 ctl("click",x+w/2,y+h/2);native_pid=te;break
     time.sleep(.4)
 if not native_pid:
+    if te:event("textedit-block",tree=ctl("dump",te))
     raise RuntimeError("TextEdit positive-control document did not become visible")
 def te_text():
     tree=ctl("dump",native_pid)
