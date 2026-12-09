@@ -1,5 +1,7 @@
 import AppKit
+import CryptoKit
 import ImageIO
+import SwiftUI
 import UniformTypeIdentifiers
 import RiftletCore
 import Testing
@@ -7,6 +9,63 @@ import Testing
 
 @MainActor
 struct TrayThumbnailTests {
+    @Test(arguments: [(20, 340), (340, 20), (200, 100)])
+    func screenshotCellKeepsItsWholeNativeTargetOutsideTheFittedImage(width: Int, height: Int) async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-cell-hit-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let media = root.appendingPathComponent("media", isDirectory: true)
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        let bytes = Data("controlled-original".utf8)
+        try bytes.write(to: media.appendingPathComponent("original.png"))
+        let row = try await store.importAsset(.init(sourceKey: "cell-hit", fileName: "original.png",
+            sha256: SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined(),
+            byteCount: Int64(bytes.count), pixelWidth: width, pixelHeight: height, mediaType: "image/png", origin: .synthetic))
+        var targetRequests = 0
+        let module = TrayModule(productAttachments: true) { changed, report in
+            TrayOwner(store: store, root: root, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                pin: { targetRequests += 1; return Task { throw CancellationError() } },
+                permission: { _, _ in .granted }, notify: changed, report: report)
+        }
+        try module.start(); await module.connect()
+        defer { module.stop() }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 240, height: 200),
+            styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let hosting = NSHostingView(rootView: TraySurface(module, left: false, settings: .init(), showsCaptureControls: true)
+            .frame(width: 240, height: 200))
+        window.contentView = hosting
+        func findHit(_ view: NSView) -> ThumbnailHit.HitView? {
+            if let hit = view as? ThumbnailHit.HitView, hit.row?.id == row.id { return hit }
+            for child in view.subviews { if let hit = findHit(child) { return hit } }
+            return nil
+        }
+        let deadline = ContinuousClock.now + .seconds(3)
+        while findHit(hosting) == nil, ContinuousClock.now < deadline {
+            hosting.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        hosting.layoutSubtreeIfNeeded()
+        let hit = try #require(findHit(hosting))
+        #expect(hit.bounds.width >= 100 && hit.bounds.width <= 120)
+        #expect(abs(hit.bounds.height - 63) < 0.5)
+        #expect(abs(hit.imageFrame.width / hit.imageFrame.height - CGFloat(width) / CGFloat(height)) < 0.001)
+        let corner = CGPoint(x: 1, y: 1)
+        #expect(!hit.imageFrame.contains(corner))
+        let point = hit.convert(corner, to: nil)
+        func event(_ type: NSEvent.EventType) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: 1,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1,
+                pressure: type == .leftMouseDown ? 1 : 0))
+        }
+        hit.mouseDown(with: try event(.leftMouseDown))
+        #expect(hit.held?.id == row.id && targetRequests == 1)
+        hit.mouseUp(with: try event(.leftMouseUp))
+        #expect(hit.held == nil && !module.pointer.isHolding)
+        module.stop(); await module.finishStopping()
+    }
+
     @Test func dragBeforeOriginalIsReadyRetiresTheAttachmentPress() throws {
         let view = ThumbnailHit.HitView(frame: NSRect(x: 0, y: 0, width: 100, height: 60))
         let target = Task<TargetLease, Error> { throw CancellationError() }

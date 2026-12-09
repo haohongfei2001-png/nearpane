@@ -137,7 +137,8 @@ public final class ModuleRegistry {
             let enabled = defaultEnabled.map { defaults in saved.isEmpty && defaults.contains(manifest.id) }
                 ?? (manifest.kind == .core || (saved.isEmpty && manifest.id == BuiltinCatalog.memo))
             // An added catalog entry must not replace an existing shortcut on
-            // upgrade. A new profile chooses its first four enabled defaults.
+            // upgrade. A new profile saves four preferred shortcuts for larger
+            // catalogs; up to five available domains are all directly visible.
             return ModulePreference(id: manifest.id, enabled: enabled, pinned: saved.isEmpty)
         }
         let known = Set(catalog.map(\.id))
@@ -180,8 +181,9 @@ public final class ModuleRegistry {
     }
 
     /// Favorites change as one in-memory edit and are persisted by the host once.
-    /// Choosing a fifth favorite replaces the last shortcut, without changing
-    /// module order, enablement, runtime instances or saved module content.
+    /// For boards with more than five domains, choosing a fifth saved favorite
+    /// replaces the last shortcut without changing order, lifecycle or content.
+    /// The direct-entry presentation never writes these saved choices.
     public func setFavorite(_ id: String, _ favorite: Bool) throws {
         guard let index = preferences.firstIndex(where: { $0.id == id }) else { throw RegistryError.unknownModule }
         var next = DualSurfacePolicy.normalizedFavorites(preferences)

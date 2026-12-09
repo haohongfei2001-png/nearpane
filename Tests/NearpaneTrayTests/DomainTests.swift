@@ -1224,6 +1224,44 @@ extension TrayDomainTests {
         tray.stop(); await tray.finishStopping()
     }
 
+    @Test func feedbackRetryStartsOneNewAttemptAndCannotReplayItsLaterUnknownResult() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let image = ImportedAsset(sourceKey: "feedback-retry", fileName: "retry.png", sha256: String(repeating: "a", count: 64),
+            byteCount: 7, pixelWidth: 40, pixelHeight: 17, mediaType: "image/png", origin: .synthetic)
+        let row = try await store.importAsset(image)
+        let media = dir.appendingPathComponent("media")
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        let bytes = Data("fixture".utf8)
+        try bytes.write(to: media.appendingPathComponent(image.fileName))
+        let transport = Transport()
+        await transport.configure(.definitiveFailure)
+        let tray = TrayModule(productAttachments: true) { changed, report in
+            TrayOwner(store: store, root: dir, adapter: transport, policy: .init(), captureEntry: true,
+                pin: { Task { try await transport.captureTarget() } },
+                permission: { _, _ in .granted }, notify: changed, report: report)
+        }
+        try tray.start(); await tray.connect()
+        defer { tray.stop() }
+        let press = try #require(tray.beginPress(row))
+        await tray.finishPress(press)
+        let previous = try #require(try await store.asset(id: image.id)?.activeOperationID)
+        #expect(tray.boardFeedbackRecovery == .retryAttachment(image.id))
+        #expect(await transport.appends == 1)
+
+        await transport.configure(.unknown)
+        await tray.recoverFromBoardFeedback(.retryAttachment(image.id))
+        let retried = try #require(try await store.asset(id: image.id))
+        #expect(retried.activeOperationID != previous && retried.status == .unknown)
+        #expect(retried.image == image)
+        #expect(await transport.appends == 2)
+        #expect(tray.boardFeedback != nil && tray.boardFeedbackRecovery == nil)
+        await tray.recoverFromBoardFeedback(.retryAttachment(image.id))
+        #expect(await transport.appends == 2)
+        #expect(try Data(contentsOf: media.appendingPathComponent(image.fileName)) == bytes)
+        tray.stop(); await tray.finishStopping()
+    }
+
     @Test func normalClickShowsDomainReceiptAndRestartOnlyReadsTheSelectedAsset() async throws {
         for outcome in [ReceiptOutcome.inputTriggered, .uploadStarted, .unknown, .definitiveFailure, .verifiedReady] {
             let dir = root()
@@ -1268,10 +1306,17 @@ extension TrayDomainTests {
             #expect(tray.attachmentFeedback?.contains(expected) == true)
             if outcome == .unknown || outcome == .definitiveFailure {
                 #expect(tray.boardFeedback == tray.attachmentFeedback)
+                #expect(tray.feedbackHeight > 0)
             } else {
                 #expect(tray.boardFeedback == nil)
+                #expect(tray.feedbackHeight == 0)
             }
-            #expect(tray.feedbackHeight == 0)
+            #expect(tray.boardFeedbackRecovery == (outcome == .definitiveFailure ? .retryAttachment(image.id) : nil))
+            if outcome == .unknown {
+                // A stale button from a preceding failed result must not replay
+                // an unconfirmed write. Clicking the image remains a new intent.
+                await tray.recoverFromBoardFeedback(.retryAttachment(image.id))
+            }
             #expect(await transport.appends == 1)
             #expect(captures == 1)
             if outcome == .inputTriggered {
@@ -1881,7 +1926,8 @@ extension TrayDomainTests {
         tray.stop(); await tray.finishStopping()
     }
 
-    @Test func originalReadyResumesHeldDragWithoutAnotherMoveAndKeepsSourceUntilCompletion() async throws {
+    @Test(arguments: [CGSize(width: 100, height: 60), CGSize(width: 3, height: 59), CGSize(width: 96, height: 3)])
+    func originalReadyResumesHeldDragWithoutAnotherMoveAndKeepsSourceUntilCompletion(imageSize: CGSize) async throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
         let image = ImportedAsset(sourceKey: "drag-readiness", fileName: "drag.png", sha256: String(repeating: "a", count: 64),
@@ -1909,6 +1955,7 @@ extension TrayDomainTests {
             var view: ObservedThumbnailDrag? = ObservedThumbnailDrag(frame: NSRect(x: 0, y: 0, width: 100, height: 60))
             retainedView = view
             window.contentView = view
+            view?.imageSize = imageSize
             view?.configure(row: row, module: tray); view?.mouseButtonIsDown = { true }
             view?.mouseDown(with: try event(.leftMouseDown, x: 10, time: 1))
             view?.mouseDragged(with: try event(.leftMouseDragged, x: 40, time: 2))
@@ -1916,7 +1963,9 @@ extension TrayDomainTests {
             view?.originalPrepared(originalURL) // Controlled completion of the already-verified original request.
             #expect(view?.launches.count == 1 && view?.launches.first?.url == originalURL)
             #expect(view?.launches.first?.eventType == .leftMouseDown)
-            #expect(view?.launches.first?.frame == view?.bounds)
+            let expectedPreview = CGRect(x: (100 - imageSize.width) / 2, y: (60 - imageSize.height) / 2,
+                                         width: imageSize.width, height: imageSize.height)
+            #expect(view?.launches.first?.frame == expectedPreview)
             view?.dragLoad?.cancel()
             view?.abort(); window.contentView = nil; view = nil
             #expect(retainedView != nil) // The drag source outlives a dismantled SwiftUI cell.

@@ -560,17 +560,33 @@ public struct FileTraySurface: View {
         didSet {
             // A new result set starts a new selection scope. Hidden records
             // must not remain attached to a later visible bulk operation.
-            if query != oldValue { selection = .init() }
+            if query != oldValue {
+                selection = .init()
+                scrollID = nil
+            }
         }
     }
     var selection = ArchiveSelection()
     var selecting = false
+    var scrollID: UUID?
+    fileprivate var content: FileArchiveLoadedContent?
     public init() {}
 
     func selectAll(in order: [UUID]) {
         selection.ids = Set(order)
         selection.anchor = order.first
     }
+}
+
+fileprivate struct FileArchiveRequest: Equatable {
+    let module: ObjectIdentifier
+    let revision: UInt64
+    let query: String
+}
+
+fileprivate struct FileArchiveLoadedContent {
+    let request: FileArchiveRequest
+    let snapshot: FileArchiveSnapshot
 }
 
 @MainActor public struct FileArchiveView: View {
@@ -581,26 +597,20 @@ public struct FileTraySurface: View {
     @FileBoardState private var proposedName = ""
     @FileBoardState private var showRename = false
     @FileBoardState private var dropTargeted = false
-    @FileBoardState private var content: LoadedContent?
-    private struct Request: Equatable {
-        let module: ObjectIdentifier
-        let revision: UInt64
-        let query: String
-    }
-    private struct LoadedContent {
-        let request: Request
-        let snapshot: FileArchiveSnapshot
-    }
     public init(module: FileTrayModule, navigation: FileArchiveNavigationState? = nil) {
         self.module = module
         self.navigation = navigation
     }
     private var state: FileArchiveNavigationState { navigation ?? localNavigation }
-    private var request: Request {
-        Request(module: ObjectIdentifier(module), revision: module.archiveRevision, query: state.query)
+    private var request: FileArchiveRequest {
+        FileArchiveRequest(module: ObjectIdentifier(module), revision: module.archiveRevision, query: state.query)
     }
     private var currentContent: FileArchiveSnapshot? {
-        content?.request == request ? content?.snapshot : nil
+        // Keep the current rows mounted while the inventory refreshes. The same
+        // retained snapshot also restores a page without a loading-to-top flash.
+        guard let content = state.content, content.request.module == request.module,
+              content.request.query == request.query else { return nil }
+        return content.snapshot
     }
     public var body: some View {
         @Bindable var state = state
@@ -641,10 +651,16 @@ public struct FileTraySurface: View {
                 // independent, and materialize icons only for visible content.
                 ScrollView {
                     LazyVStack(spacing: 2) {
-                        ForEach(files) { file in row(file, order: order, originHint: originHints[file.id]) }
+                        ForEach(files) { file in
+                            row(file, order: order, originHint: originHints[file.id]).id(file.id)
+                        }
                     }
+                    .scrollTargetLayout()
                     .padding(2)
-                }.scrollIndicators(.never)
+                }
+                .scrollIndicators(.never)
+                .scrollPosition(id: $state.scrollID, anchor: .top)
+                .accessibilityIdentifier("file-archive-list")
             }
             if module.imports > 0 {
                 HStack { ProgressView().controlSize(.small); Text("正在收录文件…").font(.caption) }
@@ -676,7 +692,11 @@ public struct FileTraySurface: View {
                 let result = try await module.archiveSnapshot(matching: request.query)
                 try Task.checkCancellation()
                 guard request == self.request else { return }
-                self.content = LoadedContent(request: request, snapshot: result)
+                if let anchor = state.scrollID, !result.order.contains(anchor) {
+                    let oldIndex = state.content?.snapshot.order.firstIndex(of: anchor) ?? 0
+                    state.scrollID = result.order.isEmpty ? nil : result.order[min(oldIndex, result.order.count - 1)]
+                }
+                state.content = FileArchiveLoadedContent(request: request, snapshot: result)
                 state.selection.retain(Set(result.order))
             } catch is CancellationError {
                 // A newer inventory/search, or leaving this page, owns the UI.

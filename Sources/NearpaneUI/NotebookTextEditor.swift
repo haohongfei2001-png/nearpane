@@ -68,8 +68,9 @@ struct NotebookTextEditor: NSViewRepresentable {
     }
 
     /// Owned by one presentation surface, never shared by two mounted hosts.
-    /// Keeping the native editor and its coordinator retains AppKit's actual
-    /// undo targets, including the notebook's date-structure undo actions.
+    /// Keeps native layout, composition and scrolling through view teardown.
+    /// Continuous text uses the document's history; independent editors keep
+    /// their native history here.
     @MainActor final class Session {
         fileprivate let history = UndoManager()
         fileprivate var scroll: PaperScrollView?
@@ -110,6 +111,7 @@ struct NotebookTextEditor: NSViewRepresentable {
     var dateMarkers: [DateMarker] = []
     var position: Position? = nil
     var session: Session? = nil
+    var documentHistory: NotebookDocumentHistory? = nil
     var scrollRequest: UInt64 = 0
     var scrollRange: NSRange? = nil
     var onTextEdit: ((NotebookTextChange, String) -> NotebookTextAcceptance?)? = nil
@@ -158,6 +160,7 @@ struct NotebookTextEditor: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSScrollView {
         if let session, let scroll = session.scroll, let editor = scroll.documentView as? TextView {
+            editor.useDocumentHistory(documentHistory)
             editor.attachCoordinator(context.coordinator)
             editor.contextMenuOwner = context.coordinator
             scroll.restoredOrigin = session.scrollOrigin
@@ -173,9 +176,9 @@ struct NotebookTextEditor: NSViewRepresentable {
         scroll.horizontalScrollElasticity = .none
         let editor = TextView(frame: .zero)
         editor.editingSession = session
+        editor.useDocumentHistory(documentHistory)
         editor.isRichText = false
         editor.importsGraphics = false
-        editor.allowsUndo = true
         editor.drawsBackground = false
         editor.textContainerInset = NSSize(width: 0, height: 3)
         editor.textContainer?.lineFragmentPadding = 0
@@ -278,29 +281,57 @@ struct NotebookTextEditor: NSViewRepresentable {
     // Objective-C delegate protocol itself does not declare that isolation.
     @MainActor final class TextView: NSTextView, @MainActor NSLayoutManagerDelegate {
         fileprivate weak var editingSession: Session?
-        override var undoManager: UndoManager? { editingSession?.history ?? super.undoManager }
+        private weak var documentHistory: NotebookDocumentHistory?
+        fileprivate let undoSource = UUID()
+        override var undoManager: UndoManager? { documentHistory?.manager ?? editingSession?.history ?? super.undoManager }
+
+        fileprivate func useDocumentHistory(_ history: NotebookDocumentHistory?) {
+            // AppKit's per-view inverses refer to a private text-storage copy.
+            // The document records accepted edits once, after IME reconciliation.
+            // Set this before attaching a new history: changing AppKit's native
+            // undo policy must never clear an already active document history.
+            let nativeUndo = history == nil
+            if allowsUndo != nativeUndo { allowsUndo = nativeUndo }
+            documentHistory = history
+            history?.attach(self)
+        }
+
+        func synchronizeDocumentHistory(_ history: NotebookDocumentHistory, selection: NSRange) {
+            guard documentHistory === history, !hasMarkedText(), let owner = delegate as? Coordinator else { return }
+            let replaced = owner.synchronizeModelText(in: self)
+            owner.applyTypographyIfNeeded(to: self, force: replaced)
+            if window?.firstResponder === self {
+                let count = (string as NSString).length
+                let start = min(selection.location, count)
+                setSelectedRange(NSRange(location: start, length: min(selection.length, count - start)))
+                scrollRangeToVisible(selectedRange())
+            }
+        }
 
         // The window's default undo: / redo: actions use its own history.
-        // This editor retains a surface-specific history across view teardown,
-        // so standard nil-target menu commands must stop at the actual client.
+        // Standard nil-target menu commands must stop at the actual client to
+        // use the document history rather than the window's unrelated history.
         @objc func undo(_ sender: Any?) {
-            guard isEditable, allowsUndo, let history = undoManager, history.canUndo else { return }
+            guard isEditable, allowsUndo || documentHistory != nil, let history = undoManager, history.canUndo else { return }
+            documentHistory?.endTyping()
             history.undo()
         }
 
         @objc func redo(_ sender: Any?) {
-            guard isEditable, allowsUndo, let history = undoManager, history.canRedo else { return }
+            guard isEditable, allowsUndo || documentHistory != nil, let history = undoManager, history.canRedo else { return }
+            documentHistory?.endTyping()
             history.redo()
         }
 
         override func validateMenuItem(_ item: NSMenuItem) -> Bool {
-            if item.action == #selector(undo(_:)) { return isEditable && allowsUndo && undoManager?.canUndo == true }
-            if item.action == #selector(redo(_:)) { return isEditable && allowsUndo && undoManager?.canRedo == true }
+            if item.action == #selector(undo(_:)) { return isEditable && (allowsUndo || documentHistory != nil) && undoManager?.canUndo == true }
+            if item.action == #selector(redo(_:)) { return isEditable && (allowsUndo || documentHistory != nil) && undoManager?.canRedo == true }
             return super.validateMenuItem(item)
         }
 
         private var detachedCompositionCoordinator: Coordinator?
         private var nativeInputDepth = 0
+        fileprivate var isProcessingNativeInput: Bool { nativeInputDepth > 0 }
         private var pendingFocusRequest = false
 
         // Lazy rows can update before their native editor joins a window.
@@ -376,6 +407,14 @@ struct NotebookTextEditor: NSViewRepresentable {
                 completeDetachedComposition(synchronize: true)
             }
             super.unmarkText()
+        }
+
+        override func doCommand(by selector: Selector) {
+            let deletion = selector == #selector(deleteBackward(_:)) || selector == #selector(deleteForward(_:))
+            if !deletion { documentHistory?.endTyping() }
+            nativeInputDepth += 1
+            defer { nativeInputDepth -= 1 }
+            super.doCommand(by: selector)
         }
         static let dateMarkerHeight: CGFloat = 27
         private var layoutDateMarkers: [DateMarker] = []
@@ -507,6 +546,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         override func becomeFirstResponder() -> Bool {
             let accepted = super.becomeFirstResponder()
             if accepted {
+                documentHistory?.endTyping()
                 synchronizeBeforeInput()
                 observeUndoManager()
             }
@@ -523,6 +563,7 @@ struct NotebookTextEditor: NSViewRepresentable {
             if accepted, wasComposing, !hasMarkedText(), let owner, delegate === owner {
                 owner.synchronizeCommittedText(in: self)
             }
+            if accepted { documentHistory?.endTyping() }
             return accepted
         }
 
@@ -534,7 +575,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         private func synchronizeBeforeInput() {
             // Focus can move before SwiftUI renders the other surface's edit.
             // Refresh at the native boundary, before the next input uses an old
-            // range. Unchanged text keeps its original native undo history.
+            // range. Synchronization preserves the document's shared history.
             guard let owner = delegate as? Coordinator else { return }
             if owner.synchronizeModelText(in: self) { owner.applyTypographyIfNeeded(to: self, force: true) }
         }
@@ -643,9 +684,9 @@ struct NotebookTextEditor: NSViewRepresentable {
             let count = (value as NSString).length
             let start = min(selection.location, count)
             editor.setSelectedRange(NSRange(location: start, length: min(selection.length, count - start)))
-            // External changes invalidate only this surface's native ranges.
-            // Its own accepted input never enters this path.
-            editor.undoManager?.removeAllActions()
+            // Standalone editors still own native ranges. Continuous notebook
+            // views all consume one accepted document history instead.
+            if parent.documentHistory == nil { editor.undoManager?.removeAllActions() }
             displayedRevision = parent.revision
             return true
         }
@@ -734,10 +775,11 @@ struct NotebookTextEditor: NSViewRepresentable {
                    insertedLength <= native.length - range.location {
                     let replacement = native.substring(with: NSRange(location: range.location, length: insertedLength))
                     let undoing = editor.undoManager?.isUndoing == true || editor.undoManager?.isRedoing == true
+                    let source = parent.documentHistory == nil ? nil : (editor as? TextView)?.undoSource
                     if let acceptance = accept(NotebookTextChange(range: range, replacement: replacement,
-                        isUndoRedo: undoing), value) {
+                        isUndoRedo: undoing, undoSource: source), value) {
                         displayedRevision = acceptance.revision
-                        if let undo = acceptance.undo, let manager = editor.undoManager {
+                        if parent.documentHistory == nil, let undo = acceptance.undo, let manager = editor.undoManager {
                             registerStructureUndo(undo, manager: manager)
                         }
                         accepted = true
@@ -752,9 +794,10 @@ struct NotebookTextEditor: NSViewRepresentable {
                 var change = NotebookTextProjection.difference(from: base ?? parent.text, to: value)
                 change.baseText = base
                 change.isUndoRedo = editor.undoManager?.isUndoing == true || editor.undoManager?.isRedoing == true
+                change.undoSource = parent.documentHistory == nil ? nil : (editor as? TextView)?.undoSource
                 if let accept = parent.onTextEdit, let acceptance = accept(change, value) {
                     displayedRevision = acceptance.revision
-                    if let undo = acceptance.undo, let manager = editor.undoManager {
+                    if parent.documentHistory == nil, let undo = acceptance.undo, let manager = editor.undoManager {
                         registerStructureUndo(undo, manager: manager)
                     }
                 } else if base == nil || parent.onTextEdit == nil {
@@ -809,6 +852,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         func textViewDidChangeSelection(_ notification: Notification) {
             guard let editor = notification.object as? NSTextView,
                   editor.window?.firstResponder === editor else { return }
+            if (editor as? TextView)?.isProcessingNativeInput != true { parent.documentHistory?.endTyping() }
             parent.position?.selection = editor.selectedRange()
         }
 

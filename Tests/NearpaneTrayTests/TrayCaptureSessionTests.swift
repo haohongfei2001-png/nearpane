@@ -241,7 +241,8 @@ struct TrayCaptureSessionTests {
         permission.granted = false
         f.controller.submitSelection(f.target)
         try await until { f.module.issue == denied }
-        #expect(f.module.boardFeedback == nil && f.module.activeCaptureFeedback == denied)
+        #expect(f.module.boardFeedback == denied && f.module.activeCaptureFeedback == denied)
+        #expect(f.module.feedbackHeight > 0)
         #expect(permission.requests == 1 && f.output.requests.count == 1)
         #expect(f.module.beginPress(original) == nil)
         #expect(f.module.issue == attachmentIssue)
@@ -280,11 +281,14 @@ struct TrayCaptureSessionTests {
         #expect(guides == 1)
         #expect(!f.controller.isActive && f.output.requests.isEmpty)
         #expect(f.module.issue?.contains("屏幕录制权限") == true)
+        #expect(f.module.boardFeedbackRecovery == .screenCapturePermission)
+        await f.module.recoverFromBoardFeedback(.screenCapturePermission)
+        #expect(guides == 2 && f.output.requests.isEmpty)
         granted = true
         await f.module.refreshSystemPermissions()
         #expect(f.module.issue == nil)
         f.module.toggleMenu()
-        #expect(f.controller.isActive && guides == 1)
+        #expect(f.controller.isActive && guides == 2 && f.module.boardFeedbackRecovery == nil)
         await f.close()
     }
 

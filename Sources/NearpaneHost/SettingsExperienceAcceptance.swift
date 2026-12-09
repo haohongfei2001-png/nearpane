@@ -189,7 +189,6 @@ enum SettingsExperienceAcceptance {
                 navigation.selectedPageIdentifier == "tray" && navigation.selectedSectionIdentifier == "settings"
             }, fallback: { navigation.showModule(BuiltinCatalog.screenshots) })
             try await picture("11-screenshot-settings-light")
-            visible("settings-tray-mode", "screenshot-mode-loaded")
             visible("settings-tray-duration", "screenshot-duration-loaded")
             check("screenshot-back-origin", navigation.canGoBack, "The archive origin is retained while editing screenshot settings.")
             try await input("main-go-back", "settings-return-to-archive", expected: {
@@ -289,7 +288,6 @@ enum SettingsExperienceAcceptance {
         case "sidebar-position": return (["停靠位置"], ["AXRadioGroup"])
         case "sidebar-width": return (["侧栏宽度", "宽度"], ["AXSlider"])
         case "np.fullscreen.enabled": return (["显示小竖栏"], toggle)
-        case "settings-tray-mode": return (["默认截图方式"], ["AXPopUpButton"])
         case "settings-tray-duration", "settings-file-duration": return (["自动收起"], ["AXPopUpButton"])
         case "nearpane-lyrics-translation": return (["显示翻译"], toggle)
         default: return nil

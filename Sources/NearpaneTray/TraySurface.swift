@@ -31,7 +31,8 @@ public struct TraySurface: View {
             let pad = settings.points(.trayPadding, in: outer.size.width)
             let gap = settings.points(.columnGap, in: outer.size.width)
             let controlsHeight = showsCaptureControls ? CGFloat(WorkbenchVisualPolicy.captureControlsHeight) : 0
-            let warehouseViewport = CGSize(width: viewport.width, height: max(0, viewport.height - controlsHeight))
+            let feedbackHeight = CGFloat(module.feedbackHeight)
+            let warehouseViewport = CGSize(width: viewport.width, height: max(0, viewport.height - controlsHeight - feedbackHeight))
             let rowGap = settings.points(.rowGap, in: warehouseViewport.height)
             // The camera is now an ordinary button-board entry. Its three capture
             // actions live in this domain header; the warehouse contains images only.
@@ -59,19 +60,14 @@ public struct TraySurface: View {
                     AnyView(slotView(slot, cell: itemSize, unit: outer.size.width / 246))
                 }
                 .frame(width: warehouseViewport.width, height: warehouseViewport.height)
+                if let message {
+                    TrayFeedbackView(module: module, message: message)
+                        .frame(width: viewport.width, height: feedbackHeight)
+                }
             }
             .contentShape(Rectangle())
             .background { TrayCaptureWindowLevel(active: module.captureSessionActive) }
             .onHover { inside in if inside { module.prepareAttachments() } }
-            .overlay(alignment: .topTrailing) {
-                if message != nil {
-                    Image(systemName: "exclamationmark.circle.fill")
-                        .font(.system(size: 10)).foregroundStyle(.secondary)
-                        .padding(2).allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-            }
-            .help(message ?? "")
             .accessibilityElement(children: .contain).accessibilityLabel("截图板")
             .accessibilityHint(message ?? "")
             .accessibilityIdentifier("tray-content")
@@ -151,11 +147,14 @@ public struct TraySurface: View {
                     }
                 }
                 .frame(width: size.width, height: size.height)
-                .overlay { ThumbnailHit(row: row, module: module, arrivalID: module.arrival?.id, left: left) }
-                .offset(x: leaving && !reducedMotion ? (left ? -56 : 56) : 0)
-                .opacity(leaving ? 0 : 1)
-                .animation(reducedMotion ? nil : .easeIn(duration: 0.12), value: leaving)
         }.frame(width: cell.width, height: cell.height)
+            // The whole grid cell is the target, even for a narrow or short
+            // image. Only the pixels, drag preview and arrival remain fitted.
+            .overlay { ThumbnailHit(row: row, module: module, arrivalID: module.arrival?.id,
+                                   left: left, imageSize: size) }
+            .offset(x: leaving && !reducedMotion ? (left ? -56 : 56) : 0)
+            .opacity(leaving ? 0 : 1)
+            .animation(reducedMotion ? nil : .easeIn(duration: 0.12), value: leaving)
     }
     private func statusSymbol(_ state: QueueStatus) -> String? {
         switch state {
@@ -166,6 +165,56 @@ public struct TraySurface: View {
         // proven handoff. The latest action's feedback explains that result;
         // a question mark on the reusable original would imply a file problem.
         case .unknown, .used, .pending: nil
+        }
+    }
+}
+
+/// A failed task remains discoverable without covering its original or asking
+/// the user to find a tooltip. Long causes and recovery stay in this small,
+/// explicitly opened explanation; ordinary capture and success stay quiet.
+private struct TrayFeedbackView: View {
+    let module: TrayModule
+    let message: String
+    @ViewState private var showingDetails = false
+
+    var body: some View {
+        Button { showingDetails = true } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "exclamationmark.circle")
+                    .foregroundStyle(.secondary).accessibilityHidden(true)
+                Text(message).lineLimit(2).multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right").font(.system(size: 9))
+                    .foregroundStyle(.secondary).accessibilityHidden(true)
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(message)
+        .accessibilityHint("查看详情和恢复操作")
+        .accessibilityIdentifier("tray-feedback")
+        .popover(isPresented: $showingDetails) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(message).font(.callout).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("tray-feedback-details")
+                HStack {
+                    if let recovery = module.boardFeedbackRecovery {
+                        Button(recovery.title) {
+                            showingDetails = false
+                            Task { await module.recoverFromBoardFeedback(recovery) }
+                        }
+                        .accessibilityIdentifier("tray-feedback-recovery")
+                    }
+                    Spacer()
+                    Button("完成") { showingDetails = false }
+                        .accessibilityIdentifier("tray-feedback-close")
+                }.controlSize(.small)
+            }
+            .padding(12).frame(width: 280)
         }
     }
 }
@@ -447,13 +496,17 @@ struct ThumbnailHit: NSViewRepresentable {
     let module: TrayModule
     let arrivalID: UUID?
     let left: Bool
+    var imageSize: CGSize? = nil
     func makeNSView(context: Context) -> HitView { HitView() }
     func updateNSView(_ view: HitView, context: Context) {
+        view.imageSize = imageSize
         view.configure(row: row, module: module)
         if arrivalID == row.id {
             module.thumbnail(row, pixels: 256) { [weak view] image in
                 guard let view, view.row?.id == row.id, let image else { return }
-                DispatchQueue.main.async { module.presentArrival(row, view: view, left: left, image: image) }
+                DispatchQueue.main.async {
+                    module.presentArrival(row, view: view, left: left, image: image, frame: view.imageFrame)
+                }
             }
         }
         view.setAccessibilityElement(true)
@@ -473,6 +526,13 @@ struct ThumbnailHit: NSViewRepresentable {
     class HitView: NSView, NSDraggingSource {
         weak var module: TrayModule?
         var row: AssetRecord?
+        var imageSize: CGSize?
+        var imageFrame: CGRect {
+            guard let imageSize else { return bounds }
+            let size = CGSize(width: min(bounds.width, imageSize.width), height: min(bounds.height, imageSize.height))
+            return CGRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2,
+                          width: size.width, height: size.height)
+        }
         var held: TrayPress?
         var downPoint: CGPoint?
         var dragURL: URL?
@@ -627,13 +687,14 @@ struct ThumbnailHit: NSViewRepresentable {
             downPoint = nil; self.downEvent = nil; pendingDragEvent = nil; needsDisplay = true
             activeDrag = (module, row, session)
             activeDragUse = use
-            let preview = dragImage.map { NSImage(cgImage: $0, size: bounds.size) }
+            let frame = imageFrame
+            let preview = dragImage.map { NSImage(cgImage: $0, size: frame.size) }
                 ?? NSImage(systemSymbolName: "photo", accessibilityDescription: nil)
-                ?? NSImage(size: bounds.size)
+                ?? NSImage(size: frame.size)
             draggingPreview = preview
             draggingLifetime = self
             let item = NSDraggingItem(pasteboardWriter: dragURL as NSURL)
-            item.setDraggingFrame(bounds, contents: preview)
+            item.setDraggingFrame(frame, contents: preview)
             startDragging(item, event: downEvent)
         }
 

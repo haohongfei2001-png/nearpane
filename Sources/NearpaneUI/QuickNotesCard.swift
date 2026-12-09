@@ -34,8 +34,9 @@ extension SidebarNotebook {
             size: QuickNotesMetrics.bodySize, spacing: QuickNotesMetrics.bodySpacing)))
     }
 
-    static func taskRowHeight(_ body: String, width: Double) -> Double {
-        min(80, max(28, QuickNotesMetrics.textHeight(body, width: width, size: 13, spacing: 1)))
+    static func taskRowHeight(_ body: String, width: Double, isSidebar: Bool = true) -> Double {
+        let height = max(28, QuickNotesMetrics.textHeight(body, width: width, size: 13, spacing: 1))
+        return isSidebar ? min(80, height) : height
     }
 }
 
@@ -57,6 +58,7 @@ struct QuickNotesCard: View {
                     fontSize: QuickNotesMetrics.bodySize, lineSpacing: QuickNotesMetrics.bodySpacing,
                     foreground: SidebarTextColor.primary, startsAtEnd: true,
                     revision: notebook.textRevision, position: notebook.editingPosition, session: editorSession,
+                    documentHistory: notebook.documentHistory,
                     onTextEdit: { [notebook] in notebook.acceptContinuousEdit($0, text: $1) })
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.horizontal, QuickNotesMetrics.inset)

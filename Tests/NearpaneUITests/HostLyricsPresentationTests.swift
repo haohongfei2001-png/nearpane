@@ -74,7 +74,7 @@ struct HostLyricsPresentationTests {
         #expect(modules.domainSelection.activeModuleID == nil && lyrics.height == 0)
         await host.start()
         #expect(modules.domainSelection.activeModuleID == BuiltinCatalog.lyrics)
-        #expect(modules.domainSelection.overflowExpanded && !modules.domainSelection.manuallySelected)
+        #expect(!modules.domainSelection.overflowExpanded && !modules.domainSelection.manuallySelected)
         #expect(!lyrics.module.model.isVisible)
 
         // Closing the automatically shown card is durable across later mounts.

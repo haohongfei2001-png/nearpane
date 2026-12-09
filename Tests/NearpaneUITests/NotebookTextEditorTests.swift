@@ -388,7 +388,7 @@ import Testing
         let libraryCoordinator = libraryPaper.delegate
         let scroll = try #require(paper.enclosingScrollView)
         let history = try #require(paper.undoManager)
-        #expect(libraryPaper.undoManager !== history)
+        #expect(libraryPaper.undoManager === history)
         try #require(window.makeFirstResponder(paper))
         history.groupsByEvent = false
         history.beginUndoGrouping()

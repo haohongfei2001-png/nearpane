@@ -432,6 +432,10 @@ extension SidebarNotebook {
     var activeRecordID: UUID? { contents.activeRecordID }
     var activeRecord: Record? { activeRecordID.flatMap(record) }
     var taskRecords: [Record] { contents.taskRecords }
+    /// Keep the persisted order intact; presentation puts the user's current
+    /// actions first and keeps completed history available without crowding it.
+    var currentTasks: [Record] { taskRecords.reversed().filter { !$0.isCompleted } }
+    var completedTasks: [Record] { taskRecords.reversed().filter(\.isCompleted) }
     var notebookRecords: [Record] { contents.undatedBlocks + contents.days.flatMap(\.blocks) }
     var unfinishedTasks: [Record] { contents.taskRecords.filter { $0.kind == .task && !$0.isCompleted } }
 

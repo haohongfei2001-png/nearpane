@@ -58,6 +58,8 @@ import SwiftUI
     private var blockRecords: [UUID: Record] = [:]
     @ObservationIgnored var continuousProjectionCache: NotebookTextProjection?
     @ObservationIgnored let editingPosition = NotebookTextEditor.Position()
+    @ObservationIgnored lazy var taskRecovery = TaskRecovery(notebook: self)
+    @ObservationIgnored let documentHistory = NotebookDocumentHistory()
     @ObservationIgnored var lastStructuralEdit: NotebookStructuralEdit?
     private(set) var contents = Contents()
     private var storageIssue: String?
@@ -79,6 +81,7 @@ import SwiftUI
         legacyFile = directory.appendingPathComponent("sidebar-notebook.v1-backup.json")
         journalFile = directory.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
         legacyJournalFile = directory.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
+        documentHistory.notebook = self
         do {
             let data = try Data(contentsOf: file)
             let decoder = JSONDecoder()

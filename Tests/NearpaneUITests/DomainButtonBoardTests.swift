@@ -11,12 +11,20 @@ struct DomainButtonBoardTests {
         .init(id: BuiltinCatalog.memo, enabled: true),
         .init(id: BuiltinCatalog.files, enabled: true, pinned: false)
     ]
+    private let overflowPreferences: [ModulePreference] = [
+        .init(id: BuiltinCatalog.memo, enabled: true),
+        .init(id: BuiltinCatalog.files, enabled: true, pinned: false),
+        .init(id: BuiltinCatalog.voice, enabled: true),
+        .init(id: BuiltinCatalog.screenshots, enabled: true),
+        .init(id: BuiltinCatalog.tasks, enabled: true, pinned: false),
+        .init(id: BuiltinCatalog.clock, enabled: true, pinned: false)
+    ]
 
     @Test func automaticMoreChoiceExposesTheWorkspaceAndItsNextManualRepeatClosesIt() async throws {
         let selection = DualSurfaceSelection()
         selection.presentAutomatically(BuiltinCatalog.files, favoriteIDs: [BuiltinCatalog.memo])
         #expect(selection.overflowExpanded && !selection.manuallySelected)
-        let panel = makePanel(selection: selection)
+        let panel = makePanel(selection: selection, preferences: overflowPreferences)
         defer { panel.orderOut(nil); panel.close() }
 
         let automaticChoice = try await requireNode("nearpane-domain-" + BuiltinCatalog.files, in: panel)
@@ -43,6 +51,58 @@ struct DomainButtonBoardTests {
         #expect(Self.press(favorite))
         #expect(selection.activeModuleID == nil && !selection.manuallySelected)
         #expect(!selection.overflowExpanded)
+    }
+
+    @Test(arguments: [220.0, 240, 280, 420])
+    func allFiveStableDomainsAreDirectlyClickableAtSupportedWidths(width: Double) async throws {
+        let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.lyrics,
+                   BuiltinCatalog.memo, BuiltinCatalog.tasks]
+        let preferences = ids.enumerated().map { ModulePreference(id: $0.element, enabled: true, pinned: $0.offset < 4) }
+        let selection = DualSurfaceSelection()
+        let panel = makePanel(selection: selection, preferences: preferences, width: width)
+        defer { panel.orderOut(nil); panel.close() }
+        for id in ids {
+            let button = try await requireNode("nearpane-domain-" + id, in: panel)
+            #expect(Self.press(button))
+            #expect(selection.activeModuleID == id && !selection.overflowExpanded)
+            #expect(Self.press(button))
+            #expect(selection.activeModuleID == nil && !selection.overflowExpanded)
+        }
+        #expect(!Self.nodes(in: panel).contains { Self.identifier($0) == "nearpane-domain-more" })
+    }
+
+    @Test func moduleTitlesOnlyOfferReachableContentAndLeaveDisabledControlsAvailable() async throws {
+        let host = HostSession(store: MemoryConfigurationStore(), includeSampleModules: false,
+            coreFactories: [BuiltinCatalog.lyrics: { RecoveryMusicModule() }], publicRelease: true)
+        let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.lyrics,
+                   BuiltinCatalog.memo, BuiltinCatalog.tasks]
+        host.registry.restore(ids.map { .init(id: $0, enabled: ![BuiltinCatalog.memo, BuiltinCatalog.tasks].contains($0)) })
+        var destinations: [String] = []
+        let management = ModuleManagementView(host: host, modules: nil, switches: ModuleSwitchCoordinator(),
+            open: { destinations.append($0) }, canOpen: { $0 != BuiltinCatalog.files })
+        let panel = makePanel(selection: DualSurfaceSelection(), host: host)
+        defer { panel.orderOut(nil); panel.close() }
+        let hosting = NSHostingView(rootView: management.frame(width: 580, height: 620)
+            .environment(\.accessibilityEnabled, true).transaction { $0.disablesAnimations = true })
+        hosting.sizingOptions = []
+        hosting.frame = CGRect(x: 0, y: 0, width: 580, height: 620)
+        panel.contentView = hosting
+        panel.setContentSize(NSSize(width: 580, height: 620))
+        for id in [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.files] {
+            let information = try await requireNode("module-info-" + id, in: panel)
+            #expect(!Self.press(information))
+            _ = try await requireNode("module-enabled-" + id, in: panel)
+            #expect(!Self.nodes(in: panel).contains { Self.identifier($0) == "module-open-" + id })
+        }
+        #expect(destinations.isEmpty)
+        for id in [BuiltinCatalog.screenshots, BuiltinCatalog.lyrics] {
+            let entry = try await requireNode("module-open-" + id, in: panel)
+            #expect(Self.value(entry, "accessibilityHelp") as? String ==
+                (id == BuiltinCatalog.lyrics ? "查看完整歌词" : "打开仓库"))
+            #expect(Self.press(entry))
+        }
+        #expect(destinations == [BuiltinCatalog.screenshots, BuiltinCatalog.lyrics])
+        #expect(!Self.nodes(in: panel).contains { Self.identifier($0)?.hasPrefix("module-favorite-") == true })
     }
 
     @Test(arguments: [false, true])
@@ -142,23 +202,27 @@ struct DomainButtonBoardTests {
     }
 
     private func makePanel(selection: DualSurfaceSelection, host: HostSession? = nil,
-        preferences: [ModulePreference]? = nil, modules: EmbeddedModules? = nil) -> NSPanel {
+        preferences: [ModulePreference]? = nil, modules: EmbeddedModules? = nil, width: Double = 240) -> NSPanel {
         _ = NSApplication.shared
+        let resolvedPreferences = preferences ?? self.preferences
+        let height = max(140, DualSurfacePolicy.buttonBoardExtent(itemCount: resolvedPreferences.count,
+            horizontal: false, showsOverflow: true, thickness: width))
         let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
         let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000) :
             CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
-        let panel = NSPanel(contentRect: CGRect(origin: origin, size: CGSize(width: 228, height: 140)),
+        let panel = NSPanel(contentRect: CGRect(origin: origin, size: CGSize(width: width, height: height)),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
-        let resolvedHost = host ?? HostSession(store: MemoryConfigurationStore(), includeSampleModules: false)
+        let resolvedHost = host ?? HostSession(store: MemoryConfigurationStore(), includeSampleModules: false,
+            coreFactories: [BuiltinCatalog.lyrics: { RecoveryMusicModule() }])
         let hosting = NSHostingView(rootView: BoardHarness(host: resolvedHost, selection: selection,
-            preferences: preferences ?? self.preferences, modules: modules)
-            .frame(width: 228, height: 140)
+            preferences: resolvedPreferences, modules: modules, thickness: width)
+            .frame(width: width, height: height)
             .environment(\.accessibilityEnabled, true)
             .transaction { $0.disablesAnimations = true })
         hosting.sizingOptions = []
-        hosting.frame = CGRect(x: 0, y: 0, width: 228, height: 140)
+        hosting.frame = CGRect(x: 0, y: 0, width: width, height: height)
         panel.contentView = hosting
         panel.orderFront(nil)
         return panel
@@ -248,14 +312,15 @@ struct DomainButtonBoardTests {
     let selection: DualSurfaceSelection
     let preferences: [ModulePreference]
     var modules: EmbeddedModules? = nil
+    let thickness: Double
 
     var body: some View {
-        if selection.overflowExpanded {
+        if selection.overflowExpanded && preferences.count > DualSurfacePolicy.favorites(preferences).count {
             DomainButtonOverflowBoard(host: host, selection: selection, preferences: preferences,
-                edge: .right, thickness: 228, settings: .init(), modules: modules, captureSessionActive: false)
+                edge: .right, thickness: thickness, settings: .init(), modules: modules, captureSessionActive: false)
         } else {
             DomainButtonBoard(host: host, selection: selection, preferences: preferences,
-                edge: .right, thickness: 228, settings: .init(), modules: modules, captureSessionActive: false)
+                edge: .right, thickness: thickness, settings: .init(), modules: modules, captureSessionActive: false)
         }
     }
 }

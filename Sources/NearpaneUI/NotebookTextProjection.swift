@@ -214,6 +214,7 @@ extension SidebarNotebook {
     /// revision lets SwiftUI avoid comparing or resetting its own text echo.
     func acceptContinuousEdit(_ change: NotebookTextChange, text: String) -> NotebookTextAcceptance? {
         let current = continuousText
+        let previousRevision = textRevision
         guard let resolved = change.rebased(onto: current), resolved.isValid(in: current) else { return nil }
         let acceptedText = change.baseText == nil ? text :
             (current as NSString).replacingCharacters(in: resolved.range, with: resolved.replacement)
@@ -224,6 +225,10 @@ extension SidebarNotebook {
             acceptance.undo = NotebookTextUndo(
                 undo: { [weak self] text in self?.restoreContinuousUndo(structure.before, text: text) },
                 redo: { [weak self] text in self?.restoreContinuousUndo(structure.after, text: text) })
+        }
+        if !change.isUndoRedo, let source = change.undoSource {
+            documentHistory.record(resolved, before: current, beforeRevision: previousRevision,
+                                   structure: acceptance.undo, source: source)
         }
         return acceptance
     }

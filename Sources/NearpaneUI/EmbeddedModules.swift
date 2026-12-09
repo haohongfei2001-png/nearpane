@@ -12,6 +12,7 @@ import AppKit
 public final class EmbeddedModules {
     let moduleSwitches = ModuleSwitchCoordinator()
     let domainSelection = DualSurfaceSelection()
+    public var selectedDomainID: String? { domainSelection.activeModuleID }
     public let installation: OfficialModuleStore?
     public let boundary: PublicBoundaryAvoidance?
     public let permissions = ProductPermissions()

@@ -8,6 +8,7 @@ private typealias TaskBoardState<Value> = State<Value>
 struct TaskBoardCard: View {
     let notebook: SidebarNotebook
     @TaskBoardState private var addedTaskID: UUID?
+    @TaskBoardState private var showsCompleted = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -16,21 +17,38 @@ struct TaskBoardCard: View {
                     ScrollViewReader { reader in
                         ScrollView {
                             LazyVStack(alignment: .leading, spacing: 6) {
-                                ForEach(notebook.taskRecords) { task in
+                                ForEach(notebook.currentTasks) { task in
                                     TaskBoardRow(notebook: notebook, task: task, width: geometry.size.width,
                                         focusRequest: addedTaskID == task.id ? 1 : 0,
                                         onFocusAcquired: { if addedTaskID == task.id { addedTaskID = nil } })
                                         .id(task.id)
+                                }
+                                if !notebook.completedTasks.isEmpty {
+                                    Button { showsCompleted.toggle() } label: {
+                                        HStack(spacing: 6) {
+                                            Image(systemName: showsCompleted ? "chevron.down" : "chevron.right")
+                                            Text("已完成 \(notebook.completedTasks.count)")
+                                            Spacer(minLength: 0)
+                                        }.font(.caption).foregroundStyle(.secondary).frame(minHeight: 28)
+                                            .contentShape(Rectangle())
+                                    }.buttonStyle(.plain).accessibilityIdentifier("task-board-completed")
+                                    if showsCompleted {
+                                        ForEach(notebook.completedTasks) { task in
+                                            TaskBoardRow(notebook: notebook, task: task, width: geometry.size.width)
+                                                .id(task.id)
+                                        }
+                                    }
                                 }
                             }
                         }
                         .scrollIndicators(.never)
                         .onChange(of: addedTaskID) { _, id in
                             guard let id else { return }
-                            reader.scrollTo(id, anchor: .bottom)
+                            reader.scrollTo(id, anchor: .top)
                         }
                     }
                 }
+                TaskRecoveryNotice(notebook: notebook)
                 HStack {
                     Spacer()
                     Button {
@@ -51,6 +69,7 @@ struct TaskBoardCard: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("task-board")
+        .background(TaskUndoContext(history: notebook.taskRecovery))
         .onAppear { _ = notebook.activate(asynchronously: true) }
     }
 }
@@ -84,11 +103,12 @@ struct TaskBoardRow: View {
                 },
                 revision: notebook.textRevision, session: editorSession,
                 onTextEdit: { [notebook, id = task.id] in notebook.acceptRecordEdit(id, change: $0, body: $1) })
-                .frame(height: SidebarNotebook.taskRowHeight(task.body, width: max(80, width - 60)))
+                .frame(height: SidebarNotebook.taskRowHeight(task.body, width: max(80, width - 60), isSidebar: isSidebar))
                 .opacity(task.isCompleted ? 0.5 : 1)
             Button {
                 NotebookTextEditor.finishMarkedText()
-                _ = notebook.deleteRecord(task.id, asynchronously: true)
+                notebook.taskRecovery.takeFocus(in: NSApp.keyWindow)
+                _ = notebook.taskRecovery.delete(task.id)
             } label: {
                 Image(systemName: "trash").font(.system(size: 12)).foregroundStyle(.secondary)
                     .frame(width: 24, height: 28).contentShape(Rectangle())

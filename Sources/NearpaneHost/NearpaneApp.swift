@@ -448,7 +448,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     private var sessionUnavailable: Bool { desktopAvailability.unavailable }
     private var surface: EdgeWindowController?
     private let settingsScreens = SettingsScreenInventory()
-    private let settingsNavigation = SettingsNavigation()
+    private let settingsNavigation = SettingsNavigation(defaults: .standard)
     private let settingsPreview = SettingsPreviewExposure()
     private var settingsWindowOpen = false
     private var settingsConstraintPending = false
@@ -972,7 +972,6 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                 Logger(subsystem: "com.holdsnow.nearpane.alpha", category: "WindowOverview").notice("Shortcut: \(DesktopOverviewShortcut.shared.status, privacy: .public)")
             }
             if PublicReleasePreset.isActive && !UserDefaults.standard.bool(forKey: "NearpanePublicWelcomeShown") {
-                settingsNavigation.showModules()
                 pendingMainWindow = true
                 UserDefaults.standard.set(true, forKey: "NearpanePublicWelcomeShown")
             }
@@ -1200,7 +1199,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     @objc private func showModules() { settingsNavigation.showModules(); showSettings() }
-    @objc private func showLibrary() { settingsNavigation.showLibrary(); showSettings() }
+    @objc private func showLibrary() {
+        settingsNavigation.showLibrary(for: modules?.selectedDomainID)
+        showSettings()
+    }
     @objc private func showGeneralSettings() { settingsNavigation.showGeneral(); showSettings() }
 
     @objc private func showWindowManagement() {
@@ -1350,6 +1352,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     @objc private func showSettings() {
+        settingsNavigation.prepareFirstOpen(currentModuleID: modules?.selectedDomainID)
         guard !terminationCommitted else { return }
         #if canImport(SaytileKit)
         if profileSwitch != nil { constrainSettingsWindow(); settings?.showWindow(nil); return }

@@ -112,6 +112,13 @@ import Testing
         fixture.showMain()
         let returned = try await fixture.mainEditor()
         try await fixture.settle { returned.string == expected }
+        // The late commit is one accepted delta in the shared document. Undo
+        // it from the other surface without losing the input that preceded it.
+        try #require(fixture.window.makeFirstResponder(sidebar))
+        #expect(sidebar.tryToPerform(Selector(("undo:")), with: nil))
+        #expect(fixture.notebook.continuousText == (atSamePosition ? "原文。乙" : "乙原文。"))
+        #expect(sidebar.tryToPerform(Selector(("redo:")), with: nil))
+        #expect(fixture.notebook.continuousText == expected)
         #expect(await fixture.notebook.finishSaving())
         #expect(SidebarNotebook(directory: fixture.directory).continuousText == expected)
     }

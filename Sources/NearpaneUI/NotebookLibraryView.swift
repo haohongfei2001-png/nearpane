@@ -27,12 +27,16 @@ struct NotebookLibraryView: View {
     @ViewState private var selectedMatchIndex = 0
     @ViewState private var searchNavigationActive = false
     @ViewState private var taskFilter = TaskFilter.all
+    @ViewState private var taskScrollID: UUID?
     @ViewState private var addedTaskID: UUID?
     @ViewState private var editingTaskID: UUID?
     @ViewState private var localEditorSession = NotebookTextEditor.Session()
 
     private enum TaskFilter: String, CaseIterable {
-        case all = "全部", unfinished = "未完成", completed = "已完成"
+        case all, unfinished, completed
+        var title: String {
+            switch self { case .all: "全部"; case .unfinished: "未完成"; case .completed: "已完成" }
+        }
         func includes(_ task: SidebarNotebook.Record) -> Bool {
             self == .all || (self == .completed) == task.isCompleted
         }
@@ -107,6 +111,7 @@ struct NotebookLibraryView: View {
                     .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
                 }
                 Spacer(minLength: 0)
+                NotebookExportButton(notebook: notebook)
                 if !showsSearch {
                     Button { showsSearch = true } label: { Image(systemName: "magnifyingglass") }
                         .buttonStyle(.borderless).accessibilityLabel("搜索记事本")
@@ -153,6 +158,7 @@ struct NotebookLibraryView: View {
                 startsAtEnd: true, revision: notebook.textRevision,
                 dateMarkers: notebook.documentDateMarkers, position: notebook.editingPosition,
                 session: navigation?.notebookEditorSession ?? localEditorSession,
+                documentHistory: notebook.documentHistory,
                 scrollRequest: focusRevision, scrollRange: documentNavigationRange,
                 onTextEdit: { [notebook] in notebook.acceptContinuousEdit($0, text: $1) })
                 .frame(maxWidth: 820, maxHeight: .infinity)
@@ -271,8 +277,11 @@ struct NotebookLibraryView: View {
                 .buttonStyle(.borderless).accessibilityLabel("添加待办")
                 .accessibilityIdentifier("tasks-add")
             }
-            Picker("待办状态", selection: $taskFilter) {
-                ForEach(TaskFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            Picker("待办状态", selection: Binding(get: { taskFilter }, set: {
+                taskFilter = $0
+                taskScrollID = nil
+            })) {
+                ForEach(TaskFilter.allCases, id: \.self) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented).frame(maxWidth: 240)
             .accessibilityIdentifier("tasks-status-filter")
@@ -280,7 +289,7 @@ struct NotebookLibraryView: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 14) {
-                            ForEach(notebook.taskRecords.filter {
+                            ForEach((notebook.currentTasks + notebook.completedTasks).filter {
                                 taskFilter.includes($0) && (editingTaskID == $0.id || query.isEmpty
                                     || $0.body.localizedStandardContains(query))
                             }) { task in
@@ -300,22 +309,28 @@ struct NotebookLibraryView: View {
                                 .id(task.id)
                             }
                         }
+                        .scrollTargetLayout()
                         .frame(maxWidth: 760, alignment: .leading)
                         .frame(maxWidth: .infinity, alignment: .center)
                     }
                     .scrollIndicators(.never)
+                    .scrollPosition(id: $taskScrollID, anchor: .top)
                     .onAppear {
-                        DispatchQueue.main.async { scrollToSelection(proxy) }
+                        DispatchQueue.main.async {
+                            if taskScrollID == nil { scrollToSelection(proxy) }
+                        }
                     }
                     .onChange(of: focusRevision) { _, _ in
                         withAnimation(.easeOut(duration: 0.18)) { scrollToSelection(proxy) }
                     }
                 }
             }
+            TaskRecoveryNotice(notebook: notebook)
             if notebook.issue != nil { NotebookSaveStatus(notebook: notebook) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tasks-library")
+        .background(TaskUndoContext(history: notebook.taskRecovery))
         .onAppear { _ = notebook.activate(asynchronously: true) }
     }
 
@@ -383,7 +398,11 @@ struct NotebookLibraryView: View {
             targetBlockID = bookmark.targetBlockID
             handledLinkRevision = bookmark.handledLinkRevision
             selectedMatchIndex = bookmark.searchMatchIndex
-            if targetBlockID != nil || selectedDate != nil { focusRevision &+= 1 }
+            taskFilter = TaskFilter(rawValue: bookmark.taskFilter) ?? .all
+            taskScrollID = bookmark.taskScrollID
+            if (kind != .tasks || taskScrollID == nil), targetBlockID != nil || selectedDate != nil {
+                focusRevision &+= 1
+            }
         }
         applyNavigation()
     }
@@ -392,17 +411,22 @@ struct NotebookLibraryView: View {
         guard kind != .vocabulary else { return }
         navigation?.rememberNotebookBookmark(.init(query: query, selectedDate: selectedDate,
             targetBlockID: targetBlockID, handledLinkRevision: handledLinkRevision,
-            searchMatchIndex: selectedMatchIndex), for: archivePage)
+            searchMatchIndex: selectedMatchIndex, taskFilter: taskFilter.rawValue,
+            taskScrollID: taskScrollID), for: archivePage)
     }
 
     private func applyNavigation() {
         guard kind != .vocabulary, let navigation, navigation.page == archivePage,
-              let revision = navigation.notebookLinkRevision, revision != handledLinkRevision,
-              let id = navigation.selectedNotebookRecordID, let record = notebook.record(id) else { return }
+              let revision = navigation.notebookLinkRevision, revision != handledLinkRevision else { return }
+        handledLinkRevision = revision
+        if kind == .tasks {
+            taskFilter = TaskFilter(rawValue: navigation.notebookFilter) ?? .all
+            taskScrollID = nil
+        }
+        guard let id = navigation.selectedNotebookRecordID, let record = notebook.record(id) else { return }
         query = ""
         targetBlockID = id
         selectedDate = record.localDayKey.flatMap { Self.date(from: $0) }
-        handledLinkRevision = revision
         focusRevision &+= 1
     }
 

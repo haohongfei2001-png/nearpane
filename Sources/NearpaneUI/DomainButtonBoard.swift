@@ -53,19 +53,19 @@ private struct DomainButtons: View {
     let overflow: Bool
     let openManagement: ((String, String?) -> Void)?
 
-    private var favorites: [ModulePreference] { DualSurfacePolicy.favorites(preferences) }
-    private var favoriteIDs: Set<String> { Set(favorites.map(\.id)) }
+    private var directEntries: [ModulePreference] { DualSurfacePolicy.favorites(preferences) }
+    private var directIDs: Set<String> { Set(directEntries.map(\.id)) }
     private var compactPreferences: [ModulePreference] {
         guard let id = DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: selection.activeModuleID),
-              let current = preferences.first(where: { $0.id == id }) else { return favorites }
-        return favorites + [current]
+              let current = preferences.first(where: { $0.id == id }) else { return directEntries }
+        return directEntries + [current]
     }
     private var manifests: [ModuleManifest] {
         (overflow ? preferences : compactPreferences).compactMap { preference in
             host.registry.manifests.first { $0.id == preference.id }
         }
     }
-    private var hasOverflow: Bool { preferences.count > favorites.count }
+    private var hasOverflow: Bool { preferences.count > directEntries.count }
     private var showsCancel: Bool {
         captureSessionActive && (overflow || selection.activeModuleID != BuiltinCatalog.screenshots ||
             !preferences.contains { $0.id == BuiltinCatalog.screenshots })
@@ -127,9 +127,9 @@ private struct DomainButtons: View {
                     ((overflow && !selection.manuallySelected) ||
                      (manifest.id == BuiltinCatalog.screenshots && captureSessionActive))
                 if keepsCurrentDomain {
-                    selection.selectManually(manifest.id, favoriteIDs: favoriteIDs)
+                    selection.selectManually(manifest.id, favoriteIDs: directIDs)
                 } else {
-                    selection.toggle(manifest.id, favoriteIDs: favoriteIDs)
+                    selection.toggle(manifest.id, favoriteIDs: directIDs)
                 }
                 // A choice completes the overlay interaction and exposes the workspace.
                 selection.collapseOverflow()

@@ -21,6 +21,9 @@ struct NotebookTextChange: Sendable {
     /// Native composition can outlive its view. This transient base identifies
     /// its own edit without replacing newer input from the other surface.
     var baseText: String? = nil
+    /// Transient identity for grouping committed input from one native surface.
+    /// This is never part of the persisted text journal.
+    var undoSource: UUID? = nil
 
     func isValid(in text: String) -> Bool {
         let value = text as NSString

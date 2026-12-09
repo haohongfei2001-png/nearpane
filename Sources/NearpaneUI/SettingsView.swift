@@ -343,7 +343,11 @@ public struct SettingsView: View {
         case .files:
             fileSettings
         case .general: MainWindowGeneralSettings(host: host, menuVisibilityChanged: menuVisibilityChanged)
-        case .modules: ModuleManagementView(host: host, modules: domains, switches: moduleSwitches, open: { navigation.showModule($0) })
+        case .modules: ModuleManagementView(host: host, modules: domains, switches: moduleSwitches,
+            open: { navigation.showModuleContent($0) }, canOpen: { id in
+                let page = SettingsNavigation.contentPage(for: id)
+                return page == .module ? host.registry.manifests.contains { $0.id == id } : availablePages.contains(page)
+            })
         case .module: genericModule
         case .lyrics:
             #if canImport(NearpaneLyricsModule)
