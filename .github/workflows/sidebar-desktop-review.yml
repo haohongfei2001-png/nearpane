@@ -1,64 +1,125 @@
 name: Sidebar desktop visual review
 on:
   workflow_dispatch:
-    inputs:
-      artifact_id:
-        description: Immutable candidate artifact ID from a completed native build
-        required: true
-      source_commit:
-        description: Exact checkout commit compiled into that candidate
-        required: true
-      candidate_sha256:
-        description: SHA-256 of the candidate ZIP inside the artifact
-        required: true
 permissions:
   contents: read
-  actions: read
 concurrency:
-  group: sidebar-desktop-review-${{ github.ref }}
-  cancel-in-progress: true
+  group: beta-sidebar-audit-f6-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   visual:
     runs-on: macos-26
-    timeout-minutes: 15
+    timeout-minutes: 45
     env:
-      GH_TOKEN: ${{ github.token }}
-      CANDIDATE_ARTIFACT: ${{ inputs.artifact_id }}
-      CANDIDATE_SOURCE: ${{ inputs.source_commit }}
-      CANDIDATE_SHA256: ${{ inputs.candidate_sha256 }}
+      CANDIDATE_SOURCE: f6c1017d0f96e5bd9b460a6c28f58ec5692f9084
+      NEARPANE_PUBLIC_PRESET: spaces-r4
+      NEARPANE_VISUAL_CANDIDATE_SOURCE: f6c1017d0f96e5bd9b460a6c28f58ec5692f9084
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Verify unchanged native inputs and immutable candidate
+          ref: f6c1017d0f96e5bd9b460a6c28f58ec5692f9084
+      - name: Identify exact product checkout and native toolchain
+        id: toolchain
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$CANDIDATE_ARTIFACT" =~ ^[0-9]+$ ]]
-          [[ "$CANDIDATE_SOURCE" =~ ^[0-9a-f]{40}$ ]]
-          [[ "$CANDIDATE_SHA256" =~ ^[0-9a-f]{64}$ ]]
-          git fetch --depth=1 origin "$CANDIDATE_SOURCE"
-          git diff --exit-code "$CANDIDATE_SOURCE" HEAD -- Sources Products/LyricTile Engine Dependencies Resources Package.swift Package.resolved scripts/build-app.sh scripts/build-window-engine.sh scripts/prepare-domains.py scripts/prepare-update-runtime.py
-          mkdir -p build/visual-replay build/sidebar-desktop-evidence
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$CANDIDATE_ARTIFACT/zip" > build/visual-replay/artifact.zip
-          unzip -q build/visual-replay/artifact.zip -d build/visual-replay
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SOURCE"
+          mkdir -p build/beta-sidebar-audit
           python3 - <<'PY'
           import hashlib, json, os, pathlib, subprocess
-          path = pathlib.Path('build/visual-replay/Nearpane-quick-notes-candidate.zip')
-          actual = hashlib.sha256(path.read_bytes()).hexdigest()
-          assert actual == os.environ['CANDIDATE_SHA256'], 'Candidate ZIP hash mismatch'
-          proof = {'candidateSourceCommit': os.environ['CANDIDATE_SOURCE'], 'captureCheckout': subprocess.check_output(['git','rev-parse','HEAD'], text=True).strip(), 'candidateArtifactID': os.environ['CANDIDATE_ARTIFACT'], 'candidateZIP_SHA256': actual, 'nativeBuildInputsUnchanged': True}
-          pathlib.Path('build/sidebar-desktop-evidence/candidate-equivalence.json').write_text(json.dumps(proof, indent=2) + '\n')
+          tools = subprocess.check_output(['xcrun', 'swift', '--version']) + subprocess.check_output(['xcode-select', '-p'])
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              out.write('fingerprint=' + hashlib.sha256(tools).hexdigest()[:16] + '\n')
+          proof = {'candidateSourceCommit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(), 'auditWorkflowCommit': os.environ['GITHUB_SHA'], 'auditWorkflowRef': os.environ['GITHUB_REF'], 'preset': os.environ['NEARPANE_PUBLIC_PRESET'], 'swift': tools.decode(), 'macOS': subprocess.check_output(['sw_vers'], text=True), 'xcode': subprocess.check_output(['xcodebuild', '-version'], text=True), 'scope': 'One macos-26 runner, two existing sidebar desktop replays; no source suite, UWA, Notes, release publication, or product changes.'}
+          pathlib.Path('build/beta-sidebar-audit/source-proof.json').write_text(json.dumps(proof, indent=2) + '\n')
           PY
-          ditto -x -k build/visual-replay/Nearpane-quick-notes-candidate.zip build/visual-replay
-      - name: Inspect the real desktop with transparency enabled
-        env:
-          NEARPANE_VISUAL_CANDIDATE_SOURCE: ${{ env.CANDIDATE_SOURCE }}
-        run: python3 -B scripts/acceptance/sidebar-desktop/environment.py build/visual-replay/Nearpane.app
-      - name: Preserve original desktop captures and environment receipt
+      - name: Restore existing native dependency and compilation cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            .build/native
+            .build/app-native
+            .build/cache
+            .build/domain-cache-v1
+            .build/update-runtime
+            .build/window-engine
+          key: workbench-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock') }}-f6c1017d0f96e5bd9b460a6c28f58ec5692f9084
+          restore-keys: |
+            workbench-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock') }}-
+      - name: Build the pinned Beta DEBUG candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/build-app.sh debug 2>&1 | tee build/beta-sidebar-audit/build.log
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, plistlib, subprocess
+          root = pathlib.Path('build/beta-sidebar-audit')
+          proof = json.loads((root / 'source-proof.json').read_text())
+          app = pathlib.Path('build/debug/Nearpane.app')
+          info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
+          expected = os.environ['CANDIDATE_SOURCE']
+          assert subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip() == expected
+          assert info['NearpaneStageEngineSourceRevision'] == expected, 'Packaged source revision differs from pinned checkout'
+          assert info['NearpaneStageEngineSourceState'] == 'clean', 'Packaged native inputs were modified'
+          proof['packagedSourceCommit'] = info['NearpaneStageEngineSourceRevision']
+          proof['packagedSourceState'] = info['NearpaneStageEngineSourceState']
+          proof['version'] = info['CFBundleShortVersionString']
+          proof['build'] = info['CFBundleVersion']
+          proof['hostSHA256'] = hashlib.sha256((app / 'Contents/MacOS/NearpaneHost').read_bytes()).hexdigest()
+          (root / 'source-proof.json').write_text(json.dumps(proof, indent=2) + '\n')
+          PY
+      - name: Run two existing native desktop replays and preserve each result
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, shutil, subprocess, sys
+          root = pathlib.Path('build/beta-sidebar-audit')
+          raw = pathlib.Path('build/sidebar-desktop-evidence')
+          expected = os.environ['CANDIDATE_SOURCE']
+          summary = {'schema': 1, 'status': 'RUNNING', 'candidateSourceCommit': expected, 'auditWorkflowCommit': os.environ['GITHUB_SHA'], 'plannedRuns': 2, 'runs': []}
+          def read(path):
+              if not path.is_file():
+                  return {}
+              try:
+                  return json.loads(path.read_text())
+              except (ValueError, OSError):
+                  return {}
+          def save():
+              (root / 'repeat-summary.json').write_text(json.dumps(summary, indent=2) + '\n')
+          save()
+          for index in (1, 2):
+              assert not raw.exists(), 'A previous desktop output was not preserved separately'
+              with (root / f'run-{index}.log').open('w') as log:
+                  result = subprocess.run([sys.executable, '-B', 'scripts/acceptance/sidebar-desktop/environment.py', 'build/debug/Nearpane.app'], stdout=log, stderr=subprocess.STDOUT)
+              output = root / f'run-{index}'
+              if raw.exists():
+                  shutil.move(str(raw), str(output))
+              environment = read(output / 'environment.json')
+              runner = read(output / 'runner-receipt.json')
+              native = read(output / 'native/native-desktop-visual-receipt.json')
+              active = environment.get('active', {})
+              selected = environment.get('selectedWallpaper', {})
+              mode_ok = all(active.get(key, {}).get('width') == 1920 and active.get(key, {}).get('height') == 1080 for key in ('currentMode', 'displayBounds', 'screenFrame'))
+              environment_ok = (mode_ok and active.get('reduceTransparency') is False and bool(selected.get('path')) and active.get('wallpaper', {}).get('path') == selected['path'] and bool(environment.get('restored')) and not environment.get('restoreErrors') and native.get('reducesTransparency') is False and native.get('display', {}).get('width') == 1920 and native.get('display', {}).get('height') == 1080)
+              source_ok = runner.get('sourceCommit') == expected and runner.get('captureCheckout') == expected and native.get('sourceCommit') == expected
+              passed = result.returncode == 0 and environment_ok and source_ok and all(item.get('status') == 'PASS' for item in (environment, runner, native))
+              summary['runs'].append({'run': index, 'status': 'PASS' if passed else 'FAIL', 'exitCode': result.returncode, 'directory': output.name, 'environmentValid': environment_ok, 'exactSourceMatched': source_ok, 'runnerStatus': runner.get('status', 'MISSING'), 'nativeStatus': native.get('status', 'MISSING'), 'environmentStatus': environment.get('status', 'MISSING'), 'sceneCount': runner.get('sceneCount'), 'nativeError': native.get('error'), 'environmentError': environment.get('error')})
+              save()
+              if not environment_ok or not source_ok:
+                  summary['stoppedReason'] = 'Environment or source identity did not validate; the next replay was not attempted.'
+                  break
+          summary['status'] = 'PASS' if len(summary['runs']) == 2 and all(run['status'] == 'PASS' for run in summary['runs']) else 'FAIL'
+          save()
+          print(json.dumps(summary, indent=2))
+          raise SystemExit(0 if summary['status'] == 'PASS' else 1)
+          PY
+      - name: Preserve original receipts, captures, and source proof
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Nearpane-sidebar-desktop-review
-          path: build/sidebar-desktop-evidence
+          name: Nearpane-beta-sidebar-f6-two-pass-${{ github.run_id }}
+          path: |
+            build/beta-sidebar-audit
+            build/sidebar-desktop-evidence
           if-no-files-found: error
