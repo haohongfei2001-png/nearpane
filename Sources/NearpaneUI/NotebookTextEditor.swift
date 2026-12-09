@@ -115,6 +115,9 @@ struct NotebookTextEditor: NSViewRepresentable {
     var onTextEdit: ((NotebookTextChange, String) -> NotebookTextAcceptance?)? = nil
 
     @MainActor static func finishMarkedText(matching acceptsIdentifier: (String) -> Bool = { _ in true }) {
+        #if DEBUG
+        InputTrace.record("finishMarkedText", editor: NSApp?.keyWindow?.firstResponder as? NSTextView)
+        #endif
         guard let editor = NSApp?.keyWindow?.firstResponder as? NSTextView,
               let coordinator = editor.delegate as? Coordinator, editor.hasMarkedText(),
               acceptsIdentifier(editor.accessibilityIdentifier() ?? "") else { return }
@@ -125,6 +128,10 @@ struct NotebookTextEditor: NSViewRepresentable {
     /// delegate are still attached. An IME's marked display can contain syllable
     /// separators which are absent from its eventual insertText callback.
     @MainActor private static func finishNativeEditing(_ editor: NSTextView, coordinator: Coordinator) {
+        #if DEBUG
+        InputTrace.record("finishNativeEditing.begin", editor: editor, coordinator: coordinator)
+        defer { InputTrace.record("finishNativeEditing.end", editor: editor, coordinator: coordinator) }
+        #endif
         let wasComposing = editor.hasMarkedText()
         let previousText = editor.string
         if let window = editor.window, window.firstResponder === editor {
@@ -160,6 +167,9 @@ struct NotebookTextEditor: NSViewRepresentable {
         if let session, let scroll = session.scroll, let editor = scroll.documentView as? TextView {
             editor.delegate = context.coordinator
             editor.contextMenuOwner = context.coordinator
+            #if DEBUG
+            InputTrace.record("makeNSView.reuse", editor: editor, coordinator: context.coordinator)
+            #endif
             scroll.restoredOrigin = session.scrollOrigin
             scroll.needsLayout = true
             return scroll
@@ -245,6 +255,10 @@ struct NotebookTextEditor: NSViewRepresentable {
 
     static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
         guard let editor = scroll.documentView as? NSTextView else { return }
+        #if DEBUG
+        InputTrace.record("dismantle.begin", editor: editor, coordinator: coordinator)
+        defer { InputTrace.record("dismantle.end", editor: editor, coordinator: coordinator) }
+        #endif
         // Only the focused or composing editor may finish native input. A
         // dormant view must not overwrite a newer edit from another surface.
         if editor.hasMarkedText() || editor.window?.firstResponder === editor {
@@ -256,6 +270,54 @@ struct NotebookTextEditor: NSViewRepresentable {
         editor.delegate = nil
         (editor as? TextView)?.contextMenuOwner = nil
     }
+
+    #if DEBUG
+    /// Bounded, opt-in native-input observations. No text content is written and
+    /// no input, focus, synchronization or persistence behavior is changed.
+    @MainActor private enum InputTrace {
+        private static let enabled = ProcessInfo.processInfo.environment["NEARPANE_NOTEBOOK_INPUT_TRACE"] == "1"
+        private static var sequence = 0
+
+        static func record(_ phase: String, editor: NSTextView?, coordinator: Coordinator? = nil,
+                           fields: [String: Any] = [:]) {
+            guard enabled, sequence < 512 else { return }
+            sequence += 1
+            var event = fields
+            event["event"] = "notebookNativeInput"
+            event["phase"] = phase
+            event["sequence"] = sequence
+            event["uptime"] = ProcessInfo.processInfo.systemUptime
+            event["pid"] = ProcessInfo.processInfo.processIdentifier
+            event["keyWindow"] = NSApp?.keyWindow?.windowNumber
+            if let editor {
+                let session = (editor as? TextView)?.editingSession
+                let owner = coordinator ?? (editor.delegate as? Coordinator) ?? session?.editorCoordinator
+                event["editor"] = String(describing: ObjectIdentifier(editor))
+                event["identifier"] = editor.accessibilityIdentifier()
+                event["window"] = editor.window?.windowNumber
+                event["firstResponder"] = editor.window?.firstResponder === editor
+                event["delegateAttached"] = editor.delegate != nil
+                event["marked"] = editor.hasMarkedText()
+                event["markedRange"] = NSStringFromRange(editor.markedRange())
+                event["selection"] = NSStringFromRange(editor.selectedRange())
+                event["nativeLength"] = editor.textStorage?.length ?? (editor.string as NSString).length
+                if let session { event["session"] = String(describing: ObjectIdentifier(session)) }
+                if let owner {
+                    event["coordinator"] = String(describing: ObjectIdentifier(owner))
+                    event["delegateIsCoordinator"] = editor.delegate === owner
+                    let model = owner.parent.text
+                    event["modelLength"] = (model as NSString).length
+                    event["matchesModel"] = editor.string == model
+                    event["modelRevision"] = owner.parent.revision
+                    event["displayedRevision"] = owner.displayedRevision
+                }
+            }
+            guard var data = try? JSONSerialization.data(withJSONObject: event, options: [.sortedKeys]) else { return }
+            data.append(0x0a)
+            try? FileHandle.standardError.write(contentsOf: data)
+        }
+    }
+    #endif
 
     /// Empty paper is an editing target across the whole viewport. Updating only
     /// the native minimum size leaves text, marked text and selection untouched.
@@ -400,6 +462,9 @@ struct NotebookTextEditor: NSViewRepresentable {
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            #if DEBUG
+            InputTrace.record("viewDidMoveToWindow", editor: self)
+            #endif
             let center = NotificationCenter.default
             center.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: observedKeyWindow)
             observedKeyWindow = window
@@ -411,6 +476,10 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
 
         override func becomeFirstResponder() -> Bool {
+            #if DEBUG
+            InputTrace.record("becomeFirstResponder.begin", editor: self)
+            defer { InputTrace.record("becomeFirstResponder.end", editor: self) }
+            #endif
             let accepted = super.becomeFirstResponder()
             if accepted {
                 synchronizeBeforeInput()
@@ -420,12 +489,20 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
 
         override func resignFirstResponder() -> Bool {
+            #if DEBUG
+            InputTrace.record("resignFirstResponder.begin", editor: self)
+            defer { InputTrace.record("resignFirstResponder.end", editor: self) }
+            #endif
             // AppKit may move focus before a SwiftUI domain/navigation button's
             // action runs. Observe the actual native transition, not the marked
             // display snapshot or a later dormant editor.
             let wasComposing = hasMarkedText()
             let owner = delegate as? Coordinator
             let accepted = super.resignFirstResponder()
+            #if DEBUG
+            InputTrace.record("resignFirstResponder.nativeReturn", editor: self, coordinator: owner,
+                              fields: ["accepted": accepted, "wasComposing": wasComposing])
+            #endif
             if accepted, wasComposing, !hasMarkedText(), let owner, delegate === owner {
                 owner.synchronizeCommittedText(in: self)
             }
@@ -498,6 +575,26 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
 
         #if DEBUG
+        override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+            InputTrace.record("setMarkedText.begin", editor: self,
+                              fields: ["replacementRange": NSStringFromRange(replacementRange)])
+            super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+            InputTrace.record("setMarkedText.end", editor: self)
+        }
+
+        override func insertText(_ insertString: Any, replacementRange: NSRange) {
+            InputTrace.record("insertText.begin", editor: self,
+                              fields: ["replacementRange": NSStringFromRange(replacementRange)])
+            super.insertText(insertString, replacementRange: replacementRange)
+            InputTrace.record("insertText.end", editor: self)
+        }
+
+        override func unmarkText() {
+            InputTrace.record("unmarkText.begin", editor: self)
+            super.unmarkText()
+            InputTrace.record("unmarkText.end", editor: self)
+        }
+
         private(set) var notebookMouseDownCount = 0
 
         override func mouseDown(with event: NSEvent) {
@@ -622,6 +719,10 @@ struct NotebookTextEditor: NSViewRepresentable {
 
         func textDidChange(_ notification: Notification) {
             guard let editor = notification.object as? NSTextView else { return }
+            #if DEBUG
+            InputTrace.record("textDidChange.begin", editor: editor, coordinator: self)
+            defer { InputTrace.record("textDidChange.end", editor: editor, coordinator: self) }
+            #endif
             guard !editor.hasMarkedText() else {
                 pendingNativeRange = nil
                 ambiguousNativeEdit = false
@@ -667,6 +768,9 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
 
         func synchronizeCommittedText(in editor: NSTextView) {
+            #if DEBUG
+            InputTrace.record("synchronizeCommittedText", editor: editor, coordinator: self)
+            #endif
             guard !editor.hasMarkedText(), parent.text != editor.string else { return }
             // Native focus finalization need not produce a delegate notification.
             // Reconcile its final accepted value through the same range/undo path.
@@ -716,6 +820,9 @@ struct NotebookTextEditor: NSViewRepresentable {
             parent.onFocusChanged(true)
         }
         func textDidEndEditing(_ notification: Notification) {
+            #if DEBUG
+            InputTrace.record("textDidEndEditing", editor: notification.object as? NSTextView, coordinator: self)
+            #endif
             if let editor = notification.object as? NSTextView { applyTypographyIfNeeded(to: editor) }
             parent.onFocusChanged(false)
         }
