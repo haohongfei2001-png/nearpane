@@ -1,0 +1,271 @@
+{
+  "repository": "haohongfei2001-png/nearpane",
+  "run": {
+    "id": 48282829634,
+    "name": "Stable development",
+    "head_branch": "fix/stable-009-maturity",
+    "head_sha": "f953bc2065af4039c9a8159ba906b40863e06378",
+    "path": ".github/workflows/stable-006-development.yml",
+    "event": "push",
+    "status": "completed",
+    "conclusion": "success",
+    "run_number": 64,
+    "run_attempt": 1,
+    "created_at": "2026-12-09T10:36:15Z",
+    "updated_at": "2026-12-09T10:58:33Z",
+    "run_started_at": "2026-12-09T10:36:15Z",
+    "html_url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48282829634"
+  },
+  "jobs": [
+    {
+      "id": 148229616748,
+      "run_id": 48282829634,
+      "workflow_name": "Stable development",
+      "head_branch": "fix/stable-009-maturity",
+      "run_url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/runs/48282829634",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOVnGTps8AAAAigyx0bA",
+      "head_sha": "f953bc2065af4039c9a8159ba906b40863e06378",
+      "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/jobs/148229616748",
+      "html_url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48282829634/job/148229616748",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-09T10:36:15Z",
+      "started_at": "2026-12-09T10:36:18Z",
+      "completed_at": "2026-12-09T10:58:32Z",
+      "name": "native (macos-26)",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-09T10:36:20Z",
+          "completed_at": "2026-12-09T10:36:22Z"
+        },
+        {
+          "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-09T10:36:22Z",
+          "completed_at": "2026-12-09T10:36:39Z"
+        },
+        {
+          "name": "Record the actual native toolchain and source",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-09T10:36:39Z",
+          "completed_at": "2026-12-09T10:36:45Z"
+        },
+        {
+          "name": "Run actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-09T10:36:45Z",
+          "completed_at": "2026-12-09T10:37:19Z"
+        },
+        {
+          "name": "Verify shared host and module behavior",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-09T10:37:19Z",
+          "completed_at": "2026-12-09T10:47:32Z"
+        },
+        {
+          "name": "Preserve test failures before the independent application build",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 6,
+          "started_at": "2026-12-09T10:47:32Z",
+          "completed_at": "2026-12-09T10:47:32Z"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-09T10:47:32Z",
+          "completed_at": "2026-12-09T10:47:34Z"
+        },
+        {
+          "name": "Verify feedback protocol and durable migration compatibility",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-12-09T10:47:34Z",
+          "completed_at": "2026-12-09T10:47:35Z"
+        },
+        {
+          "name": "Build an isolated development candidate",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-12-09T10:47:35Z",
+          "completed_at": "2026-12-09T10:52:58Z"
+        },
+        {
+          "name": "Assemble the Stable preset for isolated native use",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2026-12-09T10:52:58Z",
+          "completed_at": "2026-12-09T10:53:13Z"
+        },
+        {
+          "name": "Save completed native compilation before GUI scenarios",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-12-09T10:53:13Z",
+          "completed_at": "2026-12-09T10:53:41Z"
+        },
+        {
+          "name": "Exercise main-window navigation and native dual-surface editing",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 12,
+          "started_at": "2026-12-09T10:53:41Z",
+          "completed_at": "2026-12-09T10:54:45Z"
+        },
+        {
+          "name": "Preserve the failed native workbench state immediately",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 13,
+          "started_at": "2026-12-09T10:54:45Z",
+          "completed_at": "2026-12-09T10:54:45Z"
+        },
+        {
+          "name": "Verify native notebook editing, recovery and normal exit",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14,
+          "started_at": "2026-12-09T10:54:45Z",
+          "completed_at": "2026-12-09T10:55:03Z"
+        },
+        {
+          "name": "Exercise native fullscreen presentation and same-surface tools",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 15,
+          "started_at": "2026-12-09T10:55:03Z",
+          "completed_at": "2026-12-09T10:55:58Z"
+        },
+        {
+          "name": "Preserve the failed native fullscreen state immediately",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 16,
+          "started_at": "2026-12-09T10:55:58Z",
+          "completed_at": "2026-12-09T10:55:58Z"
+        },
+        {
+          "name": "Exercise ordinary window avoidance and restoration",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 17,
+          "started_at": "2026-12-09T10:55:58Z",
+          "completed_at": "2026-12-09T10:56:23Z"
+        },
+        {
+          "name": "Exercise a real browser native fullscreen window",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 18,
+          "started_at": "2026-12-09T10:56:23Z",
+          "completed_at": "2026-12-09T10:56:41Z"
+        },
+        {
+          "name": "Preserve the failed browser fullscreen state immediately",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 19,
+          "started_at": "2026-12-09T10:56:41Z",
+          "completed_at": "2026-12-09T10:56:41Z"
+        },
+        {
+          "name": "Exercise integrated settings and permission management",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 20,
+          "started_at": "2026-12-09T10:56:41Z",
+          "completed_at": "2026-12-09T10:57:43Z"
+        },
+        {
+          "name": "Observe Stage Manager with the real panel on the cloud desktop",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 21,
+          "started_at": "2026-12-09T10:57:43Z",
+          "completed_at": "2026-12-09T10:58:18Z"
+        },
+        {
+          "name": "Preserve scoped diagnostics and development candidate",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 22,
+          "started_at": "2026-12-09T10:58:18Z",
+          "completed_at": "2026-12-09T10:58:24Z"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 43,
+          "started_at": "2026-12-09T10:58:24Z",
+          "completed_at": "2026-12-09T10:58:24Z"
+        },
+        {
+          "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 44,
+          "started_at": "2026-12-09T10:58:24Z",
+          "completed_at": "2026-12-09T10:58:25Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 45,
+          "started_at": "2026-12-09T10:58:25Z",
+          "completed_at": "2026-12-09T10:58:30Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/haohongfei2001-png/nearpane/check-runs/148229616748",
+      "labels": [
+        "macos-26"
+      ],
+      "runner_id": 1000063957,
+      "runner_name": "GitHub Actions 1000063957",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    }
+  ],
+  "artifacts": [
+    {
+      "id": 16275215150,
+      "name": "Nearpane-stable-development-ARM64-f953bc2065af4039c9a8159ba906b40863e06378",
+      "size_in_bytes": 44988003,
+      "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/16275215150",
+      "archive_download_url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/16275215150/zip",
+      "expired": false,
+      "created_at": "2026-12-09T10:58:24Z",
+      "expires_at": "2026-12-23T10:58:18Z",
+      "updated_at": "2026-12-09T10:58:24Z",
+      "digest": "sha256:f133992b15f636e38739b04746b94f13f4a73b5c29c8259eaed34c3a7c78c06b",
+      "workflow_run": {
+        "id": 48282829634,
+        "repository_id": 1450283942,
+        "head_repository_id": 1450283942,
+        "head_branch": "fix/stable-009-maturity",
+        "head_sha": "f953bc2065af4039c9a8159ba906b40863e06378"
+      }
+    }
+  ],
+  "readOnlyMonitoring": true
+}

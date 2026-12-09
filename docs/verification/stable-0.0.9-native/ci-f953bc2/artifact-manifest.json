@@ -1,0 +1,190 @@
+{
+  "archive": {
+    "artifactID": 16275215150,
+    "bytes": 44988003,
+    "sha256": "f133992b15f636e38739b04746b94f13f4a73b5c29c8259eaed34c3a7c78c06b",
+    "source": "f953bc2065af4039c9a8159ba906b40863e06378"
+  },
+  "members": [
+    {
+      "path": "stable-development/boundary-native/receipt.json",
+      "bytes": 5575,
+      "sha256": "b67df08df8ec6305dca1e32af4314253f388319d2f276bffa8d045066f33ef26",
+      "preserved": "complete checks and scope/provenance fields in scenario-checks.json; other original fields remain in the verified artifact"
+    },
+    {
+      "path": "stable-development/build.log",
+      "bytes": 268280,
+      "sha256": "e579fe54b03b3fb2f57e4139a8696f747ab95ab7347e0a489d9a8349bbe7f688",
+      "preserved": "build-summary.log (summary lines only)"
+    },
+    {
+      "path": "stable-development/feedback-tests.log",
+      "bytes": 4088,
+      "sha256": "26b5bbfef48785f75f55e018c9ee3ea78ef4bc99237cd32128592ef6f02d42f8",
+      "preserved": "feedback-tests-summary.log (summary lines only)"
+    },
+    {
+      "path": "stable-development/fullscreen-browser/receipt.json",
+      "bytes": 23104,
+      "sha256": "e077f253d8d19a9becc84b10638d059f473861060970ce5af04cc9cbdefb8131",
+      "preserved": "complete checks and scope/provenance fields in scenario-checks.json; other original fields remain in the verified artifact"
+    },
+    {
+      "path": "stable-development/fullscreen-native/receipt.json",
+      "bytes": 306280,
+      "sha256": "92fe587107bb98c4c594067cc5c514e02e1765d4025f917b223c640d5eec4982",
+      "preserved": "complete checks and scope/provenance fields in scenario-checks.json; other original fields remain in the verified artifact"
+    },
+    {
+      "path": "stable-development/stage-manager/runner-receipt.json",
+      "bytes": 521,
+      "sha256": "9c867f6104b7c29680a227891f6733e593f3cda1ca222a81c0c0d4c8a315f2bf",
+      "preserved": "exact bytes under raw/"
+    },
+    {
+      "path": "stable-development/tests.log",
+      "bytes": 1426575,
+      "sha256": "df3171e52c7ef4302d0f5a8beb38718059255ae3375078aca129b23d72ff7c0b",
+      "preserved": "tests-summary.log (summary lines only)"
+    },
+    {
+      "path": "stable-development/toolchain.json",
+      "bytes": 498,
+      "sha256": "bbc846f9bd4230319030aeec2fc37b9c917c45f31d8bcfb584769ed1540250b2",
+      "preserved": "exact bytes under raw/"
+    },
+    {
+      "path": "quick-notes-evidence/legacy/migration/native-quick-notes-receipt.json",
+      "bytes": 1320,
+      "sha256": "2a748b15998d96be2d7d0d5becea19aa7708252e2e5ee21bba05866fe13fb2e6",
+      "preserved": "exact bytes under raw/"
+    },
+    {
+      "path": "quick-notes-evidence/native/crash-readback/native-quick-notes-receipt.json",
+      "bytes": 1436,
+      "sha256": "8a3add815a7c3187c0ed0a45d96773d720f5eafba3bbff58f2be3cb1a02e657b",
+      "preserved": "exact bytes under raw/"
+    },
+    {
+      "path": "quick-notes-evidence/native/crash-write/ax-task-board-toggle-CF119348-C6E5-4D62-AAD4-CB1D3EBEA74A.json",
+      "bytes": 74693,
+      "sha256": "061a454c17140bd99fc6b3400d48cea83247276716b5be3ba13b529f8a55b19c",
+      "preserved": "exact bytes under raw/"
+    },
+    {
+      "path": "quick-notes-evidence/native/crash-write/native-quick-notes-receipt.json",
+      "bytes": 1919,
+      "sha256": "e785d4f0db834dfcd3b85d91930229647954067d654f5af3bb8eb4619dc0a11c",
+      "preserved": "exact bytes under raw/"
+    },
+    {
+      "path": "quick-notes-evidence/native/normal-termination.json",
+      "bytes": 338,
+      "sha256": "a682264778394ba0006caf046ce9af1ff27756155f594727ad0aab2bcc856c1c",
+      "preserved": "exact bytes under raw/"
+    },
+    {
+      "path": "quick-notes-evidence/native/readback/native-quick-notes-receipt.json",
+      "bytes": 1410,
+      "sha256": "10422afd3a950f8a6256a2e50a7aec0faaea94af2b4a3a6e0fc9998826f0e5d6",
+      "preserved": "exact bytes under raw/"
+    },
+    {
+      "path": "quick-notes-evidence/native/ui/ax-task-board-toggle-91FCB779-FC37-448C-BDCB-E1764BAEB0CC.json",
+      "bytes": 66163,
+      "sha256": "db1d2e672c57a8d9ff17def8f14daf718665c25466391eb127e13f91320bb808",
+      "preserved": "exact bytes under raw/"
+    },
+    {
+      "path": "quick-notes-evidence/native/ui/native-quick-notes-receipt.json",
+      "bytes": 3470,
+      "sha256": "3820e548fd0214daaea707888a0454cb733993e4a3a8c3fa6f8f4f4959fd7e96",
+      "preserved": "exact bytes under raw/"
+    },
+    {
+      "path": "quick-notes-evidence/runner-receipt.json",
+      "bytes": 3218,
+      "sha256": "dcd6e4f5ae7e2760b204367e60533d6bdbc1e65ddac52926e4a8ecc9596cb78b",
+      "preserved": "exact bytes under raw/"
+    },
+    {
+      "path": "unified-workbench-evidence/native/native-workbench-receipt.json",
+      "bytes": 39811,
+      "sha256": "88d71f43e0af85cb73082ff7ab004b2b69d92094d639378aff560cb3527ec2c6",
+      "preserved": "complete checks and scope/provenance fields in scenario-checks.json; other original fields remain in the verified artifact"
+    },
+    {
+      "path": "unified-workbench-evidence/runner-receipt.json",
+      "bytes": 486,
+      "sha256": "c2883f09d28487c44870e76a2f93d399320caabbf30054c3be970946b3b486af",
+      "preserved": "exact bytes under raw/"
+    },
+    {
+      "path": "stable-settings-evidence/native/native-module-lifecycle-receipt.json",
+      "bytes": 110229,
+      "sha256": "6c2af75b068644c7e531fb1471702287671ef67d9edb5ac24e4cacfe3157a55f",
+      "preserved": "complete checks and scope/provenance fields in scenario-checks.json; other original fields remain in the verified artifact"
+    },
+    {
+      "path": "stable-settings-evidence/native/native-settings-receipt.json",
+      "bytes": 142319,
+      "sha256": "fe437fe0a79dcb6b037a708a5b971316bb5b973ff0045c304ef5a718fad223c8",
+      "preserved": "complete checks and scope/provenance fields in scenario-checks.json; other original fields remain in the verified artifact"
+    },
+    {
+      "path": "stable-settings-evidence/runner-receipt.json",
+      "bytes": 459,
+      "sha256": "25c999acf9b6c5197513fea4c998ef35d2432b0d9c6748b7f88b20e773b49c43",
+      "preserved": "exact bytes under raw/"
+    },
+    {
+      "path": "quick-notes-evidence/crash-restart.log",
+      "bytes": 49,
+      "sha256": "83b2cff2bcb224a5952ac2c92a651fb9b61f197203b2a470ccf28a854dffae29",
+      "preserved": "exact bytes under raw/"
+    },
+    {
+      "path": "quick-notes-evidence/crash-write.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "preserved": "exact bytes under raw/"
+    },
+    {
+      "path": "quick-notes-evidence/legacy-migration-restart.log",
+      "bytes": 49,
+      "sha256": "83b2cff2bcb224a5952ac2c92a651fb9b61f197203b2a470ccf28a854dffae29",
+      "preserved": "exact bytes under raw/"
+    },
+    {
+      "path": "quick-notes-evidence/legacy-migration.log",
+      "bytes": 49,
+      "sha256": "83b2cff2bcb224a5952ac2c92a651fb9b61f197203b2a470ccf28a854dffae29",
+      "preserved": "exact bytes under raw/"
+    },
+    {
+      "path": "quick-notes-evidence/legacy-prepare.log",
+      "bytes": 147,
+      "sha256": "2b6e8e5bc344d5ecef5d42a83280893012a4a9fb3d4975a881fe940d40893015",
+      "preserved": "exact bytes under raw/"
+    },
+    {
+      "path": "quick-notes-evidence/native-prepare.log",
+      "bytes": 147,
+      "sha256": "4809eeb5dd782eba40bacef1c9cf3d650c81911d0a3c24ffcc6a79e63d1fa7fb",
+      "preserved": "exact bytes under raw/"
+    },
+    {
+      "path": "quick-notes-evidence/native-ui.log",
+      "bytes": 49,
+      "sha256": "83b2cff2bcb224a5952ac2c92a651fb9b61f197203b2a470ccf28a854dffae29",
+      "preserved": "exact bytes under raw/"
+    },
+    {
+      "path": "quick-notes-evidence/normal-restart.log",
+      "bytes": 49,
+      "sha256": "83b2cff2bcb224a5952ac2c92a651fb9b61f197203b2a470ccf28a854dffae29",
+      "preserved": "exact bytes under raw/"
+    }
+  ]
+}

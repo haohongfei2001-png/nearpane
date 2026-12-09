@@ -121,10 +121,19 @@
     {
       "id": "update-since-published-127",
       "from": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
-      "to": "c909f825bc9879b626ab2f9fb79da266613cd871",
+      "to": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9",
       "paths": [
+        "Sources/NearpaneHost/ApplicationUpdater.swift",
+        "Sources/NearpaneCore/ApplicationUpdatePolicy.swift",
+        "Dependencies/update-runtime.json",
+        "Dependencies/nearpane-update-channel.json",
+        "scripts/prepare-update-runtime.py",
+        "scripts/prepare-update-appcast.py",
         "Sources/NearpaneHost/EmbeddedUpdateUserDriver.swift",
         "Sources/NearpaneTray/TrayModule.swift",
+        "Sources/NearpaneTray/FileTrayModule.swift",
+        "Sources/NearpaneUI/EmbeddedModules.swift",
+        "Sources/NearpaneHost/NearpaneApp.swift",
         "Sources/NearpaneCore/OfficialModules.swift",
         "Dependencies/domains.lock.json"
       ],
@@ -132,9 +141,20 @@
         "Dependencies/domains.lock.json",
         "Sources/NearpaneCore/OfficialModules.swift",
         "Sources/NearpaneHost/EmbeddedUpdateUserDriver.swift",
-        "Sources/NearpaneTray/TrayModule.swift"
+        "Sources/NearpaneHost/NearpaneApp.swift",
+        "Sources/NearpaneTray/FileTrayModule.swift",
+        "Sources/NearpaneTray/TrayModule.swift",
+        "Sources/NearpaneUI/EmbeddedModules.swift"
       ],
-      "interpretation": "不能整体宣称更新路径未变：在途dragOriginalUses已加入更新忙态，测试覆盖copy/none/move结束释放；新模块目录与依赖/包身份需最终事实。EmbeddedUpdateUserDriver仅滚动条策略变化。"
+      "interpretation": "核心检查/验证/下载/安装/重启机制及Sparkle/通道相同；业务变化包括tray拖动占用、文件imports/mutations/attachments忙态、编辑/保存修复及取消退出后反馈恢复；更新进度仅滚动条策略改变。新模块/归档身份按最终事实确认。不得说全部实现未变，也不为这些已有定向验证的变化重造旧私有升级矩阵。",
+      "unchangedCoreBlobsAcross127C909F953EF3BA": {
+        "Sources/NearpaneHost/ApplicationUpdater.swift": "2a61644f8e7756240d14a073a1a43387f10a5d38",
+        "Sources/NearpaneCore/ApplicationUpdatePolicy.swift": "428d7f5e506412252ef7d52efa157a48c671d8c0",
+        "Dependencies/update-runtime.json": "a2b7ec4580ae409caf9785dd8724fb7fb6ee373f",
+        "Dependencies/nearpane-update-channel.json": "777d1a0ee615fd5eef41067eaa5d503cc69f8979",
+        "scripts/prepare-update-runtime.py": "ebcb4ca8b64cf6ea4d1b7b2b0e2d37d9918db894",
+        "scripts/prepare-update-appcast.py": "e9d89b540ee9a423a66df1e54a2bf2ea4218f9b9"
+      }
     }
   ],
   "evidence": {
@@ -342,6 +362,20 @@
       "kind": "unmodified_signed_debug_host_actual_native_input",
       "scope": "独立合成资料；实际系统截图进入连续历史，真实原生接收器取得同一PNG原字节；保留原件的窗口像素对照、取消/可见期观察和未完成边界。",
       "observedResult": "记录范围内真实截图/原文件交付成功；不是最终Release完整验收，不外推全部截图模式或物理触控板。"
+    },
+    "129-update-inheritance": {
+      "repositoryPath": "docs/verification/stable-0.0.9-native/automatic-update-inheritance.md",
+      "sha256": "887a2d68fdd5b34885fb114a5500643f7e7c940bb474fb922600d1f18078a4cb",
+      "sourceRevision": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9",
+      "comparedRevisions": [
+        "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+        "c909f825bc9879b626ab2f9fb79da266613cd871",
+        "f953bc2065af4039c9a8159ba906b40863e06378",
+        "ef3ba8739587fe2cc17217132878a9bd9b20d6f9"
+      ],
+      "kind": "read_only_source_and_existing_receipt_review",
+      "scope": "六个更新核心文件的精确blob比较、127正式回执与工程100→101证据的来源边界、127→129业务忙态及保存变化；不是新的自动安装循环。",
+      "observedResult": "本轮采用机制继承加已有业务边界验证；actualAutomaticUpgrade=NOT_RUN，最终包资格仍单独确认。"
     }
   },
   "checks": {
@@ -609,19 +643,22 @@
       "formalAcceptanceStatus": "UNASSIGNED_DRAFT"
     },
     "application_automatic_update": {
-      "draftAssessment": "FINAL_FEED_AND_PACKAGE_FACTS_PENDING",
+      "draftAssessment": "INHERITANCE_ACCEPTED_FINAL_ARTIFACT_FACTS_PENDING",
       "evidenceRefs": [
+        "129-update-inheritance",
         "101-auto-update",
         "127-final",
         "129-earlier-native",
         "129-final-native"
       ],
-      "inheritanceScope": "保留已有签名通道和工程100→101正常退出安装证据的真实范围；127明确actualAutomaticUpgrade=NOT_RUN。本轮drag忙态不是未变实现，已用copy/none/move的已有回归覆盖。",
-      "currentFacts": "最终c909正常退出与保存已实测；没有发生127→129自动安装，也没有改生产feed。",
+      "inheritanceScope": "127正式GO采用增量资格且明确actualAutomaticUpgrade=NOT_RUN；其JSON未直接链接工程100→101原件，本映射明确补上真实来源。ApplicationUpdater、ApplicationUpdatePolicy、Sparkle锁、生产通道及两个准备脚本在127/c909/f953/ef3ba中Git blob相同。",
+      "currentFacts": "c909正常退出与保存、明确确认中文、15条任务及重启已实测；tray的dragOriginalUses忙态有copy/none/move原生回归。FileTrayModule.isBusy同时由仅imports扩为imports/mutations/attachments，最终保存失败后的反馈恢复也有对应业务证据；不是只有drag发生变化。没有新跑127→129自动安装。",
       "finalArtifactFactsStillNeeded": [
-        "最终129包摘要、目标版本/build、原生产公钥签名、feed及下载readback、实际更新适用性；完整周期是否需重复按既有增量裁决和实际变化处理，本草稿不新增强制全周期门禁或把未执行写PASS。"
+        "最终129的实际来源、Host/模块/DMG摘要、签名/公证/Gatekeeper、安装结果、版本/build、原生产公钥签名、feed及下载readback。采用已核对的机制继承与业务释放证据，不扩旧私有脚本、不重签工程前驱、不新增完整自动安装循环门禁；actualAutomaticUpgrade继续NOT_RUN。"
       ],
-      "formalAcceptanceStatus": "UNASSIGNED_DRAFT"
+      "formalAcceptanceStatus": "UNASSIGNED_DRAFT",
+      "qualificationMethod": "inheritance_plus_changed_business_boundary_evidence",
+      "actualAutomaticUpgrade": "NOT_RUN"
     }
   },
   "knownOpenIssue": {
@@ -641,5 +678,16 @@
     "productionSourcesChanged": false,
     "newRuntimeTestsExecutedForThisDraft": false,
     "gateChanged": false
+  },
+  "automaticUpdateDecision": {
+    "reviewedSourceRevision": "f953bc2065af4039c9a8159ba906b40863e06378",
+    "embeddedDocumentsPackagingSourceRevision": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9",
+    "nativeRuntimeEvidenceSourceRevision": "c909f825bc9879b626ab2f9fb79da266613cd871",
+    "actualAutomaticUpgrade": "NOT_RUN",
+    "method": "inheritance_plus_changed_business_boundary_evidence",
+    "evidenceRef": "129-update-inheritance",
+    "privateUpgradeStagerChanged": false,
+    "engineeringPredecessorResealed": false,
+    "publicReleaseGateChanged": false
   }
 }
