@@ -1,0 +1,31 @@
+name: Signed Stable real Chrome Downloads closure
+on:
+  push:
+    branches: [audit/stable-009-download-source-closure]
+    paths: ['audit/download_real_chrome.py', '.github/workflows/audit-009-real-download.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  real-chrome-download:
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Retrieve original pinned signed candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B audit/prepare_candidate.py
+      - name: Real browser transfer and product-owned copy
+        timeout-minutes: 7
+        run: python3 -B audit/download_real_chrome.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: signed-real-download-${{ github.run_id }}
+          path: evidence
+          retention-days: 14
