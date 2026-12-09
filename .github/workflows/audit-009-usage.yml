@@ -1,0 +1,109 @@
+name: Stable 0.0.9 native usage patrol
+on:
+  push:
+    branches: [audit/stable-009-usage-20261209]
+    paths: ['.github/workflows/audit-009-usage.yml', 'audit/hour-009.py']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  patrol:
+    strategy:
+      fail-fast: true
+      max-parallel: 1
+      matrix:
+        series: [0, 1, 2, 3, 4, 5]
+    runs-on: macos-26
+    timeout-minutes: 295
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: audit
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 46abd330577d4419d9e6ac33303a854033854fac
+          path: media-tools
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Open the pinned 0.0.9 Stable-preset development package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p evidence "$RUNNER_TEMP/installed"
+          gh api repos/haohongfei2001-png/nearpane/actions/artifacts/16247056316/zip > "$RUNNER_TEMP/candidate.zip"
+          echo "cc7890b8692c2699d28318b5d29c7906cd888a1efe94cd65ba224d37d16fd988  $RUNNER_TEMP/candidate.zip" | shasum -a 256 -c -
+          unzip -p "$RUNNER_TEMP/candidate.zip" stable-development/Nearpane-Stable-development-only.zip > "$RUNNER_TEMP/app.zip"
+          ditto -x -k "$RUNNER_TEMP/app.zip" "$RUNNER_TEMP/installed"
+          app="$RUNNER_TEMP/installed/Nearpane.app"
+          plist="$app/Contents/Info.plist"
+          test -x "$app/Contents/MacOS/NearpaneHost"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :NearpaneSourceRevision' "$plist")" = acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8
+          test "$(/usr/libexec/PlistBuddy -c 'Print :NearpaneReleasePreset' "$plist")" = 0.0.9
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")" = 0.0.9
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")" = 129
+          { sw_vers; uname -m; shasum -a 256 "$RUNNER_TEMP/app.zip"; /usr/bin/plutil -p "$plist"; } > evidence/environment.txt
+          echo "APP=$app" >> "$GITHUB_ENV"
+          /usr/bin/open "$app"
+      - name: Select the available modules through the app
+        timeout-minutes: 5
+        run: |
+          /usr/bin/open "$APP"
+          OUT="$PWD/evidence/setup" bash audit/ui.sh > evidence/setup.log
+      - name: Verify repeated input and state readback before the extended session
+        run: |
+          OUT="$PWD/evidence/pilot" STEADY_SECONDS=65 STEADY_SEED=${{ matrix.series }} bash audit/steady-use.sh > evidence/pilot.log
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          s=json.loads(Path('evidence/pilot/steady-summary.json').read_text())
+          print(s)
+          assert s['deliveredActions'] and s['positiveReadbacks']
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: np009-${{ matrix.series }}-startup
+          path: evidence
+          retention-days: 14
+      - name: Operate the same candidate for hour 1
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: python3 audit/hour-009.py "$APP" "hour-1" "$(( ${{ matrix.series }} * 4 + 0 ))"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ always() && hashFiles('hour-1/**') != '' }}
+        with:
+          name: np009-${{ matrix.series }}-hour-1
+          path: hour-1
+          retention-days: 14
+      - name: Operate the same candidate for hour 2
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: python3 audit/hour-009.py "$APP" "hour-2" "$(( ${{ matrix.series }} * 4 + 1 ))"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ always() && hashFiles('hour-2/**') != '' }}
+        with:
+          name: np009-${{ matrix.series }}-hour-2
+          path: hour-2
+          retention-days: 14
+      - name: Operate the same candidate for hour 3
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: python3 audit/hour-009.py "$APP" "hour-3" "$(( ${{ matrix.series }} * 4 + 2 ))"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ always() && hashFiles('hour-3/**') != '' }}
+        with:
+          name: np009-${{ matrix.series }}-hour-3
+          path: hour-3
+          retention-days: 14
+      - name: Operate the same candidate for hour 4
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: python3 audit/hour-009.py "$APP" "hour-4" "$(( ${{ matrix.series }} * 4 + 3 ))"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ always() && hashFiles('hour-4/**') != '' }}
+        with:
+          name: np009-${{ matrix.series }}-hour-4
+          path: hour-4
+          retention-days: 14
