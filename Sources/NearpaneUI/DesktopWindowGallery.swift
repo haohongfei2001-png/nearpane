@@ -352,7 +352,16 @@ struct DesktopWindowTarget: Equatable {
             captureStop = .init(stop: { await stream.stop() }, finished: stopped)
             self.window = window; self.screen = screen
             self.needsMembership = needsMembership
+            #if DEBUG
+            let ownerBegan = ProcessInfo.processInfo.systemUptime
+            #endif
             owner = DesktopPreviewOwner(key: target.key, app: app)
+            #if DEBUG
+            IndependentStageTrace.record("preview-stream-owner-bound", [
+                "pid": target.key.pid, "window": target.key.number, "stream": identity.uuidString,
+                "acquiredUptime": acquired, "ownerBound": owner != nil,
+                "durationMS": (ProcessInfo.processInfo.systemUptime - ownerBegan) * 1_000])
+            #endif
         }
         func cancel() {
             cancelled = true
@@ -443,6 +452,7 @@ struct DesktopWindowTarget: Equatable {
                 "epoch": live.stream.epoch, "publishedEpoch": live.publishedEpoch.map { $0 as Any } ?? NSNull(),
                 "acquiredUptime": live.acquired, "confirmedUptime": live.confirmedAt.map { $0 as Any } ?? NSNull(),
                 "cancelled": live.cancelled, "needsMembership": live.needsMembership,
+                "nativeOutput": live.stream.desktopVisualState,
                 "logicalWidth": live.stream.logicalSize.width, "logicalHeight": live.stream.logicalSize.height,
                 "lifetimeMatches": live.incarnation == currentLifetime, "runMatches": live.run == operations[target.display],
                 "targetFrame": frame(live.target.frame)] as [String: Any]
@@ -1124,6 +1134,7 @@ struct DesktopWindowTarget: Equatable {
                     "pid": live.target.key.pid, "window": live.target.key.number,
                     "stream": live.identity.uuidString, "acquiredUptime": live.acquired,
                     "elapsedMS": (now - live.acquired) * 1_000,
+                    "nativeOutput": live.stream.desktopVisualState,
                     "captureGate": captureGate.desktopVisualState])
                 #endif
                 live.cancel()
@@ -1250,6 +1261,9 @@ struct DesktopWindowTarget: Equatable {
                     // Construction may cross a click, hide, close, display change or
                     // replacement capture. Enroll only the original incarnation and
                     // a still-unattempted pending departure after fresh physical reads.
+                    #if DEBUG
+                    let admissionBegan = ProcessInfo.processInfo.systemUptime
+                    #endif
                     let currentPending = pendingPicture(target, snapshot: snapshot()).flatMap {
                         $0.canStart(at: ProcessInfo.processInfo.systemUptime) ? $0 : nil
                     }
@@ -1259,10 +1273,20 @@ struct DesktopWindowTarget: Equatable {
                           currentlyHidden || cards[display]?[key] != nil,
                           currentlyHidden || (target.present(in: before) && target.present(in: snapshot())),
                           let app = target.liveOwner(), currentlyHidden || (offstage ? target.sharedSurface(visible: false, matchFrame: true) : target.isVisibleSurface()) else {
+                        #if DEBUG
+                        IndependentStageTrace.record("preview-stream-enrollment-admission", [
+                            "pid": key.pid, "window": key.number, "admitted": false,
+                            "durationMS": (ProcessInfo.processInfo.systemUptime - admissionBegan) * 1_000])
+                        #endif
                         captureGate.mark(ticket, .stopping)
                         let stopped = await pipe.stop(); captureGate.finish(ticket, stopped: stopped, observeStop: pipe.whenNativeStopped)
                         continue
                     }
+                    #if DEBUG
+                    IndependentStageTrace.record("preview-stream-enrollment-admission", [
+                        "pid": key.pid, "window": key.number, "admitted": true,
+                        "durationMS": (ProcessInfo.processInfo.systemUptime - admissionBegan) * 1_000])
+                    #endif
                     let screen = content.displays.first { $0.frame.contains(window.frame) }
                     let live = Live(target, incarnation: incarnation, run: token, stream: pipe,
                                     captureTicket: ticket, needsMembership: offstage,
@@ -1493,6 +1517,7 @@ struct DesktopWindowTarget: Equatable {
         IndependentStageTrace.record("preview-stream-consumer-ended", [
             "pid": key.pid, "window": key.number, "stream": live.identity.uuidString,
             "started": started, "sequence": live.sequence, "cancelled": live.cancelled,
+            "nativeOutput": live.stream.desktopVisualState,
             "captureGate": captureGate.desktopVisualState])
         #endif
         live.cancel()

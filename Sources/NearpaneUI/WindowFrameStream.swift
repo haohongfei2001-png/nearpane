@@ -74,6 +74,11 @@ import os
             var issued: UInt64 = 0
             var published: UInt64?
             var publishedFrame: Frame?
+            #if DEBUG
+            var firstFrameReceived: TimeInterval?
+            var latestFrameReceived: TimeInterval?
+            var lastUnavailableReason: String?
+            #endif
         }
         private let delivery = OSAllocatedUnfairLock(initialState: Delivery())
         private struct Terminal {
@@ -83,6 +88,19 @@ import os
         private let terminal = OSAllocatedUnfairLock(initialState: Terminal())
         var epoch: UInt64 { delivery.withLock { $0.epoch } }
         var stopped: Bool { terminal.withLock { $0.stopped } }
+        #if DEBUG
+        var desktopVisualState: [String: Any] {
+            let state = delivery.withLock {
+                (epoch: $0.epoch, issued: $0.issued, published: $0.published,
+                 first: $0.firstFrameReceived, latest: $0.latestFrameReceived, unavailable: $0.lastUnavailableReason)
+            }
+            return ["epoch": state.epoch, "issued": state.issued,
+                "published": state.published.map { $0 as Any } ?? NSNull(),
+                "firstFrameReceivedUptime": state.first.map { $0 as Any } ?? NSNull(),
+                "latestFrameReceivedUptime": state.latest.map { $0 as Any } ?? NSNull(),
+                "lastUnavailableReason": state.unavailable as Any? ?? NSNull()]
+        }
+        #endif
 
         func onTerminal(_ notify: @escaping @Sendable () -> Void) {
             let alreadyStopped = terminal.withLock { state in
@@ -149,6 +167,9 @@ import os
         private func unavailable(_ reason: PreviewPipelineAudit.Reason, now: TimeInterval? = nil) {
             let epoch = delivery.withLock {
                 $0 = Delivery(epoch: $0.epoch &+ 1)
+                #if DEBUG
+                $0.lastUnavailableReason = reason.rawValue
+                #endif
                 return $0.epoch
             }
             diagnostic?.note(reason, epoch: epoch, uptime: now)
@@ -179,6 +200,10 @@ import os
                       CVPixelBufferGetHeight(pixel) == height else { unavailable(.invalidBuffer, now: now); return }
                 let (epoch, sequence) = delivery.withLock {
                     $0.issued &+= 1
+                    #if DEBUG
+                    if $0.firstFrameReceived == nil { $0.firstFrameReceived = now }
+                    $0.latestFrameReceived = now
+                    #endif
                     // A changed frame makes the old pixel comparison ineligible.
                     // Release its native buffer instead of occupying a third
                     // pool slot beside the consumer and newest queued sample.
@@ -273,6 +298,9 @@ import os
 
     var epoch: UInt64 { output.epoch }
     func published(_ frame: Frame) { output.published(frame) }
+    #if DEBUG
+    var desktopVisualState: [String: Any] { output.desktopVisualState }
+    #endif
 
     static func rate(on display: String) -> Int32 {
         let screen = NSScreen.screens.first {
