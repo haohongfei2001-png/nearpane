@@ -52,6 +52,51 @@ struct FileArchiveIndexTests {
         }
     }
 
+    @Test @MainActor func unchangedInventoryRefreshRetainsItsRevisionWhileDiagnosticsAndChangesStillPublish() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: root) }
+        let source = root.appendingPathComponent("Alpha.txt")
+        let bytes = Data("unchanged original".utf8)
+        try bytes.write(to: source)
+        let store = TrayFileStore(root: root.appendingPathComponent("files"))
+        let module = FileTrayModule(store: store)
+        await module.refresh()
+        #expect(module.archiveRevision == 0)
+
+        let saved = try await store.save(source)
+        await module.refresh()
+        let revision = module.archiveRevision
+        let original = try await module.archiveSnapshot(matching: "Alpha")
+        #expect(revision > 0 && original.order == [saved.id])
+        for _ in 0..<3 { await module.refresh() }
+        #expect(module.archiveRevision == revision)
+        #expect(try await module.archiveSnapshot(matching: "Alpha").files == original.files)
+
+        // A malformed additional directory changes the warning, not the
+        // healthy inventory. Clearing that warning must also remain visible.
+        let malformed = store.root.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: malformed, withIntermediateDirectories: false)
+        try Data("one".utf8).write(to: malformed.appendingPathComponent("one.txt"))
+        try Data("two".utf8).write(to: malformed.appendingPathComponent("two.txt"))
+        await module.refresh()
+        #expect(module.readIssue != nil && module.archiveRevision == revision)
+        #expect(module.archivedFiles == original.files)
+        try fm.removeItem(at: malformed)
+        await module.refresh()
+        #expect(module.readIssue == nil && module.archiveRevision == revision)
+
+        let renamed = try await store.rename(saved, to: "Beta.txt")
+        await module.refresh()
+        #expect(module.archiveRevision == revision + 1)
+        #expect(try await module.archiveSnapshot(matching: "Alpha").files.isEmpty)
+        #expect(try await module.archiveSnapshot(matching: "Beta").order == [renamed.id])
+        await module.refresh()
+        #expect(module.archiveRevision == revision + 1)
+        #expect(try Data(contentsOf: source) == bytes)
+    }
+
     @Test func cancelledSearchCannotReplaceOrPoisonTheNextSearch() async throws {
         let records = [file("first.txt"), file("next.txt")]
         let index = FileArchiveIndex()

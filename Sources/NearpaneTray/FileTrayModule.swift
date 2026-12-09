@@ -32,7 +32,12 @@ public final class FileTrayModule: HostModule {
     private(set) var attachments = 0
     private(set) var files: [SavedTrayFile] = []
     private(set) var archivedFiles: [SavedTrayFile] = [] {
-        didSet { archiveRevision &+= 1 }
+        didSet {
+            // Re-reading the same inventory must not invalidate the mounted
+            // archive rows or their active gestures. Read diagnostics update
+            // independently, even when the file records have not changed.
+            if archivedFiles != oldValue { archiveRevision &+= 1 }
+        }
     }
     private(set) var archiveRevision: UInt64 = 0
     /// Successful user imports, independent of passive archive reads. A view
