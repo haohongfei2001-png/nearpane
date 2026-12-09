@@ -116,7 +116,7 @@ struct TaskAdditionFocusTests {
         for (id, body) in added { #expect(reopened.record(id)?.body == body) }
     }
 
-    @Test func dismantlingCancelsFocusBeforeTheQueuedNativeHandoff() async throws {
+    @Test func realTeardownDiscardsTheOldHandoffAndTheNextMountCanFocus() async throws {
         _ = NSApplication.shared
         var text = ""
         let session = NotebookTextEditor.Session()
@@ -128,24 +128,28 @@ struct TaskAdditionFocusTests {
         defer { panel.close() }
         let container = NSView(frame: CGRect(x: 0, y: 0, width: 400, height: 200))
         let previous = NSTextView(frame: CGRect(x: 0, y: 110, width: 300, height: 40))
-        let host = NSHostingView(rootView: content(0))
+        let host = NSHostingView(rootView: AnyView(content(0)))
         host.frame = CGRect(x: 0, y: 0, width: 300, height: 100)
         container.addSubview(previous); container.addSubview(host)
         panel.contentView = container; panel.makeKeyAndOrderFront(nil)
         try await settle(host) { editor(in: host, id: "dismantled-task-editor") != nil }
         let target = try #require(editor(in: host, id: "dismantled-task-editor"))
-        let scroll = try #require(target.enclosingScrollView)
         let coordinator = try #require(target.delegate as? NotebookTextEditor.Coordinator)
         try #require(panel.makeFirstResponder(previous))
         host.removeFromSuperview()
-        host.rootView = content(1)
+        host.rootView = AnyView(content(1))
         try await settle(host) { coordinator.lastFocusRequest == 1 }
+        try #require(target.window == nil)
         await nextMainTurn()
 
-        // Attachment queues the pending request. Teardown in this same turn
-        // must cancel it even if AppKit has not detached the native view yet.
+        // Queue attachment, then remove the actual Representable in the same
+        // turn. A manual dismantle with its old hosting root left active is not
+        // a teardown: that live root can legitimately submit focus again.
         container.addSubview(host)
-        NotebookTextEditor.dismantleNSView(scroll, coordinator: coordinator)
+        try #require(panel.firstResponder === previous)
+        host.rootView = AnyView(EmptyView())
+        host.layoutSubtreeIfNeeded()
+        try await settle(host) { target.window == nil && target.delegate == nil }
         await nextMainTurn()
         #expect(panel.firstResponder === previous)
         let receiver = try #require(panel.firstResponder as? NSTextView)
@@ -153,19 +157,16 @@ struct TaskAdditionFocusTests {
         #expect(previous.string == "manual")
         #expect(text.isEmpty)
 
-        // A new mount with the same Session must still honor its positive
-        // request; canceling the discarded attempt must not consume it forever.
-        try #require(panel.makeFirstResponder(previous))
-        host.removeFromSuperview()
-        let replacement = NSHostingView(rootView: content(1))
-        replacement.frame = host.frame
-        container.addSubview(replacement)
-        try await settle(replacement) { editor(in: replacement, id: "dismantled-task-editor")?.window === panel }
-        await nextMainTurn()
-        let resumed = try #require(editor(in: replacement, id: "dismantled-task-editor"))
-        #expect(panel.firstResponder === resumed)
-        let current = try #require(panel.firstResponder as? NSTextView)
-        current.insertText("new", replacementRange: NSRange(location: NSNotFound, length: 0))
+        // The Session deliberately retains the native editor. A real new
+        // Representable mount with a positive request still needs its focus.
+        host.rootView = AnyView(content(1))
+        try await settle(host) {
+            guard let resumed = editor(in: host, id: "dismantled-task-editor") else { return false }
+            return resumed.window === panel && panel.firstResponder === resumed
+        }
+        let resumed = try #require(editor(in: host, id: "dismantled-task-editor"))
+        #expect(resumed === target)
+        resumed.insertText("new", replacementRange: NSRange(location: NSNotFound, length: 0))
         #expect(text == "new")
         #expect(previous.string == "manual")
     }

@@ -239,11 +239,6 @@ struct NotebookTextEditor: NSViewRepresentable {
 
     static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
         guard let editor = scroll.documentView as? NSTextView else { return }
-        if let native = editor as? TextView, native.cancelPendingFocusRequest() {
-            // A later mount can still receive this positive request. Cancel
-            // the discarded host's queued handoff without consuming it.
-            coordinator.lastFocusRequest = 0
-        }
         // Only the focused or composing editor may finish native input. A
         // dormant view must not overwrite a newer edit from another surface.
         if editor.hasMarkedText() || editor.window?.firstResponder === editor {
@@ -293,12 +288,6 @@ struct NotebookTextEditor: NSViewRepresentable {
         fileprivate func requestFocusWhenAttached(_ requested: Bool) {
             pendingFocusRequest = requested
             schedulePendingFocus()
-        }
-
-        fileprivate func cancelPendingFocusRequest() -> Bool {
-            let pending = pendingFocusRequest
-            pendingFocusRequest = false
-            return pending
         }
 
         private func schedulePendingFocus() {
