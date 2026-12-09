@@ -437,8 +437,8 @@ public struct SettingsView: View {
         case .voice: navigation.showVoiceArchive()
         case .screenshots: navigation.showScreenshotArchive()
         case .files: navigation.showFileArchive()
-        case .notes: navigation.showNotebookLibrary()
-        case .tasks: navigation.showNotebookLibrary("tasks")
+        case .notes: navigation.showModuleContent(BuiltinCatalog.memo)
+        case .tasks: navigation.showModuleContent(BuiltinCatalog.tasks)
         case .vocabulary: navigation.showNotebookLibrary("vocabulary")
         }
     }

@@ -2,6 +2,7 @@ import AppKit
 import ScreenCaptureKit
 import SwiftUI
 import Testing
+import NearpaneCore
 @testable import NearpaneUI
 
 /// Generated records, production views, AX filter/disclosure actions and native
@@ -59,7 +60,7 @@ struct TaskPresentationContinuityTests {
         let beforeVisible = visibleTaskIDs(in: host, scroll: firstScroll)
         let rowPitch = try #require(firstScroll.documentView).bounds.height / CGFloat(completed.count)
 
-        navigation.page = .memoArchive
+        navigation.showModuleContent(BuiltinCatalog.memo)
         host.rootView = AnyView(Color.clear.frame(width: 800, height: 520))
         try await until(host, "the task page really leaves and saves its bookmark") {
             self.taskIDs(in: host).isEmpty && navigation.notebookBookmark(for: .tasksArchive) != nil
@@ -68,7 +69,7 @@ struct TaskPresentationContinuityTests {
         let anchor = try #require(bookmark.taskScrollID)
         #expect(bookmark.taskFilter == "completed")
         #expect(completedIDs.contains(anchor))
-        navigation.page = .tasksArchive
+        navigation.showModuleContent(BuiltinCatalog.tasks)
         host.rootView = library()
         try await until(host, "returning restores real rows near the prior viewport") {
             guard let scroll = self.outerScroll(in: host) else { return false }

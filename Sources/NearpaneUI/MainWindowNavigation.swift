@@ -299,8 +299,10 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     }
     public func showModuleContent(_ id: String) {
         switch id {
-        case BuiltinCatalog.memo: showNotebookLibrary()
-        case BuiltinCatalog.tasks: showNotebookLibrary("tasks")
+        case BuiltinCatalog.memo, BuiltinCatalog.tasks:
+            // Opening a workspace resumes its bookmark. Only an explicit
+            // filter or record link should replace the user's browsing state.
+            navigate(Destination(page: Self.contentPage(for: id)))
         case BuiltinCatalog.lyrics: showLyrics("fullLyrics")
         default:
             let page = Self.contentPage(for: id)
@@ -312,8 +314,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case BuiltinCatalog.voice: navigate(Destination(page: .voice))
         case BuiltinCatalog.screenshots: navigate(Destination(page: .tray))
         case BuiltinCatalog.files: navigate(Destination(page: .files))
-        case BuiltinCatalog.memo: showNotebookLibrary()
-        case BuiltinCatalog.tasks: showNotebookLibrary("tasks")
+        case BuiltinCatalog.memo, BuiltinCatalog.tasks: showModuleContent(id)
         case BuiltinCatalog.lyrics: showLyrics()
         case BuiltinCatalog.desktop: showWindowManagement()
         default: navigate(Destination(page: .module, moduleID: id))

@@ -21,11 +21,12 @@ struct TrayPress {
 }
 
 enum TrayFeedbackRecovery: Equatable, Sendable {
-    case screenCapturePermission, attachmentPermission, retryAttachment(UUID)
+    case screenCapturePermission, attachmentPermission, reloadWarehouse, retryAttachment(UUID)
 
     var title: String {
         switch self {
         case .screenCapturePermission, .attachmentPermission: "查看权限"
+        case .reloadWarehouse: "重新读取"
         case .retryAttachment: "重试附加"
         }
     }
@@ -260,7 +261,8 @@ public final class TrayModule: HostModule {
         if presentsGeneralIssue, generalIssue != nil {
             return generalIssueRequiresAttachmentPermission && attachmentPermissionRequired != nil ? .attachmentPermission : nil
         }
-        guard warehouseReadIssue == nil, let id = presentedFeedbackAsset,
+        if warehouseReadIssue != nil { return .reloadWarehouse }
+        guard let id = presentedFeedbackAsset,
               warehouseRows.first(where: { $0.id == id })?.status == .failed else { return nil }
         return .retryAttachment(id)
     }
@@ -271,6 +273,7 @@ public final class TrayModule: HostModule {
         switch recovery {
         case .screenCapturePermission: screenCapturePermissionRequired?()
         case .attachmentPermission: attachmentPermissionRequired?()
+        case .reloadWarehouse: await refresh()
         case .retryAttachment(let id):
             guard let row = warehouseRows.first(where: { $0.id == id }), let press = beginPress(row) else { return }
             await finishPress(press)

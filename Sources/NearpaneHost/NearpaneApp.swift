@@ -1182,7 +1182,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                 settingsNavigation.showFileArchive()
             } else if (id == BuiltinCatalog.memo || id == BuiltinCatalog.tasks),
                       page == "library" || page?.hasPrefix("record:") == true {
-                settingsNavigation.showNotebookLibrary(page == "library" ? (id == BuiltinCatalog.tasks ? "tasks" : "all") : (page ?? "all"))
+                if page == "library" {
+                    settingsNavigation.showModuleContent(id)
+                } else {
+                    settingsNavigation.showNotebookLibrary(page ?? "all")
+                }
             } else if page == "library" {
                 switch id {
                 case BuiltinCatalog.voice: settingsNavigation.showVoiceArchive()

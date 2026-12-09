@@ -99,6 +99,56 @@ import Testing
     }
 
     @Test(arguments: [false, true])
+    func documentNavigationWaitsForCompositionAndKeepsOnlyTheLatestTarget(commit: Bool) async throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        let first = SidebarNotebook.Record(body: "第一段。")
+        let last = SidebarNotebook.Record(body: "第二段。", joinsPrevious: true)
+        try #require(fixture.notebook.edit { $0.records = [first, last] })
+        let original = fixture.notebook.continuousText
+        let editor = try await fixture.mainEditor()
+        try await fixture.settle { editor.string == original }
+        let coordinator = try #require(editor.delegate as? NotebookTextEditor.Coordinator)
+        try fixture.beginComposition(in: editor, text: "ni'hao")
+        let marked = editor.markedRange(), selection = editor.selectedRange()
+        let revision = fixture.notebook.textRevision
+
+        fixture.navigation.showNotebookRecord(first.id)
+        try await fixture.settle { coordinator.parent.scrollRequest > 0 && coordinator.parent.scrollRange?.location == 0 }
+        let firstRequest = coordinator.parent.scrollRequest
+        await fixture.drainNavigation()
+        try #require(editor.hasMarkedText())
+        #expect(editor.markedRange() == marked && editor.selectedRange() == selection)
+        #expect(fixture.notebook.continuousText == original && fixture.notebook.textRevision == revision)
+
+        fixture.navigation.showNotebookRecord(last.id)
+        let target = try #require(fixture.notebook.continuousProjection.sections.last?.bodyRange.location)
+        try await fixture.settle {
+            coordinator.parent.scrollRequest > firstRequest && coordinator.parent.scrollRange?.location == target
+        }
+        await fixture.drainNavigation()
+        try #require(editor.hasMarkedText())
+        #expect(editor.markedRange() == marked && editor.selectedRange() == selection)
+        #expect(coordinator.lastScrollRequest != coordinator.parent.scrollRequest)
+
+        if commit { editor.insertText("你好", replacementRange: editor.markedRange()) }
+        else {
+            editor.setMarkedText("", selectedRange: NSRange(location: 0, length: 0),
+                                 replacementRange: editor.markedRange())
+            // Cancellation has no new model publication to retry navigation.
+            #expect(fixture.notebook.textRevision == revision)
+        }
+        try await fixture.settle {
+            !editor.hasMarkedText() && editor.selectedRange() == NSRange(location: target, length: 0)
+                && coordinator.lastScrollRequest == coordinator.parent.scrollRequest
+        }
+        let expected = original + (commit ? "你好" : "")
+        #expect(editor.string == expected && fixture.notebook.continuousText == expected)
+        #expect(await fixture.notebook.finishSaving())
+        #expect(SidebarNotebook(directory: fixture.directory).continuousText == expected)
+    }
+
+    @Test(arguments: [false, true])
     func cancelAfterUndoRefreshesMountedTextBeforeTheNextInput(otherSurfaceEdits: Bool) async throws {
         let fixture = try Fixture(original: "")
         defer { fixture.close() }
@@ -285,6 +335,12 @@ import Testing
 
         func waitForSidebar(_ text: String) async throws {
             try await settle { self.findEditor(in: self.sidebar)?.string == text }
+        }
+
+        func drainNavigation() async {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                DispatchQueue.main.async { continuation.resume() }
+            }
         }
 
         func settle(_ condition: @MainActor () -> Bool) async throws {

@@ -1778,12 +1778,31 @@ extension TrayDomainTests {
             #expect(tray.warehouseRows.map(\.id) == originalIDs && tray.slots == originalSlots)
             #expect(tray.warehouseScrollAnchor == anchor && tray.historyScrollOffset == 621 && tray.browsingWarehouse)
             #expect(tray.issue?.contains("暂时无法读取截图仓库") == true)
-            if pass == 1 { reportIssue?("另一项操作尚未完成。") }
+            #expect(tray.boardFeedbackRecovery == .reloadWarehouse)
+            #expect(tray.boardFeedbackRecovery?.title == "重新读取")
+            // The visible recovery retries only the read. A still-unavailable
+            // store keeps both the content and the same usable recovery action.
+            await tray.recoverFromBoardFeedback(.reloadWarehouse)
+            #expect(tray.warehouseRows.map(\.id) == originalIDs && tray.slots == originalSlots)
+            #expect(tray.warehouseScrollAnchor == anchor && tray.historyScrollOffset == 621)
+            #expect(tray.boardFeedbackRecovery == .reloadWarehouse)
+            if pass == 1 {
+                reportIssue?("另一项操作尚未完成。")
+                #expect(tray.boardFeedbackRecovery == nil)
+            }
             try mutateTrayFixture(database, sql: "ALTER TABLE unavailable_assets RENAME TO assets")
-            await tray.refresh()
+            if pass == 0 { await tray.recoverFromBoardFeedback(.reloadWarehouse) }
+            else {
+                // An explanation superseded by another action cannot reuse
+                // its stale recovery to clear the newer message.
+                await tray.recoverFromBoardFeedback(.reloadWarehouse)
+                #expect(tray.issue == "另一项操作尚未完成。")
+                await tray.refresh()
+            }
             #expect(tray.warehouseRows.map(\.id) == originalIDs && tray.slots == originalSlots)
             #expect(tray.warehouseScrollAnchor == anchor && tray.historyScrollOffset == 621 && tray.browsingWarehouse)
             #expect(tray.issue == (pass == 1 ? "另一项操作尚未完成。" : nil))
+            #expect(tray.boardFeedbackRecovery == nil)
         }
         // A successful empty read still publishes genuine deletion.
         try mutateTrayFixture(database, sql: "DELETE FROM assets")

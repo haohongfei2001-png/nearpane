@@ -224,16 +224,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         context.coordinator.applyTypographyIfNeeded(to: editor, force: replacedText)
         context.coordinator.recordIdentifier = identifier
         if let native = editor as? TextView, !editor.hasMarkedText() { native.dateMarkers = dateMarkers }
-        if scrollRequest > 0, scrollRequest != context.coordinator.lastScrollRequest, let scrollRange {
-            context.coordinator.lastScrollRequest = scrollRequest
-            let count = (editor.string as NSString).length
-            let start = min(max(0, scrollRange.location), count)
-            let range = NSRange(location: start, length: min(max(0, scrollRange.length), count - start))
-            DispatchQueue.main.async { [weak editor] in
-                editor?.setSelectedRange(range)
-                editor?.scrollRangeToVisible(range)
-            }
-        }
+        context.coordinator.scheduleDocumentNavigation(in: editor)
         if focusRequest != context.coordinator.lastFocusRequest {
             context.coordinator.lastFocusRequest = focusRequest
             (editor as? TextView)?.requestFocusWhenAttached(focusRequest > 0)
@@ -350,8 +341,8 @@ struct NotebookTextEditor: NSViewRepresentable {
         private func schedulePendingFocus() {
             guard pendingFocusRequest else { return }
             DispatchQueue.main.async { [weak self] in
-                guard let self, self.pendingFocusRequest, let window = self.window,
-                      window.makeFirstResponder(self) else { return }
+                guard let self, self.pendingFocusRequest, self.delegate is Coordinator, let window = self.window,
+                      window.focusForEditing(self) else { return }
                 self.pendingFocusRequest = false
                 self.setSelectedRange(NSRange(location: (self.string as NSString).length, length: 0))
             }
@@ -364,6 +355,11 @@ struct NotebookTextEditor: NSViewRepresentable {
 
         fileprivate func detachCoordinator(_ coordinator: Coordinator) {
             guard delegate === coordinator else { return }
+            // A real Representable teardown cancels its outstanding focus
+            // handoff. A later mount may explicitly request the same row again;
+            // merely leaving/rejoining a window keeps a live request intact.
+            pendingFocusRequest = false
+            coordinator.lastFocusRequest = 0
             // Input methods may deliver the final native insert after both
             // responder resignation and SwiftUI teardown. Keep only that live
             // composition connected; a dormant editor still detaches normally.
@@ -386,6 +382,7 @@ struct NotebookTextEditor: NSViewRepresentable {
                     coordinator.applyTypographyIfNeeded(to: self, force: replaced)
                     dateMarkers = coordinator.parent.dateMarkers
                 }
+                coordinator.scheduleDocumentNavigation(in: self)
             }
             if documentHistory != nil, !compositionHistory.isUndoing, !compositionHistory.isRedoing,
                compositionHistory.canUndo || compositionHistory.canRedo {
@@ -702,6 +699,27 @@ struct NotebookTextEditor: NSViewRepresentable {
         private var appliedLineSpacing: CGFloat?
         private var appliedForeground: NSColor?
         init(_ parent: NotebookTextEditor) { self.parent = parent }
+
+        func scheduleDocumentNavigation(in editor: NSTextView) {
+            let request = parent.scrollRequest
+            guard request > 0, request != lastScrollRequest, parent.scrollRange != nil,
+                  !editor.hasMarkedText() else { return }
+            DispatchQueue.main.async { [weak self, weak editor] in
+                guard let self, let editor, editor.delegate === self, !editor.hasMarkedText(),
+                      request == self.parent.scrollRequest, request != self.lastScrollRequest,
+                      let target = self.parent.scrollRange else { return }
+                // Search/date navigation must not change an IME's live marked
+                // selection. Consume only the latest request when it actually
+                // runs, including after a normal commit or cancellation that
+                // did not otherwise publish a new model revision.
+                self.lastScrollRequest = request
+                let count = (editor.string as NSString).length
+                let start = min(max(0, target.location), count)
+                let range = NSRange(location: start, length: min(max(0, target.length), count - start))
+                editor.setSelectedRange(range)
+                editor.scrollRangeToVisible(range)
+            }
+        }
 
         @discardableResult func synchronizeModelText(in editor: NSTextView) -> Bool {
             guard !editor.hasMarkedText() else { return false }
