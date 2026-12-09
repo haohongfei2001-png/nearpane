@@ -40,10 +40,11 @@ dest=work/"verified-nearpane";dest.mkdir()
 subprocess.run(["ditto","-x","-k",str(inner),str(dest)],check=True)
 app=dest/"Nearpane.app"
 plist=plistlib.loads((app/"Contents/Info.plist").read_bytes())
-if (plist.get("NearpaneSourceRevision"),plist.get("CFBundleShortVersionString"),plist.get("NearpaneReleasePreset"),plist.get("CFBundleVersion"))!=(source,"0.0.9","0.0.9","129"):
+build=str(plist.get("CFBundleVersion",""))
+if not build.isdecimal() or (plist.get("NearpaneSourceRevision"),plist.get("CFBundleShortVersionString"),plist.get("NearpaneReleasePreset"))!=(source,"0.0.9","0.0.9"):
     raise RuntimeError("Embedded candidate identity mismatch")
-receipt={"prHead":head,"source":source,"version":"0.0.9","build":129,"artifact":selected["id"],"outerDigest":outer,"appZipDigest":hashlib.file_digest(inner.open("rb"),"sha256").hexdigest(),"macOS":subprocess.check_output(["sw_vers"],text=True),"seconds":max(2400,min(3600,int(remaining)))}
+receipt={"prHead":head,"source":source,"version":"0.0.9","build":build,"artifact":selected["id"],"outerDigest":outer,"appZipDigest":hashlib.file_digest(inner.open("rb"),"sha256").hexdigest(),"macOS":subprocess.check_output(["sw_vers"],text=True),"seconds":max(2400,min(3600,int(remaining)))}
 Path("startup").mkdir(exist_ok=True)
 Path("startup/candidate.json").write_text(json.dumps(receipt,indent=2)+"\n")
-env("APP",app);env("USAGE_SOURCE",source);env("USAGE_SECONDS",receipt["seconds"])
+env("APP",app);env("USAGE_SOURCE",source);env("USAGE_BUILD",build);env("USAGE_SECONDS",receipt["seconds"])
 print(json.dumps(receipt))
