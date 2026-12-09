@@ -2,7 +2,8 @@
 
 **用途：** 产品所有者与 Nearpane 开发过程使用的唯一内部问题台账。  
 **性质：** 开发文档，不是 Nearpane 面向用户的产品功能，不进入应用界面，不替代用户反馈中心。  
-**最近更新：** 2026-12-09（Stable 0.0.9 修复、真实原生闭环与剩余问题收敛，见 §4.6）
+**最近更新：** 2026-12-09（Stable 0.0.9 修复与真实闭环见 §4.6；新增问题与持续观察见 [使用巡检](#stable-009-usage)）。
+**本轮发现的发布阻断：** [记事本打开查找后，搜索词可覆盖选中的原文并保存](#np-note-search-focus-001)。
 **开发真源：** 本文件随 `haohongfei2001-png/nearpane` 仓库维护。
 
 ## 1. 定位与维护原则
@@ -443,7 +444,7 @@
 
 ### NP-NOTE-SEARCH-001 — 连续记事本检索无法遍历精确匹配
 
-- **当前状态（2026-12-09）：** 已验证（查询与真实上一项／下一项循环定位范围）。原生 UTF-16／中文／emoji／全半角／多次与跨日期查询 35/35 及 64d8 NotebookTextSearchTests 通过。acf4177 签名 Release 的真实仓库中，NP009FIND 三处匹配按 1/3→2/3→3/3→1/3→3/3 遍历，独立选中文字均为查询，UTF-16 选区依次为 [29,9]、[45,9]、[62,9]、[29,9]、[62,9]。首个 AXPress 返回 -25200 但实际只前进一次，之后真实鼠标的下一项／循环／上一项均通过；功能定位关闭，AX 回执分歧继续关联 NP-TASK-ACCESSIBILITY-001，不因副作用成功忽略它。[实际选区与原始范围](docs/verification/stable-0.0.9-native/notebook-search-navigation-acf4177.json) · [查询形式](docs/verification/stable-0.0.9-native/history-and-query-compatibility.json)。
+- **当前状态（2026-12-09）：** 已验证（查询与真实上一项／下一项循环定位范围）。原生 UTF-16／中文／emoji／全半角／多次与跨日期查询 35/35 及 64d8 NotebookTextSearchTests 通过。acf4177 签名 Release 的真实仓库中，NP009FIND 三处匹配按 1/3→2/3→3/3→1/3→3/3 遍历，独立选中文字均为查询，UTF-16 选区依次为 [29,9]、[45,9]、[62,9]、[29,9]、[62,9]。首个 AXPress 返回 -25200 但实际只前进一次，之后真实鼠标的下一项／循环／上一项均通过；功能定位关闭；打开搜索的首次键入会误写正文是新独立 P0 NP-NOTE-SEARCH-FOCUS-001，不能据此关闭；AX 回执分歧继续关联 NP-TASK-ACCESSIBILITY-001，不因副作用成功忽略它。[实际选区与原始范围](docs/verification/stable-0.0.9-native/notebook-search-navigation-acf4177.json) · [查询形式](docs/verification/stable-0.0.9-native/history-and-query-compatibility.json)。
 
 **0.0.9 开发进展（2026-12-08）：** 搜索改为全文精确 UTF-16 匹配列表，保留同段多次和跨块命中，前后切换定位具体范围；查询在后台可取消。中文、emoji、全半角及跨日期回归待本批原生执行。 统一跟踪于 [PR #64](https://github.com/haohongfei2001-png/nearpane/pull/64)。
 
@@ -546,7 +547,7 @@
 
 ### NP-TASK-WAREHOUSE-001 — 待办缺失基本管理且检索状态下新增不可达
 
-- **当前状态（2026-12-09）：** 已验证。acf4177 未改签名 Host 在匹配查询 NP009、不匹配查询 NO_MATCH_NP009、完成筛选三种场景各只发一次新增：AXPress=0，持久化恰好新增一个 UUID，移除遮挡新任务的查询／筛选并聚焦新编辑器；既有逐字替换与窄宽重排原生回归继续通过。完成按钮的 AX 错误另保留于 NP-TASK-ACCESSIBILITY-001。[本轮三个新增场景](docs/verification/stable-0.0.9-native/tasks-filtered-add-acf4177.json) · [逐字输入和宽度](docs/verification/stable-0.0.9-native/2026-12-08-checkpoint.json)。
+- **当前状态（2026-12-09）：** 已验证。acf4177 未改签名 Host 在匹配查询 NP009、不匹配查询 NO_MATCH_NP009、完成筛选三种场景各只发一次新增：AXPress=0，持久化恰好新增一个 UUID，移除遮挡新任务的查询／筛选并聚焦新编辑器；既有逐字替换与窄宽重排原生回归继续通过。完成按钮的 AX 语义另归 NP-TASK-ACCESSIBILITY-001；本条七任务／筛选范围不覆盖新发现的长列表首次键入错误，后者继续由 NP-TASK-ADD-FOCUS-001 修复。[本轮三个新增场景](docs/verification/stable-0.0.9-native/tasks-filtered-add-acf4177.json) · [逐字输入和宽度](docs/verification/stable-0.0.9-native/2026-12-08-checkpoint.json)。
 
 **0.0.9 开发进展（2026-12-08）：** 加入完成状态筛选、删除及明确的新建定位；搜索期间新增会移除遮住新条目的筛选并聚焦唯一新任务。原生输入与持久化回归待本批执行。 统一跟踪于 [PR #64](https://github.com/haohongfei2001-png/nearpane/pull/64)。
 
@@ -648,7 +649,7 @@
 
 ### NP-LOGIN-ITEM-GUIDANCE-001 — 安装在「应用程序」的正式版仍提示移动应用，登录启动开关不可用
 
-- **当前状态（2026-12-09）：** 已验证（正确安装身份下错误位置提示、开关可用性、真实注册与注销的原问题范围）。未修改的 Developer ID 签名 Stable 0.0.9（129）候选 `acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8` 在独立 Apple Silicon macOS runner 正常安装至 `/Applications/Nearpane.app` 并由 LaunchServices 启动；实际 `SMAppService.mainApp.status` 经产品开关读回依次为未注册 0 → 注册 1 → 切页重进 1 → 注销 0 → 正常退出再启动 0。未出现移动应用提示、操作错误或待批准状态，两次正常退出均返回 0。 [run 48254033713](https://github.com/haohongfei2001-png/nearpane/actions/runs/48254033713) / [原生回执 16259497697](https://github.com/haohongfei2001-png/nearpane/actions/runs/48254033713/artifacts/16259497697)，artifact digest `sha256:2622b68b723d3ba8ae4df9b65ccf8702182cfc45bbe0d2ccddfae5eb0340eb07`。上一轮 `48253087716` 的系统诊断超时原件保留，不冒称通过。当前源码后续提交未改变登录项设置实现；实际注销/重新登录或整机重启后的自动启动未执行，不能外推为开机周期验收。
+- **当前状态（2026-12-09）：** 已验证（正确安装身份的注册／状态读回／注销与重开范围）。未修改 Developer ID 签名 acf4177 在一次性云端 Mac 的 /Applications/Nearpane.app 由正常 LaunchServices 启动，真实 HID 点击注册 0→1，离开／返回通用后重新读取 SMAppService 仍为 1，注销→0；正常退出后新 PID 重开仍为 0，最终退出状态 0。错误移动提示与禁用均未出现。MainWindowGeneralSettings 从 acf 到 e118 未变；没有替换用户 Mac 安装，也不宣称实际重新登录自动启动已测试。首轮额外 sfltool 诊断超时、尚未注册的 NOT_RUN 原样保留。[原始状态与八份文件](docs/verification/stable-0.0.9-native/login-installed-acf4177/README.md) · [run 48254033713](https://github.com/haohongfei2001-png/nearpane/actions/runs/48254033713)。 本轮原生 artifact [16259497697](https://github.com/haohongfei2001-png/nearpane/actions/runs/48254033713/artifacts/16259497697)，ZIP SHA-256 2622b68b723d3ba8ae4df9b65ccf8702182cfc45bbe0d2ccddfae5eb0340eb07；未执行整机重启后的自动启动。
 
 **0.0.9 开发进展（2026-12-08）：** 移除把 SMAppService.notFound 误判为“应用不在应用程序目录”的提示与禁用；可直接尝试真实主应用登录项注册，由系统结果给出状态。实际注册/注销读回待候选验证。 统一跟踪于 [PR #64](https://github.com/haohongfei2001-png/nearpane/pull/64)。
 
@@ -702,9 +703,9 @@
 
 ### NP-TASK-ACCESSIBILITY-001 — 待办仓库按下「添加待办」返回 AX 错误，实际已新增一项
 
-- **当前状态（2026-12-09）：** 开发中（新增路径已通过；完成与搜索导航的原生语义动作已整合，当前候选待外部 AX 复验）。acf4177 三种查询／筛选下新增均 AXPress=0、恰好一个新 UUID。其完成按钮的无编辑焦点对照曾返回 0，另一条／本条编辑器聚焦各返回 -25200、各落盘一次；后续保留默认动作的 clean 签名诊断 42fdd2f7 中，无焦点／另一条焦点／本条焦点三种均返回 -25200，不能再把焦点当必要触发条件。每次只发一次 AXPress，日志均仅一次动作、一次模型修订与完成位翻转，组字为空，动作内 first responder 未变且未发生行消失；尚不能据此断言 SwiftUI／AppKit 的内部错误来源。未改 e118 签名 Release 及 eaad727 明确 default accessibilityAction 对照均在三种条件返回 -25200，且逐次只改目标完成状态、其他六条记录不变；eaad 的物理点击也只翻转一次。显式 SwiftUI 动作方案未修复，拒绝合入。cdc0139 直接基于 e118，仅将这一完成控件交给标准 NSButton，保持原 24×28 命中区、图标和业务动作，不覆盖 press 返回、不清焦点或延迟，待同条件签名验收。[新增路径](docs/verification/stable-0.0.9-native/tasks-filtered-add-acf4177.json) · [acf 焦点对照](docs/verification/stable-0.0.9-native/tasks-toggle-focus-acf4177.json) · [真实默认动作诊断与待验修复](docs/verification/stable-0.0.9-native/task-accessibility-action.md)。同轮记事本搜索框有焦点时，下一项 AXPress=-25200、实际选区及计数只前进一次，功能循环定位已通过；保留这条已复现 AX 范围，不扩大为全部控件失败。[搜索动作与选区](docs/verification/stable-0.0.9-native/notebook-search-navigation-acf4177.json)。
+- **当前状态（2026-12-09）：** 部分已验证（新增与完成的 AX 语义范围通过；搜索导航两个控件已采用同语义组件，待真实选区回执）。acf4177 三种查询／筛选下新增均 AXPress=0、恰好一个新 UUID。其完成按钮的无编辑焦点对照曾返回 0，另一条／本条编辑器聚焦各返回 -25200、各落盘一次；后续保留默认动作的 clean 签名诊断 42fdd2f7 中，无焦点／另一条焦点／本条焦点三种均返回 -25200，不能再把焦点当必要触发条件。每次只发一次 AXPress，日志均仅一次动作、一次模型修订与完成位翻转，组字为空，动作内 first responder 未变且未发生行消失；尚不能据此断言 SwiftUI／AppKit 的内部错误来源。未改 e118 签名 Release 及 eaad727 明确 default accessibilityAction 对照均在三种条件返回 -25200，且逐次只改目标完成状态、其他六条记录不变；eaad 的物理点击也只翻转一次。显式 SwiftUI 动作方案未修复，拒绝合入。cdc0139 的标准 NSButton 对照也在同三种条件返回 -25200，HID 和单次落盘仍正常，故仅换控件方案同样不合入。dfe192f 诊断进一步确认三次 sendAction(super)=true、目标动作恰一次，但 accessibilityPerformPress(super)=false；button/cell/window/superview/AX parent 与原／fresh AX 引用全保持同身份，无动作内拆卸，否定本路径“同步发布销毁目标”的前提。103dfb7 仅让完成控件公开 AX 方法返回一次共用业务动作的真实 Bool，disabled／未配置／拒绝为 false，无 super 重派发、延迟或固定成功，签名 Release 对照已通过：无焦点／另一条焦点／本条焦点三次 AX 均返回 0，各仅目标完成位翻转一次、其他六条与正文不变，400 ms 后仍稳定；另一次真实 HID 也只执行一次，焦点、24×28 命中框和状态名称均保留。50962c1 显式传播 SwiftUI isEnabled，实际 hosting 的父 disabled→enabled→disabled 与其他语义回归 4/4 通过；同一新测试放回 103 旧源也通过，不能虚构该环境赋值的旧 FAIL。[新增路径](docs/verification/stable-0.0.9-native/tasks-filtered-add-acf4177.json) · [acf 焦点对照](docs/verification/stable-0.0.9-native/tasks-toggle-focus-acf4177.json) · [默认动作失败与语义修复的实际对照](docs/verification/stable-0.0.9-native/task-accessibility-action.md)。同轮记事本搜索框有焦点时，下一项 AXPress=-25200、实际选区及计数只前进一次，功能循环定位已通过。现仅上／下一项两控件接入 NativeActionButton，共用 selectSearchMatch 返回真实 Bool、原 guard 与 finishMarkedText 顺序不变，symbolSize 11／16×24 容器保留紧凑布局；真实 AX 单次选区与计数、HID 命中待整合签名包复验，不扩大修改全部控件。[搜索动作与选区](docs/verification/stable-0.0.9-native/notebook-search-navigation-acf4177.json)。
 
-- **当前源码进展（2026-12-09）：** `892f8f9f9bbcb4e6d7d13f3bac225fcaed9752ed` 整合 NativeActionButton 原生语义操作及单次动作、禁用状态测试；待办完成控件返回模型实际接受结果；记事本上一项／下一项同用该机制，在结束组字后重新核对搜索修订和匹配有效性。未采用无条件成功或自动重试。原生 CI [48263430427](https://github.com/haohongfei2001-png/nearpane/actions/runs/48263430427) 已启动，仍待当前源码候选外部 AXPress 返回值、唯一持久化变更、搜索选区与禁用行为的真实复验，不提前关闭本项。
+- **并行源码合并记录（2026-12-09）：** 39b05dd8 台账登记的生产源 892f8f9f9bbcb4e6d7d13f3bac225fcaed9752ed 同样整合 NativeActionButton、单次动作／禁用测试，以及记事本导航在结束组字后重新核对修订和匹配；其 CI 为 [run 48263430427](https://github.com/haohongfei2001-png/nearpane/actions/runs/48263430427)。该记录当时仍待外部验收；本条完成按钮现采用上方 103 签名 Release 的三条件 AX／HID 实证，不回退为完全未测。整合后的记事本搜索两控件仍须真正签名候选读回选区、计数与单次语义，不提前关闭。
 
 - **P2，正式签名包已复现，根因待定位。** 模块为待办仓库和 macOS 辅助功能。Nearpane Stable 0.0.7（127），冻结源码 `454d67e0e26c2c8efcc51f3129ac598c5c95177f`。macOS 27.0（26A428），普通桌面，已获辅助功能权限的本机客户端，测试专用资料。两轮使用同一正式进程。
 - **前置与复现。** 打开管理窗口的「仓库 → 待办仓库」，保留空查询，读出原有待办 UUID 集合。两轮原有 95、100 项。确认标识 `tasks-add` 的「添加待办」为已启用按钮。以辅助功能客户端对该对象仅调用一次 `AXUIElementPerformAction(…, kAXPressAction)`，记录返回值，重新读取持久化的条目集合。在新条目填写专用文字，再从管理窗口搜索并按 UUID 核对。
@@ -893,17 +894,20 @@
 
 ## 4.6 Stable 0.0.9 产品成熟化（2026-12-08）
 
-**当前闭环（2026-12-09，本轮全 Stable 收敛）。** 已按具体根因逐项读取现有原生测试、候选实机回执及界面证据，更新各项最新状态。`9255684164f796d5ac1ef5a5a61c579305bfdf31` 的 [run 48236404996](https://github.com/haohongfei2001-png/nearpane/actions/runs/48236404996) 已完整成功：1549 tests／241 suites，统一工作台 82/82，包括新增的真实主窗尺寸／独立移动约束和 HID 导航；原生截图详情正反对照、更多中非常用当前领域选择／关闭也通过。[原生产物 16253951203](https://github.com/haohongfei2001-png/nearpane/actions/runs/48236404996/artifacts/16253951203)。此前 `20994da`、`64d8eb38` 的原首屏夹具失败不改写为通过；同轮已经实际通过的存储、恢复、权限与生命周期用例可按未变实现继承，不因整套曾有独立夹具失败重新变成未测试。
+**当前进展（2026-12-09，按问题范围收敛；新增 P0 仍阻断发布）。** 已按具体根因逐项读取现有原生测试、候选实机回执及界面证据，更新各项最新状态。`9255684164f796d5ac1ef5a5a61c579305bfdf31` 的 [run 48236404996](https://github.com/haohongfei2001-png/nearpane/actions/runs/48236404996) 已完整成功：1549 tests／241 suites，统一工作台 82/82，包括新增的真实主窗尺寸／独立移动约束和 HID 导航；原生截图详情正反对照、更多中非常用当前领域选择／关闭也通过。[原生产物 16253951203](https://github.com/haohongfei2001-png/nearpane/actions/runs/48236404996/artifacts/16253951203)。此前 `20994da`、`64d8eb38` 的原首屏夹具失败不改写为通过；同轮已经实际通过的存储、恢复、权限与生命周期用例可按未变实现继承，不因整套曾有独立夹具失败重新变成未测试。
 
-最新 `e1180795` 的 [run 48246897550](https://github.com/haohongfei2001-png/nearpane/actions/runs/48246897550) 已结束：1559 tests／243 suites 全过，UWA、QuickNotes、全屏和设置验收通过；整轮结论仍为 failure，唯一未通过段 ordinary-boundary 为 BLOCKED，真实 Mission Control 未回稳定 ordinary desktop，清理完成，原件正按该系统前置归因，不冒称整轮全绿，也不回写 925 已完整成功的范围。e118 的实际签名 Release 另完成 WeType 两种切页路径、两表面一致和正常退出／重启，输入法丢字项按同 SHA 业务证据关闭；60 秒空闲样本只归当前轻量 profile，不能声称全量 helper 成本或相对旧版收益。[e118 原生包业务回执](docs/verification/stable-0.0.9-native/ime-release-e1180795/README.md)。
+最新 `e1180795` 的 [run 48246897550](https://github.com/haohongfei2001-png/nearpane/actions/runs/48246897550) 已结束：1559 tests／243 suites 全过，UWA、QuickNotes、全屏和设置验收通过；整轮结论仍为 failure，唯一未通过段 ordinary-boundary 为 BLOCKED，原件已核对：普通窗口避让与 App Exposé 往返实际通过；首次单次 Escape 后 18 次 Dock 观察仍为 Mission Control，清理第二次 Escape 后约 0.775 秒恢复 ordinary，首次未生效根因未证实。后续 MC 返回几何和最小化退出分支未执行，不能由清理代替；详见[原件归因](docs/verification/stable-0.0.9-native/ci-e1180795/ordinary-boundary-analysis.md)，不冒称整轮全绿，也不回写 925 已完整成功的范围。e118 的实际签名 Release 另完成 WeType 两种切页路径、两表面一致和正常退出／重启，输入法丢字项按同 SHA 业务证据关闭；60 秒空闲样本只归当前轻量 profile，不能声称全量 helper 成本或相对旧版收益。[e118 原生包业务回执](docs/verification/stable-0.0.9-native/ime-release-e1180795/README.md)。
 
-未修改的签名 `acf4177` 又完成真实 Apple Music：暂停 50 秒首次完整歌词、真正滚离后回当前、原生右键跳转并保持暂停，以及宿主播放传输全部通过；完整歌词主窗在侧栏正文卸载后继续随真实播放跨视口跟随也已由第五轮单独通过。独立未发布工程草稿、五轮原始回执及各次 PARTIAL 的前置原因见[音乐专项](docs/verification/stable-0.0.9-native/music-acf4177.md)。当前签名包的真实截图冷拖／连续拖出／拒收重试、三种筛选下新增待办也已归档，仍保留未知分配器崩溃与实际 AX 完成按钮回执分歧，不能以有限无崩溃或成功副作用抹去它们。
+未修改的签名 `acf4177` 又完成真实 Apple Music：暂停 50 秒首次完整歌词、真正滚离后回当前、原生右键跳转并保持暂停，以及宿主播放传输全部通过；完整歌词主窗在侧栏正文卸载后继续随真实播放跨视口跟随也已由第五轮单独通过。独立未发布工程草稿、五轮原始回执及各次 PARTIAL 的前置原因见[音乐专项](docs/verification/stable-0.0.9-native/music-acf4177.md)。当前签名包的真实截图冷拖／连续拖出／拒收重试、三种筛选下新增待办也已归档，未知分配器崩溃仍保留；完成按钮 AX 分歧已有 103 的真实单次语义修复证据，搜索两控件继续处理。最新 main 的 P0 搜索误写、P1 撤销／跨筛选删除／长列表新增焦点及两项 P2 已并入下表，原有窄范围通过不覆盖这些新缺陷。
 
 | 剩余类别 | 具体事项与最小下一步 |
 | --- | --- |
-| 当前实际失败 | `NP-TRAY-DRAG-CRASH-001`：历史 malloc 首次破坏仍未定位；保留系统诊断，针对持有拖动时更新及内存因果取证。`NP-TASK-ACCESSIBILITY-001`：新增路径已通过，完成 toggle 仍返回 AX 错误但已完成；定位回执分歧，禁止按错误盲目重放。 |
-| 尚缺真实来源／交付回执 | `NP-FILE-CLICK-ATTACH-001`：真实受支持网页草稿的一次主动附加、附件身份、草稿保留及未发送；截图附加内部路径优化也不等于此系统链路已经完成。 |
-| 本轮新增已验证 | `NP-FILE-AUTO-IMPORT-001`：签名候选真实 Chrome 下载、原件与唯一保存副本 SHA-256 一致、实际仓库及启停闭环（run 48262762273）；`NP-LOGIN-ITEM-GUIDANCE-001`：签名候选实际安装、注册／切页读回／注销及重启读回（run 48254033713；整机重新登录未测）。 |
+| 发布阻断 P0 | `NP-NOTE-SEARCH-FOCUS-001`：已加入搜索字段挂载焦点；旧源查询可覆盖原文并落盘的失败仍保留。待签名 Nearpane 三种正文选区、首次逐键输入与正常重启，完成前仍阻断发布。 |
+| 已修复，待签名页面闭环 P1 | `NP-NOTE-UNDO-INPUT-001`：responder 路由已修并完成两表面原生旧失败／新通过，待真实快捷键；`NP-TASK-ADD-FOCUS-001`：2626 已修复并原生验证挂载前请求丢失，最终整合签名候选仍须验证实际长列表新增后的首次键入；`NP-FILE-FILTER-DELETE-001`：可见选择范围与异步库存已修，19 项组合原生通过；待实际主窗口三文件删除／保留读回。 |
+| 其余具体缺陷 | `NP-LYRICS-ROW-HIT-001`：已补整行 contentShape，待文字／中部／箭头三点实际点击；`NP-TRAY-DRAG-CRASH-001`：历史 malloc 首次破坏仍未定位，继续针对持有拖动时更新及内存因果取证，有限无崩溃不关闭。 |
+| 动作回执剩余范围 | `NP-TASK-ACCESSIBILITY-001`：新增原范围与 103 完成按钮三条件 AX／HID 均通过，50962 父禁用状态原生通过；已复现的记事本搜索前后两个 AX 控件已接同一语义动作，待实际选区与计数读回，不按错误自动重放。 |
+| 尚缺实际交付回执 | `NP-FILE-CLICK-ATTACH-001`：真实受支持网页草稿的一次主动附加、附件身份、原草稿保留及未发送；截图附加内部优化不等于此链路完成。Downloads 自动收录与正确安装登录项已取得真实正证据，移出本栏。 |
+| 本轮新增已验证 | `NP-FILE-AUTO-IMPORT-001`：旧两包真实 Chrome 下载阳性保留，新增签名安装 run 48262762273 的原件／唯一副本／仓库／启停闭环；`NP-LOGIN-ITEM-GUIDANCE-001`：签名安装真实注册／切页读回／注销与重开（48254033713）；`NP-FILE-TRASH-NAME-001`：实际 Finder 文件名与一次 Put Back、原身份／日期／来源／字节恢复。 |
 | 已实现，剩余有界验证 | `NP-STABLE-BACKGROUND-COST-001`：重复摘要根因已验证，e118 短时 Host 实测与 helper 采样下界已归档；仍未证明等条件优化收益或完整短命 helper 成本。 |
 | 持续规则与独立路线 | `NP-DEV-001` 是随具体问题执行的通用根因准则；反馈后端身份迁移依所有者裁决暂缓，不阻断现有服务。两个 Beta R4 问题仍归 PR #16。0.0.8 的 24.007888 小时归档保持原版本／多 PID 范围，不要求为每个已修小问题重跑，也不算作 0.0.9 时长。 |
 
@@ -940,7 +944,9 @@
 
 ### NP-FILE-AUTO-IMPORT-001 — 按本轮授权补齐下载文件自动收录
 
-- **当前状态（2026-12-09）：** 已验证（真实下载来源、原件保留、保存副本、仓库显示、开启后收录和关闭后不收录的原问题范围）。在独立 Apple Silicon macOS runner 正常安装并启动未经修改的签名 Stable 0.0.9（129）候选 `acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8`；从实际设置开启自动收录，通过真实 Chrome 158 向本机合成 HTTP 附件源发出下载请求，文件进入系统 Downloads 后，在当前活动 profile 的 `Riftlet/files` 中确认唯一 UUID 保存副本，69 bytes，SHA-256 `688059273b72ca292daeb17aa9522a07573a7af10dff0272cd11bd20bf9a4443` 与原下载完全一致，实际文件仓库显示对应项目。开启前已有合成文件未被收录；关闭开关后第二次真实 Chrome 下载成功，未产生副本；三份源文件均保留且字节未变，Host 正常退出返回 0。此前 64d8 的真实目录事件、源变化及停用回归继续有效，当前开发源码未改变此收录实现。[run 48262762273](https://github.com/haohongfei2001-png/nearpane/actions/runs/48262762273) / [原生回执 16264745379](https://github.com/haohongfei2001-png/nearpane/actions/runs/48262762273/artifacts/16264745379)，artifact digest `sha256:da350c2f5119471b97678aef6341384cdb0605809c8431b82dade9913c1f9c3d`；[验收源码 32e5e14d](https://github.com/haohongfei2001-png/nearpane/commit/32e5e14d3aa6331d60ae7d5dd5bbc48d2aa549dd)。首轮 `48262493206` 在获取未公开签名候选时 HTTP 403、尚未启动产品，保留失败边界。权限撤销及重新授予的真实系统提示不在本次阳性覆盖范围内。
+- **当前状态（2026-12-09）：** 已验证（用户开启／关闭、真实 Chrome 新下载、应用副本与仓库范围）。acf4177 开发包与同提交优化包独立完成默认关闭→开启→关闭→再开启，四轮真实下载对应仓库数量 0→1→1→2，仅开启期间两份被收录；两副本与下载原件逐一 SHA-256 一致，四原件均保留。DownloadFileCollection 与 FileTrayModule 从 acf 到 e118 未变，可继承该实际来源链路；目录稳定／替换／停用等原生回归继续通过。两机均未出现 Files & Folders 授权弹窗，拒绝后的恢复属于未覆盖边界，不再将整个功能记为未测。[开发包原件](https://github.com/haohongfei2001-png/nearpane/actions/runs/48230312774/artifacts/16250206019) · [优化包独立复跑](https://github.com/haohongfei2001-png/nearpane/actions/runs/48230499928/artifacts/16248798310) · [逐步回执](https://github.com/haohongfei2001-png/nearpane/blob/7fb32370d58a55cd535d460e9df5b11a4610836c/evidence/0.0.9-129-acf4177/warehouse-usage-receipts.json)。
+
+- **新增签名安装回执（2026-12-09，并行 run 48262762273）：** 在独立 Apple Silicon macOS runner 正常安装并启动未经修改的签名 Stable 0.0.9（129）候选 `acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8`；从实际设置开启自动收录，通过真实 Chrome 158 向本机合成 HTTP 附件源发出下载请求，文件进入系统 Downloads 后，在当前活动 profile 的 `Riftlet/files` 中确认唯一 UUID 保存副本，69 bytes，SHA-256 `688059273b72ca292daeb17aa9522a07573a7af10dff0272cd11bd20bf9a4443` 与原下载完全一致，实际文件仓库显示对应项目。开启前已有合成文件未被收录；关闭开关后第二次真实 Chrome 下载成功，未产生副本；三份源文件均保留且字节未变，Host 正常退出返回 0。此前 64d8 的真实目录事件、源变化及停用回归继续有效，当前开发源码未改变此收录实现。[run 48262762273](https://github.com/haohongfei2001-png/nearpane/actions/runs/48262762273) / [原生回执 16264745379](https://github.com/haohongfei2001-png/nearpane/actions/runs/48262762273/artifacts/16264745379)，artifact digest `sha256:da350c2f5119471b97678aef6341384cdb0605809c8431b82dade9913c1f9c3d`；[验收源码 32e5e14d](https://github.com/haohongfei2001-png/nearpane/commit/32e5e14d3aa6331d60ae7d5dd5bbc48d2aa549dd)。首轮 `48262493206` 在获取未公开签名候选时 HTTP 403、尚未启动产品，保留失败边界。权限撤销及重新授予的真实系统提示不在本次阳性覆盖范围内。
 
 - **优先级：** P1；**此前状态：** 待验证，源码已实现，真实浏览器下载及文件夹授权闭环待执行。
 - **事实与范围：** 此前文件板只有手动拖入，旧设计将下载来源留待后续；本轮所有者明确要求“文件自动收录与手动拖入”。现按 design/SETTINGS.md 的 0.0.9 补充落实标准 Downloads 自愿开启、仅新完成的直接子文件、原件保留、不导入历史/子目录/临时文件。
@@ -1470,6 +1476,8 @@
 - **结案仍未覆盖或不能外推的场景：** 这 24 小时累计只属于同 SHA 的 Release-preset 工程候选；签名／公证发行包的定向原生证据、历史正式签名 0.0.7 证据、源码风险和未验证现象继续分开。没有人工手持输入、物理外接双屏／不同缩放与拔插、整机睡眠／唤醒、锁屏／解锁的连续 24 小时对照；显示器电源关闭不能替代整机睡眠。相机已有真实入口点击，但“拍摄—保存—仓库—重开”的完整签名包闭环仍未形成；通用长时夹具也没有完成截图仓库、真实系统拼音、真实隐藏／取消隐藏或 Stage Manager 动态切换，这些只能沿用各自定向轮次的严格边界。真实 Apple Music、仓库拖出、小竖条／Space、TextEdit 拼音对照和双 WindowServer 屏证据均来自单独定向运行，不并入 24 小时计时。
 - **结论边界：** 本专项已达到可核查的 24 小时原生程序化交互／观察目标并完成最后产物审查；不据此宣称全部产品问题已经发现，也不把 blocked、partial、程序化回退或历史截图当作真实业务阳性。所有事实只归属冻结 0.0.8（128）／`a1b712f`；未经同版本重新实测，不认定 0.0.9 仍有相同问题。
 
+<a id="stable-009-usage"></a>
+
 ## Stable 0.0.9 使用巡检（2026-12-09 起）
 
 **本轮修复进展（2026-12-09，`20994da`）：** 已把下列三个同版本现场接回 PR #64：管理窗在非交互尺寸及位置变化后复用原生避让约束，保留 live resize/鼠标按住期间不移动窗口；截图仓库在详情重排、返回与网格列数变化时按选中身份最小定位，普通浏览和刷新不抢滚动；非常用当前领域保留正常选中按钮与直接关闭路径，不修改常用配置，并同步普通/全屏布局计数。三项均已实现，验证状态分开记录。
@@ -1489,3 +1497,111 @@
 **首轮正常开包记录。** [长时巡检](https://github.com/haohongfei2001-png/nearpane/actions/runs/48227729912) 第 0 批已通过启动验证并进入第 1 小时。启动试跑 65.19 秒，119 次动作派发、62 次正向读回、6 次未满足。3 次记事本搜索按旧结果控件计数；其中首轮原图可见 1/1 和标亮正文，不据此报告搜索失效。另 3 次音乐未出现工作板，原图显示随附模块签名验证未通过、提供重新安装入口；正式签名 0.0.9 需独立验证。[启动试跑证据](https://github.com/haohongfei2001-png/nearpane/actions/runs/48227729912/artifacts/16248787010)
 
 后续从每小时的图片和动作回执续查。优先补充其他窗口管理方式与权限状态、普通配置中的非常用模块、正式签名包的播放和附件交付，再覆盖权限拒绝后恢复、长列表、多屏/切桌面/全屏与唤醒。实际运行时长按各批证据累计。
+
+### 记事本查找入口与文件交付复查（2026-12-09）
+
+<a id="np-note-search-focus-001"></a>
+
+**NP-NOTE-SEARCH-FOCUS-001 · P0 · 发布阻断 · 已修复，签名应用验证待完成。** 0.0.9（129）`acf4177`，Apple Silicon / macOS 26.7.2，带 Stable 预设的开发包。在仓库编辑记事本，点放大镜后直接键入 `Q2`。同一进程两次均实际命中放大镜并展开搜索框，输入却写到了笔记末尾，两次读回的搜索词皆为空。切换到模块页后再返回，误写正文仍在。明确第二次点击搜索框后，输入 `M7` 再输入 `Q2` 能查到两处，前后导航依次为 1/2、2/2、1/2，正文保持原值。用户预期打开搜索后的第一段键入属于查询，关闭或取消搜索也不会改动原有文字。此项与 NP-NOTE-SEARCH-001 的匹配算法分开。证据：[原生鼠标/键盘操作、两处回读与前后原图](https://github.com/haohongfei2001-png/nearpane/actions/runs/48229497827/artifacts/16248458279)。
+
+**本轮状态（2026-12-09）：** 搜索字段已绑定独立 FocusState，在挂载时取得键盘焦点，关闭时释放；匹配算法、正文与输入法同步路径不改。CLI Testing 屏外 key panel 的焦点失败原样保留，进一步正常 NSApplication.run 的 accessory 生命周期正对照证明同一 FocusState 模式确实切到搜索字段，不能把仅 keyWindow 标志冒充正常 App 前提。仍须整合签名 Nearpane 从光标／部分选择／全选三起点实际点搜索并逐键输入，正常退出重开原文逐字保留，完成前保持 P0 阻断。[根因、原生对照与资格界限](docs/verification/stable-0.0.9-native/notebook-input-routing/README.md)。
+
+**NP-FILE-DRAG-001 · 签名候选的浏览器接收对照。** 在旧一批 0.0.9（129）Developer ID 候选 `f31b1ba` 上，Finder 原件拖入文件板后，文件仓库同一条记录分别以文件名和图标为起点，从前台及后台开始，各向本地 Chrome 草稿连续拖入两次。8/8 次收到同一文件名、50 字节和同一 SHA-256，8 次均保留既有草稿；同机侧栏拖入也成功。该签名提交的重复拖出路径取得独立浏览器读回。与当前候选、新目标和拒收后重试分别记录。[接收端回执与原生窗口命中](https://github.com/haohongfei2001-png/nearpane/actions/runs/48092792592/artifacts/16249211554)。
+
+**NP-NOTE-SEARCH-FOCUS-001 · 重启与选区复测。** 第二台干净的云端 Mac 同样复现两次误写。正常退出再打开（新进程）后，两次误入正文的 `Q2` 均仍在。另一路先选中整段正文、点放大镜、键入 `FINDONLY`，读回的正文保持原值、搜索词仍为空；此路径没有观察到整段替换。修复验收需覆盖光标与已有选区两种起点，并核对重新打开后的正文。[输入、选区和新进程回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/48229781577/artifacts/16249124272)。
+
+**NP-FILE-FILTER-DELETE-001 · P1 · 已修复，签名主窗口复验待完成。** 同一 0.0.9（129）`acf4177`。将三份测试文件 Alpha、Beta、Keep 从 Finder 拖入文件板。在文件仓库选中 Alpha，搜索 Beta；列表只显示 Beta。点「全选」后工具栏显示「已选 2 项」，但没有列明还选中了哪个隐藏文件。点删除、清空搜索，再退出仓库返回，均只剩 Keep。Alpha 和 Beta 两条仓库记录一起被移除，三个 Finder 原件的 SHA-256 均保持原值。一次面向当前搜索结果的批量操作可以误删视野之外的仓库记录。验收时复走这条路径，若操作范围是当前结果，清空搜索后应保留 Alpha、Keep；若支持跨筛选选择，删除前应能辨明并调整隐藏项目。[操作顺序、选中数、删除前后原图与文件校验](https://github.com/haohongfei2001-png/nearpane/actions/runs/48229685869/artifacts/16249482058)。
+
+**本轮状态（2026-12-09）：** 查询变化清除旧选择，全选替换当前结果范围，异步列表只采用当前查询与库存修订，删除前再次限制到该结果。授权 Mac 全生产依赖的 19 tests／3 suites（FileArchiveManagement、FileArchiveIndex、NativeActionButton）通过；真实临时存储 Alpha／Beta／Keep 路径只删除 Beta，重新打开仍有 Alpha、Keep，三个外部原件不变。前两轮 /var 与 /private/var 直接 URL 比较的夹具失败保留，最终严格核物理文件、身份、日期、来源。实际签名主窗口的筛选—选择—删除路径仍待下一候选，不将磁盘／状态回归代替真实页面操作。[本轮源码与原生证据](docs/verification/stable-0.0.9-native/file-safety-20261209/README.md)。
+
+**同提交优化构建复现。** 还在 0.0.9（129）`acf4177` 的 arm64 优化工程包（应用 ZIP SHA-256 `c948ae11cfbc39c8e2921004e123f769405bb15064230e82dc5e38c7df727a2a`）分三台干净的 Mac 独立操作。NP-NOTE-SEARCH-FOCUS-001 再次出现：两次检索键入均追加进正文，退出重开仍有 `Q2Q2`。NP-FILE-FILTER-DELETE-001 再次出现：筛选后只显示 Beta、工具栏已选两项，删除后重返仓库只余 Keep。本次对照时两项均列 P1；后续选区与重启实测已将记事本项升为 P0。[优化包记事本回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/48230499928/artifacts/16249308184) · [优化包文件仓库回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/48230499928/artifacts/16250146170)。
+
+**NP-FILE-AUTO-IMPORT-001 · 浏览器真实下载路径。** 从默认关闭开始，通过设置齿轮手动开启、关闭、再开启「自动收录下载文件」，分别让 Chrome 从本地测试站下载一份新文件，首次开启前也下载一份。四个时点的仓库数量依次为 0、1、1、2，最终只有两份在开启期间抵达的文件。两份仓库副本逐一与 Chrome 下载完成的原件校验，SHA-256 一致；四份原件全部保留。开发包和同提交优化包各完整通过一次。两台机器均未出现系统下载目录授权对话框，拒绝后恢复仍待验证。[开发包操作与文件哈希](https://github.com/haohongfei2001-png/nearpane/actions/runs/48230312774/artifacts/16250206019) · [优化包独立复跑](https://github.com/haohongfei2001-png/nearpane/actions/runs/48230499928/artifacts/16248798310) · [保留的逐步输入与读回](https://github.com/haohongfei2001-png/nearpane/blob/7fb32370d58a55cd535d460e9df5b11a4610836c/evidence/0.0.9-129-acf4177/warehouse-usage-receipts.json)。
+
+**切桌面、最小化与停靠位置的实测边界。** 在优化工程包的干净单显示器环境，通过系统 Mission Control 建立桌面 B，从 A 切到 B 再返回；两扇独立标记窗同时验证了实际桌面归属。展开时，音乐和记事本按钮在 A、B 和返回后均可见。最小化后，三个时点均能看到同一竖条窗口，返回后实际点击竖条，功能按钮重新展开。随后在另一次独立运行中，依次从设置选择右、上、下、左、再回到右侧，五次均读回正确停靠位置，实际点击侧栏记事本并连续输入的五段文字全部保留。此次覆盖单屏普通桌面；外接多屏、全屏桌面及唤醒条件仍需分别验证。[展开状态的桌面往返](https://github.com/haohongfei2001-png/nearpane/actions/runs/48230827884/artifacts/16248883513) · [竖条跨桌面与点击恢复](https://github.com/haohongfei2001-png/nearpane/actions/runs/48230827884/artifacts/16248953248) · [四边切换与输入](https://github.com/haohongfei2001-png/nearpane/actions/runs/48231124202/artifacts/16249179203)。
+
+**NP-NOTE-CROSS-SURFACE-001 · 常规交替输入复查。** 优化包中同时打开侧栏和仓库的记事本。实际鼠标在两边交替六次，每次从系统读取当前焦点编辑器，再逐键输入不同单词；六次完成后，两边读回的正文逐次一致。离开仓库再返回、正常退出并重新启动后，六段文字仍完整。此项覆盖普通英文输入和页面拆卸，不推断中文候选未提交时的状态。[双编辑器焦点、逐轮正文与新进程回读](https://github.com/haohongfei2001-png/nearpane/actions/runs/48230995213/artifacts/16250391188)。
+
+**NP-NOTE-UNDO-INPUT-001 · P1 · 已修复，签名键盘操作待验证。** 0.0.9（129）`acf4177` 的优化工程包。用实际字母键在空白记事本仓库输入 `alpha`，系统焦点确认在正文，按 ⌘Z 后仍为 `alpha`。在侧栏追加 `bravo` 后按 ⌘Z，两处都仍为 `alphabravo`；再回仓库输入 `delta`，再次撤销仍保留 `delta`。干净桌面独立复跑出现相同结果。对照中，在同机自带的「文本编辑」用同一组输入，`PREcontrol` 经 ⌘Z 回到 `PRE`，经 ⇧⌘Z 恢复为 `PREcontrol`；再回 Nearpane，⌘A 成功选中整段。用户无法依靠标准撤销恢复最近的误输入，这也会放大 NP-NOTE-SEARCH-FOCUS-001 的影响。修复验收需分别检查两处编辑器输入、撤销和重做时的正文，并确认切换编辑区域后保留已有内容。[原生输入与各轮正文](https://github.com/haohongfei2001-png/nearpane/actions/runs/48231235285/artifacts/16250346742) · [同机文本编辑正对照和 Nearpane 全选回读](https://github.com/haohongfei2001-png/nearpane/actions/runs/48231680668/artifacts/16249848061)。
+
+**本轮状态（2026-12-09）：** 实际 TextView 的 Session.history 与窗口默认历史不同，旧 nil-target undo:/redo: 沿 responder chain 落到窗口，虽接受命令却未操作对应编辑历史。已在真实文本客户端实现两项动作，并按同一 history 校验菜单可用性；已有通知与正文／日期结构同步保持原路径。两表面真实 Session 的旧源撤销失败、新源撤销／重做及重新载入通过，既有 17 项 IME／重排／编辑原生回归通过；签名候选的实际 ⌘Z／⇧⌘Z 两表面操作随后补充，不将直接历史调用或最小 probe 当应用验收。[源码与完整负正记录](docs/verification/stable-0.0.9-native/notebook-input-routing/README.md)。
+
+**原生全屏与普通桌面的区别。** 开启「显示小竖栏」后，设置同时明确显示「需要辅助功能权限」。让系统「文本编辑」进入原生全屏，独立读到窗口全屏属性为真、目标窗口可见且覆盖 1024×768。进入后数次取样，屏幕上没有 Nearpane 窗口或可点击的全屏入口；退出全屏后，普通侧栏重新出现。此对照明确属于宿主缺辅助功能权限的单屏环境，仍须在宿主已获授权时验证全屏竖条。[偏好、实际全屏窗口、系统命中与截图](https://github.com/haohongfei2001-png/nearpane/actions/runs/48231682897/artifacts/16250172489)。
+
+**签名构建交叉验证及长期证据。** 从原始 Developer ID 签名工程包（较早提交 `f31b1ba`，同为 0.0.9 / 129，应用压缩包 SHA-256 `cf3ef764c4b517776f632905884ec49f1fa951e7ffc9b112823373bf68839588`）重新开始，分别复现三个相同现象：查找误写在重启后保留；筛选后删除连带不可见记录；两处记事本的 ⌘Z 均不改变刚输入的内容，同机「文本编辑」可正常撤销。这三项均有当前优化包与此签名候选的独立复现。[签名包记事本搜索](https://github.com/haohongfei2001-png/nearpane/actions/runs/48232619294/artifacts/16251050870) · [签名包跨筛选删除](https://github.com/haohongfei2001-png/nearpane/actions/runs/48232619294/artifacts/16250314691) · [签名包撤销和系统对照](https://github.com/haohongfei2001-png/nearpane/actions/runs/48232619294/artifacts/16251400357) · [当前优化包的永久原图与操作回执](https://github.com/haohongfei2001-png/nearpane/tree/17138b44210cbf601c5ee1e297ca1ddb08cee241/evidence/0.0.9-129-acf4177/usage)。
+
+**NP-FILE-TRASH-NAME-001 · P2 · 已验证（实际文件名与 Finder 恢复范围）。** 在当前优化包中从文件仓库删除 Alpha.txt 与 Beta.txt 后，打开 Finder「废纸篓」，顶层出现两个蓝色文件夹，只显示截断的 UUID，原文件名均不在这一层。两份文件实际各自在对应目录中，字节与删除前相同。如想挽回误删项，用户得逐一打开文件夹辨认。用已记录的 UUID 在 Finder 对其中一个文件夹执行「放回原处」后，对应副本回到原位置，哈希一致；重新进入 Nearpane 仓库，Alpha 和未删除的 Keep 均可见，Beta 仍在废纸篓。此项与 NP-FILE-FILTER-DELETE-001 分开：即使删除范围符合预期，找回某个文件时仍需辨认内部编号。验收以 Finder 中能按原文件名识别并恢复所选副本为准。[废纸篓实景、原生「放回原处」操作与仓库回读](https://github.com/haohongfei2001-png/nearpane/actions/runs/48232889884/artifacts/16249619613)。
+
+**本轮闭环（2026-12-09）：** 生产 TrayFileStore 改为将实际文件送入废纸篓，保留原 UUID 父目录和身份／日期／来源供 Finder「放回原处」；空容器只在明确已入废纸篓时静默，恢复后消费标记，元数据不可写时仍显示健康文件并报告部分问题。授权 Mac 直接编译同一生产源，Finder 顶层实际显示唯一自造 NP009-Restore…txt 文件名，选中同一条目的「放回原处」AX=0；之后同 UUID、物理路径、收录日期、来源、文件与外部原件字节一致，废纸篓副本消失，库存无错误。初次验证器把 /tmp 和 /private/tmp 来源拼写误判失败，已对同一恢复后的文件只读核对标准化保存契约，未重复 Finder 动作；原失败保留。19 项组合回归含真正不可写元数据、回滚、同名文件隔离与恢复后异常缺失。源文件 SHA-256 5b6e5dca96e9f4a1a93cebaa016b84720795f80b1f5e3c29097ff3feed60acd4。[原始动作、最终恢复与边界](docs/verification/stable-0.0.9-native/file-safety-20261209/README.md)。
+
+**全屏授权引导复查。** 从「侧栏 → 全屏时」进入权限页，点返回会回到原侧栏设置。点辅助功能「允许…」后，系统确实弹出针对 Nearpane 的授权请求。按「打开系统设置」、在系统列表找到 Nearpane 并点击其关闭的开关，macOS 随即要求本机管理员口令。此次到达系统认证页，宿主仍处于未授权状态；已授权全屏竖条保留为待测。[系统提示、应用专属开关和认证界面原图](https://github.com/haohongfei2001-png/nearpane/actions/runs/48232686097/artifacts/16250173743)。
+
+**NP-NOTE-SEARCH-FOCUS-001 从 P1 升为 P0。** 在 0.0.9（129）`acf4177` 优化包用鼠标点击查找、按实际字母键逐个输入 `findme`。每种初始状态均先读回原文 `freshbaseanchor`、原生选区和打开查找后的焦点。只有光标时，正文变为 `freshbaseanchorfindme`；选中 `anchor` 时，正文只剩 `freshbasefindme`；全选整段时，正文只剩 `findme`。三次搜索词都为空，系统焦点三次都留在正文。再点搜索框逐键输入对照词 `control`，三次都正确进入查询。这组逐键证据补全了此前一次整串输入且全选时未观察到整段替换的记录。普通查找会覆盖已有资料，按本台账 §2 升为发布阻断；前文 P1 为发现时的分级。修复后需从三个选区起点重复验证，查找词应全部进入查询，退出重开原文逐字保留。[原生焦点、选区、逐键前后原图](https://github.com/haohongfei2001-png/nearpane/actions/runs/48233116943/artifacts/16251140905)。
+
+**P0 整段覆盖已确认持久化。** 在当前优化包 `acf4177` 和较早的 Developer ID 工程包 `f31b1ba` 分别从空白测试资料开始，全选 `freshbaseanchor` → 点查找 → 逐键输入 `findme`。两种包的原文均被完整替换，查询均为空。随后切离页面再返回，正常退出并以全新进程打开，两个独立环境都只读到 `findme`。进入查找时系统实际焦点仍为正文。此结果覆盖单段笔记，未将其外推到其他日期的记录。[当前构建复查](https://github.com/haohongfei2001-png/nearpane/actions/runs/48233280886/artifacts/16250194450) · [签名构建独立复查](https://github.com/haohongfei2001-png/nearpane/actions/runs/48233350140/artifacts/16250559898) · [全选覆盖后重新打开的原图](https://github.com/haohongfei2001-png/nearpane/blob/b9af070f688dad985d126d724fa8e4130460e2a6/evidence/0.0.9-129-acf4177/usage/whole-note-reopened-after-search.png) · [两种构建的长期回执及 Finder 还原证据](https://github.com/haohongfei2001-png/nearpane/tree/b9af070f688dad985d126d724fa8e4130460e2a6/evidence/0.0.9-129-acf4177/usage)。
+
+**NP-LYRICS-ROW-HIT-001 · P2 · 已修复，真实三点点击待验证。** 在有实际本地歌曲和已导入长歌词的音乐板设置中，「完整歌词」呈现为带文字和箭头的一整行。较早 0.0.9（129）Developer ID 候选 `f31b1ba` 上，系统命中检查均指向同一按钮；连续两次点击行中部，页面均未变化。同一窗口点击该行左端文字，立即进入完整歌词页。另一次独立运行的两次中部点击也未进入，执行原生按钮动作才进入。当前候选同提交的完整链接构建也已实机复现，详见后续记录。验收应逐一点击文字、行中留白、右端箭头，均进入同一页。[三次点击与页面前后截图](https://github.com/haohongfei2001-png/nearpane/actions/runs/48233820714/artifacts/16250882267) · [独立原生动作对照](https://github.com/haohongfei2001-png/nearpane/actions/runs/48233422226/artifacts/16251126773)。
+
+**本轮状态（2026-12-09）：** 完整歌词导航行已将整个标签布局设为 Rectangle 命中区域，覆盖文字、弹性留白与箭头；不改变歌词页面、播放器控制或原歌词定位证据。下一整合签名候选须分别点击左端文字、行中部和右端箭头，三处都进入同一完整歌词页；当前未据源码关闭本项。
+
+**完整歌词与播放器对照。** 同一签名候选用 Apple Music 打开两首本地测试曲，原生暂停、恢复和前后切歌均获播放器回读。第二首暂停在 50.6 秒，打开完整歌词后在主窗口画面可读到第 50 行；滚离后点「回到当前句」也能回到第 50 行。对另一行调出原生菜单并选「从这一句播放」，Apple Music 的读回时间随之改变。[原始画面、主窗口像素识别、系统菜单与播放器回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/48233820714/artifacts/16250882267)。
+
+**NP-LYRICS-ROW-HIT-001 · 当前提交复现。** 在 `acf4177` 原始 arm64 完整链接工程构建中，Apple Music 播放已确认、歌词已导入。连续两次点击「完整歌词」一行的中部，系统命中同一按钮但仍停在设置；同高度点击左端文字后立即进入。两次中部点击的位置为 (470.5, 530.75)，文字位置为 (212, 530.75)。与较早签名候选复现一致。进入后的暂停歌词定位与滚动返回通过独立画面核对，对第 45 行执行「从这一句播放」后，Apple Music 独立读回 45.0 秒。[当前构建操作](https://github.com/haohongfei2001-png/nearpane/actions/runs/48234161914/artifacts/16252286205) · [点中部后的原图](https://github.com/haohongfei2001-png/nearpane/blob/e256844da51681aaf7358a0d216827f2112b1d91/evidence/0.0.9-129-acf4177/usage/music-click-middle.png) · [点文字后的原图](https://github.com/haohongfei2001-png/nearpane/blob/e256844da51681aaf7358a0d216827f2112b1d91/evidence/0.0.9-129-acf4177/usage/music-click-label.png)。
+
+**第一小时已核实达到巡检强度。** 北京时间 12:22 至 13:22，固定 `acf4177` 的 0.0.9（129）在同一台云端 Mac 连续运行 3,601.16 秒。逐条复核三个互不重叠的操作段，仅计同段相邻间隔不超过 5 秒、两端有成功派发的点击、成功改变窗口尺寸、正向状态读回或已保存画面的区间，合计 **3,567.86 秒（59 分 28 秒）**；各段最长间隔 1.56 秒。共派发 6,824 次操作，得到 3,269 次正向读回、502 次未满足预期的读回。实际操作含设置、窗口尺寸、侧栏切换、笔记输入、待办与搜索。启动试跑、旁路专项，以及本小时开头浏览器草稿未命中的约 24 秒均未计入上述有效时长。502 次按检查项分别为记事本旧结果控件 203 次、侧栏预期控件 203 次、待办新增后可见 UUID 增量不等于一 96 次，此计数不等同于缺陷数量。最后一项需结合长列表虚拟化与持久化记录独立复查。第二小时已实际启动。[第一小时完整回执与原图](https://github.com/haohongfei2001-png/nearpane/actions/runs/48227729912/artifacts/16252387961) · [逐段核算](https://github.com/haohongfei2001-png/nearpane/blob/5e7fd8f612f5b979cdcdf4bf147892082abc6f28/evidence/0.0.9-129-acf4177/usage/first-hour-counts.json) · [永久留存的时间戳和原始操作记录](https://github.com/haohongfei2001-png/nearpane/blob/5e7fd8f612f5b979cdcdf4bf147892082abc6f28/evidence/0.0.9-129-acf4177/usage/first-hour-input-streams.zip) · [连续运行](https://github.com/haohongfei2001-png/nearpane/actions/runs/48227729912)。
+
+**NP-NOTE-IME-COMPOSITION-001 · 系统简体拼音对照。** 当前优化包使用 Apple 简体拼音逐键输入 `nihao`，两次空格选词均得到「你好」，Esc 可清除候选。候选未提交时切走，两次都保留 `ni hao`，同机系统「文本编辑」两次切换也得到 `ni hao`；Nearpane 同窗进入搜索两次得到 `nihao`。七次用例均有实际候选画面和编辑器读回，本次未观察到额外撇号。保留输入法切换状态的差异：这组在系统对照中也未达到专测预期，不据此关闭既有问题。[系统拼音画面、对照与重新打开读回](https://github.com/haohongfei2001-png/nearpane/actions/runs/48234265229/artifacts/16251947188)。
+
+
+### 0.0.9 长时使用巡检检查点 — np009-0-hour-1（2026-12-09 13:28，北京时间）
+
+- **固定对象与证据包：** Stable 0.0.9（129）、源码 `acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8`，Apple Silicon / macOS 26.7.2，Stable 预设 ad-hoc 开发包 `com.holdsnow.nearpane.alpha`；Host executable SHA-256 `254f32a2694a9c440868f5fd6977f8c0c55d413b8523af7a63b4d305aae81fab`。本证据不属于 PR #64 当前较新 HEAD `64d8eb3`，也不是 Developer ID 签名／公证发行包。[np009-0-hour-1 / 16252387961](https://github.com/haohongfei2001-png/nearpane/actions/runs/48227729912/artifacts/16252387961) 的 ZIP 摘要已复核为 `sha256:e7475ef04f8104220c15a9d1f311f956793e706e9d58fa6f64634ed6d3f1f2c7`；已读取 sequence、文件旅程回执、三份逐动作日志／摘要、239 个进程采样、18 份 AX 快照和全部 21 张 PNG。
+- **本轮有效时间：** 三段正式压力使用分别为 1200.327574、1200.151688、1171.203021 秒，合计 **3571.682283 秒（59.528 分钟）**；段内相邻证据最大空隙分别仅 1.561、1.212、1.151 秒。三段共 1215 轮、6824 个 delivered actions、3269 个正向读回；其中 5706 次 press 经 CG mouse 系统命中和候选 PID 校验，182 次是 AXPress 回退。事件派发约 478.518258 秒、AX 查询约 446.127289 秒，其余约 2647.036736 秒为连续转换、截图、结果观察及驱动开销。正式有效时长已超过 2400 秒目标；启动试跑 65.19 秒、文件旅程的 blocked 区间、构建／上传／排队均未并入，短缺为 **0**。
+- **实际覆盖：** 同一 PID 1531 连续轮换设置导航、记事本输入—离页—返回—显式聚焦搜索、文件设置、待办新增／完成／筛选、按钮板跨领域切换、管理窗两档尺寸与跨模块返回。截图与动作日志显示正文持续增长并在离页后保留，搜索框明确取得输入且画面显示 `1/1`，待办完成按钮在“完成待办／取消完成”之间取得正向读回；未见 crash、进程替换、空白主窗或可见资料突然丢失。
+- **502 次未满足读回的严格分类：** 202 次音乐板工作域缺失对应启动时已确认的随附模块验签失败，不能当音乐业务失败或通过；202 次“搜索找到 marker”检查返回 0，但同轮搜索字段已读到完整 marker、原图显示 `1/1` 且正文仍含该 marker，属于夹具对结果控件的错误计数，不覆盖已单列的 NP-NOTE-SEARCH-FOCUS-001；97 次“新增任务编辑器应恰为 1”实际读到 3–16，是夹具把列表中每条任务的正式行内编辑器都计入，原图与 AX 显示任务行正常存在；剩余 1 次是第二段最后一轮点记事本后约 0.48 秒即读回，发生在预算截止边缘，同路径其余轮次通过。上述均不新增产品问题。
+- **文件完整旅程的部分结果与阻断：** Finder 原件 `np-transfer-fd946b477b.txt`（50 bytes，SHA-256 `da641aad030ffb00c46df7ac0fd4e1b9bea96e21fa12940c7b71e1b21816feb2`）真实拖入文件板后，可在仓库找到同一记录，导入段成立。浏览器草稿中心 (724.5, 212.5) 与文件接收区中心 (732.5, 357) 均落在当时管理窗 `[0,34,740,535]` 覆盖范围内，实际指针无法到达接收元素；因此仓库→Chrome 拖出没有开始，状态保持 **BLOCKED**，不是附件交付失败的产品证据。下一次应先把真实接收区移到可见范围或移动管理窗，再做同记录连续拖出及前后台对照，不重复计算本次 blocked 区间。
+- **视觉与资源边界：** 18 张压力原图覆盖设置、文件、记事本、待办、模块页、两档尺寸及右侧按钮／工作板。侧板与主窗在部分尺寸下的相交属于既有 NP-MAIN-WINDOW-ZOOM-001 范围；随附音乐模块显示“重新安装”，截图仓库入口共 203 次不可用，均与当前包配置相符，不冒称模块功能通过。239 个样本 RSS 约 153.5–206.6 MiB、均值 185.6 MiB；CPU 均值约 31.62%、峰值 96.2%。此脚本高频创建／编辑合成资料，首小时增长不能单独定性泄漏或日常能耗。
+- **接续：** 长时 run 的同一第 0 批继续进入后续小时，不重复启动。下一小时优先审新的 sequence／原图，并检查经过大量正文和待办累积后的吞吐、视觉与恢复；正式签名包音乐／截图模块、真实中文输入、权限拒绝恢复及修复后的附件交付仍单独覆盖。以上判断只归属 `acf4177`，不推断 PR #64 较新提交或未来正式 0.0.9。
+
+**NP-TASK-ADD-FOCUS-001 · P1 · 已实现，实际主窗口范围待验证。** 在 0.0.9（129）`acf4177` 的优化包中逐条新增 24 项待办，前十项点「添加」后系统焦点落到新行。在本次窗口尺寸下，第 11 至 24 项的 14 次新增，系统焦点均仍在已有编辑框。显式再点新行输入时，24 个名字在正常重启后逐一检索均唯一命中。第二台机器用 14 个有名任务起步，随后三次点击「添加」，分别额外等 0.18、1.6、2.5 秒再按字母键，均没有第二次点击新行。三段文字都追加到已有任务 `taskmarkn`，三个新行均为空。正常退出再开，用三个新词分别搜索，命中的是同一个已有任务，其正文为 `taskmarknwithoutclickafterpauseaftertwosec`。这从第一小时的长列表异常中证实了一个可单独复现的输入焦点问题。验收时应在列表超出视口且已编辑旧行的状态下连点新增，首次键入只进入新行，原有任务逐字保留。[24 项对照及重启搜索](https://github.com/haohongfei2001-png/nearpane/actions/runs/48235754257/artifacts/16251329601) · [三种等待时间下实际写入位置及重开核验](https://github.com/haohongfei2001-png/nearpane/actions/runs/48236304801/artifacts/16251109495)。
+
+**当前修复（2026-12-09）：** 2626bd8 将原生编辑器未兑现的 focusRequest 保留至加入窗口后，仅在 makeFirstResponder 被接受时完成；请求 0 取消，兑现后重新挂载不抢回用户焦点。受控挂载边界旧源首键误入 previous、新源正确进入目标；c46 补充真正 Representable 拆卸及同 Session 重建后共 3 tests／4 cases 通过。人工 dismantle 却保留活跃 hosting 的诊断假前提与未采用补偿均保留；最终生产源逐字等于 2626，没有为该夹具增加取消状态。14 条实际原生列表的三次新增、首键、旧记录和重开在旧源／新源都通过，不能冒称本夹具复现了上面的真实长列表失败。后续在整合签名 Release 对实际主窗口核验 14+ 三新增首次键入，不点击新行补焦点；当前不关闭。[原生负正对照与完整日志](docs/verification/stable-0.0.9-native/task-add-focus-2626bd8.md)。
+
+### 同版本新候选 64d8eb3 复查（2026-12-09）
+
+PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stable 0.0.9（129）。独立下载并校验该提交的 macOS Stable 预设开发包（应用 ZIP SHA-256 `2d431f4bc63666c5da3f9b30ac35bcc38f877648f4f3b5251b63db011a16e10b`）。这一构建的以下四项均再次复现：
+
+| 条目 | 新候选实际结果 |
+| --- | --- |
+| NP-NOTE-SEARCH-FOCUS-001 · P0 | 选中部分正文后，查找词覆盖所选内容；全选后原文变成 `findme`。正常退出、以新进程重开，仍只有 `findme`。[原生输入及重启读回](https://github.com/haohongfei2001-png/nearpane/actions/runs/48236546794/artifacts/16251598926) |
+| NP-NOTE-UNDO-INPUT-001 · P1 | 同一台 Mac 的「文本编辑」能撤销和重做；仓库与侧栏内已输入文字均无法通过 ⌘Z 撤销。[焦点、正文与系统对照](https://github.com/haohongfei2001-png/nearpane/actions/runs/48236546794/artifacts/16252651330) |
+| NP-FILE-FILTER-DELETE-001 · P1 | 筛选后只显示 Beta，删除所选后，清除筛选并重新进入仓库仅剩 Keep；视野外的 Alpha 也被移除。[三份文件的独立复跑](https://github.com/haohongfei2001-png/nearpane/actions/runs/48236546794/artifacts/16252735164) |
+| NP-TASK-ADD-FOCUS-001 · P1 | 长列表点新增后，三种等待时间的输入全进了同一个旧任务，三个新条目仍为空；新进程按三个词搜索，均命中被改写的旧条目。[实际逐键输入及持久化](https://github.com/haohongfei2001-png/nearpane/actions/runs/48236546794/artifacts/16253125402) |
+
+此前的两个图形问题有改善：普通鼠标拖动主窗口与辅助功能调宽各六次取样，日期按钮中心均命中正确控件。截图仓库五图场景中，打开第 5 张和经过设置返回时，原生画面都能看见左侧带蓝边的选中缩略图和右侧预览。不过原生套件 1,549 项中有一项失败，条件为屏幕外面板夹具「初始第 5 图可见」；目前已有真实窗口改善的正证据，整项回归仍留待复查。[两种调窗路径的系统命中](https://github.com/haohongfei2001-png/nearpane/actions/runs/48236546794/artifacts/16252555564) · [新构建原图及测试日志](https://github.com/haohongfei2001-png/nearpane/actions/runs/48232589297/artifacts/16252396723)。
+
+**持续巡检接续。** 新长时作业已经完成原生开包试跑，回执固定 0.0.9（129）`64d8eb3`，121 次操作派发、62 次正向读回，随后进入本轮 3,600 秒使用段。该试跑单列计时。之后每一轮重新核对 PR #64 与可用的 0.0.9 包，固定实际打开的 SHA；取包时已看见更新提交 `9255684`，其原生构建仍在运行，所以本轮四项复现与截图改善属于 `64d8eb3`。新旧作业交接只计一份墙钟时长，旧首小时证据保留。旧第二小时产物和新首小时有效操作均入档后才停用旧作业。[新作业](https://github.com/haohongfei2001-png/nearpane/actions/runs/48237027220) · [新作业原生启动回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/48237027220/artifacts/16251879402) · [64d8eb3 的长期原图及复现读回](https://github.com/haohongfei2001-png/nearpane/tree/9e295454a85f0155294aa51d04f882e5438fd678/evidence/0.0.9-129-64d8eb3/usage)。
+
+### 0.0.9 长时使用巡检检查点 — rolling-0-hour 与 np009-0-hour-2 交接（2026-12-09 14:40，北京时间）
+
+- **候选身份与证据：** 新作业固定 Stable 0.0.9（129）`64d8eb3899f4580a7541ebe9db17239d249f5303`，macOS 26.7.2，Stable 预设 ad-hoc 开发包；应用 ZIP SHA-256 `2d431f4bc63666c5da3f9b30ac35bcc38f877648f4f3b5251b63db011a16e10b`，本次实际 Host executable SHA-256 `57f49e20291cd6dbf1d406150d0549c8c9b8c2821e2ae2c8edd54cbc99553d3a`。取包时 PR #64 HEAD 为 `9255684`，该较新提交尚未成为本小时实际打开的应用，故本段判断只属于 `64d8eb3`。[rolling-0-hour / 16255133611](https://github.com/haohongfei2001-png/nearpane/actions/runs/48237027220/artifacts/16255133611) 的 ZIP 摘要已核为 `sha256:615d7e8285cd093bec0405b9a868020466bf3a593d8f019f2178e652283d95e1`。交接前的旧作业仍是 0.0.9（129）`acf4177`、同一 PID 1531；[np009-0-hour-2 / 16255081696](https://github.com/haohongfei2001-png/nearpane/actions/runs/48227729912/artifacts/16255081696) 摘要为 `sha256:165a13932e5cddad07a70bb7f0469b98187361bc7a6b4c99052b6299b2492fce`。
+- **本轮有效时长与去重：** 旧第二小时三段正式交互为 1200.253698、1200.580532、1162.346738 秒，合计 **3563.180968 秒**；新首小时三段为 1200.201840、1200.265511、1174.424233 秒，合计 **3574.891583 秒**。两作业重叠 **2755.236484 秒**，按时间区间取并集后本轮只增加 **4382.836068 秒（73.047 分钟）**；短缺为 **0**。旧首小时沿用台账中更严格的 3567.86 秒，窗口开始以来累计可核有效时间为 **7950.696068 秒（132.512 分钟）**。startup、文件／音乐 blocked 段、构建、上传、排队和旧第三小时的重叠残段均未另计。
+- **持续覆盖与结果：** 旧第二小时 1216 轮、6781 次派发、3238 次正向读回；新首小时 1212 轮、6970 次派发、3231 次正向读回。两边都连续轮换设置、两档管理窗、记事本追加—离页—返回—显式聚焦搜索、待办新增／完成／筛选、文件仓库、按钮板跨域和侧栏返回；共审看 36 张正式压力原图、两套 sequence、逐动作日志和 478 个进程样本。未见 crash、进程替换、空白主窗或既有已提交文字突然消失；主窗与侧栏相交仍属于既有 NP-MAIN-WINDOW-ZOOM-001。
+- **未满足读回的分类：** 旧第二小时 507 次分别为搜索结果旧控件计数 202、任务编辑器总数并非一 101、音乐域不可见 203，以及一次重复尺寸请求；新首小时 600 次分别为搜索结果旧控件计数 202、任务编辑器总数 96、截图仓库不可用／对应控件不可见 201，以及对已达屏幕上限尺寸重复请求 101。原图中搜索字段仍含完整 marker 并显示 `1/1`，任务行实际存在；重复向 778×635 请求 910×635 时窗口保持 778×635，不能把夹具期望“每次都变化”写成产品失效。上述均不新增问题，也不关闭已单列的查找首次焦点、待办长列表焦点或截图模块问题。
+- **文件与音乐边界：** `64d8eb3` 中 Finder 原件 `np-transfer-0b87d4c079.txt`（50 bytes，SHA-256 `0cd4901a858f68fc995412e1dd0b52fb67d3c238425bd39a978ceb88067667cd`）真实拖入文件板并在仓库读到同一记录；浏览器接收区仍被管理窗覆盖，物理指针未到达接收元素，仓库→Chrome 保持 **BLOCKED**。旧候选音乐段只证明 Apple Music 自身能播放、暂停及从 A 切到 B；Nearpane 宿主没有观察到两首曲目，长歌词导入入口不可达，宿主播放控制未派发，结论为 PARTIAL／BLOCKED，不能算音乐功能通过或缺陷。
+- **资源观察：** `64d8eb3` 的 239 个样本 RSS 约 153.5–208.2 MiB，均值约 185.1 MiB，首／末四分位均值约 162.4／203.9 MiB；CPU 均值 26.91%、峰值 83.9%。旧第二小时 RSS 约 187.1–221.2 MiB，均值约 212.1 MiB，首／末四分位约 202.5／219.1 MiB；CPU 均值 29.91%、峰值 89.9%。两边都持续生成正文和待办，当前只记为高频压力下增长，尚不足以单独定性内存泄漏或日常能耗。
+- **作业交接：** 新首小时产物与旧第二小时均已落盘后，旧 run 由 `github-actions[bot]` 取消，总时长 2h16m24s；取消时另上传 [np009-0-hour-3 / 16254999562](https://github.com/haohongfei2001-png/nearpane/actions/runs/48227729912/artifacts/16254999562)，其中 IME 场景完整、后续压力段仅运行中即终止。该残段与新作业完全重叠，不计时；新 run 继续承担后续小时，不重复启动同批。
+
+**NP-NOTE-IME-COMPOSITION-001 · 0.0.9 数据丢失补证（P1，限 `acf4177`）。** 同一台云端 Mac 使用 Apple 简体拼音逐键输入 `nihao`。空格两次均提交「你好」，Esc 清空；候选未确认时切到待办再返回，两次得到 `ni hao`，同机 TextEdit 两次切文档也显示 `ni hao`。关键新增证据来自同窗点击搜索：候选栏消失，正文末尾已以普通文字显示 `ni hao`，系统焦点转入搜索。第一次随后继续编辑，前一段 `ni hao` 才进入持久化；第二次不再修改正文，等待完成其他系统对照后从菜单正常退出，退出前界面正文长度 5606、磁盘只到 5600。以新 PID 重开后恰好丢失末尾 6 个字符，先前段落均保留。用户看到候选已结束且正文已有普通文字，却会在正常退出后无提示丢失最后一次拼音输入；因此 0.0.9 的这条补证按数据丢失影响列 P1。合理预期是失焦结束组合后立即把确认文本提交给模型并触发保存，应用终止前完成同步落盘。验收应分别用切仓库、同窗搜索和正常退出，最后一次组合失焦后不再制造下一次编辑，以新进程逐字核对；还需在 `64d8eb3`／更新候选复验，不能把本证据外推到未运行提交。[候选画面、失焦结果、退出前磁盘与新进程读回](https://github.com/haohongfei2001-png/nearpane/actions/runs/48227729912/artifacts/16254999562)。
+
+**下一小时已切换最新候选。** [rolling-1-startup / 16255213583](https://github.com/haohongfei2001-png/nearpane/actions/runs/48237027220/artifacts/16255213583) 固定 PR #64 当前 HEAD `9255684164f796d5ac1ef5a5a61c579305bfdf31`、Stable 0.0.9（129），候选构建产物 16253951203，应用 ZIP SHA-256 `dff7a4748ccffe850c2205016abdd8454a2e7328765ad746bbb593e3ce8781c2`。65.044074 秒 startup 只验证真实开包与巡检入口，124 次派发、61 次正向读回，不计持续使用时间；正式 3600 秒段已经接续运行，下一检查点从该 SHA 的 rolling-1-hour 审起。
+
+### 0.0.9 长时使用巡检检查点 — rolling-1-hour（2026-12-09 15:48，北京时间）
+
+- **候选身份与原始证据：** [rolling-1-hour / 16259718593](https://github.com/haohongfei2001-png/nearpane/actions/runs/48237027220/artifacts/16259718593) 固定 Stable 0.0.9（129）`9255684164f796d5ac1ef5a5a61c579305bfdf31`，macOS 26.7.2（25G332），Stable 预设 ad-hoc 开发包；候选构建产物 16253951203，外层候选 artifact 摘要 `714004fbc980a08219bc377e3046f2737045cbdbbc76b4e50c9355326f2a2a87`，应用 ZIP SHA-256 `dff7a4748ccffe850c2205016abdd8454a2e7328765ad746bbb593e3ce8781c2`，本小时回执 ZIP 摘要 `sha256:f48408f74a9f136f703499f8e7a64b5afe06e9d85793d4ea465232dd1ea70e2c`。本段事实只归属该提交，不外推到后续候选。
+- **本小时严格有效时长：** 三段正式原生交互／观察分别为 **1200.135843、1200.358275、1164.489352 秒**，合计 **3564.983470 秒（59.416 分钟）**，本轮短缺为 **0**。开头音乐对照 31.980443 秒为 PARTIAL，不并入正式时长；startup、构建、取包、上传和队列等待亦未计。与上一份 `rolling-0-hour` 不重叠，因此 24 小时窗口开始以来累计为 **11515.679538 秒（191.928 分钟）**。
+- **覆盖和画面审查：** 同一 PID 5761 完成 1210 轮、6988 次派发、3258 次正向读回，持续轮换模块页、设置、两档管理窗、文件仓库、记事本追加—离页—返回—显式聚焦搜索，以及待办新增／完成／筛选／返回；逐项审看 18 张原始桌面 PNG、对应 AX 树、sequence 和逐动作日志。记事本搜索字段在各阶段保留完整 marker、正文中有 `1/1` 标亮并能离页返回；已完成待办的身份和正文能在导航后读回。未见 crash、PID 替换、主窗空白或已确认正文突然丢失。该通用夹具没有执行 P0「打开搜索后首次输入覆盖正文选区并重启读盘」、记事本撤销、文件跨筛选删除或歌词整行点击，不能据此关闭这些问题。
+- **待办焦点边界：** 画面和 AX 读回确认本小时多次留下空白待办编辑行；歧义状态下夹具读到 3、5 直至 16 个编辑器，而成功路径读到一个新 UUID 后才继续输入、完成和搜索。夹具在多编辑器状态没有继续逐键输入，因而这里只作为既有 NP-TASK-ADD-FOCUS-001 的同 SHA 后续观察，不冒称再次复现“字符写入旧条目”，也不新建问题。
+- **未满足读回分类：** 601 次分别为旧搜索结果控件计数 201、待办编辑器总数并非一 96、音乐域不可见 202，以及已达 778×635 上限后重复请求 910×635 仍判“尺寸应变化”102。原图和成功读回证明搜索 marker、任务行与当前窗口仍在；这些夹具期望不作为新产品缺陷或阴性通过。
+- **资源与音乐边界：** 239 个样本 RSS 约 **150.4–203.7 MiB**、均值约 **183.3 MiB**，首／末四分位均值约 **161.0／201.5 MiB**；CPU 均值 25.24%、峰值 83.1%。本小时同时持续扩大合成正文和待办，只记录压力趋势，不单独定性内存泄漏。Apple Music 自身真实曲目 A/B 可播放、暂停／继续并切换，Nearpane 宿主未观察到标题，宿主控制未派发，长歌词入口受当前模块状态阻断；结论保持 PARTIAL／BLOCKED，既不算功能通过也不报产品缺陷。
+- **下一小时与巡检工具纠偏：** [rolling-2-startup / 16259293277](https://github.com/haohongfei2001-png/nearpane/actions/runs/48237027220/artifacts/16259293277) 已自动接续、当前正式段仍在运行；startup 65.771515 秒仅作开包试跑，不计持续时长。其回执显示取包时 PR HEAD 为 `644db9fc3808245168fb27712a26c32c9b3dbda4`，但解析器因 HEAD 尚无可核验包直接回退到 `64d8eb3899f4580a7541ebe9db17239d249f5303`（artifact 16252396723，应用 ZIP SHA-256 `2d431f4bc63666c5da3f9b30ac35bcc38f877648f4f3b5251b63db011a16e10b`），跳过了更新且可运行的历史候选；这属于巡检取包缺陷，不是 Nearpane 产品回归。QA 分支已在提交 [4cdf2ec](https://github.com/haohongfei2001-png/nearpane/commit/4cdf2ec5224dc796e11fe9b3696355c6f81fec2b) 改为沿 PR 提交倒序选择最近的可核验包，供后续小时生效；不重启或并发启动当前批，当前批最终仍按实际打开的 `64d8eb3` 单独登记。

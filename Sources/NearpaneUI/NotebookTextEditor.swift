@@ -233,13 +233,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
         if focusRequest != context.coordinator.lastFocusRequest {
             context.coordinator.lastFocusRequest = focusRequest
-            if focusRequest > 0 {
-                DispatchQueue.main.async { [weak editor] in
-                    guard let editor, let window = editor.window else { return }
-                    window.makeFirstResponder(editor)
-                    editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))
-                }
-            }
+            (editor as? TextView)?.requestFocusWhenAttached(focusRequest > 0)
         }
     }
 
@@ -285,8 +279,46 @@ struct NotebookTextEditor: NSViewRepresentable {
     @MainActor final class TextView: NSTextView, @MainActor NSLayoutManagerDelegate {
         fileprivate weak var editingSession: Session?
         override var undoManager: UndoManager? { editingSession?.history ?? super.undoManager }
+
+        // The window's default undo: / redo: actions use its own history.
+        // This editor retains a surface-specific history across view teardown,
+        // so standard nil-target menu commands must stop at the actual client.
+        @objc func undo(_ sender: Any?) {
+            guard isEditable, allowsUndo, let history = undoManager, history.canUndo else { return }
+            history.undo()
+        }
+
+        @objc func redo(_ sender: Any?) {
+            guard isEditable, allowsUndo, let history = undoManager, history.canRedo else { return }
+            history.redo()
+        }
+
+        override func validateMenuItem(_ item: NSMenuItem) -> Bool {
+            if item.action == #selector(undo(_:)) { return isEditable && allowsUndo && undoManager?.canUndo == true }
+            if item.action == #selector(redo(_:)) { return isEditable && allowsUndo && undoManager?.canRedo == true }
+            return super.validateMenuItem(item)
+        }
+
         private var detachedCompositionCoordinator: Coordinator?
         private var nativeInputDepth = 0
+        private var pendingFocusRequest = false
+
+        // Lazy rows can update before their native editor joins a window.
+        // Keep only the outstanding request; attachment completes it once.
+        fileprivate func requestFocusWhenAttached(_ requested: Bool) {
+            pendingFocusRequest = requested
+            schedulePendingFocus()
+        }
+
+        private func schedulePendingFocus() {
+            guard pendingFocusRequest else { return }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.pendingFocusRequest, let window = self.window,
+                      window.makeFirstResponder(self) else { return }
+                self.pendingFocusRequest = false
+                self.setSelectedRange(NSRange(location: (self.string as NSString).length, length: 0))
+            }
+        }
 
         fileprivate func attachCoordinator(_ coordinator: Coordinator) {
             detachedCompositionCoordinator = nil
@@ -461,6 +493,7 @@ struct NotebookTextEditor: NSViewRepresentable {
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            if window != nil { schedulePendingFocus() }
             let center = NotificationCenter.default
             center.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: observedKeyWindow)
             observedKeyWindow = window

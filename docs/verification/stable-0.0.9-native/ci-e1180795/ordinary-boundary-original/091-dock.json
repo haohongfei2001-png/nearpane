@@ -1,0 +1,18 @@
+{
+  "directChildrenStable": true,
+  "dock": {
+    "birth": 1796798860443429,
+    "bundleID": "com.apple.dock",
+    "bundlePath": "/System/Library/CoreServices/Dock.app",
+    "executablePath": "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock",
+    "pid": 322
+  },
+  "endUptime": 1176.3967258333334,
+  "issued": false,
+  "marker": null,
+  "ok": true,
+  "os": "Version 26.7.2 (Build 25G332)",
+  "schema": 1,
+  "startUptime": 1176.373364875,
+  "visibility": "ordinary"
+}

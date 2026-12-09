@@ -1,0 +1,630 @@
+[
+  {
+    "AXMinimized": false,
+    "depth": 0,
+    "id": "",
+    "role": "AXWindow",
+    "AXTitle": "",
+    "frame": [
+      778,
+      35,
+      240,
+      68
+    ],
+    "AXFocused": false,
+    "AXFullScreen": false,
+    "actions": [
+      "AXRaise"
+    ]
+  },
+  {
+    "id": "",
+    "AXFocused": false,
+    "frame": [
+      778,
+      35,
+      240,
+      68
+    ],
+    "depth": 1,
+    "role": "AXGroup",
+    "actions": []
+  },
+  {
+    "id": "sidebar-module-scroll",
+    "AXFocused": false,
+    "frame": [
+      778,
+      35,
+      240,
+      68
+    ],
+    "depth": 2,
+    "role": "AXScrollArea",
+    "actions": [
+      "AXScrollLeftByPage",
+      "AXScrollRightByPage",
+      "AXScrollUpByPage",
+      "AXScrollDownByPage"
+    ]
+  },
+  {
+    "depth": 3,
+    "AXEnabled": true,
+    "id": "nearpane-domain-button-board",
+    "frame": [
+      778,
+      35,
+      240,
+      68
+    ],
+    "AXDescription": "功能按钮板",
+    "role": "AXGroup",
+    "actions": []
+  },
+  {
+    "actions": [
+      "AXScrollToTop",
+      "AXScrollToBottom"
+    ],
+    "id": "",
+    "frame": [
+      810,
+      41,
+      116,
+      56
+    ],
+    "depth": 4,
+    "role": "AXOpaqueProviderGroup",
+    "AXEnabled": true
+  },
+  {
+    "depth": 5,
+    "AXEnabled": true,
+    "id": "nearpane-domain-com.holdsnow.nearpane.lyrictile",
+    "frame": [
+      810,
+      41,
+      56,
+      56
+    ],
+    "AXDescription": "音乐板",
+    "role": "AXButton",
+    "AXFocused": false,
+    "actions": [
+      "AXScrollToVisible",
+      "AXPress"
+    ]
+  },
+  {
+    "depth": 5,
+    "AXEnabled": true,
+    "id": "nearpane-domain-com.holdsnow.nearpane.memo",
+    "frame": [
+      870,
+      41,
+      56,
+      56
+    ],
+    "AXDescription": "记事本",
+    "role": "AXButton",
+    "AXFocused": false,
+    "actions": [
+      "AXScrollToVisible",
+      "AXPress"
+    ]
+  },
+  {
+    "AXMinimized": false,
+    "depth": 0,
+    "id": "nearpane-main-window",
+    "role": "AXWindow",
+    "AXTitle": "Nearpane",
+    "frame": [
+      0,
+      31,
+      778,
+      674
+    ],
+    "AXFocused": true,
+    "AXFullScreen": false,
+    "actions": [
+      "AXRaise"
+    ]
+  },
+  {
+    "id": "",
+    "AXFocused": false,
+    "frame": [
+      0,
+      63,
+      778,
+      642
+    ],
+    "depth": 1,
+    "role": "AXGroup",
+    "actions": []
+  },
+  {
+    "length": 8,
+    "depth": 2,
+    "AXEnabled": true,
+    "id": "",
+    "role": "AXStaticText",
+    "frame": [
+      50,
+      85.5,
+      70,
+      19
+    ],
+    "value": "Nearpane",
+    "tail": "Nearpane",
+    "actions": []
+  },
+  {
+    "depth": 2,
+    "AXEnabled": true,
+    "id": "",
+    "frame": [
+      188,
+      85,
+      42,
+      26
+    ],
+    "AXDescription": "通用",
+    "role": "AXHeading",
+    "actions": []
+  },
+  {
+    "depth": 2,
+    "AXEnabled": true,
+    "id": "main-nav-modules",
+    "frame": [
+      10,
+      123,
+      144,
+      38
+    ],
+    "AXDescription": "模块",
+    "role": "AXButton",
+    "AXFocused": false,
+    "actions": [
+      "AXPress"
+    ]
+  },
+  {
+    "depth": 2,
+    "AXEnabled": true,
+    "id": "main-nav-library",
+    "frame": [
+      10,
+      165,
+      144,
+      38
+    ],
+    "AXDescription": "仓库",
+    "role": "AXButton",
+    "AXFocused": false,
+    "actions": [
+      "AXPress"
+    ]
+  },
+  {
+    "depth": 2,
+    "AXEnabled": true,
+    "id": "main-nav-settings",
+    "frame": [
+      10,
+      207,
+      144,
+      38
+    ],
+    "AXDescription": "设置",
+    "role": "AXButton",
+    "AXFocused": false,
+    "actions": [
+      "AXPress"
+    ]
+  },
+  {
+    "depth": 2,
+    "id": "",
+    "frame": [
+      0,
+      270,
+      164,
+      435
+    ],
+    "AXDescription": "Nearpane 页面导航",
+    "role": "AXScrollArea",
+    "AXFocused": false,
+    "actions": [
+      "AXScrollLeftByPage",
+      "AXScrollRightByPage",
+      "AXScrollUpByPage",
+      "AXScrollDownByPage"
+    ]
+  },
+  {
+    "depth": 3,
+    "AXEnabled": true,
+    "id": "settings-nav-general",
+    "frame": [
+      10,
+      270,
+      144,
+      32
+    ],
+    "AXDescription": "通用",
+    "role": "AXButton",
+    "AXFocused": false,
+    "actions": [
+      "AXPress"
+    ]
+  },
+  {
+    "depth": 3,
+    "AXEnabled": true,
+    "id": "settings-nav-displays",
+    "frame": [
+      10,
+      305,
+      144,
+      32
+    ],
+    "AXDescription": "侧栏",
+    "role": "AXButton",
+    "AXFocused": false,
+    "actions": [
+      "AXPress"
+    ]
+  },
+  {
+    "depth": 3,
+    "AXEnabled": true,
+    "id": "settings-nav-dimensions",
+    "frame": [
+      10,
+      340,
+      144,
+      32
+    ],
+    "AXDescription": "外观",
+    "role": "AXButton",
+    "AXFocused": false,
+    "actions": [
+      "AXPress"
+    ]
+  },
+  {
+    "depth": 3,
+    "AXEnabled": true,
+    "id": "settings-nav-permissions",
+    "frame": [
+      10,
+      375,
+      144,
+      32
+    ],
+    "AXDescription": "权限",
+    "role": "AXButton",
+    "AXFocused": false,
+    "actions": [
+      "AXPress"
+    ]
+  },
+  {
+    "depth": 3,
+    "AXEnabled": true,
+    "id": "settings-nav-app",
+    "frame": [
+      10,
+      410,
+      144,
+      32
+    ],
+    "AXDescription": "关于与更新",
+    "role": "AXButton",
+    "AXFocused": false,
+    "actions": [
+      "AXPress"
+    ]
+  },
+  {
+    "length": 4,
+    "depth": 3,
+    "AXEnabled": true,
+    "id": "",
+    "role": "AXStaticText",
+    "frame": [
+      20,
+      457,
+      44,
+      14
+    ],
+    "value": "模块设置",
+    "tail": "模块设置",
+    "actions": []
+  },
+  {
+    "depth": 3,
+    "AXEnabled": true,
+    "id": "main-module-nav-com.holdsnow.nearpane.riftlet",
+    "frame": [
+      10,
+      478,
+      144,
+      32
+    ],
+    "AXDescription": "截图板",
+    "role": "AXButton",
+    "AXFocused": false,
+    "actions": [
+      "AXPress"
+    ]
+  },
+  {
+    "depth": 3,
+    "AXEnabled": true,
+    "id": "main-module-nav-com.holdsnow.nearpane.files",
+    "frame": [
+      10,
+      513,
+      144,
+      32
+    ],
+    "AXDescription": "文件板",
+    "role": "AXButton",
+    "AXFocused": false,
+    "actions": [
+      "AXPress"
+    ]
+  },
+  {
+    "depth": 3,
+    "AXEnabled": true,
+    "id": "main-module-nav-com.holdsnow.nearpane.lyrictile",
+    "frame": [
+      10,
+      548,
+      144,
+      32
+    ],
+    "AXDescription": "音乐板",
+    "role": "AXButton",
+    "AXFocused": false,
+    "actions": [
+      "AXPress"
+    ]
+  },
+  {
+    "id": "",
+    "AXFocused": false,
+    "frame": [
+      164,
+      123,
+      614,
+      582
+    ],
+    "depth": 2,
+    "role": "AXScrollArea",
+    "actions": [
+      "AXScrollLeftByPage",
+      "AXScrollRightByPage",
+      "AXScrollUpByPage",
+      "AXScrollDownByPage"
+    ]
+  },
+  {
+    "depth": 3,
+    "AXEnabled": true,
+    "id": "",
+    "frame": [
+      194,
+      143,
+      26,
+      16
+    ],
+    "AXDescription": "启动",
+    "role": "AXHeading",
+    "actions": []
+  },
+  {
+    "actions": [],
+    "id": "",
+    "frame": [
+      184,
+      169,
+      574,
+      39
+    ],
+    "depth": 3,
+    "role": "AXGroup",
+    "AXEnabled": true
+  },
+  {
+    "length": 14,
+    "depth": 4,
+    "AXEnabled": true,
+    "id": "",
+    "role": "AXStaticText",
+    "frame": [
+      194,
+      179,
+      127,
+      16
+    ],
+    "value": "登录时打开 Nearpane",
+    "tail": "登录时打开 Nearpane",
+    "actions": []
+  },
+  {
+    "depth": 4,
+    "AXEnabled": true,
+    "frame": [
+      704,
+      178,
+      44,
+      20
+    ],
+    "id": "settings-login-item",
+    "role": "AXCheckBox",
+    "AXFocused": false,
+    "value": 0,
+    "actions": [
+      "AXPress"
+    ]
+  },
+  {
+    "depth": 3,
+    "AXEnabled": true,
+    "id": "",
+    "frame": [
+      194,
+      238,
+      39,
+      16
+    ],
+    "AXDescription": "菜单栏",
+    "role": "AXHeading",
+    "actions": []
+  },
+  {
+    "actions": [],
+    "id": "",
+    "frame": [
+      184,
+      264,
+      574,
+      39
+    ],
+    "depth": 3,
+    "role": "AXGroup",
+    "AXEnabled": true
+  },
+  {
+    "length": 14,
+    "depth": 4,
+    "AXEnabled": true,
+    "id": "",
+    "role": "AXStaticText",
+    "frame": [
+      194,
+      274,
+      118,
+      16
+    ],
+    "value": "显示 Nearpane 图标",
+    "tail": "显示 Nearpane 图标",
+    "actions": []
+  },
+  {
+    "depth": 4,
+    "AXEnabled": true,
+    "frame": [
+      704,
+      273,
+      44,
+      20
+    ],
+    "id": "settings-menu-bar-icon",
+    "role": "AXCheckBox",
+    "AXFocused": false,
+    "value": 1,
+    "actions": [
+      "AXPress"
+    ]
+  },
+  {
+    "depth": 1,
+    "AXEnabled": true,
+    "id": "",
+    "frame": [
+      8,
+      39,
+      16,
+      16
+    ],
+    "role": "AXButton",
+    "AXFocused": false,
+    "actions": [
+      "AXPress"
+    ]
+  },
+  {
+    "depth": 1,
+    "AXEnabled": true,
+    "id": "",
+    "frame": [
+      54,
+      39,
+      16,
+      16
+    ],
+    "role": "AXButton",
+    "AXFocused": false,
+    "actions": [
+      "AXPress",
+      "AXShowMenu"
+    ]
+  },
+  {
+    "id": "",
+    "AXFocused": false,
+    "frame": [
+      55,
+      40,
+      14,
+      14
+    ],
+    "depth": 2,
+    "role": "AXGroup",
+    "actions": []
+  },
+  {
+    "id": "",
+    "AXFocused": false,
+    "frame": [
+      55,
+      40,
+      14,
+      14
+    ],
+    "depth": 3,
+    "role": "AXGroup",
+    "actions": []
+  },
+  {
+    "depth": 1,
+    "AXEnabled": true,
+    "id": "",
+    "frame": [
+      31,
+      39,
+      16,
+      16
+    ],
+    "role": "AXButton",
+    "AXFocused": false,
+    "actions": [
+      "AXPress"
+    ]
+  },
+  {
+    "length": 8,
+    "depth": 1,
+    "AXEnabled": true,
+    "id": "",
+    "role": "AXStaticText",
+    "frame": [
+      82,
+      39,
+      67,
+      16
+    ],
+    "value": "Nearpane",
+    "AXFocused": false,
+    "tail": "Nearpane",
+    "actions": []
+  }
+]

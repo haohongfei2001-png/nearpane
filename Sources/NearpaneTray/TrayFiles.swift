@@ -89,6 +89,12 @@ actor TrayFileStore: TrayFileStorage {
         let name: String
         let savedAt: Date
         let importedFrom: URL?
+        let trashed: Bool?
+
+        init(name: String, savedAt: Date, importedFrom: URL?, trashed: Bool? = nil) {
+            self.name = name; self.savedAt = savedAt; self.importedFrom = importedFrom
+            self.trashed = trashed
+        }
     }
     private func metadataURL(_ id: UUID) -> URL {
         root.appendingPathComponent(".nearpane-record-" + id.uuidString + ".json")
@@ -174,11 +180,21 @@ actor TrayFileStore: TrayFileStorage {
     }
 
     func trash(_ file: SavedTrayFile, using move: @Sendable (URL) throws -> Void) async throws {
-        let directory = try ownedDirectory(for: file)
-        // Trash the owned container so Finder metadata does not leave a broken
-        // empty record behind. The complete saved copy remains recoverable.
-        try move(directory)
-        try? FileManager.default.removeItem(at: metadataURL(file.id))
+        _ = try ownedDirectory(for: file)
+        let metadata = metadataURL(file.id)
+        let previous = try? Data(contentsOf: metadata)
+        // Finder must show the actual file name and retain its original path
+        // for Put Back. Keep the owned parent and identity/date metadata; an
+        // intentionally empty container is dormant until that file returns.
+        try JSONEncoder().encode(RecordMetadata(name: file.url.lastPathComponent,
+            savedAt: file.savedAt, importedFrom: file.importedFrom, trashed: true))
+            .write(to: metadata, options: .atomic)
+        do { try move(file.url) }
+        catch {
+            if let previous { try? previous.write(to: metadata, options: .atomic) }
+            else { try? FileManager.default.removeItem(at: metadata) }
+            throw error
+        }
     }
 
     func rename(_ file: SavedTrayFile, to proposedName: String) async throws -> SavedTrayFile {
@@ -263,11 +279,31 @@ actor TrayFileStore: TrayFileStorage {
                         payload = originals.count == 1 ? originals.first : nil
                     }
                 }
+                if payload == nil, named == nil, record?.trashed == true,
+                   try children.allSatisfy({ child in
+                       guard child.lastPathComponent == ".DS_Store" else { return false }
+                       return try isPayload(child)
+                   }) {
+                    // A successful file-level trash leaves this destination
+                    // available to Finder. Do not turn it into a read failure.
+                    continue
+                }
                 // Legacy records predate the explicit timestamp. Creation time
                 // is the best available stable approximation; directory mtime
                 // is not a reliable import timestamp after Finder changes.
                 guard let payload, let date = record?.savedAt ?? attrs.creationDate ?? attrs.contentModificationDate else {
                     incomplete = true; continue
+                }
+                if record?.trashed == true {
+                    // Finder Put Back reactivates this record. Consume the
+                    // marker so a later missing active file is not mistaken
+                    // for another successful trash operation. A failed repair
+                    // must not hide the healthy restored payload.
+                    do {
+                        try JSONEncoder().encode(RecordMetadata(name: payload.lastPathComponent,
+                            savedAt: date, importedFrom: record?.importedFrom))
+                            .write(to: metadata, options: .atomic)
+                    } catch { incomplete = true }
                 }
                 // This optional display detail must not invent a source for old
                 // records or let malformed provenance invalidate healthy bytes.

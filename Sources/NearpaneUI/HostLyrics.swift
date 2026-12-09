@@ -397,6 +397,7 @@ struct HostLyricsSettings: View {
                 Spacer(minLength: 12)
                 Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
             }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(identifier)

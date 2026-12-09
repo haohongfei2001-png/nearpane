@@ -1,0 +1,531 @@
+{
+  "status": "PASS",
+  "source": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+  "actions": [
+    {
+      "operation": "permissions",
+      "identifier": null,
+      "at": 1796802064.797188,
+      "exit": 0,
+      "result": {
+        "inputSource": "com.apple.keylayout.US",
+        "frontBundle": "/System/Library/CoreServices/AccessibilityUIServer.app",
+        "screenCapture": true,
+        "postEvents": true,
+        "frontPID": 483,
+        "ax": 1
+      }
+    },
+    {
+      "operation": "activate",
+      "identifier": null,
+      "at": 1796802066.521019,
+      "exit": 0,
+      "result": {}
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802068.47062,
+      "exit": 0
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802068.8072572,
+      "exit": 0
+    },
+    {
+      "operation": "activate",
+      "identifier": null,
+      "at": 1796802068.854521,
+      "exit": 0,
+      "result": {}
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802068.995119,
+      "exit": 0
+    },
+    {
+      "operation": "click",
+      "identifier": "product-permission-guidance-close",
+      "at": 1796802069.4499588,
+      "exit": 0,
+      "result": {
+        "inputPosted": true
+      }
+    },
+    {
+      "operation": "activate",
+      "identifier": null,
+      "at": 1796802069.5244548,
+      "exit": 0,
+      "result": {}
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802069.6325278,
+      "exit": 0
+    },
+    {
+      "operation": "click",
+      "identifier": "main-nav-settings",
+      "at": 1796802069.8566809,
+      "exit": 0,
+      "result": {
+        "inputPosted": true
+      }
+    },
+    {
+      "operation": "activate",
+      "identifier": null,
+      "at": 1796802069.914716,
+      "exit": 0,
+      "result": {}
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802070.1299782,
+      "exit": 0
+    },
+    {
+      "operation": "click",
+      "identifier": "settings-nav-general",
+      "at": 1796802070.4529128,
+      "exit": 0,
+      "result": {
+        "inputPosted": true
+      }
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802070.561462,
+      "exit": 0
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802070.641612,
+      "exit": 0
+    },
+    {
+      "operation": "activate",
+      "identifier": null,
+      "at": 1796802070.679389,
+      "exit": 0,
+      "result": {}
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802070.7666402,
+      "exit": 0
+    },
+    {
+      "operation": "click",
+      "identifier": "settings-login-item",
+      "at": 1796802071.061308,
+      "exit": 0,
+      "result": {
+        "inputPosted": true
+      }
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802071.149708,
+      "exit": 0
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802071.5113049,
+      "exit": 0
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802071.827295,
+      "exit": 0
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802071.8983328,
+      "exit": 0
+    },
+    {
+      "operation": "activate",
+      "identifier": null,
+      "at": 1796802071.935956,
+      "exit": 0,
+      "result": {}
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802072.020475,
+      "exit": 0
+    },
+    {
+      "operation": "click",
+      "identifier": "settings-nav-permissions",
+      "at": 1796802072.3169658,
+      "exit": 0,
+      "result": {
+        "inputPosted": true
+      }
+    },
+    {
+      "operation": "activate",
+      "identifier": null,
+      "at": 1796802072.359159,
+      "exit": 0,
+      "result": {}
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802072.538969,
+      "exit": 0
+    },
+    {
+      "operation": "click",
+      "identifier": "settings-nav-general",
+      "at": 1796802072.82668,
+      "exit": 0,
+      "result": {
+        "inputPosted": true
+      }
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802072.945101,
+      "exit": 0
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802073.287071,
+      "exit": 0
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802073.360311,
+      "exit": 0
+    },
+    {
+      "operation": "activate",
+      "identifier": null,
+      "at": 1796802073.8380811,
+      "exit": 0,
+      "result": {}
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802073.95437,
+      "exit": 0
+    },
+    {
+      "operation": "click",
+      "identifier": "settings-login-item",
+      "at": 1796802074.232918,
+      "exit": 0,
+      "result": {
+        "inputPosted": true
+      }
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802074.354419,
+      "exit": 0
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802074.6521962,
+      "exit": 0
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802075.015832,
+      "exit": 0
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802075.099401,
+      "exit": 0
+    },
+    {
+      "operation": "press",
+      "identifier": "terminate:",
+      "at": 1796802075.258016,
+      "exit": 0,
+      "result": {
+        "axError": 0
+      }
+    },
+    {
+      "operation": "activate",
+      "identifier": null,
+      "at": 1796802075.71682,
+      "exit": 0,
+      "result": {}
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802075.796515,
+      "exit": 0
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802075.819446,
+      "exit": 0
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802076.469114,
+      "exit": 0
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802076.824959,
+      "exit": 0
+    },
+    {
+      "operation": "activate",
+      "identifier": null,
+      "at": 1796802076.886818,
+      "exit": 0,
+      "result": {}
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802077.069469,
+      "exit": 0
+    },
+    {
+      "operation": "click",
+      "identifier": "main-nav-settings",
+      "at": 1796802077.46222,
+      "exit": 0,
+      "result": {
+        "inputPosted": true
+      }
+    },
+    {
+      "operation": "activate",
+      "identifier": null,
+      "at": 1796802077.528928,
+      "exit": 0,
+      "result": {}
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802078.084074,
+      "exit": 0
+    },
+    {
+      "operation": "click",
+      "identifier": "settings-nav-general",
+      "at": 1796802078.3468869,
+      "exit": 0,
+      "result": {
+        "inputPosted": true
+      }
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802078.469551,
+      "exit": 0
+    },
+    {
+      "operation": "tree",
+      "identifier": null,
+      "at": 1796802078.5560908,
+      "exit": 0
+    },
+    {
+      "operation": "press",
+      "identifier": "terminate:",
+      "at": 1796802078.745696,
+      "exit": 0,
+      "result": {
+        "axError": 0
+      }
+    }
+  ],
+  "statusReadback": "The normal installed product rereads SMAppService.mainApp.status after each operation and page remount. The separate sfltool dump that timed out in run 48253087716 is not a prerequisite for operating the switch.",
+  "scope": "Unmodified signed Stable candidate installed in Applications and launched normally by LaunchServices on a disposable macOS user. Register/status/unregister; no reboot or notarization claim.",
+  "permissions": {
+    "inputSource": "com.apple.keylayout.US",
+    "frontBundle": "/System/Library/CoreServices/AccessibilityUIServer.app",
+    "screenCapture": true,
+    "postEvents": true,
+    "frontPID": 483,
+    "ax": 1
+  },
+  "installedIdentity": {
+    "path": "/Applications/Nearpane.app",
+    "source": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+    "version": "0.0.9",
+    "build": "129",
+    "executableSHA256": "dad86093fd76cace9875408322267341e9162e9c2e64e91f63a6bcea0aa21f99"
+  },
+  "launches": [
+    {
+      "pid": 1412,
+      "path": "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+      "method": "open /Applications/Nearpane.app"
+    },
+    {
+      "pid": 1625,
+      "path": "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+      "method": "open /Applications/Nearpane.app"
+    }
+  ],
+  "before": {
+    "switch": {
+      "depth": 4,
+      "AXEnabled": true,
+      "frame": [
+        704,
+        178,
+        44,
+        20
+      ],
+      "id": "settings-login-item",
+      "role": "AXCheckBox",
+      "AXFocused": false,
+      "value": 0,
+      "actions": [
+        "AXPress"
+      ]
+    },
+    "approvalRequired": false,
+    "operationFailed": false,
+    "wrongLocationGuidance": false
+  },
+  "afterRegister": {
+    "switch": {
+      "depth": 4,
+      "AXEnabled": true,
+      "frame": [
+        704,
+        178,
+        44,
+        20
+      ],
+      "id": "settings-login-item",
+      "role": "AXCheckBox",
+      "AXFocused": false,
+      "value": 1,
+      "actions": [
+        "AXPress"
+      ]
+    },
+    "approvalRequired": false,
+    "operationFailed": false,
+    "wrongLocationGuidance": false
+  },
+  "afterPageReload": {
+    "switch": {
+      "depth": 4,
+      "AXEnabled": true,
+      "frame": [
+        704,
+        178,
+        44,
+        20
+      ],
+      "id": "settings-login-item",
+      "role": "AXCheckBox",
+      "AXFocused": false,
+      "value": 1,
+      "actions": [
+        "AXPress"
+      ]
+    },
+    "approvalRequired": false,
+    "operationFailed": false,
+    "wrongLocationGuidance": false
+  },
+  "afterUnregister": {
+    "switch": {
+      "depth": 4,
+      "AXEnabled": true,
+      "frame": [
+        704,
+        178,
+        44,
+        20
+      ],
+      "id": "settings-login-item",
+      "role": "AXCheckBox",
+      "AXFocused": false,
+      "value": 0,
+      "actions": [
+        "AXPress"
+      ]
+    },
+    "approvalRequired": false,
+    "operationFailed": false,
+    "wrongLocationGuidance": false
+  },
+  "firstNormalExit": [
+    {
+      "pid": 1412,
+      "flags": 32817,
+      "fflags": 2214592512,
+      "waitStatus": 0
+    }
+  ],
+  "afterNormalRelaunch": {
+    "switch": {
+      "depth": 4,
+      "AXEnabled": true,
+      "frame": [
+        704,
+        178,
+        44,
+        20
+      ],
+      "id": "settings-login-item",
+      "role": "AXCheckBox",
+      "AXFocused": false,
+      "value": 0,
+      "actions": [
+        "AXPress"
+      ]
+    },
+    "approvalRequired": false,
+    "operationFailed": false,
+    "wrongLocationGuidance": false
+  },
+  "finalNormalExit": [
+    {
+      "pid": 1625,
+      "flags": 32817,
+      "fflags": 2214592512,
+      "waitStatus": 0
+    }
+  ]
+}

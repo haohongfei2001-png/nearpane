@@ -1,0 +1,14 @@
+{
+  "startedUTC": "2026-12-09T08:15:51Z",
+  "scope": "self-owned offscreen FocusState lifecycle probe, no product actions or system keyboard",
+  "preflight": {
+    "installed": 1,
+    "other": 0,
+    "externalMarker": false
+  },
+  "exitCode": 0,
+  "stdout": "FOCUS_LIFECYCLE [{\"activationRequested\":false,\"applicationActive\":true,\"applicationKeyWindow\":true,\"applicationRunning\":true,\"documentFocused\":false,\"fieldExists\":true,\"fieldFocused\":true,\"focusStateReadback\":false,\"windowKey\":true},{\"activationRequested\":true,\"applicationActive\":true,\"applicationKeyWindow\":true,\"applicationRunning\":true,\"documentFocused\":false,\"fieldExists\":true,\"fieldFocused\":true,\"focusStateReadback\":false,\"windowKey\":true}]\n",
+  "stderr": "",
+  "restore": {},
+  "finishedUTC": "2026-12-09T08:15:52Z"
+}

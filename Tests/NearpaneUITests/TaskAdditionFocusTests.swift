@@ -1,0 +1,251 @@
+import AppKit
+import SwiftUI
+import Testing
+@testable import NearpaneUI
+
+/// Exercise the native first responder used for the next input, not just a
+/// SwiftUI focus flag. The panels are outside all displays and never activate
+/// the application or post global keyboard events.
+@MainActor @Suite(.serialized)
+struct TaskAdditionFocusTests {
+    @Test(arguments: [false, true])
+    func aRequestedEditorAcquiresFocusWhenItJoinsAWindow(cancelBeforeAttachment: Bool) async throws {
+        _ = NSApplication.shared
+        var text = ""
+        func content(_ request: Int) -> some View {
+            NotebookTextEditor(text: Binding(get: { text }, set: { text = $0 }),
+                identifier: "pending-task-editor", focusRequest: request)
+        }
+        let panel = makePanel(size: CGSize(width: 400, height: 200))
+        defer { panel.close() }
+        let container = NSView(frame: CGRect(x: 0, y: 0, width: 400, height: 200))
+        let previous = NSTextView(frame: CGRect(x: 0, y: 110, width: 300, height: 40))
+        let host = NSHostingView(rootView: content(0))
+        host.frame = CGRect(x: 0, y: 0, width: 300, height: 100)
+        container.addSubview(previous); container.addSubview(host)
+        panel.contentView = container; panel.makeKeyAndOrderFront(nil)
+        try await settle(host) { editor(in: host, id: "pending-task-editor") != nil }
+        let target = try #require(editor(in: host, id: "pending-task-editor"))
+        try #require(panel.makeFirstResponder(previous))
+
+        // Match a virtualized row's update before it has joined its window.
+        host.removeFromSuperview()
+        host.rootView = content(1)
+        try await settle(host) {
+            (target.delegate as? NotebookTextEditor.Coordinator)?.lastFocusRequest == 1
+        }
+        try #require(target.window == nil)
+        await nextMainTurn()
+        if cancelBeforeAttachment {
+            host.rootView = content(0)
+            try await settle(host) {
+                (target.delegate as? NotebookTextEditor.Coordinator)?.lastFocusRequest == 0
+            }
+        }
+        container.addSubview(host)
+        host.layoutSubtreeIfNeeded()
+        await nextMainTurn()
+        if cancelBeforeAttachment {
+            #expect(panel.firstResponder === previous)
+            #expect(text.isEmpty && previous.string.isEmpty)
+            return
+        }
+        #expect(panel.firstResponder === target)
+        let receiver = try #require(panel.firstResponder as? NSTextView)
+        receiver.insertText("new", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(text == "new")
+        #expect(previous.string.isEmpty)
+        try #require(panel.makeFirstResponder(previous))
+        host.removeFromSuperview(); container.addSubview(host)
+        await nextMainTurn()
+        #expect(panel.firstResponder === previous, "A fulfilled request must not recapture focus on a later mount.")
+    }
+
+    @Test func addingPastTheViewportRoutesTheFirstInputOnlyToEachNewTask() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("task-add-focus-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        var original: [UUID: String] = [:]
+        for index in 0..<14 {
+            let body = "existing-task-\(index)"
+            let id = try #require(notebook.appendTaskBlock(body: body))
+            original[id] = body
+        }
+        let last = try #require(notebook.taskRecords.last)
+        let navigation = SettingsNavigation()
+        navigation.rememberNotebookBookmark(.init(query: "", selectedDate: nil,
+            targetBlockID: last.id, handledLinkRevision: nil), for: .tasksArchive)
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .tasks, navigation: navigation)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .environment(\.accessibilityEnabled, true))
+        let panel = makePanel(size: CGSize(width: 740, height: 420))
+        defer { panel.close() }
+        panel.contentView = host; panel.makeKeyAndOrderFront(nil)
+        print("TaskAdditionFocus phase=waiting-existing-editor")
+        try await settle(host) { editor(in: host, id: "task-board-editor-" + last.id.uuidString)?.window === panel }
+        let oldEditor = try #require(editor(in: host, id: "task-board-editor-" + last.id.uuidString))
+        try #require(panel.makeFirstResponder(oldEditor))
+        oldEditor.setSelectedRange(NSRange(location: (oldEditor.string as NSString).length, length: 0))
+
+        var added: [UUID: String] = [:]
+        for marker in ["first", "second", "third"] {
+            let before = Set(notebook.taskRecords.map(\.id))
+            print("TaskAdditionFocus phase=waiting-add marker=\(marker)")
+            try await settle(host) { accessibilityNode(host, identifier: "tasks-add") != nil }
+            let add = try #require(accessibilityNode(host, identifier: "tasks-add"))
+            _ = performPress(add) // Exactly one production button action; check its business result below.
+            print("TaskAdditionFocus phase=after-add count=\(notebook.taskRecords.count)")
+            try await settle(host) { notebook.taskRecords.count == before.count + 1 }
+            let id = try #require(notebook.taskRecords.first { !before.contains($0.id) }?.id)
+            let identifier = "task-board-editor-" + id.uuidString
+            let focused = await wait(host) {
+                (panel.firstResponder as? NSTextView)?.accessibilityIdentifier() == identifier
+            }
+            #expect(focused, "A newly added task must receive the first input after scrolling into view.")
+            let receiver = try #require(panel.firstResponder as? NSTextView)
+            print("TaskAdditionFocus marker=\(marker) expected=\(identifier) actual=\(receiver.accessibilityIdentifier())")
+            receiver.insertText(marker, replacementRange: NSRange(location: NSNotFound, length: 0))
+            added[id] = marker
+        }
+        for (id, body) in original { #expect(notebook.record(id)?.body == body) }
+        for (id, body) in added { #expect(notebook.record(id)?.body == body) }
+        #expect(await notebook.finishSaving())
+        let reopened = SidebarNotebook(directory: directory)
+        for (id, body) in original { #expect(reopened.record(id)?.body == body) }
+        for (id, body) in added { #expect(reopened.record(id)?.body == body) }
+    }
+
+    @Test func realTeardownDiscardsTheOldHandoffAndTheNextMountCanFocus() async throws {
+        _ = NSApplication.shared
+        var text = ""
+        let session = NotebookTextEditor.Session()
+        func content(_ request: Int) -> some View {
+            NotebookTextEditor(text: Binding(get: { text }, set: { text = $0 }),
+                identifier: "dismantled-task-editor", focusRequest: request, session: session)
+        }
+        let panel = makePanel(size: CGSize(width: 400, height: 200))
+        defer { panel.close() }
+        let container = NSView(frame: CGRect(x: 0, y: 0, width: 400, height: 200))
+        let previous = NSTextView(frame: CGRect(x: 0, y: 110, width: 300, height: 40))
+        let host = NSHostingView(rootView: AnyView(content(0)))
+        host.frame = CGRect(x: 0, y: 0, width: 300, height: 100)
+        container.addSubview(previous); container.addSubview(host)
+        panel.contentView = container; panel.makeKeyAndOrderFront(nil)
+        try await settle(host) { editor(in: host, id: "dismantled-task-editor") != nil }
+        let target = try #require(editor(in: host, id: "dismantled-task-editor"))
+        let coordinator = try #require(target.delegate as? NotebookTextEditor.Coordinator)
+        try #require(panel.makeFirstResponder(previous))
+        host.removeFromSuperview()
+        host.rootView = AnyView(content(1))
+        try await settle(host) { coordinator.lastFocusRequest == 1 }
+        try #require(target.window == nil)
+        await nextMainTurn()
+
+        // Queue attachment, then remove the actual Representable in the same
+        // turn. A manual dismantle with its old hosting root left active is not
+        // a teardown: that live root can legitimately submit focus again.
+        container.addSubview(host)
+        try #require(panel.firstResponder === previous)
+        host.rootView = AnyView(EmptyView())
+        host.layoutSubtreeIfNeeded()
+        try await settle(host) { target.window == nil && target.delegate == nil }
+        await nextMainTurn()
+        #expect(panel.firstResponder === previous)
+        let receiver = try #require(panel.firstResponder as? NSTextView)
+        receiver.insertText("manual", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(previous.string == "manual")
+        #expect(text.isEmpty)
+
+        // The Session deliberately retains the native editor. A real new
+        // Representable mount with a positive request still needs its focus.
+        host.rootView = AnyView(content(1))
+        try await settle(host) {
+            guard let resumed = editor(in: host, id: "dismantled-task-editor") else { return false }
+            return resumed.window === panel && panel.firstResponder === resumed
+        }
+        let resumed = try #require(editor(in: host, id: "dismantled-task-editor"))
+        #expect(resumed === target)
+        resumed.insertText("new", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(text == "new")
+        #expect(previous.string == "manual")
+    }
+
+    private func makePanel(size: CGSize) -> NSPanel {
+        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000) :
+            CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
+        let panel = TaskFocusPanel(contentRect: CGRect(origin: origin, size: size),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
+        return panel
+    }
+
+    private func editor(in view: NSView, id: String) -> NotebookTextEditor.TextView? {
+        if let editor = view as? NotebookTextEditor.TextView, editor.accessibilityIdentifier() == id { return editor }
+        for child in view.subviews { if let editor = editor(in: child, id: id) { return editor } }
+        return nil
+    }
+
+    private func wait(_ host: NSView, _ condition: () -> Bool) async -> Bool {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        repeat {
+            host.layoutSubtreeIfNeeded()
+            if condition() { return true }
+            try? await Task.sleep(for: .milliseconds(20))
+        } while ContinuousClock.now < deadline
+        return condition()
+    }
+    private func settle(_ host: NSView, _ condition: () -> Bool) async throws {
+        let satisfied = await wait(host, condition)
+        try #require(satisfied)
+    }
+    private func nextMainTurn() async {
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+    }
+
+    private func accessibilityNode(_ host: NSView, identifier: String) -> NSObject? {
+        var pending: [NSObject] = [host]
+        if let window = host.window { pending.append(window) }
+        var seen = Set<ObjectIdentifier>()
+        while let item = pending.popLast(), seen.count < 2400 {
+            guard seen.insert(ObjectIdentifier(item)).inserted else { continue }
+            if item is NSApplication { continue }
+            let nativeID = objectValue(item, "accessibilityIdentifier") as? String
+                ?? legacyValue(item, "AXIdentifier") as? String
+            if nativeID == identifier { return item }
+            if let view = item as? NSView { pending.append(contentsOf: view.subviews) }
+            for (name, attribute) in [("accessibilityChildren", "AXChildren"), ("accessibilityContents", "AXContents"),
+                                      ("accessibilityVisibleChildren", "AXVisibleChildren"),
+                                      ("accessibilityChildrenInNavigationOrder", "AXChildrenInNavigationOrder")] {
+                let values = objectValue(item, name) as? [NSObject] ?? legacyValue(item, attribute) as? [NSObject] ?? []
+                pending.append(contentsOf: values)
+            }
+        }
+        return nil
+    }
+    private func objectValue(_ object: NSObject, _ name: String) -> Any? {
+        let selector = NSSelectorFromString(name)
+        guard object.responds(to: selector) else { return nil }
+        return object.perform(selector)?.takeUnretainedValue()
+    }
+    private func legacyValue(_ object: NSObject, _ name: String) -> Any? {
+        let selector = NSSelectorFromString("accessibilityAttributeValue:")
+        guard object.responds(to: selector) else { return nil }
+        return object.perform(selector, with: name)?.takeUnretainedValue()
+    }
+    private func performPress(_ object: NSObject) -> Bool {
+        if let accessible = object as? any NSAccessibilityProtocol { return accessible.accessibilityPerformPress() }
+        let selector = NSSelectorFromString("accessibilityPerformPress")
+        guard object.responds(to: selector) else { return false }
+        typealias Press = @convention(c) (AnyObject, Selector) -> Bool
+        return unsafeBitCast(object.method(for: selector), to: Press.self)(object, selector)
+    }
+}
+
+@MainActor private final class TaskFocusPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+}

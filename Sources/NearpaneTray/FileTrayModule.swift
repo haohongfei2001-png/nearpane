@@ -551,10 +551,21 @@ public struct FileTraySurface: View {
 
 /// Archive navigation survives visiting another page without retaining file handles.
 @MainActor @Observable public final class FileArchiveNavigationState {
-    public var query = ""
+    public var query = "" {
+        didSet {
+            // A new result set starts a new selection scope. Hidden records
+            // must not remain attached to a later visible bulk operation.
+            if query != oldValue { selection = .init() }
+        }
+    }
     var selection = ArchiveSelection()
     var selecting = false
     public init() {}
+
+    func selectAll(in order: [UUID]) {
+        selection.ids = Set(order)
+        selection.anchor = order.first
+    }
 }
 
 @MainActor public struct FileArchiveView: View {
@@ -565,26 +576,38 @@ public struct FileTraySurface: View {
     @FileBoardState private var proposedName = ""
     @FileBoardState private var showRename = false
     @FileBoardState private var dropTargeted = false
-    @FileBoardState private var content: FileArchiveSnapshot?
+    @FileBoardState private var content: LoadedContent?
     private struct Request: Equatable {
         let module: ObjectIdentifier
         let revision: UInt64
         let query: String
+    }
+    private struct LoadedContent {
+        let request: Request
+        let snapshot: FileArchiveSnapshot
     }
     public init(module: FileTrayModule, navigation: FileArchiveNavigationState? = nil) {
         self.module = module
         self.navigation = navigation
     }
     private var state: FileArchiveNavigationState { navigation ?? localNavigation }
+    private var request: Request {
+        Request(module: ObjectIdentifier(module), revision: module.archiveRevision, query: state.query)
+    }
+    private var currentContent: FileArchiveSnapshot? {
+        content?.request == request ? content?.snapshot : nil
+    }
     public var body: some View {
         @Bindable var state = state
+        let request = request
+        let content = currentContent
         let files = content?.files ?? []
         let order = content?.order ?? []
         let originHints = content?.originHints ?? [:]
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 if state.selecting || !state.selection.ids.isEmpty {
-                    Button("全选") { state.selection.ids.formUnion(order) }
+                    Button("全选") { state.selectAll(in: order) }
                         .disabled(files.isEmpty).accessibilityIdentifier("file-archive-select-all")
                     Button("取消选择") { state.selection = .init(); state.selecting = false }
                     if !state.selection.ids.isEmpty {
@@ -643,12 +666,13 @@ public struct FileTraySurface: View {
             }
         }
         .task { await module.refresh() }
-        .task(id: Request(module: ObjectIdentifier(module), revision: module.archiveRevision, query: state.query)) {
+        .task(id: request) {
             do {
-                let result = try await module.archiveSnapshot(matching: state.query)
+                let result = try await module.archiveSnapshot(matching: request.query)
                 try Task.checkCancellation()
-                content = result
-                state.selection.retain(result.allIDs)
+                guard request == self.request else { return }
+                self.content = LoadedContent(request: request, snapshot: result)
+                state.selection.retain(Set(result.order))
             } catch is CancellationError {
                 // A newer inventory/search, or leaving this page, owns the UI.
             } catch {
@@ -713,6 +737,8 @@ public struct FileTraySurface: View {
             + (originHint.map { "\n收录来源：" + (file.originDescription ?? $0) } ?? ""))
     }
     private func remove(_ ids: Set<UUID>) {
+        let ids = ids.intersection(currentContent?.order ?? [])
+        guard !ids.isEmpty else { return }
         Task {
             let removed = await module.removeFiles(ids)
             state.selection.ids.subtract(removed)

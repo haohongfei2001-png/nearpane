@@ -1,0 +1,20 @@
+{
+  "base": "50962c14d82f7089a1e8db687aa6b58b0ed60b63",
+  "started": "2026-12-09T08:27:25.681687+00:00",
+  "sha256": {
+    "Sources/NearpaneUI/NotebookTextEditor.swift": "9a738cb38916c697e074170b621328fc3a94699a00c465fd61baf4222d9e8a3e",
+    "Sources/NearpaneUI/NotebookLibraryView.swift": "6612b72071a42650c906ce4ab122046a3592a3b64edd8e51f1471f2238b02bdf",
+    "Tests/NearpaneUITests/NotebookUndoRoutingTests.swift": "9a78c72daf821e621656a42c2b41ddcd52229f64a67e7d8ce68bed3a208134c1",
+    "Tests/NearpaneUITests/TaskAdditionFocusTests.swift": "7b441e6423a7c6aaae14f720b52ca20cae109e30a8827f097805edbc617a7808"
+  },
+  "command": [
+    "bash",
+    "scripts/test.sh",
+    "--skip-update",
+    "--filter",
+    "NotebookCompositionHandoffTests|NotebookCompositionRebaseTests|NotebookUndoRoutingTests|TaskAdditionFocusTests|NativeActionButtonTests"
+  ],
+  "exitCode": 0,
+  "finished": "2026-12-09T08:27:37.875702+00:00",
+  "logSHA256": "f7ba93daa470b0bb9ec4beeaac6f29c71e8346b7919933432b1c3c43903206e7"
+}

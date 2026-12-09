@@ -1,0 +1,190 @@
+{
+  "workflowRun": 48253087716,
+  "workflowSource": "9fdb49f4a1fda9d6526ee9938ce1e1d300c870c1",
+  "artifact": {
+    "id": 16259781359,
+    "size": 3446,
+    "sha256": "1a5e551bc48802322970d2e4dcb50f5645b32c88b87534ad5efe2a4d89f960eb"
+  },
+  "classification": "Diagnostic fixture failure before attempting login registration. Normal installed switch is enabled and displays no false move-to-Applications guidance; registration/unregistration were NOT_RUN. An optional sfltool read timed out. Original FAIL is preserved unchanged below.",
+  "originalReceipt": {
+    "status": "FAIL",
+    "source": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+    "actions": [
+      {
+        "operation": "permissions",
+        "identifier": null,
+        "at": 1796801660.093448,
+        "exit": 0,
+        "result": {
+          "inputSource": "com.apple.keylayout.US",
+          "frontBundle": "/System/Library/CoreServices/AccessibilityUIServer.app",
+          "screenCapture": true,
+          "postEvents": true,
+          "frontPID": 469,
+          "ax": 1
+        }
+      },
+      {
+        "operation": "activate",
+        "identifier": null,
+        "at": 1796801661.37452,
+        "exit": 0,
+        "result": {}
+      },
+      {
+        "operation": "tree",
+        "identifier": null,
+        "at": 1796801662.734442,
+        "exit": 0
+      },
+      {
+        "operation": "tree",
+        "identifier": null,
+        "at": 1796801662.94979,
+        "exit": 0
+      },
+      {
+        "operation": "activate",
+        "identifier": null,
+        "at": 1796801662.982792,
+        "exit": 0,
+        "result": {}
+      },
+      {
+        "operation": "tree",
+        "identifier": null,
+        "at": 1796801663.0803258,
+        "exit": 0
+      },
+      {
+        "operation": "click",
+        "identifier": "product-permission-guidance-close",
+        "at": 1796801663.44836,
+        "exit": 0,
+        "result": {
+          "inputPosted": true
+        }
+      },
+      {
+        "operation": "activate",
+        "identifier": null,
+        "at": 1796801663.542465,
+        "exit": 0,
+        "result": {}
+      },
+      {
+        "operation": "tree",
+        "identifier": null,
+        "at": 1796801663.660785,
+        "exit": 0
+      },
+      {
+        "operation": "click",
+        "identifier": "main-nav-settings",
+        "at": 1796801663.8726149,
+        "exit": 0,
+        "result": {
+          "inputPosted": true
+        }
+      },
+      {
+        "operation": "activate",
+        "identifier": null,
+        "at": 1796801663.9237492,
+        "exit": 0,
+        "result": {}
+      },
+      {
+        "operation": "tree",
+        "identifier": null,
+        "at": 1796801664.08035,
+        "exit": 0
+      },
+      {
+        "operation": "click",
+        "identifier": "settings-nav-general",
+        "at": 1796801664.338938,
+        "exit": 0,
+        "result": {
+          "inputPosted": true
+        }
+      },
+      {
+        "operation": "tree",
+        "identifier": null,
+        "at": 1796801664.417197,
+        "exit": 0
+      },
+      {
+        "operation": "tree",
+        "identifier": null,
+        "at": 1796801664.479655,
+        "exit": 0
+      },
+      {
+        "operation": "press",
+        "identifier": "terminate:",
+        "at": 1796801689.723097,
+        "exit": 0,
+        "result": {
+          "axError": 0
+        }
+      }
+    ],
+    "scope": "Unmodified signed Stable candidate installed in Applications and launched normally by LaunchServices on a disposable macOS user. Register/status/unregister; no reboot or notarization claim.",
+    "permissions": {
+      "inputSource": "com.apple.keylayout.US",
+      "frontBundle": "/System/Library/CoreServices/AccessibilityUIServer.app",
+      "screenCapture": true,
+      "postEvents": true,
+      "frontPID": 469,
+      "ax": 1
+    },
+    "installedIdentity": {
+      "path": "/Applications/Nearpane.app",
+      "source": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+      "version": "0.0.9",
+      "build": "129",
+      "executableSHA256": "dad86093fd76cace9875408322267341e9162e9c2e64e91f63a6bcea0aa21f99"
+    },
+    "launches": [
+      {
+        "pid": 1248,
+        "path": "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+        "method": "open /Applications/Nearpane.app"
+      }
+    ],
+    "before": {
+      "switch": {
+        "depth": 4,
+        "AXEnabled": true,
+        "frame": [
+          704,
+          178,
+          44,
+          20
+        ],
+        "id": "settings-login-item",
+        "role": "AXCheckBox",
+        "AXFocused": false,
+        "value": 0,
+        "actions": [
+          "AXPress"
+        ]
+      },
+      "approvalRequired": false,
+      "operationFailed": false,
+      "wrongLocationGuidance": false
+    },
+    "error": "Command '['/usr/bin/sfltool', 'dumpbtm']' timed out after 25 seconds",
+    "finalNormalExit": [
+      {
+        "pid": 1248,
+        "flags": 32817,
+        "fflags": 2214592512,
+        "waitStatus": 0
+      }
+    ]
+  }
+}
