@@ -17,11 +17,13 @@ enum UnifiedWorkbenchAcceptance {
 
     static func run(session: NativeAcceptanceSession, host: HostSession,
                     modules: EmbeddedModules, navigation: SettingsNavigation,
-                    window: NSWindow, menu: NSMenu? = nil, openMainWindow: () -> NSWindow?) async throws {
+                    window: NSWindow, primarySurface: EdgeWindowController,
+                    menu: NSMenu? = nil, openMainWindow: () -> NSWindow?) async throws {
         let output = session.directory.appendingPathComponent("workbench", isDirectory: true)
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
         var checks: [[String: Any]] = []
         var pictures: [[String: Any]] = []
+        var mainWindowGeometry: [[String: Any]] = []
         let originalPreferences = host.registry.preferences
         let originalCounts = try CandidateProfile.inspectStores(in: session.support, counts: true)
         let originalNumber = window.windowNumber
@@ -53,7 +55,9 @@ enum UnifiedWorkbenchAcceptance {
                 "spacesScope": "No real window dispatch was performed; PR 16 remains separately qualified",
                 "nativeMenuDispatchAttempted": menu != nil,
                 "interactionPolicy": "Failed native input stays FAIL; labelled programmatic routing may continue independent visual inspection",
-                "checks": checks, "screenshots": pictures
+                "checks": checks, "screenshots": pictures,
+                "mainWindowGeometry": mainWindowGeometry,
+                "mainWindowGeometryScope": "Real NSWindow resize then independent move, production delegate readback and physical navigation; external AX setters and title-bar dragging are not exercised"
             ]
             if let error { receipt["error"] = error }
             if let data = try? JSONSerialization.data(withJSONObject: receipt, options: [.prettyPrinted, .sortedKeys]) {
@@ -216,7 +220,7 @@ enum UnifiedWorkbenchAcceptance {
                       detail: "A fresh configuration read matches the enabled flags and exact order.")
 
             if let screen = SystemScreens.geometry().first {
-                let edge = EdgeWindowController(host: host, modules: modules)
+                let edge = primarySurface
                 sidebar = edge
                 for (name, combination, selected) in [
                     ("11-sidebar-voice", Set([BuiltinCatalog.voice, BuiltinCatalog.screenshots]), BuiltinCatalog.voice),
@@ -447,6 +451,71 @@ enum UnifiedWorkbenchAcceptance {
                     try check("sidebar-native-edge-" + side.rawValue,
                               panel.isVisible && abs(clearance - WorkbenchVisualPolicy.outerEdgeInset) <= 1 && abs(thickness - expectedThickness) <= 1,
                               detail: "Actual NSPanel frame \(frame); default edge clearance \(WorkbenchVisualPolicy.outerEdgeInset) pt and thickness \(expectedThickness) pt. Isolated content; no ordinary-window reservation qualification.")
+                    if side == .left {
+                        let originalFrame = window.frame
+                        let desktopFrame = NSRect(x: visible.x, y: visible.y, width: visible.width, height: visible.height)
+                        defer { window.setFrame(originalFrame, display: window.isVisible) }
+                        navigation.showModules()
+                        window.makeKeyAndOrderFront(nil)
+
+                        func observeMainWindow(_ phase: String, requested: NSRect? = nil) -> Bool {
+                            let main = window.frame, sidebarFrame = panel.frame
+                            let overlap = main.intersection(sidebarFrame)
+                            let clear = window.isVisible && panel.isVisible && singleMainWindow() &&
+                                window.windowNumber == originalNumber && !window.inLiveResize && NSEvent.pressedMouseButtons == 0 &&
+                                desktopFrame.insetBy(dx: -1, dy: -1).contains(main) && main.minX >= sidebarFrame.maxX - 1 &&
+                                (overlap.isNull || overlap.width <= 1 || overlap.height <= 1)
+                            mainWindowGeometry.append([
+                                "phase": phase, "uptime": ProcessInfo.processInfo.systemUptime,
+                                "windowNumber": window.windowNumber, "mainFrame": NSStringFromRect(main),
+                                "sidebarFrame": NSStringFromRect(sidebarFrame), "visibleFrame": NSStringFromRect(desktopFrame),
+                                "requestedFrame": requested.map(NSStringFromRect) as Any? ?? NSNull(),
+                                "liveResize": window.inLiveResize, "pressedMouseButtons": NSEvent.pressedMouseButtons,
+                                "clear": clear
+                            ])
+                            return clear
+                        }
+                        func waitForMainWindow(_ phase: String) async throws -> Bool {
+                            let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+                            var previous = window.frame, stable = 0
+                            while ContinuousClock.now < deadline {
+                                try await Task.sleep(for: .milliseconds(40))
+                                let clear = observeMainWindow(phase)
+                                stable = clear && window.frame == previous ? stable + 1 : 0
+                                if stable >= 2 { return true }
+                                previous = window.frame
+                            }
+                            return false
+                        }
+
+                        let enlarged = NSRect(origin: window.frame.origin, size: desktopFrame.size)
+                        window.setFrame(enlarged, display: true)
+                        _ = observeMainWindow("resize-requested", requested: enlarged)
+                        let resizeConverged = try await waitForMainWindow("resize-readback")
+                        try check("main-window-resize-clears-sidebar", resizeConverged,
+                                  detail: "A real NSWindow size change converged through its production delegate without another open, navigation or placement action. Requested and observed frames are in mainWindowGeometry.", required: true)
+
+                        // Let the resize finish first: its pending callback must
+                        // not conceal a missing response to a later move.
+                        let resizedFrame = window.frame
+                        let moved = NSRect(x: desktopFrame.minX, y: resizedFrame.minY,
+                                           width: resizedFrame.width, height: resizedFrame.height)
+                        window.setFrameOrigin(moved.origin)
+                        _ = observeMainWindow("move-requested", requested: moved)
+                        let moveConverged = try await waitForMainWindow("move-readback")
+                        try check("main-window-later-move-clears-sidebar", moveConverged &&
+                                  abs(window.frame.width - resizedFrame.width) <= 1 && abs(window.frame.height - resizedFrame.height) <= 1,
+                                  detail: "An independent same-size move into the actual left sidebar converged without repeating the resize or invoking the constraint directly.", required: true)
+
+                        try await ExperienceV24Acceptance.click("main-nav-settings", in: window)
+                        try check("main-window-resize-navigation-hit", navigation.selectedSectionIdentifier == "settings",
+                                  detail: "A physical HID click reached the retained main window's Settings control and changed its navigation after geometry had already passed.", required: true)
+                        try await ExperienceV24Acceptance.click("main-nav-modules", in: window)
+                        let navigationConverged = try await waitForMainWindow("after-physical-navigation")
+                        try check("main-window-resize-navigation-restored", navigation.selectedSectionIdentifier == "modules" && navigationConverged,
+                                  detail: "A second physical click restores the existing module page, with the same main window still clear of the sidebar after its navigation layout settles.", required: true)
+                        pictures.append(try await capture(window, name: "main-window-resize-clearance", to: output))
+                    }
                     pictures.append(try await capture(panel, name: "sidebar-native-" + side.rawValue, to: output))
                     if side == .bottom {
                         panel.appearance = NSAppearance(named: .darkAqua)

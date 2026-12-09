@@ -1,0 +1,86 @@
+{
+  "sourceCommit": "64d8eb3899f4580a7541ebe9db17239d249f5303",
+  "productionRestored": true,
+  "productionFileSHA256": "5e2cae3500d5de4cfe7b3f4214be216cff922858f66a0659a914fcc9e124bb99",
+  "testFileSHA256": "000e1e6d6b7ab6075db0eaf8cd6ee2a79a4f5339868748dd9993d69c759edfcc",
+  "macOS": "27.0",
+  "macOSBuild": "26A428",
+  "swift": "Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0",
+  "scope": "Offscreen nonactivating NSPanel/NSHostingView; synthetic queue records; in-process AX presses; no application launch or desktop input",
+  "negativeControl": "Only proxy.scrollTo(target) was commented out; restored immediately after the failing control run",
+  "initialFixedExit": 0,
+  "negativeControlExit": 1,
+  "restoredFixedExit": 0,
+  "schema": 1,
+  "date": "2026-12-09",
+  "test": "ScreenshotArchiveScrollTests.selectedImageStaysVisibleThroughDetailReflowAndSettingsReturn",
+  "testDeltaFromSourceCommit": [
+    "Read rendered SwiftUI grid controls using native semantic accessibilityHitTest in addition to AXChildren.",
+    "Assert the complete tile accessibility frame is inside the actual NSClipView bounds converted to screen coordinates, without relying on an omitted outer SwiftUI accessibility identifier.",
+    "On failure record tile/grid presence, frames, native scroll clip/document geometry, and an image of the owned fixture."
+  ],
+  "checkedBehaviors": [
+    "Five initial records have a visible fifth tile.",
+    "Selecting the fifth record narrows the grid and keeps its whole tile visible.",
+    "Closing detail preserves the previously selected tile in the expanded grid.",
+    "Leaving and remounting the archive restores the selected tile.",
+    "Manually scrolling away followed by an archive refresh does not pull the viewport back."
+  ],
+  "runs": [
+    {
+      "variant": "fixed",
+      "exitCode": 0,
+      "result": "PASSED",
+      "testSeconds": 0.781,
+      "sourceLogSHA256": "d971c377c121f3488689584151b03578ad5adcf1b71dc1b21f16f3ed1747668d"
+    },
+    {
+      "variant": "scrollTo-removed",
+      "exitCode": 1,
+      "result": "FAILED",
+      "testSeconds": 3.256,
+      "sourceLogSHA256": "01b519eb70817ee76285994b8816e08828ed0313a0d64009860d2c51fbb78934"
+    },
+    {
+      "variant": "fixed-restored",
+      "exitCode": 0,
+      "result": "PASSED",
+      "testSeconds": 0.76,
+      "sourceLogSHA256": "e0e3885e0b2c0d34b270e0629850fc832ec7995cf8bee5d4ee6b342bd0a732fd"
+    }
+  ],
+  "negativeControlObservation": {
+    "failedCondition": "detail has narrowed the grid and kept its image visible",
+    "tileAXFrame": {
+      "x": 3972,
+      "y": 2740,
+      "width": 209,
+      "height": 142
+    },
+    "windowFrame": {
+      "x": 3968,
+      "y": 3128,
+      "width": 680,
+      "height": 450
+    },
+    "nativeScrollSize": {
+      "width": 217,
+      "height": 416
+    },
+    "nativeDocumentSize": {
+      "width": 217,
+      "height": 808
+    }
+  },
+  "wholeSuiteClaim": false,
+  "cloudSourceSuite": {
+    "run": 48232589297,
+    "sourceCommit": "64d8eb3899f4580a7541ebe9db17239d249f5303",
+    "tests": 1549,
+    "suites": 241,
+    "seconds": 85.831,
+    "failures": 1,
+    "failure": "Original screenshot fixture could not discover the initial fifth tile / grid; this targeted driver correction was not part of that run."
+  },
+  "retainedFixtureSettings": "accessibilityEnabled=true; fixed 680 by 450 pt hosting size; disabled animations; offscreen nonactivating panel; original 3-second condition deadline"
+}

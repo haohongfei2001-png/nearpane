@@ -49,32 +49,55 @@ struct ScreenshotArchiveScrollTests {
         func visible() -> Bool {
             hosting.layoutSubtreeIfNeeded()
             hosting.displayIfNeeded()
-            guard let tile = node(identifier, in: window), let grid = node("screenshot-archive-grid", in: window) else { return false }
-            let tileFrame = frame(tile), gridFrame = frame(grid)
+            let scrolls = nativeViews(hosting).compactMap { $0 as? NSScrollView }
+            guard let tile = node(identifier, in: window), scrolls.count == 1, let scroll = scrolls.first else { return false }
+            // SwiftUI does not publish the outer scroll identifier on every
+            // macOS build. The native clip is the actual visible boundary.
+            let tileFrame = frame(tile)
+            let gridFrame = window.convertToScreen(scroll.contentView.convert(scroll.contentView.bounds, to: nil))
             return tileFrame.width > 100 && tileFrame.height > 100
                 && gridFrame.insetBy(dx: -1, dy: -1).contains(tileFrame)
         }
-        try await until("initial fifth screenshot is visible", condition: visible)
+        func diagnostics() -> String {
+            let tile = node(identifier, in: window), grid = node("screenshot-archive-grid", in: window)
+            let scrolls = nativeViews(hosting).compactMap { $0 as? NSScrollView }.map {
+                "scroll=\($0.frame), clip=\($0.contentView.bounds), document=\(String(describing: $0.documentView?.frame))"
+            }
+            var imagePath = "not exported"
+            if let directory = ProcessInfo.processInfo.environment["NEARPANE_VISUAL_V2_SAMPLE_DIR"],
+               let bitmap = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) {
+                hosting.cacheDisplay(in: hosting.bounds, to: bitmap)
+                let destination = URL(fileURLWithPath: directory).appendingPathComponent("screenshot-archive-scroll-failure.png")
+                if let bytes = bitmap.representation(using: .png, properties: [:]) {
+                    try? FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    do { try bytes.write(to: destination); imagePath = destination.path } catch { imagePath = String(describing: error) }
+                }
+            }
+            return "window=\(window.frame), hosting=\(hosting.frame), tileExists=\(tile != nil), tile=\(String(describing: tile.map(frame))), "
+                + "gridExists=\(grid != nil), grid=\(String(describing: grid.map(frame))), scrolls=\(scrolls), "
+                + "session=\(String(describing: module.archiveSession)), issue=\(String(describing: module.issue)), image=\(imagePath)"
+        }
+        try await until("initial fifth screenshot is visible", diagnostics: diagnostics, condition: visible)
         let initial = frame(try #require(node(identifier, in: window)))
         #expect(press(try #require(node(identifier, in: window))))
-        try await until("detail has narrowed the grid and kept its image visible") {
+        try await until("detail has narrowed the grid and kept its image visible", diagnostics: diagnostics) {
             guard navigation.selectedID == target, node("screenshot-library-back", in: window) != nil,
                   let tile = node(identifier, in: window) else { return false }
             return frame(tile).width > initial.width + 20 && visible()
         }
 
         #expect(press(try #require(node("screenshot-library-back", in: window))))
-        try await until("return to the wider grid keeps the former detail visible") {
+        try await until("return to the wider grid keeps the former detail visible", diagnostics: diagnostics) {
             navigation.selectedID == nil && visible()
         }
         #expect(press(try #require(node(identifier, in: window))))
-        try await until("reopened detail is visible") {
+        try await until("reopened detail is visible", diagnostics: diagnostics) {
             navigation.selectedID == target && node("screenshot-library-back", in: window) != nil && visible()
         }
         hosting.rootView = AnyView(Color.clear)
-        try await until("archive has left the main window") { node(identifier, in: window) == nil }
+        try await until("archive has left the main window", diagnostics: diagnostics) { node(identifier, in: window) == nil }
         hosting.rootView = archiveContent()
-        try await until("Settings return restores the selected image") {
+        try await until("Settings return restores the selected image", diagnostics: diagnostics) {
             guard navigation.selectedID == target, node("screenshot-library-back", in: window) != nil,
                   let tile = node(identifier, in: window) else { return false }
             return frame(tile).width > initial.width + 20 && visible()
@@ -95,10 +118,11 @@ struct ScreenshotArchiveScrollTests {
         module.stop(); await module.finishStopping()
     }
 
-    private func until(_ description: String, condition: () -> Bool) async throws {
+    private func until(_ description: String, diagnostics: () -> String, condition: () -> Bool) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(3))
         while !condition(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
-        try #require(condition(), "\(description)")
+        let succeeded = condition()
+        if !succeeded { try #require(succeeded, "\(description): \(diagnostics())") }
     }
 
     private func nativeViews(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(nativeViews) }
@@ -107,7 +131,22 @@ struct ScreenshotArchiveScrollTests {
         window.contentView?.layoutSubtreeIfNeeded()
         window.contentView?.displayIfNeeded()
         var pending: [AnyObject] = [window]
-        if let content = window.contentView { pending.append(contentsOf: nativeViews(content)) }
+        if let content = window.contentView {
+            pending.append(contentsOf: nativeViews(content))
+            // SwiftUI rendered all five cards in the failing fixture, but its
+            // lazy grid omitted them from AXChildren. Discover its actual
+            // semantic nodes through the same public hit-test path used by
+            // the other native rendering tests. This sends no mouse input.
+            for view in nativeViews(content) where view === content || view.accessibilityRole() == .group {
+                let visible = view.visibleRect.intersection(view.bounds)
+                for y in stride(from: visible.minY + 12, to: visible.maxY, by: 24) {
+                    for x in stride(from: visible.minX + 12, to: visible.maxX, by: 24) {
+                        let point = window.convertPoint(toScreen: view.convert(CGPoint(x: x, y: y), to: nil))
+                        if let hit = view.accessibilityHitTest(point) { pending.append(hit as AnyObject) }
+                    }
+                }
+            }
+        }
         var visited = Set<ObjectIdentifier>()
         while let object = pending.popLast(), visited.count < 1000 {
             guard !(object is NSApplication), visited.insert(ObjectIdentifier(object)).inserted,

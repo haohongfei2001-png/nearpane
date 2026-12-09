@@ -1664,8 +1664,18 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                         return settings?.window
                     })
             } else {
+                // The native workbench uses the same primary surface read by
+                // the retained main window's production geometry delegate.
+                let previousSurface = surface
+                let workbenchSurface = EdgeWindowController(host: host, modules: embedded)
+                surface = workbenchSurface
+                defer {
+                    workbenchSurface.hide()
+                    if surface === workbenchSurface { surface = previousSurface }
+                }
                 try await UnifiedWorkbenchAcceptance.run(session: session, host: host, modules: embedded,
-                    navigation: settingsNavigation, window: window, menu: makeStatusMenu(), openMainWindow: { [self] in
+                    navigation: settingsNavigation, window: window, primarySurface: workbenchSurface,
+                    menu: makeStatusMenu(), openMainWindow: { [self] in
                         showSettings()
                         return settings?.window
                     })
