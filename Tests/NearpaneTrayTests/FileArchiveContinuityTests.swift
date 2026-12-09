@@ -135,10 +135,12 @@ struct FileArchiveContinuityTests {
             content.layoutSubtreeIfNeeded()
             let clip = scroll.contentView
             let point = clip.convert(CGPoint(x: clip.bounds.midX, y: clip.bounds.midY), to: nil)
-            let hit = try #require(content.hitTest(content.convert(point, from: nil)))
+            let hitPoint = content.superview?.convert(point, from: nil) ?? point
+            let hit = try #require(content.hitTest(hitPoint))
             var ancestor: NSView? = hit
             while let view = ancestor, view !== scroll { ancestor = view.superview }
-            try #require(ancestor === scroll, "Wheel input must hit the actual archive scroll hierarchy")
+            try #require(ancestor === scroll && hit.window === window,
+                "Wheel input must hit the actual archive scroll hierarchy in its window")
             let cg = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1,
                 wheel1: index < 8 ? -80 : 0, wheel2: 0, wheel3: 0))
             cg.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
