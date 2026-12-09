@@ -1,0 +1,223 @@
+{
+  "schema": 1,
+  "sourceSHA": "7b72120f83ea62bce1e4368c2608611199a72394",
+  "runID": 48342076134,
+  "fullJobID": 148438985480,
+  "artifact": {
+    "id": 16306284729,
+    "name": "nearpane-independent-stage-7b72120f83ea62bce1e4368c2608611199a72394-full",
+    "sha256": "429e3466b8019f2c06fb48375cd1a7b020932eb2c3baea9281a7ba3ba94bf453",
+    "digestMatched": true
+  },
+  "source": {
+    "status": "FAIL",
+    "contextArtifactID": 16308365422,
+    "contextSHA256": "605be1994840f1078ce125f6313c9f003ce0f32f884acb22bef2dab6114c3c2f",
+    "rustPassed": 245,
+    "swiftCompiled": true,
+    "swiftReportedTestCount": 773,
+    "swiftIssues": 6,
+    "firstFailure": "StageHostScopedRosterTests.swift:36 feed.readNow() nil in six parameter cases; duplicate frontToBack fixture ranks",
+    "checks": {
+      "bindingAttributes": "PASS",
+      "bindingAttributesBuild": "PASS",
+      "departureIdentity": "PASS",
+      "departureIdentityBuild": "PASS",
+      "evidence": "PASS",
+      "minimizedSurface": "PASS",
+      "minimizedSurfaceBuild": "PASS",
+      "nativeDiagnostic": "PASS",
+      "r4FileIdentity": "PASS",
+      "r4FileIdentityBuild": "PASS",
+      "readOnlyContext": "PASS",
+      "rust": "PASS",
+      "spacesWorkerBuild": "PASS",
+      "spacesWorkerProtocol": "PASS",
+      "swift": "FAIL",
+      "visibleDescriptions": "PASS",
+      "visibleDescriptionsBuild": "PASS"
+    }
+  },
+  "completeReleaseBuild": "PASS",
+  "runtimeStep": "FAIL",
+  "productProcess": {
+    "exit": 1,
+    "log": "product.log",
+    "status": "FAIL",
+    "stderr": "product.stderr.log"
+  },
+  "product": {
+    "status": "FAIL",
+    "statusBeforeCleanup": "FAIL",
+    "reasonBeforeCleanup": "R4SelectionNotSettled",
+    "finalReason": "companionModuleLifecycleUnconfirmed",
+    "actualR4Inputs": 1,
+    "foreignWindowReadback": false,
+    "phaseCounts": {
+      "R4PhysicalBaseline": 1,
+      "R4OverviewOpenRequested": 1,
+      "R4AccessibilityButton": 1,
+      "R4PhysicalPoll": 25,
+      "R4VisibilityAndFocusConfirmed": 1,
+      "R4SelectionUnsettled": 1,
+      "stageWindowShutdownEnter": 1,
+      "stageWindowShutdownExit": 1,
+      "stageWindowReturnedHome": 1
+    },
+    "nonce": "61c43e0e-b3b8-4cb2-8287-7252be0fcf05",
+    "purpose": "product",
+    "profile": "/Users/runner/work/_temp/independent-runtime/runtime/product/profile",
+    "hostPID": 62003,
+    "hostBirth": 1796834389635136,
+    "configurationIdentityMatches": true
+  },
+  "firstSelection": {
+    "step": "singletonCycle/0",
+    "inputUptime": 1848.310031041667,
+    "deadlineUptime": 1856.310031041667,
+    "visibleAndFocusedDoubleReadUptime": 1852.8078565416668,
+    "visibleAndFocusedDoubleReadUpperBoundMS": 4497.796708333226,
+    "navigationFinishedUptime": 1856.2454081666667,
+    "navigationSuccessful": true,
+    "finishedBeforeDeadlineMS": 64.62287500016828,
+    "settlementObservedUptime": 1856.4497119583334,
+    "settlementObservationUpperBoundMS": 8139.660291666587,
+    "observationAfterDeadlineMS": 139.68091666652072,
+    "observedState": {
+      "activityFinished": true,
+      "navigationIdle": true,
+      "navigationIssue": "none",
+      "sameOwnershipEpoch": true,
+      "sameSelection": true,
+      "verifiedActive": true,
+      "exactMember": true
+    },
+    "completeLayoutDoubleReadExecuted": false
+  },
+  "notReached": [
+    "companion task AXPress",
+    "remaining singleton series",
+    "yellow button",
+    "group merge/split",
+    "Mission Control",
+    "native fullscreen",
+    "native Split View",
+    "desktop switch",
+    "App Expose",
+    "separate lifecycle/restart/crash steps",
+    "independent mixed selections"
+  ],
+  "return": {
+    "released": true,
+    "releaseMS": 493.62312500011285,
+    "confirmed": true,
+    "observations": [
+      {
+        "received": 1857.3034609583335,
+        "windows": [
+          {
+            "pid": 60774,
+            "number": 54,
+            "space": 12,
+            "home": 12,
+            "onScreen": true,
+            "framePreserved": true,
+            "frameRequired": true
+          },
+          {
+            "pid": 60774,
+            "number": 56,
+            "space": 12,
+            "home": 12,
+            "onScreen": true,
+            "framePreserved": true,
+            "frameRequired": true
+          },
+          {
+            "pid": 60779,
+            "number": 57,
+            "space": 12,
+            "home": 12,
+            "onScreen": true,
+            "framePreserved": true,
+            "frameRequired": true
+          }
+        ]
+      },
+      {
+        "received": 1857.4654340000002,
+        "windows": [
+          {
+            "pid": 60774,
+            "number": 54,
+            "space": 12,
+            "home": 12,
+            "onScreen": true,
+            "framePreserved": true,
+            "frameRequired": true
+          },
+          {
+            "pid": 60774,
+            "number": 56,
+            "space": 12,
+            "home": 12,
+            "onScreen": true,
+            "framePreserved": true,
+            "frameRequired": true
+          },
+          {
+            "pid": 60779,
+            "number": 57,
+            "space": 12,
+            "home": 12,
+            "onScreen": true,
+            "framePreserved": true,
+            "frameRequired": true
+          }
+        ]
+      }
+    ],
+    "cleanup": true,
+    "layoutBaselineSource": "twoCurrentPhysicalReads"
+  },
+  "fixtureCleanup": [
+    {
+      "command": "ownedWindowQuit",
+      "exit": 0
+    },
+    {
+      "command": "ownedWindowQuit",
+      "exit": 0
+    }
+  ],
+  "desktopCleanup": {
+    "cleanup": true,
+    "originalCurrent": 1,
+    "current": 1,
+    "processExit": 0
+  },
+  "qualificationGranted": false,
+  "interpretation": "One cold-run deadline observation failure: the navigation job completed within eight seconds, but the acceptance observer resumed after that same deadline. The final committed-layout double read did not run, so this remains FAIL. No new timing budget or performance qualification is asserted.",
+  "sourceEvidence": "Exact source/runtime summaries and product events from the identified GitHub Actions artifacts; no failed result was changed.",
+  "coldTimingAnalysis": {
+    "source": "independent-runtime/runtime/product.stderr.log",
+    "requestRevision": 13,
+    "nativeOverviewWallClockMS": 1226.9004583333754,
+    "firstBoundaryMS": 1095.8412499999213,
+    "lastBoundaryMS": 63.72829166662086,
+    "currentWindowRolesMS": 0.006416666792574688,
+    "readerAwaitMS": 1228.7653749999663,
+    "groupProjectionMS": 312.2950000001765,
+    "observeDirectoryMS": 0.0989166667295649,
+    "interpretation": "Native first-boundary dominates this sample; it does not identify which underlying inventory or membership call was slow. The host awaits display group projection before returning the raw witness snapshot.",
+    "sourceReview": "StageGroupStore.observe(preserving:) excludes the owned display from additions/moves/reorganization, while the witness consumes its raw snapshot and retained bindings. A future scoped optimization must retain returned-lifetime observation, other-display discovery, and UI projection consumers.",
+    "notProven": [
+      "universal latency",
+      "specific native subcall cause",
+      "specific MainActor blocking stack",
+      "safe global removal of group projection"
+    ],
+    "productionChangesInThisAnalysis": false,
+    "deadlineChanged": false
+  }
+}

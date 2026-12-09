@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "source_revision": "d6e1463f52085f6711ce849685aedc5a203f5501",
+  "classification": "INFRA_NOT_RUN",
+  "qualification_granted": false,
+  "workflow": {
+    "name": "Independent Stage (full)",
+    "path": ".github/workflows/independent-stage.yml",
+    "event": "push",
+    "run_id": 48360973068,
+    "run_attempt": 1,
+    "status": "completed",
+    "conclusion": "failure",
+    "created_at": "2026-12-09T17:23:10Z",
+    "run_started_at": "2026-12-09T17:23:10Z",
+    "updated_at": "2026-12-09T17:38:12Z",
+    "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48360973068"
+  },
+  "job": {
+    "id": 148507100297,
+    "status": "completed",
+    "conclusion": "cancelled",
+    "created_at": "2026-12-09T17:23:10Z",
+    "started_at": "2026-12-09T17:23:10Z",
+    "completed_at": "2026-12-09T17:38:11Z",
+    "elapsed_seconds": 901,
+    "runner_id": 0,
+    "runner_name": "",
+    "runner_group_id": 0,
+    "labels": [
+      "xcode-27"
+    ],
+    "steps": [],
+    "check_run_url": "https://api.github.com/repos/haohongfei2001-png/nearpane/check-runs/148507100297"
+  },
+  "infrastructure_evidence": {
+    "annotation_url": "https://api.github.com/repos/haohongfei2001-png/nearpane/check-runs/148507100297/annotations",
+    "annotations": [
+      {
+        "path": ".github",
+        "start_line": 1,
+        "end_line": 1,
+        "annotation_level": "failure",
+        "title": "",
+        "message": "The job was not acquired by Runner of type hosted even after multiple attempts",
+        "raw_details": ""
+      }
+    ],
+    "proven": "No hosted runner acquired this job; no job steps executed.",
+    "limitation": "This full job's annotation does not identify macOS ARM64 capacity or a cancellation actor. The failure/cancelled statuses are retained as reported, without inferring manual cancellation or borrowing another run's reason."
+  },
+  "artifacts": [],
+  "validation": {
+    "source_tests": "NOT_RUN",
+    "complete_release_build": "NOT_RUN",
+    "desktop_preparation": "NOT_RUN",
+    "cold_r4_selection": "NOT_RUN",
+    "native_fullscreen_original_window_return": "NOT_RUN",
+    "split_view_original_panel_readiness": "NOT_RUN",
+    "lifecycle_restart_crash": "NOT_RUN",
+    "mixed_selections": "NOT_RUN",
+    "runtime_receipts": "NONE",
+    "cleanup_receipt": "NONE_NO_RUNNER_OR_RUNTIME",
+    "inherited_result_from_previous_sha": false
+  },
+  "read_only_sources": [
+    "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/runs/48360973068",
+    "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/runs/48360973068/jobs?per_page=100",
+    "https://api.github.com/repos/haohongfei2001-png/nearpane/check-runs/148507100297/annotations",
+    "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/runs/48360973068/artifacts"
+  ]
+}
