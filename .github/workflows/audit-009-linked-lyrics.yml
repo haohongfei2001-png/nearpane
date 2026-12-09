@@ -83,6 +83,16 @@ jobs:
                   require(triggered or wait(open_dialog_seen,5),"Import action did not show its native chooser.")'''
           assert before in s
           s=s.replace(before,replacement)
+          old='        initial=read("before-long-lyrics");result["musicBefore"]=initial'
+          follow='''        initial=read("before-long-lyrics")
+                  for attempt in range(8):
+                      if initial.get("state")=="paused" and initial.get("title")==title and abs(float(initial.get("seconds") or -1)-50.6)<1:break
+                      time.sleep(.45)
+                      if attempt==3:script('tell application id "com.apple.Music" to set player position to 50.6')
+                      initial=read("wait-for-completed-seek")
+                  result["musicBefore"]=initial'''
+          assert old in s
+          s=s.replace(old,follow)
           compile(s,str(p),"exec");p.write_text(s)
           PY
           python3 -B media-tools/audit/music_use.py "$APP" "$PWD/evidence/music" --expected-source "$NEARPANE_EXPECTED_SOURCE" --version "$NEARPANE_CANDIDATE_VERSION" --build "$NEARPANE_CANDIDATE_BUILD" --linked-build --lyrics
