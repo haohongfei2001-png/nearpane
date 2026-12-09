@@ -1,0 +1,58 @@
+name: Stable 0.0.9 filtered file selection
+on:
+  push:
+    branches: [audit/stable-009-usage-20261209]
+    paths: ['.github/workflows/audit-009-files-filter.yml', 'audit/usage-009-files-filter.py']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  interaction:
+    runs-on: macos-26
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: audit
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 46abd330577d4419d9e6ac33303a854033854fac
+          path: media-tools
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Open the pinned 0.0.9 Stable-preset development package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p evidence "$RUNNER_TEMP/installed"
+          gh api repos/haohongfei2001-png/nearpane/actions/artifacts/16247056316/zip > "$RUNNER_TEMP/candidate.zip"
+          echo "cc7890b8692c2699d28318b5d29c7906cd888a1efe94cd65ba224d37d16fd988  $RUNNER_TEMP/candidate.zip" | shasum -a 256 -c -
+          unzip -p "$RUNNER_TEMP/candidate.zip" stable-development/Nearpane-Stable-development-only.zip > "$RUNNER_TEMP/app.zip"
+          ditto -x -k "$RUNNER_TEMP/app.zip" "$RUNNER_TEMP/installed"
+          app="$RUNNER_TEMP/installed/Nearpane.app"
+          plist="$app/Contents/Info.plist"
+          test -x "$app/Contents/MacOS/NearpaneHost"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :NearpaneSourceRevision' "$plist")" = acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8
+          test "$(/usr/libexec/PlistBuddy -c 'Print :NearpaneReleasePreset' "$plist")" = 0.0.9
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")" = 0.0.9
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")" = 129
+          { sw_vers; uname -m; shasum -a 256 "$RUNNER_TEMP/app.zip"; /usr/bin/plutil -p "$plist"; } > evidence/environment.txt
+          echo "APP=$app" >> "$GITHUB_ENV"
+          /usr/bin/open "$app"
+      - name: Import synthetic Finder files and verify filtered bulk deletion scope
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          export INPUT_TOOL="$RUNNER_TEMP/desktop-input"
+          xcrun clang -O1 -fobjc-arc -framework AppKit -framework ApplicationServices audit/file_ax.m -o "$INPUT_TOOL"
+          open "$APP"
+          sleep 3
+          python3 audit/usage-009-files-filter.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: np009-files-filter-${{ github.run_id }}
+          path: evidence
+          retention-days: 14
