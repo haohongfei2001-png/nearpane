@@ -70,7 +70,9 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
         press(host,"id","main-nav-modules")
         press(host,"id","module-open-com.holdsnow.nearpane.lyrictile")
         triggered=press(host,"id","nearpane-lyrics-import")
-        require(triggered or wait(lambda:node(host,"role","AXSheet"),1),"Cannot reach the live song's import action.")
+        result["importActionAXSuccess"]=triggered
+        require(triggered or wait(lambda:node(host,"id","open-panel") or node(host,"role","AXSheet"),3),
+                "Cannot reach the live song's import action.")
         time.sleep(.8)
         command(["/usr/sbin/screencapture","-x",out/"long-lyrics-open-panel.png"])
         # Only interact with the foreground native open chooser; both representations occur on macOS.
@@ -361,3 +363,4 @@ end tell'''
                 if not item.get("confirmed"):break
             result["status"]="OBSERVED" if len(result["buttons"])==2 and all(r.get("confirmed") for r in result["buttons"]) else "INCONCLUSIVE"
     emit("host-queue-outcome",**result)
+
