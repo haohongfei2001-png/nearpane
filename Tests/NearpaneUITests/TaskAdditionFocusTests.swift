@@ -8,7 +8,8 @@ import Testing
 /// the application or post global keyboard events.
 @MainActor @Suite(.serialized)
 struct TaskAdditionFocusTests {
-    @Test func aRequestedEditorAcquiresFocusWhenItJoinsAWindow() async throws {
+    @Test(arguments: [false, true])
+    func aRequestedEditorAcquiresFocusWhenItJoinsAWindow(cancelBeforeAttachment: Bool) async throws {
         _ = NSApplication.shared
         var text = ""
         func content(_ request: Int) -> some View {
@@ -35,14 +36,29 @@ struct TaskAdditionFocusTests {
         }
         try #require(target.window == nil)
         await nextMainTurn()
+        if cancelBeforeAttachment {
+            host.rootView = content(0)
+            try await settle(host) {
+                (target.delegate as? NotebookTextEditor.Coordinator)?.lastFocusRequest == 0
+            }
+        }
         container.addSubview(host)
         host.layoutSubtreeIfNeeded()
         await nextMainTurn()
+        if cancelBeforeAttachment {
+            #expect(panel.firstResponder === previous)
+            #expect(text.isEmpty && previous.string.isEmpty)
+            return
+        }
         #expect(panel.firstResponder === target)
         let receiver = try #require(panel.firstResponder as? NSTextView)
         receiver.insertText("new", replacementRange: NSRange(location: NSNotFound, length: 0))
         #expect(text == "new")
         #expect(previous.string.isEmpty)
+        try #require(panel.makeFirstResponder(previous))
+        host.removeFromSuperview(); container.addSubview(host)
+        await nextMainTurn()
+        #expect(panel.firstResponder === previous, "A fulfilled request must not recapture focus on a later mount.")
     }
 
     @Test func addingPastTheViewportRoutesTheFirstInputOnlyToEachNewTask() async throws {
@@ -61,10 +77,12 @@ struct TaskAdditionFocusTests {
         navigation.rememberNotebookBookmark(.init(query: "", selectedDate: nil,
             targetBlockID: last.id, handledLinkRevision: nil), for: .tasksArchive)
         let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .tasks, navigation: navigation)
-            .frame(maxWidth: .infinity, maxHeight: .infinity))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .environment(\.accessibilityEnabled, true))
         let panel = makePanel(size: CGSize(width: 740, height: 420))
         defer { panel.close() }
         panel.contentView = host; panel.makeKeyAndOrderFront(nil)
+        print("TaskAdditionFocus phase=waiting-existing-editor")
         try await settle(host) { editor(in: host, id: "task-board-editor-" + last.id.uuidString)?.window === panel }
         let oldEditor = try #require(editor(in: host, id: "task-board-editor-" + last.id.uuidString))
         try #require(panel.makeFirstResponder(oldEditor))
@@ -73,9 +91,11 @@ struct TaskAdditionFocusTests {
         var added: [UUID: String] = [:]
         for marker in ["first", "second", "third"] {
             let before = Set(notebook.taskRecords.map(\.id))
+            print("TaskAdditionFocus phase=waiting-add marker=\(marker)")
             try await settle(host) { accessibilityNode(host, identifier: "tasks-add") != nil }
             let add = try #require(accessibilityNode(host, identifier: "tasks-add"))
             _ = performPress(add) // Exactly one production button action; check its business result below.
+            print("TaskAdditionFocus phase=after-add count=\(notebook.taskRecords.count)")
             try await settle(host) { notebook.taskRecords.count == before.count + 1 }
             let id = try #require(notebook.taskRecords.first { !before.contains($0.id) }?.id)
             let identifier = "task-board-editor-" + id.uuidString
