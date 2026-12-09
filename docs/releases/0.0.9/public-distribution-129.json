@@ -1,0 +1,221 @@
+{
+  "format": 1,
+  "decision": "PASS_PUBLIC_DISTRIBUTION_READBACK",
+  "observedAt": "2026-12-09T11:38:07.544533+00:00",
+  "version": "0.0.9",
+  "build": 129,
+  "sourceRevision": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9",
+  "executableSHA256": "936d65b37c7966d72c776308822a8351d2de3cbe1ac0ea28a30251bbea0090f6",
+  "websiteDeployment": {
+    "commit": "b6423a52bea97582db08bc16213630daa80e21dd",
+    "runID": 48292466017,
+    "jobID": 148263216048,
+    "result": "success"
+  },
+  "hostReleaseID": 475059738,
+  "hostTag": "nearpane-v0.0.9",
+  "hostPublishedAt": "2026-12-09T11:24:45Z",
+  "hostMetadataReadback": {
+    "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/releases/tags/nearpane-v0.0.9",
+    "httpStatus": 200,
+    "anonymousReadback": "PASS",
+    "byteCount": 16753,
+    "sha256": "6ce0870be5fb5f18485d26b79b3cd39bfcbfa2aea2188648c9e7973780b26ce7",
+    "finalOrigin": "https://api.github.com",
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "ETag": "W/\"6ce0870be5fb5f18485d26b79b3cd39bfcbfa2aea2188648c9e7973780b26ce7\"",
+      "Last-Modified": "Wed, 09 Dec 2026 11:24:45 GMT",
+      "Date": "Wed, 09 Dec 2026 11:37:57 GMT",
+      "X-GitHub-Request-Id": "C354:8D2A3:87B58F:18A4103:6B193D95"
+    },
+    "elapsedSeconds": 4.403
+  },
+  "hostDMGReadback": {
+    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.9/Nearpane-0.0.9-129-arm64.dmg",
+    "httpStatus": 200,
+    "anonymousReadback": "PASS",
+    "byteCount": 29121603,
+    "sha256": "fcad923afea2d5c1d9007da645391674324b0111e8aa8ed7aa385b9d71d96259",
+    "finalOrigin": "https://release-assets.githubusercontent.com",
+    "headers": {
+      "Content-Type": "application/octet-stream",
+      "Content-Length": "29121603",
+      "ETag": "\"0x8DF55E4EC7C2B4D\"",
+      "Last-Modified": "Wed, 09 Dec 2026 11:09:41 GMT",
+      "Date": "Wed, 09 Dec 2026 11:38:06 GMT",
+      "X-Cache": "HIT, MISS"
+    },
+    "elapsedSeconds": 9.199,
+    "assetID": 855008498,
+    "releaseID": 475059738
+  },
+  "hostZIPReadback": {
+    "anonymousReadback": "PASS",
+    "assetID": 855009971,
+    "byteCount": 25131053,
+    "releaseID": 475059738,
+    "sha256": "945537c23b0e36e7bace7389e917e7994d7402fb38b953d4b497e2c3942a55d2",
+    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.9/Nearpane-0.0.9-129-arm64.zip",
+    "evidenceSource": "Original prepare-update-appcast.py complete anonymous byte readback",
+    "evidencePath": "signed-feed/appcast-verification.json",
+    "evidenceSHA256": "74ba746118ed02566dbc92abca66d456b25466f990bc928b74b066554a8f5761"
+  },
+  "websiteCanonicalReadbacks": {
+    "release.json": {
+      "url": "https://nearpane.com/release.json",
+      "httpStatus": 200,
+      "anonymousReadback": "PASS",
+      "byteCount": 2034,
+      "sha256": "259797d8c5123ad835e5c0af67c802f490c793df1ba27db2d8fa8364a0785871",
+      "finalOrigin": "https://nearpane.com",
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Content-Length": "2034",
+        "ETag": "\"6b193c70-7f2\"",
+        "Last-Modified": "Wed, 09 Dec 2026 11:33:04 GMT",
+        "Date": "Wed, 09 Dec 2026 11:37:58 GMT",
+        "X-GitHub-Request-Id": "3882:145586:B3254C:C63AEB:6B193D88",
+        "X-Cache": "MISS"
+      },
+      "elapsedSeconds": 4.761,
+      "matchesCommittedBytes": "b6423a52bea97582db08bc16213630daa80e21dd"
+    },
+    "updates/nearpane/appcast.xml": {
+      "url": "https://nearpane.com/updates/nearpane/appcast.xml",
+      "httpStatus": 200,
+      "anonymousReadback": "PASS",
+      "byteCount": 1342,
+      "sha256": "04909b36bd1f725b451bb71f731c8bb23d7af6bae1a560bd7e70145bbbe32a07",
+      "finalOrigin": "https://nearpane.com",
+      "headers": {
+        "Content-Type": "application/xml",
+        "Content-Length": "1342",
+        "ETag": "\"6b193c70-53e\"",
+        "Last-Modified": "Wed, 09 Dec 2026 11:33:04 GMT",
+        "Date": "Wed, 09 Dec 2026 11:37:58 GMT",
+        "X-GitHub-Request-Id": "E690:309E1F:A403C5:B723F2:6B193D95",
+        "X-Cache": "MISS"
+      },
+      "elapsedSeconds": 4.817,
+      "matchesCommittedBytes": "b6423a52bea97582db08bc16213630daa80e21dd"
+    },
+    "index.html": {
+      "url": "https://nearpane.com/",
+      "httpStatus": 200,
+      "anonymousReadback": "PASS",
+      "byteCount": 24538,
+      "sha256": "92a4fe2dce05202ecda6a948fa06456f4407cb25579ae004e90e107aabf9726d",
+      "finalOrigin": "https://nearpane.com",
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Length": "24538",
+        "ETag": "\"6b193c71-5fda\"",
+        "Last-Modified": "Wed, 09 Dec 2026 11:33:05 GMT",
+        "Date": "Wed, 09 Dec 2026 11:37:58 GMT",
+        "X-GitHub-Request-Id": "D950:114D6D:A6F000:BA0C4B:6B193D8B",
+        "X-Cache": "MISS"
+      },
+      "elapsedSeconds": 4.857,
+      "matchesCommittedBytes": "b6423a52bea97582db08bc16213630daa80e21dd"
+    },
+    "help.html": {
+      "url": "https://nearpane.com/help.html",
+      "httpStatus": 200,
+      "anonymousReadback": "PASS",
+      "byteCount": 16027,
+      "sha256": "9e3985d9ab1fdaa398bf833f4fc59446f79ec6c2f2664b3d09c316df01f0a740",
+      "finalOrigin": "https://nearpane.com",
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Length": "16027",
+        "ETag": "\"6b193c70-3e9b\"",
+        "Last-Modified": "Wed, 09 Dec 2026 11:33:04 GMT",
+        "Date": "Wed, 09 Dec 2026 11:37:58 GMT",
+        "X-GitHub-Request-Id": "1660:145586:B32555:C63AF2:6B193D8A",
+        "X-Cache": "MISS"
+      },
+      "elapsedSeconds": 4.869,
+      "matchesCommittedBytes": "b6423a52bea97582db08bc16213630daa80e21dd"
+    },
+    "privacy.html": {
+      "url": "https://nearpane.com/privacy.html",
+      "httpStatus": 200,
+      "anonymousReadback": "PASS",
+      "byteCount": 9536,
+      "sha256": "66cdefd53a2d6f4ffce2a0b74447c9d27f9ca81625b28725fcb92e0bd9414eb8",
+      "finalOrigin": "https://nearpane.com",
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Length": "9536",
+        "ETag": "\"6b193c70-2540\"",
+        "Last-Modified": "Wed, 09 Dec 2026 11:33:04 GMT",
+        "Date": "Wed, 09 Dec 2026 11:37:58 GMT",
+        "X-GitHub-Request-Id": "61F4:170337:B8D15F:CBE341:6B193D93",
+        "X-Cache": "MISS"
+      },
+      "elapsedSeconds": 4.824,
+      "matchesCommittedBytes": "b6423a52bea97582db08bc16213630daa80e21dd"
+    },
+    "release-notes.html": {
+      "url": "https://nearpane.com/release-notes.html",
+      "httpStatus": 200,
+      "anonymousReadback": "PASS",
+      "byteCount": 18847,
+      "sha256": "fa347a929a99d8f319a0d911ccdb36361b65e4eff771f5143dff6bd6846e89d8",
+      "finalOrigin": "https://nearpane.com",
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Length": "18847",
+        "ETag": "\"6b193c71-499f\"",
+        "Last-Modified": "Wed, 09 Dec 2026 11:33:05 GMT",
+        "Date": "Wed, 09 Dec 2026 11:37:58 GMT",
+        "X-GitHub-Request-Id": "3878:1EB3D3:AAE160:BDF956:6B193D87",
+        "X-Cache": "MISS"
+      },
+      "elapsedSeconds": 4.823,
+      "matchesCommittedBytes": "b6423a52bea97582db08bc16213630daa80e21dd"
+    },
+    "assets/release.js": {
+      "url": "https://nearpane.com/assets/release.js",
+      "httpStatus": 200,
+      "anonymousReadback": "PASS",
+      "byteCount": 5011,
+      "sha256": "9f406898d39bcb9fe96c8e9111c69e60269dfae535f48300ed46c7eb2b9efe9d",
+      "finalOrigin": "https://nearpane.com",
+      "headers": {
+        "Content-Type": "application/javascript; charset=utf-8",
+        "Content-Length": "5011",
+        "ETag": "\"6b193c70-1393\"",
+        "Last-Modified": "Wed, 09 Dec 2026 11:33:04 GMT",
+        "Date": "Wed, 09 Dec 2026 11:37:58 GMT",
+        "X-GitHub-Request-Id": "E5CE:134F23:A3767C:B69577:6B193D8D",
+        "X-Cache": "MISS"
+      },
+      "elapsedSeconds": 4.803,
+      "matchesCommittedBytes": "b6423a52bea97582db08bc16213630daa80e21dd"
+    }
+  },
+  "websiteReadback": "PASS",
+  "publicFeedReadback": "PASS",
+  "publicFeedSignature": {
+    "status": "PASS",
+    "method": "Canonical public feed byte-identical to production-key signature-verified prepared feed",
+    "publicKey": "4Z3wYEF+qLKWJF0QaAefYBWWUys7PaAW2dFANwLcmUI=",
+    "feedSHA256": "04909b36bd1f725b451bb71f731c8bb23d7af6bae1a560bd7e70145bbbe32a07",
+    "verificationSHA256": "74ba746118ed02566dbc92abca66d456b25466f990bc928b74b066554a8f5761"
+  },
+  "publicModulePublication": {
+    "releaseID": 475049734,
+    "tag": "nearpane-modules-0.0.9-129",
+    "evidencePath": "module-publication/state.json",
+    "evidenceSHA256": "75806edd10bb409457e21ae589367d1a324f74273687470e42bb04f93b49616f",
+    "scope": "Original four-asset anonymous byte readbacks and production default URLSession network installation retained unchanged; no unnecessary redownload"
+  },
+  "scope": "Actual anonymous canonical HTTPS responses and complete installer bytes. Website HTML/JS match committed deployment; no browser-click download claim. Signature verification is inherited only through exact byte identity. Final GO is a separate subsequent original gate result.",
+  "actualAutomaticUpgrade": "NOT_RUN",
+  "dailyInstallationReplaced": false,
+  "knownOpenIssues": [
+    "NP-TRAY-DRAG-CRASH-001"
+  ]
+}
