@@ -49,7 +49,7 @@ import os
 
     enum Update: Sendable {
         case frame(Frame)
-        case idle(UInt64)
+        case idle(epoch: UInt64, received: TimeInterval)
         case unavailable
     }
     struct OutputAudit: Sendable {
@@ -238,7 +238,7 @@ import os
             diagnostic?.note(.idle, epoch: state.epoch, uptime: now)
             guard now - lastSignal >= 3, state.issued == 0 || state.published == state.issued else { return }
             lastSignal = now
-            events.yield(.idle(state.epoch))
+            events.yield(.idle(epoch: state.epoch, received: now))
         }
         func stream(_ stream: SCStream, didStopWithError error: any Error) {
             markStopped()

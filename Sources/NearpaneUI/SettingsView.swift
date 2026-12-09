@@ -264,8 +264,6 @@ public struct SettingsView: View {
 
     var availablePages: [SettingsPage] {
         SettingsPage.allCases.filter { page in
-            if let id = page.repositoryModuleID,
-               host.registry.preferences.first(where: { $0.id == id })?.enabled != true { return false }
             if host.isPublicRelease {
                 switch page {
                 case .windowManagement, .windowRules: return PublicReleasePreset.isR4

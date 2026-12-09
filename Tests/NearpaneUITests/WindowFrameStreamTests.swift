@@ -150,8 +150,8 @@ import Testing
         a.receive(first, status: .blank, now: 4)
         a.receive(first, status: .idle, now: 8)
         #expect(a.epoch != l.epoch && b.epoch == r.epoch)
-        guard case let .idle(epoch)? = await la.next() else { Issue.record("Expected idle from the new epoch"); return }
-        #expect(epoch != l.epoch)
+        guard case let .idle(epoch, received)? = await la.next() else { Issue.record("Expected idle from the new epoch"); return }
+        #expect(epoch != l.epoch && received == 8)
         b.receive(other, status: .stopped, now: 9)
         #expect(b.epoch != r.epoch)
         guard case .unavailable? = await rb.next() else { Issue.record("Stopped stream must withdraw pixels"); return }
@@ -228,7 +228,7 @@ import Testing
         #expect(baseline.repeats(decoded))
         output.published(baseline)
         output.receive(first, status: .complete, now: 12, hasDamage: false)
-        guard case .idle(baseline.epoch)? = await next.next() else { Issue.record("Unchanged pixels were issued again"); return }
+        guard case .idle(baseline.epoch, 12)? = await next.next() else { Issue.record("Unchanged pixels were issued again"); return }
         output.receive(changed, status: .complete, now: 14, hasDamage: true)
         output.receive(changed, status: .idle, now: 20)
         guard case let .frame(last)? = await next.next() else { Issue.record("A heartbeat displaced the final document edit"); return }
@@ -261,7 +261,7 @@ import Testing
         output.published(first)
         // Damage metadata is a hint. Different allocator padding changes no pixels.
         output.receive(repeated, status: .complete, now: 5, hasDamage: true)
-        guard case .idle(first.epoch)? = await next.next() else { Issue.record("Identical pixels caused another publication"); return }
+        guard case .idle(first.epoch, 5)? = await next.next() else { Issue.record("Identical pixels caused another publication"); return }
         output.receive(changed, status: .complete, now: 6, hasDamage: true)
         guard case let .frame(edit)? = await next.next() else { Issue.record("The one-byte edit was lost"); return }
         #expect(edit.sequence == first.sequence + 1)
@@ -272,11 +272,88 @@ import Testing
         #expect(restored.sequence == edit.sequence + 1 && restored.received == 10)
         output.published(restored)
         output.receive(original, status: .complete, now: 14)
-        guard case .idle(restored.epoch)? = await next.next() else { Issue.record("Missing unchanged-pixel heartbeat"); return }
+        guard case .idle(restored.epoch, 14)? = await next.next() else { Issue.record("Missing unchanged-pixel heartbeat"); return }
         output.receive(original, status: .suspended, now: 15)
         output.receive(repeated, status: .complete, now: 16, hasDamage: true)
         guard case let .frame(resumed)? = await next.next() else { Issue.record("A new epoch needs its own first frame"); return }
         #expect(resumed.epoch != restored.epoch && resumed.sequence == 1)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func queuedIdleKeepsItsNativeTimeAcrossReadRecovery() async throws {
+        let (updates, events) = AsyncStream<WindowFrameStream.Update>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        defer { events.finish() }
+        let output = WindowFrameStream.Output(events, width: 4, height: 4)
+        let gallery = DesktopWindowGallery(permitsWindow: { _ in true }, lifetime: { _ in nil })
+        var next = updates.makeAsyncIterator()
+        let unchanged = try sample(38), began = ProcessInfo.processInfo.systemUptime - 20
+        output.receive(unchanged, status: .started, now: began)
+        guard case let .frame(first)? = await next.next() else { Issue.record("Missing original pixels"); return }
+        output.published(first)
+        gallery.beginReadGap()
+        output.receive(unchanged, status: .complete, now: began + 4, hasDamage: false)
+        gallery.finishReadGap()
+        guard case let .idle(oldEpoch, oldReceived)? = await next.next() else { Issue.record("Missing queued heartbeat"); return }
+        #expect(oldEpoch == first.epoch && oldReceived == began + 4)
+        let resumed = try #require(gallery.readRecoveryUptime)
+        // Consuming this queued heartbeat after recovery cannot turn its old
+        // native confirmation into a new twelve-second picture lease.
+        #expect(resumed - oldReceived > 12)
+        output.receive(unchanged, status: .complete, now: resumed + 4, hasDamage: false)
+        guard case let .idle(freshEpoch, freshReceived)? = await next.next() else { Issue.record("Static window lost its live heartbeat"); return }
+        #expect(freshEpoch == first.epoch && freshReceived == resumed + 4)
+        #expect(freshReceived > resumed && !gallery.awaitingReadRecovery)
+        #expect(first.received == began && output.receivedFirstFrame(by: began))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func theLastChangedBufferSurvivesAReadGapWithoutFalselyAcknowledgingPublication() async throws {
+        let (updates, events) = AsyncStream<WindowFrameStream.Update>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        defer { events.finish() }
+        let output = WindowFrameStream.Output(events, width: 4, height: 4)
+        let fixture = DesktopGalleryTargetTests(), window = fixture.window()
+        let target = try #require(DesktopWindowTarget(window, in: fixture.sample([window])))
+        let appearance = UUID(), cache = PreviewPixelCache<DesktopWindowGallery.StillSlot, DesktopWindowGallery.Still>()
+        let gallery = DesktopWindowGallery(permitsWindow: { _ in true }, cache: cache, lifetime: { _ in appearance })
+        gallery.setCard(target.key, on: target.display, owner: UUID(), visible: true)
+        var next = updates.makeAsyncIterator()
+        let original = try sample(38), changed = try sample(207)
+        let began = ProcessInfo.processInfo.systemUptime - 10
+        output.receive(original, status: .started, now: began)
+        guard case let .frame(first)? = await next.next() else { Issue.record("Missing original pixels"); return }
+        let originalImage = try #require(first.image())
+        cache.store(.init(target: target, lifetime: appearance,
+            capture: .init(image: originalImage, logicalSize: .init(width: 4, height: 4)), time: began),
+            for: .current(target.key), cost: try #require(PreviewPixelBudget.charge(originalImage)))
+        output.published(first)
+        gallery.beginReadGap()
+        output.receive(changed, status: .complete, now: began + 2)
+        guard case let .frame(pending)? = await next.next() else { Issue.record("Missing last changed pixels"); return }
+        #expect(gallery.retainsStreamDuringReadGap(target, appearance: appearance))
+        #expect(gallery.awaitingReadRecovery)
+        // Only native idle follows the final change. The output correctly keeps
+        // it suppressed until these exact changed pixels have been published.
+        output.receive(changed, status: .idle, now: began + 6)
+        switch events.yield(.unavailable) {
+        case .enqueued: break
+        default: Issue.record("An idle heartbeat bypassed the unacknowledged changed frame")
+        }
+        guard case .unavailable? = await next.next() else { Issue.record("Unexpected pending heartbeat"); return }
+        #expect(cache.peek(.current(target.key))?.capture.image === originalImage)
+        gallery.finishReadGap()
+        // The consumer must keep this original pending buffer across the gap.
+        // Its receive time stays unchanged; recovery does not fabricate a frame.
+        #expect(!gallery.awaitingReadRecovery)
+        let changedImage = try #require(pending.image())
+        cache.store(.init(target: target, lifetime: appearance,
+            capture: .init(image: changedImage, logicalSize: .init(width: 4, height: 4)), time: pending.received),
+            for: .current(target.key), cost: try #require(PreviewPixelBudget.charge(changedImage)))
+        #expect(cache.peek(.current(target.key))?.capture.image === changedImage)
+        output.published(pending)
+        output.receive(changed, status: .idle, now: began + 10)
+        guard case let .idle(epoch, received)? = await next.next() else { Issue.record("Static window stayed permanently suppressed"); return }
+        #expect(epoch == pending.epoch && received == began + 10)
+        #expect(pending.received == began + 2 && pending.sequence == first.sequence + 1)
     }
 
     @Test func aChangedPixelFormatOrBufferSizeCannotBorrowThePublishedPixelProof() async throws {

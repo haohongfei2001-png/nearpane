@@ -467,7 +467,9 @@ import NearpaneCore
             guard counts.count == spaceCount, counts.allSatisfy({ $0 > 0 }) else { throw CocoaError(.coderInvalidValue) }
         }
         if let counts = documentGroupMemberCounts {
-            guard !counts.isEmpty, counts.allSatisfy({ $0 > 0 }) else { throw CocoaError(.coderInvalidValue) }
+            // The zero-group tool scenes retain their original one-window
+            // document cohort and its explicit empty grouping command.
+            guard counts.allSatisfy({ $0 > 0 }) else { throw CocoaError(.coderInvalidValue) }
         }
         let command = Documents.Command(layout: documentLayout, edge: edge.rawValue,
             dark: dark, count: expectedDocumentCount, groupSizes: documentGroups)

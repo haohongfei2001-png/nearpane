@@ -1032,6 +1032,10 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         }
         displayedReadIdentity = identity
         snapshot = value
+        if let value, value.native?.windowLimitReached == false,
+           value.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime) {
+            stageGallery?.finishReadGap()
+        }
         return true
     }
 
@@ -1521,6 +1525,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             updateObservation()
         }
         lifetimes.removeAll()
+        stageGallery?.finishReadGap()
         retry?.cancel(); retry = nil; failures = 0
         didSample?()
         changed()
@@ -1850,6 +1855,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 departingPictures = nil
                 boundSidebarPair?.revoke(.feedInvalidated)
                 lifetimes.removeAll()
+                stageGallery?.finishReadGap()
                 sidebarWindows = .init()
                 return nil
             }
@@ -1939,6 +1945,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             departingPictures = nil
             boundSidebarPair?.revoke(.feedInvalidated)
             lifetimes.removeAll()
+            stageGallery?.finishReadGap()
             sidebarWindows = .init()
             return nil
         }
@@ -2127,7 +2134,12 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 let readGap = readback == nil || (matchesRequest &&
                     readback?.native?.windowLimitReached == false &&
                     readback?.native?.spaces == .observed && readback?.native?.accessibility != .denied)
-                if !self.sessionAvailable() || !readGap { self.lifetimes.removeAll() }
+                if self.sessionAvailable(), readGap {
+                    self.stageGallery?.beginReadGap()
+                } else {
+                    self.lifetimes.removeAll()
+                    self.stageGallery?.finishReadGap()
+                }
                 if !self.sessionAvailable() {
                     self.boundSidebarPair?.revoke(.feedInvalidated)
                     self.sidebarWindows = .init()
@@ -2212,6 +2224,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 self.holdDisplayedRoster()
                 if self.departingPictures?.retainAcrossCappedInventory(result) != true { self.departingPictures = nil }
                 self.lifetimes.removeAll()
+                self.stageGallery?.finishReadGap()
                 managementResult = result
                 step = "capped-inventory"; completed = true
                 return .init(snapshot: result, producerID: token, stagedFor: nil)

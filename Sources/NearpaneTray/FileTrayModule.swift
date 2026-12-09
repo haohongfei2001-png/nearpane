@@ -337,7 +337,7 @@ public final class FileTrayModule: HostModule {
             }
         }
     }
-    func importFiles(_ urls: [URL]) async {
+    public func importFiles(_ urls: [URL]) async {
         guard active else { return }
         importIssue = nil
         imports += 1

@@ -7,7 +7,7 @@ import NearpaneCore
 @MainActor @Suite(.serialized)
 struct CurrentDesktopReadContinuityTests {
     @Test(.timeLimit(.minutes(1)), arguments: [false, true])
-    func aMissingOrSlowReadPreservesOnlyIdentityUntilFreshEvidenceReturns(slow: Bool) async throws {
+    func aReadGapRetainsTheStreamIdentityButRejectsFramesAcrossPublication(slow: Bool) async throws {
         let fixture = StageHostGroupProjectionTests()
         let window = visibleWindow(fixture)
         let phase = OSAllocatedUnfairLock(initialState: 0)
@@ -27,9 +27,20 @@ struct CurrentDesktopReadContinuityTests {
             }
             return sample
         }, sessionAvailable: { true }, fingerprint: { 0 })
+        var permission = true
+        let gallery = DesktopWindowGallery(permitsWindow: { _ in permission }, lifetime: { feed.lifetime(of: $0) })
+        feed.stageGallery = gallery
+        let (publicationRelease, releasePublication) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        var publicationHeld = false
+        feed.beforePublishingRead = { revision in
+            guard revision == nil, phase.withLock({ $0 }) == 1, !publicationHeld else { return }
+            publicationHeld = true
+            sampled.yield(())
+            for await _ in publicationRelease { break }
+        }
         feed.didSample = { sampled.yield(()) }
         feed.observe(true)
-        defer { feed.observe(false); sampled.finish() }
+        defer { releasePublication.finish(); feed.observe(false); sampled.finish(); gallery.clear() }
         func wait(_ ready: () -> Bool) async throws {
             if ready() { return }
             for await _ in samples { if ready() { return } }
@@ -39,18 +50,39 @@ struct CurrentDesktopReadContinuityTests {
         let first = try #require(feed.snapshot)
         let target = try #require(DesktopWindowTarget.preview(window, in: first))
         let appearance = try #require(feed.lifetime(of: target.key))
+        let card = UUID(), beforeGap = ProcessInfo.processInfo.systemUptime
+        gallery.setCard(target.key, on: target.display, owner: card, visible: true)
         phase.withLock { $0 = 1 }; feed.changed()
+        try await wait { publicationHeld }
+        // The producer has rejected its read, while the UI publisher still has
+        // the old fresh snapshot. No new buffer may use that brief stale view.
+        #expect(feed.snapshot == first && target.present(in: feed.snapshot))
+        #expect(feed.managementSnapshot == nil && gallery.awaitingReadRecovery)
+        #expect(gallery.awaitingReadRecovery)
+        #expect(gallery.retainsStreamDuringReadGap(target, appearance: appearance))
+        #expect(!gallery.retainsStreamDuringReadGap(target, appearance: UUID()))
+        permission = false
+        #expect(!gallery.retainsStreamDuringReadGap(target, appearance: appearance))
+        permission = true
+        gallery.setCard(target.key, on: target.display, owner: card, visible: false)
+        #expect(!gallery.retainsStreamDuringReadGap(target, appearance: appearance))
+        gallery.setCard(target.key, on: target.display, owner: card, visible: true)
+        releasePublication.yield(())
         try await wait { feed.revision > first.revision && feed.snapshot == nil && feed.managementSnapshot == nil }
         let failedRevision = feed.revision
         #expect(feed.lifetime(of: target.key) == appearance)
         #expect(!target.present(in: feed.snapshot))
         #expect(feed.managementSnapshot == nil)
+        #expect(gallery.retainsStreamDuringReadGap(target, appearance: appearance))
         phase.withLock { $0 = 2 }; feed.changed()
         try await wait { (feed.snapshot?.revision ?? 0) > failedRevision }
         #expect(feed.snapshot?.windows == [window])
         #expect(feed.lifetime(of: target.key) == appearance)
         #expect(target.present(in: feed.snapshot))
         #expect(feed.managementSnapshot == feed.snapshot)
+        let resumed = try #require(gallery.readRecoveryUptime)
+        #expect(!gallery.awaitingReadRecovery)
+        #expect(resumed >= beforeGap)
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: ["absent", "pid", "birth", "number", "session", "epoch", "unavailable"])
@@ -77,9 +109,11 @@ struct CurrentDesktopReadContinuityTests {
             if step == 1 && change == "session" { sample.sessionID = UUID() }
             return sample
         }, sessionAvailable: { available }, fingerprint: { 0 })
+        let gallery = DesktopWindowGallery(permitsWindow: { _ in true }, lifetime: { feed.lifetime(of: $0) })
+        feed.stageGallery = gallery
         feed.didSample = { sampled.yield(()) }
         feed.observe(true)
-        defer { feed.observe(false); sampled.finish() }
+        defer { feed.observe(false); sampled.finish(); gallery.clear() }
         func wait(_ ready: () -> Bool) async throws {
             if ready() { return }
             for await _ in samples { if ready() { return } }
@@ -88,6 +122,10 @@ struct CurrentDesktopReadContinuityTests {
         try await wait { feed.snapshot?.windows == [original] }
         let key = try #require(DesktopWindowKey(original))
         let appearance = try #require(feed.lifetime(of: key))
+        let target = try #require(DesktopWindowTarget.preview(original, in: try #require(feed.snapshot)))
+        gallery.setCard(key, on: target.display, owner: UUID(), visible: true)
+        gallery.beginReadGap()
+        #expect(gallery.retainsStreamDuringReadGap(target, appearance: appearance))
         let initialRevision = feed.revision
         phase.withLock { $0 = 1 }
         if change == "epoch" {
@@ -104,6 +142,7 @@ struct CurrentDesktopReadContinuityTests {
                 #expect(feed.managementSnapshot == nil)
             }
         }
+        #expect(!gallery.retainsStreamDuringReadGap(target, appearance: appearance))
         let changedRevision = feed.revision
         phase.withLock { $0 = 2 }; available = true; feed.changed()
         try await wait { (feed.snapshot?.revision ?? 0) > changedRevision && feed.snapshot?.windows == [original] }
