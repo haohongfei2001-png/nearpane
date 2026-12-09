@@ -94,7 +94,7 @@ struct NotebookLibraryView: View {
                         TextField("搜索记事本", text: $query)
                             .textFieldStyle(.plain)
                             .accessibilityIdentifier("notebook-search")
-                            .onSubmit { selectSearchMatch(step: 1) }
+                            .onSubmit { _ = selectSearchMatch(step: 1) }
                         Button { query = ""; showsSearch = false } label: {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
                         }
@@ -175,12 +175,17 @@ struct NotebookLibraryView: View {
                     Text("\(selectedMatchIndex + 1) / \(matchingRanges.count)")
                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                         .accessibilityIdentifier("notebook-search-count")
-                    Button { selectSearchMatch(step: -1) } label: { Image(systemName: "chevron.up") }
-                        .accessibilityLabel("上一个匹配").accessibilityIdentifier("notebook-search-previous")
-                    Button { selectSearchMatch(step: 1) } label: { Image(systemName: "chevron.down") }
-                        .accessibilityLabel("下一个匹配").accessibilityIdentifier("notebook-search-next")
+                    NativeActionButton(symbol: "chevron.up", label: "上一个匹配",
+                        identifier: "notebook-search-previous", symbolSize: 13) {
+                        selectSearchMatch(step: -1)
+                    }
+                    .frame(width: 24, height: 24)
+                    NativeActionButton(symbol: "chevron.down", label: "下一个匹配",
+                        identifier: "notebook-search-next", symbolSize: 13) {
+                        selectSearchMatch(step: 1)
+                    }
+                    .frame(width: 24, height: 24)
                 }
-                .buttonStyle(.borderless)
             }
         }
         .frame(height: 24)
@@ -233,13 +238,17 @@ struct NotebookLibraryView: View {
         }
     }
 
-    private func selectSearchMatch(step: Int) {
-        guard searchIsCurrent, !matchingRanges.isEmpty else { return }
+    private func selectSearchMatch(step: Int) -> Bool {
+        guard searchIsCurrent, !matchingRanges.isEmpty else { return false }
         NotebookTextEditor.finishMarkedText()
+        // Committing marked text may invalidate the matching revision. The
+        // accepted action must refer to current results, not stale ranges.
+        guard searchIsCurrent, !matchingRanges.isEmpty else { return false }
         selectedMatchIndex = (selectedMatchIndex + step + matchingRanges.count) % matchingRanges.count
         selectedDate = nil; targetBlockID = nil
         searchNavigationActive = true
         focusRevision &+= 1
+        return true
     }
 
     private var tasks: some View {
