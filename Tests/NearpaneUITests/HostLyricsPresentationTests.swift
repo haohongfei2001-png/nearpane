@@ -1,5 +1,7 @@
 #if DEBUG && canImport(NearpaneLyricsModule)
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 import LyricCore
 import LyricPlayback
@@ -96,6 +98,109 @@ struct HostLyricsPresentationTests {
         #expect(lyrics.height == 0 && modules.domainSelection.activeModuleID == BuiltinCatalog.memo)
         host.stop()
         await modules.finishStopping()
+    }
+
+    @Test func aNativeLyricActionReportsContentUseWithoutTreatingModelRefreshAsInput() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("nearpane-lyric-use-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let lyrics = HostLyrics(directory: directory, verificationOnly: true)
+        try lyrics.start()
+        let playing = playingSnapshot()
+        let recording = try #require(playing.selection?.recording)
+        #expect(lyrics.installVerificationSnapshot(playing, document: readingDocument(recording)))
+        let model = lyrics.module.model
+        defer { model.returnToCurrent(); model.songMenuIsOpen = false; lyrics.stop() }
+        // Synthetic reading state keeps the existing controls available. This
+        // is neither a real menu opening nor an acquired player session.
+        model.browse(by: 1)
+        model.songMenuIsOpen = true
+        model.setControlsVisible(true)
+        lyrics.setHostHidden(false)
+        var uses = 0
+        let panel = NSPanel(contentRect: NSRect(x: 20_000, y: 20_000, width: 240, height: 192),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        let view = NSHostingView(rootView: HostLyricsCard(lyrics: lyrics, onContentUse: { uses += 1 })
+            .frame(width: 240, height: 192).environment(\.accessibilityEnabled, true)
+            .transaction { $0.disablesAnimations = true })
+        view.sizingOptions = []
+        view.frame = NSRect(x: 0, y: 0, width: 240, height: 192)
+        panel.contentView = view
+        panel.orderFront(nil)
+        defer { panel.orderOut(nil); panel.close() }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        var action: NSObject?
+        repeat {
+            view.layoutSubtreeIfNeeded(); view.displayIfNeeded()
+            action = findAction("lyric-return-to-current", in: panel)
+            if action != nil { break }
+            try await Task.sleep(for: .milliseconds(10))
+        } while ContinuousClock.now < deadline
+        let button = try #require(action)
+        try #require(model.browsedCueIndex == 1 && model.controlsVisible)
+        #expect(uses == 0 && !model.ownsSession,
+            "Mounting and programmatic control-state changes are not content actions.")
+        // Exactly one native semantic action. Its own reading-state change is
+        // the delivery witness; no actual playback command is claimed.
+        let receipt = performPress(button)
+        let actionDeadline = ContinuousClock.now.advanced(by: .seconds(2))
+        while model.browsedCueIndex != nil, ContinuousClock.now < actionDeadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(model.browsedCueIndex == nil, "The real return-to-current action must execute.")
+        #expect(uses == 1)
+        #expect(!model.ownsSession && model.snapshot.selection == playing.selection && model.snapshot.state == playing.state)
+        print("LYRIC_CONTENT_USE_AX receipt=\(receipt) uses=\(uses) ownsPlayerSession=\(model.ownsSession)")
+    }
+
+    private func readingDocument(_ recording: LyricDomain.RecordingIdentity) -> LyricDomain.Document {
+        let rights = LyricDomain.RightsEvidence(apiAccess: .localFile, apiEvidenceURL: nil,
+            contentRights: .documentedPermission, contentEvidenceURL: nil,
+            reviewedAt: Date(timeIntervalSince1970: 0), evidenceRevision: "authored-fixture",
+            territories: [], expiry: nil, cacheMaxAgeSeconds: nil, attributionText: nil)
+        let cues = (0..<2).map { index in
+            LyricDomain.Cue(id: String(index), text: "原生操作测试正文 \(index)",
+                sourceStartMS: nil, sourceEndMS: nil, tokens: [], linkedCueID: nil, agentID: nil)
+        }
+        return .init(id: UUID(), schemaVersion: 1, contentHash: "content-use-fixture", recording: recording,
+            source: .init(providerID: "local-test", providerRecordID: nil, sourceURL: nil,
+                fetchedAt: Date(timeIntervalSince1970: 0), revisionOrETag: nil, contributorCredit: nil, rights: rights),
+            originalFormat: .lrc, timingLevel: .none,
+            sourceTiming: .init(sourceAdvanceMS: nil, interpretation: .absent, rawOffset: nil),
+            lanes: [.init(id: "lead", kind: .lead, languageBCP47: nil, cues: cues)], instrumental: false)
+    }
+
+    private func findAction(_ identifier: String, in panel: NSPanel) -> NSObject? {
+        var pending: [AnyObject] = [panel]
+        if let content = panel.contentView { pending.append(content) }
+        var seen = Set<ObjectIdentifier>()
+        while let object = pending.popLast(), seen.count < 800 {
+            guard !(object is NSApplication), seen.insert(ObjectIdentifier(object)).inserted,
+                  let node = object as? NSObject else { continue }
+            if let window = node as? NSWindow, window !== panel { continue }
+            let id = (node as? any NSAccessibilityProtocol)?.accessibilityIdentifier()
+                ?? value(node, "accessibilityIdentifier") as? String
+            if id == identifier { return node }
+            if let view = node as? NSView { pending.append(contentsOf: view.subviews) }
+            for key in ["accessibilityChildren", "accessibilityContents", "accessibilityVisibleChildren"] {
+                pending.append(contentsOf: (value(node, key) as? [AnyObject] ?? []).prefix(100))
+            }
+        }
+        return nil
+    }
+
+    private func value(_ node: NSObject, _ name: String) -> AnyObject? {
+        let selector = NSSelectorFromString(name)
+        return node.responds(to: selector) ? node.perform(selector)?.takeUnretainedValue() : nil
+    }
+
+    private func performPress(_ node: NSObject) -> Bool {
+        if let native = node as? any NSAccessibilityProtocol { return native.accessibilityPerformPress() }
+        let selector = NSSelectorFromString("accessibilityPerformPress")
+        guard node.responds(to: selector) else { return false }
+        typealias Press = @convention(c) (AnyObject, Selector) -> Bool
+        return unsafeBitCast(node.method(for: selector), to: Press.self)(node, selector)
     }
 }
 #endif

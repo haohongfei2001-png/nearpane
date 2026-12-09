@@ -9,6 +9,7 @@ import AppKit
     private var expectedRevision: UInt64?
     private var expectedText = ""
     private var typing: Edit?
+    private var generation: UInt64 = 0
 
     @MainActor private final class Edit {
         var location: Int
@@ -18,9 +19,10 @@ import AppKit
         var insertedLength: Int
         let structure: NotebookTextUndo?
         let source: UUID
+        let generation: UInt64
         var lastInput: TimeInterval
 
-        init(change: NotebookTextChange, removed: String, structure: NotebookTextUndo?, source: UUID) {
+        init(change: NotebookTextChange, removed: String, structure: NotebookTextUndo?, source: UUID, generation: UInt64) {
             location = change.range.location
             self.removed = removed
             inserted = change.replacement
@@ -28,6 +30,7 @@ import AppKit
             insertedLength = (change.replacement as NSString).length
             self.structure = structure
             self.source = source
+            self.generation = generation
             lastInput = ProcessInfo.processInfo.systemUptime
         }
     }
@@ -43,19 +46,29 @@ import AppKit
         // An unrelated programmatic replacement must not leave inverse ranges
         // pointing into another document. Task-only revisions preserve history.
         if let expectedRevision, expectedRevision != beforeRevision, !expectedText.utf16.elementsEqual(before.utf16) {
-            manager.removeAllActions()
-            typing = nil
+            discardHistory()
         }
         expectedRevision = notebook.textRevision
         expectedText = notebook.continuousText
         let removed = (before as NSString).substring(with: change.range)
-        let edit = Edit(change: change, removed: removed, structure: structure, source: source)
+        let edit = Edit(change: change, removed: removed, structure: structure, source: source, generation: generation)
         let explicitGroup = manager.groupingLevel > 0
         if !explicitGroup, structure == nil, let typing, coalesce(edit, into: typing) { return }
         register(edit, undo: true)
         let singleCharacterInput = edit.removed.isEmpty && edit.inserted.count == 1 && !edit.inserted.contains(where: \.isNewline)
         let deletion = edit.inserted.isEmpty && !edit.removed.isEmpty
         typing = !explicitGroup && (singleCharacterInput || deletion) ? edit : nil
+    }
+
+    private func discardHistory() {
+        generation &+= 1
+        typing = nil
+        // removeAllActions() resets the manager's active grouping state, even
+        // while Foundation is replaying an undo or redo group. Remove only this
+        // document's actions so that the owner can finish its existing group.
+        // A handler already dequeued from that group also carries the old
+        // generation and cannot apply a coincidentally matching obsolete range.
+        manager.removeAllActions(withTarget: self)
     }
 
     /// Adjacent single-character typing and consecutive deletions form one
@@ -92,6 +105,7 @@ import AppKit
     }
 
     private func apply(_ edit: Edit, undo: Bool) {
+        guard edit.generation == generation else { return }
         typing = nil
         guard let notebook else { return }
         let current = notebook.continuousText
@@ -105,7 +119,7 @@ import AppKit
             // A genuine untracked text replacement is not safe to undo by
             // restoring an obsolete whole document. Normal view sync never
             // reaches this branch and never clears the shared history.
-            manager.removeAllActions()
+            discardHistory()
             expectedRevision = notebook.textRevision
             expectedText = current
             return

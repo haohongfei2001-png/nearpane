@@ -1,0 +1,153 @@
+import AppKit
+import SwiftUI
+import Testing
+@testable import NearpaneUI
+
+/// Exercise the production entry and the real system panel. No save-panel
+/// configuration is changed after presentation, and no panel is substituted.
+@MainActor @Suite(.serialized)
+struct NotebookExportNativeTests {
+    @Test func productionExportPresentsACancellableSheetAndSavesTheExistingBodyAndDates() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("notebook-native-export-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let older = SidebarNotebook.Record(body: "既有日期的原文🧪", createdAt: Date(timeIntervalSince1970: 1_700_000_000),
+            localDayKey: "2023-11-14", timeZoneIdentifier: "UTC")
+        let newer = SidebarNotebook.Record(body: "后一段正文\n换行保持。", createdAt: Date(timeIntervalSince1970: 1_700_086_400),
+            localDayKey: "2023-11-15", timeZoneIdentifier: "UTC", joinsPrevious: true)
+        let expected = Data("[2023-11-14]\n既有日期的原文🧪\n\n[2023-11-15]\n后一段正文\n换行保持。".utf8)
+        try #require(notebook.edit { $0.records = [older, newer] })
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .notes)
+            .environment(\.accessibilityEnabled, true))
+        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000) :
+            CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
+        let window = NSWindow(contentRect: CGRect(origin: origin, size: CGSize(width: 760, height: 520)),
+            styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer {
+            (window.attachedSheet as? NSSavePanel)?.cancel(nil)
+            window.close()
+        }
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        try await settle(host) { self.accessibilityNode(host, identifier: "notebook-export") != nil }
+        let button = try #require(accessibilityNode(host, identifier: "notebook-export"))
+        try #require(await notebook.finishSaving())
+        let before = notebook.contents
+        let beforeRevision = notebook.textRevision
+        let beforeFiles = try storedFiles(in: directory)
+        try #require(NSApp.keyWindow === window && window.attachedSheet == nil)
+
+        // Use the actual SwiftUI accessibility action, never call export(...)
+        // from this test. The business result proves the button is connected.
+        let pressReturned = performPress(button)
+        try await settle(host) { window.attachedSheet is NSSavePanel }
+        let sheet = try #require(window.attachedSheet as? NSSavePanel)
+        #expect(sheet.isVisible && sheet.sheetParent === window)
+        #expect(sheet.title == "导出记事本" && sheet.prompt == "导出")
+        let proposedURL = sheet.url
+        let beforeProposedFile = proposedURL.flatMap { try? Data(contentsOf: $0) }
+        let sheetNumber = sheet.windowNumber
+        sheet.cancel(nil)
+        try await settle(host) { window.attachedSheet == nil }
+
+        #expect(notebook.contents == before && notebook.textRevision == beforeRevision)
+        #expect(try storedFiles(in: directory) == beforeFiles)
+        if let proposedURL {
+            #expect((try? Data(contentsOf: proposedURL)) == beforeProposedFile)
+        }
+
+        window.makeKeyAndOrderFront(nil)
+        try #require(NSApp.keyWindow === window)
+        let saveButton = try #require(accessibilityNode(host, identifier: "notebook-export"))
+        let savePressReturned = performPress(saveButton)
+        try await settle(host) { window.attachedSheet is NSSavePanel }
+        let saving = try #require(window.attachedSheet as? NSSavePanel)
+        // Accept the real panel's default selection. Do not reconfigure a live
+        // panel, drive private XPC controls or overwrite an existing document.
+        let destination = try #require(saving.url)
+        try #require(destination.isFileURL && destination.lastPathComponent == "Nearpane 记事本.txt")
+        try #require(!FileManager.default.fileExists(atPath: destination.path),
+                     "The native export test only creates a previously absent default destination.")
+        defer {
+            // Remove only this test's exact output, even if an assertion fails.
+            if (try? Data(contentsOf: destination)) == expected {
+                try? FileManager.default.removeItem(at: destination)
+            }
+        }
+        saving.ok(nil)
+        try await settle(host) {
+            window.attachedSheet == nil && FileManager.default.fileExists(atPath: destination.path)
+        }
+        let saved = try Data(contentsOf: destination)
+        #expect(saved == expected)
+        #expect(notebook.contents == before && notebook.textRevision == beforeRevision)
+        #expect(try storedFiles(in: directory) == beforeFiles)
+        #expect(await notebook.finishSaving())
+        if let evidence = ProcessInfo.processInfo.environment["NEARPANE_VISUAL_V2_SAMPLE_DIR"] {
+            let output = URL(fileURLWithPath: evidence, isDirectory: true)
+            try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+            let receipt: [String: Any] = [
+                "entry": "production notebook-export accessibility action",
+                "accessibilityPressReturned": pressReturned,
+                "saveAccessibilityPressReturned": savePressReturned,
+                "panelClass": NSStringFromClass(type(of: sheet)), "panelWindowNumber": sheetNumber,
+                "wasAttachedSaveSheet": true, "cancelled": window.attachedSheet == nil,
+                "bodyAndDatesUnchanged": notebook.contents == before,
+                "storageBytesUnchanged": try storedFiles(in: directory) == beforeFiles,
+                "proposedExportURL": proposedURL?.path ?? "not exposed before confirmation",
+                "savedExportURL": destination.path,
+                "savePerformed": true, "savedBytes": saved.count, "savedUTF8MatchesExistingDates": saved == expected,
+                "scope": "Production AX entry, real NSSavePanel.cancel/ok actions and actual file write at its unmodified default selection. No keyboard, mouse or custom folder selection is claimed."
+            ]
+            try JSONSerialization.data(withJSONObject: receipt, options: [.prettyPrinted, .sortedKeys])
+                .write(to: output.appendingPathComponent("notebook-export-native.json"), options: .atomic)
+            try saved.write(to: output.appendingPathComponent("notebook-export-native.txt"), options: .atomic)
+        }
+    }
+
+    private func storedFiles(in directory: URL) throws -> [String: Data] {
+        let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        return try Dictionary(uniqueKeysWithValues: files.map { ($0.lastPathComponent, try Data(contentsOf: $0)) })
+    }
+
+    private func settle(_ host: NSView, until condition: @MainActor () -> Bool) async throws {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(8))
+        while !condition(), ContinuousClock.now < deadline {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        try #require(condition())
+    }
+
+    // Same native AX traversal and exact BOOL bridge used by search/addition
+    // regressions. The save panel itself is the actual NSSavePanel object.
+    private func accessibilityNode(_ host: NSView, identifier: String) -> NSObject? {
+        var pending: [NSObject] = [host]
+        var seen = Set<ObjectIdentifier>()
+        while let object = pending.popLast(), seen.count < 2400 {
+            guard seen.insert(ObjectIdentifier(object)).inserted else { continue }
+            if object is NSApplication { continue }
+            if objectValue(object, "accessibilityIdentifier") as? String == identifier { return object }
+            if let view = object as? NSView { pending.append(contentsOf: view.subviews) }
+            for selector in ["accessibilityChildren", "accessibilityContents", "accessibilityVisibleChildren", "accessibilityChildrenInNavigationOrder"] {
+                pending.append(contentsOf: objectValue(object, selector) as? [NSObject] ?? [])
+            }
+        }
+        return nil
+    }
+    private func objectValue(_ object: NSObject, _ name: String) -> Any? {
+        let selector = NSSelectorFromString(name)
+        guard object.responds(to: selector) else { return nil }
+        return object.perform(selector)?.takeUnretainedValue()
+    }
+    private func performPress(_ object: NSObject) -> Bool {
+        if let accessible = object as? any NSAccessibilityProtocol { return accessible.accessibilityPerformPress() }
+        let selector = NSSelectorFromString("accessibilityPerformPress")
+        guard object.responds(to: selector) else { return false }
+        typealias Press = @convention(c) (AnyObject, Selector) -> Bool
+        return unsafeBitCast(object.method(for: selector), to: Press.self)(object, selector)
+    }
+}

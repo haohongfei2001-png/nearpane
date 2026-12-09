@@ -172,6 +172,7 @@ final class HostLyrics: HostModule {
 struct HostLyricsCard: View {
     let lyrics: HostLyrics
     var presented = true
+    var onContentUse: () -> Void = {}
     @ViewState private var surfaceID = UUID()
     var body: some View {
         GeometryReader { geometry in
@@ -182,12 +183,12 @@ struct HostLyricsCard: View {
             ScrollView(.vertical) {
                 Group {
                     if lyrics.hasRenderableTrack {
-                        lyrics.module.view
+                        NearpaneLyricsView(module: lyrics.module, onContentUse: onContentUse)
                     } else {
                         // The user explicitly opened this workspace. Normal idle,
                         // a pending session and missing Automation permission
                         // must be usable states rather than an empty card.
-                        HostLyricsIdleCard(lyrics: lyrics, model: lyrics.module.model)
+                        HostLyricsIdleCard(lyrics: lyrics, model: lyrics.module.model, onContentUse: onContentUse)
                     }
                 }
                     .frame(height: max(geometry.size.height, CGFloat(lyrics.height)))
@@ -211,6 +212,7 @@ struct HostLyricsCard: View {
 private struct HostLyricsIdleCard: View {
     let lyrics: HostLyrics
     @ObservedObject var model: LyricAppModel
+    let onContentUse: () -> Void
 
     var body: some View {
         VStack(spacing: 8) {
@@ -223,13 +225,14 @@ private struct HostLyricsIdleCard: View {
             if model.snapshot.requiresAuthorization, let player = model.snapshot.player,
                player == .appleMusic || player == .spotify {
                 Button(model.requestingPlayerAuthorization ? "正在连接…" : "允许访问") {
+                    onContentUse()
                     model.requestPlayerAuthorization(player)
                 }
                 .disabled(!model.ownsSession || model.requestingPlayerAuthorization)
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("nearpane-lyrics-authorize-player")
             } else if lyrics.requestManagementPage != nil {
-                Button("选择播放器") { lyrics.requestManagementPage?("source") }
+                Button("选择播放器") { onContentUse(); lyrics.requestManagementPage?("source") }
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("nearpane-lyrics-choose-player")
             }

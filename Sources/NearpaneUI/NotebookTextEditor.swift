@@ -376,6 +376,16 @@ struct NotebookTextEditor: NSViewRepresentable {
             if let coordinator = delegate as? Coordinator {
                 if synchronize, coordinator.compositionBase != nil { coordinator.synchronizeCommittedText(in: self) }
                 coordinator.compositionBase = nil
+                if coordinator.compositionNeedsDisplaySync {
+                    coordinator.compositionNeedsDisplaySync = false
+                    // A cancelled/rebased composition can accept an empty
+                    // delta while another surface or undo already changed the
+                    // document. No model publication will schedule another
+                    // SwiftUI update: pull the accepted text before more input.
+                    let replaced = coordinator.synchronizeModelText(in: self)
+                    coordinator.applyTypographyIfNeeded(to: self, force: replaced)
+                    dateMarkers = coordinator.parent.dateMarkers
+                }
             }
             if documentHistory != nil, !compositionHistory.isUndoing, !compositionHistory.isRedoing,
                compositionHistory.canUndo || compositionHistory.canRedo {
@@ -684,6 +694,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         var displayedRevision: UInt64?
         var pendingUndoRestore: (@MainActor @Sendable (String) -> Void)?
         fileprivate var compositionBase: String?
+        fileprivate var compositionNeedsDisplaySync = false
         private var pendingNativeRange: NSRange?
         private var pendingOriginalLength = 0
         private var ambiguousNativeEdit = false
@@ -787,6 +798,7 @@ struct NotebookTextEditor: NSViewRepresentable {
             let undoing = commandHistory?.isUndoing == true || commandHistory?.isRedoing == true
             let base = compositionBase
             compositionBase = nil
+            if base != nil { compositionNeedsDisplaySync = true }
             var accepted = false
             if base == nil, !ambiguousNativeEdit, let range = pendingNativeRange, let accept = parent.onTextEdit {
                 let insertedLength = native.length - pendingOriginalLength + range.length

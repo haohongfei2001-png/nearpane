@@ -16,12 +16,14 @@ public struct TraySurface: View {
     @Namespace private var morph
     let settings: DisplaySettings
     let showsCaptureControls: Bool
+    private let onContentUse: () -> Void
     public init(_ module: TrayModule, left: Bool) { self.init(module,left:left,settings:.init()) }
     public init(_ module: TrayModule, left: Bool, settings: DisplaySettings, edge: SurfaceEdge? = nil,
-                showsCaptureControls: Bool = false) {
+                showsCaptureControls: Bool = false, onContentUse: @escaping () -> Void = {}) {
         self.module = module; self.left = left; self.settings = settings
         self.edge = edge ?? settings.edge ?? (left ? .left : .right)
         self.showsCaptureControls = showsCaptureControls
+        self.onContentUse = onContentUse
     }
 
     public var body: some View {
@@ -45,7 +47,8 @@ public struct TraySurface: View {
             VStack(spacing: 0) {
                 if showsCaptureControls {
                     TrayCaptureControls(module: module,
-                        cell: CGSize(width: max(0, viewport.width - 2 * pad), height: controlsHeight))
+                        cell: CGSize(width: max(0, viewport.width - 2 * pad), height: controlsHeight),
+                        onContentUse: onContentUse)
                         .disabled(!module.active || !module.connected || !module.captureEntry)
                         .padding(.horizontal, pad)
                         .frame(width: viewport.width, height: controlsHeight)
@@ -61,7 +64,7 @@ public struct TraySurface: View {
                 }
                 .frame(width: warehouseViewport.width, height: warehouseViewport.height)
                 if let message {
-                    TrayFeedbackView(module: module, message: message)
+                    TrayFeedbackView(module: module, message: message, onContentUse: onContentUse)
                         .frame(width: viewport.width, height: feedbackHeight)
                 }
             }
@@ -71,7 +74,7 @@ public struct TraySurface: View {
             .accessibilityElement(children: .contain).accessibilityLabel("截图板")
             .accessibilityHint(message ?? "")
             .accessibilityIdentifier("tray-content")
-            .onExitCommand { module.collapseMenu() }
+            .onExitCommand { onContentUse(); module.collapseMenu() }
         }
     }
 
@@ -87,9 +90,10 @@ public struct TraySurface: View {
                             }
                         case .camera:
                             if module.expanded {
-                                TrayCaptureControls(module: module, cell: cell)
+                                TrayCaptureControls(module: module, cell: cell, onContentUse: onContentUse)
                             } else {
                                 Button {
+                                    onContentUse()
                                     Task {
                                         if !module.connected { await module.connect() }
                                         module.toggleMenu()
@@ -108,7 +112,7 @@ public struct TraySurface: View {
                                     Text(file.url.lastPathComponent).font(.caption2).lineLimit(1).truncationMode(.middle)
                                 }
                                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    .onDrag { NSItemProvider(object: file.url as NSURL) }
+                                    .onDrag { onContentUse(); return NSItemProvider(object: file.url as NSURL) }
                                     .help(file.url.lastPathComponent).accessibilityLabel(file.url.lastPathComponent)
                                     .accessibilityIdentifier("tray-saved-file-" + id.uuidString)
                             }
@@ -151,7 +155,7 @@ public struct TraySurface: View {
             // The whole grid cell is the target, even for a narrow or short
             // image. Only the pixels, drag preview and arrival remain fitted.
             .overlay { ThumbnailHit(row: row, module: module, arrivalID: module.arrival?.id,
-                                   left: left, imageSize: size) }
+                                   left: left, imageSize: size, onContentUse: onContentUse) }
             .offset(x: leaving && !reducedMotion ? (left ? -56 : 56) : 0)
             .opacity(leaving ? 0 : 1)
             .animation(reducedMotion ? nil : .easeIn(duration: 0.12), value: leaving)
@@ -175,10 +179,11 @@ public struct TraySurface: View {
 private struct TrayFeedbackView: View {
     let module: TrayModule
     let message: String
+    let onContentUse: () -> Void
     @ViewState private var showingDetails = false
 
     var body: some View {
-        Button { showingDetails = true } label: {
+        Button { onContentUse(); showingDetails = true } label: {
             HStack(spacing: 5) {
                 Image(systemName: "exclamationmark.circle")
                     .foregroundStyle(.secondary).accessibilityHidden(true)
@@ -224,6 +229,7 @@ private struct TrayFeedbackView: View {
 struct TrayCaptureControls: View {
     let module: TrayModule
     let cell: CGSize
+    var onContentUse: () -> Void = {}
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -232,7 +238,7 @@ struct TrayCaptureControls: View {
         ZStack(alignment: .topLeading) {
             ForEach(Array(module.menuOrder.enumerated()), id: \.element) { index, action in
                 let frame = layout.frame(at: index)
-                Button { module.capture(action) } label: {
+                Button { onContentUse(); module.capture(action) } label: {
                     Image(systemName: action.symbol)
                         .opacity(module.captureSelection == action ? 0 : 1)
                         .frame(width: frame.width, height: frame.height)
@@ -247,7 +253,7 @@ struct TrayCaptureControls: View {
             }
             if let action = module.captureSelection, let index = module.menuOrder.firstIndex(of: action) {
                 let frame = layout.frame(at: index)
-                Button { module.collapseMenu() } label: {
+                Button { onContentUse(); module.collapseMenu() } label: {
                     TrayCancelCover(size: frame.size)
                         .overlay(alignment: .topTrailing) {
                             if module.activeCaptureFeedback != nil {
@@ -271,7 +277,7 @@ struct TrayCaptureControls: View {
         .frame(width: cell.width, height: cell.height, alignment: .topLeading)
         .clipped()
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: module.captureSelection)
-        .accessibilityAction(named: "退出截图") { module.collapseMenu() }
+        .accessibilityAction(named: "退出截图") { onContentUse(); module.collapseMenu() }
     }
 }
 
@@ -497,9 +503,11 @@ struct ThumbnailHit: NSViewRepresentable {
     let arrivalID: UUID?
     let left: Bool
     var imageSize: CGSize? = nil
+    var onContentUse: () -> Void = {}
     func makeNSView(context: Context) -> HitView { HitView() }
     func updateNSView(_ view: HitView, context: Context) {
         view.imageSize = imageSize
+        view.onContentUse = onContentUse
         view.configure(row: row, module: module)
         if arrivalID == row.id {
             module.thumbnail(row, pixels: 256) { [weak view] image in
@@ -521,12 +529,16 @@ struct ThumbnailHit: NSViewRepresentable {
         view.setAccessibilityLabel(action + "，截图 " + String(row.sequence))
         view.toolTip = action
     }
-    static func dismantleNSView(_ view: HitView, coordinator: ()) { view.abort(); view.cancelOriginalPreparation() }
+    static func dismantleNSView(_ view: HitView, coordinator: ()) {
+        view.onContentUse = nil
+        view.abort(); view.cancelOriginalPreparation()
+    }
 
     class HitView: NSView, NSDraggingSource {
         weak var module: TrayModule?
         var row: AssetRecord?
         var imageSize: CGSize?
+        var onContentUse: (() -> Void)?
         var imageFrame: CGRect {
             guard let imageSize else { return bounds }
             let size = CGSize(width: min(bounds.width, imageSize.width), height: min(bounds.height, imageSize.height))
@@ -632,6 +644,7 @@ struct ThumbnailHit: NSViewRepresentable {
         override var needsPanelToBecomeKey: Bool { false }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
         override func mouseDown(with event: NSEvent) {
+            onContentUse?()
             abort()
             if let row, let module { configure(row: row, module: module) }
             downPoint = convert(event.locationInWindow, from: nil)
@@ -741,7 +754,9 @@ struct ThumbnailHit: NSViewRepresentable {
             held = nil
         }
         override func accessibilityPerformPress() -> Bool {
-            guard let module, let row, let press = module.beginPress(row) else { return false }
+            guard let module, let row else { return false }
+            onContentUse?()
+            guard let press = module.beginPress(row) else { return false }
             Task { await module.finishPress(press) }; return true
         }
     }

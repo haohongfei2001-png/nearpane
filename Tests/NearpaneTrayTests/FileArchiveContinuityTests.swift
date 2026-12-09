@@ -8,6 +8,8 @@ import Testing
 /// it does not claim the app's navigation toolbar or an external file transfer.
 @MainActor @Suite(.serialized)
 struct FileArchiveContinuityTests {
+    private typealias Native = TrayCaptureSessionTests
+
     @Test func scrolledSelectionSurvivesLeavingReturningAndAnInventoryRefresh() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-file-browse-" + UUID().uuidString)
@@ -34,6 +36,7 @@ struct FileArchiveContinuityTests {
         hosting.sizingOptions = []
         hosting.frame = CGRect(x: 0, y: 0, width: 720, height: 420)
         window.contentView = hosting
+        window.center()
         window.orderFront(nil)
         defer { window.orderOut(nil); window.close() }
         func scroll() -> NSScrollView? {
@@ -45,21 +48,53 @@ struct FileArchiveContinuityTests {
             return document.bounds.height > value.contentView.bounds.height + 700
         }
         let initialScroll = try #require(scroll())
-        initialScroll.contentView.scroll(to: CGPoint(x: 0, y: 650))
-        initialScroll.reflectScrolledClipView(initialScroll.contentView)
-        try await until("native scrolling publishes a noninitial content anchor") {
+        // Moving NSClipView directly bypasses SwiftUI's user-scroll path. Send
+        // a complete native wheel gesture through the actual hit responder;
+        // neither the content offset nor the binding is assigned by the test.
+        try await scrollDown(initialScroll, in: window)
+        func scrollObservation() -> String {
+            let anchor = navigation.scrollID?.uuidString ?? "nil"
+            return "offsetY=\(initialScroll.contentView.bounds.minY) documentHeight=\(initialScroll.documentView?.bounds.height ?? 0) " +
+                "viewportHeight=\(initialScroll.contentView.bounds.height) anchor=\(anchor)"
+        }
+        try await until("native scrolling publishes a noninitial content anchor", diagnostics: scrollObservation) {
             guard let anchor = navigation.scrollID else { return false }
             return anchor != module.archivedFiles.first?.id && initialScroll.contentView.bounds.minY > 500
         }
+        print("FILE_ARCHIVE_NATIVE_SCROLL \(scrollObservation())")
         let clip = initialScroll.contentView
         let middle = clip.convert(CGPoint(x: clip.bounds.midX, y: clip.bounds.midY), to: nil)
         try click(middle, in: window)
         try await until("a real archive row click selects one file") { navigation.selection.ids.count == 1 }
         let selected = navigation.selection.ids
+        // The production archive owns previewFile and the sheet. Exercise its
+        // visible action instead of presenting a test-only preview host here.
+        try await until("the selected row exposes the production preview button") {
+            hosting.layoutSubtreeIfNeeded()
+            return Native.accessibilityNode("file-archive-preview", in: window) != nil
+        }
         let anchor = try #require(navigation.scrollID)
         let before = initialScroll.contentView.bounds.minY
         let rowPitch = try #require(initialScroll.documentView).bounds.height / CGFloat(sources.count)
         #expect(navigation.query == "Browse-")
+        let preview = try #require(Native.accessibilityNode("file-archive-preview", in: window))
+        #expect(Native.accessibilityPress(preview))
+        try await until("the archive presents the real Quick Look sheet") {
+            guard let sheet = window.attachedSheet, sheet.isVisible else { return false }
+            return Native.accessibilityNode("file-quick-look-name", in: sheet) != nil &&
+                Native.accessibilityNode("file-quick-look-close", in: sheet) != nil
+        }
+        let sheet = try #require(window.attachedSheet)
+        let close = try #require(Native.accessibilityNode("file-quick-look-close", in: sheet))
+        let closeFrame = Native.accessibilityFrame(close)
+        #expect(closeFrame.width >= 20 && closeFrame.height >= 20 && sheet.frame.contains(closeFrame))
+        #expect(navigation.query == "Browse-" && navigation.selection.ids == selected)
+        #expect(Native.accessibilityPress(close))
+        try await until("the production close action dismisses Quick Look") { window.attachedSheet == nil }
+        let afterPreview = try #require(scroll())
+        #expect(abs(afterPreview.contentView.bounds.minY - before) < 1)
+        #expect(navigation.query == "Browse-" && navigation.selection.ids == selected && navigation.scrollID == anchor)
+        print("FILE_ARCHIVE_QUICK_LOOK_RETURN beforeY=\(before) afterY=\(afterPreview.contentView.bounds.minY) selection=\(selected.count)")
 
         hosting.rootView = AnyView(Color.clear.frame(width: 720, height: 420))
         try await until("the archive has left the window") { scroll() == nil }
@@ -88,10 +123,39 @@ struct FileArchiveContinuityTests {
 
     private func views(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
 
-    private func until(_ stage: String, _ ready: () -> Bool) async throws {
+    private func until(_ stage: String, diagnostics: () -> String = { "" }, _ ready: () -> Bool) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(3))
         while !ready(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(15)) }
-        try #require(ready(), "Timed out: \(stage)")
+        try #require(ready(), "Timed out: \(stage). \(diagnostics())")
+    }
+
+    private func scrollDown(_ scroll: NSScrollView, in window: NSWindow) async throws {
+        let content = try #require(window.contentView)
+        for index in 0...8 {
+            content.layoutSubtreeIfNeeded()
+            let clip = scroll.contentView
+            let point = clip.convert(CGPoint(x: clip.bounds.midX, y: clip.bounds.midY), to: nil)
+            let hit = try #require(content.hitTest(content.convert(point, from: nil)))
+            var ancestor: NSView? = hit
+            while let view = ancestor, view !== scroll { ancestor = view.superview }
+            try #require(ancestor === scroll, "Wheel input must hit the actual archive scroll hierarchy")
+            let cg = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1,
+                wheel1: index < 8 ? -80 : 0, wheel2: 0, wheel3: 0))
+            cg.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+            // Core Graphics phase values: began = 1, changed = 2, ended = 4.
+            cg.setIntegerValueField(.scrollWheelEventScrollPhase, value: index == 0 ? 1 : index < 8 ? 2 : 4)
+            let screen = window.convertPoint(toScreen: point)
+            cg.location = CGPoint(x: screen.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - screen.y)
+            let event = try #require(NSEvent(cgEvent: cg))
+            #expect(event.type == .scrollWheel && event.hasPreciseScrollingDeltas)
+            let phase: NSEvent.Phase = index == 0 ? .began : index < 8 ? .changed : .ended
+            #expect(event.phase.contains(phase))
+            if index == 0 {
+                print("FILE_ARCHIVE_WHEEL deltaY=\(event.scrollingDeltaY) responder=\(String(reflecting: type(of: hit)))")
+            }
+            hit.scrollWheel(with: event)
+            try await Task.sleep(for: .milliseconds(20))
+        }
     }
 
     private func click(_ point: NSPoint, in window: NSWindow) throws {

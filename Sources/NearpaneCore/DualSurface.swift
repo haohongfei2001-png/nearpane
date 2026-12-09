@@ -32,6 +32,14 @@ public final class DualSurfaceSelection {
         if !favoriteIDs.contains(moduleID) { overflowExpanded = true }
     }
 
+    /// Using the already visible workspace adopts its presentation without
+    /// toggling it or changing the button board. Stale input cannot adopt a new
+    /// domain after the original workspace has been replaced or removed.
+    public func adoptCurrentDomain(_ moduleID: String) {
+        guard activeModuleID == moduleID, !manuallySelected else { return }
+        manuallySelected = true
+    }
+
     /// Automatic arrivals may replace another automatic presentation, but never
     /// interrupt a domain the user has explicitly selected.
     @discardableResult

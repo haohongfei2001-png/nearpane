@@ -694,7 +694,9 @@ struct TrayCaptureSessionTests {
         let selector = NSSelectorFromString(name)
         return object.responds(to: selector) ? object.perform(selector)?.takeUnretainedValue() : nil
     }
-    private static func accessibilityNode(_ identifier: String, in panel: NSWindow) -> NSObject? {
+    // Shared by the archive continuity test; each lookup remains scoped to its
+    // actual native window, with no global AX or model-action fallback.
+    static func accessibilityNode(_ identifier: String, in panel: NSWindow) -> NSObject? {
         accessibilityNodes(in: panel).first { objectValue($0, "accessibilityIdentifier") as? String == identifier }
     }
     private static func accessibilityNodes(in panel: NSWindow) -> [NSObject] {
@@ -712,13 +714,13 @@ struct TrayCaptureSessionTests {
         }
         return result
     }
-    private static func accessibilityFrame(_ object: NSObject) -> CGRect {
+    static func accessibilityFrame(_ object: NSObject) -> CGRect {
         let selector = NSSelectorFromString("accessibilityFrame")
         guard object.responds(to: selector) else { return .null }
         typealias Getter = @convention(c) (AnyObject, Selector) -> CGRect
         return unsafeBitCast(object.method(for: selector), to: Getter.self)(object, selector)
     }
-    private static func accessibilityPress(_ object: NSObject) -> Bool {
+    static func accessibilityPress(_ object: NSObject) -> Bool {
         let selector = NSSelectorFromString("accessibilityPerformPress")
         guard object.responds(to: selector) else { return false }
         typealias Press = @convention(c) (AnyObject, Selector) -> Bool

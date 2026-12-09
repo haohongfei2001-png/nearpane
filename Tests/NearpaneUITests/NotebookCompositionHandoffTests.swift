@@ -98,6 +98,42 @@ import Testing
         #expect(SidebarNotebook(directory: fixture.directory).continuousText == "原文。中文")
     }
 
+    @Test(arguments: [false, true])
+    func cancelAfterUndoRefreshesMountedTextBeforeTheNextInput(otherSurfaceEdits: Bool) async throws {
+        let fixture = try Fixture(original: "")
+        defer { fixture.close() }
+        let editor = try await fixture.mainEditor()
+        let sidebar = try await fixture.sidebarEditor()
+        try #require(fixture.window.makeFirstResponder(editor))
+        editor.insertText("甲", replacementRange: NSRange(location: 0, length: 0))
+        try #require(fixture.notebook.continuousText == "甲")
+        try fixture.beginComposition(in: editor, text: "ni")
+        #expect(editor.tryToPerform(Selector(("undo:")), with: nil))
+        try #require(fixture.notebook.continuousText.isEmpty && editor.hasMarkedText())
+        if otherSurfaceEdits {
+            try #require(fixture.window.makeFirstResponder(sidebar))
+            sidebar.insertText("丙", replacementRange: NSRange(location: 0, length: 0))
+            try #require(fixture.window.makeFirstResponder(editor))
+        }
+        let accepted = otherSurfaceEdits ? "丙" : ""
+        try #require(fixture.notebook.continuousText == accepted && editor.hasMarkedText())
+        let coordinator = try #require(editor.delegate as? NotebookTextEditor.Coordinator)
+        // Consume the model-driven SwiftUI update while marked text is still
+        // protected. Cancelling below must not rely on another render/remount.
+        try await fixture.settle { coordinator.parent.revision == fixture.notebook.textRevision }
+        try #require(editor.hasMarkedText() && editor.window === fixture.window)
+        let beforeCancel = fixture.notebook.contents
+        editor.setMarkedText("", selectedRange: NSRange(location: 0, length: 0), replacementRange: editor.markedRange())
+        #expect(!editor.hasMarkedText() && editor.string == accepted)
+        #expect(fixture.notebook.contents == beforeCancel, "Cancelling must not commit provisional input or change dates.")
+        // Deliberately no wait or focus transition between cancel and typing.
+        editor.insertText("乙", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(editor.string == accepted + "乙")
+        #expect(fixture.notebook.continuousText == accepted + "乙")
+        #expect(await fixture.notebook.finishSaving())
+        #expect(SidebarNotebook(directory: fixture.directory).continuousText == accepted + "乙")
+    }
+
     @Test func canceledDetachedCompositionPreservesNewerInputFromTheOtherSurface() async throws {
         let fixture = try Fixture()
         defer { fixture.close() }
@@ -111,7 +147,7 @@ import Testing
 
         // A real cancel removes the marked display instead of accepting it.
         editor.setMarkedText("", selectedRange: NSRange(location: 0, length: 0), replacementRange: editor.markedRange())
-        try #require(!editor.hasMarkedText() && editor.string == "原文。")
+        try #require(!editor.hasMarkedText() && editor.string == "原文。乙")
         #expect(fixture.notebook.continuousText == "原文。乙")
         fixture.showMain()
         let returned = try await fixture.mainEditor()
@@ -199,11 +235,11 @@ import Testing
         let main: NSHostingView<AnyView>
         let sidebar: NSHostingView<AnyView>
 
-        init() throws {
+        init(original: String = "原文。") throws {
             _ = NSApplication.shared
             directory = FileManager.default.temporaryDirectory.appendingPathComponent("notebook-composition-" + UUID().uuidString)
             notebook = SidebarNotebook(directory: directory)
-            try #require(notebook.updateContinuousText("原文。"))
+            try #require(notebook.updateContinuousText(original))
             main = NSHostingView(rootView: AnyView(Color.clear.frame(width: 680, height: 320)))
             sidebar = NSHostingView(rootView: AnyView(QuickNotesCard(notebook: notebook, openLibrary: { _ in })
                 .frame(width: 260, height: 320)))

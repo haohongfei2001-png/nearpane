@@ -76,6 +76,59 @@ import Testing
         #expect(await fixture.notebook.finishSaving())
     }
 
+    @Test(arguments: [false, true], ["ABX", ""])
+    func staleGroupedUndoAndRedoPreserveReplacementOrClearedText(redo: Bool, restored: String) async throws {
+        let fixture = Fixture()
+        defer { fixture.close() }
+        try #require(fixture.notebook.updateContinuousText("A"))
+        fixture.history.beginUndoGrouping()
+        try fixture.replace(with: "AB", source: UUID())
+        try fixture.replace(with: "ABC", source: UUID())
+        fixture.history.endUndoGrouping()
+        if redo {
+            fixture.history.undo()
+            try #require(fixture.notebook.continuousText == "A" && fixture.history.canRedo)
+        }
+        try #require(fixture.notebook.updateContinuousText(restored))
+        let before = fixture.notebook.contents
+        // In ABX the older B range still matches. Once the newest action detects
+        // a replacement, no other handler from its group may edit that new body.
+        if redo { fixture.history.redo() } else { fixture.history.undo() }
+        #expect(fixture.notebook.contents == before)
+        #expect(!fixture.history.canUndo && !fixture.history.canRedo)
+        #expect(fixture.history.groupingLevel == 0 && !fixture.history.isUndoing && !fixture.history.isRedoing)
+        try fixture.replace(with: restored + "新输入", source: UUID())
+        fixture.history.undo()
+        #expect(fixture.notebook.continuousText == restored)
+        fixture.history.redo()
+        #expect(fixture.notebook.continuousText == restored + "新输入")
+        #expect(await fixture.notebook.finishSaving())
+        #expect(SidebarNotebook(directory: fixture.directory).continuousText == restored + "新输入")
+    }
+
+    @Test func newInputAfterExternalReplacementPreservesTheCallersOpenGroups() async throws {
+        let fixture = Fixture()
+        defer { fixture.close() }
+        try #require(fixture.notebook.updateContinuousText("A"))
+        try fixture.replace(with: "AB", source: UUID())
+        try #require(fixture.notebook.updateContinuousText("恢复正文"))
+        fixture.history.beginUndoGrouping()
+        fixture.history.beginUndoGrouping()
+        try fixture.replace(with: "恢复正文甲", source: UUID())
+        #expect(fixture.history.groupingLevel == 2)
+        try fixture.replace(with: "恢复正文甲乙", source: UUID())
+        fixture.history.endUndoGrouping()
+        fixture.history.endUndoGrouping()
+        #expect(fixture.history.groupingLevel == 0)
+        fixture.history.undo()
+        #expect(fixture.notebook.continuousText == "恢复正文")
+        #expect(!fixture.history.canUndo && fixture.history.canRedo)
+        fixture.history.redo()
+        #expect(fixture.notebook.continuousText == "恢复正文甲乙")
+        #expect(await fixture.notebook.finishSaving())
+        #expect(SidebarNotebook(directory: fixture.directory).continuousText == "恢复正文甲乙")
+    }
+
     @MainActor private final class Fixture {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("notebook-document-history-" + UUID().uuidString)
         let notebook: SidebarNotebook

@@ -470,9 +470,14 @@ public final class FileTrayModule: HostModule {
 public struct FileTraySurface: View {
     let module: FileTrayModule
     let settings: DisplaySettings
+    private let acceptDrop: (([NSItemProvider]) -> Bool)?
+    private let onContentUse: () -> Void
     @FileBoardState private var targeted = false
-    public init(_ module: FileTrayModule, settings: DisplaySettings = .init()) {
-        self.module = module; self.settings = settings
+    public init(_ module: FileTrayModule, settings: DisplaySettings = .init(),
+                acceptDrop: (([NSItemProvider]) -> Bool)? = nil,
+                onContentUse: @escaping () -> Void = {}) {
+        self.module = module; self.settings = settings; self.acceptDrop = acceptDrop
+        self.onContentUse = onContentUse
     }
     public var body: some View {
         let originHints = SavedTrayFile.originHints(in: module.visibleFiles)
@@ -483,7 +488,7 @@ public struct FileTraySurface: View {
                 ScrollView(.vertical) {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: gap), GridItem(.flexible())], spacing: 6) {
                         ForEach(module.visibleFiles) { file in
-                            FileBoardItem(module: module, file: file, originHint: originHints[file.id])
+                            FileBoardItem(module: module, file: file, originHint: originHints[file.id], onContentUse: onContentUse)
                         }
                     }.padding(padding)
                 }
@@ -509,7 +514,11 @@ public struct FileTraySurface: View {
                         .padding(1).allowsHitTesting(false)
                 }
             }
-            .onDrop(of: [.fileURL], isTargeted: $targeted) { module.importDroppedFiles($0) }
+            .onDrop(of: [.fileURL], isTargeted: $targeted) { providers in
+                guard acceptDrop?(providers) ?? module.importDroppedFiles(providers) else { return false }
+                onContentUse()
+                return true
+            }
             .accessibilityElement(children: .contain).accessibilityLabel("文件板，可拖入文件")
             .accessibilityIdentifier("file-board-content")
         }
@@ -520,6 +529,7 @@ public struct FileTraySurface: View {
     let module: FileTrayModule
     let file: SavedTrayFile
     let originHint: String?
+    let onContentUse: () -> Void
 
     private var originLabel: String {
         guard let originHint else { return "" }
@@ -531,7 +541,7 @@ public struct FileTraySurface: View {
     }
 
     var body: some View {
-        Button { module.attach(file) } label: {
+        Button { onContentUse(); module.attach(file) } label: {
             VStack(spacing: 3) {
                 SavedFileIcon(url: file.url, size: 28)
                     .overlay {
@@ -547,7 +557,7 @@ public struct FileTraySurface: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onDrag { NSItemProvider(object: file.url as NSURL) }
+        .onDrag { onContentUse(); return NSItemProvider(object: file.url as NSURL) }
         .help(helpText)
         .accessibilityValue(originLabel)
         .accessibilityIdentifier("file-board-item-" + file.id.uuidString)

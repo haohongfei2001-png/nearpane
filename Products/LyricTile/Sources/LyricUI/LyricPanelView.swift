@@ -8,6 +8,7 @@ private typealias ViewState<Value> = State<Value>
 public struct LyricPanelView: View {
     @ObservedObject private var model: LyricAppModel
     private let inheritsHostAppearance: Bool
+    private let onContentUse: () -> Void
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
@@ -19,8 +20,9 @@ public struct LyricPanelView: View {
     @ViewState private var previousMotionPosition: MotionPosition?
     @FocusState private var controlsFocused: Bool
 
-    public init(model: LyricAppModel, inheritsHostAppearance: Bool = false) {
+    public init(model: LyricAppModel, inheritsHostAppearance: Bool = false, onContentUse: @escaping () -> Void = {}) {
         self.model = model; self.inheritsHostAppearance = inheritsHostAppearance
+        self.onContentUse = onContentUse
     }
     private var dark: Bool { (forcedScheme ?? colorScheme) == .dark }
     private var primary: Color { Color(nsColor: LyricPalette.primary(dark: dark)) }
@@ -268,14 +270,14 @@ public struct LyricPanelView: View {
     private func trackSummary(interactive: Bool, artworkSize: CGFloat) -> some View {
         HStack(spacing: 8) {
             if interactive, model.snapshot.player != nil {
-                Button { model.openPlayer() } label: { artwork(size: artworkSize) }
+                Button { onContentUse(); model.openPlayer() } label: { artwork(size: artworkSize) }
                     .buttonStyle(.plain)
                     .help(LyricLocalization.text("打开\(model.snapshot.player?.displayName ?? "播放器")", "Open \(model.snapshot.player?.displayName ?? "player")"))
                     .accessibilityLabel(LyricLocalization.text("打开\(model.snapshot.player?.displayName ?? "播放器")", "Open \(model.snapshot.player?.displayName ?? "player")"))
                     .focused($controlsFocused)
             }
             VStack(alignment: .leading, spacing: 2) {
-                if interactive { LyricSongMenu(model: model, dark: dark).frame(height: 16) }
+                if interactive { LyricSongMenu(model: model, dark: dark, onContentUse: onContentUse).frame(height: 16) }
                 else {
                     Text(model.title).font(.system(size: 12, weight: .medium)).foregroundStyle(primary)
                         .lineLimit(1).help(model.title)
@@ -288,12 +290,13 @@ public struct LyricPanelView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if interactive, !compact, model.browsedCueIndex != nil {
-                Button { model.returnToCurrent() } label: {
+                Button { onContentUse(); model.returnToCurrent() } label: {
                     Image(systemName: "arrow.uturn.backward").font(.system(size: 11, weight: .medium))
                         .frame(width: 22, height: 26)
                 }
                 .buttonStyle(.plain).foregroundStyle(secondary)
                 .help(LyricLocalization.text("回到当前句", "Return to current line")).accessibilityLabel(LyricLocalization.text("回到当前句", "Return to current line"))
+                .accessibilityIdentifier("lyric-return-to-current")
                 .focused($controlsFocused)
             }
         }
@@ -328,7 +331,7 @@ public struct LyricPanelView: View {
     }
     private func transportButton(_ symbol: String, label: String, enabled: Bool,
                                  primaryButton: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button { onContentUse(); action() } label: {
             Image(systemName: symbol).font(.system(size: compact ? 14 : 16, weight: .medium))
                 .frame(width: compact ? 26 : 30, height: compact ? 26 : 30)
                 .contentShape(Rectangle())
@@ -345,11 +348,11 @@ public struct LyricPanelView: View {
             Group {
                 if model.snapshot.capabilities.canSeek, let duration = model.durationMS, model.playbackPositionMS != nil {
                     Slider(value: Binding(get: { Double(model.seekPreviewMS ?? model.playbackPositionMS ?? 0) },
-                                          set: { model.previewSeek(to: $0) }),
+                                          set: { onContentUse(); model.previewSeek(to: $0) }),
                            in: 0...Double(duration), onEditingChanged: { editing in
                         isSeeking = editing
                         updateInteraction()
-                        if editing { model.beginSeek() }
+                        if editing { onContentUse(); model.beginSeek() }
                         else {
                             model.finishSeek()
                             if !pointerInside { releasePointerFocus(); scheduleHide() }

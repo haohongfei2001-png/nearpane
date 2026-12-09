@@ -39,6 +39,23 @@ struct DualSurfaceTests {
         #expect(state.activeModuleID == "files")
     }
 
+    @Test func usingTheCurrentAutomaticDomainProtectsItUntilTheUserClosesOrSwitchesIt() {
+        let state = DualSurfaceSelection()
+        let direct: Set<String> = ["files", "music"]
+        #expect(state.presentAutomatically("files", favoriteIDs: direct))
+        state.adoptCurrentDomain("music")
+        #expect(!state.manuallySelected)
+        state.adoptCurrentDomain("files")
+        #expect(state.manuallySelected && !state.overflowExpanded)
+        #expect(!state.presentAutomatically("music", favoriteIDs: direct))
+        #expect(state.activeModuleID == "files")
+        state.toggle("files", favoriteIDs: direct)
+        #expect(state.activeModuleID == nil && !state.manuallySelected)
+        #expect(state.presentAutomatically("music", favoriteIDs: direct))
+        state.adoptCurrentDomain("files")
+        #expect(!state.manuallySelected && state.activeModuleID == "music")
+    }
+
     @Test func choosingMoreKeepsTheCurrentDomainVisibleUntilItsDirectRepeatClosesIt() {
         let preferences = ["music", "screenshots", "files", "notes", "clock", "voice"].enumerated().map {
             ModulePreference(id: $0.element, enabled: true, pinned: $0.offset < 4)
