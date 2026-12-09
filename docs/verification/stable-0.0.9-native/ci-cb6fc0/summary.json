@@ -27,5 +27,58 @@
   ],
   "legacyMigration": "PASS",
   "change": "Acceptance discovery enables native semantic hit testing if no actionable exact-ID control is resolved; AXUnknown is never dispatched and role/window/enabled requirements stay intact.",
-  "revalidation": "PENDING"
+  "revalidation": "PENDING",
+  "otherNativeReceipts": [
+    {
+      "pathInArtifact": "stable-development/boundary-native/receipt.json",
+      "status": "PASS",
+      "checks": 10,
+      "passedChecks": 10,
+      "sha256": "2daaaa2ab5fc877ed67b504ec6c19a256b3e6ae22839b165fa4e9158da5e7abf"
+    },
+    {
+      "pathInArtifact": "stable-development/fullscreen-browser/receipt.json",
+      "status": "PASS",
+      "checks": 19,
+      "passedChecks": 19,
+      "sha256": "9464c60063ab4dc082ee86a016b7156224e5bf0207faaaa16ac541a8d56ac903"
+    },
+    {
+      "pathInArtifact": "stable-development/fullscreen-native/receipt.json",
+      "status": "PASS",
+      "checks": 123,
+      "passedChecks": 123,
+      "sha256": "48b67786f744f5fa330a918184f62c565c50eda3c23fa7605c1bb34b17a0342e"
+    },
+    {
+      "pathInArtifact": "stable-development/stage-manager/runner-receipt.json",
+      "status": "NOT_RUN",
+      "checks": 0,
+      "passedChecks": 0,
+      "sha256": "f526d78936f9be949c53d69e0d9830eac440e5c6cbcb51f645eeb96a2ca5fd4b"
+    },
+    {
+      "pathInArtifact": "unified-workbench-evidence/native/native-workbench-receipt.json",
+      "status": "PASS",
+      "checks": 82,
+      "passedChecks": 82,
+      "sha256": "7747c9466af01bb37c2ea1a23695289940a6dd413b2c6c3081b9451da21cb0d9"
+    },
+    {
+      "pathInArtifact": "stable-settings-evidence/native/native-settings-receipt.json",
+      "status": "PASS",
+      "checks": 124,
+      "passedChecks": 124,
+      "sha256": "cb5cee434f700de19a50fc429be6ee90c2402784799dd63e01323c4966cb11f4"
+    },
+    {
+      "pathInArtifact": "stable-settings-evidence/native/native-module-lifecycle-receipt.json",
+      "status": "PASS",
+      "checks": 76,
+      "passedChecks": 76,
+      "sha256": "92befa2a348c1aad680779863b75fbeae19b0007f5393611928c8941cdf49ce8"
+    }
+  ],
+  "revalidationSource": "62eb5263df2aec48137aeb4738f7659561f31ecc",
+  "revalidationRun": 48274403564
 }
