@@ -4,21 +4,21 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: beta-sidebar-audit-f6-${{ github.ref }}
+  group: beta-sidebar-diagnostic-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   visual:
     runs-on: macos-26
     timeout-minutes: 45
     env:
-      CANDIDATE_SOURCE: f6c1017d0f96e5bd9b460a6c28f58ec5692f9084
+      CANDIDATE_SOURCE: 375baeb5b8ad5cda56b4ea1d1b40c3ed50fb2598
       NEARPANE_PUBLIC_PRESET: spaces-r4
-      NEARPANE_VISUAL_CANDIDATE_SOURCE: f6c1017d0f96e5bd9b460a6c28f58ec5692f9084
+      NEARPANE_VISUAL_CANDIDATE_SOURCE: 375baeb5b8ad5cda56b4ea1d1b40c3ed50fb2598
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: f6c1017d0f96e5bd9b460a6c28f58ec5692f9084
+          ref: 375baeb5b8ad5cda56b4ea1d1b40c3ed50fb2598
       - name: Identify exact product checkout and native toolchain
         id: toolchain
         shell: bash
@@ -31,10 +31,11 @@ jobs:
           tools = subprocess.check_output(['xcrun', 'swift', '--version']) + subprocess.check_output(['xcode-select', '-p'])
           with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
               out.write('fingerprint=' + hashlib.sha256(tools).hexdigest()[:16] + '\n')
-          proof = {'candidateSourceCommit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(), 'auditWorkflowCommit': os.environ['GITHUB_SHA'], 'auditWorkflowRef': os.environ['GITHUB_REF'], 'preset': os.environ['NEARPANE_PUBLIC_PRESET'], 'swift': tools.decode(), 'macOS': subprocess.check_output(['sw_vers'], text=True), 'xcode': subprocess.check_output(['xcodebuild', '-version'], text=True), 'scope': 'One macos-26 runner, two existing sidebar desktop replays; no source suite, UWA, Notes, release publication, or product changes.'}
+          proof = {'candidateSourceCommit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(), 'auditWorkflowCommit': os.environ['GITHUB_SHA'], 'auditWorkflowRef': os.environ['GITHUB_REF'], 'preset': os.environ['NEARPANE_PUBLIC_PRESET'], 'swift': tools.decode(), 'macOS': subprocess.check_output(['sw_vers'], text=True), 'xcode': subprocess.check_output(['xcodebuild', '-version'], text=True), 'scope': 'One macos-26 runner, one instrumented sidebar desktop replay; DEBUG acceptance and diagnostics only; no source suite, UWA, Notes, release publication, or production behavior change.'}
           pathlib.Path('build/beta-sidebar-audit/source-proof.json').write_text(json.dumps(proof, indent=2) + '\n')
           PY
       - name: Restore existing native dependency and compilation cache
+        id: native-cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: |
@@ -44,8 +45,11 @@ jobs:
             .build/domain-cache-v1
             .build/update-runtime
             .build/window-engine
-          key: workbench-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock') }}-f6c1017d0f96e5bd9b460a6c28f58ec5692f9084
+            .build/helper-runtime
+          key: beta-sidebar-diagnostic-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock') }}-375baeb5b8ad5cda56b4ea1d1b40c3ed50fb2598
           restore-keys: |
+            public000-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock', 'scripts/helper-runtime/**') }}-
+            public000-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-
             workbench-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock') }}-
       - name: Build the pinned Beta DEBUG candidate
         shell: bash
@@ -69,7 +73,22 @@ jobs:
           proof['hostSHA256'] = hashlib.sha256((app / 'Contents/MacOS/NearpaneHost').read_bytes()).hexdigest()
           (root / 'source-proof.json').write_text(json.dumps(proof, indent=2) + '\n')
           PY
-      - name: Run two existing native desktop replays and preserve each result
+      - name: Preserve the compiled diagnostic cache
+        if: ${{ !cancelled() && steps.native-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            .build/native
+            .build/app-native
+            .build/cache
+            .build/domain-cache-v1
+            .build/update-runtime
+            .build/window-engine
+            .build/helper-runtime
+          key: ${{ steps.native-cache.outputs.cache-primary-key }}
+      - name: Diagnose the existing native desktop transitions once
+        env:
+          NP_SPACES_LAUNCH_TRACE: '1'
         shell: bash
         run: |
           python3 - <<'PY'
@@ -77,7 +96,7 @@ jobs:
           root = pathlib.Path('build/beta-sidebar-audit')
           raw = pathlib.Path('build/sidebar-desktop-evidence')
           expected = os.environ['CANDIDATE_SOURCE']
-          summary = {'schema': 1, 'status': 'RUNNING', 'candidateSourceCommit': expected, 'auditWorkflowCommit': os.environ['GITHUB_SHA'], 'plannedRuns': 2, 'runs': []}
+          summary = {'schema': 1, 'status': 'RUNNING', 'candidateSourceCommit': expected, 'auditWorkflowCommit': os.environ['GITHUB_SHA'], 'plannedRuns': 1, 'runs': []}
           def read(path):
               if not path.is_file():
                   return {}
@@ -88,7 +107,7 @@ jobs:
           def save():
               (root / 'repeat-summary.json').write_text(json.dumps(summary, indent=2) + '\n')
           save()
-          for index in (1, 2):
+          for index in (1,):
               assert not raw.exists(), 'A previous desktop output was not preserved separately'
               with (root / f'run-{index}.log').open('w') as log:
                   result = subprocess.run([sys.executable, '-B', 'scripts/acceptance/sidebar-desktop/environment.py', 'build/debug/Nearpane.app'], stdout=log, stderr=subprocess.STDOUT)
@@ -107,9 +126,9 @@ jobs:
               summary['runs'].append({'run': index, 'status': 'PASS' if passed else 'FAIL', 'exitCode': result.returncode, 'directory': output.name, 'environmentValid': environment_ok, 'exactSourceMatched': source_ok, 'runnerStatus': runner.get('status', 'MISSING'), 'nativeStatus': native.get('status', 'MISSING'), 'environmentStatus': environment.get('status', 'MISSING'), 'sceneCount': runner.get('sceneCount'), 'nativeError': native.get('error'), 'environmentError': environment.get('error')})
               save()
               if not environment_ok or not source_ok:
-                  summary['stoppedReason'] = 'Environment or source identity did not validate; the next replay was not attempted.'
+                  summary['stoppedReason'] = 'Environment or source identity did not validate; the diagnostic replay stopped.'
                   break
-          summary['status'] = 'PASS' if len(summary['runs']) == 2 and all(run['status'] == 'PASS' for run in summary['runs']) else 'FAIL'
+          summary['status'] = 'PASS' if len(summary['runs']) == 1 and all(run['status'] == 'PASS' for run in summary['runs']) else 'FAIL'
           save()
           print(json.dumps(summary, indent=2))
           raise SystemExit(0 if summary['status'] == 'PASS' else 1)
@@ -118,7 +137,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Nearpane-beta-sidebar-f6-two-pass-${{ github.run_id }}
+          name: Nearpane-beta-sidebar-diagnostic-${{ github.run_id }}
           path: |
             build/beta-sidebar-audit
             build/sidebar-desktop-evidence
