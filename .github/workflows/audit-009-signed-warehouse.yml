@@ -1,0 +1,58 @@
+name: Stable 0.0.9 signed warehouse comparison
+on:
+  push:
+    branches: [audit/stable-009-usage-20261209]
+    paths: ['.github/workflows/audit-009-signed-warehouse.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  interaction:
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [notebook-search, files-filter, native-undo]
+    runs-on: macos-26
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: audit
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 46abd330577d4419d9e6ac33303a854033854fac
+          path: media-tools
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Install the original pinned Developer ID engineering build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 media-tools/audit/prepare_candidate.py
+      - name: Record signed app identity and open the GUI
+        run: |
+          app="$NEARPANE_CANDIDATE_APP"
+          codesign -dv --verbose=4 "$app" 2> evidence/codesign.txt
+          grep -F 'Authority=Developer ID Application:' evidence/codesign.txt
+          grep -F 'TeamIdentifier=ZB9D4T66QB' evidence/codesign.txt
+          test "$NEARPANE_EXPECTED_SOURCE" = f31b1ba48a368f79fa4d9bcc8acda77a26d55f95
+          echo "APP=$app" >> "$GITHUB_ENV"
+          /usr/bin/open "$app"
+      - name: Exercise this warehouse workflow with native input
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          export INPUT_TOOL="$RUNNER_TEMP/desktop-input"
+          xcrun clang -O1 -fobjc-arc -framework AppKit -framework ApplicationServices audit/file_ax.m -o "$INPUT_TOOL"
+          open "$APP"
+          sleep 3
+          sed 's/info\["NearpaneSourceRevision"\]/(info.get("NearpaneSourceRevision") or info["NearpaneStageEngineSourceRevision"])/g' "audit/usage-009-${{ matrix.scenario }}.py" > "$RUNNER_TEMP/verified-case.py"
+          python3 "$RUNNER_TEMP/verified-case.py"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: np009-developer-id-${{ matrix.scenario }}-${{ github.run_id }}
+          path: evidence
+          retention-days: 14
