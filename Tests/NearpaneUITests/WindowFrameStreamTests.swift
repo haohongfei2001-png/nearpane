@@ -307,6 +307,46 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func aStaticNativePictureNeedsItsContinuousPublishedStreamRatherThanPeriodicHeartbeats() async throws {
+        let (updates, events) = AsyncStream<WindowFrameStream.Update>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        defer { events.finish() }
+        let output = WindowFrameStream.Output(events, width: 4, height: 4)
+        let fixture = DesktopGalleryTargetTests(), window = fixture.window()
+        let target = try #require(DesktopWindowTarget(window, in: fixture.sample([window])))
+        let appearance = UUID(), pixels = try sample(38)
+        var next = updates.makeAsyncIterator()
+        output.receive(pixels, status: .started, now: 10)
+        guard case let .frame(first)? = await next.next() else { Issue.record("Missing original pixels"); return }
+        let image = try #require(first.image())
+        let still = DesktopWindowGallery.Still(target: target, lifetime: appearance,
+            capture: .init(image: image, logicalSize: .init(width: 4, height: 4)), time: 11)
+        output.published(first)
+
+        // An unchanged source need not produce another callback. Its original
+        // actual frame remains usable without inventing a receive or publish time.
+        func matches(bound: Bool = true, readGap: Bool = false) -> Bool {
+            still.matches(target, lifetime: appearance, now: 100,
+                continuousStream: bound && !readGap && first.epoch == output.epoch)
+        }
+        #expect(matches())
+        #expect(!matches(bound: false))
+        #expect(!matches(readGap: true))
+        #expect(!still.matches(target, lifetime: appearance, now: 100))
+        #expect(!still.matches(target, lifetime: UUID(), now: 100, continuousStream: true))
+        #expect(first.received == 10 && still.time == 11 && output.receivedFirstFrame(by: 10))
+
+        // A native interruption invalidates that exact published epoch at once;
+        // a later first frame cannot revive the old epoch's image.
+        output.receive(pixels, status: .suspended, now: 101)
+        guard case .unavailable? = await next.next() else { Issue.record("Missing native withdrawal"); return }
+        #expect(!matches())
+        output.receive(pixels, status: .started, now: 102)
+        guard case let .frame(resumed)? = await next.next() else { Issue.record("Missing resumed pixels"); return }
+        #expect(resumed.epoch != first.epoch && !matches())
+        #expect(first.received == 10 && still.time == 11)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func theLastChangedBufferSurvivesAReadGapWithoutFalselyAcknowledgingPublication() async throws {
         let (updates, events) = AsyncStream<WindowFrameStream.Update>.makeStream(bufferingPolicy: .bufferingNewest(1))
         defer { events.finish() }

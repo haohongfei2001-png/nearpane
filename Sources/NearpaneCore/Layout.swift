@@ -208,7 +208,10 @@ public enum LayoutComposer {
         let gaps = zip(ids, ids.dropFirst()).reduce(0.0) { $0 + gap($1.0, $1.1) }
         func total() -> Double { lengths.values.reduce(0, +) + gaps }
         func collapse(_ id: String, to minimum: Double) {
-            guard let old = lengths[id], old > minimum, total() > available else { return }
+            // Capacity priorities apply to boards sharing the same surface.
+            // One selected domain keeps its natural content extent; the outer
+            // viewport can scroll without compacting that sole working board.
+            guard ids.count > 1, let old = lengths[id], old > minimum, total() > available else { return }
             // Compact states are discrete. Never shave arbitrary points from a
             // line, button or content cell merely to make the arithmetic fit.
             lengths[id] = minimum

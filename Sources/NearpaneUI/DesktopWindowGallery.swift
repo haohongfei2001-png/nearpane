@@ -266,10 +266,16 @@ struct DesktopWindowTarget: Equatable {
                 (use == .previous || candidate.presentedSize != capture.logicalSize)
         }
 
-        func matches(_ candidate: DesktopWindowTarget, lifetime current: UUID?, now: TimeInterval, confirmedAt: TimeInterval? = nil) -> Bool {
+        func matches(_ candidate: DesktopWindowTarget, lifetime current: UUID?, now: TimeInterval,
+                     confirmedAt: TimeInterval? = nil, continuousStream: Bool = false) -> Bool {
             let confirmation = confirmedAt ?? time
+            // ScreenCaptureKit delivers changes, not periodic heartbeats. A
+            // still-current continuous stream keeps its last actual picture.
+            // Callers must bind that original live stream and published epoch;
+            // read gaps and detached/suspended caches retain the bounded path.
             return use == .current && current == lifetime && target.samePicture(as: candidate) &&
-                confirmation >= time && now >= confirmation && now - confirmation < DesktopWindowGallery.currentFrameLifetime
+                confirmation >= time && now >= confirmation &&
+                (continuousStream || now - confirmation < DesktopWindowGallery.currentFrameLifetime)
         }
 
         func canDisplayLastFrame(_ candidate: DesktopWindowTarget, appearance: UUID?, originalMatches: (UUID) -> Bool) -> Bool {
@@ -484,7 +490,11 @@ struct DesktopWindowTarget: Equatable {
             ("permitted", permitsWindow(target.key)), ("mounted", mounted > 0), ("storedFramePresent", still != nil),
             ("liveStreamPresent", live != nil), ("liveStreamActive", live.map { !$0.cancelled && $0.sequence > 0 } == true),
             ("publishedEpochCurrent", live.map { $0.publishedEpoch == $0.stream.epoch } == true),
-            ("storedFrameMatches", live.flatMap { stream in still.map { $0.matches(target, lifetime: currentLifetime, now: now, confirmedAt: stream.confirmedAt) } } == true),
+            ("storedFrameMatches", live.flatMap { stream in still.map {
+                $0.matches(target, lifetime: currentLifetime, now: now, confirmedAt: stream.confirmedAt,
+                    continuousStream: !awaitingReadRecovery && !stream.cancelled && stream.sequence > 0 &&
+                        stream.publishedEpoch == stream.stream.epoch && stream.incarnation == currentLifetime)
+            } } == true),
             ("sessionAvailable", WindowContentPreview.sessionAvailable()), ("screenPermission", WindowPermissionProbe.screen.allowed()),
             ("pictureEligibility", eligibility == PreviewPipelineAudit.Reason.allowed.rawValue),
             ("productionImageAvailable", productionImage), ("realFrameStampPresent", stamp != nil),
@@ -720,7 +730,8 @@ struct DesktopWindowTarget: Equatable {
         }
         guard let live = streams[target.key], !live.cancelled, live.sequence > 0 else { return rejected(.streamInactive) }
         guard live.publishedEpoch == live.stream.epoch else { return rejected(.streamEpochChanged) }
-        guard still.matches(target, lifetime: lifetime(target.key), now: now, confirmedAt: live.confirmedAt) else { return rejected(.stillMismatch) }
+        guard still.matches(target, lifetime: lifetime(target.key), now: now, confirmedAt: live.confirmedAt,
+            continuousStream: !awaitingReadRecovery && live.incarnation == lifetime(target.key)) else { return rejected(.stillMismatch) }
         guard WindowContentPreview.sessionAvailable() else { return rejected(.sessionUnavailable) }
         guard WindowPermissionProbe.screen.allowed() else { return rejected(.screenDenied) }
         let check = target.pictureEligibility(needsMembership: live.needsMembership, owner: live.owner, audit: audit)
@@ -919,7 +930,8 @@ struct DesktopWindowTarget: Equatable {
             guard var still = stills.peek(.current(key)),
                   live != nil || (suspended?.incarnation == member.appearance && suspended?.target.samePicture(as: target) == true &&
                     suspended?.image === still.capture.image),
-                  still.matches(target,lifetime:member.appearance,now:now,confirmedAt:live?.confirmedAt ?? suspended?.confirmedAt),
+                  still.matches(target,lifetime:member.appearance,now:now,confirmedAt:live?.confirmedAt ?? suspended?.confirmedAt,
+                    continuousStream: live?.incarnation == member.appearance && !awaitingReadRecovery),
                   !observed || ((live.map { $0.lastShown === still.capture.image } ?? suspended?.shown) == true && cards[target.display]?[key]?.viewport == true),
                   still.signedOwner?.stillSigned(as:key) == true,
                   target.pictureEligibility(needsMembership:live?.needsMembership ?? suspended?.needsMembership ?? true,

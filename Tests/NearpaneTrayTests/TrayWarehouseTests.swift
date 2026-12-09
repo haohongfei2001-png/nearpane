@@ -650,9 +650,11 @@ struct TrayWarehouseTests {
         let anchor = try #require(tray.warehouseScrollAnchor)
         update(captureActive: true)
         #expect(coordinator.collectionView(collection, numberOfItemsInSection: 0) == tray.latestSlots.count)
+        // Four default images precede the legacy camera in this compatibility surface.
+        #expect(tray.latestSlots.count == 5 && tray.latestSlots.last == .camera)
         let camera = try #require(collection.collectionViewLayout?.layoutAttributesForItem(
             at: IndexPath(item: tray.latestSlots.count - 1, section: 0))).frame
-        #expect(camera == NSRect(x: 123, y: 75, width: 111, height: 63))
+        #expect(camera == NSRect(x: 6, y: 144, width: 111, height: 63))
         #expect(scroll.contentView.bounds.contains(camera))
         #expect(!scroll.hasHorizontalScroller)
         let pinned = scroll.contentView.bounds.origin
@@ -819,7 +821,8 @@ struct TrayWarehouseTests {
         let frames = try (0..<tray.slots.count).map {
             try #require(second.layout.layoutAttributesForItem(at: IndexPath(item: $0, section: 0))).frame
         }
-        #expect(frames.allSatisfy { $0.width == (columns == 1 ? 99 : 111) && $0.height == 63 })
+        // The one-column fixture uses a 126 pt viewport with 6 pt padding on each side.
+        #expect(frames.allSatisfy { $0.width == (columns == 1 ? 114 : 111) && $0.height == 63 })
         if columns == 1 {
             #expect(frames.allSatisfy { $0.minX == frames[0].minX })
             #expect(zip(frames, frames.dropFirst()).allSatisfy { pair in pair.0.maxY < pair.1.minY })

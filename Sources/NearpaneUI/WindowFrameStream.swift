@@ -77,6 +77,10 @@ import os
             var firstFrameReceived: TimeInterval?
             #if DEBUG
             var latestFrameReceived: TimeInterval?
+            var latestIdleReceived: TimeInterval?
+            var latestSampleReceived: TimeInterval?
+            var latestSampleStatus: Int?
+            var latestIdleYielded: TimeInterval?
             var lastUnavailableReason: String?
             #endif
         }
@@ -98,12 +102,18 @@ import os
         var desktopVisualState: [String: Any] {
             let state = delivery.withLock {
                 (epoch: $0.epoch, issued: $0.issued, published: $0.published,
-                 first: $0.firstFrameReceived, latest: $0.latestFrameReceived, unavailable: $0.lastUnavailableReason)
+                 first: $0.firstFrameReceived, latest: $0.latestFrameReceived, unavailable: $0.lastUnavailableReason,
+                 sample: $0.latestSampleReceived, status: $0.latestSampleStatus,
+                 idle: $0.latestIdleReceived, yieldedIdle: $0.latestIdleYielded)
             }
             return ["epoch": state.epoch, "issued": state.issued,
                 "published": state.published.map { $0 as Any } ?? NSNull(),
                 "firstFrameReceivedUptime": state.first.map { $0 as Any } ?? NSNull(),
                 "latestFrameReceivedUptime": state.latest.map { $0 as Any } ?? NSNull(),
+                "latestSampleReceivedUptime": state.sample.map { $0 as Any } ?? NSNull(),
+                "latestSampleStatus": state.status.map { $0 as Any } ?? NSNull(),
+                "latestIdleReceivedUptime": state.idle.map { $0 as Any } ?? NSNull(),
+                "latestIdleYieldedUptime": state.yieldedIdle.map { $0 as Any } ?? NSNull(),
                 "lastUnavailableReason": state.unavailable as Any? ?? NSNull()]
         }
         #endif
@@ -195,6 +205,12 @@ import os
             receive(sample, status: status, now: ProcessInfo.processInfo.systemUptime, hasDamage: dirty.map { $0.count > 0 })
         }
         func receive(_ sample: CMSampleBuffer, status: SCFrameStatus, now: TimeInterval, hasDamage: Bool? = nil) {
+            #if DEBUG
+            delivery.withLock {
+                $0.latestSampleReceived = now
+                $0.latestSampleStatus = status.rawValue
+            }
+            #endif
             switch status {
             case .complete, .started:
                 if status == .complete,
@@ -234,10 +250,18 @@ import os
         private func idle(_ now: TimeInterval) {
             // The channel holds only one update. A heartbeat must never displace the
             // final changed frame of a window that has just stopped drawing.
-            let state = delivery.withLock { $0 }
+            let state = delivery.withLock {
+                #if DEBUG
+                $0.latestIdleReceived = now
+                #endif
+                return $0
+            }
             diagnostic?.note(.idle, epoch: state.epoch, uptime: now)
             guard now - lastSignal >= 3, state.issued == 0 || state.published == state.issued else { return }
             lastSignal = now
+            #if DEBUG
+            delivery.withLock { $0.latestIdleYielded = now }
+            #endif
             events.yield(.idle(epoch: state.epoch, received: now))
         }
         func stream(_ stream: SCStream, didStopWithError error: any Error) {

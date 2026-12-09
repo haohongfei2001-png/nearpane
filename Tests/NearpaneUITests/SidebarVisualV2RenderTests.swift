@@ -155,8 +155,11 @@ struct SidebarVisualV2RenderTests {
             y: desktop.isNull ? 10_000 : desktop.maxY + 2_048, width: 1440, height: 900)
         let screen = ScreenGeometry(id: "rail", frame: area, visibleFrame: area)
         host.presentationChanged = { controller.place(on: screen, primary: screen.id, content: .toolsOnly) }
-        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        // The primary panel binds this shared owner during its first placement.
+        modules.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        #expect(controller.domainSelection === modules.domainSelection)
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
         let panel = try #require(controller.window as? NSPanel)
         let mountedContent = try #require(panel.contentView).subviews
         panel.orderFront(nil)
@@ -214,8 +217,12 @@ struct SidebarVisualV2RenderTests {
             size: CGSize(width: 240, height: 88), publishAccessibility: true)
         defer { panel.close() }
         let nodes = try await accessibility(in: panel, requiring: [identifier])
-        let toggle = try #require(nodes.first { $0.accessibilityIdentifier() == identifier })
+        // The current task control is an AppKit button whose native AX action
+        // reports operation acceptance; use that actual control directly.
+        let toggle = try #require(nodes.compactMap { $0.object as? NativeActionButton.Button }
+            .first { $0.accessibilityIdentifier() == identifier })
         notebook.markBoardInUse()
+        #expect(toggle.isEnabled)
         #expect(toggle.accessibilityPerformPress())
         #expect(notebook.record(task)?.isCompleted == true)
         #expect(!notebook.isUsingTasksBoard && notebook.isUsingBoard)

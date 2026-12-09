@@ -2135,8 +2135,10 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                     readback?.native?.windowLimitReached == false &&
                     readback?.native?.spaces == .observed && readback?.native?.accessibility != .denied)
                 if self.sessionAvailable(), readGap {
+                    self.boundSidebarPair?.readerUnavailable()
                     self.stageGallery?.beginReadGap()
                 } else {
+                    self.boundSidebarPair?.revoke(.feedInvalidated)
                     self.lifetimes.removeAll()
                     self.stageGallery?.finishReadGap()
                 }
