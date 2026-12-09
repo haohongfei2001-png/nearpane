@@ -26,10 +26,9 @@ struct ScreenshotArchiveScrollTests {
         let navigation = ScreenshotArchiveNavigationState()
         let target = try #require(records.first).id // Fifth item in newest-first order.
         let identifier = "archive-capture-" + target.uuidString
-        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
-        let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000)
-            : CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
-        let window = NSPanel(contentRect: CGRect(origin: origin, size: CGSize(width: 680, height: 450)),
+        // The native accessibility press must resolve in a visible window,
+        // not in a synthetic panel beyond the actual WindowServer desktop.
+        let window = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 680, height: 450),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.hidesOnDeactivate = false
@@ -43,8 +42,11 @@ struct ScreenshotArchiveScrollTests {
         hosting.sizingOptions = []
         hosting.frame = CGRect(x: 0, y: 0, width: 680, height: 450)
         window.contentView = hosting
+        window.center()
         window.orderFront(nil)
         defer { window.orderOut(nil); window.close(); module.stop() }
+        let screen = try #require(window.screen)
+        try #require(screen.visibleFrame.contains(window.frame) && window.isVisible)
 
         func visible() -> Bool {
             hosting.layoutSubtreeIfNeeded()
@@ -75,11 +77,12 @@ struct ScreenshotArchiveScrollTests {
             }
             return "window=\(window.frame), hosting=\(hosting.frame), tileExists=\(tile != nil), tile=\(String(describing: tile.map(frame))), "
                 + "gridExists=\(grid != nil), grid=\(String(describing: grid.map(frame))), scrolls=\(scrolls), "
-                + "session=\(String(describing: module.archiveSession)), issue=\(String(describing: module.issue)), image=\(imagePath)"
+                + "selectedID=\(String(describing: navigation.selectedID)), selection=\(navigation.selection.ids), selecting=\(navigation.selecting), modifierFlags=\(NSEvent.modifierFlags.rawValue), session=\(String(describing: module.archiveSession)), issue=\(String(describing: module.issue)), image=\(imagePath)"
         }
         try await until("initial fifth screenshot is visible", diagnostics: diagnostics, condition: visible)
         let initial = frame(try #require(node(identifier, in: window)))
         #expect(press(try #require(node(identifier, in: window))))
+        #expect(navigation.selectedID == target && navigation.selection.ids == [target])
         try await until("detail has narrowed the grid and kept its image visible", diagnostics: diagnostics) {
             guard navigation.selectedID == target, node("screenshot-library-back", in: window) != nil,
                   let tile = node(identifier, in: window) else { return false }
@@ -106,16 +109,57 @@ struct ScreenshotArchiveScrollTests {
         // A user can scroll away from the image while its detail remains open.
         // An ordinary archive refresh must not pull that browsing position back.
         let scroll = try #require(nativeViews(hosting).compactMap { $0 as? NSScrollView }.first)
-        scroll.contentView.scroll(to: CGPoint(x: 0, y: 0))
-        scroll.reflectScrolledClipView(scroll.contentView)
-        try await Task.sleep(for: .milliseconds(60))
+        let beforeScroll = scroll.contentView.bounds.minY
+        try await scrollTowardBeginning(scroll, in: window)
+        try await until("native user scrolling publishes the new position", diagnostics: diagnostics) {
+            scroll.contentView.bounds.minY < beforeScroll - 30 && navigation.scrollID != nil && navigation.scrollID != target
+        }
+        // Do not measure a rubber-band/settling animation as a refresh jump.
+        // Require the real user position to stabilize before triggering refresh.
+        var settled = scroll.contentView.bounds.minY
+        for _ in 0..<20 {
+            try await Task.sleep(for: .milliseconds(40))
+            let current = scroll.contentView.bounds.minY
+            if current >= 0 && abs(current - settled) < 0.1 { break }
+            settled = current
+        }
+        try #require(scroll.contentView.bounds.minY >= 0)
         let position = scroll.contentView.bounds.origin
+        let anchor = navigation.scrollID
         await module.refresh()
         try await Task.sleep(for: .milliseconds(120))
         hosting.layoutSubtreeIfNeeded()
-        #expect(abs(scroll.contentView.bounds.minY - position.y) < 1)
+        #expect(abs(scroll.contentView.bounds.minY - position.y) < 1,
+            "before refresh: \(position.y), after: \(scroll.contentView.bounds.minY), anchor: \(String(describing: anchor)), current: \(String(describing: navigation.scrollID))")
+        #expect(navigation.scrollID == anchor)
         #expect(navigation.selectedID == target)
         module.stop(); await module.finishStopping()
+    }
+
+    /// Drive the same AppKit scroll responder used by a user. Directly
+    /// assigning NSClipView.bounds can leave SwiftUI's scrollID stale.
+    private func scrollTowardBeginning(_ scroll: NSScrollView, in window: NSWindow) async throws {
+        let content = try #require(window.contentView)
+        for index in 0...2 {
+            content.layoutSubtreeIfNeeded()
+            let clip = scroll.contentView
+            let point = clip.convert(CGPoint(x: clip.bounds.midX, y: clip.bounds.midY), to: nil)
+            let hit = try #require(content.hitTest(content.superview?.convert(point, from: nil) ?? point))
+            var ancestor: NSView? = hit
+            while let view = ancestor, view !== scroll { ancestor = view.superview }
+            try #require(ancestor === scroll && hit.window === window)
+            let cg = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1,
+                wheel1: index < 2 ? 80 : 0, wheel2: 0, wheel3: 0))
+            cg.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+            cg.setIntegerValueField(.scrollWheelEventScrollPhase, value: index == 0 ? 1 : index < 2 ? 2 : 4)
+            let screen = window.convertPoint(toScreen: point)
+            cg.location = CGPoint(x: screen.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - screen.y)
+            let event = try #require(NSEvent(cgEvent: cg))
+            let phase: NSEvent.Phase = index == 0 ? .began : index < 2 ? .changed : .ended
+            #expect(event.type == .scrollWheel && event.hasPreciseScrollingDeltas && event.phase.contains(phase))
+            hit.scrollWheel(with: event)
+            try await Task.sleep(for: .milliseconds(20))
+        }
     }
 
     private func until(_ description: String, diagnostics: () -> String, condition: () -> Bool) async throws {

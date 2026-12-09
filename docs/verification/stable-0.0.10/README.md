@@ -86,3 +86,10 @@ Quick Look 的 [文本](evidence/file-quick-look-text.png) 与 [PDF](evidence/fi
 [run 48368813324](https://github.com/haohongfei2001-png/nearpane/actions/runs/48368813324) 实际运行 447 tests／75 suites，8 个失败断言分布于 `TrayWarehouseTests.remountAndCaptureCancellationRestoreTheSameHistoryImageAndOffset`、`DomainWorkspaceInteractionTests.nativeContentPressAndDragAdoptWithoutConsumingTheirEvents`、`nativeScrollMovementAdoptsWithoutChangingTheScrollReceiver`。同一 run 的编译、Stable 组装、主窗口与侧栏、记事本、全屏工具及设置原生场景通过；整轮 FAIL。当前改动只修正可确认的滚动结束边界及跨系统夹具前提，保留实际操作和最终状态断言。同时补充缩略图窗口重新挂载的未开始手势失效保护，不把它认定为已定位历史堆损坏。
 
 上一轮 `a6d36cb` 在本机 Developer ID 签名的独立 Stable 0.0.10（130）工程包完成两次正常退出（0.399 秒／0.459 秒）、writer lease 释放、同 profile 重开及合成笔记字节保持。避让关闭；没有执行 Sparkle 安装、公证、自动重启、Gatekeeper 或真实日用资料迁移。Mac 远程在本轮新改动执行前断开，后续新 SHA 原生验证尚待执行。
+
+
+## 仓库输入隔离、拖动生命周期与本机完整复验
+
+本机恢复连接后，`9fba2ef` 定向 33 项／4 套件通过；完整 448 项仍有 20 个断言失败。隐藏窗口的拖动夹具未满足生产可见窗口保护，修正为真实窗口并新增撤下窗口后禁止迟到原图开启拖动的测试。截图仓库 AX 激活暴露全局 Command 状态干扰普通操作；截图与文件仓库统一改用活动窗口的鼠标事件上下文，明确无障碍操作不读取全局键盘状态。保留原控件结构，撤销导致 AX 子节点不可见的额外背景视图。截图历史详情及返回、文件仓库原生滚动与 Quick Look、选择输入相关测试均通过。完整 450 项首次运行仍有一条刷新位置断言失败；原生滚轮验证进一步发现顶部弹性回弹尚未结束，改用实际滚轮并确认稳定后再比较刷新位置，保留严格位置及锚点断言。
+
+最终相关本机回归：源树 `eec23872f6d6fd3bdc2a6f161dd089136326b8e7`，**450 tests／76 suites 全部通过，exit 0**。见 [完整及历史定向结果和日志散列](evidence/native-archive-lifecycle-20261210.json)。生产源代码和测试与该源树一致，本轮新增说明与证据文件不改变测试代码。云端、签名成品升级和历史堆损坏定位仍需独立验收。

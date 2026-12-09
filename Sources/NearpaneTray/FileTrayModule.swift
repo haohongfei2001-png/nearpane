@@ -778,9 +778,7 @@ fileprivate struct FileArchiveLoadedContent {
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { NSWorkspace.shared.open(file.url) }
         .onTapGesture {
-            let flags = NSEvent.modifierFlags
-            state.selection.select(file.id, in: order, extending: flags.contains(.shift),
-                toggling: state.selecting || flags.contains(.command))
+            select(file, order: order, flags: ArchiveSelectionInput.currentModifiers())
         }
         .onDrag { NSItemProvider(object: file.url as NSURL) }
         .contextMenu {
@@ -795,6 +793,7 @@ fileprivate struct FileArchiveLoadedContent {
             }.disabled(module.mutations > 0)
         }
         .accessibilityElement(children: .combine)
+        .accessibilityAction { select(file, order: order, flags: []) }
         .accessibilityLabel(file.url.lastPathComponent)
         .accessibilityValue(originHint.map { "收录来源：" + (file.originDescription ?? $0) } ?? "")
         .accessibilityAddTraits(state.selection.ids.contains(file.id) ? [.isSelected] : [])
@@ -802,6 +801,11 @@ fileprivate struct FileArchiveLoadedContent {
         .help("双击打开保存副本；可拖到其他应用。"
             + (originHint.map { "\n收录来源：" + (file.originDescription ?? $0) } ?? ""))
     }
+    private func select(_ file: SavedTrayFile, order: [UUID], flags: NSEvent.ModifierFlags) {
+        state.selection.select(file.id, in: order, extending: flags.contains(.shift),
+            toggling: state.selecting || flags.contains(.command))
+    }
+
     private func remove(_ ids: Set<UUID>) {
         let ids = ids.intersection(currentContent?.order ?? [])
         guard !ids.isEmpty else { return }
