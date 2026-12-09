@@ -335,11 +335,17 @@ public final class EdgeWindowController: NSWindowController {
         var usesDefaultExpandedRim = false
         let closeHeight = FullscreenRailMetrics.thickness
         func expandedContentOverflow(_ frame: SurfaceRect, settings: DisplaySettings) -> Double {
-            let safe = screen.visibleFrame
+            let safe = screen.visibleFrame.geometry
+            let geometry = frame.geometry
             let contentHeight = frame.height - closeHeight
             let selectedEdge = settings.edge ?? host.configuration.edge
             let thickness = selectedEdge.isHorizontal ? contentHeight : frame.width
-            guard frame.geometry.isValid, safe.geometry.intersection(frame.geometry) == frame.geometry,
+            // Reconstructing intersection extents can lose floating-point bits
+            // and reject a fully contained natural panel. Compare its bounds
+            // directly before considering the larger temporary fallback.
+            guard geometry.isValid, safe.isValid,
+                  geometry.x >= safe.x, geometry.y >= safe.y,
+                  geometry.maxX <= safe.maxX, geometry.maxY <= safe.maxY,
                   contentHeight > 0 else { return .infinity }
             let composition = DualSurfaceLayout(width: frame.width, height: contentHeight,
                 settings: settings, content: content, enabledModuleIDs: preferences.map(\.id),
