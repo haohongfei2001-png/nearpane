@@ -1,0 +1,49 @@
+name: Signed Stable installed login and archived evidence
+on:
+  push:
+    branches: [audit/stable-009-installed-login]
+    paths: ['audit/**', '.github/workflows/audit-009-installed-login.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  prior-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Read the exact archived e118 ordinary-desktop receipt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B audit/read_ci_evidence.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: prior-e118-boundary-${{ github.run_id }}
+          path: evidence/prior-e118
+          retention-days: 14
+  installed-login:
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Retrieve the exact original signed candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B audit/prepare_candidate.py
+      - name: Install and exercise the real login switch
+        timeout-minutes: 7
+        run: python3 -B audit/login_installed.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: signed-installed-login-${{ github.run_id }}
+          path: evidence
+          retention-days: 14
