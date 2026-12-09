@@ -137,7 +137,13 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
             for attempt in range(3):
                 hit=ctl("point",px,py)
                 if hit.get("pid") != host:break
-                ctl("wheel",px,py,-6);time.sleep(.4)
+                # Six native wheel units moved only 60 px in the first receipt,
+                # less than two 40 px lyric rows. Scroll a meaningful viewport
+                # distance, while retaining the observed offscreen precondition.
+                wheel=ctl("wheel",px,py,-36)
+                emit("fullLyrics-scroll-input",attempt=attempt+1,units=-36,posted=wheel.get("posted"))
+                if not wheel.get("posted"):break
+                time.sleep(.4)
                 label="lyrics-after-wheel" if attempt == 0 else "lyrics-after-wheel-"+str(attempt+1)
                 result["scrolledRows"]=evidence(label)
                 if result["scrolledRows"] and not has_current(result["scrolledRows"]):break
