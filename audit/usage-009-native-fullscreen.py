@@ -89,7 +89,7 @@ event("preference",initial=setting.get("value"),enabled=node("np.fullscreen.enab
 filename="NP009-fullscreen-"+uuid.uuid4().hex[:7]+".txt"
 f=root/filename;f.write_text("Nearpane full-screen control")
 subprocess.run(["open","-a","TextEdit",str(f)],check=True)
-stop=time.monotonic()+12;te=None
+stop=time.monotonic()+12;te=None;matches=[]
 while time.monotonic()<stop:
     arr=ctl("apps","com.apple.TextEdit")
     if arr:
@@ -107,8 +107,10 @@ def snapshot(stage):
     for c in ctl("dump",pid):
         ident=c.get("identifier","")
         if not (ident=="nearpane-open-panel" or ident.startswith(("np.fullscreen.","np.sidebar.open.","nearpane-domain-"))):continue
-        if ident.startswith("nearpane-domain-workspace") or not c.get("frame") or c.get("role")!="AXButton":continue
-        x,y,w,h=c['frame'];x+=w/2;y+=h/2
+        if ident.startswith("nearpane-domain-workspace") or c.get("role")!="AXButton":continue
+        live=ctl("find",pid,"id",ident)
+        if not live.get("frame"):continue
+        x,y,w,h=live["frame"];x+=w/2;y+=h/2
         hit=ctl("rowhit",x,y,ident)
         ok=hit.get("pid")==pid and any(a.get("id")==ident for a in hit.get("ancestors",[]))
         reachable.append({"id":ident,"point":[x,y],"hit":ok,"hitPID":hit.get("pid")})
