@@ -1,0 +1,25 @@
+name: Retrieve pinned signed QA input
+on:
+  push:
+    branches: [audit/stable-009-usage-20261209]
+    paths: ['.github/workflows/audit-009-read-signed.yml']
+permissions: {}
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      # GitHub requires this scope even for GET on an unpublished draft. The only token-bearing step reads one specific asset.
+      contents: write
+    steps:
+      - name: Read pinned historical Developer ID asset and verify bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method GET -H 'Accept: application/octet-stream' repos/haohongfei2001-png/nearpane/releases/assets/850850628 > signed-candidate.zip
+          echo 'cf3ef764c4b517776f632905884ec49f1fa951e7ffc9b112823373bf68839588  signed-candidate.zip' | sha256sum -c -
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: np009-signed-input-f31b1ba
+          path: signed-candidate.zip
+          retention-days: 1
