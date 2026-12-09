@@ -416,7 +416,7 @@ struct NotebookTextEditor: NSViewRepresentable {
                 nativeInputDepth -= 1
                 // An empty marked replacement can cancel input. Never publish
                 // its old native document over the other surface's newer edit.
-                completeDetachedComposition()
+                completeDetachedComposition(synchronize: true)
             }
             super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
         }

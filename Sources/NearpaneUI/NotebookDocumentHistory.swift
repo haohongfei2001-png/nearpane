@@ -2,7 +2,7 @@ import AppKit
 
 /// One chronological history for the continuous document. Native views keep
 /// their own selection/layout, but never replay a stale view's whole string.
-@MainActor final class NotebookDocumentHistory {
+@MainActor final class NotebookDocumentHistory: NSObject {
     let manager = UndoManager()
     weak var notebook: SidebarNotebook?
     private let editors = NSHashTable<NotebookTextEditor.TextView>.weakObjects()
@@ -10,6 +10,7 @@ import AppKit
     private var expectedText = ""
     private var typing: Edit?
     private var generation: UInt64 = 0
+    private var clearAfterReplay = false
 
     @MainActor private final class Edit {
         var location: Int
@@ -35,7 +36,14 @@ import AppKit
         }
     }
 
-    init() { manager.groupsByEvent = false }
+    override init() {
+        super.init()
+        manager.groupsByEvent = false
+        for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
+            NotificationCenter.default.addObserver(self, selector: #selector(replayFinished(_:)),
+                                                   name: name, object: manager)
+        }
+    }
 
     func attach(_ editor: NotebookTextEditor.TextView) { editors.add(editor) }
     func endTyping() { typing = nil }
@@ -63,12 +71,35 @@ import AppKit
     private func discardHistory() {
         generation &+= 1
         typing = nil
-        // removeAllActions() resets the manager's active grouping state, even
-        // while Foundation is replaying an undo or redo group. Remove only this
-        // document's actions so that the owner can finish its existing group.
-        // A handler already dequeued from that group also carries the old
-        // generation and cannot apply a coincidentally matching obsolete range.
-        manager.removeAllActions(withTarget: self)
+        if manager.isUndoing || manager.isRedoing {
+            // Keep Foundation's replay group alive until its completion
+            // notification. A dequeued handler still has its old generation
+            // and cannot apply a coincidentally matching obsolete range.
+            clearAfterReplay = true
+            manager.removeAllActions(withTarget: self)
+        } else {
+            clearHistoryPreservingGroupingDepth()
+        }
+    }
+
+    @objc private func replayFinished(_ notification: Notification) {
+        guard clearAfterReplay else { return }
+        clearAfterReplay = false
+        // At DidUndo/DidRedo the replay group has closed, even though the
+        // isUndoing/isRedoing flag remains true. Clearing here also removes
+        // empty groups left by target-only removal, so the next command/menu
+        // does not offer an undo step with no remaining document action.
+        clearHistoryPreservingGroupingDepth()
+    }
+
+    private func clearHistoryPreservingGroupingDepth() {
+        // All actions in this manager belong to the replaced document. An
+        // explicit caller may already be grouping its next input: discard the
+        // obsolete groups while retaining that caller's balanced nesting.
+        let depth = manager.groupingLevel
+        for _ in 0..<depth { manager.endUndoGrouping() }
+        manager.removeAllActions()
+        for _ in 0..<depth { manager.beginUndoGrouping() }
     }
 
     /// Adjacent single-character typing and consecutive deletions form one

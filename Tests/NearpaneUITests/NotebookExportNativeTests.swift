@@ -23,8 +23,9 @@ struct NotebookExportNativeTests {
         let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
         let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000) :
             CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
-        let window = NSWindow(contentRect: CGRect(origin: origin, size: CGSize(width: 760, height: 520)),
-            styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        let window = ExportTestPanel(contentRect: CGRect(origin: origin, size: CGSize(width: 760, height: 520)),
+            styleMask: [.titled, .closable, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.hidesOnDeactivate = false
         window.isReleasedWhenClosed = false
         defer {
             (window.attachedSheet as? NSSavePanel)?.cancel(nil)
@@ -38,6 +39,9 @@ struct NotebookExportNativeTests {
         let before = notebook.contents
         let beforeRevision = notebook.textRevision
         let beforeFiles = try storedFiles(in: directory)
+        // Establish the key-window precondition in the inactive CLI test host
+        // without activating the process over the user's installed application.
+        window.makeKey()
         try #require(NSApp.keyWindow === window && window.attachedSheet == nil)
 
         // Use the actual SwiftUI accessibility action, never call export(...)
@@ -60,6 +64,7 @@ struct NotebookExportNativeTests {
         }
 
         window.makeKeyAndOrderFront(nil)
+        window.makeKey()
         try #require(NSApp.keyWindow === window)
         let saveButton = try #require(accessibilityNode(host, identifier: "notebook-export"))
         let savePressReturned = performPress(saveButton)
@@ -111,6 +116,11 @@ struct NotebookExportNativeTests {
     private func storedFiles(in directory: URL) throws -> [String: Data] {
         let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
         return try Dictionary(uniqueKeysWithValues: files.map { ($0.lastPathComponent, try Data(contentsOf: $0)) })
+    }
+
+    private final class ExportTestPanel: NSPanel {
+        override var canBecomeKey: Bool { true }
+        override var canBecomeMain: Bool { false }
     }
 
     private func settle(_ host: NSView, until condition: @MainActor () -> Bool) async throws {

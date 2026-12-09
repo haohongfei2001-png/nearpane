@@ -228,17 +228,27 @@ struct TaskPresentationContinuityTests {
         nodes(root).first { value($0, "accessibilityIdentifier", legacy: "AXIdentifier") as? String == identifier }
     }
     private func filterButton(_ title: String, in host: NSView) -> NSObject? {
-        guard let picker = node("tasks-status-filter", in: host) else { return nil }
-        let matches = nodes(picker).filter { object in
+        // A SwiftUI Picker's identifier can be attached to its structural
+        // wrapper rather than exported on the segmented accessibility group.
+        // Its exact segment labels and native press actions remain the actual
+        // user controls; never assign the filter binding from this fixture.
+        let scope = node("tasks-status-filter", in: host) ?? host
+        let matches = nodes(scope).filter { object in
             [("accessibilityTitle", "AXTitle"), ("accessibilityLabel", "AXDescription")].contains {
                 value(object, $0.0, legacy: $0.1) as? String == title
             }
         }
         return matches.first { (value($0, "accessibilityRole", legacy: "AXRole") as? String)?.contains("Button") == true }
-            ?? matches.first
+            ?? matches.first {
+                (value($0, "accessibilityActionNames", legacy: "AXActionNames") as? [String])?.contains("AXPress") == true
+            }
     }
     private func nodes(_ root: NSObject) -> [NSObject] {
         var pending = [root], result: [NSObject] = []
+        // SwiftUI's virtual accessibility elements can belong to the window's
+        // accessibility tree without appearing below its native hosting view.
+        // Keep native subviews and the owning window as independent roots.
+        if let view = root as? NSView, let window = view.window { pending.append(window) }
         var seen = Set<ObjectIdentifier>()
         while let object = pending.popLast(), seen.count < 2400 {
             guard !(object is NSApplication), seen.insert(ObjectIdentifier(object)).inserted else { continue }

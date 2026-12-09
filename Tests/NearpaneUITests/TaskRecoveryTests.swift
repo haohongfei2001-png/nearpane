@@ -82,9 +82,11 @@ import Testing
 
         // A real different key window has undoable text. Using NSApp.keyWindow
         // or currentEvent instead of the clicked control's window is observable.
-        let other = NSPanel(contentRect: bounds.offsetBy(dx: 400, dy: 0), styleMask: [.titled],
+        let other = TaskRecoveryReferencePanel(contentRect: bounds.offsetBy(dx: 400, dy: 0),
+            styleMask: [.titled, .nonactivatingPanel],
             backing: .buffered, defer: false)
         other.isReleasedWhenClosed = false
+        other.hidesOnDeactivate = false
         defer { other.close() }
         let notes = NSHostingView(rootView: QuickNotesCard(notebook: notebook, openLibrary: { _ in }))
         notes.frame = CGRect(origin: .zero, size: bounds.size)
@@ -158,4 +160,13 @@ import Testing
         }
         try #require(condition())
     }
+}
+
+/// The CLI test runner need not activate the application just to establish the
+/// other editor's keyboard ownership. This is a separate real key window, with
+/// no changes to the tested EdgePanel/ToolPanel or their production focus path.
+@MainActor private final class TaskRecoveryReferencePanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
