@@ -353,7 +353,7 @@ impl<P: Platform> State<P> {
                 }
                 if self.owned.contains_key(&lease.window) || self.slots.contains_key(&lease.slot) {
                     let top = self.topology(c, lease.slot.home)?;
-                    let result = self.restore_member(c, lease, route, &top, a, false).map(|_| ());
+                    let result = self.restore_member(c, lease, route, WindowScope::Transaction(&top), a, false).map(|_| ());
                     trace_result("restore-member", &result, self.launch.as_ref());
                     result?;
                 }
@@ -426,7 +426,7 @@ impl<P: Platform> State<P> {
                 // acknowledge the close. A pending close retains the slot for recovery.
                 if let Some(l) = lease.filter(|l| self.slots.contains_key(&l.slot)) {
                     let top = self.topology(c, l.slot.home)?;
-                    self.cleanup(c, l.slot, &top, a)?;
+                    self.cleanup(c, l.slot, WindowScope::Transaction(&top), a)?;
                 }
                 let run = self.launch.as_ref().unwrap();
                 let parking_absent = match run.parking {

@@ -44,7 +44,9 @@ mod mac {
         fn np_is_enrolled_fixture(pid: i32, birth: u64) -> bool;
         fn np_stage_connection() -> i32;
         fn np_stage_desktops(c: i32, out: *mut Desktop, n: u32) -> i32;
+        fn np_stage_return_desktops(c: i32, out: *mut Desktop, n: u32) -> i32;
         fn np_stage_checked_inventory(c: i32, out: *mut u64, n: u32) -> i32;
+        fn np_stage_return_inventory(c: i32, out: *mut u64, n: u32) -> i32;
         fn np_stage_membership(c: i32, w: u32, out: *mut u64, n: u32) -> i32;
         fn np_stage_occupants(c: i32, s: u64, out: *mut u64, n: u32) -> i32;
         fn np_stage_space_type(c: i32, s: u64, kind: *mut i32) -> i32;
@@ -354,9 +356,21 @@ mod mac {
             }
             Ok(rows[..n as usize].to_vec())
         }
+        fn return_desktops(&self, c: i32) -> Check<Vec<Desktop>> {
+            let mut rows = [Desktop::default(); 512];
+            let n = unsafe { np_stage_return_desktops(c, rows.as_mut_ptr(), rows.len() as u32) };
+            if n <= 0 || n as usize > rows.len() { return Err(unknown(Why::Topology)); }
+            Ok(rows[..n as usize].to_vec())
+        }
         fn all(&self, c: i32) -> Check<Vec<u64>> {
             let mut ids = [0; 1024];
             let n = unsafe { np_stage_checked_inventory(c, ids.as_mut_ptr(), ids.len() as u32) };
+            let n = usize::try_from(n).map_err(|_| unknown(Why::Topology))?;
+            Ok(ids.get(..n).ok_or(unknown(Why::Topology))?.to_vec())
+        }
+        fn return_inventory(&self, c: i32) -> Check<Vec<u64>> {
+            let mut ids = [0; 1024];
+            let n = unsafe { np_stage_return_inventory(c, ids.as_mut_ptr(), ids.len() as u32) };
             let n = usize::try_from(n).map_err(|_| unknown(Why::Topology))?;
             Ok(ids.get(..n).ok_or(unknown(Why::Topology))?.to_vec())
         }

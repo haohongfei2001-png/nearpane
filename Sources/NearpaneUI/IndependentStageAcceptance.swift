@@ -682,7 +682,7 @@ import Security
             let burst = [.rapidSelection, .rapidTakeover].contains(productScenario) ? RapidStageSelectionEvidence() : nil
             @MainActor func selectR4(_ index: Int, group: UUID, visible: Set<UInt32>, phase: String,
                                     exactMember: Bool = false, groupButtonOnly: Bool = false, requireSettlement: Bool = false, heldMember: UUID? = nil,
-                                    buttonDeadline: Double? = nil) async throws {
+                                    buttonDeadline: Double? = nil, readinessReportKey: String = "afterFullScreenR4Readiness") async throws {
                 guard scopedInventory() != nil,
                       productScenario != .rapidTakeover || config.operatorRapid?.permits(config) != false else {
                     throw Failure(reason: "operatorInputOrOriginalDesktopChanged")
@@ -738,13 +738,13 @@ import Security
                                                           config: config, targets: targets, output: output, cohort: cohort, buttonDeadline: buttonDeadline)
                     report["lastExternalR4Press"] = external
                     if let buttonDeadline {
-                        var proof = report["afterFullScreenR4Readiness"] as? [String: Any] ?? [:]
+                        var proof = report[readinessReportKey] as? [String: Any] ?? [:]
                         proof["externalControl"] = external
                         if let ready = external["controlReadyUptime"] as? Double, let original = proof["physicalReturnUptime"] as? Double {
                             proof["physicalReturnToControlReadyMS"] = (ready - original) * 1000
                             proof["controlReadyBeforeDeadline"] = ready >= original && ready < buttonDeadline
                         }
-                        report["afterFullScreenR4Readiness"] = proof
+                        report[readinessReportKey] = proof
                     }
                     if external["issued"] as? Bool == false { startedWrites = priorWrites }
                     if external["issued"] as? Bool == true { actualInputs += 1 }
@@ -1940,6 +1940,7 @@ import Security
                 record("nativeFullScreen", evidence)
             } else { report["nativeFullScreen"] = "BLOCKED" }
 
+            var afterSplitButtonDeadline: Double?
             if let helper = config.systemHelper, enteredFullScreen || currentDesktop()?.id == first.home {
                 guard cohort?.permitsHelper(helper) != false else { throw Failure(reason: "signedSystemHelperChanged") }
                 var buttonDeadline: Double?
@@ -1967,6 +1968,23 @@ import Security
                 if (split["tile"] as? [String: Any])?["issued"] as? Bool == true, split["status"] as? String != "PASS" {
                     throw Failure(reason: "nativeSplitPairOrOriginalReturnUnconfirmed")
                 }
+                if split["status"] as? String == "PASS" {
+                    guard let returnedAt = (split["returnObservations"] as? [[String: Any]])?.last?["received"] as? Double,
+                          let panel = originalPanel, let number = originalPanelNumber, number > 0 else {
+                        throw Failure(reason: "originalSplitReturnOrOrdinaryPanelUnavailable")
+                    }
+                    // Physical focus can return before its navigation job republishes the
+                    // ordinary panel. Keep the next real press on this same return budget.
+                    let deadline = returnedAt + 8
+                    let readiness = try await observeReturnedPanel(panel, number: number, controller: controller, panels: panels,
+                        modules: modules, feed: feed, display: r4Display, home: first.home, scope: scope,
+                        returnedAt: returnedAt, deadline: deadline)
+                    report["afterSplitViewR4Readiness"] = readiness
+                    guard readiness["panelReady"] as? Bool == true else {
+                        throw Failure(reason: "originalOrdinaryPanelDidNotReturnAfterSplitView")
+                    }
+                    afterSplitButtonDeadline = deadline
+                }
             } else {
                 report["fullScreenSplitView"] = "BLOCKED"
                 record("fullScreenSplitView", ["reason": "systemSplitHelperOrOriginalDesktopUnavailable"])
@@ -1974,7 +1992,9 @@ import Security
 
             if CGPreflightPostEventAccess(), let before = currentDesktop(), before.kind == 0,
                before.id == first.home, let adjacent = adjacentOrdinary(to: before.id) {
-                try await selectR4(0, group: firstGroup, visible: [first.window.number], phase: "beforeDesktopSwitch")
+                try await selectR4(0, group: firstGroup, visible: [first.window.number], phase: "beforeDesktopSwitch",
+                                   buttonDeadline: afterSplitButtonDeadline, readinessReportKey: "afterSplitViewR4Readiness")
+                afterSplitButtonDeadline = nil
                 let outbound: CGKeyCode = adjacent.forward ? 124 : 123
                 let outboundIssued = sendControlArrow(outbound)
                 let arrived = outboundIssued ? await waitDesktop(adjacent.id, seconds: 5) : false
@@ -1998,7 +2018,8 @@ import Security
             } else { report["nativeDesktopSwitch"] = "BLOCKED" }
 
             if CGPreflightPostEventAccess(), currentDesktop()?.id == first.home {
-                try await selectR4(0, group: firstGroup, visible: [first.window.number], phase: "beforeAppExpose")
+                try await selectR4(0, group: firstGroup, visible: [first.window.number], phase: "beforeAppExpose",
+                                   buttonDeadline: afterSplitButtonDeadline, readinessReportKey: "afterSplitViewR4Readiness")
                 let issued = sendControlArrow(125) // Existing system App Exposé action.
                 let until = ContinuousClock.now.advanced(by: .seconds(4))
                 var exposed = false, subtypeConfirmed = false, overviewReading = [String: Any]()

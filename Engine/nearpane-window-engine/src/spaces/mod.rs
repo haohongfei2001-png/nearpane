@@ -163,6 +163,14 @@ struct Desktop {
     kind: i32,
     current: u32,
 }
+#[derive(Clone, Copy)]
+enum WindowScope<'a> {
+    Transaction(&'a [Desktop]),
+    OriginalHome { parking: u64 },
+}
+impl WindowScope<'_> {
+    fn returning(self) -> bool { matches!(self, Self::OriginalHome { .. }) }
+}
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(u32)]
 enum Route {
@@ -243,8 +251,11 @@ trait Platform {
     fn target(&self) -> bool;
     fn connection(&self) -> Check<i32>;
     fn desktops(&self, c: i32) -> Check<Vec<Desktop>>;
+    /// Returning an existing lease needs its original home, not a stable current Desktop.
+    fn return_desktops(&self, c: i32) -> Check<Vec<Desktop>> { self.desktops(c) }
     /// The sorted full inventory retains the multiplicity of managed full-screen Spaces.
     fn all(&self, c: i32) -> Check<Vec<u64>>;
+    fn return_inventory(&self, c: i32) -> Check<Vec<u64>> { self.all(c) }
     fn members(&self, c: i32, space: u64) -> Check<Rows>;
     fn spaces(&self, c: i32, number: u32) -> Check<Rows>;
     /// Optional diagnostic query; no numeric private type grants write authority.
@@ -487,10 +498,13 @@ impl<P: Platform> State<P> {
         Ok(c)
     }
     fn topology(&self, c: i32, home: Home) -> Check<Vec<Desktop>> {
+        self.read_topology(c, home, false)
+    }
+    fn read_topology(&self, c: i32, home: Home, returning: bool) -> Check<Vec<Desktop>> {
         if self.sys.connection()? != c {
             return Err(unknown(Why::Connection));
         }
-        let mut list = self.sys.desktops(c)?;
+        let mut list = if returning { self.sys.return_desktops(c)? } else { self.sys.desktops(c)? };
         let mut ids = Rows::new();
         let mut scopes = BTreeSet::new();
         let mut current = BTreeMap::new();
@@ -508,7 +522,7 @@ impl<P: Platform> State<P> {
             }
             *current.entry(d.display).or_insert(0u32) += d.current;
         }
-        if !current.values().all(|v| *v == 1)
+        if (!returning && !current.values().all(|v| *v == 1))
             || !list.iter().any(|d| {
                 d.display == home.display
                     && d.id == home.id
@@ -524,11 +538,28 @@ impl<P: Platform> State<P> {
         Ok(list)
     }
     fn scope(&self, c: i32, home: Home, top: &[Desktop], a: &impl Authority) -> Check<()> {
+        self.window_scope(c, home, WindowScope::Transaction(top), a)
+    }
+    fn window_scope(&self, c: i32, home: Home, scope: WindowScope<'_>, a: &impl Authority) -> Check<()> {
         a.observation()?;
-        if self.topology(c, home)? != top {
-            return Err(unknown(Why::Topology));
+        match scope {
+            WindowScope::Transaction(top) => {
+                if self.topology(c, home)? != top { return Err(unknown(Why::Topology)); }
+            }
+            WindowScope::OriginalHome { parking } => {
+                // Native full-screen entry can change the current Space and its
+                // roster while this retained receiver is returning home. Only
+                // the original home and our still-private parking slot matter.
+                let current = self.read_topology(c, home, true)?;
+                if parking == 0 || current.iter().any(|d| d.id == parking) {
+                    return Err(unknown(Why::Conflict));
+                }
+            }
         }
         Ok(())
+    }
+    fn scope_inventory(&self, c: i32, scope: WindowScope<'_>) -> Check<Vec<u64>> {
+        if scope.returning() { self.sys.return_inventory(c) } else { self.sys.all(c) }
     }
     fn occupants(&self, c: i32, slot: Slot, sid: u64) -> Check<Rows> {
         let set = self.sys.members(c, sid)?;
@@ -591,7 +622,7 @@ impl<P: Platform> State<P> {
         self.scope(c, slot.home, top, a)?;
         Ok(sid)
     }
-    fn cleanup(&mut self, c: i32, slot: Slot, top: &[Desktop], a: &impl Authority) -> Check<()> {
+    fn cleanup(&mut self, c: i32, slot: Slot, scope: WindowScope<'_>, a: &impl Authority) -> Check<()> {
         let Some(s) = self.slots.get(&slot) else {
             return Ok(());
         };
@@ -599,11 +630,12 @@ impl<P: Platform> State<P> {
         if self.owned.values().any(|w| w.lease.slot == slot) {
             return Ok(());
         }
-        self.scope(c, slot.home, top, a)?;
-        if top.iter().any(|d| d.id == sid) {
+        self.window_scope(c, slot.home, scope, a)?;
+        if matches!(scope, WindowScope::Transaction(top) if top.iter().any(|d| d.id == sid)) ||
+           matches!(scope, WindowScope::OriginalHome { parking } if parking != sid) {
             return Err(unknown(Why::Conflict));
         }
-        let before = self.sys.all(c)?;
+        let before = self.scope_inventory(c, scope)?;
         if !before.contains(&sid) {
             if s.destroy_issued {
                 self.slots.remove(&slot);
@@ -617,7 +649,7 @@ impl<P: Platform> State<P> {
         if !self.sys.members(c, sid)?.is_empty() {
             return Err(unknown(Why::NotEmpty));
         }
-        self.scope(c, slot.home, top, a)?;
+        self.window_scope(c, slot.home, scope, a)?;
         if !self.sys.members(c, sid)?.is_empty() {
             return Err(unknown(Why::NotEmpty));
         }
@@ -629,8 +661,8 @@ impl<P: Platform> State<P> {
         }
         let until = self.sys.now() + DEADLINE;
         loop {
-            self.scope(c, slot.home, top, a)?;
-            if !self.sys.all(c)?.contains(&sid) {
+            self.window_scope(c, slot.home, scope, a)?;
+            if !self.scope_inventory(c, scope)?.contains(&sid) {
                 self.slots.remove(&slot);
                 return Ok(());
             }
@@ -642,6 +674,10 @@ impl<P: Platform> State<P> {
     }
     fn view(&self, c: i32, lease: Lease, w: &P::Witness, sid: u64, hidden: bool,
             overview_frame: Option<[f64; 4]>) -> Check<Seen> {
+        self.window_view(c, lease, w, sid, hidden, overview_frame, false)
+    }
+    fn window_view(&self, c: i32, lease: Lease, w: &P::Witness, sid: u64, hidden: bool,
+                   overview_frame: Option<[f64; 4]>, returning: bool) -> Check<Seen> {
         let window = lease.window;
         let mut timing = ReadTiming::new("view", window, "minimized");
         if self.sys.minimized(w).inspect_err(|&fault| trace_fault("view-minimized-read", lease, sid, fault))? {
@@ -684,7 +720,11 @@ impl<P: Platform> State<P> {
             }
         } else {
             timing.stage("managed-desktops");
-            let home_visible = self.sys.desktops(c)?.iter().any(|d| {
+            // A native system transition may keep the original home offscreen.
+            // The return reader marks current only with positive native proof;
+            // an unsettled current header does not invalidate the original home.
+            let desktops = if returning { self.sys.return_desktops(c)? } else { self.sys.desktops(c)? };
+            let home_visible = desktops.iter().any(|d| {
                 d.display == lease.slot.home.display && d.id == lease.slot.home.id && d.current == 1
             });
             timing.stage("geometry-and-visibility");
@@ -730,7 +770,7 @@ impl<P: Platform> State<P> {
         sid: u64,
         hidden: bool,
         route: Route,
-        top: &[Desktop],
+        scope: WindowScope<'_>,
         a: &impl Authority,
         overview_return: bool,
     ) -> Check<Seen> {
@@ -739,7 +779,7 @@ impl<P: Platform> State<P> {
             return Err(fail(Why::Identity));
         }
         self.occupants(c, lease.slot, sid)?;
-        let original = self.view(c, lease, &bound.witness, sid, !hidden, None)?;
+        let original = self.window_view(c, lease, &bound.witness, sid, !hidden, None, scope.returning())?;
         // Only OP13 may interpret a signed system overview presentation. The
         // retained original AX receiver must still expose its unchanged logical
         // layout; a CG thumbnail is never adopted as the window's new layout.
@@ -753,7 +793,7 @@ impl<P: Platform> State<P> {
             trace_geometry("before-hide", lease, Seen { rect: bound.original, ..original }, original);
             return Err(unknown(Why::Identity));
         }
-        self.scope(c, lease.slot.home, top, a)?;
+        self.window_scope(c, lease.slot.home, scope, a)?;
         let latest = self.sys.see(lease.window, &bound.witness)?;
         if latest.visible != original.visible || latest.rect != original.rect {
             trace_geometry("before-move", lease, original, latest);
@@ -785,14 +825,14 @@ impl<P: Platform> State<P> {
         let other = if hidden { lease.slot.home.id } else { sid };
         let number = u64::from(lease.window.number);
         let clock = || self.sys.now();
-        let scope = || { self.scope(c, lease.slot.home, top, a)?; a.observation() };
+        let observe_scope = || { self.window_scope(c, lease.slot.home, scope, a)?; a.observation() };
         let occupant_shape = |rows: &Rows| AckShape::Reverse { count: rows.len(), window_present: rows.contains(&number) };
         // This acknowledgement is only Space placement, never an AX identity or
         // geometry proof. Reobserve after a delayed wake within the same total
         // budget; both complete original-window views are still required below.
         loop {
             timing.begin_ack_attempt();
-            timing.ack_read("opening-scope", clock, scope, |_| AckShape::Scope)?;
+            timing.ack_read("opening-scope", clock, observe_scope, |_| AckShape::Scope)?;
             if self.sys.now() >= confirmation_until {
                 self.failed = true;
                 return Err(Fault(TIMEOUT, Why::Uncertain));
@@ -817,7 +857,7 @@ impl<P: Platform> State<P> {
             })();
             match membership {
                 Ok(()) => {
-                    timing.ack_read("closing-scope", clock, scope, |_| AckShape::Scope)?;
+                    timing.ack_read("closing-scope", clock, observe_scope, |_| AckShape::Scope)?;
                     let now = self.sys.now();
                     if now >= confirmation_until {
                         self.failed = true;
@@ -848,7 +888,7 @@ impl<P: Platform> State<P> {
         let mut hit = 0;
         let mut retrying_miss = false;
         let confirmed = loop {
-            self.scope(c, lease.slot.home, top, a)?;
+            self.window_scope(c, lease.slot.home, scope, a)?;
             a.observation()?;
             let read_until = if retrying_miss { until } else { confirmation_until };
             if self.sys.now() >= read_until {
@@ -856,14 +896,14 @@ impl<P: Platform> State<P> {
                 return Err(Fault(TIMEOUT, Why::Uncertain));
             }
             timing.begin_full_view();
-            let observation = self.view(c, lease, &bound.witness, sid, hidden, overview_frame);
+            let observation = self.window_view(c, lease, &bound.witness, sid, hidden, overview_frame, scope.returning());
             match observation {
                 Ok(seen) if overview_frame.is_some() || seen.rect == original.rect => {
                     timing.positive_full_view();
                     // Both complete views, including the second, must return
                     // before the original move's total budget expires. Scope
                     // may itself block, so recheck authority and time after it.
-                    self.scope(c, lease.slot.home, top, a)?;
+                    self.window_scope(c, lease.slot.home, scope, a)?;
                     a.observation()?;
                     if self.sys.now() >= read_until {
                         self.failed = true;
@@ -948,7 +988,7 @@ impl<P: Platform> State<P> {
             },
         );
         self.visible.remove(&lease.window);
-        self.moved(c, lease, sid, true, route, &top, a, false)
+        self.moved(c, lease, sid, true, route, WindowScope::Transaction(&top), a, false)
     }
     fn hide_minimized(&mut self, c: i32, request: &Request, lease: Lease, route: Route,
                       a: &impl Authority, sibling: Option<&MinimizedSibling>) -> Check<Option<MinimizedHandoffEndpoint>> {
@@ -1165,7 +1205,7 @@ impl<P: Platform> State<P> {
         c: i32,
         lease: Lease,
         route: Route,
-        top: &[Desktop],
+        scope: WindowScope<'_>,
         a: &impl Authority,
         overview_return: bool,
     ) -> Check<Option<Seen>> {
@@ -1190,14 +1230,14 @@ impl<P: Platform> State<P> {
         if self.sys.minimized(&saved.witness).inspect_err(|&fault| trace_fault("restore-minimized-read", lease, sid, fault))? {
             // An interrupted mini adoption still belongs to this lease. Return its
             // real Space membership while preserving its existing Dock minimization.
-            self.scope(c, lease.slot.home, top, a)?;
+            self.window_scope(c, lease.slot.home, scope, a)?;
             a.active()?;
             if self.sys.move_window(c, route, lease.window, lease.slot.home.id, 15) == Delivery::Refused {
                 return Err(fail(Why::NoDelivery));
             }
             let until = self.sys.now() + DEADLINE;
             loop {
-                self.scope(c, lease.slot.home, top, a)?;
+                self.window_scope(c, lease.slot.home, scope, a)?;
                 let membership = self.sys.spaces(c, lease.window.number)?;
                 if !membership.contains(&sid) && !self.sys.members(c, sid)?.contains(&u64::from(lease.window.number))
                     && self.minimized_view(c, lease, &saved.witness, 0).is_ok() { break; }
@@ -1216,15 +1256,15 @@ impl<P: Platform> State<P> {
         }
         let overview_frame = overview_return.then_some(saved.original);
         let confirmed = if self
-            .view(c, lease, &saved.witness, sid, false, overview_frame)
+            .window_view(c, lease, &saved.witness, sid, false, overview_frame, scope.returning())
             .is_ok()
         {
-            self.scope(c, lease.slot.home, top, a)?;
-            self.view(c, lease, &saved.witness, sid, false, overview_frame)?;
+            self.window_scope(c, lease.slot.home, scope, a)?;
+            self.window_view(c, lease, &saved.witness, sid, false, overview_frame, scope.returning())?;
             // Recovery of an already completed move still uses normal READBACK.
             None
         } else {
-            Some(self.moved(c, lease, sid, false, route, top, a, overview_return)?)
+            Some(self.moved(c, lease, sid, false, route, scope, a, overview_return)?)
         };
         if let Some(saved) = self.owned.remove(&lease.window) {
             if !self.sys.transparent_canary(&saved.witness) {
@@ -1238,8 +1278,12 @@ impl<P: Platform> State<P> {
     }
     fn show(&mut self, c: i32, lease: Lease, route: Route, a: &impl Authority, overview_return: bool) -> Check<Option<Seen>> {
         let top = self.topology(c, lease.slot.home)?;
-        let confirmed = self.restore_member(c, lease, route, &top, a, overview_return)?;
-        self.cleanup(c, lease.slot, &top, a)?;
+        self.show_in_scope(c, lease, route, WindowScope::Transaction(&top), a, overview_return)
+    }
+    fn show_in_scope(&mut self, c: i32, lease: Lease, route: Route, scope: WindowScope<'_>,
+                     a: &impl Authority, overview_return: bool) -> Check<Option<Seen>> {
+        let confirmed = self.restore_member(c, lease, route, scope, a, overview_return)?;
+        self.cleanup(c, lease.slot, scope, a)?;
         Ok(confirmed)
     }
     fn read(&mut self, c: i32, lease: Lease, a: &impl Authority) -> Check<(Seen, bool)> {
@@ -1322,7 +1366,7 @@ impl<P: Platform> State<P> {
             self.show(c, lease, route, a, false).map(|_| ())
         } else if self.slots.contains_key(&lease.slot) {
             let top = self.topology(c, lease.slot.home)?;
-            self.cleanup(c, lease.slot, &top, a)
+            self.cleanup(c, lease.slot, WindowScope::Transaction(&top), a)
         } else {
             Ok(())
         };
@@ -1676,7 +1720,13 @@ impl<P: Platform> State<P> {
         let leases: Vec<_> = self.owned.values().map(|b| b.lease).collect();
         let mut error = None;
         for lease in leases {
-            if let Err(e) = self.show(c, lease, route, a, overview_return) {
+            let returned = (|| {
+                let parking = self.slots.get(&lease.slot).ok_or(fail(Why::Unowned))?.id;
+                let scope = WindowScope::OriginalHome { parking };
+                self.window_scope(c, lease.slot.home, scope, a)?;
+                self.show_in_scope(c, lease, route, scope, a, overview_return)
+            })();
+            if let Err(e) = returned {
                 trace_fault("release-member", lease, self.slots.get(&lease.slot).map_or(0, |s| s.id), e);
                 error = Some(e);
             }
@@ -1684,7 +1734,8 @@ impl<P: Platform> State<P> {
         let empty: Vec<_> = self.slots.keys().copied()
             .filter(|slot| !self.owned.values().any(|b| b.lease.slot == *slot)).collect();
         for slot in empty {
-            match self.topology(c, slot.home).and_then(|top| self.cleanup(c, slot, &top, a)) {
+            let scope = WindowScope::OriginalHome { parking: self.slots[&slot].id };
+            match self.cleanup(c, slot, scope, a) {
                 Ok(()) => (), Err(e) => error = Some(e),
             }
         }

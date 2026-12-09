@@ -118,6 +118,7 @@ struct Fake {
     probe_absence_failures: Cell<u32>,
     probe_absence_reads: Cell<u32>,
     managed_roster: Vec<Desktop>,
+    desktop_snapshots: RefCell<VecDeque<Vec<Desktop>>>,
     reverse_managed_after_hide: bool,
     repeated_fullscreen: Option<u64>,
     lose_repeat_after_create: bool,
@@ -313,6 +314,11 @@ impl Platform for Fake {
                 if call == *at { allowed.set(false); }
             }
             changed_scope = probe.changed_scope_on_desktop.is_some_and(|at| call >= at);
+        }
+        let mut snapshots = self.desktop_snapshots.borrow_mut();
+        if !snapshots.is_empty() {
+            return Ok(if snapshots.len() > 1 { snapshots.pop_front().unwrap() }
+                else { snapshots.front().unwrap().clone() });
         }
         if !self.managed_roster.is_empty() {
             let mut roster = self.managed_roster.clone();
@@ -985,6 +991,88 @@ fn an_uninitialized_current_desktop_does_not_hide_topology_or_bound_home_changes
         assert!(s.scope(1, bound, &baseline, &a).is_err(), "{change}");
     }
     assert!(s.sys.moved.is_empty());
+}
+#[test]
+fn retained_release_returns_home_while_the_system_changes_current_spaces_or_order() {
+    for change in ["current", "native-added", "order"] {
+        let (mut state, authority) = setup();
+        let home = state.sys.desktops(1).unwrap()[0];
+        let other = Desktop { id: 11, uuid: [7; 16], kind: 4, current: 0, ..home };
+        let opening = vec![home, other];
+        state.sys.managed_roster = opening.clone();
+        state.sys.spaces.insert(other.id);
+        assert_eq!(state.run(&request(1, TRIAL, 1), &authority).status, PASS);
+        assert_eq!(state.run(&request(1, HIDE, 2), &authority).status, PASS);
+        assert_eq!(state.run(&request(2, HIDE, 3), &authority).status, PASS);
+        let originals = [state.sys.windows[&1].0, state.sys.windows[&2].0];
+        let writes = state.sys.moved.len();
+        let reads = state.sys.bound_reads.borrow().len();
+        let mut changed = opening.clone();
+        match change {
+            "current" => { changed[0].current = 0; changed[1].current = 1; }
+            "native-added" => {
+                changed[0].current = 0;
+                changed.push(Desktop { id: 12, uuid: [8; 16], kind: 4, current: 1, ..home });
+                state.sys.spaces.insert(12);
+            }
+            "order" => changed.reverse(),
+            _ => unreachable!(),
+        }
+        state.sys.managed_roster = changed.clone();
+        let mut snapshots = VecDeque::from([opening]);
+        if change == "native-added" {
+            // The complete original-home roster can precede a settled current
+            // header during AppKit's real native full-screen transition.
+            let mut transitioning = changed.clone();
+            for desktop in &mut transitioning { desktop.current = 0; }
+            snapshots.push_back(transitioning);
+        }
+        snapshots.push_back(changed.clone());
+        *state.sys.desktop_snapshots.borrow_mut() = snapshots;
+        let result = state.run(&launch_request(RELEASE_SPACES), &authority);
+        assert_eq!((result.status, result.owned), (PASS, 0), "{change}");
+        assert!(state.owned.is_empty() && state.slots.is_empty(), "{change}");
+        assert_eq!(state.sys.moved.len(), writes + 2, "each original is returned once: {change}");
+        assert!(state.sys.moved[writes..].iter().all(|(_, number, destination, mask)|
+            [1, 2].contains(number) && *destination == home.id && *mask == 15), "{change}");
+        for original in originals {
+            assert_eq!((state.sys.windows[&original.number].0, state.sys.windows[&original.number].1),
+                (original, home.id), "{change}");
+            assert!(state.sys.bound_reads.borrow()[reads..].iter().filter(|&&window| window == original).count() >= 4,
+                "both complete original-window views remain required: {change}");
+        }
+        assert_eq!(state.sys.desktops(1).unwrap(), changed, "return never restores the old native topology");
+        assert_eq!(state.sys.spaces, changed.iter().map(|d| d.id).collect(), "only owned parking is removed");
+    }
+}
+#[test]
+fn retained_release_rejects_a_lost_home_replaced_receiver_or_managed_parking() {
+    for change in ["home-removed", "home-replaced", "receiver", "parking-managed"] {
+        let (mut state, authority) = setup();
+        assert_eq!(state.run(&request(1, TRIAL, 1), &authority).status, PASS);
+        assert_eq!(state.run(&request(1, HIDE, 2), &authority).status, PASS);
+        let original = state.sys.windows[&1].0;
+        let lease = state.owned[&original].lease;
+        let parking = state.slots[&lease.slot].id;
+        let home = state.sys.desktops(1).unwrap()[0];
+        state.sys.managed_roster = vec![home];
+        match change {
+            "home-removed" => state.sys.managed_roster[0].id = 11,
+            "home-replaced" => state.sys.managed_roster[0].uuid = [9; 16],
+            "receiver" => state.sys.windows.get_mut(&1).unwrap().2 += 1,
+            "parking-managed" => state.sys.managed_roster.push(
+                Desktop { id: parking, uuid: [9; 16], kind: 4, current: 0, ..home }),
+            _ => unreachable!(),
+        }
+        let writes = state.sys.moved.len();
+        let destroyed = state.sys.destroyed.len();
+        let result = state.run(&launch_request(RELEASE_SPACES), &authority);
+        assert_ne!(result.status, PASS, "{change}");
+        assert!(state.owned.contains_key(&original) && state.slots.contains_key(&lease.slot), "{change}");
+        assert_eq!(state.sys.moved.len(), writes, "no changed original can authorize return: {change}");
+        assert_eq!(state.sys.destroyed.len(), destroyed, "{change}");
+        assert_eq!(state.sys.windows[&1].1, parking, "{change}");
+    }
 }
 #[test]
 fn different_catalogue_generation_cannot_resume_a_parked_window() {

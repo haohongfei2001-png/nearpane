@@ -138,7 +138,7 @@ static int topologyFailure(const char *phase,int32_t managed,int32_t inventory) 
     }
     return -1;
 }
-int32_t np_stage_desktops(int32_t c,NPStageDesktop *out,uint32_t cap) {
+static int32_t stageDesktops(int32_t c,NPStageDesktop *out,uint32_t cap,BOOL returning) {
     @autoreleasepool { @try {
         if (!same(c) || !api.managed || !out || !cap) return topologyFailure("connection-or-buffer",-1,-1);
         NSArray *list=copied(api.managed(c));
@@ -149,17 +149,21 @@ int32_t np_stage_desktops(int32_t c,NPStageDesktop *out,uint32_t cap) {
             NSDictionary *d=obj;
             NSString *token=d[@"Display Identifier"];
             NSUUID *display=[token isEqual:@"Main"] ? nc_single_main_uuid(list.count) : nc_uuid(token);
-            NSDictionary *front=d[@"Current Space"]; NSArray *spaces=d[@"Spaces"];
+            NSDictionary *front=[d[@"Current Space"] isKindOfClass:NSDictionary.class] ? d[@"Current Space"] : nil;
+            NSArray *spaces=d[@"Spaces"];
             if (!display) return topologyFailure("physical-display-identity",(int32_t)list.count,-1);
-            if (![front isKindOfClass:NSDictionary.class] || ![spaces isKindOfClass:NSArray.class] || !spaces.count)
+            if ((!returning && !front) || ![spaces isKindOfClass:NSArray.class] || !spaces.count)
                 return topologyFailure("current-or-roster-missing",(int32_t)list.count,-1);
             uint64_t current=nc_space_number(front).unsignedLongLongValue;
             NSNumber *currentKind=nc_integer(front[@"type"]);
             NSUUID *currentUUID=nc_uuid(front[@"uuid"]);
             BOOL absentCurrentUUID=!front[@"uuid"] || ([front[@"uuid"] isKindOfClass:NSString.class] && ![front[@"uuid"] length]);
-            if (!current || (!currentUUID && !absentCurrentUUID) || !currentKind)
+            if (!returning && (!current || (!currentUUID && !absentCurrentUUID) || !currentKind))
                 return topologyFailure("current-record-identity",(int32_t)list.count,-1);
-            if (nc_direct_home(c,token)!=current) return topologyFailure("current-direct-readback",(int32_t)list.count,-1);
+            if (!returning && nc_direct_home(c,token)!=current) return topologyFailure("current-direct-readback",(int32_t)list.count,-1);
+            BOOL currentConfirmed=returning && current && (!front[@"type"] || currentKind) &&
+                (currentUUID || absentCurrentUUID) && nc_direct_home(c,token)==current;
+            unsigned firstIndex=index;
             unsigned found=0;
             for (id record in spaces) {
                 if (index>=cap || ![record isKindOfClass:NSDictionary.class]) return topologyFailure("roster-capacity-or-record",(int32_t)list.count,-1);
@@ -180,17 +184,30 @@ int32_t np_stage_desktops(int32_t c,NPStageDesktop *out,uint32_t cap) {
                 s->kind=(int32_t)kind;
                 if (s->current) {
                     BOOL sameUUID=(!uuid && !currentUUID) || [uuid isEqual:currentUUID];
-                    if (!sameUUID || kind!=currentKind.unsignedLongLongValue)
+                    if (!returning && (!sameUUID || kind!=currentKind.unsignedLongLongValue))
                         return topologyFailure("current-roster-disagreement",(int32_t)list.count,-1);
+                    if (returning && ((!absentCurrentUUID && !sameUUID) ||
+                        (currentKind && kind!=currentKind.unsignedLongLongValue))) currentConfirmed=NO;
                 }
                 found+=s->current;
             }
-            if (found!=1 || nc_direct_home(c,token)!=current ||
+            if ((!returning && (found!=1 || nc_direct_home(c,token)!=current)) ||
                 ([token isEqual:@"Main"] && ![display isEqual:nc_single_main_uuid(list.count)]))
                 return topologyFailure("current-or-display-changed",(int32_t)list.count,-1);
+            if (returning && (!currentConfirmed || found!=1 || nc_direct_home(c,token)!=current))
+                for(unsigned i=firstIndex;i<index;i++) out[i].current=0;
         }
         return same(c) ? (int)index : topologyFailure("connection-changed",(int32_t)list.count,-1);
     } @catch (NSException *e) { return topologyFailure("exception",-1,-1); } }
+}
+int32_t np_stage_desktops(int32_t c,NPStageDesktop *out,uint32_t cap) {
+    return stageDesktops(c,out,cap,NO);
+}
+int32_t np_stage_return_desktops(int32_t c,NPStageDesktop *out,uint32_t cap) {
+    // The same complete roster proves the retained home and private parking.
+    // A transitioning Current Space header cannot block return. current=1 is
+    // emitted only with its independent opening/closing direct-read confirmation.
+    return stageDesktops(c,out,cap,YES);
 }
 int32_t np_stage_all_spaces(int32_t c,uint64_t *out,uint32_t cap) {
     @autoreleasepool { @try { return same(c)&&api.spaces ? copyNumbers(copied(api.spaces(c,15)),out,cap) : -1; }
@@ -228,12 +245,18 @@ static BOOL validateInventory(uint64_t *ids, size_t n, const NPStageDesktop *man
     }
     return YES;
 }
-int32_t np_stage_checked_inventory(int32_t c, uint64_t *out, uint32_t cap) {
+static int32_t checkedInventory(int32_t c, uint64_t *out, uint32_t cap,BOOL returning) {
     NPStageDesktop managed[512];
     int n = np_stage_all_spaces(c, out, cap);
-    int count = np_stage_desktops(c, managed, 512);
+    int count = stageDesktops(c, managed, 512,returning);
     return n > 0 && count > 0 && validateInventory(out, (size_t)n, managed, (size_t)count) && same(c)
         ? n : topologyFailure("checked-inventory",count,n);
+}
+int32_t np_stage_checked_inventory(int32_t c, uint64_t *out, uint32_t cap) {
+    return checkedInventory(c,out,cap,NO);
+}
+int32_t np_stage_return_inventory(int32_t c, uint64_t *out, uint32_t cap) {
+    return checkedInventory(c,out,cap,YES);
 }
 int32_t np_stage_membership(int32_t c,uint32_t num,uint64_t *out,uint32_t cap) {
     @autoreleasepool { @try { return same(c)&&api.membership&&num ? copyNumbers(copied(api.membership(c,15,(__bridge CFArrayRef)@[@(num)])),out,cap) : -1; }

@@ -22,12 +22,13 @@ import Testing
 
     @Test(arguments: ["unknown", "otherRole", "owner", "birth", "space", "lifetime"])
     func anOriginalGroupSelectionCanReachItsExactResolverWithoutDirectoryAXFields(_ change: String) async throws {
-        let confirmed = [window(), window(number: 81)].map { row in
+        let confirmed = [window(), window(number: 81, rank: 1)].map { row in
             var row = row
             row.metadata?.overviewOrdinaryRole = true
             row.metadata?.minimized = false
             return row
         }
+        try #require(fixture.snapshot(confirmed, accessibility: .available).isStructurallyValid)
         let feed = CurrentDesktopWindows(read: { request in
             await self.fixture.snapshot(confirmed, request: request, accessibility: .available)
         }, sessionAvailable: { true }, fingerprint: { 0 })
@@ -40,7 +41,7 @@ import Testing
         let group = try #require(feed.selectionGroup(member, in: original))
         let lifetime = try #require(feed.groupLifetime(of: member.key))
         var current = original
-        current.windows = [window(), window(number: 81)]
+        current.windows = [window(), window(number: 81, rank: 1)]
         switch change {
         case "otherRole":
             current.windows[0].metadata?.overviewOrdinaryRole = false
