@@ -3,7 +3,7 @@
   "product": "Nearpane",
   "version": "0.0.9",
   "build": 129,
-  "status": "READY_FOR_PUBLIC_READBACK",
+  "status": "GO",
   "publishedAt": "2026-12-09T11:24:45Z",
   "sourceCommit": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9",
   "minimumMacOS": "26.0",
@@ -36,7 +36,7 @@
     ]
   },
   "acceptanceScope": {
-    "result": "READY_FOR_PUBLIC_READBACK",
-    "limitation": "Final 129 source ef3ba passed Developer ID/notarization/Gatekeeper and exact fresh macOS 26.7.2 install, normal exit and restart. Complete source/native CI f953 succeeded; its 6 explicit opt-in skips and Stage Manager NOT_RUN remain stated. c909 real signed search focus, original task preservation, confirmed Chinese and restart results inherit unchanged Release runtime source; real Chrome draft attachment and music paths retain their exact earlier 129 evidence scopes. Final public module bytes and default production network installation passed. Production-key Host archive and feed signatures passed; final website readback is in progress. Physical trackpad feel, every multi-display case and a new complete 127-to-129 automatic-install cycle are not asserted. Historical NP-TRAY-DRAG-CRASH-001 first allocator corruption remains OPEN; Beta R4 is separate."
+    "result": "GO",
+    "limitation": "Final 129 source ef3ba passed Developer ID/notarization/Gatekeeper and exact fresh macOS 26.7.2 install, normal exit and restart. Complete source/native CI f953 succeeded; its 6 explicit opt-in skips and Stage Manager NOT_RUN remain stated. c909 real signed search focus, original task preservation, confirmed Chinese and restart results inherit unchanged Release runtime source; real Chrome draft attachment and music paths retain their exact earlier 129 evidence scopes. Final public module bytes and default production network installation passed. Production-key Host archive and feed signatures passed; canonical public website, complete DMG and production-signed feed byte readbacks passed; the unchanged final release gate returned GO. Physical trackpad feel, every multi-display case and a new complete 127-to-129 automatic-install cycle are not asserted. Historical NP-TRAY-DRAG-CRASH-001 first allocator corruption remains OPEN; Beta R4 is separate."
   }
 }
