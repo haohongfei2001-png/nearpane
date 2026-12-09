@@ -68,6 +68,7 @@ private typealias ViewState<T> = State<T>
     @ViewState private var failed = false
     @ViewState private var retry = 0
     @ViewState private var readToken = UUID()
+    @ViewState private var detailPresentation = UUID()
     @ViewState private var copyNotice: String?
     @ViewState private var restoration: String?
     @ViewState private var confirmingRecovery = false
@@ -158,7 +159,11 @@ private typealias ViewState<T> = State<T>
             navigation.selectedID = nil
             navigation.selection = .init()
         }
-        .onChange(of: navigation.selectedID) { _, _ in copyNotice = nil }
+        .onChange(of: navigation.selectedID) { _, _ in
+            copyNotice = nil
+            detailPresentation = UUID()
+        }
+        .onDisappear { detailPresentation = UUID() }
     }
 
     private struct LoadKey: Equatable {
@@ -330,6 +335,10 @@ private typealias ViewState<T> = State<T>
         }
     }
 
+    private func isCurrentDetail(_ id: UUID, presentation: UUID) -> Bool {
+        navigation.selectedID == id && detailPresentation == presentation && module.archiveSession == session
+    }
+
     private func detail(_ entry: ScreenshotArchiveEntry) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -339,19 +348,23 @@ private typealias ViewState<T> = State<T>
                 Spacer()
                 Button {
                     openingOriginal = true
+                    let presentation = detailPresentation
                     Task {
                         defer { openingOriginal = false }
                         let original = await module.archiveOriginalURL(entry.record.image, session: session)
                         let opened = original.map { NSWorkspace.shared.open($0) } ?? false
-                        if !opened && navigation.selectedID == entry.id { copyNotice = "原图暂时无法打开" }
+                        if !opened && isCurrentDetail(entry.id, presentation: presentation) { copyNotice = "原图暂时无法打开" }
                     }
                 } label: { Label("查看原图", systemImage: "arrow.up.right.square") }
                 .disabled(openingOriginal)
                 .help("在系统应用中查看完整分辨率原图")
                 .accessibilityIdentifier("screenshot-library-open-original")
                 Button {
+                    let presentation = detailPresentation
                     Task {
-                        copyNotice = await module.copyArchiveImage(entry.record.image, session: session) ? "已复制原图" : "原图暂时不可用"
+                        let copied = await module.copyArchiveImage(entry.record.image, session: session)
+                        guard isCurrentDetail(entry.id, presentation: presentation) else { return }
+                        copyNotice = copied ? "已复制原图" : "原图暂时不可用"
                     }
                 } label: { Label("复制", systemImage: "doc.on.doc") }
                 .accessibilityIdentifier("screenshot-library-copy")
@@ -369,6 +382,7 @@ private typealias ViewState<T> = State<T>
             Text([entry.visibility, entry.attachment].compactMap { $0 }.joined(separator: " · "))
             Button(role: .destructive) {
                 deleting = true
+                let presentation = detailPresentation
                 Task {
                     let removed = invalidRecord
                         ? await module.deleteArchiveImages([entry.record], session: session, invalidRecordsOnly: true).contains(entry.id)
@@ -378,7 +392,7 @@ private typealias ViewState<T> = State<T>
                         navigation.selection.ids.remove(entry.id)
                     }
                     deleting = false
-                    if navigation.selectedID == entry.id {
+                    if isCurrentDetail(entry.id, presentation: presentation) {
                         copyNotice = removed ? nil : "暂时无法删除。请稍后重试，或检查原图是否仍可访问。"
                     }
                 }
@@ -391,9 +405,11 @@ private typealias ViewState<T> = State<T>
                     Text("请先检查原草稿里的已有附件，避免重复。核对后仍需再次点击托盘中的原图；到期图片可在托盘历史中找到。")
                         .font(.caption).foregroundStyle(.secondary)
                     Button("已核对，准备重新附加") {
+                        let presentation = detailPresentation
                         Task {
-                            copyNotice = await module.restoreArchiveImage(entry.record, session: session, confirmedRecovery: true)
-                                ? "已准备重新附加，请返回原草稿后再点击原图。" : "未能准备再次附加，原图已保留。"
+                            let restored = await module.restoreArchiveImage(entry.record, session: session, confirmedRecovery: true)
+                            guard isCurrentDetail(entry.id, presentation: presentation) else { return }
+                            copyNotice = restored ? "已准备重新附加，请返回原草稿后再点击原图。" : "未能准备再次附加，原图已保留。"
                             confirmingRecovery = false
                         }
                     }
@@ -401,10 +417,14 @@ private typealias ViewState<T> = State<T>
                     Button(restoration) {
                         if restoration == "核对后重新附加" { confirmingRecovery = true }
                         else {
+                            let presentation = detailPresentation
                             Task {
-                                copyNotice = await module.restoreArchiveImage(entry.record, session: session, confirmedRecovery: false)
-                                    ? "已恢复到托盘" : "未能恢复，原图已保留。"
-                                self.restoration = await module.archiveRestoration(entry.record, session: session)
+                                let restored = await module.restoreArchiveImage(entry.record, session: session, confirmedRecovery: false)
+                                guard isCurrentDetail(entry.id, presentation: presentation) else { return }
+                                copyNotice = restored ? "已恢复到托盘" : "未能恢复，原图已保留。"
+                                let nextRestoration = await module.archiveRestoration(entry.record, session: session)
+                                guard isCurrentDetail(entry.id, presentation: presentation) else { return }
+                                self.restoration = nextRestoration
                             }
                         }
                     }.accessibilityIdentifier("screenshot-library-restore")
@@ -414,8 +434,12 @@ private typealias ViewState<T> = State<T>
             .task(id: entry.record.id.uuidString + "-" + String(entry.record.visibilityRevision)) {
                 confirmingRecovery = false
                 invalidRecord = false
-                restoration = await module.archiveRestoration(entry.record, session: session)
-                invalidRecord = await module.archiveRecordIsInvalid(entry.record.image, session: session)
+                restoration = nil
+                let nextRestoration = await module.archiveRestoration(entry.record, session: session)
+                let nextInvalid = await module.archiveRecordIsInvalid(entry.record.image, session: session)
+                guard !Task.isCancelled, navigation.selectedID == entry.id, module.archiveSession == session else { return }
+                restoration = nextRestoration
+                invalidRecord = nextInvalid
             }
     }
 }

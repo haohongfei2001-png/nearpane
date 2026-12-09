@@ -33,8 +33,15 @@ struct ScreenshotArchiveScrollTests {
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.hidesOnDeactivate = false
-        let hosting = NSHostingView(rootView: AnyView(ScreenshotArchiveView(module: module, navigation: navigation)))
+        func archiveContent() -> AnyView {
+            AnyView(ScreenshotArchiveView(module: module, navigation: navigation)
+                .frame(width: 680, height: 450)
+                .environment(\.accessibilityEnabled, true)
+                .transaction { $0.disablesAnimations = true })
+        }
+        let hosting = NSHostingView(rootView: archiveContent())
         hosting.sizingOptions = []
+        hosting.frame = CGRect(x: 0, y: 0, width: 680, height: 450)
         window.contentView = hosting
         window.orderFront(nil)
         defer { window.orderOut(nil); window.close(); module.stop() }
@@ -66,7 +73,7 @@ struct ScreenshotArchiveScrollTests {
         }
         hosting.rootView = AnyView(Color.clear)
         try await until("archive has left the main window") { node(identifier, in: window) == nil }
-        hosting.rootView = AnyView(ScreenshotArchiveView(module: module, navigation: navigation))
+        hosting.rootView = archiveContent()
         try await until("Settings return restores the selected image") {
             guard navigation.selectedID == target, node("screenshot-library-back", in: window) != nil,
                   let tile = node(identifier, in: window) else { return false }
@@ -97,6 +104,8 @@ struct ScreenshotArchiveScrollTests {
     private func nativeViews(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(nativeViews) }
 
     private func node(_ identifier: String, in window: NSWindow) -> NSObject? {
+        window.contentView?.layoutSubtreeIfNeeded()
+        window.contentView?.displayIfNeeded()
         var pending: [AnyObject] = [window]
         if let content = window.contentView { pending.append(contentsOf: nativeViews(content)) }
         var visited = Set<ObjectIdentifier>()
