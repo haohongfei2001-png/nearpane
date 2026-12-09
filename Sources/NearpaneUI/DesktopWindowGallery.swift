@@ -1101,6 +1101,14 @@ struct DesktopWindowTarget: Equatable {
                 guard live.run == token, live.incarnation == appearance, let target = active[key],
                       live.target.samePicture(as: target), live.target.publiclyVisible == target.publiclyVisible else {
                     audit?.record(key, .lifecycle, .targetChanged, epoch: live.stream.epoch, sequence: live.sequence)
+                    #if DEBUG
+                    IndependentStageTrace.record("preview-stream-target-retired", [
+                        "pid": key.pid, "window": key.number, "stream": live.identity.uuidString,
+                        "sequence": live.sequence, "oldWidth": live.target.frame.width,
+                        "oldHeight": live.target.frame.height,
+                        "newWidth": active[key]?.frame.width as Any? ?? NSNull(),
+                        "newHeight": active[key]?.frame.height as Any? ?? NSNull()])
+                    #endif
                     live.cancel()
                     keepPreviousIfEligible(for: key, as: active[key])
                     retry.removeValue(forKey: key)
@@ -1111,6 +1119,13 @@ struct DesktopWindowTarget: Equatable {
             let now = ProcessInfo.processInfo.systemUptime
             if let groups { observePictures(on:display,snapshot:sample,now:now,groups:groups) }
             for live in streams.values where live.target.display == display && !live.cancelled && live.sequence == 0 && now - live.acquired > Self.firstFrameTimeout {
+                #if DEBUG
+                IndependentStageTrace.record("preview-first-frame-timeout", [
+                    "pid": live.target.key.pid, "window": live.target.key.number,
+                    "stream": live.identity.uuidString, "acquiredUptime": live.acquired,
+                    "elapsedMS": (now - live.acquired) * 1_000,
+                    "captureGate": captureGate.desktopVisualState])
+                #endif
                 live.cancel()
                 retry[live.target.key] = now + 2
             }
@@ -1301,6 +1316,14 @@ struct DesktopWindowTarget: Equatable {
     private func admitted(_ live: Live, snapshot: DesktopSnapshot?, allowed: () -> Bool) -> Bool {
         let result = admissionReason(live, snapshot: snapshot, allowed: allowed)
         audit?.record(live.target.key, .admission, result, epoch: live.stream.epoch, sequence: live.sequence)
+        #if DEBUG
+        if result != .allowed {
+            IndependentStageTrace.record("preview-frame-admission-rejected", [
+                "pid": live.target.key.pid, "window": live.target.key.number,
+                "stream": live.identity.uuidString, "reason": result.rawValue,
+                "sequence": live.sequence, "captureGate": captureGate.desktopVisualState])
+        }
+        #endif
         return result == .allowed
     }
 
@@ -1446,6 +1469,15 @@ struct DesktopWindowTarget: Equatable {
                 }
                 let stored = stills.peek(finalHidden ? .held(key) : .current(key))
                 let accepted = stored?.use == .current && stored?.capture.image === capture.image
+                #if DEBUG
+                if live.sequence == 1 {
+                    IndependentStageTrace.record("preview-first-frame-storage", [
+                        "pid": key.pid, "window": key.number, "stream": live.identity.uuidString,
+                        "acquiredUptime": live.acquired, "receivedUptime": received,
+                        "publishedUptime": published, "epoch": epoch, "stored": accepted,
+                        "logicalWidth": pipe.logicalSize.width, "logicalHeight": pipe.logicalSize.height])
+                }
+                #endif
                 // Only pixels actually retained for this card may suppress later
                 // identical deliveries. A rejected cache write still needs them.
                 if accepted, case let .frame(frame) = update { pipe.published(frame) }
@@ -1457,6 +1489,12 @@ struct DesktopWindowTarget: Equatable {
             }
         }
         audit?.record(key, .lifecycle, .ended, epoch: pipe.epoch, sequence: live.sequence)
+        #if DEBUG
+        IndependentStageTrace.record("preview-stream-consumer-ended", [
+            "pid": key.pid, "window": key.number, "stream": live.identity.uuidString,
+            "started": started, "sequence": live.sequence, "cancelled": live.cancelled,
+            "captureGate": captureGate.desktopVisualState])
+        #endif
         live.cancel()
         await live.captureStop.wait()
     }

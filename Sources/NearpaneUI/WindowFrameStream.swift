@@ -377,6 +377,13 @@ import os
             do { try await stream.startCapture(); started = true }
             catch {
                 startReadback.error = error as NSError
+                #if DEBUG
+                let failure = error as NSError
+                IndependentStageTrace.record("preview-stream-start-failed", [
+                    "pid": target.key.pid, "window": target.key.number,
+                    "domain": failure.domain, "code": failure.code,
+                    "targetWidth": target.frame.width, "targetHeight": target.frame.height])
+                #endif
                 throw error
             }
         },

@@ -449,7 +449,7 @@ import NearpaneCore
 
     public func present(edge: SurfaceEdge, spaceCount: Int, dark: Bool, documentLayout: String = "natural",
                         groupMemberCounts: [Int]? = nil, documentCount: Int? = nil,
-                        commandUptime: TimeInterval) async throws {
+                        commandUptime: TimeInterval, horizontalHeight: Double? = nil) async throws {
         sceneRequestUptime = commandUptime
         acceptedCaptureState = nil
         renderReadiness = [:]
@@ -489,6 +489,10 @@ import NearpaneCore
         } else { previews.desktopVisualGroups = nil }
         var settings = DisplaySettings()
         settings.edge = edge
+        if let horizontalHeight {
+            guard edge.isHorizontal, (160...280).contains(horizontalHeight) else { throw CocoaError(.coderInvalidValue) }
+            settings.measures[.panelHeight] = .init(horizontalHeight, .points)
+        }
         host.setDisplaySettings(settings, id: screen.id)
         host.setWindowThumbnails(true)
         previews.setVisible(spaceCount > 0, on: screen.id)
@@ -642,9 +646,29 @@ import NearpaneCore
 
     private func waitForCaptureReadiness() async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(12))
+        let began = ProcessInfo.processInfo.systemUptime
+        var observations: [[String: Any]] = []
+        func recordObservation(_ iterationBegan: TimeInterval) {
+            let now = ProcessInfo.processInfo.systemUptime
+            let diagnostic = renderReadiness["frameDiagnostic"] as? [String: Any]
+            observations.append(["uptime": now, "elapsedSeconds": now - began,
+                "iterationSeconds": now - iterationBegan,
+                "passed": renderReadiness["passed"] as? Bool ?? false,
+                "window": renderReadiness["window"] ?? NSNull(),
+                "reason": diagnostic?["rejection"] ?? renderReadiness["error"] ?? "ready",
+                "activeStreams": previews.gallery.activeStreamCount,
+                "stream": diagnostic?["stream"] ?? NSNull(),
+                "captureGate": StagePreviewCaptureGate.shared.desktopVisualState])
+            if observations.count > 64 { observations.removeFirst() }
+            renderReadiness["waitStartedUptime"] = began
+            renderReadiness["waitElapsedSeconds"] = now - began
+            renderReadiness["waitDeadlineSeconds"] = 12
+            renderReadiness["waitSamples"] = observations
+        }
         var stable = 0
         var previous: CaptureState?
         repeat {
+            let iterationBegan = ProcessInfo.processInfo.systemUptime
             previews.currentDesktop?.changed()
             controller.window?.contentView?.layoutSubtreeIfNeeded()
             controller.window?.displayIfNeeded()
@@ -654,6 +678,7 @@ import NearpaneCore
                 previous = state
                 renderReadiness = facts
                 renderReadiness["stableSamples"] = stable
+                recordObservation(iterationBegan)
                 if stable >= 3 {
                     acceptedCaptureState = state
                     return
@@ -666,9 +691,11 @@ import NearpaneCore
                     "documentCommandUnchanged": documentCommandUnchanged]
                 renderReadiness["error"] = error.localizedDescription
                 renderReadiness["stableSamples"] = 0
+                recordObservation(iterationBegan)
             }
             try await Task.sleep(for: .milliseconds(150))
         } while ContinuousClock.now < deadline
+        renderReadiness["waitEndedUptime"] = ProcessInfo.processInfo.systemUptime
         throw NSError(domain: "Nearpane.DesktopVisual", code: 7, userInfo: [NSLocalizedDescriptionKey:
             "Native screenshot readiness timed out: \(renderReadiness)."])
     }

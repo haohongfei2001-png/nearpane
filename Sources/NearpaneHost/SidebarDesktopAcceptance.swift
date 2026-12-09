@@ -143,6 +143,8 @@ import SaytileKit
             var groupMemberCounts: [Int]? = nil
             var checkCaptureMenu = false
             var checkGroupScroll = false
+            var horizontalHeight: Double? = nil
+            var lyricViewportHeight: CGFloat? = nil
         }
         let scenes = [
             Scene(name: "01-daily-three-spaces-light", count: 3, dark: false, edge: .right, modules: daily, lyrics: "playing"),
@@ -158,6 +160,8 @@ import SaytileKit
             Scene(name: "09-horizontal-tools", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing"),
             Scene(name: "09a-horizontal-paused-voice", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing"),
             Scene(name: "09b-horizontal-independent-tasks", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing", independentTasks: true),
+            Scene(name: "09c-horizontal-minimum-lyrics", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing",
+                  horizontalHeight: 160, lyricViewportHeight: 160),
             Scene(name: "10-horizontal-full", count: 3, dark: false, edge: .bottom, modules: full, lyrics: "playing"),
             Scene(name: "11-horizontal-full-dark", count: 3, dark: true, edge: .bottom, modules: full, lyrics: "playing"),
             Scene(name: "11a-horizontal-full-dark-independent-tasks", count: 3, dark: true, edge: .bottom, modules: full, lyrics: "playing", independentTasks: true),
@@ -275,7 +279,8 @@ import SaytileKit
                 _ = modules.installLyricsVerificationState(scene.lyrics)
                 try await native.present(edge: scene.edge, spaceCount: scene.count, dark: scene.dark,
                                          documentLayout: scene.documentLayout, groupMemberCounts: scene.groupMemberCounts,
-                                         documentCount: scene.documentCount, commandUptime: commandUptime)
+                                         documentCount: scene.documentCount, commandUptime: commandUptime,
+                                         horizontalHeight: scene.horizontalHeight)
                 guard let panel = native.controller.window else { throw Failure("Native edge panel unavailable.") }
                 panel.contentView?.layoutSubtreeIfNeeded(); panel.displayIfNeeded()
                 var productionReaderOrder: [String: Any]?
@@ -320,6 +325,14 @@ import SaytileKit
                 }
                 result["captureBoundary"] = ["passed": true, "before": beforeCapture,
                     "after": try native.validateCaptureState()]
+                if let viewportHeight = scene.lyricViewportHeight {
+                    let beforeLyrics = try native.validateCaptureState()
+                    var lyrics = try await SidebarLyricsViewportAcceptance.verify(in: panel, modules: modules,
+                        output: output, name: scene.name + "-lyrics-viewport", viewportHeight: viewportHeight)
+                    lyrics["captureBoundary"] = ["passed": true, "before": beforeLyrics,
+                        "after": try native.validateCaptureState()]
+                    result["lyricsViewport"] = lyrics
+                }
                 if scene.checkCaptureMenu {
                     let beforeMenu = try native.validateCaptureState()
                     var menu = try await verifyCaptureMenu(in: panel, modules: modules,
@@ -382,7 +395,7 @@ import SaytileKit
         } catch {
             // Preserve the rejected state for diagnosis without admitting it as
             // a passing scene. These raw screenshots may contain transitional
-            // or missing pixels; they never count toward the 36-scene evidence.
+            // or missing pixels; they never count as accepted scene evidence.
             failureDiagnostics = ["passed": false, "scene": currentScene,
                 "gallery": native.metrics, "layout": native.layoutMetrics,
                 "scope": "Rejected native state, for diagnosis only; not accepted screenshot evidence"]

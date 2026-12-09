@@ -66,6 +66,12 @@ import Foundation
     var permitsCapture: Bool { holds.isEmpty && !failedTeardown }
     var pendingCount: Int { entries.count }
     var suspended: Bool { !holds.isEmpty }
+    #if DEBUG
+    var desktopVisualState: [String: Any] {
+        ["permitsCapture": permitsCapture, "epoch": epoch.uuidString, "holds": holds.count,
+         "pending": pendingWork, "unconfirmedStops": unconfirmed.count]
+    }
+    #endif
 
     /// Secondary preview readers have their own galleries. Register each owner
     /// weakly so they cannot replace the host's notification or outlive it.
@@ -139,11 +145,24 @@ import Foundation
     /// An uncertain stop cannot reopen capture admission. Keep its native
     /// observer so a management drain can join the terminal witness.
     func finish(_ ticket: Ticket, stopped: Bool = true, observeStop: StopObservation? = nil) {
+        #if DEBUG
+        guard let completed = entries.removeValue(forKey: ticket) else { return }
+        IndependentStageTrace.record("preview-capture-ticket-finished", [
+            "ticket": ticket.id.uuidString, "capturePhase": completed.phase.rawValue,
+            "pid": completed.pid as Any? ?? NSNull(), "window": completed.window as Any? ?? NSNull(),
+            "stopped": stopped, "pending": entries.count, "unconfirmedStops": unconfirmed.count])
+        #else
         guard entries.removeValue(forKey: ticket) != nil else { return }
+        #endif
         if !stopped {
             unconfirmed[ticket] = UnconfirmedStop(observe: observeStop)
             observeStop? { [weak self] in
                 guard let self, unconfirmed.removeValue(forKey: ticket) != nil else { return }
+                #if DEBUG
+                IndependentStageTrace.record("preview-capture-terminal-observed", [
+                    "ticket": ticket.id.uuidString, "pending": entries.count,
+                    "unconfirmedStops": unconfirmed.count, "suspended": suspended])
+                #endif
                 let wasSuspended = suspended
                 completeDrainsIfReady()
                 // Releasing the last hold already notifies its owners. With no
