@@ -12,7 +12,7 @@ Nearpane 是 macOS 桌面伴随式工作台。**0.0.9（129）** 使用按钮板
 
 **0.0.7 历史成品：** 正式包冻结于 [454d67e0](https://github.com/haohongfei2001-png/nearpane/commit/454d67e0e26c2c8efcc51f3129ac598c5c95177f)，[0.0.7（127）DMG](https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.7/Nearpane-0.0.7-127-arm64.dmg)与[原始发行记录及校验信息](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.7)保持可用。127 的签名、公证、干净安装、资料升级及其 Stable 变更范围已验证；历史标签与成品保留原字节。
 
-**0.0.9（129）正式成品：** [DMG 安装包](https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.9/Nearpane-0.0.9-129-arm64.dmg) · [GitHub Release 与校验信息](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.9)。成品固定于 `ef3ba8739587fe2cc17217132878a9bd9b20d6f9`，官网、完整 DMG 与生产签名更新源已完成公开读回，原发布校验给出 [GO](docs/releases/0.0.9/release-verification.json)；[公开分发原始收据](docs/releases/0.0.9/public-distribution-129.json)保留准确字节身份及验证范围，既有历史资产保留原字节。
+**0.0.9（129）正式成品：** [DMG 安装包](https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.9/Nearpane-0.0.9-129-arm64.dmg) · [GitHub Release 与校验信息](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.9)。成品固定于 `ef3ba8739587fe2cc17217132878a9bd9b20d6f9`，官网、完整 DMG 与生产签名更新源已完成公开读回，原发布校验给出 [GO](docs/releases/0.0.9/release-verification.json)；[公开分发原始收据](docs/releases/0.0.9/public-distribution-129.json)和[线上 GO 读回](docs/releases/0.0.9/website-go-readback-129.json)保留准确字节身份及验证范围，既有历史资产保留原字节。
 
 ## 当前产品与独立开发
 

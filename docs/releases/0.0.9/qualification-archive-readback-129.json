@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "decision": "PASS_PUBLIC_QUALIFICATION_ARCHIVE",
+  "observedAt": "2026-12-09T11:53:10.377077+00:00",
+  "releaseID": 475059738,
+  "sourceRevision": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9",
+  "tagCommitVerified": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9",
+  "asset": {
+    "id": 855155802,
+    "name": "qualification-final.zip",
+    "size": 303686,
+    "digest": "sha256:a5cc3cde704447635467b8b7e639ffa3ccd0eef297095cac093c215ed0794e4e",
+    "browser_download_url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.9/qualification-final.zip"
+  },
+  "anonymousCompleteReadback": "PASS",
+  "archiveMemberCount": 109,
+  "requiredChecks": 19,
+  "passingChecks": 19,
+  "evidenceReferencesVerified": 155,
+  "uniqueEvidenceFilesVerified": 35,
+  "fixedOriginals": {
+    "acceptance.json": "e833b38a515043783699d8b69e0da9bab811e7ec368ecf8bcfd288097a9f5dca",
+    "acceptance-final.json": "7dc8cfd73b1ba4bc27177ba833b0d428f9afe5cbe8a01fa3240024688ac9132d",
+    "release-verification.json": "4c92c34a3c68eaffa220d86be511117878667da16cd18cc1ef48a4eab1c324b0",
+    "website-go-readback-129.json": "7f372b2177e1fae0770f92902e677e3097658e2e5d1a229c2ad35a56c8a6deb0"
+  },
+  "originalSevenAssetsPreserved": true,
+  "scope": "Public archive integrity and complete evidence-reference resolution; original scoped business observations are preserved, not rerun or relabelled.",
+  "actualAutomaticUpgrade": "NOT_RUN",
+  "knownOpenIssues": [
+    "NP-TRAY-DRAG-CRASH-001"
+  ]
+}
