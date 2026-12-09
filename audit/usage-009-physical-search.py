@@ -162,3 +162,25 @@ for label in ("caret","partial","all"):
     click(search)
     cmdkey("type-control");time.sleep(.5)
     current(label+"-explicit-field")
+
+# Re-enter the note after the ordinary bulk-selection overwrite; verify what survives normal termination.
+click("关闭搜索","text",optional=True)
+click("main-nav-modules");click("main-nav-library");click("settings-nav-memoArchive",optional=True)
+current("full-selection-before-relaunch")
+cmdkey("quit")
+deadline=time.monotonic()+15
+while time.monotonic()<deadline and any(a["pid"]==pid for a in ctl("apps",info["CFBundleIdentifier"])): time.sleep(.25)
+if any(a["pid"]==pid for a in ctl("apps",info["CFBundleIdentifier"])):raise RuntimeError("Normal quit not confirmed")
+subprocess.run(["open",str(app)],check=True)
+next_hosts=[]
+deadline=time.monotonic()+15
+while time.monotonic()<deadline:
+    next_hosts=[a for a in ctl("apps",info["CFBundleIdentifier"]) if Path(a["path"]).resolve()==app and a["pid"]!=pid]
+    if len(next_hosts)==1:break
+    time.sleep(.25)
+if len(next_hosts)!=1:raise RuntimeError("Missing fresh process after open")
+previous=pid;pid=next_hosts[0]["pid"];event("relaunched",previous=previous,current=pid)
+time.sleep(1);subprocess.run(["open",str(app)],check=True);time.sleep(.7)
+click("product-permission-guidance-close",optional=True)
+click("main-nav-library");click("settings-nav-memoArchive",optional=True)
+current("full-selection-after-relaunch")
