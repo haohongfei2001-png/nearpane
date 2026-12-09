@@ -156,3 +156,42 @@ type_physical("bravo",shelf);record("04-shelf-typed")
 shortcut();record("05-shelf-undo");shortcut(True);record("06-shelf-redo")
 type_physical("delta",main_editor);record("07-cross-typed")
 shortcut();record("08-cross-undo");shortcut(True);record("09-cross-redo")
+
+# Test the same keystroke delivery against the system's shipping TextEdit, using only a disposable file.
+from pathlib import Path
+path=Path(tempfile.mkdtemp())/"Nearpane-control.txt"
+path.write_text("PRE")
+subprocess.run(["open","-a","TextEdit",str(path)],check=True)
+limit=time.monotonic()+15
+native_pid=None
+while time.monotonic()<limit:
+    candidates=ctl("apps","com.apple.TextEdit")
+    if candidates:
+        te=candidates[0]["pid"]
+        areas=[r for r in ctl("dump",te) if r.get("role")=="AXTextArea" and r.get("value")=="PRE" and r.get("frame")]
+        if areas:
+            rect=areas[0]["frame"];x,y,w,h=rect
+            if ctl("point",x+w/2,y+h/2).get("pid")==te:
+                ctl("click",x+w/2,y+h/2);native_pid=te;break
+    time.sleep(.4)
+if not native_pid:
+    raise RuntimeError("TextEdit positive-control document did not become visible")
+def te_text():
+    tree=ctl("dump",native_pid)
+    return [r.get("value","") for r in tree if r.get("role")=="AXTextArea"]
+def control_shot(stage):
+    event("textedit",stage=stage,values=te_text())
+    subprocess.run(["screencapture","-x",str(out/("control-"+stage+".png"))],check=True)
+control_shot("before")
+subprocess.run([str(native),str(native_pid),"type-control"],check=True)
+time.sleep(.6)
+control_shot("typed")
+for label,mods in (("undo","command down"),("redo","{command down, shift down}")):
+    subprocess.run(["osascript","-e",'tell application "System Events" to keystroke "z" using '+mods],timeout=12,check=True)
+    time.sleep(.65);control_shot(label)
+# Revisit Nearpane, compare generic Command+A with undo dispatch in the same active text area.
+subprocess.run(["open",str(app)],check=True);time.sleep(.7)
+click(main_editor)
+cmdkey("select-all")
+event("candidate-command-control",selected=cmdkey("selected"),whole=node(main_editor).get("value"))
+event("os-processes",host=pid,textedit=native_pid)
