@@ -4,6 +4,38 @@ import NearpaneCore
 
 private typealias TaskBoardState<Value> = State<Value>
 
+// Isolated diagnostic commit only. Preserve the original action and focus path.
+// Records identities, lengths and lifecycle order; never records editor text.
+private enum TaskBoardAXTrace {
+    @MainActor private static var sequence: UInt64 = 0
+    @MainActor static func record(_ event: String, notebook: SidebarNotebook,
+        id: UUID, sidebar: Bool, detail: [String: Any] = [:]) {
+        sequence &+= 1
+        let window = NSApp?.keyWindow
+        let responder = window?.firstResponder
+        let editor = responder as? NSTextView
+        var row: [String: Any] = [
+            "trace": "task-board-ax", "sequence": sequence,
+            "uptimeNS": DispatchTime.now().uptimeNanoseconds, "event": event,
+            "id": id.uuidString, "sidebar": sidebar,
+            "textRevision": notebook.textRevision,
+            "keyWindow": window?.windowNumber ?? -1,
+            "firstResponderClass": responder.map { String(describing: type(of: $0)) } ?? "",
+            "firstResponderID": editor?.accessibilityIdentifier() ?? "",
+            "marked": editor?.hasMarkedText() ?? false,
+            "eventType": NSApp?.currentEvent?.type.rawValue ?? 0
+        ]
+        if let current = notebook.record(id) {
+            row["completed"] = current.isCompleted
+            row["bodyUTF16Count"] = current.body.utf16.count
+        }
+        for (key, value) in detail { row[key] = value }
+        guard let data = try? JSONSerialization.data(withJSONObject: row, options: [.sortedKeys]) else { return }
+        FileHandle.standardError.write(data)
+        FileHandle.standardError.write(Data([10]))
+    }
+}
+
 /// An independent board backed by the task domain, never by notebook paragraphs.
 struct TaskBoardCard: View {
     let notebook: SidebarNotebook
@@ -68,9 +100,14 @@ struct TaskBoardRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
             Button {
+                TaskBoardAXTrace.record("toggle.begin", notebook: notebook, id: task.id, sidebar: isSidebar)
+                defer { TaskBoardAXTrace.record("toggle.end", notebook: notebook, id: task.id, sidebar: isSidebar) }
                 NotebookTextEditor.finishMarkedText()
+                TaskBoardAXTrace.record("toggle.after-finish-marked", notebook: notebook, id: task.id, sidebar: isSidebar)
                 guard let current = notebook.record(task.id) else { return }
-                _ = notebook.setCompleted(task.id, completed: !current.isCompleted, asynchronously: true)
+                let accepted = notebook.setCompleted(task.id, completed: !current.isCompleted, asynchronously: true)
+                TaskBoardAXTrace.record("toggle.after-model", notebook: notebook, id: task.id, sidebar: isSidebar,
+                    detail: ["accepted": accepted])
             } label: {
                 Image(systemName: task.isCompleted ? "checkmark.circle" : "circle")
                     .font(.system(size: 15)).foregroundStyle(.secondary)
@@ -85,9 +122,13 @@ struct TaskBoardRow: View {
                 identifier: "task-board-editor-" + task.id.uuidString,
                 isSidebarEditor: isSidebar,
                 fontSize: 13, foreground: SidebarTextColor.primary, focusRequest: focusRequest,
-                onFocusChanged: { [onFocusAcquired, onFocusChanged] editing in
+                onFocusChanged: { [onFocusAcquired, onFocusChanged, notebook, id = task.id, isSidebar] editing in
+                    TaskBoardAXTrace.record("focus.begin", notebook: notebook, id: id, sidebar: isSidebar,
+                        detail: ["editing": editing])
                     if editing { onFocusAcquired() }
                     onFocusChanged(editing)
+                    TaskBoardAXTrace.record("focus.end", notebook: notebook, id: id, sidebar: isSidebar,
+                        detail: ["editing": editing])
                 },
                 revision: notebook.textRevision, session: editorSession,
                 onTextEdit: { [notebook, id = task.id] in notebook.acceptRecordEdit(id, change: $0, body: $1) })
@@ -103,6 +144,16 @@ struct TaskBoardRow: View {
             .buttonStyle(.plain)
             .accessibilityLabel("删除待办")
             .accessibilityIdentifier("task-board-delete-" + task.id.uuidString)
+        }
+        .onAppear { TaskBoardAXTrace.record("row.appear", notebook: notebook, id: task.id, sidebar: isSidebar) }
+        .onDisappear { TaskBoardAXTrace.record("row.disappear", notebook: notebook, id: task.id, sidebar: isSidebar) }
+        .onChange(of: task.isCompleted) { old, new in
+            TaskBoardAXTrace.record("row.completed-published", notebook: notebook, id: task.id, sidebar: isSidebar,
+                detail: ["old": old, "new": new])
+        }
+        .onChange(of: notebook.textRevision) { old, new in
+            TaskBoardAXTrace.record("row.revision-published", notebook: notebook, id: task.id, sidebar: isSidebar,
+                detail: ["old": old, "new": new])
         }
     }
 }
