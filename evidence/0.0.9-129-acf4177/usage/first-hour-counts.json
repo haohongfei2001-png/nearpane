@@ -1,0 +1,88 @@
+{
+  "sequence": {
+    "utcStart": 1796790151.2673137,
+    "elapsed": 3601.163952292,
+    "sequence": 0,
+    "flows": [
+      {
+        "scenario": "file",
+        "exit": 1,
+        "startedOffset": 0.00064725000001431,
+        "spanSeconds": 23.55811133399999
+      },
+      {
+        "scenario": "interactions-1",
+        "exit": 0,
+        "startedOffset": 23.767737334000003,
+        "spanSeconds": 1202.1248850000002
+      },
+      {
+        "scenario": "interactions-2",
+        "exit": 0,
+        "startedOffset": 1225.90188175,
+        "spanSeconds": 1202.6597582089998
+      },
+      {
+        "scenario": "interactions-3",
+        "exit": 0,
+        "startedOffset": 2428.565420792,
+        "spanSeconds": 1172.5983610829999
+      }
+    ],
+    "scope": "Scenario wall intervals include preparation and observation. Per-action and no-progress receipts determine coverage."
+  },
+  "denseEventSeconds": 3567.86,
+  "largestGapSeconds": 1.56,
+  "counts": {
+    "deliveredActions": 6824,
+    "positiveReadbacks": 3269,
+    "unmetReadbacks": 502,
+    "roundsStarted": 1215,
+    "timedEventDispatchSeconds": 478.52,
+    "timedAXQuerySeconds": 446.13,
+    "wallSeconds": 3571.68
+  },
+  "segments": [
+    {
+      "name": "interactions-1",
+      "spanSeconds": 1199.42,
+      "actions": 2273,
+      "positive": 1100,
+      "unmet": 161,
+      "first": 240.79124708333336,
+      "last": 1440.2128441250002
+    },
+    {
+      "name": "interactions-2",
+      "spanSeconds": 1198.57,
+      "actions": 2297,
+      "positive": 1093,
+      "unmet": 174,
+      "first": 1443.7981559166667,
+      "last": 2642.37015475
+    },
+    {
+      "name": "interactions-3",
+      "spanSeconds": 1169.87,
+      "actions": 2254,
+      "positive": 1076,
+      "unmet": 167,
+      "first": 2645.27507825,
+      "last": 3815.1446854583337
+    }
+  ],
+  "themeCounts": {
+    "settings-navigation": 2090,
+    "notebook-edit-and-search": 1624,
+    "file-and-screenshot-settings": 1224,
+    "task-create-complete-search": 1975,
+    "sidebar-switch-and-return": 1409,
+    "resize-and-cross-module": 1138
+  },
+  "unmetChecks": {
+    "notebook search found marker": 203,
+    "expected control visible": 203,
+    "new task editor": 96
+  },
+  "screenshots": 18
+}
