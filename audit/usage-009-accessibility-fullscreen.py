@@ -138,6 +138,20 @@ if node("np.fullscreen.permission-needed").get("frame"):
             if physical_system(ctl("find",e["pid"],"text",label),e["pid"]):
                 event("target-switch",label=label);time.sleep(1.5);system_snapshot("after-target-switch")
                 return
+        # Native System Settings exposes the label and unnamed switch separately, on the same table row.
+        owner=e["pid"]; label=ctl("find",owner,"text","Nearpane")
+        first=ctl("find",owner,"role","AXCheckBox")
+        if not label.get("frame") or label.get("role")!="AXStaticText" or not first.get("frame"):return
+        x,y,w,h=label["frame"];y+=h/2
+        # Require the label and the toggle to be visually on the same row of this specific Accessibility pane.
+        if ctl("point",x+w/2,y).get("pid")!=owner:return
+        pos,_,width,_=first["frame"];px=pos+width/2
+        if px<=x+w:return
+        hit=ctl("rowhit",px,y,"")
+        if hit.get("pid")!=owner or hit.get("role") not in ("AXCheckBox","AXSwitch") or str(hit.get("value","")) not in ("0","false"): 
+            event("switch-hit",label=label,point=[px,y],hit=hit);return
+        ctl("click",px,y);event("target-switch",label="Nearpane",point=[px,y],before=hit.get("value"));time.sleep(2)
+        system_snapshot("after-target-switch")
     authorized_screen()
     # A system authentication sheet can only be completed by the system owner. Leave it alone.
     subprocess.run(["open",str(app)],check=True);time.sleep(.9)
