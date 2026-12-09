@@ -68,9 +68,7 @@ struct TaskBoardRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
             Button {
-                NotebookTextEditor.finishMarkedText()
-                guard let current = notebook.record(task.id) else { return }
-                _ = notebook.setCompleted(task.id, completed: !current.isCompleted, asynchronously: true)
+                toggleCompletion()
             } label: {
                 Image(systemName: task.isCompleted ? "checkmark.circle" : "circle")
                     .font(.system(size: 15)).foregroundStyle(.secondary)
@@ -79,6 +77,7 @@ struct TaskBoardRow: View {
             .buttonStyle(.plain)
             .accessibilityLabel(task.isCompleted ? "取消完成" : "完成待办")
             .accessibilityIdentifier("task-board-toggle-" + task.id.uuidString)
+            .accessibilityAction { toggleCompletion() }
             NotebookTextEditor(
                 text: Binding(get: { [notebook, id = task.id] in notebook.record(id)?.body ?? "" },
                               set: { [notebook, id = task.id] in _ = notebook.updateRecord(id, body: $0, asynchronously: true) }),
@@ -104,5 +103,11 @@ struct TaskBoardRow: View {
             .accessibilityLabel("删除待办")
             .accessibilityIdentifier("task-board-delete-" + task.id.uuidString)
         }
+    }
+
+    private func toggleCompletion() {
+        NotebookTextEditor.finishMarkedText()
+        guard let current = notebook.record(task.id) else { return }
+        _ = notebook.setCompleted(task.id, completed: !current.isCompleted, asynchronously: true)
     }
 }
