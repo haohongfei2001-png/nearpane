@@ -1,0 +1,57 @@
+name: Nearpane 0.0.9 continuous current-candidate usage
+on:
+  push:
+    branches: [audit/stable-009-usage-20261209]
+    paths: ['.github/workflows/audit-009-rolling.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  first:
+    uses: ./.github/workflows/audit-009-hour-call.yml
+    with:
+      ordinal: 0
+  remaining:
+    needs: first
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        ordinal: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
+    uses: ./.github/workflows/audit-009-hour-call.yml
+    with:
+      ordinal: ${{ matrix.ordinal }}
+  retire_previous:
+    needs: first
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Retire only the superseded patrol after both checkpoints are saved
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json,subprocess,os,zipfile,io
+          repo="repos/haohongfei2001-png/nearpane/actions/"
+          def get(path):return json.loads(subprocess.check_output(["gh","api","--method","GET",repo+path]))
+          def named(run,name):
+              return next((a for a in get(f"runs/{run}/artifacts?name={name}")["artifacts"] if a["name"]==name and not a["expired"]),None)
+          old=48227729912
+          current=os.environ["GITHUB_RUN_ID"]
+          original=get(f"runs/{old}")
+          if original["head_sha"]!="76ea39e5ced37c73b5def69dcb5c71abee92b863" or original["path"]!=".github/workflows/audit-009-usage.yml":raise SystemExit("Wrong predecessor")
+          receipt=named(current,"rolling-0-hour")
+          if not receipt or not named(old,"np009-0-hour-2"):raise SystemExit("Keep predecessor until both sessions retain evidence")
+          raw=subprocess.check_output(["gh","api","--method","GET",repo+f"artifacts/{receipt['id']}/zip"])
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              identity=json.loads(z.read("candidate.json"))
+              if identity["source"]=="acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8":raise SystemExit("Latest session did not move beyond predecessor")
+              summaries=[json.loads(z.read(n)) for n in z.namelist() if n.endswith("/steady-summary.json")]
+              if sum(g["wallSeconds"] for g in summaries)<2400 or not all(g["positiveReadbacks"] and g["deliveredActions"] for g in summaries):raise SystemExit("Unverified successor session")
+          if original["status"]!="completed":
+              subprocess.run(["gh","api","--method","POST",repo+f"runs/{old}/cancel"],check=True)
+          PY
