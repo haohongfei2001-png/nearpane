@@ -22,3 +22,15 @@
 - [五模块启用后的按钮板与空白记事本](evidence/02-five-modules-note.png)
 
 后续逐模块、连续工作流、设计反思和回查会在本目录补齐，所有候选开发状态统一回写 [问题中心](../../../ISSUE_CENTER.md)。
+
+## 第二轮已确认
+
+正式成品上通过原生输入复核：跨表面记事本撤销不可用；删除合成待办后撤销不恢复；待办过滤在离页返回后回到全部；真实窄长截图操作目标仅 3×59 pt；点击后错误仅呈现板角小标记。详细根因见 [内容模块](content-modules.md) 和 [桌面交互](desktop-interaction.md)，开发状态仍仅在问题中心维护。
+
+- [笔记撤销前后](evidence/note-undo-summary.json)
+- [待办删除与撤销](evidence/task-delete-observation.json)
+- [待办过滤返回](evidence/task-filter-observation.json)
+- [真实窄长截图](evidence/03-narrow-screenshot-target.png)
+- [截图失败反馈](evidence/04-screenshot-failure-feedback.png)
+
+Browser 扩展工具本次报告缺少 originating browser context；这限制本轮真实网页草稿观测，不是 Nearpane 产品缺陷，也不将 TextEdit 不支持网页附加当作产品失败。
