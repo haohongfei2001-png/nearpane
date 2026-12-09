@@ -160,8 +160,6 @@ import SaytileKit
             Scene(name: "09-horizontal-tools", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing"),
             Scene(name: "09a-horizontal-paused-voice", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing"),
             Scene(name: "09b-horizontal-independent-tasks", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing", independentTasks: true),
-            Scene(name: "09c-horizontal-minimum-lyrics", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing",
-                  horizontalHeight: 160, lyricViewportHeight: 160),
             Scene(name: "10-horizontal-full", count: 3, dark: false, edge: .bottom, modules: full, lyrics: "playing"),
             Scene(name: "11-horizontal-full-dark", count: 3, dark: true, edge: .bottom, modules: full, lyrics: "playing"),
             Scene(name: "11a-horizontal-full-dark-independent-tasks", count: 3, dark: true, edge: .bottom, modules: full, lyrics: "playing", independentTasks: true),
@@ -202,7 +200,9 @@ import SaytileKit
             Scene(name: "29-dynamic-tools-restored", count: 0, dark: false, edge: .right, modules: full, lyrics: "playing",
                   documentLayout: "group-focused", groupMemberCounts: []),
             Scene(name: "30-dynamic-three-returned", count: 3, dark: false, edge: .right, modules: full, lyrics: "playing",
-                  documentLayout: "group-halves", groupMemberCounts: [1, 2, 2])
+                  documentLayout: "group-halves", groupMemberCounts: [1, 2, 2]),
+            Scene(name: "31-horizontal-minimum-lyrics", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing",
+                  horizontalHeight: 160, lyricViewportHeight: 160)
         ]
         func writeReceipt(_ status: String, error: String? = nil) {
             var receipt: [String: Any] = ["schema": 2, "status": status, "screenshots": pictures,

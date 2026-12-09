@@ -171,7 +171,11 @@ struct HostLyricsCard: View {
             // replacing it with a preview button.
             ScrollView(.vertical) {
                 lyrics.module.view
-                    .frame(height: max(geometry.size.height, CGFloat(lyrics.height)))
+                    // The board owns its cross-axis extent. A native scrollbar
+                    // proposal must not narrow the mature content until the
+                    // first wheel event causes another layout pass.
+                    .frame(width: geometry.size.width,
+                           height: max(geometry.size.height, CGFloat(lyrics.height)))
                     .overlayScrollbars()
                     .background {
                         HostLyricsScrollSemantics()
