@@ -93,7 +93,7 @@ jobs:
           # Keep the whole tray suite plus their state/data/IME regressions; unchanged
           # R4 and ordinary-window qualification remain on their established workflows.
           if [[ "${{ github.ref_name }}" == "feature/stable-010-experience" ]]; then
-            bash scripts/test-native-appkit.sh --no-parallel --filter 'NearpaneTrayTests|DualSurfaceTests|DomainButtonBoardTests|DomainWorkspace.*Tests|NativeActionButtonTests|MainWindowNavigationTests|SettingsExperienceTests|StableNotebookIntegrationTests|Notebook.*Tests|ContinuousNotebookEditingTests|QuickNotes.*Tests|Task.*Tests|HostLyricsPresentationTests|PublicReleasePresetTests|PublicBoundaryPresentationTests|FullscreenRailAnchoringTests|FullscreenLyricMountTests' 2>&1 | tee build/stable-development/tests.log
+            bash scripts/test-native-appkit.sh --no-parallel --filter 'NearpaneTrayTests|DualSurfaceTests|DomainButtonBoardTests|DomainWorkspace.*Tests|NativeActionButtonTests|MainWindowNavigationTests|SettingsExperienceTests|StableNotebookIntegrationTests|Notebook.*Tests|ContinuousNotebookEditingTests|QuickNotes.*Tests|Task.*Tests|HostLyricsPresentationTests|PublicReleasePresetTests|PublicBoundaryPresentationTests|FullscreenRailAnchoringTests|FullscreenLyricMountTests|UpdateRelaunchTests|EmbeddedUpdateUserDriverTests|ApplicationTerminationPreparationTests|AsyncConfigurationSavingTests|PublicBoundaryStorageTests|PublicBoundaryRecoveryTests' 2>&1 | tee build/stable-development/tests.log
           else
             bash scripts/test-native-appkit.sh --no-parallel 2>&1 | tee build/stable-development/tests.log
           fi

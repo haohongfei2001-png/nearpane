@@ -30,6 +30,7 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
     var requestManagement: (() -> Void)?
     var reportStatus: ((String) -> Void)?
     var reportOffer: ((String?) -> Void)?
+    var retryInstallation: ((@escaping () -> Void) -> Void)?
     private var primaryAction: (() -> Void)?
     private var secondaryAction: (() -> Void)?
     private var downloaded: UInt64 = 0
@@ -198,7 +199,17 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
         guard !stopped else { return }
         transition(.installing, applicationTerminated ? "正在安装更新…" : "正在等待 Nearpane 完成当前任务…")
         if !applicationTerminated {
-            primaryTitle = "继续安装"; primaryAction = retryTerminatingApplication
+            primaryTitle = "继续安装"
+            primaryAction = { [weak self] in
+                guard let self else { return }
+                // Sparkle does not repeat its postpone/will-install callbacks
+                // on this retry. The Host must admit this new user request.
+                if let retryInstallation = self.retryInstallation {
+                    retryInstallation(retryTerminatingApplication)
+                } else {
+                    retryTerminatingApplication()
+                }
+            }
         }
     }
     func showUpdateInstalledAndRelaunched(_ relaunched: Bool, acknowledgement: @escaping () -> Void) {

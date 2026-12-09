@@ -6,6 +6,14 @@ import Foundation
 import NearpaneCore
 import Observation
 
+/// Foundation can change a missing child's directory hint while resolving it.
+/// Compare filesystem paths, not that URL presentation detail; an actual
+/// symbolic-link redirection still changes the resolved path and is refused.
+private func isUnredirectedBoundaryPath(_ url: URL) -> Bool {
+    let path = url.standardizedFileURL.path
+    return url.isFileURL && !path.isEmpty && path == url.resolvingSymlinksInPath().standardizedFileURL.path
+}
+
 /// The public Host's boundary service. No Spaces engine or tiling coordinator is
 /// constructed. Permission requests are explicit actions in the sole main window.
 @Observable @MainActor
@@ -56,8 +64,7 @@ public final class PublicBoundaryAvoidance {
             let legacy = support.deletingLastPathComponent().appendingPathComponent("WorkRect/management.json")
             if FileManager.default.fileExists(atPath: legacy.path) {
                 do {
-                    guard legacy.standardizedFileURL == legacy.resolvingSymlinksInPath().standardizedFileURL,
-                          directory.standardizedFileURL == directory.resolvingSymlinksInPath().standardizedFileURL else {
+                    guard isUnredirectedBoundaryPath(legacy), isUnredirectedBoundaryPath(directory) else {
                         throw CocoaError(.fileReadNoPermission)
                     }
                     if let selected = try PublicBoundaryPolicy.legacyEnabled(from: Data(contentsOf: legacy)) {
@@ -92,7 +99,7 @@ public final class PublicBoundaryAvoidance {
     public func setEnabled(_ value: Bool) {
         guard !finishing else { return }
         do {
-            guard directory.standardizedFileURL == directory.resolvingSymlinksInPath().standardizedFileURL else {
+            guard isUnredirectedBoundaryPath(directory) else {
                 throw CocoaError(.fileWriteNoPermission)
             }
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
@@ -392,7 +399,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
 
     private func load() throws {
         guard !loaded else { return }
-        guard directory.standardizedFileURL == directory.resolvingSymlinksInPath().standardizedFileURL else { throw CocoaError(.fileReadNoPermission) }
+        guard isUnredirectedBoundaryPath(directory) else { throw CocoaError(.fileReadNoPermission) }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let fd = Darwin.open(directory.appendingPathComponent("owner.lock").path, O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, mode_t(0o600))
         guard fd >= 0 else { throw CocoaError(.fileWriteNoPermission) }
@@ -400,7 +407,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         lease = fd
         defer { if !loaded && lease >= 0 { _ = flock(lease, LOCK_UN); _ = Darwin.close(lease); lease = -1 } }
         if FileManager.default.fileExists(atPath: journal.path) {
-            guard !journal.resolvingSymlinksInPath().path.isEmpty, journal == journal.resolvingSymlinksInPath() else { throw CocoaError(.fileReadNoPermission) }
+            guard isUnredirectedBoundaryPath(journal) else { throw CocoaError(.fileReadNoPermission) }
             let data = try Data(contentsOf: journal)
             guard data.count <= 512 * 1024 else { throw CocoaError(.fileReadCorruptFile) }
             let saved = try JSONDecoder().decode(Journal.self, from: data)

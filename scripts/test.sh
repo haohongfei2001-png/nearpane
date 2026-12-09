@@ -8,8 +8,8 @@ python3 scripts/prepare-domains.py
 if [ "${NEARPANE_FOUNDATION_ONLY:-0}" != 1 ]; then
   python3 scripts/prepare-update-runtime.py
 fi
-# No app launch. Native AX fixtures use offscreen, nonactivating panels and close
-# them after each check; they never become key. SwiftPM caches stay in this worktree.
+# Native fixtures own and close their test windows; focus and layout scenarios
+# may put them on screen or make them key. SwiftPM caches stay in this worktree.
 # CLT 6.4 ships Testing as a framework. Its native SwiftPM engine needs the explicit
 # framework/plugin paths; it builds a CLI test runner instead of signing XCTest bundles.
 developer_dir="$(xcode-select -p)"

@@ -118,9 +118,13 @@ struct HostLyricsPresentationTests {
         model.setControlsVisible(true)
         lyrics.setHostHidden(false)
         var uses = 0
-        let panel = NSPanel(contentRect: NSRect(x: 20_000, y: 20_000, width: 240, height: 192),
+        let screen = try #require(NSScreen.main ?? NSScreen.screens.first,
+            "The native lyric action requires a real display.")
+        let panel = NSPanel(contentRect: NSRect(x: screen.visibleFrame.midX - 120,
+            y: screen.visibleFrame.midY - 96, width: 240, height: 192),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
         let view = NSHostingView(rootView: HostLyricsCard(lyrics: lyrics, onContentUse: { uses += 1 })
             .frame(width: 240, height: 192).environment(\.accessibilityEnabled, true)
             .transaction { $0.disablesAnimations = true })
@@ -129,6 +133,10 @@ struct HostLyricsPresentationTests {
         panel.contentView = view
         panel.orderFront(nil)
         defer { panel.orderOut(nil); panel.close() }
+        let presentedScreen = try #require(panel.screen,
+            "The native lyric fixture must belong to a display.")
+        try #require(panel.isVisible && presentedScreen.visibleFrame.contains(panel.frame),
+            "The native lyric fixture must be visible inside its display.")
         let deadline = ContinuousClock.now.advanced(by: .seconds(2))
         var action: NSObject?
         repeat {
@@ -137,6 +145,10 @@ struct HostLyricsPresentationTests {
             if action != nil { break }
             try await Task.sleep(for: .milliseconds(10))
         } while ContinuousClock.now < deadline
+        if action == nil {
+            _ = findAction("lyric-return-to-current", labels: ["回到当前句", "Return to current line"],
+                in: panel, reportAccessibility: true)
+        }
         let button = try #require(action,
             "Return-to-current button must be exposed: browsed=\(String(describing: model.browsedCueIndex)), controls=\(model.controlsVisible), visible=\(model.isVisible), content=\(model.panelContent), track=\(lyrics.hasRenderableTrack).")
         try #require(model.browsedCueIndex == 1 && model.controlsVisible)
@@ -172,29 +184,55 @@ struct HostLyricsPresentationTests {
             lanes: [.init(id: "lead", kind: .lead, languageBCP47: nil, cues: cues)], instrumental: false)
     }
 
-    private func findAction(_ identifier: String, labels: Set<String>, in panel: NSPanel) -> NSObject? {
+    private func findAction(_ identifier: String, labels: Set<String>, in panel: NSPanel,
+                            reportAccessibility: Bool = false) -> NSObject? {
         var pending: [AnyObject] = [panel]
         if let content = panel.contentView { pending.append(content) }
         var seen = Set<ObjectIdentifier>()
         var semanticMatches: [NSObject] = []
+        var accessibilityRows: [String] = []
         while let object = pending.popLast(), seen.count < 800 {
             guard !(object is NSApplication), seen.insert(ObjectIdentifier(object)).inserted,
                   let node = object as? NSObject else { continue }
             if let window = node as? NSWindow, window !== panel { continue }
+            if let owner = value(node, "accessibilityWindow"), owner !== panel { continue }
             let id = (node as? any NSAccessibilityProtocol)?.accessibilityIdentifier()
                 ?? value(node, "accessibilityIdentifier") as? String
             let role = (node as? any NSAccessibilityProtocol)?.accessibilityRole()?.rawValue
                 ?? value(node, "accessibilityRole") as? String
+            let label = value(node, "accessibilityLabel") as? String ?? ""
+            let title = value(node, "accessibilityTitle") as? String ?? ""
+            if reportAccessibility, accessibilityRows.count < 60 {
+                accessibilityRows.append("\(NSStringFromClass(type(of: node))) role=\(role ?? "<none>") id=\(id ?? "<none>") label=\(label.debugDescription) title=\(title.debugDescription)")
+            }
             if role == NSAccessibility.Role.button.rawValue {
                 if id == identifier { return node }
-                let label = value(node, "accessibilityLabel") as? String ?? ""
-                let title = value(node, "accessibilityTitle") as? String ?? ""
                 if labels.contains(label) || labels.contains(title) { semanticMatches.append(node) }
             }
-            if let view = node as? NSView { pending.append(contentsOf: view.subviews) }
+            if let view = node as? NSView {
+                pending.append(contentsOf: view.subviews)
+                if view === panel.contentView || view.accessibilityRole() == .group {
+                    // Like DomainWorkspaceAdoptionTests, materialize SwiftUI's
+                    // lazy semantic children without input. Probe the fixed
+                    // header in either native orientation and the centre;
+                    // these points are never used as click coordinates.
+                    let visible = view.visibleRect.intersection(view.bounds)
+                    let points = [NSPoint(x: visible.maxX - 25, y: visible.minY + 29),
+                                  NSPoint(x: visible.maxX - 25, y: visible.maxY - 29),
+                                  NSPoint(x: visible.midX, y: visible.midY)]
+                    for point in points where visible.contains(point) {
+                        let screenPoint = panel.convertPoint(toScreen: view.convert(point, to: nil))
+                        if let hit = view.accessibilityHitTest(screenPoint) { pending.append(hit as AnyObject) }
+                    }
+                }
+            }
+            if let parent = value(node, "accessibilityParent") { pending.append(parent) }
             for key in ["accessibilityChildrenInNavigationOrder", "accessibilityChildren", "accessibilityContents", "accessibilityVisibleChildren"] {
                 pending.append(contentsOf: (value(node, key) as? [AnyObject] ?? []).prefix(100))
             }
+        }
+        if reportAccessibility {
+            print("LYRIC_CONTENT_USE_AX_NODES visited=\(seen.count) matches=\(semanticMatches.count)\n" + accessibilityRows.joined(separator: "\n"))
         }
         // A SwiftUI proxy need not carry its source identifier. Its exact public
         // name and button role still identify this one real native action; the

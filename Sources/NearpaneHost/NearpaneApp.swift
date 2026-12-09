@@ -492,6 +492,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     private var passiveShutdownTimer: Timer?
     private var startupTask: Task<Void, Never>?
     private var terminationTask: Task<Void, Never>?
+    private var terminationPreparation: ApplicationTerminationPreparation?
+    private var terminationFailureAlert: NSAlert?
     private var terminationCommitted = false
     private var failedBeforeHostInitialization = false
     private var updater: ApplicationUpdater?
@@ -1001,81 +1003,52 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
         // The existing termination owns the drain. A second terminate while AppKit is
         // waiting for our reply can bypass the remaining work.
-        guard terminationTask == nil else { return .terminateLater }
+        guard terminationTask == nil else {
+            if let failure = terminationPreparation?.failure {
+                presentTerminationFailure("\(failure.stage.rawValue)仍在收尾，请完成后重试退出。资料和窗口恢复任务会继续保留。")
+                return .terminateCancel
+            }
+            return .terminateLater
+        }
+        let preparation = ApplicationTerminationPreparation { [weak self, weak sender] failure in
+            guard let self, let sender else { return }
+            updater?.terminationWasCancelled(reason: failure.reason)
+            Logger(subsystem: "com.holdsnow.nearpane.alpha", category: "Termination")
+                .error("Quit refused stage=\(failure.stage.rawValue, privacy: .public) timeout=\(failure.timedOut, privacy: .public) reason=\(failure.reason)")
+            sender.reply(toApplicationShouldTerminate: false)
+            switch failure.stage {
+            case .notebook: settingsNavigation.showNotebookLibrary()
+            case .update, .feedback: settingsNavigation.showApplicationServices()
+            case .startup, .profile, .windows, .configuration, .modules, .desktop: settingsNavigation.showGeneral()
+            }
+            presentTerminationFailure(failure.reason)
+        }
+        terminationPreparation = preparation
         terminationTask = Task {
+            var stoppedHost: HostSession?
             defer {
-                if !terminationCommitted { updater?.terminationWasCancelled() }
+                terminationTask = nil
+                terminationPreparation = nil
                 DesktopOverviewShortcut.shared.refreshOwnership()
             }
-            guard await modules?.finishNotebookSaving() != false else {
-                settingsNavigation.showNotebookLibrary()
-                showSettings()
-                terminationTask = nil
-                sender.reply(toApplicationShouldTerminate: false)
-                return
-            }
-            if let updater, !(await updater.permitsTermination()) {
-                terminationTask = nil
-                sender.reply(toApplicationShouldTerminate: false)
-                return
-            }
-            #if canImport(SaytileKit)
-            if let feedback, !(await feedback.prepareForTermination()) {
-                terminationTask = nil
-                sender.reply(toApplicationShouldTerminate: false)
-                return
-            }
-            #endif
-            if let updater, !(await updater.permitsTermination()) {
+            let ready = await prepareTermination(preparation, stoppedHost: &stoppedHost)
+            guard ready, preparation.commit() else {
+                if let stoppedHost {
+                    await modules?.finishStopping(restoreWindows: false, retiringServices: false)
+                    await stoppedHost.waitForDesktopStop()
+                }
                 #if canImport(SaytileKit)
                 await feedback?.resumeAfterDeferredUpdate()
                 #endif
-                terminationTask = nil
-                sender.reply(toApplicationShouldTerminate: false)
-                return
-            }
-            #if canImport(SaytileKit)
-            if let profileSwitch { _ = await profileSwitch.result }
-            #endif
-            // Every awaited preparation above can yield back to an editor.
-            // Check after the last one, then retire all editing surfaces in the
-            // same MainActor turn before any remaining asynchronous cleanup.
-            guard await modules?.finishNotebookSaving() != false else {
-                #if canImport(SaytileKit)
-                await feedback?.resumeAfterDeferredUpdate()
-                #endif
-                settingsNavigation.showNotebookLibrary()
-                showSettings()
-                terminationTask = nil
-                sender.reply(toApplicationShouldTerminate: false)
-                return
-            }
-            guard await modules?.prepareStageWindowShutdown() != false else {
-                #if canImport(SaytileKit)
-                await feedback?.resumeAfterDeferredUpdate()
-                #endif
-                settingsNavigation.showGeneral()
-                showSettings()
-                terminationTask = nil
-                sender.reply(toApplicationShouldTerminate: false)
-                return
-            }
-            _ = await host?.finishConfigurationSaving()
-            // The writer has already drained off-main. Close the final editing
-            // race in this MainActor turn before releasing the profile; normally
-            // this barrier has no remaining disk work.
-            guard modules?.prepareNotebookShutdown() != false else {
-                #if canImport(SaytileKit)
-                await feedback?.resumeAfterDeferredUpdate()
-                #endif
-                settingsNavigation.showNotebookLibrary()
-                showSettings()
-                terminationTask = nil
-                sender.reply(toApplicationShouldTerminate: false)
+                // Keep this attempt owned until its accepted drains finish. A
+                // timed-out old task must not overlap a later quit or reload
+                // the profile while its stores are still closing.
+                await stoppedHost?.start()
                 return
             }
             terminationCommitted = true
             modules?.stopPermissionGuidance()
+            modules?.retireServicesAfterShutdown()
             settings?.close()
             settings?.window?.contentView = nil
             settingsWindowOpen = false
@@ -1085,14 +1058,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             passiveShutdownTimer?.invalidate()
             passiveShutdownTimer = nil
             settingsPreview.withdraw()
-            startupTask?.cancel()
-            await startupTask?.value
-            await modules?.prepareStageWindowShutdown()
             panels?.stop()
-            host?.stop()
-            _ = await host?.finishConfigurationSaving()
-            await modules?.finishStopping()
-            await host?.waitForDesktopStop()
             #if canImport(RiftletCore) && canImport(SaytileKit)
             fullscreenFixture?.stop()
             enrolledFullscreen?.stop()
@@ -1103,6 +1069,90 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
         DesktopOverviewShortcut.shared.refreshOwnership()
         return .terminateLater
+    }
+
+    private func prepareTermination(_ preparation: ApplicationTerminationPreparation,
+                                    stoppedHost: inout HostSession?) async -> Bool {
+        guard await preparation.check(.startup, reason: { "启动任务尚未结束，请稍后重试退出。" }, operation: {
+            // A refused quit must leave startup able to finish wiring the same
+            // Host's updater, panels and menu. The preparation deadline bounds
+            // this request without cancelling accepted initialization work.
+            await startupTask?.value
+            return true
+        }) else { return false }
+        guard await preparation.check(.notebook, reason: {
+            "记事本或待办还有未保存的内容。请在仓库中恢复保存后重试退出。"
+        }, operation: { await modules?.finishNotebookSaving() != false }) else { return false }
+        guard await preparation.check(.update, reason: {
+            updater?.status ?? "更新尚未准备完成，请稍后重试退出。"
+        }, operation: { await updater?.permitsTermination() != false }) else { return false }
+        #if canImport(SaytileKit)
+        guard await preparation.check(.feedback, reason: {
+            feedback?.draftSaveIssue ?? feedback?.notice ?? "反馈尚未保存，请完成当前操作后重试退出。"
+        }, operation: { await feedback?.prepareForTermination() != false }) else { return false }
+        #endif
+        guard await preparation.check(.update, reason: {
+            updater?.status ?? "更新尚未准备完成，请稍后重试退出。"
+        }, operation: { await updater?.permitsTermination() != false }) else { return false }
+        #if canImport(SaytileKit)
+        guard await preparation.check(.profile, reason: { "资料切换尚未完成，请稍后重试退出。" }, operation: {
+            if let profileSwitch { _ = await profileSwitch.result }
+            return true
+        }) else { return false }
+        #endif
+        // Every awaited step can yield to an editor. Save again before window
+        // restoration, then close the final editing race in the committing turn.
+        guard await preparation.check(.notebook, reason: {
+            "最新的记事本或待办内容尚未保存，请恢复保存后重试退出。"
+        }, operation: { await modules?.finishNotebookSaving() != false }) else { return false }
+        guard await preparation.check(.windows, reason: {
+            modules?.windowShutdownIssue ?? "窗口尚未恢复。已恢复的窗口会保持原位，请稍后重试退出。"
+        }, operation: { await modules?.prepareStageWindowShutdown() != false }) else { return false }
+        guard await preparation.check(.configuration, reason: {
+            "设置尚未保存。当前选择已保留，请恢复存储条件后重试退出。"
+        }, operation: {
+            guard let host else { return true }
+            let wasRunning = host.isRunning
+            guard await host.stopAfterSavingConfiguration(shouldStop: {
+                preparation.failure == nil && !preparation.committed
+            }) else { return false }
+            if wasRunning { stoppedHost = host }
+            return true
+        }) else { return false }
+        guard await preparation.check(.modules, reason: { "模块收尾尚未完成，请稍后重试退出。" }, operation: {
+            await modules?.finishStopping(restoreWindows: false, retiringServices: false)
+            return true
+        }) else { return false }
+        guard await preparation.check(.desktop, reason: { "桌面观察尚未结束，请稍后重试退出。" }, operation: {
+            await host?.waitForDesktopStop()
+            return true
+        }) else { return false }
+        guard await preparation.check(.notebook, reason: {
+            "最新的记事本或待办内容尚未保存，请恢复保存后重试退出。"
+        }, operation: { await modules?.finishNotebookSaving() != false }) else { return false }
+        return await preparation.check(.notebook, reason: {
+            "最后的编辑尚未保存，请在仓库中恢复保存后重试退出。"
+        }, operation: { modules?.prepareNotebookShutdown() != false })
+    }
+
+    private func presentTerminationFailure(_ reason: String) {
+        guard passiveDisplayID == nil, terminationFailureAlert == nil else { return }
+        showSettings()
+        let alert = NSAlert()
+        alert.messageText = "暂时无法退出 Nearpane"
+        alert.informativeText = reason
+        alert.addButton(withTitle: "继续使用")
+        alert.addButton(withTitle: "重试退出")
+        terminationFailureAlert = alert
+        let completed: (NSApplication.ModalResponse) -> Void = { [weak self] response in
+            self?.terminationFailureAlert = nil
+            if response == .alertSecondButtonReturn { NSApp.terminate(nil) }
+        }
+        if let window = settings?.window, window.attachedSheet == nil {
+            alert.beginSheetModal(for: window, completionHandler: completed)
+        } else {
+            completed(alert.runModal())
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
