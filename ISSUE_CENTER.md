@@ -1275,3 +1275,16 @@
 - **接续：** 长时 run 的同一第 0 批继续进入后续小时，不重复启动。下一小时优先审新的 sequence／原图，并检查经过大量正文和待办累积后的吞吐、视觉与恢复；正式签名包音乐／截图模块、真实中文输入、权限拒绝恢复及修复后的附件交付仍单独覆盖。以上判断只归属 `acf4177`，不推断 PR #64 较新提交或未来正式 0.0.9。
 
 **NP-TASK-ADD-FOCUS-001 · P1 · 待开发。** 在 0.0.9（129）`acf4177` 的优化包中逐条新增 24 项待办，前十项点「添加」后系统焦点落到新行。在本次窗口尺寸下，第 11 至 24 项的 14 次新增，系统焦点均仍在已有编辑框。显式再点新行输入时，24 个名字在正常重启后逐一检索均唯一命中。第二台机器用 14 个有名任务起步，随后三次点击「添加」，分别额外等 0.18、1.6、2.5 秒再按字母键，均没有第二次点击新行。三段文字都追加到已有任务 `taskmarkn`，三个新行均为空。正常退出再开，用三个新词分别搜索，命中的是同一个已有任务，其正文为 `taskmarknwithoutclickafterpauseaftertwosec`。这从第一小时的长列表异常中证实了一个可单独复现的输入焦点问题。验收时应在列表超出视口且已编辑旧行的状态下连点新增，首次键入只进入新行，原有任务逐字保留。[24 项对照及重启搜索](https://github.com/haohongfei2001-png/nearpane/actions/runs/48235754257/artifacts/16251329601) · [三种等待时间下实际写入位置及重开核验](https://github.com/haohongfei2001-png/nearpane/actions/runs/48236304801/artifacts/16251109495)。
+
+### 同版本新候选 64d8eb3 复查（2026-12-09）
+
+PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stable 0.0.9（129）。独立下载并校验该提交的 macOS Stable 预设开发包（应用 ZIP SHA-256 `2d431f4bc63666c5da3f9b30ac35bcc38f877648f4f3b5251b63db011a16e10b`）。这一构建的以下四项均再次复现：
+
+| 条目 | 新候选实际结果 |
+| --- | --- |
+| NP-NOTE-SEARCH-FOCUS-001 · P0 | 选中部分正文后，查找词覆盖所选内容；全选后原文变成 `findme`。正常退出、以新进程重开，仍只有 `findme`。[原生输入及重启读回](https://github.com/haohongfei2001-png/nearpane/actions/runs/48236546794/artifacts/16251598926) |
+| NP-NOTE-UNDO-INPUT-001 · P1 | 同一台 Mac 的「文本编辑」能撤销和重做；仓库与侧栏内已输入文字均无法通过 ⌘Z 撤销。[焦点、正文与系统对照](https://github.com/haohongfei2001-png/nearpane/actions/runs/48236546794/artifacts/16252651330) |
+| NP-FILE-FILTER-DELETE-001 · P1 | 筛选后只显示 Beta，删除所选后，清除筛选并重新进入仓库仅剩 Keep；视野外的 Alpha 也被移除。[三份文件的独立复跑](https://github.com/haohongfei2001-png/nearpane/actions/runs/48236546794/artifacts/16252735164) |
+| NP-TASK-ADD-FOCUS-001 · P1 | 长列表点新增后，三种等待时间的输入全进了同一个旧任务，三个新条目仍为空；新进程按三个词搜索，均命中被改写的旧条目。[实际逐键输入及持久化](https://github.com/haohongfei2001-png/nearpane/actions/runs/48236546794/artifacts/16253125402) |
+
+此前的两个图形问题有改善：普通鼠标拖动主窗口与辅助功能调宽各六次取样，日期按钮中心均命中正确控件。截图仓库五图场景中，打开第 5 张和经过设置返回时，原生画面都能看见左侧带蓝边的选中缩略图和右侧预览。不过原生套件 1,549 项中有一项失败，条件为屏幕外面板夹具「初始第 5 图可见」；目前已有真实窗口改善的正证据，整项回归仍留待复查。[两种调窗路径的系统命中](https://github.com/haohongfei2001-png/nearpane/actions/runs/48236546794/artifacts/16252555564) · [新构建原图及测试日志](https://github.com/haohongfei2001-png/nearpane/actions/runs/48232589297/artifacts/16252396723)。
