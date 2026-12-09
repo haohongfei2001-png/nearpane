@@ -88,6 +88,7 @@ public struct LyricAuxiliaryView: View {
     @ViewState private var sourceExpanded = false
     @ViewState private var positionExpanded = false
     @ViewState private var followsCurrentLine = true
+    @ViewState private var fullLyricsPosition = ScrollPosition(idType: String.self)
 
     public init(model: LyricAppModel, page: LyricAuxiliaryPage, language: LyricLanguage? = nil,
                 embedded: Bool = false, close: @escaping () -> Void = {}) {
@@ -348,54 +349,69 @@ public struct LyricAuxiliaryView: View {
         }
     }
     private var fullLyrics: some View {
-        ScrollViewReader { proxy in
-            let currentID = model.currentCue?.id
-            let selection = model.snapshot.selection
-            let documentHash = model.document?.contentHash
-            let canSeek = model.canSeek
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    songHeading
-                    Spacer()
-                    Button(localized("回到当前句", "Current line")) {
-                        followsCurrentLine = true
-                        model.returnToCurrent()
-                        if let id = model.currentCue?.id {
-                            withAnimation(.easeOut(duration: 0.22)) { proxy.scrollTo(id, anchor: .center) }
+        let currentID = model.currentCue?.id
+        let selection = model.snapshot.selection
+        let documentHash = model.document?.contentHash
+        let canSeek = model.canSeek
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                songHeading
+                Spacer()
+                Button(localized("回到当前句", "Current line")) {
+                    followsCurrentLine = true
+                    model.returnToCurrent()
+                    if let id = model.currentCue?.id {
+                        withAnimation(.easeOut(duration: 0.22)) {
+                            fullLyricsPosition.scrollTo(id: id, anchor: .center)
                         }
                     }
-                    .font(.system(size: 11)).disabled(model.document?.timingLevel == .some(.none))
-                    .accessibilityIdentifier("lyrics-current-line")
-                }.padding(contentInsets(18))
-                Divider()
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 18) {
-                        ForEach(model.leadCues, id: \.id) { cue in
-                            LyricSelectableLine(text: cue.text, identifier: "lyrics-line-" + cue.id,
-                                current: currentID == cue.id,
-                                canSeek: canSeek && cue.sourceStartMS != nil,
-                                seekTitle: localized("从这一句播放", "Play from this line"), seek: {
-                                    guard LyricAppModel.sameSession(model.snapshot.selection, selection),
-                                          model.document?.contentHash == documentHash else { return }
-                                    model.seek(to: cue)
-                                }, interact: { followsCurrentLine = false })
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .id(cue.id)
-                        }
-                    }.padding(contentInsets(22))
-                        .background(LyricLiveScrollObserver(onScroll: { followsCurrentLine = false },
-                            onVisibilityChanged: { [weak model] in model?.setFullLyricsVisible($0) }))
                 }
-                .simultaneousGesture(DragGesture(minimumDistance: 2).onChanged { _ in followsCurrentLine = false })
-                .task(id: documentHash) { @MainActor in
-                    // Wait for this document's lazy rows to join the scroll
-                    // hierarchy; paused playback may never emit another cue.
-                    await Task.yield()
-                    guard !Task.isCancelled, followsCurrentLine, let id = model.currentCue?.id else { return }
-                    proxy.scrollTo(id, anchor: .center)
+                .font(.system(size: 11)).disabled(model.document?.timingLevel == .some(.none))
+                .accessibilityIdentifier("lyrics-current-line")
+            }.padding(contentInsets(18))
+            Divider()
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 18) {
+                    ForEach(model.leadCues, id: \.id) { cue in
+                        LyricSelectableLine(text: cue.text, identifier: "lyrics-line-" + cue.id,
+                            current: currentID == cue.id,
+                            canSeek: canSeek && cue.sourceStartMS != nil,
+                            seekTitle: localized("从这一句播放", "Play from this line"), seek: {
+                                guard LyricAppModel.sameSession(model.snapshot.selection, selection),
+                                      model.document?.contentHash == documentHash else { return }
+                                model.seek(to: cue)
+                            }, interact: { followsCurrentLine = false })
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .id(cue.id)
+                    }
                 }
-                .onChange(of: currentID) { _, id in
-                    if followsCurrentLine, let id { withAnimation(.easeOut(duration: 0.22)) { proxy.scrollTo(id, anchor: .center) } }
+                // Register the entire lazy target layout with the scroll
+                // position. A distant row need not already exist as an
+                // AppKit text view when the first positioning request arrives.
+                .scrollTargetLayout()
+                .padding(contentInsets(22))
+                .background(LyricLiveScrollObserver(onScroll: { followsCurrentLine = false },
+                    onVisibilityChanged: { [weak model] in model?.setFullLyricsVisible($0) }))
+            }
+            .scrollPosition($fullLyricsPosition, anchor: .center)
+            .simultaneousGesture(DragGesture(minimumDistance: 2).onChanged { _ in followsCurrentLine = false })
+            .onChange(of: documentHash, initial: true) { _, _ in
+                // A paused track may never emit another cue. Make initial
+                // positioning a part of the scroll state, not a one-shot
+                // proxy call racing the first native layout pass.
+                followsCurrentLine = true
+                model.returnToCurrent()
+                if let id = model.currentCue?.id {
+                    fullLyricsPosition.scrollTo(id: id, anchor: .center)
+                } else {
+                    fullLyricsPosition.scrollTo(edge: .top)
+                }
+            }
+            .onChange(of: currentID) { _, id in
+                if followsCurrentLine, let id {
+                    withAnimation(.easeOut(duration: 0.22)) {
+                        fullLyricsPosition.scrollTo(id: id, anchor: .center)
+                    }
                 }
             }
         }

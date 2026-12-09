@@ -749,6 +749,8 @@
 - **P2 · 音乐板 · 源码潜在缺陷，待原生复现。** 0.0.8 `a1b712f`。选有多屏歌词的歌曲，在中后段命中某行时暂停，首次打开完整歌词并点「回到当前句」。初始跟随标志已经为真，列表只在当前句 ID 或跟随标志变化时执行滚动；重复设为真可能不触发定位。若发生，页面会把用户留在开头，音乐暂停时也不会靠自动切句纠正。[冻结源码](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Products/LyricTile/Sources/LyricUI/LyricAuxiliaryController.swift#L326-L357)
 - 检查按钮点击后的可见行和播放位置，用手动滚动后再次点击作对照。若复现，首次显示与显式跳转均应直接定位当前句，并保持播放位置。
 
+**已复现（0.0.9 Developer ID 签名工程候选 `f31b1ba`，2026-12-08）。** [原包实机回执与原图](https://github.com/haohongfei2001-png/nearpane/actions/runs/48092792592/artifacts/16180209906)：真实 Apple Music 的两首合成音频分别取得曲名、Nearpane 主动暂停/恢复和下一首/上一首的独立播放器读回；没有使用 Music UI fallback。完整歌词导入后，外部 AXPress 虽返回 -25200，但后续 AX 树含“完整歌词”标题及回到当前句按钮，原图明确显示侧栏当前句 PATROL LINE 50、主窗仍显示 PATROL LINE 00–12，播放器暂停于 50.60 秒。不能把 AX 返回值解释为页面未打开；这组证据真正复现首次定位缺陷。当前修改为 SwiftUI 原生 scrollPosition 与整组 lazy scrollTargetLayout 的绑定，首次及换文档直接提交当前句位置而非等待一次代理调用；保留手动滚动停止跟随、显式回到当前句以及原生可选文字/右键定位。新增 80 行真实原生视图中段暂停回归；仍待新候选原生编译、实机回读。上述播放器正证仅绑定签名工程包，不是新源码发行资格。
+
 **第一次真实长歌词复核的边界。** 同源码完整开发包与真实 Apple Music 联动，通过两首本地音频验证播放控制。B 曲暂停在 50.60 秒后，实际唤起原生 LRC 文件选择器，未取得已成功导入或可进入“完整歌词”的回执，因而本次并未执行回到当前句。原条目继续保留为源码风险。[Apple Music 状态与文件选择器原图](https://github.com/haohongfei2001-png/nearpane/actions/runs/47944874243/artifacts/16117216823)。
 
 ### NP-FILE-CLICK-ATTACH-001 — 文件板承诺可主动附加，文件卡片只接入拖出
