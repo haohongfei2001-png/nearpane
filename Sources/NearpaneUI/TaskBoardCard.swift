@@ -116,7 +116,7 @@ private struct TaskCompletionButton: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(action: action) }
 
     func makeNSView(context: Context) -> NSButton {
-        let button = NSButton(frame: .zero)
+        let button = NativeButton(frame: .zero)
         button.title = ""
         button.setButtonType(.momentaryChange)
         button.isBordered = false
@@ -128,17 +128,91 @@ private struct TaskCompletionButton: NSViewRepresentable {
     }
 
     func updateNSView(_ button: NSButton, context: Context) {
+        NativeButton.record("update.begin", button, ["completed": isCompleted, "nextIdentifier": identifier])
         context.coordinator.action = action
         button.image = NSImage(systemSymbolName: isCompleted ? "checkmark.circle" : "circle",
             accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 15, weight: .regular))
         button.setAccessibilityLabel(isCompleted ? "取消完成" : "完成待办")
         button.setAccessibilityIdentifier(identifier)
+        NativeButton.record("update.end", button, ["completed": isCompleted])
+    }
+
+    static func dismantleNSView(_ button: NSButton, coordinator: Coordinator) {
+        NativeButton.record("dismantle", button)
+    }
+
+    @MainActor
+    final class NativeButton: NSButton {
+        private static var sequence = 0
+
+        static func identity(_ object: AnyObject?) -> String {
+            object.map { String(reflecting: type(of: $0)) + ":" + String(describing: ObjectIdentifier($0)) } ?? "nil"
+        }
+
+        static func record(_ event: String, _ button: NSButton, _ extra: [String: Any] = [:]) {
+            sequence += 1
+            var row: [String: Any] = [
+                "trace": "native-task-ax", "event": event, "sequence": sequence,
+                "uptimeNS": DispatchTime.now().uptimeNanoseconds,
+                "button": identity(button), "window": identity(button.window),
+                "superview": identity(button.superview), "cell": identity(button.cell),
+                "identifier": button.accessibilityIdentifier() ?? "",
+                "keyWindow": identity(NSApp.keyWindow), "mainWindow": identity(NSApp.mainWindow),
+                "firstResponder": identity(button.window?.firstResponder),
+                "appActive": NSApp.isActive, "windowKey": button.window?.isKeyWindow ?? false,
+                "enabled": button.isEnabled, "hidden": button.isHiddenOrHasHiddenAncestor,
+                "action": button.action.map { NSStringFromSelector($0) } ?? "",
+                "target": identity(button.target as AnyObject?),
+                "axParent": identity(button.accessibilityParent() as AnyObject?)
+            ]
+            for (key, value) in extra { row[key] = value }
+            guard let data = try? JSONSerialization.data(withJSONObject: row, options: [.sortedKeys]) else { return }
+            FileHandle.standardError.write(data + Data([10]))
+        }
+
+        override func accessibilityPerformPress() -> Bool {
+            Self.record("ax.press.begin", self)
+            let result = super.accessibilityPerformPress()
+            Self.record("ax.press.end", self, ["superReturned": result])
+            return result
+        }
+
+        override func sendAction(_ action: Selector?, to target: Any?) -> Bool {
+            Self.record("sendAction.begin", self, ["sendTarget": Self.identity(target as AnyObject?)])
+            let result = super.sendAction(action, to: target)
+            Self.record("sendAction.end", self, ["superReturned": result])
+            return result
+        }
+
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            Self.record("view.willMoveWindow", self, ["nextWindow": Self.identity(newWindow)])
+            super.viewWillMove(toWindow: newWindow)
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            Self.record("view.didMoveWindow", self)
+        }
+
+        override func viewWillMove(toSuperview newSuperview: NSView?) {
+            Self.record("view.willMoveSuperview", self, ["nextSuperview": Self.identity(newSuperview)])
+            super.viewWillMove(toSuperview: newSuperview)
+        }
+
+        override func viewDidMoveToSuperview() {
+            super.viewDidMoveToSuperview()
+            Self.record("view.didMoveSuperview", self)
+        }
     }
 
     @MainActor
     final class Coordinator: NSObject {
         var action: () -> Void
         init(action: @escaping () -> Void) { self.action = action }
-        @objc func performAction(_ sender: NSButton) { action() }
+        @objc func performAction(_ sender: NSButton) {
+            NativeButton.record("target.begin", sender)
+            action()
+            NativeButton.record("target.end", sender)
+        }
     }
 }
