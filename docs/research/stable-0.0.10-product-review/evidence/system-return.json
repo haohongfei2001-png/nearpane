@@ -1,0 +1,186 @@
+{
+  "exit": {
+    "code": 0,
+    "seconds": 0.144,
+    "result": {
+      "axError": 0
+    },
+    "time": "2026-12-09T12:42:16.048717+00:00"
+  },
+  "ordinaryNote": [
+    {
+      "length": 56,
+      "depth": 5,
+      "id": "quick-notes-editor",
+      "role": "AXTextArea",
+      "AXDescription": "记事本正文",
+      "frame": [
+        1597,
+        179,
+        212,
+        116
+      ],
+      "AXFocused": false,
+      "value": "审查笔记 A：阅读资料时先记下一句话。\n审查笔记 B：转\n审查笔记 C：全屏阅读期间继续记录。到主窗口继续补充。",
+      "tail": "审查笔记 A：阅读资料时先记下一句话。\n审查笔记 B：转\n审查笔记 C：全屏阅读期间继续记录。到主窗口继续补充。",
+      "actions": [
+        "AXShowMenu"
+      ]
+    }
+  ],
+  "windows": [
+    {
+      "kCGWindowLayer": 103,
+      "kCGWindowAlpha": 1,
+      "kCGWindowMemoryUsage": 2432,
+      "kCGWindowSharingState": 1,
+      "kCGWindowOwnerPID": 8215,
+      "kCGWindowNumber": 21759,
+      "kCGWindowOwnerName": "Nearpane",
+      "kCGWindowStoreType": 1,
+      "kCGWindowBounds": {
+        "X": 1643,
+        "Height": 20,
+        "Y": 87,
+        "Width": 45
+      },
+      "kCGWindowName": ""
+    },
+    {
+      "kCGWindowName": "Nearpane",
+      "kCGWindowLayer": 0,
+      "kCGWindowMemoryUsage": 2432,
+      "kCGWindowIsOnscreen": true,
+      "kCGWindowSharingState": 1,
+      "kCGWindowOwnerPID": 8215,
+      "kCGWindowOwnerName": "Nearpane",
+      "kCGWindowNumber": 21751,
+      "kCGWindowStoreType": 1,
+      "kCGWindowBounds": {
+        "X": 425,
+        "Height": 692,
+        "Y": 228,
+        "Width": 920
+      },
+      "kCGWindowAlpha": 1
+    },
+    {
+      "kCGWindowName": "",
+      "kCGWindowLayer": 3,
+      "kCGWindowMemoryUsage": 2432,
+      "kCGWindowIsOnscreen": true,
+      "kCGWindowSharingState": 1,
+      "kCGWindowOwnerPID": 8215,
+      "kCGWindowOwnerName": "Nearpane",
+      "kCGWindowNumber": 21750,
+      "kCGWindowStoreType": 1,
+      "kCGWindowBounds": {
+        "X": 1583,
+        "Height": 270,
+        "Y": 34,
+        "Width": 240
+      },
+      "kCGWindowAlpha": 1
+    },
+    {
+      "kCGWindowLayer": 0,
+      "kCGWindowAlpha": 1,
+      "kCGWindowMemoryUsage": 2432,
+      "kCGWindowSharingState": 1,
+      "kCGWindowOwnerPID": 8215,
+      "kCGWindowNumber": 21758,
+      "kCGWindowOwnerName": "Nearpane",
+      "kCGWindowStoreType": 1,
+      "kCGWindowBounds": {
+        "X": 0,
+        "Height": 500,
+        "Y": 580,
+        "Width": 500
+      },
+      "kCGWindowName": ""
+    },
+    {
+      "kCGWindowLayer": 3,
+      "kCGWindowAlpha": 1,
+      "kCGWindowMemoryUsage": 2432,
+      "kCGWindowSharingState": 1,
+      "kCGWindowOwnerPID": 8215,
+      "kCGWindowNumber": 21870,
+      "kCGWindowOwnerName": "Nearpane",
+      "kCGWindowStoreType": 1,
+      "kCGWindowBounds": {
+        "X": 1870,
+        "Height": 82,
+        "Y": 36,
+        "Width": 44
+      },
+      "kCGWindowName": ""
+    }
+  ],
+  "tasks": [
+    {
+      "depth": 2,
+      "AXEnabled": true,
+      "id": "tasks-library",
+      "frame": [
+        637,
+        320,
+        680,
+        576
+      ],
+      "role": "AXGroup",
+      "AXFocused": false,
+      "actions": []
+    },
+    {
+      "length": 0,
+      "depth": 3,
+      "AXEnabled": true,
+      "id": "tasks-search",
+      "role": "AXTextField",
+      "frame": [
+        660.5,
+        320,
+        635,
+        16
+      ],
+      "value": "",
+      "AXFocused": false,
+      "tail": "",
+      "actions": [
+        "AXShowMenu",
+        "AXConfirm"
+      ]
+    },
+    {
+      "depth": 3,
+      "AXEnabled": true,
+      "id": "tasks-add",
+      "frame": [
+        1305,
+        323,
+        10.5,
+        10.5
+      ],
+      "AXDescription": "添加待办",
+      "role": "AXButton",
+      "actions": [
+        "AXPress"
+      ]
+    },
+    {
+      "depth": 3,
+      "AXEnabled": true,
+      "id": "tasks-status-filter",
+      "frame": [
+        679.5,
+        356.5,
+        189,
+        24
+      ],
+      "role": "AXRadioGroup",
+      "AXFocused": false,
+      "actions": []
+    }
+  ]
+}

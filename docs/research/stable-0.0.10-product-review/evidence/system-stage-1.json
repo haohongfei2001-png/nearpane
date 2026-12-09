@@ -1,0 +1,183 @@
+{
+  "oldProcess": "97431 S",
+  "minimize": {
+    "code": 0,
+    "seconds": 0.07,
+    "result": {
+      "axError": 0
+    },
+    "time": "2026-12-09T12:41:01.002715+00:00"
+  },
+  "minimized": [
+    {
+      "AXHelp": "展开 Nearpane",
+      "depth": 4,
+      "AXEnabled": true,
+      "id": "nearpane-open-panel",
+      "frame": [
+        1876,
+        59,
+        32,
+        32
+      ],
+      "AXDescription": "展开 Nearpane",
+      "role": "AXButton",
+      "actions": [
+        "AXPress"
+      ]
+    }
+  ],
+  "minimizedWindows": [
+    {
+      "kCGWindowLayer": 103,
+      "kCGWindowAlpha": 1,
+      "kCGWindowMemoryUsage": 2432,
+      "kCGWindowSharingState": 1,
+      "kCGWindowOwnerPID": 8215,
+      "kCGWindowNumber": 21759,
+      "kCGWindowOwnerName": "Nearpane",
+      "kCGWindowStoreType": 1,
+      "kCGWindowBounds": {
+        "X": 1643,
+        "Height": 20,
+        "Y": 87,
+        "Width": 45
+      },
+      "kCGWindowName": ""
+    },
+    {
+      "kCGWindowName": "Nearpane",
+      "kCGWindowLayer": 0,
+      "kCGWindowMemoryUsage": 2432,
+      "kCGWindowIsOnscreen": true,
+      "kCGWindowSharingState": 1,
+      "kCGWindowOwnerPID": 8215,
+      "kCGWindowOwnerName": "Nearpane",
+      "kCGWindowNumber": 21751,
+      "kCGWindowStoreType": 1,
+      "kCGWindowBounds": {
+        "X": 500,
+        "Height": 692,
+        "Y": 228,
+        "Width": 920
+      },
+      "kCGWindowAlpha": 1
+    },
+    {
+      "kCGWindowName": "",
+      "kCGWindowLayer": 3,
+      "kCGWindowMemoryUsage": 2432,
+      "kCGWindowIsOnscreen": true,
+      "kCGWindowSharingState": 1,
+      "kCGWindowOwnerPID": 8215,
+      "kCGWindowOwnerName": "Nearpane",
+      "kCGWindowNumber": 21750,
+      "kCGWindowStoreType": 1,
+      "kCGWindowBounds": {
+        "X": 1870,
+        "Height": 82,
+        "Y": 34,
+        "Width": 44
+      },
+      "kCGWindowAlpha": 1
+    },
+    {
+      "kCGWindowLayer": 0,
+      "kCGWindowAlpha": 1,
+      "kCGWindowMemoryUsage": 2432,
+      "kCGWindowSharingState": 1,
+      "kCGWindowOwnerPID": 8215,
+      "kCGWindowNumber": 21758,
+      "kCGWindowOwnerName": "Nearpane",
+      "kCGWindowStoreType": 1,
+      "kCGWindowBounds": {
+        "X": 0,
+        "Height": 500,
+        "Y": 580,
+        "Width": 500
+      },
+      "kCGWindowName": ""
+    }
+  ],
+  "open": {
+    "code": 0,
+    "seconds": 0.129,
+    "result": {
+      "inputPosted": true
+    },
+    "time": "2026-12-09T12:41:01.623822+00:00"
+  },
+  "temporaryOpen": [
+    {
+      "id": "sidebar-module-scroll",
+      "AXFocused": false,
+      "frame": [
+        1583,
+        34,
+        240,
+        256
+      ],
+      "depth": 2,
+      "role": "AXScrollArea",
+      "actions": [
+        "AXScrollLeftByPage",
+        "AXScrollRightByPage",
+        "AXScrollUpByPage",
+        "AXScrollDownByPage"
+      ]
+    },
+    {
+      "AXHelp": "收起 Nearpane",
+      "depth": 1,
+      "AXEnabled": true,
+      "id": "nearpane-close-panel",
+      "role": "AXButton",
+      "AXDescription": "收起 Nearpane",
+      "AXTitle": "",
+      "frame": [
+        1784,
+        295,
+        34,
+        34
+      ],
+      "AXFocused": false,
+      "actions": [
+        "AXPress"
+      ]
+    }
+  ],
+  "persistentRestore": {
+    "code": 0,
+    "seconds": 0.081,
+    "result": {
+      "axError": 0
+    },
+    "time": "2026-12-09T12:41:02.079817+00:00"
+  },
+  "textEditActivate": {
+    "code": 0,
+    "seconds": 0.022,
+    "result": {},
+    "time": "2026-12-09T12:41:02.509183+00:00"
+  },
+  "textWindows": [
+    {
+      "AXMinimized": false,
+      "depth": 0,
+      "id": "_NS:31",
+      "role": "AXWindow",
+      "AXTitle": "屏幕阅读示例.txt",
+      "frame": [
+        632,
+        344,
+        656,
+        422
+      ],
+      "AXFocused": false,
+      "AXFullScreen": false,
+      "actions": [
+        "AXRaise"
+      ]
+    }
+  ]
+}

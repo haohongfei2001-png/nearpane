@@ -81,6 +81,7 @@ https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878
 **根因：** 统一领域选择与立即创建动作曾共用相机语义；改版只调整选择行为，保留了旧设置和旧路径。
 
 **方案比较：**
+
 1. 保持主按钮只选择领域，去掉不产生实际效果的默认设置，给最常用模式清晰但克制的主动作权重；语义最统一，仍需两步。
 2. 在相机入口上提供明确可见的主/次动作，主动作按默认模式开始捕获，次动作浏览截图；最少操作，但需要额外 hit 区，可能破坏全部按钮的平等单击规则。
 3. 保持领域选择，在板上稳定提供默认捕获动作与另外两种方式；适合经常保持截图板的用户，但不能消除从其他领域切来的步骤。
@@ -89,9 +90,12 @@ https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878
 **建议优先级：** P2 设计决策；如果真实工作流确认为最高频摩擦，可升 P1。设置的有效性应在同一项内处理。
 
 **证据：**
+
 - design/DUAL-SURFACE-INTERACTION.md 当前明确第一击选择领域。
 - Sources/NearpaneTray/TrayModule.swift L1044–1095。
 - Sources/NearpaneUI/TrayBehaviorSettings.swift L13–17。
+- Sources/NearpaneUI/DomainButtonBoard.swift L111–135 只更新领域选择；EdgeSurfaceView.swift L207–214 准备工作板、L406 传入 showsCaptureControls:true。
+- Sources/NearpaneTray/TraySurface.swift L38 使用 imageSlots 排除旧相机格，L184–195 三个模式按钮传显式 action；TrayModule.swift L304、L607 固定 menuOrder，L1082–1088 执行显式动作。
 - Sources/NearpaneUI/FullscreenToolPanelController.swift L382–397。
 - Sources/NearpaneUI/SidebarToolRail.swift restoreControl 与 available（仅 restore）。
 
@@ -178,4 +182,53 @@ https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878
 - **统一领域入口组：** NP-010-DOMAIN-ENTRY-001合并直达数量、按钮面积与常用配置，先比较五直达同面积和紧凑图文方案，必要时提出修改“四常用”细则；保持独立模块身份。
 
 本次最重要的独立判断是：目前实现已经在修复大量局部正确性问题；0.0.10 的价值不应只是再增加更多状态保护。应该把“当前工作内容能否被直接看到、直接操作、自然恢复”作为共同设计目标。工具导航、内部状态和配置都应服务这个目标。
+
+## 附：主审原生复核的最小路线与源码定位
+
+本节是依据正式 129 源码提供给主审的操作索引，不表示本分册作者实际操作过 Mac。下列预期仍须以主审真实画面与 AX 读取为准。
+
+| 目的 | 真实入口或 AX 标识 | 源码依据与应记录的状态 |
+|---|---|---|
+| 普通桌面最小化 | 菜单栏 Nearpane，AX label 为 Nearpane；菜单“侧栏最小化”无自定义 AXid | NearpaneApp.swift L1131–1169；应变成 44×82 pt 竖轨，保留恢复入口 |
+| 最小化后临时展开 | `nearpane-open-panel`，标签“展开 Nearpane” | SidebarToolRail.swift L73–83；EdgeWindowController.swift L536–576；这是暂时展开当前板，持久最小化偏好仍可保持 |
+| 临时展开后收起 | `nearpane-close-panel`，标签“收起 Nearpane” | EdgeWindowController.swift L558–574；检查原选中模块、草稿和滚动状态是否保留 |
+| 取消持久最小化 | 状态菜单“恢复侧栏” | NearpaneApp.swift L1166–1169、L1349；不要用临时展开的状态替代偏好恢复 |
+| 切到顶部再回右侧 | `main-nav-settings` → `settings-nav-displays` → `sidebar-position` 的“上方”/“右侧” | SettingsView.swift L115–140、L236–240；DisplayPlacementSettings.swift L47–58。分段本身没有单独 AXid，以真实标题定位；检查内容面积、模式/正文完整度与恢复状态 |
+| TextEdit 真实全屏 | 在 TextEdit 自身原生菜单或绿色窗口按钮进入，再观察 Nearpane | 外部应用 AXid 不能由 Nearpane 源码推定。进入后预期 `np.fullscreen.rail`；点击 `nearpane-open-panel` 后为 `np.fullscreen.workspace`；`np.fullscreen.close` 收起。依据 FullscreenToolPanelController.swift L382–423。退出全屏后回查原模块和内容状态 |
+| 默认截图方式语义 | `main-nav-settings` → `main-module-nav-com.holdsnow.nearpane.riftlet` → `settings-tray-mode` | 改“窗口”为“区域”，回截图领域。正式主路径仍提供 `tray-capture-mode-window`、`tray-capture-mode-region`、`tray-capture-mode-fullScreen`，每个按钮执行自己的显式模式。记录设置有无可观察效果，不能把合法二级模式选择记成功能故障 |
+
+本轮截图命中和失败恢复可达性均按 P1 处理；性能仍缺少足以外推长期能耗、响应退化或泄漏的连续证据，短采样仅记录工况与读数。
+
+## 补充：音乐权限显示矛盾的证据边界
+
+**主审实机回传：** 129 音乐板需要自动化访问，主动点“允许访问”后显示“播放器访问未获允许……系统设置……自动化”；音乐设置仍显示尚未允许，统一权限页显示系统未允许。系统设置的 Nearpane.app 展开后，音乐.app 开关 AX value 为 1，且此前已开启，主审没有更改此开关或 TCC。被测 129 从临时目录启动，使用 CFFIXED_USER_HOME 隔离用户数据；日常 127 同时运行。此处记录的是两处系统状态表面的矛盾，不据此新增已确认产品缺陷。
+
+### 探测与助手的实际调用关系
+
+- 音乐板按钮 `nearpane-lyrics-authorize-player` 进入 `LyricAppModel.requestPlayerAuthorization`（LyricAppModel.swift L309–320），经 `PlaybackController.authorize`（PlaybackController.swift L113）和 `AppleEventClient.authorize`（NativePlayers.swift L26–35），在宿主进程调用 `LTPAuthorizePlayer`。
+- `CPlayerBridge.m` L45–51 每次查找正在运行的 `com.apple.Music`，以当前 Music PID 构造 Apple Event 目标，直接调用 `AEDeterminePermissionToAutomateTarget(..., true)`。返回 -1743 才会生成上述“播放器访问未获允许”文案（LyricAppModel.swift L323–332）。它不是由无歌词、暂停、媒体助手断开或播放观察结果推断出来的消息。
+- 统一权限页是另一条宿主内直接探测路径，以 Music bundle identifier 为目标调用同一个 API，prompt 为 false；noErr、-1743、尚未请求、目标未运行分别映射（ProductPermissions.swift L359–380）。激活 Nearpane 或其他应用会安排重新读取（L116–133）；状态真正变为 granted 后，会触发音乐 reconnect（EmbeddedModules.swift L146–154）。
+- MediaRemote 确实存在独立助手链：`BoundedProcess` → `/usr/bin/perl` → `mediaremote-adapter.pl` → `MediaRemoteAdapter.framework`（MediaRemoteClient.swift L22–30）。子进程只继承受限 PATH/LANG（BoundedProcess.swift L29–35），但这一链不执行上述 Music 自动化授权。`NearpaneAutomation` 入口仅支持 profile/workrect（NearpaneAutomation.c L20–24），也不承接音乐授权。
+
+### 对三个可能原因的判断
+
+| 方向 | 当前可确认的边界 |
+|---|---|
+| 启动 shell / TCC 责任身份 | 仓库只能证明授权调用发生在宿主，不能确定此次系统给实际 PID 的授权责任身份。临时目录、直接启动以及相同名称的两个应用并存，应作为身份对应关系的待核对条件；不能直接断言 shell 是根因。隔离产品数据也不构成系统权限已经独立隔离的证据。 |
+| 127 与 129 两实例 | 两者使用同名应用和相同 bundle identifier，单看系统设置中的 Nearpane.app 文本不足以证明其许可对应此次调用进程。另一方面，音乐 lease 冲突会显示“歌词正在另一个 HOLDSNOW 窗口中显示”，而授权函数须 ownsSession 才能执行；一次新的 -1743 不符合单纯 lease 阻塞的表现。TileSessionLease 的默认路径来自用户 Application Support（TileSessionLease.swift L9–12、L31–35），需按实际隔离目录判断是否共享。 |
+| 播放观察或授权缓存 | 原生授权 API 每次重新调用，不通过 ScriptingBridge 的 entries 缓存。后台播放观察遭拒后最多按 15 秒间隔再查（PlaybackController.swift L320–334）；这能解释短暂旧状态，不能单独解释新授权动作仍得到 -1743。统一页独立直接探测也应排除仅一个音乐画面没刷新的解释。 |
+
+### 最小正常复核与保留的证据
+
+保持 Music 运行；从系统设置切回明确属于 129 PID 的统一权限页，等待正常状态读取；再到音乐板点一次“允许访问”并记录新的结果。不要为完成本轮修改 TCC、反复切系统开关或终止日常 127。拒绝态的“重新连接”按钮在当前设置 UI 中不显示，不能要求主审找一个该状态下不存在的按钮（HostLyrics.swift L318–331）。若按正常路径仍相同，保留为环境/系统身份归因未决，不伪装成权限通过，也不据此降级音乐本身的产品能力。
+
+必要证据为：发生时间；被测 129 的 PID、实际可执行位置、启动方式、签名身份与 designated requirement；日常 127 是否同时运行；Music PID；129 统一权限页、点击后的音乐提示、系统设置 Nearpane→Music 已勾选三处截图及其先后顺序。源码 Info.plist 具有 Music 自动化用途说明，entitlements 包含 apple-events 权利；这只证明源码声明齐全，成品签名内容仍须以主审读回为准。
+
+### 后续有限启动核查
+
+主审完成本轮原生体验后，经被测 129 自身菜单退出，PID 8215 正常结束并释放资料锁；随后以 LaunchServices 对确切成品路径执行正常 `open -n -a`，同时传入同一隔离 CFFIXED_USER_HOME。命令返回 0，但 10 秒内没有观察到新的 129 Host，只剩原日常 127。该次操作**没有完成成功的原生 UI 重启**，不计为音乐权限经过正常启动方式重新验证。
+
+正式打包代码给这个边界提供了具体依据：`scripts/public-release.py` L32 的 HOST_ID 为 `com.holdsnow.nearpane.alpha`，L655–658 明确向成品 Info.plist 写入 `LSMultipleInstancesProhibited=True`；`scripts/build-candidate.sh` L102 也写入同一键。因此不能根据基础 Resources/Info.plist 没有此键，就判断正式成品没有单实例约束。[Apple 的说明](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPMultipleUsers/Concepts/FastUserSwitching.html)将该键的限制同时覆盖同一登录会话内的第二实例与其他登录会话。
+
+这与日常同身份 127 仍运行时未出现新的 129 相容，但本轮没有 LaunchServices 内部返回证据，不能确定命令返回 0 后究竟被抑制、转发还是另有启动失败。`NearpaneApp.swift` L459–489 的 open/reopen delegate 只请求本进程主窗口，未见主动找127并复用的产品代码；真实资料写锁则是具体目录的 `writer.lock`（ProfileGeneration.swift L11–21），失败会显示资料独占错误再终止启动（NearpaneApp.swift L734–749）。旧进程已退出并释放锁的情况下，没有证据把这次未启动归给残留锁。到此停止扩展环境排查，保留已完成约31分钟的正式129原生体验事实，不修改成品、签名或单实例键以求重启成功。
 
