@@ -1,4 +1,5 @@
 import AppKit
+import CoreFoundation
 import SwiftUI
 import Testing
 @testable import NearpaneTray
@@ -166,10 +167,22 @@ struct FileArchiveContinuityTests {
             timestamp: now, windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
         let up = try #require(NSEvent.mouseEvent(with: .leftMouseUp, location: point, modifierFlags: [],
             timestamp: now + 0.02, windowNumber: window.windowNumber, context: nil, eventNumber: 2, clickCount: 1, pressure: 0))
-        NSApp.postEvent(up, atStart: true)
-        NSApp.postEvent(down, atStart: true)
-        while let event = NSApp.nextEvent(matching: [.leftMouseDown, .leftMouseUp], until: Date(), inMode: .default, dequeue: true) {
-            NSApp.sendEvent(event)
+        // AppKit's postEvent stops the current CFRunLoop. Give the native
+        // event queue its own turn so it cannot stop Swift Testing's async main.
+        try #require(Thread.isMainThread)
+        var dispatched = false
+        CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue) {
+            MainActor.assumeIsolated {
+                defer { CFRunLoopStop(CFRunLoopGetMain()) }
+                NSApp.postEvent(up, atStart: true)
+                NSApp.postEvent(down, atStart: true)
+                while let event = NSApp.nextEvent(matching: [.leftMouseDown, .leftMouseUp], until: Date(), inMode: .default, dequeue: true) {
+                    NSApp.sendEvent(event)
+                }
+                dispatched = true
+            }
         }
+        CFRunLoopRunInMode(.defaultMode, 1, false)
+        try #require(dispatched, "Native mouse dispatch must finish inside its own run-loop turn")
     }
 }

@@ -1,5 +1,6 @@
 #if DEBUG && canImport(NearpaneTray) && canImport(NearpaneLyricsModule)
 import AppKit
+import CoreFoundation
 import SwiftUI
 import Testing
 import NearpaneCore
@@ -120,13 +121,24 @@ struct DomainWorkspaceAdoptionTests {
             timestamp: now, windowNumber: panel.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
         let up = try #require(NSEvent.mouseEvent(with: .leftMouseUp, location: point, modifierFlags: [],
             timestamp: now + 0.02, windowNumber: panel.windowNumber, context: nil, eventNumber: 2, clickCount: 1, pressure: 0))
-        // Queue the release first so native button tracking can consume it while
-        // processing the press. Both events traverse NSApplication dispatch.
-        NSApp.postEvent(up, atStart: true)
-        NSApp.postEvent(down, atStart: true)
-        while let event = NSApp.nextEvent(matching: [.leftMouseDown, .leftMouseUp], until: Date(), inMode: .default, dequeue: true) {
-            NSApp.sendEvent(event)
+        // AppKit's postEvent stops the current CFRunLoop. Give the native
+        // event queue its own turn so it cannot stop Swift Testing's async main.
+        try #require(Thread.isMainThread)
+        var dispatched = false
+        CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue) {
+            MainActor.assumeIsolated {
+                defer { CFRunLoopStop(CFRunLoopGetMain()) }
+                // The queued release remains available during native tracking.
+                NSApp.postEvent(up, atStart: true)
+                NSApp.postEvent(down, atStart: true)
+                while let event = NSApp.nextEvent(matching: [.leftMouseDown, .leftMouseUp], until: Date(), inMode: .default, dequeue: true) {
+                    NSApp.sendEvent(event)
+                }
+                dispatched = true
+            }
         }
+        CFRunLoopRunInMode(.defaultMode, 1, false)
+        try #require(dispatched, "Native mouse dispatch must finish inside its own run-loop turn")
     }
 
     private func requireNode(_ identifier: String, in panel: NSPanel) async throws -> NSObject {

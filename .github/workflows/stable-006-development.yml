@@ -97,6 +97,12 @@ jobs:
           else
             bash scripts/test.sh --no-parallel 2>&1 | tee build/stable-development/tests.log
           fi
+          # An AppKit event can stop Swift's async-main run loop and exit 0
+          # before the tests finish. Require the runner's actual final result.
+          if ! grep -Eq 'Test run with [1-9][0-9]* tests?.* passed' build/stable-development/tests.log; then
+            echo 'Swift Testing did not report a completed passing run.' >&2
+            exit 1
+          fi
       - name: Preserve test failures before the independent application build
         if: ${{ failure() && !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

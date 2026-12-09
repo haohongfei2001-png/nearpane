@@ -1,4 +1,5 @@
 import AppKit
+import CoreFoundation
 import Testing
 import NearpaneCore
 @testable import NearpaneUI
@@ -122,11 +123,23 @@ struct DomainWorkspaceInteractionTests {
     func click(_ view: NSView) throws {
         let point = view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
         let down = try event(.leftMouseDown, at: point), up = try event(.leftMouseUp, at: point)
-        NSApp.postEvent(up, atStart: true)
-        NSApp.postEvent(down, atStart: true)
-        while let next = NSApp.nextEvent(matching: [.leftMouseDown, .leftMouseUp], until: Date(), inMode: .default, dequeue: true) {
-            NSApp.sendEvent(next)
+        // AppKit's postEvent stops the current CFRunLoop. Give the native
+        // event queue its own turn so it cannot stop Swift Testing's async main.
+        try #require(Thread.isMainThread)
+        var dispatched = false
+        CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue) {
+            MainActor.assumeIsolated {
+                defer { CFRunLoopStop(CFRunLoopGetMain()) }
+                NSApp.postEvent(up, atStart: true)
+                NSApp.postEvent(down, atStart: true)
+                while let next = NSApp.nextEvent(matching: [.leftMouseDown, .leftMouseUp], until: Date(), inMode: .default, dequeue: true) {
+                    NSApp.sendEvent(next)
+                }
+                dispatched = true
+            }
         }
+        CFRunLoopRunInMode(.defaultMode, 1, false)
+        try #require(dispatched, "Native mouse dispatch must finish inside its own run-loop turn")
     }
     func sendMouse(_ type: NSEvent.EventType, at point: NSPoint) throws { NSApp.sendEvent(try event(type, at: point)) }
     private func event(_ type: NSEvent.EventType, at point: NSPoint) throws -> NSEvent {
