@@ -8,7 +8,51 @@ permissions:
   actions: read
   contents: read
 jobs:
+  handoff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Preserve rolling-4 before retiring the superseded patrol
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess, time
+          repo = "repos/haohongfei2001-png/nearpane/actions"
+          old = 48237027220
+          wanted = "rolling-4-hour"
+          def get(path):
+              return json.loads(subprocess.check_output(["gh", "api", "--method", "GET", f"{repo}/{path}"]))
+          deadline = time.time() + 78 * 60
+          artifact = None
+          while time.time() < deadline:
+              run = get(f"runs/{old}")
+              artifacts = get(f"runs/{old}/artifacts?per_page=100")["artifacts"]
+              artifact = next((a for a in artifacts if a["name"] == wanted and not a["expired"]), None)
+              if artifact:
+                  break
+              if run["status"] == "completed":
+                  raise SystemExit(f"Superseded patrol ended without {wanted}: {run['conclusion']}")
+              time.sleep(10)
+          if not artifact:
+              raise SystemExit(f"Timed out waiting for {wanted}")
+          run = get(f"runs/{old}")
+          if run["status"] != "completed":
+              subprocess.run(["gh", "api", "--method", "POST", f"{repo}/runs/{old}/cancel"], check=True)
+          for _ in range(60):
+              run = get(f"runs/{old}")
+              if run["status"] == "completed":
+                  break
+              time.sleep(5)
+          else:
+              raise SystemExit("Superseded patrol did not stop before successor Mac job")
+          print(json.dumps({"artifact": artifact["id"], "oldConclusion": run["conclusion"]}, sort_keys=True))
+          PY
   first:
+    needs: handoff
     uses: ./.github/workflows/audit-009-hour-call.yml
     with:
       ordinal: 0
