@@ -69,6 +69,34 @@ int main(int argc, const char **v) { @autoreleasepool {
     if(argc!=3)return 2;
     int pid=atoi(v[1]); NSString *action=@(v[2]);
     if(NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=pid)return 3;
+    if([action hasPrefix:@"type-"]){
+        NSDictionary *codes=@{@"a":@0,@"s":@1,@"d":@2,@"f":@3,@"h":@4,@"g":@5,@"z":@6,@"x":@7,@"c":@8,@"v":@9,@"b":@11,@"q":@12,@"w":@13,@"e":@14,@"r":@15,@"y":@16,@"t":@17,@"o":@31,@"u":@32,@"i":@34,@"p":@35,@"l":@37,@"j":@38,@"k":@40,@"n":@45,@"m":@46};
+        NSString *str=[action substringFromIndex:5];
+        for(NSUInteger j=0;j<str.length;j++){
+            NSNumber *code=codes[[str substringWithRange:NSMakeRange(j,1)]];if(!code)return 7;
+            for(int i=0;i<2;i++){
+                CGEventRef e=CGEventCreateKeyboardEvent(NULL,code.unsignedShortValue,i==0);
+                CGEventSetFlags(e,0);CGEventPost(kCGHIDEventTap,e);CFRelease(e);
+                [NSThread sleepForTimeInterval:.045];
+            }
+        }
+        return 0;
+    }
+    if([action isEqual:@"focus"]){
+        AXUIElementRef a=AXUIElementCreateApplication(pid);CFTypeRef f=NULL;
+        NSMutableDictionary *result=[NSMutableDictionary dictionary];
+        if(!AXUIElementCopyAttributeValue(a,kAXFocusedUIElementAttribute,&f) && f){
+            for(NSString *key in @[@"AXIdentifier",@"AXRole",@"AXTitle"]){
+                CFTypeRef value=NULL;
+                if(!AXUIElementCopyAttributeValue((AXUIElementRef)f,(__bridge CFStringRef)key,&value) && value){
+                    if(CFGetTypeID(value)==CFStringGetTypeID())result[key]=(__bridge NSString*)value;
+                    CFRelease(value);
+                }
+            }
+            CFRelease(f);
+        }
+        CFRelease(a);NSData *data=[NSJSONSerialization dataWithJSONObject:result options:0 error:nil];fwrite(data.bytes,1,data.length,stdout);return 0;
+    }
     if([action isEqual:@"selected"]){
         AXUIElementRef app=AXUIElementCreateApplication(pid); CFTypeRef focus=NULL,text=NULL;
         AXError rc=AXUIElementCopyAttributeValue(app,kAXFocusedUIElementAttribute,&focus);
@@ -113,21 +141,24 @@ click(main_editor)
 if node(main_editor).get("value") not in ("",None):raise RuntimeError("Fresh synthetic notebook required")
 type_text("BASE")
 record("01-base")
+cmdkey("type-check");time.sleep(.45);record("01-keyboard-control")
 shelf_open()
 record("02-open-shelf")
 def append_in(editor,token):
-    click(editor);cmdkey("end");type_text(token)
+    click(editor)
+    event("focus",requested=editor,observed=json.loads(cmdkey("focus")),keys=token)
+    cmdkey("type-"+token);time.sleep(.45)
 missing=[]
-for step,(editor,token) in enumerate(((shelf," S1"),(main_editor," W1"),(shelf," S2"),(main_editor," W2"),(shelf," S3"),(main_editor," W3")),start=1):
+for step,(editor,token) in enumerate(((shelf,"alfa"),(main_editor,"bravo"),(shelf,"charlie"),(main_editor,"delta"),(shelf,"echo"),(main_editor,"foxtrot")),start=1):
     append_in(editor,token)
     v=record("03-pair-"+str(step))
     if any(token.strip() not in (v.get(k) or "") for k in (shelf,main_editor)):
         missing.append({"step":step,"token":token,"values":v})
 event("alternation",differences=missing)
 # With the last text inserted in the main window, undo only that last local edit.
-click(main_editor);cmdkey("end");cmdkey("undo");time.sleep(.5)
+click(main_editor);cmdkey("undo");time.sleep(.5)
 record("04-undo-in-main")
-append_in(main_editor," END")
+append_in(main_editor,"end")
 click("main-nav-modules");time.sleep(.3)
 click("main-nav-library");click("settings-nav-memoArchive",optional=True)
 record("05-library-return")
