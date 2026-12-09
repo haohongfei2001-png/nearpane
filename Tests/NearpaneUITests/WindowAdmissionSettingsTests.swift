@@ -90,7 +90,8 @@ import Testing
         var saved = host.workspacePreferencesDraft
         saved.excludedApps.insert("test.excluded")
         saved.applicationLayouts = ["test.centered": .centered]
-        try #require(host.setWorkspacePreferences(saved))
+        let initialSave = await host.setWorkspacePreferences(saved)
+        try #require(initialSave)
         let screen = ScreenGeometry(id: "saved-layout", frame: .init(width: 1600, height: 1000),
                                     visibleFrame: .init(width: 1600, height: 970))
         let currentWorkArea = SurfaceRect(y: 30, width: 1600, height: 970)
@@ -103,7 +104,8 @@ import Testing
         var draft = saved
         draft.excludedApps.remove("test.excluded")
         draft.applicationLayouts = ["test.centered": .naturalSize]
-        #expect(!host.setWorkspacePreferences(draft))
+        let blockedSave = await host.setWorkspacePreferences(draft)
+        #expect(!blockedSave)
         #expect(host.unsavedWorkspacePreferences == draft)
         let effective = try #require(manager.stageWindowPreferences)
         #expect(effective == saved)
@@ -113,9 +115,11 @@ import Testing
 
         try fm.removeItem(at: parent)
         try fm.moveItem(at: backup, to: parent)
-        #expect(host.setWorkspacePreferences(host.workspacePreferencesDraft))
+        let retriedSave = await host.setWorkspacePreferences(host.workspacePreferencesDraft)
+        #expect(retriedSave)
         #expect(host.unsavedWorkspacePreferences == nil && manager.stageWindowPreferences == draft)
-        #expect(try store.load().workspaces == draft)
+        let reloaded = try await store.load()
+        #expect(reloaded.workspaces == draft)
         #expect(manager.stageLayoutArea(on: screen.id, currentWorkArea: currentWorkArea, screens: [screen]) == savedArea)
     }
 

@@ -526,6 +526,11 @@ import NearpaneCore
         // admitting a screenshot; a same-count prior snapshot cannot pass it.
         let resolved = host.panelPresentationSettings(on: screen.id)
         let notesWidth = edge.isHorizontal ? 240 : (resolved.panel(on: screen, fallbackEdge: edge)?.width ?? 240)
+        #if canImport(NearpaneTray)
+        let captureActive = modules.tray.captureSessionActive
+        #else
+        let captureActive = false
+        #endif
         guard let expected = PanelSizeLayout(settings: resolved, screen: screen, edge: edge,
             content: .full,
             voice: active == BuiltinCatalog.voice, tray: active == BuiltinCatalog.screenshots, floating: false,
@@ -539,7 +544,7 @@ import NearpaneCore
             trayImageCount: active == BuiltinCatalog.screenshots ? modules.trayImageCount : 0,
             favoriteButtonCount: favorites.count, enabledButtonCount: preferences.count,
             showsActiveOverflowButton: DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: active) != nil,
-            buttonBoardExpanded: false, captureSessionActive: modules.tray.captureSessionActive,
+            buttonBoardExpanded: false, captureSessionActive: captureActive,
             usesDualSurface: true) else {
             throw CocoaError(.coderInvalidValue)
         }

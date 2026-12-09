@@ -122,7 +122,8 @@ struct CurrentDesktopReadContinuityTests {
         try await wait { feed.snapshot?.windows == [original] }
         let key = try #require(DesktopWindowKey(original))
         let appearance = try #require(feed.lifetime(of: key))
-        let target = try #require(DesktopWindowTarget.preview(original, in: try #require(feed.snapshot)))
+        let snapshot = try #require(feed.snapshot)
+        let target = try #require(DesktopWindowTarget.preview(original, in: snapshot))
         gallery.setCard(key, on: target.display, owner: UUID(), visible: true)
         gallery.beginReadGap()
         #expect(gallery.retainsStreamDuringReadGap(target, appearance: appearance))
