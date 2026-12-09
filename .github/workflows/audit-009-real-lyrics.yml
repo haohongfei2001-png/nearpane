@@ -84,6 +84,13 @@ jobs:
           assert s.count(old)==1
           s=s.replace(old,new).replace('press(host,"text",name);time.sleep(.4); after=evidence', 'require(click_in_reader("lyrics-current-line"),"Return button not reachable");time.sleep(.4); after=evidence')
           s=s.replace('return node(host,"text","回到当前句") or node(host,"text","Current line")', 'return node(host,"id","lyrics-current-line") or node(host,"text","回到当前句")')
+          before='        require(triggered or wait(lambda:node(host,"role","AXSheet"),1),"Cannot reach the live song\'s import action.")'
+          replacement='''        def open_dialog_seen():
+                      candidates=[host]+[t["pid"] for t in ctl("apps","com.apple.appkit.xpc.openAndSavePanelService")]
+                      return any(node(n,"role","AXSheet") or node(n,"text","Import lyrics") or node(n,"text",lyrics.name) or node(n,"text","导入歌词") for n in candidates)
+                  require(triggered or wait(open_dialog_seen,5),"Import action did not show its native chooser.")'''
+          assert before in s
+          s=s.replace(before,replacement)
           compile(s,str(p),"exec");p.write_text(s)
           PY
           python3 -B media-tools/audit/music_use.py "$APP" "$PWD/evidence/music" --expected-source "$NEARPANE_EXPECTED_SOURCE" --version "$NEARPANE_CANDIDATE_VERSION" --build "$NEARPANE_CANDIDATE_BUILD" --lyrics
