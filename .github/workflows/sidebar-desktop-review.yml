@@ -11,14 +11,14 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 45
     env:
-      CANDIDATE_SOURCE: 375baeb5b8ad5cda56b4ea1d1b40c3ed50fb2598
+      CANDIDATE_SOURCE: 11efd3198c40e804d96b29f3ccbcdbdf82b3ff8d
       NEARPANE_PUBLIC_PRESET: spaces-r4
-      NEARPANE_VISUAL_CANDIDATE_SOURCE: 375baeb5b8ad5cda56b4ea1d1b40c3ed50fb2598
+      NEARPANE_VISUAL_CANDIDATE_SOURCE: 11efd3198c40e804d96b29f3ccbcdbdf82b3ff8d
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: 375baeb5b8ad5cda56b4ea1d1b40c3ed50fb2598
+          ref: 11efd3198c40e804d96b29f3ccbcdbdf82b3ff8d
       - name: Identify exact product checkout and native toolchain
         id: toolchain
         shell: bash
@@ -31,7 +31,7 @@ jobs:
           tools = subprocess.check_output(['xcrun', 'swift', '--version']) + subprocess.check_output(['xcode-select', '-p'])
           with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
               out.write('fingerprint=' + hashlib.sha256(tools).hexdigest()[:16] + '\n')
-          proof = {'candidateSourceCommit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(), 'auditWorkflowCommit': os.environ['GITHUB_SHA'], 'auditWorkflowRef': os.environ['GITHUB_REF'], 'preset': os.environ['NEARPANE_PUBLIC_PRESET'], 'swift': tools.decode(), 'macOS': subprocess.check_output(['sw_vers'], text=True), 'xcode': subprocess.check_output(['xcodebuild', '-version'], text=True), 'scope': 'One macos-26 runner, one instrumented sidebar desktop replay; DEBUG acceptance and diagnostics only; no source suite, UWA, Notes, release publication, or production behavior change.'}
+          proof = {'candidateSourceCommit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(), 'auditWorkflowCommit': os.environ['GITHUB_SHA'], 'auditWorkflowRef': os.environ['GITHUB_REF'], 'preset': os.environ['NEARPANE_PUBLIC_PRESET'], 'swift': tools.decode(), 'macOS': subprocess.check_output(['sw_vers'], text=True), 'xcode': subprocess.check_output(['xcodebuild', '-version'], text=True), 'scope': 'One macos-26 runner, one instrumented sidebar desktop replay; Lyric content width fix and DEBUG acceptance diagnostics; no stream lifecycle or budget changes, source suite, UWA, Notes, or release publication.'}
           pathlib.Path('build/beta-sidebar-audit/source-proof.json').write_text(json.dumps(proof, indent=2) + '\n')
           PY
       - name: Restore existing native dependency and compilation cache
@@ -46,8 +46,9 @@ jobs:
             .build/update-runtime
             .build/window-engine
             .build/helper-runtime
-          key: beta-sidebar-diagnostic-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock') }}-375baeb5b8ad5cda56b4ea1d1b40c3ed50fb2598
+          key: beta-sidebar-diagnostic-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock') }}-11efd3198c40e804d96b29f3ccbcdbdf82b3ff8d
           restore-keys: |
+            beta-sidebar-diagnostic-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock') }}-375baeb5b8ad5cda56b4ea1d1b40c3ed50fb2598
             public000-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock', 'scripts/helper-runtime/**') }}-
             public000-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-
             workbench-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock') }}-
