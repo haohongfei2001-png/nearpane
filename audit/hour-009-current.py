@@ -52,7 +52,7 @@ monitor = threading.Thread(target=sample, daemon=True)
 monitor.start()
 try:
     media = tools.parent / "media-tools" / "audit"
-    identity = ["--expected-source", os.environ["USAGE_SOURCE"], "--version", "0.0.9", "--build", "129"]
+    identity = ["--expected-source", os.environ["USAGE_SOURCE"], "--version", "0.0.9", "--build", os.environ["USAGE_BUILD"]]
     theme = args.sequence % 4
     if theme == 0:
         scenario("file", ["python3", media/"file_use.py", args.app, out/"file", *identity, "--warehouse"], budget=330)
