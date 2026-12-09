@@ -18,6 +18,7 @@ struct NativeSearchField: NSViewRepresentable {
         let field = Field(frame: .zero)
         field.isBordered = false
         field.isBezeled = false
+        field.isEditable = true
         field.drawsBackground = false
         field.focusRingType = .none
         field.font = .systemFont(ofSize: NSFont.systemFontSize)

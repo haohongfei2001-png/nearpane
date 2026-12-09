@@ -1,0 +1,31 @@
+{
+  "source": "cb6fc0afa5236011566b8b5871b919bfe3c81d9e",
+  "run": 48270150057,
+  "job": 148185863189,
+  "artifact": 16268482630,
+  "artifactSHA256": "e06b8966ccf62d9905e3cc2483793498a55d192dece57d68d3f87564c7c74697",
+  "runConclusion": "failure",
+  "unitTests": {
+    "tests": 1575,
+    "suites": 247,
+    "seconds": 121.373,
+    "result": "PASS"
+  },
+  "actualFailure": {
+    "check": "task-completion-in-place",
+    "actionDispatched": false,
+    "actionCount": 0,
+    "nativeClass": "NearpaneUI.NativeActionButton.Button",
+    "nativeRole": "AXUnknown",
+    "nativeEnabled": true,
+    "resolvedControls": []
+  },
+  "unexecuted": [
+    "continued notebook editing",
+    "normal exit and restart",
+    "crash/restart followups"
+  ],
+  "legacyMigration": "PASS",
+  "change": "Acceptance discovery enables native semantic hit testing if no actionable exact-ID control is resolved; AXUnknown is never dispatched and role/window/enabled requirements stay intact.",
+  "revalidation": "PENDING"
+}

@@ -1169,7 +1169,12 @@ enum UnifiedWorkbenchAcceptance {
             ? ["AXButton", "AXCheckBox", "AXRadioButton", "AXSwitch", "AXMenuItem"] : roles
         for attempt in 0..<20 {
             window.contentView?.layoutSubtreeIfNeeded()
-            if attempt > 0 && !rows.contains(where: { $0.identifier == identifier }) { includeHitTests = true }
+            // NSViewRepresentable may expose its native view with the right ID
+            // but AXUnknown while the actionable semantic node is discoverable
+            // only through native hit testing. An ID alone is not a resolved
+            // control; retain the exact role, window and enabled checks below.
+            if attempt > 0 && matchingControlNodes(identifier, named: titles,
+                roles: interactive, rows: rows, in: window).isEmpty { includeHitTests = true }
             rows = accessibilityNodes(in: window, includeHitTests: includeHitTests)
             var attempted = Set<ObjectIdentifier>()
             for match in matchingControlNodes(identifier, named: titles, roles: interactive, rows: rows, in: window) {
