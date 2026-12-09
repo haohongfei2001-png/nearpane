@@ -83,7 +83,7 @@ struct DomainWorkspaceInteractionTests {
             cg.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1,
                 value: payload.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1))
             cg.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase)
-            let wheel = try #require(NSEvent(cgEvent: cg))
+            let wheel = try fixture.positionedWheel(cg, at: point)
             try #require(wheel.window === fixture.panel && wheel.type == .scrollWheel,
                 "The scroll fixture must have a real owning native window before testing adoption.")
             // Screen coordinates and a requested pixel delta can be quantized
@@ -116,8 +116,8 @@ struct DomainWorkspaceInteractionTests {
     let selection = DualSurfaceSelection()
     let observer = DomainWorkspaceInteraction.ObserverView(frame: NSRect(x: 10, y: 10, width: 210, height: 220))
     let target = WorkspaceInputTarget()
-    let inside = NSButton(title: "内容操作", target: nil, action: nil)
-    let outside = NSButton(title: "工作板之外", target: nil, action: nil)
+    let inside = WorkspaceActionWitness()
+    let outside = WorkspaceActionWitness()
     let scroll = NSScrollView(frame: NSRect(x: 20, y: 20, width: 130, height: 80))
     let editor = NSTextView(frame: NSRect(x: 0, y: 0, width: 130, height: 600))
     let outsideEditor = NSTextView(frame: NSRect(x: 260, y: 20, width: 130, height: 80))
@@ -134,9 +134,9 @@ struct DomainWorkspaceInteractionTests {
         panel.contentView = root
         root.addSubview(observer)
         inside.frame = NSRect(x: 20, y: 160, width: 130, height: 32)
-        inside.target = target; inside.action = #selector(WorkspaceInputTarget.useInside)
+        inside.clicked = { [target] in target.useInside() }
         outside.frame = NSRect(x: 260, y: 160, width: 130, height: 32)
-        outside.target = target; outside.action = #selector(WorkspaceInputTarget.useOutside)
+        outside.clicked = { [target] in target.useOutside() }
         scroll.hasVerticalScroller = true
         scroll.scrollerStyle = .overlay
         scroll.autohidesScrollers = true
@@ -178,13 +178,44 @@ struct DomainWorkspaceInteractionTests {
         let root = try #require(panel.contentView)
         let hit = try #require(root.hitTest(root.convert(point, from: nil)))
         try #require(hit === view || hit.isDescendant(of: view), "The click must hit the actual intended control.")
-        let down = try event(.leftMouseDown, at: point), up = try event(.leftMouseUp, at: point)
-        NSApp.postEvent(up, atStart: true)
-        NSApp.postEvent(down, atStart: true)
-        while let next = NSApp.nextEvent(matching: [.leftMouseDown, .leftMouseUp], until: Date(), inMode: .default, dequeue: true) {
-            NSApp.sendEvent(next)
-        }
+        // The monitor contract is event delivery, not NSButton's private
+        // tracking loop, which can consult the physical mouse location or
+        // discard synthetic up events on a different WindowServer build.
+        // A native press/release receiver witnesses both events synchronously.
+        try sendMouse(.leftMouseDown, at: point)
+        try sendMouse(.leftMouseUp, at: point)
     }
+
+    func positionedWheel(_ cg: CGEvent, at desired: NSPoint) throws -> NSEvent {
+        let original = try #require(NSEvent(cgEvent: cg))
+        try #require(original.window === panel)
+        func matches(_ event: NSEvent) -> Bool {
+            event.window === panel &&
+                abs(event.locationInWindow.x - desired.x) <= 0.5 &&
+                abs(event.locationInWindow.y - desired.y) <= 0.5
+        }
+        if matches(original) { return original }
+        // Converting a synthesized CG event back to NSEvent can retain a
+        // screen-origin translation on some AppKit versions. Calibrate only
+        // the fixture's public CG position against the resulting public
+        // window coordinates. Do not change the monitor or delivery path,
+        // fake its window ownership, or post input to the system desktop.
+        let base = cg.location
+        let dx = desired.x - original.locationInWindow.x
+        let dy = desired.y - original.locationInWindow.y
+        for yDirection: CGFloat in [-1, 1] {
+            let candidate = try #require(cg.copy())
+            candidate.location = CGPoint(x: base.x + dx, y: base.y + yDirection * dy)
+            let corrected = try #require(NSEvent(cgEvent: candidate))
+            if matches(corrected) {
+                print("DOMAIN_WHEEL_FIXTURE translated from=\(original.locationInWindow) to=\(corrected.locationInWindow)")
+                return corrected
+            }
+        }
+        try #require(matches(original), "Could not construct native wheel at \(desired), got \(original.locationInWindow), CG \(base).")
+        return original
+    }
+
     func sendMouse(_ type: NSEvent.EventType, at point: NSPoint) throws { NSApp.sendEvent(try event(type, at: point)) }
     private func event(_ type: NSEvent.EventType, at point: NSPoint) throws -> NSEvent {
         try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
@@ -197,6 +228,24 @@ struct DomainWorkspaceInteractionTests {
     var inside = 0, outside = 0
     @objc func useInside() { inside += 1 }
     @objc func useOutside() { outside += 1 }
+}
+
+/// Witness a native click independently of NSButton's modal tracking. Real
+/// product control behavior is covered separately by NativeActionButtonTests
+/// and the native application workbench scenarios.
+@MainActor private final class WorkspaceActionWitness: NSView {
+    var clicked: (() -> Void)?
+    private var pressed = false
+    override var needsPanelToBecomeKey: Bool { false }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) {
+        pressed = bounds.contains(convert(event.locationInWindow, from: nil))
+    }
+    override func mouseUp(with event: NSEvent) {
+        defer { pressed = false }
+        guard pressed, bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
+        clicked?()
+    }
 }
 
 @MainActor private final class WorkspaceDragWitness: NSView {

@@ -1,0 +1,33 @@
+{
+  "baseSource": "31aaf2c073020e8fe939350c59d03e4d11e4ea51",
+  "sourceTree": "74c489a02d9e854c2df4eb429906c1db08e467ee",
+  "exitCode": 0,
+  "summary": [
+    "✔ Test run with 450 tests in 76 suites passed after 31.640 seconds."
+  ],
+  "failures": [],
+  "logSHA256": "3ff5ccbe0acba298a9812aa5052836cbc501281192407506b0037c955f596f55",
+  "focused": {
+    "baseSource": "31aaf2c073020e8fe939350c59d03e4d11e4ea51",
+    "sourceTree": "74c489a02d9e854c2df4eb429906c1db08e467ee",
+    "exitCode": 0,
+    "summary": [
+      "✔ Test run with 41 tests in 4 suites passed after 0.723 seconds."
+    ],
+    "failures": []
+  },
+  "cloudPrior": {
+    "source": "31aaf2c073020e8fe939350c59d03e4d11e4ea51",
+    "run": 48404188959,
+    "job": 148661806231,
+    "compiler": "Swift 6.3.3",
+    "nativeSourceStep": "failure",
+    "applicationBuild": "success",
+    "stableAssembly": "success",
+    "observedFailedTests": {
+      "nativeContentPressAndDragAdoptWithoutConsumingTheirEvents": 4,
+      "nativeScrollMovementAdoptsWithoutChangingTheScrollReceiver": 1
+    },
+    "fullTerminalTestSummary": "not observed in fetched log"
+  }
+}

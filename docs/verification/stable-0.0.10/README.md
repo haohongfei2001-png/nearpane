@@ -98,3 +98,12 @@ Quick Look 的 [文本](evidence/file-quick-look-text.png) 与 [PDF](evidence/fi
 ## Swift 6.3.3 编译回归
 
 [云端 run 48393889450](https://github.com/haohongfei2001-png/nearpane/actions/runs/48393889450) 的 macOS 26.7.2 / Xcode 26.6 / Swift 6.3.3 在 `7b7c33ff` 编译文件行 contextMenu 时触发类型推断超时；源测试与应用构建均失败。修复将 rowContent、interactiveRow、rowMenu 与 AX 修饰分为独立的类型检查边界。本机原生相关 19 项／5 套件通过（tree `4edd26acf9590fed31a88f47cb04da359d3a8567`）；云端兼容性待实际验证，不删除失败事实。
+
+
+## 真实持拖、签名版本切换与输入夹具收敛
+
+`31aaf2c` 云端 run 48404188959 的独立应用构建、Stable 组装成功；源码测试步骤仍失败，已取日志两项 native workspace 测试共五个断言。原生输入夹具保持 NSApp 真实事件分发及 production local monitor；跨 macOS 的合成鼠标 tracking 和 CG scroll 位置转换在夹具内处理，不改变生产行为。最终本机相关原生测试 **450 tests / 76 suites 全部通过**，定向 41 tests / 4 suites 通过。云端新提交尚需实际验收。[测试证据](evidence/native-input-compat-20261210.json)。
+
+实际 Guard Malloc 持拖刷新诊断 10 轮全部通过：6 接受、2 取消、2 拒收，独立接收端核对完整原图，库存 6→16，会话结束均释放更新忙态，两进程正常退出。未定位历史 malloc 首次破坏点，不关闭该问题。[诊断证据](evidence/native-held-drag-31aaf2c.json)。
+
+`31aaf2c` clean release 候选 Developer ID 签名和封装通过；私有复制的正式 129 与候选 130 依次实际启动、正常退出、130 重开正常退出，同一隔离资料 writer lease、旧合成记事本／待办文件字节保持，日用安装不变。实际 Sparkle 安装、公证、Gatekeeper、生产自动重启仍未执行，不能冒称正式更新成功。[签名版本切换证据](evidence/signed-transition-31aaf2c.json)。
