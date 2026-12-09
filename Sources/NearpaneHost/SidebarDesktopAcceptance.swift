@@ -378,17 +378,42 @@ import SaytileKit
                   beforeFrame == restoredFrame else {
                 throw Failure("The 0 → 3 → 8 → 0 group sequence did not restore the native tool panel extent.")
             }
-            let groupFrames = ["27-dynamic-three-groups", "28a-dynamic-three-after-scroll", "30-dynamic-three-returned"].compactMap { name in
-                pictures.first(where: { $0["scene"] as? String == name })?["nativeGroupCardFrames"] as? [String: [String: Double]]
+            let groupScenes = ["27-dynamic-three-groups", "28a-dynamic-three-after-scroll", "30-dynamic-three-returned"].compactMap { name in
+                pictures.first(where: { $0["scene"] as? String == name })
             }
-            guard groupFrames.count == 3, groupFrames.dropFirst().allSatisfy({ $0 == groupFrames[0] }) else {
-                throw Failure("Reducing or reintroducing groups left a stale native scroll offset or changed the group card frames.")
+            let groupFrames = groupScenes.compactMap { $0["nativeGroupCardFrames"] as? [String: [String: Double]] }
+            let groupScrolls = groupScenes.compactMap { $0["nativeGroupScroll"] as? [String: Any] }
+            let documentFrames = groupScrolls.compactMap { $0["cardFramesInDocument"] as? [String: [String: Double]] }
+            let documentBounds = groupScrolls.compactMap { $0["documentBounds"] as? [String: Double] }
+            let viewports = groupScrolls.compactMap { $0["viewportBounds"] as? [String: Double] }
+            let selectedGroups = groupScrolls.compactMap { $0["selectedGroups"] as? [String] }
+            guard groupScenes.count == 3, groupFrames.count == 3, groupScrolls.count == 3,
+                  documentFrames.count == 3, documentBounds.count == 3, viewports.count == 3, selectedGroups.count == 3,
+                  groupFrames[0] == groupFrames[2],
+                  documentFrames.dropFirst().allSatisfy({ $0 == documentFrames[0] }),
+                  documentBounds.dropFirst().allSatisfy({ $0 == documentBounds[0] }),
+                  viewports.dropFirst().allSatisfy({ $0["width"] == viewports[0]["width"] && $0["height"] == viewports[0]["height"] }),
+                  selectedGroups.dropFirst().allSatisfy({ $0 == selectedGroups[0] }),
+                  groupScrolls.allSatisfy({ $0["originInBounds"] as? Bool == true }) else {
+                throw Failure("Reducing or reintroducing groups changed content geometry, selection, valid scroll bounds or the rebuilt panel's card frames.")
+            }
+            guard let eight = pictures.first(where: { $0["scene"] as? String == "28-dynamic-eight-groups" }),
+                  let wheel = eight["groupScroll"] as? [String: Any], let afterWheel = wheel["nativeAfter"] as? [String: Any],
+                  let originalOrigin = afterWheel["origin"] as? [String: Double],
+                  let reducedOrigin = groupScrolls[1]["origin"] as? [String: Double],
+                  let range = groupScrolls[1]["originRange"] as? [String: Double],
+                  let x = originalOrigin["x"], let y = originalOrigin["y"],
+                  let minX = range["minX"], let maxX = range["maxX"], let minY = range["minY"], let maxY = range["maxY"],
+                  reducedOrigin == ["x": min(maxX, max(minX, x)), "y": min(maxY, max(minY, y))] else {
+                throw Failure("Shrinking the group list did not clamp the user's native scroll position to the new legal extent.")
             }
             try JSONSerialization.data(withJSONObject: ["passed": true, "sequence": [0, 3, 8, 3, 0, 3],
-                "threeGroupNativeFramesRestored": true, "restoredGroupFrames": groupFrames[0],
+                "threeGroupContentFramesPreserved": true, "rebuiltGroupNativeFramesRestored": true,
+                "reducedGroupScrollClamped": true, "userScrollPositionPreserved": true,
+                "threeGroupScrollStates": groupScrolls, "restoredGroupFrames": groupFrames[0],
                 "initialPanelFrame": beforeFrame, "restoredPanelFrame": restoredFrame,
                 "nativePanelFramesCompared": true, "modulePreviewWindowsCreated": false,
-                "scope": "Actual native frame/card-size/scroll observations; explicit visual workgroup fixture; no engine scheduling assertion"],
+                "scope": "Actual native document/card geometry and legal scroll clamping; absolute frame restoration after full removal/recreation; explicit visual groups, no engine scheduling assertion or forced scroll reset"],
                 options: [.sortedKeys, .prettyPrinted])
                 .write(to: output.appendingPathComponent("dynamic-group-layout.json"), options: .atomic)
             writeReceipt("PASS")

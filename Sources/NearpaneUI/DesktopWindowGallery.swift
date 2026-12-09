@@ -178,12 +178,12 @@ struct DesktopWindowTarget: Equatable {
         let checked = DesktopPreviewOwner.resolve(observed, key: key, bound: owner)
         audit?.record(key, .owner, checked.evidence)
         guard checked.allowed else { return .ownerUnavailable }
-        #if DEBUG
-        finishStep("publicWindowList")
-        #endif
-        if !needsMembership, !(NSWindow.windowNumbers(options: .allApplications) ?? []).contains(NSNumber(value: key.number)) {
-            return .publicListMissing
-        }
+        // The single original surface read below already verifies onscreen
+        // presence for ordinary live pictures, alongside owner, sharing and
+        // exact geometry. Re-enumerating every application's current windows
+        // for each delivery/draw can block the UI actor for seconds. Initial
+        // stream admission and window actions retain their public-list proof;
+        // offstage captures retain their independent membership witness.
         #if DEBUG
         finishStep("surfaceMetadata")
         #endif

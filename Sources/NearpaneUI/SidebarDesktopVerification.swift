@@ -828,6 +828,41 @@ import NearpaneCore
         }
     }
 
+    private var nativeGroupScrollMetrics: [String: Any] {
+        guard let fixture = previews.desktopVisualGroups, let first = fixture.groups.first,
+              let probe = fixture.view(for: first.id), let panel = controller.window else { return [:] }
+        var ancestor = probe.superview
+        while let view = ancestor, !(view is NSScrollView) { ancestor = view.superview }
+        guard let scroll = ancestor as? NSScrollView, scroll.window === panel,
+              let document = scroll.documentView else { return [:] }
+        let clip = scroll.contentView, bounds = clip.bounds, extent = clip.documentRect
+        func rect(_ value: NSRect) -> [String: Double] {
+            ["x": Double(value.minX), "y": Double(value.minY), "width": Double(value.width), "height": Double(value.height)]
+        }
+        let maximum = NSPoint(x: max(extent.minX, extent.maxX - bounds.width),
+                              y: max(extent.minY, extent.maxY - bounds.height))
+        var cards = [String: [String: Double]](), visibility = [[String: Any]]()
+        for group in fixture.groups {
+            guard let view = fixture.view(for: group.id), view.window === panel else { continue }
+            cards[group.id] = rect(view.convert(view.bounds, to: document))
+            let frame = view.convert(view.bounds, to: clip), visible = frame.intersection(bounds)
+            let fraction = visible.isEmpty || visible.isNull ? 0 : min(1, max(0,
+                visible.width * visible.height / max(1, frame.width * frame.height)))
+            visibility.append(["id": group.id, "selectedForPresentation": group.selected,
+                "visibleFraction": Double(fraction), "frameInViewportCoordinates": rect(frame)])
+        }
+        return ["viewportBounds": rect(bounds), "viewportFrameInWindow": rect(clip.convert(bounds, to: nil)),
+            "documentBounds": rect(document.bounds), "documentRect": rect(extent),
+            "documentIsFlipped": document.isFlipped,
+            "origin": ["x": Double(bounds.minX), "y": Double(bounds.minY)],
+            "originRange": ["minX": Double(extent.minX), "minY": Double(extent.minY),
+                            "maxX": Double(maximum.x), "maxY": Double(maximum.y)],
+            "originInBounds": bounds.minX >= extent.minX && bounds.minY >= extent.minY &&
+                bounds.minX <= maximum.x && bounds.minY <= maximum.y,
+            "cardFramesInDocument": cards, "groupVisibility": visibility,
+            "selectedGroups": fixture.groups.filter(\.selected).map(\.id), "directScrollOffsetWrite": false]
+    }
+
     public var layoutMetrics: [String: Any] {
         func values(_ rect: NSRect?) -> Any {
             guard let rect else { return NSNull() }
@@ -837,6 +872,7 @@ import NearpaneCore
                 "requestedPanelFrame": values(controller.requestedFrame), "panelFitPassed": panelFitsExpectedFrame,
                 "groupCardSizePassed": groupCardsFitExpectedSize,
                 "expectedCardSize": expectedCardSize.map { ["width": $0.width, "height": $0.height] } ?? [:],
+                "nativeGroupScroll": nativeGroupScrollMetrics,
                 "nativeGroupCardFrames": previews.desktopVisualGroups?.frames.mapValues {
                     ["x": Double($0.minX), "y": Double($0.minY), "width": Double($0.width), "height": Double($0.height)]
                 } ?? [:]]
@@ -890,6 +926,7 @@ import NearpaneCore
         let clip = scroll.contentView
         let visible = clip.bounds
         let beforeOrigin = clip.bounds.origin, beforePanel = panel.frame, beforeCards = fixture.frames
+        let beforeScroll = nativeGroupScrollMetrics
         var hit: NSView?
         var point = NSPoint.zero
         // Search real points in this retained viewport, requiring the nearest
@@ -929,6 +966,7 @@ import NearpaneCore
         return ["passed": true, "beforeOrigin": NSStringFromPoint(beforeOrigin),
             "afterOrigin": NSStringFromPoint(clip.bounds.origin), "windowFrame": NSStringFromRect(panel.frame),
             "fixedCardSizes": sameSizes, "panelFrameUnchanged": panel.frame == beforePanel,
+            "nativeBefore": beforeScroll, "nativeAfter": nativeGroupScrollMetrics,
             "nativeWheelDispatches": dispatched, "systemHIDInjection": false, "directScrollOffsetWrite": false,
             "selectedState": "First visual group is selected explicitly by fixture, not by a native engine observation",
             "scope": "In-process public AppKit wheel dispatch at the hit-tested production group scroller"]
