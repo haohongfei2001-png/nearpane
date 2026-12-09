@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "status": "FAIL",
+  "candidateSourceCommit": "f6c1017d0f96e5bd9b460a6c28f58ec5692f9084",
+  "auditWorkflowCommit": "8c1bd847d6909ee55e7de2b711b4bdef086ab2aa",
+  "plannedRuns": 2,
+  "runs": [
+    {
+      "run": 1,
+      "status": "FAIL",
+      "exitCode": 1,
+      "directory": "run-1",
+      "environmentValid": true,
+      "exactSourceMatched": true,
+      "runnerStatus": "FAIL",
+      "nativeStatus": "FAIL",
+      "environmentStatus": "FAIL",
+      "sceneCount": null,
+      "nativeError": "Native screenshot readiness timed out: [\"expectedPixelState\": [\"width\": 1620.0, \"number\": 147, \"contentSHA256\": \"ad58e5f9ece169e1ea664e2add58ba18bfd0142d416f1503a43cb68ef9984c76\", \"contentScope\": \"Read-only SHA-256 of the real fixture NSTextView text; typography is immutable for each window lifetime\", \"height\": 916.0, \"pid\": 23661, \"birth\": 1796797579813919, \"dark\": false], \"displayedSnapshotBeganUptime\": 987.7238892500001, \"snapshotBeganUptime\": 987.7238892500001, \"window\": 147, \"error\": \"Current frame provenance rejected owned window 147: liveStreamActive.\", \"requiredReceivedUptime\": 985.4388017916667, \"physicalGeometryMatched\": true, \"physicalFrontToBack\": [32, 146, 147, 148, 149, 160, 161, 162], \"panelVisible\": true, \"documentVisualChangeUptime\": 985.4388017916667, \"physicalOwnerPID\": 23661, \"stableSamples\": 0, \"windowOrderSource\": \"CGWindowListCopyWindowInfo optionOnScreenOnly; documented front-to-back order\", \"snapshotFrontToBack\": [32, 146, 147, 148, 149, 160, 161, 162], \"panelFitPassed\": true, \"snapshotRevision\": 210, \"sceneRequestUptime\": 985.4388017916667, \"displayedWindowCount\": 8, \"reusedUnchangedPixelState\": false, \"currentFrames\": [[\"epoch\": 0, \"logicalHeight\": 916.0, \"sequence\": 12, \"logicalWidth\": 1620.0, \"pixelState\": [\"pid\": 23661, \"height\": 916.0, \"dark\": false, \"contentSHA256\": \"784c14c89d57d63078e4fd62293db6381884bf493975a3cd6145e381d0543dab\", \"contentScope\": \"Read-only SHA-256 of the real fixture NSTextView text; typography is immutable for each window lifetime\", \"number\": 32, \"width\": 1620.0, \"birth\": 1796797579813919], \"source\": \"Current accepted SCStream frame; never previousImage\", \"publishedUptime\": 987.2142392916667, \"pixelHeight\": 237, \"number\": 32, \"birth\": 1796797579813919, \"reusedUnchangedPixelState\": true, \"receivedUptime\": 987.047037, \"receivedAfterSceneRequest\": true, \"pixelWidth\": 420, \"requiredReceivedUptime\": 981.8974907083334, \"pid\": 23661], [\"pixelHeight\": 237, \"birth\": 1796797579813919, \"logicalHeight\": 916.0, \"logicalWidth\": 1620.0, \"requiredReceivedUptime\": 985.4388017916667, \"publishedUptime\": 989.0765562083334, \"sequence\": 4, \"number\": 146, \"receivedUptime\": 988.0494442500001, \"epoch\": 0, \"source\": \"Current accepted SCStream frame; never previousImage\", \"pid\": 23661, \"reusedUnchangedPixelState\": false, \"receivedAfterSceneRequest\": true, \"pixelState\": [\"width\": 1620.0, \"dark\": false, \"number\": 146, \"height\": 916.0, \"contentSHA256\": \"7082ae2c858c0516607fb6c6b1bf6ee4a1ce6e82a3c146fc3afaefabb1458b8c\", \"pid\": 23661, \"contentScope\": \"Read-only SHA-256 of the real fixture NSTextView text; typography is immutable for each window lifetime\", \"birth\": 1796797579813919], \"pixelWidth\": 420]], \"documentCommandUnchanged\": false, \"groupCardSizePassed\": true, \"physicalOwnerBirth\": 1796797579813919, \"expectedWindowCount\": 8, \"frameDiagnostic\": [\"pid\": 23661, \"capturesInFlight\": 1, \"activeStreamCount\": 7, \"checks\": [\"mounted\": true, \"publishedEpochCurrent\": false, \"storedFrameMatches\": false, \"pictureEligibility\": true, \"stampPublicationMatches\": true, \"liveTargetMatches\": true, \"liveStreamActive\": false, \"storedTargetMatches\": false, \"liveStreamPresent\": true, \"realFrameStampPresent\": true, \"sessionAvailable\": true, \"storedFramePresent\": true, \"screenPermission\": true, \"permitted\": true, \"productionImageAvailable\": false, \"stampStreamMatches\": false, \"stampEpochMatches\": true, \"stampSequenceMatches\": false], \"pictureEligibility\": \"allowed\", \"storedFrame\": [\"pixelWidth\": 368, \"publishedUptime\": 984.1470340000001, \"pixelHeight\": 420, \"logicalWidth\": 802.0, \"lifetimeMatches\": true, \"logicalHeight\": 916.0, \"targetFrame\": [\"width\": 802.0, \"x\": 846.0, \"height\": 916.0, \"y\": 58.0], \"use\": \"current\"], \"galleryRunActive\": true, \"windowLifetime\": \"58BAAAFC-93BD-4B3C-A42A-20F09A298F97\", \"stream\": [\"publishedEpoch\": <null>, \"acquiredUptime\": 988.0503908333334, \"logicalHeight\": 916.0, \"epoch\": 0, \"cancelled\": false, \"identity\": \"AC81777B-A1C7-416E-AF5A-2E9ACB5AFA15\", \"logicalWidth\": 1620.0, \"targetFrame\": [\"width\": 1620.0, \"x\": 28.0, \"height\": 916.0, \"y\": 58.0], \"confirmedUptime\": <null>, \"sequence\": 0, \"needsMembership\": false, \"lifetimeMatches\": true, \"runMatches\": true], \"captureRequests\": 54, \"deliveredFrameCount\": 339, \"number\": 147, \"realFrameStamp\": [\"sequence\": 4, \"epoch\": 0, \"stream\": \"D43E9BAB-AED4-47E9-8DA4-6DEA8F7EF7C3\", \"receivedUptime\": 984.0713906666667, \"publishedUptime\": 984.1470340000001], \"productionImageAvailable\": false, \"mountedOwners\": 1, \"rejection\": \"liveStreamActive\", \"birth\": 1796797579813919, \"targetFrame\": [\"x\": 28.0, \"width\": 1620.0, \"height\": 916.0, \"y\": 58.0], \"observedUptime\": 990.2813840416667], \"physicalWindows\": [[\"frame\": [\"height\": 916.0, \"y\": 58.0, \"width\": 1620.0, \"x\": 28.0], \"number\": 32], [\"frame\": [\"x\": 28.0, \"width\": 1620.0, \"y\": 58.0, \"height\": 916.0], \"number\": 146], [\"number\": 147, \"frame\": [\"y\": 58.0, \"width\": 1620.0, \"x\": 28.0, \"height\": 916.0]], [\"number\": 148, \"frame\": [\"x\": 28.0, \"y\": 58.0, \"width\": 1620.0, \"height\": 916.0]], [\"number\": 149, \"frame\": [\"y\": 58.0, \"x\": 28.0, \"width\": 1620.0, \"height\": 916.0]], [\"frame\": [\"width\": 1620.0, \"x\": 28.0, \"y\": 58.0, \"height\": 916.0], \"number\": 160], [\"frame\": [\"y\": 58.0, \"x\": 28.0, \"height\": 916.0, \"width\": 1620.0], \"number\": 161], [\"frame\": [\"height\": 916.0, \"y\": 58.0, \"width\": 1620.0, \"x\": 28.0], \"number\": 162]], \"passed\": false, \"documentWindowCount\": 8].",
+      "environmentError": "Native desktop acceptance exited 1; see environment-capture.log."
+    },
+    {
+      "run": 2,
+      "status": "FAIL",
+      "exitCode": 1,
+      "directory": "run-2",
+      "environmentValid": true,
+      "exactSourceMatched": true,
+      "runnerStatus": "FAIL",
+      "nativeStatus": "FAIL",
+      "environmentStatus": "FAIL",
+      "sceneCount": null,
+      "nativeError": "The native lyric viewport did not retain a 160pt clip and 192pt content.",
+      "environmentError": "Native desktop acceptance exited 1; see environment-capture.log."
+    }
+  ]
+}

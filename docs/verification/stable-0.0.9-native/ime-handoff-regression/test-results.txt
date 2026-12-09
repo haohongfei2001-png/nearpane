@@ -1,0 +1,211 @@
+=== old.log ===
+Build complete! (159.56s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite NotebookCompositionHandoffTests started.
+◇ Test nativeCommitAfterDismantleReachesBothSurfacesAndDisk() started.
+✘ Test nativeCommitAfterDismantleReachesBothSurfacesAndDisk() recorded an issue at NotebookCompositionHandoffTests.swift:20:13: Expectation failed: fixture.notebook.continuousText == "原文。nihao"
+↳ fixture.notebook.continuousText == "原文。nihao" → false
+↳   fixture.notebook.continuousText → "原文。"
+✘ Test nativeCommitAfterDismantleReachesBothSurfacesAndDisk() failed after 0.179 seconds with 1 issue.
+◇ Test nativeUnmarkAfterDismantlePublishesItsFinalText() started.
+✘ Test nativeUnmarkAfterDismantlePublishesItsFinalText() recorded an issue at NotebookCompositionHandoffTests.swift:36:13: Expectation failed: fixture.notebook.continuousText == "原文。中文"
+↳ fixture.notebook.continuousText == "原文。中文" → false
+↳   fixture.notebook.continuousText → "原文。"
+✘ Test nativeUnmarkAfterDismantlePublishesItsFinalText() failed after 0.070 seconds with 1 issue.
+◇ Test canceledDetachedCompositionPreservesNewerInputFromTheOtherSurface() started.
+✔ Test canceledDetachedCompositionPreservesNewerInputFromTheOtherSurface() passed after 0.113 seconds.
+◇ Test returningBeforeTheNativeCommitKeepsFollowingEditsConnected() started.
+✔ Test returningBeforeTheNativeCommitKeepsFollowingEditsConnected() passed after 0.132 seconds.
+✘ Suite NotebookCompositionHandoffTests failed after 0.496 seconds with 2 issues.
+↳ /// The system IME may finish its native input after SwiftUI dismantles a page.
+↳ /// These native-client calls control that order; they do not simulate WeType.
+✘ Test run with 4 tests in 1 suite failed after 0.496 seconds with 2 issues.
+
+=== retained-callback.log ===
+Build complete! (9.91s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite NotebookCompositionHandoffTests started.
+◇ Test nativeCommitAfterDismantleReachesBothSurfacesAndDisk() started.
+✔ Test nativeCommitAfterDismantleReachesBothSurfacesAndDisk() passed after 0.193 seconds.
+◇ Test nativeUnmarkAfterDismantlePublishesItsFinalText() started.
+✔ Test nativeUnmarkAfterDismantlePublishesItsFinalText() passed after 0.101 seconds.
+◇ Test canceledDetachedCompositionPreservesNewerInputFromTheOtherSurface() started.
+✔ Test canceledDetachedCompositionPreservesNewerInputFromTheOtherSurface() passed after 0.110 seconds.
+◇ Test returningBeforeTheNativeCommitKeepsFollowingEditsConnected() started.
+✔ Test returningBeforeTheNativeCommitKeepsFollowingEditsConnected() passed after 0.131 seconds.
+◇ Test detachedCommitPreservesTextAlreadyEnteredThroughTheOtherSurface() started.
+✘ Test detachedCommitPreservesTextAlreadyEnteredThroughTheOtherSurface() recorded an issue at NotebookCompositionHandoffTests.swift:95:13: Expectation failed: fixture.notebook.continuousText == "乙原文。nihao"
+↳ fixture.notebook.continuousText == "乙原文。nihao" → false
+↳   fixture.notebook.continuousText → "原文。nihao"
+✘ Test detachedCommitPreservesTextAlreadyEnteredThroughTheOtherSurface() failed after 0.080 seconds with 1 issue.
+✘ Suite NotebookCompositionHandoffTests failed after 0.617 seconds with 1 issue.
+↳ /// The system IME may finish its native input after SwiftUI dismantles a page.
+↳ /// These native-client calls control that order; they do not simulate WeType.
+✘ Test run with 5 tests in 1 suite failed after 0.617 seconds with 1 issue.
+
+=== rebased.log ===
+Build complete! (29.30s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite NotebookCompositionRebaseTests started.
+◇ Suite NotebookTextEditorTests started.
+◇ Suite NotebookCompositionHandoffTests started.
+◇ Test originalCompositionPreservesConcurrentInsertionsAndReplacements() started.
+◇ Test sidebarDomainRemountPreservesNativeUndoCaretAndScrollBesideTheLibraryEditor() started.
+◇ Test taskCompositionUsesTheSameBaseWithoutReplacingAnotherRecord() started.
+◇ Test nativeResponderHandoffRefreshesBeforeTypingAndDormantTeardownCannotOverwriteIt() started.
+◇ Test oneNativeUndoGroupRestoresDateStructureAfterCrossDateEditAndFurtherTyping() started.
+◇ Test filteredTaskKeepsItsNativeEditorDuringReplacementAndUsesTheActualWindowWidth() started.
+◇ Test nativeCommitAfterDismantleReachesBothSurfacesAndDisk() started.
+◇ Test typographyPreservesTextSelectionAndUndoAndDefersDuringComposition() started.
+◇ Test dismantlingStoresNativeCommitInsteadOfTheMarkedDisplaySnapshot() started.
+◇ Test nativeTypingUsesItsRangeAndPreservesUndoAndMarkedText() started.
+✔ Test originalCompositionPreservesConcurrentInsertionsAndReplacements() passed after 0.001 seconds.
+✔ Test nativeResponderHandoffRefreshesBeforeTypingAndDormantTeardownCannotOverwriteIt() passed after 0.246 seconds.
+✔ Test oneNativeUndoGroupRestoresDateStructureAfterCrossDateEditAndFurtherTyping() passed after 0.303 seconds.
+✔ Test taskCompositionUsesTheSameBaseWithoutReplacingAnotherRecord() passed after 0.316 seconds.
+✔ Suite NotebookCompositionRebaseTests passed after 0.316 seconds.
+✔ Test typographyPreservesTextSelectionAndUndoAndDefersDuringComposition() passed after 0.351 seconds.
+✔ Test dismantlingStoresNativeCommitInsteadOfTheMarkedDisplaySnapshot() passed after 0.373 seconds.
+✔ Test nativeTypingUsesItsRangeAndPreservesUndoAndMarkedText() passed after 0.374 seconds.
+✔ Test nativeCommitAfterDismantleReachesBothSurfacesAndDisk() passed after 0.410 seconds.
+◇ Test nativeUnmarkAfterDismantlePublishesItsFinalText() started.
+✔ Test filteredTaskKeepsItsNativeEditorDuringReplacementAndUsesTheActualWindowWidth() passed after 0.452 seconds.
+✔ Test sidebarDomainRemountPreservesNativeUndoCaretAndScrollBesideTheLibraryEditor() passed after 0.484 seconds.
+✔ Suite NotebookTextEditorTests passed after 0.484 seconds.
+✔ Test nativeUnmarkAfterDismantlePublishesItsFinalText() passed after 0.100 seconds.
+◇ Test canceledDetachedCompositionPreservesNewerInputFromTheOtherSurface() started.
+✔ Test canceledDetachedCompositionPreservesNewerInputFromTheOtherSurface() passed after 0.107 seconds.
+◇ Test returningBeforeTheNativeCommitKeepsFollowingEditsConnected() started.
+✔ Test returningBeforeTheNativeCommitKeepsFollowingEditsConnected() passed after 0.137 seconds.
+◇ Test detachedCommitPreservesTextAlreadyEnteredThroughTheOtherSurface(atSamePosition:) started.
+◇ Test case passing 1 argument atSamePosition → false to detachedCommitPreservesTextAlreadyEnteredThroughTheOtherSurface(atSamePosition:) started.
+◇ Test case passing 1 argument atSamePosition → true to detachedCommitPreservesTextAlreadyEnteredThroughTheOtherSurface(atSamePosition:) started.
+✔ Test detachedCommitPreservesTextAlreadyEnteredThroughTheOtherSurface(atSamePosition:) with 2 test cases passed after 0.274 seconds.
+✔ Suite NotebookCompositionHandoffTests passed after 1.030 seconds.
+✔ Test run with 14 tests in 3 suites passed after 1.030 seconds.
+
+=== final.log ===
+Build complete! (9.99s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite NotebookTextEditorTests started.
+◇ Suite NotebookCompositionRebaseTests started.
+◇ Suite NotebookCompositionHandoffTests started.
+◇ Test nativeTypingUsesItsRangeAndPreservesUndoAndMarkedText() started.
+◇ Test nativeResponderHandoffRefreshesBeforeTypingAndDormantTeardownCannotOverwriteIt() started.
+◇ Test typographyPreservesTextSelectionAndUndoAndDefersDuringComposition() started.
+◇ Test dismantlingStoresNativeCommitInsteadOfTheMarkedDisplaySnapshot() started.
+◇ Test largeConcurrentReplacementRetainsBothInputsWithoutUnboundedAlignment() started.
+◇ Test taskCompositionUsesTheSameBaseWithoutReplacingAnotherRecord() started.
+◇ Test filteredTaskKeepsItsNativeEditorDuringReplacementAndUsesTheActualWindowWidth() started.
+◇ Test unmarkingADormantUnmarkedEditorCannotWriteItsSnapshot() started.
+◇ Test oneNativeUndoGroupRestoresDateStructureAfterCrossDateEditAndFurtherTyping() started.
+◇ Test originalCompositionPreservesConcurrentInsertionsAndReplacements() started.
+◇ Test sidebarDomainRemountPreservesNativeUndoCaretAndScrollBesideTheLibraryEditor() started.
+✔ Test originalCompositionPreservesConcurrentInsertionsAndReplacements() passed after 0.001 seconds.
+Notebook concurrent replacement: 16,200 scalars, 0.015527459 seconds
+✔ Test largeConcurrentReplacementRetainsBothInputsWithoutUnboundedAlignment() passed after 0.016 seconds.
+✔ Test nativeResponderHandoffRefreshesBeforeTypingAndDormantTeardownCannotOverwriteIt() passed after 0.227 seconds.
+✔ Test oneNativeUndoGroupRestoresDateStructureAfterCrossDateEditAndFurtherTyping() passed after 0.278 seconds.
+✔ Test taskCompositionUsesTheSameBaseWithoutReplacingAnotherRecord() passed after 0.280 seconds.
+✔ Suite NotebookCompositionRebaseTests passed after 0.280 seconds.
+✔ Test nativeTypingUsesItsRangeAndPreservesUndoAndMarkedText() passed after 0.286 seconds.
+✔ Test dismantlingStoresNativeCommitInsteadOfTheMarkedDisplaySnapshot() passed after 0.303 seconds.
+✔ Test unmarkingADormantUnmarkedEditorCannotWriteItsSnapshot() passed after 0.303 seconds.
+✔ Test typographyPreservesTextSelectionAndUndoAndDefersDuringComposition() passed after 0.303 seconds.
+◇ Test nativeCommitAfterDismantleReachesBothSurfacesAndDisk() started.
+✔ Test filteredTaskKeepsItsNativeEditorDuringReplacementAndUsesTheActualWindowWidth() passed after 0.377 seconds.
+✔ Test nativeCommitAfterDismantleReachesBothSurfacesAndDisk() passed after 0.129 seconds.
+◇ Test nativeUnmarkAfterDismantlePublishesItsFinalText() started.
+✔ Test sidebarDomainRemountPreservesNativeUndoCaretAndScrollBesideTheLibraryEditor() passed after 0.466 seconds.
+✔ Suite NotebookTextEditorTests passed after 0.466 seconds.
+✔ Test nativeUnmarkAfterDismantlePublishesItsFinalText() passed after 0.099 seconds.
+◇ Test canceledDetachedCompositionPreservesNewerInputFromTheOtherSurface() started.
+✔ Test canceledDetachedCompositionPreservesNewerInputFromTheOtherSurface() passed after 0.100 seconds.
+◇ Test returningBeforeTheNativeCommitKeepsFollowingEditsConnected() started.
+✔ Test returningBeforeTheNativeCommitKeepsFollowingEditsConnected() passed after 0.140 seconds.
+◇ Test detachedCommitPreservesTextAlreadyEnteredThroughTheOtherSurface(atSamePosition:) started.
+◇ Test case passing 1 argument atSamePosition → false to detachedCommitPreservesTextAlreadyEnteredThroughTheOtherSurface(atSamePosition:) started.
+◇ Test case passing 1 argument atSamePosition → true to detachedCommitPreservesTextAlreadyEnteredThroughTheOtherSurface(atSamePosition:) started.
+✔ Test detachedCommitPreservesTextAlreadyEnteredThroughTheOtherSurface(atSamePosition:) with 2 test cases passed after 0.285 seconds.
+✔ Suite NotebookCompositionHandoffTests passed after 1.059 seconds.
+✔ Test run with 16 tests in 3 suites passed after 1.060 seconds.
+
+=== remount-old-editor.log ===
+Build complete! (22.85s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite NotebookCompositionHandoffTests started.
+◇ Test remountBeforeCommitRetainsCompositionBaseAcrossAnotherSurfaceEdit() started.
+✘ Test remountBeforeCommitRetainsCompositionBaseAcrossAnotherSurfaceEdit() recorded an issue at NotebookCompositionHandoffTests.swift:134:13: Expectation failed: fixture.notebook.continuousText == "乙原文。nihao"
+↳ fixture.notebook.continuousText == "乙原文。nihao" → false
+↳   fixture.notebook.continuousText → "原文。nihao"
+✘ Test remountBeforeCommitRetainsCompositionBaseAcrossAnotherSurfaceEdit() failed after 0.208 seconds with 1 issue.
+✘ Suite NotebookCompositionHandoffTests failed after 0.208 seconds with 1 issue.
+↳ /// The system IME may finish its native input after SwiftUI dismantles a page.
+↳ /// These native-client calls control that order; they do not simulate WeType.
+✘ Test run with 1 test in 1 suite failed after 0.209 seconds with 1 issue.
+
+=== final-remount.log ===
+Build complete! (21.81s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite NotebookCompositionRebaseTests started.
+◇ Suite NotebookTextEditorTests started.
+◇ Suite NotebookCompositionHandoffTests started.
+◇ Test largeConcurrentReplacementRetainsBothInputsWithoutUnboundedAlignment() started.
+◇ Test originalCompositionPreservesConcurrentInsertionsAndReplacements() started.
+◇ Test taskCompositionUsesTheSameBaseWithoutReplacingAnotherRecord() started.
+◇ Test filteredTaskKeepsItsNativeEditorDuringReplacementAndUsesTheActualWindowWidth() started.
+◇ Test oneNativeUndoGroupRestoresDateStructureAfterCrossDateEditAndFurtherTyping() started.
+◇ Test typographyPreservesTextSelectionAndUndoAndDefersDuringComposition() started.
+◇ Test dismantlingStoresNativeCommitInsteadOfTheMarkedDisplaySnapshot() started.
+◇ Test unmarkingADormantUnmarkedEditorCannotWriteItsSnapshot() started.
+◇ Test sidebarDomainRemountPreservesNativeUndoCaretAndScrollBesideTheLibraryEditor() started.
+◇ Test nativeTypingUsesItsRangeAndPreservesUndoAndMarkedText() started.
+◇ Test nativeResponderHandoffRefreshesBeforeTypingAndDormantTeardownCannotOverwriteIt() started.
+✔ Test originalCompositionPreservesConcurrentInsertionsAndReplacements() passed after 0.001 seconds.
+Notebook concurrent replacement: 16,200 scalars, 0.016914 seconds
+✔ Test largeConcurrentReplacementRetainsBothInputsWithoutUnboundedAlignment() passed after 0.017 seconds.
+✔ Test oneNativeUndoGroupRestoresDateStructureAfterCrossDateEditAndFurtherTyping() passed after 0.227 seconds.
+✔ Test nativeResponderHandoffRefreshesBeforeTypingAndDormantTeardownCannotOverwriteIt() passed after 0.267 seconds.
+✔ Test taskCompositionUsesTheSameBaseWithoutReplacingAnotherRecord() passed after 0.267 seconds.
+✔ Suite NotebookCompositionRebaseTests passed after 0.268 seconds.
+✔ Test dismantlingStoresNativeCommitInsteadOfTheMarkedDisplaySnapshot() passed after 0.306 seconds.
+✔ Test unmarkingADormantUnmarkedEditorCannotWriteItsSnapshot() passed after 0.306 seconds.
+✔ Test typographyPreservesTextSelectionAndUndoAndDefersDuringComposition() passed after 0.306 seconds.
+◇ Test nativeCommitAfterDismantleReachesBothSurfacesAndDisk() started.
+✔ Test nativeTypingUsesItsRangeAndPreservesUndoAndMarkedText() passed after 0.320 seconds.
+✔ Test filteredTaskKeepsItsNativeEditorDuringReplacementAndUsesTheActualWindowWidth() passed after 0.387 seconds.
+✔ Test nativeCommitAfterDismantleReachesBothSurfacesAndDisk() passed after 0.130 seconds.
+◇ Test nativeUnmarkAfterDismantlePublishesItsFinalText() started.
+✔ Test sidebarDomainRemountPreservesNativeUndoCaretAndScrollBesideTheLibraryEditor() passed after 0.463 seconds.
+✔ Suite NotebookTextEditorTests passed after 0.463 seconds.
+✔ Test nativeUnmarkAfterDismantlePublishesItsFinalText() passed after 0.079 seconds.
+◇ Test canceledDetachedCompositionPreservesNewerInputFromTheOtherSurface() started.
+✔ Test canceledDetachedCompositionPreservesNewerInputFromTheOtherSurface() passed after 0.088 seconds.
+◇ Test returningBeforeTheNativeCommitKeepsFollowingEditsConnected() started.
+✔ Test returningBeforeTheNativeCommitKeepsFollowingEditsConnected() passed after 0.110 seconds.
+◇ Test detachedCommitPreservesTextAlreadyEnteredThroughTheOtherSurface(atSamePosition:) started.
+◇ Test case passing 1 argument atSamePosition → false to detachedCommitPreservesTextAlreadyEnteredThroughTheOtherSurface(atSamePosition:) started.
+◇ Test case passing 1 argument atSamePosition → true to detachedCommitPreservesTextAlreadyEnteredThroughTheOtherSurface(atSamePosition:) started.
+✔ Test detachedCommitPreservesTextAlreadyEnteredThroughTheOtherSurface(atSamePosition:) with 2 test cases passed after 0.261 seconds.
+◇ Test remountBeforeCommitRetainsCompositionBaseAcrossAnotherSurfaceEdit() started.
+✔ Test remountBeforeCommitRetainsCompositionBaseAcrossAnotherSurfaceEdit() passed after 0.162 seconds.
+✔ Suite NotebookCompositionHandoffTests passed after 1.139 seconds.
+✔ Test run with 17 tests in 3 suites passed aftwarning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.
+er 1.139 seconds.
+
+=== difference-cost.log ===
+scalars=1998, changes=3552, elapsed=0.051382292 seconds
+scalars=7992, changes=14208, elapsed=0.776349625 seconds
+scalars=15993, changes=28432, elapsed=3.1769775 seconds

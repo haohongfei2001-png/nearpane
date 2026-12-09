@@ -82,9 +82,6 @@ public final class ProductPermissions {
     private var installationRequirements: [ProductPermissionRequirement] = []
     private var authorizationRequirements: [ProductPermission: ProductPermissionRequirement] = [:]
     private var runtimeRequirementIDs = Set<ProductPermission>()
-    private var offered = Set<ProductPermission>()
-    private var hasSnapshot = false
-    private var presentAutomaticGuidance = true
     private var initialGuidancePending = false
 
     public convenience init() {
@@ -119,7 +116,6 @@ public final class ProductPermissions {
                       requirements: @escaping () -> [ProductPermissionRequirement]) {
         guard source == nil else { return }
         lifecycle = UUID()
-        self.presentAutomaticGuidance = presentAutomaticGuidance
         initialGuidancePending = presentAutomaticGuidance && !initialGuideWasShown()
         source = requirements
         let appCenter = NotificationCenter.default
@@ -165,7 +161,7 @@ public final class ProductPermissions {
         dismissGuidance()
         requirements.removeAll(); states.removeAll()
         requested.removeAll(); requesting.removeAll(); authorizationRequirements.removeAll()
-        runtimeRequirementIDs.removeAll(); offered.removeAll(); hasSnapshot = false
+        runtimeRequirementIDs.removeAll()
     }
 
     /// The module is already installed/enabled when this is called. Its missing
@@ -196,10 +192,6 @@ public final class ProductPermissions {
     public func dismissGuidance() {
         guidanceGeneration &+= 1
         initialGuidancePending = false
-        // Closing a pending guide also defers its currently known consumers.
-        // A later activation refresh must not reopen that same request; a new
-        // runtime target or another explicit action can still offer guidance.
-        offered.formUnion(((source?() ?? []) + installationRequirements).map(\.id))
         clearGuidance()
     }
 
@@ -213,7 +205,6 @@ public final class ProductPermissions {
         guard source != nil else { return }
         let missing = Set(keys.filter { runtimeRequirementIDs.contains($0) && state(for: $0).needsAuthorization })
         guard !missing.isEmpty else { return }
-        offered.formUnion(missing)
         // The permanent page already shows these live rows. It must never be
         // covered by another list when a module/target appears while it is open.
         guard managementSource == nil else { return }
@@ -270,9 +261,6 @@ public final class ProductPermissions {
         }
         guard sourceIsCurrent(current), !Task.isCancelled else { return }
         let previous = states
-        let previousRuntimeIDs = runtimeRequirementIDs
-        let hadSnapshot = hasSnapshot
-        hasSnapshot = true
         runtimeRequirementIDs = runtimeIDs
         guidanceKeys.formIntersection(runtimeIDs)
         if requirements != next { requirements = next }
@@ -293,14 +281,9 @@ public final class ProductPermissions {
             markInitialGuideShown()
             presentMissing(in: runtime.map(\.id))
         }
-        // A browser/player that was closed at installation has no addressable
-        // Automation grant then. Offer it once when that real target appears.
-        if presentAutomaticGuidance && hadSnapshot {
-            presentMissing(in: runtimeIDs.filter {
-                guard case .automation = $0 else { return false }
-                return !previousRuntimeIDs.contains($0) && !offered.contains($0)
-            })
-        }
+        // Launching or switching to a browser is not a request to attach a
+        // screenshot. These notifications only refresh its permission state.
+        // First-run setup and explicit capability/attachment actions own guides.
     }
 
     private func sourceIsCurrent(_ current: UInt64) -> Bool { source != nil && generation == current }

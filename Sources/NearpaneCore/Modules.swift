@@ -101,10 +101,19 @@ public final class ModuleRegistry {
     private let bus: SnapshotBus
     private let diagnostics: Diagnostics
     private let defaultEnabled: Set<String>?
-    @ObservationIgnored private let mayStart: @MainActor (String) -> Bool
+    @ObservationIgnored private let mayStart: @MainActor (String) async -> Bool
+    private struct PendingStart {
+        let id = UUID()
+        let generation: UInt64
+        let wasEnabled: Bool
+        let previousState: ModuleState
+        let validation: Task<Bool, Never>
+    }
+    @ObservationIgnored private var pendingStarts: [String: PendingStart] = [:]
+    @ObservationIgnored private var startGeneration: UInt64 = 0
 
     public init(bus: SnapshotBus, diagnostics: Diagnostics, defaultEnabled: Set<String>? = nil,
-                mayStart: @escaping @MainActor (String) -> Bool = { _ in true }) {
+                mayStart: @escaping @MainActor (String) async -> Bool = { _ in true }) {
         self.bus = bus; self.diagnostics = diagnostics; self.defaultEnabled = defaultEnabled; self.mayStart = mayStart
     }
 
@@ -121,6 +130,7 @@ public final class ModuleRegistry {
     }
 
     public func restore(_ saved: [ModulePreference]) {
+        stopAll()
         // Only a new profile receives the current first-run preset. An upgrade without
         // either old writing module must not silently acquire another enabled module.
         let catalog = manifests.map { manifest in
@@ -146,21 +156,22 @@ public final class ModuleRegistry {
         }
     }
 
-    public func startEnabled() {
-        for pref in preferences where pref.enabled { start(pref.id) }
+    public func startEnabled() async {
+        let generation = startGeneration
+        for pref in preferences where pref.enabled {
+            guard generation == startGeneration, !Task.isCancelled else { return }
+            try? await start(pref.id)
+        }
     }
 
-    public func setEnabled(_ id: String, _ enabled: Bool) throws {
+    public func setEnabled(_ id: String, _ enabled: Bool) async throws {
         guard let index = preferences.firstIndex(where: { $0.id == id }) else { throw RegistryError.unknownModule }
-        guard !enabled || mayStart(id) else { throw RegistryError.notInstalled }
-        preferences[index].enabled = enabled
         if enabled {
-            // The start guard above validates the sealed package. There is no
-            // suspension before creation, so repeating it would run the same
-            // synchronous signature check twice for one click.
-            if runtimes[id] == nil { startValidated(id) }
+            if runtimes[id] == nil { try await start(id) }
+            else { preferences[index].enabled = true }
         } else {
             stop(id)
+            preferences[index].enabled = false
         }
     }
 
@@ -267,8 +278,9 @@ public final class ModuleRegistry {
     }
 
     public func stopAll() {
+        startGeneration &+= 1
         collapse()
-        for id in Array(runtimes.keys) { stop(id) }
+        for id in Set(runtimes.keys).union(pendingStarts.keys) { stop(id) }
     }
 
     private func activate(_ id: String) {
@@ -278,8 +290,36 @@ public final class ModuleRegistry {
         bus.activate(moduleID: id, instanceID: instance)
     }
 
-    private func start(_ id: String) {
-        guard mayStart(id) else { states[id] = .degraded; return }
+    private func start(_ id: String) async throws {
+        guard let index = preferences.firstIndex(where: { $0.id == id }) else { throw RegistryError.unknownModule }
+        if runtimes[id] != nil { return }
+        let request: PendingStart
+        if let pending = pendingStarts[id] { request = pending }
+        else {
+            let validate = mayStart
+            request = PendingStart(generation: startGeneration, wasEnabled: preferences[index].enabled,
+                previousState: states[id] ?? .available,
+                validation: Task { await validate(id) })
+            pendingStarts[id] = request
+            preferences[index].enabled = true
+            states[id] = .enabling
+        }
+        let allowed = await request.validation.value
+        guard request.generation == startGeneration else { throw CancellationError() }
+        guard pendingStarts[id]?.id == request.id else {
+            // Another waiter may already have started this same operation. A
+            // later disable, restore or shutdown must never be undone here.
+            if runtimes[id] != nil, preferences.first(where: { $0.id == id })?.enabled == true { return }
+            throw CancellationError()
+        }
+        pendingStarts[id] = nil
+        guard let currentIndex = preferences.firstIndex(where: { $0.id == id }) else { throw CancellationError() }
+        guard allowed, !Task.isCancelled else {
+            preferences[currentIndex].enabled = request.wasEnabled
+            states[id] = request.wasEnabled ? .degraded : request.previousState
+            if Task.isCancelled { throw CancellationError() }
+            throw RegistryError.notInstalled
+        }
         startValidated(id)
     }
 
@@ -306,6 +346,10 @@ public final class ModuleRegistry {
     }
 
     private func stop(_ id: String) {
+        if let request = pendingStarts.removeValue(forKey: id) {
+            request.validation.cancel()
+            if let index = preferences.firstIndex(where: { $0.id == id }) { preferences[index].enabled = request.wasEnabled }
+        }
         if expandedID == id { collapse() }
         runtimes.removeValue(forKey: id)?.stop()
         instances[id] = nil

@@ -41,7 +41,7 @@ enum SettingsModuleLifecycleAcceptance {
             })
         for id in [BuiltinCatalog.lyrics, BuiltinCatalog.screenshots] {
             try await store.install(id)
-            guard store.isInstalled(id), store.permitsStart(id) else { throw Failure("Fixture installation failed: " + id) }
+            guard store.isInstalled(id), await store.permitsStart(id) else { throw Failure("Fixture installation failed: " + id) }
         }
         let evidence = try catalog.modules.map { item -> Facts in
             let receipt = moduleRoot.appendingPathComponent("Installed/" + item.id + "/install-receipt.json")
@@ -174,8 +174,9 @@ enum SettingsModuleLifecycleAcceptance {
         }
 
         guard let installation = modules.installation else { throw Failure("The installed-module fixture is missing.") }
-        try require("local-zip-installations-ready",
-            [BuiltinCatalog.lyrics, BuiltinCatalog.screenshots].allSatisfy { installation.isInstalled($0) && installation.permitsStart($0) },
+        let musicReady = await installation.permitsStart(BuiltinCatalog.lyrics)
+        let screenshotsReady = await installation.permitsStart(BuiltinCatalog.screenshots)
+        try require("local-zip-installations-ready", musicReady && screenshotsReady,
             ["catalog": "settings-module-packages/fixture-catalog.json", "signatureScope": "Local ad-hoc fixture seals"])
         // Only generated fixture content is seeded; every following transition is
         // driven through production native controls and independently read back.
@@ -274,7 +275,7 @@ enum SettingsModuleLifecycleAcceptance {
                     ? nativeSearchField(content, in: window) != nil : contains(content)
                 bookmarkRestored = contentPresent && (search.isEmpty || fieldValue(search) == "Lifecycle")
                 if id == BuiltinCatalog.memo {
-                    let hit = contains("notebook-search-hit-" + note.uuidString)
+                    let hit = contains("notebook-search-count") && containsText("1 / 1")
                     let text = containsText("Lifecycle note — preserve this exact saved text.")
                     contentCheck = "notebook-bookmark-search-result-retained"
                     contentRestored = hit && text

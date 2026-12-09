@@ -187,8 +187,11 @@ public actor LyricRepository {
                            document: LyricDomain.Document) async throws {
         guard (-10_000...10_000).contains(milliseconds) else { throw LyricRepositoryError.invalidAdjustment }
         try loadIfNeeded()
-        index.adjustments[adjustmentKey(recording, document)] = milliseconds
-        try saveIndex()
+        let key = adjustmentKey(recording, document)
+        let previous = index.adjustments[key]
+        index.adjustments[key] = milliseconds
+        do { try saveIndex() }
+        catch { index.adjustments[key] = previous; throw error }
     }
 
     /// Only automatic artifacts are removed. User imports/bindings and their offsets are protected.
@@ -420,9 +423,11 @@ public actor LyricRepository {
                               for recording: LyricDomain.RecordingIdentity) throws {
         let rebound = rebind(document, to: recording)
         let (file, _) = try writeEnvelope(rebound, raw: raw, protected: true)
+        let previous = index
         index.bindings[recording.fingerprint] = file
         index.notFoundUntil.removeValue(forKey: negativeCacheKey(recording))
-        try saveIndex()
+        do { try saveIndex() }
+        catch { index = previous; throw error }
         // Explicit user ownership wins over an automatic request already suspended on the provider.
         if active?.fingerprint == recording.fingerprint { selectionRevision &+= 1 }
     }

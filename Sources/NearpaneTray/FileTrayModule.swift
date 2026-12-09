@@ -1,6 +1,7 @@
 import AppKit
 import NearpaneCore
 import Observation
+import RiftletAdapters
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -11,38 +12,81 @@ private typealias FileBoardState<Value> = State<Value>
 @MainActor @Observable
 public final class FileTrayModule: HostModule {
     @ObservationIgnored private let store: any TrayFileStorage
+    @ObservationIgnored private let archiveIndex = FileArchiveIndex()
     @ObservationIgnored private var expiry: Task<Void, Never>?
     @ObservationIgnored private var pending: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var generation: UInt64 = 0
     @ObservationIgnored private var readRevision: UInt64 = 0
+    @ObservationIgnored private var downloadCollection: DownloadFileCollection?
+    @ObservationIgnored private var downloadsStopping: Task<Void, Never>?
+    @ObservationIgnored private var downloadsGeneration: UInt64 = 0
+    @ObservationIgnored private var downloadObservers: [(NotificationCenter, NSObjectProtocol)] = []
+    @ObservationIgnored private let downloadsDirectory: URL?
+    @ObservationIgnored private let downloadQuietInterval: TimeInterval
+    @ObservationIgnored private let attachmentService: (any SavedFileAttaching)?
+    @ObservationIgnored private var attachmentTasks: [UUID: (file: UUID, task: Task<SavedFileAttachmentOutcome, Error>)] = [:]
+    @ObservationIgnored public var attachmentPermissionRequired: (() -> Void)?
+    @ObservationIgnored private var latestAttachment: UUID?
+    private(set) var attachingFileIDs = Set<UUID>()
+    private(set) var attachmentFeedback: String?
+    private(set) var attachments = 0
     private(set) var files: [SavedTrayFile] = []
-    private(set) var archivedFiles: [SavedTrayFile] = []
+    private(set) var archivedFiles: [SavedTrayFile] = [] {
+        didSet {
+            // Re-reading the same inventory must not invalidate the mounted
+            // archive rows or their active gestures. Read diagnostics update
+            // independently, even when the file records have not changed.
+            if archivedFiles != oldValue { archiveRevision &+= 1 }
+        }
+    }
+    private(set) var archiveRevision: UInt64 = 0
     /// Successful user imports, independent of passive archive reads. A view
     /// can observe this revision without treating startup history as an arrival.
     public private(set) var importedFilesRevision: UInt64 = 0
     public private(set) var lastImportedFileIDs: [UUID] = []
     public private(set) var active = false
     private(set) var imports = 0
-    private(set) var issue: String?
+    private(set) var mutations = 0
+    @ObservationIgnored var moveSavedFileToTrash: @Sendable (URL) throws -> Void = { url in
+        try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+    }
+    private(set) var importIssue: String?
+    private(set) var readIssue: String?
+    private(set) var mutationIssue: String?
+    var issue: String? { importIssue ?? mutationIssue ?? readIssue ?? downloadsIssue }
     public private(set) var preferencesIssue: String?
     public private(set) var fileDisplaySeconds: TimeInterval?
+    public private(set) var collectDownloads = false
+    public private(set) var downloadsIssue: String?
+    public private(set) var downloadsPermissionRequired = false
+    public private(set) var downloadsAreObserved = false
     public let savedFilesDirectory: URL
     var visibleFiles: [SavedTrayFile] { Array(files.prefix(4)) }
     public var visibleIDs: [UUID] { files.map(\.id) }
     public var rowCount: Int { visibleFiles.isEmpty ? 0 : (visibleFiles.count > 2 ? 2 : 1) }
-    public var feedbackHeight: Double { 0 }
-    public var isBusy: Bool { imports > 0 }
+    public var feedbackHeight: Double { imports > 0 || issue != nil || attachmentFeedback != nil ? 40 : 0 }
+    public var isBusy: Bool { imports > 0 || mutations > 0 || attachments > 0 }
 
-    public convenience init(existingRoot: URL) { self.init(store: TrayFileStore(root: existingRoot)) }
-    init(store: any TrayFileStorage) {
+    public convenience init(existingRoot: URL, productAttachments: Bool = false) {
+        self.init(store: TrayFileStore(root: existingRoot), attachmentService: productAttachments ? SavedFileAttachmentService() : nil)
+    }
+    init(store: any TrayFileStorage, downloadsDirectory: URL? = nil, downloadQuietInterval: TimeInterval = 2,
+         attachmentService: (any SavedFileAttaching)? = nil) {
         self.store = store
+        self.attachmentService = attachmentService
+        self.downloadsDirectory = downloadsDirectory ?? FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+        self.downloadQuietInterval = downloadQuietInterval
         savedFilesDirectory = store.root
         fileDisplaySeconds = nil
         let preferencesRoot = store.root.deletingLastPathComponent()
         // A new file board has no automatic expiry. Explicit settings from the
         // former combined tray retain their original duration, including nil.
         if FileManager.default.fileExists(atPath: preferencesRoot.appendingPathComponent(TrayDisplayPreferences.filename).path) {
-            do { fileDisplaySeconds = try TrayDisplayPreferences.load(in: preferencesRoot).fileSeconds }
+            do {
+                let preferences = try TrayDisplayPreferences.load(in: preferencesRoot)
+                fileDisplaySeconds = preferences.fileSeconds
+                collectDownloads = preferences.collectDownloads
+            }
             catch { preferencesIssue = "文件显示时间暂时无法读取，原设置已保留。" }
         }
     }
@@ -51,14 +95,195 @@ public final class FileTrayModule: HostModule {
         active = true
         publishVisibleFiles()
         Task { await refresh() }
+        startDownloads()
+        attachmentService?.prepare()
     }
-    public func stop() { active = false; generation &+= 1; expiry?.cancel(); expiry = nil; files = [] }
+    deinit {
+        expiry?.cancel()
+        for entry in attachmentTasks.values { entry.task.cancel() }
+        for (center, observer) in downloadObservers { center.removeObserver(observer) }
+        let collection = downloadCollection
+        Task { await collection?.stop() }
+    }
+    public func stop() {
+        active = false; generation &+= 1; expiry?.cancel(); expiry = nil; files = []
+        stopDownloads()
+        for entry in attachmentTasks.values { entry.task.cancel() }
+        attachmentFeedback = nil
+    }
     public func suspend() { stop() }
     public func resume() throws { try start() }
-    public func perform(_ action: ModuleAction) throws {}
+    public func perform(_ action: ModuleAction) throws { Task { await refresh() } }
     public func snapshot() throws -> ModuleProjection { .init(message: "File board") }
     public func finishStopping() async {
-        if imports > 0 { await withCheckedContinuation { pending.append($0) } }
+        await downloadsStopping?.value
+        if isBusy { await withCheckedContinuation { pending.append($0) } }
+    }
+
+    func attach(_ file: SavedTrayFile, eventUptime: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        guard active, archivedFiles.contains(where: { $0 == file }) else { return }
+        let request = UUID(), token = generation
+        latestAttachment = request
+        attachmentFeedback = "正在附加“\(file.url.lastPathComponent)”…"
+        do {
+            guard let attachmentService else { throw WebAdapterError.programUnavailable }
+            // Freeze the receiver synchronously with this action, before any
+            // source hashing, asynchronous file read or later user navigation.
+            let operation = try attachmentService.attach(file, root: savedFilesDirectory, eventUptime: eventUptime)
+            attachmentTasks[request] = (file.id, operation)
+            attachments += 1; attachingFileIDs.insert(file.id)
+            Task {
+                defer {
+                    attachmentTasks[request] = nil
+                    attachments -= 1
+                    attachingFileIDs = Set(attachmentTasks.values.map(\.file))
+                    resumeWaiters()
+                }
+                do {
+                    let outcome = try await operation.value
+                    if active, generation == token, latestAttachment == request {
+                        attachmentFeedback = "“\(file.url.lastPathComponent)”" + outcome.message
+                    }
+                } catch {
+                    if active, generation == token, latestAttachment == request {
+                        reportAttachmentError(error, file: file)
+                    }
+                }
+            }
+        } catch { reportAttachmentError(error, file: file) }
+    }
+
+    private func reportAttachmentError(_ error: Error, file: SavedTrayFile) {
+        let notice: String
+        switch error {
+        case SavedFileAttachmentError.permissionDenied, WebAdapterError.nativeEventFailed(-1743):
+            notice = "请在系统设置「隐私与安全性 → 自动化」中允许 Nearpane 控制当前浏览器。"
+            attachmentPermissionRequired?()
+        case WebAdapterError.nativeEventFailed(12):
+            notice = "请在浏览器「查看 → 开发者」中允许 Apple 事件中的 JavaScript，再点击文件。"
+        case WebAdapterError.browserNotFrontmost:
+            notice = "请打开要接收文件的 Chrome 或 Microsoft Edge 草稿，再点击文件。"
+        case WebAdapterError.programUnavailable:
+            notice = "附加组件暂时无法读取，文件已保留，可拖出使用。"
+        case SavedFileAttachmentError.fileTooLarge:
+            notice = "当前草稿每个文件最多支持 512 MB，文件已保留。"
+        case is TrayFileSourceChanged:
+            notice = "文件仍在变化，请等保存完成后再点击。"
+        case is CancellationError:
+            notice = "此次附加已取消，文件已保留。"
+        default:
+            notice = "这次未能附加，文件已保留，可直接重试。"
+        }
+        attachmentFeedback = "“\(file.url.lastPathComponent)”" + notice
+    }
+
+    public func setCollectDownloads(_ enabled: Bool) {
+        guard enabled != collectDownloads else { return }
+        do {
+            let parent = savedFilesDirectory.deletingLastPathComponent()
+            var preferences = try TrayDisplayPreferences.load(in: parent)
+            preferences.collectDownloads = enabled
+            try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700])
+            try preferences.save(in: parent)
+            collectDownloads = enabled
+            preferencesIssue = nil
+            if enabled { startDownloads() } else { stopDownloads() }
+        } catch { preferencesIssue = "自动收录设置未能保存，原设置已保留。" }
+    }
+
+    public func retryDownloads() {
+        guard active, collectDownloads else { return }
+        if let downloadCollection { Task { await downloadCollection.resume(retryFailures: true) } }
+        else { startDownloads() }
+    }
+
+    private func startDownloads() {
+        guard active, collectDownloads, downloadCollection == nil else { return }
+        guard let directory = downloadsDirectory else {
+            downloadsIssue = "下载文件夹暂时不可用，恢复后可重试。"; return
+        }
+        let token = downloadsGeneration
+        let collection = DownloadFileCollection(directory: directory, savedFiles: savedFilesDirectory,
+            quietInterval: downloadQuietInterval,
+            importFiles: { [weak self] files in
+                await self?.importDownloads(files, token: token) ?? [:]
+            }, stateChanged: { [weak self] state in
+                await self?.updateDownloads(state, token: token)
+            })
+        downloadCollection = collection
+        for (center, name) in [(NSWorkspace.shared.notificationCenter, NSWorkspace.didWakeNotification),
+                               (NotificationCenter.default, NSApplication.didBecomeActiveNotification)] {
+            let observer = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self, self.active, self.collectDownloads,
+                          self.downloadsGeneration == token else { return }
+                    await self.downloadCollection?.resume()
+                }
+            }
+            downloadObservers.append((center, observer))
+        }
+        Task { await collection.start() }
+    }
+
+    private func stopDownloads() {
+        downloadsGeneration &+= 1
+        for (center, observer) in downloadObservers { center.removeObserver(observer) }
+        downloadObservers = []
+        let previous = downloadsStopping, collection = downloadCollection
+        downloadCollection = nil
+        downloadsIssue = nil; downloadsPermissionRequired = false; downloadsAreObserved = false
+        downloadsStopping = Task {
+            await previous?.value
+            await collection?.stop()
+        }
+    }
+
+    private func updateDownloads(_ state: DownloadCollectionState, token: UInt64) {
+        guard active, collectDownloads, token == downloadsGeneration else { return }
+        downloadsPermissionRequired = state == .accessDenied
+        switch state {
+        case .watching: downloadsAreObserved = true; downloadsIssue = nil
+        case .accessDenied:
+            downloadsAreObserved = false; downloadsIssue = "无法访问下载文件夹，请在系统设置中允许 Nearpane 访问。"
+        case .unavailable:
+            downloadsAreObserved = false; downloadsIssue = "下载文件夹暂时不可用，恢复后将继续收录新文件。"
+        case .saveFailed(let issue): downloadsAreObserved = true; downloadsIssue = issue
+        }
+    }
+
+    private func importDownloads(_ files: [DownloadFile], token: UInt64) async -> [TrayFileFingerprint.Identity: DownloadImportResult] {
+        guard active, collectDownloads, token == downloadsGeneration else { return [:] }
+        imports += 1
+        defer { finishImport() }
+        let acceptedGeneration = generation
+        var imported: [UUID] = []
+        var results: [TrayFileFingerprint.Identity: DownloadImportResult] = [:]
+        for file in files {
+            guard active, collectDownloads, token == downloadsGeneration else { break }
+            let id = file.fingerprint.identity
+            do {
+                let saved = try await store.saveDownload(file.url, matching: file.fingerprint)
+                publishImported(saved, acceptedGeneration: acceptedGeneration, imported: &imported,
+                    announce: collectDownloads && token == downloadsGeneration)
+                results[id] = .saved
+            } catch is TrayFileSourceChanged { results[id] = .changed }
+            catch {
+                if DownloadFileCollection.isMissing(error) { results[id] = .gone }
+                else { results[id] = .failed(Self.downloadMessage(error, name: file.url.lastPathComponent)) }
+            }
+        }
+        await refresh()
+        return results
+    }
+
+    private static func downloadMessage(_ error: Error, name: String) -> String {
+        let value = error as NSError
+        if value.domain == NSCocoaErrorDomain && value.code == CocoaError.Code.fileWriteOutOfSpace.rawValue
+            || value.domain == NSPOSIXErrorDomain && value.code == 28 {
+            return "磁盘空间不足，“\(name)”未能收录。腾出空间后会自动重试。"
+        }
+        return "“\(name)”暂时未能收录，稍后会自动重试。"
     }
     public func setFileDisplaySeconds(_ seconds: TimeInterval?) {
         do {
@@ -78,14 +303,20 @@ public final class FileTrayModule: HostModule {
         readRevision &+= 1
         let request = readRevision
         do {
-            let values = try await store.recent(now: .now)
+            let inventory = try await store.inventory(now: .now)
             guard request == readRevision else { return }
-            archivedFiles = values
+            archivedFiles = inventory.files
+            if generation == token {
+                readIssue = inventory.incomplete ? "部分文件暂时无法读取，已保留保存的文件。" : nil
+            }
             guard active, generation == token else { return }
             publishVisibleFiles()
         } catch {
-            if request == readRevision, generation == token { issue = "暂时无法读取文件，原件已保留。" }
+            if request == readRevision, generation == token { readIssue = "暂时无法读取文件，已保留保存的文件。" }
         }
+    }
+    func archiveSnapshot(matching query: String) async throws -> FileArchiveSnapshot {
+        try await archiveIndex.snapshot(files: archivedFiles, revision: archiveRevision, query: query)
     }
     private func publishVisibleFiles() {
         let now = Date()
@@ -106,65 +337,134 @@ public final class FileTrayModule: HostModule {
     }
     func importFiles(_ urls: [URL]) async {
         guard active else { return }
-        issue = nil
+        importIssue = nil
         imports += 1
         defer { finishImport() }
-        await save(urls, acceptedGeneration: generation)
+        var imported: [UUID] = []
+        await save(urls, acceptedGeneration: generation, imported: &imported)
+        await refresh()
     }
     @discardableResult public func importDroppedFiles(_ providers: [NSItemProvider]) -> Bool {
         guard active else { return false }
         let providers = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
         guard !providers.isEmpty else { return false }
-        issue = nil
+        importIssue = nil
         imports += 1
         let token = generation
         Task {
             defer { finishImport() }
-            var urls: [URL] = []
+            var imported: [UUID] = []
             for provider in providers {
                 let url: URL? = await withCheckedContinuation { continuation in
                     provider.loadDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier) { data, _ in
                         continuation.resume(returning: data.flatMap { URL(dataRepresentation: $0, relativeTo: nil) })
                     }
                 }
-                if let url, url.isFileURL { urls.append(url) }
-                else if generation == token { issue = "未能读取拖入的文件，请重新拖入。" }
+                if let url, url.isFileURL { await save([url], acceptedGeneration: token, imported: &imported) }
+                else if generation == token { importIssue = "未能读取拖入的文件，请重新拖入。" }
             }
-            await save(urls, acceptedGeneration: token)
+            await refresh()
         }
         return true
     }
-    private func save(_ urls: [URL], acceptedGeneration: UInt64) async {
-        var saved: [SavedTrayFile] = []
+    private func save(_ urls: [URL], acceptedGeneration: UInt64, imported: inout [UUID]) async {
         for url in urls {
-            do { saved.append(try await store.save(url)) }
-            catch {
-                if generation == acceptedGeneration { issue = "文件未保存：" + error.localizedDescription }
+            do {
+                let saved = try await store.save(url)
+                publishImported(saved, acceptedGeneration: acceptedGeneration, imported: &imported)
+            } catch {
+                if generation == acceptedGeneration { importIssue = Self.importMessage(error, name: url.lastPathComponent) }
             }
         }
-        if !saved.isEmpty {
-            // The saved records are already authoritative. Publish them before
-            // the archive scan and prevent an older in-flight read from removing
-            // a completed import. A stopped batch still owns its durable files.
-            readRevision &+= 1
-            let importedIDs = Set(saved.map(\.id))
-            archivedFiles.removeAll { importedIDs.contains($0.id) }
-            archivedFiles.append(contentsOf: saved)
-            archivedFiles.sort { $0.savedAt > $1.savedAt }
-            if active {
-                publishVisibleFiles()
-                if generation == acceptedGeneration {
-                    lastImportedFileIDs = saved.map(\.id)
-                    importedFilesRevision &+= 1
-                }
+    }
+
+    private func publishImported(_ saved: SavedTrayFile, acceptedGeneration: UInt64,
+                                 imported: inout [UUID], announce: Bool = true) {
+        // Each durable file appears immediately; later slow/failed members of
+        // this batch do not hold healthy copies off screen.
+        readRevision &+= 1
+        archivedFiles.removeAll { $0.id == saved.id }
+        // The inventory is already ordered. A newly completed import usually
+        // belongs at the front; do not sort all historical files for each drop.
+        let position = archivedFiles.firstIndex {
+            $0.savedAt < saved.savedAt || ($0.savedAt == saved.savedAt && $0.id.uuidString > saved.id.uuidString)
+        } ?? archivedFiles.endIndex
+        archivedFiles.insert(saved, at: position)
+        imported.append(saved.id)
+        if active {
+            publishVisibleFiles()
+            if announce, generation == acceptedGeneration {
+                lastImportedFileIDs = imported
+                if imported.count == 1 { importedFilesRevision &+= 1 }
             }
         }
+    }
+
+    static func importMessage(_ error: Error, name: String) -> String {
+        if error is TrayFileSourceChanged {
+            return "“\(name)”仍在变化，请等文件完成后重新拖入。"
+        }
+        let error = error as NSError
+        let reason: String
+        switch (error.domain, error.code) {
+        case (NSCocoaErrorDomain, CocoaError.Code.fileWriteOutOfSpace.rawValue), (NSPOSIXErrorDomain, 28):
+            reason = "磁盘空间不足，请腾出空间后重新拖入。"
+        case (NSCocoaErrorDomain, CocoaError.Code.fileReadNoPermission.rawValue),
+             (NSCocoaErrorDomain, CocoaError.Code.fileWriteNoPermission.rawValue),
+             (NSCocoaErrorDomain, CocoaError.Code.fileWriteVolumeReadOnly.rawValue), (NSPOSIXErrorDomain, 13), (NSPOSIXErrorDomain, 1):
+            reason = "无法访问文件或保存位置，请检查权限后重新拖入。"
+        case (NSCocoaErrorDomain, CocoaError.Code.fileReadUnsupportedScheme.rawValue):
+            reason = "仅支持普通文件，请拖入文件夹中的文件。"
+        case (NSCocoaErrorDomain, CocoaError.Code.fileReadNoSuchFile.rawValue),
+             (NSCocoaErrorDomain, CocoaError.Code.fileNoSuchFile.rawValue), (NSPOSIXErrorDomain, 2), (NSPOSIXErrorDomain, 20):
+            reason = "文件已移动或不可用，请找到文件后重新拖入。"
+        default:
+            reason = "未能保存，请重新拖入。"
+        }
+        return name.isEmpty ? reason : "“\(name)”" + reason
+    }
+
+    @discardableResult func removeFiles(_ ids: Set<UUID>) async -> Set<UUID> {
+        let selected = archivedFiles.filter { ids.contains($0.id) }
+        guard !selected.isEmpty else { return [] }
+        mutations += 1
+        defer { mutations -= 1; resumeWaiters() }
+        let move = moveSavedFileToTrash
+        var removed = Set<UUID>()
+        for file in selected {
+            do { try await store.trash(file, using: move); removed.insert(file.id) }
+            catch { /* Keep this item selected and retryable; continue healthy files. */ }
+        }
+        readRevision &+= 1
+        archivedFiles.removeAll { removed.contains($0.id) }
+        if active { publishVisibleFiles() }
+        mutationIssue = removed.count == selected.count ? nil : "部分保存副本未能移到废纸篓，请重试。外部原文件不受影响。"
         await refresh()
+        return removed
     }
-    private func finishImport() {
-        imports -= 1
-        if imports == 0 { let waiters = pending; pending = []; waiters.forEach { $0.resume() } }
+
+    @discardableResult func renameFile(_ file: SavedTrayFile, to name: String) async -> Bool {
+        mutations += 1
+        defer { mutations -= 1; resumeWaiters() }
+        do {
+            let renamed = try await store.rename(file, to: name)
+            readRevision &+= 1
+            if let index = archivedFiles.firstIndex(where: { $0.id == file.id }) { archivedFiles[index] = renamed }
+            if active { publishVisibleFiles() }
+            mutationIssue = nil
+            return true
+        } catch {
+            mutationIssue = "未能重命名保存副本，请检查名称后重试。"
+            await refresh()
+            return false
+        }
     }
+
+    private func finishImport() { imports -= 1; resumeWaiters() }
+    private func resumeWaiters() {
+        if !isBusy { let waiters = pending; pending = []; waiters.forEach { $0.resume() } }
+    }
+
 }
 
 public struct FileTraySurface: View {
@@ -175,26 +475,32 @@ public struct FileTraySurface: View {
         self.module = module; self.settings = settings
     }
     public var body: some View {
+        let originHints = SavedTrayFile.originHints(in: module.visibleFiles)
         GeometryReader { geometry in
             let padding = settings.points(.trayPadding, in: geometry.size.width)
             let gap = settings.points(.columnGap, in: geometry.size.width)
-            ScrollView(.vertical) {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: gap), GridItem(.flexible())], spacing: 6) {
-                    ForEach(module.visibleFiles) { file in
-                        VStack(spacing: 3) {
-                            Image(nsImage: NSWorkspace.shared.icon(forFile: file.url.path))
-                                .resizable().scaledToFit().frame(width: 28, height: 28)
-                            Text(file.url.lastPathComponent).font(.caption2).lineLimit(1).truncationMode(.middle)
+            VStack(spacing: 4) {
+                ScrollView(.vertical) {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: gap), GridItem(.flexible())], spacing: 6) {
+                        ForEach(module.visibleFiles) { file in
+                            FileBoardItem(module: module, file: file, originHint: originHints[file.id])
                         }
-                        .frame(maxWidth: .infinity).frame(height: 63)
-                        .contentShape(Rectangle())
-                        .onDrag { NSItemProvider(object: file.url as NSURL) }
-                        .help(file.url.lastPathComponent)
-                        .accessibilityIdentifier("file-board-item-" + file.id.uuidString)
+                    }.padding(padding)
+                }
+                .scrollIndicators(.never)
+                if module.imports > 0 {
+                    HStack(spacing: 6) {
+                        ProgressView().controlSize(.small)
+                        Text("正在收录文件…").font(.caption)
                     }
-                }.padding(padding)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, padding)
+                    .frame(height: 36).accessibilityIdentifier("file-board-importing")
+                } else if let issue = module.attachmentFeedback ?? module.issue {
+                    Text(issue).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, padding)
+                        .frame(height: 36).help(issue).accessibilityIdentifier("file-board-status")
+                }
             }
-            .scrollIndicators(.hidden)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
             .overlay {
@@ -204,43 +510,243 @@ public struct FileTraySurface: View {
                 }
             }
             .onDrop(of: [.fileURL], isTargeted: $targeted) { module.importDroppedFiles($0) }
-            .help(module.issue ?? "")
             .accessibilityElement(children: .contain).accessibilityLabel("文件板，可拖入文件")
             .accessibilityIdentifier("file-board-content")
         }
     }
 }
 
-/// A lightweight main-window search draft, independent of file-board activity.
-@MainActor @Observable public final class FileArchiveNavigationState {
-    public var query = ""
-    public init() {}
+@MainActor private struct FileBoardItem: View {
+    let module: FileTrayModule
+    let file: SavedTrayFile
+    let originHint: String?
+
+    private var originLabel: String {
+        guard let originHint else { return "" }
+        return "收录来源：" + (file.originDescription ?? originHint)
+    }
+    private var helpText: String {
+        let title = "点击附加到草稿；也可拖出使用。\n" + file.url.lastPathComponent
+        return originHint == nil ? title : title + "\n" + originLabel
+    }
+
+    var body: some View {
+        Button { module.attach(file) } label: {
+            VStack(spacing: 3) {
+                SavedFileIcon(url: file.url, size: 28)
+                    .overlay {
+                        if module.attachingFileIDs.contains(file.id) { ProgressView().controlSize(.small) }
+                    }
+                Text(file.url.lastPathComponent).font(.caption2).lineLimit(1).truncationMode(.middle)
+                if let originHint {
+                    Text(originHint).font(.caption2).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle)
+                }
+            }
+            .frame(maxWidth: .infinity).frame(height: 63)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onDrag { NSItemProvider(object: file.url as NSURL) }
+        .help(helpText)
+        .accessibilityValue(originLabel)
+        .accessibilityIdentifier("file-board-item-" + file.id.uuidString)
+    }
 }
 
-public struct FileArchiveView: View {
+/// Archive navigation survives visiting another page without retaining file handles.
+@MainActor @Observable public final class FileArchiveNavigationState {
+    public var query = "" {
+        didSet {
+            // A new result set starts a new selection scope. Hidden records
+            // must not remain attached to a later visible bulk operation.
+            if query != oldValue { selection = .init() }
+        }
+    }
+    var selection = ArchiveSelection()
+    var selecting = false
+    public init() {}
+
+    func selectAll(in order: [UUID]) {
+        selection.ids = Set(order)
+        selection.anchor = order.first
+    }
+}
+
+@MainActor public struct FileArchiveView: View {
     let module: FileTrayModule
     private let navigation: FileArchiveNavigationState?
     @FileBoardState private var localNavigation = FileArchiveNavigationState()
+    @FileBoardState private var renaming: SavedTrayFile?
+    @FileBoardState private var proposedName = ""
+    @FileBoardState private var showRename = false
+    @FileBoardState private var dropTargeted = false
+    @FileBoardState private var content: LoadedContent?
+    private struct Request: Equatable {
+        let module: ObjectIdentifier
+        let revision: UInt64
+        let query: String
+    }
+    private struct LoadedContent {
+        let request: Request
+        let snapshot: FileArchiveSnapshot
+    }
     public init(module: FileTrayModule, navigation: FileArchiveNavigationState? = nil) {
         self.module = module
         self.navigation = navigation
     }
+    private var state: FileArchiveNavigationState { navigation ?? localNavigation }
+    private var request: Request {
+        Request(module: ObjectIdentifier(module), revision: module.archiveRevision, query: state.query)
+    }
+    private var currentContent: FileArchiveSnapshot? {
+        content?.request == request ? content?.snapshot : nil
+    }
     public var body: some View {
-        @Bindable var state = navigation ?? localNavigation
+        @Bindable var state = state
+        let request = request
+        let content = currentContent
+        let files = content?.files ?? []
+        let order = content?.order ?? []
+        let originHints = content?.originHints ?? [:]
         VStack(alignment: .leading, spacing: 12) {
-            TextField("搜索文件", text: $state.query).textFieldStyle(.roundedBorder)
-                .accessibilityIdentifier("file-archive-search")
-            List(module.archivedFiles.filter { state.query.isEmpty || $0.url.lastPathComponent.localizedCaseInsensitiveContains(state.query) }) { file in
-                HStack {
-                    Image(nsImage: NSWorkspace.shared.icon(forFile: file.url.path))
-                        .resizable().scaledToFit().frame(width: 24, height: 24)
-                    Text(file.url.lastPathComponent).lineLimit(1)
-                    Spacer()
-                    Button("显示原件") { NSWorkspace.shared.activateFileViewerSelecting([file.url]) }
+            HStack(spacing: 10) {
+                if state.selecting || !state.selection.ids.isEmpty {
+                    Button("全选") { state.selectAll(in: order) }
+                        .disabled(files.isEmpty).accessibilityIdentifier("file-archive-select-all")
+                    Button("取消选择") { state.selection = .init(); state.selecting = false }
+                    if !state.selection.ids.isEmpty {
+                        Text("已选 \(state.selection.ids.count) 项").font(.caption).foregroundStyle(.secondary)
+                        Button(role: .destructive) { remove(state.selection.ids) } label: {
+                            Image(systemName: "trash")
+                        }.help("将所选保存副本移到废纸篓")
+                            .disabled(module.mutations > 0).accessibilityIdentifier("file-archive-delete")
+                    }
+                } else {
+                    Button("选择") { state.selecting = true }.disabled(files.isEmpty)
+                        .accessibilityIdentifier("file-archive-select")
                 }
-                .onDrag { NSItemProvider(object: file.url as NSURL) }
+                Spacer(minLength: 8)
+                TextField("搜索文件", text: $state.query).textFieldStyle(.roundedBorder)
+                    .frame(maxWidth: 240).accessibilityIdentifier("file-archive-search")
             }
-            if let issue = module.issue { Text(issue).font(.caption).foregroundStyle(.secondary) }
-        }.padding().task { await module.refresh() }
+            if content == nil, !module.archivedFiles.isEmpty {
+                ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if files.isEmpty {
+                ContentUnavailableView(state.query.isEmpty ? (module.active ? "拖入文件开始收录" : "还没有文件") : "没有匹配的文件", systemImage: "doc")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                // SwiftUI List reuses an AppKit row drag state that can remain
+                // consumed after its first transfer. Lazy rows keep each gesture
+                // independent, and materialize icons only for visible content.
+                ScrollView {
+                    LazyVStack(spacing: 2) {
+                        ForEach(files) { file in row(file, order: order, originHint: originHints[file.id]) }
+                    }
+                    .padding(2)
+                }.scrollIndicators(.never)
+            }
+            if module.imports > 0 {
+                HStack { ProgressView().controlSize(.small); Text("正在收录文件…").font(.caption) }
+            }
+            if let feedback = module.attachmentFeedback {
+                Text(feedback).font(.caption).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("file-archive-attachment-status")
+            }
+            if let issue = module.issue {
+                HStack(alignment: .top) {
+                    Text(issue).font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    if module.readIssue != nil { Button("重新读取") { Task { await module.refresh() } } }
+                }
+            }
+        }
+        .padding()
+        .contentShape(Rectangle())
+        .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { module.importDroppedFiles($0) }
+        .overlay {
+            if dropTargeted, module.active {
+                RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor.opacity(0.6), lineWidth: 1.5)
+                    .padding(3).allowsHitTesting(false)
+            }
+        }
+        .task { await module.refresh() }
+        .task(id: request) {
+            do {
+                let result = try await module.archiveSnapshot(matching: request.query)
+                try Task.checkCancellation()
+                guard request == self.request else { return }
+                self.content = LoadedContent(request: request, snapshot: result)
+                state.selection.retain(Set(result.order))
+            } catch is CancellationError {
+                // A newer inventory/search, or leaving this page, owns the UI.
+            } catch {
+                assertionFailure("Unexpected file archive indexing failure: \(error)")
+            }
+        }
+        .alert("重命名保存副本", isPresented: $showRename) {
+            TextField("名称", text: $proposedName)
+            Button("取消", role: .cancel) { renaming = nil }
+            Button("保存") {
+                if let file = renaming { Task { _ = await module.renameFile(file, to: proposedName) } }
+                renaming = nil
+            }
+        }
+    }
+    private func row(_ file: SavedTrayFile, order: [UUID], originHint: String?) -> some View {
+        HStack(spacing: 10) {
+            if state.selecting {
+                Image(systemName: state.selection.ids.contains(file.id) ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(state.selection.ids.contains(file.id) ? Color.accentColor : .secondary)
+                    .accessibilityHidden(true)
+            }
+            SavedFileIcon(url: file.url, size: 24)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(file.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
+                if let originHint {
+                    Text("来源：" + originHint).font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle)
+                }
+            }
+            Spacer()
+            Text(file.savedAt, format: .dateTime.year().month().day().hour().minute())
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 8)
+        .background(state.selection.ids.contains(file.id) ? Color.accentColor.opacity(0.13) : .clear,
+                    in: RoundedRectangle(cornerRadius: 7))
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) { NSWorkspace.shared.open(file.url) }
+        .onTapGesture {
+            let flags = NSEvent.modifierFlags
+            state.selection.select(file.id, in: order, extending: flags.contains(.shift),
+                toggling: state.selecting || flags.contains(.command))
+        }
+        .onDrag { NSItemProvider(object: file.url as NSURL) }
+        .contextMenu {
+            Button("附加到草稿") { module.attach(file) }.disabled(!module.active)
+            Button("打开保存副本") { NSWorkspace.shared.open(file.url) }
+            Button("在 Finder 中显示保存副本") { NSWorkspace.shared.activateFileViewerSelecting([file.url]) }
+            Button("重命名…") { renaming = file; proposedName = file.url.lastPathComponent; showRename = true }
+            Divider()
+            Button("移到废纸篓", role: .destructive) {
+                remove(state.selection.ids.contains(file.id) ? state.selection.ids : [file.id])
+            }.disabled(module.mutations > 0)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(file.url.lastPathComponent)
+        .accessibilityValue(originHint.map { "收录来源：" + (file.originDescription ?? $0) } ?? "")
+        .accessibilityAddTraits(state.selection.ids.contains(file.id) ? [.isSelected] : [])
+        .accessibilityIdentifier("file-archive-item-" + file.id.uuidString)
+        .help("双击打开保存副本；可拖到其他应用。"
+            + (originHint.map { "\n收录来源：" + (file.originDescription ?? $0) } ?? ""))
+    }
+    private func remove(_ ids: Set<UUID>) {
+        let ids = ids.intersection(currentContent?.order ?? [])
+        guard !ids.isEmpty else { return }
+        Task {
+            let removed = await module.removeFiles(ids)
+            state.selection.ids.subtract(removed)
+        }
     }
 }

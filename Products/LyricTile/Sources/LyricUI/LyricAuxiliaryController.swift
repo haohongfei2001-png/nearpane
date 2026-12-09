@@ -88,6 +88,7 @@ public struct LyricAuxiliaryView: View {
     @ViewState private var sourceExpanded = false
     @ViewState private var positionExpanded = false
     @ViewState private var followsCurrentLine = true
+    @ViewState private var fullLyricsPosition = ScrollPosition(idType: String.self)
 
     public init(model: LyricAppModel, page: LyricAuxiliaryPage, language: LyricLanguage? = nil,
                 embedded: Bool = false, close: @escaping () -> Void = {}) {
@@ -96,24 +97,31 @@ public struct LyricAuxiliaryView: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            switch page {
-            case .welcome: welcome
-            case .settings: settings
-            case .candidates: candidates
-            case .adjustment: adjustment
-            case .source: source
-            case .fullLyrics: fullLyrics
-            }
-            if let message = model.actionMessage {
-                HStack(alignment: .top) {
-                    Text(message).font(.system(size: 11)).textSelection(.enabled)
-                    Spacer(minLength: 8)
-                    Button { model.actionMessage = nil } label: { Image(systemName: "xmark") }
-                        .buttonStyle(.plain).accessibilityLabel(localized("关闭提示", "Dismiss message"))
+        GeometryReader { geometry in
+            VStack(spacing: 0) {
+                switch page {
+                case .welcome: welcome
+                case .settings: settings
+                case .candidates: candidates
+                case .adjustment: adjustment
+                case .source: source
+                case .fullLyrics: fullLyrics
                 }
-                .padding(12).background(Color.secondary.opacity(0.08))
+                if let message = model.actionMessage {
+                    HStack(alignment: .top) {
+                        Text(message).font(.system(size: 11)).textSelection(.enabled)
+                        Spacer(minLength: 8)
+                        Button { model.actionMessage = nil } label: { Image(systemName: "xmark") }
+                            .buttonStyle(.plain).accessibilityLabel(localized("关闭提示", "Dismiss message"))
+                    }
+                    .padding(12).background(Color.secondary.opacity(0.08))
+                }
             }
+            // The embedded detail owns one shared horizontal inset. Inner
+            // sections retain only vertical padding, so headings, lyrics and
+            // actions align without depending on the Host to add another layer.
+            .padding(.horizontal, embedded ? min(24, max(16, geometry.size.width / 24)) : 0)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
@@ -303,13 +311,11 @@ public struct LyricAuxiliaryView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 17) {
                     songHeading
-                    LabeledContent(localized("来源", "Source"), value: document.source.providerID)
-                    LabeledContent(localized("歌词格式", "Format"), value: document.originalFormat.rawValue)
+                    LabeledContent(localized("来源", "Source"), value: sourceName(document.source.providerID))
+                    LabeledContent(localized("歌词格式", "Format"), value: formatName(document.originalFormat))
                     LabeledContent(localized("时间信息", "Timing"), value: document.timingLevel == .token ? localized("逐字时间", "Word timing") : document.timingLevel == .line ? localized("逐行时间", "Line timing") : localized("纯文本", "Plain text"))
                     if let credit = document.source.contributorCredit, !credit.isEmpty { LabeledContent(localized("提供者", "Contributor"), value: credit) }
-                    if document.source.providerID == "local" {
-                        Text(localized("本地歌词", "Local lyrics")).font(.system(size: 12))
-                    } else if let attribution = document.source.rights.attributionText, !attribution.isEmpty {
+                    if document.source.providerID != "local", let attribution = document.source.rights.attributionText, !attribution.isEmpty {
                         Text(attribution).font(.system(size: 12))
                     }
                     if let url = document.source.sourceURL { Link(localized("打开来源页面", "Open source page"), destination: url) }
@@ -323,37 +329,89 @@ public struct LyricAuxiliaryView: View {
             }.textSelection(.enabled)
         } else { ContentUnavailableView(localized("还没有歌词来源", "No lyric source yet"), systemImage: "text.badge.questionmark") }
     }
+    private func sourceName(_ provider: String) -> String {
+        switch provider {
+        case "local": localized("本地导入", "Local import")
+        case "lrclib": "LRCLIB"
+        default: provider
+        }
+    }
+    private func formatName(_ format: LyricDomain.Format) -> String {
+        switch format {
+        case .lrc: "LRC"
+        case .lrcx: "LRCX"
+        case .enhancedLRC: localized("增强 LRC", "Enhanced LRC")
+        case .ttmlAppleAMLL: "TTML"
+        case .qrcPlaintext: "QRC"
+        case .yrcPlaintext: "YRC"
+        case .lyricsfileV1Draft: "Lyricsfile"
+        case .plainText: localized("纯文本", "Plain text")
+        }
+    }
     private var fullLyrics: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let currentID = model.currentCue?.id
+        let selection = model.snapshot.selection
+        let documentHash = model.document?.contentHash
+        let canSeek = model.canSeek
+        return VStack(alignment: .leading, spacing: 0) {
             HStack {
                 songHeading
                 Spacer()
-                Button(localized("回到当前句", "Current line")) { followsCurrentLine = true; model.returnToCurrent() }
-                    .font(.system(size: 11)).disabled(model.document?.timingLevel == .some(.none))
+                Button(localized("回到当前句", "Current line")) {
+                    followsCurrentLine = true
+                    model.returnToCurrent()
+                    if let id = model.currentCue?.id {
+                        withAnimation(.easeOut(duration: 0.22)) {
+                            fullLyricsPosition.scrollTo(id: id, anchor: .center)
+                        }
+                    }
+                }
+                .font(.system(size: 11)).disabled(model.document?.timingLevel == .some(.none))
+                .accessibilityIdentifier("lyrics-current-line")
             }.padding(contentInsets(18))
             Divider()
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 18) {
-                        ForEach(model.leadCues, id: \.id) { cue in
-                            Text(cue.text).font(.system(size: 18, weight: model.currentCue?.id == cue.id ? .medium : .regular))
-                                .foregroundStyle(model.currentCue?.id == cue.id ? Color.primary : Color.secondary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .textSelection(.enabled).id(cue.id)
-                                .contextMenu {
-                                    Button(localized("从这一句播放", "Play from this line")) { model.seek(to: cue) }
-                                        .disabled(!model.canSeek || cue.sourceStartMS == nil)
-                                }
-                        }
-                    }.padding(contentInsets(22))
-                        .background(LyricLiveScrollObserver { followsCurrentLine = false })
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 18) {
+                    ForEach(model.leadCues, id: \.id) { cue in
+                        LyricSelectableLine(text: cue.text, identifier: "lyrics-line-" + cue.id,
+                            current: currentID == cue.id,
+                            canSeek: canSeek && cue.sourceStartMS != nil,
+                            seekTitle: localized("从这一句播放", "Play from this line"), seek: {
+                                guard LyricAppModel.sameSession(model.snapshot.selection, selection),
+                                      model.document?.contentHash == documentHash else { return }
+                                model.seek(to: cue)
+                            }, interact: { followsCurrentLine = false })
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .id(cue.id)
+                    }
                 }
-                .simultaneousGesture(DragGesture(minimumDistance: 2).onChanged { _ in followsCurrentLine = false })
-                .onChange(of: model.currentCue?.id) { _, id in
-                    if followsCurrentLine, let id { withAnimation(.easeOut(duration: 0.22)) { proxy.scrollTo(id, anchor: .center) } }
+                // Register the entire lazy target layout with the scroll
+                // position. A distant row need not already exist as an
+                // AppKit text view when the first positioning request arrives.
+                .scrollTargetLayout()
+                .padding(contentInsets(22))
+                .background(LyricLiveScrollObserver(onScroll: { followsCurrentLine = false },
+                    onVisibilityChanged: { [weak model] in model?.setFullLyricsVisible($0) }))
+            }
+            .scrollPosition($fullLyricsPosition, anchor: .center)
+            .simultaneousGesture(DragGesture(minimumDistance: 2).onChanged { _ in followsCurrentLine = false })
+            .onChange(of: documentHash, initial: true) { _, _ in
+                // A paused track may never emit another cue. Make initial
+                // positioning a part of the scroll state, not a one-shot
+                // proxy call racing the first native layout pass.
+                followsCurrentLine = true
+                model.returnToCurrent()
+                if let id = model.currentCue?.id {
+                    fullLyricsPosition.scrollTo(id: id, anchor: .center)
+                } else {
+                    fullLyricsPosition.scrollTo(edge: .top)
                 }
-                .onChange(of: followsCurrentLine) { _, follows in
-                    if follows, let id = model.currentCue?.id { proxy.scrollTo(id, anchor: .center) }
+            }
+            .onChange(of: currentID) { _, id in
+                if followsCurrentLine, let id {
+                    withAnimation(.easeOut(duration: 0.22)) {
+                        fullLyricsPosition.scrollTo(id: id, anchor: .center)
+                    }
                 }
             }
         }
@@ -412,25 +470,64 @@ public struct LyricAuxiliaryView: View {
 
 private struct LyricLiveScrollObserver: NSViewRepresentable {
     let onScroll: @MainActor () -> Void
-    func makeNSView(context: Context) -> LyricScrollProbe { LyricScrollProbe(onScroll: onScroll) }
-    func updateNSView(_ view: LyricScrollProbe, context: Context) { view.onScroll = onScroll; view.attach() }
+    let onVisibilityChanged: @MainActor (Bool) -> Void
+    func makeNSView(context: Context) -> LyricScrollProbe {
+        LyricScrollProbe(onScroll: onScroll, onVisibilityChanged: onVisibilityChanged)
+    }
+    func updateNSView(_ view: LyricScrollProbe, context: Context) {
+        view.onScroll = onScroll; view.onVisibilityChanged = onVisibilityChanged; view.attach()
+    }
     static func dismantleNSView(_ view: LyricScrollProbe, coordinator: ()) { view.detach() }
 }
 @MainActor
 private final class LyricScrollProbe: NSView {
     var onScroll: @MainActor () -> Void
+    var onVisibilityChanged: @MainActor (Bool) -> Void
     private weak var observedScrollView: NSScrollView?
-    init(onScroll: @escaping @MainActor () -> Void) { self.onScroll = onScroll; super.init(frame: .zero) }
+    private weak var observedWindow: NSWindow?
+    private var visible = false
+    init(onScroll: @escaping @MainActor () -> Void, onVisibilityChanged: @escaping @MainActor (Bool) -> Void) {
+        self.onScroll = onScroll; self.onVisibilityChanged = onVisibilityChanged
+        super.init(frame: .zero)
+    }
     required init?(coder: NSCoder) { return nil }
     override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); attach() }
     override func viewDidMoveToSuperview() { super.viewDidMoveToSuperview(); attach() }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
     func attach() {
-        guard let scroll = enclosingScrollView, scroll !== observedScrollView else { return }
-        detach(); observedScrollView = scroll
-        NotificationCenter.default.addObserver(self, selector: #selector(didScroll), name: NSScrollView.willStartLiveScrollNotification, object: scroll)
+        let center = NotificationCenter.default
+        if enclosingScrollView !== observedScrollView {
+            center.removeObserver(self, name: NSScrollView.willStartLiveScrollNotification, object: observedScrollView)
+            observedScrollView = enclosingScrollView
+            if let scroll = observedScrollView {
+                center.addObserver(self, selector: #selector(didScroll), name: NSScrollView.willStartLiveScrollNotification, object: scroll)
+            }
+        }
+        if window !== observedWindow {
+            for name in [NSWindow.didChangeOcclusionStateNotification, NSWindow.willCloseNotification] {
+                center.removeObserver(self, name: name, object: observedWindow)
+                if let window { center.addObserver(self, selector: #selector(windowVisibilityChanged(_:)), name: name, object: window) }
+            }
+            observedWindow = window
+        }
+        refreshVisibility()
     }
-    func detach() { NotificationCenter.default.removeObserver(self); observedScrollView = nil }
+    func detach() {
+        NotificationCenter.default.removeObserver(self)
+        observedScrollView = nil; observedWindow = nil
+        setVisible(false)
+    }
+    private func refreshVisibility() {
+        setVisible(window?.isVisible == true && window?.occlusionState.contains(.visible) == true && !isHiddenOrHasHiddenAncestor)
+    }
+    private func setVisible(_ value: Bool) {
+        guard visible != value else { return }
+        visible = value; onVisibilityChanged(value)
+    }
+    @objc private func windowVisibilityChanged(_ notification: Notification) {
+        if notification.name == NSWindow.willCloseNotification { setVisible(false) }
+        else { refreshVisibility() }
+    }
     @objc private func didScroll(_ notification: Notification) { onScroll() }
 }
 

@@ -1,0 +1,24 @@
+{
+  "acceptanceSHA256": "e833b38a515043783699d8b69e0da9bab811e7ec368ecf8bcfd288097a9f5dca",
+  "decision": "READY_FOR_PUBLIC_READBACK",
+  "feedByteCount": 1342,
+  "feedSHA256": "04909b36bd1f725b451bb71f731c8bb23d7af6bae1a560bd7e70145bbbe32a07",
+  "feedURL": "https://nearpane.com/updates/nearpane/appcast.xml",
+  "format": 1,
+  "itemCount": 1,
+  "privateKeyStorage": "macOS_Keychain",
+  "publicHostReadback": {
+    "anonymousReadback": "PASS",
+    "assetID": 855009971,
+    "byteCount": 25131053,
+    "releaseID": 475059738,
+    "sha256": "945537c23b0e36e7bace7389e917e7994d7402fb38b953d4b497e2c3942a55d2",
+    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.9/Nearpane-0.0.9-129-arm64.zip"
+  },
+  "publicKey": "4Z3wYEF+qLKWJF0QaAefYBWWUys7PaAW2dFANwLcmUI=",
+  "publishingToolsArchiveSHA256": "1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27",
+  "scope": "signed_feed_preparation_not_publication",
+  "signatureVerification": "PASS",
+  "sourceRevision": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9",
+  "sparkleVersion": "2.10.1"
+}

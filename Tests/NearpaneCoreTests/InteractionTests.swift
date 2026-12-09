@@ -9,26 +9,26 @@ struct InteractionTests {
         let h = RegistryHarness()
         let module = TrackingModule()
         try h.add("calendar", module: module, permissions: [.calendarRead])
-        #expect(h.router.route(.setEnabled("calendar", true), userInitiated: false) == .rejected(.userIntentRequired))
-        #expect(h.router.route(.setEnabled("calendar", true), userInitiated: true) == .accepted)
+        #expect(await h.router.route(.setEnabled("calendar", true), userInitiated: false) == .rejected(.userIntentRequired))
+        #expect(await h.router.route(.setEnabled("calendar", true), userInitiated: true) == .accepted)
         #expect(h.broker.requests.isEmpty)
-        #expect(h.router.route(.module("calendar", .refresh), userInitiated: true) == .rejected(.permissionRequired))
+        #expect(await h.router.route(.module("calendar", .refresh), userInitiated: true) == .rejected(.permissionRequired))
         #expect(module.actions == 0)
         #expect(h.registry.states["calendar"] == .permissionRequired)
         let key = PermissionKey(moduleID: "calendar", permission: .calendarRead)
         #expect(h.broker.requests == [key])
         h.broker.setDecision(.granted, for: key)
-        #expect(h.router.route(.module("calendar", .refresh), userInitiated: true) == .accepted)
+        #expect(await h.router.route(.module("calendar", .refresh), userInitiated: true) == .accepted)
         #expect(module.actions == 1)
     }
 
     @Test func testPermissionGrantIsPerModuleAndDoesNotLeak() async throws {
         let h = RegistryHarness()
         try h.add("a", permissions: [.calendarRead]); try h.add("b", permissions: [.calendarRead])
-        try h.registry.setEnabled("a", true); try h.registry.setEnabled("b", true)
+        try await h.registry.setEnabled("a", true); try await h.registry.setEnabled("b", true)
         h.broker.setDecision(.granted, for: .init(moduleID: "a", permission: .calendarRead))
-        #expect(h.router.route(.module("a", .refresh), userInitiated: true) == .accepted)
-        #expect(h.router.route(.module("b", .refresh), userInitiated: true) == .rejected(.permissionRequired))
+        #expect(await h.router.route(.module("a", .refresh), userInitiated: true) == .accepted)
+        #expect(await h.router.route(.module("b", .refresh), userInitiated: true) == .rejected(.permissionRequired))
     }
 
     @Test func testPermissionRevocationStopsOnlyAffectedModule() async {
@@ -52,17 +52,17 @@ struct InteractionTests {
             let snapshot = fixture.makeSnapshot()
             h.bus.acceptDesktop(snapshot)
             let target = DesktopTarget(sessionID: snapshot.sessionID, revision: snapshot.revision, runtimeID: snapshot.scopes[0].records[0].id)
-            #expect(h.router.route(.switchSpace(target), userInitiated: true) != .accepted)
-            #expect(h.router.route(.activateWindow(target), userInitiated: true) != .accepted)
+            #expect(await h.router.route(.switchSpace(target), userInitiated: true) != .accepted)
+            #expect(await h.router.route(.activateWindow(target), userInitiated: true) != .accepted)
             let expired = DesktopTarget(sessionID: UUID(), revision: 1, runtimeID: "reused-id")
-            #expect(h.router.route(.activateWindow(expired), userInitiated: true) == .rejected(.staleSnapshot))
+            #expect(await h.router.route(.activateWindow(expired), userInitiated: true) == .rejected(.staleSnapshot))
         }
     }
 
     @Test func testUnknownAndDisabledModulesCannotDispatch() async throws {
         let h = RegistryHarness()
-        #expect(h.router.route(.module("unknown", .refresh), userInitiated: true) == .rejected(.unknownModule))
+        #expect(await h.router.route(.module("unknown", .refresh), userInitiated: true) == .rejected(.unknownModule))
         try h.add("known")
-        #expect(h.router.route(.module("known", .refresh), userInitiated: true) == .rejected(.moduleUnavailable))
+        #expect(await h.router.route(.module("known", .refresh), userInitiated: true) == .rejected(.moduleUnavailable))
     }
 }

@@ -41,6 +41,7 @@ DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(300)) {
         let w = NSWindow(contentRect: rect, styleMask: [.titled,.closable,.resizable,.miniaturizable],
                          backing: .buffered, defer: false)
         w.isReleasedWhenClosed = false; w.tabbingMode = .disallowed
+        w.identifier = NSUserInterfaceItemIdentifier(index == 0 ? "lifecycle-window-a" : "lifecycle-window-b")
         w.collectionBehavior = [.fullScreenPrimary,.fullScreenAllowsTiling]
         #if SPLIT_VIEW_FIXTURE
         w.title = "Nearpane Split " + folder.lastPathComponent + (index == 0 ? " A" : " B")
@@ -63,7 +64,7 @@ DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(300)) {
 let timer = Timer(timeInterval: 0.08, repeats: true) { _ in
     guard windows.count == 2 else { return }
     let closeRequested=FileManager.default.fileExists(atPath:folder.appendingPathComponent("close").path)
-    var expired=ProcessInfo.processInfo.systemUptime-start>360
+    var expired=ProcessInfo.processInfo.systemUptime-start>900
     #if SPLIT_VIEW_FIXTURE
     var allowClose=true
     if FileManager.default.fileExists(atPath:folder.appendingPathComponent("normal-fullscreen-exit").path) {
@@ -99,6 +100,9 @@ let timer = Timer(timeInterval: 0.08, repeats: true) { _ in
     }
     let state: [String:Any] = ["session": folder.lastPathComponent, "pid": getpid(), "birth": birth, "lastCommand": lastCommand,
         "numbers": windows.map(\.windowNumber), "fullscreen": windows.map { $0.styleMask.contains(.fullScreen) },
+        "visible": windows.map(\.isVisible), "onActiveSpace": windows.map(\.isOnActiveSpace),
+        "occlusionVisible": windows.map { $0.occlusionState.contains(.visible) },
+        "miniaturized": windows.map(\.isMiniaturized),
         "zoomed": windows.map(\.isZoomed), "key": app.keyWindow?.windowNumber ?? 0,
         "frames": windows.map { [$0.frame.minX,$0.frame.minY,$0.frame.width,$0.frame.height] }]
     if let data = try? JSONSerialization.data(withJSONObject: state, options: .sortedKeys), lastState != data {

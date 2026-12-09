@@ -1,0 +1,1061 @@
+{
+  "accessibilityDispatch" : "Public native AX press via NSAccessibilityProtocol or an exact BOOL selector bridge; semantic identifier, role, native enabled state, dispatch return and product-state result are required",
+  "accessibilityScope" : "Public SwiftUI accessibilityEnabled environment on DEBUG CI alpha fixture views; normal product defaults, system permissions and player lease unchanged",
+  "activationPolicy" : 0,
+  "applicationActive" : true,
+  "applicationEventLoopRunning" : true,
+  "assistiveAccessibilityEnvironmentEnabled" : true,
+  "checks" : [
+    {
+      "check" : "native-window-visible",
+      "detail" : "The actual retained Nearpane management NSWindow is ordered on the cloud desktop.",
+      "passed" : true
+    },
+    {
+      "check" : "single-main-window-initial",
+      "detail" : "Exactly one standard management window.",
+      "passed" : true
+    },
+    {
+      "actionDispatched" : true,
+      "check" : "modules-navigation",
+      "detail" : "Actual native accessibility press and resulting product state; a fallback cannot pass this check.",
+      "diagnostic" : "ax-main-nav-modules.json",
+      "evidenceKind" : "native-accessibility",
+      "identifier" : "main-nav-modules",
+      "passed" : true
+    },
+    {
+      "actionDispatched" : true,
+      "check" : "module-detail-route",
+      "detail" : "Actual native accessibility press and resulting product state; a fallback cannot pass this check.",
+      "diagnostic" : "ax-module-open-com.holdsnow.nearpane.riftlet.json",
+      "evidenceKind" : "native-accessibility",
+      "identifier" : "module-open-com.holdsnow.nearpane.riftlet",
+      "passed" : true
+    },
+    {
+      "actionDispatched" : true,
+      "check" : "module-detail-return",
+      "detail" : "Actual native accessibility press and resulting product state; a fallback cannot pass this check.",
+      "diagnostic" : "ax-main-go-back.json",
+      "evidenceKind" : "native-accessibility",
+      "identifier" : "main-go-back",
+      "passed" : true
+    },
+    {
+      "actionDispatched" : true,
+      "check" : "library-navigation",
+      "detail" : "Actual native accessibility press and resulting product state; a fallback cannot pass this check.",
+      "diagnostic" : "ax-main-nav-library.json",
+      "evidenceKind" : "native-accessibility",
+      "identifier" : "main-nav-library",
+      "passed" : true
+    },
+    {
+      "actionDispatched" : true,
+      "check" : "settings-navigation",
+      "detail" : "Actual native accessibility press and resulting product state; a fallback cannot pass this check.",
+      "diagnostic" : "ax-main-nav-settings.json",
+      "evidenceKind" : "native-accessibility",
+      "identifier" : "main-nav-settings",
+      "passed" : true
+    },
+    {
+      "check" : "about-update-single-window",
+      "detail" : "About and the embedded updater share the retained Nearpane management window; no network update was requested.",
+      "passed" : true
+    },
+    {
+      "check" : "repeated-open-modules",
+      "detail" : "The production main-window opener reused its NSWindow and window number.",
+      "passed" : true
+    },
+    {
+      "check" : "repeated-open-voiceArchive",
+      "detail" : "The production main-window opener reused its NSWindow and window number.",
+      "passed" : true
+    },
+    {
+      "check" : "repeated-open-screenshotArchive",
+      "detail" : "The production main-window opener reused its NSWindow and window number.",
+      "passed" : true
+    },
+    {
+      "check" : "repeated-open-dimensions",
+      "detail" : "The production main-window opener reused its NSWindow and window number.",
+      "passed" : true
+    },
+    {
+      "check" : "repeated-open-windowManagement",
+      "detail" : "The production main-window opener reused its NSWindow and window number.",
+      "passed" : true
+    },
+    {
+      "check" : "repeated-open-general",
+      "detail" : "The production main-window opener reused its NSWindow and window number.",
+      "passed" : true
+    },
+    {
+      "check" : "native-menu-openMainWindow",
+      "detail" : "The actual menu item's target\/action selected its route in the existing management window.",
+      "passed" : true
+    },
+    {
+      "check" : "native-menu-showGeneralSettings",
+      "detail" : "The actual menu item's target\/action selected its route in the existing management window.",
+      "passed" : true
+    },
+    {
+      "check" : "native-menu-checkForUpdates",
+      "detail" : "The actual menu item's target\/action selected its route in the existing management window.",
+      "passed" : true
+    },
+    {
+      "check" : "lyrics-module-enabled-for-navigation",
+      "detail" : "The fixture explicitly enables the lyric module before opening its pages.",
+      "passed" : true
+    },
+    {
+      "check" : "module-entry-com.holdsnow.nearpane.saytile-library",
+      "detail" : "The production module-to-Host callback reused the same main window.",
+      "passed" : true
+    },
+    {
+      "check" : "module-entry-com.holdsnow.nearpane.riftlet-library",
+      "detail" : "The production module-to-Host callback reused the same main window.",
+      "passed" : true
+    },
+    {
+      "check" : "module-entry-com.holdsnow.nearpane.lyrictile-fullLyrics",
+      "detail" : "The production module-to-Host callback reused the same main window.",
+      "passed" : true
+    },
+    {
+      "check" : "module-entry-com.holdsnow.nearpane.lyrictile-source",
+      "detail" : "The production module-to-Host callback reused the same main window.",
+      "passed" : true
+    },
+    {
+      "check" : "module-entry-com.holdsnow.nearpane.desktop-permissions",
+      "detail" : "The production module-to-Host callback reused the same main window.",
+      "passed" : true
+    },
+    {
+      "check" : "permissions-explanation-single-window",
+      "detail" : "The window-access explanation is an internal page of the retained main window; no system authorization button was invoked.",
+      "passed" : true
+    },
+    {
+      "actionDispatched" : true,
+      "check" : "module-toggle-native-action",
+      "detail" : "Actual native accessibility press and resulting product state; a fallback cannot pass this check.",
+      "diagnostic" : "ax-module-enabled-com.holdsnow.nearpane.memo.json",
+      "evidenceKind" : "native-accessibility",
+      "identifier" : "module-enabled-com.holdsnow.nearpane.memo",
+      "passed" : true
+    },
+    {
+      "check" : "module-reorder-command",
+      "detail" : "The same move command used by drop handling changed the stored order; this is not a physical drag test.",
+      "passed" : true
+    },
+    {
+      "check" : "module-order-persisted",
+      "detail" : "A fresh configuration read matches the enabled flags and exact order.",
+      "passed" : true
+    },
+    {
+      "check" : "11-sidebar-voice-unique",
+      "detail" : "One actual EdgeWindowController panel contains its button board and the single selected domain.",
+      "passed" : true
+    },
+    {
+      "check" : "11-sidebar-voice-one-active-domain",
+      "detail" : "Native accessibility and onscreen frames expose only the domain selected by a physical button click.",
+      "passed" : true
+    },
+    {
+      "check" : "12-sidebar-notebook-unique",
+      "detail" : "One actual EdgeWindowController panel contains its button board and the single selected domain.",
+      "passed" : true
+    },
+    {
+      "check" : "12-sidebar-notebook-one-active-domain",
+      "detail" : "Native accessibility and onscreen frames expose only the domain selected by a physical button click.",
+      "passed" : true
+    },
+    {
+      "check" : "sidebar-notebook-native-input",
+      "detail" : "An AppKit mouse event focuses the production sidebar NSTextView, then native insertText edits its document.",
+      "passed" : true
+    },
+    {
+      "check" : "sidebar-notebook-native-composition",
+      "detail" : "The actual NSTextInputClient has a live marked range when the domain switch begins. This does not claim a real system IME candidate-window test.",
+      "passed" : true
+    },
+    {
+      "check" : "domain-switch-releases-editor-focus",
+      "detail" : "The same native panel switches to screenshots; its hidden notebook no longer receives keyboard input.",
+      "passed" : true
+    },
+    {
+      "check" : "domain-switch-does-not-start-capture",
+      "detail" : "Selecting the screenshot domain only reveals its three mode buttons.",
+      "passed" : true
+    },
+    {
+      "check" : "screenshot-domain-has-three-reachable-modes",
+      "detail" : "The real screenshot workspace exposes three mode controls and has no second camera cell among the images.",
+      "passed" : true
+    },
+    {
+      "check" : "domain-switch-retains-composition-and-notebook",
+      "detail" : "Physical domain switches retain the native editor, selection and document. A synthetic marked range stays provisional until AppKit commits it.",
+      "passed" : true
+    },
+    {
+      "check" : "restored-notebook-native-focus",
+      "detail" : "The restored native text client accepts focus.",
+      "passed" : true
+    },
+    {
+      "check" : "restored-notebook-native-composition-commit",
+      "detail" : "The retained marked range is committed via NSTextInputClient.insertText, not a model write.",
+      "passed" : true
+    },
+    {
+      "check" : "domain-switch-committed-notebook-model",
+      "detail" : "The actual native commit is reflected in the same continuous notebook without duplication or loss.",
+      "passed" : true
+    },
+    {
+      "check" : "domain-switch-retains-native-selection",
+      "detail" : "An actual NSTextView selection in the middle of the text survives a second physical domain switch without resetting to the end.",
+      "passed" : true
+    },
+    {
+      "check" : "repeated-domain-button-closes-workspace",
+      "detail" : "A second physical click closes only the active workspace and leaves the function buttons available.",
+      "passed" : true
+    },
+    {
+      "check" : "13-sidebar-screenshots-unique",
+      "detail" : "One actual EdgeWindowController panel contains its button board and the single selected domain.",
+      "passed" : true
+    },
+    {
+      "check" : "13-sidebar-screenshots-one-active-domain",
+      "detail" : "Native accessibility and onscreen frames expose only the domain selected by a physical button click.",
+      "passed" : true
+    },
+    {
+      "check" : "music-arrival-preserves-manual-domain",
+      "detail" : "A synthetic playback arrival reaches the live UI while screenshots were manually selected; it does not replace the user's workspace.",
+      "passed" : true
+    },
+    {
+      "check" : "spaces-clock-reorder-command",
+      "detail" : "The same production move command places Spaces and clock at user-selected positions; the following native image records the result. Not a physical drag test.",
+      "passed" : true
+    },
+    {
+      "check" : "overflow-current-domain-fixture",
+      "detail" : "The isolated fixture uses an enabled clock outside the saved favorites, so selection must start in More.",
+      "passed" : true
+    },
+    {
+      "check" : "overflow-current-domain-remains-visible",
+      "detail" : "After physical More and clock clicks, the uncovered clock workspace and its enabled current-domain button are visible alongside a separate More control. The native image records its selected appearance.",
+      "passed" : true
+    },
+    {
+      "check" : "overflow-current-domain-repeat-closes",
+      "detail" : "A physical repeat directly closes the nonfavorite domain and removes its temporary button, retaining More and all saved module preferences.",
+      "passed" : true
+    },
+    {
+      "check" : "overflow-remains-reachable-after-current-close",
+      "detail" : "The retained More button physically opens the same-window overlay after the current domain is closed.",
+      "passed" : true
+    },
+    {
+      "check" : "overflow-current-domain-fixture-restored",
+      "detail" : "Restore the fixture's original clock favorite choice before continuing the existing all-module scenes.",
+      "passed" : true
+    },
+    {
+      "check" : "all-modules-overflow",
+      "detail" : "The real More button opens the function overlay in the same panel; the selected clock workspace remains underneath.",
+      "passed" : true
+    },
+    {
+      "check" : "synthetic-desktop-observation",
+      "detail" : "Two labelled synthetic window observations seed the isolated roster; Accessibility is denied and Spaces is unavailable. No real window is read or dispatched.",
+      "passed" : true
+    },
+    {
+      "check" : "one-domain-with-all-modules-enabled",
+      "detail" : "Spaces is selected through its real function button. Other enabled domains are not simultaneously exposed. Synthetic desktop content; no real window dispatch.",
+      "passed" : true
+    },
+    {
+      "check" : "sidebar-native-edge-left",
+      "detail" : "Actual NSPanel frame (6.0, 409.0, 240.0, 324.0); default edge clearance 6.0 pt and thickness 240.0 pt. Isolated content; no ordinary-window reservation qualification.",
+      "passed" : true
+    },
+    {
+      "check" : "main-window-resize-clears-sidebar",
+      "detail" : "A real NSWindow size change converged through its production delegate without another open, navigation or placement action. Requested and observed frames are in mainWindowGeometry.",
+      "passed" : true
+    },
+    {
+      "check" : "main-window-later-move-clears-sidebar",
+      "detail" : "An independent same-size move into the actual left sidebar converged without repeating the resize or invoking the constraint directly.",
+      "passed" : true
+    },
+    {
+      "check" : "main-window-resize-navigation-hit",
+      "detail" : "A physical HID click reached the retained main window's Settings control and changed its navigation after geometry had already passed.",
+      "passed" : true
+    },
+    {
+      "check" : "main-window-resize-navigation-restored",
+      "detail" : "A second physical click restores the existing module page, with the same main window still clear of the sidebar after its navigation layout settles.",
+      "passed" : true
+    },
+    {
+      "check" : "sidebar-native-edge-right",
+      "detail" : "Actual NSPanel frame (778.0, 409.0, 240.0, 324.0); default edge clearance 6.0 pt and thickness 240.0 pt. Isolated content; no ordinary-window reservation qualification.",
+      "passed" : true
+    },
+    {
+      "check" : "sidebar-native-edge-top",
+      "detail" : "Actual NSPanel frame (381.0, 539.0, 262.0, 192.0); default edge clearance 6.0 pt and thickness 192.0 pt. Isolated content; no ordinary-window reservation qualification.",
+      "passed" : true
+    },
+    {
+      "check" : "sidebar-native-edge-bottom",
+      "detail" : "Actual NSPanel frame (381.0, 66.0, 262.0, 192.0); default edge clearance 6.0 pt and thickness 192.0 pt. Isolated content; no ordinary-window reservation qualification.",
+      "passed" : true
+    },
+    {
+      "check" : "lyrics-fixture-playing",
+      "detail" : "A labelled synthetic snapshot was installed into the production lyric model.",
+      "passed" : true
+    },
+    {
+      "check" : "lyrics-height-playing",
+      "detail" : "The production card retains its expected height for the supplied playback snapshot.",
+      "passed" : true
+    },
+    {
+      "check" : "lyrics-fixture-paused",
+      "detail" : "A labelled synthetic snapshot was installed into the production lyric model.",
+      "passed" : true
+    },
+    {
+      "check" : "lyrics-height-paused",
+      "detail" : "The production card retains its expected height for the supplied playback snapshot.",
+      "passed" : true
+    },
+    {
+      "check" : "paused-card-survives-refresh",
+      "detail" : "Native fixture view remained present across refreshes; long pauses are separately covered by clock-driven source tests.",
+      "passed" : true
+    },
+    {
+      "check" : "paused-native-hover-controls",
+      "detail" : "A native cursor move into the actual paused lyric card exercised SwiftUI hover after clearing only fixture controls.",
+      "passed" : true
+    },
+    {
+      "check" : "paused-play-control-fixture-scope",
+      "detail" : "The paused control is inspected in the real native view. Fixture has no player lease, so disabled input is expected; actual resume belongs to the separate Music probe.",
+      "enabledNodes" : 0,
+      "evidenceKind" : "native-accessibility-inspection",
+      "matchingNodes" : 1,
+      "passed" : true
+    },
+    {
+      "check" : "lyrics-internal-page-settings",
+      "detail" : "The lyric auxiliary page uses the retained Nearpane main window.",
+      "passed" : true
+    },
+    {
+      "check" : "lyrics-internal-page-fullLyrics",
+      "detail" : "The lyric auxiliary page uses the retained Nearpane main window.",
+      "passed" : true
+    },
+    {
+      "check" : "lyrics-internal-page-source",
+      "detail" : "The lyric auxiliary page uses the retained Nearpane main window.",
+      "passed" : true
+    },
+    {
+      "check" : "lyrics-internal-page-adjustment",
+      "detail" : "The lyric auxiliary page uses the retained Nearpane main window.",
+      "passed" : true
+    },
+    {
+      "check" : "lyrics-fixture-noLyrics",
+      "detail" : "A labelled synthetic snapshot was installed into the production lyric model.",
+      "passed" : true
+    },
+    {
+      "check" : "lyrics-height-noLyrics",
+      "detail" : "The production card retains its expected height for the supplied playback snapshot.",
+      "passed" : true
+    },
+    {
+      "check" : "lyrics-exit-fixture",
+      "detail" : "Synthetic player disappearance was delivered to the same visibility policy.",
+      "passed" : true
+    },
+    {
+      "check" : "lyrics-exit-releases-space",
+      "detail" : "The lyric module releases its sidebar height when its session ends.",
+      "passed" : true
+    },
+    {
+      "check" : "history-survives-disable",
+      "detail" : "Voice recording and screenshot asset counts stayed unchanged after all module combinations and disable.",
+      "passed" : true
+    },
+    {
+      "check" : "configuration-restored",
+      "detail" : "The fixture returns to the original module preferences after verification.",
+      "passed" : true
+    },
+    {
+      "check" : "main-window-close",
+      "detail" : "The production retained management window handles a native close action.",
+      "passed" : true
+    },
+    {
+      "check" : "main-window-reopen",
+      "detail" : "After close, the production opener shows the same retained NSWindow object; its WindowServer number may change.",
+      "passed" : true
+    },
+    {
+      "check" : "single-main-window-final",
+      "detail" : "No route or module action created a second management window.",
+      "passed" : true
+    }
+  ],
+  "evidenceScope" : "Packaged Nearpane native UI; isolated generated content; native accessibility actions, physical domain-button clicks and NSTextInputClient editing",
+  "interactionPolicy" : "Failed native input stays FAIL; labelled programmatic routing may continue independent visual inspection",
+  "mainWindowGeometry" : [
+    {
+      "clear" : false,
+      "liveResize" : false,
+      "mainFrame" : "{{52, 60}, {1024, 677}}",
+      "phase" : "resize-requested",
+      "pressedMouseButtons" : 0,
+      "requestedFrame" : "{{52, 60}, {1024, 677}}",
+      "sidebarFrame" : "{{6, 409}, {240, 324}}",
+      "uptime" : 1214.9246553750002,
+      "visibleFrame" : "{{0, 60}, {1024, 677}}",
+      "windowNumber" : 124
+    },
+    {
+      "clear" : true,
+      "liveResize" : false,
+      "mainFrame" : "{{246, 60}, {778, 677}}",
+      "phase" : "resize-readback",
+      "pressedMouseButtons" : 0,
+      "requestedFrame" : null,
+      "sidebarFrame" : "{{6, 409}, {240, 324}}",
+      "uptime" : 1214.9700614166668,
+      "visibleFrame" : "{{0, 60}, {1024, 677}}",
+      "windowNumber" : 124
+    },
+    {
+      "clear" : true,
+      "liveResize" : false,
+      "mainFrame" : "{{246, 60}, {778, 677}}",
+      "phase" : "resize-readback",
+      "pressedMouseButtons" : 0,
+      "requestedFrame" : null,
+      "sidebarFrame" : "{{6, 409}, {240, 324}}",
+      "uptime" : 1215.0750669166666,
+      "visibleFrame" : "{{0, 60}, {1024, 677}}",
+      "windowNumber" : 124
+    },
+    {
+      "clear" : true,
+      "liveResize" : false,
+      "mainFrame" : "{{246, 60}, {778, 677}}",
+      "phase" : "resize-readback",
+      "pressedMouseButtons" : 0,
+      "requestedFrame" : null,
+      "sidebarFrame" : "{{6, 409}, {240, 324}}",
+      "uptime" : 1215.1461094166668,
+      "visibleFrame" : "{{0, 60}, {1024, 677}}",
+      "windowNumber" : 124
+    },
+    {
+      "clear" : false,
+      "liveResize" : false,
+      "mainFrame" : "{{0, 60}, {778, 677}}",
+      "phase" : "move-requested",
+      "pressedMouseButtons" : 0,
+      "requestedFrame" : "{{0, 60}, {778, 677}}",
+      "sidebarFrame" : "{{6, 409}, {240, 324}}",
+      "uptime" : 1215.1477696250001,
+      "visibleFrame" : "{{0, 60}, {1024, 677}}",
+      "windowNumber" : 124
+    },
+    {
+      "clear" : true,
+      "liveResize" : false,
+      "mainFrame" : "{{246, 60}, {778, 677}}",
+      "phase" : "move-readback",
+      "pressedMouseButtons" : 0,
+      "requestedFrame" : null,
+      "sidebarFrame" : "{{6, 409}, {240, 324}}",
+      "uptime" : 1215.2002532083334,
+      "visibleFrame" : "{{0, 60}, {1024, 677}}",
+      "windowNumber" : 124
+    },
+    {
+      "clear" : true,
+      "liveResize" : false,
+      "mainFrame" : "{{246, 60}, {778, 677}}",
+      "phase" : "move-readback",
+      "pressedMouseButtons" : 0,
+      "requestedFrame" : null,
+      "sidebarFrame" : "{{6, 409}, {240, 324}}",
+      "uptime" : 1215.2523116666666,
+      "visibleFrame" : "{{0, 60}, {1024, 677}}",
+      "windowNumber" : 124
+    },
+    {
+      "clear" : true,
+      "liveResize" : false,
+      "mainFrame" : "{{246, 60}, {778, 677}}",
+      "phase" : "move-readback",
+      "pressedMouseButtons" : 0,
+      "requestedFrame" : null,
+      "sidebarFrame" : "{{6, 409}, {240, 324}}",
+      "uptime" : 1215.3526632916667,
+      "visibleFrame" : "{{0, 60}, {1024, 677}}",
+      "windowNumber" : 124
+    },
+    {
+      "clear" : true,
+      "liveResize" : false,
+      "mainFrame" : "{{246, 60}, {778, 677}}",
+      "phase" : "after-physical-navigation",
+      "pressedMouseButtons" : 0,
+      "requestedFrame" : null,
+      "sidebarFrame" : "{{6, 409}, {240, 324}}",
+      "uptime" : 1217.6647077916668,
+      "visibleFrame" : "{{0, 60}, {1024, 677}}",
+      "windowNumber" : 124
+    },
+    {
+      "clear" : true,
+      "liveResize" : false,
+      "mainFrame" : "{{246, 60}, {778, 677}}",
+      "phase" : "after-physical-navigation",
+      "pressedMouseButtons" : 0,
+      "requestedFrame" : null,
+      "sidebarFrame" : "{{6, 409}, {240, 324}}",
+      "uptime" : 1217.7821852083334,
+      "visibleFrame" : "{{0, 60}, {1024, 677}}",
+      "windowNumber" : 124
+    }
+  ],
+  "mainWindowGeometryScope" : "Real NSWindow resize then independent move, production delegate readback and physical navigation; external AX setters and title-bar dragging are not exercised",
+  "nativeMenuDispatchAttempted" : true,
+  "platform" : "版本26.7.2（版号25G332）",
+  "playbackScope" : "Synthetic snapshots only; does not certify a real music player's controls or metadata",
+  "schema" : 2,
+  "screenshots" : [
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 642,
+      "contentWidth" : 920,
+      "file" : "01-modules-light.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 674,
+      "pixelsWide" : 920,
+      "sha256" : "166fc61bf9884e1506f1e1d0bbc8d6c42c89c479b8f55bf4b371c3494238dcb0",
+      "windowNumber" : 124,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "contentHeight" : 645,
+      "contentWidth" : 920,
+      "file" : "02-modules-dark.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 677,
+      "pixelsWide" : 920,
+      "sha256" : "df4e850fc6b5458a82e6358ecb5ad06535ac6050e911a30b08315114fa40ed65",
+      "windowNumber" : 124,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 520,
+      "contentWidth" : 740,
+      "file" : "03-modules-compact.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 552,
+      "pixelsWide" : 740,
+      "sha256" : "71ed28f7effe017c9d2697cea1d8901171f9d659f4d90f3bf525206519efe6f3",
+      "windowNumber" : 124,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 645,
+      "contentWidth" : 920,
+      "file" : "04-screenshot-module.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 677,
+      "pixelsWide" : 920,
+      "sha256" : "e6f49139852578786cd0d0a3ae0e13cb74c05a195edefa349e64945fa0e5fc4f",
+      "windowNumber" : 124,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 645,
+      "contentWidth" : 920,
+      "file" : "05-voice-library.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 677,
+      "pixelsWide" : 920,
+      "sha256" : "f46b926b1fa7a8100cbcc5d04edbf164b130f421791b02ce8828e6c444a9e8ae",
+      "windowNumber" : 124,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 645,
+      "contentWidth" : 920,
+      "file" : "06-screenshot-library.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 677,
+      "pixelsWide" : 920,
+      "sha256" : "da36c5f88293ee7118937969ec945a2e041f7d6d5ba39cacac2ef5503afec00f",
+      "windowNumber" : 124,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "contentHeight" : 645,
+      "contentWidth" : 920,
+      "file" : "07-screenshot-library-dark.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 677,
+      "pixelsWide" : 920,
+      "sha256" : "9ce7aa67626d7aaef712117d743a32339e456d6b84865fbd4c83b70bfe40740c",
+      "windowNumber" : 124,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 645,
+      "contentWidth" : 920,
+      "file" : "08-settings-general.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 677,
+      "pixelsWide" : 920,
+      "sha256" : "63db55e370d8401aecd9d6def3a2d591798839f76e34cabd0925a1cee25fce05",
+      "windowNumber" : 124,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 645,
+      "contentWidth" : 920,
+      "file" : "09-settings-appearance.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 677,
+      "pixelsWide" : 920,
+      "sha256" : "f86b05174a8048e721ffc64cebef962dd2283f785333c6ab8c1ba1112557edbb",
+      "windowNumber" : 124,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "contentHeight" : 520,
+      "contentWidth" : 740,
+      "file" : "10-settings-compact-dark.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 552,
+      "pixelsWide" : 740,
+      "sha256" : "86b62b3a0eea62c5d450b9aabc84fee483131e6aead70fa33447f232ffccabbc",
+      "windowNumber" : 124,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 645,
+      "contentWidth" : 920,
+      "file" : "10-display-placement-settings.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 677,
+      "pixelsWide" : 920,
+      "sha256" : "2a87cd0d88348fbed1e2d13b9a27cc4106bd248f158bde41b07775bfd050236e",
+      "windowNumber" : 124,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 645,
+      "contentWidth" : 920,
+      "file" : "10-voice-module-settings.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 677,
+      "pixelsWide" : 920,
+      "sha256" : "cdfd89d4c1a1dcffdf0494f7b4458ff59d209efbb481b47e4ec811d49ab3bbb9",
+      "windowNumber" : 124,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 645,
+      "contentWidth" : 920,
+      "file" : "10-spaces-module-settings.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 677,
+      "pixelsWide" : 920,
+      "sha256" : "615d5cb901fa61854c280b372a960e96cf2edc08c2a88701b13d1b6c6c8a1528",
+      "windowNumber" : 124,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 645,
+      "contentWidth" : 920,
+      "file" : "10-about-and-updates.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 677,
+      "pixelsWide" : 920,
+      "sha256" : "ee7a440ff76d858f6d9d8d68cad14ef420c6c51befe6ab3ac54825ee7727ff5c",
+      "windowNumber" : 124,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 645,
+      "contentWidth" : 920,
+      "file" : "10-permissions-explanation.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 677,
+      "pixelsWide" : 920,
+      "sha256" : "d3379b3b1df792d3f9dd50df34685cedb5d9f70accabe9d6d6f9ba123908ea7f",
+      "windowNumber" : 124,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 220,
+      "contentWidth" : 240,
+      "file" : "11-sidebar-voice.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 220,
+      "pixelsWide" : 240,
+      "sha256" : "bf857a7228d20396cf0980fa759bce67a5a82602769eca8532e441cac733cbc9",
+      "windowNumber" : 132,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 188,
+      "contentWidth" : 240,
+      "file" : "12-sidebar-notebook.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 188,
+      "pixelsWide" : 240,
+      "sha256" : "3126c8c7fa89bf62a75e5066268f0891907047d57d4541fa7af3d3d0e8ddb6bc",
+      "windowNumber" : 132,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 264,
+      "contentWidth" : 240,
+      "file" : "12b-sidebar-switched-to-screenshots.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 264,
+      "pixelsWide" : 240,
+      "sha256" : "85e90615cd519d5a25a919b2040fef2d472418828dca62364b4c4f093d96683e",
+      "windowNumber" : 132,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 188,
+      "contentWidth" : 240,
+      "file" : "12c-sidebar-notebook-restored.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 188,
+      "pixelsWide" : 240,
+      "sha256" : "8d1753edab44c5443ec4aaca1b3c2376287c20668260f54dce473d562a16c39c",
+      "windowNumber" : 132,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 264,
+      "contentWidth" : 240,
+      "file" : "13-sidebar-screenshots.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 264,
+      "pixelsWide" : 240,
+      "sha256" : "fef81017fdd46076e9c5fd0b78c6db2a45924ee7b4cefa956dfbcc316ac72c8b",
+      "windowNumber" : 132,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "contentHeight" : 264,
+      "contentWidth" : 240,
+      "file" : "13-sidebar-screenshots-dark.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 264,
+      "pixelsWide" : 240,
+      "sha256" : "aed7d04557611c577587775f533eaafc28f90313d7d5f8979e6b8611cbb01a84",
+      "windowNumber" : 132,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 168,
+      "contentWidth" : 240,
+      "file" : "13-clock-domain-with-all-tools-enabled.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 168,
+      "pixelsWide" : 240,
+      "sha256" : "1d0e27d334075f065efee2edf5d1b493eefb7b1ac237eeb11f758d5a0f47d3ba",
+      "windowNumber" : 132,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 188,
+      "contentWidth" : 240,
+      "file" : "13-all-tools-button-overlay.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 188,
+      "pixelsWide" : 240,
+      "sha256" : "b11de8dae8c8d90ff6490e2d3c724dfa22586d6defc683867ec37c8464231f02",
+      "windowNumber" : 132,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 512,
+      "contentWidth" : 240,
+      "file" : "13-spaces-domain.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 512,
+      "pixelsWide" : 240,
+      "sha256" : "bc05b03b733e7fd94347968b11cd290802f342593b53b3b63e316c0a2e656e69",
+      "windowNumber" : 132,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 645,
+      "contentWidth" : 778,
+      "file" : "main-window-resize-clearance.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 677,
+      "pixelsWide" : 778,
+      "sha256" : "860dd45310cb4247103dcb0d8883d1e43adfd31b7b11f4d4d6c5c92ecd803e62",
+      "windowNumber" : 124,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 324,
+      "contentWidth" : 240,
+      "file" : "sidebar-native-left.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 324,
+      "pixelsWide" : 240,
+      "sha256" : "00e819ea5fb62360df159a5e852cd3994926de0e731d92c05e35b893c1eb8f6f",
+      "windowNumber" : 132,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 324,
+      "contentWidth" : 240,
+      "file" : "sidebar-native-right.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 324,
+      "pixelsWide" : 240,
+      "sha256" : "ca6ad94ea1f59af599461af2a2455530b2b35f4f69914b8e40853bef627fbf11",
+      "windowNumber" : 132,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 192,
+      "contentWidth" : 262,
+      "file" : "sidebar-native-top.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 192,
+      "pixelsWide" : 262,
+      "sha256" : "1deea302f45a315b9f76d9145278b355df3ac604ff5dfa341be9dc1cf3eccb6b",
+      "windowNumber" : 132,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 192,
+      "contentWidth" : 262,
+      "file" : "sidebar-native-bottom.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 192,
+      "pixelsWide" : 262,
+      "sha256" : "cb4c7d81543f59cec9971491634e19cd05ee8b57d8373ef8f6718a6d87499e02",
+      "windowNumber" : 132,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "contentHeight" : 192,
+      "contentWidth" : 262,
+      "file" : "sidebar-native-bottom-dark.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 192,
+      "pixelsWide" : 262,
+      "sha256" : "e891973dac97ae155cdf0a000efef6d3405dcdc638c23b7e6c4eaa6b5f98e7db",
+      "windowNumber" : 132,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "contentHeight" : 268,
+      "contentWidth" : 240,
+      "file" : "lyrics-playing-sidebar.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 268,
+      "pixelsWide" : 240,
+      "sha256" : "4343da9ff912185f13f6b10e73d13dd12ca07603e136f57acc7724b17f0110d7",
+      "windowNumber" : 132,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "contentHeight" : 268,
+      "contentWidth" : 240,
+      "file" : "lyrics-paused-sidebar.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 268,
+      "pixelsWide" : 240,
+      "sha256" : "6649f3b7c4ff5295a027e0cabf1765e951857f8db84ef24f91714251f337d935",
+      "windowNumber" : 132,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "contentHeight" : 268,
+      "contentWidth" : 240,
+      "file" : "lyrics-paused-native-hover.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 268,
+      "pixelsWide" : 240,
+      "sha256" : "498fda56ea2be4b4bf919a9876b6cdc41319c5a388812f75639222c3b6551372",
+      "windowNumber" : 132,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 645,
+      "contentWidth" : 778,
+      "file" : "lyrics-settings.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 677,
+      "pixelsWide" : 778,
+      "sha256" : "7252f3f69f864fb06ce6f4a7d61110ab0294808458e09e27ac639f85068852fc",
+      "windowNumber" : 124,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 645,
+      "contentWidth" : 778,
+      "file" : "lyrics-fullLyrics.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 677,
+      "pixelsWide" : 778,
+      "sha256" : "47f7090fd14b496083ebd726650c5e3c6c1ed2131249fdc998a0ff22e18ccd88",
+      "windowNumber" : 124,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 645,
+      "contentWidth" : 778,
+      "file" : "lyrics-source.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 677,
+      "pixelsWide" : 778,
+      "sha256" : "e7c44361d6b535fb936f3412170298dc83e1c904d67a44460a47294af6b6087a",
+      "windowNumber" : 124,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 645,
+      "contentWidth" : 778,
+      "file" : "lyrics-adjustment.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 677,
+      "pixelsWide" : 778,
+      "sha256" : "b59a896a73b071460cadb9fcea7c7a71b95c105ead0663cdeb58157b44a16bec",
+      "windowNumber" : 124,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "contentHeight" : 180,
+      "contentWidth" : 240,
+      "file" : "lyrics-noLyrics-sidebar.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 180,
+      "pixelsWide" : 240,
+      "sha256" : "95d46d37d824683b7db6b750763738e1d22a2e599c28156aebe07d4d89bcf345",
+      "windowNumber" : 132,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 645,
+      "contentWidth" : 920,
+      "file" : "14-voice-library-module-disabled.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 677,
+      "pixelsWide" : 920,
+      "sha256" : "a3cdf0c5ec93ab78d2170f986bd8ccde622eb2f734bc4d1a02c2a01216a34f1e",
+      "windowNumber" : 124,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 645,
+      "contentWidth" : 920,
+      "file" : "15-screenshot-library-module-disabled.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 677,
+      "pixelsWide" : 920,
+      "sha256" : "a3cdf0c5ec93ab78d2170f986bd8ccde622eb2f734bc4d1a02c2a01216a34f1e",
+      "windowNumber" : 124,
+      "windowServerVisible" : true
+    }
+  ],
+  "sourceCommit" : "9255684164f796d5ac1ef5a5a61c579305bfdf31",
+  "spacesScope" : "No real window dispatch was performed; PR 16 remains separately qualified",
+  "status" : "PASS"
+}

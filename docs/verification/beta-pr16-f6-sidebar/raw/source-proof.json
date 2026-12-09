@@ -1,0 +1,15 @@
+{
+  "candidateSourceCommit": "f6c1017d0f96e5bd9b460a6c28f58ec5692f9084",
+  "auditWorkflowCommit": "8c1bd847d6909ee55e7de2b711b4bdef086ab2aa",
+  "auditWorkflowRef": "refs/heads/audit/pr16-f6-sidebar-20261209-two-pass",
+  "preset": "spaces-r4",
+  "swift": "Apple Swift version 6.3.3 (swiftlang-6.3.3.1.3 clang-2100.1.1.101)\nTarget: arm64-apple-macosx26.0\n/Applications/Xcode_26.6.app/Contents/Developer\n",
+  "macOS": "ProductName:\t\tmacOS\nProductVersion:\t\t26.7.2\nBuildVersion:\t\t25G332\n",
+  "xcode": "Xcode 26.6\nBuild version 17F113\n",
+  "scope": "One macos-26 runner, two existing sidebar desktop replays; no source suite, UWA, Notes, release publication, or product changes.",
+  "packagedSourceCommit": "f6c1017d0f96e5bd9b460a6c28f58ec5692f9084",
+  "packagedSourceState": "clean",
+  "version": "0.1.0",
+  "build": "126",
+  "hostSHA256": "7c054ad6b50765da13c6fd3bf9a8569b07aee35ad9e5addf6d16a88104442056"
+}

@@ -98,7 +98,6 @@ public enum PublicBoundaryPolicy {
         let cx = frame.x + frame.width / 2, cy = frame.y + frame.height / 2
         let centeredHere = cx >= reservation.screen.x && cx < reservation.screen.x + reservation.screen.width &&
             cy >= reservation.screen.y && cy < reservation.screen.y + reservation.screen.height
-        if centeredHere { return try ManagedWindowBoundary.correction(frame: frame, in: reservation.ordinary, minimum: minimum) }
         // A window spanning two displays must also leave the reserved strip clear.
         // Move it toward the nearest side of that strip, preserving its size and
         // its owning display instead of pulling it into the primary display.
@@ -115,7 +114,13 @@ public enum PublicBoundaryPolicy {
             strip = .init(x: usable.x, y: ordinary.y + ordinary.height,
                           width: usable.width, height: usable.y + usable.height - ordinary.y - ordinary.height); horizontal = true
         }
+        // Avoidance owns the reserved strip, not the rest of this display.
+        // A valid cross-display window that leaves the strip clear is already
+        // usable; do not force it back inside the center display.
         guard frame.geometry.intersection(strip.geometry) != nil else { return nil }
+        if centeredHere {
+            return try ManagedWindowBoundary.correction(frame: frame, in: reservation.ordinary, minimum: minimum)
+        }
         if horizontal {
             let before = strip.y - frame.height, after = strip.y + strip.height
             return .init(x: frame.x, y: abs(before - frame.y) < abs(after - frame.y) ? before : after, width: frame.width, height: frame.height)

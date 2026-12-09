@@ -75,6 +75,110 @@ struct NotebookStructuralEdit: Sendable {
     var after: [SidebarNotebook.Record]
 }
 
+extension NotebookTextChange {
+    /// Transform a composition's original range onto the current document.
+    /// Remove only surviving characters from its base, preserving concurrent
+    /// inserted text even inside a replaced range. At one insertion position,
+    /// the already accepted input stays before the later native commit.
+    func rebased(onto current: String) -> Self? {
+        guard let baseText else { return self }
+        guard isValid(in: baseText) else { return nil }
+        var resolved = self
+        resolved.baseText = nil
+        guard !baseText.utf16.elementsEqual(current.utf16) else { return resolved }
+
+        let externalSpan = NotebookTextProjection.difference(from: baseText, to: current)
+        if NSMaxRange(externalSpan.range) <= range.location {
+            resolved.range.location += (externalSpan.replacement as NSString).length - externalSpan.range.length
+            return resolved
+        }
+        if NSMaxRange(range) <= externalSpan.range.location { return resolved }
+
+        let original = Array(baseText.unicodeScalars)
+        let latest = Array(current.unicodeScalars)
+        let originalText = baseText as NSString
+        let prefixCount = originalText.substring(to: externalSpan.range.location).unicodeScalars.count
+        let changedOriginal = Array(originalText.substring(with: externalSpan.range).unicodeScalars)
+        let changedLatest = Array(externalSpan.replacement.unicodeScalars)
+        guard Self.canAlign(changedOriginal, changedLatest) else {
+            // A large conflicting replacement has no cheap, reliable interior
+            // anchor. Preserve its entire new text and this native input;
+            // remove only the selected base text outside that changed span.
+            let start = min(range.location, externalSpan.range.location)
+            let end = max(NSMaxRange(range), NSMaxRange(externalSpan.range))
+            let retained = range.location < externalSpan.range.location ?
+                replacement + externalSpan.replacement : externalSpan.replacement + replacement
+            let merged = originalText.replacingCharacters(in: NSRange(location: start, length: end - start), with: retained)
+            resolved = NotebookTextProjection.difference(from: current, to: merged)
+            resolved.isUndoRedo = isUndoRedo
+            return resolved
+        }
+        let external = changedLatest.difference(from: changedOriginal)
+        var removed = Set<Int>(), inserted = Set<Int>()
+        for edit in external {
+            switch edit {
+            case .remove(let offset, _, _): removed.insert(prefixCount + offset)
+            case .insert(let offset, _, _): inserted.insert(prefixCount + offset)
+            }
+        }
+        var result: [Unicode.Scalar] = []
+        result.reserveCapacity(latest.count + replacement.unicodeScalars.count)
+        var originalIndex = 0, originalOffset = 0
+        var addedReplacement = false
+        for (index, scalar) in latest.enumerated() {
+            if inserted.contains(index) {
+                result.append(scalar)
+                continue
+            }
+            while originalIndex < original.count, removed.contains(originalIndex) {
+                originalOffset += original[originalIndex].utf16.count
+                originalIndex += 1
+            }
+            if !addedReplacement, originalOffset >= range.location {
+                result.append(contentsOf: replacement.unicodeScalars)
+                addedReplacement = true
+            }
+            if originalOffset < range.location || originalOffset >= NSMaxRange(range) { result.append(scalar) }
+            originalOffset += scalar.utf16.count
+            originalIndex += 1
+        }
+        if !addedReplacement { result.append(contentsOf: replacement.unicodeScalars) }
+        let merged = String(String.UnicodeScalarView(result))
+        resolved = NotebookTextProjection.difference(from: current, to: merged)
+        resolved.isUndoRedo = isUndoRedo
+        return resolved
+    }
+
+    /// Bound the work before asking CollectionDifference to build its mapping.
+    /// Ordinary typing never enters this path; even a whole-document concurrent
+    /// replacement must not spend seconds in the native input callback.
+    private static func canAlign(_ original: [Unicode.Scalar], _ latest: [Unicode.Scalar]) -> Bool {
+        if original.isEmpty || latest.isEmpty { return true }
+        let limit = min(1_000, original.count + latest.count)
+        guard abs(original.count - latest.count) <= limit else { return false }
+        let center = limit + 1
+        var frontier = [Int](repeating: 0, count: center * 2 + 1)
+        var work = 0
+        for distance in 0...limit {
+            for diagonal in stride(from: -distance, through: distance, by: 2) {
+                work += 1
+                guard work <= 250_000 else { return false }
+                let index = center + diagonal
+                var x = diagonal == -distance || (diagonal != distance && frontier[index - 1] < frontier[index + 1]) ?
+                    frontier[index + 1] : frontier[index - 1] + 1
+                var y = x - diagonal
+                while x < original.count, y < latest.count, original[x] == latest[y] {
+                    x += 1; y += 1; work += 1
+                    guard work <= 250_000 else { return false }
+                }
+                frontier[index] = x
+                if x >= original.count, y >= latest.count { return true }
+            }
+        }
+        return false
+    }
+}
+
 extension SidebarNotebook {
     var continuousProjection: NotebookTextProjection {
         // Register document observation even when the projection is cached.
@@ -109,8 +213,13 @@ extension SidebarNotebook {
     /// The native editor already knows the affected range. Returning its accepted
     /// revision lets SwiftUI avoid comparing or resetting its own text echo.
     func acceptContinuousEdit(_ change: NotebookTextChange, text: String) -> NotebookTextAcceptance? {
-        guard applyContinuousEdit(change, text: text, asynchronously: true) else { return nil }
-        var acceptance = NotebookTextAcceptance(revision: textRevision)
+        let current = continuousText
+        guard let resolved = change.rebased(onto: current), resolved.isValid(in: current) else { return nil }
+        let acceptedText = change.baseText == nil ? text :
+            (current as NSString).replacingCharacters(in: resolved.range, with: resolved.replacement)
+        guard applyContinuousEdit(resolved, text: acceptedText, asynchronously: true) else { return nil }
+        let reconciled = change.baseText != nil && !acceptedText.utf16.elementsEqual(text.utf16)
+        var acceptance = NotebookTextAcceptance(revision: reconciled ? nil : textRevision)
         if !change.isUndoRedo, let structure = lastStructuralEdit {
             acceptance.undo = NotebookTextUndo(
                 undo: { [weak self] text in self?.restoreContinuousUndo(structure.before, text: text) },

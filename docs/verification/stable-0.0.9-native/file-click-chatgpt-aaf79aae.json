@@ -1,0 +1,295 @@
+{
+  "issue": "NP-FILE-CLICK-ATTACH-001",
+  "result": "PASS",
+  "scope": "Developer ID signed 0.0.9 (129) aaf79aae candidate, production startup path, synthetic home, actual Chrome ChatGPT temporary draft",
+  "metadata": {
+    "host": {
+      "pid": 93530,
+      "executable": "/private/tmp/nearpane009-final-aaf79aae/signed/Nearpane.app/Contents/MacOS/NearpaneHost",
+      "home": "/Users/hhf/Library/Caches/nearpane-native-acceptance.stable009-final-aaf79aae/home",
+      "source": "aaf79aae4dd8265e2920c0790930703633720f2d"
+    },
+    "version": "0.0.9",
+    "build": "129",
+    "bundleIdentifier": "com.holdsnow.nearpane.alpha",
+    "codesignVerifyExit": 0,
+    "hostExecutableSHA256": "8d8f0e038e93841caafba09a2451f8bd57f67f770014425805835f58bab127a8",
+    "chromeVersion": "158.0.8127.108",
+    "macOS": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0\nBuildVersion:\t\t26A428\n",
+    "originalFile": {
+      "name": "NP009-aaf79-Alpha.txt",
+      "byteCount": 25,
+      "sha256": "d7f700885096f3f89498d19cfea760027b7b4a14406740e97c51a27ed5374bfc"
+    },
+    "observerSHA256": "8ad95a79eba7f600aae13c257acbef7d96c99696cfc4a8e7a2e4fe3783f91db8",
+    "controllerSHA256": "40a941dc98c1ef9470cbc149c440f024f4860396518b1e314ec2d47ba52030e7"
+  },
+  "permission": {
+    "automationStatus": 0,
+    "birth": [
+      1796644272,
+      313669
+    ],
+    "consentRequested": false,
+    "pageContentRead": false,
+    "pid": 718
+  },
+  "target": {
+    "birth": [
+      1796644272,
+      313669
+    ],
+    "createdUTC": "2026-12-09T09:37:06Z",
+    "nonce": "311CE8C2-81FC-4932-B3D0-A4034E589970",
+    "pid": 718,
+    "tabID": "557786572",
+    "windowID": "557786571"
+  },
+  "draftConfig": {
+    "nonce": "311CE8C2-81FC-4932-B3D0-A4034E589970",
+    "fileName": "NP009-aaf79-Alpha.txt",
+    "marker": "NEARPANE009 SYNTHETIC DRAFT 311CE8C2-81FC-4932-B3D0-A4034E589970"
+  },
+  "savedCopy": {
+    "id": "0BD39316-9938-4DD7-9150-820E5A681360",
+    "name": "NP009-aaf79-Alpha.txt",
+    "byteCount": 25,
+    "sha256": "d7f700885096f3f89498d19cfea760027b7b4a14406740e97c51a27ed5374bfc"
+  },
+  "nativeCardBefore": [
+    {
+      "length": 0,
+      "depth": 7,
+      "AXEnabled": true,
+      "id": "file-board-item-0BD39316-9938-4DD7-9150-820E5A681360",
+      "role": "AXButton",
+      "AXDescription": "NP009-aaf79-Alpha.txt",
+      "frame": [
+        129,
+        176,
+        111,
+        63
+      ],
+      "value": "",
+      "tail": "",
+      "actions": [
+        "AXScrollToVisible",
+        "AXPress"
+      ]
+    }
+  ],
+  "clickCount": 1,
+  "nativeClickRequest": {
+    "operation": "click",
+    "pid": 93530,
+    "bundlePath": "/private/tmp/nearpane009-final-aaf79aae/signed/Nearpane.app",
+    "identifier": "file-board-item-0BD39316-9938-4DD7-9150-820E5A681360"
+  },
+  "nativeClickResult": {
+    "inputPosted": true
+  },
+  "beforeClick": {
+    "ready": true,
+    "nonce": "311CE8C2-81FC-4932-B3D0-A4034E589970",
+    "markerPreserved": true,
+    "editorStillConnected": true,
+    "draftLength": 64,
+    "userMessagesBefore": 0,
+    "userMessagesNow": 0,
+    "maxUserMessages": 0,
+    "submit": 0,
+    "sendClick": 0,
+    "inputEvents": 0,
+    "changeEvents": 0,
+    "events": [],
+    "files": [],
+    "pendingHashes": 0,
+    "errors": [],
+    "attachmentNameVisible": false,
+    "elapsedMS": 73277.30000001192,
+    "urlStillNew": true
+  },
+  "afterClick": [
+    {
+      "ready": true,
+      "nonce": "311CE8C2-81FC-4932-B3D0-A4034E589970",
+      "markerPreserved": true,
+      "editorStillConnected": true,
+      "draftLength": 64,
+      "userMessagesBefore": 0,
+      "userMessagesNow": 0,
+      "maxUserMessages": 0,
+      "submit": 0,
+      "sendClick": 0,
+      "inputEvents": 1,
+      "changeEvents": 1,
+      "events": [
+        {
+          "kind": "input",
+          "trusted": false,
+          "count": 1,
+          "elapsedMS": 74148.20000001788
+        },
+        {
+          "kind": "change",
+          "trusted": false,
+          "count": 1,
+          "elapsedMS": 74148.60000002384
+        }
+      ],
+      "files": [
+        {
+          "name": "NP009-aaf79-Alpha.txt",
+          "unexpectedName": false,
+          "size": 25,
+          "type": "text/plain",
+          "sha256": "d7f700885096f3f89498d19cfea760027b7b4a14406740e97c51a27ed5374bfc"
+        }
+      ],
+      "pendingHashes": 0,
+      "errors": [],
+      "attachmentNameVisible": true,
+      "elapsedMS": 74972.90000000596,
+      "urlStillNew": true
+    },
+    {
+      "ready": true,
+      "nonce": "311CE8C2-81FC-4932-B3D0-A4034E589970",
+      "markerPreserved": true,
+      "editorStillConnected": true,
+      "draftLength": 64,
+      "userMessagesBefore": 0,
+      "userMessagesNow": 0,
+      "maxUserMessages": 0,
+      "submit": 0,
+      "sendClick": 0,
+      "inputEvents": 1,
+      "changeEvents": 1,
+      "events": [
+        {
+          "kind": "input",
+          "trusted": false,
+          "count": 1,
+          "elapsedMS": 74148.20000001788
+        },
+        {
+          "kind": "change",
+          "trusted": false,
+          "count": 1,
+          "elapsedMS": 74148.60000002384
+        }
+      ],
+      "files": [
+        {
+          "name": "NP009-aaf79-Alpha.txt",
+          "unexpectedName": false,
+          "size": 25,
+          "type": "text/plain",
+          "sha256": "d7f700885096f3f89498d19cfea760027b7b4a14406740e97c51a27ed5374bfc"
+        }
+      ],
+      "pendingHashes": 0,
+      "errors": [],
+      "attachmentNameVisible": true,
+      "elapsedMS": 76090.30000001192,
+      "urlStillNew": true
+    },
+    {
+      "ready": true,
+      "nonce": "311CE8C2-81FC-4932-B3D0-A4034E589970",
+      "markerPreserved": true,
+      "editorStillConnected": true,
+      "draftLength": 64,
+      "userMessagesBefore": 0,
+      "userMessagesNow": 0,
+      "maxUserMessages": 0,
+      "submit": 0,
+      "sendClick": 0,
+      "inputEvents": 1,
+      "changeEvents": 1,
+      "events": [
+        {
+          "kind": "input",
+          "trusted": false,
+          "count": 1,
+          "elapsedMS": 74148.20000001788
+        },
+        {
+          "kind": "change",
+          "trusted": false,
+          "count": 1,
+          "elapsedMS": 74148.60000002384
+        }
+      ],
+      "files": [
+        {
+          "name": "NP009-aaf79-Alpha.txt",
+          "unexpectedName": false,
+          "size": 25,
+          "type": "text/plain",
+          "sha256": "d7f700885096f3f89498d19cfea760027b7b4a14406740e97c51a27ed5374bfc"
+        }
+      ],
+      "pendingHashes": 0,
+      "errors": [],
+      "attachmentNameVisible": true,
+      "elapsedMS": 77217.5,
+      "urlStillNew": true
+    }
+  ],
+  "hostFeedback": [
+    {
+      "length": 37,
+      "depth": 5,
+      "AXEnabled": true,
+      "id": "file-board-status",
+      "role": "AXStaticText",
+      "frame": [
+        12,
+        255,
+        205.5,
+        26
+      ],
+      "value": "“NP009-aaf79-Alpha.txt”已交给草稿，请在草稿中查看。",
+      "tail": "“NP009-aaf79-Alpha.txt”已交给草稿，请在草稿中查看。",
+      "actions": []
+    }
+  ],
+  "cleanup": {
+    "initialCloseControllerError": {
+      "code": -1700,
+      "consentRequested": false,
+      "createdWindowClosedAfterFailure": false,
+      "domain": "NSOSStatusErrorDomain",
+      "error": "Apple Event rejected",
+      "operation": "close"
+    },
+    "correctedExactTabClose": {
+      "closedOwnedTab": true,
+      "closedOwnedWindow": true,
+      "tabID": "557786572",
+      "windowID": "557786571"
+    },
+    "hostQuit": {
+      "accepted": true
+    },
+    "hostAbsentAfterQuit": true
+  },
+  "observerScope": {
+    "addedCaptureListenersOnly": true,
+    "replacedFileSetter": false,
+    "replacedFetchOrSubmit": false,
+    "productTransportOverridden": false,
+    "firstObservedFileInputTriggeredByNearpaneCard": true,
+    "existingConversationRead": false,
+    "existingDraftOverwritten": false,
+    "browserSecurityPreferencesChanged": false,
+    "temporaryChatModeObserved": true,
+    "eventTrustExpected": "input/change are synthetic events dispatched by product handoff; the native source card was physically clicked"
+  },
+  "limits": [
+    "One actual supported ChatGPT draft/file handoff; not other browsers or every file type.",
+    "Observed native File identity and visible draft attachment; no remote server-processing completion or message send claim."
+  ],
+  "signatureDetails": "Executable=/private/tmp/nearpane009-final-aaf79aae/signed/Nearpane.app/Contents/MacOS/NearpaneHost\nIdentifier=com.holdsnow.nearpane.alpha\nFormat=app bundle with Mach-O thin (arm64)\nCodeDirectory v=20500 size=102631 flags=0x10000(runtime) hashes=3196+7 location=embedded\nVersionPlatform=1\nVersionMin=1703936\nVersionSDK=1769472\nHash type=sha256 size=32\nCandidateCDHash sha256=137e6a93f482c64f399f0541336ef7dbe49b89e6\nCandidateCDHashFull sha256=137e6a93f482c64f399f0541336ef7dbe49b89e625707e23bc3a9fa5cc588e30\nHash choices=sha256\nCMSDigest=137e6a93f482c64f399f0541336ef7dbe49b89e625707e23bc3a9fa5cc588e30\nCMSDigestType=2\nExecutable Segment base=0\nExecutable Segment limit=24543232\nExecutable Segment flags=0x1\nPage size=16384\nCDHash=137e6a93f482c64f399f0541336ef7dbe49b89e6\nSignature size=9042\nAuthority=Developer ID Application: hongfei hao (ZB9D4T66QB)\nAuthority=Developer ID Certification Authority\nAuthority=Apple Root CA\nTimestamp=Dec 9, 2026 at 17:11:58\nInfo.plist entries=41\nTeamIdentifier=ZB9D4T66QB\nRuntime Version=27.0.0\nSealed Resources version=2 rules=13 files=42\nInternal requirements count=1 size=188\nTotal signatures=1\nChosen signature=1\n"
+}

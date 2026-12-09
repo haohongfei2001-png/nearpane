@@ -39,6 +39,89 @@ struct DualSurfaceTests {
         #expect(state.activeModuleID == "files")
     }
 
+    @Test func choosingMoreKeepsTheCurrentDomainVisibleUntilItsDirectRepeatClosesIt() {
+        let preferences = ["music", "screenshots", "files", "notes", "clock"].enumerated().map {
+            ModulePreference(id: $0.element, enabled: true, pinned: $0.offset < 4)
+        }
+        let favorites = DualSurfacePolicy.favorites(preferences)
+        let favoriteIDs = Set(favorites.map(\.id))
+        let state = DualSurfaceSelection()
+        state.toggleOverflow()
+        state.toggle("clock", favoriteIDs: favoriteIDs)
+        state.collapseOverflow()
+        #expect(!state.overflowExpanded && state.manuallySelected)
+        #expect(DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: state.activeModuleID) == "clock")
+        #expect(DualSurfacePolicy.favorites(preferences) == favorites)
+
+        // The current button performs the same direct repeat as any favorite;
+        // users do not have to reopen More to find and close their active domain.
+        state.toggle("clock", favoriteIDs: favoriteIDs)
+        #expect(state.activeModuleID == nil && !state.overflowExpanded)
+        #expect(DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: state.activeModuleID) == nil)
+        state.toggle("music", favoriteIDs: favoriteIDs)
+        #expect(DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: state.activeModuleID) == nil)
+    }
+
+    @Test func automaticArrivalAndPreferenceChangesDoNotLeaveADuplicateOrStaleCurrentButton() {
+        var preferences = [ModulePreference(id: "notes", enabled: true, pinned: true),
+                           ModulePreference(id: "music", enabled: true, pinned: false)]
+        let state = DualSurfaceSelection()
+        #expect(state.presentAutomatically("music", favoriteIDs: ["notes"]))
+        state.selectManually("music", favoriteIDs: ["notes"])
+        state.collapseOverflow()
+        #expect(state.activeModuleID == "music" && state.manuallySelected)
+        #expect(DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: state.activeModuleID) == "music")
+        preferences[1].pinned = true
+        #expect(DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: state.activeModuleID) == nil)
+        preferences[1].pinned = false
+        preferences[1].enabled = false
+        #expect(DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: state.activeModuleID) == nil)
+        state.reconcile(availableModuleIDs: ["notes"])
+        #expect(state.activeModuleID == nil)
+    }
+
+    @Test func currentOverflowButtonGetsItsOwnCellOnEveryEdgeWithoutMovingTheDomainWhenMoreOpens() throws {
+        let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.clock]
+        for edge in SurfaceEdge.allCases {
+            func make(_ more: Bool) -> DualSurfaceLayout {
+                DualSurfaceLayout(width: edge.isHorizontal ? 1000 : 168,
+                    height: edge.isHorizontal ? 128 : 800,
+                    enabledModuleIDs: ids, favoriteButtonCount: 3, activeModuleID: BuiltinCatalog.clock,
+                    overflowExpanded: more, showsActiveOverflowButton: true, edge: edge)
+            }
+            let closed = make(false), open = make(true)
+            let board = try #require(closed.buttonBoard)
+            // Three favorites, the current domain and a separate More control:
+            // five full-size cells occupy three tracks along the layout axis.
+            #expect(edge.isHorizontal ? board.width == 188 : board.height == 188)
+            let domain = try #require(closed.content.frame(for: BuiltinCatalog.clock))
+            #expect(edge.isHorizontal ? domain.x == 196 : domain.y == 196)
+            #expect(closed.buttonBoard == open.buttonBoard)
+            #expect(closed.content.frame(for: BuiltinCatalog.clock) == open.content.frame(for: BuiltinCatalog.clock))
+        }
+    }
+
+    @Test func currentOverflowButtonKeepsCaptureCancellationAndFullscreenSizingIntact() throws {
+        let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.files,
+                   BuiltinCatalog.memo, BuiltinCatalog.clock]
+        let layout = DualSurfaceLayout(width: 168, height: 800, enabledModuleIDs: ids,
+            favoriteButtonCount: 4, activeModuleID: BuiltinCatalog.clock,
+            showsActiveOverflowButton: true, captureSessionActive: true)
+        // Cancel, four favorites, the current clock and More: seven cells.
+        #expect(layout.buttonBoard == SurfaceRect(width: 168, height: 248))
+        #expect(try #require(layout.content.frame(for: BuiltinCatalog.clock)).y == 256)
+        let rect = SurfaceRect(width: 1024, height: 768)
+        let screen = ScreenGeometry(id: "overflow-current", frame: rect, visibleFrame: rect)
+        var settings = DisplaySettings()
+        settings.edge = .right
+        settings.measures[.panelWidth] = Measure(240)
+        let fullscreen = try #require(FullscreenWorkspaceLayout(on: screen, settings: settings,
+            enabledModuleIDs: ids, activeModuleID: BuiltinCatalog.clock, favoriteButtonCount: 4,
+            showsActiveOverflowButton: true, captureSessionActive: true, usesDualSurface: true))
+        #expect(fullscreen.content.buttonBoard == SurfaceRect(width: 240, height: 188))
+        #expect(fullscreen.content.frame(for: BuiltinCatalog.clock)?.y == 196)
+    }
+
     @Test func disabledSelectionIsReconciledWithoutReplayingAutomaticEvents() {
         let state = DualSurfaceSelection()
         state.selectManually(BuiltinCatalog.memo, favoriteIDs: [])

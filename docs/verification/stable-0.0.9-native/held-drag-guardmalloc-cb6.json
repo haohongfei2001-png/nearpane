@@ -1,0 +1,585 @@
+{
+  "issue": "NP-TRAY-DRAG-CRASH-001",
+  "result": "BOUNDED_CURRENT_IMPLEMENTATION_PASS_ROOT_CAUSE_UNRESOLVED",
+  "sourceSHA": "cb6fc0afa5236011566b8b5871b919bfe3c81d9e",
+  "scope": "Actual cb6 TraySurface, HitView, TrayModule and NSCollectionView linked from debug objects; synthetic QueueStore; independent native receiver; not full signed Host",
+  "launch": {
+    "fixturePID": 95409,
+    "fixtureApp": "/tmp/nearpane009-held-refresh-cb6/HeldDragRefresh.app",
+    "receiverPID": 95116,
+    "receiverApp": "/tmp/nearpane009-validation/NearpaneDropFixture-acf4177.app",
+    "environment": {
+      "DYLD_INSERT_LIBRARIES": "/usr/lib/libgmalloc.dylib",
+      "MallocScribble": "1",
+      "MallocStackLogging": "1"
+    },
+    "source": "cb6fc0afa5236011566b8b5871b919bfe3c81d9e",
+    "scope": "actual cb6 Tray module in nonactivating auxiliary panel, ad-hoc GuardMalloc diagnostic"
+  },
+  "fixtureExecutableSHA256": "e9d42efc1bf4272e9cf2e391850bbce52042afa951ad1f58fe42bee390575e27",
+  "fixtureSourceSHA256": "6beef270176b6237970bebd60f24914cd2b32f00a1713159b9f864931706441e",
+  "controllerSourceSHA256": "ac7ef8e36e1768c20589e6f87cb8a0cb007288c66205ced74ee87a4fa03bacb3",
+  "guardMallocLog": "GuardMalloc[HeldDragRefresh-95409]: Allocations will be placed on 16 byte boundaries.\nGuardMalloc[HeldDragRefresh-95409]:  - Some buffer overruns may not be noticed.\nGuardMalloc[HeldDragRefresh-95409]:  - Applications using vector instructions (e.g., SSE) should work.\nGuardMalloc[HeldDragRefresh-95409]: version 064578.57.1\nsandbox_extension_issue_file_to_process failed for /tmp/nearpane009-held-refresh-cb6/HeldDragRefresh.app: 1 (Operation not permitted)\nsandbox_extension_consume failed: 1 (Operation not permitted)\nsandbox_extension_consume failed: 1 (Operation not permitted)\nsandbox_extension_consume failed: 1 (Operation not permitted)\nsandbox_extension_consume failed: 1 (Operation not permitted)\nsandbox_extension_consume failed: 1 (Operation not permitted)\nsandbox_extension_consume failed: 1 (Operation not permitted)\n",
+  "guardMallocLoaded": true,
+  "guardMallocDefaultAlignmentBytes": 16,
+  "stageManagerEnabled": true,
+  "originalSourceAssetID": "93E4E2F5-0489-423F-B723-DA4C9CC94B92",
+  "originalSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+  "rounds": [
+    {
+      "round": 1,
+      "actualOutcome": "accepted",
+      "request": {
+        "operation": "heldDrag",
+        "pid": 95409,
+        "bundlePath": "/tmp/nearpane009-held-refresh-cb6/HeldDragRefresh.app",
+        "identifier": "held-drag-source-93E4E2F5-0489-423F-B723-DA4C9CC94B92",
+        "destination": [
+          1102,
+          571
+        ],
+        "destinationPID": 95116,
+        "refreshReceipt": "/tmp/nearpane009-held-refresh-cb6/source-panel/held-refresh-1.json"
+      },
+      "inputResult": {
+        "sourceProcessAlive": 1,
+        "inputPosted": true,
+        "receipt": {
+          "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+          "sourceAssetID": "93E4E2F5-0489-423F-B723-DA4C9CC94B92",
+          "rowsBefore": 6,
+          "nativeCollectionCounts": [
+            7
+          ],
+          "addedRecordInProjection": true,
+          "dragPasteboardMatchesOriginal": true,
+          "rowsAfter": 7,
+          "addedRecordInNativeCollection": true,
+          "sourceBytesMatch": true,
+          "nativeSourceActive": true,
+          "updateDeferredDuringDrag": true,
+          "sameSourceViewStillInHierarchy": true,
+          "round": 1,
+          "refreshWhileButtonDown": true
+        },
+        "dragPasteboardChanged": 1,
+        "refreshObservedWhileHeld": true,
+        "cancelRequested": 0
+      },
+      "heldRefresh": {
+        "addedRecordInNativeCollection": true,
+        "addedRecordInProjection": true,
+        "dragPasteboardMatchesOriginal": true,
+        "nativeCollectionCounts": [
+          7
+        ],
+        "nativeSourceActive": true,
+        "refreshWhileButtonDown": true,
+        "round": 1,
+        "rowsAfter": 7,
+        "rowsBefore": 6,
+        "sameSourceViewStillInHierarchy": true,
+        "sourceAssetID": "93E4E2F5-0489-423F-B723-DA4C9CC94B92",
+        "sourceBytesMatch": true,
+        "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+        "updateDeferredDuringDrag": true
+      },
+      "nativeEnded": {
+        "round": 1,
+        "updateStillDeferred": false
+      },
+      "independentReceiver": {
+        "accepted": true,
+        "files": [
+          {
+            "byteCount": 1347,
+            "name": "synthetic-1-6BD69F32-7ED0-4CDF-9443-661CE9A84ABA.png",
+            "pixelHeight": 180,
+            "pixelWidth": 320,
+            "readError": null,
+            "receivedType": "public.file-url",
+            "sha256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+            "url": "file:///tmp/nearpane009-held-refresh-cb6/source-panel/library/media/synthetic-1-6BD69F32-7ED0-4CDF-9443-661CE9A84ABA.png"
+          }
+        ],
+        "offeredTypes": [
+          "public.file-url",
+          "CorePasteboardFlavorType 0x6675726C",
+          "dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn",
+          "NSFilenamesPboardType",
+          "dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu",
+          "Apple URL pasteboard type"
+        ],
+        "round": 1,
+        "run": "AA6EA885-5B8A-47EE-B1DC-5756B36B7B6F",
+        "sequence": 524,
+        "verification": "complete"
+      }
+    },
+    {
+      "round": 2,
+      "actualOutcome": "escape-cancelled",
+      "request": {
+        "operation": "heldDrag",
+        "pid": 95409,
+        "bundlePath": "/tmp/nearpane009-held-refresh-cb6/HeldDragRefresh.app",
+        "identifier": "held-drag-source-93E4E2F5-0489-423F-B723-DA4C9CC94B92",
+        "destination": [
+          1102,
+          571
+        ],
+        "destinationPID": 95116,
+        "refreshReceipt": "/tmp/nearpane009-held-refresh-cb6/source-panel/held-refresh-2.json",
+        "cancel": true
+      },
+      "inputResult": {
+        "sourceProcessAlive": 1,
+        "inputPosted": true,
+        "receipt": {
+          "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+          "sourceAssetID": "93E4E2F5-0489-423F-B723-DA4C9CC94B92",
+          "rowsBefore": 7,
+          "nativeCollectionCounts": [
+            8
+          ],
+          "addedRecordInProjection": true,
+          "dragPasteboardMatchesOriginal": true,
+          "rowsAfter": 8,
+          "addedRecordInNativeCollection": true,
+          "sourceBytesMatch": true,
+          "nativeSourceActive": true,
+          "updateDeferredDuringDrag": true,
+          "sameSourceViewStillInHierarchy": true,
+          "round": 2,
+          "refreshWhileButtonDown": true
+        },
+        "dragPasteboardChanged": 1,
+        "refreshObservedWhileHeld": true,
+        "cancelRequested": 1
+      },
+      "heldRefresh": {
+        "addedRecordInNativeCollection": true,
+        "addedRecordInProjection": true,
+        "dragPasteboardMatchesOriginal": true,
+        "nativeCollectionCounts": [
+          8
+        ],
+        "nativeSourceActive": true,
+        "refreshWhileButtonDown": true,
+        "round": 2,
+        "rowsAfter": 8,
+        "rowsBefore": 7,
+        "sameSourceViewStillInHierarchy": true,
+        "sourceAssetID": "93E4E2F5-0489-423F-B723-DA4C9CC94B92",
+        "sourceBytesMatch": true,
+        "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+        "updateDeferredDuringDrag": true
+      },
+      "nativeEnded": {
+        "round": 2,
+        "updateStillDeferred": false
+      },
+      "independentReceiver": {
+        "accepted": false,
+        "files": [],
+        "offeredTypes": [
+          "public.file-url",
+          "CorePasteboardFlavorType 0x6675726C",
+          "dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn",
+          "NSFilenamesPboardType",
+          "dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu",
+          "Apple URL pasteboard type"
+        ],
+        "round": 2,
+        "run": "AA6EA885-5B8A-47EE-B1DC-5756B36B7B6F",
+        "sequence": 525,
+        "verification": "notPerformed"
+      }
+    },
+    {
+      "round": 3,
+      "actualOutcome": "accepted-repeat-mode-not-changed",
+      "request": {
+        "operation": "heldDrag",
+        "pid": 95409,
+        "bundlePath": "/tmp/nearpane009-held-refresh-cb6/HeldDragRefresh.app",
+        "identifier": "held-drag-source-93E4E2F5-0489-423F-B723-DA4C9CC94B92",
+        "destination": [
+          1102,
+          571
+        ],
+        "destinationPID": 95116,
+        "refreshReceipt": "/tmp/nearpane009-held-refresh-cb6/source-panel/held-refresh-3.json",
+        "cancel": false
+      },
+      "inputResult": {
+        "sourceProcessAlive": 1,
+        "inputPosted": true,
+        "receipt": {
+          "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+          "sourceAssetID": "93E4E2F5-0489-423F-B723-DA4C9CC94B92",
+          "rowsBefore": 8,
+          "nativeCollectionCounts": [
+            9
+          ],
+          "addedRecordInProjection": true,
+          "dragPasteboardMatchesOriginal": true,
+          "rowsAfter": 9,
+          "addedRecordInNativeCollection": true,
+          "sourceBytesMatch": true,
+          "nativeSourceActive": true,
+          "updateDeferredDuringDrag": true,
+          "sameSourceViewStillInHierarchy": true,
+          "round": 3,
+          "refreshWhileButtonDown": true
+        },
+        "dragPasteboardChanged": 1,
+        "refreshObservedWhileHeld": true,
+        "cancelRequested": 0
+      },
+      "heldRefresh": {
+        "addedRecordInNativeCollection": true,
+        "addedRecordInProjection": true,
+        "dragPasteboardMatchesOriginal": true,
+        "nativeCollectionCounts": [
+          9
+        ],
+        "nativeSourceActive": true,
+        "refreshWhileButtonDown": true,
+        "round": 3,
+        "rowsAfter": 9,
+        "rowsBefore": 8,
+        "sameSourceViewStillInHierarchy": true,
+        "sourceAssetID": "93E4E2F5-0489-423F-B723-DA4C9CC94B92",
+        "sourceBytesMatch": true,
+        "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+        "updateDeferredDuringDrag": true
+      },
+      "nativeEnded": {
+        "round": 3,
+        "updateStillDeferred": false
+      },
+      "independentReceiver": {
+        "accepted": true,
+        "files": [
+          {
+            "byteCount": 1347,
+            "name": "synthetic-1-6BD69F32-7ED0-4CDF-9443-661CE9A84ABA.png",
+            "pixelHeight": 180,
+            "pixelWidth": 320,
+            "readError": null,
+            "receivedType": "public.file-url",
+            "sha256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+            "url": "file:///tmp/nearpane009-held-refresh-cb6/source-panel/library/media/synthetic-1-6BD69F32-7ED0-4CDF-9443-661CE9A84ABA.png"
+          }
+        ],
+        "offeredTypes": [
+          "public.file-url",
+          "CorePasteboardFlavorType 0x6675726C",
+          "dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn",
+          "NSFilenamesPboardType",
+          "dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu",
+          "Apple URL pasteboard type"
+        ],
+        "round": 3,
+        "run": "AA6EA885-5B8A-47EE-B1DC-5756B36B7B6F",
+        "sequence": 526,
+        "verification": "complete"
+      }
+    },
+    {
+      "round": 4,
+      "actualOutcome": "accepted-repeat-mode-not-changed",
+      "request": {
+        "operation": "heldDrag",
+        "pid": 95409,
+        "bundlePath": "/tmp/nearpane009-held-refresh-cb6/HeldDragRefresh.app",
+        "identifier": "held-drag-source-93E4E2F5-0489-423F-B723-DA4C9CC94B92",
+        "destination": [
+          1102,
+          571
+        ],
+        "destinationPID": 95116,
+        "refreshReceipt": "/tmp/nearpane009-held-refresh-cb6/source-panel/held-refresh-4.json",
+        "cancel": false
+      },
+      "inputResult": {
+        "sourceProcessAlive": 1,
+        "inputPosted": true,
+        "receipt": {
+          "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+          "sourceAssetID": "93E4E2F5-0489-423F-B723-DA4C9CC94B92",
+          "rowsBefore": 9,
+          "nativeCollectionCounts": [
+            10
+          ],
+          "addedRecordInProjection": true,
+          "dragPasteboardMatchesOriginal": true,
+          "rowsAfter": 10,
+          "addedRecordInNativeCollection": true,
+          "sourceBytesMatch": true,
+          "nativeSourceActive": true,
+          "updateDeferredDuringDrag": true,
+          "sameSourceViewStillInHierarchy": true,
+          "round": 4,
+          "refreshWhileButtonDown": true
+        },
+        "dragPasteboardChanged": 1,
+        "refreshObservedWhileHeld": true,
+        "cancelRequested": 0
+      },
+      "heldRefresh": {
+        "addedRecordInNativeCollection": true,
+        "addedRecordInProjection": true,
+        "dragPasteboardMatchesOriginal": true,
+        "nativeCollectionCounts": [
+          10
+        ],
+        "nativeSourceActive": true,
+        "refreshWhileButtonDown": true,
+        "round": 4,
+        "rowsAfter": 10,
+        "rowsBefore": 9,
+        "sameSourceViewStillInHierarchy": true,
+        "sourceAssetID": "93E4E2F5-0489-423F-B723-DA4C9CC94B92",
+        "sourceBytesMatch": true,
+        "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+        "updateDeferredDuringDrag": true
+      },
+      "nativeEnded": {
+        "round": 4,
+        "updateStillDeferred": false
+      },
+      "independentReceiver": {
+        "accepted": true,
+        "files": [
+          {
+            "byteCount": 1347,
+            "name": "synthetic-1-6BD69F32-7ED0-4CDF-9443-661CE9A84ABA.png",
+            "pixelHeight": 180,
+            "pixelWidth": 320,
+            "readError": null,
+            "receivedType": "public.file-url",
+            "sha256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+            "url": "file:///tmp/nearpane009-held-refresh-cb6/source-panel/library/media/synthetic-1-6BD69F32-7ED0-4CDF-9443-661CE9A84ABA.png"
+          }
+        ],
+        "offeredTypes": [
+          "public.file-url",
+          "CorePasteboardFlavorType 0x6675726C",
+          "dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn",
+          "NSFilenamesPboardType",
+          "dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu",
+          "Apple URL pasteboard type"
+        ],
+        "round": 4,
+        "run": "AA6EA885-5B8A-47EE-B1DC-5756B36B7B6F",
+        "sequence": 527,
+        "verification": "complete"
+      }
+    },
+    {
+      "round": 5,
+      "actualOutcome": "receiver-rejected",
+      "request": {
+        "operation": "heldDrag",
+        "pid": 95409,
+        "bundlePath": "/tmp/nearpane009-held-refresh-cb6/HeldDragRefresh.app",
+        "identifier": "held-drag-source-93E4E2F5-0489-423F-B723-DA4C9CC94B92",
+        "destination": [
+          1102,
+          571
+        ],
+        "destinationPID": 95116,
+        "refreshReceipt": "/tmp/nearpane009-held-refresh-cb6/source-panel/held-refresh-5.json"
+      },
+      "inputResult": {
+        "sourceProcessAlive": 1,
+        "inputPosted": true,
+        "receipt": {
+          "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+          "sourceAssetID": "93E4E2F5-0489-423F-B723-DA4C9CC94B92",
+          "rowsBefore": 10,
+          "nativeCollectionCounts": [
+            11
+          ],
+          "addedRecordInProjection": true,
+          "dragPasteboardMatchesOriginal": true,
+          "rowsAfter": 11,
+          "addedRecordInNativeCollection": true,
+          "sourceBytesMatch": true,
+          "nativeSourceActive": true,
+          "updateDeferredDuringDrag": true,
+          "sameSourceViewStillInHierarchy": true,
+          "round": 5,
+          "refreshWhileButtonDown": true
+        },
+        "dragPasteboardChanged": 1,
+        "refreshObservedWhileHeld": true,
+        "cancelRequested": 0
+      },
+      "heldRefresh": {
+        "addedRecordInNativeCollection": true,
+        "addedRecordInProjection": true,
+        "dragPasteboardMatchesOriginal": true,
+        "nativeCollectionCounts": [
+          11
+        ],
+        "nativeSourceActive": true,
+        "refreshWhileButtonDown": true,
+        "round": 5,
+        "rowsAfter": 11,
+        "rowsBefore": 10,
+        "sameSourceViewStillInHierarchy": true,
+        "sourceAssetID": "93E4E2F5-0489-423F-B723-DA4C9CC94B92",
+        "sourceBytesMatch": true,
+        "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+        "updateDeferredDuringDrag": true
+      },
+      "nativeEnded": {
+        "round": 5,
+        "updateStillDeferred": false
+      },
+      "independentReceiver": {
+        "accepted": false,
+        "files": [],
+        "offeredTypes": [
+          "public.file-url",
+          "CorePasteboardFlavorType 0x6675726C",
+          "dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn",
+          "NSFilenamesPboardType",
+          "dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu",
+          "Apple URL pasteboard type"
+        ],
+        "round": 5,
+        "run": "AA6EA885-5B8A-47EE-B1DC-5756B36B7B6F",
+        "sequence": 528,
+        "verification": "receiverRejected"
+      }
+    },
+    {
+      "round": 6,
+      "actualOutcome": "accepted-after-rejection",
+      "request": {
+        "operation": "heldDrag",
+        "pid": 95409,
+        "bundlePath": "/tmp/nearpane009-held-refresh-cb6/HeldDragRefresh.app",
+        "identifier": "held-drag-source-93E4E2F5-0489-423F-B723-DA4C9CC94B92",
+        "destination": [
+          1102,
+          571
+        ],
+        "destinationPID": 95116,
+        "refreshReceipt": "/tmp/nearpane009-held-refresh-cb6/source-panel/held-refresh-6.json"
+      },
+      "inputResult": {
+        "sourceProcessAlive": 1,
+        "inputPosted": true,
+        "receipt": {
+          "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+          "sourceAssetID": "93E4E2F5-0489-423F-B723-DA4C9CC94B92",
+          "rowsBefore": 11,
+          "nativeCollectionCounts": [
+            12
+          ],
+          "addedRecordInProjection": true,
+          "dragPasteboardMatchesOriginal": true,
+          "rowsAfter": 12,
+          "addedRecordInNativeCollection": true,
+          "sourceBytesMatch": true,
+          "nativeSourceActive": true,
+          "updateDeferredDuringDrag": true,
+          "sameSourceViewStillInHierarchy": true,
+          "round": 6,
+          "refreshWhileButtonDown": true
+        },
+        "dragPasteboardChanged": 1,
+        "refreshObservedWhileHeld": true,
+        "cancelRequested": 0
+      },
+      "heldRefresh": {
+        "addedRecordInNativeCollection": true,
+        "addedRecordInProjection": true,
+        "dragPasteboardMatchesOriginal": true,
+        "nativeCollectionCounts": [
+          12
+        ],
+        "nativeSourceActive": true,
+        "refreshWhileButtonDown": true,
+        "round": 6,
+        "rowsAfter": 12,
+        "rowsBefore": 11,
+        "sameSourceViewStillInHierarchy": true,
+        "sourceAssetID": "93E4E2F5-0489-423F-B723-DA4C9CC94B92",
+        "sourceBytesMatch": true,
+        "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+        "updateDeferredDuringDrag": true
+      },
+      "nativeEnded": {
+        "round": 6,
+        "updateStillDeferred": false
+      },
+      "independentReceiver": {
+        "accepted": true,
+        "files": [
+          {
+            "byteCount": 1347,
+            "name": "synthetic-1-6BD69F32-7ED0-4CDF-9443-661CE9A84ABA.png",
+            "pixelHeight": 180,
+            "pixelWidth": 320,
+            "readError": null,
+            "receivedType": "public.file-url",
+            "sha256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+            "url": "file:///tmp/nearpane009-held-refresh-cb6/source-panel/library/media/synthetic-1-6BD69F32-7ED0-4CDF-9443-661CE9A84ABA.png"
+          }
+        ],
+        "offeredTypes": [
+          "public.file-url",
+          "CorePasteboardFlavorType 0x6675726C",
+          "dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn",
+          "NSFilenamesPboardType",
+          "dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu",
+          "Apple URL pasteboard type"
+        ],
+        "round": 6,
+        "run": "AA6EA885-5B8A-47EE-B1DC-5756B36B7B6F",
+        "sequence": 529,
+        "verification": "complete"
+      }
+    }
+  ],
+  "receiverModeReadback": {
+    "round5": false,
+    "round6": true
+  },
+  "cleanup": {
+    "source": {
+      "clean": true,
+      "rounds": 6
+    },
+    "sourceQuit": {
+      "accepted": true
+    },
+    "receiverQuit": {
+      "accepted": true
+    },
+    "sourceAndReceiverAbsentAfterQuit": true
+  },
+  "matchingDiagnosticReports": [],
+  "setupLimitations": [
+    "The first ordinary source window was hidden when Stage Manager selected the receiver. Its first request returned 8 before mouse input; no drag outcome was counted.",
+    "The source fixture was changed to a nonactivating auxiliary panel so both owned apps stay available without changing system Stage Manager settings.",
+    "The first two receiver-mode pointer clicks left acceptance true, so rounds 3 and 4 are accepted repeats. Native checkbox AXPress with actual mode readback supplied the missing rejected/retry rounds 5 and 6."
+  ],
+  "conclusions": [
+    "Six real native drags completed while real inventory insertions and thumbnail cache clear/reload occurred before mouse release.",
+    "Original source view and active drag survived each insertion; update busy was true while held and false after native end, including cancellation and rejection.",
+    "All four accepted drops contained the original 1347-byte 320x180 PNG with identical SHA256.",
+    "No GuardMalloc fault was observed in this finite fixture run; the historical first corrupting write remains unidentified."
+  ],
+  "bounds": [
+    "GuardMalloc changes heap layout and timing; its 16-byte default alignment can miss overruns within padding.",
+    "No claim about full signed Host, screenshot permission/automatic collection, long-term reliability, or production CPU/RSS.",
+    "Frozen 0.0.7 failure is not causally explained by a current-only no-crash result."
+  ]
+}

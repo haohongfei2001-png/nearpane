@@ -39,9 +39,14 @@ final class ModuleSwitchCoordinator {
             issues[id] = "请先下载模块；安装完成后即可启用。"
             return
         }
-        if [BuiltinCatalog.memo, BuiltinCatalog.tasks].contains(id), !enabled, modules?.prepareNotebookShutdown() == false {
-            issues[id] = "书写内容尚未保存，请先重试保存。"
-            return
+        if [BuiltinCatalog.memo, BuiltinCatalog.tasks].contains(id), !enabled {
+            // These modules only stop presenting their host-owned document. They
+            // do not release it, so an unrelated failed save must not veto the
+            // other board's switch. Actual shutdown still drains and checks it.
+            NotebookTextEditor.finishMarkedText(matching: { identifier in
+                id == BuiltinCatalog.tasks ? identifier.hasPrefix("task-board") :
+                    identifier == "quick-notes-editor" || identifier == "notebook-editor-document"
+            })
         }
         let stage = modules?.windowPreviews.currentDesktop?.stageEngine
         guard id == BuiltinCatalog.desktop, !enabled, stage != nil || prepareSpacesOverride != nil else {
@@ -127,7 +132,7 @@ final class ModuleSwitchCoordinator {
             #if canImport(NearpaneLyricsModule)
             if id == BuiltinCatalog.lyrics { await modules?.lyrics?.finishStopping() }
             #endif
-            do { try installation.remove(id); modules?.permissions.scheduleRefresh(); host.presentationChanged?() }
+            do { try await installation.remove(id); modules?.permissions.scheduleRefresh(); host.presentationChanged?() }
             catch { issues[id] = error.localizedDescription }
         }
     }
@@ -140,6 +145,7 @@ final class ModuleSwitchCoordinator {
 
     private func apply(_ id: String, _ enabled: Bool, host: HostSession, modules: EmbeddedModules?) async {
         let result = await host.handle(.setEnabled(id, enabled))
+        guard result != .rejected(.superseded) else { return }
         if result == .rejected(.configurationWriteFailed) {
             issues[id] = Self.unsavedPreferenceMessage
         } else if result != .accepted {

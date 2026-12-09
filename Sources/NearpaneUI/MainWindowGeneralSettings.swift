@@ -18,13 +18,10 @@ struct MainWindowGeneralSettings: View {
         Form {
             Section("启动") {
                 Toggle("登录时打开 Nearpane", isOn: Binding(get: { loginStatus == .enabled || loginStatus == .requiresApproval }, set: { updateLogin($0) }))
-                    .disabled(loginChanging || loginStatus == nil || loginStatus == .notFound)
+                    .disabled(loginChanging || loginStatus == nil)
                     .accessibilityIdentifier("settings-login-item")
                 if loginStatus == .requiresApproval {
                     Button("在系统设置中允许…") { SMAppService.openSystemSettingsLoginItems() }
-                } else if loginStatus == .notFound {
-                    Text("请将 Nearpane 放入「应用程序」后设置。")
-                        .font(.caption).foregroundStyle(.secondary)
                 }
                 if let loginIssue { Text(loginIssue).font(.caption).foregroundStyle(.secondary) }
             }

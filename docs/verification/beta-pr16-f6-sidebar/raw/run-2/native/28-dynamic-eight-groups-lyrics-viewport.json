@@ -1,0 +1,36 @@
+{
+  "matchingScrollers" : 0,
+  "observedScrollers" : [
+    {
+      "clipBounds" : "{{0, 0}, {240, 962}}",
+      "documentBounds" : "{{0, 0}, {240, 962}}",
+      "hidden" : false
+    },
+    {
+      "clipBounds" : "{{0, 0}, {210, 102}}",
+      "documentBounds" : "{{0, 0}, {210, 43}}",
+      "hidden" : false
+    },
+    {
+      "clipBounds" : "{{0, 0}, {240, 144}}",
+      "documentBounds" : "{{0, 0}, {240, 144}}",
+      "hidden" : false
+    },
+    {
+      "clipBounds" : "{{0, 0}, {240, 192}}",
+      "documentBounds" : "{{0, 0}, {240, 192}}",
+      "hidden" : false
+    },
+    {
+      "clipBounds" : "{{0, 0}, {212, 70}}",
+      "documentBounds" : "{{0, 0}, {212, 70}}",
+      "hidden" : false
+    },
+    {
+      "clipBounds" : "{{0, 0}, {240, 318}}",
+      "documentBounds" : "{{0, 0}, {240, 1192}}",
+      "hidden" : false
+    }
+  ],
+  "passed" : false
+}

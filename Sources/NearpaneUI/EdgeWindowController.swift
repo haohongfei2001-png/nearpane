@@ -273,6 +273,8 @@ public final class EdgeWindowController: NSWindowController {
             .filter { preference in host.registry.manifests.contains { $0.id == preference.id } }
         let favoriteButtonCount = DualSurfacePolicy.favorites(preferences).count
         let enabledButtonCount = preferences.count
+        let showsActiveOverflowButton = DualSurfacePolicy.activeOverflowModuleID(preferences,
+            activeModuleID: activeDomainID) != nil
         let voice = activeDomainID == BuiltinCatalog.voice
         let tray = activeDomainID == BuiltinCatalog.screenshots
         let horizontal = (config.edge ?? host.configuration.edge).isHorizontal
@@ -292,6 +294,7 @@ public final class EdgeWindowController: NSWindowController {
                                            trayImageCount: activeDomainID == BuiltinCatalog.screenshots ? (modules?.trayImageCount ?? 0) : 0,
                                            favoriteButtonCount: favoriteButtonCount,
                                            enabledButtonCount: enabledButtonCount,
+                                           showsActiveOverflowButton: showsActiveOverflowButton,
                                            buttonBoardExpanded: display.domainSelection.overflowExpanded,
                                            captureSessionActive: captureActive,
                                            usesDualSurface: true) else {
@@ -321,6 +324,7 @@ public final class EdgeWindowController: NSWindowController {
                 settings: settings, content: content, enabledModuleIDs: preferences.map(\.id),
                 favoriteButtonCount: favoriteButtonCount, activeModuleID: activeDomainID,
                 overflowExpanded: display.domainSelection.overflowExpanded,
+                showsActiveOverflowButton: showsActiveOverflowButton,
                 captureSessionActive: captureActive, voiceCompact: modules?.voiceCompact ?? false,
                 trayRows: modules?.trayRowCount ?? 0, trayImageCount: modules?.trayImageCount ?? 0,
                 trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0,
@@ -470,7 +474,7 @@ public final class EdgeWindowController: NSWindowController {
         material.configure(size: size, layout: materialLayout, settings: config)
 
         hasPlacement = true
-        if let window, window.isVisible, !nativeStageThumbnailFrames.isEmpty, window.frame != previousFrame {
+        if let window, window.isVisible, window.frame != previousFrame {
             placementDidChange?(screen.id, window.frame)
         }
     }
@@ -601,7 +605,10 @@ public final class EdgeWindowController: NSWindowController {
     public func presentIfNeeded() {
         guard host.isRunning, hasPlacement, presentationAllowed, !captureSuppressed, !host.configuration.surfaceHidden else { hide(); return }
         updateInteraction(hidden: folded)
-        if window?.isVisible == false { window?.orderFront(nil) }
+        if let window, !window.isVisible {
+            window.orderFront(nil)
+            if window.isVisible, let placement { placementDidChange?(placement.screen.id, window.frame) }
+        }
     }
     public func hide() {
         (window as? EdgePanel)?.cancelFloatingDrag()

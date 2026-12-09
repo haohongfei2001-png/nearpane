@@ -1,0 +1,2135 @@
+{
+  "schemaVersion": 1,
+  "generatedUTC": "2026-12-09T10:01:09.623455+00:00",
+  "baselineSource": "cb6fc0afa5236011566b8b5871b919bfe3c81d9e",
+  "diagnosticOnly": true,
+  "diagnosticSource": "0ec4dc26775c78d6a9a6941c27b864e2507d941e",
+  "diagnosticSignature": "Developer ID; full app, codesign --deep --strict passed; temporary local diagnostic commit was not pushed or released. Production source was restored clean.",
+  "conclusion": "No Nearpane-specific final native commit/model/durable divergence was observed. Direct quit and focus-to-search before confirmation leave genuine Apple Pinyin composition pending in both the Host and the plain NSTextView reference; those cases are not confirmed-text persistence failures. Explicit physical Space caused native insertText to deliver 你好, which matched the model, acknowledged durable text, and exact post-restart text. No production shutdown change is justified by these observations.",
+  "correction": "The earlier aaf missing-tail observation is reclassified as PENDING_NATIVE_COMPOSITION with no final native insert/unmark before termination. Earlier unmarked Latin controls remain INVALID_IME_CONTROL and are not used for this conclusion. This does not promise that unconfirmed candidates persist across process termination.",
+  "precondition": "Enable the SCIM parent and select ITABC before the native text client is created; select again while the target editor is focused. First physical n must cause setMarkedText/hasMarkedText=true before continuing i/h/a/o.",
+  "physicalKeyCodes": [
+    45,
+    34,
+    4,
+    0,
+    31
+  ],
+  "confirmationKeyCode": 49,
+  "unicodeInjection": false,
+  "observationBound": "3 seconds is only an acceptance observation interval. No delay, raw marked-text save, forced unmark, or input-method override was added to production.",
+  "referenceBoundary": "A minimal NSTextView + native NSTextField in a real WindowServer window; logs native callbacks and uses makeFirstResponder(nil) on termination. It does not save NSTextView.string and is not a TextEdit document or a claim about every macOS app.",
+  "referenceSourceSHA256": "564b52e8eac579fc2f25f5d094ddf711c6ec8b0159f9463029be670649f099e6",
+  "hostCases": [
+    {
+      "label": "Host direct normal quit",
+      "classification": "PENDING_NATIVE_COMPOSITION",
+      "genuinelyMarked": true,
+      "baseline": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+      "nativeBeforeQuit": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao",
+      "actualAfterRestart": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+      "nativeFinalInputs": [],
+      "acceptedNativeText": null,
+      "acceptedModelText": null,
+      "confirmedNativeTextSurvived": null,
+      "finalInsertOrUnmarkObserved": false,
+      "firstExit": 0,
+      "secondExit": 0,
+      "events": [
+        {
+          "stage": "mark.after",
+          "uptime": 147487.96499020833,
+          "keyWindow": "ObjectIdentifier(0x00000079de036a80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 1,
+            "utf16": 86,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaon"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 1,
+            "utf16": 86,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaon"
+          }
+        },
+        {
+          "stage": "mark.after",
+          "uptime": 147488.17515495833,
+          "keyWindow": "ObjectIdentifier(0x00000079de036a80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 2,
+            "utf16": 87,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 2,
+            "utf16": 87,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni"
+          }
+        },
+        {
+          "stage": "mark.after",
+          "uptime": 147488.41151733336,
+          "keyWindow": "ObjectIdentifier(0x00000079de036a80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 4,
+            "utf16": 89,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni h"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 4,
+            "utf16": 89,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni h"
+          }
+        },
+        {
+          "stage": "mark.after",
+          "uptime": 147488.65337033334,
+          "keyWindow": "ObjectIdentifier(0x00000079de036a80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 5,
+            "utf16": 90,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni ha"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 5,
+            "utf16": 90,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni ha"
+          }
+        },
+        {
+          "stage": "mark.after",
+          "uptime": 147488.8933205,
+          "keyWindow": "ObjectIdentifier(0x00000079de036a80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "terminate.sync",
+          "uptime": 147489.17753291668,
+          "keyWindow": "ObjectIdentifier(0x00000079de036a80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "modelDirty": false,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "acknowledgedDurableUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "terminate.task",
+          "uptime": 147489.1777875,
+          "keyWindow": "ObjectIdentifier(0x00000079de036a80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "modelDirty": false,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "acknowledgedDurableUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "resign.before",
+          "uptime": 147489.17818658333,
+          "keyWindow": "ObjectIdentifier(0x00000079de036a80)",
+          "firstResponderType": "TextView",
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "acknowledgedDurableUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "resign.after",
+          "uptime": 147489.17850487502,
+          "keyWindow": "ObjectIdentifier(0x00000079de036a80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "acknowledgedDurableUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "flush.async.after",
+          "uptime": 147489.18117141668,
+          "keyWindow": "ObjectIdentifier(0x00000079de036a80)",
+          "firstResponderType": "NSWindow",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "modelDirty": false,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "acknowledgedDurableUTF16": 85,
+          "editor": {},
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": false,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "flush.async.after",
+          "uptime": 147489.18159741667,
+          "keyWindow": "ObjectIdentifier(0x00000079de036a80)",
+          "firstResponderType": "NSWindow",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "modelDirty": false,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "acknowledgedDurableUTF16": 85,
+          "editor": {},
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": false,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "flush.sync.after",
+          "uptime": 147489.222026,
+          "keyWindow": "ObjectIdentifier(0x00000079de036a80)",
+          "firstResponderType": "NSWindow",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "modelDirty": false,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "acknowledgedDurableUTF16": 85,
+          "editor": {},
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": false,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "dismantle.before",
+          "uptime": 147489.245516875,
+          "keyWindow": "nil",
+          "firstResponderType": "nil",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "acknowledgedDurableUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": false,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": false,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "terminate.reply",
+          "uptime": 147489.26624408335,
+          "keyWindow": "nil",
+          "firstResponderType": "nil",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "modelDirty": false,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "acknowledgedDurableUTF16": 85,
+          "editor": {},
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": false,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        }
+      ],
+      "raw": "/private/tmp/nearpane009-final-aaf79aae/shutdown-native-trace-2/host.stderr.log",
+      "rawSHA256": "eb77ca9bf6ff1d08c9251f44a0039c4a134348af77807b4f9ce427cb61706746"
+    },
+    {
+      "label": "Host same-window search then immediate normal quit",
+      "classification": "PENDING_NATIVE_COMPOSITION",
+      "genuinelyMarked": true,
+      "baseline": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+      "nativeBeforeQuit": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao",
+      "actualAfterRestart": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+      "nativeFinalInputs": [],
+      "acceptedNativeText": null,
+      "acceptedModelText": null,
+      "confirmedNativeTextSurvived": null,
+      "finalInsertOrUnmarkObserved": false,
+      "firstExit": 0,
+      "secondExit": 0,
+      "events": [
+        {
+          "stage": "mark.after",
+          "uptime": 147690.447488,
+          "keyWindow": "ObjectIdentifier(0x00000079bfc36a80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 1,
+            "utf16": 86,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaon"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 1,
+            "utf16": 86,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaon"
+          }
+        },
+        {
+          "stage": "mark.after",
+          "uptime": 147690.67750175,
+          "keyWindow": "ObjectIdentifier(0x00000079bfc36a80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 2,
+            "utf16": 87,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 2,
+            "utf16": 87,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni"
+          }
+        },
+        {
+          "stage": "mark.after",
+          "uptime": 147690.91038579168,
+          "keyWindow": "ObjectIdentifier(0x00000079bfc36a80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 4,
+            "utf16": 89,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni h"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 4,
+            "utf16": 89,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni h"
+          }
+        },
+        {
+          "stage": "mark.after",
+          "uptime": 147691.13953325,
+          "keyWindow": "ObjectIdentifier(0x00000079bfc36a80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 5,
+            "utf16": 90,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni ha"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 5,
+            "utf16": 90,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni ha"
+          }
+        },
+        {
+          "stage": "mark.after",
+          "uptime": 147691.38927450002,
+          "keyWindow": "ObjectIdentifier(0x00000079bfc36a80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "resign.before",
+          "uptime": 147691.81432083333,
+          "keyWindow": "ObjectIdentifier(0x00000079bfc36a80)",
+          "firstResponderType": "TextView",
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "resign.after",
+          "uptime": 147691.81461637502,
+          "keyWindow": "ObjectIdentifier(0x00000079bfc36a80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "terminate.sync",
+          "uptime": 147691.84046587502,
+          "keyWindow": "ObjectIdentifier(0x00000079bfc36a80)",
+          "firstResponderType": "NSTextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "modelDirty": false,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "acknowledgedDurableUTF16": 85,
+          "editor": {
+            "identifier": "",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": false,
+            "markedLocation": 0,
+            "markedLength": 0,
+            "utf16": 0,
+            "text": ""
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": false,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "terminate.task",
+          "uptime": 147691.84075441668,
+          "keyWindow": "ObjectIdentifier(0x00000079bfc36a80)",
+          "firstResponderType": "NSTextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "modelDirty": false,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "acknowledgedDurableUTF16": 85,
+          "editor": {
+            "identifier": "",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": false,
+            "markedLocation": 0,
+            "markedLength": 0,
+            "utf16": 0,
+            "text": ""
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": false,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "flush.async.after",
+          "uptime": 147691.84104858333,
+          "keyWindow": "ObjectIdentifier(0x00000079bfc36a80)",
+          "firstResponderType": "NSTextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "modelDirty": false,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "acknowledgedDurableUTF16": 85,
+          "editor": {
+            "identifier": "",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": false,
+            "markedLocation": 0,
+            "markedLength": 0,
+            "utf16": 0,
+            "text": ""
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": false,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "flush.async.after",
+          "uptime": 147691.84137420834,
+          "keyWindow": "ObjectIdentifier(0x00000079bfc36a80)",
+          "firstResponderType": "NSTextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "modelDirty": false,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "acknowledgedDurableUTF16": 85,
+          "editor": {
+            "identifier": "",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": false,
+            "markedLocation": 0,
+            "markedLength": 0,
+            "utf16": 0,
+            "text": ""
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": false,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "flush.sync.after",
+          "uptime": 147691.87456841668,
+          "keyWindow": "ObjectIdentifier(0x00000079bfc36a80)",
+          "firstResponderType": "NSTextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "modelDirty": false,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "acknowledgedDurableUTF16": 85,
+          "editor": {
+            "identifier": "",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": false,
+            "markedLocation": 0,
+            "markedLength": 0,
+            "utf16": 0,
+            "text": ""
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": false,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "dismantle.before",
+          "uptime": 147691.89439875,
+          "keyWindow": "nil",
+          "firstResponderType": "nil",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "acknowledgedDurableUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": false,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": false,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "terminate.reply",
+          "uptime": 147691.91213537502,
+          "keyWindow": "nil",
+          "firstResponderType": "nil",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "modelDirty": false,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "acknowledgedDurableUTF16": 85,
+          "editor": {},
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": false,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        }
+      ],
+      "raw": "/private/tmp/nearpane009-final-aaf79aae/shutdown-native-trace-3/host.stderr.log",
+      "rawSHA256": "61fcd6c1d069602ea019a1562953e9e3f5855a7dc6d7d17d3478d32573a74502"
+    },
+    {
+      "label": "Host same-window search with up-to-3-second native callback observation",
+      "classification": "PENDING_NATIVE_COMPOSITION",
+      "genuinelyMarked": true,
+      "baseline": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+      "nativeBeforeQuit": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao",
+      "actualAfterRestart": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+      "nativeFinalInputs": [],
+      "acceptedNativeText": null,
+      "acceptedModelText": null,
+      "confirmedNativeTextSurvived": null,
+      "finalInsertOrUnmarkObserved": false,
+      "firstExit": 0,
+      "secondExit": 0,
+      "events": [
+        {
+          "stage": "mark.after",
+          "uptime": 147829.04183641667,
+          "keyWindow": "ObjectIdentifier(0x00000074e0032a80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 1,
+            "utf16": 86,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaon"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 1,
+            "utf16": 86,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaon"
+          }
+        },
+        {
+          "stage": "mark.after",
+          "uptime": 147829.25928325002,
+          "keyWindow": "ObjectIdentifier(0x00000074e0032a80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 2,
+            "utf16": 87,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 2,
+            "utf16": 87,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni"
+          }
+        },
+        {
+          "stage": "mark.after",
+          "uptime": 147829.47226141667,
+          "keyWindow": "ObjectIdentifier(0x00000074e0032a80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 4,
+            "utf16": 89,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni h"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 4,
+            "utf16": 89,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni h"
+          }
+        },
+        {
+          "stage": "mark.after",
+          "uptime": 147829.705763,
+          "keyWindow": "ObjectIdentifier(0x00000074e0032a80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 5,
+            "utf16": 90,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni ha"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 5,
+            "utf16": 90,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni ha"
+          }
+        },
+        {
+          "stage": "mark.after",
+          "uptime": 147829.94895645833,
+          "keyWindow": "ObjectIdentifier(0x00000074e0032a80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "resign.before",
+          "uptime": 147830.37239875,
+          "keyWindow": "ObjectIdentifier(0x00000074e0032a80)",
+          "firstResponderType": "TextView",
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "resign.after",
+          "uptime": 147830.37267833334,
+          "keyWindow": "ObjectIdentifier(0x00000074e0032a80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "terminate.sync",
+          "uptime": 147833.42806345836,
+          "keyWindow": "ObjectIdentifier(0x00000074e0032a80)",
+          "firstResponderType": "NSTextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "modelDirty": false,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "acknowledgedDurableUTF16": 85,
+          "editor": {
+            "identifier": "",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": false,
+            "markedLocation": 0,
+            "markedLength": 0,
+            "utf16": 0,
+            "text": ""
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": false,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "terminate.task",
+          "uptime": 147833.42890195834,
+          "keyWindow": "ObjectIdentifier(0x00000074e0032a80)",
+          "firstResponderType": "NSTextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "modelDirty": false,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "acknowledgedDurableUTF16": 85,
+          "editor": {
+            "identifier": "",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": false,
+            "markedLocation": 0,
+            "markedLength": 0,
+            "utf16": 0,
+            "text": ""
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": false,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "flush.async.after",
+          "uptime": 147833.42957083334,
+          "keyWindow": "ObjectIdentifier(0x00000074e0032a80)",
+          "firstResponderType": "NSTextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "modelDirty": false,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "acknowledgedDurableUTF16": 85,
+          "editor": {
+            "identifier": "",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": false,
+            "markedLocation": 0,
+            "markedLength": 0,
+            "utf16": 0,
+            "text": ""
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": false,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "flush.async.after",
+          "uptime": 147833.43026429167,
+          "keyWindow": "ObjectIdentifier(0x00000074e0032a80)",
+          "firstResponderType": "NSTextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "modelDirty": false,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "acknowledgedDurableUTF16": 85,
+          "editor": {
+            "identifier": "",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": false,
+            "markedLocation": 0,
+            "markedLength": 0,
+            "utf16": 0,
+            "text": ""
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": false,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "flush.sync.after",
+          "uptime": 147833.48278929168,
+          "keyWindow": "ObjectIdentifier(0x00000074e0032a80)",
+          "firstResponderType": "NSTextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "modelDirty": false,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "acknowledgedDurableUTF16": 85,
+          "editor": {
+            "identifier": "",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": false,
+            "markedLocation": 0,
+            "markedLength": 0,
+            "utf16": 0,
+            "text": ""
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": false,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "dismantle.before",
+          "uptime": 147833.51190204168,
+          "keyWindow": "nil",
+          "firstResponderType": "nil",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "acknowledgedDurableUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": false,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": false,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "terminate.reply",
+          "uptime": 147833.53615058333,
+          "keyWindow": "nil",
+          "firstResponderType": "nil",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "modelDirty": false,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "acknowledgedDurableUTF16": 85,
+          "editor": {},
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": false,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        }
+      ],
+      "raw": "/private/tmp/nearpane009-final-aaf79aae/shutdown-native-trace-4/host.stderr.log",
+      "rawSHA256": "0e5d912defd7998e06ee9a3500c90fd0ee7648fd7fbaaef5fc0358789ef57a5d"
+    },
+    {
+      "label": "Host physical Space confirms candidate, then normal quit and restart",
+      "classification": "CONFIRMED_NATIVE_TEXT_PRESERVED",
+      "genuinelyMarked": true,
+      "baseline": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+      "nativeBeforeQuit": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao",
+      "actualAfterRestart": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好",
+      "nativeFinalInputs": [
+        "你好"
+      ],
+      "acceptedNativeText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好",
+      "acceptedModelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好",
+      "confirmedNativeTextSurvived": true,
+      "finalInsertOrUnmarkObserved": true,
+      "firstExit": 0,
+      "secondExit": 0,
+      "events": [
+        {
+          "stage": "mark.after",
+          "uptime": 147864.80377395835,
+          "keyWindow": "ObjectIdentifier(0x00000074e802ea80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 1,
+            "utf16": 86,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaon"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 1,
+            "utf16": 86,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaon"
+          }
+        },
+        {
+          "stage": "mark.after",
+          "uptime": 147865.017186,
+          "keyWindow": "ObjectIdentifier(0x00000074e802ea80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 2,
+            "utf16": 87,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 2,
+            "utf16": 87,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni"
+          }
+        },
+        {
+          "stage": "mark.after",
+          "uptime": 147865.24452329168,
+          "keyWindow": "ObjectIdentifier(0x00000074e802ea80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 4,
+            "utf16": 89,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni h"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 4,
+            "utf16": 89,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni h"
+          }
+        },
+        {
+          "stage": "mark.after",
+          "uptime": 147865.48836033334,
+          "keyWindow": "ObjectIdentifier(0x00000074e802ea80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 5,
+            "utf16": 90,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni ha"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 5,
+            "utf16": 90,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni ha"
+          }
+        },
+        {
+          "stage": "mark.after",
+          "uptime": 147865.713624,
+          "keyWindow": "ObjectIdentifier(0x00000074e802ea80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao",
+          "modelUTF16": 85,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "insert.before",
+          "uptime": 147866.03227287502,
+          "input": "你好",
+          "keyWindow": "ObjectIdentifier(0x00000074e802ea80)",
+          "firstResponderType": "TextView",
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": true,
+            "markedLocation": 85,
+            "markedLength": 6,
+            "utf16": 91,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihaoni hao"
+          }
+        },
+        {
+          "stage": "insert.after",
+          "uptime": 147866.03324800002,
+          "keyWindow": "ObjectIdentifier(0x00000074e802ea80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好",
+          "modelUTF16": 87,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": false,
+            "markedLocation": 87,
+            "markedLength": 0,
+            "utf16": 87,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": false,
+            "markedLocation": 87,
+            "markedLength": 0,
+            "utf16": 87,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好"
+          }
+        },
+        {
+          "stage": "terminate.sync",
+          "uptime": 147866.11288604166,
+          "keyWindow": "ObjectIdentifier(0x00000074e802ea80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好",
+          "modelUTF16": 87,
+          "modelDirty": false,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好",
+          "acknowledgedDurableUTF16": 87,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": false,
+            "markedLocation": 87,
+            "markedLength": 0,
+            "utf16": 87,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": false,
+            "markedLocation": 87,
+            "markedLength": 0,
+            "utf16": 87,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好"
+          }
+        },
+        {
+          "stage": "terminate.task",
+          "uptime": 147866.11306570834,
+          "keyWindow": "ObjectIdentifier(0x00000074e802ea80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好",
+          "modelUTF16": 87,
+          "modelDirty": false,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好",
+          "acknowledgedDurableUTF16": 87,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": false,
+            "markedLocation": 87,
+            "markedLength": 0,
+            "utf16": 87,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": false,
+            "markedLocation": 87,
+            "markedLength": 0,
+            "utf16": 87,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好"
+          }
+        },
+        {
+          "stage": "flush.async.after",
+          "uptime": 147866.11335291667,
+          "keyWindow": "ObjectIdentifier(0x00000074e802ea80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好",
+          "modelUTF16": 87,
+          "modelDirty": false,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好",
+          "acknowledgedDurableUTF16": 87,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": false,
+            "markedLocation": 87,
+            "markedLength": 0,
+            "utf16": 87,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": false,
+            "markedLocation": 87,
+            "markedLength": 0,
+            "utf16": 87,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好"
+          }
+        },
+        {
+          "stage": "flush.async.after",
+          "uptime": 147866.11369475,
+          "keyWindow": "ObjectIdentifier(0x00000074e802ea80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好",
+          "modelUTF16": 87,
+          "modelDirty": false,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好",
+          "acknowledgedDurableUTF16": 87,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": false,
+            "markedLocation": 87,
+            "markedLength": 0,
+            "utf16": 87,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": false,
+            "markedLocation": 87,
+            "markedLength": 0,
+            "utf16": 87,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好"
+          }
+        },
+        {
+          "stage": "flush.sync.after",
+          "uptime": 147866.145165,
+          "keyWindow": "ObjectIdentifier(0x00000074e802ea80)",
+          "firstResponderType": "TextView",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好",
+          "modelUTF16": 87,
+          "modelDirty": false,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好",
+          "acknowledgedDurableUTF16": 87,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": false,
+            "markedLocation": 87,
+            "markedLength": 0,
+            "utf16": 87,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": true,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": false,
+            "markedLocation": 87,
+            "markedLength": 0,
+            "utf16": 87,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好"
+          }
+        },
+        {
+          "stage": "dismantle.before",
+          "uptime": 147866.1737649167,
+          "keyWindow": "nil",
+          "firstResponderType": "nil",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好",
+          "modelUTF16": 87,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好",
+          "acknowledgedDurableUTF16": 87,
+          "editor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": false,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": false,
+            "markedLocation": 87,
+            "markedLength": 0,
+            "utf16": 87,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好"
+          },
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": false,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": false,
+            "markedLocation": 87,
+            "markedLength": 0,
+            "utf16": 87,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好"
+          }
+        },
+        {
+          "stage": "terminate.reply",
+          "uptime": 147866.19308420835,
+          "keyWindow": "nil",
+          "firstResponderType": "nil",
+          "modelText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好",
+          "modelUTF16": 87,
+          "modelDirty": false,
+          "acknowledgedDurableText": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好",
+          "acknowledgedDurableUTF16": 87,
+          "editor": {},
+          "lastMarkedEditor": {
+            "identifier": "notebook-editor-document",
+            "isFirstResponder": false,
+            "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+            "marked": false,
+            "markedLocation": 87,
+            "markedLength": 0,
+            "utf16": 87,
+            "text": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.nihaonihao你好"
+          }
+        }
+      ],
+      "raw": "/private/tmp/nearpane009-final-aaf79aae/shutdown-native-trace-5/host.stderr.log",
+      "rawSHA256": "5d434f8db2b5d217519b189363521f7172f94171b1b7ed108e3fee9080f85b39"
+    }
+  ],
+  "plainNativeCases": [
+    {
+      "case": "direct-quit",
+      "classification": "PENDING_NATIVE_COMPOSITION",
+      "genuinelyMarked": true,
+      "events": [
+        {
+          "event": "ready",
+          "pid": 95835,
+          "uptime": 147642.02440575
+        },
+        {
+          "event": "mark-before",
+          "input": "n",
+          "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+          "marked": false,
+          "text": "REF:",
+          "uptime": 147643.33506083334
+        },
+        {
+          "event": "mark-after",
+          "marked": true,
+          "markedLength": 1,
+          "markedLocation": 4,
+          "text": "REF:n",
+          "uptime": 147643.33673579167
+        },
+        {
+          "event": "mark-before",
+          "input": "ni",
+          "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+          "marked": true,
+          "text": "REF:n",
+          "uptime": 147643.55328770835
+        },
+        {
+          "event": "mark-after",
+          "marked": true,
+          "markedLength": 2,
+          "markedLocation": 4,
+          "text": "REF:ni",
+          "uptime": 147643.554018125
+        },
+        {
+          "event": "mark-before",
+          "input": "ni h",
+          "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+          "marked": true,
+          "text": "REF:ni",
+          "uptime": 147643.78776220835
+        },
+        {
+          "event": "mark-after",
+          "marked": true,
+          "markedLength": 4,
+          "markedLocation": 4,
+          "text": "REF:ni h",
+          "uptime": 147643.7886092917
+        },
+        {
+          "event": "mark-before",
+          "input": "ni ha",
+          "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+          "marked": true,
+          "text": "REF:ni h",
+          "uptime": 147644.03115508333
+        },
+        {
+          "event": "mark-after",
+          "marked": true,
+          "markedLength": 5,
+          "markedLocation": 4,
+          "text": "REF:ni ha",
+          "uptime": 147644.03376425
+        },
+        {
+          "event": "mark-before",
+          "input": "ni hao",
+          "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+          "marked": true,
+          "text": "REF:ni ha",
+          "uptime": 147644.26417408334
+        },
+        {
+          "event": "mark-after",
+          "marked": true,
+          "markedLength": 6,
+          "markedLocation": 4,
+          "text": "REF:ni hao",
+          "uptime": 147644.26505837502
+        },
+        {
+          "event": "terminate-sync",
+          "keyWindow": true,
+          "marked": true,
+          "responder": "Optional(<IMEReference.Editor: 0x7618db4500>\n    Frame = {{0.00, 0.00}, {560.00, 290.00}}, Bounds = {{0.00, 0.00}, {560.00, 290.00}}\n    Horizontally resizable: NO, Vertically resizable: YES\n    MinSize = {560.00, 290.00}, MaxSize = {560.00, 10000000.00}\n)",
+          "text": "REF:ni hao",
+          "uptime": 147644.51454791668
+        },
+        {
+          "event": "terminate-task",
+          "keyWindow": true,
+          "marked": true,
+          "responder": "Optional(<IMEReference.Editor: 0x7618db4500>\n    Frame = {{0.00, 0.00}, {560.00, 290.00}}, Bounds = {{0.00, 0.00}, {560.00, 290.00}}\n    Horizontally resizable: NO, Vertically resizable: YES\n    MinSize = {560.00, 290.00}, MaxSize = {560.00, 10000000.00}\n)",
+          "text": "REF:ni hao",
+          "uptime": 147644.51477562502
+        },
+        {
+          "event": "resign-request-before",
+          "marked": true,
+          "text": "REF:ni hao",
+          "uptime": 147644.51483433336
+        },
+        {
+          "event": "resign-before",
+          "marked": true,
+          "text": "REF:ni hao",
+          "uptime": 147644.51489270834
+        },
+        {
+          "accepted": true,
+          "event": "resign-after",
+          "marked": true,
+          "text": "REF:ni hao",
+          "uptime": 147644.51521175
+        },
+        {
+          "accepted": true,
+          "event": "resign-request-after",
+          "marked": true,
+          "text": "REF:ni hao",
+          "uptime": 147644.51535287502
+        },
+        {
+          "event": "post-yield",
+          "marked": true,
+          "text": "REF:ni hao",
+          "uptime": 147644.51736625002
+        },
+        {
+          "event": "will-terminate",
+          "marked": true,
+          "text": "REF:ni hao",
+          "uptime": 147644.53316120835
+        }
+      ],
+      "exit": 0,
+      "raw": "/private/tmp/nearpane009-final-aaf79aae/ui/ime-reference-genuine/direct-quit/events.jsonl",
+      "rawSHA256": "a78a5f26ec61a7e795ba87957e50de96ebc962695cf827a8ba12cac119a54af0"
+    },
+    {
+      "case": "same-window-search-quit",
+      "classification": "PENDING_NATIVE_COMPOSITION",
+      "genuinelyMarked": true,
+      "events": [
+        {
+          "event": "ready",
+          "pid": 95862,
+          "uptime": 147644.815035875
+        },
+        {
+          "event": "mark-before",
+          "input": "n",
+          "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+          "marked": false,
+          "text": "REF:",
+          "uptime": 147646.04480070833
+        },
+        {
+          "event": "mark-after",
+          "marked": true,
+          "markedLength": 1,
+          "markedLocation": 4,
+          "text": "REF:n",
+          "uptime": 147646.04718658334
+        },
+        {
+          "event": "mark-before",
+          "input": "ni",
+          "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+          "marked": true,
+          "text": "REF:n",
+          "uptime": 147646.25692008334
+        },
+        {
+          "event": "mark-after",
+          "marked": true,
+          "markedLength": 2,
+          "markedLocation": 4,
+          "text": "REF:ni",
+          "uptime": 147646.25771470834
+        },
+        {
+          "event": "mark-before",
+          "input": "ni h",
+          "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+          "marked": true,
+          "text": "REF:ni",
+          "uptime": 147646.492867375
+        },
+        {
+          "event": "mark-after",
+          "marked": true,
+          "markedLength": 4,
+          "markedLocation": 4,
+          "text": "REF:ni h",
+          "uptime": 147646.49372766668
+        },
+        {
+          "event": "mark-before",
+          "input": "ni ha",
+          "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+          "marked": true,
+          "text": "REF:ni h",
+          "uptime": 147646.72087004167
+        },
+        {
+          "event": "mark-after",
+          "marked": true,
+          "markedLength": 5,
+          "markedLocation": 4,
+          "text": "REF:ni ha",
+          "uptime": 147646.72179479167
+        },
+        {
+          "event": "mark-before",
+          "input": "ni hao",
+          "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+          "marked": true,
+          "text": "REF:ni ha",
+          "uptime": 147646.97145970835
+        },
+        {
+          "event": "mark-after",
+          "marked": true,
+          "markedLength": 6,
+          "markedLocation": 4,
+          "text": "REF:ni hao",
+          "uptime": 147646.97255950002
+        },
+        {
+          "event": "resign-before",
+          "marked": true,
+          "text": "REF:ni hao",
+          "uptime": 147647.30770045833
+        },
+        {
+          "accepted": true,
+          "event": "resign-after",
+          "marked": true,
+          "text": "REF:ni hao",
+          "uptime": 147647.30797125
+        },
+        {
+          "event": "terminate-sync",
+          "keyWindow": true,
+          "marked": true,
+          "responder": "Optional(<NSTextView: 0x750ad99400>\n    Frame = {{4.00, 4.00}, {552.00, 16.00}}, Bounds = {{0.00, 0.00}, {552.00, 16.00}}\n    Horizontally resizable: NO, Vertically resizable: YES\n    MinSize = {552.00, 16.00}, MaxSize = {40000.00, 40000.00}\n)",
+          "text": "REF:ni hao",
+          "uptime": 147647.38174891667
+        },
+        {
+          "event": "terminate-task",
+          "keyWindow": true,
+          "marked": true,
+          "responder": "Optional(<NSTextView: 0x750ad99400>\n    Frame = {{4.00, 4.00}, {552.00, 16.00}}, Bounds = {{0.00, 0.00}, {552.00, 16.00}}\n    Horizontally resizable: NO, Vertically resizable: YES\n    MinSize = {552.00, 16.00}, MaxSize = {40000.00, 40000.00}\n)",
+          "text": "REF:ni hao",
+          "uptime": 147647.38195070834
+        },
+        {
+          "event": "resign-request-before",
+          "marked": true,
+          "text": "REF:ni hao",
+          "uptime": 147647.3820037917
+        },
+        {
+          "accepted": true,
+          "event": "resign-request-after",
+          "marked": true,
+          "text": "REF:ni hao",
+          "uptime": 147647.382959125
+        },
+        {
+          "event": "post-yield",
+          "marked": true,
+          "text": "REF:ni hao",
+          "uptime": 147647.383087875
+        },
+        {
+          "event": "will-terminate",
+          "marked": true,
+          "text": "REF:ni hao",
+          "uptime": 147647.392078875
+        }
+      ],
+      "exit": 0,
+      "raw": "/private/tmp/nearpane009-final-aaf79aae/ui/ime-reference-genuine/same-window-search-quit/events.jsonl",
+      "rawSHA256": "f7098ea9f15fa61befae0815b3ff42a86182d4dc8c1cf3043dd5e6fa41a330a8"
+    },
+    {
+      "case": "same-window-search-stable",
+      "classification": "PENDING_NATIVE_COMPOSITION",
+      "genuinelyMarked": true,
+      "events": [
+        {
+          "event": "ready",
+          "pid": 96159,
+          "uptime": 147819.921262875
+        },
+        {
+          "event": "mark-before",
+          "input": "n",
+          "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+          "marked": false,
+          "text": "REF:",
+          "uptime": 147821.21011858335
+        },
+        {
+          "event": "mark-after",
+          "marked": true,
+          "markedLength": 1,
+          "markedLocation": 4,
+          "text": "REF:n",
+          "uptime": 147821.211946625
+        },
+        {
+          "event": "mark-before",
+          "input": "ni",
+          "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+          "marked": true,
+          "text": "REF:n",
+          "uptime": 147821.40693758335
+        },
+        {
+          "event": "mark-after",
+          "marked": true,
+          "markedLength": 2,
+          "markedLocation": 4,
+          "text": "REF:ni",
+          "uptime": 147821.40764941668
+        },
+        {
+          "event": "mark-before",
+          "input": "ni h",
+          "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+          "marked": true,
+          "text": "REF:ni",
+          "uptime": 147821.63231012502
+        },
+        {
+          "event": "mark-after",
+          "marked": true,
+          "markedLength": 4,
+          "markedLocation": 4,
+          "text": "REF:ni h",
+          "uptime": 147821.63320604168
+        },
+        {
+          "event": "mark-before",
+          "input": "ni ha",
+          "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+          "marked": true,
+          "text": "REF:ni h",
+          "uptime": 147821.86648029168
+        },
+        {
+          "event": "mark-after",
+          "marked": true,
+          "markedLength": 5,
+          "markedLocation": 4,
+          "text": "REF:ni ha",
+          "uptime": 147821.86731704167
+        },
+        {
+          "event": "mark-before",
+          "input": "ni hao",
+          "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+          "marked": true,
+          "text": "REF:ni ha",
+          "uptime": 147822.09612633334
+        },
+        {
+          "event": "mark-after",
+          "marked": true,
+          "markedLength": 6,
+          "markedLocation": 4,
+          "text": "REF:ni hao",
+          "uptime": 147822.09700008333
+        },
+        {
+          "event": "resign-before",
+          "marked": true,
+          "text": "REF:ni hao",
+          "uptime": 147822.442014
+        },
+        {
+          "accepted": true,
+          "event": "resign-after",
+          "marked": true,
+          "text": "REF:ni hao",
+          "uptime": 147822.44229987502
+        },
+        {
+          "event": "terminate-sync",
+          "keyWindow": true,
+          "marked": true,
+          "responder": "Optional(<NSTextView: 0x7bd8db5400>\n    Frame = {{4.00, 4.00}, {552.00, 16.00}}, Bounds = {{0.00, 0.00}, {552.00, 16.00}}\n    Horizontally resizable: NO, Vertically resizable: YES\n    MinSize = {552.00, 16.00}, MaxSize = {40000.00, 40000.00}\n)",
+          "text": "REF:ni hao",
+          "uptime": 147825.53421062502
+        },
+        {
+          "event": "terminate-task",
+          "keyWindow": true,
+          "marked": true,
+          "responder": "Optional(<NSTextView: 0x7bd8db5400>\n    Frame = {{4.00, 4.00}, {552.00, 16.00}}, Bounds = {{0.00, 0.00}, {552.00, 16.00}}\n    Horizontally resizable: NO, Vertically resizable: YES\n    MinSize = {552.00, 16.00}, MaxSize = {40000.00, 40000.00}\n)",
+          "text": "REF:ni hao",
+          "uptime": 147825.53443845833
+        },
+        {
+          "event": "resign-request-before",
+          "marked": true,
+          "text": "REF:ni hao",
+          "uptime": 147825.534519375
+        },
+        {
+          "accepted": true,
+          "event": "resign-request-after",
+          "marked": true,
+          "text": "REF:ni hao",
+          "uptime": 147825.53584341667
+        },
+        {
+          "event": "post-yield",
+          "marked": true,
+          "text": "REF:ni hao",
+          "uptime": 147825.53596841666
+        },
+        {
+          "event": "will-terminate",
+          "marked": true,
+          "text": "REF:ni hao",
+          "uptime": 147825.54515975
+        }
+      ],
+      "exit": 0,
+      "raw": "/private/tmp/nearpane009-final-aaf79aae/ui/ime-reference-genuine-stable/same-window-search-stable/events.jsonl",
+      "rawSHA256": "ab235c1bfcde579db64ec0aa4115bf90511dcf64fa32c2322c8170fc0cb4d439"
+    }
+  ],
+  "originalDirectQuitTrace": "apple-pinyin-termination-trace-20261209.json"
+}

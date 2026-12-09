@@ -1,0 +1,106 @@
+{
+  "beforeOrigin" : "{0, 0}",
+  "boundsTimeline" : [
+    {
+      "clip" : {
+        "height" : 160,
+        "width" : 224,
+        "x" : 0,
+        "y" : 0
+      },
+      "document" : {
+        "height" : 192,
+        "width" : 207,
+        "x" : 0,
+        "y" : 0
+      },
+      "panel" : {
+        "height" : 160,
+        "width" : 863,
+        "x" : 528,
+        "y" : 84
+      },
+      "phase" : "before-controls"
+    },
+    {
+      "clip" : {
+        "height" : 160,
+        "width" : 224,
+        "x" : 0,
+        "y" : 0
+      },
+      "document" : {
+        "height" : 192,
+        "width" : 207,
+        "x" : 0,
+        "y" : 0
+      },
+      "panel" : {
+        "height" : 160,
+        "width" : 863,
+        "x" : 528,
+        "y" : 84
+      },
+      "phase" : "controls-presented"
+    },
+    {
+      "clip" : {
+        "height" : 160,
+        "width" : 224,
+        "x" : 0,
+        "y" : 32
+      },
+      "document" : {
+        "height" : 192,
+        "width" : 224,
+        "x" : 0,
+        "y" : 0
+      },
+      "panel" : {
+        "height" : 160,
+        "width" : 863,
+        "x" : 528,
+        "y" : 84
+      },
+      "phase" : "after-native-wheel-bottom"
+    }
+  ],
+  "clipBounds" : "{{0, 32}, {224, 160}}",
+  "controls" : [
+    {
+      "enabled" : false,
+      "frame" : "{{938, 96}, {138, 14}}",
+      "identifier" : "",
+      "label" : "",
+      "role" : "AXSlider"
+    },
+    {
+      "enabled" : false,
+      "frame" : "{{992, 115}, {30, 30}}",
+      "identifier" : "lyric-playback-toggle",
+      "label" : "Pause",
+      "role" : "AXButton"
+    }
+  ],
+  "documentBounds" : "{{0, 0}, {224, 192}}",
+  "expectedViewportHeight" : 160,
+  "matureContentSizeUnchanged" : false,
+  "nativeWheelDispatches" : [
+    {
+      "deltaY" : -96,
+      "direction" : "bottom",
+      "responder" : "SwiftUI.HostingScrollView.PlatformGroupContainer",
+      "windowNumber" : 44
+    },
+    {
+      "deltaY" : -96,
+      "direction" : "bottom",
+      "responder" : "SwiftUI.HostingScrollView.PlatformGroupContainer",
+      "windowNumber" : 44
+    }
+  ],
+  "panelFrameUnchanged" : true,
+  "passed" : false,
+  "realPlayerSessionOwned" : false,
+  "viewport" : "{{895, 84}, {224, 160}}"
+}

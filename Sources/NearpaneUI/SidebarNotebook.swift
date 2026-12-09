@@ -60,7 +60,14 @@ import SwiftUI
     @ObservationIgnored let editingPosition = NotebookTextEditor.Position()
     @ObservationIgnored var lastStructuralEdit: NotebookStructuralEdit?
     private(set) var contents = Contents()
-    private(set) var issue: String?
+    private var storageIssue: String?
+    var hasPartialJournalRecovery: Bool { contents.partialJournalRecovery }
+    var issue: String? {
+        let recovery = hasPartialJournalRecovery
+            ? "增量记录受损，正文可能不完整。原始记录已保留。" : nil
+        let messages = [storageIssue, recovery].compactMap { $0 }
+        return messages.isEmpty ? nil : messages.joined(separator: "\n")
+    }
     private(set) var readable = true
     private(set) var hasUnsavedChanges = false
     private(set) var recoveryAvailable = false
@@ -91,7 +98,7 @@ import SwiftUI
             if migrateOnLoad, pendingLegacyBackup != nil { _ = retrySave() }
         } catch let error as NotebookStorageError {
             readable = false
-            issue = error.errorDescription
+            storageIssue = error.errorDescription
             if case .unsupportedVersion = error { return }
             findRecoveryCopy()
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
@@ -100,18 +107,32 @@ import SwiftUI
                 FileManager.default.fileExists(atPath: journalFile.path) ||
                 FileManager.default.fileExists(atPath: legacyJournalFile.path) {
                 readable = false
-                issue = "记录文件暂时不可用。恢复副本和增量写入记录均已保留。"
+                storageIssue = "记录文件暂时不可用。恢复副本和增量写入记录均已保留。"
                 findRecoveryCopy()
             }
         } catch {
             readable = false
-            issue = "暂时无法打开已保存的工具资料。原文件已保留。"
+            storageIssue = "暂时无法打开已保存的工具资料。原文件已保留。"
             findRecoveryCopy()
         }
         rebuildBlockIndex()
     }
 
     func cachedRecord(_ id: UUID) -> Record? { blockRecords[id] }
+
+    /// Acknowledgement changes only the notice, never the retained journal.
+    @discardableResult func acknowledgePartialJournalRecovery() -> Bool {
+        guard readable, hasPartialJournalRecovery, !hasUnsavedChanges else { return false }
+        return edit(asynchronously: true) { $0.partialJournalRecovery = false }
+    }
+
+    func revealPreservedJournalRecords() {
+        let directory = journalFile.deletingLastPathComponent()
+        let files = ((try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.lastPathComponent.hasPrefix("sidebar-notebook.journal-preserved-") }
+        if files.isEmpty { NSWorkspace.shared.open(directory) }
+        else { NSWorkspace.shared.activateFileViewerSelecting(files) }
+    }
 
     @discardableResult func ensureWritingPlaceholder() -> UUID? {
         guard readable else { return nil }
@@ -131,11 +152,14 @@ import SwiftUI
 
     /// Panel geometry may instantiate the lazy notebook while the module is
     /// disabled. Commit migration and replayed journal changes only when opened.
-    @discardableResult func activate() -> Bool {
+    @discardableResult func activate(asynchronously: Bool = false) -> Bool {
         guard readable else { return false }
         guard contents.migratedFromLegacy || pendingLegacyBackup != nil || hasUnsavedChanges else { return true }
+        // A newly mounted surface must not drain the shared writer or enqueue
+        // another full checkpoint just because accepted input is still saving.
+        if asynchronously, saveSequence > completedSaveSequence, !needsSnapshotAfterFailure { return true }
         hasUnsavedChanges = true
-        return retrySave()
+        return retrySave(asynchronously: asynchronously)
     }
 
     func rebuildBlockIndex() {
@@ -208,7 +232,7 @@ import SwiftUI
         body(&next)
         guard next != contents || hasUnsavedChanges else { return true }
         do { try next.validate() }
-        catch { issue = "无法保存这次更改：" + error.localizedDescription; return false }
+        catch { storageIssue = "无法保存这次更改：" + error.localizedDescription; return false }
         // Keep the user's text visible if a disk write fails; retry never needs retyping.
         contents = next
         rebuildBlockIndex()
@@ -295,7 +319,13 @@ import SwiftUI
         if let error = result.error {
             needsSnapshotAfterFailure = true
             hasUnsavedChanges = true
-            issue = "保存失败：" + error
+            storageIssue = "保存失败：" + error
+            if result.requiresAuthoritativeCheckpoint, result.sequence == saveSequence {
+                // Queue exactly the latest full document after a corrupted
+                // compaction. A subsequent failed snapshot stays retryable;
+                // do not loop on a broken disk or discard accepted input.
+                _ = enqueueSnapshot()
+            }
         } else {
             if result.sequence == saveSequence {
                 hasUnsavedChanges = false
@@ -307,7 +337,7 @@ import SwiftUI
                 journalNeedsCheckpoint = false
                 contents.migratedFromLegacy = false
             }
-            issue = result.warning
+            storageIssue = result.warning
         }
     }
 
@@ -322,8 +352,9 @@ import SwiftUI
         return true
     }
 
-    @discardableResult func retrySave() -> Bool {
+    @discardableResult func retrySave(asynchronously: Bool = false) -> Bool {
         guard readable else { return false }
+        if asynchronously { return enqueueSnapshot() }
         saveSequence &+= 1
         let result = persistence.save(contents, original: pendingLegacyBackup,
             legacyVersion: pendingLegacyVersion, damagedJournals: pendingDamagedJournals, sequence: saveSequence)
@@ -344,6 +375,7 @@ import SwiftUI
             if let result { completeSave(result) }
             guard hasUnsavedChanges else { return true }
             guard readable else { return false }
+            if let result, result.sequence < saveSequence { continue }
             if needsSnapshotAfterFailure || result?.error != nil {
                 guard !retriedFailure else { return false }
                 retriedFailure = true
@@ -377,7 +409,7 @@ import SwiftUI
             let result = persistence.save(recovered, original: nil, legacyVersion: 1,
                 damagedJournals: pendingDamagedJournals, sequence: saveSequence)
             guard result.error == nil else {
-                issue = "暂时无法恢复记录：" + (result.error ?? "")
+                storageIssue = "暂时无法恢复记录：" + (result.error ?? "")
                 return false
             }
             completeSave(result)
@@ -387,9 +419,9 @@ import SwiftUI
             hasUnsavedChanges = false
             recoveryAvailable = false
             recoverableContents = nil
-            issue = nil
+            storageIssue = nil
             return true
-        } catch { issue = "暂时无法恢复记录：" + error.localizedDescription; return false }
+        } catch { storageIssue = "暂时无法恢复记录：" + error.localizedDescription; return false }
     }
 
     private func findRecoveryCopy() {
@@ -413,13 +445,14 @@ import SwiftUI
                 // An unreadable log may contain newer text than the checkpoint.
                 // Never treat a read error as an empty log and then clear it.
                 readable = false
-                issue = "暂时无法读取增量保存的正文，原文件和恢复副本均已保留。"
+                storageIssue = "暂时无法读取增量保存的正文，原文件和恢复副本均已保留。"
                 return nil
             }
             guard !data.isEmpty else { continue }
             let result = NotebookPersistence.replay(data, into: &target)
             applied = applied || result.applied
             if result.invalid {
+                target.partialJournalRecovery = true
                 let preserved = source.deletingLastPathComponent()
                     .appendingPathComponent("sidebar-notebook.journal-preserved-" + UUID().uuidString + ".jsonl")
                 journalNeedsCheckpoint = true
@@ -448,7 +481,7 @@ import SwiftUI
             hasUnsavedChanges = true
             if migrateOnLoad { _ = retrySave() }
         } catch {
-            issue = "增量写入记录无法合并：" + error.localizedDescription
+            storageIssue = "增量写入记录无法合并：" + error.localizedDescription
             hasUnsavedChanges = true
         }
     }

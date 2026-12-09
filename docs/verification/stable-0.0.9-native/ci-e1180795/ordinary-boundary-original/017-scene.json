@@ -1,0 +1,36 @@
+{
+  "accessibility": true,
+  "applications": [
+    {
+      "birth": 1796800000449940,
+      "bundleID": "com.nearpane.acceptance.boundary107",
+      "bundlePath": "/Users/runner/Library/Caches/nearpane-native-acceptance.boundary107.9gznct9v/kit/NearpaneBoundaryTarget.app",
+      "executablePath": "/Users/runner/Library/Caches/nearpane-native-acceptance.boundary107.9gznct9v/kit/NearpaneBoundaryTarget.app/Contents/MacOS/NearpaneBoundaryTarget",
+      "hidden": false,
+      "pid": 31585
+    }
+  ],
+  "foreignVisibleOrdinaryWindows": [],
+  "frontmost": {
+    "birth": 1796800000449940,
+    "bundleID": "com.nearpane.acceptance.boundary107",
+    "bundlePath": "/Users/runner/Library/Caches/nearpane-native-acceptance.boundary107.9gznct9v/kit/NearpaneBoundaryTarget.app",
+    "executablePath": "/Users/runner/Library/Caches/nearpane-native-acceptance.boundary107.9gznct9v/kit/NearpaneBoundaryTarget.app/Contents/MacOS/NearpaneBoundaryTarget",
+    "pid": 31585
+  },
+  "hostProcesses": [
+    {
+      "birth": 1796800001385122,
+      "bundleID": "com.holdsnow.nearpane.alpha",
+      "bundlePath": "/Users/runner/work/nearpane/nearpane/build/stable-development/package/Nearpane.app",
+      "executablePath": "/Users/runner/work/nearpane/nearpane/build/stable-development/package/Nearpane.app/Contents/MacOS/NearpaneHost",
+      "pid": 31696
+    }
+  ],
+  "issued": false,
+  "ok": true,
+  "os": "Version 26.7.2 (Build 25G332)",
+  "postEvent": true,
+  "schema": 1,
+  "uptime": 1155.4024000833333
+}

@@ -1,0 +1,187 @@
+import CryptoKit
+import Foundation
+import RiftletAdapters
+import RiftletCore
+import Testing
+@testable import NearpaneTray
+
+@MainActor final class FileInputReceiver: WebBridgeExecutor {
+    enum Behavior: Sendable { case accept, loseCommitReply, rejectBeforeBegin, retireBeforeInput, wrongReceipt }
+    let behavior: Behavior
+    var commands: [WebBridgeCommand] = []
+    var bytes = Data()
+    var received: [(String, String, Data)] = []
+    var begin: WebBridgeCommand?
+    init(_ behavior: Behavior = .accept) { self.behavior = behavior }
+
+    func execute(_ command: WebBridgeCommand, program: WebPageProgram) async throws -> Data {
+        commands.append(command)
+        guard let identity = command.identity, let invocation = command.invocationID else { throw WebAdapterError.invalidRequest }
+        if command.action == .begin {
+            if behavior == .rejectBeforeBegin { throw WebAdapterError.nativeSelectionChanged }
+            begin = command; bytes = Data()
+        } else if command.action == .chunk {
+            bytes.append(try #require(command.chunkBase64.flatMap { Data(base64Encoded: $0) }))
+        } else if command.action == .commit {
+            if behavior != .retireBeforeInput {
+                let started = try #require(begin)
+                received.append((try #require(started.uploadName), try #require(started.mediaType), bytes))
+                if behavior == .loseCommitReply { throw WebAdapterError.invalidReply }
+            }
+        }
+        if command.action == .begin || command.action == .chunk {
+            return try JSONSerialization.data(withJSONObject: ["operationID": identity.operationID.uuidString,
+                "attempt": identity.attempt, "nextChunk": command.action == .begin ? 0 : (command.chunkIndex ?? -1) + 1])
+        }
+        if command.action == .discard { return Data("{}".utf8) }
+        let echoed = behavior == .wrongReceipt
+            ? ObservationIdentity(operationID: UUID(), assetID: identity.assetID, attempt: identity.attempt,
+                assetSHA256: identity.assetSHA256, target: identity.target) : identity
+        var observation: [String: Any] = ["identity": try JSONSerialization.jsonObject(with: JSONEncoder().encode(echoed)),
+            "state": behavior == .loseCommitReply || behavior == .wrongReceipt ? "unknown" : "inputTriggered",
+            "belongsToOriginalDraft": true, "hasError": false, "inputExecutionPending": false]
+        if behavior == .retireBeforeInput {
+            observation["state"] = "invalidated"
+            observation["preInputRetirement"] = ["version": 1, "invocationID": invocation.uuidString,
+                "commitInvoked": true, "commitWorkSettled": true, "irreversiblyRetired": true,
+                "inputSideEffectEntered": false, "inputCount": 0, "reason": "attachmentEntryUnavailable"]
+        }
+        return try JSONSerialization.data(withJSONObject: ["observation": observation])
+    }
+}
+
+@MainActor private final class FileActionService: SavedFileAttaching {
+    var prepared = 0
+    var presses: [(UUID, TimeInterval)] = []
+    func prepare() { prepared += 1 }
+    func attach(_ file: SavedTrayFile, root: URL, eventUptime: TimeInterval) throws -> Task<SavedFileAttachmentOutcome, Error> {
+        presses.append((file.id, eventUptime))
+        return Task { .submitted }
+    }
+}
+
+@MainActor struct SavedFileAttachmentTests {
+    private func target() -> TargetLease {
+        .init(adapterID: "chatgpt-web", surface: .webChat, applicationID: "com.google.Chrome",
+            sessionID: "isolated-receiver", windowID: "1", tabID: "2", documentID: "document",
+            composerID: "composer", draftGeneration: "draft", clickBindingID: UUID())
+    }
+    private func root() throws -> URL {
+        let url = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+    private func program() throws -> WebPageProgram {
+        let code = try SavedFileAttachmentProgram.adapt(ChatGPTWebPageProgram.load())
+        return .init(sourceID: code.sourceID, functionSource: code.functionSource, maximumChunkBytes: 7,
+            inputDiscoveryTimeout: 0, pinSource: code.pinSource)
+    }
+    private func reader(_ file: SavedTrayFile, root: URL) async throws -> SavedFileAttachmentReader {
+        try await Task.detached { try SavedFileAttachmentReader(file: file, root: root) }.value
+    }
+
+    @Test(arguments: [("研究资料.pdf", "application/pdf", "%PDF-1.7\nowned document bytes\n%%EOF"),
+                      ("notes.md", "text/markdown", "# Original note\n原文"),
+                      ("table.csv", "text/csv", "name,value\nfirst,42"),
+                      ("data.json", "application/json", "{\"value\":42}")])
+    func supportedFilesKeepTheirOriginalNameTypeAndExactBytes(_ example: (String, String, String)) async throws {
+        let root = try root()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent(example.0), original = Data(example.2.utf8)
+        try original.write(to: source)
+        let store = TrayFileStore(root: root.appendingPathComponent("files"))
+        let saved = try await store.save(source), browser = FileInputReceiver()
+        let result = try await SavedFileAttachmentTransport.send(reader(saved, root: store.root), target: target(),
+            executor: browser, program: program())
+        #expect(result == .submitted)
+        let received = try #require(browser.received.first)
+        #expect(received.0 == example.0 && received.2 == original)
+        if example.0 != "notes.md" { #expect(received.1 == example.1) }
+        // UTType availability may return text/plain or octet-stream for Markdown;
+        // it is never relabelled as PNG or rendered to image bytes.
+        #expect(!received.1.hasPrefix("image/"))
+        #expect(browser.received.count == 1 && browser.commands.filter { $0.action == .commit }.count == 1)
+        #expect(try Data(contentsOf: saved.url) == original && Data(contentsOf: source) == original)
+    }
+
+    @Test func lostReplyDoesNotRepeatInputAndExplicitNewClickCanUseTheSameFile() async throws {
+        let root = try root()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("notes.txt")
+        try Data("unchanged saved document".utf8).write(to: source)
+        let store = TrayFileStore(root: root.appendingPathComponent("files"))
+        let saved = try await store.save(source), browser = FileInputReceiver(.loseCommitReply)
+        for _ in 0..<2 {
+            let result = try await SavedFileAttachmentTransport.send(reader(saved, root: store.root), target: target(),
+                executor: browser, program: program())
+            #expect(result == .unknown)
+        }
+        #expect(browser.received.count == 2)
+        #expect(browser.commands.filter { $0.action == .commit }.count == 2)
+        #expect(browser.commands.filter { $0.action == .observe }.count == 2)
+        let operations = browser.commands.filter { $0.action == .begin }.compactMap { $0.identity?.operationID }
+        #expect(Set(operations).count == 2)
+        #expect(try await store.recent().count == 1)
+    }
+
+    @Test(arguments: [FileInputReceiver.Behavior.rejectBeforeBegin, .retireBeforeInput, .wrongReceipt])
+    func refusalOrUnrelatedReceiptCannotBeReportedAsAttachment(_ behavior: FileInputReceiver.Behavior) async throws {
+        let root = try root()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("readme.txt")
+        try Data("selected file".utf8).write(to: source)
+        let store = TrayFileStore(root: root.appendingPathComponent("files"))
+        let saved = try await store.save(source), browser = FileInputReceiver(behavior)
+        do {
+            let result = try await SavedFileAttachmentTransport.send(reader(saved, root: store.root), target: target(),
+                executor: browser, program: program())
+            #expect(result == (behavior == .retireBeforeInput ? .notSubmitted : .unknown))
+        } catch {
+            #expect(behavior == .rejectBeforeBegin)
+        }
+        #expect(browser.commands.filter { $0.action == .commit }.count <= 1)
+        if behavior != .wrongReceipt { #expect(browser.received.isEmpty) }
+    }
+
+    @Test func aChangedOwnedFileIsDiscardedBeforeAnyCommit() async throws {
+        let root = try root()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("data.txt")
+        try Data("before".utf8).write(to: source)
+        let store = TrayFileStore(root: root.appendingPathComponent("files"))
+        let saved = try await store.save(source), opened = try await reader(saved, root: store.root)
+        try Data("after!".utf8).write(to: saved.url)
+        let browser = FileInputReceiver()
+        await #expect(throws: TrayFileSourceChanged.self) {
+            try await SavedFileAttachmentTransport.send(opened, target: target(), executor: browser, program: program())
+        }
+        #expect(browser.received.isEmpty && !browser.commands.contains { $0.action == .commit })
+        #expect(browser.commands.last?.action == .discard)
+        #expect(try Data(contentsOf: saved.url) == Data("after!".utf8))
+    }
+
+    @Test func fileBoardPrimaryActionIsIndependentAndDoesNotConsumeTheSavedCopy() async throws {
+        let root = try root()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("action.txt")
+        try Data("reusable".utf8).write(to: source)
+        let store = TrayFileStore(root: root.appendingPathComponent("files")), service = FileActionService()
+        let module = FileTrayModule(store: store, attachmentService: service)
+        try module.start()
+        await module.importFiles([source])
+        let saved = try #require(module.archivedFiles.first)
+        module.attach(saved, eventUptime: 11)
+        await module.finishStopping()
+        module.attach(saved, eventUptime: 12)
+        await module.finishStopping()
+        #expect(service.prepared == 1 && service.presses.map(\.0) == [saved.id, saved.id])
+        #expect(service.presses.map(\.1) == [11, 12])
+        #expect(module.archivedFiles == [saved] && module.visibleIDs == [saved.id] && !module.isBusy)
+        #expect(module.attachmentFeedback?.contains("已交给草稿") == true)
+        #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("queue.sqlite").path))
+        module.stop()
+        module.attach(saved, eventUptime: 13)
+        #expect(service.presses.count == 2)
+        await module.finishStopping()
+    }
+}

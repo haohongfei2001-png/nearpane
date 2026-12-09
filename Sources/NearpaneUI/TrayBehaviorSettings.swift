@@ -91,6 +91,36 @@ struct FileBehaviorSettings: View {
     var body: some View {
         Form {
             Section {
+                Toggle("自动收录下载文件", isOn: Binding(get: { module.collectDownloads }, set: { module.setCollectDownloads($0) }))
+                    .accessibilityIdentifier("settings-file-downloads")
+                if module.collectDownloads {
+                    if !module.active {
+                        Text("启用文件板后开始收录。").font(.caption).foregroundStyle(.secondary)
+                    } else if let issue = module.downloadsIssue {
+                        Text(issue).font(.caption).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("settings-file-downloads-issue")
+                        HStack {
+                            if module.downloadsPermissionRequired {
+                                Button("打开系统设置…") {
+                                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders") {
+                                        NSWorkspace.shared.open(url)
+                                    }
+                                }
+                            }
+                            Button("重试") { module.retryDownloads() }
+                                .accessibilityIdentifier("settings-file-downloads-retry")
+                        }
+                    } else if !module.downloadsAreObserved {
+                        HStack {
+                            ProgressView().controlSize(.small)
+                            Text("正在连接下载文件夹…").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            } footer: {
+                Text("仅收录开启后出现在下载文件夹中的新文件，原文件保留。")
+            }
+            Section {
                 Picker("自动收起", selection: Binding(get: { module.fileDisplaySeconds }, set: { module.setFileDisplaySeconds($0) })) {
                     ForEach([60.0, 300, 600, 1800], id: \.self) { seconds in
                         Text("\(Int(seconds / 60)) 分钟后").tag(Optional(seconds))

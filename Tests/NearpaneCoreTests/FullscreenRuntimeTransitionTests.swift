@@ -75,6 +75,64 @@ struct FullscreenRuntimeTransitionTests {
         #expect(state.permitsTool(at: 121) && !state.toolsOpen)
     }
 
+    @Test func expiredExternalObservationLeavesAnOwnedRailThatCanStayExplicitlyOpen() {
+        var state = enter()
+        state.clickStatusStrip()
+        let original = state.selectionGeneration
+        state.observe(nil, uptime: 121)
+        #expect(state.presentsOwnTools && !state.toolsOpen && !state.permitsTool(at: 121))
+        #expect(state.selectionGeneration != original && state.displayedWindow == nil)
+
+        state.openOwnTools()
+        let reopened = state.selectionGeneration
+        state.observe(sample(3, .unknown, until: 140), uptime: 122)
+        state.observe(nil, uptime: 123)
+        state.observe(sample(4, .native(window: window), until: 120), uptime: 124)
+        #expect(state.toolsOpen && state.selectionGeneration == reopened)
+        #expect(!state.permitsTool(at: 124) && state.returnEvidence == .none)
+
+        // A fresh native observation does not discard work explicitly resumed
+        // from the own-tools rail, nor recreate the interrupted return witness.
+        state.observe(sample(5, .native(window: window), until: 145), uptime: 125)
+        #expect(state.toolsOpen && state.selectionGeneration == reopened)
+        #expect(state.permitsTool(at: 125))
+        state.observe(sample(6, .ordinary(workspace: source), members: [window], until: 145), uptime: 126)
+        #expect(state.phase == .ordinary && !state.toolsOpen && !state.presentsOwnTools)
+        #expect(state.returnEvidence == .unconfirmedSource)
+    }
+
+    @Test func resumedUnknownDesktopKeepsOwnToolsButCannotReuseAnOldWindowWitness() {
+        var state = enter()
+        state.clickStatusStrip()
+        state.invalidatePresentation()
+        #expect(state.presentsOwnTools && !state.toolsOpen && !state.permitsTool(at: 102))
+        state.openOwnTools()
+        let generation = state.selectionGeneration
+        state.observe(sample(3, .unknown), uptime: 103)
+        state.observe(nil, uptime: 104)
+        #expect(state.toolsOpen && state.selectionGeneration == generation)
+        #expect(state.displayedWindow == nil && state.returnEvidence == .none)
+        // A real lock/topology boundary still closes the expanded surface.
+        state.invalidatePresentation()
+        #expect(!state.toolsOpen && state.selectionGeneration != generation)
+        state.observe(sample(4, .ordinary(workspace: source), members: [window]), uptime: 105)
+        #expect(state.phase == .ordinary && state.returnEvidence == .unconfirmedSource)
+    }
+
+    @Test func ownOrdinaryWindowRestoresPresentationWithoutInventingSpaceOrReturnEvidence() {
+        var state = enter()
+        state.openOwnTools()
+        state.restoreOwnOrdinaryPresentation()
+        #expect(state.phase == .ordinary && !state.presentsOwnTools && !state.toolsOpen)
+        #expect(state.displayedWindow == nil && state.origin == nil && state.returnEvidence == .none)
+        let replayed = state.observe(sample(2, .native(window: window)), uptime: 102)
+        #expect(!replayed && state.phase == .ordinary)
+        state.observe(sample(3, .native(window: window)), uptime: 103)
+        #expect(state.presentsOwnTools && !state.toolsOpen && state.permitsTool(at: 103))
+        state.observe(sample(4, .ordinary(workspace: source), members: [window]), uptime: 104)
+        #expect(state.returnEvidence == .unconfirmedSource)
+    }
+
     @Test func lockedUnknownExpiredAndReplacedWitnessesCannotRestoreThePreviousLayout() {
         for cause in ["lock", "unknown", "expired", "same-number-new-AX", "same-number-new-PID-generation"] {
             var state = enter()

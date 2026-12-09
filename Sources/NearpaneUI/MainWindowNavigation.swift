@@ -105,10 +105,12 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         var selectedDate: Date?
         var targetBlockID: UUID?
         var handledLinkRevision: UInt64?
+        var searchMatchIndex = 0
     }
     private var destination = Destination(page: .modules)
     private var history: [Destination] = []
     private var notebookBookmarks: [SettingsPage: NotebookBookmark] = [:]
+    @ObservationIgnored let notebookEditorSession = NotebookTextEditor.Session()
     #if canImport(NearpaneTray)
     let screenshotArchive = ScreenshotArchiveNavigationState()
     let fileArchive = FileArchiveNavigationState()
@@ -165,6 +167,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
             fallback = nil
         }
         history.removeAll()
+        NotebookTextEditor.finishMarkedText()
         destination = Destination(page: fallback ?? (availablePages.contains(.general) ? .general : .modules))
     }
     /// Sidebar destinations replace the current location; contextual links keep it.
@@ -174,6 +177,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     }
     public func goBack() {
         guard let previous = history.popLast() else { return }
+        NotebookTextEditor.finishMarkedText()
         destination = previous
         remember(previous)
         if previous.page.section == .library { notebookNavigationRevision &+= 1 }
@@ -186,6 +190,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
             return
         }
         if rememberingOrigin { history.append(destination) }
+        NotebookTextEditor.finishMarkedText()
         destination = next
         remember(next)
     }
@@ -270,6 +275,14 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 }
 
 enum ModulePresentation {
+    /// Read the same installation and runtime facts as module management. This
+    /// must not revalidate a signed package on a button or layout path.
+    @MainActor static func needsRecovery(_ id: String, registry: ModuleRegistry,
+        installation: OfficialModuleStore?) -> Bool {
+        if registry.states[id] == .degraded { return true }
+        return PublicReleasePreset.moduleIDs.contains(id) && installation?.isInstalled(id) == false
+    }
+
     static func title(_ manifest: ModuleManifest) -> String {
         switch manifest.id {
         case BuiltinCatalog.voice: "语音"

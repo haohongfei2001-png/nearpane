@@ -346,8 +346,7 @@ struct SidebarVisualV2RenderTests {
                             .accessibilityIdentifier("v2-space-\(index)")
                         }
                     }
-                    .overlayScrollbars()
-                }.scrollIndicators(.visible)
+                }.scrollIndicators(.never)
                 let (panel, hosting) = try await mounted(scene, size: viewport, publishAccessibility: true)
                 defer { panel.close() }
                 _ = try bitmap(hosting, name: name + "-" + String(count) + "-spaces")
@@ -356,7 +355,8 @@ struct SidebarVisualV2RenderTests {
                 let frame = first.accessibilityFrame()
                 #expect(abs(frame.width - cardSize.width) <= 1 && abs(frame.height - cardSize.height) <= 1)
                 let scroll = try #require(nativeViews(in: hosting).compactMap { $0 as? NSScrollView }.first)
-                #expect(scroll.scrollerStyle == .overlay && scroll.autohidesScrollers)
+                #expect(scroll.verticalScroller?.isHidden != false)
+                #expect(scroll.horizontalScroller?.isHidden != false)
                 let clip = scroll.contentView
                 let visibleFrame = panel.convertToScreen(clip.convert(clip.bounds, to: nil))
                 // A legacy scrollbar can preserve the card's AX size while

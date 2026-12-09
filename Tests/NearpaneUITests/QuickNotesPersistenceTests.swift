@@ -429,6 +429,7 @@ import Testing
         let root = directory()
         defer { try? FileManager.default.removeItem(at: root) }
         let notebook = SidebarNotebook(directory: root)
+        #expect(notebook.updateContinuousText("恢复副本里的连续记事"))
         let id = try #require(notebook.appendTaskBlock(body: "恢复副本里的待办"))
         #expect(notebook.setCompleted(id, completed: true))
         let primary = root.appendingPathComponent("sidebar-notebook.json")
@@ -438,13 +439,33 @@ import Testing
         let reopened = SidebarNotebook(directory: root)
         #expect(!reopened.readable && reopened.recoveryAvailable)
         #expect(reopened.recoverLastSavedCopy())
+        #expect(reopened.continuousText == "恢复副本里的连续记事")
         #expect(reopened.record(id)?.body == "恢复副本里的待办")
         #expect(reopened.record(id)?.isCompleted == true)
         let preserved = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
             .filter { $0.lastPathComponent.hasPrefix("sidebar-notebook.unreadable-") }
         #expect(preserved.count == 1)
         #expect(try Data(contentsOf: try #require(preserved.first)) == corrupt)
-        #expect(SidebarNotebook(directory: root).record(id)?.body == "恢复副本里的待办")
+        let nextLaunch = SidebarNotebook(directory: root)
+        #expect(nextLaunch.record(id)?.body == "恢复副本里的待办")
+        #expect(nextLaunch.continuousText == "恢复副本里的连续记事")
+    }
+
+    @Test func invalidRecoveryCopyDoesNotOfferOrPerformRecovery() throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let primary = root.appendingPathComponent("sidebar-notebook.json")
+        let recovery = root.appendingPathComponent("sidebar-notebook.recovery.json")
+        let damagedPrimary = Data("{ original unreadable notebook".utf8)
+        let damagedRecovery = Data("{ unreadable saved copy".utf8)
+        try damagedPrimary.write(to: primary)
+        try damagedRecovery.write(to: recovery)
+        let notebook = SidebarNotebook(directory: root)
+        #expect(!notebook.readable && !notebook.recoveryAvailable)
+        #expect(!notebook.recoverLastSavedCopy())
+        #expect(try Data(contentsOf: primary) == damagedPrimary)
+        #expect(try Data(contentsOf: recovery) == damagedRecovery)
     }
 
     @Test func futureSchemaIsReadOnlyAndDoesNotDowngradeThePrimary() throws {

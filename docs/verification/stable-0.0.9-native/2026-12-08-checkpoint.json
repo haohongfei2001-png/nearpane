@@ -1,0 +1,129 @@
+{
+  "date": "2026-12-08",
+  "platform": "Authorized Apple Silicon Mac, macOS 27.0, Swift 6.4 CLT",
+  "sourceTested": "f33ff0a0cd6baa450c1348355f3c1beed633df3c",
+  "nativeTests": {
+    "tests": 1535,
+    "suites": 239,
+    "seconds": 46.395,
+    "exit": 0
+  },
+  "fullDebugBuild": 0,
+  "packageVerification": 0,
+  "developerIDPreparation": 0,
+  "notarized": false,
+  "uiCandidate": "9a6499a847117b2304ec8ba4485a8eed283f3012",
+  "uiProfile": "Disposable synthetic notebook/tasks; daily installed app unchanged",
+  "ime": [
+    {
+      "mode": "confirm",
+      "markedDisplay": "009确认。ni'hao",
+      "afterNavigation": "009确认。你好",
+      "expected": "009确认。你好",
+      "exactMatch": true
+    },
+    {
+      "mode": "cancel",
+      "markedDisplay": "009取消。ni'hao",
+      "afterNavigation": "009取消。",
+      "expected": "009取消。",
+      "exactMatch": true
+    },
+    {
+      "mode": "literal-apostrophe",
+      "markedDisplay": "009原有'引用'。ni'hao",
+      "afterNavigation": "009原有’引用’。nihao",
+      "expected": "009原有'引用'。nihao",
+      "exactMatch": false
+    }
+  ],
+  "imeNotes": "Unconfirmed pinyin returns nihao without the IME apostrophe; smart quote substitution changed the pre-existing ASCII quotes to U+2019. These are distinct results.",
+  "filteredTaskTyping": [
+    {
+      "value": "修",
+      "focused": true
+    },
+    {
+      "value": "修改",
+      "focused": true
+    },
+    {
+      "value": "修改好",
+      "focused": true
+    }
+  ],
+  "filteredTaskAfterClearingSearch": "修改好",
+  "filteredAdd": [
+    {
+      "id": "tasks-search",
+      "value": "",
+      "focused": false
+    },
+    {
+      "id": "task-board-editor-A0C91FA5-833E-45E2-974D-172FA696DB7E",
+      "value": "修改好",
+      "focused": false
+    },
+    {
+      "id": "task-board-editor-7403517C-8AEC-43C6-B3C9-957F7FF78BD6",
+      "value": "",
+      "focused": true
+    }
+  ],
+  "longTask": {
+    "wideFrame": [
+      320,
+      304.5,
+      700,
+      75
+    ],
+    "narrowFrame": [
+      274,
+      266.5,
+      400,
+      118
+    ],
+    "sameFullText": true
+  },
+  "accessibilityAdd": {
+    "axError": 0,
+    "countBefore": 2,
+    "countAfter": 3
+  },
+  "geometry": {
+    "sidebarBefore": [
+      1224,
+      37,
+      240,
+      68
+    ],
+    "sidebarAfter": [
+      1104,
+      37,
+      240,
+      128
+    ],
+    "mainBefore": [
+      172,
+      56,
+      1052,
+      878
+    ],
+    "searchHitOwnControlBefore": false,
+    "manualUnblockFrame": [
+      52,
+      56,
+      1052,
+      878
+    ],
+    "tasksAddHitAfterManualUnblock": true,
+    "fixSource": "f33ff0a0cd6baa450c1348355f3c1beed633df3c",
+    "automaticFixUIRetest": "PASS on f33ff0a: actual main frame automatically changed from (172,56,1052,878) to (52,56,1052,878) after the board moved to X1104; search native hit matched its control."
+  },
+  "normalExit": {
+    "candidatePID": 71208,
+    "finished": "2026-12-08T00:17:56.961168+00:00",
+    "restoredPatrolPID": 81077
+  },
+  "remaining": "See 2026-12-08-real-delivery.json for f33 screenshot/file delivery and fullscreen return. Real player/browser, fresh integrated candidate, extended sessions, install/update, notarization and release remain open."
+}

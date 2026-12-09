@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "status": "FAIL",
+  "date": "2026-12-09",
+  "workflowRun": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48248027853",
+  "workflowCommit": "bde87ffa9aa3e8bc59857ff506dc9992c6a91ea8",
+  "productSourceCommit": "375baeb5b8ad5cda56b4ea1d1b40c3ed50fb2598",
+  "basePR16Commit": "f6c1017d0f96e5bd9b460a6c28f58ec5692f9084",
+  "sourceChanges": "Six DEBUG fixture/diagnostic files only; no Release behavior, stream capacity or first-frame/readiness budget changes.",
+  "build": "PASS",
+  "environmentValid": true,
+  "exactSourceMatched": true,
+  "artifact": {
+    "id": 16258635927,
+    "bytes": 24263426,
+    "sha256": "5b35656e439a63880f4ccd42b0f7ca2dc23a58f1812529893585b428f73cc45e"
+  },
+  "failure": {
+    "scene": "09c-horizontal-minimum-lyrics",
+    "acceptedPrecedingSceneCount": 13,
+    "clip": [
+      224,
+      160
+    ],
+    "documentBefore": [
+      207,
+      192
+    ],
+    "documentAfterWheel": [
+      224,
+      192
+    ],
+    "nativeWheelEvents": 2,
+    "clipBeforeY": 0,
+    "clipAfterY": 32,
+    "panelUnchanged": true,
+    "playbackAndProgressContained": true,
+    "matureContentSizeUnchanged": false,
+    "observedDefect": "The document width changed by 17pt on the first native wheel interaction while the clip, document height and panel stayed constant.",
+    "interpretation": "This is distinct from the prior stale 160pt expectation for the intended 192pt vertical layout. The horizontal 160pt configuration is a real supported panel-height constraint; initial content width must equal the allocated viewport width and remain stable while scrolling.",
+    "hypothesis": "HostLyricsCard fixes only content height. The document remains 17pt narrower than its native clip until scrolling invalidates layout, consistent with an initial scrollbar-width proposal. Bind content width to the existing outer GeometryReader allocation; verify against the unchanged native bounds assertions."
+  },
+  "streamScope": {
+    "dynamicEightGroupSceneReached": false,
+    "allObservedStartsSucceeded": true,
+    "allObservedStopsConfirmed": true,
+    "firstFrameTimeouts": 0,
+    "observedStarts": 21,
+    "observedFirstFrameStores": 21,
+    "conclusion": "The original scene-28 first-frame issue remains open. This run stopped at the earlier independent lyric case and does not qualify that transition."
+  },
+  "nextStep": "Apply only the evidenced lyric width allocation fix, move its independent minimum-height case after the existing dynamic group sequence, then run one instrumented native replay using the preserved compile cache. Keep the original failed receipts unchanged.",
+  "rawFiles": [
+    {
+      "path": "raw/source-proof.json",
+      "bytes": 971,
+      "sha256": "a88616c79a056effef1c0871e8091c3372b52ad19b7d1e46740eed531e35d8e7"
+    },
+    {
+      "path": "raw/repeat-summary.json",
+      "bytes": 708,
+      "sha256": "203256a28fcac0d8091a820284ce8a36912509aa9daa5375384f0e34daf470a0"
+    },
+    {
+      "path": "raw/run-1/environment.json",
+      "bytes": 30864,
+      "sha256": "68ead4374fb5f32a7c4f1ac655bb4276301ef1a75e31f41dc7956661aab430fd"
+    },
+    {
+      "path": "raw/run-1/runner-receipt.json",
+      "bytes": 3698,
+      "sha256": "f57056cee4da8b9018660fc8c753c9989c3f722c38cddb1bbcf6fc29bb5d3d8e"
+    },
+    {
+      "path": "raw/run-1/native/native-desktop-visual-receipt.json",
+      "bytes": 387082,
+      "sha256": "ceb980e7e60c05b779bfce317e52b5b231902e01a40a7a271bde9cddd6eb0945"
+    },
+    {
+      "path": "raw/run-1/native/09c-horizontal-minimum-lyrics-lyrics-viewport.json",
+      "bytes": 2191,
+      "sha256": "139cd6deae51f2e7387ad41ecf29e9f765463209e013f3420cf859d9268c881f"
+    },
+    {
+      "path": "raw/run-1/native/failed-09c-horizontal-minimum-lyrics-sidebar.png",
+      "bytes": 52938,
+      "sha256": "f372135485435302b667de7c1b685da051d0f428fa9d0e7581fa99a9ff33aa79"
+    },
+    {
+      "path": "raw/run-1/native-desktop.log",
+      "bytes": 251255,
+      "sha256": "cc89ba526cda4e4d6f29f4b9bbacdee45826f6da1c0bd28b09d81357b6fa77c2"
+    }
+  ]
+}

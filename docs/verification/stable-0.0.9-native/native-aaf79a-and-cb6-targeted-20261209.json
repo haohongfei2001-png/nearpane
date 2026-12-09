@@ -1,0 +1,425 @@
+{
+  "schemaVersion": 1,
+  "generatedUTC": "2026-12-09T09:38:56.128489+00:00",
+  "source": "aaf79aae4dd8265e2920c0790930703633720f2d",
+  "scope": "Full Developer-ID-signed production app, synthetic isolated profile, real AX/Quartz native actions. Daily installed app and its data were untouched.",
+  "app": {
+    "path": "/private/tmp/nearpane009-final-aaf79aae/signed/Nearpane.app",
+    "version": "0.0.9",
+    "build": "129",
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "executableSHA256": "8d8f0e038e93841caafba09a2451f8bd57f67f770014425805835f58bab127a8",
+    "buildAndSignatureState": {
+      "source": "aaf79aae4dd8265e2920c0790930703633720f2d",
+      "phase": "ready",
+      "started": "2026-12-09T09:08:11.645514+00:00",
+      "controllerPID": 89713,
+      "worktree": "/private/tmp/nearpane009-final-aaf79aae/source",
+      "base": "/private/tmp/nearpane009-final-aaf79aae/base",
+      "signed": "/private/tmp/nearpane009-final-aaf79aae/signed",
+      "previousAttempt": {
+        "source": "aaf79aae4dd8265e2920c0790930703633720f2d",
+        "phase": "failed",
+        "started": "2026-12-09T09:08:11.645514+00:00",
+        "controllerPID": 89467,
+        "worktree": "/private/tmp/nearpane009-final-aaf79aae/source",
+        "base": "/private/tmp/nearpane009-final-aaf79aae/base",
+        "signed": "/private/tmp/nearpane009-final-aaf79aae/signed",
+        "error": "build.log exited 1",
+        "finished": "2026-12-09T09:08:44.860072+00:00"
+      },
+      "environmentCorrection": "Removed this isolated APFS-cloned Clang ModuleCache because PCM records contain absolute paths; original cache untouched.",
+      "buildExitCode": 0,
+      "prepareExitCode": 0,
+      "bundle": {
+        "CFBundleIdentifier": "com.holdsnow.nearpane.alpha",
+        "CFBundleShortVersionString": "0.0.9",
+        "CFBundleVersion": "129",
+        "NearpaneReleasePreset": "0.0.9",
+        "NearpaneSourceRevision": "aaf79aae4dd8265e2920c0790930703633720f2d",
+        "NearpaneSourceState": "clean",
+        "NearpaneStageEngineSourceRevision": "aaf79aae4dd8265e2920c0790930703633720f2d",
+        "NearpaneStageEngineSourceState": "clean"
+      },
+      "executableSHA256": "8d8f0e038e93841caafba09a2451f8bd57f67f770014425805835f58bab127a8",
+      "codesignVerify": 0,
+      "signature": [
+        "Identifier=com.holdsnow.nearpane.alpha",
+        "Authority=Developer ID Application: hongfei hao (ZB9D4T66QB)",
+        "Authority=Developer ID Certification Authority",
+        "Authority=Apple Root CA",
+        "Timestamp=Dec 9, 2026 at 17:11:58",
+        "TeamIdentifier=ZB9D4T66QB"
+      ],
+      "app": "/private/tmp/nearpane009-final-aaf79aae/signed/Nearpane.app",
+      "finished": "2026-12-09T09:12:01.117790+00:00"
+    }
+  },
+  "profile": {
+    "source": "aaf79aae4dd8265e2920c0790930703633720f2d",
+    "app": "/private/tmp/nearpane009-final-aaf79aae/signed/Nearpane.app",
+    "testHome": "/Users/hhf/Library/Caches/nearpane-native-acceptance.stable009-final-aaf79aae/home",
+    "phase": "finished",
+    "controllerPID": 90589,
+    "started": "2026-12-09T09:13:33.629844+00:00",
+    "prior": {
+      "inputSource": "com.tencent.inputmethod.wetype.pinyin",
+      "frontBundle": "/Applications/Nearpane.app",
+      "screenCapture": true,
+      "postEvents": true,
+      "frontPID": 97431,
+      "ax": 1
+    },
+    "dailyPID": [
+      97431
+    ],
+    "bootstrapPID": 90598,
+    "generation": "/Users/hhf/Library/Caches/nearpane-native-acceptance.stable009-final-aaf79aae/home/Library/Application Support/Nearpane Alpha Profiles/generations/ddde9ccc-654a-45dc-829d-61f20725c77d",
+    "candidatePID": 91617,
+    "lastCommand": "apple-pinyin-search-immediate-quit",
+    "candidateExitedNormally": true,
+    "finished": "2026-12-09T09:26:16.402458+00:00"
+  },
+  "completedChecks": [
+    {
+      "check": "main-notebook-native-command-undo-redo",
+      "passed": true,
+      "baseline": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.A",
+      "undone": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.",
+      "redone": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.A"
+    },
+    {
+      "check": "sidebar-notebook-native-command-undo-redo",
+      "passed": true,
+      "baseline": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.",
+      "typed": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.B",
+      "undone": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.",
+      "redone": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.B",
+      "mainMatches": true
+    },
+    {
+      "check": "long-task-list-native-journal-recovery-after-restart",
+      "passed": true,
+      "expected": {
+        "5C029E16-EDAA-4271-A017-EF7ED589E2C2": "J1",
+        "7C53E953-446F-4C54-AC64-AF2A2ED31FFD": "J2",
+        "37364247-D9E0-4708-AC16-EB3C42578A28": "J3"
+      },
+      "actual": {
+        "5C029E16-EDAA-4271-A017-EF7ED589E2C2": "J1",
+        "7C53E953-446F-4C54-AC64-AF2A2ED31FFD": "J2",
+        "37364247-D9E0-4708-AC16-EB3C42578A28": "J3"
+      },
+      "correction": "Snapshot intentionally excludes latest active journal; native app readback is the recovery assertion, not checkpoint JSON alone."
+    },
+    {
+      "check": "file-filter-delete-affects-only-visible-selection",
+      "passed": true,
+      "copies": {
+        "Alpha": true,
+        "Beta": false,
+        "Gamma": true
+      },
+      "externalOriginalsUnchanged": {
+        "Alpha": true,
+        "Beta": true,
+        "Gamma": true
+      },
+      "selectionBehavior": "Changing query clears the prior global selection; selecting all under Beta chooses only its one visible record."
+    },
+    {
+      "check": "search-icon-first-keystroke-real-native",
+      "passed": false,
+      "before": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.",
+      "fields": [
+        {
+          "length": 0,
+          "depth": 2,
+          "AXEnabled": true,
+          "id": "notebook-search",
+          "role": "AXTextField",
+          "selectedRange": [
+            0,
+            0
+          ],
+          "frame": [
+            745.5,
+            309,
+            193.5,
+            16
+          ],
+          "value": "",
+          "AXFocused": false,
+          "tail": "",
+          "actions": [
+            "AXShowMenu",
+            "AXConfirm"
+          ]
+        },
+        {
+          "length": 76,
+          "depth": 3,
+          "selectedRange": [
+            76,
+            0
+          ],
+          "id": "notebook-editor-document",
+          "role": "AXTextArea",
+          "AXDescription": "记事本正文",
+          "frame": [
+            712,
+            347,
+            680,
+            530
+          ],
+          "AXFocused": true,
+          "value": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.A",
+          "tail": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.A",
+          "actions": [
+            "AXShowMenu"
+          ]
+        }
+      ],
+      "afterDisk": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209."
+    },
+    {
+      "check": "apple-pinyin-unconfirmed-normal-quit-preserves-characters",
+      "passed": false,
+      "baseline": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.",
+      "marked": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.ni hao",
+      "actual": "NP009 ORIGINAL Alpha beta gamma.\n原文保持完整，查询不会替换正文。\nEnding sentinel 20261209.",
+      "inputSource": "com.apple.inputmethod.SCIM.ITABC",
+      "exactReferencePending": true
+    }
+  ],
+  "taskFirstKeys": {
+    "expected": {
+      "5C029E16-EDAA-4271-A017-EF7ED589E2C2": "J1",
+      "7C53E953-446F-4C54-AC64-AF2A2ED31FFD": "J2",
+      "37364247-D9E0-4708-AC16-EB3C42578A28": "J3"
+    },
+    "realActions": "15 existing rows, including a long multiline task; clicked add then typed immediately three times without refocusing the new editor.",
+    "nativeFirstKeySnapshots": [
+      "1796807873702360000-tree-result.json",
+      "1796807874879100000-tree-result.json",
+      "1796807876046443000-tree-result.json"
+    ],
+    "recoveryAX": "1796807951179538000-tree-result.json",
+    "correction": "Initial checks read only the checkpoint JSON and incorrectly marked active journal contents as missing. Actual native UI after a normal restart recovered all three exact strings. Original failed checks remain in raw checks.jsonl.",
+    "originalTasks": {
+      "fixtureCount": 15,
+      "nativeAfterRestartExactMatches": 13,
+      "nativeMissingAboveViewport": 2,
+      "checkpointExactMatches": 15,
+      "missingUUIDs": [
+        "2EABE3AE-2384-4E55-912B-D2B76F23A46B",
+        "E0F4D6A3-56F4-40A1-A502-420504B6480D"
+      ],
+      "mismatches": [],
+      "evidence": {
+        "sourceAX": "1796807951179538000-tree-result.json",
+        "comparison": [
+          {
+            "id": "2EABE3AE-2384-4E55-912B-D2B76F23A46B",
+            "expected": "NP009 fixture task 1",
+            "actual": null,
+            "length": null,
+            "observed": false,
+            "equal": null
+          },
+          {
+            "id": "E0F4D6A3-56F4-40A1-A502-420504B6480D",
+            "expected": "NP009 fixture task 2",
+            "actual": null,
+            "length": null,
+            "observed": false,
+            "equal": null
+          },
+          {
+            "id": "A21553AD-8492-46B1-8644-1F3A38E0EC01",
+            "expected": "NP009 fixture task 3",
+            "actual": "NP009 fixture task 3",
+            "length": 20,
+            "observed": true,
+            "equal": true
+          },
+          {
+            "id": "61E07C55-5A7B-4112-BF4A-C82FA0C17375",
+            "expected": "NP009 fixture task 4",
+            "actual": "NP009 fixture task 4",
+            "length": 20,
+            "observed": true,
+            "equal": true
+          },
+          {
+            "id": "166D7875-AF39-411C-86E0-8EA9750A9804",
+            "expected": "NP009 fixture task 5",
+            "actual": "NP009 fixture task 5",
+            "length": 20,
+            "observed": true,
+            "equal": true
+          },
+          {
+            "id": "757D5A91-5BB9-424B-B9F2-19498DDCF7A9",
+            "expected": "NP009 fixture task 6",
+            "actual": "NP009 fixture task 6",
+            "length": 20,
+            "observed": true,
+            "equal": true
+          },
+          {
+            "id": "3DD0EAEF-5EA7-45A9-8BAC-EB8D8943370B",
+            "expected": "NP009 fixture task 7",
+            "actual": "NP009 fixture task 7",
+            "length": 20,
+            "observed": true,
+            "equal": true
+          },
+          {
+            "id": "12B123AF-52BA-44F8-939C-563F8B9643AA",
+            "expected": "NP009 fixture task 8\nLong task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. ",
+            "actual": "NP009 fixture task 8\nLong task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. Long task line keeps native height correct. ",
+            "length": 461,
+            "observed": true,
+            "equal": true
+          },
+          {
+            "id": "B14BA86C-1D7A-4263-A5EA-7CFF5E9ED62F",
+            "expected": "NP009 fixture task 9",
+            "actual": "NP009 fixture task 9",
+            "length": 20,
+            "observed": true,
+            "equal": true
+          },
+          {
+            "id": "67F8F308-368E-4090-B3A1-058D6F97E87A",
+            "expected": "NP009 fixture task 10",
+            "actual": "NP009 fixture task 10",
+            "length": 21,
+            "observed": true,
+            "equal": true
+          },
+          {
+            "id": "2C9435E6-F9D9-4D78-B4EC-33505D66FC1B",
+            "expected": "NP009 fixture task 11",
+            "actual": "NP009 fixture task 11",
+            "length": 21,
+            "observed": true,
+            "equal": true
+          },
+          {
+            "id": "0F4D0D3D-2243-4DB8-B10A-E634793512A8",
+            "expected": "NP009 fixture task 12",
+            "actual": "NP009 fixture task 12",
+            "length": 21,
+            "observed": true,
+            "equal": true
+          },
+          {
+            "id": "2CB47AAC-8F2D-4DAE-BBA5-746B7B40E11D",
+            "expected": "NP009 fixture task 13",
+            "actual": "NP009 fixture task 13",
+            "length": 21,
+            "observed": true,
+            "equal": true
+          },
+          {
+            "id": "F2F9530E-0165-4450-80E2-4400114B62CF",
+            "expected": "NP009 fixture task 14",
+            "actual": "NP009 fixture task 14",
+            "length": 21,
+            "observed": true,
+            "equal": true
+          },
+          {
+            "id": "5C29E85E-A026-40A5-960C-C8EA11107105",
+            "expected": "NP009 fixture task 15",
+            "actual": "NP009 fixture task 15",
+            "length": 21,
+            "observed": true,
+            "equal": true
+          }
+        ]
+      }
+    }
+  },
+  "fileDeletion": {
+    "preparation": "Three synthetic files imported through the production TrayFileStore API to prepare fixtures; this does not claim physical drag/import acceptance.",
+    "action": "Select all three, filter Beta (which clears prior selection), select all visible, delete.",
+    "expected": "Only the Beta saved copy is removed. All three external originals stay byte-identical; Alpha/Gamma saved copies remain.",
+    "files": [
+      {
+        "id": "0BD39316-9938-4DD7-9150-820E5A681360",
+        "label": "Alpha",
+        "source": "/private/tmp/nearpane009-final-aaf79aae/ui/file-originals/NP009-aaf79-Alpha.txt",
+        "url": "/Users/hhf/Library/Caches/nearpane-native-acceptance.stable009-final-aaf79aae/home/Library/Application Support/Nearpane Alpha Profiles/generations/ddde9ccc-654a-45dc-829d-61f20725c77d/Riftlet/files/0BD39316-9938-4DD7-9150-820E5A681360/NP009-aaf79-Alpha.txt",
+        "sourceSHA256": "d7f700885096f3f89498d19cfea760027b7b4a14406740e97c51a27ed5374bfc",
+        "sourceExists": true,
+        "savedCopyExists": true,
+        "savedCopySHA256": "d7f700885096f3f89498d19cfea760027b7b4a14406740e97c51a27ed5374bfc"
+      },
+      {
+        "id": "E5F2C51E-3F7B-49BE-B23B-F5D1CFA40313",
+        "label": "Beta",
+        "source": "/private/tmp/nearpane009-final-aaf79aae/ui/file-originals/NP009-aaf79-Beta.txt",
+        "url": "/Users/hhf/Library/Caches/nearpane-native-acceptance.stable009-final-aaf79aae/home/Library/Application Support/Nearpane Alpha Profiles/generations/ddde9ccc-654a-45dc-829d-61f20725c77d/Riftlet/files/E5F2C51E-3F7B-49BE-B23B-F5D1CFA40313/NP009-aaf79-Beta.txt",
+        "sourceSHA256": "d577cecf1967fecf4970a97acfe7f3a6c0d856be3fbdee266b10f4d46f90cc89",
+        "sourceExists": true,
+        "savedCopyExists": false,
+        "savedCopySHA256": null
+      },
+      {
+        "id": "608E6950-D4E7-41D1-80F1-101483D8AF37",
+        "label": "Gamma",
+        "source": "/private/tmp/nearpane009-final-aaf79aae/ui/file-originals/NP009-aaf79-Gamma.txt",
+        "url": "/Users/hhf/Library/Caches/nearpane-native-acceptance.stable009-final-aaf79aae/home/Library/Application Support/Nearpane Alpha Profiles/generations/ddde9ccc-654a-45dc-829d-61f20725c77d/Riftlet/files/608E6950-D4E7-41D1-80F1-101483D8AF37/NP009-aaf79-Gamma.txt",
+        "sourceSHA256": "255921c94ed7d82efee6b4eac91499b6c1d8ac11916052ab1eb4b71b952f06c3",
+        "sourceExists": true,
+        "savedCopyExists": true,
+        "savedCopySHA256": "255921c94ed7d82efee6b4eac91499b6c1d8ac11916052ab1eb4b71b952f06c3"
+      }
+    ]
+  },
+  "invalidIMEControls": {
+    "classification": "INVALID_IME_CONTROL",
+    "supersedes": [
+      "apple-pinyin-plain-native-same-window-reference",
+      "apple-pinyin-same-window-search-immediate-quit"
+    ],
+    "reason": "The plain native reference delivered separate Latin insertText calls with hasMarkedText=false; active composition was not proven for search-then-immediate-quit. Earlier passed=true is withdrawn as an IME assertion. The interpretation that the ni hao space was only display segmentation is also withdrawn. Raw evidence remains.",
+    "rawReference": "ime-reference-hid/result.json"
+  },
+  "targetedSuite": {
+    "state": {
+      "source": "cb6fc0afa5236011566b8b5871b919bfe3c81d9e",
+      "started": "2026-12-09T09:34:24.681252+00:00",
+      "transfer": "verified-git-object-pack",
+      "phase": "finished",
+      "exit": 0,
+      "finished": "2026-12-09T09:36:07.536218+00:00"
+    },
+    "command": "NEARPANE_OFFLINE=1 bash scripts/test.sh --skip-update --filter NotebookSearchFocusTests|FileArchiveIndexTests|TrayDomainTests",
+    "buildSeconds": 99.5,
+    "tests": 50,
+    "suites": 3,
+    "testSeconds": 2.057,
+    "result": "PASS",
+    "suiteLines": [
+      "✔ Suite FileArchiveIndexTests passed after 0.283 seconds.",
+      "✔ Suite NotebookSearchFocusTests passed after 0.360 seconds.",
+      "✔ Suite TrayDomainTests passed after 2.057 seconds.",
+      "✔ Test run with 50 tests in 3 suites passed after 2.057 seconds."
+    ],
+    "log": "/private/tmp/nearpane009-final-aaf79aae/targeted-cb6fc0/test-pack.log",
+    "logSHA256": "56c6a9a9f42b85620d8b2f6049b2736fba567319887becfc08cdfb8ec5e43a17"
+  },
+  "rawEvidenceRoot": "/private/tmp/nearpane009-final-aaf79aae/ui",
+  "rawChecksSHA256": "d4d3e50b2cff55d196bd3129f6fdac3c5f4186ce618dfe6c05947eb79afb1d40",
+  "remainingSignedValidation": [
+    "Native search fix under full signed candidate including cursor/partial/all-selection immediate typing and restart",
+    "Two original tasks above the stored recovery viewport",
+    "Lyrics navigation row: label / middle whitespace / right arrow three-point click",
+    "Verified marked-text termination trace and final fix",
+    "Held-drag refresh and final 75-second process-family idle sample"
+  ]
+}

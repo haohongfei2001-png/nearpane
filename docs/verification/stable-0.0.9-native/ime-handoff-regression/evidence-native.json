@@ -1,0 +1,97 @@
+{
+  "capturedUTC": "2026-12-09T06:45:26Z",
+  "macOS": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0\nBuildVersion:\t\t26A428",
+  "architecture": "arm64",
+  "swift": "Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0",
+  "worktreeHead": "d3748bd3d87794a9477aedc65564314de1405795",
+  "sources": {
+    "Sources/NearpaneUI/NotebookTextEditor.swift": {
+      "sha256": "62f57f8b1e52a7e4657deaec4fc595f01919c0f65f6a21badaa2beee187e16df",
+      "bytes": 40268
+    },
+    "Sources/NearpaneUI/NotebookPersistence.swift": {
+      "sha256": "37d2c16a0c4904f7fbb0db5abb986e28ba36e218547dd90f102465f63c97d81a",
+      "bytes": 16492
+    },
+    "Sources/NearpaneUI/NotebookTextProjection.swift": {
+      "sha256": "ce3b065c8185309e6d527e3af210628fabd58a77f6e78c78982cd680618ba088",
+      "bytes": 15501
+    },
+    "Sources/NearpaneUI/QuickNoteRecords.swift": {
+      "sha256": "d36e8ae5533bf9b291cd9bb7cb5ab4f882b626f8b37324844294d4b538b0bf97",
+      "bytes": 32860
+    },
+    "Tests/NearpaneUITests/NotebookCompositionHandoffTests.swift": {
+      "sha256": "6094c064e9005de1762a61498f4b46048ed6aa91ad9d80ba6ac7f7b7ad038445",
+      "bytes": 11059
+    },
+    "Tests/NearpaneUITests/NotebookCompositionRebaseTests.swift": {
+      "sha256": "2a92ce0d0edffa52d15a50cac08e3bef68d05b23922ce1879d9200b2c9c894f0",
+      "bytes": 3833
+    }
+  },
+  "logs": {
+    "old.log": {
+      "sourcePath": "/private/tmp/nearpane009-ime-handoff-tests/old.log",
+      "sha256": "e10fd9dc6425bce6ddc02680caa3327ee6baf2b6c915cd35f4a8befc349b1a76",
+      "bytes": 1249888
+    },
+    "retained-callback.log": {
+      "sourcePath": "/private/tmp/nearpane009-ime-handoff-tests/retained-callback.log",
+      "sha256": "6fc25d6346e1db7394383322c2f78e99d199a84ea41721dfce56d2f5dd30c7b7",
+      "bytes": 15428
+    },
+    "rebased.log": {
+      "sourcePath": "/private/tmp/nearpane009-ime-handoff-tests/rebased.log",
+      "sha256": "52fe0535c179d834ea360b535c9c16feaf6c9116e6121fe1923962f4cc1601b6",
+      "bytes": 693334
+    },
+    "final.log": {
+      "sourcePath": "/private/tmp/nearpane009-ime-handoff-tests/final.log",
+      "sha256": "11ebdc57b8ce21a7f932bf85086fba8eb0aba40cb69f2236ad6372f63e9ec1d1",
+      "bytes": 16752
+    },
+    "remount-old-editor.log": {
+      "sourcePath": "/private/tmp/nearpane009-ime-handoff-tests/remount-old-editor.log",
+      "sha256": "aec344e7bd45f6d1c1eba0062e97d5b046eec533ef19c6b576e5472255d6900a",
+      "bytes": 15347
+    },
+    "final-remount.log": {
+      "sourcePath": "/private/tmp/nearpane009-ime-handoff-tests/final-remount.log",
+      "sha256": "fd9ed693875ba837192f88ce05d8853d25054d99b628043da4a39924d605328f",
+      "bytes": 18302
+    },
+    "difference-cost.log": {
+      "sourcePath": "/private/tmp/nearpane009-ime-handoff-tests/difference-cost.log",
+      "sha256": "cc0604343c5d136e22dbad26bcad4806e26d6a2e754a4d8dae5c5185579a74fb",
+      "bytes": 169
+    }
+  },
+  "remountControl": {
+    "preflight": {
+      "installed": 1,
+      "other": 0,
+      "externalMarker": false
+    },
+    "fixedEditorSHA256": "62f57f8b1e52a7e4657deaec4fc595f01919c0f65f6a21badaa2beee187e16df",
+    "startedUTC": "2026-12-09T06:43:33Z",
+    "oldEditorExitCode": 1,
+    "fixedExitCode": 0,
+    "fixedEditorRestored": true,
+    "finishedUTC": "2026-12-09T06:44:22Z"
+  },
+  "trace": {
+    "sourcePath": "/private/tmp/nearpane009-validation/ui-ime-d3748bd3/candidate-launch.log",
+    "sourceSHA256": "71405729e506f9721a4a0e0a3b28abecee8a9bffcd5dd35bd96e52bded544966",
+    "sourceBytes": 130500,
+    "filteredSHA256": "c90c487fe4742cbe819a56150601171323ff5d8fb293a780b9737de83b7b9ad5",
+    "events": 231,
+    "firstSequence": 1,
+    "lastSequence": 231,
+    "filter": "Retained the original JSON line iff its parsed event equals notebookNativeInput. No field edits."
+  },
+  "baseline": "9255684164f796d5ac1ef5a5a61c579305bfdf31",
+  "diagnosticAudit": "d3748bd3d87794a9477aedc65564314de1405795",
+  "testResultExtraction": "Original build-completion, Swift Testing event/detail, timing lines; the original final success-line continuation is included. Compiler warning bulk is omitted. Full source log SHA-256 values are recorded.",
+  "scope": "Focused AppKit/SwiftUI native-client regression; not the complete source suite or signed Release/WeType acceptance."
+}

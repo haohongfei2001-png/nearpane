@@ -25,11 +25,11 @@ struct HostLyricsPresentationTests {
         var beginnings = 0
         lyrics.presentationBegan = { beginnings += 1 }
         try lyrics.start()
-        #expect(beginnings == 0 && lyrics.height == 0)
+        #expect(beginnings == 0 && lyrics.height == 0 && !lyrics.hasRenderableTrack)
 
         let playing = playingSnapshot()
         #expect(lyrics.installVerificationSnapshot(playing))
-        #expect(beginnings == 1 && lyrics.height > 0)
+        #expect(beginnings == 1 && lyrics.height > 0 && lyrics.hasRenderableTrack)
         #expect(!lyrics.module.model.isVisible)
 
         let surface = UUID()
@@ -48,14 +48,14 @@ struct HostLyricsPresentationTests {
         #expect(beginnings == 1 && lyrics.height > 0)
 
         #expect(lyrics.installVerificationSnapshot(.empty))
-        #expect(beginnings == 1 && lyrics.height == 0)
+        #expect(beginnings == 1 && lyrics.height == 0 && !lyrics.hasRenderableTrack)
         #expect(lyrics.installVerificationSnapshot(playingSnapshot()))
         #expect(beginnings == 2 && lyrics.height > 0)
         lyrics.stop()
         #expect(lyrics.installVerificationSnapshot(playing))
         lyrics.setMounted(false, surface: surface)
         await Task.yield()
-        #expect(beginnings == 2 && lyrics.height == 0)
+        #expect(beginnings == 2 && lyrics.height == 0 && !lyrics.hasRenderableTrack)
     }
 
     @Test func hostWiresTheFirstArrivalBeforeViewsAndRespectsLaterManualSelection() async throws {

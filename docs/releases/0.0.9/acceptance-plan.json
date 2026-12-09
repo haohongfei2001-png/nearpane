@@ -1,0 +1,693 @@
+{
+  "schema": "nearpane.release-acceptance-mapping-draft.v1",
+  "decision": "DRAFT_NOT_A_RELEASE_ACCEPTANCE_RECEIPT",
+  "preparedAt": "2026-12-09T18:32:30+08:00",
+  "purpose": "将既有19项发行验收映射到真实已执行证据与最终成品仍缺的事实；不运行发布、不替换安装、不新增门禁或测试矩阵。",
+  "candidate": {
+    "version": "0.0.9",
+    "build": 129,
+    "sourceRevision": "c909f825bc9879b626ab2f9fb79da266613cd871",
+    "executableSHA256": "38990504416d12651219da2be2a441fa89a3c891c434abe24f06997481eaef79",
+    "bundleIdentifier": "com.holdsnow.nearpane.alpha",
+    "teamID": "ZB9D4T66QB",
+    "sourceState": "clean",
+    "traceInstrumentationAbsent": true,
+    "signedNativeFunctionalEvidenceRef": "129-final-native",
+    "resourceEvidenceRef": "129-idle",
+    "formalRelease": "NOT_CLAIMED",
+    "finalNotarizationGatekeeperAndDMG": "NOT_ESTABLISHED_BY_THIS_DRAFT"
+  },
+  "publishedBaseline": {
+    "version": "0.0.7",
+    "build": 127,
+    "sourceRevision": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+    "executableSHA256": "319f25ad2c0fa3e2e8d2fd441a3d385eb80d7d83e883e4ec85cd49998ff4b993",
+    "finalEvidenceRef": "127-final",
+    "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.7",
+    "qualificationBoundary": "已核验最终GO与匿名readback；原件采用增量资格且保留限制，不是19项全部重新运行。"
+  },
+  "existingGate": {
+    "repositoryPath": "scripts/public-release.py",
+    "sha256": "d5a4a6eff76682064b342795242ef242af04a8b21391a639c9b21cd434098390",
+    "requiredCheckCount": 19,
+    "rules": [
+      "正式acceptance.json顶层sourceRevision/executableSHA256必须与package-verification一致；每项证据用实际相对路径及文件SHA。此草稿的schema与字段不能直接当正式acceptance.json。",
+      "最终包须Developer ID、clean来源、App/模块/DMG公证、Gatekeeper与资产清单完整性。旧127签名、公证、下载身份不继承为129的事实。",
+      "只允许现有system_screenshot_collection / physical_trackpad_subjective_feel指定PARTIAL结构，不允许通用PARTIAL覆盖已知功能失败。",
+      "website_download_readback仅prepublish阶段可NOT_RUN；最终GO要求完成。",
+      "如果最终成品保留同一可执行文件与相关业务输入，已有真实功能证据按范围继承；纯文档或staple不构成重跑所有业务的理由。"
+    ]
+  },
+  "ciBoundary": {
+    "latestIntegratedConclusion": "PENDING_NEXT_CI_AFTER_OWNED_NSButtonCell_DISCOVERY_FIX",
+    "knownReceiptIndex": "129-ci-cb6",
+    "runs": [
+      {
+        "sourceRevision": "cb6fc0afa5236011566b8b5871b919bfe3c81d9e",
+        "run": 48270150057,
+        "job": 148185863189,
+        "conclusion": "FAILURE",
+        "sourceTests": {
+          "tests": 1575,
+          "suites": 247,
+          "result": "PASS",
+          "seconds": 121.373
+        }
+      },
+      {
+        "sourceRevision": "62eb5263df2aec48137aeb4738f7659561f31ecc",
+        "run": 48274403564,
+        "job": 148200275404,
+        "conclusion": "FAILURE",
+        "sourceTests": {
+          "tests": 1575,
+          "suites": 247,
+          "result": "PASS",
+          "seconds": 120.213
+        }
+      }
+    ],
+    "failureScope": "两轮quick-notes的completion动作未派发：native view为AXUnknown，实际所属NSButtonCell为AXButton；正常退出及后续项NOT_RUN。不是产品操作已执行而失败，也不能将后续项填PASS。",
+    "nextFixEvidence": "root已核对controlView精确所属关系，并完成4条原生定向回归；下一CI尚未给出结论。此处为root协调状态，不代替新run原件。",
+    "reusedPassingScope": "已存索引中的其它原生receipt按各自范围引用；不将整个旧工作流改为成功。"
+  },
+  "implementationComparisons": [
+    {
+      "id": "music-since-observed-acf",
+      "from": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+      "to": "c909f825bc9879b626ab2f9fb79da266613cd871",
+      "paths": [
+        "Products/LyricTile",
+        "Dependencies/domains.lock.json",
+        "Sources/NearpaneUI/HostLyrics.swift"
+      ],
+      "changedPaths": [
+        "Sources/NearpaneUI/HostLyrics.swift"
+      ],
+      "interpretation": "LyricTile业务/依赖无变化；HostLyrics唯一差异为整行contentShape(Rectangle)，三点原生共享view证据覆盖此差异。不能把此前127→acf的播放/睡眠/歌词读取修复称为未变。"
+    },
+    {
+      "id": "file-attachment-since-observed-aaf",
+      "from": "aaf79aae4dd8265e2920c0790930703633720f2d",
+      "to": "c909f825bc9879b626ab2f9fb79da266613cd871",
+      "paths": [
+        "Sources/NearpaneTray/SavedFileAttachment.swift",
+        "Sources/NearpaneTray/SavedFileAttachmentProgram.swift",
+        "Sources/NearpaneTray/TrayFiles.swift",
+        "Sources/NearpaneTray/FileTrayModule.swift",
+        "Dependencies"
+      ],
+      "changedPaths": [
+        "Sources/NearpaneTray/FileTrayModule.swift"
+      ],
+      "interpretation": "附加实现与资源无变化；FileTrayModule唯一差异为相同库存不提升archiveRevision，已有等值/变化原生回归。真实浏览器阳性可继承。"
+    },
+    {
+      "id": "production-since-cb6-native",
+      "from": "cb6fc0afa5236011566b8b5871b919bfe3c81d9e",
+      "to": "c909f825bc9879b626ab2f9fb79da266613cd871",
+      "paths": [
+        "Sources",
+        "Products",
+        "Dependencies",
+        "Resources"
+      ],
+      "changedPaths": [
+        "Sources/NearpaneHost/UnifiedWorkbenchAcceptance.swift",
+        "Sources/NearpaneUI/NativeSearchField.swift"
+      ],
+      "interpretation": "生产差异为NativeSearchField显式isEditable；UnifiedWorkbenchAcceptance为内部验收发现。最终c909实机覆盖搜索输入；不把旧CI的未执行项改成PASS。"
+    },
+    {
+      "id": "update-since-published-127",
+      "from": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+      "to": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9",
+      "paths": [
+        "Sources/NearpaneHost/ApplicationUpdater.swift",
+        "Sources/NearpaneCore/ApplicationUpdatePolicy.swift",
+        "Dependencies/update-runtime.json",
+        "Dependencies/nearpane-update-channel.json",
+        "scripts/prepare-update-runtime.py",
+        "scripts/prepare-update-appcast.py",
+        "Sources/NearpaneHost/EmbeddedUpdateUserDriver.swift",
+        "Sources/NearpaneTray/TrayModule.swift",
+        "Sources/NearpaneTray/FileTrayModule.swift",
+        "Sources/NearpaneUI/EmbeddedModules.swift",
+        "Sources/NearpaneHost/NearpaneApp.swift",
+        "Sources/NearpaneCore/OfficialModules.swift",
+        "Dependencies/domains.lock.json"
+      ],
+      "changedPaths": [
+        "Dependencies/domains.lock.json",
+        "Sources/NearpaneCore/OfficialModules.swift",
+        "Sources/NearpaneHost/EmbeddedUpdateUserDriver.swift",
+        "Sources/NearpaneHost/NearpaneApp.swift",
+        "Sources/NearpaneTray/FileTrayModule.swift",
+        "Sources/NearpaneTray/TrayModule.swift",
+        "Sources/NearpaneUI/EmbeddedModules.swift"
+      ],
+      "interpretation": "核心检查/验证/下载/安装/重启机制及Sparkle/通道相同；业务变化包括tray拖动占用、文件imports/mutations/attachments忙态、编辑/保存修复及取消退出后反馈恢复；更新进度仅滚动条策略改变。新模块/归档身份按最终事实确认。不得说全部实现未变，也不为这些已有定向验证的变化重造旧私有升级矩阵。",
+      "unchangedCoreBlobsAcross127C909F953EF3BA": {
+        "Sources/NearpaneHost/ApplicationUpdater.swift": "2a61644f8e7756240d14a073a1a43387f10a5d38",
+        "Sources/NearpaneCore/ApplicationUpdatePolicy.swift": "428d7f5e506412252ef7d52efa157a48c671d8c0",
+        "Dependencies/update-runtime.json": "a2b7ec4580ae409caf9785dd8724fb7fb6ee373f",
+        "Dependencies/nearpane-update-channel.json": "777d1a0ee615fd5eef41067eaa5d503cc69f8979",
+        "scripts/prepare-update-runtime.py": "ebcb4ca8b64cf6ea4d1b7b2b0e2d37d9918db894",
+        "scripts/prepare-update-appcast.py": "e9d89b540ee9a423a66df1e54a2bf2ea4218f9b9"
+      }
+    }
+  ],
+  "evidence": {
+    "127-final": {
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.7/release-verification.json",
+      "releaseID": 472484534,
+      "assetID": 846138852,
+      "sha256": "514cf05c0b5b548975b498265835c06916fdfca66a307ac0c88981c6f7037d79",
+      "sourceRevision": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+      "kind": "published_release_receipt",
+      "observedResult": "GO",
+      "scope": "实际公开127成品的既有范围；2026-12-09匿名读回并与GitHub资产digest相符。不是129的安装、公证或业务结果。"
+    },
+    "127-readiness": {
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.7/release-readiness.json",
+      "releaseID": 472484534,
+      "assetID": 846114971,
+      "sha256": "c336c1d22cd5f4b3b3b26bd6377c6949f34db16111dddfb807412a3af454c0c8",
+      "sourceRevision": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+      "kind": "published_release_receipt",
+      "observedResult": "READY_FOR_PUBLIC_READBACK",
+      "scope": "实际公开127成品的既有范围；2026-12-09匿名读回并与GitHub资产digest相符。不是129的安装、公证或业务结果。"
+    },
+    "127-clean-install": {
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.7/clean-install-127.json",
+      "releaseID": 472484534,
+      "assetID": 846114969,
+      "sha256": "376fcb0309c9fdb7a99d1a39e90eff381772d7c155f0c2c4aeaa60a4d5bead4f",
+      "sourceRevision": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+      "kind": "published_release_receipt",
+      "observedResult": "PASS_CLEAN_INSTALL_START_RESTART",
+      "scope": "实际公开127成品的既有范围；2026-12-09匿名读回并与GitHub资产digest相符。不是129的安装、公证或业务结果。"
+    },
+    "127-distribution": {
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.7/public-distribution-127.json",
+      "releaseID": 472484534,
+      "assetID": 846122524,
+      "sha256": "2ba9e3652025a7f9ed8f709b7338868139065ee391a30d194ea18022753a0867",
+      "sourceRevision": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+      "kind": "published_release_receipt",
+      "observedResult": "READY_FOR_WEBSITE_READBACK",
+      "scope": "实际公开127成品的既有范围；2026-12-09匿名读回并与GitHub资产digest相符。不是129的安装、公证或业务结果。"
+    },
+    "129-final-native": {
+      "repositoryPath": "docs/verification/stable-0.0.9-native/native-c909-final-20261209.json",
+      "sha256": "cadbffd1f057b1a26e9e4e669c129f3cc17c54005542b2b0544d8238741ba25f",
+      "sourceRevision": "c909f825bc9879b626ab2f9fb79da266613cd871",
+      "kind": "unmodified_developer_id_release_real_native_input",
+      "scope": "独立合成资料；真实鼠标/物理键/AX动作；3种选区下15步查找输入、上一项/下一项单次动作、15条原任务、明确确认的中文、正常退出重启。",
+      "observedResult": "functionalVerification=PASS；末尾idle准备的Cmd-W/AX断言失败另行保留，不能写成整个controller无失败。"
+    },
+    "129-earlier-native": {
+      "repositoryPath": "docs/verification/stable-0.0.9-native/native-aaf79a-and-cb6-targeted-20261209.json",
+      "sha256": "d9083de31b5c0e115e373cdecd0f1415b988c4749e796af0832a81e92892798c",
+      "sourceRevision": "aaf79aae4dd8265e2920c0790930703633720f2d",
+      "kind": "signed_host_native_and_separately_identified_native_tests",
+      "scope": "aaf签名Host的双表面撤销重做、J1/J2/J3连续新增与重启、筛选只删除Beta；另有明确cb6来源的50 tests/3 suites。",
+      "observedResult": "所列操作PASS；aaf搜索首键FAIL保留，由c909最终实机替代；早期未确认IME疑点由原生对照纠正。"
+    },
+    "129-browser-file": {
+      "repositoryPath": "docs/verification/stable-0.0.9-native/file-click-chatgpt-aaf79aae.json",
+      "sha256": "01f8559d762d2aef2fe00aab9d517e2be40d0dc33172439bd2c950277b7a2506",
+      "sourceRevision": "aaf79aae4dd8265e2920c0790930703633720f2d",
+      "kind": "developer_id_host_real_chrome_chatgpt_draft",
+      "scope": "真实Chrome临时ChatGPT草稿，一次文件板点击；25字节原件、native File身份、可见附件；保留已有草稿且未发送。",
+      "observedResult": "PASS；不外推其他浏览器、所有文件类型或远端服务器处理完成。"
+    },
+    "129-music": {
+      "repositoryPath": "docs/verification/stable-0.0.9-native/music-acf4177.json",
+      "sha256": "ac2980dbd9c1936e4b3bb04fdd3c4ca52ec5e21aa89a9d33c41c3443869dac47",
+      "sourceRevision": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+      "kind": "developer_id_host_real_apple_music_cloud_desktop",
+      "scope": "真实Apple Music、合成原创WAV与LRC；Host暂停/恢复/前后曲、原生菜单seek、暂停态当前行、返回当前行、主窗在侧栏卸载后随真实播放推进。",
+      "observedResult": "COMPLETED；不覆盖真实睡眠唤醒、其他播放器、公证/安装或全部设备组合。"
+    },
+    "129-lyrics-hit": {
+      "repositoryPath": "docs/verification/stable-0.0.9-native/lyrics-row-hit-native.json",
+      "sha256": "d8efc340e2d2242c7b89b35dc0f82cde070797ee8cf85abca51e10a283ac2e56",
+      "sourceRevision": "c909f825bc9879b626ab2f9fb79da266613cd871",
+      "kind": "windowserver_shared_production_view_fixture",
+      "scope": "实际HostLyricsManagementView，文字/中部留白/箭头三点各一次真实mouseDown，各产生一次fullLyrics回调与三行可见歌词。",
+      "observedResult": "PASS_SHARED_VIEW_NATIVE_THREE_POINTS；verificationOnly合成播放，不冒称完整签名Host或真实Music会话。"
+    },
+    "129-drag": {
+      "repositoryPath": "docs/verification/stable-0.0.9-native/screenshot-drag-acf4177.json",
+      "sha256": "f6f98f4daeaab0d06a9e73bef947b6ce92c75e6e68733cd0bb3f7ebca50831d4",
+      "sourceRevision": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+      "kind": "unmodified_developer_id_host_real_hid_to_appkit_receiver",
+      "scope": "同原图首次/重复导出、真正拒收后恢复；完整原图交付与进程存活。",
+      "observedResult": "测量范围成功且未崩溃；不定位127历史malloc破坏者。"
+    },
+    "129-held-drag": {
+      "repositoryPath": "docs/verification/stable-0.0.9-native/held-drag-guardmalloc-cb6.json",
+      "sha256": "e977148e330d9de7b73dee6b1c4be6c2c96c1b53a7719246c937601b1523f24d",
+      "sourceRevision": "cb6fc0afa5236011566b8b5871b919bfe3c81d9e",
+      "kind": "native_shared_view_diagnostic_with_guard_malloc",
+      "scope": "持有拖动期间增量插图、真实接收与生命周期诊断；精确诊断环境见原件。",
+      "observedResult": "原件记录各轮结果；GuardMalloc未fault只说明本轮观测，不是历史崩溃因果修复证明。"
+    },
+    "129-historical-view-control": {
+      "repositoryPath": "docs/verification/stable-0.0.9-native/held-drag-historical-view-comparison.json",
+      "sha256": "9572ee0e6c06b6099cc1903943df679242220e35d39846759121b27ac9c31ba7",
+      "sourceRevision": null,
+      "kind": "frozen_old_view_comparison_diagnostic",
+      "scope": "冻结454d的TraySurface/HitView/collection，与cb6诊断使用同一当前backend；有仅模块导入/anchor桥接适配。不是完整旧Host，也不是c909完整候选。",
+      "observedResult": "不支持把detachment直接归因为UAF；不是127完整旧Host复现，也不是129普通签名包验收。",
+      "sourceComponents": {
+        "currentBackend": "cb6fc0afa5236011566b8b5871b919bfe3c81d9e",
+        "frozenView": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+        "completeCandidateBuild": false
+      }
+    },
+    "129-ci-cb6": {
+      "repositoryPath": "docs/verification/stable-0.0.9-native/ci-cb6fc0/summary.json",
+      "sha256": "6dba84a8fe36ff6a9c0abbedf4e1f8f8f8eeaaf23d089fe6273a9c86cbef1559",
+      "sourceRevision": "cb6fc0afa5236011566b8b5871b919bfe3c81d9e",
+      "kind": "isolated_macos_native_ci_receipt_index",
+      "scope": "逐项原件：workbench82、settings124、module lifecycle76、fullscreen123、browser fullscreen19、boundary10；原始artifact路径与SHA在索引内。",
+      "observedResult": "所列receipt PASS；整轮run48270150057=FAIL，quick-notes在task-completion未派发动作，后续部分NOT_RUN。"
+    },
+    "129-ci-925-workbench": {
+      "repositoryPath": "docs/verification/stable-0.0.9-native/ci-9255684/native-workbench-receipt.json",
+      "sha256": "46d0a23cd580e271f85ce8960fd36e6f121ad44503efcc59c9a1ed30f1ec57c4",
+      "sourceRevision": "9255684164f796d5ac1ef5a5a61c579305bfdf31",
+      "kind": "native_ci_production_views",
+      "scope": "独立原生窗口、四边sidebar-native-edge-left/right/top/bottom、同一主窗口导航、模块启停与配置持久化。",
+      "observedResult": "记录范围PASS；不冒充签名安装或真实系统TCC拒绝/重授权。"
+    },
+    "129-idle": {
+      "repositoryPath": "docs/verification/stable-0.0.9-native/family-idle-c909f825.json",
+      "sha256": "6a9e7258dc95871d9ace69ea6bf9ec9de90430682f65f479f62209548b9b25ec",
+      "sourceRevision": "c909f825bc9879b626ab2f9fb79da266613cd871",
+      "kind": "unmodified_developer_id_host_kernel_family_accounting",
+      "scope": "75.014216秒/76快照；截图、文件、记事本、任务启用，歌词关闭；只见240x128侧栏；Host+已回收子进程CPU；正常退出清理。",
+      "observedResult": "family CPU 1.391199秒，平均单核1.8546%；Host RSS101.578–101.641MiB；无跨版本因果/全部负载保证。"
+    },
+    "129-ime-comparison": {
+      "repositoryPath": "docs/verification/stable-0.0.9-native/apple-pinyin-native-comparison-20261209.json",
+      "sha256": "ad2416c52d8094b97e331c10a85634cf28f1f975f6224f1809c36cc548dec715",
+      "sourceRevision": "0ec4dc26775c78d6a9a6941c27b864e2507d941e",
+      "kind": "temporary_signed_host_trace_and_plain_nstextview_reference",
+      "scope": "诊断base为cb6。Host4条/plain NSTextView3条：真实setMarkedText门槛、同窗/退出pending、Space明确提交。",
+      "observedResult": "未确认pending与系统native对照一致；明确提交你好的native/model/durable/restart全文相等。参考程序不保存文档，不能称TextEdit落盘对照。"
+    },
+    "129-recovery": {
+      "repositoryPath": "docs/verification/stable-0.0.9-native/notebook-recovery-acf4177.json",
+      "sha256": "8c3ed8572b812029e3562dd845df74e03602322a5b8b1269dd6dab2a6e85db37",
+      "sourceRevision": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+      "kind": "signed_host_synthetic_recovery",
+      "scope": "真实仓库恢复按钮，从备份恢复合成损坏主文件，保存原损坏字节，模型和备份全文相等。",
+      "observedResult": "恢复分支PASS；不代替最新编辑焦点或完整更新迁移。"
+    },
+    "129-journal": {
+      "repositoryPath": "docs/verification/stable-0.0.9-native/notebook-journal-recovery.json",
+      "sha256": "bb86c6201095d5bcbebe09c1122b4e1506708cc2eab086d2373140f46a1ae3f4",
+      "sourceRevision": "f33ff0a0cd6baa450c1348355f3c1beed633df3c",
+      "kind": "native_persistence_regression",
+      "scope": "实际生产笔记持久化代码；失败/部分journal恢复的旧新对照，方法与源文件SHA在原件。",
+      "observedResult": "仅继承原件的恢复分支，不扩充为当前签名Host业务全验收。"
+    },
+    "101-artwork": {
+      "repositoryPath": "docs/verification/public-release-0.0.0/automatic-update/2026-11-30/music-artwork-lyrics-51e81b8-verified.json",
+      "sha256": "8e36bfbbe6c6cb08e552b5e22ff6622ce4d665d6405ff38766f5e1e2ca357d2e",
+      "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+      "kind": "historical_real_music_artwork_and_imported_lyrics",
+      "scope": "真实Music录音原始封面字节与本地授权歌词片段的展示；旧资格源。",
+      "observedResult": "历史限定PASS；不能声称本轮重跑封面、在线歌词来源校正或听感延迟。"
+    },
+    "101-permission": {
+      "repositoryPath": "docs/verification/public-release-0.0.0/automatic-update/2026-11-30/permission-recovery-51e81b8-verified.json",
+      "sha256": "6f85832532a770ab851dd3f72f5a3473074ff5c5820929adf6d15a8dbbd931ce",
+      "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+      "kind": "historical_real_tcc_revoke_regrant",
+      "scope": "系统设置中撤销/重授Nearpane→Music的已有Automation权限，产品反馈与真实播放控制恢复。",
+      "observedResult": "历史限定PASS；未测首次同意弹窗，不是所有TCC服务。"
+    },
+    "101-module-lifecycle": {
+      "repositoryPath": "docs/verification/public-release-0.0.0/native/2026-11-29/real-module-lifecycle-7f1a316.json",
+      "sha256": "be86780251375bf81ad95265cca2615bf9b0eeffda5013a9c713d6100dcd4fab",
+      "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+      "kind": "historical_real_module_and_capture",
+      "scope": "既有音乐启停/删除恢复、系统截图与真实播放器退出撤板；原件含未覆盖边界。",
+      "observedResult": "只作已发布链路的历史佐证，不绑定129新模块归档。"
+    },
+    "101-auto-update": {
+      "repositoryPath": "docs/verification/public-release-0.0.0/automatic-update/2026-11-29/native-automatic-update-51e81b8-verified.json",
+      "sha256": "a0535429ae6b7c4b9d220d1dfaeaa0c746573717cfa8ffb533e3284cd0003c8c",
+      "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+      "kind": "historical_engineering_automatic_update_cycle",
+      "scope": "工程build100→冻结build101：后台下载、正常退出安装、正常重开及个人资料保留。",
+      "observedResult": "PASS_WITH_DECLARED_ENGINEERING_SCOPE；不是127→129实际更新周期。"
+    },
+    "127-malloc": {
+      "repositoryPath": "docs/verification/stable-0.0.7-patrol/tray-drag-crash.json",
+      "sha256": "17d4b73e6f211a08587dd9ed4e692eb4cd021eb3458525c021b11e8a29d37bca",
+      "sourceRevision": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+      "kind": "sanitized_historical_crash_excerpt",
+      "scope": "0.0.7(127)真实SIGTRAP/free-block corruption；仅7帧检测栈和原ips SHA，缺分配地址/块大小/其它线程/完整动态库/环境。",
+      "observedResult": "历史故障真实；根因UNKNOWN，接收端未取得该次文件；原记录和原文件恢复可核对。"
+    },
+    "129-system-capture-transfer": {
+      "repositoryPath": "docs/verification/stable-0.0.9-native/2026-12-08-real-delivery.json",
+      "sha256": "32763237fb8167867bf3fa7877d9bc207946f780382375a51179fb6bb1db9f72",
+      "sourceRevision": "f33ff0a0cd6baa450c1348355f3c1beed633df3c",
+      "kind": "unmodified_signed_debug_host_actual_native_input",
+      "scope": "独立合成资料；实际系统截图进入连续历史，真实原生接收器取得同一PNG原字节；保留原件的窗口像素对照、取消/可见期观察和未完成边界。",
+      "observedResult": "记录范围内真实截图/原文件交付成功；不是最终Release完整验收，不外推全部截图模式或物理触控板。"
+    },
+    "129-update-inheritance": {
+      "repositoryPath": "docs/verification/stable-0.0.9-native/automatic-update-inheritance.md",
+      "sha256": "887a2d68fdd5b34885fb114a5500643f7e7c940bb474fb922600d1f18078a4cb",
+      "sourceRevision": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9",
+      "comparedRevisions": [
+        "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+        "c909f825bc9879b626ab2f9fb79da266613cd871",
+        "f953bc2065af4039c9a8159ba906b40863e06378",
+        "ef3ba8739587fe2cc17217132878a9bd9b20d6f9"
+      ],
+      "kind": "read_only_source_and_existing_receipt_review",
+      "scope": "六个更新核心文件的精确blob比较、127正式回执与工程100→101证据的来源边界、127→129业务忙态及保存变化；不是新的自动安装循环。",
+      "observedResult": "本轮采用机制继承加已有业务边界验证；actualAutomaticUpgrade=NOT_RUN，最终包资格仍单独确认。"
+    }
+  },
+  "checks": {
+    "clean_install": {
+      "draftAssessment": "FINAL_ARTIFACT_FACTS_PENDING",
+      "evidenceRefs": [
+        "127-clean-install",
+        "127-final",
+        "129-final-native"
+      ],
+      "inheritanceScope": "127的真实干净安装/标准首开/AppTranslocation/退出重启证明既有安装机制；不继承129新容器的身份。",
+      "currentFacts": "c909未插桩Release、Developer ID严格签名及生产启动/正常退出重启均已实测；当前为合成home直接启动，不是最终DMG干净安装。",
+      "finalArtifactFactsStillNeeded": [
+        "最终Host/模块/DMG公证、staple、Gatekeeper及容器内App身份。",
+        "用既有安装烟测确认最终成品的安装/首次启动/退出；不替换日用安装，也不重复无关业务矩阵。"
+      ],
+      "formalAcceptanceStatus": "UNASSIGNED_DRAFT"
+    },
+    "first_launch_no_unrelated_permissions": {
+      "draftAssessment": "FINAL_ARTIFACT_FACTS_PENDING",
+      "evidenceRefs": [
+        "127-clean-install",
+        "129-ci-cb6",
+        "129-final-native"
+      ],
+      "inheritanceScope": "继承无关服务不随初始化启动的既有Stable范围；127后权限引导/默认呈现有改动，不能只引用旧首启。",
+      "currentFacts": "当前云端原生settings/workbench有权限页和模块独立证据；c909使用已有合成资料和实际已授权系统，未冒称新TCC首开。",
+      "finalArtifactFactsStillNeeded": [
+        "最终新资料预设、公开目录及普通首启的权限/服务范围，合并到既有安装烟测核对。"
+      ],
+      "formalAcceptanceStatus": "UNASSIGNED_DRAFT"
+    },
+    "real_music_playback": {
+      "draftAssessment": "SCOPED_EVIDENCE_READY_TO_REUSE",
+      "evidenceRefs": [
+        "129-music",
+        "127-final"
+      ],
+      "inheritanceScope": "acf真实Music证据到c909的业务实现和依赖相同；整行点击变化单独覆盖。",
+      "currentFacts": "真实Music播放、两个原创曲目、Host暂停/恢复和切曲已观察。",
+      "finalArtifactFactsStillNeeded": [
+        "最终音乐模块payload、来源与所测业务输入对应；若保持相同实现和资源，无需重跑同一播放器矩阵。"
+      ],
+      "formalAcceptanceStatus": "UNASSIGNED_DRAFT"
+    },
+    "real_music_pause_resume_seek_switch_exit": {
+      "draftAssessment": "SCOPED_EVIDENCE_READY_TO_REUSE",
+      "evidenceRefs": [
+        "129-music",
+        "101-module-lifecycle",
+        "129-ci-cb6"
+      ],
+      "inheritanceScope": "acf覆盖暂停/恢复/切曲和原生菜单定位；播放器退出撤板的历史原件只在其范围内使用；原生生命周期76项补充当前集成。",
+      "currentFacts": "acf真实Music seek到45.0秒并保持暂停；侧栏卸载后主窗仍随播放推进。",
+      "finalArtifactFactsStillNeeded": [
+        "最终相同音乐资源/来源身份；不把未测真实睡眠唤醒、其他播放器写入本项PASS。"
+      ],
+      "formalAcceptanceStatus": "UNASSIGNED_DRAFT"
+    },
+    "real_artwork_and_lyrics": {
+      "draftAssessment": "SCOPED_INHERITANCE_WITH_EXPLICIT_LIMITS",
+      "evidenceRefs": [
+        "129-music",
+        "129-lyrics-hit",
+        "101-artwork",
+        "127-final"
+      ],
+      "inheritanceScope": "实际封面/授权本地歌词的旧原件和127增量裁决保留原范围；acf新增当前行/定位/独立主窗真实Music证据。127→acf涉及歌词解析/存储错误和播放生命周期修复，不能说全部代码未变。",
+      "currentFacts": "本轮真实LRC阅读与定位完成；三点入口是共享生产view验证。没有把合成WAV或三点fixture称为本轮真实封面/在线歌词全链路。",
+      "finalArtifactFactsStillNeeded": [
+        "最终模块payload对应已核对实现；封面仅采用可证明未变的正常展示子路径，睡眠/在线服务/其他播放器不由旧记录扩推。"
+      ],
+      "formalAcceptanceStatus": "UNASSIGNED_DRAFT"
+    },
+    "riftlet_download_install": {
+      "draftAssessment": "FINAL_RESOURCE_URL_FACTS_PENDING",
+      "evidenceRefs": [
+        "127-distribution",
+        "127-final",
+        "129-final-native",
+        "129-idle"
+      ],
+      "inheritanceScope": "127实际公开模块下载/目录/签名归档可证明既有分发链；不证明129地址或归档已经存在。",
+      "currentFacts": "c909截图模块已从本候选本地归档走生产安装、签名、信任和回执校验，moduleInstallExit=0。",
+      "finalArtifactFactsStillNeeded": [
+        "最终129模块归档/OfficialModules目录的真实URL、字节数、SHA、版本兼容和签名；实际下载与安装结果不得由本地归档替代。"
+      ],
+      "formalAcceptanceStatus": "UNASSIGNED_DRAFT"
+    },
+    "system_screenshot_collection": {
+      "draftAssessment": "CURRENT_NATIVE_SCOPE_WITH_RETAINED_LIMITS",
+      "evidenceRefs": [
+        "129-system-capture-transfer",
+        "129-drag",
+        "129-held-drag",
+        "129-ci-cb6",
+        "101-module-lifecycle"
+      ],
+      "inheritanceScope": "既有系统采集链与本轮托盘/原生全屏增量结果按实际范围合并；物理触控板手感不从合成事件推出。",
+      "currentFacts": "f33签名debug Host的实际系统截图进入历史并交付原图；acf签名Release原图导出；cb6 held插入/取消/拒收及原生UI证据各自标层次。",
+      "finalArtifactFactsStillNeeded": [
+        "最终截图模块资源与所测实现一致。",
+        "若继续使用已有physical_trackpad_subjective_feel例外，只能按现有gate的限定结构记录；本草稿不新增例外，也不替任何人作新裁决。"
+      ],
+      "formalAcceptanceStatus": "UNASSIGNED_DRAFT"
+    },
+    "real_browser_attachment": {
+      "draftAssessment": "SCOPED_EVIDENCE_READY_TO_REUSE",
+      "evidenceRefs": [
+        "129-browser-file",
+        "127-final"
+      ],
+      "inheritanceScope": "aaf→c909的SavedFileAttachment/程序/TrayFiles及依赖资源未改；库存revision门控不会改写已观测的传输实现。",
+      "currentFacts": "真实Chrome ChatGPT临时草稿，单次文件点击附加PASS；native File字节身份及可见附件独立读回；没有发送消息。",
+      "finalArtifactFactsStillNeeded": [
+        "最终成品保留同一传输实现/资源；不因公证或纯文档变化重复此相同阳性，也不外推所有目标。"
+      ],
+      "formalAcceptanceStatus": "UNASSIGNED_DRAFT"
+    },
+    "multiple_attachments_and_drag": {
+      "draftAssessment": "CURRENT_SCOPED_RESULTS_HISTORICAL_ISSUE_OPEN",
+      "evidenceRefs": [
+        "129-drag",
+        "129-held-drag",
+        "129-historical-view-control",
+        "129-earlier-native",
+        "127-malloc"
+      ],
+      "inheritanceScope": "当前重复同图、拒收后再试和held插入可复用其真实范围；历史127故障不能由这些有限样本假关闭。",
+      "currentFacts": "acf完整原图重复接收；cb6诊断held插入保活和正确原图交付；copy/none/move忙态结束的3条已有测试通过。",
+      "finalArtifactFactsStillNeeded": [
+        "最终托盘/附加资源身份；验收结论保留NP-TRAY-DRAG-CRASH-001根因未定位，不把UAF推论或GuardMalloc无fault写为修复因果，不以PARTIAL覆盖已知功能故障。"
+      ],
+      "formalAcceptanceStatus": "UNASSIGNED_DRAFT"
+    },
+    "permission_deny_reauthorize_recover": {
+      "draftAssessment": "SCOPED_INHERITANCE_READY",
+      "evidenceRefs": [
+        "101-permission",
+        "129-ci-cb6",
+        "129-browser-file",
+        "129-music",
+        "127-final"
+      ],
+      "inheritanceScope": "实际Music Automation撤销/重授原件只覆盖该服务；本轮ProductPermissions改的是自动guidance触发，已有TCC探测/授权入口和CPlayerBridge正常路径未因这次改动重写。",
+      "currentFacts": "本轮实际浏览器/播放器使用已授权限；当前原生设置覆盖产品引导和独立模块呈现，不冒称本轮再次切换系统TCC。",
+      "finalArtifactFactsStillNeeded": [
+        "最终相同bundle ID/Team/entitlements及权限声明；保留首次同意弹窗与其他权限的原始证据边界。"
+      ],
+      "formalAcceptanceStatus": "UNASSIGNED_DRAFT"
+    },
+    "module_disable_delete_reinstall": {
+      "draftAssessment": "SCOPED_EVIDENCE_PLUS_FINAL_PAYLOAD",
+      "evidenceRefs": [
+        "129-ci-cb6",
+        "129-final-native",
+        "101-module-lifecycle",
+        "127-final"
+      ],
+      "inheritanceScope": "当前原生生命周期76项与既有真实停用/删除/恢复证据合用；最终资源版本变化只需真实身份/安装事实。",
+      "currentFacts": "c909生产本地签名模块安装成功；配置和资料在正常重启后保留。",
+      "finalArtifactFactsStillNeeded": [
+        "最终预装/按需归档与目录一致、恢复安装可取得真实资源；不把旧101或127归档当成129payload。"
+      ],
+      "formalAcceptanceStatus": "UNASSIGNED_DRAFT"
+    },
+    "combined_modules": {
+      "draftAssessment": "SCOPED_EVIDENCE_READY_TO_REUSE",
+      "evidenceRefs": [
+        "129-ci-cb6",
+        "129-final-native",
+        "129-idle",
+        "129-music"
+      ],
+      "inheritanceScope": "当前workbench82/module lifecycle76覆盖共享窗口/独立启停；c909实际合成资料组合补充最终Host。",
+      "currentFacts": "c909截图、文件、记事本、待办同时启用；15原任务读回、正文/查找与文件资料保存；音乐另有真实acf路径。",
+      "finalArtifactFactsStillNeeded": [
+        "最终Stable目录/模块payload及预设与已测范围一致；不增加语音/Beta R4或宣称全部并发负载组合。"
+      ],
+      "formalAcceptanceStatus": "UNASSIGNED_DRAFT"
+    },
+    "four_edges_light_dark": {
+      "draftAssessment": "SCOPED_NATIVE_UI_EVIDENCE_READY",
+      "evidenceRefs": [
+        "129-ci-cb6",
+        "129-ci-925-workbench",
+        "127-final"
+      ],
+      "inheritanceScope": "当前workbench四边、settings外观和fullscreen原生receipt按已有图片/检查范围复用；不是重建旧单板UI的历史通过。",
+      "currentFacts": "925有明确四边native-edge检查；cb6的workbench82/settings124/fullscreen123均PASS，整轮CI失败仍单列。",
+      "finalArtifactFactsStillNeeded": [
+        "最终现有CI结论和视觉/资源身份；真实多显示器/旋转/热插拔边界继续保留，不新增穷举矩阵。"
+      ],
+      "formalAcceptanceStatus": "UNASSIGNED_DRAFT"
+    },
+    "restart_and_data_preservation": {
+      "draftAssessment": "CURRENT_CANDIDATE_SCOPED_PASS",
+      "evidenceRefs": [
+        "129-final-native",
+        "129-earlier-native",
+        "129-recovery",
+        "127-final"
+      ],
+      "inheritanceScope": "aaf已有J1/J2/J3新增重启、筛选删除仅Beta且外部原件不变；保存/任务实现到c909未增加改动。损坏主文件恢复另有acf证据。",
+      "currentFacts": "c909正常退出重启后完整正文逐字相等，含明确确认的你好；查找3种选区均未写入正文；15/15原任务按UUID/正文相等。",
+      "finalArtifactFactsStillNeeded": [
+        "最终成品的数据目录/迁移和包身份；若最终仍为同一可执行文件及相关输入，可直接采用本轮实机结果，不需重打字。"
+      ],
+      "formalAcceptanceStatus": "UNASSIGNED_DRAFT"
+    },
+    "host_avoidance_disable_and_exit_restore": {
+      "draftAssessment": "SCOPED_NATIVE_BOUNDARY_EVIDENCE_READY",
+      "evidenceRefs": [
+        "129-ci-cb6",
+        "127-final"
+      ],
+      "inheritanceScope": "采用cb6 boundary-native/receipt.json的10项PASS范围；不把整轮CI状态或旧127所有窗口行为混为新范围。",
+      "currentFacts": "边界模块的对应原生receipt已通过；最终c909正常退出另有独立进程退出证据，后者本身不证明所有外部窗口几何。",
+      "finalArtifactFactsStillNeeded": [
+        "最终相关实现未改变的归属确认；保留真实多屏及系统临时表面原有范围，不新增窗口矩阵。"
+      ],
+      "formalAcceptanceStatus": "UNASSIGNED_DRAFT"
+    },
+    "no_unreleased_services_and_resource_health": {
+      "draftAssessment": "CURRENT_BOUNDED_MEASUREMENT_COMPLETE",
+      "evidenceRefs": [
+        "129-idle",
+        "129-final-native",
+        "129-ci-cb6"
+      ],
+      "inheritanceScope": "资源结果取最终c909自身，不继承旧60秒ps样本或推断因果收益；Stable不含Beta的包检查仍沿用既有gate。",
+      "currentFacts": "75.014216秒，Host+内核回收children共1.391199 CPU秒，平均单核1.8546%；精确模块/资料量/可见侧栏已记录；短命helper CPU纳入。",
+      "finalArtifactFactsStillNeeded": [
+        "最终package-verification的服务/二进制/entitlements清单；该样本不涵盖外部XPC/WindowServer、全部模块负载或所有短命helper内存峰值。"
+      ],
+      "formalAcceptanceStatus": "UNASSIGNED_DRAFT"
+    },
+    "website_download_readback": {
+      "draftAssessment": "NOT_RUN_FOR_129",
+      "evidenceRefs": [
+        "127-final",
+        "127-distribution"
+      ],
+      "inheritanceScope": "127官网/更新源匿名字节读回仅是旧正式版事实，不能挪到129。",
+      "currentFacts": "本草稿没有发布129、改官网/更新源或替换日用安装。",
+      "finalArtifactFactsStillNeeded": [
+        "最终授权发布后的官网目标、Host/DMG/模块下载和更新清单逐字节身份；现有gate仅prepublish允许本项NOT_RUN，最终GO仍需真实结果。"
+      ],
+      "formalAcceptanceStatus": "UNASSIGNED_DRAFT"
+    },
+    "continuous_notebook_input_and_recovery": {
+      "draftAssessment": "CURRENT_CANDIDATE_SCOPED_PASS",
+      "evidenceRefs": [
+        "129-final-native",
+        "129-earlier-native",
+        "129-ime-comparison",
+        "129-recovery",
+        "129-journal"
+      ],
+      "inheritanceScope": "aaf双表面撤销/重做及持久化阳性可继承；cb6搜索50项定向中相关5案通过；最终c909实际首键覆盖显式可编辑变化。",
+      "currentFacts": "正文光标[89,0]、局部[84,5]、全选[0,89]三案各5个物理首键，均searchFocused=true/bodyFocused=false且正文不变；导航AX/HID各移动一次并稳定；明确确认中文及重启全文相等。",
+      "finalArtifactFactsStillNeeded": [
+        "最终Host身份如保持c909及同一相关输入，可直接采用本轮结果。未确认marked没有最终native回调的样本按系统pending语义记录，不强制选词/补空格，不称已提交丢字。"
+      ],
+      "formalAcceptanceStatus": "UNASSIGNED_DRAFT"
+    },
+    "application_automatic_update": {
+      "draftAssessment": "INHERITANCE_ACCEPTED_FINAL_ARTIFACT_FACTS_PENDING",
+      "evidenceRefs": [
+        "129-update-inheritance",
+        "101-auto-update",
+        "127-final",
+        "129-earlier-native",
+        "129-final-native"
+      ],
+      "inheritanceScope": "127正式GO采用增量资格且明确actualAutomaticUpgrade=NOT_RUN；其JSON未直接链接工程100→101原件，本映射明确补上真实来源。ApplicationUpdater、ApplicationUpdatePolicy、Sparkle锁、生产通道及两个准备脚本在127/c909/f953/ef3ba中Git blob相同。",
+      "currentFacts": "c909正常退出与保存、明确确认中文、15条任务及重启已实测；tray的dragOriginalUses忙态有copy/none/move原生回归。FileTrayModule.isBusy同时由仅imports扩为imports/mutations/attachments，最终保存失败后的反馈恢复也有对应业务证据；不是只有drag发生变化。没有新跑127→129自动安装。",
+      "finalArtifactFactsStillNeeded": [
+        "最终129的实际来源、Host/模块/DMG摘要、签名/公证/Gatekeeper、安装结果、版本/build、原生产公钥签名、feed及下载readback。采用已核对的机制继承与业务释放证据，不扩旧私有脚本、不重签工程前驱、不新增完整自动安装循环门禁；actualAutomaticUpgrade继续NOT_RUN。"
+      ],
+      "formalAcceptanceStatus": "UNASSIGNED_DRAFT",
+      "qualificationMethod": "inheritance_plus_changed_business_boundary_evidence",
+      "actualAutomaticUpgrade": "NOT_RUN"
+    }
+  },
+  "knownOpenIssue": {
+    "id": "NP-TRAY-DRAG-CRASH-001",
+    "status": "OPEN_HISTORICAL_MALLOC_ROOT_CAUSE_UNKNOWN",
+    "evidenceRefs": [
+      "127-malloc",
+      "129-drag",
+      "129-held-drag",
+      "129-historical-view-control"
+    ],
+    "boundary": "历史真实故障保留。完整原ips尚未取得；中心摘要不足以定位产品某个unsafe操作。旧view脱离层级但仍活着、GuardMalloc无fault、当前有限无崩溃样本都不等于已根治。"
+  },
+  "executionBoundary": {
+    "publicationExecuted": false,
+    "dailyInstallationReplaced": false,
+    "productionSourcesChanged": false,
+    "newRuntimeTestsExecutedForThisDraft": false,
+    "gateChanged": false
+  },
+  "automaticUpdateDecision": {
+    "reviewedSourceRevision": "f953bc2065af4039c9a8159ba906b40863e06378",
+    "embeddedDocumentsPackagingSourceRevision": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9",
+    "nativeRuntimeEvidenceSourceRevision": "c909f825bc9879b626ab2f9fb79da266613cd871",
+    "actualAutomaticUpgrade": "NOT_RUN",
+    "method": "inheritance_plus_changed_business_boundary_evidence",
+    "evidenceRef": "129-update-inheritance",
+    "privateUpgradeStagerChanged": false,
+    "engineeringPredecessorResealed": false,
+    "publicReleaseGateChanged": false
+  }
+}

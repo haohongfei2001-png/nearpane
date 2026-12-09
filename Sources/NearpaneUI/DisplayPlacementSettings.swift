@@ -103,7 +103,7 @@ struct SidebarThicknessSetting: View {
     let host: HostSession
     let screen: ScreenGeometry
     let stillCurrent: (ScreenGeometry) -> Bool
-    @State private var draftValue: Double?
+    @ViewState private var draftValue: Double?
 
     var body: some View {
         let settings = host.configuration.displays[screen.id] ?? .init()

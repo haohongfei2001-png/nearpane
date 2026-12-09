@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "status": "FAIL",
+  "session": "a88b7fba-f60e-49e6-8fc4-b050ea641f05",
+  "sourceCommit": "375baeb5b8ad5cda56b4ea1d1b40c3ed50fb2598",
+  "captureCheckout": "375baeb5b8ad5cda56b4ea1d1b40c3ed50fb2598",
+  "scope": "Native desktop visual evidence; owned document fixtures; no Spaces dispatch qualification",
+  "donorHostSHA256": "b6b08a0e1eb7aa5d2c4ac47e55778a867c4598cccd451625f658d38cef3456a9",
+  "candidateSigning": {
+    "status": "PASS",
+    "helpersDirectory": "Contents/Helpers",
+    "signingArguments": [
+      "--force",
+      "--sign",
+      "-"
+    ],
+    "verificationArguments": [
+      "--verify",
+      "--strict",
+      "--deep"
+    ],
+    "helpersBefore": {
+      "Helpers/NearpaneCornerGuardian": {
+        "kind": "file",
+        "bytes": 2873840,
+        "sha256": "ec0de28309306dedc66b330efd26b02757df94366fb6d87b590dd521c791d089"
+      },
+      "Helpers/NearpaneDesktopReader": {
+        "kind": "file",
+        "bytes": 24470832,
+        "sha256": "ce763549a16019f3c728755e5ed65a0d1d7f00fcb6053165deaa9333f1652ada"
+      },
+      "Helpers/NearpaneOrdinaryWindowController": {
+        "kind": "file",
+        "bytes": 24333728,
+        "sha256": "6cc6e3335f7f928cf2c254bd3a54f84a0f05041e9649912cb21d9aa46060da01"
+      },
+      "Helpers/NearpaneSpaceAction": {
+        "kind": "file",
+        "bytes": 23373952,
+        "sha256": "148c1ea8092181716c5e2dadbdc0730e6e674ef4578add3cfcedd679f87aca8c"
+      },
+      "Helpers/NearpaneSpacesEngine": {
+        "kind": "file",
+        "bytes": 2822816,
+        "sha256": "790fa30021b9a7c79fcd2f84efe9e57b559f2e9308d188794818052e4410a9ac"
+      }
+    },
+    "helpersBeforeSHA256": "44aa129f16faf425f10ecf57984527a7ce8987d9fcf43df0f4cdc2ae166537c6",
+    "readerExpectedBeforeSHA256": "ce763549a16019f3c728755e5ed65a0d1d7f00fcb6053165deaa9333f1652ada",
+    "readerActualBeforeSHA256": "ce763549a16019f3c728755e5ed65a0d1d7f00fcb6053165deaa9333f1652ada",
+    "helpersAfter": {
+      "Helpers/NearpaneCornerGuardian": {
+        "kind": "file",
+        "bytes": 2873840,
+        "sha256": "ec0de28309306dedc66b330efd26b02757df94366fb6d87b590dd521c791d089"
+      },
+      "Helpers/NearpaneDesktopReader": {
+        "kind": "file",
+        "bytes": 24470832,
+        "sha256": "ce763549a16019f3c728755e5ed65a0d1d7f00fcb6053165deaa9333f1652ada"
+      },
+      "Helpers/NearpaneOrdinaryWindowController": {
+        "kind": "file",
+        "bytes": 24333728,
+        "sha256": "6cc6e3335f7f928cf2c254bd3a54f84a0f05041e9649912cb21d9aa46060da01"
+      },
+      "Helpers/NearpaneSpaceAction": {
+        "kind": "file",
+        "bytes": 23373952,
+        "sha256": "148c1ea8092181716c5e2dadbdc0730e6e674ef4578add3cfcedd679f87aca8c"
+      },
+      "Helpers/NearpaneSpacesEngine": {
+        "kind": "file",
+        "bytes": 2822816,
+        "sha256": "790fa30021b9a7c79fcd2f84efe9e57b559f2e9308d188794818052e4410a9ac"
+      }
+    },
+    "helpersAfterSHA256": "44aa129f16faf425f10ecf57984527a7ce8987d9fcf43df0f4cdc2ae166537c6",
+    "helperBytesPreserved": true,
+    "readerExpectedAfterSHA256": "ce763549a16019f3c728755e5ed65a0d1d7f00fcb6053165deaa9333f1652ada",
+    "readerActualAfterSHA256": "ce763549a16019f3c728755e5ed65a0d1d7f00fcb6053165deaa9333f1652ada",
+    "strictDeepVerificationExit": 0,
+    "strictDeepVerificationPassed": true
+  },
+  "fixtureExecutableSHA256": "d5fa07ac8e5caafdec11700c53229dfb7b1b0f283824523bb56bb035a2928daf",
+  "error": "Command ['/Users/runner/work/nearpane/nearpane/build/sidebar-desktop.a88b7fba-f60e-49e6-8fc4-b050ea641f05/Nearpane.app/Contents/MacOS/NearpaneHost', '--verify-bundled-resources', '--native-settings-readback', 'a88b7fba-f60e-49e6-8fc4-b050ea641f05'] returned non-zero exit status 3."
+}

@@ -1,0 +1,60 @@
+{
+  "date": "2026-12-08",
+  "issue": "NP-NOTE-JOURNAL-RECOVERY-001",
+  "kind": "native-production-storage-regression",
+  "baseCommit": "f33ff0a0cd6baa450c1348355f3c1beed633df3c",
+  "platform": "macOS 27.0, Apple silicon",
+  "method": "Compile the same new test source, link it with unchanged base objects, then replace only NotebookPersistence.swift.o with the repaired production object and relink. Run the entire NotebookIncrementalPersistenceTests suite in independent native processes against temporary synthetic data.",
+  "productionSourceSHA256": "02548281e41bcbd51412edbd2bcf102a484a2c7a54ccfa122610d534e51bfaa1",
+  "testSourceSHA256": "d6b70654c81385349542968bcd8d1302efc8db4f12d358d5bcc6b8f651fbd43b",
+  "compile": {
+    "test": 0,
+    "productionObject": 0,
+    "beforeLink": 0,
+    "afterLink": 0
+  },
+  "reproduction": {
+    "initialText": "原文",
+    "journalFault": "A partial JSON line without a newline, representing an interrupted append",
+    "backupFault": "The recovery snapshot path is temporarily a directory, so writing the mirror fails",
+    "checkpointText": "原文甲",
+    "acceptedIncrementalText": "原文甲乙丙",
+    "reportedUnsavedChangesBeforeReopening": false,
+    "beforeFixReopenedText": "原文甲",
+    "afterFixReopenedText": "原文甲乙丙",
+    "afterFixOriginalDamagedBytesPreserved": true,
+    "afterFixMirrorRepairAndSecondReopenText": "原文甲乙丙"
+  },
+  "before": {
+    "processExit": 1,
+    "tests": 8,
+    "suites": 1,
+    "issues": 2,
+    "failingTest": "editsAfterAPartialJournalAndFailedRecoveryMirrorRemainReplayable",
+    "seconds": 0.525
+  },
+  "after": {
+    "processExit": 0,
+    "tests": 8,
+    "suites": 1,
+    "issues": 0,
+    "seconds": 0.532,
+    "retainedCoverage": [
+      "120 UTF-16 edits against a long existing document, journal-only writes and restart",
+      "Unicode undo and ordered structural snapshots",
+      "Independent task edits beside queued notebook edits",
+      "Save failure, retained memory and snapshot retry",
+      "Missing predecessor rejection and damaged-byte preservation",
+      "Background journal compaction and subsequent replay",
+      "v1 journal migration with available and unavailable recovery mirrors"
+    ]
+  },
+  "scope": {
+    "actualDiskIO": true,
+    "syntheticDataOnly": true,
+    "userProfileReadOrChanged": false,
+    "guiOperated": false,
+    "physicalPowerLossTested": false,
+    "integratedSignedCandidateTested": false
+  }
+}

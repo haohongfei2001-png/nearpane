@@ -14,11 +14,12 @@ struct DomainButtonBoard: View {
     let settings: DisplaySettings
     let modules: EmbeddedModules?
     let captureSessionActive: Bool
+    var openManagement: ((String, String?) -> Void)? = nil
 
     var body: some View {
         DomainButtons(host: host, selection: selection, preferences: preferences,
             edge: edge, thickness: thickness, settings: settings, modules: modules,
-            captureSessionActive: captureSessionActive, overflow: false)
+            captureSessionActive: captureSessionActive, overflow: false, openManagement: openManagement)
     }
 }
 
@@ -31,11 +32,12 @@ struct DomainButtonOverflowBoard: View {
     let settings: DisplaySettings
     let modules: EmbeddedModules?
     let captureSessionActive: Bool
+    var openManagement: ((String, String?) -> Void)? = nil
 
     var body: some View {
         DomainButtons(host: host, selection: selection, preferences: preferences,
             edge: edge, thickness: thickness, settings: settings, modules: modules,
-            captureSessionActive: captureSessionActive, overflow: true)
+            captureSessionActive: captureSessionActive, overflow: true, openManagement: openManagement)
     }
 }
 
@@ -49,11 +51,17 @@ private struct DomainButtons: View {
     let modules: EmbeddedModules?
     let captureSessionActive: Bool
     let overflow: Bool
+    let openManagement: ((String, String?) -> Void)?
 
     private var favorites: [ModulePreference] { DualSurfacePolicy.favorites(preferences) }
     private var favoriteIDs: Set<String> { Set(favorites.map(\.id)) }
+    private var compactPreferences: [ModulePreference] {
+        guard let id = DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: selection.activeModuleID),
+              let current = preferences.first(where: { $0.id == id }) else { return favorites }
+        return favorites + [current]
+    }
     private var manifests: [ModuleManifest] {
-        (overflow ? preferences : favorites).compactMap { preference in
+        (overflow ? preferences : compactPreferences).compactMap { preference in
             host.registry.manifests.first { $0.id == preference.id }
         }
     }
@@ -101,8 +109,18 @@ private struct DomainButtons: View {
         }
         #endif
         ForEach(manifests) { manifest in
-            DomainButtonCell(host: host, manifest: manifest, selected: selection.activeModuleID == manifest.id) {
+            let needsRecovery = ModulePresentation.needsRecovery(manifest.id, registry: host.registry,
+                installation: modules?.installation)
+            DomainButtonCell(host: host, manifest: manifest,
+                             selected: selection.activeModuleID == manifest.id && !needsRecovery) {
                 NotebookTextEditor.finishSidebarEditing()
+                if ModulePresentation.needsRecovery(manifest.id, registry: host.registry,
+                                                    installation: modules?.installation) {
+                    if selection.activeModuleID == manifest.id { selection.closeDomain() }
+                    selection.collapseOverflow()
+                    (modules?.openManagementPage ?? openManagement)?(manifest.id, "modules")
+                    return
+                }
                 // An automatic arrival opens More over its workspace. Its first
                 // choice exposes that workspace; a later manual repeat closes it.
                 let keepsCurrentDomain = selection.activeModuleID == manifest.id &&
@@ -149,11 +167,12 @@ private struct DomainButtonCell: View {
             VStack(spacing: 3) {
                 Image(systemName: manifest.id == BuiltinCatalog.screenshots ? "camera" : manifest.symbol)
                     .font(.system(size: 18)).frame(height: 23)
+                    .foregroundStyle(selected ? host.configuration.accent.color : Color(nsColor: SidebarTextColor.secondary))
                 Text(ModulePresentation.title(manifest))
                     .font(.system(size: 10, weight: selected ? .semibold : .regular))
                     .lineLimit(1).minimumScaleFactor(0.8)
+                    .foregroundStyle(Color(nsColor: selected ? SidebarTextColor.primary : SidebarTextColor.secondary))
             }
-            .foregroundStyle(selected ? host.configuration.accent.color : Color(nsColor: SidebarTextColor.secondary))
             .frame(width: 56, height: 56)
             .background(selected ? host.configuration.accent.color.opacity(0.12) : Color.clear,
                         in: RoundedRectangle(cornerRadius: 11, style: .continuous))

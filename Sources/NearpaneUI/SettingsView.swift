@@ -73,7 +73,7 @@ public struct SettingsView: View {
                 .background(Color(nsColor: .windowBackgroundColor))
             }
         }
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.never)
         .onAppear(perform: recoverUnavailableDestination)
         .onChange(of: navigation.page) { _, _ in recoverUnavailableDestination() }
         .onChange(of: availablePages) { _, _ in recoverUnavailableDestination() }
@@ -142,14 +142,13 @@ public struct SettingsView: View {
                         }
                     }
                 }.padding(.horizontal, 10)
-            }.scrollIndicators(.hidden).accessibilityLabel("Nearpane 页面导航")
+            }.scrollIndicators(.never).accessibilityLabel("Nearpane 页面导航")
         }
     }
 
     private var settingsModules: [ModuleManifest] {
         let configurable = Set([BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.lyrics, BuiltinCatalog.clock])
         return host.registry.preferences.compactMap { preference in
-            guard preference.enabled else { return nil }
             return host.registry.manifests.first { $0.id == preference.id && configurable.contains($0.id) }
         }.filter { manifest in
             switch manifest.id {
@@ -273,16 +272,20 @@ public struct SettingsView: View {
                 }
             }
             switch page {
-            case .voice, .voiceArchive: return hasDomains && moduleEnabled(BuiltinCatalog.voice)
-            case .tray, .screenshotArchive: return hasDomains && moduleEnabled(BuiltinCatalog.screenshots)
-            case .files, .fileArchive: return hasDomains && moduleEnabled(BuiltinCatalog.files)
+            // Preference documents belong to the Host profile. Reading or
+            // editing them does not require a running or installed capability.
+            case .voice: return hasDomains
+            case .tray, .files: return hasDomains
+            case .voiceArchive: return hasDomains && moduleEnabled(BuiltinCatalog.voice)
+            case .screenshotArchive: return hasDomains && moduleEnabled(BuiltinCatalog.screenshots)
+            case .fileArchive: return hasDomains && moduleEnabled(BuiltinCatalog.files)
             case .memoArchive, .wordArchive: return domains != nil && moduleEnabled(BuiltinCatalog.memo)
             case .tasksArchive: return domains != nil && moduleEnabled(BuiltinCatalog.tasks)
-            case .module: return navigation.moduleID.map(moduleEnabled) ?? false
+            case .module: return navigation.moduleID.map { id in host.registry.manifests.contains { $0.id == id } } ?? false
             case .windowManagement, .windowRules, .desktop: return moduleEnabled(BuiltinCatalog.desktop)
             case .lyrics:
                 #if canImport(NearpaneLyricsModule)
-                return domains?.lyrics != nil && moduleEnabled(BuiltinCatalog.lyrics)
+                return domains?.lyrics != nil
                 #else
                 return false
                 #endif
@@ -421,7 +424,7 @@ public struct SettingsView: View {
                     Button("外观与布局", action: navigation.showAppearance).font(.callout)
                 }.padding(.horizontal, 28).padding(.bottom, 24).frame(maxWidth: .infinity, alignment: .leading)
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
         }
     }
 
@@ -448,7 +451,7 @@ public struct SettingsView: View {
                 }
             }.padding(.horizontal, 28).padding(.bottom, 24)
         }
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.never)
     }
 
     private var desktopOptions: some View {
@@ -531,6 +534,6 @@ public struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }.padding(16)
         }
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.never)
     }
 }

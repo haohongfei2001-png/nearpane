@@ -1,0 +1,43 @@
+{
+  "checks" : [
+    {
+      "check" : "explicit-notebook-activation",
+      "detail" : "Legacy migration is committed only when the notebook is explicitly opened.",
+      "evidenceKind" : "continuous-notebook-state",
+      "passed" : true
+    },
+    {
+      "check" : "v1-undated-migration",
+      "detail" : "Legacy V1 memo and tasks remain in source order without fabricated per-item dates.",
+      "evidenceKind" : "continuous-notebook-state",
+      "passed" : true
+    },
+    {
+      "check" : "other-domains-preserved",
+      "detail" : "Calculation draft and vocabulary records remain intact.",
+      "evidenceKind" : "continuous-notebook-state",
+      "passed" : true
+    },
+    {
+      "check" : "schema-six-primary",
+      "detail" : "The migrated primary preserves notebook dates and the separate task collection.",
+      "evidenceKind" : "continuous-notebook-state",
+      "passed" : true
+    }
+  ],
+  "dayKeys" : [
+
+  ],
+  "hasUnsavedChanges" : false,
+  "inputEvidence" : "Native AppKit NSTextView input and accessibility button presses; no direct model write can satisfy the UI input check",
+  "mode" : "migration",
+  "notebookID" : "8B306EED-982B-41A7-87D3-5843954FD35C",
+  "readable" : true,
+  "recordCount" : 3,
+  "schema" : 1,
+  "screenshots" : [
+
+  ],
+  "status" : "PASS",
+  "undatedRecordCount" : 1
+}

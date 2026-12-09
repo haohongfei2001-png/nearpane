@@ -1,0 +1,18 @@
+{
+  "label": "old-e118-sessions",
+  "baseline": "e1180795f388bce091b349bdb7a1e8d8b6417110",
+  "startedUTC": "2026-12-09T08:01:42Z",
+  "scope": "offscreen nonactivating AppKit and SwiftUI native input-client tests; no system keyboard or user app activation",
+  "preflight": {
+    "installed": 1,
+    "other": 0,
+    "externalMarker": false
+  },
+  "sources": {
+    "Sources/NearpaneUI/NotebookLibraryView.swift": "b0066aa6ffa0d54f2e42a49bcf06f906f0691397b45b4b95044c726d9b5f6364",
+    "Sources/NearpaneUI/NotebookTextEditor.swift": "62f57f8b1e52a7e4657deaec4fc595f01919c0f65f6a21badaa2beee187e16df",
+    "Tests/NearpaneUITests/NotebookInputRoutingTests.swift": "3bd304d31c139386d653c2cafb89cdbec04a8727bcad006a1bc755b1592c7aa4"
+  },
+  "exitCode": 1,
+  "finishedUTC": "2026-12-09T08:01:43Z"
+}

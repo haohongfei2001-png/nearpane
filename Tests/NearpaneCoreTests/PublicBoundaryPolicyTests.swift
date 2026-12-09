@@ -161,6 +161,34 @@ struct PublicBoundaryPolicyTests {
         #expect(try PublicBoundaryPolicy.correction(secondary.visibleFrame, reservations: floating) == nil)
     }
 
+    @Test func avoidanceDoesNotContainWindowsThatLeaveTheReservedStripClear() throws {
+        let usable = SurfaceRect(x: -1000, y: -200, width: 1000, height: 800)
+        let screen = usable
+        let cases: [(SurfaceRect, SurfaceRect, SurfaceRect)] = [
+            (.init(x: -800, y: -200, width: 800, height: 800),
+             .init(x: -400, y: -100, width: 600, height: 500),
+             .init(x: -900, y: -100, width: 600, height: 500)),
+            (.init(x: -1000, y: -200, width: 800, height: 800),
+             .init(x: -1200, y: -100, width: 600, height: 500),
+             .init(x: -700, y: -100, width: 600, height: 500)),
+            (.init(x: -1000, y: 0, width: 1000, height: 600),
+             .init(x: -800, y: 250, width: 500, height: 500),
+             .init(x: -800, y: -100, width: 500, height: 500)),
+            (.init(x: -1000, y: -200, width: 1000, height: 600),
+             .init(x: -800, y: -350, width: 500, height: 500),
+             .init(x: -800, y: 100, width: 500, height: 500))
+        ]
+        for (ordinary, clear, blocked) in cases {
+            let reservation = PublicBoundaryReservation(displayID: "display", screen: screen,
+                usable: usable, ordinary: ordinary)
+            #expect(try PublicBoundaryPolicy.correction(clear, reservation: reservation) == nil)
+            #expect(try PublicBoundaryPolicy.correction(clear, reservations: [reservation]) == nil)
+            let corrected = try #require(try PublicBoundaryPolicy.correction(blocked, reservation: reservation))
+            #expect(corrected != blocked)
+            #expect(try PublicBoundaryPolicy.correction(corrected, reservation: reservation) == nil)
+        }
+    }
+
     @Test func anotherDisplayIsNotDraggedIntoTheReservedDisplay() throws {
         let configuration = HostConfiguration()
         let reservation = try #require(try PublicBoundaryPolicy.reservation(configuration: configuration, screens: [screen]))

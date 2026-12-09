@@ -236,7 +236,7 @@ struct ProductPermissionsTests {
         #expect(permissions.requirements.isEmpty)
     }
 
-    @Test func earlierManagementReadDoesNotConsumeLaterRuntimeAutomationGuidance() async {
+    @Test func laterBrowserLaunchOnlyRefreshesStateAndExplicitAttachmentStillGuides() async {
         let target = ProductPermissionRequirement(browser, title: "浏览器", purpose: "附加", modules: [BuiltinCatalog.screenshots])
         var running = false, opened = 0
         let permissions = ProductPermissions(read: { _ in .notRequested }, request: { _ in }, open: { _ in })
@@ -250,6 +250,10 @@ struct ProductPermissionsTests {
         permissions.setManagementRequirements(nil)
         running = true
         await permissions.refresh()
+        #expect(opened == 0 && !permissions.isGuidancePresented)
+        #expect(permissions.state(for: browser) == .notRequested)
+        permissions.guide(browser)
+        for _ in 0..<100 where !permissions.isGuidancePresented { await Task.yield() }
         #expect(opened == 1 && permissions.guidanceRequirements.map(\.id) == [browser])
         permissions.setManagementRequirements { [target] }
         await permissions.refresh()
@@ -365,7 +369,7 @@ struct ProductPermissionsTests {
         #expect(opened == 1 && permissions.isGuidancePresented)
     }
 
-    @Test func closingDuringInitialReadDefersThatGuideButAllowsANewRuntimeTarget() async throws {
+    @Test func closingDuringInitialReadDoesNotReopenForANewBrowserUntilRequested() async throws {
         var firstRead = true, browserRunning = false, shown = false, opened = 0
         var resume: CheckedContinuation<Void, Never>?
         let target = ProductPermissionRequirement(browser, title: "浏览器", purpose: "附加", modules: [BuiltinCatalog.screenshots])
@@ -389,6 +393,9 @@ struct ProductPermissionsTests {
         #expect(permissions.state(for: .screenCapture) == .notGranted)
         browserRunning = true
         await permissions.refresh()
+        #expect(opened == 0 && !permissions.isGuidancePresented)
+        permissions.guide(browser)
+        for _ in 0..<100 where !permissions.isGuidancePresented { await Task.yield() }
         #expect(opened == 1 && permissions.guidanceRequirements.map(\.id) == [browser])
     }
 

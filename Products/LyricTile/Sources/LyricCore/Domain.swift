@@ -306,11 +306,22 @@ public enum LyricDomain {
             self.recording = recording; self.evidence = evidence; self.availableTiming = availableTiming
         }
     }
+    public enum DocumentIssue: Sendable {
+        case invalidOffset(line: Int)
+        case invalidTimestamp(line: Int)
+        case missingTimestamps
+        case invalidEncoding
+        case tooLarge
+    }
+
     public enum SourceFailure: Error, Sendable {
         case notFound
         case rateLimited(retryAfterSeconds: Int64)
         case transportUnavailable
         case invalidDocument(reason: String)
+        case malformedDocument(DocumentIssue)
+        case unreadableFile
+        case invalidServiceResponse
         case unsupportedFormat
         case unsupportedTimingProfile
         case staleGeneration

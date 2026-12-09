@@ -287,6 +287,8 @@ private struct ToolPresentation: Equatable {
             favoriteButtonCount: DualSurfacePolicy.favorites(preferences).count,
             trayImageCount: activeModuleID == BuiltinCatalog.screenshots ? domains.trayImageCount : 0,
             buttonBoardExpanded: display.domainSelection.overflowExpanded,
+            showsActiveOverflowButton: DualSurfacePolicy.activeOverflowModuleID(preferences,
+                activeModuleID: activeModuleID) != nil,
             captureSessionActive: captureIsActive, usesDualSurface: true)
     }
 

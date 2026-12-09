@@ -1,0 +1,21 @@
+{
+  "run": 48254033713,
+  "job": 148131199019,
+  "workflowSource": "75233a9a6a7da757ab1acd1d8e369574575bd2b3",
+  "artifact": {
+    "id": 16259497697,
+    "bytes": 120842,
+    "sha256": "2622b68b723d3ba8ae4df9b65ccf8702182cfc45bbe0d2ccddfae5eb0340eb07"
+  },
+  "exactFiles": {
+    "candidate.json": "ad08d17921f79bd72d0af096e72aa013b56a7882d0b338f33582db1c39ca0534",
+    "before-ax.json": "24d163e55a849dcbe1599e7992c0c54a641a840e204dc4022d5457e3c5747662",
+    "afterNormalRelaunch-ax.json": "24d163e55a849dcbe1599e7992c0c54a641a840e204dc4022d5457e3c5747662",
+    "afterUnregister-ax.json": "24d163e55a849dcbe1599e7992c0c54a641a840e204dc4022d5457e3c5747662",
+    "afterRegister-ax.json": "eb8f7ef1e64050ffba7258e1973207779d14b339126bc5d79972b7cde30f1e43",
+    "afterPageReload-ax.json": "eb8f7ef1e64050ffba7258e1973207779d14b339126bc5d79972b7cde30f1e43",
+    "receipt.json": "78f4512662cfa7f2360df1bd69b1892797d1381667bc7d3eba5dd0e52555c0fb",
+    "registered.png": "1d711958730fac42213bae9ea139a1cc2a24d815a99947b340ae890ada426d2b"
+  },
+  "inheritance": "MainWindowGeneralSettings.swift is byte-identical between signed source acf4177 and current production e1180795; this is component-scope inheritance, not an installation or release claim for the later package."
+}

@@ -1,0 +1,34 @@
+fixed | source 64d8eb3899f4580a7541ebe9db17239d249f5303
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite ScreenshotArchiveScrollTests started.
+◇ Test selectedImageStaysVisibleThroughDetailReflowAndSettingsReturn() started.
+✔ Test selectedImageStaysVisibleThroughDetailReflowAndSettingsReturn() passed after 0.781 seconds.
+✔ Suite ScreenshotArchiveScrollTests passed after 0.781 seconds.
+✔ Test run with 1 test in 1 suite passed after 0.781 seconds.
+
+scrollTo-removed | source 64d8eb3899f4580a7541ebe9db17239d249f5303
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite ScreenshotArchiveScrollTests started.
+◇ Test selectedImageStaysVisibleThroughDetailReflowAndSettingsReturn() started.
+✘ Test selectedImageStaysVisibleThroughDetailReflowAndSettingsReturn() recorded an issue at ScreenshotArchiveScrollTests.swift:125:29: Expectation failed: succeeded
+↳ detail has narrowed the grid and kept its image visible: window=(3968.0, 3128.0, 680.0, 450.0), hosting=(0.0, 0.0, 680.0, 450.0), tileExists=true, tile=Optional((3972.0, 2740.0, 209.0, 142.0)), gridExists=false, grid=nil, scrolls=["scroll=(0.0, 0.0, 217.0, 416.0), clip=(0.0, 0.0, 217.0, 416.0), document=Optional((0.0, 0.0, 217.0, 808.0))"], session=Optional(2A046A34-E18D-494E-8AB3-670EC25481C4), issue=nil, image=/private/tmp/nearpane009-archive-scroll-evidence/screenshot-archive-scroll-failure.png
+↳ succeeded → <not evaluated>
+✘ Test selectedImageStaysVisibleThroughDetailReflowAndSettingsReturn() failed after 3.256 seconds with 1 issue.
+✘ Suite ScreenshotArchiveScrollTests failed after 3.256 seconds with 1 issue.
+✘ Test run with 1 test in 1 suite failed after 3.256 seconds with 1 issue.
+Note: Some test targets reported failures:
+  - NearpanePackageTests (Swift Testing)
+
+fixed-restored | source 64d8eb3899f4580a7541ebe9db17239d249f5303
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite ScreenshotArchiveScrollTests started.
+◇ Test selectedImageStaysVisibleThroughDetailReflowAndSettingsReturn() started.
+✔ Test selectedImageStaysVisibleThroughDetailReflowAndSettingsReturn() passed after 0.760 seconds.
+✔ Suite ScreenshotArchiveScrollTests passed after 0.760 seconds.
+✔ Test run with 1 test in 1 suite passed after 0.761 seconds.

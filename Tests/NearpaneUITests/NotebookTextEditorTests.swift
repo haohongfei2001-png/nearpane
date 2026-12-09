@@ -11,6 +11,162 @@ import Testing
         override var undoManager: UndoManager? { history }
     }
 
+    /// A deterministic input-client boundary: native focus resignation resolves
+    /// the provisional display exactly as an input method's insertText does.
+    /// This does not claim to simulate a particular system keyboard.
+    final class FinalizingEditor: NSTextView {
+        var committedComposition = ""
+        override func resignFirstResponder() -> Bool {
+            if hasMarkedText() {
+                insertText(committedComposition, replacementRange: markedRange())
+            }
+            return super.resignFirstResponder()
+        }
+    }
+
+    @Test func filteredTaskKeepsItsNativeEditorDuringReplacementAndUsesTheActualWindowWidth() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("task-filter-editor-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        let id = try #require(notebook.appendTaskBlock(body: "匹配" + String(repeating: "多行待办", count: 10)))
+        let navigation = SettingsNavigation()
+        navigation.rememberNotebookBookmark(.init(query: "匹配", selectedDate: nil,
+            targetBlockID: nil, handledLinkRevision: nil), for: .tasksArchive)
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .tasks, navigation: navigation)
+            .frame(maxWidth: .infinity, maxHeight: .infinity))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 740, height: 420),
+            styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = host
+        window.orderFront(nil)
+        @MainActor func editor(in view: NSView) -> NotebookTextEditor.TextView? {
+            guard !view.isHidden else { return nil }
+            if let text = view as? NotebookTextEditor.TextView,
+               text.accessibilityIdentifier() == "task-board-editor-" + id.uuidString { return text }
+            return view.subviews.lazy.compactMap { editor(in: $0) }.first
+        }
+        @MainActor func settle(_ condition: @MainActor () -> Bool) async throws {
+            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+            while !condition(), ContinuousClock.now < deadline {
+                host.layoutSubtreeIfNeeded(); window.displayIfNeeded()
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            try #require(condition())
+        }
+        try await settle { editor(in: host)?.enclosingScrollView?.bounds.height ?? 0 > 0 }
+        let paper = try #require(editor(in: host))
+        let scroll = try #require(paper.enclosingScrollView)
+        let wideHeight = scroll.bounds.height
+        window.setContentSize(NSSize(width: 360, height: 420))
+        try await settle { scroll.bounds.height > wideHeight + 4 }
+        #expect(editor(in: host) === paper)
+
+        try #require(window.makeFirstResponder(paper))
+        let coordinator = try #require(paper.delegate as? NotebookTextEditor.Coordinator)
+        paper.insertText("新", replacementRange: NSRange(location: 0, length: (paper.string as NSString).length))
+        // Wait for the observed model change to reach the SwiftUI row. Before
+        // the fix, filtering dismantled this native editor after the first key.
+        try await settle { paper.window == nil || coordinator.parent.revision == notebook.textRevision }
+        try #require(paper.window === window && window.firstResponder === paper && !paper.isHiddenOrHasHiddenAncestor)
+        paper.insertText("内容", replacementRange: NSRange(location: 1, length: 0))
+        #expect(notebook.record(id)?.body == "新内容")
+        try #require(window.makeFirstResponder(nil))
+        // LazyVStack may retain a hidden native host after filtering. Its
+        // visibility and focus are the product contract, not its cache lifetime.
+        try await settle { editor(in: host) == nil }
+        #expect(window.firstResponder !== paper)
+        #expect(editor(in: host) == nil)
+        #expect(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: root).record(id)?.body == "新内容")
+    }
+
+    @Test func nativeResponderHandoffRefreshesBeforeTypingAndDormantTeardownCannotOverwriteIt() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("notebook-fast-handoff-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        #expect(notebook.updateContinuousText("原文"))
+        @MainActor func surface(_ id: String) -> (NotebookTextEditor.TextView, NSScrollView, NSWindow, NotebookTextEditor.Coordinator) {
+            let coordinator = NotebookTextEditor(text: Binding(get: { notebook.continuousText },
+                set: { _ = notebook.updateContinuousText($0, asynchronously: true) }), identifier: id,
+                revision: notebook.textRevision, onTextEdit: { notebook.acceptContinuousEdit($0, text: $1) }).makeCoordinator()
+            let editor = NotebookTextEditor.TextView(frame: NSRect(x: 0, y: 0, width: 320, height: 180))
+            editor.isRichText = false; editor.allowsUndo = true
+            editor.string = notebook.continuousText; editor.delegate = coordinator
+            let scroll = NSScrollView(frame: editor.frame)
+            scroll.documentView = editor
+            let window = NSWindow(contentRect: editor.frame, styleMask: .titled, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false; window.contentView = scroll
+            return (editor, scroll, window, coordinator)
+        }
+        let (first, _, firstWindow, firstCoordinator) = surface("quick-notes-editor")
+        let (second, secondScroll, secondWindow, secondCoordinator) = surface("notebook-editor-document")
+        defer { firstWindow.close(); secondWindow.close() }
+        // SwiftPM's test helper does not become the active application. Use
+        // genuine responder transitions, without claiming a key-window event.
+        // No SwiftUI render occurs between these focus changes and text edits.
+        try #require(firstWindow.makeFirstResponder(first))
+        let firstHistory = try #require(first.undoManager)
+        firstHistory.groupsByEvent = false
+        firstHistory.beginUndoGrouping(); first.insertText("甲", replacementRange: NSRange(location: 2, length: 0)); firstHistory.endUndoGrouping()
+        try #require(firstWindow.makeFirstResponder(nil))
+        try #require(secondWindow.makeFirstResponder(second))
+        #expect(second.string == "原文甲")
+        let secondHistory = try #require(second.undoManager)
+        secondHistory.groupsByEvent = false
+        secondHistory.beginUndoGrouping(); second.insertText("乙", replacementRange: NSRange(location: 3, length: 0)); secondHistory.endUndoGrouping()
+        try #require(firstWindow.makeFirstResponder(first))
+        #expect(firstWindow.firstResponder === first && first.string == "原文甲乙")
+        firstHistory.beginUndoGrouping(); first.insertText("丙", replacementRange: NSRange(location: 4, length: 0)); firstHistory.endUndoGrouping()
+        #expect(second.string == "原文甲乙")
+        NotebookTextEditor.dismantleNSView(secondScroll, coordinator: secondCoordinator)
+        #expect(notebook.continuousText == "原文甲乙丙")
+        #expect(first.delegate === firstCoordinator && firstHistory.canUndo)
+        firstHistory.undo()
+        #expect(first.string == "原文甲乙" && notebook.continuousText == first.string)
+        #expect(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: root).continuousText == "原文甲乙")
+    }
+
+    @Test func dismantlingStoresNativeCommitInsteadOfTheMarkedDisplaySnapshot() throws {
+        _ = NSApplication.shared
+        var stored = "。"
+        let coordinator = NotebookTextEditor(text: Binding(get: { stored }, set: { stored = $0 }),
+            identifier: "notebook-editor-document").makeCoordinator()
+        let editor = FinalizingEditor(frame: NSRect(x: 0, y: 0, width: 320, height: 200))
+        editor.isRichText = false
+        editor.string = stored
+        editor.delegate = coordinator
+        editor.setAccessibilityIdentifier("notebook-editor-document")
+        let window = NSWindow(contentRect: editor.frame, styleMask: .titled, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let scroll = NSScrollView(frame: editor.frame)
+        scroll.documentView = editor
+        window.contentView = scroll
+        try #require(window.makeFirstResponder(editor))
+        editor.setMarkedText("ni'hao", selectedRange: NSRange(location: 6, length: 0),
+            replacementRange: NSRange(location: 1, length: 0))
+        try #require(editor.hasMarkedText())
+        coordinator.textDidChange(Notification(name: NSText.didChangeNotification, object: editor))
+        #expect(stored == "。")
+        editor.committedComposition = "nihao"
+        // Run the real teardown boundary while the native input client is
+        // still attached. App-level navigation additionally requires a real
+        // active/key window and must be exercised by signed-app acceptance.
+        NotebookTextEditor.dismantleNSView(scroll, coordinator: coordinator)
+        #expect(!editor.hasMarkedText())
+        #expect(editor.string == "。nihao" && stored == editor.string)
+        #expect(window.firstResponder !== editor)
+
+        editor.delegate = coordinator
+        try #require(window.makeFirstResponder(editor))
+        editor.insertText("'", replacementRange: NSRange(location: (editor.string as NSString).length, length: 0))
+        #expect(stored == "。nihao'")
+    }
+
     @Test func typographyPreservesTextSelectionAndUndoAndDefersDuringComposition() throws {
         _ = NSApplication.shared
         let original = "先记下一个想法。\n下一行继续。"
@@ -99,7 +255,7 @@ import Testing
         window.isReleasedWhenClosed = false
         defer { window.close() }
         window.contentView = content
-        window.makeKeyAndOrderFront(nil)
+        window.orderFront(nil)
         try #require(window.makeFirstResponder(editor))
         let history = try #require(editor.undoManager)
         #expect(untouchedEditor.undoManager === history)
@@ -160,7 +316,7 @@ import Testing
         window.isReleasedWhenClosed = false
         defer { window.close() }
         window.contentView = editor
-        window.makeKeyAndOrderFront(nil)
+        window.orderFront(nil)
         try #require(window.makeFirstResponder(editor))
         let history = try #require(editor.undoManager)
         history.groupsByEvent = false
@@ -210,7 +366,7 @@ import Testing
         window.isReleasedWhenClosed = false
         defer { window.close() }
         window.contentView = container
-        window.makeKeyAndOrderFront(nil)
+        window.orderFront(nil)
         @MainActor func editor(in view: NSView, id: String) -> NotebookTextEditor.TextView? {
             if let text = view as? NotebookTextEditor.TextView, text.accessibilityIdentifier() == id { return text }
             return view.subviews.lazy.compactMap { editor(in: $0, id: id) }.first
@@ -246,8 +402,6 @@ import Testing
         scroll.reflectScrolledClipView(scroll.contentView)
         let origin = scroll.contentView.bounds.origin, caret = paper.selectedRange()
         try #require(origin.y > 0)
-        window.makeKey()
-        NotebookTextEditor.finishSidebarEditing()
         sidebar.rootView = AnyView(Color.clear.frame(width: 260, height: 230))
         try await settle { editor(in: sidebar, id: "quick-notes-editor") == nil }
         #expect(window.firstResponder !== paper && libraryPaper.delegate === libraryCoordinator)
@@ -272,17 +426,24 @@ import Testing
                                replacementRange: NSRange(location: (edited as NSString).length, length: 0))
         let composed = returned.string
         try #require(returned.hasMarkedText())
-        // A module-disable/remount can bypass the button action. Dismantling
-        // must also commit that editor's live input before it leaves the tree.
+        // Direct setMarkedText has no system input method to resolve it on
+        // resignation. A retained session must preserve that provisional input
+        // and must not silently persist its display text as a committed edit.
         sidebar.rootView = AnyView(Color.clear.frame(width: 260, height: 230))
         try await settle { editor(in: sidebar, id: "quick-notes-editor") == nil }
         history.endUndoGrouping()
-        #expect(!returned.hasMarkedText() && notebook.continuousText == composed)
+        #expect(returned.hasMarkedText() && notebook.continuousText == edited)
         #expect(window.firstResponder !== returned)
         sidebar.rootView = sidebarView()
         try await settle { editor(in: sidebar, id: "quick-notes-editor") != nil }
         #expect(editor(in: sidebar, id: "quick-notes-editor") === returned && returned.string == composed)
+        try #require(window.makeFirstResponder(returned))
+        history.beginUndoGrouping()
+        returned.insertText("中文", replacementRange: returned.markedRange())
+        history.endUndoGrouping()
+        #expect(!returned.hasMarkedText() && notebook.continuousText == composed)
         #expect(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: root).continuousText == composed)
     }
 
 }

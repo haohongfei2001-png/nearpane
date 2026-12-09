@@ -320,7 +320,7 @@
       "releaseTag": "v1.0.12",
       "resourceRouting": {
         "addedSource": "riftlet-module-resources.swift",
-        "addedSHA256": "3b90387c94fe2b5f43f31ed607264332b5b6eb7de9d54684b4b8c5023abbdfac",
+        "addedSHA256": "f48ac0ea6fd48560d77668d62ce02d19891e8db3aa61f123a4d12a91e8740621",
         "files": {
           "ChatGPTWebPageProgram.swift": {
             "patch": "riftlet-resources-ChatGPTWebPageProgram.patch",
@@ -348,11 +348,11 @@
             "compiledSHA256": "b36bd557b4765933a5bf9015df233061a293c5e44c6c18d2375a543283806b3c"
           }
         },
-        "compiledSHA256": "8fe0bcde4cece8130cf527b71f084fbc5efedc5c57b133ba6277e83f707eab01"
+        "compiledSHA256": "4da6ec6336121ae6d52efbe30d68ff594b28b3a317b7d15e074057e49aa9d40b"
       },
       "filteredCapture": {
         "addedSource": "riftlet-filtered-capture.swift",
-        "addedSHA256": "6f9c0cb7ed6c7239caaa2bc51bccc2a4b11097ae4fdc562a2cd466be7f6d5ccb",
+        "addedSHA256": "34933f8ec6d7e1c02a177a27708a01537b5523731948b4e314e91669dcd6289a",
         "files": {
           "InteractiveScreenshotController.swift": {
             "patch": "riftlet-filtered-InteractiveScreenshotController.patch",
@@ -365,7 +365,7 @@
             "compiledSHA256": "83ced5a5e1e4a002e8b9549a425dd02c5d1f9c941eb6dfe7a79351e5b9289e92"
           }
         },
-        "compiledSHA256": "b7bef61472264c094f69fa984a5e713ce5449535a29ae5b0b04c163a4c7c2df4"
+        "compiledSHA256": "317eb092a7c23395104f8335c5a6c247508ff4b333bfff64d35d134c6bdc5b1f"
       },
       "warehouseCore": {
         "patchSHA256": "bb0e1b51c6d0daac74bfbdc8e2fef1b575974c7379af14dab55bc46fe26aecc3",

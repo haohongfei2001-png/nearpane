@@ -39,6 +39,10 @@ public struct EdgeSurfaceView: View {
     private var favoriteDomainIDs: Set<String> {
         Set(DualSurfacePolicy.favorites(eligiblePreferences).map(\.id))
     }
+    private var selectedModuleNeedsRecovery: Bool {
+        guard let id = domainSelection.activeModuleID else { return false }
+        return ModulePresentation.needsRecovery(id, registry: host.registry, installation: modules?.installation)
+    }
     private var captureActive: Bool {
         #if canImport(NearpaneTray)
         modules?.tray.captureSessionActive == true
@@ -47,7 +51,8 @@ public struct EdgeSurfaceView: View {
         #endif
     }
     private func presentDomain(_ id: String, automatic: Bool = false) {
-        guard eligiblePreferences.contains(where: { $0.id == id }) else { return }
+        guard eligiblePreferences.contains(where: { $0.id == id }),
+              !ModulePresentation.needsRecovery(id, registry: host.registry, installation: modules?.installation) else { return }
         if automatic {
             _ = domainSelection.presentAutomatically(id, favoriteIDs: favoriteDomainIDs)
         } else {
@@ -91,8 +96,11 @@ public struct EdgeSurfaceView: View {
                 height: horizontal ? geometry.size.height : (display?.referenceHeight ?? geometry.size.height),
                 settings: settings, content: content,
                 enabledModuleIDs: preferences.map(\.id), favoriteButtonCount: favoriteDomainIDs.count,
-                activeModuleID: domainSelection.activeModuleID,
-                overflowExpanded: domainSelection.overflowExpanded, captureSessionActive: captureActive,
+                activeModuleID: selectedModuleNeedsRecovery ? nil : domainSelection.activeModuleID,
+                overflowExpanded: domainSelection.overflowExpanded,
+                showsActiveOverflowButton: DualSurfacePolicy.activeOverflowModuleID(preferences,
+                    activeModuleID: domainSelection.activeModuleID) != nil,
+                captureSessionActive: captureActive,
                 voiceCompact: modules?.voiceCompact ?? false, trayRows: modules?.trayRowCount ?? 0,
                 trayImageCount: modules?.trayImageCount ?? 0,
                 trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0,
@@ -124,7 +132,7 @@ public struct EdgeSurfaceView: View {
                     activeID: activeID, proxy: proxy, captureScrollAnchor: captureScrollAnchor)
             }
         }
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.never)
         .productAccent(host.configuration.accent)
         .nativeVerificationAccessibility()
     }
@@ -148,11 +156,10 @@ public struct EdgeSurfaceView: View {
                             value: Double(horizontal ? rect.minX : rect.minY))
                     }
                 }
-                .overlayScrollbars()
         }
         .scrollBounceBehavior(.basedOnSize, axes: horizontal ? .horizontal : .vertical)
         .scrollDisabled(captureActive)
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.never)
         .coordinateSpace(name: "nearpane-module-scroll")
         .onPreferenceChange(SidebarScrollOffsetKey.self) { [offset = $scrollOffset] in offset.wrappedValue = $0 }
         .accessibilityIdentifier("sidebar-module-scroll")
@@ -191,6 +198,11 @@ public struct EdgeSurfaceView: View {
         }
         .onChange(of: host.registry.preferences) { _, preferences in
             domainSelection.reconcile(availableModuleIDs: Set(preferences.filter(\.enabled).map(\.id)))
+        }
+        .onChange(of: selectedModuleNeedsRecovery, initial: true) { _, needsRecovery in
+            if needsRecovery {
+                domainSelection.closeDomain()
+            }
         }
         .onChange(of: activeID, initial: true) { old, next in
             scrollOffset = 0
@@ -252,7 +264,7 @@ public struct EdgeSurfaceView: View {
                 DomainButtonBoard(host: host, selection: domainSelection, preferences: preferences,
                     edge: selectedEdge, thickness: selectedEdge.isHorizontal ? rect.height : rect.width,
                     settings: settings, modules: modules,
-                    captureSessionActive: captureActive)
+                    captureSessionActive: captureActive, openManagement: openManagement)
                     .place(in: rect)
                     .opacity(showsOverflow ? 0 : 1)
                     .allowsHitTesting(!showsOverflow)
@@ -262,7 +274,7 @@ public struct EdgeSurfaceView: View {
                 DomainButtonOverflowBoard(host: host, selection: domainSelection, preferences: preferences,
                     edge: selectedEdge, thickness: selectedEdge.isHorizontal ? rect.height : rect.width,
                     settings: settings, modules: modules,
-                    captureSessionActive: captureActive)
+                    captureSessionActive: captureActive, openManagement: openManagement)
                     .place(in: rect)
                     .zIndex(50)
             }
@@ -438,7 +450,7 @@ public struct EdgeSurfaceView: View {
                     }
                 }
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
             Spacer(minLength: 0)
         }
         .padding(settings.points(.modulePadding,in:width))

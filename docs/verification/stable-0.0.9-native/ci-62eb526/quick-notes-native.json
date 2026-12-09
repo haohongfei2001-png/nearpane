@@ -1,0 +1,62 @@
+{
+  "checks" : [
+    {
+      "check" : "empty-notebook-has-no-date-placeholder",
+      "detail" : "Opening an unused notebook must not manufacture a dated record.",
+      "evidenceKind" : "continuous-notebook-state",
+      "passed" : true
+    },
+    {
+      "check" : "native-text-input",
+      "detail" : "Real mouse-focused NSTextView received native insertText and persisted the resulting text.",
+      "evidenceKind" : "AppKit-NSTextView-input",
+      "passed" : true
+    },
+    {
+      "check" : "native-marked-text",
+      "detail" : "The production NSTextView retains a live marked-text composition.",
+      "evidenceKind" : "NSTextInputClient",
+      "passed" : true
+    },
+    {
+      "check" : "native-marked-text-commit",
+      "detail" : "Committing the native marked range stores only the final Chinese text.",
+      "evidenceKind" : "NSTextInputClient",
+      "passed" : true
+    },
+    {
+      "check" : "task-insertion-control",
+      "detail" : "The independent task repository creates a task without changing notebook paragraphs.",
+      "evidenceKind" : "native-accessibility-press",
+      "passed" : true
+    },
+    {
+      "check" : "native-task-text-input",
+      "detail" : "Task text was entered through its production NSTextView.",
+      "evidenceKind" : "AppKit-NSTextView-input",
+      "passed" : true
+    },
+    {
+      "check" : "task-completion-in-place",
+      "detail" : "Completion state changes without moving or deleting the task.",
+      "evidenceKind" : "native-accessibility-press",
+      "passed" : false
+    }
+  ],
+  "dayKeys" : [
+    "2026-12-09"
+  ],
+  "error" : "Acceptance did not complete.",
+  "hasUnsavedChanges" : false,
+  "inputEvidence" : "Native AppKit NSTextView input and accessibility button presses; no direct model write can satisfy the UI input check",
+  "mode" : "ui",
+  "notebookID" : "9CCB76B0-2CCE-4640-AE5D-F9B0A5D0083E",
+  "readable" : true,
+  "recordCount" : 2,
+  "schema" : 1,
+  "screenshots" : [
+
+  ],
+  "status" : "FAIL",
+  "undatedRecordCount" : 0
+}

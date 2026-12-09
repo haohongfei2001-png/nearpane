@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
   "product": "Nearpane",
-  "version": "0.0.7",
-  "build": 127,
-  "status": "GO",
-  "publishedAt": "2026-12-07T15:19:00Z",
-  "sourceCommit": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+  "version": "0.0.9",
+  "build": 129,
+  "status": "READY_FOR_PUBLIC_READBACK",
+  "publishedAt": "2026-12-09T11:24:45Z",
+  "sourceCommit": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9",
   "minimumMacOS": "26.0",
   "architecture": "arm64",
-  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.7",
+  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.9",
   "download": {
-    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.7/Nearpane-0.0.7-127-arm64.dmg",
-    "bytes": 29117488,
-    "sha256": "3d00681b10c39422e1cd03f4ea9a95379cd041b231312e2ce297c8b363736d1e"
+    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.9/Nearpane-0.0.9-129-arm64.dmg",
+    "bytes": 29121603,
+    "sha256": "fcad923afea2d5c1d9007da645391674324b0111e8aa8ed7aa385b9d71d96259"
   },
   "verification": {
     "signed": true,
@@ -28,7 +28,7 @@
       "Apple Music"
     ],
     "browsers": [
-      "Google Chrome 158.0.8127.38",
+      "Google Chrome 158.0.8127.108",
       "Microsoft Edge 158.0.4370.45"
     ],
     "aiDestinations": [
@@ -36,7 +36,7 @@
     ]
   },
   "acceptanceScope": {
-    "result": "ACCEPTED_WITH_LIMITATION",
-    "limitation": "127 exact signed and notarized DMG passed fresh macOS 26.7.2 install, first launch, normal exit and restart. Signed 124-to-127 data migration 18/18 and Stage Manager geometry passed. Scoped Stable native regression and 1408 source tests passed; existing real music and browser attachment success paths retain prior validated compatibility evidence. Changed layout, permission guidance and settings have scoped native verification. Original production-key archive and feed signatures and anonymous public Host/module bytes are verified. Physical trackpad feel, real multi-display scenarios and a new complete older-version Sparkle automatic installation cycle are not asserted. R4 mixed eight-group failure is outside Stable."
+    "result": "READY_FOR_PUBLIC_READBACK",
+    "limitation": "Final 129 source ef3ba passed Developer ID/notarization/Gatekeeper and exact fresh macOS 26.7.2 install, normal exit and restart. Complete source/native CI f953 succeeded; its 6 explicit opt-in skips and Stage Manager NOT_RUN remain stated. c909 real signed search focus, original task preservation, confirmed Chinese and restart results inherit unchanged Release runtime source; real Chrome draft attachment and music paths retain their exact earlier 129 evidence scopes. Final public module bytes and default production network installation passed. Production-key Host archive and feed signatures passed; final website readback is in progress. Physical trackpad feel, every multi-display case and a new complete 127-to-129 automatic-install cycle are not asserted. Historical NP-TRAY-DRAG-CRASH-001 first allocator corruption remains OPEN; Beta R4 is separate."
   }
 }

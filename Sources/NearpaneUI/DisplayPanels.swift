@@ -72,6 +72,9 @@ import NearpaneCore
     public var refresh: (() -> Void)? {
         didSet { fullscreen.refresh = refresh; primary.exposureDidChange = refresh }
     }
+    /// The product's own main window follows the final native sidebar frame,
+    /// including content refits that do not go through a collection update.
+    public var primaryPlacementChanged: (() -> Void)?
     /// Set only by the executable-bound secondary acceptance Host.
     public var fixtureFullscreen: ((String) -> FullscreenDisplaySample?)?
     public var managementChanged: ((String, String, Double?) -> Void)? {
@@ -95,7 +98,8 @@ import NearpaneCore
             object: nil, queue: .main) { [weak self] note in
             guard let source = note.object as? NSWindow else { return }
             let id = ObjectIdentifier(source)
-            MainActor.assumeIsolated { self?.panelOcclusionChanged(id) }
+            let ordinaryWindow = !(source is NSPanel)
+            MainActor.assumeIsolated { self?.windowOcclusionChanged(id, ordinaryWindow: ordinaryWindow) }
         }
         spaceMonitor = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
@@ -128,7 +132,7 @@ import NearpaneCore
         }
         pointer.windowPreviews?.currentDesktop?.splitPresentationChanged = { [weak self] in self?.refresh?() }
         primary.usePointer(pointer)
-        primary.placementDidChange = { [weak self] id, frame in self?.publishPanelPlacement(frame, on: id) }
+        primary.placementDidChange = { [weak self] id, frame in self?.publishPanelPlacement(frame, on: id, primary: true) }
         #if canImport(NearpaneLyricsModule)
         domains?.lyrics?.heightDidChange = { [weak self] in self?.refresh?() }
         #endif
@@ -143,8 +147,14 @@ import NearpaneCore
             self?.secondary[id]?.refreshGlass(on: id)
         }
     }
-    private func panelOcclusionChanged(_ id: ObjectIdentifier) {
-        guard !suspended, !stopped else { return }
+    private func windowOcclusionChanged(_ id: ObjectIdentifier, ordinaryWindow: Bool) {
+        guard !suspended, !stopped, !withdrawingForTermination else { return }
+        if ordinaryWindow {
+            // Reevaluate our main window's public presentation facts immediately
+            // when it appears, without waiting for another external AX read.
+            refresh?()
+            return
+        }
         let windows = [primary.window] + secondary.values.map(\.window)
         guard let window = windows.compactMap({ $0 }).first(where: { ObjectIdentifier($0) == id }),
               window.isVisible, !window.occlusionState.contains(.visible) else { return }
@@ -197,8 +207,9 @@ import NearpaneCore
         missionControl = .unknown
         missionControlDispatchEvidence = "desktopChangedAwaitingOrdinaryRead"
         missionControlReadInterval = nil
-        // A different native Space ends the old fullscreen presentation. The
-        // Host's existing notification handler starts its settling read burst.
+        // A different native Space revokes the old window witnesses and expanded
+        // callbacks. The existing rail remains an own-tools entry while the
+        // Host's settling read burst establishes the next desktop presentation.
         fullscreen.sessionBoundary(uptime: ProcessInfo.processInfo.systemUptime)
         publishOwnership(previous: previous)
     }
@@ -369,8 +380,12 @@ import NearpaneCore
         refresh?()
     }
 
-    private func publishPanelPlacement(_ frame: CGRect, on display: String) {
+    private func publishPanelPlacement(_ frame: CGRect, on display: String, primary: Bool = false) {
         guard !stopped, !suspended, !withdrawingForTermination else { return }
+        if primary { primaryPlacementChanged?() }
+        // External desktop reservations need a temporary override only while
+        // the system thumbnail rail displaces the configured sidebar placement.
+        guard !nativeStageThumbnailFrames.isEmpty else { return }
         domains?.boundary?.updatePresentationFrame(
             .init(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height),
             on: display, screens: SystemScreens.geometry())
@@ -495,11 +510,16 @@ import NearpaneCore
         let ids = Set(ordinary.map(\.id))
         let identified = screens.filter { ids.contains($0.id) }
         fullscreen.updateTopology(identified, uptime: uptime)
+        let ownWindows = NSApp?.windows ?? []
+        let ownedOrdinaryDisplays = Set(identified.filter {
+            FullscreenPresentation.hasOrdinaryOwnedWindow(on: $0, windows: ownWindows)
+        }.map(\.id))
         let suppressed = Set(identified.compactMap { screen in
             let witness = fixtureFullscreen?(screen.id)
             let sampleUptime = ProcessInfo.processInfo.systemUptime
             return fullscreen.sample(screen: screen, override: witness, now: now, uptime: sampleUptime,
-                                     suspended: suspended, systemOverview: emptyDesktopSystemOverview(at: sampleUptime)) ? screen.id : nil
+                                     suspended: suspended, systemOverview: emptyDesktopSystemOverview(at: sampleUptime),
+                                     ownedOrdinaryWindow: ownedOrdinaryDisplays.contains(screen.id)) ? screen.id : nil
         })
         let hasTools = prefs.contains { $0.enabled && BuiltinCatalog.sidebarTools.contains($0.id) } || !host.registry.pinnedModules.isEmpty
         let plans = ordinary.map { plan -> DisplaySurfacePlan in
@@ -508,6 +528,12 @@ import NearpaneCore
                 content = plan.content == .full || plan.content == .spacesOnly ? .spacesOnly : .hidden
             } else if suppressed.contains(plan.id) || suspended || host.configuration.surfaceHidden { content = .hidden }
             else if missionControl == .exposed { content = .hidden }
+            else if plan.primary && hasTools && ownedOrdinaryDisplays.contains(plan.id) && demand[plan.id]?.blocked == true {
+                // A previous external fullscreen sample may still block demand
+                // while our visible ordinary main window establishes this UI's
+                // placement. Restore only owned tools, never Space cards/actions.
+                content = .toolsOnly
+            }
             else if !windowDispatchEligible {
                 content = plan.primary && hasTools && demand[plan.id]?.blocked != true ? .toolsOnly : .hidden
             } else { return plan }

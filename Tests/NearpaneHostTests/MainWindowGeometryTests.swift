@@ -1,9 +1,47 @@
 import Foundation
 import CoreGraphics
 import Testing
+import NearpaneCore
 @testable import NearpaneHost
 
 struct MainWindowGeometryTests {
+    @Test func growingSidebarShiftedByTheSystemRailKeepsTheOpenMainWindowClear() throws {
+        let screen = CGRect(x: 0, y: 0, width: 1470, height: 956)
+        let main = CGRect(x: 172, y: 22, width: 1052, height: 878)
+        let compact = CGRect(x: 1224, y: 851, width: 240, height: 68)
+        let shifted = CGRect(x: 1104, y: 791, width: 240, height: 128)
+        #expect(MainWindowGeometry.fitting(main,
+            in: MainWindowGeometry.workArea(in: screen, sidebarFrame: compact, edge: .right)) == main)
+        try #require(main.intersects(shifted))
+        let available = MainWindowGeometry.workArea(in: screen, sidebarFrame: shifted, edge: .right)
+        let fitted = try #require(MainWindowGeometry.fitting(main, in: available))
+        #expect(fitted == CGRect(x: 52, y: 22, width: 1052, height: 878))
+        #expect(!fitted.intersects(shifted) && fitted.size == main.size)
+        #expect(MainWindowGeometry.fitting(fitted, in: available) == fitted)
+        #expect(MainWindowGeometry.fitting(fitted,
+            in: MainWindowGeometry.workArea(in: screen, sidebarFrame: compact, edge: .right)) == fitted)
+    }
+
+    @Test func zoomAvoidsTheActualSidebarOnEveryEdgeAndPreservesOtherDisplays() throws {
+        let screen = CGRect(x: -1920, y: 30, width: 1920, height: 1050)
+        let cases: [(SurfaceEdge, CGRect)] = [
+            (.left, CGRect(x: -1914, y: 390, width: 240, height: 684)),
+            (.right, CGRect(x: -246, y: 390, width: 240, height: 684)),
+            (.top, CGRect(x: -1500, y: 834, width: 900, height: 240)),
+            (.bottom, CGRect(x: -1500, y: 36, width: 900, height: 240))
+        ]
+        for (edge, sidebar) in cases {
+            let available = MainWindowGeometry.workArea(in: screen, sidebarFrame: sidebar, edge: edge)
+            let zoom = try #require(MainWindowGeometry.fitting(screen, in: available))
+            #expect(screen.contains(zoom))
+            #expect(!zoom.intersects(sidebar))
+            #expect(MainWindowGeometry.fitting(zoom, in: available) == zoom)
+        }
+        #expect(MainWindowGeometry.workArea(in: screen, sidebarFrame: nil, edge: .left) == screen)
+        #expect(MainWindowGeometry.workArea(in: screen,
+            sidebarFrame: CGRect(x: 6, y: 34, width: 240, height: 684), edge: .left) == screen)
+    }
+
     @Test func validRestoredPlacementIsNotRecenteredOrResized() throws {
         let visible = CGRect(x: -1200, y: 40, width: 1200, height: 1000)
         let restored = CGRect(x: -1110, y: 230, width: 920, height: 692)

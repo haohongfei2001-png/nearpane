@@ -3,6 +3,15 @@ import NearpaneCore
 import Testing
 @testable import NearpaneUI
 
+/// Supply public visibility facts without displaying a test window on the
+/// desktop. Its frame, backing window number and owning NSScreen remain native.
+@MainActor private final class OrdinaryOwnedPresentationWindow: NSWindow {
+    override var isVisible: Bool { true }
+    override var isMiniaturized: Bool { false }
+    override var isOnActiveSpace: Bool { true }
+    override var occlusionState: NSWindow.OcclusionState { .visible }
+}
+
 @MainActor struct FullscreenEmptyDesktopReturnTests {
     private let frame = SurfaceRect(width: 900, height: 700)
 
@@ -62,6 +71,79 @@ import Testing
         try #require(ordinaryAccepted)
         let held = view.sample(screen: screen, override: nil, now: date, uptime: 101, systemOverview: .unknown)
         #expect(!held)
+    }
+
+    @Test func ownOrdinaryMainWindowRestoresOnlyPresentationAfterAnUnknownDesktopHandoff() {
+        let host = HostSession(store: MemoryConfigurationStore())
+        let view = FullscreenPresentation(host: host, domains: nil)
+        let screen = ScreenGeometry(id: "display", frame: frame, visibleFrame: frame)
+        let session = UUID(), date = Date()
+        let window = ManagedWindowID(pid: 91, launch: 101, number: 12, element: UUID())
+        var events = [String]()
+        view.management = { _, state, _ in events.append(state) }
+        view.updateTopology([screen], uptime: 99)
+        func sample(_ revision: UInt64, _ observation: DesktopFullscreenObservation, began: Double) -> FullscreenDisplaySample {
+            .init(session: session, revision: revision, validUntil: began + 12,
+                  observation: observation, beganUptime: began)
+        }
+        let native = sample(1, .native(window: window), began: 100)
+        #expect(view.sample(screen: screen, override: native, now: date, uptime: 101))
+        view.sessionBoundary(uptime: 102)
+        // The cached pre-boundary native read is inadmissible. Our ordinary main
+        // window still supplies a current public presentation fact without AX.
+        #expect(!view.sample(screen: screen, override: native, now: date, uptime: 103,
+                             systemOverview: .unknown, ownedOrdinaryWindow: true))
+        #expect(events == ["hold", "unknown"])
+        #expect(host.bus.desktop == nil)
+        // A later actual fullscreen/ordinary cycle is accepted normally and
+        // never manufactures a return to the lost source Space.
+        #expect(view.sample(screen: screen, override: sample(2, .native(window: window), began: 104),
+                            now: date, uptime: 105))
+        #expect(!view.sample(screen: screen, override: sample(3, .ordinary(workspace: nil), began: 106),
+                             now: date, uptime: 107))
+        #expect(events == ["hold", "unknown", "hold", "ordinary"])
+    }
+
+    @Test func ownedWindowPresentationCannotCrossSuspensionOrAnExposedSystemOverview() {
+        let host = HostSession(store: MemoryConfigurationStore())
+        let view = FullscreenPresentation(host: host, domains: nil)
+        let screen = ScreenGeometry(id: "display", frame: frame, visibleFrame: frame)
+        let session = UUID(), date = Date()
+        let window = ManagedWindowID(pid: 91, launch: 101, number: 12, element: UUID())
+        var events = [String]()
+        view.management = { _, state, _ in events.append(state) }
+        let entered = view.sample(screen: screen, override: .init(session: session, revision: 1, validUntil: 120,
+            observation: .native(window: window)), now: date, uptime: 100)
+        #expect(entered)
+        let suspended = view.sample(screen: screen, override: nil, now: date, uptime: 101,
+                                    suspended: true, systemOverview: .ordinary, ownedOrdinaryWindow: true)
+        #expect(suspended)
+        let overview = view.sample(screen: screen, override: .init(session: session, revision: 2, validUntil: 120,
+            observation: .unknown), now: date, uptime: 102, systemOverview: .exposed, ownedOrdinaryWindow: true)
+        #expect(overview)
+        let returned = view.sample(screen: screen, override: .init(session: session, revision: 3, validUntil: 120,
+            observation: .unknown), now: date, uptime: 103, systemOverview: .ordinary, ownedOrdinaryWindow: true)
+        #expect(!returned)
+        #expect(events == ["hold", "unknown"])
+    }
+
+    @Test func partiallyOffscreenOwnedOrdinaryWindowRestoresOnlyItsActualDisplay() throws {
+        _ = NSApplication.shared
+        let actual = try #require(NSScreen.screens.first)
+        let screen = try #require(SystemScreens.geometry().first)
+        let window = OrdinaryOwnedPresentationWindow(contentRect: .init(x: actual.frame.midX, y: actual.frame.midY,
+            width: 160, height: 120), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.setFrameOrigin(.init(x: actual.frame.maxX - 100, y: actual.frame.midY - 60))
+        #expect(window.screen === actual)
+        #expect(!actual.frame.contains(window.frame) && !actual.frame.intersection(window.frame).isEmpty)
+        #expect(FullscreenPresentation.hasOrdinaryOwnedWindow(on: screen, windows: [window]))
+
+        let other = ScreenGeometry(id: "another-display", frame: screen.frame, visibleFrame: screen.visibleFrame)
+        #expect(!FullscreenPresentation.hasOrdinaryOwnedWindow(on: other, windows: [window]))
+        window.collectionBehavior = [.canJoinAllSpaces]
+        #expect(!FullscreenPresentation.hasOrdinaryOwnedWindow(on: screen, windows: [window]))
     }
 
     @Test func emptyReturnDoesNotUseAnExpiredOrUnstampedOrdinaryDockRead() {

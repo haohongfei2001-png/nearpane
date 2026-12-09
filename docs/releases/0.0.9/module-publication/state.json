@@ -1,0 +1,104 @@
+{
+  "sourceRevision": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9",
+  "tag": "nearpane-modules-0.0.9-129",
+  "startedAt": "2026-12-09T11:00:42.435251+00:00",
+  "hostPublished": false,
+  "feedChanged": false,
+  "expectedAssets": {
+    "Nearpane-0.0.9-129-lyrics.zip": {
+      "sha256": "0251ed632e49ca69929895343188043fb605aed8742b1b8dc6ce9ea4aa4daed3",
+      "byteCount": 66053
+    },
+    "Nearpane-0.0.9-129-riftlet.zip": {
+      "sha256": "6aba7ad8819d4a586bae8634888a84b120a8951cda8e78d138f0f8d482a6e55b",
+      "byteCount": 284769
+    },
+    "OfficialModules.json": {
+      "sha256": "e8e24cfab140d7c33bb978f4708f8bc29bbab3f1c233f7e0f2f25ae3d978e894",
+      "byteCount": 1290
+    },
+    "SHA256SUMS": {
+      "sha256": "7602d75b371fe64a477656f804227e2f7413e9f2c3f6abe0d1ece038ee43361f",
+      "byteCount": 193
+    }
+  },
+  "latestBefore": {
+    "id": 472484534,
+    "tag_name": "nearpane-v0.0.7",
+    "html_url": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.7"
+  },
+  "createdNewRelease": true,
+  "releaseID": 475049734,
+  "phase": "published-and-anonymously-verified",
+  "updatedAt": "2026-12-09T11:01:22.444834+00:00",
+  "assets": [
+    {
+      "id": 854979152,
+      "name": "Nearpane-0.0.9-129-lyrics.zip",
+      "size": 66053,
+      "digest": "sha256:0251ed632e49ca69929895343188043fb605aed8742b1b8dc6ce9ea4aa4daed3",
+      "browser_download_url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.9-129/Nearpane-0.0.9-129-lyrics.zip"
+    },
+    {
+      "id": 854979422,
+      "name": "Nearpane-0.0.9-129-riftlet.zip",
+      "size": 284769,
+      "digest": "sha256:6aba7ad8819d4a586bae8634888a84b120a8951cda8e78d138f0f8d482a6e55b",
+      "browser_download_url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.9-129/Nearpane-0.0.9-129-riftlet.zip"
+    },
+    {
+      "id": 854979705,
+      "name": "OfficialModules.json",
+      "size": 1290,
+      "digest": "sha256:e8e24cfab140d7c33bb978f4708f8bc29bbab3f1c233f7e0f2f25ae3d978e894",
+      "browser_download_url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.9-129/OfficialModules.json"
+    },
+    {
+      "id": 854979914,
+      "name": "SHA256SUMS",
+      "size": 193,
+      "digest": "sha256:7602d75b371fe64a477656f804227e2f7413e9f2c3f6abe0d1ece038ee43361f",
+      "browser_download_url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.9-129/SHA256SUMS"
+    }
+  ],
+  "published": true,
+  "publishedAt": "2026-12-09T11:01:08Z",
+  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-modules-0.0.9-129",
+  "latestHostUnchanged": true,
+  "anonymousReadback": [
+    {
+      "name": "Nearpane-0.0.9-129-lyrics.zip",
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.9-129/Nearpane-0.0.9-129-lyrics.zip",
+      "byteCount": 66053,
+      "sha256": "0251ed632e49ca69929895343188043fb605aed8742b1b8dc6ce9ea4aa4daed3",
+      "authorizationHeaderUsed": false,
+      "status": "PASS"
+    },
+    {
+      "name": "Nearpane-0.0.9-129-riftlet.zip",
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.9-129/Nearpane-0.0.9-129-riftlet.zip",
+      "byteCount": 284769,
+      "sha256": "6aba7ad8819d4a586bae8634888a84b120a8951cda8e78d138f0f8d482a6e55b",
+      "authorizationHeaderUsed": false,
+      "status": "PASS"
+    },
+    {
+      "name": "OfficialModules.json",
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.9-129/OfficialModules.json",
+      "byteCount": 1290,
+      "sha256": "e8e24cfab140d7c33bb978f4708f8bc29bbab3f1c233f7e0f2f25ae3d978e894",
+      "authorizationHeaderUsed": false,
+      "status": "PASS"
+    },
+    {
+      "name": "SHA256SUMS",
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.9-129/SHA256SUMS",
+      "byteCount": 193,
+      "sha256": "7602d75b371fe64a477656f804227e2f7413e9f2c3f6abe0d1ece038ee43361f",
+      "authorizationHeaderUsed": false,
+      "status": "PASS"
+    }
+  ],
+  "finishedAt": "2026-12-09T11:01:22.444806+00:00",
+  "publishedMetadataReadbackAt": "2026-12-09T11:05:10.566742+00:00"
+}

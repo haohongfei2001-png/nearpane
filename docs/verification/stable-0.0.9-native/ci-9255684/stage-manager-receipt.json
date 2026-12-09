@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "status": "NOT_RUN",
+  "scope": "Real Stage Manager public-API A/B experiment",
+  "thumbnailClearance": "REQUIRES_VISUAL_REVIEW",
+  "productionBehaviorChanged": false,
+  "sourceCommit": "9255684164f796d5ac1ef5a5a61c579305bfdf31",
+  "compiledSourceRevision": "9255684164f796d5ac1ef5a5a61c579305bfdf31",
+  "driverSourceRevision": "9255684164f796d5ac1ef5a5a61c579305bfdf31",
+  "reason": "System Settings stayed off after the native switch interaction; Stage Manager A/B was not run",
+  "restored": true
+}

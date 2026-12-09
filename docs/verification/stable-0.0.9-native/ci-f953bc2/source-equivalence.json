@@ -1,0 +1,65 @@
+{
+  "testedCommit": "f953bc2065af4039c9a8159ba906b40863e06378",
+  "documentationSuccessor": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9",
+  "changedPaths": [
+    "M\tdocs/release/0.0.9/INSTALL.md",
+    "A\tdocs/release/0.0.9/RELEASE-NOTES.md"
+  ],
+  "objects": [
+    {
+      "path": "Sources",
+      "f953bc2Object": "e7234c625e523961814245f206ea1bbbeca87b7b",
+      "ef3ba87Object": "e7234c625e523961814245f206ea1bbbeca87b7b",
+      "identical": true
+    },
+    {
+      "path": "Tests",
+      "f953bc2Object": "7d90892e1cbb38f59cfd1c4bc2f1cdb73fa654da",
+      "ef3ba87Object": "7d90892e1cbb38f59cfd1c4bc2f1cdb73fa654da",
+      "identical": true
+    },
+    {
+      "path": "scripts",
+      "f953bc2Object": "da4ab1977887b4539c5c1c6e2379cc2ad62a27c5",
+      "ef3ba87Object": "da4ab1977887b4539c5c1c6e2379cc2ad62a27c5",
+      "identical": true
+    },
+    {
+      "path": ".github/workflows",
+      "f953bc2Object": "6d559a40bfae0cb94acd030355241d3d456e8af2",
+      "ef3ba87Object": "6d559a40bfae0cb94acd030355241d3d456e8af2",
+      "identical": true
+    },
+    {
+      "path": "Dependencies",
+      "f953bc2Object": "cb02d351afcefd8fe317f9f826b6377a9252f40f",
+      "ef3ba87Object": "cb02d351afcefd8fe317f9f826b6377a9252f40f",
+      "identical": true
+    },
+    {
+      "path": "Engine",
+      "f953bc2Object": "45ed994690746fb1cef822055326ca9a5f6713b3",
+      "ef3ba87Object": "45ed994690746fb1cef822055326ca9a5f6713b3",
+      "identical": true
+    },
+    {
+      "path": "Products",
+      "f953bc2Object": "084e4446d9bbd8810ba420e96bed4ae6305f23df",
+      "ef3ba87Object": "084e4446d9bbd8810ba420e96bed4ae6305f23df",
+      "identical": true
+    },
+    {
+      "path": "Resources",
+      "f953bc2Object": "cbf7bf4f9f7f57b9b230345ef3bb050a87fb3f24",
+      "ef3ba87Object": "cbf7bf4f9f7f57b9b230345ef3bb050a87fb3f24",
+      "identical": true
+    },
+    {
+      "path": "Package.swift",
+      "f953bc2Object": "c62e04a7a34ecfe15b4d5bc91fe07a4c37b5892d",
+      "ef3ba87Object": "c62e04a7a34ecfe15b4d5bc91fe07a4c37b5892d",
+      "identical": true
+    }
+  ],
+  "scope": "Identical code/build/test inputs. Documentation and signed/repacked package bytes are not asserted identical."
+}

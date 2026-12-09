@@ -124,17 +124,58 @@ import LyricPlayback
         let host = modules.makeHost(store: MemoryConfigurationStore())
         let settings = SettingsView(host: host, inventory: SettingsScreenInventory(),
             previewExposure: SettingsPreviewExposure(), domains: modules, placementChanged: {})
-        for page in [SettingsPage.lyrics, .memoArchive, .general, .dimensions, .displays, .permissions] {
+        for page in [SettingsPage.lyrics, .tray, .files, .memoArchive, .general, .dimensions, .displays, .permissions] {
             #expect(settings.availablePages.contains(page))
         }
         // The official screenshot package is not preinstalled in this fixture and
-        // the file module is disabled. Their repositories must remain unavailable.
-        for page in [SettingsPage.tray, .files, .screenshotArchive, .fileArchive,
+        // the file module is disabled. Their repositories remain unavailable,
+        // while their independently saved preferences are still accessible.
+        for page in [SettingsPage.screenshotArchive, .fileArchive,
                      .voice, .voiceArchive, .wordArchive, .windowManagement, .windowRules,
                      .desktop, .diagnostics, .data] {
             #expect(!settings.availablePages.contains(page))
         }
     }
+
+    #if canImport(NearpaneTray)
+    @Test func inactiveAndUninstalledBoardsKeepTheirSettingsWithoutOpeningCaptureOrFiles() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("inactive-settings-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let support = root.appendingPathComponent("Nearpane")
+        let screenshots = root.appendingPathComponent("Riftlet")
+        for directory in [support, screenshots] {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
+        let installation = OfficialModuleStore(root: support.appendingPathComponent("Modules"),
+            catalog: nil, hostBuild: PublicReleasePreset.build)
+        let modules = EmbeddedModules(support: support, testSession: support, installation: installation)
+        var configuration = HostConfiguration()
+        configuration.modules = PublicReleasePreset.hostModuleIDs.sorted().map { .init(id: $0, enabled: false) }
+        let host = modules.makeHost(store: MemoryConfigurationStore(configuration))
+        await host.start()
+        defer { host.stop() }
+        let navigation = SettingsNavigation()
+        let settings = SettingsView(host: host, inventory: SettingsScreenInventory(),
+            previewExposure: SettingsPreviewExposure(), navigation: navigation, domains: modules, placementChanged: {})
+        navigation.showModule(BuiltinCatalog.screenshots)
+        navigation.recoverUnavailableDestination(availablePages: settings.availablePages)
+        #expect(navigation.moduleID == BuiltinCatalog.screenshots && navigation.selectedPageIdentifier == "tray")
+        #expect(settings.availablePages.contains(.files) && settings.availablePages.contains(.lyrics))
+        #expect(!settings.availablePages.contains(.screenshotArchive) && !settings.availablePages.contains(.fileArchive))
+        modules.tray.setDefaultCapture(.region)
+        modules.tray.setScreenshotDisplaySeconds(600)
+        modules.fileTray.setFileDisplaySeconds(1800)
+        #expect(modules.tray.preferencesIssue == nil && modules.fileTray.preferencesIssue == nil)
+        #expect(!modules.tray.active && !modules.tray.connected && !modules.fileTray.active)
+        #expect(host.registry.preferences.allSatisfy { !$0.enabled })
+        #expect(!FileManager.default.fileExists(atPath: screenshots.appendingPathComponent("queue.sqlite").path))
+        #expect(!FileManager.default.fileExists(atPath: modules.fileTray.savedFilesDirectory.path))
+        let restored = EmbeddedModules(support: support, testSession: support, installation: installation)
+        #expect(restored.tray.defaultCapture == .region && restored.tray.screenshotDisplaySeconds == 600)
+        #expect(restored.fileTray.fileDisplaySeconds == 1800)
+        #expect(!restored.tray.active && !restored.fileTray.active)
+    }
+    #endif
 
     @Test func changingPreferencesWithAllModulesDisabledPersistsAcrossHostRestart() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("settings-persistence-" + UUID().uuidString)

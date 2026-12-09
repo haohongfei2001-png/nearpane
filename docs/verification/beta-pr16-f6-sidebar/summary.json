@@ -1,0 +1,211 @@
+{
+  "schema": 1,
+  "recordedDate": "2026-12-09",
+  "status": "FAIL",
+  "prURL": "https://github.com/haohongfei2001-png/nearpane/pull/16",
+  "candidateSourceCommit": "f6c1017d0f96e5bd9b460a6c28f58ec5692f9084",
+  "auditWorkflowCommit": "8c1bd847d6909ee55e7de2b711b4bdef086ab2aa",
+  "auditBranch": "audit/pr16-f6-sidebar-20261209-two-pass",
+  "auditDiff": [
+    ".github/workflows/sidebar-desktop-review.yml"
+  ],
+  "workflowURL": "https://github.com/haohongfei2001-png/nearpane/blob/8c1bd847d6909ee55e7de2b711b4bdef086ab2aa/.github/workflows/sidebar-desktop-review.yml",
+  "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48242000485",
+  "jobID": 148091081859,
+  "workflowConclusion": "failure",
+  "artifactID": 16256021456,
+  "artifactBytes": 92820213,
+  "artifactSHA256": "3d92242312e63773226731904a66e396e5f5e6ab0b040f5fca0073e879ac865e",
+  "build": "PASS",
+  "nativeCacheHit": false,
+  "sourceProof": {
+    "candidateSourceCommit": "f6c1017d0f96e5bd9b460a6c28f58ec5692f9084",
+    "auditWorkflowCommit": "8c1bd847d6909ee55e7de2b711b4bdef086ab2aa",
+    "auditWorkflowRef": "refs/heads/audit/pr16-f6-sidebar-20261209-two-pass",
+    "preset": "spaces-r4",
+    "swift": "Apple Swift version 6.3.3 (swiftlang-6.3.3.1.3 clang-2100.1.1.101)\nTarget: arm64-apple-macosx26.0\n/Applications/Xcode_26.6.app/Contents/Developer\n",
+    "macOS": "ProductName:\t\tmacOS\nProductVersion:\t\t26.7.2\nBuildVersion:\t\t25G332\n",
+    "xcode": "Xcode 26.6\nBuild version 17F113\n",
+    "scope": "One macos-26 runner, two existing sidebar desktop replays; no source suite, UWA, Notes, release publication, or product changes.",
+    "packagedSourceCommit": "f6c1017d0f96e5bd9b460a6c28f58ec5692f9084",
+    "packagedSourceState": "clean",
+    "version": "0.1.0",
+    "build": "126",
+    "hostSHA256": "7c054ad6b50765da13c6fd3bf9a8569b07aee35ad9e5addf6d16a88104442056"
+  },
+  "runs": [
+    {
+      "run": 1,
+      "status": "FAIL",
+      "environmentValid": true,
+      "exactSourceMatched": true,
+      "scene": "28-dynamic-eight-groups",
+      "issue": "NP-WINDOW-PREVIEW-STREAM-001",
+      "readinessPassed": false,
+      "expectedWindows": 8,
+      "displayedWindows": 8,
+      "physicalGeometryMatched": true,
+      "configuredReadinessDeadlineSeconds": 12,
+      "rejectedWindow": 147,
+      "rejection": "liveStreamActive",
+      "activeStreamsAtReadinessSample": 7,
+      "activeStreamsAtLaterFailureGallery": 8,
+      "streamSequence": 0,
+      "streamAcquiredUptime": 988.0503908333334,
+      "observedUptime": 990.2813840416667,
+      "oldStoredFrame": {
+        "lifetimeMatches": true,
+        "logicalHeight": 916,
+        "logicalWidth": 802,
+        "pixelHeight": 420,
+        "pixelWidth": 368,
+        "publishedUptime": 984.1470340000001,
+        "targetFrame": {
+          "height": 916,
+          "width": 802,
+          "x": 846,
+          "y": 58
+        },
+        "use": "current"
+      },
+      "newTargetFrame": {
+        "height": 916,
+        "width": 1620,
+        "x": 28,
+        "y": 58
+      },
+      "acceptedFramesBeforeFirstRejectedWindow": 2,
+      "interpretation": "Current-frame readiness did not pass within the existing barrier. Later gallery count reached eight; this is not evidence of a permanently seven-stream capacity. Iteration stops at the first rejected window, so the two preceding accepted frames do not establish that only two of all eight windows had frames."
+    },
+    {
+      "run": 2,
+      "status": "FAIL",
+      "environmentValid": true,
+      "exactSourceMatched": true,
+      "scene": "28-dynamic-eight-groups",
+      "issue": "NP-R4-LYRIC-VIEWPORT-001",
+      "readinessPassed": true,
+      "expectedWindows": 8,
+      "displayedWindows": 8,
+      "currentFrameCount": 8,
+      "physicalGeometryMatched": true,
+      "activeStreams": 8,
+      "renderedImageCount": 8,
+      "lyricFailure": "The native lyric viewport did not retain a 160pt clip and 192pt content.",
+      "matchingScrollers": 0,
+      "observedLyricClip": "{{0, 0}, {240, 192}}",
+      "observedLyricDocument": "{{0, 0}, {240, 192}}",
+      "nativeWheelAttempted": false,
+      "verificationControlsShown": false,
+      "matureContentSizeUnchangedEvaluated": false,
+      "interpretation": "The f6 LayoutComposer deliberately retains the full 192pt mature lyric board and excludes lyrics from compactLength; the unchanged DEBUG acceptance still demands a 160/192 scroller. This run proves that precondition mismatch, not the older post-scroll size-change failure."
+    }
+  ],
+  "historicalEvidence": [
+    {
+      "runID": 47673367384,
+      "artifactID": 15998865490,
+      "actualCandidateSource": "463d7a6eac737097ac140965ad48daf5822f6de8",
+      "desktopStatus": "PASS",
+      "eightWindowCurrentFrames": "PASS",
+      "lyric160_192Viewport": "PASS",
+      "artifactSHA256": "fe02271c770d2262b4735e6e785737b564a575bf7898c16768d20dc0333a4673"
+    },
+    {
+      "runID": 47819266891,
+      "artifactID": 16060416631,
+      "workflowHead": "454d67e0e26c2c8efcc51f3129ac598c5c95177f",
+      "actualCandidateSource": "ea9fb019a9b02d5dc63a260ff03ed66b0fc961d6",
+      "desktopStatus": "FAIL",
+      "eightWindowCurrentFrames": "PASS",
+      "liveStreams": 8,
+      "deliveredFrames": 959,
+      "captureRequests": 68,
+      "lyricFailure": "matureContentSizeUnchanged=false; original exact content size was not recorded",
+      "artifactSHA256": "1c9c4208eb1db2cea7f74eaad616724a6a4ae2ecb482097a42d915b250099154"
+    },
+    {
+      "runID": 47718677148,
+      "artifactID": 16018191323,
+      "actualCandidateSource": "f6c1017d0f96e5bd9b460a6c28f58ec5692f9084",
+      "productStatus": "PRODUCT_R4_PASS",
+      "actualR4Inputs": 24,
+      "activeStreamsInProductReceipt": 3,
+      "scope": "Independent Stage runtime/lifecycle, not a repeat eight-window sidebar desktop receipt",
+      "artifactSHA256": "35376118a8a8eb96c9998125b1aa50401015c0da240a607be9c82410ae09547b"
+    }
+  ],
+  "nextSteps": [
+    "Keep preview issue open. Diagnose the actual stream acquisition/start/first-frame/retirement timeline and window identity-size changes for the failing transition; preserve the existing eight-window sample and current-frame provenance checks. Do not infer persistent pool exhaustion from one seven-stream sampling point or merely raise the readiness timeout.",
+    "Align the DEBUG lyric acceptance precondition with the current f6 production layout: full 192pt lyric viewport, disabled controls visible at normal size, precise bounds before and after control presentation and any scroll. If a separate constrained 160pt viewport is required, explicitly establish that fixture condition; do not change the production no-compression policy just to satisfy this stale precondition.",
+    "No third replay or product source change was started by this audit. Preserve PR16 and Stable as independent source lines."
+  ],
+  "scope": "Two fresh native sidebar desktop runs on one disposable macos-26 runner; exact clean f6 product source. No source/UWA/Notes matrix, user Mac UI, public release, native foreign-window R4 action qualification, or Stage Manager coverage.",
+  "rawEvidence": [
+    {
+      "path": "raw/source-proof.json",
+      "bytes": 918,
+      "sha256": "a50bf2a4623dab1cf0e43d6da7cd83561c9e7c6f08e13486c533300c24af53d7"
+    },
+    {
+      "path": "raw/repeat-summary.json",
+      "bytes": 6909,
+      "sha256": "c8c78eee51949e49883b34174df09ed050d9c554f90a31124f22377ba521af03"
+    },
+    {
+      "path": "raw/run-1/environment.json",
+      "bytes": 30864,
+      "sha256": "68ead4374fb5f32a7c4f1ac655bb4276301ef1a75e31f41dc7956661aab430fd"
+    },
+    {
+      "path": "raw/run-1/runner-receipt.json",
+      "bytes": 3698,
+      "sha256": "5406dd48ee75d732198d4b7636a05452a0dcc1c0e32df6f5f6170ca08adfd9af"
+    },
+    {
+      "path": "raw/run-1/native/native-desktop-visual-receipt.json",
+      "bytes": 715280,
+      "sha256": "3a28a657863775d22f3b6163b4a21621d33f107de36a05784ea5408903aa7f2d"
+    },
+    {
+      "path": "raw/run-1/native/failed-28-dynamic-eight-groups-sidebar.png",
+      "bytes": 59817,
+      "sha256": "2fdaea4870fe8204d0804fdd118f16e57540232c96202851294033cb3d4d5f0d"
+    },
+    {
+      "path": "raw/run-2/environment.json",
+      "bytes": 30861,
+      "sha256": "f3e011af8439c0b8ae2a37dae153c3dc0f2938334354575120cd8353c6b0bf6e"
+    },
+    {
+      "path": "raw/run-2/runner-receipt.json",
+      "bytes": 3698,
+      "sha256": "3ca93d5c2a4474b4dcf67c82442da808a3143cd0043b743cb559ac6083d70798"
+    },
+    {
+      "path": "raw/run-2/native/native-desktop-visual-receipt.json",
+      "bytes": 717557,
+      "sha256": "4cd412f2ce8e24e6809427662515d64a8cbf4970ab8cb9cee86bb241e6080e84"
+    },
+    {
+      "path": "raw/run-2/native/failed-28-dynamic-eight-groups-sidebar.png",
+      "bytes": 73182,
+      "sha256": "b2f40afe84c0ef1dfa13f1f3a30e8357200d248d0ebf8bb3e21609d0a4653eb5"
+    },
+    {
+      "path": "raw/run-2/native/28-dynamic-eight-groups-lyrics-viewport.json",
+      "bytes": 857,
+      "sha256": "ddcc84366ceda75c92ba1f270b62d865a768046e30a94cc4533ba77015014a17"
+    },
+    {
+      "path": "raw/run-2/native/28-dynamic-eight-groups-sidebar.png",
+      "bytes": 73182,
+      "sha256": "b2f40afe84c0ef1dfa13f1f3a30e8357200d248d0ebf8bb3e21609d0a4653eb5"
+    },
+    {
+      "path": "audit-workflow.yml",
+      "bytes": 8232,
+      "sha256": "7a9613cba5fda8ddbee0387851fe842d8e64ce732dfc5c0b9513b4c79b262b31"
+    }
+  ]
+}

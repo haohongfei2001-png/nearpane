@@ -17,6 +17,7 @@ private typealias ViewState<Value> = State<Value>
 final class HostLyrics: HostModule {
     let module: NearpaneLyricsModule
     private(set) var height: Double = 0
+    private(set) var hasRenderableTrack = false
     private(set) var status = "等待播放音乐"
     private(set) var requested = false
     var openingFailed: (() -> Void)?
@@ -52,6 +53,7 @@ final class HostLyrics: HostModule {
     func stop() {
         requested = false
         status = "已停用"
+        hasRenderableTrack = false
         let changed = height != 0
         height = 0
         updateVisibility()
@@ -116,7 +118,10 @@ final class HostLyrics: HostModule {
         let model = module.model
         let interacting = !hostHidden && mounted &&
             (model.panelInteractionActive || model.songMenuIsOpen || model.seekPreviewMS != nil)
-        let visible = requested && module.isPresented && (model.ownsSession || verificationOnly) &&
+        let sessionReady = requested && module.isPresented && (model.ownsSession || verificationOnly)
+        let hasTrack = sessionReady && model.snapshot.selection != nil
+        if hasRenderableTrack != hasTrack { hasRenderableTrack = hasTrack }
+        let visible = sessionReady &&
             policy.shouldPresent(model.snapshot, wasVisible: height > 0 && mounted && !hostHidden, isInteracting: interacting)
         let next = visible ? Double(model.panelContent == .lyrics ? LyricPanelLayout.lyricsHeight : LyricPanelLayout.compactHeight) : 0
         let beganPresentation = height == 0 && next > 0
@@ -175,9 +180,17 @@ struct HostLyricsCard: View {
             // remains on this board; scroll the excess within it instead of
             // replacing it with a preview button.
             ScrollView(.vertical) {
-                lyrics.module.view
+                Group {
+                    if lyrics.hasRenderableTrack {
+                        lyrics.module.view
+                    } else {
+                        // The user explicitly opened this workspace. Normal idle,
+                        // a pending session and missing Automation permission
+                        // must be usable states rather than an empty card.
+                        HostLyricsIdleCard(lyrics: lyrics, model: lyrics.module.model)
+                    }
+                }
                     .frame(height: max(geometry.size.height, CGFloat(lyrics.height)))
-                    .overlayScrollbars()
                     .background {
                         HostLyricsScrollSemantics()
                             .allowsHitTesting(false)
@@ -185,11 +198,44 @@ struct HostLyricsCard: View {
                     }
             }
             .scrollDisabled(geometry.size.height >= CGFloat(lyrics.height))
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
         }
             .onAppear { lyrics.setMounted(presented, surface: surfaceID) }
             .onChange(of: presented) { _, visible in lyrics.setMounted(visible, surface: surfaceID) }
             .onDisappear { lyrics.setMounted(false, surface: surfaceID) }
+    }
+}
+
+/// Only the idle surface observes action/permission state; it must not make
+/// the ordinary playing card redraw on every playback position update.
+private struct HostLyricsIdleCard: View {
+    let lyrics: HostLyrics
+    @ObservedObject var model: LyricAppModel
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text(model.actionMessage ?? lyrics.status)
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+                .accessibilityIdentifier("nearpane-lyrics-idle-status")
+            if model.snapshot.requiresAuthorization, let player = model.snapshot.player,
+               player == .appleMusic || player == .spotify {
+                Button(model.requestingPlayerAuthorization ? "正在连接…" : "允许访问") {
+                    model.requestPlayerAuthorization(player)
+                }
+                .disabled(!model.ownsSession || model.requestingPlayerAuthorization)
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("nearpane-lyrics-authorize-player")
+            } else if lyrics.requestManagementPage != nil {
+                Button("选择播放器") { lyrics.requestManagementPage?("source") }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("nearpane-lyrics-choose-player")
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -351,6 +397,7 @@ struct HostLyricsSettings: View {
                 Spacer(minLength: 12)
                 Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
             }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(identifier)

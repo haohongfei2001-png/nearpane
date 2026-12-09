@@ -1,0 +1,632 @@
+{
+  "schemaVersion": 1,
+  "productVersion": "0.0.9 (129)",
+  "system": "macOS 27.0 (26A428)",
+  "source": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+  "scope": "Developer ID signed Stable app, direct launch with synthetic isolated data. Query entered through a focused native field. Single AXPress per measured add; actual model IDs read from persisted snapshot.",
+  "queryCases": {
+    "source": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+    "pid": 65428,
+    "cases": [
+      {
+        "query": "NP009",
+        "before": {
+          "ui": [
+            {
+              "id": "quick-notes-editor",
+              "value": "你好。 nihao。",
+              "AXFocused": false
+            },
+            {
+              "id": "tasks-search",
+              "value": "NP009",
+              "AXFocused": true
+            },
+            {
+              "id": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+              "value": "NP009 task alpha",
+              "AXFocused": false
+            }
+          ],
+          "tasks": [
+            {
+              "kind": "task",
+              "body": "NP009 task alpha",
+              "localDayKey": "2026-12-09",
+              "dateOrigin": "captured",
+              "createdAt": 818487430.043475,
+              "joinsPrevious": false,
+              "isCompleted": false,
+              "updatedAt": 818487448.797923,
+              "id": "A98E6156-08DE-4DBD-8DCF-325882E8B526",
+              "timeZoneIdentifier": "Asia/Shanghai"
+            },
+            {
+              "kind": "task",
+              "body": "",
+              "localDayKey": "2026-12-09",
+              "dateOrigin": "captured",
+              "createdAt": 818487449.970864,
+              "joinsPrevious": false,
+              "isCompleted": false,
+              "updatedAt": 818487449.970864,
+              "id": "5D842176-070D-4754-A2AA-AC358DC37273",
+              "timeZoneIdentifier": "Asia/Shanghai"
+            },
+            {
+              "kind": "task",
+              "body": "",
+              "localDayKey": "2026-12-09",
+              "dateOrigin": "captured",
+              "createdAt": 818487490.858979,
+              "joinsPrevious": false,
+              "isCompleted": false,
+              "updatedAt": 818487490.858979,
+              "id": "0DA4AE79-EA0E-4F35-93C6-0C745DCBB1FC",
+              "timeZoneIdentifier": "Asia/Shanghai"
+            }
+          ]
+        },
+        "after": {
+          "ui": [
+            {
+              "id": "quick-notes-editor",
+              "value": "你好。 nihao。",
+              "AXFocused": false
+            },
+            {
+              "id": "tasks-search",
+              "value": "",
+              "AXFocused": false
+            },
+            {
+              "id": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+              "value": "NP009 task alpha",
+              "AXFocused": false
+            },
+            {
+              "id": "task-board-editor-5D842176-070D-4754-A2AA-AC358DC37273",
+              "value": "",
+              "AXFocused": false
+            },
+            {
+              "id": "task-board-editor-0DA4AE79-EA0E-4F35-93C6-0C745DCBB1FC",
+              "value": "",
+              "AXFocused": false
+            },
+            {
+              "id": "task-board-editor-A4CE54A6-410C-458B-B596-567AD4ECC56B",
+              "value": "",
+              "AXFocused": true
+            }
+          ],
+          "tasks": [
+            {
+              "kind": "task",
+              "isCompleted": false,
+              "createdAt": 818487430.043475,
+              "localDayKey": "2026-12-09",
+              "joinsPrevious": false,
+              "id": "A98E6156-08DE-4DBD-8DCF-325882E8B526",
+              "updatedAt": 818487448.797923,
+              "dateOrigin": "captured",
+              "timeZoneIdentifier": "Asia/Shanghai",
+              "body": "NP009 task alpha"
+            },
+            {
+              "kind": "task",
+              "isCompleted": false,
+              "createdAt": 818487449.970864,
+              "localDayKey": "2026-12-09",
+              "joinsPrevious": false,
+              "id": "5D842176-070D-4754-A2AA-AC358DC37273",
+              "updatedAt": 818487449.970864,
+              "dateOrigin": "captured",
+              "timeZoneIdentifier": "Asia/Shanghai",
+              "body": ""
+            },
+            {
+              "kind": "task",
+              "isCompleted": false,
+              "createdAt": 818487490.858979,
+              "localDayKey": "2026-12-09",
+              "joinsPrevious": false,
+              "id": "0DA4AE79-EA0E-4F35-93C6-0C745DCBB1FC",
+              "updatedAt": 818487490.858979,
+              "dateOrigin": "captured",
+              "timeZoneIdentifier": "Asia/Shanghai",
+              "body": ""
+            },
+            {
+              "kind": "task",
+              "isCompleted": false,
+              "createdAt": 818487570.656575,
+              "localDayKey": "2026-12-09",
+              "joinsPrevious": false,
+              "id": "A4CE54A6-410C-458B-B596-567AD4ECC56B",
+              "updatedAt": 818487570.656575,
+              "dateOrigin": "captured",
+              "timeZoneIdentifier": "Asia/Shanghai",
+              "body": ""
+            }
+          ]
+        },
+        "newIDs": [
+          "A4CE54A6-410C-458B-B596-567AD4ECC56B"
+        ],
+        "axPress": {
+          "axError": 0
+        }
+      },
+      {
+        "query": "NO_MATCH_NP009",
+        "before": {
+          "ui": [
+            {
+              "id": "quick-notes-editor",
+              "value": "你好。 nihao。",
+              "AXFocused": false
+            },
+            {
+              "id": "tasks-search",
+              "value": "NO_MATCH_NP009",
+              "AXFocused": true
+            }
+          ],
+          "tasks": [
+            {
+              "kind": "task",
+              "isCompleted": false,
+              "createdAt": 818487430.043475,
+              "localDayKey": "2026-12-09",
+              "joinsPrevious": false,
+              "id": "A98E6156-08DE-4DBD-8DCF-325882E8B526",
+              "updatedAt": 818487448.797923,
+              "dateOrigin": "captured",
+              "timeZoneIdentifier": "Asia/Shanghai",
+              "body": "NP009 task alpha"
+            },
+            {
+              "kind": "task",
+              "isCompleted": false,
+              "createdAt": 818487449.970864,
+              "localDayKey": "2026-12-09",
+              "joinsPrevious": false,
+              "id": "5D842176-070D-4754-A2AA-AC358DC37273",
+              "updatedAt": 818487449.970864,
+              "dateOrigin": "captured",
+              "timeZoneIdentifier": "Asia/Shanghai",
+              "body": ""
+            },
+            {
+              "kind": "task",
+              "isCompleted": false,
+              "createdAt": 818487490.858979,
+              "localDayKey": "2026-12-09",
+              "joinsPrevious": false,
+              "id": "0DA4AE79-EA0E-4F35-93C6-0C745DCBB1FC",
+              "updatedAt": 818487490.858979,
+              "dateOrigin": "captured",
+              "timeZoneIdentifier": "Asia/Shanghai",
+              "body": ""
+            },
+            {
+              "kind": "task",
+              "isCompleted": false,
+              "createdAt": 818487570.656575,
+              "localDayKey": "2026-12-09",
+              "joinsPrevious": false,
+              "id": "A4CE54A6-410C-458B-B596-567AD4ECC56B",
+              "updatedAt": 818487570.656575,
+              "dateOrigin": "captured",
+              "timeZoneIdentifier": "Asia/Shanghai",
+              "body": ""
+            }
+          ]
+        },
+        "after": {
+          "ui": [
+            {
+              "id": "quick-notes-editor",
+              "value": "你好。 nihao。",
+              "AXFocused": false
+            },
+            {
+              "id": "tasks-search",
+              "value": "",
+              "AXFocused": false
+            },
+            {
+              "id": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+              "value": "NP009 task alpha",
+              "AXFocused": false
+            },
+            {
+              "id": "task-board-editor-5D842176-070D-4754-A2AA-AC358DC37273",
+              "value": "",
+              "AXFocused": false
+            },
+            {
+              "id": "task-board-editor-0DA4AE79-EA0E-4F35-93C6-0C745DCBB1FC",
+              "value": "",
+              "AXFocused": false
+            },
+            {
+              "id": "task-board-editor-A4CE54A6-410C-458B-B596-567AD4ECC56B",
+              "value": "",
+              "AXFocused": false
+            },
+            {
+              "id": "task-board-editor-BB645C26-8C29-4470-9F9E-86E86A30479A",
+              "value": "",
+              "AXFocused": true
+            }
+          ],
+          "tasks": [
+            {
+              "kind": "task",
+              "isCompleted": false,
+              "createdAt": 818487430.043475,
+              "localDayKey": "2026-12-09",
+              "joinsPrevious": false,
+              "id": "A98E6156-08DE-4DBD-8DCF-325882E8B526",
+              "updatedAt": 818487448.797923,
+              "dateOrigin": "captured",
+              "timeZoneIdentifier": "Asia/Shanghai",
+              "body": "NP009 task alpha"
+            },
+            {
+              "kind": "task",
+              "isCompleted": false,
+              "createdAt": 818487449.970864,
+              "localDayKey": "2026-12-09",
+              "joinsPrevious": false,
+              "id": "5D842176-070D-4754-A2AA-AC358DC37273",
+              "updatedAt": 818487449.970864,
+              "dateOrigin": "captured",
+              "timeZoneIdentifier": "Asia/Shanghai",
+              "body": ""
+            },
+            {
+              "kind": "task",
+              "isCompleted": false,
+              "createdAt": 818487490.858979,
+              "localDayKey": "2026-12-09",
+              "joinsPrevious": false,
+              "id": "0DA4AE79-EA0E-4F35-93C6-0C745DCBB1FC",
+              "updatedAt": 818487490.858979,
+              "dateOrigin": "captured",
+              "timeZoneIdentifier": "Asia/Shanghai",
+              "body": ""
+            },
+            {
+              "kind": "task",
+              "isCompleted": false,
+              "createdAt": 818487570.656575,
+              "localDayKey": "2026-12-09",
+              "joinsPrevious": false,
+              "id": "A4CE54A6-410C-458B-B596-567AD4ECC56B",
+              "updatedAt": 818487570.656575,
+              "dateOrigin": "captured",
+              "timeZoneIdentifier": "Asia/Shanghai",
+              "body": ""
+            },
+            {
+              "kind": "task",
+              "isCompleted": false,
+              "createdAt": 818487572.164561,
+              "localDayKey": "2026-12-09",
+              "joinsPrevious": false,
+              "id": "BB645C26-8C29-4470-9F9E-86E86A30479A",
+              "updatedAt": 818487572.164561,
+              "dateOrigin": "captured",
+              "timeZoneIdentifier": "Asia/Shanghai",
+              "body": ""
+            }
+          ]
+        },
+        "newIDs": [
+          "BB645C26-8C29-4470-9F9E-86E86A30479A"
+        ],
+        "axPress": {
+          "axError": 0
+        }
+      }
+    ]
+  },
+  "completedFilterCase": {
+    "source": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+    "pid": 65428,
+    "axPress": {
+      "axError": 0
+    },
+    "newIDs": [
+      "16FE9349-D61F-4944-AE3E-7BC4C3E8BFD0"
+    ],
+    "ui": [
+      {
+        "depth": 4,
+        "AXEnabled": true,
+        "id": "",
+        "role": "AXRadioButton",
+        "AXDescription": "全部",
+        "frame": [
+          772,
+          333,
+          54,
+          24
+        ],
+        "AXFocused": false,
+        "value": 0,
+        "actions": [
+          "AXPress"
+        ]
+      },
+      {
+        "depth": 4,
+        "AXEnabled": true,
+        "id": "",
+        "role": "AXRadioButton",
+        "AXDescription": "未完成",
+        "frame": [
+          826,
+          333,
+          63,
+          24
+        ],
+        "AXFocused": false,
+        "value": 1,
+        "actions": [
+          "AXPress"
+        ]
+      },
+      {
+        "depth": 4,
+        "AXEnabled": true,
+        "id": "",
+        "role": "AXRadioButton",
+        "AXDescription": "已完成",
+        "frame": [
+          889,
+          333,
+          63,
+          24
+        ],
+        "AXFocused": false,
+        "value": 0,
+        "actions": [
+          "AXPress"
+        ]
+      },
+      {
+        "length": 0,
+        "depth": 6,
+        "id": "task-board-editor-5D842176-070D-4754-A2AA-AC358DC37273",
+        "role": "AXTextArea",
+        "AXDescription": "待办正文",
+        "frame": [
+          742,
+          390,
+          620,
+          28
+        ],
+        "AXFocused": false,
+        "value": "",
+        "tail": "",
+        "actions": [
+          "AXShowMenu"
+        ]
+      },
+      {
+        "length": 0,
+        "depth": 6,
+        "id": "task-board-editor-0DA4AE79-EA0E-4F35-93C6-0C745DCBB1FC",
+        "role": "AXTextArea",
+        "AXDescription": "待办正文",
+        "frame": [
+          742,
+          449,
+          620,
+          28
+        ],
+        "AXFocused": false,
+        "value": "",
+        "tail": "",
+        "actions": [
+          "AXShowMenu"
+        ]
+      },
+      {
+        "length": 0,
+        "depth": 6,
+        "id": "task-board-editor-A4CE54A6-410C-458B-B596-567AD4ECC56B",
+        "role": "AXTextArea",
+        "AXDescription": "待办正文",
+        "frame": [
+          742,
+          508,
+          620,
+          28
+        ],
+        "AXFocused": false,
+        "value": "",
+        "tail": "",
+        "actions": [
+          "AXShowMenu"
+        ]
+      },
+      {
+        "length": 0,
+        "depth": 6,
+        "id": "task-board-editor-BB645C26-8C29-4470-9F9E-86E86A30479A",
+        "role": "AXTextArea",
+        "AXDescription": "待办正文",
+        "frame": [
+          742,
+          567,
+          620,
+          28
+        ],
+        "AXFocused": false,
+        "value": "",
+        "tail": "",
+        "actions": [
+          "AXShowMenu"
+        ]
+      },
+      {
+        "length": 0,
+        "depth": 6,
+        "id": "task-board-editor-16FE9349-D61F-4944-AE3E-7BC4C3E8BFD0",
+        "role": "AXTextArea",
+        "AXDescription": "待办正文",
+        "frame": [
+          742,
+          626,
+          620,
+          28
+        ],
+        "AXFocused": true,
+        "value": "",
+        "tail": "",
+        "actions": [
+          "AXShowMenu"
+        ]
+      }
+    ]
+  },
+  "separateToggleReturnIssue": {
+    "source": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+    "pid": 65428,
+    "axPressError": -25200,
+    "ui": [
+      {
+        "depth": 4,
+        "AXEnabled": true,
+        "id": "",
+        "role": "AXRadioButton",
+        "AXDescription": "全部",
+        "frame": [
+          772,
+          333,
+          54,
+          24
+        ],
+        "AXFocused": false,
+        "value": 1,
+        "actions": [
+          "AXPress"
+        ]
+      },
+      {
+        "depth": 4,
+        "AXEnabled": true,
+        "id": "",
+        "role": "AXRadioButton",
+        "AXDescription": "未完成",
+        "frame": [
+          826,
+          333,
+          63,
+          24
+        ],
+        "AXFocused": false,
+        "value": 0,
+        "actions": [
+          "AXPress"
+        ]
+      },
+      {
+        "depth": 4,
+        "AXEnabled": true,
+        "id": "",
+        "role": "AXRadioButton",
+        "AXDescription": "已完成",
+        "frame": [
+          889,
+          333,
+          63,
+          24
+        ],
+        "AXFocused": false,
+        "value": 0,
+        "actions": [
+          "AXPress"
+        ]
+      },
+      {
+        "depth": 5,
+        "AXEnabled": true,
+        "id": "task-board-toggle-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+        "AXSelected": true,
+        "AXDescription": "取消完成",
+        "frame": [
+          712,
+          390,
+          24,
+          28
+        ],
+        "role": "AXButton",
+        "actions": [
+          "AXScrollToVisible",
+          "AXPress"
+        ]
+      },
+      {
+        "length": 16,
+        "depth": 6,
+        "id": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+        "role": "AXTextArea",
+        "AXDescription": "待办正文",
+        "frame": [
+          742,
+          390,
+          620,
+          28
+        ],
+        "AXFocused": false,
+        "value": "NP009 task alpha",
+        "tail": "NP009 task alpha",
+        "actions": [
+          "AXShowMenu"
+        ]
+      },
+      {
+        "depth": 5,
+        "AXEnabled": true,
+        "id": "task-board-delete-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+        "frame": [
+          1368,
+          390,
+          24,
+          28
+        ],
+        "AXDescription": "删除待办",
+        "role": "AXButton",
+        "actions": [
+          "AXScrollToVisible",
+          "AXPress"
+        ]
+      }
+    ],
+    "savedTask": [
+      {
+        "kind": "task",
+        "isCompleted": true,
+        "createdAt": 818487430.043475,
+        "completedAt": 818487651.88263,
+        "localDayKey": "2026-12-09",
+        "joinsPrevious": false,
+        "id": "A98E6156-08DE-4DBD-8DCF-325882E8B526",
+        "updatedAt": 818487651.88263,
+        "dateOrigin": "captured",
+        "timeZoneIdentifier": "Asia/Shanghai",
+        "body": "NP009 task alpha"
+      }
+    ]
+  },
+  "result": {
+    "filteredAdd": "PASS: one new UUID per press, cleared query and focused new editor",
+    "toggleAccessibilityReturn": "FAIL: AX -25200 despite completion applied exactly once and persisted; not retried"
+  }
+}
