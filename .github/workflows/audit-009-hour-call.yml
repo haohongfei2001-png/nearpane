@@ -1,0 +1,60 @@
+name: One sustained 0.0.9 candidate session
+on:
+  workflow_call:
+    inputs:
+      ordinal:
+        required: true
+        type: number
+permissions:
+  actions: read
+  contents: read
+jobs:
+  use:
+    runs-on: macos-26
+    timeout-minutes: 78
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: audit
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 46abd330577d4419d9e6ac33303a854033854fac
+          path: media-tools
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Resolve current candidate and verify its actual bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 audit/resolve-009-hour.py
+      - name: Open candidate and verify visible user flows
+        if: env.IN_WINDOW == '1'
+        run: |
+          open "$APP"
+          sleep 2
+          open "$APP"
+          OUT="$PWD/startup/setup" bash audit/ui.sh > startup/setup.log
+          OUT="$PWD/startup/pilot" STEADY_SECONDS=65 STEADY_SEED=${{ inputs.ordinal }} bash audit/steady-use.sh > startup/pilot.log
+          python3 -c 'import json; d=json.load(open("startup/pilot/steady-summary.json")); assert d["positiveReadbacks"] and d["deliveredActions"]'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && env.IN_WINDOW == '1'
+        with:
+          name: rolling-${{ inputs.ordinal }}-startup
+          path: startup
+          retention-days: 14
+      - name: Continue sustained input for this 0.0.9 build
+        if: env.IN_WINDOW == '1'
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: python3 audit/hour-009-current.py "$APP" hour "${{ inputs.ordinal }}" --seconds "$USAGE_SECONDS"
+      - name: Attach verified candidate identity
+        if: always() && env.IN_WINDOW == '1'
+        run: |
+          mkdir -p hour
+          cp startup/candidate.json hour/candidate.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && env.IN_WINDOW == '1'
+        with:
+          name: rolling-${{ inputs.ordinal }}-hour
+          path: hour
+          retention-days: 14
