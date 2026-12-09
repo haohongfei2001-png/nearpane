@@ -3,7 +3,7 @@ import SwiftUI
 import Testing
 @testable import NearpaneUI
 
-@MainActor struct TaskRecoveryTests {
+@MainActor @Suite(.serialized) struct TaskRecoveryTests {
     @Test func undoRestoresOnlyTheDeletedRecordAndPersistsItsIdentityOrderAndCompletion() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -29,6 +29,7 @@ import Testing
         #expect(notebook.record(b) == nil)
         notebook.taskRecovery.undo()
         #expect(notebook.record(b) == original)
+        #expect(await notebook.finishSaving())
     }
 
     @Test func consecutiveDeletesRestoreRelativeOrderEvenWhenBothNeighboursAreGone() throws {
@@ -44,27 +45,117 @@ import Testing
         #expect(notebook.finishSavingSynchronously())
     }
 
-    @Test func standardEditingMenuTargetsTheSurvivingCollectionAfterDeletingItsEditor() throws {
+    @Test(arguments: [false, true])
+    func productionDeleteAndMouseUndoFocusTheirOwnPanel(fullscreen: Bool) async throws {
         let application = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let notebook = SidebarNotebook(directory: directory)
-        let id = try #require(notebook.appendTaskBlock(body: "recover with native Undo"))
-        let panel = NSPanel(contentRect: CGRect(x: -1200, y: -1200, width: 400, height: 240),
-            styleMask: [.titled], backing: .buffered, defer: false)
+        let first = try #require(notebook.appendTaskBlock(body: "first recoverable task"))
+        let second = try #require(notebook.appendTaskBlock(body: "second recoverable task"))
+        try #require(notebook.updateContinuousText("other-window writing"))
+        let firstRecord = try #require(notebook.record(first))
+        let secondRecord = try #require(notebook.record(second))
+        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000) :
+            CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
+        let bounds = CGRect(origin: origin, size: CGSize(width: 360, height: 420))
+        let panel: NSPanel
+        if fullscreen {
+            let tools = ToolPanel(contentRect: bounds,
+                styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            tools.permitInteraction = { true }
+            panel = tools
+        } else {
+            panel = EdgePanel(contentRect: bounds,
+                styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        }
+        panel.becomesKeyOnlyIfNeeded = true
+        panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         defer { panel.close() }
-        let context = TaskUndoContext.View()
-        context.history = notebook.taskRecovery
-        panel.contentView = context
-        panel.makeKeyAndOrderFront(nil)
-        #expect(panel.makeFirstResponder(context))
-        #expect(notebook.taskRecovery.delete(id))
-        let menu = NSMenuItem(title: "撤销", action: Selector(("undo:")), keyEquivalent: "z")
-        #expect(context.validateUserInterfaceItem(menu))
-        #expect(application.sendAction(menu.action!, to: nil, from: menu))
-        #expect(notebook.record(id)?.body == "recover with native Undo")
-        #expect(!context.validateUserInterfaceItem(menu))
-        #expect(notebook.finishSavingSynchronously())
+        let tasks = NSHostingView(rootView: TaskBoardCard(notebook: notebook)
+            .environment(\.accessibilityEnabled, true))
+        tasks.frame = CGRect(origin: .zero, size: bounds.size)
+        panel.contentView = tasks
+        panel.orderFront(nil)
+
+        // A real different key window has undoable text. Using NSApp.keyWindow
+        // or currentEvent instead of the clicked control's window is observable.
+        let other = NSPanel(contentRect: bounds.offsetBy(dx: 400, dy: 0), styleMask: [.titled],
+            backing: .buffered, defer: false)
+        other.isReleasedWhenClosed = false
+        defer { other.close() }
+        let notes = NSHostingView(rootView: QuickNotesCard(notebook: notebook, openLibrary: { _ in }))
+        notes.frame = CGRect(origin: .zero, size: bounds.size)
+        other.contentView = notes
+        other.makeKeyAndOrderFront(nil)
+        try await settle([tasks, notes]) { self.editor(in: notes) != nil }
+        let paper = try #require(editor(in: notes))
+        try #require(other.makeFirstResponder(paper))
+        paper.insertText(" kept", replacementRange: NSRange(location: (paper.string as NSString).length, length: 0))
+        let noteText = notebook.continuousText
+        try #require(paper.commandUndoManager?.canUndo == true && application.keyWindow === other)
+        try await settle([tasks]) { self.button(in: tasks, id: "task-board-delete-" + first.uuidString) != nil }
+        let firstDelete = try #require(button(in: tasks, id: "task-board-delete-" + first.uuidString))
+        firstDelete.performClick(nil)
+        try #require(notebook.record(first) == nil)
+        try await settle([tasks]) { self.editor(in: tasks, id: "task-board-editor-" + first.uuidString) == nil }
+        let context = try #require(panel.firstResponder as? TaskUndoContext.View)
+        #expect(context.window === panel && application.keyWindow === panel)
+        #expect(notebook.continuousText == noteText)
+
+        let undo = NSMenuItem(title: "撤销", action: Selector(("undo:")), keyEquivalent: "z")
+        let redo = NSMenuItem(title: "重做", action: Selector(("redo:")), keyEquivalent: "z")
+        #expect(context.validateUserInterfaceItem(undo))
+        #expect(application.sendAction(undo.action!, to: nil, from: undo))
+        #expect(notebook.record(first) == firstRecord)
+        #expect(context.validateUserInterfaceItem(redo))
+        #expect(application.sendAction(redo.action!, to: nil, from: redo))
+        #expect(notebook.record(first) == nil)
+
+        // AXPress has no originating mouse event, but must target the same
+        // actual panel. Delete a second row so mouse Undo leaves another undo.
+        other.makeKey()
+        if let tools = panel as? ToolPanel { tools.withdrawEditing() }
+        try await settle([tasks]) { self.button(in: tasks, id: "task-board-delete-" + second.uuidString) != nil }
+        let secondDelete = try #require(button(in: tasks, id: "task-board-delete-" + second.uuidString))
+        #expect(secondDelete.accessibilityPerformPress())
+        #expect(notebook.taskRecords.isEmpty && application.keyWindow === panel)
+        try await settle([tasks]) { self.button(in: tasks, id: "tasks-undo-delete") != nil }
+        let mouseUndo = try #require(button(in: tasks, id: "tasks-undo-delete"))
+        other.makeKey()
+        if let tools = panel as? ToolPanel { tools.withdrawEditing() }
+        try #require(application.keyWindow === other)
+        mouseUndo.performClick(nil)
+        #expect(notebook.record(second) == secondRecord)
+        #expect(application.keyWindow === panel && panel.firstResponder === context)
+        #expect(context.validateUserInterfaceItem(undo))
+        #expect(application.sendAction(undo.action!, to: nil, from: undo))
+        #expect(notebook.taskRecords.map(\.id) == [first, second])
+        #expect(notebook.record(first) == firstRecord && notebook.record(second) == secondRecord)
+        #expect(notebook.continuousText == noteText)
+        #expect(await notebook.finishSaving())
+        let reopened = SidebarNotebook(directory: directory)
+        #expect(reopened.taskRecords.map(\.id) == [first, second])
+        #expect(reopened.continuousText == noteText)
+    }
+
+    private func button(in view: NSView, id: String) -> NativeActionButton.Button? {
+        nativeViews(view).compactMap { $0 as? NativeActionButton.Button }
+            .first { $0.accessibilityIdentifier() == id }
+    }
+    private func editor(in view: NSView, id: String? = nil) -> NotebookTextEditor.TextView? {
+        nativeViews(view).compactMap { $0 as? NotebookTextEditor.TextView }
+            .first { id == nil || $0.accessibilityIdentifier() == id }
+    }
+    private func nativeViews(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(nativeViews) }
+    private func settle(_ hosts: [NSView], until condition: @MainActor () -> Bool) async throws {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while !condition(), ContinuousClock.now < deadline {
+            hosts.forEach { $0.layoutSubtreeIfNeeded() }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        try #require(condition())
     }
 }

@@ -5,26 +5,46 @@ import SwiftUI
 /// click/keyboard path uses the same operation; neither route retries it.
 @MainActor
 struct NativeActionButton: NSViewRepresentable {
-    let symbol: String
+    let symbol: String?
+    let title: String
     let label: String
     let identifier: String
     var symbolSize: CGFloat = 15
-    let action: () -> Bool
+    let windowAction: (NSWindow?) -> Bool
+
+    init(symbol: String, label: String, identifier: String, symbolSize: CGFloat = 15,
+         action: @escaping () -> Bool) {
+        self.init(symbol: symbol, label: label, identifier: identifier, symbolSize: symbolSize,
+                  windowAction: { _ in action() })
+    }
+
+    init(symbol: String? = nil, title: String = "", label: String, identifier: String,
+         symbolSize: CGFloat = 15, windowAction: @escaping (NSWindow?) -> Bool) {
+        self.symbol = symbol
+        self.title = title
+        self.label = label
+        self.identifier = identifier
+        self.symbolSize = symbolSize
+        self.windowAction = windowAction
+    }
 
     func makeNSView(context: Context) -> Button { Button(frame: .zero) }
 
     func updateNSView(_ button: Button, context: Context) {
-        button.operation = action
+        button.operation = windowAction
         button.isEnabled = context.environment.isEnabled
-        button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+        button.title = title
+        button.image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }?
             .withSymbolConfiguration(.init(pointSize: symbolSize, weight: .regular))
+        button.imagePosition = symbol == nil ? .noImage : .imageOnly
         button.setAccessibilityLabel(label)
         button.setAccessibilityIdentifier(identifier)
     }
 
     @MainActor
     final class Button: NSButton {
-        var operation: (() -> Bool)?
+        var operation: ((NSWindow?) -> Bool)?
+        override var needsPanelToBecomeKey: Bool { false }
 
         override init(frame frameRect: NSRect) {
             super.init(frame: frameRect)
@@ -42,6 +62,7 @@ struct NativeActionButton: NSViewRepresentable {
             isBordered = false
             imagePosition = .imageOnly
             contentTintColor = .secondaryLabelColor
+            font = .systemFont(ofSize: NSFont.smallSystemFontSize)
             target = self
             action = #selector(performNativeAction(_:))
         }
@@ -56,7 +77,9 @@ struct NativeActionButton: NSViewRepresentable {
 
         private func performOperation() -> Bool {
             guard isEnabled, let operation else { return false }
-            return operation()
+            // The control's owner is stable for mouse, keyboard and AX actions;
+            // neither the application's key window nor its last event is.
+            return operation(window)
         }
     }
 }

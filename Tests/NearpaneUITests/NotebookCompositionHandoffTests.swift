@@ -36,6 +36,52 @@ import Testing
         #expect(SidebarNotebook(directory: fixture.directory).continuousText == "原文。nihao")
     }
 
+    @Test func markedTextIsPrivateAndOneCommitCreatesOneSharedUndoStep() async throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        let editor = try await fixture.mainEditor()
+        let sidebar = try await fixture.sidebarEditor()
+        let history = fixture.notebook.documentHistory.manager
+        let native = try #require(editor.undoManager)
+        #expect(editor.commandUndoManager === history && sidebar.commandUndoManager === history)
+        #expect(native !== history && native !== sidebar.undoManager)
+        #expect(native.groupsByEvent && !history.groupsByEvent)
+        try #require(!history.canUndo && history.groupingLevel == 0)
+
+        // No artificial beginUndoGrouping surrounds the real native IME calls.
+        // In particular, AppKit is free to register its private provisional edit.
+        try fixture.beginComposition(in: editor, text: "ni")
+        editor.setMarkedText("ni'hao", selectedRange: NSRange(location: 6, length: 0),
+                             replacementRange: editor.markedRange())
+        #expect(editor.hasMarkedText() && fixture.notebook.continuousText == "原文。")
+        #expect(!history.canUndo && history.groupingLevel == 0)
+        editor.setMarkedText("", selectedRange: NSRange(location: 0, length: 0), replacementRange: editor.markedRange())
+        #expect(!editor.hasMarkedText() && fixture.notebook.continuousText == "原文。")
+        #expect(!history.canUndo && !native.canUndo)
+
+        try fixture.beginComposition(in: editor, text: "ni'hao")
+        editor.insertText("你好🧪", replacementRange: editor.markedRange())
+        #expect(fixture.notebook.continuousText == "原文。你好🧪")
+        #expect(history.canUndo && history.groupingLevel == 0 && !native.canUndo)
+        try #require(fixture.window.makeFirstResponder(sidebar))
+        #expect(sidebar.tryToPerform(Selector(("undo:")), with: nil))
+        #expect(fixture.notebook.continuousText == "原文。")
+        #expect(!history.canUndo && history.canRedo)
+
+        // Starting and cancelling another composition must not discard the
+        // document's redo, as registering native snapshots in it would do.
+        try fixture.beginComposition(in: editor, text: "临时")
+        #expect(history.canRedo && !history.canUndo)
+        editor.setMarkedText("", selectedRange: NSRange(location: 0, length: 0), replacementRange: editor.markedRange())
+        #expect(history.canRedo && !history.canUndo)
+        try #require(fixture.window.makeFirstResponder(sidebar))
+        #expect(sidebar.tryToPerform(Selector(("redo:")), with: nil))
+        #expect(editor.string == "原文。你好🧪" && sidebar.string == editor.string)
+        #expect(fixture.notebook.continuousText == editor.string && !history.canRedo)
+        #expect(await fixture.notebook.finishSaving())
+        #expect(SidebarNotebook(directory: fixture.directory).continuousText == "原文。你好🧪")
+    }
+
     @Test func nativeUnmarkAfterDismantlePublishesItsFinalText() async throws {
         let fixture = try Fixture()
         defer { fixture.close() }

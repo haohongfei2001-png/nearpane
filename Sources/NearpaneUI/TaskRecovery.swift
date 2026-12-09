@@ -65,8 +65,10 @@ import SwiftUI
 
     func takeFocus(in window: NSWindow?) {
         contexts.removeAll { $0.view == nil }
-        guard let window, let view = contexts.compactMap(\.view).first(where: { $0.window === window }) else { return }
-        window.makeFirstResponder(view)
+        guard let window, let view = contexts.compactMap(\.view).first(where: {
+            $0.window === window && $0.history === self
+        }) else { return }
+        window.focusForEditing(view)
     }
 
     fileprivate func attach(_ view: TaskUndoContext.View) {
@@ -86,7 +88,11 @@ struct TaskUndoContext: NSViewRepresentable {
         history.attach(view)
         return view
     }
-    func updateNSView(_ view: View, context: Context) { view.history = history }
+    func updateNSView(_ view: View, context: Context) {
+        guard view.history !== history else { return }
+        view.history = history
+        history.attach(view)
+    }
     final class View: NSView, NSUserInterfaceValidations {
         weak var history: TaskRecovery?
         override var acceptsFirstResponder: Bool { true }
@@ -107,11 +113,12 @@ struct TaskRecoveryNotice: View {
         if notebook.taskRecovery.canUndo {
             HStack(spacing: 8) {
                 Text("已删除待办").foregroundStyle(.secondary)
-                Button("撤销") {
-                    NotebookTextEditor.finishMarkedText()
-                    notebook.taskRecovery.takeFocus(in: NSApp.keyWindow)
+                NativeActionButton(title: "撤销", label: "撤销", identifier: "tasks-undo-delete", windowAction: { window in
+                    guard notebook.taskRecovery.canUndo else { return false }
+                    notebook.taskRecovery.takeFocus(in: window)
                     notebook.taskRecovery.undo()
-                }.buttonStyle(.borderless).accessibilityIdentifier("tasks-undo-delete")
+                    return true
+                }).fixedSize()
                 Spacer(minLength: 0)
             }.font(.caption)
         }

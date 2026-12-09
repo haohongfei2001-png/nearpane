@@ -15,7 +15,7 @@ struct NotebookUndoRoutingTests {
         for (paper, text) in [(main, "alpha"), (sidebar, "bravo")] {
             try #require(fixture.window.makeFirstResponder(paper))
             let original = fixture.notebook.continuousText
-            let history = try #require(paper.undoManager)
+            let history = try #require(paper.commandUndoManager)
             try #require(history !== fixture.window.undoManager)
             history.groupsByEvent = false
             history.beginUndoGrouping()
@@ -49,8 +49,9 @@ struct NotebookUndoRoutingTests {
         defer { fixture.close() }
         let main = try await fixture.editor(in: fixture.main)
         let sidebar = try await fixture.editor(in: fixture.sidebar)
-        let history = try #require(main.undoManager)
-        try #require(sidebar.undoManager === history)
+        let history = try #require(main.commandUndoManager)
+        try #require(sidebar.commandUndoManager === history)
+        #expect(main.undoManager !== history && sidebar.undoManager !== history)
         for (paper, text) in [(sidebar, "alpha"), (main, "bravo")] {
             try #require(fixture.window.makeFirstResponder(paper))
             paper.setSelectedRange(NSRange(location: (paper.string as NSString).length, length: 0))

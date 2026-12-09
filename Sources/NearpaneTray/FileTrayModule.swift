@@ -597,6 +597,7 @@ fileprivate struct FileArchiveLoadedContent {
     @FileBoardState private var proposedName = ""
     @FileBoardState private var showRename = false
     @FileBoardState private var dropTargeted = false
+    @FileBoardState private var previewFile: SavedTrayFile?
     public init(module: FileTrayModule, navigation: FileArchiveNavigationState? = nil) {
         self.module = module
         self.navigation = navigation
@@ -635,6 +636,15 @@ fileprivate struct FileArchiveLoadedContent {
                 } else {
                     Button("选择") { state.selecting = true }.disabled(files.isEmpty)
                         .accessibilityIdentifier("file-archive-select")
+                }
+                if state.selection.ids.count == 1,
+                   let selected = files.first(where: { state.selection.ids.contains($0.id) }) {
+                    Button { previewFile = selected } label: {
+                        Image(systemName: "eye").frame(width: 28, height: 28)
+                    }
+                    .buttonStyle(.borderless).help("快速查看")
+                    .accessibilityLabel("快速查看所选文件")
+                    .accessibilityIdentifier("file-archive-preview")
                 }
                 Spacer(minLength: 8)
                 TextField("搜索文件", text: $state.query).textFieldStyle(.roundedBorder)
@@ -712,6 +722,9 @@ fileprivate struct FileArchiveLoadedContent {
                 renaming = nil
             }
         }
+        .sheet(item: $previewFile) { file in
+            FileQuickLookSheet(file: file, savedFilesDirectory: module.savedFilesDirectory)
+        }
     }
     private func row(_ file: SavedTrayFile, order: [UUID], originHint: String?) -> some View {
         HStack(spacing: 10) {
@@ -744,6 +757,7 @@ fileprivate struct FileArchiveLoadedContent {
         }
         .onDrag { NSItemProvider(object: file.url as NSURL) }
         .contextMenu {
+            Button("快速查看") { previewFile = file }
             Button("附加到草稿") { module.attach(file) }.disabled(!module.active)
             Button("打开保存副本") { NSWorkspace.shared.open(file.url) }
             Button("在 Finder 中显示保存副本") { NSWorkspace.shared.activateFileViewerSelecting([file.url]) }

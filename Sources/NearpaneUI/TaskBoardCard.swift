@@ -105,17 +105,13 @@ struct TaskBoardRow: View {
                 onTextEdit: { [notebook, id = task.id] in notebook.acceptRecordEdit(id, change: $0, body: $1) })
                 .frame(height: SidebarNotebook.taskRowHeight(task.body, width: max(80, width - 60), isSidebar: isSidebar))
                 .opacity(task.isCompleted ? 0.5 : 1)
-            Button {
-                NotebookTextEditor.finishMarkedText()
-                notebook.taskRecovery.takeFocus(in: NSApp.keyWindow)
-                _ = notebook.taskRecovery.delete(task.id)
-            } label: {
-                Image(systemName: "trash").font(.system(size: 12)).foregroundStyle(.secondary)
-                    .frame(width: 24, height: 28).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("删除待办")
-            .accessibilityIdentifier("task-board-delete-" + task.id.uuidString)
+            NativeActionButton(symbol: "trash", label: "删除待办",
+                identifier: "task-board-delete-" + task.id.uuidString, symbolSize: 12,
+                windowAction: { window in
+                    notebook.taskRecovery.takeFocus(in: window)
+                    return notebook.taskRecovery.delete(task.id)
+                })
+                .frame(width: 24, height: 28)
         }
     }
 
