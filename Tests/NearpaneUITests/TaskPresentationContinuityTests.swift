@@ -1,0 +1,286 @@
+import AppKit
+import ScreenCaptureKit
+import SwiftUI
+import Testing
+@testable import NearpaneUI
+
+/// Generated records, production views, AX filter/disclosure actions and native
+/// wheel input. Page replacement exercises actual teardown/remount; it does not
+/// claim a click on the full application's navigation sidebar.
+@MainActor @Suite(.serialized)
+struct TaskPresentationContinuityTests {
+    @Test func taskLibraryReturnsToItsFilterAndViewportAndEachSurfaceFitsItsPurpose() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("task-presentation-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let completed = (1...20).map { SidebarNotebook.Record(body: String(format: "已完成资料 %02d", $0),
+            kind: .task, isCompleted: true, completedAt: Date()) }
+        let pending = (1...3).map { SidebarNotebook.Record(body: String(format: "当前待办 %02d", $0), kind: .task) }
+        let long = SidebarNotebook.Record(body: (1...10).map {
+            String(format: "长待办第 %02d 行：完整内容保持可读。", $0)
+        }.joined(separator: "\n"), kind: .task)
+        try #require(notebook.edit { $0.records = completed + pending + [long] })
+        let original = notebook.contents
+        let completedIDs = Set(completed.map(\.id))
+        let pendingIDs = Set((pending + [long]).map(\.id))
+        let navigation = SettingsNavigation()
+        navigation.page = .tasksArchive
+        func library() -> AnyView {
+            AnyView(NotebookLibraryView(notebook: notebook, kind: .tasks, navigation: navigation)
+                .frame(width: 800, height: 520).environment(\.accessibilityEnabled, true))
+        }
+        let host = NSHostingView(rootView: library())
+        host.sizingOptions = []
+        host.frame = CGRect(x: 0, y: 0, width: 800, height: 520)
+        let window = makeWindow(size: host.frame.size, title: "Nearpane · 合成待办仓库")
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        try await until(host, "production task filter appears") { self.filterButton("未完成", in: host) != nil }
+
+        _ = press(try #require(filterButton("未完成", in: host)))
+        try await until(host, "unfinished filter shows exactly the four current records") {
+            self.taskIDs(in: host) == pendingIDs
+        }
+        _ = press(try #require(filterButton("已完成", in: host)))
+        try await until(host, "completed records exceed the actual viewport") {
+            guard let scroll = self.outerScroll(in: host), let document = scroll.documentView else { return false }
+            let ids = self.taskIDs(in: host)
+            return !ids.isEmpty && ids.isSubset(of: completedIDs) &&
+                document.bounds.height > scroll.contentView.bounds.height + 500
+        }
+        let firstScroll = try #require(outerScroll(in: host))
+        try await scrollDown(firstScroll, in: window)
+        try await until(host, "native scrolling leaves the first completed records") {
+            firstScroll.contentView.bounds.minY > 250 && !self.visibleTaskIDs(in: host, scroll: firstScroll).isEmpty
+        }
+        let beforeY = firstScroll.contentView.bounds.minY
+        let beforeVisible = visibleTaskIDs(in: host, scroll: firstScroll)
+        let rowPitch = try #require(firstScroll.documentView).bounds.height / CGFloat(completed.count)
+
+        navigation.page = .memoArchive
+        host.rootView = AnyView(Color.clear.frame(width: 800, height: 520))
+        try await until(host, "the task page really leaves and saves its bookmark") {
+            self.taskIDs(in: host).isEmpty && navigation.notebookBookmark(for: .tasksArchive) != nil
+        }
+        let bookmark = try #require(navigation.notebookBookmark(for: .tasksArchive))
+        let anchor = try #require(bookmark.taskScrollID)
+        #expect(bookmark.taskFilter == "completed")
+        #expect(completedIDs.contains(anchor))
+        navigation.page = .tasksArchive
+        host.rootView = library()
+        try await until(host, "returning restores real rows near the prior viewport") {
+            guard let scroll = self.outerScroll(in: host) else { return false }
+            return scroll.contentView.bounds.minY > 250 &&
+                abs(scroll.contentView.bounds.minY - beforeY) <= rowPitch + 1 &&
+                !self.visibleTaskIDs(in: host, scroll: scroll).isDisjoint(with: beforeVisible)
+        }
+        let restored = try #require(outerScroll(in: host))
+        let afterY = restored.contentView.bounds.minY
+        #expect(!taskIDs(in: host).isEmpty && taskIDs(in: host).isSubset(of: completedIDs))
+        #expect(!visibleTaskIDs(in: host, scroll: restored).isDisjoint(with: beforeVisible))
+
+        // A real filter action returns to current work. Inspect the NSTextView's
+        // text layout and its NSClipView, never confuse AX document height with
+        // the actual editor viewport that clipped the former 80 pt row.
+        _ = press(try #require(filterButton("未完成", in: host)))
+        try await until(host, "unfinished records return after the completed-page round trip") {
+            self.taskIDs(in: host) == pendingIDs
+        }
+        let paper = try #require(taskEditor(long.id, in: host))
+        let paperScroll = try #require(paper.enclosingScrollView)
+        let container = try #require(paper.textContainer)
+        let layout = try #require(paper.layoutManager)
+        layout.ensureLayout(for: container)
+        let usedHeight = layout.usedRect(for: container).maxY + 2 * paper.textContainerInset.height
+        let viewportHeight = paperScroll.contentView.bounds.height
+        #expect(paper.string == long.body && paper.string.split(separator: "\n").count == 10)
+        #expect(viewportHeight > 80 && usedHeight <= viewportHeight + 1)
+        let list = try #require(outerScroll(in: host))
+        #expect(list.contentView.convert(list.contentView.bounds, to: nil)
+            .contains(paperScroll.convert(paperScroll.bounds, to: nil)))
+
+        let sidebar = NSHostingView(rootView: TaskBoardCard(notebook: notebook)
+            .frame(width: 280, height: 420).environment(\.accessibilityEnabled, true))
+        sidebar.sizingOptions = []
+        sidebar.frame = CGRect(x: 0, y: 0, width: 280, height: 420)
+        let boardWindow = makeWindow(size: sidebar.frame.size, title: "Nearpane · 合成待办侧栏")
+        boardWindow.contentView = sidebar
+        boardWindow.makeKeyAndOrderFront(nil)
+        defer { boardWindow.close() }
+        try await until(sidebar, "current tasks precede a collapsed completed group") {
+            self.taskIDs(in: sidebar) == pendingIDs && self.node("task-board-completed", in: sidebar) != nil
+        }
+        let sidebarScroll = try #require(outerScroll(in: sidebar))
+        #expect(visibleTaskIDs(in: sidebar, scroll: sidebarScroll) == pendingIDs)
+        let shortPaper = try #require(taskEditor(long.id, in: sidebar)?.enclosingScrollView)
+        #expect(shortPaper.contentView.bounds.height <= 80 && shortPaper.contentView.bounds.height < viewportHeight)
+
+        var samples: [[String: Any]] = []
+        if let path = ProcessInfo.processInfo.environment["NEARPANE_VISUAL_V2_SAMPLE_DIR"] {
+            let output = URL(fileURLWithPath: path, isDirectory: true)
+            try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+            samples.append(try await capture(window, name: "task-library-long-content.png", output: output))
+            samples.append(try await capture(boardWindow, name: "task-board-current-and-completed.png", output: output))
+        }
+        _ = press(try #require(node("task-board-completed", in: sidebar)))
+        try await until(sidebar, "the real completed disclosure makes historical tasks reachable") {
+            !self.taskIDs(in: sidebar).isDisjoint(with: completedIDs)
+        }
+        _ = press(try #require(node("task-board-completed", in: sidebar)))
+        try await until(sidebar, "collapsing history restores the four current editors") {
+            self.taskIDs(in: sidebar) == pendingIDs
+        }
+        #expect(notebook.contents == original)
+        #expect(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: directory).contents == original)
+        if let path = ProcessInfo.processInfo.environment["NEARPANE_VISUAL_V2_SAMPLE_DIR"] {
+            let receipt: [String: Any] = ["status": "PASS_REQUIRES_VISUAL_REVIEW", "syntheticRecords": 24,
+                "completedRecords": 20, "unfinishedRecords": 4, "nativeFilter": bookmark.taskFilter,
+                "beforeOffsetY": beforeY, "returnedOffsetY": afterY, "anchor": anchor.uuidString,
+                "maximumAnchorAlignmentDifference": rowPitch + 1,
+                "longTextUsedHeight": usedHeight, "libraryTextViewportHeight": viewportHeight,
+                "sidebarTextViewportHeight": shortPaper.contentView.bounds.height,
+                "recordsUnchanged": notebook.contents == original, "samples": samples,
+                "scope": "Production task views; AX filter and disclosure actions; native wheel gesture; real page teardown/remount. No full-application navigation click, physical trackpad or long-term workload is claimed."]
+            try JSONSerialization.data(withJSONObject: receipt, options: [.prettyPrinted, .sortedKeys])
+                .write(to: URL(fileURLWithPath: path).appendingPathComponent("task-library-continuity.json"), options: .atomic)
+        }
+    }
+
+    private func makeWindow(size: CGSize, title: String) -> NSWindow {
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: size),
+            styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.title = title
+        window.center()
+        return window
+    }
+
+    private func views(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
+    private func taskEditor(_ id: UUID, in host: NSView) -> NotebookTextEditor.TextView? {
+        views(host).compactMap { $0 as? NotebookTextEditor.TextView }
+            .first { $0.accessibilityIdentifier() == "task-board-editor-" + id.uuidString }
+    }
+    private func taskIDs(in host: NSView) -> Set<UUID> {
+        Set(views(host).compactMap { ($0 as? NSTextView)?.accessibilityIdentifier() }
+            .filter { $0.hasPrefix("task-board-editor-") }.compactMap { UUID(uuidString: String($0.dropFirst(18))) })
+    }
+    private func outerScroll(in host: NSView) -> NSScrollView? {
+        views(host).compactMap { $0 as? NSScrollView }.first { !($0.documentView is NSTextView) }
+    }
+    private func visibleTaskIDs(in host: NSView, scroll: NSScrollView) -> Set<UUID> {
+        let viewport = scroll.contentView.convert(scroll.contentView.bounds, to: nil)
+        return Set(taskIDs(in: host).filter { id in
+            guard let paper = taskEditor(id, in: host)?.enclosingScrollView else { return false }
+            let intersection = viewport.intersection(paper.convert(paper.bounds, to: nil))
+            return !intersection.isNull && intersection.height > 1
+        })
+    }
+    private func until(_ host: NSView, _ stage: String, _ ready: () -> Bool) async throws {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while !ready(), ContinuousClock.now < deadline {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        if !ready() {
+            let scroll = outerScroll(in: host)
+            print("TASK_PRESENTATION_TIMEOUT \(stage) offset=\(scroll?.contentView.bounds.minY ?? -1) " +
+                  "document=\(scroll?.documentView?.bounds.height ?? -1) viewport=\(scroll?.contentView.bounds.height ?? -1)")
+            if let picker = node("tasks-status-filter", in: host) {
+                print("TASK_FILTER_AX " + nodes(picker).prefix(12).map {
+                    String(describing: value($0, "accessibilityRole", legacy: "AXRole")) + " " +
+                    String(describing: value($0, "accessibilityTitle", legacy: "AXTitle")) + " " +
+                    String(describing: value($0, "accessibilityLabel", legacy: "AXDescription"))
+                }.joined(separator: " | "))
+            }
+        }
+        try #require(ready(), "Timed out: \(stage)")
+    }
+
+    private func scrollDown(_ scroll: NSScrollView, in window: NSWindow) async throws {
+        let content = try #require(window.contentView)
+        for index in 0...8 {
+            let clip = scroll.contentView
+            let point = clip.convert(CGPoint(x: clip.bounds.maxX - 4, y: clip.bounds.midY), to: nil)
+            let hitPoint = content.superview?.convert(point, from: nil) ?? point
+            let hit = try #require(content.hitTest(hitPoint))
+            var ancestor: NSView? = hit
+            while let view = ancestor, view !== scroll { ancestor = view.superview }
+            try #require(ancestor === scroll && hit.window === window,
+                "Wheel input must hit the actual task list in its owning window")
+            let cg = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1,
+                wheel1: index < 8 ? -80 : 0, wheel2: 0, wheel3: 0))
+            cg.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+            cg.setIntegerValueField(.scrollWheelEventScrollPhase, value: index == 0 ? 1 : index < 8 ? 2 : 4)
+            let screen = window.convertPoint(toScreen: point)
+            cg.location = CGPoint(x: screen.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - screen.y)
+            let event = try #require(NSEvent(cgEvent: cg))
+            #expect(event.type == .scrollWheel && event.hasPreciseScrollingDeltas)
+            hit.scrollWheel(with: event)
+            try await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
+    private func node(_ identifier: String, in root: NSObject) -> NSObject? {
+        nodes(root).first { value($0, "accessibilityIdentifier", legacy: "AXIdentifier") as? String == identifier }
+    }
+    private func filterButton(_ title: String, in host: NSView) -> NSObject? {
+        guard let picker = node("tasks-status-filter", in: host) else { return nil }
+        let matches = nodes(picker).filter { object in
+            [("accessibilityTitle", "AXTitle"), ("accessibilityLabel", "AXDescription")].contains {
+                value(object, $0.0, legacy: $0.1) as? String == title
+            }
+        }
+        return matches.first { (value($0, "accessibilityRole", legacy: "AXRole") as? String)?.contains("Button") == true }
+            ?? matches.first
+    }
+    private func nodes(_ root: NSObject) -> [NSObject] {
+        var pending = [root], result: [NSObject] = []
+        var seen = Set<ObjectIdentifier>()
+        while let object = pending.popLast(), seen.count < 2400 {
+            guard !(object is NSApplication), seen.insert(ObjectIdentifier(object)).inserted else { continue }
+            result.append(object)
+            if let view = object as? NSView { pending.append(contentsOf: view.subviews) }
+            for (name, attribute) in [("accessibilityChildren", "AXChildren"), ("accessibilityContents", "AXContents"),
+                ("accessibilityVisibleChildren", "AXVisibleChildren"), ("accessibilityChildrenInNavigationOrder", "AXChildrenInNavigationOrder")] {
+                pending.append(contentsOf: value(object, name, legacy: attribute) as? [NSObject] ?? [])
+            }
+        }
+        return result
+    }
+    private func value(_ object: NSObject, _ name: String, legacy: String) -> Any? {
+        let selector = NSSelectorFromString(name)
+        if object.responds(to: selector), let result = object.perform(selector)?.takeUnretainedValue() { return result }
+        let fallback = NSSelectorFromString("accessibilityAttributeValue:")
+        return object.responds(to: fallback) ? object.perform(fallback, with: legacy)?.takeUnretainedValue() : nil
+    }
+    private func press(_ object: NSObject) -> Bool {
+        if let accessible = object as? any NSAccessibilityProtocol { return accessible.accessibilityPerformPress() }
+        let selector = NSSelectorFromString("accessibilityPerformPress")
+        guard object.responds(to: selector) else { return false }
+        typealias Press = @convention(c) (AnyObject, Selector) -> Bool
+        return unsafeBitCast(object.method(for: selector), to: Press.self)(object, selector)
+    }
+
+    private func capture(_ window: NSWindow, name: String, output: URL) async throws -> [String: Any] {
+        try #require(CGPreflightScreenCaptureAccess(), "NOT_RUN: WindowServer capture is unavailable; no rendered fallback")
+        window.makeKeyAndOrderFront(nil)
+        window.displayIfNeeded()
+        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        let visible = try #require(content.windows.first { $0.windowID == UInt32(window.windowNumber) })
+        let configuration = SCStreamConfiguration()
+        configuration.width = Int((window.frame.width * window.backingScaleFactor).rounded())
+        configuration.height = Int((window.frame.height * window.backingScaleFactor).rounded())
+        configuration.showsCursor = false
+        configuration.ignoreShadowsSingleWindow = true
+        configuration.scalesToFit = true
+        let image = try await SCScreenshotManager.captureImage(
+            contentFilter: SCContentFilter(desktopIndependentWindow: visible), configuration: configuration)
+        let bytes = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+        try bytes.write(to: output.appendingPathComponent(name), options: .atomic)
+        return ["file": name, "windowNumber": window.windowNumber, "width": image.width, "height": image.height,
+            "method": "WindowServer SCScreenshotManager", "status": "CAPTURED_REQUIRES_VISUAL_REVIEW"]
+    }
+}
