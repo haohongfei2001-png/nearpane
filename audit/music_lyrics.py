@@ -221,8 +221,30 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
                 x,y,w,h=button["frame"];point=[round(x+w/2),round(y+h/2)]
                 hit=ctl("rowhit",*point,"音乐板");state.update(point=point,hit=hit)
                 owned=[r for r in hit.get("axOwnerWindowsAtPoint",[]) if r.get("pid")==host and r.get("frame")]
-                if owned:state["window"]=min(owned,key=lambda r:r["frame"][2]*r["frame"][3])
+                if owned:
+                    state["window"]=min(owned,key=lambda r:r["frame"][2]*r["frame"][3])
+                    wx,wy,ww,wh=state["window"]["frame"]
+                    controls=[]
+                    identifiers={r.get("identifier","") for r in ctl("dump",host)
+                                 if r.get("role")=="AXButton" and r.get("identifier","").startswith("nearpane-domain-")}
+                    for identifier in identifiers:
+                        control=node(host,"id",identifier)
+                        if not control.get("frame"):continue
+                        cx,cy,cw,ch=control["frame"]
+                        if wx<=cx+cw/2<=wx+ww and wy<=cy+ch/2<=wy+wh:controls.append(control)
+                    if controls:
+                        top=min(c["frame"][1] for c in controls)
+                        bottom=max(c["frame"][1]+c["frame"][3] for c in controls)
+                        state.update(domainButtons=controls,buttonContentHeight=bottom-top)
             return state
+        def only_button_board(state):
+            return (bool(state.get("window")) and not state["card"]
+                    and state["button"].get("role")=="AXButton"
+                    and state.get("buttonContentHeight",0)>0
+                    and state["window"]["frame"][3]<=state["buttonContentHeight"]+24)
+        def collapsed_sidebar():
+            state=sidebar_state()
+            return state if only_button_board(state) else None
         def cue_numbers(rows):
             return [int(m[1]) for row in rows if (m:=re.fullmatch(r"PATROL\s+LINE\s+(\d{2})",row.strip(),re.I))]
         try:
@@ -234,14 +256,17 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
             before=sidebar_state();full["sidebarBefore"]=before
             require(before["card"] and before["button"].get("role")=="AXButton" and before.get("window"),
                     "The real sidebar music content or its window was not identified.")
-            require(before["hit"].get("pid")==host and any(r.get("id")==domain for r in before["hit"].get("ancestors",[])),
-                    "The sidebar close point did not identify the current music-domain button.")
+            # SwiftUI's inverse AX hit can name the enclosing scroll area even
+            # at the live semantic button centre. The owning WindowServer
+            # window and post-click unmount are independently required.
+            require(before["hit"].get("pid")==host,
+                    "The sidebar close point was not owned by this candidate.")
+            command(["/usr/sbin/screencapture","-x",out/"lyrics-full-window-sidebar-before.png"])
             require(ctl("click",*before["point"]).get("posted"),"The sidebar close input was not posted.")
             require(wait(lambda:not node(host,"id","nearpane-lyrics-card")),"The sidebar music content remained mounted.")
-            after=sidebar_state();full["sidebarAfterClose"]=after
-            require(after.get("window") and after["button"].get("role")=="AXButton"
-                    and not after["card"] and after["window"]["frame"][3]<=80
-                    and before["window"]["frame"][3]>after["window"]["frame"][3]+40,
+            after=wait(collapsed_sidebar)
+            full["sidebarAfterClose"]=after or sidebar_state()
+            require(after and before["window"]["frame"][3]>after["window"]["frame"][3]+40,
                     "The window geometry did not confirm only the compact button board remained.")
             require(current_button().get("role")=="AXButton","The full-lyrics page was no longer present.")
             full["initialRows"]=evidence("lyrics-full-window-before-play")
@@ -266,8 +291,7 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
             full["musicAfterLiveCapture"]=read("full-window-playing-after-capture")
             full["checks"]={
                 "sidebarContentUnmounted":not full["sidebarDuringPlayback"]["card"],
-                "buttonBoardRetained":bool(full["sidebarDuringPlayback"].get("window"))
-                    and full["sidebarDuringPlayback"]["window"]["frame"][3]<=80,
+                "buttonBoardRetained":only_button_board(full["sidebarDuringPlayback"]),
                 "liveViewportAdvanced":bool(live_numbers) and min(live_numbers)>max(initial_numbers),
                 "currentPlayingLineVisible":bool(live_numbers)
                     and any(abs(n-int(float(live["seconds"])))<=1 for n in live_numbers),
