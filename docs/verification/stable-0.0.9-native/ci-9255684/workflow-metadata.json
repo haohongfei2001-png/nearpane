@@ -1,0 +1,193 @@
+{
+  "run": {
+    "workflow_runs": [
+      {
+        "id": 48236404996,
+        "name": "Stable development",
+        "status": "completed",
+        "conclusion": "success",
+        "run_number": 57,
+        "jobs_url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/runs/48236404996/jobs",
+        "logs_url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/runs/48236404996/logs",
+        "workflow_id": 442777557
+      }
+    ]
+  },
+  "steps": {
+    "steps": [
+      {
+        "name": "Set up job",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 1
+      },
+      {
+        "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 2
+      },
+      {
+        "name": "Record the actual native toolchain and source",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 3
+      },
+      {
+        "name": "Run actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 4
+      },
+      {
+        "name": "Verify shared host and module behavior",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 5
+      },
+      {
+        "name": "Preserve test failures before the independent application build",
+        "status": "completed",
+        "conclusion": "skipped",
+        "number": 6
+      },
+      {
+        "name": "Run actions/setup-node@v4",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 7
+      },
+      {
+        "name": "Verify feedback protocol and durable migration compatibility",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 8
+      },
+      {
+        "name": "Build an isolated development candidate",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 9
+      },
+      {
+        "name": "Assemble the Stable preset for isolated native use",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 10
+      },
+      {
+        "name": "Save completed native compilation before GUI scenarios",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 11
+      },
+      {
+        "name": "Exercise main-window navigation and native dual-surface editing",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 12
+      },
+      {
+        "name": "Preserve the failed native workbench state immediately",
+        "status": "completed",
+        "conclusion": "skipped",
+        "number": 13
+      },
+      {
+        "name": "Verify native notebook editing, recovery and normal exit",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 14
+      },
+      {
+        "name": "Exercise native fullscreen presentation and same-surface tools",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 15
+      },
+      {
+        "name": "Preserve the failed native fullscreen state immediately",
+        "status": "completed",
+        "conclusion": "skipped",
+        "number": 16
+      },
+      {
+        "name": "Exercise ordinary window avoidance and restoration",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 17
+      },
+      {
+        "name": "Exercise a real browser native fullscreen window",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 18
+      },
+      {
+        "name": "Preserve the failed browser fullscreen state immediately",
+        "status": "completed",
+        "conclusion": "skipped",
+        "number": 19
+      },
+      {
+        "name": "Exercise integrated settings and permission management",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 20
+      },
+      {
+        "name": "Observe Stage Manager with the real panel on the cloud desktop",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 21
+      },
+      {
+        "name": "Preserve scoped diagnostics and development candidate",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 22
+      },
+      {
+        "name": "Post Run actions/setup-node@v4",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 43
+      },
+      {
+        "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 44
+      },
+      {
+        "name": "Complete job",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 45
+      }
+    ]
+  },
+  "artifacts": {
+    "artifacts": [
+      {
+        "id": 16253951203,
+        "name": "Nearpane-stable-development-ARM64-9255684164f796d5ac1ef5a5a61c579305bfdf31",
+        "size_in_bytes": 44926210,
+        "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/16253951203",
+        "archive_download_url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/16253951203/zip",
+        "expired": false,
+        "created_at": "2026-12-09T05:50:32Z",
+        "expires_at": "2026-12-23T05:50:25Z",
+        "updated_at": "2026-12-09T05:50:32Z",
+        "digest": "sha256:714004fbc980a08219bc377e3046f2737045cbdbbc76b4e50c9355326f2a2a87",
+        "workflow_run": {
+          "id": 48236404996,
+          "repository_id": 1450283942,
+          "head_repository_id": 1450283942,
+          "head_branch": "fix/stable-009-maturity",
+          "head_sha": "9255684164f796d5ac1ef5a5a61c579305bfdf31"
+        }
+      }
+    ]
+  }
+}

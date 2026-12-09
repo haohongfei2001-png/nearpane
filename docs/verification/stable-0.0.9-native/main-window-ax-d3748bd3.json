@@ -1,0 +1,82 @@
+{
+  "source": "d3748bd3d87794a9477aedc65564314de1405795",
+  "pid": 68613,
+  "requested": [
+    1090,
+    34,
+    830,
+    635
+  ],
+  "ax": {
+    "sizeError": 0,
+    "positionError": 0
+  },
+  "before": [
+    {
+      "id": "",
+      "frame": [
+        1674,
+        34,
+        240,
+        248
+      ]
+    },
+    {
+      "id": "nearpane-main-window",
+      "frame": [
+        500,
+        209,
+        920,
+        692
+      ]
+    }
+  ],
+  "after": [
+    {
+      "id": "",
+      "frame": [
+        1674,
+        34,
+        240,
+        248
+      ]
+    },
+    {
+      "id": "nearpane-main-window",
+      "frame": [
+        844,
+        34,
+        830,
+        635
+      ]
+    }
+  ],
+  "physicalTasksClick": {
+    "newIDs": [
+      "90A0A10E-666D-44AD-A512-810CF26EE014"
+    ],
+    "beforeCount": 6,
+    "afterCount": 7
+  },
+  "afterPhysicalClick": [
+    {
+      "id": "",
+      "frame": [
+        1674,
+        34,
+        240,
+        248
+      ]
+    },
+    {
+      "id": "nearpane-main-window",
+      "frame": [
+        844,
+        34,
+        830,
+        635
+      ]
+    }
+  ],
+  "scope": "Developer ID signed Stable Debug diagnostic build d3748bd3; window implementation unchanged from 9255684. External AXSize/AXPosition followed by real HID business clicks. Synthetic isolated profile; not titlebar-drag or multi-display coverage."
+}

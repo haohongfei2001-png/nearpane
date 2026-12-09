@@ -1,0 +1,1127 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-09",
+  "status": "UNRESOLVED_DEFAULT_AND_EXPLICIT_SWIFTUI_ACTION_FAILURE",
+  "issue": "NP-TASK-ACCESSIBILITY-001",
+  "scope": "Only the already reproduced TaskBoardRow completion action and Notebook search navigation are in scope. Do not infer that editor focus is a necessary trigger or that every SwiftUI control fails.",
+  "traceCandidate": {
+    "source": "42fdd2f7e5281d8dcc475b39b40918af112562f9",
+    "parent": "9255684164f796d5ac1ef5a5a61c579305bfdf31",
+    "commitURL": "https://github.com/haohongfei2001-png/nearpane/commit/42fdd2f7e5281d8dcc475b39b40918af112562f9",
+    "configuration": "Release",
+    "version": "0.0.9",
+    "build": "129",
+    "preset": "Stable",
+    "sourceState": "clean",
+    "signed": true,
+    "notarization": "NOT_RUN",
+    "executableSHA256": "149d8a840f7456e946039dbf2c05fff8abfdc33940c13423b267222a89f36412",
+    "zipSHA256": "c8d9e5ae1c44c21e1c0c5151ef2ed170f8af7ecac9f52ff797b83dd56cca3dba",
+    "zipBytes": 25118125,
+    "change": "TaskBoardCard only: diagnostic JSON events around the unchanged default Button action/focus/model publication. No action routing, scheduling, completion mutation, or focus behavior changed.",
+    "measurementLimit": "Synchronous diagnostic serialization/writes may affect timing. Use event ordering within this trace; do not treat its duration as uninstrumented performance."
+  },
+  "conclusions": {
+    "singleActionPerPress": true,
+    "singlePersistentFlipPerPress": true,
+    "taskCountUnchanged": 7,
+    "axFailureConditions": [
+      "no text editor focus",
+      "other task editor focus",
+      "target task editor focus"
+    ],
+    "axError": -25200,
+    "markedTextInAllActions": false,
+    "noActionInternalFocusChangeObserved": true,
+    "noRowDisappearObserved": true,
+    "focusIsNecessaryTrigger": false,
+    "privateFrameworkCauseProven": false
+  },
+  "clockDomains": "The client startedUptimeNS/endedUptimeNS use Python time.monotonic_ns(); trace uptimeNS uses Swift DispatchTime.now().uptimeNanoseconds. They have different epochs here. Do not subtract across the two domains.",
+  "cleanup": {
+    "candidateExitedNormally": true,
+    "finishedAt": "2026-12-09T06:50:52.043707+00:00",
+    "userDailyProcessUntouched": true
+  },
+  "priorEvidence": [
+    "tasks-toggle-focus-acf4177.json",
+    "notebook-search-navigation-acf4177.json",
+    "tasks-filtered-add-acf4177.json"
+  ],
+  "proposedFix": {
+    "source": "eaad727881b49d3b6f35669556050968d1be4fe0",
+    "parent": "e1180795f388bce091b349bdb7a1e8d8b6417110",
+    "change": "One shared completion operation invoked by both Button and explicit default accessibilityAction. No trace, async delay, focus clearing, or client error masking.",
+    "validation": "FAILED: clean signed eaad explicit default accessibilityAction still returns -25200 in all three matched conditions. The physical click and one persisted flip per call passed. Do not integrate this unsuccessful change."
+  },
+  "explicitSwiftUIActionComparison": {
+    "source": "eaad727881b49d3b6f35669556050968d1be4fe0",
+    "parent": "e1180795f388bce091b349bdb7a1e8d8b6417110",
+    "configuration": "Release",
+    "sourceState": "clean",
+    "signed": true,
+    "notarization": "NOT_RUN",
+    "executableSHA256": "4e0ac2ebc375f67ea0bc9005376e13fb4c0b6de3b920ba859512db86d10a5814",
+    "result": "FAIL__EXPLICIT_SWIFTUI_ACTION_DID_NOT_FIX_AX_RETURN",
+    "candidateExitedNormally": true,
+    "finishedAt": "2026-12-09T07:10:17.277245+00:00",
+    "raw": {
+      "source": "eaad727881b49d3b6f35669556050968d1be4fe0",
+      "pid": 77332,
+      "variant": "fix-eaad727",
+      "scope": "Uninstrumented clean signed Release, same original seven-task synthetic fixture cloned independently for each source",
+      "initialTaskRecordsSHA256": "cf4d43a58e4af8d4a55a7141d75b7dfee5a17d0e3a3d0ea4ef5dd53e235b8b9a",
+      "rounds": [
+        {
+          "condition": "no-editor-focus",
+          "focusID": null,
+          "focusBefore": [
+            {
+              "id": "nearpane-main-window",
+              "role": "AXWindow",
+              "AXFocused": true
+            }
+          ],
+          "input": {
+            "operation": "press",
+            "identifier": "task-board-toggle-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "exitCode": 6,
+            "clientDurationNS": 67404042,
+            "resultFile": "06-press-result.json",
+            "result": {
+              "axError": -25200
+            }
+          },
+          "beforeCompleted": false,
+          "afterCompleted": true,
+          "beforeUpdatedAt": 818489502.424741,
+          "afterUpdatedAt": 818493013.660556,
+          "taskCountBefore": 7,
+          "taskCountAfter": 7,
+          "changedTaskIDs": [
+            "A98E6156-08DE-4DBD-8DCF-325882E8B526"
+          ],
+          "bodyUnchanged": true,
+          "expectedSingleFlip": true,
+          "stableAfter400MS": true,
+          "unchangedOtherTasks": true,
+          "focusAfter": [
+            {
+              "id": "nearpane-main-window",
+              "role": "AXWindow",
+              "AXFocused": true
+            }
+          ]
+        },
+        {
+          "condition": "other-editor-focus",
+          "focusID": "task-board-editor-90A0A10E-666D-44AD-A512-810CF26EE014",
+          "focusBefore": [
+            {
+              "id": "task-board-editor-90A0A10E-666D-44AD-A512-810CF26EE014",
+              "role": "AXTextArea",
+              "AXFocused": true
+            }
+          ],
+          "input": {
+            "operation": "press",
+            "identifier": "task-board-toggle-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "exitCode": 6,
+            "clientDurationNS": 70727834,
+            "resultFile": "10-press-result.json",
+            "result": {
+              "axError": -25200
+            }
+          },
+          "beforeCompleted": true,
+          "afterCompleted": false,
+          "beforeUpdatedAt": 818493013.660556,
+          "afterUpdatedAt": 818493014.505833,
+          "taskCountBefore": 7,
+          "taskCountAfter": 7,
+          "changedTaskIDs": [
+            "A98E6156-08DE-4DBD-8DCF-325882E8B526"
+          ],
+          "bodyUnchanged": true,
+          "expectedSingleFlip": true,
+          "stableAfter400MS": true,
+          "unchangedOtherTasks": true,
+          "focusAfter": [
+            {
+              "id": "task-board-editor-90A0A10E-666D-44AD-A512-810CF26EE014",
+              "role": "AXTextArea",
+              "AXFocused": true
+            }
+          ]
+        },
+        {
+          "condition": "own-editor-focus",
+          "focusID": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+          "focusBefore": [
+            {
+              "id": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+              "role": "AXTextArea",
+              "AXFocused": true
+            }
+          ],
+          "input": {
+            "operation": "press",
+            "identifier": "task-board-toggle-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "exitCode": 6,
+            "clientDurationNS": 66656167,
+            "resultFile": "14-press-result.json",
+            "result": {
+              "axError": -25200
+            }
+          },
+          "beforeCompleted": false,
+          "afterCompleted": true,
+          "beforeUpdatedAt": 818493014.505833,
+          "afterUpdatedAt": 818493015.368085,
+          "taskCountBefore": 7,
+          "taskCountAfter": 7,
+          "changedTaskIDs": [
+            "A98E6156-08DE-4DBD-8DCF-325882E8B526"
+          ],
+          "bodyUnchanged": true,
+          "expectedSingleFlip": true,
+          "stableAfter400MS": true,
+          "unchangedOtherTasks": true,
+          "focusAfter": [
+            {
+              "id": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+              "role": "AXTextArea",
+              "AXFocused": true
+            }
+          ]
+        },
+        {
+          "condition": "physical-click-after-own-focus",
+          "focusID": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+          "focusBefore": [
+            {
+              "id": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+              "role": "AXTextArea",
+              "AXFocused": true
+            }
+          ],
+          "input": {
+            "operation": "click",
+            "identifier": "task-board-toggle-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "exitCode": 0,
+            "clientDurationNS": 141217542,
+            "resultFile": "18-click-result.json",
+            "result": {
+              "inputPosted": true
+            }
+          },
+          "beforeCompleted": true,
+          "afterCompleted": false,
+          "beforeUpdatedAt": 818493015.368085,
+          "afterUpdatedAt": 818493016.308758,
+          "taskCountBefore": 7,
+          "taskCountAfter": 7,
+          "changedTaskIDs": [
+            "A98E6156-08DE-4DBD-8DCF-325882E8B526"
+          ],
+          "bodyUnchanged": true,
+          "expectedSingleFlip": true,
+          "stableAfter400MS": true,
+          "unchangedOtherTasks": true,
+          "focusAfter": [
+            {
+              "id": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+              "role": "AXTextArea",
+              "AXFocused": true
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unmodifiedE118Comparison": {
+    "source": "e1180795f388bce091b349bdb7a1e8d8b6417110",
+    "configuration": "Release",
+    "sourceState": "clean",
+    "signed": true,
+    "notarization": "NOT_RUN",
+    "executableSHA256": "f9c8541362421f05f34351b1b34ddce97472840f11762e42065dd7053a83b11b",
+    "sameInitialFixtureFileSHA256": "955e26aeb4cf9927b0dbe83a1e30a0ad0889591ba9f37b0eeb1b57f738dce17e",
+    "candidateExitedNormally": true,
+    "finishedAt": "2026-12-09T07:07:51.496687+00:00",
+    "raw": {
+      "source": "e1180795f388bce091b349bdb7a1e8d8b6417110",
+      "pid": 76658,
+      "variant": "baseline-e1180795",
+      "scope": "Uninstrumented clean signed Release, same original seven-task synthetic fixture cloned independently for each source",
+      "initialTaskRecordsSHA256": "cf4d43a58e4af8d4a55a7141d75b7dfee5a17d0e3a3d0ea4ef5dd53e235b8b9a",
+      "rounds": [
+        {
+          "condition": "no-editor-focus",
+          "focusID": null,
+          "focusBefore": [
+            {
+              "id": "nearpane-main-window",
+              "role": "AXWindow",
+              "AXFocused": true
+            }
+          ],
+          "input": {
+            "operation": "press",
+            "identifier": "task-board-toggle-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "exitCode": 6,
+            "clientDurationNS": 66255667,
+            "resultFile": "06-press-result.json",
+            "result": {
+              "axError": -25200
+            }
+          },
+          "beforeCompleted": false,
+          "afterCompleted": true,
+          "beforeUpdatedAt": 818489502.424741,
+          "afterUpdatedAt": 818492868.840011,
+          "taskCountBefore": 7,
+          "taskCountAfter": 7,
+          "changedTaskIDs": [
+            "A98E6156-08DE-4DBD-8DCF-325882E8B526"
+          ],
+          "bodyUnchanged": true,
+          "expectedSingleFlip": true,
+          "stableAfter400MS": true,
+          "unchangedOtherTasks": true,
+          "focusAfter": [
+            {
+              "id": "nearpane-main-window",
+              "role": "AXWindow",
+              "AXFocused": true
+            }
+          ]
+        },
+        {
+          "condition": "other-editor-focus",
+          "focusID": "task-board-editor-90A0A10E-666D-44AD-A512-810CF26EE014",
+          "focusBefore": [
+            {
+              "id": "task-board-editor-90A0A10E-666D-44AD-A512-810CF26EE014",
+              "role": "AXTextArea",
+              "AXFocused": true
+            }
+          ],
+          "input": {
+            "operation": "press",
+            "identifier": "task-board-toggle-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "exitCode": 6,
+            "clientDurationNS": 76878666,
+            "resultFile": "10-press-result.json",
+            "result": {
+              "axError": -25200
+            }
+          },
+          "beforeCompleted": true,
+          "afterCompleted": false,
+          "beforeUpdatedAt": 818492868.840011,
+          "afterUpdatedAt": 818492869.683152,
+          "taskCountBefore": 7,
+          "taskCountAfter": 7,
+          "changedTaskIDs": [
+            "A98E6156-08DE-4DBD-8DCF-325882E8B526"
+          ],
+          "bodyUnchanged": true,
+          "expectedSingleFlip": true,
+          "stableAfter400MS": true,
+          "unchangedOtherTasks": true,
+          "focusAfter": [
+            {
+              "id": "task-board-editor-90A0A10E-666D-44AD-A512-810CF26EE014",
+              "role": "AXTextArea",
+              "AXFocused": true
+            }
+          ]
+        },
+        {
+          "condition": "own-editor-focus",
+          "focusID": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+          "focusBefore": [
+            {
+              "id": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+              "role": "AXTextArea",
+              "AXFocused": true
+            }
+          ],
+          "input": {
+            "operation": "press",
+            "identifier": "task-board-toggle-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "exitCode": 6,
+            "clientDurationNS": 63290333,
+            "resultFile": "14-press-result.json",
+            "result": {
+              "axError": -25200
+            }
+          },
+          "beforeCompleted": false,
+          "afterCompleted": true,
+          "beforeUpdatedAt": 818492869.683152,
+          "afterUpdatedAt": 818492870.534985,
+          "taskCountBefore": 7,
+          "taskCountAfter": 7,
+          "changedTaskIDs": [
+            "A98E6156-08DE-4DBD-8DCF-325882E8B526"
+          ],
+          "bodyUnchanged": true,
+          "expectedSingleFlip": true,
+          "stableAfter400MS": true,
+          "unchangedOtherTasks": true,
+          "focusAfter": [
+            {
+              "id": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+              "role": "AXTextArea",
+              "AXFocused": true
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "raw": {
+    "source": "42fdd2f7e5281d8dcc475b39b40918af112562f9",
+    "pid": 74457,
+    "scope": "Unchanged default Button path with diagnostic-only trace, independent clone of the original seven-task fixture",
+    "rounds": [
+      {
+        "focusID": null,
+        "focusBefore": [
+          {
+            "id": "nearpane-main-window",
+            "role": "AXWindow",
+            "AXFocused": true
+          }
+        ],
+        "press": {
+          "operation": "press",
+          "identifier": "task-board-toggle-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+          "exitCode": 6,
+          "startedUptimeNS": 1396018500,
+          "endedUptimeNS": 1467068500,
+          "resultFile": "06-press-result.json",
+          "result": {
+            "axError": -25200
+          }
+        },
+        "beforeCompleted": false,
+        "afterCompleted": true,
+        "beforeUpdatedAt": 818489502.424741,
+        "afterUpdatedAt": 818491850.089793,
+        "taskCountBefore": 7,
+        "taskCountAfter": 7,
+        "focusAfter": [
+          {
+            "id": "nearpane-main-window",
+            "role": "AXWindow",
+            "AXFocused": true
+          }
+        ],
+        "trace": [
+          {
+            "bodyUTF16Count": 16,
+            "completed": false,
+            "event": "toggle.begin",
+            "eventType": 0,
+            "firstResponderClass": "NSWindow",
+            "firstResponderID": "",
+            "id": "A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "keyWindow": 21172,
+            "marked": false,
+            "sequence": 8,
+            "sidebar": false,
+            "textRevision": 2,
+            "trace": "task-board-ax",
+            "uptimeNS": 136531439354625
+          },
+          {
+            "bodyUTF16Count": 16,
+            "completed": false,
+            "event": "toggle.after-finish-marked",
+            "eventType": 0,
+            "firstResponderClass": "NSWindow",
+            "firstResponderID": "",
+            "id": "A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "keyWindow": 21172,
+            "marked": false,
+            "sequence": 9,
+            "sidebar": false,
+            "textRevision": 2,
+            "trace": "task-board-ax",
+            "uptimeNS": 136531439411125
+          },
+          {
+            "accepted": true,
+            "bodyUTF16Count": 16,
+            "completed": true,
+            "event": "toggle.after-model",
+            "eventType": 0,
+            "firstResponderClass": "NSWindow",
+            "firstResponderID": "",
+            "id": "A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "keyWindow": 21172,
+            "marked": false,
+            "sequence": 10,
+            "sidebar": false,
+            "textRevision": 3,
+            "trace": "task-board-ax",
+            "uptimeNS": 136531439502291
+          },
+          {
+            "bodyUTF16Count": 16,
+            "completed": true,
+            "event": "toggle.end",
+            "eventType": 0,
+            "firstResponderClass": "NSWindow",
+            "firstResponderID": "",
+            "id": "A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "keyWindow": 21172,
+            "marked": false,
+            "sequence": 11,
+            "sidebar": false,
+            "textRevision": 3,
+            "trace": "task-board-ax",
+            "uptimeNS": 136531439528958
+          },
+          {
+            "bodyUTF16Count": 0,
+            "completed": false,
+            "event": "row.revision-published",
+            "eventType": 0,
+            "firstResponderClass": "NSWindow",
+            "firstResponderID": "",
+            "id": "90A0A10E-666D-44AD-A512-810CF26EE014",
+            "keyWindow": 21172,
+            "marked": false,
+            "new": 3,
+            "old": 2,
+            "sequence": 12,
+            "sidebar": false,
+            "textRevision": 3,
+            "trace": "task-board-ax",
+            "uptimeNS": 136531442356708
+          },
+          {
+            "bodyUTF16Count": 0,
+            "completed": false,
+            "event": "row.revision-published",
+            "eventType": 0,
+            "firstResponderClass": "NSWindow",
+            "firstResponderID": "",
+            "id": "0DA4AE79-EA0E-4F35-93C6-0C745DCBB1FC",
+            "keyWindow": 21172,
+            "marked": false,
+            "new": 3,
+            "old": 2,
+            "sequence": 13,
+            "sidebar": false,
+            "textRevision": 3,
+            "trace": "task-board-ax",
+            "uptimeNS": 136531442386083
+          },
+          {
+            "bodyUTF16Count": 0,
+            "completed": false,
+            "event": "row.revision-published",
+            "eventType": 0,
+            "firstResponderClass": "NSWindow",
+            "firstResponderID": "",
+            "id": "16FE9349-D61F-4944-AE3E-7BC4C3E8BFD0",
+            "keyWindow": 21172,
+            "marked": false,
+            "new": 3,
+            "old": 2,
+            "sequence": 14,
+            "sidebar": false,
+            "textRevision": 3,
+            "trace": "task-board-ax",
+            "uptimeNS": 136531442403125
+          },
+          {
+            "bodyUTF16Count": 16,
+            "completed": true,
+            "event": "row.completed-published",
+            "eventType": 0,
+            "firstResponderClass": "NSWindow",
+            "firstResponderID": "",
+            "id": "A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "keyWindow": 21172,
+            "marked": false,
+            "new": true,
+            "old": false,
+            "sequence": 15,
+            "sidebar": false,
+            "textRevision": 3,
+            "trace": "task-board-ax",
+            "uptimeNS": 136531442422000
+          },
+          {
+            "bodyUTF16Count": 16,
+            "completed": true,
+            "event": "row.revision-published",
+            "eventType": 0,
+            "firstResponderClass": "NSWindow",
+            "firstResponderID": "",
+            "id": "A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "keyWindow": 21172,
+            "marked": false,
+            "new": 3,
+            "old": 2,
+            "sequence": 16,
+            "sidebar": false,
+            "textRevision": 3,
+            "trace": "task-board-ax",
+            "uptimeNS": 136531442436083
+          },
+          {
+            "bodyUTF16Count": 0,
+            "completed": false,
+            "event": "row.revision-published",
+            "eventType": 0,
+            "firstResponderClass": "NSWindow",
+            "firstResponderID": "",
+            "id": "A4CE54A6-410C-458B-B596-567AD4ECC56B",
+            "keyWindow": 21172,
+            "marked": false,
+            "new": 3,
+            "old": 2,
+            "sequence": 17,
+            "sidebar": false,
+            "textRevision": 3,
+            "trace": "task-board-ax",
+            "uptimeNS": 136531442449541
+          },
+          {
+            "bodyUTF16Count": 0,
+            "completed": false,
+            "event": "row.revision-published",
+            "eventType": 0,
+            "firstResponderClass": "NSWindow",
+            "firstResponderID": "",
+            "id": "BB645C26-8C29-4470-9F9E-86E86A30479A",
+            "keyWindow": 21172,
+            "marked": false,
+            "new": 3,
+            "old": 2,
+            "sequence": 18,
+            "sidebar": false,
+            "textRevision": 3,
+            "trace": "task-board-ax",
+            "uptimeNS": 136531442462416
+          },
+          {
+            "bodyUTF16Count": 0,
+            "completed": false,
+            "event": "row.revision-published",
+            "eventType": 0,
+            "firstResponderClass": "NSWindow",
+            "firstResponderID": "",
+            "id": "5D842176-070D-4754-A2AA-AC358DC37273",
+            "keyWindow": 21172,
+            "marked": false,
+            "new": 3,
+            "old": 2,
+            "sequence": 19,
+            "sidebar": false,
+            "textRevision": 3,
+            "trace": "task-board-ax",
+            "uptimeNS": 136531442475333
+          }
+        ]
+      },
+      {
+        "focusID": "task-board-editor-90A0A10E-666D-44AD-A512-810CF26EE014",
+        "focusBefore": [
+          {
+            "id": "task-board-editor-90A0A10E-666D-44AD-A512-810CF26EE014",
+            "role": "AXTextArea",
+            "AXFocused": true
+          }
+        ],
+        "press": {
+          "operation": "press",
+          "identifier": "task-board-toggle-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+          "exitCode": 6,
+          "startedUptimeNS": 2031232625,
+          "endedUptimeNS": 2104215333,
+          "resultFile": "10-press-result.json",
+          "result": {
+            "axError": -25200
+          }
+        },
+        "beforeCompleted": true,
+        "afterCompleted": false,
+        "beforeUpdatedAt": 818491850.089793,
+        "afterUpdatedAt": 818491850.727659,
+        "taskCountBefore": 7,
+        "taskCountAfter": 7,
+        "focusAfter": [
+          {
+            "id": "task-board-editor-90A0A10E-666D-44AD-A512-810CF26EE014",
+            "role": "AXTextArea",
+            "AXFocused": true
+          }
+        ],
+        "trace": [
+          {
+            "bodyUTF16Count": 16,
+            "completed": true,
+            "event": "toggle.begin",
+            "eventType": 0,
+            "firstResponderClass": "TextView",
+            "firstResponderID": "task-board-editor-90A0A10E-666D-44AD-A512-810CF26EE014",
+            "id": "A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "keyWindow": 21172,
+            "marked": false,
+            "sequence": 20,
+            "sidebar": false,
+            "textRevision": 3,
+            "trace": "task-board-ax",
+            "uptimeNS": 136532077210708
+          },
+          {
+            "bodyUTF16Count": 16,
+            "completed": true,
+            "event": "toggle.after-finish-marked",
+            "eventType": 0,
+            "firstResponderClass": "TextView",
+            "firstResponderID": "task-board-editor-90A0A10E-666D-44AD-A512-810CF26EE014",
+            "id": "A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "keyWindow": 21172,
+            "marked": false,
+            "sequence": 21,
+            "sidebar": false,
+            "textRevision": 3,
+            "trace": "task-board-ax",
+            "uptimeNS": 136532077279083
+          },
+          {
+            "accepted": true,
+            "bodyUTF16Count": 16,
+            "completed": false,
+            "event": "toggle.after-model",
+            "eventType": 0,
+            "firstResponderClass": "TextView",
+            "firstResponderID": "task-board-editor-90A0A10E-666D-44AD-A512-810CF26EE014",
+            "id": "A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "keyWindow": 21172,
+            "marked": false,
+            "sequence": 22,
+            "sidebar": false,
+            "textRevision": 4,
+            "trace": "task-board-ax",
+            "uptimeNS": 136532077366583
+          },
+          {
+            "bodyUTF16Count": 16,
+            "completed": false,
+            "event": "toggle.end",
+            "eventType": 0,
+            "firstResponderClass": "TextView",
+            "firstResponderID": "task-board-editor-90A0A10E-666D-44AD-A512-810CF26EE014",
+            "id": "A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "keyWindow": 21172,
+            "marked": false,
+            "sequence": 23,
+            "sidebar": false,
+            "textRevision": 4,
+            "trace": "task-board-ax",
+            "uptimeNS": 136532077384375
+          },
+          {
+            "bodyUTF16Count": 0,
+            "completed": false,
+            "event": "row.revision-published",
+            "eventType": 0,
+            "firstResponderClass": "TextView",
+            "firstResponderID": "task-board-editor-90A0A10E-666D-44AD-A512-810CF26EE014",
+            "id": "90A0A10E-666D-44AD-A512-810CF26EE014",
+            "keyWindow": 21172,
+            "marked": false,
+            "new": 4,
+            "old": 3,
+            "sequence": 24,
+            "sidebar": false,
+            "textRevision": 4,
+            "trace": "task-board-ax",
+            "uptimeNS": 136532079512833
+          },
+          {
+            "bodyUTF16Count": 0,
+            "completed": false,
+            "event": "row.revision-published",
+            "eventType": 0,
+            "firstResponderClass": "TextView",
+            "firstResponderID": "task-board-editor-90A0A10E-666D-44AD-A512-810CF26EE014",
+            "id": "0DA4AE79-EA0E-4F35-93C6-0C745DCBB1FC",
+            "keyWindow": 21172,
+            "marked": false,
+            "new": 4,
+            "old": 3,
+            "sequence": 25,
+            "sidebar": false,
+            "textRevision": 4,
+            "trace": "task-board-ax",
+            "uptimeNS": 136532079537958
+          },
+          {
+            "bodyUTF16Count": 0,
+            "completed": false,
+            "event": "row.revision-published",
+            "eventType": 0,
+            "firstResponderClass": "TextView",
+            "firstResponderID": "task-board-editor-90A0A10E-666D-44AD-A512-810CF26EE014",
+            "id": "16FE9349-D61F-4944-AE3E-7BC4C3E8BFD0",
+            "keyWindow": 21172,
+            "marked": false,
+            "new": 4,
+            "old": 3,
+            "sequence": 26,
+            "sidebar": false,
+            "textRevision": 4,
+            "trace": "task-board-ax",
+            "uptimeNS": 136532079558333
+          },
+          {
+            "bodyUTF16Count": 16,
+            "completed": false,
+            "event": "row.completed-published",
+            "eventType": 0,
+            "firstResponderClass": "TextView",
+            "firstResponderID": "task-board-editor-90A0A10E-666D-44AD-A512-810CF26EE014",
+            "id": "A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "keyWindow": 21172,
+            "marked": false,
+            "new": false,
+            "old": true,
+            "sequence": 27,
+            "sidebar": false,
+            "textRevision": 4,
+            "trace": "task-board-ax",
+            "uptimeNS": 136532079573666
+          },
+          {
+            "bodyUTF16Count": 16,
+            "completed": false,
+            "event": "row.revision-published",
+            "eventType": 0,
+            "firstResponderClass": "TextView",
+            "firstResponderID": "task-board-editor-90A0A10E-666D-44AD-A512-810CF26EE014",
+            "id": "A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "keyWindow": 21172,
+            "marked": false,
+            "new": 4,
+            "old": 3,
+            "sequence": 28,
+            "sidebar": false,
+            "textRevision": 4,
+            "trace": "task-board-ax",
+            "uptimeNS": 136532079587833
+          },
+          {
+            "bodyUTF16Count": 0,
+            "completed": false,
+            "event": "row.revision-published",
+            "eventType": 0,
+            "firstResponderClass": "TextView",
+            "firstResponderID": "task-board-editor-90A0A10E-666D-44AD-A512-810CF26EE014",
+            "id": "A4CE54A6-410C-458B-B596-567AD4ECC56B",
+            "keyWindow": 21172,
+            "marked": false,
+            "new": 4,
+            "old": 3,
+            "sequence": 29,
+            "sidebar": false,
+            "textRevision": 4,
+            "trace": "task-board-ax",
+            "uptimeNS": 136532079601416
+          },
+          {
+            "bodyUTF16Count": 0,
+            "completed": false,
+            "event": "row.revision-published",
+            "eventType": 0,
+            "firstResponderClass": "TextView",
+            "firstResponderID": "task-board-editor-90A0A10E-666D-44AD-A512-810CF26EE014",
+            "id": "BB645C26-8C29-4470-9F9E-86E86A30479A",
+            "keyWindow": 21172,
+            "marked": false,
+            "new": 4,
+            "old": 3,
+            "sequence": 30,
+            "sidebar": false,
+            "textRevision": 4,
+            "trace": "task-board-ax",
+            "uptimeNS": 136532079614166
+          },
+          {
+            "bodyUTF16Count": 0,
+            "completed": false,
+            "event": "row.revision-published",
+            "eventType": 0,
+            "firstResponderClass": "TextView",
+            "firstResponderID": "task-board-editor-90A0A10E-666D-44AD-A512-810CF26EE014",
+            "id": "5D842176-070D-4754-A2AA-AC358DC37273",
+            "keyWindow": 21172,
+            "marked": false,
+            "new": 4,
+            "old": 3,
+            "sequence": 31,
+            "sidebar": false,
+            "textRevision": 4,
+            "trace": "task-board-ax",
+            "uptimeNS": 136532079626958
+          }
+        ]
+      },
+      {
+        "focusID": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+        "focusBefore": [
+          {
+            "id": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "role": "AXTextArea",
+            "AXFocused": true
+          }
+        ],
+        "press": {
+          "operation": "press",
+          "identifier": "task-board-toggle-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+          "exitCode": 6,
+          "startedUptimeNS": 2679699416,
+          "endedUptimeNS": 2747621125,
+          "resultFile": "14-press-result.json",
+          "result": {
+            "axError": -25200
+          }
+        },
+        "beforeCompleted": false,
+        "afterCompleted": true,
+        "beforeUpdatedAt": 818491850.727659,
+        "afterUpdatedAt": 818491851.371097,
+        "taskCountBefore": 7,
+        "taskCountAfter": 7,
+        "focusAfter": [
+          {
+            "id": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "role": "AXTextArea",
+            "AXFocused": true
+          }
+        ],
+        "trace": [
+          {
+            "bodyUTF16Count": 16,
+            "completed": false,
+            "event": "toggle.begin",
+            "eventType": 0,
+            "firstResponderClass": "TextView",
+            "firstResponderID": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "id": "A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "keyWindow": 21172,
+            "marked": false,
+            "sequence": 34,
+            "sidebar": false,
+            "textRevision": 4,
+            "trace": "task-board-ax",
+            "uptimeNS": 136532720654541
+          },
+          {
+            "bodyUTF16Count": 16,
+            "completed": false,
+            "event": "toggle.after-finish-marked",
+            "eventType": 0,
+            "firstResponderClass": "TextView",
+            "firstResponderID": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "id": "A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "keyWindow": 21172,
+            "marked": false,
+            "sequence": 35,
+            "sidebar": false,
+            "textRevision": 4,
+            "trace": "task-board-ax",
+            "uptimeNS": 136532720714458
+          },
+          {
+            "accepted": true,
+            "bodyUTF16Count": 16,
+            "completed": true,
+            "event": "toggle.after-model",
+            "eventType": 0,
+            "firstResponderClass": "TextView",
+            "firstResponderID": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "id": "A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "keyWindow": 21172,
+            "marked": false,
+            "sequence": 36,
+            "sidebar": false,
+            "textRevision": 5,
+            "trace": "task-board-ax",
+            "uptimeNS": 136532720803875
+          },
+          {
+            "bodyUTF16Count": 16,
+            "completed": true,
+            "event": "toggle.end",
+            "eventType": 0,
+            "firstResponderClass": "TextView",
+            "firstResponderID": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "id": "A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "keyWindow": 21172,
+            "marked": false,
+            "sequence": 37,
+            "sidebar": false,
+            "textRevision": 5,
+            "trace": "task-board-ax",
+            "uptimeNS": 136532720832416
+          },
+          {
+            "bodyUTF16Count": 0,
+            "completed": false,
+            "event": "row.revision-published",
+            "eventType": 0,
+            "firstResponderClass": "TextView",
+            "firstResponderID": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "id": "90A0A10E-666D-44AD-A512-810CF26EE014",
+            "keyWindow": 21172,
+            "marked": false,
+            "new": 5,
+            "old": 4,
+            "sequence": 38,
+            "sidebar": false,
+            "textRevision": 5,
+            "trace": "task-board-ax",
+            "uptimeNS": 136532722919875
+          },
+          {
+            "bodyUTF16Count": 0,
+            "completed": false,
+            "event": "row.revision-published",
+            "eventType": 0,
+            "firstResponderClass": "TextView",
+            "firstResponderID": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "id": "0DA4AE79-EA0E-4F35-93C6-0C745DCBB1FC",
+            "keyWindow": 21172,
+            "marked": false,
+            "new": 5,
+            "old": 4,
+            "sequence": 39,
+            "sidebar": false,
+            "textRevision": 5,
+            "trace": "task-board-ax",
+            "uptimeNS": 136532722945958
+          },
+          {
+            "bodyUTF16Count": 0,
+            "completed": false,
+            "event": "row.revision-published",
+            "eventType": 0,
+            "firstResponderClass": "TextView",
+            "firstResponderID": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "id": "16FE9349-D61F-4944-AE3E-7BC4C3E8BFD0",
+            "keyWindow": 21172,
+            "marked": false,
+            "new": 5,
+            "old": 4,
+            "sequence": 40,
+            "sidebar": false,
+            "textRevision": 5,
+            "trace": "task-board-ax",
+            "uptimeNS": 136532722961875
+          },
+          {
+            "bodyUTF16Count": 16,
+            "completed": true,
+            "event": "row.completed-published",
+            "eventType": 0,
+            "firstResponderClass": "TextView",
+            "firstResponderID": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "id": "A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "keyWindow": 21172,
+            "marked": false,
+            "new": true,
+            "old": false,
+            "sequence": 41,
+            "sidebar": false,
+            "textRevision": 5,
+            "trace": "task-board-ax",
+            "uptimeNS": 136532722976666
+          },
+          {
+            "bodyUTF16Count": 16,
+            "completed": true,
+            "event": "row.revision-published",
+            "eventType": 0,
+            "firstResponderClass": "TextView",
+            "firstResponderID": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "id": "A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "keyWindow": 21172,
+            "marked": false,
+            "new": 5,
+            "old": 4,
+            "sequence": 42,
+            "sidebar": false,
+            "textRevision": 5,
+            "trace": "task-board-ax",
+            "uptimeNS": 136532722991208
+          },
+          {
+            "bodyUTF16Count": 0,
+            "completed": false,
+            "event": "row.revision-published",
+            "eventType": 0,
+            "firstResponderClass": "TextView",
+            "firstResponderID": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "id": "A4CE54A6-410C-458B-B596-567AD4ECC56B",
+            "keyWindow": 21172,
+            "marked": false,
+            "new": 5,
+            "old": 4,
+            "sequence": 43,
+            "sidebar": false,
+            "textRevision": 5,
+            "trace": "task-board-ax",
+            "uptimeNS": 136532723004916
+          },
+          {
+            "bodyUTF16Count": 0,
+            "completed": false,
+            "event": "row.revision-published",
+            "eventType": 0,
+            "firstResponderClass": "TextView",
+            "firstResponderID": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "id": "BB645C26-8C29-4470-9F9E-86E86A30479A",
+            "keyWindow": 21172,
+            "marked": false,
+            "new": 5,
+            "old": 4,
+            "sequence": 44,
+            "sidebar": false,
+            "textRevision": 5,
+            "trace": "task-board-ax",
+            "uptimeNS": 136532723018458
+          },
+          {
+            "bodyUTF16Count": 0,
+            "completed": false,
+            "event": "row.revision-published",
+            "eventType": 0,
+            "firstResponderClass": "TextView",
+            "firstResponderID": "task-board-editor-A98E6156-08DE-4DBD-8DCF-325882E8B526",
+            "id": "5D842176-070D-4754-A2AA-AC358DC37273",
+            "keyWindow": 21172,
+            "marked": false,
+            "new": 5,
+            "old": 4,
+            "sequence": 45,
+            "sidebar": false,
+            "textRevision": 5,
+            "trace": "task-board-ax",
+            "uptimeNS": 136532723031541
+          }
+        ]
+      }
+    ]
+  }
+}

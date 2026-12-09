@@ -1,0 +1,917 @@
+{
+  "schemaVersion": 1,
+  "source": "e1180795f388bce091b349bdb7a1e8d8b6417110",
+  "configuration": "Release",
+  "scope": "Actual WeType and native window interaction on the signed clean candidate; synthetic isolated profile; no installation replacement, notarization or publication.",
+  "build": {
+    "source": "e1180795f388bce091b349bdb7a1e8d8b6417110",
+    "configuration": "release",
+    "started": "2026-12-09T06:54:37.375151+00:00",
+    "phase": "ready",
+    "controllerPID": 74905,
+    "base": "/private/tmp/nearpane009-ime-release-base-e1180795",
+    "signed": "/private/tmp/nearpane009-ime-release-signed-e1180795",
+    "buildExitCode": 0,
+    "prepareExitCode": 0,
+    "bundle": {
+      "CFBundleIdentifier": "com.holdsnow.nearpane.alpha",
+      "CFBundleShortVersionString": "0.0.9",
+      "CFBundleVersion": "129",
+      "NearpaneReleasePreset": "0.0.9",
+      "NearpaneSourceRevision": "e1180795f388bce091b349bdb7a1e8d8b6417110",
+      "NearpaneSourceState": "clean",
+      "NearpaneStageEngineSourceRevision": "e1180795f388bce091b349bdb7a1e8d8b6417110",
+      "NearpaneStageEngineSourceState": "clean"
+    },
+    "executableSHA256": "f9c8541362421f05f34351b1b34ddce97472840f11762e42065dd7053a83b11b",
+    "codesignVerify": 0,
+    "signature": [
+      "Identifier=com.holdsnow.nearpane.alpha",
+      "Authority=Developer ID Application: hongfei hao (ZB9D4T66QB)",
+      "Authority=Developer ID Certification Authority",
+      "Authority=Apple Root CA",
+      "Timestamp=Dec 9, 2026 at 14:57:09",
+      "TeamIdentifier=ZB9D4T66QB"
+    ],
+    "finished": "2026-12-09T06:57:12.726356+00:00"
+  },
+  "packageVerification": {
+    "app": {
+      "architectures": [
+        "arm64"
+      ],
+      "binaries": {
+        "Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate": {
+          "architectures": [
+            "x86_64",
+            "arm64"
+          ],
+          "sha256": "52522f2003c6d07376bb16d5c1cfe68f3005a4aa0df068caaad6e5bea50d0f93"
+        },
+        "Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle": {
+          "architectures": [
+            "x86_64",
+            "arm64"
+          ],
+          "sha256": "32926b47e5995023626ddeb158c973047fadbebfb5f2e6372f2cbbbdab1a211a"
+        },
+        "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater": {
+          "architectures": [
+            "x86_64",
+            "arm64"
+          ],
+          "sha256": "1af48c030c298a6ce02c722feab8bae0b562a220be53131ace5566612d77a615"
+        },
+        "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader": {
+          "architectures": [
+            "x86_64",
+            "arm64"
+          ],
+          "sha256": "f559c571cccc8610f63df0b13c0bac4a597a5814296fb01943170e7e0abb7017"
+        },
+        "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer": {
+          "architectures": [
+            "x86_64",
+            "arm64"
+          ],
+          "sha256": "d4937f25497e0590047eaee7cdfb0a67c4f997660fbce9c093984a1e37fa19ae"
+        },
+        "Contents/Helpers/NearpaneAutomation": {
+          "architectures": [
+            "arm64"
+          ],
+          "sha256": "66fa35b3e238edcf9128c37038d80d257333c896486eeacd5f06a796cb9707fb"
+        },
+        "Contents/Helpers/NearpaneDesktopReader": {
+          "architectures": [
+            "arm64"
+          ],
+          "sha256": "34f1f9d1dc69817738fd5c50a576fb63fe130f966b8cee7850c3be9c2a28378e"
+        },
+        "Contents/Helpers/NearpaneOrdinaryWindowController": {
+          "architectures": [
+            "arm64"
+          ],
+          "sha256": "fc7fbc593a8e47fb9b09b12a0e8300a03b5798c1240f589ef66d2f8763a188fa"
+        },
+        "Contents/MacOS/NearpaneHost": {
+          "architectures": [
+            "arm64"
+          ],
+          "sha256": "f9c8541362421f05f34351b1b34ddce97472840f11762e42065dd7053a83b11b"
+        }
+      },
+      "build": 129,
+      "bundleIdentifier": "com.holdsnow.nearpane.alpha",
+      "bundleTreeSHA256": "50bb87abe04ac814e9393a78a4a9689e3016a1c2bf9b9972c0a4c3cb4ceb1434",
+      "executableSHA256": "f9c8541362421f05f34351b1b34ddce97472840f11762e42065dd7053a83b11b",
+      "scope": "package_integrity_not_product_acceptance",
+      "version": "0.0.9"
+    },
+    "artifacts": {
+      "Nearpane-0.0.9-129-arm64.zip": {
+        "byteCount": 25118323,
+        "sha256": "bc6bf9ea90c91d79d8fef356fc38711cbcc07d775ed4be734c6c507da2049043"
+      }
+    },
+    "build": 129,
+    "decision": "HOLD",
+    "format": 1,
+    "gatekeeper": "NOT_RUN",
+    "moduleTag": "nearpane-modules-0.0.9-129",
+    "modules": [
+      {
+        "archiveName": "Nearpane-0.0.9-129-lyrics.zip",
+        "bundleIdentifier": "com.holdsnow.nearpane.module.lyrics",
+        "bundleName": "LyricTile.nearmodule",
+        "byteCount": 66060,
+        "id": "com.holdsnow.nearpane.lyrictile",
+        "maximumHostBuild": 129,
+        "minimumHostBuild": 129,
+        "preinstalled": true,
+        "sha256": "26c749a1f1f47e00726116469174074efe648cb20712f02694627855e5f53651",
+        "teamID": "ZB9D4T66QB",
+        "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.9-129/Nearpane-0.0.9-129-lyrics.zip",
+        "version": "0.0.9"
+      },
+      {
+        "archiveName": "Nearpane-0.0.9-129-riftlet.zip",
+        "bundleIdentifier": "com.holdsnow.nearpane.module.riftlet",
+        "bundleName": "Riftlet.nearmodule",
+        "byteCount": 284766,
+        "id": "com.holdsnow.nearpane.riftlet",
+        "maximumHostBuild": 129,
+        "minimumHostBuild": 129,
+        "preinstalled": false,
+        "sha256": "76eeb0914e76958bf61358d94bac4e5d33d3855445b2aae8a7f6a15b4784cc44",
+        "teamID": "ZB9D4T66QB",
+        "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.9-129/Nearpane-0.0.9-129-riftlet.zip",
+        "version": "0.0.9"
+      }
+    ],
+    "notarization": "NOT_RUN",
+    "realProductAcceptance": "NOT_RUN",
+    "signing": "DEVELOPER_ID",
+    "sourceRevision": "e1180795f388bce091b349bdb7a1e8d8b6417110",
+    "sourceState": "clean",
+    "tag": "nearpane-v0.0.9",
+    "version": "0.0.9"
+  },
+  "platform": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0\nBuildVersion:\t\t26A428",
+  "architecture": "arm64",
+  "ordinary": {
+    "source": "e1180795f388bce091b349bdb7a1e8d8b6417110",
+    "pid": 75721,
+    "input": "real WeType key codes; physical HID page buttons",
+    "steps": [
+      {
+        "stage": "opened-notebook",
+        "at": "2026-12-09T06:59:48.156265+00:00",
+        "ui": [
+          {
+            "id": "quick-notes-editor",
+            "value": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n",
+            "AXFocused": false,
+            "frame": [
+              1688,
+              179,
+              212,
+              137
+            ]
+          },
+          {
+            "id": "notebook-editor-document",
+            "value": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n",
+            "AXFocused": false,
+            "frame": [
+              737,
+              376,
+              610,
+              473
+            ]
+          }
+        ]
+      },
+      {
+        "stage": "before-composition",
+        "at": "2026-12-09T06:59:48.504724+00:00",
+        "ui": [
+          {
+            "id": "quick-notes-editor",
+            "value": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n。",
+            "AXFocused": false,
+            "frame": [
+              1688,
+              179,
+              212,
+              137
+            ]
+          },
+          {
+            "id": "notebook-editor-document",
+            "value": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n。",
+            "AXFocused": true,
+            "frame": [
+              737,
+              376,
+              610,
+              473
+            ]
+          }
+        ]
+      },
+      {
+        "stage": "composing",
+        "at": "2026-12-09T06:59:49.531488+00:00",
+        "ui": [
+          {
+            "id": "quick-notes-editor",
+            "value": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n。",
+            "AXFocused": false,
+            "frame": [
+              1688,
+              179,
+              212,
+              137
+            ]
+          },
+          {
+            "id": "notebook-editor-document",
+            "value": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n。ni'hao",
+            "AXFocused": true,
+            "frame": [
+              737,
+              376,
+              610,
+              473
+            ]
+          }
+        ]
+      },
+      {
+        "stage": "after-tasks-page",
+        "at": "2026-12-09T06:59:50.156096+00:00",
+        "ui": [
+          {
+            "id": "quick-notes-editor",
+            "value": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n。nihao",
+            "AXFocused": false,
+            "frame": [
+              1688,
+              179,
+              212,
+              137
+            ]
+          }
+        ]
+      },
+      {
+        "stage": "after-notebook-return",
+        "at": "2026-12-09T06:59:50.669464+00:00",
+        "ui": [
+          {
+            "id": "quick-notes-editor",
+            "value": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n。nihao",
+            "AXFocused": false,
+            "frame": [
+              1688,
+              179,
+              212,
+              137
+            ]
+          },
+          {
+            "id": "notebook-editor-document",
+            "value": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n。nihao",
+            "AXFocused": false,
+            "frame": [
+              737,
+              376,
+              610,
+              473
+            ]
+          }
+        ]
+      }
+    ],
+    "screenshots": [
+      {
+        "file": "ordinary-composing.png",
+        "window": {
+          "kCGWindowName": "Nearpane",
+          "kCGWindowLayer": 0,
+          "kCGWindowMemoryUsage": 2432,
+          "kCGWindowIsOnscreen": true,
+          "kCGWindowSharingState": 1,
+          "kCGWindowOwnerPID": 75721,
+          "kCGWindowOwnerName": "Nearpane",
+          "kCGWindowNumber": 21181,
+          "kCGWindowStoreType": 1,
+          "kCGWindowBounds": {
+            "X": 545,
+            "Height": 635,
+            "Y": 238,
+            "Width": 830
+          },
+          "kCGWindowAlpha": 1
+        },
+        "sha256": "7716c14ab139d4bc9506dd4b046eb358d717a07a30397036c6ecacc13022537a"
+      },
+      {
+        "file": "ordinary-return.png",
+        "window": {
+          "kCGWindowName": "Nearpane",
+          "kCGWindowLayer": 0,
+          "kCGWindowMemoryUsage": 2432,
+          "kCGWindowIsOnscreen": true,
+          "kCGWindowSharingState": 1,
+          "kCGWindowOwnerPID": 75721,
+          "kCGWindowOwnerName": "Nearpane",
+          "kCGWindowNumber": 21181,
+          "kCGWindowStoreType": 1,
+          "kCGWindowBounds": {
+            "X": 545,
+            "Height": 635,
+            "Y": 238,
+            "Width": 830
+          },
+          "kCGWindowAlpha": 1
+        },
+        "sha256": "0056a31177aeb84cbe357cf380a8fa9229ba82e72acfcb7f4854983b1782cf34"
+      }
+    ],
+    "expected": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n。nihao",
+    "passed": true,
+    "files": {
+      "sidebar-notebook.json": "{\"taskRecords\":[{\"localDayKey\":\"2026-12-09\",\"body\":\"NP009 task alpha\",\"updatedAt\":818489502.424741,\"createdAt\":818487430.043475,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"kind\":\"task\",\"dateOrigin\":\"captured\",\"id\":\"A98E6156-08DE-4DBD-8DCF-325882E8B526\",\"isCompleted\":false,\"joinsPrevious\":false},{\"localDayKey\":\"2026-12-09\",\"body\":\"\",\"updatedAt\":818487449.970864,\"createdAt\":818487449.970864,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"kind\":\"task\",\"dateOrigin\":\"captured\",\"id\":\"5D842176-070D-4754-A2AA-AC358DC37273\",\"isCompleted\":false,\"joinsPrevious\":false},{\"localDayKey\":\"2026-12-09\",\"body\":\"\",\"updatedAt\":818487490.858979,\"createdAt\":818487490.858979,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"kind\":\"task\",\"dateOrigin\":\"captured\",\"id\":\"0DA4AE79-EA0E-4F35-93C6-0C745DCBB1FC\",\"isCompleted\":false,\"joinsPrevious\":false},{\"localDayKey\":\"2026-12-09\",\"body\":\"\",\"updatedAt\":818487570.656575,\"createdAt\":818487570.656575,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"kind\":\"task\",\"dateOrigin\":\"captured\",\"id\":\"A4CE54A6-410C-458B-B596-567AD4ECC56B\",\"isCompleted\":false,\"joinsPrevious\":false},{\"localDayKey\":\"2026-12-09\",\"body\":\"\",\"updatedAt\":818487572.164561,\"createdAt\":818487572.164561,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"kind\":\"task\",\"dateOrigin\":\"captured\",\"id\":\"BB645C26-8C29-4470-9F9E-86E86A30479A\",\"isCompleted\":false,\"joinsPrevious\":false},{\"localDayKey\":\"2026-12-09\",\"body\":\"\",\"updatedAt\":818487717.576964,\"createdAt\":818487717.576964,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"kind\":\"task\",\"dateOrigin\":\"captured\",\"id\":\"16FE9349-D61F-4944-AE3E-7BC4C3E8BFD0\",\"isCompleted\":false,\"joinsPrevious\":false},{\"localDayKey\":\"2026-12-09\",\"body\":\"\",\"updatedAt\":818488476.296766,\"createdAt\":818488476.296766,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"kind\":\"task\",\"dateOrigin\":\"captured\",\"id\":\"90A0A10E-666D-44AD-A512-810CF26EE014\",\"isCompleted\":false,\"joinsPrevious\":false}],\"schemaVersion\":6,\"undatedBlocks\":[],\"words\":[],\"days\":[{\"firstEntryAt\":818486527.578286,\"blocks\":[{\"localDayKey\":\"2026-12-09\",\"updatedAt\":818490437.331404,\"body\":\"你好。 nihao。。nihao。nihao。nihao\\nNP009FIND first\\nNP009FIND second\\nNP009FIND third\\n\",\"createdAt\":818486527.578286,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"kind\":\"note\",\"dateOrigin\":\"captured\",\"id\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"isCompleted\":false,\"joinsPrevious\":true}],\"dateKey\":\"2026-12-09\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\"}],\"writingSession\":{\"startedAt\":818490375.514785,\"localDayKey\":\"2026-12-09\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"lastEditedAt\":818490437.331404},\"calculation\":\"\",\"notebookID\":\"9B0073CC-49F4-4151-9E01-7A0F781D063E\"}",
+      "sidebar-notebook.journal-v2.jsonl": "{\"previousUpdatedAt\":818490437.331404,\"writingSession\":{\"startedAt\":818492388.416522,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"localDayKey\":\"2026-12-09\",\"lastEditedAt\":818492388.416522},\"location\":78,\"previousLength\":78,\"updatedAt\":818492388.416522,\"replacement\":\"。\",\"length\":0,\"blockID\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"schemaVersion\":2}\n{\"location\":79,\"updatedAt\":818492389.844347,\"schemaVersion\":2,\"writingSession\":{\"startedAt\":818492388.416522,\"lastEditedAt\":818492389.844347,\"localDayKey\":\"2026-12-09\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\"},\"length\":0,\"previousLength\":79,\"previousUpdatedAt\":818492388.416522,\"blockID\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"replacement\":\"nihao\"}\n"
+    }
+  },
+  "escapePrecondition": {
+    "source": "e1180795f388bce091b349bdb7a1e8d8b6417110",
+    "pid": 75721,
+    "input": "real WeType key codes; physical HID page buttons",
+    "steps": [
+      {
+        "stage": "before-escape-precondition",
+        "at": "2026-12-09T07:00:51.863046+00:00",
+        "ui": [
+          {
+            "id": "quick-notes-editor",
+            "value": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n。nihao",
+            "AXFocused": false,
+            "frame": [
+              1688,
+              179,
+              212,
+              137
+            ]
+          },
+          {
+            "id": "notebook-editor-document",
+            "value": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n。nihao",
+            "AXFocused": false,
+            "frame": [
+              737,
+              376,
+              610,
+              473
+            ]
+          }
+        ]
+      },
+      {
+        "stage": "composing-at-start-before-escape",
+        "at": "2026-12-09T07:00:53.080132+00:00",
+        "ui": [
+          {
+            "id": "quick-notes-editor",
+            "value": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n。nihao",
+            "AXFocused": false,
+            "frame": [
+              1688,
+              179,
+              212,
+              137
+            ]
+          },
+          {
+            "id": "notebook-editor-document",
+            "value": "ni'hao你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n。nihao",
+            "AXFocused": true,
+            "frame": [
+              737,
+              376,
+              610,
+              473
+            ]
+          }
+        ]
+      },
+      {
+        "stage": "after-escape-cancel",
+        "at": "2026-12-09T07:00:53.496160+00:00",
+        "ui": [
+          {
+            "id": "quick-notes-editor",
+            "value": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n。nihao",
+            "AXFocused": false,
+            "frame": [
+              1688,
+              179,
+              212,
+              137
+            ]
+          },
+          {
+            "id": "notebook-editor-document",
+            "value": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n。nihao",
+            "AXFocused": true,
+            "frame": [
+              737,
+              376,
+              610,
+              473
+            ]
+          }
+        ]
+      },
+      {
+        "stage": "before-tail-composition",
+        "at": "2026-12-09T07:00:53.746547+00:00",
+        "ui": [
+          {
+            "id": "quick-notes-editor",
+            "value": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n。nihao。",
+            "AXFocused": false,
+            "frame": [
+              1688,
+              179,
+              212,
+              137
+            ]
+          },
+          {
+            "id": "notebook-editor-document",
+            "value": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n。nihao。",
+            "AXFocused": true,
+            "frame": [
+              737,
+              376,
+              610,
+              473
+            ]
+          }
+        ]
+      },
+      {
+        "stage": "composing-at-end",
+        "at": "2026-12-09T07:00:54.776633+00:00",
+        "ui": [
+          {
+            "id": "quick-notes-editor",
+            "value": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n。nihao。",
+            "AXFocused": false,
+            "frame": [
+              1688,
+              179,
+              212,
+              137
+            ]
+          },
+          {
+            "id": "notebook-editor-document",
+            "value": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n。nihao。ni'hao",
+            "AXFocused": true,
+            "frame": [
+              737,
+              376,
+              610,
+              473
+            ]
+          }
+        ]
+      },
+      {
+        "stage": "after-tasks-page",
+        "at": "2026-12-09T07:00:55.368164+00:00",
+        "ui": [
+          {
+            "id": "quick-notes-editor",
+            "value": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n。nihao。nihao",
+            "AXFocused": false,
+            "frame": [
+              1688,
+              179,
+              212,
+              137
+            ]
+          }
+        ]
+      },
+      {
+        "stage": "after-notebook-return",
+        "at": "2026-12-09T07:00:55.888905+00:00",
+        "ui": [
+          {
+            "id": "quick-notes-editor",
+            "value": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n。nihao。nihao",
+            "AXFocused": false,
+            "frame": [
+              1688,
+              179,
+              212,
+              137
+            ]
+          },
+          {
+            "id": "notebook-editor-document",
+            "value": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n。nihao。nihao",
+            "AXFocused": false,
+            "frame": [
+              737,
+              376,
+              610,
+              473
+            ]
+          }
+        ]
+      }
+    ],
+    "screenshots": [
+      {
+        "file": "escape-precondition-composing.png",
+        "window": {
+          "kCGWindowName": "Nearpane",
+          "kCGWindowLayer": 0,
+          "kCGWindowMemoryUsage": 2432,
+          "kCGWindowIsOnscreen": true,
+          "kCGWindowSharingState": 1,
+          "kCGWindowOwnerPID": 75721,
+          "kCGWindowOwnerName": "Nearpane",
+          "kCGWindowNumber": 21181,
+          "kCGWindowStoreType": 1,
+          "kCGWindowBounds": {
+            "X": 545,
+            "Height": 635,
+            "Y": 238,
+            "Width": 830
+          },
+          "kCGWindowAlpha": 1
+        },
+        "sha256": "98ca49c97f5c179475196f3ca175a8811abc832fb1e7230e3126ac4ad1ae28ab"
+      },
+      {
+        "file": "escape-tail-composing.png",
+        "window": {
+          "kCGWindowName": "Nearpane",
+          "kCGWindowLayer": 0,
+          "kCGWindowMemoryUsage": 2432,
+          "kCGWindowIsOnscreen": true,
+          "kCGWindowSharingState": 1,
+          "kCGWindowOwnerPID": 75721,
+          "kCGWindowOwnerName": "Nearpane",
+          "kCGWindowNumber": 21181,
+          "kCGWindowStoreType": 1,
+          "kCGWindowBounds": {
+            "X": 545,
+            "Height": 635,
+            "Y": 238,
+            "Width": 830
+          },
+          "kCGWindowAlpha": 1
+        },
+        "sha256": "078ad702fd4a89ac61e5b2a79df32e7efa7609c89b8bb7e2b97d838cf1898b6e"
+      },
+      {
+        "file": "escape-return.png",
+        "window": {
+          "kCGWindowName": "Nearpane",
+          "kCGWindowLayer": 0,
+          "kCGWindowMemoryUsage": 2432,
+          "kCGWindowIsOnscreen": true,
+          "kCGWindowSharingState": 1,
+          "kCGWindowOwnerPID": 75721,
+          "kCGWindowOwnerName": "Nearpane",
+          "kCGWindowNumber": 21181,
+          "kCGWindowStoreType": 1,
+          "kCGWindowBounds": {
+            "X": 545,
+            "Height": 635,
+            "Y": 238,
+            "Width": 830
+          },
+          "kCGWindowAlpha": 1
+        },
+        "sha256": "bf3a62ca7506ce3b72bdaca577b68fd4decec7c88105c91dafd3301b45eefc46"
+      }
+    ],
+    "expected": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n。nihao。nihao",
+    "passed": true,
+    "files": {
+      "sidebar-notebook.json": "{\"taskRecords\":[{\"localDayKey\":\"2026-12-09\",\"body\":\"NP009 task alpha\",\"updatedAt\":818489502.424741,\"createdAt\":818487430.043475,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"kind\":\"task\",\"dateOrigin\":\"captured\",\"id\":\"A98E6156-08DE-4DBD-8DCF-325882E8B526\",\"isCompleted\":false,\"joinsPrevious\":false},{\"localDayKey\":\"2026-12-09\",\"body\":\"\",\"updatedAt\":818487449.970864,\"createdAt\":818487449.970864,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"kind\":\"task\",\"dateOrigin\":\"captured\",\"id\":\"5D842176-070D-4754-A2AA-AC358DC37273\",\"isCompleted\":false,\"joinsPrevious\":false},{\"localDayKey\":\"2026-12-09\",\"body\":\"\",\"updatedAt\":818487490.858979,\"createdAt\":818487490.858979,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"kind\":\"task\",\"dateOrigin\":\"captured\",\"id\":\"0DA4AE79-EA0E-4F35-93C6-0C745DCBB1FC\",\"isCompleted\":false,\"joinsPrevious\":false},{\"localDayKey\":\"2026-12-09\",\"body\":\"\",\"updatedAt\":818487570.656575,\"createdAt\":818487570.656575,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"kind\":\"task\",\"dateOrigin\":\"captured\",\"id\":\"A4CE54A6-410C-458B-B596-567AD4ECC56B\",\"isCompleted\":false,\"joinsPrevious\":false},{\"localDayKey\":\"2026-12-09\",\"body\":\"\",\"updatedAt\":818487572.164561,\"createdAt\":818487572.164561,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"kind\":\"task\",\"dateOrigin\":\"captured\",\"id\":\"BB645C26-8C29-4470-9F9E-86E86A30479A\",\"isCompleted\":false,\"joinsPrevious\":false},{\"localDayKey\":\"2026-12-09\",\"body\":\"\",\"updatedAt\":818487717.576964,\"createdAt\":818487717.576964,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"kind\":\"task\",\"dateOrigin\":\"captured\",\"id\":\"16FE9349-D61F-4944-AE3E-7BC4C3E8BFD0\",\"isCompleted\":false,\"joinsPrevious\":false},{\"localDayKey\":\"2026-12-09\",\"body\":\"\",\"updatedAt\":818488476.296766,\"createdAt\":818488476.296766,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"kind\":\"task\",\"dateOrigin\":\"captured\",\"id\":\"90A0A10E-666D-44AD-A512-810CF26EE014\",\"isCompleted\":false,\"joinsPrevious\":false}],\"schemaVersion\":6,\"undatedBlocks\":[],\"words\":[],\"days\":[{\"firstEntryAt\":818486527.578286,\"blocks\":[{\"localDayKey\":\"2026-12-09\",\"updatedAt\":818490437.331404,\"body\":\"你好。 nihao。。nihao。nihao。nihao\\nNP009FIND first\\nNP009FIND second\\nNP009FIND third\\n\",\"createdAt\":818486527.578286,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"kind\":\"note\",\"dateOrigin\":\"captured\",\"id\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"isCompleted\":false,\"joinsPrevious\":true}],\"dateKey\":\"2026-12-09\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\"}],\"writingSession\":{\"startedAt\":818490375.514785,\"localDayKey\":\"2026-12-09\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"lastEditedAt\":818490437.331404},\"calculation\":\"\",\"notebookID\":\"9B0073CC-49F4-4151-9E01-7A0F781D063E\"}",
+      "sidebar-notebook.journal-v2.jsonl": "{\"previousUpdatedAt\":818490437.331404,\"writingSession\":{\"startedAt\":818492388.416522,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"localDayKey\":\"2026-12-09\",\"lastEditedAt\":818492388.416522},\"location\":78,\"previousLength\":78,\"updatedAt\":818492388.416522,\"replacement\":\"。\",\"length\":0,\"blockID\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"schemaVersion\":2}\n{\"location\":79,\"updatedAt\":818492389.844347,\"schemaVersion\":2,\"writingSession\":{\"startedAt\":818492388.416522,\"lastEditedAt\":818492389.844347,\"localDayKey\":\"2026-12-09\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\"},\"length\":0,\"previousLength\":79,\"previousUpdatedAt\":818492388.416522,\"blockID\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"replacement\":\"nihao\"}\n{\"previousUpdatedAt\":818492389.844347,\"writingSession\":{\"startedAt\":818492388.416522,\"lastEditedAt\":818492453.655551,\"localDayKey\":\"2026-12-09\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\"},\"location\":84,\"updatedAt\":818492453.655551,\"previousLength\":84,\"replacement\":\"。\",\"length\":0,\"blockID\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"schemaVersion\":2}\n{\"previousLength\":85,\"writingSession\":{\"localDayKey\":\"2026-12-09\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"lastEditedAt\":818492455.06942,\"startedAt\":818492388.416522},\"updatedAt\":818492455.06942,\"schemaVersion\":2,\"length\":0,\"location\":85,\"previousUpdatedAt\":818492453.655551,\"replacement\":\"nihao\",\"blockID\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\"}\n"
+    }
+  },
+  "afterFirstNormalQuit": {
+    "at": "2026-12-09T07:01:39.702654+00:00",
+    "controller": {
+      "source": "e1180795f388bce091b349bdb7a1e8d8b6417110",
+      "app": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app",
+      "testHome": "/Users/hhf/Library/Caches/nearpane-native-acceptance.stable009-e1180795-20261209/home",
+      "phase": "finished",
+      "controllerPID": 75714,
+      "started": "2026-12-09T06:58:02.139092+00:00",
+      "prior": {
+        "inputSource": "com.tencent.inputmethod.wetype.pinyin",
+        "frontBundle": "/Applications/Google Chrome.app",
+        "screenCapture": true,
+        "postEvents": true,
+        "frontPID": 718,
+        "ax": 1
+      },
+      "dailyPID": 97431,
+      "generation": "/Users/hhf/Library/Caches/nearpane-native-acceptance.stable009-e1180795-20261209/home/Library/Application Support/Nearpane Alpha Profiles/generations/30962e62-43ba-4f20-84e0-31e8ac1aa1c9",
+      "candidatePID": 75721,
+      "candidateExitedNormally": true,
+      "finished": "2026-12-09T07:01:39.649153+00:00"
+    },
+    "files": {
+      "sidebar-notebook.json": "{\"taskRecords\":[{\"localDayKey\":\"2026-12-09\",\"body\":\"NP009 task alpha\",\"updatedAt\":818489502.424741,\"createdAt\":818487430.043475,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"kind\":\"task\",\"dateOrigin\":\"captured\",\"id\":\"A98E6156-08DE-4DBD-8DCF-325882E8B526\",\"isCompleted\":false,\"joinsPrevious\":false},{\"localDayKey\":\"2026-12-09\",\"body\":\"\",\"updatedAt\":818487449.970864,\"createdAt\":818487449.970864,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"kind\":\"task\",\"dateOrigin\":\"captured\",\"id\":\"5D842176-070D-4754-A2AA-AC358DC37273\",\"isCompleted\":false,\"joinsPrevious\":false},{\"localDayKey\":\"2026-12-09\",\"body\":\"\",\"updatedAt\":818487490.858979,\"createdAt\":818487490.858979,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"kind\":\"task\",\"dateOrigin\":\"captured\",\"id\":\"0DA4AE79-EA0E-4F35-93C6-0C745DCBB1FC\",\"isCompleted\":false,\"joinsPrevious\":false},{\"localDayKey\":\"2026-12-09\",\"body\":\"\",\"updatedAt\":818487570.656575,\"createdAt\":818487570.656575,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"kind\":\"task\",\"dateOrigin\":\"captured\",\"id\":\"A4CE54A6-410C-458B-B596-567AD4ECC56B\",\"isCompleted\":false,\"joinsPrevious\":false},{\"localDayKey\":\"2026-12-09\",\"body\":\"\",\"updatedAt\":818487572.164561,\"createdAt\":818487572.164561,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"kind\":\"task\",\"dateOrigin\":\"captured\",\"id\":\"BB645C26-8C29-4470-9F9E-86E86A30479A\",\"isCompleted\":false,\"joinsPrevious\":false},{\"localDayKey\":\"2026-12-09\",\"body\":\"\",\"updatedAt\":818487717.576964,\"createdAt\":818487717.576964,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"kind\":\"task\",\"dateOrigin\":\"captured\",\"id\":\"16FE9349-D61F-4944-AE3E-7BC4C3E8BFD0\",\"isCompleted\":false,\"joinsPrevious\":false},{\"localDayKey\":\"2026-12-09\",\"body\":\"\",\"updatedAt\":818488476.296766,\"createdAt\":818488476.296766,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"kind\":\"task\",\"dateOrigin\":\"captured\",\"id\":\"90A0A10E-666D-44AD-A512-810CF26EE014\",\"isCompleted\":false,\"joinsPrevious\":false}],\"schemaVersion\":6,\"undatedBlocks\":[],\"words\":[],\"days\":[{\"firstEntryAt\":818486527.578286,\"blocks\":[{\"localDayKey\":\"2026-12-09\",\"updatedAt\":818490437.331404,\"body\":\"你好。 nihao。。nihao。nihao。nihao\\nNP009FIND first\\nNP009FIND second\\nNP009FIND third\\n\",\"createdAt\":818486527.578286,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"kind\":\"note\",\"dateOrigin\":\"captured\",\"id\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"isCompleted\":false,\"joinsPrevious\":true}],\"dateKey\":\"2026-12-09\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\"}],\"writingSession\":{\"startedAt\":818490375.514785,\"localDayKey\":\"2026-12-09\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"lastEditedAt\":818490437.331404},\"calculation\":\"\",\"notebookID\":\"9B0073CC-49F4-4151-9E01-7A0F781D063E\"}",
+      "sidebar-notebook.journal-v2.jsonl": "{\"previousUpdatedAt\":818490437.331404,\"writingSession\":{\"startedAt\":818492388.416522,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"localDayKey\":\"2026-12-09\",\"lastEditedAt\":818492388.416522},\"location\":78,\"previousLength\":78,\"updatedAt\":818492388.416522,\"replacement\":\"。\",\"length\":0,\"blockID\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"schemaVersion\":2}\n{\"location\":79,\"updatedAt\":818492389.844347,\"schemaVersion\":2,\"writingSession\":{\"startedAt\":818492388.416522,\"lastEditedAt\":818492389.844347,\"localDayKey\":\"2026-12-09\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\"},\"length\":0,\"previousLength\":79,\"previousUpdatedAt\":818492388.416522,\"blockID\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"replacement\":\"nihao\"}\n{\"previousUpdatedAt\":818492389.844347,\"writingSession\":{\"startedAt\":818492388.416522,\"lastEditedAt\":818492453.655551,\"localDayKey\":\"2026-12-09\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\"},\"location\":84,\"updatedAt\":818492453.655551,\"previousLength\":84,\"replacement\":\"。\",\"length\":0,\"blockID\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"schemaVersion\":2}\n{\"previousLength\":85,\"writingSession\":{\"localDayKey\":\"2026-12-09\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"lastEditedAt\":818492455.06942,\"startedAt\":818492388.416522},\"updatedAt\":818492455.06942,\"schemaVersion\":2,\"length\":0,\"location\":85,\"previousUpdatedAt\":818492453.655551,\"replacement\":\"nihao\",\"blockID\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\"}\n"
+    },
+    "taskCount": 7
+  },
+  "afterNormalRestart": {
+    "at": "2026-12-09T07:02:18.298222+00:00",
+    "source": "e1180795f388bce091b349bdb7a1e8d8b6417110",
+    "pid": 76089,
+    "expected": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n。nihao。nihao",
+    "values": {
+      "quick-notes-editor": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n。nihao。nihao",
+      "notebook-editor-document": "你好。 nihao。。nihao。nihao。nihao\nNP009FIND first\nNP009FIND second\nNP009FIND third\n。nihao。nihao"
+    },
+    "passed": true,
+    "files": {
+      "sidebar-notebook.json": "{\"writingSession\":{\"startedAt\":818492388.416522,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"lastEditedAt\":818492455.06942,\"localDayKey\":\"2026-12-09\"},\"words\":[],\"taskRecords\":[{\"createdAt\":818487430.043475,\"body\":\"NP009 task alpha\",\"kind\":\"task\",\"joinsPrevious\":false,\"dateOrigin\":\"captured\",\"id\":\"A98E6156-08DE-4DBD-8DCF-325882E8B526\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"localDayKey\":\"2026-12-09\",\"updatedAt\":818489502.424741,\"isCompleted\":false},{\"createdAt\":818487449.970864,\"body\":\"\",\"kind\":\"task\",\"joinsPrevious\":false,\"dateOrigin\":\"captured\",\"id\":\"5D842176-070D-4754-A2AA-AC358DC37273\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"localDayKey\":\"2026-12-09\",\"updatedAt\":818487449.970864,\"isCompleted\":false},{\"createdAt\":818487490.858979,\"body\":\"\",\"kind\":\"task\",\"joinsPrevious\":false,\"dateOrigin\":\"captured\",\"id\":\"0DA4AE79-EA0E-4F35-93C6-0C745DCBB1FC\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"localDayKey\":\"2026-12-09\",\"updatedAt\":818487490.858979,\"isCompleted\":false},{\"createdAt\":818487570.656575,\"body\":\"\",\"kind\":\"task\",\"joinsPrevious\":false,\"dateOrigin\":\"captured\",\"id\":\"A4CE54A6-410C-458B-B596-567AD4ECC56B\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"localDayKey\":\"2026-12-09\",\"updatedAt\":818487570.656575,\"isCompleted\":false},{\"createdAt\":818487572.164561,\"body\":\"\",\"kind\":\"task\",\"joinsPrevious\":false,\"dateOrigin\":\"captured\",\"id\":\"BB645C26-8C29-4470-9F9E-86E86A30479A\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"localDayKey\":\"2026-12-09\",\"updatedAt\":818487572.164561,\"isCompleted\":false},{\"createdAt\":818487717.576964,\"body\":\"\",\"kind\":\"task\",\"joinsPrevious\":false,\"dateOrigin\":\"captured\",\"id\":\"16FE9349-D61F-4944-AE3E-7BC4C3E8BFD0\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"localDayKey\":\"2026-12-09\",\"updatedAt\":818487717.576964,\"isCompleted\":false},{\"createdAt\":818488476.296766,\"body\":\"\",\"kind\":\"task\",\"joinsPrevious\":false,\"dateOrigin\":\"captured\",\"id\":\"90A0A10E-666D-44AD-A512-810CF26EE014\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"localDayKey\":\"2026-12-09\",\"updatedAt\":818488476.296766,\"isCompleted\":false}],\"calculation\":\"\",\"undatedBlocks\":[],\"schemaVersion\":6,\"days\":[{\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"dateKey\":\"2026-12-09\",\"firstEntryAt\":818486527.578286,\"blocks\":[{\"createdAt\":818486527.578286,\"body\":\"你好。 nihao。。nihao。nihao。nihao\\nNP009FIND first\\nNP009FIND second\\nNP009FIND third\\n。nihao。nihao\",\"kind\":\"note\",\"joinsPrevious\":true,\"dateOrigin\":\"captured\",\"id\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"localDayKey\":\"2026-12-09\",\"updatedAt\":818492455.06942,\"isCompleted\":false}]}],\"notebookID\":\"9B0073CC-49F4-4151-9E01-7A0F781D063E\"}"
+    }
+  },
+  "afterFinalNormalQuit": {
+    "at": "2026-12-09T07:07:05.426650+00:00",
+    "controller": {
+      "source": "e1180795f388bce091b349bdb7a1e8d8b6417110",
+      "app": "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane.app",
+      "testHome": "/Users/hhf/Library/Caches/nearpane-native-acceptance.stable009-e1180795-20261209/home",
+      "phase": "finished",
+      "controllerPID": 76077,
+      "started": "2026-12-09T07:01:39.740494+00:00",
+      "prior": {
+        "inputSource": "com.tencent.inputmethod.wetype.pinyin",
+        "frontBundle": "/Applications/Google Chrome.app",
+        "screenCapture": true,
+        "postEvents": true,
+        "frontPID": 718,
+        "ax": 1
+      },
+      "dailyPID": 97431,
+      "generation": "/Users/hhf/Library/Caches/nearpane-native-acceptance.stable009-e1180795-20261209/home/Library/Application Support/Nearpane Alpha Profiles/generations/30962e62-43ba-4f20-84e0-31e8ac1aa1c9",
+      "candidatePID": 76089,
+      "candidateExitedNormally": true,
+      "finished": "2026-12-09T07:07:05.297915+00:00"
+    },
+    "files": {
+      "sidebar-notebook.json": "{\"writingSession\":{\"startedAt\":818492388.416522,\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"lastEditedAt\":818492455.06942,\"localDayKey\":\"2026-12-09\"},\"words\":[],\"taskRecords\":[{\"createdAt\":818487430.043475,\"body\":\"NP009 task alpha\",\"kind\":\"task\",\"joinsPrevious\":false,\"dateOrigin\":\"captured\",\"id\":\"A98E6156-08DE-4DBD-8DCF-325882E8B526\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"localDayKey\":\"2026-12-09\",\"updatedAt\":818489502.424741,\"isCompleted\":false},{\"createdAt\":818487449.970864,\"body\":\"\",\"kind\":\"task\",\"joinsPrevious\":false,\"dateOrigin\":\"captured\",\"id\":\"5D842176-070D-4754-A2AA-AC358DC37273\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"localDayKey\":\"2026-12-09\",\"updatedAt\":818487449.970864,\"isCompleted\":false},{\"createdAt\":818487490.858979,\"body\":\"\",\"kind\":\"task\",\"joinsPrevious\":false,\"dateOrigin\":\"captured\",\"id\":\"0DA4AE79-EA0E-4F35-93C6-0C745DCBB1FC\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"localDayKey\":\"2026-12-09\",\"updatedAt\":818487490.858979,\"isCompleted\":false},{\"createdAt\":818487570.656575,\"body\":\"\",\"kind\":\"task\",\"joinsPrevious\":false,\"dateOrigin\":\"captured\",\"id\":\"A4CE54A6-410C-458B-B596-567AD4ECC56B\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"localDayKey\":\"2026-12-09\",\"updatedAt\":818487570.656575,\"isCompleted\":false},{\"createdAt\":818487572.164561,\"body\":\"\",\"kind\":\"task\",\"joinsPrevious\":false,\"dateOrigin\":\"captured\",\"id\":\"BB645C26-8C29-4470-9F9E-86E86A30479A\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"localDayKey\":\"2026-12-09\",\"updatedAt\":818487572.164561,\"isCompleted\":false},{\"createdAt\":818487717.576964,\"body\":\"\",\"kind\":\"task\",\"joinsPrevious\":false,\"dateOrigin\":\"captured\",\"id\":\"16FE9349-D61F-4944-AE3E-7BC4C3E8BFD0\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"localDayKey\":\"2026-12-09\",\"updatedAt\":818487717.576964,\"isCompleted\":false},{\"createdAt\":818488476.296766,\"body\":\"\",\"kind\":\"task\",\"joinsPrevious\":false,\"dateOrigin\":\"captured\",\"id\":\"90A0A10E-666D-44AD-A512-810CF26EE014\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"localDayKey\":\"2026-12-09\",\"updatedAt\":818488476.296766,\"isCompleted\":false}],\"calculation\":\"\",\"undatedBlocks\":[],\"schemaVersion\":6,\"days\":[{\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"dateKey\":\"2026-12-09\",\"firstEntryAt\":818486527.578286,\"blocks\":[{\"createdAt\":818486527.578286,\"body\":\"你好。 nihao。。nihao。nihao。nihao\\nNP009FIND first\\nNP009FIND second\\nNP009FIND third\\n。nihao。nihao\",\"kind\":\"note\",\"joinsPrevious\":true,\"dateOrigin\":\"captured\",\"id\":\"B661AC31-1A49-4439-BFD5-696BBDD9B644\",\"timeZoneIdentifier\":\"Asia\\/Shanghai\",\"localDayKey\":\"2026-12-09\",\"updatedAt\":818492455.06942,\"isCompleted\":false}]}],\"notebookID\":\"9B0073CC-49F4-4151-9E01-7A0F781D063E\"}"
+    }
+  },
+  "helper": {
+    "path": "/private/tmp/nearpane009-validation/native-control-selection",
+    "sha256": "ad7da5159c4157a9958baa33b43ab5655fe2b1a86f51cee754cc49df70c3dd35"
+  },
+  "artifacts": {
+    "/private/tmp/nearpane009-ime-release-e1180795/build.log": {
+      "sha256": "2e5ba4e1ac9c3760e44397a4265689725fb3a714c32d04397bb464d2bdfd8fea",
+      "bytes": 42300
+    },
+    "/private/tmp/nearpane009-ime-release-e1180795/prepare.log": {
+      "sha256": "e46fdf13961e2826d62fc9e0dc553e760fae9bd0c70eda2123b740fe1ff8c9a7",
+      "bytes": 4320
+    },
+    "/private/tmp/nearpane009-ime-release-signed-e1180795/Nearpane-0.0.9-129-arm64.zip": {
+      "sha256": "bc6bf9ea90c91d79d8fef356fc38711cbcc07d775ed4be734c6c507da2049043",
+      "bytes": 25118323
+    },
+    "/private/tmp/nearpane009-validation/ui-ime-e1180795-release-first/controller.py": {
+      "sha256": "49f85112b5612aae3d0a793a6fc0be848b35c925a8f7bee89fc3acb53adad201",
+      "bytes": 3698
+    },
+    "/private/tmp/nearpane009-validation/ui-ime-e1180795-release-restart/controller.py": {
+      "sha256": "bd783d9b1ea4f89dcd1ae7e7b213947feb85e01e047d58dde6c1bf9284fa6bd8",
+      "bytes": 3700
+    }
+  },
+  "moduleStateAtStart": [
+    {
+      "depth": 3,
+      "AXEnabled": true,
+      "id": "module-open-com.holdsnow.nearpane.files",
+      "frame": [
+        737,
+        370,
+        512,
+        38
+      ],
+      "AXDescription": "文件板、拖入文件，随时附加或拖到正在使用的应用。",
+      "role": "AXButton",
+      "actions": [
+        "AXPress"
+      ]
+    },
+    {
+      "depth": 3,
+      "AXEnabled": true,
+      "id": "module-enabled-com.holdsnow.nearpane.files",
+      "frame": [
+        1303,
+        379,
+        44,
+        20
+      ],
+      "AXDescription": "启用文件板",
+      "role": "AXCheckBox",
+      "value": 1,
+      "actions": [
+        "AXPress"
+      ]
+    },
+    {
+      "depth": 3,
+      "AXEnabled": true,
+      "id": "module-open-com.holdsnow.nearpane.memo",
+      "frame": [
+        737,
+        440,
+        512,
+        38
+      ],
+      "AXDescription": "记事本、一本连续书写、自动保存的记事本。",
+      "role": "AXButton",
+      "actions": [
+        "AXPress"
+      ]
+    },
+    {
+      "depth": 3,
+      "AXEnabled": true,
+      "id": "module-enabled-com.holdsnow.nearpane.memo",
+      "frame": [
+        1303,
+        449,
+        44,
+        20
+      ],
+      "AXDescription": "启用记事本",
+      "role": "AXCheckBox",
+      "value": 1,
+      "actions": [
+        "AXPress"
+      ]
+    },
+    {
+      "depth": 3,
+      "AXEnabled": true,
+      "id": "module-open-com.holdsnow.nearpane.tasks",
+      "frame": [
+        737,
+        510,
+        512,
+        38
+      ],
+      "AXDescription": "待办板、更多、直接添加和处理待办。",
+      "role": "AXButton",
+      "actions": [
+        "AXPress"
+      ]
+    },
+    {
+      "depth": 3,
+      "AXEnabled": true,
+      "id": "module-enabled-com.holdsnow.nearpane.tasks",
+      "frame": [
+        1303,
+        519,
+        44,
+        20
+      ],
+      "AXDescription": "启用待办板",
+      "role": "AXCheckBox",
+      "value": 1,
+      "actions": [
+        "AXPress"
+      ]
+    },
+    {
+      "depth": 3,
+      "AXEnabled": true,
+      "id": "module-open-com.holdsnow.nearpane.lyrictile",
+      "frame": [
+        737,
+        642,
+        509,
+        38
+      ],
+      "AXDescription": "音乐板、跟随音乐显示歌词，暂停后仍可就地继续播放。",
+      "role": "AXButton",
+      "actions": [
+        "AXPress"
+      ]
+    },
+    {
+      "depth": 3,
+      "AXEnabled": true,
+      "id": "module-enabled-com.holdsnow.nearpane.lyrictile",
+      "frame": [
+        1260,
+        651,
+        44,
+        20
+      ],
+      "AXDescription": "启用模块",
+      "role": "AXCheckBox",
+      "value": 0,
+      "actions": [
+        "AXPress"
+      ]
+    },
+    {
+      "depth": 3,
+      "AXEnabled": true,
+      "id": "module-open-com.holdsnow.nearpane.riftlet",
+      "frame": [
+        737,
+        771.5,
+        396,
+        38
+      ],
+      "AXDescription": "截图板、暂不可用、收录截图，点按附加或拖入正在使用的应用。",
+      "role": "AXButton",
+      "actions": [
+        "AXPress"
+      ]
+    },
+    {
+      "depth": 3,
+      "AXEnabled": true,
+      "id": "module-download-retry-com.holdsnow.nearpane.riftlet",
+      "frame": [
+        1271,
+        762,
+        76,
+        24
+      ],
+      "AXDescription": "重新下载",
+      "role": "AXButton",
+      "actions": [
+        "AXPress"
+      ]
+    }
+  ],
+  "images": [
+    {
+      "name": "ordinary-composing.png",
+      "sourcePath": "/private/tmp/nearpane009-validation/ui-ime-e1180795-release-first/ordinary-composing.png",
+      "sha256": "7716c14ab139d4bc9506dd4b046eb358d717a07a30397036c6ecacc13022537a",
+      "bytes": 428676
+    },
+    {
+      "name": "ordinary-return.png",
+      "sourcePath": "/private/tmp/nearpane009-validation/ui-ime-e1180795-release-first/ordinary-return.png",
+      "sha256": "0056a31177aeb84cbe357cf380a8fa9229ba82e72acfcb7f4854983b1782cf34",
+      "bytes": 428218
+    },
+    {
+      "name": "escape-precondition-composing.png",
+      "sourcePath": "/private/tmp/nearpane009-validation/ui-ime-e1180795-release-first/escape-precondition-composing.png",
+      "sha256": "98ca49c97f5c179475196f3ca175a8811abc832fb1e7230e3126ac4ad1ae28ab",
+      "bytes": 428878
+    },
+    {
+      "name": "escape-tail-composing.png",
+      "sourcePath": "/private/tmp/nearpane009-validation/ui-ime-e1180795-release-first/escape-tail-composing.png",
+      "sha256": "078ad702fd4a89ac61e5b2a79df32e7efa7609c89b8bb7e2b97d838cf1898b6e",
+      "bytes": 429747
+    },
+    {
+      "name": "escape-return.png",
+      "sourcePath": "/private/tmp/nearpane009-validation/ui-ime-e1180795-release-first/escape-return.png",
+      "sha256": "bf3a62ca7506ce3b72bdaca577b68fd4decec7c88105c91dafd3301b45eefc46",
+      "bytes": 429224
+    },
+    {
+      "name": "after-restart.png",
+      "sourcePath": "/private/tmp/nearpane009-validation/ui-ime-e1180795-release-restart/after-restart.png",
+      "sha256": "bf3a62ca7506ce3b72bdaca577b68fd4decec7c88105c91dafd3301b45eefc46",
+      "bytes": 429224
+    }
+  ],
+  "note": "The package tool writes NOT_RUN for product acceptance at packaging time. This unmodified package report is retained; later measured acceptance is in ordinary, escapePrecondition, and afterNormalRestart. UI tree receipts are an explicit projection onto relevant candidate controls; no system Recent Items content is included."
+}

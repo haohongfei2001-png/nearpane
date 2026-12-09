@@ -1,0 +1,271 @@
+{
+  "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48236404996",
+  "sourceCommit": "9255684164f796d5ac1ef5a5a61c579305bfdf31",
+  "workflowConclusion": "success",
+  "artifactID": 16253951203,
+  "artifactSHA256": "714004fbc980a08219bc377e3046f2737045cbdbbc76b4e50c9355326f2a2a87",
+  "toolchain": {
+    "source_revision": "9255684164f796d5ac1ef5a5a61c579305bfdf31",
+    "runner_label": "macos-26",
+    "runner_arch": "ARM64",
+    "machine_arch": "arm64",
+    "macos": "ProductName:\t\tmacOS\nProductVersion:\t\t26.7.2\nBuildVersion:\t\t25G332",
+    "developer_directory": "/Applications/Xcode_26.6.app/Contents/Developer",
+    "xcode": "Xcode 26.6\nBuild version 17F113",
+    "swift": "Apple Swift version 6.3.3 (swiftlang-6.3.3.1.3 clang-2100.1.1.101)\nTarget: arm64-apple-macosx26.0",
+    "macos_sdk": "26.5"
+  },
+  "sourceTests": {
+    "tests": 1549,
+    "suites": 241,
+    "status": "PASS",
+    "durationSeconds": 112.476,
+    "screenshotArchiveScrollSeconds": 3.259,
+    "specificCases": [
+      {
+        "test": "selectedImageStaysVisibleThroughDetailReflowAndSettingsReturn",
+        "status": "PASS",
+        "seconds": 3.259
+      },
+      {
+        "test": "actualFolderWatcherImportsOnlyTaggedNewScreenshotIntoTheOriginalStore",
+        "status": "PASS",
+        "seconds": 0.442
+      },
+      {
+        "test": "newCapturesPreserveTheActualHistoricalThumbnailAndItsHeldMouseDown",
+        "status": "PASS",
+        "seconds": 0.335
+      }
+    ]
+  },
+  "workbench": {
+    "status": "PASS",
+    "passed": 82,
+    "total": 82,
+    "checks": [
+      {
+        "check": "overflow-current-domain-fixture",
+        "detail": "The isolated fixture uses an enabled clock outside the saved favorites, so selection must start in More.",
+        "passed": true
+      },
+      {
+        "check": "overflow-current-domain-remains-visible",
+        "detail": "After physical More and clock clicks, the uncovered clock workspace and its enabled current-domain button are visible alongside a separate More control. The native image records its selected appearance.",
+        "passed": true
+      },
+      {
+        "check": "overflow-current-domain-repeat-closes",
+        "detail": "A physical repeat directly closes the nonfavorite domain and removes its temporary button, retaining More and all saved module preferences.",
+        "passed": true
+      },
+      {
+        "check": "overflow-current-domain-fixture-restored",
+        "detail": "Restore the fixture's original clock favorite choice before continuing the existing all-module scenes.",
+        "passed": true
+      },
+      {
+        "check": "main-window-resize-clears-sidebar",
+        "detail": "A real NSWindow size change converged through its production delegate without another open, navigation or placement action. Requested and observed frames are in mainWindowGeometry.",
+        "passed": true
+      },
+      {
+        "check": "main-window-later-move-clears-sidebar",
+        "detail": "An independent same-size move into the actual left sidebar converged without repeating the resize or invoking the constraint directly.",
+        "passed": true
+      },
+      {
+        "check": "main-window-resize-navigation-hit",
+        "detail": "A physical HID click reached the retained main window's Settings control and changed its navigation after geometry had already passed.",
+        "passed": true
+      },
+      {
+        "check": "main-window-resize-navigation-restored",
+        "detail": "A second physical click restores the existing module page, with the same main window still clear of the sidebar after its navigation layout settles.",
+        "passed": true
+      }
+    ],
+    "mainWindowGeometryScope": "Real NSWindow resize then independent move, production delegate readback and physical navigation; external AX setters and title-bar dragging are not exercised",
+    "mainWindowGeometry": [
+      {
+        "clear": false,
+        "liveResize": false,
+        "mainFrame": "{{52, 60}, {1024, 677}}",
+        "phase": "resize-requested",
+        "pressedMouseButtons": 0,
+        "requestedFrame": "{{52, 60}, {1024, 677}}",
+        "sidebarFrame": "{{6, 409}, {240, 324}}",
+        "uptime": 1214.9246553750002,
+        "visibleFrame": "{{0, 60}, {1024, 677}}",
+        "windowNumber": 124
+      },
+      {
+        "clear": true,
+        "liveResize": false,
+        "mainFrame": "{{246, 60}, {778, 677}}",
+        "phase": "resize-readback",
+        "pressedMouseButtons": 0,
+        "requestedFrame": null,
+        "sidebarFrame": "{{6, 409}, {240, 324}}",
+        "uptime": 1214.9700614166668,
+        "visibleFrame": "{{0, 60}, {1024, 677}}",
+        "windowNumber": 124
+      },
+      {
+        "clear": true,
+        "liveResize": false,
+        "mainFrame": "{{246, 60}, {778, 677}}",
+        "phase": "resize-readback",
+        "pressedMouseButtons": 0,
+        "requestedFrame": null,
+        "sidebarFrame": "{{6, 409}, {240, 324}}",
+        "uptime": 1215.0750669166666,
+        "visibleFrame": "{{0, 60}, {1024, 677}}",
+        "windowNumber": 124
+      },
+      {
+        "clear": true,
+        "liveResize": false,
+        "mainFrame": "{{246, 60}, {778, 677}}",
+        "phase": "resize-readback",
+        "pressedMouseButtons": 0,
+        "requestedFrame": null,
+        "sidebarFrame": "{{6, 409}, {240, 324}}",
+        "uptime": 1215.1461094166668,
+        "visibleFrame": "{{0, 60}, {1024, 677}}",
+        "windowNumber": 124
+      },
+      {
+        "clear": false,
+        "liveResize": false,
+        "mainFrame": "{{0, 60}, {778, 677}}",
+        "phase": "move-requested",
+        "pressedMouseButtons": 0,
+        "requestedFrame": "{{0, 60}, {778, 677}}",
+        "sidebarFrame": "{{6, 409}, {240, 324}}",
+        "uptime": 1215.1477696250001,
+        "visibleFrame": "{{0, 60}, {1024, 677}}",
+        "windowNumber": 124
+      },
+      {
+        "clear": true,
+        "liveResize": false,
+        "mainFrame": "{{246, 60}, {778, 677}}",
+        "phase": "move-readback",
+        "pressedMouseButtons": 0,
+        "requestedFrame": null,
+        "sidebarFrame": "{{6, 409}, {240, 324}}",
+        "uptime": 1215.2002532083334,
+        "visibleFrame": "{{0, 60}, {1024, 677}}",
+        "windowNumber": 124
+      },
+      {
+        "clear": true,
+        "liveResize": false,
+        "mainFrame": "{{246, 60}, {778, 677}}",
+        "phase": "move-readback",
+        "pressedMouseButtons": 0,
+        "requestedFrame": null,
+        "sidebarFrame": "{{6, 409}, {240, 324}}",
+        "uptime": 1215.2523116666666,
+        "visibleFrame": "{{0, 60}, {1024, 677}}",
+        "windowNumber": 124
+      },
+      {
+        "clear": true,
+        "liveResize": false,
+        "mainFrame": "{{246, 60}, {778, 677}}",
+        "phase": "move-readback",
+        "pressedMouseButtons": 0,
+        "requestedFrame": null,
+        "sidebarFrame": "{{6, 409}, {240, 324}}",
+        "uptime": 1215.3526632916667,
+        "visibleFrame": "{{0, 60}, {1024, 677}}",
+        "windowNumber": 124
+      },
+      {
+        "clear": true,
+        "liveResize": false,
+        "mainFrame": "{{246, 60}, {778, 677}}",
+        "phase": "after-physical-navigation",
+        "pressedMouseButtons": 0,
+        "requestedFrame": null,
+        "sidebarFrame": "{{6, 409}, {240, 324}}",
+        "uptime": 1217.6647077916668,
+        "visibleFrame": "{{0, 60}, {1024, 677}}",
+        "windowNumber": 124
+      },
+      {
+        "clear": true,
+        "liveResize": false,
+        "mainFrame": "{{246, 60}, {778, 677}}",
+        "phase": "after-physical-navigation",
+        "pressedMouseButtons": 0,
+        "requestedFrame": null,
+        "sidebarFrame": "{{6, 409}, {240, 324}}",
+        "uptime": 1217.7821852083334,
+        "visibleFrame": "{{0, 60}, {1024, 677}}",
+        "windowNumber": 124
+      }
+    ]
+  },
+  "stageManager": {
+    "schema": 1,
+    "status": "NOT_RUN",
+    "scope": "Real Stage Manager public-API A/B experiment",
+    "thumbnailClearance": "REQUIRES_VISUAL_REVIEW",
+    "productionBehaviorChanged": false,
+    "sourceCommit": "9255684164f796d5ac1ef5a5a61c579305bfdf31",
+    "compiledSourceRevision": "9255684164f796d5ac1ef5a5a61c579305bfdf31",
+    "driverSourceRevision": "9255684164f796d5ac1ef5a5a61c579305bfdf31",
+    "reason": "System Settings stayed off after the native switch interaction; Stage Manager A/B was not run",
+    "restored": true
+  },
+  "schema": 1,
+  "recordedDate": "2026-12-09",
+  "scope": "Stable development source suite and isolated native CI; this record does not qualify Developer ID signing, notarization, a public release, external AX setters, title-bar dragging, Stage Manager, or Beta R4.",
+  "rawEvidence": [
+    {
+      "path": "ci-9255684/native-workbench-receipt.json",
+      "bytes": 39811,
+      "sha256": "46d0a23cd580e271f85ce8960fd36e6f121ad44503efcc59c9a1ed30f1ec57c4",
+      "source": "Downloaded workflow artifact, except source-test-excerpt.txt from the original GitHub job log and workflow-metadata.json from the GitHub API"
+    },
+    {
+      "path": "ci-9255684/workbench-runner-receipt.json",
+      "bytes": 486,
+      "sha256": "4fdbfd4ed888aaa0fde42f99c281fceec240ce2eaf32eafde37efe0cb359a99d",
+      "source": "Downloaded workflow artifact, except source-test-excerpt.txt from the original GitHub job log and workflow-metadata.json from the GitHub API"
+    },
+    {
+      "path": "ci-9255684/stage-manager-receipt.json",
+      "bytes": 521,
+      "sha256": "f71fd8da19a2210b6a874617d22cf974a0f0440851f70dc00bfee2af93588086",
+      "source": "Downloaded workflow artifact, except source-test-excerpt.txt from the original GitHub job log and workflow-metadata.json from the GitHub API"
+    },
+    {
+      "path": "ci-9255684/toolchain.json",
+      "bytes": 498,
+      "sha256": "97632c518c4b5a89870a9f37b84d7865394a1784500da4562afadc29c9dca23d",
+      "source": "Downloaded workflow artifact, except source-test-excerpt.txt from the original GitHub job log and workflow-metadata.json from the GitHub API"
+    },
+    {
+      "path": "ci-9255684/main-window-resize-clearance.png",
+      "bytes": 106875,
+      "sha256": "860dd45310cb4247103dcb0d8883d1e43adfd31b7b11f4d4d6c5c92ecd803e62",
+      "source": "Downloaded workflow artifact, except source-test-excerpt.txt from the original GitHub job log and workflow-metadata.json from the GitHub API"
+    },
+    {
+      "path": "ci-9255684/source-test-excerpt.txt",
+      "bytes": 1379,
+      "sha256": "93a0b84b25fbcaee667e446210df5365b0e3d3beb8ca43f7ac3df4fa83035b9f",
+      "source": "Downloaded workflow artifact, except source-test-excerpt.txt from the original GitHub job log and workflow-metadata.json from the GitHub API"
+    },
+    {
+      "path": "ci-9255684/workflow-metadata.json",
+      "bytes": 5755,
+      "sha256": "ccd379e40e8cef9fd4369119ea36d3b7c12421e9a955064906c5e9f16aec1d00",
+      "source": "Downloaded workflow artifact, except source-test-excerpt.txt from the original GitHub job log and workflow-metadata.json from the GitHub API"
+    }
+  ]
+}

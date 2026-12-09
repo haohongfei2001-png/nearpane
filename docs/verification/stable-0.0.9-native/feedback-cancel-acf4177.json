@@ -1,0 +1,118 @@
+{
+  "source": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+  "candidatePID": 73662,
+  "result": "PASS",
+  "recordID": "3368298d-e24b-4d70-8008-cf0f682c68dc",
+  "seed": {
+    "state": "queued",
+    "attempts": 0,
+    "nextAttemptEpoch": 1797403422
+  },
+  "before": [
+    {
+      "length": 13,
+      "depth": 4,
+      "AXEnabled": true,
+      "id": "",
+      "role": "AXStaticText",
+      "frame": [
+        739,
+        770,
+        155.5,
+        15
+      ],
+      "value": "已保存在本机，等待服务接收",
+      "tail": "已保存在本机，等待服务接收",
+      "actions": []
+    },
+    {
+      "depth": 4,
+      "AXEnabled": true,
+      "id": "",
+      "frame": [
+        811,
+        817,
+        64,
+        20
+      ],
+      "AXDescription": "取消投递",
+      "role": "AXButton",
+      "actions": [
+        "AXPress"
+      ]
+    }
+  ],
+  "click": {
+    "inputPosted": true
+  },
+  "after": [
+    {
+      "length": 12,
+      "depth": 4,
+      "AXEnabled": true,
+      "id": "",
+      "role": "AXStaticText",
+      "frame": [
+        739,
+        730,
+        137.5,
+        15
+      ],
+      "value": "已取消投递，内容未发送。",
+      "tail": "已取消投递，内容未发送。",
+      "actions": []
+    },
+    {
+      "length": 12,
+      "depth": 4,
+      "AXEnabled": true,
+      "id": "",
+      "role": "AXStaticText",
+      "frame": [
+        739,
+        795,
+        134.5,
+        15
+      ],
+      "value": "已取消本机投递（未发送）",
+      "tail": "已取消本机投递（未发送）",
+      "actions": []
+    },
+    {
+      "depth": 4,
+      "AXEnabled": true,
+      "id": "",
+      "frame": [
+        739,
+        842,
+        86,
+        20
+      ],
+      "AXDescription": "移除本机记录",
+      "role": "AXButton",
+      "actions": [
+        "AXPress"
+      ]
+    }
+  ],
+  "storageAfter": {
+    "id": "3368298d-e24b-4d70-8008-cf0f682c68dc",
+    "state": "cancelled",
+    "attempts": 0,
+    "nextAttempt": 0
+  },
+  "bodyBytesUnchanged": true,
+  "noDeletionConfirmationShown": true,
+  "outboundBoundary": {
+    "processSandbox": "(version 1)(allow default)(deny network-outbound)",
+    "productionTransportConfigured": true,
+    "durableNetworkAttemptsBefore": 0,
+    "durableNetworkAttemptsAfter": 0,
+    "futureRetryGuardSatisfiedBeforeCancel": true
+  },
+  "scope": "Real unmodified signed Release settings. One physical cancel click. Isolated synthetic record, no feedback sent.",
+  "cleanup": {
+    "candidateExitedNormally": true,
+    "finishedAt": "2026-12-09T06:47:17.880096+00:00"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "status": "FAIL",
+  "candidateSourceCommit": "375baeb5b8ad5cda56b4ea1d1b40c3ed50fb2598",
+  "auditWorkflowCommit": "bde87ffa9aa3e8bc59857ff506dc9992c6a91ea8",
+  "plannedRuns": 1,
+  "runs": [
+    {
+      "run": 1,
+      "status": "FAIL",
+      "exitCode": 1,
+      "directory": "run-1",
+      "environmentValid": true,
+      "exactSourceMatched": true,
+      "runnerStatus": "FAIL",
+      "nativeStatus": "FAIL",
+      "environmentStatus": "FAIL",
+      "sceneCount": null,
+      "nativeError": "Playback and progress were not fully visible at the lyric board's required native size.",
+      "environmentError": "Native desktop acceptance exited 1; see environment-capture.log."
+    }
+  ]
+}

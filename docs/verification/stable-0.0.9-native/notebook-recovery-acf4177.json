@@ -1,0 +1,101 @@
+{
+  "source": "acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8",
+  "candidatePID": 72233,
+  "result": "PASS",
+  "scope": "Actual main warehouse unreadable state and visible recovery button, followed by one physical click and original text/storage readback on an isolated synthetic profile.",
+  "before": [
+    {
+      "length": 9,
+      "depth": 2,
+      "AXEnabled": true,
+      "id": "notebook-library-unavailable",
+      "role": "AXStaticText",
+      "frame": [
+        979.25,
+        565.5,
+        125.5,
+        17
+      ],
+      "value": "暂时无法打开记事本",
+      "tail": "暂时无法打开记事本",
+      "actions": []
+    },
+    {
+      "length": 22,
+      "depth": 2,
+      "AXEnabled": true,
+      "id": "notebook-library-unavailable",
+      "role": "AXStaticText",
+      "frame": [
+        935,
+        594.5,
+        214,
+        13
+      ],
+      "value": "暂时无法打开已保存的工具资料。原文件已保留。",
+      "tail": "暂时无法打开已保存的工具资料。原文件已保留。",
+      "actions": []
+    },
+    {
+      "depth": 2,
+      "AXEnabled": true,
+      "id": "notebook-library-unavailable",
+      "frame": [
+        935,
+        612.5,
+        89.5,
+        13
+      ],
+      "AXDescription": "恢复最近保存的副本",
+      "role": "AXButton",
+      "actions": [
+        "AXPress"
+      ]
+    },
+    {
+      "AXDescription": "exclamationmark.doc",
+      "id": "notebook-library-unavailable",
+      "actions": [],
+      "depth": 2,
+      "role": "AXImage",
+      "AXEnabled": true
+    }
+  ],
+  "recoveryClick": {
+    "inputPosted": true
+  },
+  "editorAfter": {
+    "id": "notebook-editor-document",
+    "tail": "你好。 nihao。。nihao。nihao。nihao",
+    "actions": [
+      "AXShowMenu"
+    ],
+    "AXDescription": "记事本正文",
+    "frame": [
+      737,
+      376,
+      610,
+      473
+    ],
+    "selectedRange": [
+      28,
+      0
+    ],
+    "AXFocused": false,
+    "length": 28,
+    "value": "你好。 nihao。。nihao。nihao。nihao",
+    "selectedText": "",
+    "depth": 3,
+    "role": "AXTextArea"
+  },
+  "backupSHA256": "955e26aeb4cf9927b0dbe83a1e30a0ad0889591ba9f37b0eeb1b57f738dce17e",
+  "corruptPrimarySHA256": "3a0a3cbee33f9b242886730fb855b863c9ffad8dfbd4a76086f48a862c6051dd",
+  "allDecodedContentsEqualBackup": true,
+  "originalCorruptBytesPreserved": true,
+  "preservedFilename": "sidebar-notebook.unreadable-C1AD7A29-C81B-4C5D-9A56-D8C36AAFC5C0.json",
+  "recoveryButtonRemoved": true,
+  "cleanup": {
+    "candidateExitedNormally": true,
+    "finishedAt": "2026-12-09T06:40:19.949585+00:00"
+  }
+}

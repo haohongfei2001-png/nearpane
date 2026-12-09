@@ -1,0 +1,8 @@
+2026-12-09T05:38:35.5990110Z ◇ Test actualFolderWatcherImportsOnlyTaggedNewScreenshotIntoTheOriginalStore() started.
+2026-12-09T05:38:35.5990870Z ✔ Test actualFolderWatcherImportsOnlyTaggedNewScreenshotIntoTheOriginalStore() passed after 0.442 seconds.
+2026-12-09T05:38:51.3958120Z ◇ Test selectedImageStaysVisibleThroughDetailReflowAndSettingsReturn() started.
+2026-12-09T05:38:51.3959430Z ✔ Test selectedImageStaysVisibleThroughDetailReflowAndSettingsReturn() passed after 3.259 seconds.
+2026-12-09T05:39:00.5633790Z ◇ Test newCapturesPreserveTheActualHistoricalThumbnailAndItsHeldMouseDown() started.
+2026-12-09T05:39:00.5634770Z ✔ Test newCapturesPreserveTheActualHistoricalThumbnailAndItsHeldMouseDown() passed after 0.335 seconds.
+2026-12-09T05:39:57.6748420Z ✔ Test run with 1549 tests in 241 suites passed after 112.476 seconds.
+2026-12-09T05:50:24.7090430Z {"schema": 1, "status": "NOT_RUN", "scope": "Real Stage Manager public-API A/B experiment", "thumbnailClearance": "REQUIRES_VISUAL_REVIEW", "productionBehaviorChanged": false, "sourceCommit": "9255684164f796d5ac1ef5a5a61c579305bfdf31", "compiledSourceRevision": "9255684164f796d5ac1ef5a5a61c579305bfdf31", "driverSourceRevision": "9255684164f796d5ac1ef5a5a61c579305bfdf31", "reason": "System Settings stayed off after the native switch interaction; Stage Manager A/B was not run", "restored": true}
