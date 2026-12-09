@@ -76,7 +76,8 @@ for mode in ("mouse-drag","ax-resize"):
         a=(x+w-2,y+h-2)
         source=ctl("rowhit",*a,"notebook-date-jump")
         note("resize-start-hit",point=a,target=source)
-        if source.get("topWindow",{}).get("pid")!=pid: raise RuntimeError("Resize point covered.")
+        if source.get("pid")!=pid or not any(a.get("id")=="nearpane-main-window" for a in source.get("ancestors",[])):
+            raise RuntimeError("Resize point does not hit the Nearpane management window.")
         command=ctl("drag",*a,x+908,y+633)
     else:
         command=ctl("windowplace",pid,"Nearpane",0,30,910,635)
@@ -87,5 +88,5 @@ for mode in ("mouse-drag","ax-resize"):
         result=hit("notebook-date-jump")
         main=ctl("find",pid,"id","main-nav-library")
         mainHit=ctl("rowhit",*center(main["frame"]),"main-nav-library") if main.get("frame") else {}
-        note("sample",mode=mode,elapsed=time.monotonic()-started,control=result,window=mainHit.get("topWindow"))
+        note("sample",mode=mode,elapsed=time.monotonic()-started,control=result,window=next((a for a in mainHit.get("ancestors",[]) if a.get("id")=="nearpane-main-window"),None))
         if ordinal in (0,3,5):picture(mode+"-"+str(ordinal))
