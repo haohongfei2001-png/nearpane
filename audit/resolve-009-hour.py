@@ -1,0 +1,49 @@
+"""Resolve and verify one available Stable 0.0.9 artifact for one native GUI session."""
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import plistlib
+import subprocess
+import zipfile
+
+repo="haohongfei2001-png/nearpane"
+def api(path):
+    return json.loads(subprocess.check_output(["gh","api","--method","GET","repos/"+repo+"/"+path],timeout=40))
+def env(name,value):
+    with open(os.environ["GITHUB_ENV"],"a") as out:print(name+"="+str(value),file=out)
+
+remaining=(datetime.fromisoformat("2026-12-10T04:22:30+00:00")-datetime.now(timezone.utc)).total_seconds()
+env("IN_WINDOW",int(remaining>0))
+if remaining<=0:raise SystemExit(0)
+selected=None
+head=api("pulls/64")["head"]["sha"]
+# Use the newest head if it has a packaged application, including when independent CI checks failed.
+# Otherwise keep a known runnable candidate, explicitly retaining the actual PR head in the receipt.
+for source in dict.fromkeys((head,"64d8eb3899f4580a7541ebe9db17239d249f5303")):
+    name="Nearpane-stable-development-ARM64-"+source
+    artifacts=api("actions/artifacts?per_page=12&name="+name)["artifacts"]
+    selected=next((a for a in artifacts if a["name"]==name and not a["expired"] and a.get("digest","").startswith("sha256:") and (a.get("workflow_run") or {}).get("head_sha")==source),None)
+    if selected:break
+if not selected:raise RuntimeError("No verifiable 0.0.9 build for the observed source")
+work=Path(os.environ["RUNNER_TEMP"])
+archive=work/"nearpane-input.zip"
+with archive.open("wb") as target:
+    subprocess.run(["gh","api","--method","GET","repos/"+repo+"/actions/artifacts/"+str(selected["id"])+"/zip"],stdout=target,check=True)
+outer=hashlib.file_digest(archive.open("rb"),"sha256").hexdigest()
+if "sha256:"+outer!=selected["digest"]:raise RuntimeError("Artifact digest mismatch")
+inner=work/"candidate.zip"
+with zipfile.ZipFile(archive) as z:
+    inner.write_bytes(z.read("stable-development/Nearpane-Stable-development-only.zip"))
+dest=work/"verified-nearpane";dest.mkdir()
+subprocess.run(["ditto","-x","-k",str(inner),str(dest)],check=True)
+app=dest/"Nearpane.app"
+plist=plistlib.loads((app/"Contents/Info.plist").read_bytes())
+if (plist.get("NearpaneSourceRevision"),plist.get("CFBundleShortVersionString"),plist.get("NearpaneReleasePreset"),plist.get("CFBundleVersion"))!=(source,"0.0.9","0.0.9","129"):
+    raise RuntimeError("Embedded candidate identity mismatch")
+receipt={"prHead":head,"source":source,"version":"0.0.9","build":129,"artifact":selected["id"],"outerDigest":outer,"appZipDigest":hashlib.file_digest(inner.open("rb"),"sha256").hexdigest(),"macOS":subprocess.check_output(["sw_vers"],text=True),"seconds":max(2400,min(3600,int(remaining)))}
+Path("startup").mkdir(exist_ok=True)
+Path("startup/candidate.json").write_text(json.dumps(receipt,indent=2)+"\n")
+env("APP",app);env("USAGE_SOURCE",source);env("USAGE_SECONDS",receipt["seconds"])
+print(json.dumps(receipt))
