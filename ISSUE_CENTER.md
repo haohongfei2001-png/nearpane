@@ -583,6 +583,8 @@
 
 ### NP-WAREHOUSE-SCREENSHOT-005 — 截图仓库更换查询后快速点击，网格与操作详情仍可能指向不同图片
 
+**同一查询保持 6.564 秒的独立验证。** 实际鼠标命中守卫拒绝这轮指针投递，随后用原生 `AXPress` 激活当时的缩略图。查询、网格均最终显示 60，工具栏没有已选计数，而右侧 61 的详情在之后 6.564 秒仍可操作。实际激活当前唯一的 60 后，右侧立即变为 60 且显示已选 1 项。原图摘要保持。此轮的操作方式和原四轮鼠标输入各自记录。[独立辅助功能回执与前后窗口](docs/verification/stable-0.0.9-soak-20261211/screenshot-stale-detail-recheck-and-reselect.json)。
+
 **全窗视觉复读。** 约 545 毫秒点击时，左侧 60 的缩略图有蓝色选框且工具栏显示已选 1 项，右侧为“截图 60 / 736 × 366 px”。约 52–55 毫秒点击时，左侧相同 60 缩略图无选框、工具栏回到“选择”，右侧为“截图 61 / 726 × 364 px”，仍可复制和移到废纸篓。与原始四帧及各自 UUID 一致。
 
 1. **编号。** NP-WAREHOUSE-SCREENSHOT-005。
@@ -1324,6 +1326,8 @@
 - **修复与回归。** 让正文右键能直接到达逐句播放，并保留复制和选择。分别右键实词、空白行内区域、已有选区，核对未选中过的五个不同时间点。再用 Apple Music 自身的位置验证跳转，并覆盖已校准歌词、无法跳转的曲目、纯文本歌词与无障碍键盘路径。
 
 ### NP-FILE-DRAG-001 — 文件仓库中同一结果连续拖出，首次送达后再次拖动不能启动传输
+
+**对照四次 Finder 收件附近的统一日志。** 以两次已实收、两次目标目录为空且弹出错误窗的访客收件为索引。两次失败均有 Finder `ResolveConflict failed with: fnfErr`、CopyEngine 对尾部为 `0.txt` 的路径报告 `on read (2)`、随后 Finder 创建错误 −43 提示。两个成功窗口也出现过泛化的 `path: N/A`、底层 −43，但没有上述具体读取和错误提示。在 05:21 有轨迹的失败里，松手附近的已验证拖板文件为本批 `…1.csv`，与 Finder 报错的 `…0.txt` 不同。具体 `on read` 日志早于首个鼠标已抬起采样约 9.2 毫秒，错误提示日志早约 0.47 毫秒；这只有采样界限，不能还原真实抬起的精确时刻。统一日志路径部分由系统隐去，活动 ID 为 0，无法单凭这些日志判断是否为同一文件表示、其他候选来源或同期 Finder 文件操作。未获依据把失败定性为 Nearpane 缓存删除。[四次同口径日志对照](docs/verification/stable-0.0.9-soak-20261211/four-finder-delivery-unified-log-comparison.json) · [失败时序、拖板名及原始系统字段](docs/verification/stable-0.0.9-soak-20261211/finder-error-at-drop-time.json)。
 
 **2026-12-11 同名不同内容的原生 Finder 收件。** 从 East 和 West 两个受控目录分别收录名为 `Twin57DA.txt`、各 28 字节的不同文件。两次命中独立卡片的完整拖放，两个空 Finder 目的目录各实际收到一份同名文件，SHA-256 分别对应 `739a8a07…1162ca` 与 `35558469…7716ca`。两次因命中守卫提前停止的输入不计入已投递。最后一次收件完成后约 11.6 秒，独立访客采样在两个不同 SwiftUI 拖放缓存目录发现同名文件，两个 inode 不同，事后两份缓存摘要与两种源件一一对应。正式实现两处以归档 `file.url` 创建 `NSItemProvider`，归档目录使用该次导入的 UUID；系统拖板上实际交付的缓存位置需现场独立读取。本次只证明投递后的状态，没有观测缓存初次出现或 Finder 读取瞬间。该 2/2 成功组不并入另四个双件批次的 −43 分母。[同名卡、UUID 与 Finder 实收](docs/verification/stable-0.0.9-soak-20261211/distinct-originals-same-name.json) · [事后缓存与两份 SHA-256](docs/verification/stable-0.0.9-soak-20261211/same-name-caches-post-receipt.json) · [归档副本创建](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/TrayFiles.swift#L123-L155) · [托盘拖出](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/FileTrayModule.swift#L540-L550)。
 

@@ -1,0 +1,112 @@
+{
+  "start": 1796943759.658678,
+  "pid": 35399,
+  "stages": [
+    {
+      "tag": "initial",
+      "epoch": 1796943764.545389,
+      "read": {
+        "query": "#60",
+        "ids": [
+          "60CA5421-405E-4606-9F0E-9876F3784719"
+        ],
+        "labels": [
+          "截图 61"
+        ],
+        "empty": false,
+        "detailControls": [
+          "screenshot-library-back",
+          "screenshot-library-open-original",
+          "screenshot-library-copy",
+          "screenshot-library-delete"
+        ]
+      },
+      "selection": [],
+      "screen": {
+        "file": "cross-query-recovery-initial.png",
+        "window": 27151,
+        "sha": "606f4657c47f3f064b1988be4a74704a18208a7cf63c66cc105daa0bcd5149a9"
+      }
+    },
+    {
+      "tag": "same-view-after-six-seconds",
+      "epoch": 1796943771.1098502,
+      "read": {
+        "query": "#60",
+        "ids": [
+          "60CA5421-405E-4606-9F0E-9876F3784719"
+        ],
+        "labels": [
+          "截图 61"
+        ],
+        "empty": false,
+        "detailControls": [
+          "screenshot-library-back",
+          "screenshot-library-open-original",
+          "screenshot-library-copy",
+          "screenshot-library-delete"
+        ]
+      },
+      "selection": [],
+      "screen": {
+        "file": "cross-query-recovery-same-view-after-six-seconds.png",
+        "window": 27151,
+        "sha": "c1edace0ba89305118f76909d8168a93cb62b10ec5f4602c09bb0e06884827f2"
+      }
+    },
+    {
+      "tag": "after-current-grid-click",
+      "epoch": 1796943772.523786,
+      "read": {
+        "query": "#60",
+        "ids": [
+          "60CA5421-405E-4606-9F0E-9876F3784719"
+        ],
+        "labels": [
+          "截图 60"
+        ],
+        "empty": false,
+        "detailControls": [
+          "screenshot-library-back",
+          "screenshot-library-open-original",
+          "screenshot-library-copy",
+          "screenshot-library-delete"
+        ]
+      },
+      "selection": [
+        "已选 1 项"
+      ],
+      "screen": {
+        "file": "cross-query-recovery-after-current-grid-click.png",
+        "window": 27151,
+        "sha": "725ae04c1e23796937817888e578887e6a6c2305397bbe4d05a0c4a95fca6f6a"
+      }
+    }
+  ],
+  "gesture": {
+    "route": "native-AXPress-on-existing-thumbnail",
+    "pointerGuard": 91,
+    "totalSeconds": 0.22245137500000034,
+    "receipt": {
+      "axerr": 0
+    }
+  },
+  "clickedCurrentCard": {
+    "point": [
+      441,
+      378
+    ],
+    "window": 27151,
+    "status": 7,
+    "nativeAXPress": {
+      "axerr": 0
+    }
+  },
+  "verified": true,
+  "end": 1796943773.265672,
+  "inputClassification": {
+    "origin": "native-AXPress-on-existing-thumbnail",
+    "recoveredVia": "native AXPress on the current card",
+    "note": "The event-name suffix in the first raw journal entry describes the attempted pointer. Its top-window guard declined delivery. Both successful activations in this six-second follow-up used native AXPress."
+  }
+}

@@ -1,0 +1,112 @@
+{
+  "1297c2b12acc": {
+    "lines": [
+      {
+        "timestamp": "2026-12-10 11:42:57.309130-0800",
+        "threadID": 82413,
+        "activityIdentifier": 0,
+        "parentActivityIdentifier": 0,
+        "category": "CopyEngine",
+        "subsystem": "com.apple.DesktopServices",
+        "eventMessage": "TCFURLInfo::TranslateRawPOSIXError [2: No such file or directory] -> -43 (fnfErr - `File not found`), path: 'N/A'\n(null)"
+      },
+      {
+        "timestamp": "2026-12-10 11:42:57.309264-0800",
+        "threadID": 82413,
+        "activityIdentifier": 0,
+        "parentActivityIdentifier": 0,
+        "category": "CopyEngine",
+        "subsystem": "com.apple.DesktopServices",
+        "eventMessage": "ResolveConflict failed with: fnfErr\n\t source: FIDSNode 'N{21}0.txt' (0x7A4994F950)\n\t destination: FIDSNode 'F{25}c' (0x7A4A190620)\n\t op: 2"
+      },
+      {
+        "timestamp": "2026-12-10 11:42:57.309834-0800",
+        "threadID": 82413,
+        "activityIdentifier": 0,
+        "parentActivityIdentifier": 0,
+        "category": "CopyEngine",
+        "subsystem": "com.apple.DesktopServices",
+        "eventMessage": "Error fnfErr at path: '/Users/r{4}a/s{11}a/r{2}s/9{10}1/M{27}0.txt' on read (2)\n\t nsError: (null)\n\t url: file:///.file/id=6571367.141960 (/Users/r{4}a/s{11}a/r{2}s/9{10}1/M{27}0.txt)"
+      },
+      {
+        "timestamp": "2026-12-10 11:42:57.348443-0800",
+        "threadID": 2161,
+        "activityIdentifier": 0,
+        "parentActivityIdentifier": 0,
+        "category": "CopyEngine",
+        "subsystem": "com.apple.DesktopServices",
+        "eventMessage": "TCFURLInfo::TranslateRawPOSIXError [2: No such file or directory] -> -43 (fnfErr - `File not found`), path: 'N/A'\n(null)"
+      },
+      {
+        "timestamp": "2026-12-10 11:42:57.348586-0800",
+        "threadID": 2161,
+        "activityIdentifier": 0,
+        "parentActivityIdentifier": 0,
+        "category": "General",
+        "subsystem": "com.apple.Finder",
+        "eventMessage": "Task::GetStandardErrorMessage error=-43 operationType=2 'M{27}0.txt'"
+      }
+    ],
+    "localWindow": "2026-12-10 11:42:57",
+    "id": "1297c2b12acc"
+  },
+  "c90b0c8d9f11": {
+    "lines": [
+      {
+        "timestamp": "2026-12-10 13:21:28.333985-0800",
+        "threadID": 256882,
+        "activityIdentifier": 0,
+        "parentActivityIdentifier": 0,
+        "category": "CopyEngine",
+        "subsystem": "com.apple.DesktopServices",
+        "eventMessage": "TCFURLInfo::TranslateRawPOSIXError [2: No such file or directory] -> -43 (fnfErr - `File not found`), path: 'N/A'\n(null)",
+        "secondsAfterFirstMouseUpSample": -0.010139
+      },
+      {
+        "timestamp": "2026-12-10 13:21:28.334232-0800",
+        "threadID": 256882,
+        "activityIdentifier": 0,
+        "parentActivityIdentifier": 0,
+        "category": "CopyEngine",
+        "subsystem": "com.apple.DesktopServices",
+        "eventMessage": "ResolveConflict failed with: fnfErr\n\t source: FIDSNode 'N{21}0.txt' (0x7A48246A00)\n\t destination: FIDSNode 'F{25}1' (0x7A480D2060)\n\t op: 2",
+        "secondsAfterFirstMouseUpSample": -0.009892
+      },
+      {
+        "timestamp": "2026-12-10 13:21:28.334905-0800",
+        "threadID": 256882,
+        "activityIdentifier": 0,
+        "parentActivityIdentifier": 0,
+        "category": "CopyEngine",
+        "subsystem": "com.apple.DesktopServices",
+        "eventMessage": "Error fnfErr at path: '/Users/r{4}a/s{11}a/r{2}s/7{10}4/M{27}0.txt' on read (2)\n\t nsError: (null)\n\t url: file:///.file/id=6571367.158629 (/Users/r{4}a/s{11}a/r{2}s/7{10}4/M{27}0.txt)",
+        "secondsAfterFirstMouseUpSample": -0.009219
+      },
+      {
+        "timestamp": "2026-12-10 13:21:28.343569-0800",
+        "threadID": 2161,
+        "activityIdentifier": 0,
+        "parentActivityIdentifier": 0,
+        "category": "CopyEngine",
+        "subsystem": "com.apple.DesktopServices",
+        "eventMessage": "TCFURLInfo::TranslateRawPOSIXError [2: No such file or directory] -> -43 (fnfErr - `File not found`), path: 'N/A'\n(null)",
+        "secondsAfterFirstMouseUpSample": -0.000555
+      },
+      {
+        "timestamp": "2026-12-10 13:21:28.343657-0800",
+        "threadID": 2161,
+        "activityIdentifier": 0,
+        "parentActivityIdentifier": 0,
+        "category": "General",
+        "subsystem": "com.apple.Finder",
+        "eventMessage": "Task::GetStandardErrorMessage error=-43 operationType=2 'M{27}0.txt'",
+        "secondsAfterFirstMouseUpSample": -0.000467
+      }
+    ],
+    "localWindow": "2026-12-10 13:21:28",
+    "id": "c90b0c8d9f11",
+    "firstMouseUpSample": 1796937688.3441238,
+    "providedName": "NP129-c90b0c8d9f11-草稿 1.csv",
+    "observedPasteboardChange": 59
+  }
+}
