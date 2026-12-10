@@ -478,6 +478,8 @@
 
 ### NP-WAREHOUSE-SCREENSHOT-001 — 截图仓库资料管理与大规模浏览
 
+**2026-12-11 仅余一张合成截图时的删除与重开。** 在独立正式 129 资料的原图详情点击“移到废纸篓”，侧栏卡片消失，仓库显示“还没有截图”。专属 `media` 目录从一份变为零份。正常退出并重新启动同一资料，仍显示空仓库及零个原件。在独立保存的证据中，原始青橙图哈希保持。SQLite `assets` 保留原 UUID 的事件历史，`retired_media` 中有同 UUID 的退役记录。此次无需检查登录用户的废纸篓。[删除入口、状态、复启及只读数据库核查](docs/verification/stable-0.0.9-soak-20261211/last-archive-original-removed-and-reopened.json) · [重新启动后的仓库](docs/verification/stable-0.0.9-soak-20261211/timer-last-deleted-reopened.png)。
+
 **2026-12-11 正式 129 截图详情、多选与横竖窗口。** 在完整遮挡由自制图窗保护的区域，新采两张不同尺寸的双色截图 64、65。用 06:11 的实际截取时分过滤，当前列表只剩这两个新 UUID。打开 64 详情后全选，界面明确为“已选 2 项”。先点详情底部“移到废纸篓”，只移除 64，详情关闭，65 仍在列表且被选中，原图摘要不变；再点批量菜单“移到废纸篓”，65 才移除，原查询显示无匹配。测试前已有的 60 份原图在两步后都逐字节保持。另以同一签名进程在 740 × 808 pt 竖窗和 1050 × 550 pt 横窗中实际查阅相同笔记、尺寸设置和固定截图 61 的详情。竖窗显示原图详情，横窗同时呈现网格与详情，两种画面的双色均经像素核对，原窗口尺寸及位置最后恢复。[选中范围、原图与顺序](docs/verification/stable-0.0.9-soak-20261211/archive-two-delete-scopes.json) · [双选与当前详情](docs/verification/stable-0.0.9-soak-20261211/mixed-scope-before-detail-delete.png) · [单图删除后](docs/verification/stable-0.0.9-soak-20261211/mixed-scope-after-detail-delete.png) · [剩余项删除后](docs/verification/stable-0.0.9-soak-20261211/mixed-scope-batch-result.png) · [实际横竖布局与记录](docs/verification/stable-0.0.9-soak-20261211/portrait-landscape-native.json)。
 
 

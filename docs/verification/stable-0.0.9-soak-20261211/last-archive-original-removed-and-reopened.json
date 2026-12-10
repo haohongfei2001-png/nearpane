@@ -1,0 +1,84 @@
+{
+  "start": 1796943042.137569,
+  "id": "DA9807DE-094B-4F82-9E9A-64874D0522D2",
+  "expectedSHA": "ba91654646e8b9dd6a617e1dc9bf1fa9a62b28aaade3c682962b19342d2854f2",
+  "oldPid": 30430,
+  "inputCopy": "screenshot-timer-policy-ba91654646e8.png",
+  "first": {
+    "pid": 43169,
+    "app": "/private/tmp/nearpane-timer-129-r445gam_/Nearpane.app",
+    "home": "/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/timer-129/profile",
+    "start": 1796943044.277133
+  },
+  "never": {
+    "before": "2 分钟后",
+    "after": "从不"
+  },
+  "restingCardBefore": {
+    "cardVisible": true,
+    "presentation": true,
+    "captureAvailable": true
+  },
+  "detailsBefore": {
+    "window": 32417,
+    "file": "timer-last-details-before.png",
+    "sha": "f936e628b463f0ca7c2b9d1bd188536b188029c4ce790df451c91f755a22ecd3"
+  },
+  "beforeDeleteLabel": "移到废纸篓",
+  "removedAt": 1796943047.427922,
+  "remainingDB": [
+    "DA9807DE-094B-4F82-9E9A-64874D0522D2"
+  ],
+  "emptyWarehouse": true,
+  "afterRemoval": {
+    "window": 32417,
+    "file": "timer-last-deleted-empty-window.png",
+    "sha": "cf0c2ba36e79a6be113f74d72d312701f7ed1a41a3873c021d92f1e0e692ef04"
+  },
+  "cardAfter": {
+    "cardVisible": false,
+    "presentation": true,
+    "captureAvailable": true
+  },
+  "inputCopyPreserved": true,
+  "preRestartSettingRestore": {
+    "before": "从不",
+    "after": "2 分钟后"
+  },
+  "firstNormalExit": true,
+  "reopened": {
+    "pid": 43483,
+    "app": "/private/tmp/nearpane-timer-129-r445gam_/Nearpane.app",
+    "home": "/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/timer-129/profile",
+    "start": 1796943049.5801039
+  },
+  "emptyAfterNormalRelaunch": true,
+  "afterRestart": {
+    "window": 32424,
+    "file": "timer-last-deleted-reopened.png",
+    "sha": "cf0c2ba36e79a6be113f74d72d312701f7ed1a41a3873c021d92f1e0e692ef04"
+  },
+  "noSavedPNGs": true,
+  "finalArchiveIDs": [
+    "DA9807DE-094B-4F82-9E9A-64874D0522D2"
+  ],
+  "verified": true,
+  "secondNormalExit": true,
+  "end": 1796943051.020383,
+  "retiredMediaAfterQuit": [
+    {
+      "asset_id": "DA9807DE-094B-4F82-9E9A-64874D0522D2",
+      "batch": "5D3D68F9-6656-4969-939A-77DD6853EDFD"
+    }
+  ],
+  "assetHistoryAfterQuit": [
+    {
+      "id": "DA9807DE-094B-4F82-9E9A-64874D0522D2",
+      "sequence": 1,
+      "status": "pending",
+      "visibility": "visible",
+      "visibility_reason": "capture"
+    }
+  ],
+  "lifecycleMeaning": "归档删除后仍保留 assets 历史，retired_media 对应同一 UUID。原文件离开资料目录，原生仓库重开后仍为空。"
+}
