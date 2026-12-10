@@ -133,6 +133,36 @@ def state(stage):
 time.sleep(.55)
 rows=state("01-all")
 if set(rows)!=set(p.name for p in paths):raise RuntimeError("Three exact disposable rows required")
+if os.environ.get("NP_SAVED_PREVIEW") == "1":
+    # Only move the three generated source files. The archive keeps its own copies.
+    moved = folder / "moved-after-import"
+    moved.mkdir()
+    for source in paths:
+        source.rename(moved / source.name)
+    results = []
+    for label, source in (("first", paths[0]), ("again", paths[0]), ("another", paths[1])):
+        if label != "again":
+            click(rows[source.name])
+        click("file-archive-preview")
+        def visible_name():
+            title = node("file-quick-look-name")
+            return source.name in (title.get("value"), title.get("title"), title.get("description"))
+        if not wait(visible_name):
+            photo(label + "-unmatched")
+            raise RuntimeError("Quick Look title did not resolve to the selected file")
+        photo(label + "-opened")
+        time.sleep(1)
+        photo(label + "-body")
+        event("preview-observation", stage=label, expectedBody="Synthetic warehouse test " + source.name + ".",
+              sourceAbsent=not source.exists(), originalDigest=digest(moved/source.name))
+        click("file-quick-look-close")
+        if not wait(lambda: not node("file-quick-look-close") and bool(node(rows[source.name]))):
+            raise RuntimeError("File list did not return after Quick Look dismissal")
+        results.append(source.name)
+        photo(label + "-returned")
+    event("saved-preview-result", viewedInOrder=results, bodyRequiresImageReview=True)
+    raise SystemExit(0)
+
 if os.environ.get("NP_MULTI_DELIVERY") == "1":
     # Compare a single archived file and a selected pair in separate empty Finder folders.
     # Verify the actual receiving directory, item count, names and bytes after each release.
