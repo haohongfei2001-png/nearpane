@@ -6,6 +6,9 @@ on:
       - '.github/workflows/audit-latest-usage.yml'
       - 'audit/latest-trigger.txt'
   workflow_dispatch:
+concurrency:
+  group: nearpane-latest-native-patrol
+  cancel-in-progress: false
 permissions:
   actions: read
   contents: read
@@ -20,11 +23,11 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 264b2bfd0f436fb6acd90ef2f3bd481e1783aaf0
+          ref: 602b4c74771d2b7d2cd2afb6451ee5a13cd3bf37
           path: media-tools
           sparse-checkout: audit
           persist-credentials: false
-      - name: Resolve newest runnable Stable 0.0.10 candidate and verify bundle identity
+      - name: Resolve and verify the newest runnable Stable host
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
@@ -39,21 +42,62 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: latest-0-startup
+          name: latest-${{ github.run_number }}-startup
           path: startup
           retention-days: 14
-      - name: Continue sustained input for this fixed candidate
+      - name: Native segment 1 (music)
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
-        run: python3 audit/hour-latest.py "$APP" hour 1000 --seconds "$USAGE_SECONDS"
-      - name: Attach verified candidate identity
-        if: always()
+          BATCH_NUMBER: ${{ github.run_number }}
         run: |
-          mkdir -p hour
-          cp startup/candidate.json hour/candidate.json
+          mkdir -p evidence-1
+          cp startup/candidate.json evidence-1/candidate.json
+          python3 audit/hour-latest.py "$APP" evidence-1 "$((4 * BATCH_NUMBER + 1))" --seconds 840
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
+        if: ${{ !cancelled() && hashFiles('evidence-1/candidate.json') != '' }}
         with:
-          name: latest-0-hour
-          path: hour
+          name: latest-${{ github.run_number }}-segment-1
+          path: evidence-1
+          retention-days: 14
+      - name: Native segment 2 (input method)
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          BATCH_NUMBER: ${{ github.run_number }}
+        run: |
+          mkdir -p evidence-2
+          cp startup/candidate.json evidence-2/candidate.json
+          python3 audit/hour-latest.py "$APP" evidence-2 "$((4 * BATCH_NUMBER + 2))" --seconds 840
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() && hashFiles('evidence-2/candidate.json') != '' }}
+        with:
+          name: latest-${{ github.run_number }}-segment-2
+          path: evidence-2
+          retention-days: 14
+      - name: Native segment 3 (workspace)
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          BATCH_NUMBER: ${{ github.run_number }}
+        run: |
+          mkdir -p evidence-3
+          cp startup/candidate.json evidence-3/candidate.json
+          python3 audit/hour-latest.py "$APP" evidence-3 "$((4 * BATCH_NUMBER + 3))" --seconds 840
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() && hashFiles('evidence-3/candidate.json') != '' }}
+        with:
+          name: latest-${{ github.run_number }}-segment-3
+          path: evidence-3
+          retention-days: 14
+      - name: Native segment 4 (file delivery)
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          BATCH_NUMBER: ${{ github.run_number }}
+        run: |
+          mkdir -p evidence-4
+          cp startup/candidate.json evidence-4/candidate.json
+          python3 audit/hour-latest.py "$APP" evidence-4 "$((4 * BATCH_NUMBER + 0))" --seconds 840
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() && hashFiles('evidence-4/candidate.json') != '' }}
+        with:
+          name: latest-${{ github.run_number }}-segment-4
+          path: evidence-4
           retention-days: 14
