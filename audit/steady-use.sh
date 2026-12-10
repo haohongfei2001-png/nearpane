@@ -234,6 +234,24 @@ int main(void){@autoreleasepool {
     if(!AXIsProcessTrusted()){summary(@"AX unavailable");return 77;}
     run(@"/usr/bin/open",@[path]);waitMS(600);
     if(!keys(@"main-nav-").count){summary(@"no management controls exposed to AX");return 77;}
+    NSString *later=@"product-permission-guidance-close";
+    inventory();
+    AXUIElementRef closeGuide=(__bridge AXUIElementRef)elements[later];
+    CGPoint verifiedPoint;
+    if(closeGuide && CGPreflightPostEventAccess() && pointForControl(closeGuide,later,&verifiedPoint)){
+        snap(@"guide-visible-before-later",YES);
+        CGEventType phases[]={kCGEventMouseMoved,kCGEventLeftMouseDown,kCGEventLeftMouseUp};
+        for(int i=0;i<3;i++){
+            CGEventRef e=CGEventCreateMouseEvent(NULL,phases[i],verifiedPoint,kCGMouseButtonLeft);
+            if(!e)return 1;
+            if(i)CGEventSetIntegerValueField(e,kCGMouseEventClickState,1);
+            CGEventPost(kCGHIDEventTap,e);CFRelease(e);
+            if(i==1)waitMS(40);
+        }
+        waitMS(350);inventory();
+        journal(@"defer permission guide",@{@"point":@[@(verifiedPoint.x),@(verifiedPoint.y)],@"pid":@(app.processIdentifier),@"guideClosed":@(elements[later]==nil)});
+        snap(@"after-later",YES);
+    }
     NSUInteger noProgress=0;NSArray *themes=@[@"settings-navigation",@"notebook-edit-and-search",@"file-and-screenshot-settings",@"task-create-complete-search",@"sidebar-switch-and-return",@"resize-and-cross-module"];
     while(now()<limit&&!app.isTerminated){@autoreleasepool{
       NSUInteger i=(seed+cycleNo)%themes.count;cycleNo++;theme=themes[i];NSUInteger prior=confirmed, priorDispatch=delivered;
