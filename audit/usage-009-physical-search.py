@@ -281,7 +281,7 @@ if os.environ.get("NP_TASK_RECOVERY") == "1":
             raise RuntimeError("Task filter value mismatch")
 
     def main_click(control):
-        frame = node(control).get("frame")
+        frame = ctl("within", pid, "nearpane-main-window", control).get("frame")
         if not frame:
             raise RuntimeError("No visible " + control)
         x, y, w, h = frame
