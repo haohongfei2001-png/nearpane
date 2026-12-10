@@ -186,8 +186,21 @@ if pdf_delivery:
         photo(label + "-title")
         if not current:
             raise RuntimeError("No matching sheet title at " + label)
-        time.sleep(1.0)
-        photo(label + "-body")
+        if os.environ.get("NP_PDF_RENDER") == "1":
+            start = time.monotonic()
+            delays = (0, 1, 3) if label in ("first", "next") else (0, 1, 3, 7, 12)
+            if label == "reopened":
+                delays += (24,)
+            for delay in delays:
+                time.sleep(max(0.0, start + delay - time.monotonic()))
+                frame = f"{label}-body-{delay:02d}s"
+                capture_start = time.monotonic()
+                photo(frame)
+                event("pdf-render-frame", stage=label, frame=frame + ".png", expected=current,
+                      titleAtStart=start, captureStart=capture_start, captureEnd=time.monotonic())
+        else:
+            time.sleep(1.0)
+            photo(label + "-body")
         event("pdf-preview", stage=label, name=current, expectedBody="ARCHIVED " + current)
         return current
 
