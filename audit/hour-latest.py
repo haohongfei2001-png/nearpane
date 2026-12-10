@@ -1,0 +1,80 @@
+"""Run one hour of varied work against the fixed newest runnable Stable candidate."""
+import argparse
+import csv
+import json
+import os
+from pathlib import Path
+import subprocess
+import threading
+import time
+
+parser = argparse.ArgumentParser()
+parser.add_argument("app", type=Path)
+parser.add_argument("out", type=Path)
+parser.add_argument("sequence", type=int)
+parser.add_argument("--seconds", type=int, default=3600)
+args = parser.parse_args()
+tools = Path(__file__).resolve().parent
+out = args.out.resolve()
+out.mkdir(parents=True)
+started = time.monotonic()
+deadline = started + args.seconds
+flows = []
+shutdown = threading.Event()
+host_binary = str(args.app / "Contents/MacOS/NearpaneHost")
+
+def sample():
+    with (out / "process.csv").open("w") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["unix", "monotonic", "pid", "rss_KiB", "ps_cpu_percent"])
+        while not shutdown.is_set():
+            listing = subprocess.run(["ps", "-axo", "pid=,rss=,%cpu=,command="], capture_output=True, text=True)
+            for line in listing.stdout.splitlines():
+                row = line.strip().split(None, 3)
+                if len(row) == 4 and (row[3] == host_binary or row[3].startswith(host_binary + " ")):
+                    writer.writerow([time.time(), time.monotonic(), *row[:3]])
+            stream.flush()
+            shutdown.wait(15)
+
+def scenario(name, command, env=None, budget=240):
+    begin = time.monotonic()
+    with (out / (name + ".log")).open("w") as log:
+        try:
+            status = subprocess.run(command, env={**os.environ, **(env or {})}, stdout=log, stderr=subprocess.STDOUT, timeout=budget).returncode
+        except subprocess.TimeoutExpired:
+            status = 124
+    flows.append({"scenario": name, "exit": status, "startedOffset": begin-started, "spanSeconds": time.monotonic()-begin})
+    (out/"sequence.json").write_text(json.dumps({"utcStart": time.time()-(time.monotonic()-started), "elapsed":time.monotonic()-started, "sequence":args.sequence, "flows": flows, "scope":"Scenario wall intervals include preparation and observation. Per-action and no-progress receipts determine coverage."},indent=2))
+    print(name,status,round(time.monotonic()-begin,1),flush=True)
+    return status
+
+monitor = threading.Thread(target=sample, daemon=True)
+monitor.start()
+try:
+    media = tools.parent / "media-tools" / "audit"
+    identity = ["--expected-source", os.environ["USAGE_SOURCE"], "--version", "0.0.10", "--build", os.environ["USAGE_BUILD"]]
+    theme = args.sequence % 4
+    if theme == 0:
+        scenario("file", ["python3", media/"file_use.py", args.app, out/"file", *identity, "--warehouse"], budget=330)
+    elif theme == 1:
+        scenario("music", ["python3", media/"music_use.py", args.app, out/"music", *identity, "--lyrics"], budget=330)
+    elif theme == 2:
+        scenario("ime", ["bash", media/"ime.sh"], {"APP":str(args.app), "OUT":str(out/"ime")}, budget=330)
+    else:
+        scenario("external-ui", ["bash",tools/"ui.sh"], {"APP":str(args.app),"OUT":str(out/"ui")}, budget=180)
+    subprocess.run(["open", str(args.app)],timeout=12,check=True)
+    step = 0
+    while time.monotonic() < deadline - 3:
+        budget = min(1200, max(1,int(deadline-time.monotonic())))
+        label = "interactions-" + str(step + 1)
+        result = scenario(label, ["bash",tools/"steady-use.sh"], {
+            "APP":str(args.app), "OUT":str(out/label), "STEADY_SECONDS":str(budget),
+            "STEADY_SEED":str(args.sequence*3+step)}, budget=budget+110)
+        p=out/label/"steady-summary.json"
+        counts=json.loads(p.read_text()) if p.exists() else {}
+        if result or not counts.get("positiveReadbacks") or (budget > 15 and not counts.get("deliveredActions")):
+            raise SystemExit("No confirmed ongoing interaction; inspect the recorded state before allocating further time")
+        step += 1
+finally:
+    shutdown.set()
+    monitor.join(timeout=5)
