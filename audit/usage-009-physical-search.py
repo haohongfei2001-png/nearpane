@@ -296,7 +296,16 @@ if os.environ.get("NP_TASK_RECOVERY") == "1":
 
     def read_group(stage):
         rows = visible_tasks()
-        event("task-group", stage=stage, rows=rows, search=node("tasks-search").get("value"), pid=pid)
+        positions = []
+        for editor_id, text in rows.items():
+            if not text.startswith(tag):
+                continue
+            frame = ctl("within", pid, "nearpane-main-window", editor_id).get("frame")
+            toggle_id = editor_id.replace(editor_prefix, "task-board-toggle-", 1)
+            toggle = ctl("within", pid, "nearpane-main-window", toggle_id)
+            positions.append({"editor": editor_id, "frame": frame, "toggle": toggle.get("description")})
+        event("task-group", stage=stage, rows=rows, positions=positions,
+              search=node("tasks-search").get("value"), pid=pid)
         photo(stage)
         return rows
 
