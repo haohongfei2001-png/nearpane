@@ -16,7 +16,9 @@ parser.add_argument("--seconds", type=int, default=3600)
 args = parser.parse_args()
 tools = Path(__file__).resolve().parent
 out = args.out.resolve()
-out.mkdir(parents=True)
+out.mkdir(parents=True, exist_ok=True)
+if set(p.name for p in out.iterdir()) - {"candidate.json"}:
+    raise RuntimeError("Native evidence directory contains earlier results")
 started = time.monotonic()
 deadline = started + args.seconds
 flows = []
