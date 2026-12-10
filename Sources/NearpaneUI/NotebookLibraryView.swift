@@ -91,7 +91,7 @@ struct NotebookLibraryView: View {
 
     private var timeline: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
+            HStack(spacing: 6) {
                 if showsSearch {
                     HStack(spacing: 8) {
                         Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
@@ -101,23 +101,23 @@ struct NotebookLibraryView: View {
                         }
                         .frame(maxWidth: .infinity)
                         Button { query = ""; showsSearch = false } label: {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
+                            Image(systemName: "xmark.circle.fill").warehouseToolTarget().foregroundStyle(.tertiary)
                         }
                         .buttonStyle(.plain).accessibilityLabel("关闭搜索")
                         .accessibilityIdentifier("notebook-close-search")
                     }
-                    .padding(.horizontal, 10).padding(.vertical, 7)
+                    .padding(.leading, 10).padding(.trailing, 2).padding(.vertical, 2)
                     .frame(maxWidth: 260)
                     .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
                 }
                 Spacer(minLength: 0)
                 NotebookExportButton(notebook: notebook)
                 if !showsSearch {
-                    Button { showsSearch = true } label: { Image(systemName: "magnifyingglass") }
+                    Button { showsSearch = true } label: { Image(systemName: "magnifyingglass").warehouseToolTarget() }
                         .buttonStyle(.borderless).accessibilityLabel("搜索记事本")
                         .accessibilityIdentifier("notebook-show-search")
                 }
-                Button { showsDateNavigation.toggle() } label: { Image(systemName: "calendar") }
+                Button { showsDateNavigation.toggle() } label: { Image(systemName: "calendar").warehouseToolTarget() }
                     .buttonStyle(.borderless).accessibilityLabel("定位日期")
                     .accessibilityIdentifier("notebook-date-jump")
                     .popover(isPresented: $showsDateNavigation) {

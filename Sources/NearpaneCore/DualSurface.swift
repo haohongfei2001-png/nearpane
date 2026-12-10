@@ -127,11 +127,19 @@ public enum DualSurfacePolicy {
     /// Cross-axis tracks adapt to the real panel thickness while every control
     /// retains its 56 pt side, 4 pt separation and 6 pt surrounding inset.
     public static func buttonBoardTracks(horizontal: Bool, thickness: Double? = nil) -> Int {
-        let maximum = horizontal ? 2 : 3
-        guard let thickness else { return maximum }
+        guard let thickness else { return horizontal ? 2 : 3 }
+        let maximum = horizontal ? 2 : directEntryLimit
         guard thickness.isFinite else { return 1 }
         let fitting = floor((max(0, thickness) - 12 + 4) / 60)
         return max(1, Int(min(Double(maximum), max(0, fitting))))
+    }
+
+    /// Keep visual rows in the user's order on every edge. On the top and
+    /// bottom edges the thickness limits rows rather than columns.
+    public static func buttonBoardColumns(count: Int, horizontal: Bool, thickness: Double) -> Int {
+        let tracks = buttonBoardTracks(horizontal: horizontal, thickness: thickness)
+        let total = max(1, count)
+        return horizontal ? (total - 1) / tracks + 1 : min(total, tracks)
     }
 
     public static func buttonBoardExtent(itemCount: Int, horizontal: Bool, showsOverflow: Bool = true,

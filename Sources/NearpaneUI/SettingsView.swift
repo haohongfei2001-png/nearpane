@@ -219,15 +219,15 @@ public struct SettingsView: View {
             Button("管理模块") { navigation.showModules() }
                 .controlSize(.small).accessibilityIdentifier("settings-manage-module")
         } else if navigation.page == .voiceArchive {
-            Button { navigation.showModule(BuiltinCatalog.voice) } label: { Image(systemName: "gearshape") }
+            Button { navigation.showModule(BuiltinCatalog.voice) } label: { Image(systemName: "gearshape").warehouseToolTarget() }
                 .buttonStyle(.borderless).help("语音设置").accessibilityLabel("语音设置")
                 .accessibilityIdentifier("archive-voice-settings")
         } else if navigation.page == .fileArchive {
-            Button { navigation.showModule(BuiltinCatalog.files) } label: { Image(systemName: "gearshape") }
+            Button { navigation.showModule(BuiltinCatalog.files) } label: { Image(systemName: "gearshape").warehouseToolTarget() }
                 .buttonStyle(.borderless).help("文件板设置").accessibilityLabel("文件板设置")
                 .accessibilityIdentifier("archive-file-settings")
         } else if navigation.page == .screenshotArchive {
-            Button { navigation.showModule(BuiltinCatalog.screenshots) } label: { Image(systemName: "gearshape") }
+            Button { navigation.showModule(BuiltinCatalog.screenshots) } label: { Image(systemName: "gearshape").warehouseToolTarget() }
                 .buttonStyle(.borderless).help("截图设置").accessibilityLabel("截图设置")
                 .accessibilityIdentifier("archive-tray-settings")
         }

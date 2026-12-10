@@ -457,6 +457,14 @@ struct DualSurfaceTests {
         #expect(DualSurfacePolicy.buttonBoardTracks(horizontal: false, thickness: 188) == 3)
         #expect(DualSurfacePolicy.buttonBoardTracks(horizontal: true, thickness: 112) == 1)
         #expect(DualSurfacePolicy.buttonBoardTracks(horizontal: true, thickness: 128) == 2)
+        for (width, height) in [(220.0, 128.0), (240, 128), (307, 128), (308, 68), (320, 68), (420, 68)] {
+            #expect(DualSurfacePolicy.buttonBoardExtent(itemCount: 5, horizontal: false,
+                showsOverflow: false, thickness: width) == height)
+        }
+        #expect(DualSurfacePolicy.buttonBoardColumns(count: 5, horizontal: true, thickness: 192) == 3)
+        #expect(DualSurfacePolicy.buttonBoardColumns(count: 5, horizontal: true, thickness: 112) == 5)
+        #expect(DualSurfacePolicy.buttonBoardExtent(itemCount: 6, horizontal: false,
+            showsOverflow: false, thickness: 320) == 128)
         let layout = DualSurfaceLayout(width: 168, height: 800,
             enabledModuleIDs: ids, favoriteButtonCount: 4, activeModuleID: BuiltinCatalog.clock,
             overflowExpanded: true, captureSessionActive: true)

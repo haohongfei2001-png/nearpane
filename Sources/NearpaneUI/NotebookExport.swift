@@ -89,7 +89,7 @@ struct NotebookExportButton: View {
         Button {
             NotebookExport.export(notebook: notebook, window: NSApp.keyWindow ?? NSApp.mainWindow)
         } label: {
-            Image(systemName: "square.and.arrow.up")
+            Image(systemName: "square.and.arrow.up").warehouseToolTarget()
         }
         .buttonStyle(.borderless)
         .help("导出记事本…")

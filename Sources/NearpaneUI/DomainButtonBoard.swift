@@ -72,18 +72,11 @@ private struct DomainButtons: View {
     }
 
     var body: some View {
-        Group {
-            if edge.isHorizontal {
-                LazyHGrid(rows: Array(repeating: GridItem(.fixed(56), spacing: 4),
-                    count: DualSurfacePolicy.buttonBoardTracks(horizontal: true, thickness: thickness)), spacing: 4) {
-                    cells
-                }
-            } else {
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(56), spacing: 4),
-                    count: DualSurfacePolicy.buttonBoardTracks(horizontal: false, thickness: thickness)), spacing: 4) {
-                    cells
-                }
-            }
+        let count = manifests.count + (showsCancel ? 1 : 0) + (overflow || hasOverflow ? 1 : 0)
+        let columns = DualSurfacePolicy.buttonBoardColumns(count: count, horizontal: edge.isHorizontal,
+                                                           thickness: thickness)
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(56), spacing: 4), count: columns), spacing: 4) {
+            cells
         }
         .fixedSize()
         .padding(6)

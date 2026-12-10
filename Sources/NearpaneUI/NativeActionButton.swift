@@ -83,3 +83,10 @@ struct NativeActionButton: NSViewRepresentable {
         }
     }
 }
+
+extension View {
+    /// Apply to the label inside the button so the surrounding space is clickable.
+    func warehouseToolTarget() -> some View {
+        frame(width: 28, height: 28).contentShape(.interaction, Rectangle())
+    }
+}
