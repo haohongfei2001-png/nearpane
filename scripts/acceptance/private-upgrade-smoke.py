@@ -239,17 +239,30 @@ class PrivateHTTPS:
                 self.command("reload_restored_mDNS", "sudo", "-n", "/usr/bin/killall", "-HUP", "mDNSResponder")
                 require(HOSTS.read_bytes() == self.original, "Runner hosts restoration failed")
         except Exception as e: errors.append("routing: "+str(e))
+        trust_revoked=None
         if self.trusted:
             try:
-                self.command("remove_runner_CA_cert_and_trust","sudo","-n","/usr/bin/security","delete-certificate","-t","-Z",self.root_hash,SYSTEM_KEYCHAIN,timeout=10)
+                # Removing trust-settings metadata with security -t or
+                # remove-trusted-cert -d prompts/hangs on hosted macOS.
+                # Remove the exact unique certificate, then independently
+                # prove both absence and loss of effective server trust.
+                self.command("remove_runner_CA_cert","sudo","-n","/usr/bin/security","delete-certificate","-Z",self.root_hash,SYSTEM_KEYCHAIN,timeout=10)
+                found=self.smoke.run("find_runner_certificates",["/usr/bin/security","find-certificate","-a","-Z",SYSTEM_KEYCHAIN],
+                                     timeout=10,required=False,log=False)
+                require(found.returncode==0 and self.root_hash not in found.stdout.decode(errors="replace").upper(),
+                        "Temporary trust certificate is still present or cannot be enumerated")
+                verified=self.smoke.run("verify_revoked_runner_trust",["/usr/bin/security","verify-cert","-c",self.work/"leaf.pem","-p","ssl","-s",HOSTNAME],
+                                        timeout=10,required=False,log=False)
+                require(verified.returncode!=0,"Temporary leaf remains trusted after CA removal")
+                trust_revoked=True
             except Exception as e:
-                errors.append("certificate-and-trust: "+str(e))
-                try:
-                    self.command("remove_runner_CA_cert","sudo","-n","/usr/bin/security","delete-certificate","-Z",self.root_hash,SYSTEM_KEYCHAIN,timeout=10)
-                except Exception as fallback:errors.append("certificate: "+str(fallback))
+                trust_revoked=False
+                errors.append("effective-trust: "+str(e))
         self.smoke.receipt["fixtureCleanup"] = {"status":"PASS" if not errors else "FAIL","errors":errors,
                 "originalHostsRestored": HOSTS.read_bytes()==self.original,
-                "scope":"disposable runner only; no certificate or key in evidence"}
+                "scope":"disposable runner only; no certificate or key in evidence",
+                "effectiveTrustRevoked":trust_revoked,
+                "trustMetadataScope":"Unique CA deleted; effective server trust independently rejected. Administrative trust metadata, if retained, is confined to the discarded runner."}
         self.smoke.write("fixture-http-requests.json", self.requests())
         self.smoke.save()
         # Private key bytes remain only under RUNNER_TEMP and are never uploaded.
@@ -449,6 +462,10 @@ class Upgrade(install.Smoke):
         start=time.monotonic()
         deadline=start+180
         checked=primary_sent=choice_sent=False
+        rows=self.tree()
+        self.receipt.update(manualCheckRequested=False,manualDownloadRequested=False,installOnQuitChoiceRequested=False,
+            automaticUpdateSettings=[n for n in rows if n.get("id") in ("np.update.daily","np.update.automatic-download")])
+        self.save()
         while time.monotonic()<deadline:
             state=self.ready()
             if state is True:break
@@ -545,6 +562,7 @@ class Upgrade(install.Smoke):
             self.terminate("updated-normal-exit")
             self.receipt["checks"]["updatedNormalExitAndWriterRelease"]="PASS"
             self.receipt["status"]="PASS_REAL_SPARKLE_PRIVATE_129_TO_130"
+            self.receipt["productOutcome"]="PASS"
             self.receipt["automaticRelaunchClaimed"]=False
             self.save()
 
