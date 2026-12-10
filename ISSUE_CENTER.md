@@ -932,6 +932,20 @@
 
 ### NP-TASK-ACCESSIBILITY-001 — 待办仓库按下「添加待办」返回 AX 错误，实际已新增一项
 
+**2026-12-11 正式 129 新确认子场景：待办删除实际成功，但可辅助操作的原生结果返回失败。** 此项记录按 UUID 定位的行内删除，原新增、完成按钮已验证范围保持。
+
+| 项目 | 本轮结果 |
+|---|---|
+| 1–5 编号、标题、模块、测试版本、等级 | NP-TASK-ACCESSIBILITY-001。待办仓库删除回执与存储结果不一致。macOS 27.0 上的公开正式 0.0.9（129）、隔离签名 PID 35399。沿用原项 P2，交互逻辑与系统辅助功能兼容性。 |
+| 6–8 场景、前提、实际步骤 | 准备 23 条自行创建的待办。进入“已完成”，分别检索不存在内容和恰好匹配一项的内容。对“添加待办”按一次，确认仅新建一个 UUID，然后在新编辑器键入首字和完整正文，独立核对落盘。分别针对这两个新建 UUID 的 task-board-delete-UUID 控件只发一次 AXPress。 |
+| 9–12 实测、预期、复现性、频率 | 两轮新增均返回 0，会清除旧查询、转至“未完成”且正确聚焦新行。删除两轮都返回 −25200（kAXErrorFailure），但各自新 UUID 确已从存储移除，所有 23 条旧资料和初始视图完整恢复。删除的错误回执 2/2，期望在同一次已生效的辅助操作上收到成功结果。控件实际执行次数通过单次发出请求与目标状态核对，未插桩回调。 |
+| 13 证据 | [每次按下的原始回执、新增 UUID、首键和磁盘逐笔对照](docs/verification/stable-0.0.9-soak-20261211/task-add-from-filtered-completed-first-key.json) · [无搜索结果时新增的实窗](docs/verification/stable-0.0.9-soak-20261211/completed-add-empty-after.png) · [有一条匹配时新增的实窗](docs/verification/stable-0.0.9-soak-20261211/completed-add-one-match-after.png)。 |
+| 14–15 原因与置信度 | 正式 TaskBoardCard 的删除按钮结束标记文字，按自己的 UUID 调用异步 deleteRecord。请求后原行从视图树移除，辅助调用返回值有可能与底层状态更新的时序有关。用户可见的接口回执和操作结果不一致置信高；尚未隔离 SwiftUI、AppKit 与系统 AX 服务之间的具体责任，根因置信低。[行内删除与标识](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/TaskBoardCard.swift#L90-L98)。 |
+| 16–18 影响、改进和回归 | 依赖系统回执的使用者或辅助客户端会把有效删除理解为失败，导致不必要的重试。可提供稳定的系统按钮动作所有权及成功回执。应对已编辑／未编辑、焦点不同的牺牲项分别只按一次，核实操作码、可见行、持久化 UUID 及相邻项，并保留新增和完成的正对照。截至此组无其他任务被移除。 |
+
+搜索框接收焦点后，巡检器也曾因设值返回非零而报告错误；实际键盘焦点已到指定输入框。此驱动现象单列，不计入上述 2/2。
+
+
 - **当前状态（2026-12-09）：** 已验证（原新增／完成及最终签名包搜索两控件的实际动作回执范围）。c909上／下一项各一次AXPress均返回0，实际2/8+[15,1]→1/8+[12,1]；一次HID到2/8+[15,1]且400ms稳定。原新增和103完成按钮三条件证据继续有效。云端应用内验收把ID所属NSButton与角色所属NSButtonCell分开，未派发动作的失败另由真实cell所有权发现修正，不改变产品按钮或放宽实际状态断言。[最终签名读回](docs/verification/stable-0.0.9-native/native-c909-final-20261209.md) · [控件／cell诊断](docs/verification/stable-0.0.9-native/native-button-owned-cell.md)。
 
 **此前诊断过程（保留原阶段措辞）：** 部分已验证（新增与完成的 AX 语义范围通过；搜索导航两个控件已采用同语义组件，待真实选区回执）。acf4177 三种查询／筛选下新增均 AXPress=0、恰好一个新 UUID。其完成按钮的无编辑焦点对照曾返回 0，另一条／本条编辑器聚焦各返回 -25200、各落盘一次；后续保留默认动作的 clean 签名诊断 42fdd2f7 中，无焦点／另一条焦点／本条焦点三种均返回 -25200，不能再把焦点当必要触发条件。每次只发一次 AXPress，日志均仅一次动作、一次模型修订与完成位翻转，组字为空，动作内 first responder 未变且未发生行消失；尚不能据此断言 SwiftUI／AppKit 的内部错误来源。未改 e118 签名 Release 及 eaad727 明确 default accessibilityAction 对照均在三种条件返回 -25200，且逐次只改目标完成状态、其他六条记录不变；eaad 的物理点击也只翻转一次。显式 SwiftUI 动作方案未修复，拒绝合入。cdc0139 的标准 NSButton 对照也在同三种条件返回 -25200，HID 和单次落盘仍正常，故仅换控件方案同样不合入。dfe192f 诊断进一步确认三次 sendAction(super)=true、目标动作恰一次，但 accessibilityPerformPress(super)=false；button/cell/window/superview/AX parent 与原／fresh AX 引用全保持同身份，无动作内拆卸，否定本路径“同步发布销毁目标”的前提。103dfb7 仅让完成控件公开 AX 方法返回一次共用业务动作的真实 Bool，disabled／未配置／拒绝为 false，无 super 重派发、延迟或固定成功，签名 Release 对照已通过：无焦点／另一条焦点／本条焦点三次 AX 均返回 0，各仅目标完成位翻转一次、其他六条与正文不变，400 ms 后仍稳定；另一次真实 HID 也只执行一次，焦点、24×28 命中框和状态名称均保留。50962c1 显式传播 SwiftUI isEnabled，实际 hosting 的父 disabled→enabled→disabled 与其他语义回归 4/4 通过；同一新测试放回 103 旧源也通过，不能虚构该环境赋值的旧 FAIL。[新增路径](docs/verification/stable-0.0.9-native/tasks-filtered-add-acf4177.json) · [acf 焦点对照](docs/verification/stable-0.0.9-native/tasks-toggle-focus-acf4177.json) · [默认动作失败与语义修复的实际对照](docs/verification/stable-0.0.9-native/task-accessibility-action.md)。同轮记事本搜索框有焦点时，下一项 AXPress=-25200、实际选区及计数只前进一次，功能循环定位已通过。现仅上／下一项两控件接入 NativeActionButton，共用 selectSearchMatch 返回真实 Bool、原 guard 与 finishMarkedText 顺序不变，symbolSize 11／16×24 容器保留紧凑布局；真实 AX 单次选区与计数、HID 命中待整合签名包复验，不扩大修改全部控件。[搜索动作与选区](docs/verification/stable-0.0.9-native/notebook-search-navigation-acf4177.json)。
