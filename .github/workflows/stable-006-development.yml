@@ -111,7 +111,7 @@ jobs:
         if: ${{ !cancelled() && (failure() || github.ref_name == 'feature/continuous-workbench') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Nearpane-stable-test-${{ failure() && 'failure' || 'receipts' }}-${{ runner.arch }}-${{ github.sha }}
+          name: Nearpane-stable-test-${{ github.ref_name == 'feature/continuous-workbench' && 'receipts' || 'failure' }}-${{ runner.arch }}-${{ github.sha }}
           path: |
             build/stable-development/tests.log
             build/stable-development/native-test-images
