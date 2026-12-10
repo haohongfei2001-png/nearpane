@@ -42,7 +42,8 @@ try:
             source=read(out/'src/state.json')
             sink=read(out/'sink/state.json')
             rec=sink['receiver']['quartz']
-            rows=sorted(source['sources'],key=lambda x:(x['frameQuartz'][1],x['frameQuartz'][0]))
+            (out/f'available-{n}.json').write_text(json.dumps(source))
+            rows=sorted([r for r in source['sources'] if r['nativeCenter']] or source['sources'],key=lambda x:(x['frameQuartz'][1],x['frameQuartz'][0]))
             at=(n-1)%len(rows)
             for row in rows[at:]+rows[:at]:
                 req=dict(pid=source['pid'],bundlePath=source['bundlePath'],operation='heldDrag',
@@ -52,6 +53,8 @@ try:
                 if p.returncode not in (5,7,8): break
             if p and p.returncode not in (5,7,8): break
             time.sleep(.2)
+        if not p or p.returncode!=0:
+            sp.run(["/usr/sbin/screencapture","-x",str(out/f"trace-{n}.png")])
         assert p and p.returncode==0,(n,p and p.returncode,p and p.stdout[:300])
         end=wait(out/f'src/ended-{n}.json')
         assert not end['updateStillDeferred']
@@ -70,7 +73,7 @@ try:
             assert len(files)==1 and files[0]['sha256']==row['sha256']==r['sourceSHA256']
         results.append(dict(round=n,action='cancel' if cancel else 'copy',sha256=row['sha256']))
         print(results[-1],flush=True)
-        time.sleep(.25)
+        time.sleep(.7)
 finally:
     for proc,a in reversed(apps):
         if proc.poll() is None:

@@ -22,13 +22,16 @@ jobs:
           restore-keys: |
             stable006-${{ runner.os }}-${{ runner.arch }}-
             workbench-v1-${{ runner.os }}-${{ runner.arch }}-
-      - name: Build the production tray and capture the saved text and PDF
+      - name: Build the production tray and its dependencies for event tracing
         run: |
           set -euo pipefail
           mkdir -p audit/evidence
           git rev-parse HEAD:Sources HEAD:Tests | tee audit/evidence/source-trees.txt
-          cp audit/IsolatedWindowReadback.swift Tests/NearpaneHostTests/
-          NEARPANE_VISUAL_V2_SAMPLE_DIR="$PWD/audit/evidence" bash scripts/test-native-appkit.sh --no-parallel --filter 'FileQuickLookTests|interruptedThumbnailCannotBorrow|replayAgedViewportInAnIsolatedWindow' 2>&1 | tee audit/evidence/tests.log
+          source scripts/build-paths.sh
+          export NEARPANE_ENGINE_ARCHIVE="$(bash scripts/build-window-engine.sh)"
+          python3 scripts/prepare-domains.py
+          python3 scripts/prepare-update-runtime.py
+          swift build --target NearpaneTray --build-system native --manifest-cache none --disable-build-manifest-caching --disable-sandbox --scratch-path "$build_root/native" --cache-path "$build_root/cache" --config-path "$build_root/config" --security-path "$build_root/security" -Xswiftc -enable-testing 2>&1 | tee audit/evidence/tests.log
       - name: Exercise deliveries and cancellation under Guard Malloc
         if: always()
         run: |

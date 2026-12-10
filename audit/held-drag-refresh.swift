@@ -117,6 +117,24 @@ import RiftletCore
                     MainActor.assumeIsolated { self?.sample() }
                 }
                 self.timer = timer; RunLoop.main.add(timer, forMode: .common)
+                NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown]) { [weak self] event in
+                    MainActor.assumeIsolated {
+                        if let self, let host = self.host, event.window === self.window {
+                            let pt = host.convert(event.locationInWindow, from: nil)
+                            var hit: NSView? = host.hitTest(host.convert(pt,to:host.superview))
+                            var path:[String] = []
+                            var hitID = "none"
+                            while let current = hit {
+                                path.append(String(describing: type(of: current)))
+                                if let v = current as? ThumbnailHit.HitView { hitID = v.row?.id.uuidString ?? "empty" }
+                                hit = current.superview
+                            }
+                            try? self.write(["hitID":hitID,"hitViews":path,"local":NSStringFromPoint(pt),
+                                "round":self.round,"pressedRound":self.pressedRound],to:"actual-down-\(self.round+1).json")
+                        }
+                    }
+                    return event
+                }
                 try publishState()
             } catch { fail(error) }
         }
@@ -129,7 +147,11 @@ import RiftletCore
             let id = "held-drag-source-" + row.id.uuidString
             view.setAccessibilityIdentifier(id)
             let frame = window.convertToScreen(view.convert(view.bounds, to: nil))
-            return ["id": id, "assetID": row.id.uuidString, "sequence": row.sequence,
+            let middle = view.convert(NSPoint(x:view.bounds.midX, y:view.bounds.midY), to:host.superview)
+            let native = host.hitTest(middle)
+            return ["nativeCenter": native === view || native?.isDescendant(of: view) == true,
+                "clip":NSStringFromRect(view.visibleRect),"hit":String(describing:native.map { type(of:$0) }),
+                "id": id, "assetID": row.id.uuidString, "sequence": row.sequence,
                 "sha256": row.image.sha256, "bytes": row.image.byteCount,
                 "frameQuartz": [frame.minX, screen.frame.maxY - frame.maxY, frame.width, frame.height]]
         }
