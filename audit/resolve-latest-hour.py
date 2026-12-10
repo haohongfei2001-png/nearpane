@@ -70,7 +70,10 @@ for version in versions:
     from urllib.parse import quote
     runs = api("actions/runs?per_page=100&status=completed&branch=" + quote(branch, safe=""))["workflow_runs"]
     for run in sorted(runs, key=lambda r:r["created_at"], reverse=True):
-        if run["name"] != "Stable development":
+        if run["name"] not in ("Stable development", "Nearpane public candidate"):
+            continue
+        release_profile = run["name"] == "Nearpane public candidate"
+        if release_profile and run["conclusion"] != "success":
             continue
         # A later GUI check can fail after successful packaging. In that case
         # require evidence that both assembly and archival actually succeeded.
@@ -84,7 +87,8 @@ for version in versions:
         sha = run["head_sha"]
         name = "Nearpane-stable-development-ARM64-" + sha
         artifact = next((a for a in api(f"actions/runs/{run['id']}/artifacts")["artifacts"]
-                         if a["name"] == name and not a["expired"]), None)
+                         if not a["expired"] and (a["name"] == name if not release_profile else
+                             re.fullmatch(rf"Nearpane-{re.escape(version)}-[0-9]+-engineering-only", a["name"]))), None)
         if not artifact:
             continue
         comparison = api(f"compare/{sha}...{pr['head']['sha']}?per_page=1")
@@ -94,11 +98,22 @@ for version in versions:
         verify_hash(archive, artifact["digest"])
         with zipfile.ZipFile(archive) as bundle:
             member = "stable-development/Nearpane-Stable-development-only.zip"
+            if release_profile:
+                build_number = artifact["name"].split("-")[-3]
+                prefix = f"public-{version}-{build_number}/"
+                filename = f"Nearpane-{version}-{build_number}-arm64.zip"
+                member = prefix + filename
+                checks = bundle.read(prefix + "SHA256SUMS").decode().splitlines()
+                inner_hashes = [line.split()[0] for line in checks if line.split()[1:] == [filename]]
+                if len(inner_hashes) != 1:
+                    raise ValueError("Candidate lacks a unique application ZIP checksum")
             if member not in bundle.namelist():
                 continue
             inner.write_bytes(bundle.read(member))
+        if release_profile:
+            verify_hash(inner, "sha256:" + inner_hashes[0])
         source = sha
-        receipt.update(packageType="engineering candidate", pr=pr["number"], prHead=pr["head"]["sha"],
+        receipt.update(packageType="engineering candidate", producerWorkflow=run["name"], archiveMember=member, pr=pr["number"], prHead=pr["head"]["sha"],
                        sourceGapCommits=comparison["ahead_by"], workflowConclusion=run["conclusion"], artifact=artifact["id"],
                        artifactDigest=artifact["digest"], outerDigest=digest(archive), producer=run["id"])
         break
