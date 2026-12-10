@@ -2195,3 +2195,7 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 - Apple Music 播放本地曲目，切到 `NP-B-221fde` 并暂停于 50.60 秒，进入“完整歌词”。截图显示正确歌名，分隔线以下完全空白，右上仍有“回到当前句”。没有说明是否还在获取、没有匹配或取词失败，也没有页内导入入口。配对 AX 有 `lyrics-current-line`，没有歌词行。本次未点击定位按钮或完成歌词导入。预期用户能从当前页判断状态并继续。[long-lyrics-blocked.png、同名 AX、music/receipt.json · 16355903310](https://github.com/haohongfei2001-png/nearpane/actions/runs/48450056337/artifacts/16355903310)
 - `fullLyrics` 直接遍历 `model.leadCues`，无行时缺少替代内容；定位按钮仅在已有文档明确无时间轴时禁用，文档为 nil 时仍可用。此视图在 `39d9aa61` 和 PR #66 `2bea0935` 源码相同，画面限于上述公证包。[对应源码](https://github.com/haohongfei2001-png/nearpane/blob/0481d85844d4f463cc747de7622e0d68703e8582/Products/LyricTile/Sources/LyricUI/LyricAuxiliaryController.swift#L352)
 - **修复与验收。** 按实际状态给出简短提示，适用时提供导入或重试，无可定位行时收起或禁用定位按钮。用无歌词本地曲目从音乐板进入，验证导入、取消和返回；用纯文本与有时间轴 LRC 对照验证正文、当前句及定位。与 `NP-LYRICS-CURRENT-LINE-001`（已有歌词的定位）及 `NP-LYRICS-IMPORT-001`（解析错误文案）分别验收。复审既有公证产物不另加时长。
+
+#### Stable 0.0.10 连续巡检 · 运行 48457491330 阶段 2
+
+阶段 2 产物 `16361518277`，与阶段 1 同一 0.0.10(130) 原生 ad-hoc 包 `39d9aa6`。逐项核对 sequence、music/receipt、steady-events 和 14 张桌面图。Apple Music 实际从欢迎页进入，经授权后读到本地 A 的播放和暂停，以及 B 的曲名。Nearpane 前台原图仍显示模块页，音乐板未显示曲名或歌词；这一段记作工程包音乐未覆盖。签名候选的歌词页见 NP-LYRICS-EMPTY-READER-001。普通桌面 1293 次系统命中点击，笔记查找 40 次同时读到匹配和选区。按操作与读回区间计 770.912 秒，两段串行累计 1546.107 秒，距本批最低目标尚差 853.893 秒。音乐环境准备和试跑均未计入。[本段原图及回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/48457491330/artifacts/16361518277)
