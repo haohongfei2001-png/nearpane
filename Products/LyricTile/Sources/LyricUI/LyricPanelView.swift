@@ -86,9 +86,10 @@ public struct LyricPanelView: View {
                 .onChange(of: motionPosition, initial: true) { _, position in
                     previousMotionPosition = position
                 }
-                .onChange(of: voiceOverEnabled, initial: true) { _, enabled in
+                .onChange(of: voiceOverEnabled, initial: true) { wasEnabled, enabled in
+                    // Mounting with VoiceOver off is not an interaction ending.
                     if enabled { revealControls() }
-                    else if !pointerInside { scheduleHide() }
+                    else if wasEnabled && !pointerInside { scheduleHide() }
                 }
                 .onChange(of: controlsFocused) { _, focused in
                     updateInteraction()
@@ -384,7 +385,8 @@ public struct LyricPanelView: View {
         return "\(seconds / 60):\(String(format: "%02d", seconds % 60))"
     }
     private func pointerChanged(_ inside: Bool) {
-        pointerInside = inside; hoverTask?.cancel()
+        guard inside != pointerInside else { return }
+        pointerInside = inside
         updateInteraction()
         if inside { revealControls() }
         else { releasePointerFocus(); scheduleHide() }
@@ -398,13 +400,17 @@ public struct LyricPanelView: View {
             || model.songMenuIsOpen
     }
     private func revealControls() {
+        hoverTask?.cancel()
+        hoverTask = nil
         withAnimation(.easeOut(duration: reduceMotion ? 0 : 0.14)) { model.setControlsVisible(true) }
     }
     private func scheduleHide() {
         hoverTask?.cancel()
+        // An idle panel must not arm a timer against a future reveal.
+        guard model.controlsVisible else { hoverTask = nil; return }
         hoverTask = Task { @MainActor in
             do { try await Task.sleep(for: .milliseconds(280)) } catch { return }
-            guard !voiceOverEnabled, !pointerInside, !isSeeking, !controlsFocused,
+            guard !Task.isCancelled, !voiceOverEnabled, !pointerInside, !isSeeking, !controlsFocused,
                   !model.songMenuIsOpen, model.seekPreviewMS == nil else { return }
             withAnimation(.easeOut(duration: reduceMotion ? 0 : 0.16)) { model.setControlsVisible(false) }
         }

@@ -43,7 +43,8 @@ enum SidebarLyricsViewportAcceptance {
         defer { _ = modules.clearLyricsVerificationControls() }
         try await Task.sleep(for: .milliseconds(250))
         content.layoutSubtreeIfNeeded()
-        let before = accessibility(in: panel, around: clip)
+        let controlsBefore = accessibility(in: panel, around: clip)
+            .filter { $0.identifier == "lyric-playback-toggle" || $0.role == "AXSlider" }.map(\.json)
         var dispatches: [[String: Any]] = []
         try await wheel(toBottom: true, scroll: scroll, panel: panel, records: &dispatches)
         content.layoutSubtreeIfNeeded(); panel.displayIfNeeded()
@@ -68,7 +69,8 @@ enum SidebarLyricsViewportAcceptance {
               document.bounds.size == contentSize, panel.frame == beforePanel,
               !modules.lyricsVerificationOwnsSession else {
             let observed = after.filter { $0.identifier == "lyric-playback-toggle" || $0.role == "AXSlider" }.map(\.json)
-            try save(["passed": false, "viewport": NSStringFromRect(viewport), "controls": observed,
+            try save(["passed": false, "viewport": NSStringFromRect(viewport),
+                      "controlsBefore": controlsBefore, "controls": observed,
                       "clipBounds": NSStringFromRect(clip.bounds), "documentBounds": NSStringFromRect(document.bounds),
                       "beforeOrigin": NSStringFromPoint(originalOrigin), "nativeWheelDispatches": dispatches,
                       "panelFrameUnchanged": panel.frame == beforePanel, "matureContentSizeUnchanged": document.bounds.size == contentSize,
@@ -99,7 +101,7 @@ enum SidebarLyricsViewportAcceptance {
             "viewportScreenFrame": NSStringFromRect(viewport),
             "beforeOrigin": NSStringFromPoint(originalOrigin), "bottomOrigin": NSStringFromPoint(bottomOrigin),
             "restoredOrigin": NSStringFromPoint(clip.bounds.origin),
-            "controlsBefore": before.filter { $0.identifier == "lyric-playback-toggle" || $0.role == "AXSlider" }.map(\.json),
+            "controlsBefore": controlsBefore,
             "controlsAtBottom": [playback.json, progress.json],
             "nativeWheelDispatches": dispatches, "directScrollOffsetWrite": false,
             "panelFrameUnchanged": true, "matureContentSizeUnchanged": true,
