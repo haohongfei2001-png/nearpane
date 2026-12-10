@@ -1,5 +1,8 @@
 import NearpaneCore
 import SwiftUI
+#if canImport(NearpaneTray)
+import NearpaneTray
+#endif
 
 private typealias ViewState<Value> = State<Value>
 
@@ -10,6 +13,22 @@ struct ModuleManagementView: View {
     let switches: ModuleSwitchCoordinator
     let open: (String) -> Void
     let canOpen: (String) -> Bool
+    @ViewState private var historyIDs = Set<String>()
+    @ViewState private var history: ModuleManifest?
+
+    private var historyCandidates: Set<String> {
+        var ids = Set(disabled.map(\.id))
+        #if canImport(NearpaneTray)
+        // An accepted batch can finish after its board is switched off.
+        if ids.contains(BuiltinCatalog.files), let files = modules?.fileTray, files.active || files.isBusy {
+            ids.remove(BuiltinCatalog.files)
+        }
+        if ids.contains(BuiltinCatalog.screenshots), modules?.tray.active == true {
+            ids.remove(BuiltinCatalog.screenshots)
+        }
+        #endif
+        return ids
+    }
 
     var enabled: [ModuleManifest] { manifests(enabled: true) }
     var disabled: [ModuleManifest] { manifests(enabled: false) }
@@ -76,6 +95,14 @@ struct ModuleManagementView: View {
         }
         .scrollIndicators(.never)
         .accessibilityIdentifier("module-management")
+        .task(id: historyCandidates) {
+            guard let modules else { return }
+            let available = await RetainedModuleHistory.available(in: modules, disabled: historyCandidates)
+            if !Task.isCancelled { historyIDs = available }
+        }
+        .sheet(item: $history) { manifest in
+            if let modules { RetainedModuleHistory(manifest: manifest, modules: modules) }
+        }
     }
 
     private func sectionHeader(_ title: String, count: Int, detail: String?, resetOrder: Bool = false) -> some View {
@@ -96,7 +123,9 @@ struct ModuleManagementView: View {
     private func row(_ manifest: ModuleManifest, enabled: Bool, movable: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleManagementRow(host: host, modules: modules, switches: switches, manifest: manifest,
-                enabled: enabled, movable: movable, open: open, canOpen: canOpen)
+                enabled: enabled, movable: movable, open: open, canOpen: canOpen,
+                openHistory: !enabled && historyIDs.contains(manifest.id) && historyCandidates.contains(manifest.id)
+                    ? { history = manifest } : nil)
             ModuleSwitchNotice(switches: switches, id: manifest.id, host: host, modules: modules)
         }
     }
@@ -111,6 +140,7 @@ private struct ModuleManagementRow: View {
     let movable: Bool
     let open: (String) -> Void
     let canOpen: (String) -> Bool
+    let openHistory: (() -> Void)?
     @ViewState private var targeted = false
 
     private var hasDestination: Bool {
@@ -128,6 +158,11 @@ private struct ModuleManagementRow: View {
                         .padding(12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
                 }
             } else { detail }
+            if let openHistory {
+                Button("查看历史资料", action: openHistory)
+                    .controlSize(.small)
+                    .accessibilityIdentifier("module-history-" + manifest.id)
+            }
             if enabled && host.registry.states[manifest.id] == .degraded {
                 Button("重试") { Task { await switches.setEnabled(manifest.id, true, host: host, modules: modules) } }
                     .controlSize(.small).accessibilityIdentifier("module-retry-" + manifest.id)

@@ -125,7 +125,7 @@ public struct SettingsView: View {
                     case .modules:
                         EmptyView()
                     case .library:
-                        navigationGroup(pages: [.voiceArchive, .screenshotArchive, .fileArchive, .memoArchive, .tasksArchive, .wordArchive])
+                        navigationGroup(pages: [.voiceArchive, .screenshotArchive, .fileArchive, .memoArchive, .tasksArchive, .wordArchive, .lyricReader])
                     case .settings:
                         navigationGroup(pages: [.general, .displays, .dimensions, .permissions, .app])
                         if profileImport != nil && !host.isPublicRelease { navigationGroup(pages: [.data]) }
@@ -162,6 +162,7 @@ public struct SettingsView: View {
     }
 
     private var pageTitle: String {
+        if navigation.page == .lyricReader { return navigation.page.label }
         if let detail = lyricsDetailTitle { return detail }
         if let id = navigation.moduleID,
            let manifest = host.registry.manifests.first(where: { $0.id == id }) {
@@ -173,7 +174,6 @@ public struct SettingsView: View {
     private var lyricsDetailTitle: String? {
         guard navigation.page == .lyrics else { return nil }
         switch navigation.lyricsPage {
-        case "fullLyrics": return "完整歌词"
         case "source": return "歌词来源"
         case "adjustment": return "时间校准"
         case "candidates": return "选择歌词"
@@ -215,7 +215,13 @@ public struct SettingsView: View {
     }
 
     @ViewBuilder private var headerAction: some View {
-        if navigation.moduleID != nil {
+        if navigation.page == .lyricReader {
+            Button { navigation.showModule(BuiltinCatalog.lyrics) } label: {
+                Image(systemName: "gearshape").warehouseToolTarget()
+            }
+            .buttonStyle(.borderless).help("音乐板设置").accessibilityLabel("音乐板设置")
+            .accessibilityIdentifier("archive-lyrics-settings")
+        } else if navigation.moduleID != nil {
             Button("管理模块") { navigation.showModules() }
                 .controlSize(.small).accessibilityIdentifier("settings-manage-module")
         } else if navigation.page == .voiceArchive {
@@ -283,9 +289,9 @@ public struct SettingsView: View {
             case .tasksArchive: return domains != nil && moduleEnabled(BuiltinCatalog.tasks)
             case .module: return navigation.moduleID.map { id in host.registry.manifests.contains { $0.id == id } } ?? false
             case .windowManagement, .windowRules, .desktop: return moduleEnabled(BuiltinCatalog.desktop)
-            case .lyrics:
+            case .lyrics, .lyricReader:
                 #if canImport(NearpaneLyricsModule)
-                return domains?.lyrics != nil
+                return domains?.lyrics != nil && (page == .lyrics || moduleEnabled(BuiltinCatalog.lyrics))
                 #else
                 return false
                 #endif
@@ -349,7 +355,7 @@ public struct SettingsView: View {
                 return page == .module ? host.registry.manifests.contains { $0.id == id } : availablePages.contains(page)
             })
         case .module: genericModule
-        case .lyrics:
+        case .lyrics, .lyricReader:
             #if canImport(NearpaneLyricsModule)
             if let lyrics = domains?.lyrics {
                 HostLyricsManagementView(lyrics: lyrics, page: navigation.lyricsPage, openPermissions: navigation.showPermissions)

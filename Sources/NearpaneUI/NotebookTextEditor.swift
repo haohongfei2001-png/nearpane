@@ -227,7 +227,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         context.coordinator.applyTypographyIfNeeded(to: editor, force: replacedText)
         context.coordinator.recordIdentifier = identifier
         if let native = editor as? TextView, !editor.hasMarkedText() { native.dateMarkers = dateMarkers }
-        if replacedText, editor.window?.firstResponder !== editor {
+        if replacedText, editor.window?.isKeyWindow != true || editor.window?.firstResponder !== editor {
             // AppKit can coalesce the storage and attribute invalidations across
             // peers. Invalidate the visible glyphs after both edits and date layout,
             // without changing the reading anchor or forcing layout of a long note.
@@ -593,7 +593,7 @@ struct NotebookTextEditor: NSViewRepresentable {
             if accepted, wasComposing, !hasMarkedText(), let owner, delegate === owner {
                 owner.synchronizeCommittedText(in: self)
             }
-            if accepted { documentHistory?.endTyping() }
+            if accepted { documentHistory?.endTyping(in: undoSource) }
             return accepted
         }
 
@@ -916,7 +916,9 @@ struct NotebookTextEditor: NSViewRepresentable {
         func textViewDidChangeSelection(_ notification: Notification) {
             guard let editor = notification.object as? NSTextView,
                   editor.window?.firstResponder === editor else { return }
-            if (editor as? TextView)?.isProcessingNativeInput != true { parent.documentHistory?.endTyping() }
+            if let native = editor as? TextView, !native.isProcessingNativeInput {
+                parent.documentHistory?.endTyping(in: native.undoSource)
+            }
             parent.position?.selection = editor.selectedRange()
         }
 

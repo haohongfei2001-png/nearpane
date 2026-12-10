@@ -52,7 +52,30 @@ public final class EmbeddedModules {
         0
         #endif
     }
-    lazy var notebook = SidebarNotebook(directory: supportDirectory, migrateOnLoad: false)
+    private var loadedNotebook: SidebarNotebook?
+    var notebook: SidebarNotebook {
+        if let loadedNotebook { return loadedNotebook }
+        let value = SidebarNotebook(directory: supportDirectory, migrateOnLoad: false)
+        loadedNotebook = value
+        return value
+    }
+
+    /// Prefer accepted edits (including unsaved input) over an older checkpoint.
+    func retainedNotebookContents() async throws -> SidebarNotebook.Contents {
+        if let loadedNotebook {
+            guard loadedNotebook.readable else { throw NotebookStorageError.invalidContents }
+            return loadedNotebook.contents
+        }
+        let directory = supportDirectory
+        let snapshot = try await Task.detached(priority: .utility) {
+            try SidebarNotebook.retainedContents(in: directory)
+        }.value
+        if let loadedNotebook {
+            guard loadedNotebook.readable else { throw NotebookStorageError.invalidContents }
+            return loadedNotebook.contents
+        }
+        return snapshot
+    }
     private weak var translation: SelectionTranslation?
     public func bindSelectionService(_ service: SelectionTranslation, generation: UUID) {
         translation = service

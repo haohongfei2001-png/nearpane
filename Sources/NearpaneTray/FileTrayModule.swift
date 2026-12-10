@@ -318,6 +318,18 @@ public final class FileTrayModule: HostModule {
     func archiveSnapshot(matching query: String) async throws -> FileArchiveSnapshot {
         try await archiveIndex.snapshot(files: archivedFiles, revision: archiveRevision, query: query)
     }
+
+    // Bypass publication, expiry, downloads and the live archive index. A
+    // stopped board can still have saved copies even before its first start.
+    func retainedInventory() async throws -> TrayFileInventory {
+        try await store.retainedInventory()
+    }
+
+    public func hasRetainedFiles() async -> Bool {
+        guard !active, let inventory = try? await retainedInventory() else { return false }
+        return !active && !Task.isCancelled && !inventory.files.isEmpty
+    }
+
     private func publishVisibleFiles() {
         let now = Date()
         files = archivedFiles.filter { file in

@@ -3,6 +3,35 @@ import Testing
 @testable import NearpaneTray
 
 struct FileArchiveManagementTests {
+    @Test @MainActor func stoppedHistoryReadsPutBackWithoutRepairOrPublication() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let source = root.appendingPathComponent("kept.txt")
+        try Data("retained bytes".utf8).write(to: source)
+        let store = TrayFileStore(root: root.appendingPathComponent("files"))
+        let module = FileTrayModule(store: store)
+        #expect(!(await module.hasRetainedFiles()))
+        let file = try await store.save(source)
+        let moved = root.appendingPathComponent("moved.txt")
+        try await store.trash(file) { try FileManager.default.moveItem(at: $0, to: moved) }
+        #expect(!(await module.hasRetainedFiles()))
+        try FileManager.default.moveItem(at: moved, to: file.url)
+        let sidecar = store.root.appendingPathComponent(".nearpane-record-" + file.id.uuidString + ".json")
+        let before = try Data(contentsOf: sidecar)
+        #expect(await module.hasRetainedFiles())
+        let inventory = try await module.retainedInventory()
+        #expect(inventory.files.map(\.id) == [file.id])
+        let saved = try #require(inventory.files.first)
+        #expect(try Data(contentsOf: FileQuickLookSession.ownedURL(saved, root: store.root)) == Data("retained bytes".utf8))
+        #expect(try Data(contentsOf: sidecar) == before)
+        #expect(!module.active && !module.downloadsAreObserved && module.visibleIDs.isEmpty)
+        #expect(module.archivedFiles.isEmpty && module.archiveRevision == 0 && module.importedFilesRevision == 0)
+        // An ordinary inventory still performs the previously supported repair.
+        _ = try await store.inventory()
+        #expect(try Data(contentsOf: sidecar) != before)
+    }
+
     @Test @MainActor func filteredBulkDeletionKeepsPreviouslySelectedHiddenFiles() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

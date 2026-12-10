@@ -1,9 +1,79 @@
-import Foundation
+import AppKit
+import SwiftUI
 import Testing
 import NearpaneCore
 @testable import NearpaneUI
 
 @MainActor struct StableNotebookIntegrationTests {
+    @Test func disabledHistoryReadsBothColdAndUnsavedContentsWithoutOpeningWorkspaces() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let ids: Set<String> = [BuiltinCatalog.tasks, BuiltinCatalog.memo]
+        let modules = EmbeddedModules(support: root, testSession: root)
+        #expect(await RetainedModuleHistory.available(in: modules, disabled: ids).isEmpty)
+
+        let writer = SidebarNotebook(directory: root)
+        try #require(writer.updateContinuousText("原本"))
+        try #require(writer.acceptContinuousEdit(.init(range: NSRange(location: 2, length: 0),
+            replacement: "正文"), text: "原本正文") != nil)
+        try #require(await writer.finishSaving())
+        let journal = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        var damaged = try Data(contentsOf: journal)
+        damaged.append(Data("{incomplete\n".utf8))
+        try damaged.write(to: journal)
+        let filenames = try FileManager.default.contentsOfDirectory(atPath: root.path).sorted()
+        #expect(await RetainedModuleHistory.available(in: modules, disabled: ids) == [BuiltinCatalog.memo])
+        let read = try await modules.retainedNotebookContents()
+        #expect(read.partialJournalRecovery)
+        #expect(NotebookTextProjection(read.undatedBlocks + read.days.flatMap(\.blocks)).text == "原本正文")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted() == filenames)
+        #expect(try Data(contentsOf: journal) == damaged)
+
+        // Normal activation keeps its existing damaged-journal safeguards.
+        let active = modules.notebook
+        let task = try #require(active.appendTaskBlock(body: "保留待办"))
+        let primary = root.appendingPathComponent("sidebar-notebook.json")
+        try FileManager.default.removeItem(at: primary)
+        try FileManager.default.createDirectory(at: primary, withIntermediateDirectories: false)
+        if FileManager.default.fileExists(atPath: journal.path) { try FileManager.default.removeItem(at: journal) }
+        try FileManager.default.createDirectory(at: journal, withIntermediateDirectories: false)
+        try #require(!active.updateContinuousText("尚未写回的正文"))
+        let latest = try await modules.retainedNotebookContents()
+        #expect(NotebookTextProjection(latest.undatedBlocks + latest.days.flatMap(\.blocks)).text == "尚未写回的正文")
+        #expect(latest.taskRecords.map(\.id) == [task])
+        #expect(await RetainedModuleHistory.available(in: modules, disabled: [BuiltinCatalog.tasks]) == [BuiltinCatalog.tasks])
+        #expect(await RetainedModuleHistory.available(in: modules, disabled: []) == [])
+        #expect(active.hasUnsavedChanges)
+        try FileManager.default.removeItem(at: primary)
+        try FileManager.default.removeItem(at: journal)
+        #expect(await active.finishSaving())
+    }
+
+    @Test func retainedReaderHasNoWritableBindingAndSearchSelectsTheOriginalUTF16Range() throws {
+        _ = NSApplication.shared
+        let text = "第一行 📝\n资料"
+        let match = (text as NSString).range(of: "资料")
+        let host = NSHostingView(rootView: RetainedTextView(text: text, match: match))
+        host.frame = NSRect(x: 0, y: 0, width: 480, height: 310)
+        let panel = NSPanel(contentRect: host.frame, styleMask: [.nonactivatingPanel, .borderless],
+            backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.contentView = host
+        defer { panel.close() }
+        host.layoutSubtreeIfNeeded()
+        func reader(in view: NSView) -> NSTextView? {
+            if let text = view as? NSTextView { return text }
+            for child in view.subviews {
+                if let body = reader(in: child) { return body }
+            }
+            return nil
+        }
+        let body = try #require(reader(in: host))
+        #expect(!body.isEditable && body.isSelectable && !body.allowsUndo)
+        #expect(body.string == text)
+        #expect(body.selectedRange() == match)
+    }
+
     @Test func embeddedNotebookCanBeEnabledAndOpenedWithoutDownloadingAPackage() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("stable-notebook-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

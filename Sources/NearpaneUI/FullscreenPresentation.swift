@@ -25,7 +25,7 @@ import NearpaneCore
 
     func sample(screen: ScreenGeometry, override: FullscreenDisplaySample?, now: Date, uptime: Double,
                 suspended: Bool = false, systemOverview: MissionControlVisibility = .unknown,
-                ownedOrdinaryWindow: Bool = false) -> Bool {
+                ownedOrdinaryWindow: Bool = false, appFullscreenDisplay: String? = nil) -> Bool {
         let id = screen.id
         var state = transitions[id] ?? .init()
         if suspended { state.invalidatePresentation() }
@@ -56,6 +56,11 @@ import NearpaneCore
             return sample
         }
         let accepted = state.observe(measured, uptime: uptime)
+        // With no AX reader the normal panel (.fullScreenNone) is absent in
+        // native fullscreen. AppKit still reports the active app's fullscreen
+        // mode. Use it only on the keyboard-focus display, never for dispatch.
+        state.setAppPresentationOnly(host.isPublicRelease && measured == nil &&
+            !suspended && systemOverview != .exposed && !ownedOrdinaryWindow && appFullscreenDisplay == id)
         // Our main window is excluded from the external work-window reader. Its
         // public active-Space state can nevertheless place our own sidebar after
         // a fullscreen return, including a desktop with no external work windows.
@@ -92,6 +97,15 @@ import NearpaneCore
             revokeManagementWitness(on: id)
         }
         return state.presentsOwnTools
+    }
+
+    static func appFullscreenDisplay(options: NSApplication.PresentationOptions,
+                                     focusedScreen: NSScreen?) -> String? {
+        guard options.contains(.fullScreen),
+              let number = focusedScreen?.deviceDescription[.init("NSScreenNumber")] as? NSNumber,
+              CGDisplayIsInMirrorSet(number.uint32Value) == 0,
+              let uuid = CGDisplayCreateUUIDFromDisplayID(number.uint32Value)?.takeRetainedValue() else { return nil }
+        return CFUUIDCreateString(nil, uuid) as String
     }
 
     /// Read only public state of this process's ordinary windows. A fullscreen

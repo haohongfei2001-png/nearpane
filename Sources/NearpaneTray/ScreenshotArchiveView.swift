@@ -63,10 +63,35 @@ private typealias ViewState<T> = State<T>
     }
 }
 
+/// Passive access uses its own selection and the existing archive reader.
+/// It cannot initiate capture, attach, restore, delete, or open an external editor.
+@MainActor public struct RetainedScreenshotHistory: View {
+    private let module: TrayModule
+    @ViewState private var navigation = ScreenshotArchiveNavigationState()
+
+    public init(module: TrayModule) { self.module = module }
+
+    public var body: some View {
+        Group {
+            if let session = module.archiveSession, !module.active {
+                ArchiveBrowser(module: module, session: session, navigation: navigation, readOnly: true)
+                    .id(session)
+            } else if module.archiveOpening {
+                ProgressView()
+            } else {
+                ContentUnavailableView("暂时无法读取截图", systemImage: "photo.stack")
+            }
+        }
+        .task { if !module.active { await module.openArchive() } }
+        .onDisappear { module.closeArchive() }
+    }
+}
+
 @MainActor private struct ArchiveBrowser: View {
     let module: TrayModule
     let session: UUID
     let navigation: ScreenshotArchiveNavigationState
+    var readOnly = false
     @ViewState private var entries: [ScreenshotArchiveEntry] = []
     @ViewState private var selectedEntry: ScreenshotArchiveEntry?
     @ViewState private var hasOlder = false
@@ -97,11 +122,13 @@ private typealias ViewState<T> = State<T>
                     Button("取消选择") { navigation.selecting = false; navigation.selection = .init() }
                     if !navigation.selection.ids.isEmpty {
                         Text("已选 \(navigation.selection.ids.count) 项").font(.caption).foregroundStyle(.secondary)
-                        Menu {
-                            Button("移到废纸篓", role: .destructive) { removeSelection(invalidOnly: false) }
-                            Button("移除失效记录", role: .destructive) { removeSelection(invalidOnly: true) }
-                        } label: { Image(systemName: "trash") }
-                        .disabled(deleting).accessibilityIdentifier("screenshot-archive-delete-selected")
+                        if !readOnly {
+                            Menu {
+                                Button("移到废纸篓", role: .destructive) { removeSelection(invalidOnly: false) }
+                                Button("移除失效记录", role: .destructive) { removeSelection(invalidOnly: true) }
+                            } label: { Image(systemName: "trash") }
+                            .disabled(deleting).accessibilityIdentifier("screenshot-archive-delete-selected")
+                        }
                     }
                 } else {
                     Button("选择") { navigation.selecting = true }.disabled(entries.isEmpty)
@@ -425,19 +452,21 @@ private typealias ViewState<T> = State<T>
                     .accessibilityLabel("返回截图仓库")
                     .accessibilityIdentifier("screenshot-library-back")
                 Spacer()
-                Button {
-                    openingOriginal = true
-                    let presentation = detailPresentation
-                    Task {
-                        defer { openingOriginal = false }
-                        let original = await module.archiveOriginalURL(entry.record.image, session: session)
-                        let opened = original.map { NSWorkspace.shared.open($0) } ?? false
-                        if !opened && isCurrentDetail(entry.id, presentation: presentation) { copyNotice = "原图暂时无法打开" }
-                    }
-                } label: { Label("查看原图", systemImage: "arrow.up.right.square") }
-                .disabled(openingOriginal)
-                .help("在系统应用中查看完整分辨率原图")
-                .accessibilityIdentifier("screenshot-library-open-original")
+                if !readOnly {
+                    Button {
+                        openingOriginal = true
+                        let presentation = detailPresentation
+                        Task {
+                            defer { openingOriginal = false }
+                            let original = await module.archiveOriginalURL(entry.record.image, session: session)
+                            let opened = original.map { NSWorkspace.shared.open($0) } ?? false
+                            if !opened && isCurrentDetail(entry.id, presentation: presentation) { copyNotice = "原图暂时无法打开" }
+                        }
+                    } label: { Label("查看原图", systemImage: "arrow.up.right.square") }
+                    .disabled(openingOriginal)
+                    .help("在系统应用中查看完整分辨率原图")
+                    .accessibilityIdentifier("screenshot-library-open-original")
+                }
                 Button {
                     let presentation = detailPresentation
                     Task {
@@ -460,27 +489,29 @@ private typealias ViewState<T> = State<T>
             Text("\(entry.record.image.pixelWidth) × \(entry.record.image.pixelHeight) px · \(ByteCountFormatter.string(fromByteCount: entry.record.image.byteCount, countStyle: .file))")
                 .foregroundStyle(.secondary)
             Text([entry.visibility, entry.attachment].compactMap { $0 }.joined(separator: " · "))
-            Button(role: .destructive) {
-                deleting = true
-                let presentation = detailPresentation
-                Task {
-                    let removed = invalidRecord
-                        ? await module.deleteArchiveImages([entry.record], session: session, invalidRecordsOnly: true).contains(entry.id)
-                        : await module.deleteArchiveImage(entry.record, session: session)
-                    if removed {
-                        if navigation.selectedID == entry.id { navigation.selectedID = nil }
-                        navigation.selection.ids.remove(entry.id)
+            if !readOnly {
+                Button(role: .destructive) {
+                    deleting = true
+                    let presentation = detailPresentation
+                    Task {
+                        let removed = invalidRecord
+                            ? await module.deleteArchiveImages([entry.record], session: session, invalidRecordsOnly: true).contains(entry.id)
+                            : await module.deleteArchiveImage(entry.record, session: session)
+                        if removed {
+                            if navigation.selectedID == entry.id { navigation.selectedID = nil }
+                            navigation.selection.ids.remove(entry.id)
+                        }
+                        deleting = false
+                        if isCurrentDetail(entry.id, presentation: presentation) {
+                            copyNotice = removed ? nil : "暂时无法删除。请稍后重试，或检查原图是否仍可访问。"
+                        }
                     }
-                    deleting = false
-                    if isCurrentDetail(entry.id, presentation: presentation) {
-                        copyNotice = removed ? nil : "暂时无法删除。请稍后重试，或检查原图是否仍可访问。"
-                    }
-                }
-            } label: { Label(deleting ? "正在删除…" : (invalidRecord ? "移除失效记录" : "移到废纸篓"), systemImage: "trash") }
-                .disabled(deleting)
-                .help(invalidRecord ? "只移除失效记录，任何文件都不会被删除。" : "将 Nearpane 保存的原图移到废纸篓；外部原文件和已有附件不受影响。")
-                .accessibilityIdentifier("screenshot-library-delete")
-            if let restoration {
+                } label: { Label(deleting ? "正在删除…" : (invalidRecord ? "移除失效记录" : "移到废纸篓"), systemImage: "trash") }
+                    .disabled(deleting)
+                    .help(invalidRecord ? "只移除失效记录，任何文件都不会被删除。" : "将 Nearpane 保存的原图移到废纸篓；外部原文件和已有附件不受影响。")
+                    .accessibilityIdentifier("screenshot-library-delete")
+            }
+            if !readOnly, let restoration {
                 if confirmingRecovery {
                     Text("请先检查原草稿里的已有附件，避免重复。核对后仍需再次点击托盘中的原图；到期图片可在托盘历史中找到。")
                         .font(.caption).foregroundStyle(.secondary)
@@ -515,6 +546,7 @@ private typealias ViewState<T> = State<T>
                 confirmingRecovery = false
                 invalidRecord = false
                 restoration = nil
+                guard !readOnly else { return }
                 let nextRestoration = await module.archiveRestoration(entry.record, session: session)
                 let nextInvalid = await module.archiveRecordIsInvalid(entry.record.image, session: session)
                 guard !Task.isCancelled, navigation.selectedID == entry.id, module.archiveSession == session else { return }

@@ -1,0 +1,225 @@
+import AppKit
+import CryptoKit
+import Darwin
+import RiftletCore
+import SwiftUI
+import Testing
+@testable import NearpaneTray
+
+/// In a dedicated macOS test desktop only. The source is the production
+/// archive. A second process receives the actual pasteboard items and hashes
+/// the bytes. No direct performDragOperation or hand-built receive callback.
+@MainActor @Suite(.serialized)
+struct ArchiveNativeTransferTests {
+    @MainActor private final class ControlSource: NSView, NSDraggingSource {
+        var urls: [URL] = []
+        private var down: NSEvent?
+        override func mouseDown(with event: NSEvent) { down = event }
+        override func mouseDragged(with event: NSEvent) {
+            guard let down else { return }
+            self.down = nil
+            let point = convert(event.locationInWindow, from: nil)
+            let items = urls.map { url in
+                let item = NSDraggingItem(pasteboardWriter: url as NSURL)
+                item.setDraggingFrame(CGRect(x: point.x - 10, y: point.y - 10, width: 20, height: 20),
+                    contents: NSWorkspace.shared.icon(forFile: url.path))
+                return item
+            }
+            beginDraggingSession(with: items, event: down, source: self)
+        }
+        func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation { .copy }
+    }
+
+    private func wait(_ stage: String, ready: () -> Bool) async throws {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(6))
+        while !ready() && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(30)) }
+        let completed = ready()
+        try #require(completed, "Archive drag: \(stage)")
+    }
+
+    private func json(_ file: URL) -> [String: Any]? {
+        guard let data = try? Data(contentsOf: file) else { return nil }
+        return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    }
+
+    private func hash(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    // NSDraggingSession runs its own event tracking loop. Post the entire
+    // gesture from outside that loop, including mouse-up on cancellation.
+    private nonisolated static func drag(from start: CGPoint, to target: CGPoint) {
+        let source = CGEventSource(stateID: .hidSystemState)
+        func post(_ type: CGEventType, _ point: CGPoint) {
+            let event = CGEvent(mouseEventSource: source, mouseType: type,
+                mouseCursorPosition: point, mouseButton: .left)
+            event?.setIntegerValueField(.mouseEventClickState, value: 1)
+            event?.post(tap: .cghidEventTap)
+        }
+        post(.mouseMoved, start)
+        usleep(80_000)
+        post(.leftMouseDown, start)
+        defer { post(.leftMouseUp, target) }
+        usleep(120_000)
+        for index in 1...30 {
+            let t = CGFloat(index) / 30
+            post(.leftMouseDragged, CGPoint(x: start.x + t * (target.x - start.x), y: start.y + t * (target.y - start.y)))
+            usleep(23_000)
+        }
+        usleep(170_000)
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_ARCHIVE_DRAG_FIXTURE"] != nil))
+    func realArchiveDragsToIndependentAppKitReceiver() async throws {
+        let environment = ProcessInfo.processInfo.environment
+        guard CGPreflightPostEventAccess(), let screen = NSScreen.screens.first else {
+            print("ARCHIVE_NATIVE_DRAG NOT_RUN no authorized event posting or desktop")
+            return
+        }
+        let fixture = try #require(environment["NEARPANE_ARCHIVE_DRAG_FIXTURE"])
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+            .appendingPathComponent("Nearpane-archive-desktop-" + UUID().uuidString)
+        let media = root.appendingPathComponent("media")
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let output = root.appendingPathComponent("receiver")
+        let receiver = Process()
+        receiver.executableURL = URL(fileURLWithPath: fixture)
+        receiver.arguments = [output.path]
+        try receiver.run()
+        defer { if receiver.isRunning { receiver.terminate() } }
+        let state = output.appendingPathComponent("state.json")
+        try await wait("independent receiver visible") { self.json(state) != nil }
+        let details = try #require(json(state))
+        let run = try #require(details["run"] as? String)
+        let number = try #require(details["windowNumber"] as? Int)
+        let receiverView = try #require(details["receiver"] as? [String: Any])
+        let box = try #require(receiverView["appKit"] as? [String: NSNumber])
+        let x = try #require(box["centerX"]).doubleValue
+        let y = try #require(box["centerY"]).doubleValue
+        let target = CGPoint(x: x, y: y)
+        let rect = CGRect(x: screen.visibleFrame.minX + 12, y: screen.visibleFrame.midY - 190, width: 560, height: 380)
+        try #require(screen.visibleFrame.contains(rect) && !rect.contains(target))
+        let policy = NSApp.activationPolicy()
+        if policy == .prohibited { NSApp.setActivationPolicy(.accessory) }
+        defer { if policy == .prohibited { NSApp.setActivationPolicy(policy) } }
+        let window = NSWindow(contentRect: rect, styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.level = .floating
+        defer { window.orderOut(nil); window.close() }
+        let files = FileTrayModule(existingRoot: root.appendingPathComponent("saved"))
+        try files.start()
+        defer { files.stop() }
+        var sources: [URL] = []
+        for index in 1...3 {
+            let url = root.appendingPathComponent("sample-\(index).txt")
+            try Data("synthetic archive control \(index)".utf8).write(to: url)
+            sources.append(url)
+        }
+        await files.importFiles(sources)
+        let records = files.archivedFiles
+        try #require(records.count == 3)
+        let fileHashes = try records.map { hash(try Data(contentsOf: $0.url)) }
+        let control = ControlSource(frame: CGRect(origin: .zero, size: rect.size))
+        control.urls = records.map(\.url)
+        window.contentView = control
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        try await wait("control active") { window.isKeyWindow }
+        var round = 0
+        @MainActor func trial(_ label: String, from point: CGPoint, expected: [String]) async throws {
+            try await Task.sleep(for: .milliseconds(160))
+            try #require(NSEvent.pressedMouseButtons == 0)
+            try #require(NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) == window.windowNumber)
+            try #require(NSWindow.windowNumber(at: target, belowWindowWithWindowNumber: 0) == number)
+            let top = screen.frame.maxY
+            await Task.detached {
+                Self.drag(from: CGPoint(x: point.x, y: top - point.y), to: CGPoint(x: target.x, y: top - target.y))
+            }.value
+            round += 1
+            let receipt = output.appendingPathComponent(String(format: "drop-%@-%04d.json", run, round))
+            try await wait("receiver round \(round) \(label) from \(point) to \(target)") {
+                guard let value = self.json(receipt)?["verification"] as? String else { return false }
+                return value != "pending"
+            }
+            let result = try #require(json(receipt))
+            let items = try #require(result["files"] as? [[String: Any]])
+            let actual = items.compactMap { $0["sha256"] as? String }
+            print("ARCHIVE_NATIVE_DRAG \(label) items=\(items.count) types=\(items.compactMap { $0["receivedType"] as? String }) hashes=\(actual) expected=\(expected)")
+            try #require(result["verification"] as? String == "complete")
+            #expect(items.count == expected.count && actual == expected)
+        }
+        try await trial("AppKit-control", from: CGPoint(x: window.frame.midX, y: window.frame.midY), expected: fileHashes)
+
+        @MainActor func show<Content: View>(_ view: Content) {
+            let host = NSHostingView(rootView: view
+                .frame(width: rect.width, height: rect.height)
+                .environment(\.accessibilityEnabled, true)
+                .transaction { $0.disablesAnimations = true })
+            host.sizingOptions = []
+            host.frame = CGRect(origin: .zero, size: rect.size)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+        }
+        let finder = ScreenshotArchiveScrollTests()
+        @MainActor func center(_ identifier: String) async throws -> CGPoint {
+            try await wait("visible source \(identifier)") {
+                guard let node = finder.node(identifier, in: window) else { return false }
+                let frame = finder.frame(node)
+                return !frame.isEmpty && window.frame.contains(frame)
+            }
+            let frame = finder.frame(try #require(finder.node(identifier, in: window)))
+            return CGPoint(x: frame.midX, y: frame.midY)
+        }
+
+        let fileNavigation = FileArchiveNavigationState()
+        fileNavigation.selectAll(in: records.map(\.id))
+        show(FileArchiveView(module: files, navigation: fileNavigation))
+        for (index, file) in records.enumerated() {
+            let point = try await center("file-archive-item-" + file.id.uuidString)
+            try await trial("file-group-\(index)", from: point, expected: fileHashes)
+        }
+        fileNavigation.selection.ids.remove(records[1].id)
+        let single = try await center("file-archive-item-" + records[1].id.uuidString)
+        try await trial("unselected-file", from: single, expected: [fileHashes[1]])
+
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        var images: [AssetRecord] = []
+        let day = Calendar.current.startOfDay(for: .now).addingTimeInterval(3600)
+        for index in 1...3 {
+            let name = "synthetic-\(index).png"
+            let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 480 + index, pixelsHigh: 300,
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                bytesPerRow: 0, bitsPerPixel: 0))
+            let pixels = try #require(bitmap.bitmapData)
+            memset(pixels, Int32(index * 44), bitmap.bytesPerRow * bitmap.pixelsHigh)
+            let bytes = try #require(bitmap.representation(using: .png, properties: [:]))
+            try bytes.write(to: media.appendingPathComponent(name))
+            let image = ImportedAsset(sourceKey: name, fileName: name, sha256: hash(bytes), byteCount: Int64(bytes.count),
+                pixelWidth: bitmap.pixelsWide, pixelHeight: bitmap.pixelsHigh, mediaType: "image/png",
+                capturedAt: day.addingTimeInterval(Double(index)), origin: .synthetic)
+            images.insert(try await store.importAsset(image), at: 0)
+        }
+        let tray = TrayModule { changed, report in
+            TrayOwner(store: store, root: root, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
+        }
+        try tray.start()
+        defer { tray.stop() }
+        await tray.connect()
+        let navigation = ScreenshotArchiveNavigationState()
+        navigation.selecting = true
+        show(ScreenshotArchiveView(module: tray, navigation: navigation))
+        let ids = images.map(\.id)
+        let hashes = images.map(\.image.sha256)
+        let first = "archive-capture-" + ids[0].uuidString
+        _ = try await center(first)
+        navigation.selection.ids = Set(ids)
+        for (index, image) in images.enumerated() {
+            let point = try await center("archive-capture-" + image.id.uuidString)
+            try await trial("image-group-\(index)", from: point, expected: hashes)
+        }
+        try await wait("image drag released") { !navigation.dragging }
+        #expect(navigation.selection.ids == Set(ids))
+    }
+}

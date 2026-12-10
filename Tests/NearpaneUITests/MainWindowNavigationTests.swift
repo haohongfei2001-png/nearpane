@@ -83,12 +83,29 @@ import NearpaneCore
             navigation.showLyrics(page)
             #expect(navigation.moduleID == BuiltinCatalog.lyrics)
             #expect(navigation.lyricsPage == page)
-            #expect(navigation.section == .settings)
+            #expect(navigation.section == (page == "fullLyrics" ? .library : .settings))
         }
         navigation.showLyrics("not-a-page")
         #expect(navigation.lyricsPage == "settings")
         navigation.showModule(BuiltinCatalog.lyrics)
         #expect(navigation.lyricsPage == "settings")
+    }
+
+    @Test func lyricReaderAndPreferencesRememberIndependentDestinations() {
+        let navigation = SettingsNavigation()
+        navigation.showPermissions()
+        navigation.showModuleContent(BuiltinCatalog.lyrics)
+        #expect(navigation.page == .lyricReader && navigation.section == .library)
+        navigation.select(.settings)
+        #expect(navigation.page == .permissions)
+        navigation.select(.library)
+        #expect(navigation.lyricsPage == "fullLyrics")
+        navigation.showModule(BuiltinCatalog.lyrics)
+        #expect(navigation.page == .lyrics && navigation.lyricsPage == "settings")
+        navigation.goBack()
+        #expect(navigation.page == .lyricReader)
+        navigation.recoverUnavailableDestination(availablePages: [.lyrics, .memoArchive])
+        #expect(navigation.page == .memoArchive)
     }
 
     @Test func modulesWithoutBehaviorSettingsOpenTheirContentAndReturnToTheOrigin() {

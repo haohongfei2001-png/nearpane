@@ -26,13 +26,13 @@ enum MainWindowSection: String, CaseIterable, Identifiable {
 
 enum SettingsPage: String, CaseIterable, Identifiable {
     case modules, module, voice, tray, files, lyrics, windowManagement, windowRules, desktop
-    case voiceArchive, screenshotArchive, fileArchive, memoArchive, tasksArchive, wordArchive
+    case voiceArchive, screenshotArchive, fileArchive, memoArchive, tasksArchive, wordArchive, lyricReader
     case general, dimensions, displays, permissions, data, app, diagnostics
     var id: Self { self }
     var section: MainWindowSection {
         switch self {
         case .modules, .windowManagement, .windowRules, .desktop: .modules
-        case .voiceArchive, .screenshotArchive, .fileArchive, .memoArchive, .tasksArchive, .wordArchive: .library
+        case .voiceArchive, .screenshotArchive, .fileArchive, .memoArchive, .tasksArchive, .wordArchive, .lyricReader: .library
         default: .settings
         }
     }
@@ -44,6 +44,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .tray: "截图"
         case .files, .fileArchive: "文件"
         case .lyrics: "音乐板"
+        case .lyricReader: "完整歌词"
         case .windowManagement, .windowRules, .desktop: "空间调度"
         case .voiceArchive: "语音"
         case .screenshotArchive: "截图"
@@ -65,7 +66,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .modules, .module: "square.grid.2x2"
         case .voice, .voiceArchive: "waveform"
         case .tray, .screenshotArchive: "photo.on.rectangle"
-        case .lyrics: "music.note"
+        case .lyrics, .lyricReader: "music.note"
         case .windowManagement, .desktop: "rectangle.on.rectangle"
         case .windowRules: "list.bullet"
         case .memoArchive: "note.text"
@@ -129,7 +130,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         set { navigate(Destination(page: newValue), rememberingOrigin: false) }
     }
     var section: MainWindowSection { page.section }
-    var lyricsPage: String { destination.lyricsPage }
+    var lyricsPage: String { page == .lyricReader ? "fullLyrics" : destination.lyricsPage }
     public var notebookFilter: String { destination.notebookFilter }
     public var selectedNotebookRecordID: UUID? { destination.notebookRecordID }
     var notebookLinkRevision: UInt64? { destination.notebookLinkRevision }
@@ -145,7 +146,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .voice: BuiltinCatalog.voice
         case .tray: BuiltinCatalog.screenshots
         case .files: BuiltinCatalog.files
-        case .lyrics: BuiltinCatalog.lyrics
+        case .lyrics, .lyricReader: BuiltinCatalog.lyrics
         case .windowManagement, .windowRules, .desktop: BuiltinCatalog.desktop
         case .module: destination.moduleID
         default: nil
@@ -175,7 +176,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         guard !availablePages.contains(destination.page) else { return }
         let fallback: SettingsPage?
         if destination.page.section == .library || destination.page == .data {
-            fallback = [.screenshotArchive, .memoArchive, .tasksArchive, .fileArchive, .voiceArchive, .wordArchive]
+            fallback = [.screenshotArchive, .memoArchive, .tasksArchive, .fileArchive, .voiceArchive, .wordArchive, .lyricReader]
                 .first(where: availablePages.contains)
         } else {
             fallback = nil
@@ -292,7 +293,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case BuiltinCatalog.files: .fileArchive
         case BuiltinCatalog.memo: .memoArchive
         case BuiltinCatalog.tasks: .tasksArchive
-        case BuiltinCatalog.lyrics: .lyrics
+        case BuiltinCatalog.lyrics: .lyricReader
         case BuiltinCatalog.desktop: .windowManagement
         default: .module
         }
@@ -322,7 +323,11 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     }
     public func showModule(id: String) { showModule(id) }
     public func showLyrics(_ detail: String = "settings") {
-        let allowed = ["settings", "welcome", "fullLyrics", "source", "adjustment", "candidates"]
+        if detail == "fullLyrics" {
+            navigate(Destination(page: .lyricReader))
+            return
+        }
+        let allowed = ["settings", "welcome", "source", "adjustment", "candidates"]
         navigate(Destination(page: .lyrics, lyricsPage: allowed.contains(detail) ? detail : "settings"))
     }
 }

@@ -77,6 +77,36 @@ struct NotebookUndoRoutingTests {
         #expect(SidebarNotebook(directory: fixture.directory).continuousText == Fixture.original + "alphabravo")
     }
 
+    @Test func inactiveWindowSelectionUpdatesDoNotSplitTheOtherEditorsTyping() async throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        let peer = NSPanel(contentRect: NSRect(x: -10_000, y: -10_000, width: 260, height: 360),
+                           styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
+        peer.isReleasedWhenClosed = false
+        fixture.sidebar.removeFromSuperview()
+        peer.contentView = fixture.sidebar
+        peer.orderFront(nil)
+        defer { peer.close() }
+        let main = try await fixture.editor(in: fixture.main)
+        let sidebar = try await fixture.editor(in: fixture.sidebar)
+        try #require(fixture.window.makeFirstResponder(main))
+        try #require(peer.makeFirstResponder(sidebar))
+        for (paper, other) in [(sidebar, main), (main, sidebar)] {
+            let start = fixture.notebook.continuousText
+            paper.setSelectedRange(NSRange(location: start.utf16.count, length: 0))
+            for (offset, character) in "bravo".enumerated() {
+                paper.insertText(String(character), replacementRange: NSRange(location: NSNotFound, length: 0))
+                try await fixture.settle { other.string == paper.string }
+                other.setSelectedRange(NSRange(location: offset, length: 0))
+            }
+            try #require(paper.string == start + "bravo")
+            try #require(paper.tryToPerform(Selector(("undo:")), with: nil))
+            #expect(fixture.notebook.continuousText == start && other.string == start)
+            try #require(paper.tryToPerform(Selector(("redo:")), with: nil))
+            #expect(fixture.notebook.continuousText == start + "bravo")
+        }
+    }
+
     @MainActor private final class Fixture {
         static let original = "freshbaseanchor"
         let directory: URL

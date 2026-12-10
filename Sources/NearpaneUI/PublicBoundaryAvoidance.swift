@@ -505,7 +505,8 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 guard ordinary(window.element, forRecovery: false) else { continue }
                 try confirmPendingAdjustment(window)
                 let correction: SurfaceRect?
-                do { correction = try PublicBoundaryPolicy.correction(window.frame, reservations: reservations, minimum: minimum(window.element)) }
+                do { correction = try PublicBoundaryPolicy.correction(window.frame, reservations: reservations,
+                    minimum: minimum(window.element), visibleAreas: visibleAreas) }
                 catch { unavailable += 1; issue = "此窗口的最小尺寸无法容纳在当前工作区域。"; continue }
                 guard let target = correction else {
                     refusedAdjustments.removeValue(forKey: window.id)
@@ -809,7 +810,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             // and first recovery never use this reservation-preserving path.
             if let reservations, matches[key]?.onScreen == true, record.pendingFrames.isEmpty,
                let desired = try? (PublicBoundaryPolicy.correction(record.original, reservations: reservations,
-                    minimum: minimum(element)) ?? record.original), PublicBoundaryPolicy.close(current, desired) {
+                    minimum: minimum(element), visibleAreas: visibleAreas) ?? record.original), PublicBoundaryPolicy.close(current, desired) {
                 continue
             }
             do {

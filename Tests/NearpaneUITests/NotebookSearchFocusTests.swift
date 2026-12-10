@@ -59,6 +59,35 @@ struct NotebookSearchFocusTests {
         #expect(notebook.continuousText == original)
     }
 
+    @Test func surroundingClicksOpenProductionSearchWithoutTouchingTheDocument() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let notebook = SidebarNotebook(directory: directory)
+        try #require(notebook.updateContinuousText("保留正文"))
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .notes)
+            .environment(\.accessibilityEnabled, true).transaction { $0.disablesAnimations = true })
+        let window = makeWindow()
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close(); try? FileManager.default.removeItem(at: directory) }
+        for delta in [CGPoint(x: 11, y: 0), CGPoint(x: -11, y: 0),
+                      CGPoint(x: 0, y: 11), CGPoint(x: 0, y: -11)] {
+            try await settle(host) { accessibilityNode(host, identifier: "notebook-show-search") != nil }
+            let target = try #require(accessibilityNode(host, identifier: "notebook-show-search"))
+            let selector = NSSelectorFromString("accessibilityFrame")
+            try #require(target.responds(to: selector))
+            typealias Frame = @convention(c) (AnyObject, Selector) -> CGRect
+            let screen = unsafeBitCast(target.method(for: selector), to: Frame.self)(target, selector)
+            let point = window.convertPoint(fromScreen: CGPoint(x: screen.midX + delta.x, y: screen.midY + delta.y))
+            try click(point, in: window)
+            try await settle(host) { nativeSearch(in: host) != nil }
+            let close = try #require(accessibilityNode(host, identifier: "notebook-close-search"))
+            _ = performPress(close)
+            try await settle(host) { nativeSearch(in: host) == nil }
+        }
+        #expect(notebook.continuousText == "保留正文")
+    }
+
     @Test func aFulfilledSearchRequestDoesNotRecaptureFocusOnUpdatesOrReattachment() async throws {
         _ = NSApplication.shared
         var query = ""
@@ -117,6 +146,18 @@ struct NotebookSearchFocusTests {
         container.addSubview(search)
         await nextMainTurn()
         #expect(window.firstResponder === previous)
+    }
+
+    private func click(_ point: CGPoint, in window: NSWindow) throws {
+        let now = ProcessInfo.processInfo.systemUptime
+        for kind in [NSEvent.EventType.leftMouseUp, .leftMouseDown] {
+            let event = try #require(NSEvent.mouseEvent(with: kind, location: point, modifierFlags: [],
+                timestamp: now + (kind == .leftMouseUp ? 0.01 : 0), windowNumber: window.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: kind == .leftMouseUp ? 0 : 1))
+            NSApp.postEvent(event, atStart: true)
+        }
+        while let event = NSApp.nextEvent(matching: [.leftMouseDown, .leftMouseUp], until: Date(),
+                                          inMode: .default, dequeue: true) { NSApp.sendEvent(event) }
     }
 
     private func makeWindow() -> NSPanel {

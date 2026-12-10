@@ -514,12 +514,20 @@ import NearpaneCore
         let ownedOrdinaryDisplays = Set(identified.filter {
             FullscreenPresentation.hasOrdinaryOwnedWindow(on: $0, windows: ownWindows)
         }.map(\.id))
+        let appFullscreenDisplay: String?
+        if host.isPublicRelease, host.bus.desktop == nil, !suspended, missionControl != .exposed,
+           let options = NSApp?.currentSystemPresentationOptions, options.contains(.fullScreen) {
+            appFullscreenDisplay = FullscreenPresentation.appFullscreenDisplay(options: options, focusedScreen: NSScreen.main)
+        } else {
+            appFullscreenDisplay = nil
+        }
         let suppressed = Set(identified.compactMap { screen in
             let witness = fixtureFullscreen?(screen.id)
             let sampleUptime = ProcessInfo.processInfo.systemUptime
             return fullscreen.sample(screen: screen, override: witness, now: now, uptime: sampleUptime,
                                      suspended: suspended, systemOverview: emptyDesktopSystemOverview(at: sampleUptime),
-                                     ownedOrdinaryWindow: ownedOrdinaryDisplays.contains(screen.id)) ? screen.id : nil
+                                     ownedOrdinaryWindow: ownedOrdinaryDisplays.contains(screen.id),
+                                     appFullscreenDisplay: appFullscreenDisplay) ? screen.id : nil
         })
         let hasTools = prefs.contains { $0.enabled && BuiltinCatalog.sidebarTools.contains($0.id) } || !host.registry.pinnedModules.isEmpty
         let plans = ordinary.map { plan -> DisplaySurfacePlan in

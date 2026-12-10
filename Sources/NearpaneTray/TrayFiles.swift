@@ -56,11 +56,15 @@ protocol TrayFileStorage: Sendable {
     func saveDownload(_ source: URL, matching expected: TrayFileFingerprint) async throws -> SavedTrayFile
     func recent(now: Date) async throws -> [SavedTrayFile]
     func inventory(now: Date) async throws -> TrayFileInventory
+    func retainedInventory() async throws -> TrayFileInventory
     func trash(_ file: SavedTrayFile, using move: @Sendable (URL) throws -> Void) async throws
     func rename(_ file: SavedTrayFile, to name: String) async throws -> SavedTrayFile
 }
 
 extension TrayFileStorage {
+    func retainedInventory() async throws -> TrayFileInventory {
+        try await inventory(now: .now)
+    }
     func saveDownload(_ source: URL, matching expected: TrayFileFingerprint) async throws -> SavedTrayFile {
         throw CocoaError(.featureUnsupported)
     }
@@ -219,6 +223,14 @@ actor TrayFileStore: TrayFileStorage {
     }
 
     func inventory(now: Date = .now) async throws -> TrayFileInventory {
+        try scan(repairRestoredFiles: true)
+    }
+
+    func retainedInventory() async throws -> TrayFileInventory {
+        try scan(repairRestoredFiles: false)
+    }
+
+    private func scan(repairRestoredFiles: Bool) throws -> TrayFileInventory {
         let fm = FileManager.default
         let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey, .creationDateKey, .contentModificationDateKey]
         let folders: [URL]
@@ -294,7 +306,7 @@ actor TrayFileStore: TrayFileStorage {
                 guard let payload, let date = record?.savedAt ?? attrs.creationDate ?? attrs.contentModificationDate else {
                     incomplete = true; continue
                 }
-                if record?.trashed == true {
+                if repairRestoredFiles, record?.trashed == true {
                     // Finder Put Back reactivates this record. Consume the
                     // marker so a later missing active file is not mistaken
                     // for another successful trash operation. A failed repair

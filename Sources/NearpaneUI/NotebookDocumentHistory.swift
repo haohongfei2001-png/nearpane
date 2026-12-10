@@ -46,7 +46,12 @@ import AppKit
     }
 
     func attach(_ editor: NotebookTextEditor.TextView) { editors.add(editor) }
-    func endTyping() { typing = nil }
+    /// A non-key window can still have its own first responder. Selection
+    /// notifications from that peer must not split another editor's word.
+    func endTyping(in source: UUID? = nil) {
+        if let source, typing?.source != source { return }
+        typing = nil
+    }
 
     func record(_ change: NotebookTextChange, before: String, beforeRevision: UInt64,
                 structure: NotebookTextUndo?, source: UUID) {

@@ -1392,6 +1392,14 @@ public final class TrayModule: HostModule {
 
     /// Browsing saved captures has its own short-lived store ownership. It never
     /// enables collection, screenshot capture, browser observation, or attachment.
+    public func hasRetainedScreenshots() async -> Bool {
+        guard !active, let root = preferencesRoot else { return false }
+        let hasContent = await Task.detached(priority: .utility) {
+            ExistingLibrary.containsSavedImages(at: root)
+        }.value
+        return hasContent && !active && !Task.isCancelled
+    }
+
     func openArchive() async {
         guard owner == nil, archiveOwner == nil else { return }
         if let archiveTask { await archiveTask.value; return }
