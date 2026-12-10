@@ -70,7 +70,19 @@ for p in root.rglob("*events.jsonl"):
         brief = {k:v for k,v in e.items() if k not in ("windows","stack","appTree","ancestors","inventory")}
         for k,v in list(brief.items()):
             if isinstance(v,(list,dict)) and len(str(v))>550:
-                brief[k] = ({key:v[key] for key in ("pid","role","title","AXIdentifier","AXRole","matched","name","description") if key in v} if isinstance(v,dict) else str(v)[:220])
+                if isinstance(v, dict):
+                    fields = ("pid", "id", "role", "title", "AXIdentifier", "AXRole", "matched",
+                              "name", "description", "frame", "point", "editorMatched", "available", "value")
+                    compact = {key: v[key] for key in fields if key in v}
+                    if isinstance(compact.get("value"), str) and len(compact["value"]) > 240:
+                        compact["value"] = compact["value"][-240:]
+                    if isinstance(v.get("hit"), dict):
+                        hit = v["hit"]
+                        compact["hit"] = {key: hit[key] for key in ("pid", "role", "rc") if key in hit}
+                        compact["hit"]["chain"] = [item.get("id") for item in hit.get("ancestors", [])]
+                    brief[k] = compact
+                else:
+                    brief[k] = str(v)[:220]
             if isinstance(v,str) and len(v)>320: brief[k]=v[-240:]
         emit("DETAIL",[rel,brief])
 for p in root.rglob("receipt.json"):
