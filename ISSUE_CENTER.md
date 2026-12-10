@@ -2501,3 +2501,11 @@ NP-NOTE-IME-COMPOSITION-001 取得同机阳性对照。记事本输入苹果简�
 | 记事本撤销与重做、跨模块使用 | 668.753 | 主窗、侧栏、再回主窗，三次均在当前编辑面输入新标记，撤销回到各自基线，重做恢复输入。NP-010-NOTE-UNDO-001 涉及另一表面编辑后返回、直接撤销，本段没有执行该路径。后续压力轮换中，40 次编辑器中心缺少匹配命中，驱动跳过输入，原因为何仍待实图。这些尝试未计成功。下一版独立工具将按编辑器与滚动区域的相交范围复测，并在未命中时保留原图。[末次产物 16440606935](https://github.com/haohongfei2001-png/nearpane/actions/runs/48606335250/artifacts/16440606935) · [取证改动](https://github.com/haohongfei2001-png/nearpane/commit/82d14fb45a02083d31ce90850625f84499f1405c) |
 
 第 18 批已结束。确认同批无在途作业后，第 19 批已串行启动，重点为替换原 PDF 后在快速查看里前后切换、打开外部阅读器核对接收字节，以及跨表面撤销与查找的精确复验。其版本和时长以该批新回执单列。[第 19 批 · 48620685146](https://github.com/haohongfei2001-png/nearpane/actions/runs/48620685146)
+
+**第 19 批 · NP-010-FILE-INSPECTION-001 新增普通启动实证（北京时间 12 月 11 日）。** 最新正式 Release 为 0.0.9，本批使用 PR #68 的 0.0.11（131）完整 ad-hoc 工程包，源码 `b87624fdc92cf76119c45ec0bb35a874f4cbec11`，应用 ZIP SHA-256 `819243b5965b5cd30ddbca1425a302a6e656df7ec71e3466db2e0363c155082c`，CDHash `3f8b5e7077cfa3b09dfe82fa6855ce343ea3beb2`，无 Team ID。隔离 macOS 26.7.3（25G342）arm64；启动试跑 49.743 秒单列。[启动身份 16439164997](https://github.com/haohongfei2001-png/nearpane/actions/runs/48620685146/artifacts/16439164997)
+
+从 Finder 拖入三份 PDF，随后用内容不同的有效 PDF 原地覆盖三个源文件。单选 Beta 后在预览页实际点击下一份、上一份、再下一份，标题依次 Beta→Alpha→Beta→Alpha；关闭和重开恢复最初选择 Beta。首次 Beta 和首次切至 Alpha 的原图均可见对应的 `ARCHIVED` 正文。点击「打开保存副本」后，系统「预览」PID 3904 的窗口显示 Alpha 原文，AXDocument 指向仓库副本。该 URL 的 SHA-256 与导入值 `5d1916f699907039c5f1d80d4a987f47d8af78387e2332a9fb17eea9dbb61bc0` 一致，已替换的源件为 `55ba7ab5a45d0cfb75187fe4653e8c3ce064a5452892e4b587d50819d1df438c`。本候选的前后按钮可实际命中，外部接收的是导入时的内容。
+
+**仍待复验的是预览正文的恢复时间。** 回到 Beta、再次切到 Alpha、从系统「预览」返回、关闭重开这四次，标题均正确，但正文取证帧均只见转圈。流程随即继续，末次观察后是否自行恢复未知。预期每次选中后都能看到对应原文；现有证据仅确认这些画面需要等待。计入外部交付与已见正文，四个转圈画面保留待验证；下一批在相同导航后持续采样，以首个出现正确正文的画面计时。[52 张原图、系统命中、操作序列及接收端哈希 · 16444526379](https://github.com/haohongfei2001-png/nearpane/actions/runs/48620685146/artifacts/16444526379)
+
+同段对 NP-010-NOTE-UNDO-001 另行复验：侧栏输入 A、主窗加入 B，返回侧栏直接撤销，两处编辑器都回到第一次输入后的状态；重做后两处都恢复第二次输入后的状态。这次在普通桌面上未复现跨表面撤销失效。[cross-history-readback 与逐步画面](https://github.com/haohongfei2001-png/nearpane/actions/runs/48620685146/artifacts/16444526379)
