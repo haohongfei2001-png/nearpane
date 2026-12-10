@@ -1,0 +1,20 @@
+name: Retire superseded 0.0.9 patrol
+on:
+  push:
+    branches: [audit/stable-latest-usage-20261210]
+    paths: ['.github/workflows/retire-009-patrol.yml']
+permissions:
+  actions: write
+  contents: read
+jobs:
+  retire:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cancel only the superseded Stable 0.0.9 patrol
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          state="$(gh api repos/haohongfei2001-png/nearpane/actions/runs/48295846159 --jq .status)"
+          if [ "$state" != "completed" ]; then
+            gh api --method POST repos/haohongfei2001-png/nearpane/actions/runs/48295846159/cancel
+          fi
