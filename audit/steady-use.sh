@@ -163,6 +163,31 @@ static void notebook(NSString *token){
             AXUIElementRef editor=(__bridge AXUIElementRef)elements[@"notebook-editor-document"];
             id selected=editor?attr(editor,@"AXSelectedText"):nil;
             checkResult(@"selected match text", [selected isEqual:token],token,selected);
+            static NSUInteger selectionProbes;
+            if (![selected isEqual:token] && selectionProbes < 2) {
+                selectionProbes++;
+                NSString *label = [NSString stringWithFormat:@"selection-miss-%lu", (unsigned long)cycleNo];
+                for (NSUInteger pass = 0; pass < 2; pass++) {
+                    if (pass) waitMS(650);
+                    inventory();
+                    AXUIElementRef current = (__bridge AXUIElementRef)elements[@"notebook-editor-document"];
+                    id focus = attr(root, @"AXFocusedUIElement");
+                    id rangeValue = current ? attr(current, @"AXSelectedTextRange") : nil;
+                    CFRange range = CFRangeMake(-1, 0);
+                    if (rangeValue && CFGetTypeID((__bridge CFTypeRef)rangeValue) == AXValueGetTypeID())
+                        AXValueGetValue((__bridge AXValueRef)rangeValue, kAXValueCFRangeType, &range);
+                    id read = current ? attr(current, @"AXSelectedText") : nil;
+                    NSString *body = current ? scalar(attr(current, @"AXValue")) : @"";
+                    journal(@"selection diagnostic", @{
+                        @"expected":token, @"phase":@(pass), @"editorFound":@(current != NULL),
+                        @"text":read ?: @"", @"range":@[@(range.location), @(range.length)],
+                        @"containsToken":@([body containsString:token]),
+                        @"focus":focus ? scalar(attr((__bridge AXUIElementRef)focus, @"AXIdentifier")) ?: @"" : @"",
+                        @"frontPID":@(NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier),
+                        @"query":valueOf(@"notebook-search") ?: @"", @"count":valueOf(@"notebook-search-count") ?: @""});
+                    snap([label stringByAppendingString:pass ? @"-later" : @"-immediate"], YES);
+                }
+            }
         }
     }
 }
