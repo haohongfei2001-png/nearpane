@@ -124,3 +124,12 @@ Quick Look 的 [文本](evidence/file-quick-look-text.png) 与 [PDF](evidence/fi
 ## 真实自动升级
 
 [run 48444372022](https://github.com/haohongfei2001-png/nearpane/actions/runs/48444372022) completed/success，正式未修改 129 → 精确公证 130 自动检查、下载、退出安装、同路径替换、签名／文件树核对、合成记事本及 profile 保留、正常重开与再次退出 11/11 通过，两个 kernel exit status=0；临时 hosted Mac 环回 HTTPS 和有效信任清理通过。无手动检查、下载、安装或强杀，不声称自动重启或全部资料实测。见 [最终回执](evidence/sparkle-real-upgrade-0481d85.json) 与 [前三轮边界](evidence/private-upgrade-preflight-20261210.json)。正式发行仍 HOLD。
+
+
+## 公证成品真实模块资源与文件交付
+
+固定 `0481d858` 公证 130 的 [模块 Release](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-modules-0.0.10-130) 仅兼容 build 130；4 个资产匿名下载、字节及 SHA-256 一致，宿主与 appcast 仍为 129。
+
+初轮 [48450056337](https://github.com/haohongfei2001-png/nearpane/actions/runs/48450056337) 保留 PARTIAL/BLOCKED/FAIL；真实音乐播放与控制、Finder 导入、仓库收录及缺权限的安全边界有正面证据，但完整歌词、浏览器附件、授权截图和避让未实测通过。两次退出请求未观察到 kernel exit。
+
+定向复验 [48451098136](https://github.com/haohongfei2001-png/nearpane/actions/runs/48451098136) completed/success：9/9 模块生命周期、7/7 文件交付，实际卸载后重新下载，5312 bytes 文件连续拖出接受／接受／拒收／接受，3 次接收 SHA-256 与源相同；两宿主 kernel waitStatus=0，writer lease 释放。验收驱动修正而非生产包变更。闲置性能采样未取得有效样本。见 [实际回执汇总](evidence/signed-business-0481d85.json)。历史 malloc 首次破坏未定位，发行仍 HOLD。
