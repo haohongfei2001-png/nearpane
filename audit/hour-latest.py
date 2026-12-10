@@ -57,6 +57,9 @@ try:
     identity = ["--expected-source", os.environ["USAGE_SOURCE"], "--version", os.environ["USAGE_VERSION"], "--build", os.environ["USAGE_BUILD"]]
     theme = args.sequence % 4
     if theme == 0:
+        if (args.sequence // 4) % 3 == 2:
+            scenario("filtered-deletion", ["python3", tools/"usage-009-files-filter.py"],
+                     {"APP":str(args.app), "OUT":str(out/"filtered-deletion")}, budget=135)
         file_options = ["--warehouse"]
         if (args.sequence // 4) % 2 == 0:
             file_options.append("--changed-source")
