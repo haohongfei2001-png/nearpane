@@ -1,0 +1,548 @@
+#!/usr/bin/env python3
+"""Exercise two unmodified signed packages through Sparkle on one disposable hosted Mac.
+
+The signed production feed and official Release are never edited. Only this
+fresh runner temporarily maps the production hostname to a loopback HTTPS
+fixture, with its own short-lived test CA. No private signing material travels
+to CI. The existing distribution, quarantine, and signing gates remain intact.
+"""
+import argparse
+import hashlib
+import http.server
+import importlib.util
+import json
+import os
+from pathlib import Path
+import plistlib
+import re
+import shutil
+import signal
+import socket
+import ssl
+import subprocess
+import sys
+import time
+import urllib.parse
+import xml.etree.ElementTree as ET
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("install_smoke", HERE / "public-000-install-smoke.py")
+install = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(install)
+require, digest = install.require, install.digest
+REPO = install.REPOSITORY
+HOSTNAME = "nearpane.com"
+FEED_PATH = "/updates/nearpane/appcast.xml"
+BASE_SOURCE = "ef3ba8739587fe2cc17217132878a9bd9b20d6f9"
+BASE_BUILD, BASE_VERSION = "129", "0.0.9"
+BASE_SHA = "945537c23b0e36e7bace7389e917e7994d7402fb38b953d4b497e2c3942a55d2"
+BASE_BYTES = 25131053
+BASE_EXE = "936d65b37c7966d72c776308822a8351d2de3cbe1ac0ea28a30251bbea0090f6"
+BASE_ASSET = 855009971
+TARGET_SOURCE = "0481d85844d4f463cc747de7622e0d68703e8582"
+TARGET_VERSION, TARGET_BUILD = "0.0.10", "130"
+TARGET_NAME = "Nearpane-0.0.10-130-arm64.zip"
+TARGET_PATH = "/updates/nearpane/qualification-0481d85/" + TARGET_NAME
+FEED_NAME = "private-upgrade-129-to-130-appcast.xml"
+MARKER = "NP_PRIVATE_SIGNED_UPGRADE_129_TO_130"
+NS = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
+HOSTS = Path("/etc/hosts")
+SYSTEM_KEYCHAIN = "/Library/Keychains/System.keychain"
+
+
+def hosted():
+    require(sys.platform == "darwin" and os.environ.get("GITHUB_ACTIONS") == "true"
+            and os.environ.get("RUNNER_OS") == "macOS"
+            and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
+            and os.environ.get("GITHUB_REPOSITORY") == REPO
+            and os.environ.get("RUNNER_TEMP"), "Restricted to an ephemeral repository-owned GitHub-hosted macOS runner")
+    require(not os.environ.get("CFFIXED_USER_HOME") and not any(k.startswith("NEARPANE_") for k in os.environ),
+            "Refusing a fixture/home override")
+
+
+def serve(work):
+    # Root is used only to bind loopback port 443. Drop it before handling
+    # requests. This path never serves arbitrary files, redirects, or queries.
+    require(os.geteuid() == 0 and os.environ.get("SUDO_UID") and os.environ.get("SUDO_GID"),
+            "HTTPS listener must be started by the disposable runner")
+    uid, gid = int(os.environ["SUDO_UID"]), int(os.environ["SUDO_GID"])
+    require(work.resolve() == work and work.stat().st_uid == uid and
+            work.name == "private-https" and work.parent.name.startswith("nearpane-install-"),
+            "Unexpected fixture directory")
+    routes = {FEED_PATH: work / "appcast.xml", TARGET_PATH: work / TARGET_NAME}
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *_): pass
+        def do_HEAD(self): self.respond(False)
+        def do_GET(self): self.respond(True)
+        def respond(self, body):
+            path = urllib.parse.urlsplit(self.path).path
+            item = routes.get(path)
+            if self.headers.get("Host", "").split(":")[0] != HOSTNAME or item is None:
+                self.send_error(404)
+                return
+            raw = item.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("Content-Type", "application/xml" if path == FEED_PATH else "application/octet-stream")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            complete = False
+            try:
+                if body: self.wfile.write(raw)
+                complete = True
+            finally:
+                with (work / "requests.jsonl").open("a") as f:
+                    f.write(json.dumps({"path": path, "method": self.command, "byteCount": len(raw) if body and complete else 0,
+                        "sha256": hashlib.sha256(raw).hexdigest(), "complete": complete,
+                        "at": install.now()}) + "\n")
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 443), Handler)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.load_cert_chain(work / "leaf.pem", work / "leaf.key")
+    server.socket = context.wrap_socket(server.socket, server_side=True)
+    os.setgroups([])
+    os.setgid(gid)
+    os.setuid(uid)
+    (work / "server.pid").write_text(str(os.getpid()))
+    server.serve_forever(poll_interval=.2)
+
+
+class PrivateHTTPS:
+    def __init__(self, smoke, feed, archive):
+        self.smoke = smoke
+        self.work = smoke.work / "private-https"
+        self.work.mkdir(mode=0o700)
+        shutil.copyfile(feed, self.work / "appcast.xml")
+        shutil.copyfile(archive, self.work / TARGET_NAME)
+        self.original = HOSTS.read_bytes()
+        require(not re.search(rb"(?m)^[^#\n]*\bnearpane\.com\b", self.original),
+                "Runner already overrides the production hostname")
+        self.replacement = self.original.rstrip(b"\n") + b"\n127.0.0.1 nearpane.com # nearpane-isolated-qualification\n"
+        self.trusted = False
+        self.routed = False
+        self.proc = None
+        self.root_hash = None
+
+    def command(self, label, *args, timeout=30):
+        return self.smoke.run(label, list(args), timeout=timeout, log=False)
+
+    def __enter__(self):
+        try:
+            w = self.work
+            config = w / "openssl.cnf"
+            config.write_text("[req]\ndistinguished_name=dn\nprompt=no\n[dn]\nCN=Nearpane isolated qualification\n"
+                              "[ca]\nbasicConstraints=critical,CA:TRUE,pathlen:0\nkeyUsage=critical,keyCertSign,cRLSign\n"
+                              "[leaf]\nbasicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\n"
+                              "extendedKeyUsage=serverAuth\nsubjectAltName=DNS:nearpane.com\n")
+            self.command("temporary_CA", "/usr/bin/openssl", "req", "-new", "-x509", "-newkey", "rsa:2048",
+                         "-nodes", "-sha256", "-days", "1", "-config", config, "-extensions", "ca",
+                         "-keyout", w/"root.key", "-out", w/"root.pem")
+            self.command("temporary_leaf", "/usr/bin/openssl", "req", "-new", "-newkey", "rsa:2048",
+                         "-nodes", "-sha256", "-subj", "/CN=nearpane.com", "-keyout", w/"leaf.key", "-out", w/"leaf.csr")
+            self.command("temporary_leaf_sign", "/usr/bin/openssl", "x509", "-req", "-in", w/"leaf.csr",
+                         "-CA", w/"root.pem", "-CAkey", w/"root.key", "-CAcreateserial", "-days", "1",
+                         "-sha256", "-extfile", config, "-extensions", "leaf", "-out", w/"leaf.pem")
+            for file in ("root.key", "leaf.key"): (w/file).chmod(0o600)
+            self.root_hash = hashlib.sha1(ssl.PEM_cert_to_DER_cert((w/"root.pem").read_text())).hexdigest().upper()
+            self.command("trust_ephemeral_CA", "sudo", "-n", "/usr/bin/security", "add-trusted-cert", "-d", "-r", "trustRoot",
+                         "-k", SYSTEM_KEYCHAIN, w/"root.pem")
+            self.trusted = True
+            route = w / "hosts.fixture"
+            route.write_bytes(self.replacement)
+            require(HOSTS.read_bytes() == self.original, "Hosts changed before isolated route setup")
+            self.command("set_runner_only_route", "sudo", "-n", "/bin/cp", route, HOSTS)
+            self.routed = True
+            self.command("flush_runner_DNS", "sudo", "-n", "/usr/bin/dscacheutil", "-flushcache")
+            require({row[4][0] for row in socket.getaddrinfo(HOSTNAME, 443, type=socket.SOCK_STREAM)} == {"127.0.0.1"},
+                    "Runner hostname does not resolve exclusively to loopback")
+            env = {k:v for k,v in os.environ.items() if k not in ("GH_TOKEN","GITHUB_TOKEN")}
+            with (w/"listener.log").open("w") as log:
+                self.proc = subprocess.Popen(["sudo", "-n", sys.executable, str(Path(__file__).resolve()), "--serve", str(w)],
+                                             stdout=log, stderr=subprocess.STDOUT, env=env)
+            until(lambda: (w/"server.pid").is_file() and self.proc.poll() is None, 15, "HTTPS listener did not start")
+            response = self.command("check_fixture_system_TLS", "/usr/bin/curl", "--fail", "--silent", "--show-error", "--noproxy", "*",
+                                    "--max-time", "10", "https://" + HOSTNAME + FEED_PATH).stdout
+            require(hashlib.sha256(response).hexdigest() == digest(w/"appcast.xml"),
+                    "System TLS client did not read the exact local signed feed")
+            self.smoke.receipt["checks"]["loopbackHTTPSAndSystemTrust"] = "PASS"
+            self.smoke.save()
+            return self
+        except BaseException:
+            log=self.work/"listener.log"
+            if log.exists():
+                self.smoke.write("listener-startup.json",{"tail":log.read_text(errors="replace")[-2000:]})
+            self.cleanup()
+            raise
+
+    def requests(self):
+        p = self.work / "requests.jsonl"
+        return [json.loads(line) for line in p.read_text().splitlines()] if p.exists() else []
+
+    def cleanup(self):
+        errors = []
+        try:
+            if self.proc and self.proc.poll() is None:
+                pidpath = self.work / "server.pid"
+                if pidpath.exists():
+                    pid = int(pidpath.read_text())
+                    try: os.kill(pid, signal.SIGTERM)
+                    except ProcessLookupError: pass
+                try: self.proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    self.proc.terminate()
+                    self.proc.wait(timeout=5)
+        except Exception as e: errors.append("listener: "+str(e))
+        try:
+            if self.routed:
+                require(HOSTS.read_bytes() == self.replacement, "Unexpected runner hosts change; do not overwrite")
+                backup = self.work / "hosts.original"
+                backup.write_bytes(self.original)
+                self.command("restore_runner_hosts", "sudo", "-n", "/bin/cp", backup, HOSTS)
+                self.command("flush_restored_DNS", "sudo", "-n", "/usr/bin/dscacheutil", "-flushcache")
+                require(HOSTS.read_bytes() == self.original, "Runner hosts restoration failed")
+        except Exception as e: errors.append("routing: "+str(e))
+        try:
+            if self.trusted:
+                self.command("remove_runner_CA_trust", "sudo", "-n", "/usr/bin/security", "remove-trusted-cert", "-d", self.work/"root.pem")
+                self.command("remove_runner_CA_cert", "sudo", "-n", "/usr/bin/security", "delete-certificate", "-Z", self.root_hash, SYSTEM_KEYCHAIN)
+        except Exception as e: errors.append("trust: "+str(e))
+        self.smoke.receipt["fixtureCleanup"] = {"status":"PASS" if not errors else "FAIL","errors":errors,
+                "originalHostsRestored": HOSTS.read_bytes()==self.original,
+                "scope":"disposable runner only; no certificate or key in evidence"}
+        self.smoke.write("fixture-http-requests.json", self.requests())
+        self.smoke.save()
+        # Private key bytes remain only under RUNNER_TEMP and are never uploaded.
+        for name in ("root.key","leaf.key"):
+            (self.work/name).unlink(missing_ok=True)
+        if errors: raise ValueError("Isolated network fixture cleanup failed: "+"; ".join(errors))
+
+    def __exit__(self, typ, value, tb):
+        self.cleanup()
+
+
+def until(fn, seconds, reason):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        result = fn()
+        if result: return result
+        time.sleep(.3)
+    raise install.Blocked(reason)
+
+
+def inventory(root):
+    rows={}
+    for p in sorted(root.rglob("*")):
+        k=p.relative_to(root).as_posix()
+        if p.is_symlink():
+            require(root.resolve() in p.resolve(strict=True).parents, "Bundle symlink leaves App")
+            rows[k]={"symlink":os.readlink(p)}
+        elif p.is_file():
+            rows[k]={"sha256":digest(p),"byteCount":p.stat().st_size}
+    return hashlib.sha256(json.dumps(rows, sort_keys=True,separators=(",",":")).encode()).hexdigest()
+
+
+class Upgrade(install.Smoke):
+    def __init__(self,args):
+        install.VERSION,install.BUILD=BASE_VERSION,BASE_BUILD
+        super().__init__(args)
+        self.target_source=args.expected_source
+        self.args.expected_source=BASE_SOURCE
+        self.receipt.update(sourceRevision=self.target_source, scope="unmodified signed public 129 to exact notarized draft 130 using real Sparkle; isolated runner-only HTTPS endpoint", status="RUNNING",
+                            sourceBuild=129,targetBuild=130,productionFeedChanged=False, signingPolicyChanged=False)
+        self.controller=self.work/"native-control"
+        self.updated=False
+        self.baseline_profile=None
+        self.save()
+
+    def save(self):
+        self.write("upgrade-smoke.json",self.receipt)
+
+    def asset(self, release, asset_id, name, sha, byte_count=None):
+        matches=[a for a in release["assets"] if a["id"]==asset_id and a["name"]==name]
+        require(len(matches)==1,"Expected one exact fixed asset")
+        a=matches[0]
+        require(a["state"]=="uploaded" and a.get("digest")=="sha256:"+sha and
+                0<a["size"]<512*1024*1024 and (byte_count is None or a["size"]==byte_count),"Fixed asset identity mismatch")
+        dest=self.work/name
+        with dest.open("xb") as stream:
+            self.run("download_exact_asset",["gh","api","repos/"+REPO+"/releases/assets/"+str(asset_id),"-H","Accept: application/octet-stream"],
+                     timeout=180,stdout=stream,log=False)
+        require(dest.stat().st_size==a["size"] and digest(dest)==sha,"Downloaded asset bytes differ")
+        return dest
+
+    def verify_app(self, app, version, build, source):
+        self.signature(app,install.HOST)
+        self.run("staple",["xcrun","stapler","validate",app])
+        self.run("Gatekeeper",["/usr/sbin/spctl","--assess","--type","execute","-vvv",app])
+        info=plistlib.loads((app/"Contents/Info.plist").read_bytes())
+        require((info["CFBundleIdentifier"],info["CFBundleShortVersionString"],info["CFBundleVersion"],info["NearpaneSourceRevision"],info["NearpaneSourceState"])==
+            (install.HOST,version,build,source,"clean"),"Unexpected signed App identity")
+        require(info["SUFeedURL"]=="https://nearpane.com"+FEED_PATH and info["SURequireSignedFeed"] is True and
+                info["SUVerifyUpdateBeforeExtraction"] is True and info["SUSignedFeedFailureExpirationInterval"]==0,
+                "Unexpected signed update channel policy")
+        display=self.run("app_CDHash",["/usr/bin/codesign","-dv","--verbose=4",app],log=False)
+        h=re.findall(r"^CDHash=([a-f0-9]{40,64})$",(display.stdout+display.stderr).decode(),re.M)
+        require(len(h)==1,"Expected one live slice signing hash")
+        return {"executableSHA256":digest(app/"Contents/MacOS/NearpaneHost"),"bundleTreeSHA256":inventory(app),
+                "cdHash":h[0],"publicKey":info["SUPublicEDKey"]}
+
+    def prepare_assets(self):
+        gate=self.run("Gatekeeper_status",["/usr/sbin/spctl","--status"],required=False)
+        require(gate.returncode==0 and "assessments enabled" in (gate.stdout+gate.stderr).decode(errors="replace"),
+                "Gatekeeper is not enabled; no setting will be changed")
+        self.receipt["checks"]["GatekeeperEnabledOnRunner"]="PASS"
+        old=self.api("/releases/tags/nearpane-v0.0.9")
+        require(old["draft"] is False and old["prerelease"] is False and old["published_at"] and old["target_commitish"]==BASE_SOURCE,
+                "Published predecessor changed")
+        baseline=self.asset(old,BASE_ASSET,"Nearpane-0.0.9-129-arm64.zip",BASE_SHA,BASE_BYTES)
+        draft=self.api("/releases/"+str(self.args.release_id))
+        require(draft["draft"] is True and draft["prerelease"] is True and draft["published_at"] is None and
+                draft["target_commitish"]==self.target_source and draft["tag_name"]=="nearpane-engineering-0.0.10-130-0481d85",
+                "Target is not the exact unpublished engineering draft")
+        target=self.asset(draft,self.args.zip_asset_id,TARGET_NAME,self.args.zip_sha256)
+        feed=self.asset(draft,self.args.feed_asset_id,FEED_NAME,self.args.feed_sha256)
+        root=ET.fromstring(feed.read_bytes())
+        items=root.findall("./channel/item")
+        require(len(items)==1 and items[0].findtext(NS+"version")=="130" and items[0].findtext(NS+"shortVersionString")=="0.0.10",
+                "Incorrect isolated update feed version")
+        enc=items[0].findall("enclosure")
+        require(len(enc)==1 and enc[0].get("url")=="https://"+HOSTNAME+TARGET_PATH and
+                enc[0].get("length")==str(target.stat().st_size) and enc[0].get(NS+"edSignature"),
+                "Unexpected signed feed enclosure")
+        self.app.parent.mkdir(mode=0o700)
+        self.run("extract_existing_signed_predecessor",["/usr/bin/ditto","-x","-k",baseline,self.app.parent],timeout=60)
+        self.expected_app=self.work/"expected-target/Nearpane.app"
+        self.expected_app.parent.mkdir(mode=0o700)
+        self.run("extract_reference_target",["/usr/bin/ditto","-x","-k",target,self.expected_app.parent],timeout=60)
+        a=self.verify_app(self.app,BASE_VERSION,BASE_BUILD,BASE_SOURCE)
+        b=self.verify_app(self.expected_app,TARGET_VERSION,TARGET_BUILD,self.target_source)
+        require(a["executableSHA256"]==BASE_EXE and a["publicKey"]==b["publicKey"],"Baseline or production key mismatch")
+        self.reference=b
+        self.receipt["baseline"]={**a,"source":BASE_SOURCE,"build":129,"archiveSHA256":BASE_SHA}
+        self.receipt["target"]={**b,"source":self.target_source,"build":130,"archiveSHA256":self.args.zip_sha256,
+                                "feedSHA256":self.args.feed_sha256,"draftReleaseID":draft["id"]}
+        self.cdhash=a["cdHash"]
+        self.receipt["executableSHA256"]=a["executableSHA256"]
+        self.catalog=json.loads((self.app/"Contents/Resources/OfficialModules.json").read_bytes())
+        self.receipt["checks"]["bothExactSignedNotarizedAppIdentities"] = "PASS"
+        self.save()
+        return feed,target
+
+    def control(self, operation, **kwargs):
+        target=self.active_identity
+        require(target is not None,"No verified active process")
+        req=self.work/"native-request.json"
+        req.write_text(json.dumps({"operation":operation,"pid":target["pid"],"bundlePath":target["bundlePath"],**kwargs}))
+        result=self.run("native_"+operation,[self.controller,req],required=False,log=False,timeout=12)
+        try: data=json.loads(result.stdout)
+        except ValueError: data={}
+        return result.returncode,data
+
+    def tree(self):
+        code,rows=self.control("tree",includeMenus=True)
+        require(code==0 and isinstance(rows,list),"Native AX tree unavailable")
+        return rows
+
+    def node(self, ident, rows=None):
+        nodes=[n for n in (self.tree() if rows is None else rows) if n.get("id")==ident]
+        return next((n for n in nodes if n.get("AXEnabled",True) and "frame" in n),None)
+
+    def press(self, ident):
+        until(lambda:self.node(ident),8,"Native control unavailable: "+ident)
+        code,data=self.control("press",identifier=ident)
+        self.receipt.setdefault("nativeActions",[]).append({"operation":"AXPress","identifier":ident,"exit":code,"receipt":data})
+        self.save()
+        require(code==0,"Native control rejected: "+ident)
+
+    def notebook(self):
+        if not self.node("notebook-editor-document"):
+            if not self.node("main-nav-library"):
+                # A normal reopen can reveal a menu-bar-only existing app, and
+                # does not replace it or alter its profile.
+                self.run("normal_reopen_main_window",["/usr/bin/open",self.app])
+            self.press("main-nav-library")
+            if not self.node("notebook-editor-document"):self.press("settings-nav-memoArchive")
+        return until(lambda:self.node("notebook-editor-document"),8,"Notebook editor did not appear")
+
+    def write_note(self):
+        node=self.notebook()
+        require(not node.get("value"),"Expected empty synthetic notebook")
+        code,_=self.control("click",identifier="notebook-editor-document")
+        require(code==0,"Notebook editor click failed")
+        code,data=self.control("type",identifier="notebook-editor-document",text=MARKER)
+        require(code==0,"Actual notebook typing did not reach focused editor")
+        observed=until(lambda:(lambda n:n if n and MARKER in n.get("value","") else None)(self.node("notebook-editor-document")),
+                       10,"Synthetic text did not appear in the real editor")
+        self.receipt["checks"]["realNotebookEditBeforeUpdate"]="PASS"
+        self.receipt["syntheticMarkerSHA256"]=hashlib.sha256(MARKER.encode()).hexdigest()
+        self.save()
+
+    def settings(self):
+        if not self.node("np.update.check") and not self.node("np.update.install-now") and not self.node("np.update.embedded"):
+            self.press("main-nav-settings")
+            self.press("settings-nav-app")
+        until(lambda:self.node("np.update.daily") or self.node("np.update.status"),10,"Update settings unavailable")
+
+    def ready(self):
+        rows=self.tree()
+        # Require real rendered ready controls and target status, not merely
+        # a download HTTP response. A prepared driver can require defer choice.
+        status=[n for n in rows if n.get("id")=="np.update.status" or n.get("id")=="np.update.embedded"]
+        text=" ".join(str(n.get(k,"")) for n in rows for k in ("AXTitle","AXDescription","value"))
+        if self.node("np.update.install-now",rows) and "已准备好" in text:
+            self.receipt["preparedState"]={"installNowVisible":True,"targetVersion":130,"statusNodes":status}
+            return True
+        secondary=self.node("np.update.secondary",rows)
+        if secondary and (secondary.get("AXTitle")=="退出时安装" or secondary.get("AXDescription")=="退出时安装"):
+            return "choice"
+        return False
+
+    def stage_update(self,server):
+        self.settings()
+        state=False
+        # Wait through a normal background session, even when a manual-check
+        # button is absent during downloading. Only request manual actions
+        # from real currently enabled controls and never replay a click.
+        start=time.monotonic()
+        deadline=start+180
+        checked=primary_sent=choice_sent=False
+        while time.monotonic()<deadline:
+            state=self.ready()
+            if state is True:break
+            if state=="choice" and not choice_sent:
+                self.press("np.update.secondary");choice_sent=True
+            rows=self.tree()
+            primary=self.node("np.update.primary",rows)
+            title=(primary or {}).get("AXTitle","") or (primary or {}).get("AXDescription","")
+            if primary and title in ("下载更新","继续安装…") and not primary_sent:
+                self.press("np.update.primary");primary_sent=True
+            elif not state and not checked and not primary_sent and time.monotonic()-start>=30 and self.node("np.update.check",rows):
+                self.press("np.update.check");checked=True
+            self.receipt.update(manualCheckRequested=checked,manualDownloadRequested=primary_sent,
+                installOnQuitChoiceRequested=choice_sent)
+            self.save()
+            time.sleep(.7)
+        if state is not True:
+            self.write("unprepared-update-native-tree.json",self.tree())
+            self.run("unprepared-update-desktop",["/usr/sbin/screencapture","-x",self.output/"unprepared-update-desktop.png"],required=False)
+            raise install.Blocked("Real Sparkle update did not become install-on-quit ready")
+        actual=[r for r in server.requests() if r["method"]=="GET" and r["complete"] and
+                r["path"]==TARGET_PATH and r["sha256"]==self.args.zip_sha256]
+        require(actual,"Sparkle did not download the fixed update archive")
+        self.receipt["checks"]["actualSparkleDownloadAndPreparedInstallation"]="PASS"
+        self.receipt["manualDownloadRequested"]=primary_sent
+        self.save()
+
+    def notebook_files(self):
+        root=Path(self.baseline_profile["root"])/"generations"/self.baseline_profile["active"]/"Nearpane"
+        paths=sorted(p for p in root.glob("sidebar-notebook*") if p.is_file() and not p.is_symlink())
+        require(any(MARKER.encode() in p.read_bytes() for p in paths),"Synthetic marker not preserved on disk")
+        return {p.name:digest(p) for p in paths}
+
+    def notebook_files_if_saved(self):
+        try:return self.notebook_files()
+        except (ValueError,OSError):return None
+
+    def profile(self):
+        if not self.updated:return super().profile()
+        root=self.support/"Nearpane Alpha Profiles"
+        index=self.read_json(root/"profile-index.json")
+        require(index["active"]==self.baseline_profile["active"],"Active profile generation changed")
+        cfg=self.read_json(root/"generations"/index["active"]/"Nearpane/host-configuration.json")
+        modules=sorted(cfg["modules"],key=lambda x:x["id"])
+        require(modules==self.baseline_profile["moduleChoices"],"Module choices changed across update")
+        return {"root":str(root),"active":index["active"],"moduleChoices":modules}
+
+    def execute(self):
+        self.preflight()
+        require(self.console_ready,"No usable fresh runner console")
+        self.run("compile_native_control",["xcrun","clang","-fobjc-arc","-framework","Cocoa","-framework","ApplicationServices","-framework","Carbon",
+                  HERE/"stable-maturity/native-control.m","-o",self.controller],timeout=60)
+        feed,archive=self.prepare_assets()
+        with PrivateHTTPS(self,feed,archive) as server:
+            self.baseline_profile=self.launch("first-launch",require_window=True)
+            require(self.runtime_app==self.app,"Predecessor is translocated, cannot qualify in-place update")
+            old=self.active_identity
+            self.write_note()
+            self.stage_update(server)
+            self.receipt["notebookFilesBeforeQuit"]=until(lambda:self.notebook_files_if_saved(),10,
+                "Accepted edit did not reach persistent notebook data before quit")
+            self.save()
+            # No manual replacement, force quit or relaunch while waiting for
+            # Sparkle to perform the real in-place replacement.
+            self.terminate("install-on-normal-exit")
+            self.receipt["checks"]["oldNormalExitAndWriterRelease"]="PASS"
+            before=self.notebook_files()
+            def replaced():
+                try:
+                    info=plistlib.loads((self.app/"Contents/Info.plist").read_bytes())
+                    return info.get("CFBundleVersion")==TARGET_BUILD
+                except (OSError,ValueError):return False
+            until(replaced,75,"Sparkle did not replace the same installed application")
+            installed=self.verify_app(self.app,TARGET_VERSION,TARGET_BUILD,self.target_source)
+            require(installed==self.reference,"Installed bundle differs from the frozen target ZIP")
+            require(self.notebook_files()==before,"Notebook files changed during actual replacement")
+            self.receipt["checks"]["samePathExactNotarized130ReplacementAndDataPreserved"]="PASS"
+            self.receipt["notebookFilesAfterQuitAndReplacement"]=before
+            self.receipt["notebookFileObservationBoundary"]="Accepted text was present before quit; file hashes observed after old normal exit and again at verified replacement before new launch. The replacement may already have completed at the first post-quit read."
+            self.updated=True
+            install.VERSION,install.BUILD=TARGET_VERSION,TARGET_BUILD
+            self.args.expected_source=self.target_source
+            self.version,self.build=TARGET_VERSION,TARGET_BUILD
+            self.cdhash=installed["cdHash"]
+            self.receipt["executableSHA256"]=installed["executableSHA256"]
+            self.runtime_app=None
+            self.active_identity=None
+            new=self.launch("reopen-updated",require_window=False)
+            require(self.active_identity["pid"]!=old["pid"] or
+                    self.active_identity["birthSeconds"]!=old["birthSeconds"],"Updated process generation was not new")
+            self.notebook()
+            require(MARKER in self.node("notebook-editor-document").get("value",""),"Updated app did not reopen the existing synthetic note")
+            self.receipt["checks"]["updatedNormalOpenProfileAndNotebookReadback"]="PASS"
+            self.terminate("updated-normal-exit")
+            self.receipt["checks"]["updatedNormalExitAndWriterRelease"]="PASS"
+            self.receipt["status"]="PASS_REAL_SPARKLE_PRIVATE_129_TO_130"
+            self.receipt["automaticRelaunchClaimed"]=False
+            self.save()
+
+
+def main():
+    if len(sys.argv)==3 and sys.argv[1]=="--serve":
+        serve(Path(sys.argv[2]));return
+    hosted()
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--release-id",type=int,required=True)
+    parser.add_argument("--zip-asset-id",type=int,required=True)
+    parser.add_argument("--zip-sha256",required=True)
+    parser.add_argument("--feed-asset-id",type=int,required=True)
+    parser.add_argument("--feed-sha256",required=True)
+    parser.add_argument("--expected-source",required=True)
+    parser.add_argument("--output",type=Path,required=True)
+    args=parser.parse_args()
+    require(args.expected_source==TARGET_SOURCE and args.release_id==475972127 and
+            args.zip_asset_id==857792744 and args.feed_asset_id==857974482 and
+            args.zip_sha256=="2f0aed32a2df556d261057e052d2094f03bdc71cf23106b124edf6c705ffa2a4" and
+            args.feed_sha256=="460e34de49577ea01dbbce845578aee69a9bc31a59004723789d17928d34f56d",
+            "Only the explicitly frozen private 129-to-130 qualification is admitted")
+    smoke=Upgrade(args)
+    exitcode=1
+    try:
+        smoke.execute();exitcode=0
+    except install.Blocked as error:
+        smoke.receipt.update(status="BLOCKED",reason=str(error));exitcode=2
+    except Exception as error:
+        smoke.receipt.update(status="FAIL",reason=str(error))
+    finally:
+        smoke.receipt["finishedAt"]=install.now()
+        smoke.receipt["activeOwnedProcessAtFinish"]=smoke.active_identity
+        smoke.receipt["forceTerminationUsed"]=False
+        smoke.receipt["decision"]="HOLD"
+        smoke.save()
+        print(json.dumps({"status":smoke.receipt["status"],"reason":smoke.receipt.get("reason"),"checks":smoke.receipt["checks"]},ensure_ascii=False))
+    raise SystemExit(exitcode)
+
+
+if __name__=="__main__":
+    main()
