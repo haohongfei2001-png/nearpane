@@ -2112,6 +2112,74 @@ extension TrayDomainTests {
         tray.stop(); await tray.finishStopping()
     }
 
+    @Test(arguments: ["replace", "link", "remove"])
+    func cachedDragRechecksTheOriginalAtHandoffAndRecoversOnRetry(change: String) async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let media = dir.appendingPathComponent("media", isDirectory: true)
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        let original = media.appendingPathComponent("original.png")
+        try makePNG(original)
+        let bytes = try Data(contentsOf: original)
+        let image = ImportedAsset(sourceKey: "cached-drag", fileName: original.lastPathComponent,
+            sha256: SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined(),
+            byteCount: Int64(bytes.count), pixelWidth: 40, pixelHeight: 17, mediaType: "image/png", origin: .synthetic)
+        let row = try await store.importAsset(image)
+        let tray = TrayModule { changed, report in
+            TrayOwner(store: store, root: dir, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
+        }
+        try tray.start(); await tray.connect()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 60),
+            styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let view = ObservedThumbnailDrag(frame: NSRect(x: 0, y: 0, width: 100, height: 60))
+        defer { view.abort(); _ = view.finishDrag([]); window.close(); tray.stop() }
+        window.contentView = view
+        window.center(); window.orderFront(nil)
+        try #require(window.isVisible && view.window === window)
+        view.configure(row: row, module: tray)
+        view.mouseButtonIsDown = { true }
+        func event(_ type: NSEvent.EventType, x: CGFloat) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: 20), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        }
+
+        view.mouseDown(with: try event(.leftMouseDown, x: 10))
+        await view.dragLoad?.value
+        try #require(view.dragURL == original)
+        let moved = dir.appendingPathComponent("saved.png")
+        try FileManager.default.moveItem(at: original, to: moved)
+        if change == "replace" {
+            var changed = bytes
+            changed[changed.startIndex] ^= 1
+            try changed.write(to: original)
+        } else if change == "link" {
+            // Even matching bytes cannot authorize an external link.
+            try FileManager.default.createSymbolicLink(at: original, withDestinationURL: moved)
+        }
+        view.mouseDragged(with: try event(.leftMouseDragged, x: 40))
+        await view.dragLoad?.value
+        #expect(view.launches.isEmpty && view.dragURL == nil && !tray.dragOriginalInUse(image.id))
+        #expect(view.held == nil && !tray.pointer.isHolding)
+        view.mouseUp(with: try event(.leftMouseUp, x: 40))
+        #expect(try await store.asset(id: image.id)?.visibility == .visible)
+
+        if change != "remove" { try FileManager.default.removeItem(at: original) }
+        try FileManager.default.moveItem(at: moved, to: original)
+        view.mouseDown(with: try event(.leftMouseDown, x: 10))
+        view.mouseDragged(with: try event(.leftMouseDragged, x: 40))
+        await view.dragLoad?.value
+        #expect(view.launches.count == 1 && view.launches.first?.url == original)
+        #expect(tray.dragOriginalInUse(image.id))
+        _ = view.finishDrag([])
+        #expect(!tray.dragOriginalInUse(image.id))
+        #expect(try Data(contentsOf: original) == bytes)
+        #expect(try await store.historySnapshot().allSatisfy { $0.operation == nil })
+        tray.stop(); await tray.finishStopping()
+    }
+
     @Test func withdrawnSourceCannotBeginALateNativeDrag() async throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)

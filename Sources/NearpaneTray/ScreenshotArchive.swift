@@ -172,6 +172,37 @@ actor ScreenshotArchiveMedia {
     }
 
     private static func readOriginalBytes(_ image: ImportedAsset, root: URL) -> Data? {
+        readVerifiedOriginal(image, root: root)?.bytes
+    }
+
+    /// Bind a cached URL to the exact descriptor whose bytes passed SHA-256.
+    /// A receiver needs the native URL, so check its leaf again at handoff.
+    struct DragOriginal: Sendable {
+        let url: URL
+        let verified: TrayFileFingerprint
+
+        var isCurrent: Bool {
+            var info = stat()
+            return lstat(url.path, &info) == 0 && info.st_mode & S_IFMT == S_IFREG
+                && info.st_nlink == 1 && ScreenshotArchiveMedia.stamp(info) == verified
+        }
+    }
+
+    func dragOriginal(_ image: ImportedAsset, root: URL) async -> DragOriginal? {
+        guard !Task.isCancelled else { return nil }
+        let reading = Task.detached(priority: .userInitiated) {
+            Self.readVerifiedOriginal(image, root: root)?.stamp
+        }
+        return await withTaskCancellationHandler {
+            guard let verified = await reading.value, !Task.isCancelled else { return nil }
+            let url = root.appendingPathComponent("media", isDirectory: true).appendingPathComponent(image.fileName)
+            return DragOriginal(url: url, verified: verified)
+        } onCancel: {
+            reading.cancel()
+        }
+    }
+
+    private static func readVerifiedOriginal(_ image: ImportedAsset, root: URL) -> (bytes: Data, stamp: TrayFileFingerprint)? {
         guard !Task.isCancelled, let file = openOriginal(image, root: root) else { return nil }
         let handle = FileHandle(fileDescriptor: file, closeOnDealloc: true)
         var info = stat()
@@ -182,7 +213,7 @@ actor ScreenshotArchiveMedia {
               !Task.isCancelled,
               SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == image.sha256,
               !Task.isCancelled else { return nil }
-        return bytes
+        return (bytes, stamp(info))
     }
 
     private static func fingerprint(_ image: ImportedAsset, root: URL) -> String? {

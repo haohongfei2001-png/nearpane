@@ -548,6 +548,7 @@ struct ThumbnailHit: NSViewRepresentable {
         var held: TrayPress?
         var downPoint: CGPoint?
         var dragURL: URL?
+        private var verifiedOriginal: ScreenshotArchiveMedia.DragOriginal?
         var dragImage: CGImage?
         var dragLoad: Task<Void, Never>?
         var activeDrag: (module: TrayModule, row: AssetRecord, session: UUID)?
@@ -582,7 +583,7 @@ struct ThumbnailHit: NSViewRepresentable {
             guard changed else { return }
             originalIdentity = identity
             cancelOriginalPreparation()
-            dragURL = nil; dragImage = nil; originalReadFailed = false
+            verifiedOriginal = nil; dragURL = nil; dragImage = nil; originalReadFailed = false
             module.thumbnail(row, pixels: 256) { [weak self] image in
                 guard let self, self.originalIdentity == identity else { return }
                 self.dragImage = image
@@ -595,11 +596,14 @@ struct ThumbnailHit: NSViewRepresentable {
             originalReadFailed = false
             let identity = originalIdentity
             dragLoad = Task { [weak self] in
-                let url = await module.archiveOriginalURL(row.image, session: session)
+                let original = await module.archiveDragOriginal(row.image, session: session)
                 guard let self, !Task.isCancelled, self.originalIdentity == identity,
                       self.row?.id == row.id, self.module === module, module.archiveSession == session else { return }
                 self.dragLoad = nil
-                self.originalPrepared(url)
+                // The file can change while the asynchronous hash is running,
+                // or while its result is waiting to return to the main actor.
+                self.verifiedOriginal = original
+                self.originalPrepared(original?.isCurrent == true ? original?.url : nil)
             }
         }
 
@@ -692,7 +696,13 @@ struct ThumbnailHit: NSViewRepresentable {
             cancelAttachmentPress()
             pendingDragEvent = event
             needsDisplay = true
-            if dragURL != nil { beginPreparedDrag() }
+            if let verifiedOriginal, dragURL != nil, !verifiedOriginal.isCurrent {
+                // Only the first threshold crossing after a change re-reads
+                // bytes. Keep this same gesture pending through completion.
+                self.verifiedOriginal = nil
+                dragURL = nil
+                prepareOriginal()
+            } else if dragURL != nil { beginPreparedDrag() }
             else if originalReadFailed { reportUnavailableOriginal() }
             // Completion resumes this same held gesture, even when the pointer
             // has stopped moving. A release/cancel never synthesizes a later drag.

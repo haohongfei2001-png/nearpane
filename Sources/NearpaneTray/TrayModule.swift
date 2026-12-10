@@ -1306,10 +1306,15 @@ public final class TrayModule: HostModule {
         }
     }
 
+    func archiveDragOriginal(_ asset: ImportedAsset, session: UUID) async -> ScreenshotArchiveMedia.DragOriginal? {
+        guard session == archiveSession, let owner = owner ?? archiveOwner else { return nil }
+        let original = await ScreenshotArchiveMedia.shared.dragOriginal(asset, root: owner.root)
+        return session == archiveSession && !Task.isCancelled ? original : nil
+    }
+
     func archiveOriginalURL(_ asset: ImportedAsset, session: UUID) async -> URL? {
-        guard await archiveOriginalData(asset, session: session) != nil,
-              session == archiveSession, let owner = owner ?? archiveOwner else { return nil }
-        return owner.root.appendingPathComponent("media", isDirectory: true).appendingPathComponent(asset.fileName)
+        guard let original = await archiveDragOriginal(asset, session: session), original.isCurrent else { return nil }
+        return original.url
     }
 
     @discardableResult func deleteArchiveImage(_ record: AssetRecord, session: UUID) async -> Bool {
