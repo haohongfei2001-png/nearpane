@@ -62,6 +62,10 @@ try:
             scenario("archive-multi-delivery", ["python3", tools/"usage-009-files-filter.py"],
                      {"APP":str(args.app), "OUT":str(out/"multi-delivery"),
                       "NP_MULTI_DELIVERY":"1"}, budget=135)
+        elif args.sequence // 4 == 17:
+            scenario("saved-file-preview", ["python3", tools/"usage-009-files-filter.py"],
+                     {"APP": str(args.app), "OUT": str(out/"saved-preview"),
+                      "NP_SAVED_PREVIEW":"1"}, budget=140)
         elif (args.sequence // 4) % 3 == 2:
             scenario("filtered-deletion", ["python3", tools/"usage-009-files-filter.py"],
                      {"APP":str(args.app), "OUT":str(out/"filtered-deletion")}, budget=135)
