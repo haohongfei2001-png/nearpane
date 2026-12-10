@@ -272,7 +272,20 @@ int main(void){@autoreleasepool {
       else if(i==3)taskFlow(token);else if(i==4)sidebar((cycleNo/6+seed)%2==0);
       else {windowSize((cycleNo/6+seed)%2==0);tap(@"main-nav-modules");tap(@"main-nav-library");tap(@"settings-nav-memoArchive");validatePresence(@"notebook-editor-document");}
       journal(@"round",@{@"delivered":@(delivered-priorDispatch),@"readbacks":@(confirmed-prior)});
-      if(cycleNo<=6 && now()<limit)snap([NSString stringWithFormat:@"steady-%02lu-%@",(unsigned long)cycleNo,theme],YES);
+      if(cycleNo<=6 && now()<limit){
+          NSString *label=[NSString stringWithFormat:@"steady-%02lu-%@",(unsigned long)cycleNo,theme];
+          for(int phase=0;phase<2;phase++){
+              NSArray *stack=CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly|kCGWindowListExcludeDesktopElements,kCGNullWindowID));
+              NSMutableArray *windows=[NSMutableArray array];
+              for(NSDictionary *w in stack){
+                  [windows addObject:@{@"owner":w[@"kCGWindowOwnerName"]?:@"",@"pid":w[@"kCGWindowOwnerPID"]?:@0,
+                      @"id":w[@"kCGWindowNumber"]?:@0,@"rect":w[@"kCGWindowBounds"]?:@{},@"layer":w[@"kCGWindowLayer"]?:@0,
+                      @"alpha":w[@"kCGWindowAlpha"]?:@0}];
+              }
+              journal(@"snapshot windows",@{@"label":label,@"phase":phase?@"after":@"before",@"frontPID":@(NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier),@"windows":windows});
+              if(phase==0)snap(label,YES);
+          }
+      }
       noProgress=confirmed>prior?0:noProgress+1;
       summary(@"running");
       if(noProgress>=6){summary(@"complete rotation without a positive readback");return 78;}
