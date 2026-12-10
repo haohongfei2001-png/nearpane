@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import Foundation
 import CoreGraphics
 import Testing
@@ -16,6 +17,71 @@ private final class OriginalApplicationLookup: OrdinaryApplicationReference {
 }
 
 @MainActor struct StageHostWindowAccessTests {
+    @Test func ordinaryRoleUsesOneBatchAndRetriesOnlyUnavailableAttributes() throws {
+        let expected = [kAXRoleAttribute, kAXSubroleAttribute, kAXModalAttribute, "AXFullScreen"]
+        let ordinary: [AnyObject] = [kAXWindowRole as NSString, kAXStandardWindowSubrole as NSString,
+                                     NSNumber(value: false), NSNumber(value: false)]
+        var batches = 0, singles = [String]()
+        func classify(_ values: [AnyObject]?) throws -> Bool {
+            try StageHostAccess.role(batch: { keys in
+                #expect(keys == expected)
+                batches += 1
+                return values
+            }, individual: { key in
+                singles.append(key)
+                return expected.firstIndex(of: key).map { ordinary[$0] }
+            })
+        }
+        let complete = try classify(ordinary)
+        #expect(complete && batches == 1 && singles.isEmpty)
+        var partial = ordinary, error = AXError.attributeUnsupported
+        partial[1] = AXValueCreate(.axError, &error)!
+        partial[3] = NSNull()
+        let recovered = try classify(partial)
+        #expect(recovered && batches == 2 && singles == [kAXSubroleAttribute, "AXFullScreen"])
+        for unsupported in [nil, Array(ordinary.dropFirst())] as [[AnyObject]?] {
+            singles.removeAll()
+            let fallback = try classify(unsupported)
+            #expect(fallback && singles == expected)
+        }
+    }
+
+    @Test func nonordinaryAndUnreadableRolesStayDistinct() throws {
+        let ordinary: [AnyObject] = [kAXWindowRole as NSString, kAXStandardWindowSubrole as NSString,
+                                     NSNumber(value: false), NSNumber(value: false)]
+        let excluded: [AnyObject] = [kAXGroupRole as NSString, kAXDialogSubrole as NSString,
+                                     NSNumber(value: true), NSNumber(value: true)]
+        for index in ordinary.indices {
+            var values = ordinary
+            values[index] = excluded[index]
+            if index < 2 { values[2] = NSNull() }
+            let accepted = try StageHostAccess.role(batch: { _ in values }, individual: { _ in
+                Issue.record("A definitive non-window or nonstandard role must short-circuit")
+                return nil
+            })
+            #expect(!accepted)
+            values = ordinary
+            values[index] = NSNull()
+            #expect(throws: StageSwitchError.incomplete) {
+                try StageHostAccess.role(batch: { _ in values }, individual: { _ in nil })
+            }
+        }
+    }
+
+    @Test func anUnavailableFrontAppOnlyBlocksTheManagementObservation() throws {
+        var attempts = 0
+        func unavailable() throws -> FrontFocus {
+            attempts += 1
+            throw StageSwitchError.incomplete
+        }
+        let display = try StageWindowPhysicalReader.Purpose.groupProjection.openingFocus(unavailable)
+        #expect(display == nil && attempts == 0)
+        #expect(throws: StageSwitchError.incomplete) {
+            try StageWindowPhysicalReader.Purpose.management.openingFocus(unavailable)
+        }
+        #expect(attempts == 1)
+    }
+
     @Test func aPresentOriginalApplicationDoesNotAddKernelProbesOrRepeatTheLookup() throws {
         let key = NativeSpaceWindow(pid: 101, birth: 200, number: 75), app = OriginalApplicationLookup(pid: 101)
         var lookups = 0, probes = 0, retries = 0, censuses = 0

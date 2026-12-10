@@ -114,6 +114,8 @@ struct Fake {
     unavailable_departures: BTreeSet<u32>,
     departure_observations: RefCell<Vec<Window>>,
     spaces: Rows,
+    inventory_reads: Cell<usize>,
+    inventory_snapshots: RefCell<VecDeque<Vec<u64>>>,
     moved: Vec<(Route, u32, u64, u32)>,
     destroyed: Vec<u64>,
     unrelated_space_on_create: Option<u64>,
@@ -357,6 +359,8 @@ impl Platform for Fake {
         }])
     }
     fn all(&self, _: i32) -> Check<Vec<u64>> {
+        self.inventory_reads.set(self.inventory_reads.get() + 1);
+        if let Some(ids) = self.inventory_snapshots.borrow_mut().pop_front() { return Ok(ids); }
         let mut ids: Vec<_> = self.spaces.iter().copied().collect();
         if let Some(id) = self
             .repeated_fullscreen
@@ -1698,6 +1702,59 @@ fn command_health_only_retries_absent_ax_and_reproves_every_original_lease() {
         assert_eq!(state.owned.values().map(|b| (b.lease, b.witness)).collect::<Vec<_>>(), originals);
         assert!(!state.failed && state.sys.minimize_writes.is_empty());
         assert_eq!((state.sys.moved.len(), state.sys.destroyed.len()), (writes, destroys));
+    }
+}
+
+fn two_parked_groups() -> (State<Fake>, Guard) {
+    let (mut state, guard) = setup();
+    assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+    assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
+    let mut other = request(2, HIDE, 3);
+    other.group = [9; 16];
+    assert_eq!(state.run(&other, &guard).status, PASS);
+    assert_eq!(state.slots.len(), 2);
+    state.sys.inventory_reads.set(0);
+    (state, guard)
+}
+
+#[test]
+fn command_health_observes_all_parked_groups_in_one_inventory_per_complete_pass() {
+    for unavailable in [0, 1] {
+        let (mut state, guard) = two_parked_groups();
+        state.sys.cannot_complete_minimized_reads.set(unavailable);
+        let writes = state.sys.moved.len();
+        assert_eq!(state.run(&request(1, HEALTH, 4), &guard).status, PASS);
+        assert_eq!(state.sys.inventory_reads.get(), if unavailable == 0 { 1 } else { 2 });
+        assert_eq!(state.sys.moved.len(), writes);
+    }
+}
+
+#[test]
+fn health_rejects_disjoint_inventories_and_changed_recovery_inventory_without_losing_leases() {
+    for recovering in [false, true] {
+        let (mut state, guard) = two_parked_groups();
+        let ids: Vec<_> = state.slots.values().map(|s| s.id).collect();
+        let original: Vec<_> = state.owned.values().map(|b| (b.lease, b.witness)).collect();
+        let counts = (state.sys.moved.len(), state.sys.destroyed.len());
+        let snapshots = if recovering {
+            state.sys.cannot_complete_minimized_reads.set(1);
+            // Both samples name both parking Spaces. A changed inventory must
+            // still prevent two otherwise equal recovery proofs from matching.
+            [vec![10, ids[0], ids[1]], vec![10, ids[0], ids[1], 999]]
+        } else {
+            // Two successive inventories each containing a different parking
+            // Space must never be combined into a single successful check.
+            [vec![10, ids[0]], vec![10, ids[1]]]
+        };
+        state.sys.inventory_snapshots.replace(VecDeque::from(snapshots));
+        let result = state.run(&request(1, HEALTH, 4), &guard);
+        let reason = if recovering { Why::Readback } else { Why::Membership };
+        assert_eq!((result.status, result.detail), (UNKNOWN, reason as u32));
+        assert_eq!(state.sys.inventory_reads.get(), if recovering { 2 } else { 1 });
+        assert_eq!(state.owned.values().map(|b| (b.lease, b.witness)).collect::<Vec<_>>(), original);
+        assert_eq!(state.slots.values().map(|s| s.id).collect::<Vec<_>>(), ids);
+        assert_eq!((state.sys.moved.len(), state.sys.destroyed.len()), counts);
+        assert!(state.failed);
     }
 }
 

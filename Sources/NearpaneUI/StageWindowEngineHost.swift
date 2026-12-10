@@ -681,7 +681,7 @@ import NearpaneOrdinaryWindowRuntime
         // ordinary observations can reconnect its new sidebar appearance to its group.
         for returned in returnedWitnesses.values { returned.observeReturnedLifetimes(raw) }
         groupProjection = nil
-        guard Self.needsDirectoryRead(raw), let measure = try? StageHostAccess.directoryReader() else { return }
+        guard Self.needsDirectoryRead(raw), let measure = try? StageHostAccess.groupProjectionReader() else { return }
         let projection = await Self.projectGroups(raw, current: current, measure: measure)
         if current() { groupProjection = projection }
     }

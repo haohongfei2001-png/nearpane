@@ -7,6 +7,29 @@ import NearpaneCore
 @MainActor enum StagePhysicalReadBatch {
     static let maximumConcurrentReads = 4
 
+    /// Discovering an original enumerates the application's AX window list.
+    /// Overlap different applications, never two enumerations of one process.
+    /// Only a positively classified nonordinary window may return nil.
+    static func bindOriginals<Value: Sendable>(_ windows: [NativeSpaceWindow],
+        bind: @escaping @MainActor @Sendable (NativeSpaceWindow) async throws -> Value?)
+        async throws -> [NativeSpaceWindow: Value] {
+        guard Set(windows).count == windows.count else { throw StageSwitchError.incomplete }
+        let perProcess = Dictionary(grouping: windows, by: \.pid)
+        let groups = try await collect(Array(perProcess.keys)) { pid in
+            var originals = [NativeSpaceWindow: Value]()
+            for window in perProcess[pid, default: []] {
+                guard !Task.isCancelled else { throw StageSwitchError.interrupted }
+                if let value = try await bind(window) { originals[window] = value }
+            }
+            return originals
+        }
+        var result = [NativeSpaceWindow: Value]()
+        for originals in groups.values {
+            for (window, value) in originals { result[window] = value }
+        }
+        return result
+    }
+
     static func read(_ windows: [NativeSpaceWindow],
                      boundary: (@MainActor @Sendable () async throws -> Void)? = nil,
                      observe: @escaping @MainActor @Sendable (NativeSpaceWindow) async throws -> StageWindowPhysicalObservation)
@@ -16,41 +39,47 @@ import NearpaneCore
         guard Set(windows).count == windows.count else { throw StageSwitchError.incomplete }
         guard !Task.isCancelled else { throw StageSwitchError.interrupted }
         try await boundary?()
+        let result = try await collect(windows, observe: observe)
+        // The closing boundary observes after every child has completed. A
+        // failed or cancelled batch never publishes its partial observations.
+        try await boundary?()
         guard !Task.isCancelled else { throw StageSwitchError.interrupted }
-        let result = try await withThrowingTaskGroup(of: (NativeSpaceWindow, StageWindowPhysicalObservation).self) { group in
-            let width = min(maximumConcurrentReads, windows.count)
+        return result
+    }
+
+    private static func collect<Key: Hashable & Sendable, Value: Sendable>(_ keys: [Key],
+        observe: @escaping @MainActor @Sendable (Key) async throws -> Value)
+        async throws -> [Key: Value] {
+        guard !Task.isCancelled else { throw StageSwitchError.interrupted }
+        return try await withThrowingTaskGroup(of: (Key, Value).self) { group in
+            let width = min(maximumConcurrentReads, keys.count)
             var next = width
-            for window in windows.prefix(width) {
+            for key in keys.prefix(width) {
                 group.addTask {
                     guard !Task.isCancelled else { throw StageSwitchError.interrupted }
-                    return (window, try await observe(window))
+                    return (key, try await observe(key))
                 }
             }
-            var results = [NativeSpaceWindow: StageWindowPhysicalObservation]()
+            var results = [Key: Value]()
             do {
-                while let (window, observation) = try await group.next() {
+                while let (key, observation) = try await group.next() {
                     guard !Task.isCancelled else { throw StageSwitchError.interrupted }
-                    results[window] = observation
-                    if next < windows.count {
-                        let nextWindow = windows[next]
+                    results[key] = observation
+                    if next < keys.count {
+                        let nextKey = keys[next]
                         next += 1
                         group.addTask {
                             guard !Task.isCancelled else { throw StageSwitchError.interrupted }
-                            return (nextWindow, try await observe(nextWindow))
+                            return (nextKey, try await observe(nextKey))
                         }
                     }
                 }
-                guard !Task.isCancelled, results.count == windows.count else { throw StageSwitchError.interrupted }
+                guard !Task.isCancelled, results.count == keys.count else { throw StageSwitchError.interrupted }
                 return results
             } catch {
                 group.cancelAll()
                 throw error
             }
         }
-        // The closing boundary observes after every child has completed. A
-        // failed or cancelled batch never publishes its partial observations.
-        try await boundary?()
-        guard !Task.isCancelled else { throw StageSwitchError.interrupted }
-        return result
     }
 }

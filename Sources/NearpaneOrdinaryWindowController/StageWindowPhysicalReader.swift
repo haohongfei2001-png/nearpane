@@ -345,8 +345,22 @@ enum StageWindowPhysicalReader {
         return Array(numbers.prefix(Int(count)))
     }
 
+    enum Purpose: Sendable {
+        case management, groupProjection
+
+        /// A transient change in an unrelated front app cannot invalidate a
+        /// card. All management observations still bracket the physical read
+        /// with the original focus sample and its continuity check.
+        func openingFocus(_ read: () throws -> FrontFocus) throws -> FrontFocus? {
+            switch self {
+            case .management: return try read()
+            case .groupProjection: return nil
+            }
+        }
+    }
+
     static func read(_ id: ManagedWindowID, original: AXUIElement, home: OrdinaryDesktopIdentity,
-                     retainedStandardWindow: Bool = false,
+                     purpose: Purpose = .management, retainedStandardWindow: Bool = false,
                      allowMinimizedWithoutDescription: Bool = false) throws -> StageWindowPhysicalObservation {
         var step = "environment", completed = false, frontPID: pid_t = 0
         var frontNumber: UInt32 = 0, frontHasElement = false, frontNumberReadAttempted = false
@@ -410,8 +424,8 @@ enum StageWindowPhysicalReader {
               OrdinaryDesktopMembership.matches(display:home.display,record:homeNumber,uuid:home.uuid,exclusive:true,
                   inventory:inventory,members:[homeNumber]) else { throw StageSwitchError.unavailable }
         step = "front-focus"
-        let focus = try FrontFocus()
-        frontPID = focus.pid; frontHasElement = focus.element != nil; diagnosticFocus = focus.element
+        let focus = try purpose.openingFocus { try FrontFocus() }
+        frontPID = focus?.pid ?? 0; frontHasElement = focus?.element != nil; diagnosticFocus = focus?.element
         var pid: pid_t = 0
         step = "original-ax-attributes"
         guard AXUIElementGetPid(original,&pid) == .success, pid == id.pid, number(original) == id.number,
@@ -472,7 +486,7 @@ enum StageWindowPhysicalReader {
         let focused: NativeSpaceWindow?
         var desktopFocus = false
         step = "focused-window-identity"
-        if let element = focus.element {
+        if let focus, let element = focus.element {
             var receiver: pid_t = 0
             let n = number(element); frontNumber = n ?? 0; frontNumberReadAttempted = true
             guard AXUIElementGetPid(element,&receiver) == .success, receiver == focus.pid else { throw StageSwitchError.incomplete }
@@ -486,12 +500,13 @@ enum StageWindowPhysicalReader {
             }
         } else { focused = nil }
         step = "final-focus-continuity"
-        try focus.check()
+        try focus?.check()
         step = "final-desktop-focus"
-        guard !desktopFocus || focus.isFinderDesktop() else { throw StageSwitchError.interrupted }
+        guard !desktopFocus || focus?.isFinderDesktop() == true else { throw StageSwitchError.interrupted }
         // Retain the original order and short circuit: each authoritative read
         // runs once, and later checks remain NOT_RUN after an earlier rejection.
         if let minimizedOpening {
+            guard let focus else { throw StageSwitchError.incomplete }
             step = "final-original-minimized-without-description"
             guard let closing = confirmMinimizedWithoutDescription(id, home: home,
                 allowed: allowMinimizedWithoutDescription, opening: minimizedOpening, closing: {
@@ -542,11 +557,11 @@ enum StageWindowPhysicalReader {
         }
         let endpoint: StageNativeFocusEndpoint?
         if let focused { endpoint = .window(focused) }
-        else if desktopFocus { endpoint = focus.finderDesktopEndpoint }
-        else { endpoint = focus.focuslessApplication.map(StageNativeFocusEndpoint.noFocusedWindow) }
+        else if desktopFocus { endpoint = focus?.finderDesktopEndpoint }
+        else { endpoint = focus?.focuslessApplication.map(StageNativeFocusEndpoint.noFocusedWindow) }
         completed = true
         return .init(id:id,frame:.init(x:cg.minX,y:cg.minY,width:cg.width,height:cg.height),membership:member,
-                     onscreen:showing,minimized:minimized,focus:focused,focuslessApplication:focus.focuslessApplication,
+                     onscreen:showing,minimized:minimized,focus:focused,focuslessApplication:focus?.focuslessApplication,
                      nativeFocusEndpoint:endpoint)
     }
 }

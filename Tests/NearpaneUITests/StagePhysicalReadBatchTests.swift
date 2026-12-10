@@ -52,6 +52,15 @@ import Testing
             if cancelled.count >= count { return }
             await withCheckedContinuation { cancelledWaiters.append((count, $0)) }
         }
+        // A regression to fully serial binding would never reach the second
+        // suspended receiver. Bound only the test harness, not native IPC.
+        func waitForBindingState(_ ready: () -> Bool) async throws {
+            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+            while !ready() && ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(1))
+            }
+            try #require(ready())
+        }
         private func notifyStarted() {
             let ready = startedWaiters.filter { started.count >= $0.0 }
             startedWaiters.removeAll { started.count >= $0.0 }
@@ -66,6 +75,57 @@ import Testing
 
     private func windows(_ count: Int) -> [NativeSpaceWindow] {
         (0..<count).map { .init(pid: 50 + Int32($0), birth: 70, number: 100 + UInt32($0)) }
+    }
+
+    @Test func originalBindingsOverlapAcrossAppsAndKeepOrdinarySiblingsAfterExclusion() async throws {
+        let apps = windows(2), first = apps[0], other = apps[1], gate = Gate()
+        let sibling = NativeSpaceWindow(pid: first.pid, birth: first.birth, number: 102)
+        let batch = Task {
+            defer { gate.batchReturned = true }
+            return try await StagePhysicalReadBatch.bindOriginals([first, sibling, other]) { key -> NativeSpaceWindow? in
+                _ = try await gate.observe(key)
+                return key == first ? nil : key
+            }
+        }
+        defer { batch.cancel(); gate.finishAll() }
+        try await gate.waitForBindingState { gate.started.count >= 2 }
+        try #require(gate.active == Set([first, other]))
+        gate.finish(first)
+        try await gate.waitForBindingState { gate.started.count >= 3 }
+        #expect(gate.active == Set([sibling, other]))
+        #expect(gate.maximumActive == 2)
+        gate.finishAll()
+        try await gate.waitForBindingState { gate.batchReturned }
+        let bound = try await batch.value
+        #expect(bound == [sibling: sibling, other: other])
+        #expect(gate.started.count == 3 && gate.active.isEmpty)
+    }
+
+    @Test(arguments: [false, true])
+    func bindingFailureOrRevocationDrainsOtherAppsAndDoesNotAdmitSiblings(_ cancel: Bool) async throws {
+        let apps = windows(2), first = apps[0], other = apps[1], gate = Gate()
+        let sibling = NativeSpaceWindow(pid: first.pid, birth: first.birth, number: 102)
+        let batch = Task {
+            defer { gate.batchReturned = true }
+            return try await StagePhysicalReadBatch.bindOriginals([first, sibling, other]) { key -> NativeSpaceWindow? in
+                _ = try await gate.observe(key)
+                return key
+            }
+        }
+        defer { batch.cancel(); gate.finishAll() }
+        try await gate.waitForBindingState { gate.started.count >= 2 }
+        try #require(gate.active == Set([first, other]))
+        if cancel { batch.cancel() }
+        else {
+            gate.failures.insert(first)
+            gate.finish(first)
+        }
+        try await gate.waitForBindingState { gate.cancelled.contains(other) }
+        #expect(!gate.batchReturned && gate.active.contains(other))
+        gate.finishAll()
+        try await gate.waitForBindingState { gate.batchReturned }
+        await #expect(throws: cancel ? StageSwitchError.interrupted : .ownership) { try await batch.value }
+        #expect(gate.batchReturned && gate.active.isEmpty && !gate.started.contains(sibling))
     }
 
     @Test func independentReadsOverlapWithinTheBoundAndReturnEveryFreshObservation() async throws {

@@ -1538,12 +1538,24 @@ impl<P: Platform> State<P> {
                     a.observation()?;
                     if recovering && self.sys.now() >= deadline { return Err(unavailable.unwrap()); }
                     let occupants = self.occupants(c, slot, space.id)?;
-                    let inventory = self.sys.all(c)?;
-                    if !inventory.contains(&space.id) { return Err(unknown(Why::Membership)); }
-                    slots.push((slot, space.id, occupants, inventory));
+                    slots.push((slot, space.id, occupants));
                 }
+                // One closing system inventory must contain every parking Space
+                // together. Keep its full contents (including repeated fullscreen
+                // IDs) in this proof only. Recovery reads a new one on each pass.
+                let inventory = if slots.is_empty() {
+                    Vec::new()
+                } else {
+                    a.observation()?;
+                    if recovering && self.sys.now() >= deadline { return Err(unavailable.unwrap()); }
+                    let ids = self.sys.all(c)?;
+                    if slots.iter().any(|(_, id, _)| !ids.contains(id)) {
+                        return Err(unknown(Why::Membership));
+                    }
+                    ids
+                };
                 a.observation()?;
-                Ok((windows, slots))
+                Ok((windows, slots, inventory))
             })();
             if let Err(fault) = a.observation() { break Err(fault); }
             match sample {

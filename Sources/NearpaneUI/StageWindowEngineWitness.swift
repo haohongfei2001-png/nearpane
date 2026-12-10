@@ -2813,27 +2813,53 @@ import NearpaneOrdinaryWindowRuntime
         else { throw StageSwitchError.incomplete }
         let desktop = OrdinaryDesktopIdentity(display:display,record:opening.current.id,uuid:scope.nativeSpace)
         if self.owner == nil {
-            var enrolling = [NativeSpaceWindow:Binding]()
-            for key in keys {
-                step = "initial-window-binding"; reading = key
-                let k = DesktopWindowKey(pid:key.pid,birth:key.birth,number:key.number)
-                guard let life = feed.groupLifetime(of:k), unchanged(), permits(owner,restoring:false) else { throw StageSwitchError.interrupted }
-                let monitor: StageHostWindow?
-                if classifyingAtInitialBinding, authorizedLifetimes[key] != nil {
-                    monitor = try await DesktopWindowSelection.bindStageIfOrdinary(k, lifetime: life,
-                        home: desktop, owner: owner, access: access)
-                } else {
-                    monitor = try await DesktopWindowSelection.bindStage(k, lifetime: life,
-                        home: desktop, owner: owner, access: access)
-                }
-                guard unchanged(), permits(owner,restoring:false), feed.groupLifetime(of:k) == life
-                else { throw StageSwitchError.ownership }
-                guard let monitor else { keys.remove(key); continue }
-                guard monitor.id.pid == key.pid, monitor.id.launch == key.birth, monitor.id.number == key.number
-                else { throw StageSwitchError.ownership }
-                enrolling[key] = .init(lifetime:life,monitor:monitor,readOnly:authorizedLifetimes[key] != life)
+            step = "initial-window-binding"
+            let authorized = authorizedLifetimes
+            func desktopKey(_ key: NativeSpaceWindow) -> DesktopWindowKey {
+                DesktopWindowKey(pid: key.pid, birth: key.birth, number: key.number)
             }
-            guard !keys.isEmpty else { throw StageSwitchError.incomplete }
+            let lifetimes = try Dictionary(uniqueKeysWithValues: keys.map { key in
+                guard let life = feed.groupLifetime(of: desktopKey(key)) else { throw StageSwitchError.interrupted }
+                return (key, life)
+            })
+            // Initial enrollment always needs ordinary permission. Checking it once
+            // per boundary also avoids running the same session query twice in a row.
+            func enrollmentCurrent() -> Bool {
+                guardRejection = unchangedContextRejection()
+                guard guardRejection == nil, self.authorizedLifetimes == authorized else { return false }
+                let permission = unchangedPermit(restoring: false)
+                if !permission.allowed { guardRejection = permission.rejection }
+                return permission.allowed
+            }
+            let enrolling = try await StagePhysicalReadBatch.bindOriginals(Array(keys)) { key -> Binding? in
+                do {
+                    let k = desktopKey(key)
+                    guard let life = lifetimes[key], feed.groupLifetime(of: k) == life, enrollmentCurrent()
+                    else { throw StageSwitchError.interrupted }
+                    let monitor: StageHostWindow?
+                    if classifyingAtInitialBinding, authorized[key] != nil {
+                        monitor = try await DesktopWindowSelection.bindStageIfOrdinary(k, lifetime: life,
+                            home: desktop, owner: owner, access: access)
+                    } else {
+                        monitor = try await DesktopWindowSelection.bindStage(k, lifetime: life,
+                            home: desktop, owner: owner, access: access)
+                    }
+                    guard enrollmentCurrent(), feed.groupLifetime(of: k) == life else { throw StageSwitchError.ownership }
+                    guard let monitor else { return nil }
+                    guard monitor.id.pid == key.pid, monitor.id.launch == key.birth, monitor.id.number == key.number
+                    else { throw StageSwitchError.ownership }
+                    return Binding(lifetime: life, monitor: monitor, readOnly: authorized[key] != life)
+                } catch {
+                    if reading == nil { reading = key }
+                    throw error
+                }
+            }
+            // A faster application may have changed while another was still
+            // answering. Publish the cohort only after all original lifetimes agree.
+            guard enrollmentCurrent(), lifetimes.allSatisfy({ feed.groupLifetime(of: desktopKey($0.key)) == $0.value })
+            else { throw StageSwitchError.ownership }
+            guard !enrolling.isEmpty else { throw StageSwitchError.incomplete }
+            keys = Set(enrolling.keys)
             bindings = enrolling; self.owner = owner.backend; home = desktop; enrolledTopology = initial
             expectedBindings = bindings; expectedOwner = self.owner; expectedHome = home
         }

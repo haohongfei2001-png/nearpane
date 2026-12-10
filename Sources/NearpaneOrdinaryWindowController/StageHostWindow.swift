@@ -67,9 +67,19 @@ package struct StageUnmanagedFocusObservation: Equatable, Sendable {
 
     /// Expose only a read closure. Possessing the canonical Host's AX permission cannot mint a writer.
     package static func directoryReader() throws -> @Sendable (NativeSpaceWindow, OrdinaryDesktopIdentity) throws -> StageWindowPhysicalObservation? {
+        try directoryReader(for: .management)
+    }
+
+    /// Card metadata is independent of which application has keyboard focus.
+    /// Keep this reader separate from rebinding and native handoff consumers.
+    package static func groupProjectionReader() throws -> @Sendable (NativeSpaceWindow, OrdinaryDesktopIdentity) throws -> StageWindowPhysicalObservation? {
+        try directoryReader(for: .groupProjection)
+    }
+
+    private static func directoryReader(for purpose: StageWindowPhysicalReader.Purpose) throws -> @Sendable (NativeSpaceWindow, OrdinaryDesktopIdentity) throws -> StageWindowPhysicalObservation? {
         guard signedDirectoryReader || IndependentStagePolicy.candidateRequested else { throw StageSwitchError.unavailable }
         let access = try StageHostAccess(requiredCDHash: nil)
-        return { window, home in try access.currentSurface(window, home: home) }
+        return { window, home in try access.currentSurface(window, home: home, purpose: purpose) }
     }
 
     /// A new Host may only retire its old bookkeeping after the former worker
@@ -196,6 +206,11 @@ package struct StageUnmanagedFocusObservation: Equatable, Sendable {
     // All AX objects and the mutable owner witness are local to this read. Only
     // the immutable physical observation leaves it; this cannot mint a writer.
     nonisolated package func currentSurface(_ window: NativeSpaceWindow, home: OrdinaryDesktopIdentity) throws -> StageWindowPhysicalObservation? {
+        try currentSurface(window, home: home, purpose: .management)
+    }
+
+    nonisolated private func currentSurface(_ window: NativeSpaceWindow, home: OrdinaryDesktopIdentity,
+                                           purpose: StageWindowPhysicalReader.Purpose) throws -> StageWindowPhysicalObservation? {
         try check()
         let (owner, bundle, element) = try Self.original(window)
         let standard = try Self.role(element)
@@ -203,7 +218,7 @@ package struct StageUnmanagedFocusObservation: Equatable, Sendable {
         guard number(element) == window.number else { throw StageSwitchError.ownership }
         guard standard else { return nil }
         let id = ManagedWindowID(pid: window.pid, launch: window.birth, number: window.number, element: UUID())
-        let observation = try StageWindowPhysicalReader.read(id, original: element, home: home)
+        let observation = try StageWindowPhysicalReader.read(id, original: element, home: home, purpose: purpose)
         try checkOwner(owner, pid: window.pid, launch: window.birth, bundle: bundle)
         guard observation.membership == UInt64(home.record) else { throw StageSwitchError.ownership }
         if observation.onscreen, !observation.minimized {
@@ -274,12 +289,27 @@ package struct StageUnmanagedFocusObservation: Equatable, Sendable {
     }
 
     nonisolated package static func role(_ element: AXUIElement) throws -> Bool {
-        guard let role = attribute(element, kAXRoleAttribute) as? String else { throw StageSwitchError.incomplete }
+        try role(batch: { keys in
+            var values: CFArray?
+            guard AXUIElementCopyMultipleAttributeValues(element, keys as CFArray, [], &values) == .success else { return nil }
+            return values as? [AnyObject]
+        }, individual: { attribute(element, $0) })
+    }
+
+    nonisolated static func role(batch: ([String]) -> [AnyObject]?, individual: (String) -> AnyObject?) throws -> Bool {
+        let keys = [kAXRoleAttribute, kAXSubroleAttribute, kAXModalAttribute, "AXFullScreen"]
+        let values = batch(keys)
+        // Unsupported batches and per-field AX errors are common. Read only
+        // missing fields from the same receiver, in the original decision order.
+        func field<T>(_ index: Int) -> T? {
+            if let values, values.count == keys.count, let value = values[index] as? T { return value }
+            return individual(keys[index]) as? T
+        }
+        guard let role: String = field(0) else { throw StageSwitchError.incomplete }
         guard role == kAXWindowRole else { return false }
-        guard let subrole = attribute(element, kAXSubroleAttribute) as? String else { throw StageSwitchError.incomplete }
+        guard let subrole: String = field(1) else { throw StageSwitchError.incomplete }
         guard subrole == kAXStandardWindowSubrole else { return false }
-        guard let modal = attribute(element, kAXModalAttribute) as? Bool,
-              let full = attribute(element, "AXFullScreen") as? Bool else { throw StageSwitchError.incomplete }
+        guard let modal: Bool = field(2), let full: Bool = field(3) else { throw StageSwitchError.incomplete }
         return !modal && !full
     }
 
