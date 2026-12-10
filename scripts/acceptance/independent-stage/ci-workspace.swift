@@ -103,10 +103,11 @@ private func controlGeometry(_ element: AXUIElement) -> [String: Any] {
         try dock.verify()
         return roots.first
     }
-    func launch(_ app: String, event name: String) async throws {
+    func launch(_ app: String, event name: String, foreground: Bool = false) async throws {
         try verifyRun(); try event("intent:" + name)
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/open"); process.arguments = ["-g", "-a", app]
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        process.arguments = foreground ? ["-a", app] : ["-g", "-a", app]
         process.standardOutput = FileHandle.nullDevice; process.standardError = FileHandle.nullDevice
         try process.run()
         let until = ProcessInfo.processInfo.systemUptime + 5
@@ -143,7 +144,7 @@ private func controlGeometry(_ element: AXUIElement) -> [String: Any] {
         }
         try event("observed:missionControlStablyClosed")
     }
-    func openOverview() async throws {
+    func openOverview(initializingDesktop: Bool = false) async throws {
         if try await stableOverview() != nil {
             try event("observed:missionControlStablyOpenAtEntry")
             return
@@ -151,7 +152,17 @@ private func controlGeometry(_ element: AXUIElement) -> [String: Any] {
         // Exactly one launch after confirmed absence; never repeat add/select
         // or use a raw Space setter to compensate for a system-UI transition.
         try event("observed:missionControlAbsentBeforeFreshOpen")
-        try await launch("/System/Applications/Mission Control.app", event: "openMissionControl")
+        // On a fresh hosted desktop the Dock can accept a background open
+        // without ever presenting the overview. Allow normal activation only
+        // for bootstrap, before any desktop loan or product input. All later
+        // opens and cleanup retain their original background behavior.
+        if initializingDesktop {
+            guard let state, state.phase == "recorded", !state.pendingAdd, state.created == nil,
+                  state.original.active?.hasUUID == false else { throw Refusal("unexpectedDesktopBootstrap") }
+            try event("observed:initialOverviewAllowsActivation")
+        }
+        try await launch("/System/Applications/Mission Control.app", event: "openMissionControl",
+                         foreground: initializingDesktop)
         var previous: AXUIElement?
         let _: AXUIElement = try await poll(5) {
             do {
@@ -387,7 +398,7 @@ private func controlGeometry(_ element: AXUIElement) -> [String: Any] {
         } else {
             if original.active?.hasUUID == true { try save("readyExisting"); return }
             try await launch("/System/Library/CoreServices/Finder.app", event: "launchFinder")
-            try await openOverview(); try await closeOverview()
+            try await openOverview(initializingDesktop: true); try await closeOverview()
             current = try await fresh()
             guard originalSurvives(current), current.records.map(\.id) == original.records.map(\.id), current.current == original.current else {
                 throw Refusal("systemInitializationChangedProtectedDesktopSet")
