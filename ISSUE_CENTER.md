@@ -2528,3 +2528,5 @@ NP-NOTE-IME-COMPOSITION-001 取得同机阳性对照。记事本输入苹果简�
 | 权限页往返及跨模块轮换 | 655.377 | 从记事本进入设置、权限，再返回仓库与记事本，前后正文哈希一致，观察区间 11.264 秒。第二次因未定位放大镜而停止，未执行权限拒绝或恢复。转入可用流程后，仓库、设置、待办和记事本的连续操作贡献 644.113 秒；命中 1415 次。隐藏和恢复请求均为 false，未计作成功。[末次产物 16450615858](https://github.com/haohongfei2001-png/nearpane/actions/runs/48620685146/artifacts/16450615858) |
 
 本批的截图仓库入口、签名音乐模块、原生全屏、多屏及显示器睡眠未获新增实证。第 19 批完成后核对在途作业，已串行提交第 20 批。下一批将为 PDF 返回及重开的转圈画面增加分时取证，并从仓库实际筛出两条自建待办，删除一条、点「撤销」、重开核对两条记录的身份及内容。下一批版本、结果和时长由该批产物单列。[第 20 批 · 48632794821](https://github.com/haohongfei2001-png/nearpane/actions/runs/48632794821)
+
+第四段「找不到放大镜」另有明确的工具缺口。此 SHA 的记事本在返回页面时可以用「编辑搜索词」按钮（`notebook-resume-search`）展示已有查询；点它才重新创建输入框。旧巡检只检测可编辑框及放大镜，可能漏掉这种画面。第 19 批未读取该按钮的标识，故保留为未验证。后续工具会在同一主窗读取三种状态，实际点击恢复编辑，并核对焦点、查询值与正文。以上为源码定位和测试修订，未追加体验秒数。[候选源码](https://github.com/haohongfei2001-png/nearpane/blob/b87624fdc92cf76119c45ec0bb35a874f4cbec11/Sources/NearpaneUI/NotebookLibraryView.swift) · [取证修订](https://github.com/haohongfei2001-png/nearpane/commit/5cd11e30a49dc030f7d9b51bb2cce43e14c28fb4)
