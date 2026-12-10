@@ -608,34 +608,58 @@ import NearpaneCore
     }
 
     private func waitForCaptureReadiness() async throws {
-        let deadline = ContinuousClock.now.advanced(by: .seconds(12))
+        let started = ContinuousClock.now
+        let deadline = started.advanced(by: .seconds(12))
+        let beganUptime = ProcessInfo.processInfo.systemUptime
         var stable = 0
         var previous: CaptureState?
+        var attempts = 0
+        var cohortReadyUptime: TimeInterval?
         repeat {
-            previews.currentDesktop?.changed()
             controller.window?.contentView?.layoutSubtreeIfNeeded()
             controller.window?.displayIfNeeded()
+            // Only a complete cohort sampled within the acquisition window may
+            // continue into confirmation. Never start a new series after it.
+            let confirming = ContinuousClock.now >= deadline
+            if confirming && stable == 0 { break }
+            attempts += 1
             do {
                 let (state, facts) = try captureObservation()
-                stable = state == previous ? stable + 1 : 1
-                previous = state
                 renderReadiness = facts
-                renderReadiness["stableSamples"] = stable
-                if stable >= 3 {
-                    acceptedCaptureState = state
-                    return
+                if state == previous {
+                    stable += 1
+                } else {
+                    stable = confirming ? 0 : 1
+                    cohortReadyUptime = confirming ? nil : ProcessInfo.processInfo.systemUptime
+                    previous = state
                 }
             } catch {
-                stable = 0; previous = nil
+                stable = 0; previous = nil; cohortReadyUptime = nil
                 renderReadiness = (error as NSError).userInfo["captureReadiness"] as? [String: Any] ??
                     ["passed": false, "sceneRequestUptime": sceneRequestUptime,
-                    "documentVisualChangeUptime": documentVisualChangeUptime,
-                    "documentCommandUnchanged": documentCommandUnchanged]
+                     "documentVisualChangeUptime": documentVisualChangeUptime,
+                     "documentCommandUnchanged": documentCommandUnchanged]
                 renderReadiness["error"] = error.localizedDescription
-                renderReadiness["stableSamples"] = 0
+                // selectWorkspace already requested the current inventory. Once
+                // its geometry and order match, let SCStream deliver frames
+                // without forcing a new desktop revision every 150 ms.
+                if !confirming, source.maximumCount > 0, renderReadiness["snapshotFrontToBack"] == nil {
+                    previews.currentDesktop?.changed()
+                }
             }
+            renderReadiness["stableSamples"] = stable
+            renderReadiness["sampleCount"] = attempts
+            renderReadiness["confirmationPastDeadline"] = confirming
+            renderReadiness["elapsedSeconds"] = ProcessInfo.processInfo.systemUptime - beganUptime
+            if let cohortReadyUptime { renderReadiness["cohortReadySeconds"] = cohortReadyUptime - beganUptime }
+            if stable >= 3, let previous {
+                acceptedCaptureState = previous
+                return
+            }
+            if stable == 0 && ContinuousClock.now >= deadline { break }
             try await Task.sleep(for: .milliseconds(150))
-        } while ContinuousClock.now < deadline
+        } while stable > 0 || ContinuousClock.now < deadline
+        renderReadiness["passed"] = false
         throw NSError(domain: "Nearpane.DesktopVisual", code: 7, userInfo: [NSLocalizedDescriptionKey:
             "Native screenshot readiness timed out: \(renderReadiness)."])
     }
