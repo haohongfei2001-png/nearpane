@@ -1,0 +1,56 @@
+name: Stable 129 isolated window and fullscreen observations
+on:
+  push:
+    branches: [codex/nearpane-stable-soak-20261211-023039]
+    paths: ['.github/workflows/stable-soak-native-129.yml']
+permissions:
+  contents: read
+jobs:
+  signed-gui:
+    runs-on: macos-26
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 1538118ce0f78fb9333d3ee99287219498e86700
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Verify and open the published host
+        run: |
+          set -euo pipefail
+          mkdir -p evidence "$RUNNER_TEMP/public"
+          curl -fsSL --max-time 90 'https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.9/Nearpane-0.0.9-129-arm64.zip' -o "$RUNNER_TEMP/public.zip"
+          echo "945537c23b0e36e7bace7389e917e7994d7402fb38b953d4b497e2c3942a55d2  $RUNNER_TEMP/public.zip" | shasum -a 256 -c -
+          ditto -x -k "$RUNNER_TEMP/public.zip" "$RUNNER_TEMP/public"
+          app="$RUNNER_TEMP/public/Nearpane.app"
+          test "$(uname -m)" = arm64
+          test "$(/usr/libexec/PlistBuddy -c 'Print NearpaneSourceRevision' "$app/Contents/Info.plist")" = ef3ba8739587fe2cc17217132878a9bd9b20d6f9
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$app/Contents/Info.plist")" = 129
+          codesign --verify --deep --strict "$app"
+          spctl --assess --type execute -vv "$app" 2>evidence/gatekeeper.txt
+          sw_vers > evidence/platform.txt
+          shasum -a 256 "$app/Contents/MacOS/NearpaneHost" > evidence/app.txt
+          xcrun clang -O1 -fobjc-arc -framework AppKit -framework ApplicationServices audit/file_ax.m -o "$RUNNER_TEMP/input"
+          echo "INPUT_TOOL=$RUNNER_TEMP/input" >> "$GITHUB_ENV"
+          echo "APP=$app" >> "$GITHUB_ENV"
+          open "$app"
+          sleep 2
+      - name: Exercise a real TextEdit fullscreen Space
+        env:
+          RUNNER_ENVIRONMENT: github-hosted
+        run: python3 audit/usage-009-native-fullscreen.py
+      - name: Compare native frame resizing and a physical resize drag
+        if: always() && env.APP != ''
+        env:
+          RUNNER_ENVIRONMENT: github-hosted
+        run: |
+          open "$APP"
+          sleep 1
+          python3 audit/usage-009-window.py
+      - name: Preserve the original receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stable-129-real-window-observations
+          path: evidence
+          retention-days: 7
