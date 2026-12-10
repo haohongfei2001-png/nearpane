@@ -180,7 +180,12 @@ static void trial(NSString *route,NSUInteger index){
     if([route isEqual:@"space"])acted=keyDownUp(49);
     else if([route isEqual:@"escape"])acted=keyDownUp(53);
     else if([route isEqual:@"same-window-search"]){
-       BOOL clicked=physical(@"notebook-search");inventory();
+       inventory();
+       NSString *entry=elements[@"notebook-search"]?@"notebook-search":(elements[@"notebook-resume-search"]?@"notebook-resume-search":@"notebook-show-search");
+       BOOL clicked=physical(entry);inventory();
+       if(clicked && ![entry isEqual:@"notebook-search"] && elements[@"notebook-search"]){
+           clicked=physical(@"notebook-search");inventory();
+       }
        AXUIElementRef search=(__bridge AXUIElementRef)elements[@"notebook-search"];id focused=attr(root,@"AXFocusedUIElement");
        NSString *fid=focused?scalar(attr((__bridge AXUIElementRef)focused,@"AXIdentifier")):@"";
        BOOL inSearch=search&&([attr(search,@"AXFocused") boolValue]||[fid isEqual:@"notebook-search"]);
