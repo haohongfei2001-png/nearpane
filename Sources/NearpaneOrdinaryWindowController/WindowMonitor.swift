@@ -194,17 +194,37 @@ package final class WindowMonitor {
     }
 
     @MainActor private func stagePair(expected: SurfaceRect?, deadline: TimeInterval?,
-                                      permit: (@MainActor () throws -> Void)?) async throws -> AdmissionPair {
+                                      permit: (@MainActor () throws -> Void)?,
+                                      landing: AdmissionSample? = nil) async throws -> AdmissionPair {
         @MainActor func checkRead() throws {
             guard let deadline, let permit else { return }
             try Task.checkCancellation()
             try permit()
             try require(ProcessInfo.processInfo.systemUptime < deadline, "本次调度布局已过期。")
         }
-        let a = try await afterStageWindowWait(0.004, permit: checkRead) { try read() }
+        let a: AdmissionSample
+        if let landing {
+            // The final setter was already followed by a permitted full read
+            // after its exact notification. Keep that first sample local to
+            // this final pair and take a new one after yielding the main actor.
+            try check()
+            try checkRead()
+            guard deadline != nil, permit != nil, hasObserver, waitingFor == nil, !changes.pending
+            else { throw StageSwitchError.interrupted }
+            a = landing
+        } else {
+            a = try await afterStageWindowWait(0.004, permit: checkRead) { try read() }
+        }
         let b = try await afterStageWindowWait(deadline != nil && permit != nil ? 0.004 : 0.095,
                                                permit: checkRead) { try read() }
         try checkRead()
+        if landing != nil {
+            try check()
+            guard hasObserver, waitingFor == nil, !changes.pending, let expected, let desktop
+            else { throw StageSwitchError.interrupted }
+            return try Self.confirmedStageLanding(a, b, id: id, observer: incarnation,
+                                                  frame: expected, desktop: desktop)
+        }
         return try confirmedWindowPair(a, b, expected: expected)
     }
 
@@ -336,6 +356,16 @@ package final class WindowMonitor {
         }
     }
 
+    static func confirmedStageLanding(_ first: AdmissionSample, _ second: AdmissionSample,
+                                      id: ManagedWindowID, observer: UUID, frame: SurfaceRect,
+                                      desktop: OrdinaryDesktopIdentity) throws -> AdmissionPair {
+        let pair = try confirmedWindowPair(first, second, expected: frame)
+        guard first.uptime < second.uptime,
+              matchesStagePreparation(pair, id: id, observer: observer, frame: frame, desktop: desktop)
+        else { throw StageSwitchError.interrupted }
+        return pair
+    }
+
     @MainActor private func validateStagePreparation(_ prepared: AdmissionPair, from: SurfaceRect,
         deadline: TimeInterval, permit: @MainActor () throws -> Void, focus: FrontFocus) throws {
         try check()
@@ -357,6 +387,7 @@ package final class WindowMonitor {
         readPermit: @escaping @MainActor () throws -> Void,
         confirmedStep: (OrdinaryWindowStep) -> Void) async throws -> AdmissionPair {
         try Task.checkCancellation()
+        let start = ProcessInfo.processInfo.systemUptime
         let readPermission: (@MainActor () throws -> Void)? = coordinatedReadback ? readPermit : nil
         let reusePreparation = coordinatedReadback && expectedFocus != nil
         let preparedFocus: FrontFocus?
@@ -385,21 +416,39 @@ package final class WindowMonitor {
         let plan = try placementPlan(from: from, to: to, before: before, placement: nil, retainedPeer: nil,
                                      stageDeadline: deadline, stagePermit: permit, preparedFocus: preparedFocus)
         guard let focus = plan.focus else { return before }
+        let preparedAt = ProcessInfo.processInfo.systemUptime
         var prior = from, plannedPrior = from
+        var landing: AdmissionSample?
         do {
             for planned in plan.route {
                 let next = try nextPlacementStep(from: plannedPrior, to: planned, confirmed: prior, stage: plan.stagePlacement)
                 if next != prior {
                     try focus.check()
                     let result = try await stageStep(from: prior, to: next, focus: focus, final: to,
-                                                     deadline: deadline, permit: permit, readPermit: readPermit)
-                    confirmedStep(result)
-                    prior = result.cg
+                                                     deadline: deadline, permit: permit, readPermit: readPermit,
+                                                     mayOpenPair: coordinatedReadback && planned == to)
+                    confirmedStep(result.step)
+                    prior = result.step.cg
+                    landing = result.landing
                 }
                 plannedPrior = planned
             }
-            let confirmed = try await stagePair(expected: prior, deadline: deadline, permit: readPermission)
-            return try finishPlacement(confirmed, frame: prior, focus: focus, fence: nil, recordsSize: true)
+            let stepsEnded = ProcessInfo.processInfo.systemUptime
+            let confirmed = try await stagePair(expected: prior, deadline: deadline, permit: readPermission,
+                                                landing: landing)
+            let result = try finishPlacement(confirmed, frame: prior, focus: focus, fence: nil, recordsSize: true)
+            if ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil {
+                let end = ProcessInfo.processInfo.systemUptime
+                let facts: [String: Any] = ["event": "stagePlacementConfirmed", "uptime": end,
+                    "usedFinalStepObservation": landing != nil, "preparationMS": (preparedAt - start) * 1000,
+                    "stepsMS": (stepsEnded - preparedAt) * 1000, "confirmationMS": (end - stepsEnded) * 1000,
+                    "observationGapMS": (confirmed.second.uptime - confirmed.first.uptime) * 1000]
+                if var data = try? JSONSerialization.data(withJSONObject: facts, options: [.sortedKeys]) {
+                    data.append(0x0a)
+                    try? FileHandle.standardError.write(contentsOf: data)
+                }
+            }
+            return result
         } catch {
             failure = (error as? Refusal)?.message ?? "未能确认窗口操作，已暂停。"
             throw error
@@ -579,7 +628,8 @@ package final class WindowMonitor {
     }
 
     private func readStep(from: SurfaceRect, to: SurfaceRect, focus: FrontFocus, fence: PairPlacementFence?,
-                          final: SurfaceRect, stageDeadline: TimeInterval?, stagePermit: (() throws -> Void)?) throws -> OrdinaryWindowStep? {
+                          final: SurfaceRect, stageDeadline: TimeInterval?, stagePermit: (() throws -> Void)?)
+        throws -> (step: OrdinaryWindowStep, sample: AdmissionSample)? {
         let moving = from.x != to.x || from.y != to.y
         let event = moving ? kAXWindowMovedNotification : kAXWindowResizedNotification
         let key = moving ? kAXPositionAttribute : kAXSizeAttribute
@@ -599,7 +649,7 @@ package final class WindowMonitor {
             case .confirmed:
                 try fence?.check(memberFrame: to, memberElement: element)
                 try focus.check()
-                return OrdinaryWindowStep(from: from, to: to, ax: ax, cg: cg, notification: event, uptime: s.uptime)
+                return (OrdinaryWindowStep(from: from, to: to, ax: ax, cg: cg, notification: event, uptime: s.uptime), s)
             }
         }
         return nil
@@ -615,14 +665,15 @@ package final class WindowMonitor {
         repeat {
             drainWindowEvents(0.025)
             if let result = try readStep(from: from, to: to, focus: focus, fence: fence, final: final,
-                                          stageDeadline: stageDeadline, stagePermit: stagePermit) { return result }
+                                          stageDeadline: stageDeadline, stagePermit: stagePermit) { return result.step }
         } while ProcessInfo.processInfo.systemUptime < end
         throw Refusal("系统未在时限内共同确认 AX、CG 和对应窗口事件（" + event + "，通知 " + String(notificationCount) + "）。")
     }
 
     @MainActor private func stageStep(from: SurfaceRect, to: SurfaceRect, focus: FrontFocus,
                                       final: SurfaceRect, deadline: TimeInterval, permit: @escaping () throws -> Void,
-                                      readPermit: @escaping @MainActor () throws -> Void) async throws -> OrdinaryWindowStep {
+                                      readPermit: @escaping @MainActor () throws -> Void,
+                                      mayOpenPair: Bool) async throws -> (step: OrdinaryWindowStep, landing: AdmissionSample?) {
         defer { waitingFor = nil }
         let event = try await afterStageWindowWait(0.006, permit: readPermit) {
             try submitStep(from: from, to: to, focus: focus, fence: nil, final: final,
@@ -630,9 +681,15 @@ package final class WindowMonitor {
         }
         let end = ProcessInfo.processInfo.systemUptime + 0.8
         repeat {
-            let result = try await afterStageWindowWait(0.025) {
-                try readStep(from: from, to: to, focus: focus, fence: nil, final: final,
-                             stageDeadline: deadline, stagePermit: permit)
+            let result = try await afterStageWindowWait(0.025) { () throws -> (OrdinaryWindowStep, AdmissionSample?)? in
+                let opening = mayOpenPair && notificationCount == 1 && waitingFor == event
+                if opening {
+                    try readPermit()
+                    try require(ProcessInfo.processInfo.systemUptime < deadline, "本次调度布局已过期。")
+                }
+                guard let confirmed = try readStep(from: from, to: to, focus: focus, fence: nil, final: final,
+                                                   stageDeadline: deadline, stagePermit: permit) else { return nil }
+                return (confirmed.step, opening ? confirmed.sample : nil)
             }
             if let result { return result }
         } while ProcessInfo.processInfo.systemUptime < end

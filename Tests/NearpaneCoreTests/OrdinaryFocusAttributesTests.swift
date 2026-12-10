@@ -16,6 +16,57 @@ struct OrdinaryFocusAttributesTests {
         let result = OrdinaryFocusAttributes(batch: { batches += 1; return raw }, individual: { _ in singles += 1; return nil })
         #expect(batches == 1 && singles == 0)
         #expect(result?.frame == CGRect(x: -85, y: 37, width: 400, height: 240) && result?.minimized == false)
+        #expect(OrdinaryFocusAttributes.keys.count == 7)
+        #expect(result?.hasSheets == nil && result?.minimumSize == nil)
+    }
+
+    @Test func placementReadsSheetPresenceAndMinimumFromEachFreshBatch() throws {
+        #expect(OrdinaryFocusAttributes.placementKeys == OrdinaryFocusAttributes.keys + ["AXSheets", "AXMinSize"])
+        var size = CGSize(width: 81, height: 57), batches = 0, singles = 0
+        func observe(_ sheets: NSArray) throws -> OrdinaryFocusAttributes {
+            let raw = values() + [sheets, AXValueCreate(.cgSize, &size)!]
+            return try #require(OrdinaryFocusAttributes(batch: { batches += 1; return raw },
+                individual: { _ in singles += 1; return nil }, includingPlacement: true))
+        }
+        let first = try observe(NSArray())
+        #expect(first.hasSheets == false && first.minimumSize == size)
+        size.width = 140
+        let next = try observe([AXUIElementCreateApplication(1001)] as NSArray)
+        #expect(next.hasSheets == true && next.minimumSize == size)
+        #expect(batches == 2 && singles == 0)
+    }
+
+    @Test func invalidPlacementFieldsIndependentlyRequireTheirScalarFallback() throws {
+        var error = AXError.attributeUnsupported, minimum = CGSize(width: 20, height: 30)
+        let unsupported = AXValueCreate(.axError, &error)!
+        func decode(_ sheets: AnyObject, _ size: AnyObject) throws -> OrdinaryFocusAttributes {
+            let raw = values() + [sheets, size]
+            return try #require(OrdinaryFocusAttributes(batch: { raw }, individual: { _ in nil }, includingPlacement: true))
+        }
+        for invalid in [NSNull(), unsupported, ["invalid"] as NSArray] as [AnyObject] {
+            let result = try decode(invalid, AXValueCreate(.cgSize, &minimum)!)
+            #expect(result.hasSheets == nil && result.minimumSize == minimum)
+        }
+        for invalid in [NSNull(), unsupported, values()[5]] as [AnyObject] {
+            let result = try decode(NSArray(), invalid)
+            #expect(result.hasSheets == false && result.minimumSize == nil)
+        }
+        for var invalid in [CGSize(width: 0, height: 1), CGSize(width: 1, height: -1),
+                            CGSize(width: CGFloat.infinity, height: 1), CGSize(width: 1, height: CGFloat.nan)] {
+            let result = try decode(NSArray(), AXValueCreate(.cgSize, &invalid)!)
+            #expect(result.hasSheets == false && result.minimumSize == nil)
+        }
+    }
+
+    @Test func truncatedPlacementBatchCannotSupplyPartialEvidence() throws {
+        let raw = values(), truncated = raw + [NSArray()]
+        var calls = [String]()
+        let result = try #require(OrdinaryFocusAttributes(batch: { truncated }, individual: { key in
+            calls.append(key)
+            return raw[OrdinaryFocusAttributes.keys.firstIndex(of: key)!]
+        }, includingPlacement: true))
+        #expect(calls.count == 7 && Set(calls) == Set(OrdinaryFocusAttributes.keys))
+        #expect(result.hasSheets == nil && result.minimumSize == nil)
     }
 
     @Test func unsupportedBatchReadsAllOriginalFieldsAndAXErrorsRetryOnlyTheirAttribute() {

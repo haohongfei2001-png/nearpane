@@ -143,9 +143,9 @@ func ordinaryRole(_ element: AXUIElement) throws {
     try ordinaryPlacementCapabilities(element)
 }
 
-private func ordinaryPlacementCapabilities(_ element: AXUIElement) throws {
-    if let sheets = attribute(element,"AXSheets") as? [AXUIElement] {
-        try require(sheets.isEmpty, "窗口存在附属对话框。")
+private func ordinaryPlacementCapabilities(_ element: AXUIElement, observedSheets: Bool? = nil) throws {
+    if let hasSheets = observedSheets ?? (attribute(element,"AXSheets") as? [AXUIElement]).map({ !$0.isEmpty }) {
+        try require(!hasSheets, "窗口存在附属对话框。")
     } else {
         var raw: CFArray?
         guard AXUIElementCopyAttributeValues(element,kAXChildrenAttribute as CFString,0,65,&raw) == .success,
@@ -167,13 +167,12 @@ func observation(_ owner: OrdinaryOwnerIdentity, _ id: ManagedWindowID, _ bundle
     try checkOwner(owner, pid: id.pid, launch: id.launch, bundle: bundle)
     let candidates = try windows(id.pid).filter { number($0) == id.number }
     try require(candidates.count == 1 && CFEqual(candidates[0], e) && number(e) == id.number, "所选 AX 窗口已重建或编号不唯一。")
-    // These seven actual properties share one retained receiver and one batch.
-    // Unsupported/null/error fields still use the decoder's original scalar
-    // read; none becomes a default role, geometry or false minimized value.
-    guard let fields = OrdinaryFocusAttributes(e), fields.minimized == false else {
+    // Placement-only fields come from this observation's exact receiver.
+    // Unavailable fields still take their original individual read paths.
+    guard let fields = OrdinaryFocusAttributes(e, includingPlacement: true), fields.minimized == false else {
         throw Refusal("窗口不是可核对的非模态、非全屏普通窗口。")
     }
-    try ordinaryPlacementCapabilities(e)
+    try ordinaryPlacementCapabilities(e, observedSheets: fields.hasSheets)
     guard let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, id.number) as? [[String: Any]],
           rows.count == 1, let row = rows.first, row[kCGWindowNumber as String] as? UInt32 == id.number,
           row[kCGWindowOwnerPID as String] as? Int32 == id.pid,
@@ -193,7 +192,9 @@ func observation(_ owner: OrdinaryOwnerIdentity, _ id: ManagedWindowID, _ bundle
     sample.role = .ordinary; sample.fullscreen = false; sample.minimized = false
     sample.layer = 0; sample.onScreen = true; sample.positionSettable = true; sample.sizeSettable = true
     sample.stageManager = StageManagerPreference.read()
-    if let size = sizeValue(e,"AXMinSize") { sample.minimum = .init(width:size.width,height:size.height) }
+    if let size = fields.minimumSize ?? sizeValue(e,"AXMinSize") {
+        sample.minimum = .init(width:size.width,height:size.height)
+    }
     return sample
 }
 

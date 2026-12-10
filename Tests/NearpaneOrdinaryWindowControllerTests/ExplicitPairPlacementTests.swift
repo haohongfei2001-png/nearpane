@@ -110,6 +110,36 @@ struct ExplicitPairPlacementTests {
                 == (change == "unchanged"))
     }
 
+    @Test(arguments: ["confirmed", "replayed", "earlier", "newObserver", "newReceiver",
+                      "lostObservation", "changedAX", "changedCG", "display", "minimum", "stageManager"])
+    func aLandingNeedsTwoIndependentSamplesOfTheSameActualFrame(_ change: String) throws {
+        let observer = UUID()
+        var first = sample(at: 10)
+        var second = sample(at: change == "replayed" ? 10 : change == "earlier" ? 9 : 10.01)
+        first.liveObservation = observer
+        second.liveObservation = observer
+        first.recoveryVerified = true
+        second.recoveryVerified = true
+        switch change {
+        case "newObserver": first.liveObservation = UUID()
+        case "newReceiver": second.element = UUID()
+        case "lostObservation": first.recoveryVerified = false
+        case "changedAX": first.axFrame = right
+        case "changedCG": second.cgFrame = right
+        case "display": second.display = "other"
+        case "minimum": first.minimum = nil
+        case "stageManager": second.stageManager = true
+        default: break
+        }
+        let pair = try? WindowMonitor.confirmedStageLanding(first, second, id: a, observer: observer,
+                                                           frame: left, desktop: desktop)
+        if change == "confirmed" {
+            #expect(pair == AdmissionPair(first: first, second: second))
+        } else {
+            #expect(pair == nil)
+        }
+    }
+
     @Test func oldWireRequestsHaveNoPairAndExplicitWritesRetainTheTwoExactSlots() throws {
         let normal = OrdinaryWindowRequest(.write, pid: a.pid, launch: a.launch, bundle: "fixture", id: a,
                                            expected: left, destination: right)
