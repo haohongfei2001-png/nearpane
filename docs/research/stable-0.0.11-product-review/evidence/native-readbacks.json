@@ -323,6 +323,30 @@
       "restored": true,
       "fixtureStillOnscreen": true,
       "fullscreenPanelVisible": true
+    },
+    {
+      "kind": "normal-restart-persistence",
+      "noteMatches": true,
+      "domainCount": 5,
+      "files": [
+        "review-gamma.txt",
+        "review-beta.txt",
+        "review-alpha.txt"
+      ],
+      "taskCount": 6,
+      "captureCount": 3
+    },
+    {
+      "kind": "native-notebook-export-calibrated",
+      "fileCreated": true,
+      "containsWholeDocument": true,
+      "bytes": 401,
+      "method": "native save panel; System Events Return for Go To Folder; AX save button"
     }
-  ]
+  ],
+  "normalQuit": {
+    "entry": "normal status-menu Quit",
+    "terminatedWithinObservation": true,
+    "observationSeconds": 0.417
+  }
 }

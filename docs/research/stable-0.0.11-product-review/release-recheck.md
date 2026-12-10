@@ -37,3 +37,9 @@ PR API同时返回一个可合并结果的`merge_commit_sha`，但`merged=false`
 最新[0481d85→2bea093比较](https://github.com/haohongfei2001-png/nearpane/compare/0481d85844d4f463cc747de7622e0d68703e8582...2bea09359f6ab3b8bf424b0abf05ab37cbda60b9)返回18个后续提交、17个变更文件。变更位于工作流、发行/验收脚本、问题中心、模块发布记录和验证证据；**未出现产品Sources、Products或正式设计文件变化**。因此本轮固定130应用观察没有因为这些并行文档和验收提交而自动失效；新的验证记录也不反向改变本轮观察范围。
 
 本轮研究分支只追加有证据的研究材料与统一台账记录，不改PR #66、main的并行成果、Beta R4、任何正式Release资产、官网或更新源。后续若130公开，应将其正式发布状态作为新的时间点补充；不回写本页使本轮开始时的工程候选被误认为已经公开成品。
+
+## 交付时复核（2026-12-10 10:27:38，北京时间）
+
+`main`已前进至`398bb9d8e8fe76b8de857f46d4c3c3daf6d9f161`。相对于上次记录的`4937e3f1…`，仅新增一个提交，标题为“audit: distinguish notarized board drag recovery from warehouse coverage”，仅修改`ISSUE_CENTER.md`；没有产品源码或正式设计变化。该并行提交进一步区分工作板拖出恢复与仓库覆盖范围，后续整合本研究台账时应保留这项澄清。[提交及文件比较](https://github.com/haohongfei2001-png/nearpane/compare/4937e3f1e4657e00b3802d5b2053ea4c60ebc9c8...398bb9d8e8fe76b8de857f46d4c3c3daf6d9f161)
+
+其余本次复核对象无变化：PR #66仍为未合并的开放草稿，head仍为`2bea09359f6ab3b8bf424b0abf05ab37cbda60b9`；正式宿主`nearpane-v0.0.10`的Release API仍返回404；工程130仍为未公开草稿，source仍为`0481d85844d4f463cc747de7622e0d68703e8582`，DMG和ZIP资产ID、长度及SHA-256均与上表一致。因此本研究的固定成品基线没有发生变化。[PR #66](https://github.com/haohongfei2001-png/nearpane/pull/66) · [正式130 Release API](https://api.github.com/repos/haohongfei2001-png/nearpane/releases/tags/nearpane-v0.0.10) · [工程130 Release API](https://api.github.com/repos/haohongfei2001-png/nearpane/releases/475972127)
