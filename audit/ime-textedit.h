@@ -39,7 +39,11 @@ static void referenceTextEdit(void){
  if(first&&second){
    referenceFrame(first,CGPointMake(14,50),CGSizeMake(460,265));referenceFrame(second,CGPointMake(14,385),CGSizeMake(460,265));waitMS(400);
    for(NSString *mode in @[@"space",@"switch",@"switch"]){@autoreleasepool{
-      id a=referenceText(first,0),b=referenceText(second,0);if(!a||!b||!clickReference(a,names[0])){logEvent(@"referenceBlocked",@{@"reason":@"TextEdit editor window was not a verified pointer target"});break;}
+      [te activateWithOptions:NSApplicationActivateIgnoringOtherApps];
+      AXError raised=AXUIElementPerformAction((__bridge AXUIElementRef)first,kAXRaiseAction);
+      waitMS(300);
+      logEvent(@"textEditReferenceSetup",@{@"raise":@(raised),@"frontPID":@(NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier),@"targetPID":@(te.processIdentifier)});
+      id a=referenceText(first,0),b=referenceText(second,0);if(!a||!b||!clickReference(a,names[0])){logEvent(@"referenceBlocked",@{@"reason":@"TextEdit editor window was not a verified pointer target"});shot(@"textedit-reference-covered");break;}
       AXUIElementRef ae=(__bridge AXUIElementRef)a;NSString *before=attr(ae,@"AXValue");if(![before isKindOfClass:NSString.class])break;
       CFRange end=CFRangeMake(before.length,0);AXValueRef caret=AXValueCreate(kAXValueCFRangeType,&end);AXUIElementSetAttributeValue(ae,kAXSelectedTextRangeAttribute,caret);CFRelease(caret);
       if(![currentIME()isEqual:imeID(chosen)]){TISSelectInputSource(chosen);waitMS(400);}
