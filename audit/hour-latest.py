@@ -52,14 +52,14 @@ monitor = threading.Thread(target=sample, daemon=True)
 monitor.start()
 try:
     media = tools.parent / "media-tools" / "audit"
-    identity = ["--expected-source", os.environ["USAGE_SOURCE"], "--version", "0.0.10", "--build", os.environ["USAGE_BUILD"]]
+    identity = ["--expected-source", os.environ["USAGE_SOURCE"], "--version", os.environ["USAGE_VERSION"], "--build", os.environ["USAGE_BUILD"]]
     theme = args.sequence % 4
     if theme == 0:
         scenario("file", ["python3", media/"file_use.py", args.app, out/"file", *identity, "--warehouse"], budget=330)
     elif theme == 1:
         scenario("music", ["python3", media/"music_use.py", args.app, out/"music", *identity, "--lyrics"], budget=330)
     elif theme == 2:
-        scenario("ime", ["bash", media/"ime.sh"], {"APP":str(args.app), "OUT":str(out/"ime")}, budget=330)
+        scenario("ime", ["bash", tools/"ime.sh"], {"APP":str(args.app), "OUT":str(out/"ime")}, budget=330)
     else:
         scenario("external-ui", ["bash",tools/"ui.sh"], {"APP":str(args.app),"OUT":str(out/"ui")}, budget=180)
     subprocess.run(["open", str(args.app)],timeout=12,check=True)
