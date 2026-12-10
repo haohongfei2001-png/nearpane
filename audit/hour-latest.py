@@ -100,6 +100,10 @@ try:
         scenario("music", ["python3", media/"music_use.py", args.app, out/"music", *identity, "--lyrics"], budget=330)
     elif theme == 2:
         scenario("ime", ["bash", tools/"ime.sh"], {"APP":str(args.app), "OUT":str(out/"ime")}, budget=330)
+    elif theme == 3 and args.sequence // 4 == 20:
+        scenario("task-delete-recovery", ["python3", tools/"usage-009-physical-search.py"],
+                 {"APP": str(args.app), "OUT": str(out/"task-recovery"),
+                  "NP_TASK_RECOVERY": "1"}, budget=115)
     elif theme == 3 and ((args.sequence // 4) % 3 == 0 or args.sequence // 4 == 14):
         scenario("notebook-undo", ["python3",tools/"usage-009-native-undo.py"],
                  {"APP":str(args.app), "OUT":str(out/"notebook-undo"),
