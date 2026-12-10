@@ -155,3 +155,25 @@ click("main-nav-modules");click("main-nav-library");click("settings-nav-fileArch
 remaining=state("07-reopened-archive")
 event("deletion-readback",expected=[paths[0].name,paths[2].name],actual=sorted(remaining),
       externalOriginals={p.name:digest(p) for p in paths})
+
+# User returns to a narrowed file list after looking up a task.
+click("file-archive-search")
+type_text("Keep")
+before = state("08-keep-before-navigation")
+if set(before) != {paths[2].name} or node("file-archive-search").get("value") != "Keep":
+    raise RuntimeError("Keep filter was not established")
+click("settings-nav-tasksArchive")
+if not node("tasks-add").get("frame"):
+    raise RuntimeError("Tasks did not become visible")
+photo("09-task-destination")
+click("settings-nav-fileArchive")
+returned = state("10-keep-after-navigation")
+event("filter-return",before=before,after=returned,query=node("file-archive-search").get("value"))
+if node("file-archive-search").get("value"):
+    click("file-archive-search")
+    subprocess.run(["osascript","-e",'tell application "System Events" to keystroke "a" using command down',
+                    "-e",'tell application "System Events" to key code 51'],check=True)
+    time.sleep(.5)
+restored=state("11-final-visible-files")
+event("final-receipt",expected=sorted([paths[0].name,paths[2].name]),actual=sorted(restored),
+      externalOriginals={p.name:digest(p) for p in paths})
