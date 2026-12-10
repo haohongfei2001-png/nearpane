@@ -6,7 +6,7 @@ import plistlib
 import subprocess
 import time
 
-out = Path("evidence/files-filter")
+out = Path(os.environ.get("OUT", "evidence/files-filter"))
 out.mkdir(parents=True)
 app = Path(os.environ["APP"]).resolve()
 info = plistlib.loads((app/"Contents/Info.plist").read_bytes())
@@ -52,6 +52,17 @@ def snap(stage):
 
 if os.environ.get("RUNNER_ENVIRONMENT")!="github-hosted":
     raise RuntimeError("Requires a disposable runner")
+if os.environ.get("USAGE_SOURCE") and (
+    info.get("NearpaneSourceRevision"), info.get("CFBundleShortVersionString"), str(info.get("CFBundleVersion"))
+) != (os.environ["USAGE_SOURCE"], os.environ["USAGE_VERSION"], os.environ["USAGE_BUILD"]):
+    raise RuntimeError("Opened app does not match the fixed candidate")
+if not os.environ.get("INPUT_TOOL"):
+    import tempfile
+    helper = tempfile.TemporaryDirectory()
+    pointer = Path(helper.name) / "native-input"
+    subprocess.run(["xcrun","clang","-O1","-fobjc-arc","-framework","AppKit","-framework",
+                    "ApplicationServices",str(Path(__file__).with_name("file_ax.m")),"-o",str(pointer)],check=True)
+    os.environ["INPUT_TOOL"] = str(pointer)
 hosts=[a for a in ctl("apps",info["CFBundleIdentifier"]) if Path(a["path"]).resolve()==app]
 if len(hosts)!=1: raise RuntimeError("Candidate host is ambiguous")
 pid=hosts[0]["pid"]; access=ctl("access")
@@ -98,7 +109,12 @@ for i,path in enumerate(paths):
     board=node(board_id)
     if not source or not board:raise RuntimeError("Missing native drag endpoint")
     a,b=mid(source),mid(board)
-    if ctl("point",*a).get("pid")!=finder or ctl("point",*b).get("pid")!=pid:
+    origin=ctl("rowhit",*a,path.name)
+    destination=ctl("rowhit",*b,board_id)
+    event("drag-endpoints",file=path.name,start=a,end=b,origin=origin,destination=destination)
+    source_match=any(path.name in (e.get("title"),e.get("description"),e.get("value")) for e in origin.get("ancestors",[]))
+    board_match=any(e.get("id")==board_id for e in destination.get("ancestors",[]))
+    if origin.get("pid")!=finder or not source_match or destination.get("pid")!=pid or not board_match:
         photo("covered");raise RuntimeError("A drag endpoint was covered")
     ctl("drag",*a,*b)
     if not wait(lambda:node(path.name,"text")):raise RuntimeError("Missing file board receipt")
@@ -136,4 +152,6 @@ state("06-clear-filter")
 if node("file-archive-search").get("value"):raise RuntimeError("Could not clear filter")
 event("originals",hashes={p.name:digest(p) for p in paths})
 click("main-nav-modules");click("main-nav-library");click("settings-nav-fileArchive",optional=True);time.sleep(.45)
-state("07-reopened-archive")
+remaining=state("07-reopened-archive")
+event("deletion-readback",expected=[paths[0].name,paths[2].name],actual=sorted(remaining),
+      externalOriginals={p.name:digest(p) for p in paths})
