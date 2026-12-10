@@ -148,7 +148,11 @@ static void notebook(NSString *token){
     if(!enterMarker(@"notebook-editor-document",token,NO))return;
     if(!tap(@"main-nav-settings")||!tap(@"main-nav-library")||!tap(@"settings-nav-memoArchive"))return;
     NSString *v=valueOf(@"notebook-editor-document");checkResult(@"notebook survived navigation",[v containsString:token],token,@(v.length));
-    inventory();if(!elements[@"notebook-search"])tap(@"notebook-show-search");
+    inventory();
+    if(!elements[@"notebook-search"]){
+        NSString *openSearch=elements[@"notebook-resume-search"]?@"notebook-resume-search":@"notebook-show-search";
+        if(!tap(openSearch))return;
+    }
     if(enterMarker(@"notebook-search",token,YES)){
         NSString *count=valueOf(@"notebook-search-count");
         NSArray *parts=[count componentsSeparatedByString:@"/"];
