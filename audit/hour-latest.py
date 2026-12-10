@@ -58,11 +58,11 @@ try:
     theme = args.sequence % 4
     if theme == 0:
         if (tuple(map(int, os.environ["USAGE_VERSION"].split("."))) >= (0, 0, 11)
-                and ((args.sequence // 4) % 3 == 0 or args.sequence // 4 == 13)):
+                and ((args.sequence // 4) % 3 == 0 or args.sequence // 4 in (13, 14))):
             scenario("archive-multi-delivery", ["python3", tools/"usage-009-files-filter.py"],
                      {"APP":str(args.app), "OUT":str(out/"multi-delivery"),
                       "NP_MULTI_DELIVERY":"1"}, budget=135)
-        if (args.sequence // 4) % 3 == 2:
+        elif (args.sequence // 4) % 3 == 2:
             scenario("filtered-deletion", ["python3", tools/"usage-009-files-filter.py"],
                      {"APP":str(args.app), "OUT":str(out/"filtered-deletion")}, budget=135)
         file_options = ["--warehouse"]
