@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Disposable macOS runner only. Exercise the 0.0.8 production file board against a local browser draft."""
+"""Disposable macOS runner only. Exercise the candidate production file board against a local browser draft."""
 import argparse
 import hashlib
 import http.server
@@ -15,7 +15,6 @@ import threading
 import time
 import uuid
 
-SOURCE = "a1b712f2e72da91b042ff990adf2519bc446fd4c"
 FILE_ID = "com.holdsnow.nearpane.files"
 PAGE = b'''<!doctype html><html lang="en"><meta charset="utf-8"><title>Nearpane audit receiver</title>
 <style>body{margin:0;font:16px sans-serif}textarea{width:90%;height:75px}input{display:block;width:94%;height:200px;background:#dfefe7}</style>
@@ -36,17 +35,22 @@ for(const kind of ['dragenter','dragover','drop','dragleave'])document.addEventL
  if(kind==='dragover')e.preventDefault();
 });
 document.addEventListener('drop',e=>{e.preventDefault();publish(e.dataTransfer.files,'drop',e)});
-let currentHit=null;
 document.addEventListener('mousemove',e=>{
  const hit=e.target===draft?'draft':(e.target===field?'field':'other');
- if(hit!==currentHit){currentHit=hit;emit({hit,client:[e.clientX,e.clientY],trusted:e.isTrusted});}
+ emit({hit,client:[e.clientX,e.clientY],trusted:e.isTrusted});
 });
 function screenBox(el) {
  const r=el.getBoundingClientRect(),border=(outerWidth-innerWidth)/2;
  return {center:[screenX+border+r.x+r.width/2,screenY+outerHeight-innerHeight-border+r.y+r.height/2],
- client:[r.x+r.width/2,r.y+r.height/2]};
+ size:[r.width,r.height],client:[r.x+r.width/2,r.y+r.height/2]};
 }
-emit({ready:true,draft:draft.value,draftBox:screenBox(draft),fileBox:screenBox(field),viewport:[innerWidth,innerHeight]});</script></html>'''
+let previousGeometry='';
+function geometry(){
+ const data={draftBox:screenBox(draft),fileBox:screenBox(field),viewport:[innerWidth,innerHeight]};
+ const key=JSON.stringify(data);
+ if(key!==previousGeometry){previousGeometry=key;emit({ready:true,draft:draft.value,...data});}
+}
+geometry();setInterval(geometry,400);</script></html>'''
 
 
 class Blocked(Exception):
@@ -61,6 +65,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("app", type=Path)
     parser.add_argument("out", type=Path)
+    parser.add_argument("--expected-source", required=True)
+    parser.add_argument("--version", required=True)
+    parser.add_argument("--build", required=True)
     parser.add_argument("--warehouse", action="store_true", help="Use the same imported file from the warehouse twice, without remounting the list.")
     args = parser.parse_args()
     app, out = args.app.resolve(), args.out.resolve()
@@ -70,7 +77,7 @@ def main():
     if (out / "receipt.json").exists():
         parser.error("Choose a fresh evidence directory.")
     entries, receiver, children = [], [], []
-    report = {"source": SOURCE, "status": "IN_PROGRESS", "actions": entries, "receiver": receiver,
+    report = {"source": args.expected_source, "status": "IN_PROGRESS", "actions": entries, "receiver": receiver,
               "scope": "Stable preset, real Finder-to-board and board-to-local-Chrome GUI interactions. A local HTML file control is a byte-verified drag receiver, not a production chat-service integration."}
     if args.warehouse:
         report["scope"]="Stable preset, original Finder import and paired physical drags from the same live warehouse record to the same local Chrome target. Same-VM controls and foreground/background groups are identified independently."
@@ -88,7 +95,7 @@ def main():
         pidname, bundle = info["CFBundleExecutable"], info["CFBundleIdentifier"]
         report["host"] = {k: info.get(k) for k in ("CFBundleIdentifier", "CFBundleVersion", "CFBundleShortVersionString", "NearpaneReleasePreset", "NearpaneStageEngineSourceRevision")}
         report["host"]["executableSHA256"] = hashlib.sha256((app / "Contents/MacOS" / pidname).read_bytes()).hexdigest()
-        if (str(info.get("CFBundleVersion")), info.get("NearpaneReleasePreset"), info.get("NearpaneStageEngineSourceRevision")) != ("128", "0.0.8", SOURCE):
+        if (str(info.get("CFBundleVersion")), info.get("CFBundleShortVersionString"), info.get("NearpaneReleasePreset"), info.get("NearpaneStageEngineSourceRevision")) != (args.build, args.version, args.version, args.expected_source):
             raise Blocked("Bundle identity or embedded source stamp does not match the frozen Stable candidate.")
         ctl = scratch / "input"
         run(["xcrun", "clang", "-O1", "-fobjc-arc", "-framework", "AppKit", "-framework", "ApplicationServices", Path(__file__).with_name("file_ax.m"), "-o", ctl], timeout=80)
@@ -153,7 +160,7 @@ def main():
             x,y,w,h=r["frame"]; return [round(x+w*.5),round(y+h*.5)]
         def exposed(point,pid):
             return native("point",*point).get("pid")==pid
-        key="np008-"+uuid.uuid4().hex[:10]
+        key="np-transfer-"+uuid.uuid4().hex[:10]
         name=key+".txt"
         folder=scratch/"finder-input";folder.mkdir()
         file=folder/name
@@ -210,22 +217,28 @@ def main():
         server=http.server.ThreadingHTTPServer(("127.0.0.1",0),Receiver)
         threading.Thread(target=server.serve_forever,daemon=True).start()
         browser=subprocess.Popen([str(chrome),"--user-data-dir="+str(scratch/"chrome"),"--no-first-run","--no-default-browser-check",
-                                  "--disable-background-networking","--force-renderer-accessibility","--window-size=550,480" if args.warehouse else "--window-size=600,480","--window-position=482,85" if args.warehouse else "--window-position=237,85",
+                                  "--disable-background-networking","--force-renderer-accessibility","--window-size=550,480" if args.warehouse else "--window-size=600,480","--window-position=470,270" if args.warehouse else "--window-position=237,85",
                                   "http://127.0.0.1:"+str(server.server_port)+"/"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         children.append(browser)
         wait_for(lambda:any(r.get("ready") for r in receiver),"The Chrome receiver did not load.",15)
         browserpid=browser.pid
-        ready_row=next(r for r in receiver if r.get("ready"))
+        log("activate-isolated-chrome",pid=browserpid,activation=native("activate",browserpid));time.sleep(.8)
         def target_point_for(label,box_key):
-            point=[round(n) for n in ready_row[box_key]["center"]]
-            # Geometry is read from the page, not used to synthesize its reply. Require a
-            # real system mouse move and the expected DOM recipient before file gestures.
-            for adjust in (0,12,-12,25,-25):
-                candidate=[point[0]+(100 if args.warehouse else 0),point[1]+adjust]
-                if not exposed(candidate,browserpid): continue
-                native("hover",*candidate);time.sleep(.13)
-                hits=[e for e in receiver if "hit" in e]
-                if hits and hits[-1]["hit"]==label and hits[-1].get("trusted") is True:return candidate
+            box=next(r[box_key] for r in reversed(receiver) if r.get("ready"))
+            cx,cy=box["center"]; width,height=box["size"]
+            attempts=[]
+            for fraction in (.30, 0, -.30, .43, -.43):
+                for vertical in (0,.30,-.30):
+                    point=[round(cx+width*fraction),round(cy+height*vertical)]
+                    hit=native("point",*point)
+                    attempts.append({"point":point,"pid":hit.get("pid"),"role":hit.get("role")})
+                    if hit.get("pid")!=browserpid:continue
+                    start=len(receiver)
+                    native("hover",*point);time.sleep(.2)
+                    if any(r.get("hit")==label and r.get("trusted") is True for r in receiver[start:]):
+                        log("verified-browser-target",label=label,point=point,attempts=attempts)
+                        return point
+            log("no-exposed-browser-target",label=label,pid=browserpid,box=box,attempts=attempts)
             snap("browser-receiver-geometry")
             raise Blocked("The rendered browser element could not be reached by actual pointer input: "+label)
         draft_point=target_point_for("draft","draftBox")
@@ -236,7 +249,7 @@ def main():
                 snap("browser-board-occlusion")
                 raise Blocked("Browser receiver and current Nearpane file could not both be hit at their measured coordinates.")
         def accepted(start):
-            return [v for v in receiver[start:] if v.get("name")==name and v.get("sha256")==expected and v.get("size")==len(payload) and v.get("draft")=="Existing synthetic draft, preserved."]
+            return [v for v in receiver[start:] if v.get("name")==name and v.get("sha256")==expected and v.get("size")==len(payload) and v.get("draft")=="Existing synthetic draft, preserved." and v.get("trusted") is True and v.get("method")=="drop"]
         native("click",*draft_point)
         if not args.warehouse:
             native("click",*source_point)
@@ -284,7 +297,7 @@ def main():
                 tile=warehouse_source()
                 if not tile:return this
                 x,y,w,h=tile["frame"]
-                start=center(tile) if area=="label" else [round(x-20),round(y+h*.5)]
+                start=center(tile) if area=="label" else [round(x+22),round(y+h*.5)]
                 hit,ok=checked_row(start)
                 destination=native("point",*target_point)
                 foreground=native("front")
@@ -339,7 +352,13 @@ def main():
                 results.append(perform_drag("board-browser-drag",i+1,tile,source_point,target_point))
         report["dragResults"]=results
         # A failed drag can reflect the harness/site, so don't promote a negative to a product defect.
-        report["status"]="COMPLETED" if results and results[0] else "INCONCLUSIVE"
+        if args.warehouse:
+            required=("foreground-label","foreground-icon","background-label","background-icon")
+            report["checks"]={name:len(report["warehouseSeries"].get(name,[]))==2 and all(report["warehouseSeries"][name]) for name in required}
+            report["checks"]["sameReceiverPositiveControl"]=any(report["positiveControls"].values())
+        else:
+            report["checks"]={"twoNativeBoardDrags":len(results)==2 and all(results)}
+        report["status"]="COMPLETED" if all(report["checks"].values()) else "INCONCLUSIVE"
         snap("after-repeated-drag")
     except (Blocked,subprocess.SubprocessError, OSError, KeyError, ValueError) as e:
         report["status"]="BLOCKED";report["reason"]=str(e)[:1000]
@@ -356,5 +375,7 @@ def main():
         shutil.rmtree(scratch,ignore_errors=True)
     print(json.dumps({"status":report["status"],"reason":report.get("reason"),"actions":len(entries),"receipt":str(out/"receipt.json")},ensure_ascii=False))
 
+    return 0 if report["status"]=="COMPLETED" else 1
+
 if __name__=="__main__":
-    main()
+    sys.exit(main())
