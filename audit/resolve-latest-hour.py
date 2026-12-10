@@ -68,10 +68,19 @@ for version in versions:
     pr = prs[version]
     branch = pr["head"]["ref"]
     from urllib.parse import quote
-    runs = api("actions/runs?per_page=100&status=success&branch=" + quote(branch, safe=""))["workflow_runs"]
+    runs = api("actions/runs?per_page=100&status=completed&branch=" + quote(branch, safe=""))["workflow_runs"]
     for run in sorted(runs, key=lambda r:r["created_at"], reverse=True):
         if run["name"] != "Stable development":
             continue
+        # A later GUI check can fail after successful packaging. In that case
+        # require evidence that both assembly and archival actually succeeded.
+        if run["conclusion"] != "success":
+            jobs = api(f"actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs")["jobs"]
+            required = {"Assemble the Stable preset for isolated native use",
+                        "Preserve scoped diagnostics and development candidate"}
+            if not any(required <= {step["name"] for step in job.get("steps", [])
+                                    if step["conclusion"] == "success"} for job in jobs):
+                continue
         sha = run["head_sha"]
         name = "Nearpane-stable-development-ARM64-" + sha
         artifact = next((a for a in api(f"actions/runs/{run['id']}/artifacts")["artifacts"]
@@ -84,10 +93,13 @@ for version in versions:
         fetch_bytes(f"actions/artifacts/{artifact['id']}/zip", archive)
         verify_hash(archive, artifact["digest"])
         with zipfile.ZipFile(archive) as bundle:
-            inner.write_bytes(bundle.read("stable-development/Nearpane-Stable-development-only.zip"))
+            member = "stable-development/Nearpane-Stable-development-only.zip"
+            if member not in bundle.namelist():
+                continue
+            inner.write_bytes(bundle.read(member))
         source = sha
         receipt.update(packageType="engineering candidate", pr=pr["number"], prHead=pr["head"]["sha"],
-                       sourceGapCommits=comparison["ahead_by"], artifact=artifact["id"],
+                       sourceGapCommits=comparison["ahead_by"], workflowConclusion=run["conclusion"], artifact=artifact["id"],
                        artifactDigest=artifact["digest"], outerDigest=digest(archive), producer=run["id"])
         break
     if source:
