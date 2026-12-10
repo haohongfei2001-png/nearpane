@@ -903,6 +903,9 @@
 
 ### NP-FILE-CLICK-ATTACH-001 — 文件板承诺可主动附加，文件卡片只接入拖出
 
+**2026-12-11 正式 0.0.9（129）Safari 范围补测。** 隔离访客的 Safari 正在显示有正文的合成草稿。单击文件板卡片，鼠标位置及窗口号均命中 Nearpane。三次后续画面显示需要打开 Chrome 或 Microsoft Edge 草稿的提示。接收页独立回读为零个附件，正文逐字保留。此用例验证不支持的接收方有明确反馈；受支持浏览器的成功附加另行验证。[原生操作与接收回执](docs/verification/stable-0.0.9-soak-20261211/file-safari-feedback.json)。
+
+
 - **当前状态（2026-12-09）：** 已验证（完整签名应用向真实 ChatGPT 草稿单击附加的范围）。aaf79／0.0.9（129）通过生产 `SavedFileAttachmentService` 冻结本次点击的 Chrome 窗口／标签，一次真实卡片点击使独立临时聊天恰好收到一个 File。原件、库存副本与网页 File 的原名、25 字节及完整 SHA-256 相同；64 字符草稿完整保留，用户消息 0→0、submit／sendClick 均为 0，Nearpane 回报已交给草稿。接收端只观察真实 input／change，不替换产品传输或页面提交逻辑；未请求／更改权限，测试结束关闭了自建标签及窗口。该结果补齐主动单击，不借用拖出或本地接收器阳性，也不外推所有网站／格式或远端处理完成。[实际接收、身份及清理回执](docs/verification/stable-0.0.9-native/file-click-chatgpt-aaf79aae.md) · [完整合成证据](docs/verification/stable-0.0.9-native/file-click-chatgpt-aaf79aae.json)。
 
 - **P1 · 文件板 · 候选真实点击与拖放对照已完成，外部目标为本地 Chrome 草稿。** 0.0.8（128）`a1b712f`。启用文件板，拖入支持格式的文件；打开可接受该文件的草稿，回到文件卡片单击，并用同一文件拖出作对照。宪章允许主动点击附加，模块列表也向用户说明可随时附加。该版文件格只有 `.onDrag`，无主操作，模块 `perform` 也为空；文件仓库另有 Finder 操作。尚未在此版本观察具体外部目标的接收结果。[宪章](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/PRODUCT_CONSTITUTION.md#L17) · [文件卡片实现](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneTray/FileTrayModule.swift#L178-L199) · [模块说明](https://github.com/haohongfei2001-png/nearpane/blob/a1b712f2e72da91b042ff990adf2519bc446fd4c/Sources/NearpaneCore/ModuleCapabilities.swift#L35)
