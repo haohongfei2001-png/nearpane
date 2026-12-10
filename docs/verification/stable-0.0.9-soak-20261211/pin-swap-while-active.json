@@ -1,0 +1,194 @@
+{
+  "epoch": 1796939325.7673569,
+  "pid": 35399,
+  "originalPrefs": [
+    {
+      "enabled": true,
+      "id": "com.holdsnow.nearpane.riftlet",
+      "pinned": true
+    },
+    {
+      "enabled": true,
+      "id": "com.holdsnow.nearpane.files",
+      "pinned": true
+    },
+    {
+      "enabled": true,
+      "id": "com.holdsnow.nearpane.lyrictile",
+      "pinned": true
+    },
+    {
+      "enabled": true,
+      "id": "com.holdsnow.nearpane.memo",
+      "pinned": true
+    },
+    {
+      "enabled": true,
+      "id": "com.holdsnow.nearpane.tasks",
+      "pinned": false
+    }
+  ],
+  "originalSidebar": {
+    "buttons": [
+      "riftlet",
+      "files",
+      "lyrictile",
+      "memo",
+      "tasks"
+    ],
+    "workspaces": [
+      "tasks"
+    ],
+    "overflow": false,
+    "hasMore": true
+  },
+  "originalPins": [
+    "riftlet",
+    "files",
+    "lyrictile",
+    "memo"
+  ],
+  "originalTail": "memo",
+  "incoming": "tasks",
+  "before": {
+    "buttons": [
+      "riftlet",
+      "files",
+      "lyrictile",
+      "memo"
+    ],
+    "workspaces": [
+      "memo"
+    ],
+    "overflow": false,
+    "hasMore": true
+  },
+  "affordance": {
+    "label": "加入常用按钮",
+    "title": "",
+    "help": "加入常用按钮并替换最后一个常用入口"
+  },
+  "swappedPrefs": [
+    {
+      "enabled": true,
+      "id": "com.holdsnow.nearpane.riftlet",
+      "pinned": true
+    },
+    {
+      "enabled": true,
+      "id": "com.holdsnow.nearpane.files",
+      "pinned": true
+    },
+    {
+      "enabled": true,
+      "id": "com.holdsnow.nearpane.lyrictile",
+      "pinned": true
+    },
+    {
+      "enabled": true,
+      "id": "com.holdsnow.nearpane.memo",
+      "pinned": false
+    },
+    {
+      "enabled": true,
+      "id": "com.holdsnow.nearpane.tasks",
+      "pinned": true
+    }
+  ],
+  "activeUnpinned": {
+    "buttons": [
+      "riftlet",
+      "files",
+      "lyrictile",
+      "tasks",
+      "memo"
+    ],
+    "workspaces": [
+      "memo"
+    ],
+    "overflow": false,
+    "hasMore": true
+  },
+  "activeNew": {
+    "buttons": [
+      "riftlet",
+      "files",
+      "lyrictile",
+      "tasks"
+    ],
+    "workspaces": [
+      "tasks"
+    ],
+    "overflow": false,
+    "hasMore": true
+  },
+  "overflowAfterSwitch": {
+    "buttons": [
+      "riftlet",
+      "files",
+      "lyrictile",
+      "memo",
+      "tasks"
+    ],
+    "workspaces": [],
+    "overflow": true,
+    "hasMore": false
+  },
+  "reopenedDisplaced": {
+    "buttons": [
+      "riftlet",
+      "files",
+      "lyrictile",
+      "tasks",
+      "memo"
+    ],
+    "workspaces": [
+      "memo"
+    ],
+    "overflow": false,
+    "hasMore": true
+  },
+  "restoredPinsSidebar": {
+    "buttons": [
+      "riftlet",
+      "files",
+      "lyrictile",
+      "memo"
+    ],
+    "workspaces": [
+      "memo"
+    ],
+    "overflow": false,
+    "hasMore": true
+  },
+  "verified": true,
+  "restoredPrefs": [
+    {
+      "enabled": true,
+      "id": "com.holdsnow.nearpane.riftlet",
+      "pinned": true
+    },
+    {
+      "enabled": true,
+      "id": "com.holdsnow.nearpane.files",
+      "pinned": true
+    },
+    {
+      "enabled": true,
+      "id": "com.holdsnow.nearpane.lyrictile",
+      "pinned": true
+    },
+    {
+      "enabled": true,
+      "id": "com.holdsnow.nearpane.memo",
+      "pinned": true
+    },
+    {
+      "enabled": true,
+      "id": "com.holdsnow.nearpane.tasks",
+      "pinned": false
+    }
+  ],
+  "settingsRestored": true,
+  "contentHashesUnchanged": true
+}
