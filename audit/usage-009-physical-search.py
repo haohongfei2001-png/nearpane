@@ -313,12 +313,40 @@ if os.environ.get("NP_NOTE_EXPORT") == "1":
         time.sleep(.6)
         snap("export-chosen-folder")
         panel_button(("导出",))
+        # Quit as the export sheet closes, before inspecting the output. This
+        # follows the user's accepted export through normal app termination.
+        confirmed_at = time.monotonic()
+        old_pid = pid
+        cmdkey("quit")
+        def same_candidate_pids():
+            return [h["pid"] for h in ctl("apps", info["CFBundleIdentifier"])
+                    if Path(h["path"]).resolve() == app]
+        deadline = time.monotonic() + 12
+        while old_pid in same_candidate_pids() and time.monotonic() < deadline:
+            time.sleep(.2)
+        if old_pid in same_candidate_pids():
+            raise RuntimeError("Normal quit after export was not observed")
+        event("export-quit", oldPID=old_pid, confirmReturned=confirmed_at)
         saved = target / "Nearpane 记事本.txt"
         deadline = time.monotonic() + 8
         while not saved.is_file() and time.monotonic() < deadline:
             time.sleep(.2)
         data = saved.read_bytes()
         exported = data.decode("utf-8")
+        subprocess.run(["open", str(app)], check=True)
+        deadline = time.monotonic() + 12
+        while not same_candidate_pids() and time.monotonic() < deadline:
+            time.sleep(.2)
+        matches = same_candidate_pids()
+        if len(matches) != 1 or matches[0] == old_pid:
+            raise RuntimeError("Could not identify the reopened candidate")
+        pid = matches[0]
+        event("export-reopened", previous=old_pid, current=pid)
+        subprocess.run(["open", str(app)], check=True)
+        time.sleep(.8)
+        click("product-permission-guidance-close", optional=True)
+        click("main-nav-library")
+        click("settings-nav-memoArchive", optional=True)
         unchanged = node(editor).get("value") == body
         event("export-file", folder=str(target), name=saved.name, bytes=len(data),
               sha256=hashlib.sha256(data).hexdigest(), markerCount=exported.count(marker),
@@ -327,8 +355,9 @@ if os.environ.get("NP_NOTE_EXPORT") == "1":
         snap("export-returned")
         if exported.count(marker) != 1 or not unchanged:
             raise RuntimeError("Output marker or source-body check failed")
-    except Exception:
-        snap("export-blocked")
+    except Exception as exc:
+        event("partial", reason=str(exc))
+        subprocess.run(["screencapture", "-x", str(out / "export-blocked.png")])
         raise
     raise SystemExit(0)
 
