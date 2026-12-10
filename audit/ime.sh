@@ -137,7 +137,26 @@ static NSString *markerRange(void){
     return @"unavailable";
 }
 static void go(NSString *idn){if(!physical(idn))press(idn);}
-static void shot(NSString *name){run(@"/usr/sbin/screencapture",@[@"-x",@"-t",@"png",[out stringByAppendingPathComponent:[name stringByAppendingString:@".png"]]]);}
+static void recordCompositionWindows(NSString *name, NSString *phase) {
+    NSArray *windows = CFBridgingRelease(CGWindowListCopyWindowInfo(
+        kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID));
+    NSMutableArray *stack = [NSMutableArray array];
+    for (NSDictionary *window in windows) {
+        [stack addObject:@{@"window":window[(__bridge NSString *)kCGWindowNumber] ?: @0,
+                           @"pid":window[(__bridge NSString *)kCGWindowOwnerPID] ?: @0,
+                           @"owner":window[(__bridge NSString *)kCGWindowOwnerName] ?: @"",
+                           @"layer":window[(__bridge NSString *)kCGWindowLayer] ?: @0,
+                           @"bounds":window[(__bridge NSString *)kCGWindowBounds] ?: @{},
+                           @"alpha":window[(__bridge NSString *)kCGWindowAlpha] ?: @0}];
+    }
+    logEvent(@"desktopWindowStack", @{@"screenshot":name, @"phase":phase, @"frontToBack":stack});
+}
+static void shot(NSString *name) {
+    recordCompositionWindows(name, @"before");
+    run(@"/usr/sbin/screencapture", @[@"-x", @"-t", @"png",
+        [out stringByAppendingPathComponent:[name stringByAppendingString:@".png"]]]);
+    recordCompositionWindows(name, @"after");
+}
 static void trial(NSString *route,NSUInteger index){
     go(@"main-nav-library");go(@"settings-nav-memoArchive");
     if([route isEqual:@"same-window-search"]){inventory();if(!elements[@"notebook-search"])go(@"notebook-show-search");}
