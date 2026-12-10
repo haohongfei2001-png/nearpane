@@ -1,0 +1,190 @@
+{
+  "pid": 35399,
+  "launch": 6383249798223,
+  "start": 1796935908.387733,
+  "actualEnd": 1796937711.1190631,
+  "seconds": 1802.7313301563263,
+  "verifiedActions": 417,
+  "distinctScenarioNames": 27,
+  "datasets": {
+    "notes": {
+      "count": 1,
+      "sha256": "1ccccbbdf8f141fb04cdcd0e68d5afd00c47b2e457be2879bd567cf0dbe55d26"
+    },
+    "tasks": {
+      "count": 21,
+      "sha256": "e26bbc98188ec7c0e6c2cd43a5cf5f205bbe6afece3adf8ab3d69f98b37edcb8"
+    },
+    "screenshotRows": {
+      "count": 63,
+      "sha256": "30380daa4a1b2f1bad66a8822878bd923e159450f06a2ff022877ecd112f5635"
+    },
+    "originals": {
+      "count": 60,
+      "sha256": "19880f04c3f0f9d65beef5ab7147afc264fc40abac5cbe56ffc40e5d4d2a7a66"
+    },
+    "fileArchive": {
+      "count": 32,
+      "sha256": "e08dee68ba240643907938964907fea3485790f9e4ba1344108fb2f5401feaa2"
+    }
+  },
+  "corpusSamples": 11,
+  "allSampledHashesMatch": true,
+  "resourceSamples": 90,
+  "intervals": [
+    {
+      "minutes": "0–5",
+      "count": 15,
+      "physicalMedianMiB": 194.47,
+      "rssMedianMiB": 141.92,
+      "cpuMedian": 0.2,
+      "threadsMedian": 8.0,
+      "fdsMedian": 21.0
+    },
+    {
+      "minutes": "5–10",
+      "count": 15,
+      "physicalMedianMiB": 196.85,
+      "rssMedianMiB": 144.22,
+      "cpuMedian": 0.2,
+      "threadsMedian": 7.0,
+      "fdsMedian": 21.0
+    },
+    {
+      "minutes": "10–15",
+      "count": 15,
+      "physicalMedianMiB": 205.14,
+      "rssMedianMiB": 135.86,
+      "cpuMedian": 0.3,
+      "threadsMedian": 7.0,
+      "fdsMedian": 21.0
+    },
+    {
+      "minutes": "15–20",
+      "count": 15,
+      "physicalMedianMiB": 204.08,
+      "rssMedianMiB": 146.98,
+      "cpuMedian": 0.6,
+      "threadsMedian": 7.0,
+      "fdsMedian": 21.0
+    },
+    {
+      "minutes": "20–25",
+      "count": 15,
+      "physicalMedianMiB": 202.69,
+      "rssMedianMiB": 143.98,
+      "cpuMedian": 0.3,
+      "threadsMedian": 7.0,
+      "fdsMedian": 21.0
+    },
+    {
+      "minutes": "25–30",
+      "count": 15,
+      "physicalMedianMiB": 204.56,
+      "rssMedianMiB": 142.73,
+      "cpuMedian": 2.2,
+      "threadsMedian": 7.0,
+      "fdsMedian": 21.0
+    }
+  ],
+  "regions": [
+    {
+      "time": "04:52:51",
+      "epoch": 1796935971.159313,
+      "fields": {
+        "CG Raster Data": {
+          "virtual": "43.6M",
+          "resident": "128K",
+          "dirty": "128K",
+          "swapped": "43.5M",
+          "regions": "261"
+        },
+        "CoreAnimation": {
+          "virtual": "48.1M",
+          "resident": "3520K",
+          "dirty": "3424K",
+          "swapped": "44.8M",
+          "regions": "137"
+        },
+        "IOSurface": {
+          "virtual": "13.5M",
+          "resident": "13.0M",
+          "dirty": "12.2M",
+          "swapped": "768K",
+          "regions": "39"
+        },
+        "Image IO": {
+          "virtual": "160K",
+          "resident": "16K",
+          "dirty": "0K",
+          "swapped": "16K",
+          "regions": "4"
+        },
+        "Malloc Small": {
+          "virtual": "99.4M",
+          "resident": "56.1M",
+          "dirty": "56.1M",
+          "swapped": "13.2M",
+          "regions": "302"
+        },
+        "Malloc Small (empty)": {
+          "virtual": "28.6M",
+          "resident": "2464K",
+          "dirty": "2464K",
+          "swapped": "4512K",
+          "regions": "147"
+        }
+      },
+      "footprint": "203.7M"
+    },
+    {
+      "time": "05:21:52",
+      "epoch": 1796937712.456172,
+      "fields": {
+        "CG Raster Data": {
+          "virtual": "46.6M",
+          "resident": "32K",
+          "dirty": "32K",
+          "swapped": "46.6M",
+          "regions": "270"
+        },
+        "CoreAnimation": {
+          "virtual": "51.5M",
+          "resident": "3328K",
+          "dirty": "3328K",
+          "swapped": "48.2M",
+          "regions": "140"
+        },
+        "IOSurface": {
+          "virtual": "36.4M",
+          "resident": "35.8M",
+          "dirty": "35.1M",
+          "swapped": "768K",
+          "regions": "42"
+        },
+        "Image IO": {
+          "virtual": "160K",
+          "resident": "16K",
+          "dirty": "16K",
+          "swapped": "0K",
+          "regions": "4"
+        },
+        "Malloc Small": {
+          "virtual": "109.8M",
+          "resident": "59.1M",
+          "dirty": "59.1M",
+          "swapped": "14.8M",
+          "regions": "316"
+        },
+        "Malloc Small (empty)": {
+          "virtual": "22.2M",
+          "resident": "2384K",
+          "dirty": "2384K",
+          "swapped": "4176K",
+          "regions": "133"
+        }
+      },
+      "footprint": "291.5M"
+    }
+  ]
+}
