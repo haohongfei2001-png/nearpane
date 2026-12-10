@@ -73,6 +73,9 @@ try:
             scenario("cross-surface-undo", ["python3", tools/"usage-009-native-undo.py"],
                      {"APP":str(args.app), "OUT":str(out/"cross-surface-undo"),
                       "NP_CROSS_ONLY":"1"}, budget=100)
+    elif theme == 1 and args.sequence // 4 == 14 and tuple(map(int, os.environ["USAGE_VERSION"].split("."))) >= (0, 0, 11):
+        scenario("retained-notebook-history", ["python3", tools/"usage-009-physical-search.py"],
+                 {"APP": str(args.app), "OUT": str(out/"retained-history"), "NP_RETAINED_HISTORY":"1"}, budget=180)
     elif (theme == 1 and (args.sequence // 4) % 2 == 0
           and json.loads((out / "candidate.json").read_text())["packageType"] == "engineering candidate"):
         scenario("native-fullscreen", ["python3", tools/"usage-009-native-fullscreen.py"],
