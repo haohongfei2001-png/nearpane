@@ -31,13 +31,15 @@ static void checkResult(NSString *check, BOOL success, id expected, id observed)
     if(success) confirmed++; else misses++;
     journal(@"readback",@{@"check":check,@"met":@(success),@"expected":expected ?: @"",@"observed":observed ?: @""});
 }
-static BOOL pointForControl(AXUIElementRef el,NSString *ident,CGPoint *point) {
+static CGRect controlFrame(AXUIElementRef el) {
     id position=attr(el,@"AXPosition"), size=attr(el,@"AXSize");CGPoint origin;CGSize extent;
     if(!position || !size || CFGetTypeID((__bridge CFTypeRef)position)!=AXValueGetTypeID() ||
        CFGetTypeID((__bridge CFTypeRef)size)!=AXValueGetTypeID() ||
        !AXValueGetValue((__bridge AXValueRef)position,kAXValueCGPointType,&origin) ||
-       !AXValueGetValue((__bridge AXValueRef)size,kAXValueCGSizeType,&extent) || extent.width<1 || extent.height<1)return NO;
-    CGPoint center=CGPointMake(origin.x+extent.width/2.0,origin.y+extent.height/2.0);
+       !AXValueGetValue((__bridge AXValueRef)size,kAXValueCGSizeType,&extent) || extent.width<1 || extent.height<1)return CGRectNull;
+    return (CGRect){origin, extent};
+}
+static BOOL matchesAtPoint(AXUIElementRef el, NSString *ident, CGPoint center) {
     AXUIElementRef desktop=AXUIElementCreateSystemWide(), hit=NULL;
     AXError rc=AXUIElementCopyElementAtPosition(desktop,center.x,center.y,&hit);CFRelease(desktop);
     if(rc!=kAXErrorSuccess || !hit)return NO;
@@ -45,9 +47,40 @@ static BOOL pointForControl(AXUIElementRef el,NSString *ident,CGPoint *point) {
     if(pid!=app.processIdentifier)return NO;
     for(int depth=0;current && depth<12;depth++){
         AXUIElementRef node=(__bridge AXUIElementRef)current;
-        if(CFEqual(node,el)||[scalar(attr(node,@"AXIdentifier")) isEqual:ident]){*point=center;return YES;}
+        if(CFEqual(node,el)||[scalar(attr(node,@"AXIdentifier")) isEqual:ident])return YES;
         current=attr(node,@"AXParent");
     }
+    return NO;
+}
+static BOOL pointForControl(AXUIElementRef el, NSString *ident, CGPoint *point) {
+    CGRect frame = controlFrame(el);
+    if (CGRectIsEmpty(frame)) return NO;
+    CGPoint center = CGPointMake(CGRectGetMidX(frame), CGRectGetMidY(frame));
+    if (matchesAtPoint(el, ident, center)) { *point = center; return YES; }
+    if (![ident isEqual:@"notebook-editor-document"]) return NO;
+    CGRect viewport = frame;
+    id parent = attr(el, @"AXParent");
+    for (NSUInteger depth = 0; parent && depth < 18; depth++) {
+        AXUIElementRef ancestor = (__bridge AXUIElementRef)parent;
+        NSString *role = scalar(attr(ancestor, @"AXRole"));
+        if ([role isEqual:@"AXScrollArea"] || [role isEqual:@"AXWindow"]) {
+            CGRect bounds = controlFrame(ancestor);
+            if (!CGRectIsEmpty(bounds)) viewport = CGRectIntersection(viewport, bounds);
+        }
+        if ([role isEqual:@"AXWindow"] || [role isEqual:@"AXApplication"]) break;
+        parent = attr(ancestor, @"AXParent");
+    }
+    if (CGRectIsEmpty(viewport)) return NO;
+    const double fractions[] = {0.5, 0.25, 0.75};
+    for (NSUInteger i = 0; i < 3; i++) {
+        CGPoint probe = CGPointMake(CGRectGetMidX(viewport), CGRectGetMinY(viewport) + fractions[i] * viewport.size.height);
+        if (matchesAtPoint(el, ident, probe)) {
+            journal(@"visible editor hit", @{@"center":@[@(center.x), @(center.y)], @"verified":@[@(probe.x), @(probe.y)]});
+            *point = probe; return YES;
+        }
+    }
+    static NSUInteger frames;
+    if (frames++ < 2) snap([NSString stringWithFormat:@"editor-hit-miss-%lu",(unsigned long)cycleNo], YES);
     return NO;
 }
 static BOOL pressControl(NSString *ident,BOOL physicalOnly) {
@@ -66,7 +99,7 @@ static BOOL pressControl(NSString *ident,BOOL physicalOnly) {
         journal(@"press",@{@"id":ident,@"method":@"CG mouse verified via system hit test and candidate PID",@"point":@[@(point.x),@(point.y)],@"dispatchSeconds":@(seconds)});
         waitMS(300);return YES;
     }
-    if(physicalOnly){journal(@"unavailable",@{@"input":ident,@"reason":@"editor center has no matching system hit"});return NO;}
+    if(physicalOnly){journal(@"unavailable",@{@"input":ident,@"reason":@"no verified editor hit at a tested point"});return NO;}
     double t=now(); AXError rc=AXUIElementPerformAction(item,kAXPressAction); double seconds=now()-t; activeTime+=seconds;
     if(rc==kAXErrorSuccess)delivered++;
     journal(@"press",@{@"id":ident,@"method":@"AXPress",@"ax":@(rc),@"dispatchSeconds":@(seconds)});
