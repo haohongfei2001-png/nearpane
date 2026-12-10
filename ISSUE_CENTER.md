@@ -668,6 +668,8 @@
 
 ### NP-NOTE-SEARCH-002 — 较早的查找结果覆盖随后点击的“最新”，把光标从文末拉回旧匹配
 
+**无匹配对照。** 在相同管理窗、相同正文与受保护的系统鼠标路径上，换为同样长度的 ZQNOHIT。界面明确无匹配，快速与较慢点击“最新”各 1 次均停在文末。与有三个匹配时的两次快速“文末→旧匹配”对照，范围可收窄为异步查询确有可定位结果的情况。[两种时机及原生选区](docs/verification/stable-0.0.9-soak-20261211/note-no-match-latest-control.json) · [较快回合](docs/verification/stable-0.0.9-soak-20261211/note-no-hit-latest-0.png) · [较慢回合](docs/verification/stable-0.0.9-soak-20261211/note-no-hit-latest-1.png)。
+
 1. **编号。** NP-NOTE-SEARCH-002。
 2. **标题。** 搜索刚输入时真实点击“最新”，编辑器先到文末，随即又自动定位到较早的匹配。
 3. **模块、类别。** 记事本仓库、查找与正文定位，交互逻辑缺陷。
