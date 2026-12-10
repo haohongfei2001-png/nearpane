@@ -14,7 +14,8 @@ def api(path):
 
 def fetch_bytes(path, target):
     with target.open("wb") as output:
-        subprocess.run(["gh", "api", "-H", "Accept: application/octet-stream", REPO + path],
+        headers = ["-H", "Accept: application/octet-stream"] if path.startswith("releases/assets/") else []
+        subprocess.run(["gh", "api", "--method", "GET", *headers, REPO + path],
                        stdout=output, timeout=240, check=True)
 
 def digest(path):
