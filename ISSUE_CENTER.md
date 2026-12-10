@@ -1121,6 +1121,9 @@
 
 ### NP-LYRICS-SESSION-LIFECYCLE-001 — 休眠前异步身份/封面回调污染后续播放会话
 
+**同轮短曲播放控件对照。** 自制 90 秒曲目自然停止后，独立媒体状态无标题、playing=false。Nearpane 实际画面中央为播放三角，进度为“--:-- / 1:30”，与暂停或停止后保留会话的语义相符。[播放器独立状态与对应特写](docs/verification/stable-0.0.9-soak-20261211/short-track-transport-after-stop.json)。另见 NP-SESSION-WAKE-READBACK-001 的访客锁屏回读。整机睡眠被访客内核阻止，本轮不能据此确认跨睡眠歌词回调。
+
+
 **2026-12-11 正式 0.0.9（129）自然曲终的会话对照。** 隔离访客中的自制本地音乐实际播放 96 分钟。自起点到 Music 双通知名称均报告 Stopped 经过 5,760.202 秒；独立媒体状态随后无曲名且未播放。重新选中音乐板，停止后的 19.1、38.3、57.5、76.9、96.1 和 122.7 秒仍可见这首歌末段歌词。所选播放器进程当时仍在。正式版的可见性策略按所选播放器会话而非每次暂停或自然停止决定面板寿命，此次未见明确标为“仍在播放”的独立证据。该现象作为会话语义对照，不据此重开异常回调或错误播放状态。后续应分别核对真正退出播放器、切换到下一首、停止后明确的播放按钮与进度。[播放时钟、原生通知及两端截图](docs/verification/stable-0.0.9-soak-20261211/natural-96-minute-end.json)。
 
 
@@ -1308,6 +1311,9 @@
 **0.0.9 正式 Release 的第二次 Apple 简体拼音复现（2026-12-10，rolling-14）。** 同一公开 Developer ID notarized Release 0.0.9（129）`ef3ba8739587fe2cc17217132878a9bd9b20d6f9`、隔离 macOS 26.7.2，实际启用 `com.apple.inputmethod.SCIM.ITABC` 并发送物理 `n i h a o`。两次 Space 均由可见原生候选状态提交为「你好」，一次 Esc 取消后正文无新增；保持候选后切到待办再返回 2/2 次留下 `ni hao`，同窗点搜索再回编辑器 2/2 次留下 `nihao`。状态栏真实退出后旧 PID 1410 消失，新 PID 4190 重开，正文长度 113→113 且全文逐字一致。该轮未取得两个可用 TextEdit 文档窗口，故总回执仍为 BLOCKED；它只独立复现 Nearpane 两条路径并补齐正常退出持久化，不能替代 rolling-10 已有的 TextEdit 跨窗对照，也不改变“跨窗口可见 `ni hao` 为 AppKit 共同表现、同窗搜索仍缺等价系统控件对照”的判断。定向段 101.492227 秒、sequence exit 1，未并入长时有效时间；16 张原图、逐键、磁盘及重启回执见 [rolling-14-hour / 16352444097](https://github.com/haohongfei2001-png/nearpane/actions/runs/48295846159/artifacts/16352444097)。
 
 ### NP-SESSION-WAKE-READBACK-001 — 唤醒后的最后一次复查早于系统就绪时，桌面工作仍会保持暂停
+
+**2026-12-11 正式 0.0.9（129）系统锁定与睡眠的分别核验。** 隔离 macOS 27.2 访客从本人桌面经系统菜单锁定，使用该访客普通登录窗恢复。在主动激活 Nearpane 之前即可读到侧栏；返回同一启动 UUID、同一 PID 24339 和相同启动身份，业务记录前后相同。另经系统菜单请求睡眠，loginwindow 收到 kAESleep，内核以 kPMConfigPreventSystemSleep 阻止，未形成睡眠/唤醒往返。该锁屏阳性不验证“真实睡眠后系统迟到就绪”的旧问题。[锁屏、恢复与进程](docs/verification/stable-0.0.9-soak-20261211/guest-lock-scope.json) · [访客内核拒绝记录](docs/verification/stable-0.0.9-soak-20261211/guest-kernel-sleep-request.log)。
+
 
 - **当前状态（2026-12-09）：** 已验证（晚就绪后停止复查的确定性状态根因范围）。64d8 lateConsoleReadbackRemainsPendingUntilTheSystemActuallyRecovers 与 explicitSleepLockAndSessionResignationStopRecoveryPolling 已实际通过，旧两次固定复查改为继续低频退避，真正锁定／休眠／退出撤销。原问题最初即来自独立状态路径复现；整机睡眠通知现场未被本项回归冒充，也不无限阻止该共同根因收口。
 
