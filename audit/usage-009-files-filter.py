@@ -148,9 +148,12 @@ if os.environ.get("NP_MULTI_DELIVERY") == "1":
         layout = ctl("windowplace", finder, target.name, 430, 320, 550, 370)
         bounds = layout.get("frame")
         if not bounds: raise RuntimeError("Finder destination window missing")
+        # Opening any destination also fronts the earlier Finder source window.
+        # Raise the tested app before verifying BOTH endpoints, even for the control.
+        subprocess.run(["open", str(app)], check=True)
+        ctl("activate", pid)
+        time.sleep(.55)
         if label != "single":
-            ctl("activate", pid)
-            time.sleep(.35)
             if label == "pair":
                 if node("file-archive-select").get("frame"):
                     click("file-archive-select")
