@@ -50,7 +50,7 @@ static BOOL pointForControl(AXUIElementRef el,NSString *ident,CGPoint *point) {
     }
     return NO;
 }
-static BOOL tap(NSString *ident) {
+static BOOL pressControl(NSString *ident,BOOL physicalOnly) {
     if(now()>=limit || app.isTerminated) return NO;
     double inv=now(); inventory(); readTime+=now()-inv;
     AXUIElementRef item=(__bridge AXUIElementRef)elements[ident];
@@ -66,6 +66,7 @@ static BOOL tap(NSString *ident) {
         journal(@"press",@{@"id":ident,@"method":@"CG mouse verified via system hit test and candidate PID",@"point":@[@(point.x),@(point.y)],@"dispatchSeconds":@(seconds)});
         waitMS(300);return YES;
     }
+    if(physicalOnly){journal(@"unavailable",@{@"input":ident,@"reason":@"editor center has no matching system hit"});return NO;}
     double t=now(); AXError rc=AXUIElementPerformAction(item,kAXPressAction); double seconds=now()-t; activeTime+=seconds;
     if(rc==kAXErrorSuccess)delivered++;
     journal(@"press",@{@"id":ident,@"method":@"AXPress",@"ax":@(rc),@"dispatchSeconds":@(seconds)});
@@ -73,6 +74,18 @@ static BOOL tap(NSString *ident) {
     // Some SwiftUI releases have dispatched a toggle and then returned kAXErrorFailure.
     // Never retry that click. Permit a subsequent independent control or state query to verify the result.
     return rc==kAXErrorSuccess || rc==kAXErrorFailure;
+}
+static BOOL tap(NSString *ident){return pressControl(ident,NO);}
+static BOOL focusForTyping(NSString *ident){
+    if(!pressControl(ident,YES))return NO;
+    inventory();
+    AXUIElementRef el=(__bridge AXUIElementRef)elements[ident];
+    id focused=attr(root,@"AXFocusedUIElement");
+    NSString *focusedID=focused?scalar(attr((__bridge AXUIElementRef)focused,@"AXIdentifier")):@"";
+    BOOL same=el && focused && (CFEqual(el,(__bridge AXUIElementRef)focused)||[focusedID isEqual:ident]);
+    pid_t front=NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
+    journal(@"keyboard focus",@{@"requested":ident,@"actual":focusedID?:@"",@"frontPID":@(front),@"hostPID":@(app.processIdentifier),@"matched":@(same)});
+    return same && front==app.processIdentifier;
 }
 static NSString *valueOf(NSString *idn) {
     double t=now(); inventory();
@@ -87,9 +100,9 @@ static BOOL enterMarker(NSString *idn,NSString *token,BOOL replace) {
     if(now()>=limit || app.isTerminated) return NO;
     double t=now();inventory();readTime+=now()-t;AXUIElementRef el=(__bridge AXUIElementRef)elements[idn];
     if(!el || !CGPreflightPostEventAccess()){journal(@"unavailable",@{@"input":idn,@"post":@(CGPreflightPostEventAccess())});return NO;}
-    AXUIElementSetAttributeValue(el,kAXFocusedAttribute,kCFBooleanTrue);waitMS(100);
-    if(![attr(el,@"AXFocused") boolValue] || NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=app.processIdentifier){
-      journal(@"unavailable",@{@"input":idn,@"reason":@"verified target could not acquire keyboard focus"});return NO;}
+    if(!focusForTyping(idn))return NO;
+    el=(__bridge AXUIElementRef)elements[idn];
+    if(!el)return NO;
     t=now();
     if(replace){
         for(int i=0;i<2;i++){CGEventRef e=CGEventCreateKeyboardEvent(NULL,0,i==0);CGEventSetFlags(e,kCGEventFlagMaskCommand);CGEventPostToPid(app.processIdentifier,e);CFRelease(e);}
@@ -154,8 +167,7 @@ static BOOL clearTaskFilter(void) {
     if(!valueOf(ident).length)return YES;
     inventory();AXUIElementRef f=(__bridge AXUIElementRef)elements[ident];
     if(!f||!CGPreflightPostEventAccess())return NO;
-    AXUIElementSetAttributeValue(f,kAXFocusedAttribute,kCFBooleanTrue);waitMS(120);
-    if(![attr(f,@"AXFocused") boolValue]||NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=app.processIdentifier)return NO;
+    if(!focusForTyping(ident))return NO;
     double t=now();
     const int codes[]={0,0,51,51};
     for(int i=0;i<4;i++){
