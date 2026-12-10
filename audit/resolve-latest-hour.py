@@ -1,61 +1,124 @@
-"""Resolve and verify the newest runnable Stable 0.0.10 package for one native GUI session."""
-import hashlib, json, os, plistlib, subprocess, zipfile
+"""Resolve one fixed Stable host before opening any native windows."""
+import hashlib
+import json
+import os
 from pathlib import Path
+import plistlib
+import re
+import subprocess
+import zipfile
 
-repo="haohongfei2001-png/nearpane"
+REPO = "repos/haohongfei2001-png/nearpane/"
 def api(path):
-    return json.loads(subprocess.check_output(["gh","api","--method","GET","repos/"+repo+"/"+path],timeout=45))
-def env(name,value):
-    with open(os.environ["GITHUB_ENV"],"a") as out: print(name+"="+str(value),file=out)
-def download(args,target):
-    with target.open("wb") as out: subprocess.run(args,stdout=out,check=True)
+    return json.loads(subprocess.check_output(["gh", "api", REPO + path], timeout=60))
 
-work=Path(os.environ["RUNNER_TEMP"])
-archive=work/"nearpane-input.zip"
-dest=work/"verified-nearpane"; dest.mkdir()
-pr=api("pulls/66")
-head=pr["head"]["sha"]
-commits=api("pulls/66/commits?per_page=100")
-sources=[]
-for item in [head]+[entry["sha"] for entry in reversed(commits)]:
-    if item not in sources: sources.append(item)
-selected=None; source=""
-for item in sources:
-    name="Nearpane-stable-development-ARM64-"+item
-    artifacts=api("actions/artifacts?per_page=100&name="+name)["artifacts"]
-    selected=next((a for a in artifacts if a["name"]==name and not a["expired"]
-        and a.get("digest","").startswith("sha256:")
-        and (a.get("workflow_run") or {}).get("head_sha")==item),None)
-    if selected:
-        source=item
+def fetch_bytes(path, target):
+    with target.open("wb") as output:
+        subprocess.run(["gh", "api", "-H", "Accept: application/octet-stream", REPO + path],
+                       stdout=output, timeout=240, check=True)
+
+def digest(path):
+    with path.open("rb") as data:
+        return hashlib.file_digest(data, "sha256").hexdigest()
+
+def verify_hash(path, expected):
+    if "sha256:" + digest(path) != expected:
+        raise ValueError("Missing or inconsistent SHA-256 for " + path.name)
+
+def export(name, value):
+    with open(os.environ["GITHUB_ENV"], "a") as stream:
+        print(f"{name}={value}", file=stream)
+
+def version_key(version):
+    return tuple(map(int, version.split(".")))
+
+base = Path(os.environ["RUNNER_TEMP"])
+archive = base / "nearpane-input.zip"
+inner = base / "candidate.zip"
+destination = base / "verified-nearpane"
+destination.mkdir()
+releases = api("releases?per_page=100")
+hosts = {}
+for release in releases:
+    match = re.fullmatch(r"nearpane-v(\d+\.\d+\.\d+)", release["tag_name"])
+    if match and not release["draft"] and not release["prerelease"]:
+        hosts[match[1]] = release
+prs = {}
+for pr in api("pulls?state=open&base=main&per_page=100"):
+    match = re.search(r"\bStable\s+v?(\d+\.\d+\.\d+)\b", pr["title"], re.I)
+    if match and not re.search(r"\bBeta\b", pr["title"], re.I) and pr["head"]["repo"]["full_name"] == REPO[6:-1]:
+        prs[match[1]] = pr
+versions = sorted((set(hosts) | set(prs)), key=version_key, reverse=True)
+receipt = {}
+source = None
+for version in versions:
+    if version_key(version) < (0, 0, 10):
         break
-if not selected: raise RuntimeError("No verifiable 0.0.10 development package for PR #66")
-download(["gh","api","--method","GET","repos/"+repo+"/actions/artifacts/"+str(selected["id"])+"/zip"],archive)
-outer=hashlib.file_digest(archive.open("rb"),"sha256").hexdigest()
-if "sha256:"+outer!=selected["digest"]: raise RuntimeError("Artifact digest mismatch")
-inner=work/"candidate.zip"
-with zipfile.ZipFile(archive) as z:
-    inner.write_bytes(z.read("stable-development/Nearpane-Stable-development-only.zip"))
-subprocess.run(["ditto","-x","-k",str(inner),str(dest)],check=True)
-app=dest/"Nearpane.app"
-if not app.exists(): raise RuntimeError("Package did not contain Nearpane.app")
-plist=plistlib.loads((app/"Contents/Info.plist").read_bytes())
-build=str(plist.get("CFBundleVersion",""))
-identity=(plist.get("NearpaneSourceRevision"),plist.get("CFBundleShortVersionString"),plist.get("NearpaneReleasePreset"))
-if not build.isdecimal() or identity!=(source,"0.0.10","0.0.10"):
-    raise RuntimeError("Embedded candidate identity mismatch: "+repr(identity))
+    if version in hosts:
+        release = hosts[version]
+        asset = next(a for a in release["assets"] if re.fullmatch(
+            rf"Nearpane-{re.escape(version)}-[0-9]+-arm64\.zip", a["name"]))
+        fetch_bytes(f"releases/assets/{asset['id']}", inner)
+        verify_hash(inner, asset["digest"])
+        receipt.update(packageType="public Stable host", tag=release["tag_name"],
+                       releaseId=release["id"], assetId=asset["id"], assetName=asset["name"],
+                       assetDigest=asset["digest"])
+        break
+    pr = prs[version]
+    branch = pr["head"]["ref"]
+    from urllib.parse import quote
+    runs = api("actions/runs?per_page=100&status=success&branch=" + quote(branch, safe=""))["workflow_runs"]
+    for run in sorted(runs, key=lambda r:r["created_at"], reverse=True):
+        if run["name"] != "Stable development":
+            continue
+        sha = run["head_sha"]
+        name = "Nearpane-stable-development-ARM64-" + sha
+        artifact = next((a for a in api(f"actions/runs/{run['id']}/artifacts")["artifacts"]
+                         if a["name"] == name and not a["expired"]), None)
+        if not artifact:
+            continue
+        comparison = api(f"compare/{sha}...{pr['head']['sha']}?per_page=1")
+        if comparison.get("status") not in ("ahead", "identical"):
+            continue
+        fetch_bytes(f"actions/artifacts/{artifact['id']}/zip", archive)
+        verify_hash(archive, artifact["digest"])
+        with zipfile.ZipFile(archive) as bundle:
+            inner.write_bytes(bundle.read("stable-development/Nearpane-Stable-development-only.zip"))
+        source = sha
+        receipt.update(packageType="engineering candidate", pr=pr["number"], prHead=pr["head"]["sha"],
+                       sourceGapCommits=comparison["ahead_by"], artifact=artifact["id"],
+                       artifactDigest=artifact["digest"], outerDigest=digest(archive), producer=run["id"])
+        break
+    if source:
+        break
+else:
+    raise RuntimeError("No Stable release or development PR")
+if not receipt:
+    raise RuntimeError("No verified runnable Stable package at or above 0.0.10")
+subprocess.run(["ditto", "-x", "-k", str(inner), str(destination)], check=True)
+app = next(p for p in destination.rglob("Nearpane.app") if "Contents" not in p.relative_to(destination).parts)
+plist = plistlib.loads((app/"Contents/Info.plist").read_bytes())
+build = str(plist["CFBundleVersion"])
+revision = plist["NearpaneSourceRevision"]
+if (not build.isdecimal() or not re.fullmatch(r"[a-f0-9]{40}", revision)
+    or (source is not None and revision != source)
+    or plist["CFBundleShortVersionString"] != version or plist["NearpaneReleasePreset"] != version):
+    raise RuntimeError("Bundle does not match resolved identity")
 subprocess.run(["codesign","--verify","--deep","--strict",str(app)],check=True)
-receipt={
-    "pr":66, "prHead":head, "source":source, "sourceGapCommits":sources.index(source),
-    "version":"0.0.10", "build":build,
-    "packageType":"ad-hoc engineering artifact from newest runnable PR #66 commit",
-    "artifact":selected["id"], "artifactDigest":selected["digest"],
-    "outerDigest":outer,
-    "appZipDigest":hashlib.file_digest(inner.open("rb"),"sha256").hexdigest(),
-    "macOS":subprocess.check_output(["sw_vers"],text=True),
-    "seconds":3000
-}
+signature = subprocess.check_output(["codesign","-dv","--verbose=4",str(app)],stderr=subprocess.STDOUT,text=True)
+if receipt["packageType"] == "public Stable host":
+    if receipt["assetName"] != f"Nearpane-{version}-{build}-arm64.zip":
+        raise RuntimeError("Public asset build mismatch")
+    assessment = subprocess.run(["spctl","--assess","--type","execute","--verbose=4",str(app)],
+                                capture_output=True,text=True)
+    receipt["gatekeeper"] = assessment.stderr.strip()
+    if assessment.returncode or "Notarized Developer ID" not in assessment.stderr or "TeamIdentifier=ZB9D4T66QB" not in signature:
+        raise RuntimeError("Public package publisher/notarization unverified")
+receipt.update(source=revision, version=version, build=build, appZipDigest=digest(inner),
+               signature=[s for s in signature.splitlines() if s.startswith(("Authority=","Signature=","TeamIdentifier=","CDHash="))],
+               macOS=subprocess.check_output(["sw_vers"],text=True), architecture=subprocess.check_output(["uname","-m"],text=True).strip())
 Path("startup").mkdir(exist_ok=True)
 Path("startup/candidate.json").write_text(json.dumps(receipt,indent=2)+"\n")
-env("APP",app); env("USAGE_SOURCE",source); env("USAGE_BUILD",build); env("USAGE_SECONDS",receipt["seconds"])
+for name, value in dict(APP=app,USAGE_SOURCE=revision,USAGE_BUILD=build,USAGE_VERSION=version).items():
+    export(name,value)
 print(json.dumps(receipt))
