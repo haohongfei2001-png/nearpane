@@ -157,11 +157,13 @@ def shortcut(restore=False):
     event("shortcut",restore=restore,code=result.returncode,error=result.stderr,focus=before)
     if result.returncode:raise RuntimeError("System keyboard unavailable")
     time.sleep(.7)
-def focus_editor(editor):
+def focus_editor(editor, capture_clicks=False):
     click(editor)
     for attempt in range(3):
         focus=json.loads(cmdkey("focus"))
         event("focus",expected=editor,actual=focus,attempt=attempt+1)
+        if capture_clicks:
+            record(f"main-click-only-{attempt+1}")
         if focus.get("AXIdentifier")==editor:
             return
         label=f"focus-miss-{editor}-{time.monotonic_ns()}"
@@ -215,7 +217,13 @@ def cross_surface_cycle():
                token not in (before.get(k) or "") for k in (shelf,main_editor)):
         raise RuntimeError("Shelf edit did not reach both mounted editors")
     second_token = token[::-1]
-    type_physical(second_token, main_editor)
+    focus_editor(main_editor, capture_clicks=True)
+    time.sleep(1.0)
+    after_focus = record("main-focused-before-key")
+    if any(after_focus.get(k) != first.get(k) for k in (shelf, main_editor)):
+        raise RuntimeError("Body changed before a main-editor keystroke")
+    cmdkey("type-" + second_token)
+    time.sleep(.6)
     second = record("cross-2-main-input")
     if not all(second_token in (second.get(k) or "") and second_token not in first[k]
                for k in (shelf,main_editor)):
