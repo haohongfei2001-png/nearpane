@@ -69,7 +69,11 @@ def main():
     parser.add_argument("--version", required=True)
     parser.add_argument("--build", required=True)
     parser.add_argument("--warehouse", action="store_true", help="Use the same imported file from the warehouse twice, without remounting the list.")
+    parser.add_argument("--changed-source", action="store_true",
+                        help="After a verified drop, move only the disposable original, then reuse its path with different bytes.")
     args = parser.parse_args()
+    if args.changed_source and not args.warehouse:
+        parser.error("--changed-source requires the warehouse journey.")
     app, out = args.app.resolve(), args.out.resolve()
     if sys.platform != "darwin" or os.environ.get("GITHUB_ACTIONS") != "true":
         parser.error("Run on an ephemeral macOS Actions runner.")
@@ -267,6 +271,7 @@ def main():
             while not accepted(offset) and time.monotonic()<deadline:time.sleep(.1)
             received=accepted(offset)
             log(kind,attempt=attempt,sourceNode=tile,start=source_point,end=target_point,received=received,
+                observedFiles=[r for r in receiver[offset:] if "sha256" in r],
                 transferEvents=[r for r in receiver[offset:] if "drag" in r],**details)
             return received
         def checked_row(point):
@@ -337,7 +342,29 @@ def main():
                 else:log("finder-control-unavailable",layout=flayout)
                 native("activate",host);time.sleep(.35)
             report["positiveControls"]=controls
+            if args.changed_source:
+                if not any(controls.values()):
+                    raise Blocked("Original file did not arrive at the receiver before changing the fixture.")
+                moved = scratch / ("moved-" + name)
+                file.rename(moved)
+                report["changedSource"] = {
+                    "setup": "Programmatic move and replacement of this runner's unique Finder fixture only.",
+                    "originalName": name, "originalSHA256": expected,
+                    "movedSHA256": hashlib.sha256(moved.read_bytes()).hexdigest(),
+                    "missingAtOriginalPath": not file.exists(),
+                    "foregroundSeriesSource": "original path absent",
+                    "backgroundSeriesSource": "same path contains different bytes",
+                }
+                log("fixture-original-moved", **report["changedSource"])
             for mode in ("foreground","background"):
+                if args.changed_source and mode == "background":
+                    alternate = bytes(value ^ 0x20 for value in payload)
+                    with file.open("xb") as stream:
+                        stream.write(alternate)
+                    replacement = hashlib.sha256(file.read_bytes()).hexdigest()
+                    report["changedSource"]["replacementSHA256"] = replacement
+                    log("fixture-same-name-replaced", name=name, size=file.stat().st_size,
+                        replacementSHA256=replacement, originalSHA256=expected)
                 for area in ("label","icon"):
                     report.setdefault("warehouseSeries",{})[mode+"-"+area]=try_series(area,mode)
                     save()
