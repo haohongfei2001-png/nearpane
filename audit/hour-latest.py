@@ -81,7 +81,8 @@ try:
         scenario("ime", ["bash", tools/"ime.sh"], {"APP":str(args.app), "OUT":str(out/"ime")}, budget=330)
     elif theme == 3 and (args.sequence // 4) % 3 == 0:
         scenario("notebook-undo", ["python3",tools/"usage-009-native-undo.py"],
-                 {"APP":str(args.app), "OUT":str(out/"notebook-undo")},budget=175)
+                 {"APP":str(args.app), "OUT":str(out/"notebook-undo"),
+                  "NP_CROSS_ONLY":"1" if args.sequence // 4 == 12 else "0"},budget=175)
     else:
         if theme == 3 and (args.sequence // 4) % 3 == 1:
             scenario("permission-return", ["python3", tools/"usage-009-physical-search.py"],
