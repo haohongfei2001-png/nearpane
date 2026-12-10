@@ -177,6 +177,40 @@ def verify_edit_cycle(label,editor,token):
     shortcut(True)
     redone=record(label+"-redo")[editor]
     event("undo-redo-readback",stage=label,undoEqualsBaseline=(undone==baseline),redoEqualsTyped=(redone==typed))
+def cross_surface_cycle():
+    # Compare each editor with its own prior projection, even if the shelf is shorter.
+    shelf_open()
+    if node("notebook-search").get("frame"):
+        click("notebook-close-search")
+    before = record("cross-0-before")
+    import uuid
+    token = "cross" + "".join(chr(97 + int(c,16)) for c in uuid.uuid4().hex[:8])
+    type_physical(token, shelf)
+    first = record("cross-1-side-input")
+    if not all(isinstance(first.get(k),str) and token in first[k] and
+               token not in (before.get(k) or "") for k in (shelf,main_editor)):
+        raise RuntimeError("Shelf edit did not reach both mounted editors")
+    second_token = token[::-1]
+    type_physical(second_token, main_editor)
+    second = record("cross-2-main-input")
+    if not all(second_token in (second.get(k) or "") and second_token not in first[k]
+               for k in (shelf,main_editor)):
+        raise RuntimeError("Main edit did not reach both mounted editors")
+    click(shelf)
+    # Return to the first editor without a fresh edit. Replaying its own new input
+    # here would conceal loss of history after the other surface edits the document.
+    if json.loads(cmdkey("focus")).get("AXIdentifier") != shelf:
+        raise RuntimeError("Did not return to the shelf editor")
+    shortcut()
+    undo = record("cross-3-undo-from-shelf")
+    shortcut(True)
+    redo = record("cross-4-redo-from-shelf")
+    event("cross-history-readback",token=token,secondToken=second_token,
+          undoRestoredFirst={k:undo.get(k)==first[k] for k in first},
+          redoRestoredSecond={k:redo.get(k)==second[k] for k in second})
+if os.environ.get("NP_CROSS_ONLY") == "1":
+    cross_surface_cycle()
+    raise SystemExit(0)
 verify_edit_cycle("01-main",main_editor,"alpha")
 shelf_open()
 verify_edit_cycle("02-shelf",shelf,"bravo")
