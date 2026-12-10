@@ -79,6 +79,10 @@ try:
         scenario("notebook-undo", ["python3",tools/"usage-009-native-undo.py"],
                  {"APP":str(args.app), "OUT":str(out/"notebook-undo")},budget=175)
     else:
+        if theme == 3 and (args.sequence // 4) % 3 == 1:
+            scenario("permission-return", ["python3", tools/"usage-009-physical-search.py"],
+                     {"APP":str(args.app), "OUT":str(out/"permission-return"),
+                      "NP_PERMISSION_RETURN":"1"}, budget=125)
         scenario("external-ui", ["bash",tools/"ui.sh"], {"APP":str(args.app),"OUT":str(out/"ui")}, budget=180)
     subprocess.run(["open", str(args.app)],timeout=12,check=True)
     step = 0
