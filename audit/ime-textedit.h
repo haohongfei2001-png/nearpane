@@ -38,12 +38,25 @@ static void referenceTextEdit(void){
  id first=textEditWindow(names[0]),second=textEditWindow(names[1]);
  if(first&&second){
    referenceFrame(first,CGPointMake(14,50),CGSizeMake(460,265));referenceFrame(second,CGPointMake(14,385),CGSizeMake(460,265));waitMS(400);
-   for(NSString *mode in @[@"space",@"switch",@"switch"]){@autoreleasepool{
+   for(NSString *mode in @[@"space",@"switch",@"switch",@"same-window-search",@"same-window-search"]){@autoreleasepool{
       [te activateWithOptions:NSApplicationActivateIgnoringOtherApps];
       AXError raised=AXUIElementPerformAction((__bridge AXUIElementRef)first,kAXRaiseAction);
       waitMS(300);
       logEvent(@"textEditReferenceSetup",@{@"raise":@(raised),@"frontPID":@(NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier),@"targetPID":@(te.processIdentifier)});
       id a=referenceText(first,0),b=referenceText(second,0);if(!a||!b||!clickReference(a,names[0])){logEvent(@"referenceBlocked",@{@"reason":@"TextEdit editor window was not a verified pointer target"});shot(@"textedit-reference-covered");break;}
+      id findBox=nil;
+      if([mode isEqual:@"same-window-search"]){
+          if(!front())break;
+          run(@"/usr/bin/osascript",@[@"-e",@"tell application \"System Events\" to keystroke \"f\" using command down"]);
+          waitMS(450);
+          findBox=attr(root,@"AXFocusedUIElement");
+          NSString *role=findBox?scalar(attr((__bridge AXUIElementRef)findBox,@"AXRole")):@"";
+          if(![role isEqual:@"AXTextField"] && ![role isEqual:@"AXComboBox"]){
+              logEvent(@"referenceBlocked",@{@"reason":@"TextEdit Find field not focused",@"role":role});
+              shot(@"textedit-find-unavailable");break;
+          }
+          if(!clickReference(findBox,names[0])||!clickReference(a,names[0]))break;
+      }
       AXUIElementRef ae=(__bridge AXUIElementRef)a;NSString *before=attr(ae,@"AXValue");if(![before isKindOfClass:NSString.class])break;
       CFRange end=CFRangeMake(before.length,0);AXValueRef caret=AXValueCreate(kAXValueCFRangeType,&end);AXUIElementSetAttributeValue(ae,kAXSelectedTextRangeAttribute,caret);CFRelease(caret);
       if(![currentIME()isEqual:imeID(chosen)]){TISSelectInputSource(chosen);waitMS(400);}
@@ -51,7 +64,18 @@ static void referenceTextEdit(void){
       if(!typed){logEvent(@"referenceBlocked",@{@"reason":@"TextEdit target lost front/source"});break;}
       waitMS(400);NSString *during=attr(ae,@"AXValue");NSString *tag=[NSString stringWithFormat:@"textedit-%@-%lu",mode,(unsigned long)before.length];
       shot([tag stringByAppendingString:@"-composition"]);
-      BOOL performed=[mode isEqual:@"space"]?keyDownUp(49):(clickReference(b,names[1])&&clickReference(a,names[0])); waitMS(350);
+      BOOL performed=NO;
+      if(findBox){
+          BOOL clicked=clickReference(findBox,names[0]);
+          id focused=attr(root,@"AXFocusedUIElement");
+          BOOL inField=clicked && focused && CFEqual((__bridge CFTypeRef)focused,(__bridge CFTypeRef)findBox);
+          NSString *blur=attr(ae,@"AXValue");
+          logEvent(@"textEditSameWindowBlur",@{@"searchFocused":@(inField),@"duringBlurSuffix":suffixFrom(before,blur ?: @"")});
+          shot([tag stringByAppendingString:@"-blur"]);
+          performed=inField && clickReference(a,names[0]);
+      }else if([mode isEqual:@"space"])performed=keyDownUp(49);
+      else performed=clickReference(b,names[1]) && clickReference(a,names[0]);
+      waitMS(350);
       NSString *after=attr(ae,@"AXValue");shot([tag stringByAppendingString:@"-result"]);
       logEvent(@"textEditReference",@{@"mode":mode,@"verifiedGesture":@(performed),@"source":currentIME(),@"beforeLength":@(before.length),@"during":suffixFrom(before,during ?: @""),@"after":suffixFrom(before,after ?: @"")});
    }}
