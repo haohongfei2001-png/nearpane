@@ -311,7 +311,17 @@ private func picture(_ index: Int) -> CGImage {
         receiver.changed = { [weak self] in self?.writeState() }
     }
     func applicationDidFinishLaunching(_ notification: Notification) {
-        window.center(); window.makeKeyAndOrderFront(nil)
+        window.center()
+        if ProcessInfo.processInfo.environment["NEARPANE_ARCHIVE_TEST_RECEIVER"] == "1",
+           let screen = NSScreen.screens.first {
+            // Side-by-side on the disposable drag desktop. A runner console
+            // coming forward must not cover the real cross-process receiver.
+            window.level = .floating
+            window.hidesOnDeactivate = false
+            window.setFrameOrigin(NSPoint(x: screen.visibleFrame.maxX - window.frame.width - 12,
+                                          y: screen.visibleFrame.midY - window.frame.height / 2))
+        }
+        window.makeKeyAndOrderFront(nil)
         NSApplication.shared.activate(ignoringOtherApps: true)
         evidence.record("started", ["pid": ProcessInfo.processInfo.processIdentifier,
             "bundlePath": Bundle.main.bundleURL.path, "bundleIdentifier": Bundle.main.bundleIdentifier ?? ""])

@@ -252,12 +252,33 @@ enum SettingsModuleLifecycleAcceptance {
                 !has("settings-nav-" + page) && navigation.selectedPageIdentifier != page && !has(content))
             try await image("lifecycle-" + page + "-disabled")
             try await openModules("enable-" + id)
+            try await action("module-history-" + id, "native-open-disabled-history-" + id) {
+                window.attachedSheet?.isVisible == true
+            }
+            guard let history = window.attachedSheet else { throw Failure("No history sheet for " + id) }
+            let readable = await waitUntil { historyContainsFixture(id, in: history) }
+            try await image("lifecycle-" + page + "-read-only", target: history)
+            try require("disabled-history-has-real-content-" + id, readable && !enabled(id)
+                && !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("screenshot-library-delete", in: history)
+                && !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("tasks-add", in: history))
+            let closed = try await UnifiedWorkbenchAcceptance.press("module-history-close", in: history, diagnostics: output)
+            let dismissed = await waitUntil { window.attachedSheet == nil }
+            try require("history-dismissed-without-reactivation-" + id, closed && dismissed && !enabled(id))
+            try require("history-browsing-did-not-write-" + id, try userPayloads(in: session.support, files: files) == payloads)
             try await action("module-enabled-" + id, "native-reenable-" + id) {
                 enabled(id) && host.registry.states[id] == .resident
             }
             try await openArchive(page)
+            if id == BuiltinCatalog.memo {
+                let samples = try await UnifiedWorkbenchAcceptance.observeUnforcedFrames(window, name: "saved-search", to: output)
+                pictures.append(contentsOf: samples)
+                try require("no-completion-window-over-restored-reading", samples.count == 4 &&
+                    samples.allSatisfy { ($0["frontLayer101"] as? [String])?.isEmpty == true },
+                    ["observation": "saved-search-frames.json"])
+            }
             var restoredNodes: [Facts] = []
             var bookmarkRestored = false
+            var restoredSearch: String?
             var contentRestored = false
             var contentCheck = ""
             var contentFacts: Facts = [:]
@@ -273,8 +294,18 @@ enum SettingsModuleLifecycleAcceptance {
                 }
                 let contentPresent = searchPlaceholders[content] != nil
                     ? nativeSearchField(content, in: window) != nil : contains(content)
-                bookmarkRestored = contentPresent && (search.isEmpty || fieldValue(search) == "Lifecycle")
                 if id == BuiltinCatalog.memo {
+                    // Returning to a result restores a readable query. Only
+                    // explicitly resuming the search may create a field editor.
+                    restoredSearch = restoredNodes.first {
+                        $0["identifier"] as? String == "notebook-resume-search" && $0["value"] as? String == "Lifecycle"
+                    }?["value"] as? String
+                } else {
+                    restoredSearch = search.isEmpty ? nil : fieldValue(search)
+                }
+                bookmarkRestored = contentPresent && (search.isEmpty || restoredSearch == "Lifecycle")
+                if id == BuiltinCatalog.memo {
+                    bookmarkRestored = bookmarkRestored && !has(search)
                     let hit = contains("notebook-search-count") && containsText("1 / 1")
                     let text = containsText("Lifecycle note — preserve this exact saved text.")
                     contentCheck = "notebook-bookmark-search-result-retained"
@@ -314,19 +345,25 @@ enum SettingsModuleLifecycleAcceptance {
             _ = observeRestoration()
             let diagnosticName = "lifecycle-" + page + "-restored-accessibility.json"
             let restoration: Facts = ["moduleID": id, "page": page, "bookmarkRestored": bookmarkRestored,
-                "searchValue": search.isEmpty ? "not applicable" : fieldValue(search) ?? "unavailable",
+                "searchValue": search.isEmpty ? "not applicable" : restoredSearch ?? "unavailable",
                 "contentCheck": contentCheck, "contentRestored": contentRestored,
                 "content": contentFacts, "nodes": restoredNodes]
             try JSONSerialization.data(withJSONObject: restoration, options: [.prettyPrinted, .sortedKeys])
                 .write(to: output.appendingPathComponent(diagnosticName), options: .atomic)
             try require("warehouse-content-and-bookmark-restored-" + id, bookmarkRestored, ["diagnostics": diagnosticName])
             try require(contentCheck, contentRestored, contentFacts.merging(["diagnostics": diagnosticName]) { _, new in new })
+            if id == BuiltinCatalog.memo {
+                try await action("notebook-resume-search", "explicitly-resume-saved-search") {
+                    fieldValue(search) == "Lifecycle" && has("notebook-search-count")
+                }
+                try await image("lifecycle-notebook-search-resumed")
+            }
             try require("all-module-payload-bytes-preserved-" + id,
                 try userPayloads(in: session.support, files: files) == payloads
                     && modules.quickNotesVerificationState == originalNotes)
         }
-        try require("lyrics-has-no-separate-warehouse", !has("settings-nav-lyrics"),
-            ["detail": "Music has its existing settings/current-song details, not a persistent warehouse page."])
+        try require("lyrics-preferences-stay-out-of-library", !has("settings-nav-lyrics"),
+            ["detail": "Only the current-song reader belongs in the library."])
 
         // The installed screenshot module uses the same real Menu and confirmation
         // as production. No direct coordinator/remove call or forged receipt is used.
@@ -371,6 +408,31 @@ enum SettingsModuleLifecycleAcceptance {
         try await image("lifecycle-uninstalled-library")
         finished = true
         return Report(checks: checks, pictures: pictures)
+    }
+
+    private static func historyContainsFixture(_ id: String, in sheet: NSWindow) -> Bool {
+        guard sheet.isVisible, let content = sheet.contentView else { return false }
+        if id == BuiltinCatalog.memo || id == BuiltinCatalog.tasks {
+            let original = id == BuiltinCatalog.memo ? "Lifecycle note — preserve this exact saved text."
+                : "Lifecycle task — preserve completion and text."
+            var stack: [NSView] = [content]
+            while let view = stack.popLast() {
+                stack.append(contentsOf: view.subviews)
+                if let text = view as? NSTextView, text.accessibilityIdentifier() == "history-readonly-body",
+                   !text.isHiddenOrHasHiddenAncestor, !text.visibleRect.isEmpty, !text.isEditable, text.isSelectable,
+                   text.string.contains(original) { return true }
+            }
+            return false
+        }
+        let rows = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: sheet)
+        if id == BuiltinCatalog.files {
+            return rows.contains { row in
+                ["label", "title", "value"].contains { (row[$0] as? String)?.contains("Lifecycle-document.txt") == true }
+            }
+        }
+        return id == BuiltinCatalog.screenshots && rows.contains {
+            ($0["identifier"] as? String)?.hasPrefix("archive-capture-") == true
+        }
     }
 
     private static func waitUntil(_ condition: () -> Bool) async -> Bool {

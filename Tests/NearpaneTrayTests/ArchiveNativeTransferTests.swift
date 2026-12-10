@@ -86,6 +86,7 @@ struct ArchiveNativeTransferTests {
         let receiver = Process()
         receiver.executableURL = URL(fileURLWithPath: fixture)
         receiver.arguments = [output.path]
+        receiver.environment = environment.merging(["NEARPANE_ARCHIVE_TEST_RECEIVER": "1"]) { _, updated in updated }
         try receiver.run()
         defer { if receiver.isRunning { receiver.terminate() } }
         let state = output.appendingPathComponent("state.json")
@@ -93,6 +94,8 @@ struct ArchiveNativeTransferTests {
         let details = try #require(json(state))
         let run = try #require(details["run"] as? String)
         let number = try #require(details["windowNumber"] as? Int)
+        let ownerPID = try #require(details["pid"] as? Int32)
+        try #require(ownerPID == receiver.processIdentifier && ownerPID != getpid())
         let receiverView = try #require(details["receiver"] as? [String: Any])
         let box = try #require(receiverView["appKit"] as? [String: NSNumber])
         let x = try #require(box["centerX"]).doubleValue
@@ -129,6 +132,19 @@ struct ArchiveNativeTransferTests {
         var round = 0
         @MainActor func trial(_ label: String, from point: CGPoint, expected: [String]) async throws {
             try await Task.sleep(for: .milliseconds(160))
+            // state.json establishes geometry, not z-order. The positive
+            // control and every following round need both endpoints exposed
+            // before mouse-down. Never replay a gesture after dispatch.
+            try await wait("uncovered native endpoints for " + label) {
+                receiver.isRunning &&
+                NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) == window.windowNumber &&
+                NSWindow.windowNumber(at: target, belowWindowWithWindowNumber: 0) == number
+            }
+            let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]]
+            let owned = windows?.contains {
+                ($0[kCGWindowNumber as String] as? Int) == number && ($0[kCGWindowOwnerPID as String] as? Int32) == ownerPID
+            }
+            try #require(owned == true)
             try #require(NSEvent.pressedMouseButtons == 0)
             try #require(NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) == window.windowNumber)
             try #require(NSWindow.windowNumber(at: target, belowWindowWithWindowNumber: 0) == number)
