@@ -7,6 +7,11 @@
 #import <stdatomic.h>
 #import <stdio.h>
 #import <stdlib.h>
+#include "launch-readback.h"
+
+static uint64_t launchNowNS(void) {
+    return (uint64_t)(CACurrentMediaTime() * NSEC_PER_SEC);
+}
 
 @interface NPSpacesLaunchPanel : NSPanel
 @end
@@ -49,6 +54,8 @@ typedef struct { const char *name; double began,ended; } NPSpacesOpenStep;
 @interface NPSpacesMainCall : NSObject {
 @public
     atomic_bool expired;
+    uint64_t enqueuedNS;
+    atomic_uint_fast64_t orderedNS;
     NPStageCanary read;
     int result;
     uint64_t traceID;
@@ -418,7 +425,9 @@ static int panelCall(NPSpacesLaunchToken *t,unsigned op,NPSpacesMainCall *call,v
         launchOpenStep(call,"before-order");
         if(!allowed() || !originalFocus(t) || !allowed())return launchTrace(t,op,0,"open-before-order",call->traceID);
         launchOpenStep(call,"order-front");
+        if(!np_launch_phase_left(call->enqueuedNS,launchNowNS()))return launchTrace(t,op,0,"open-order-timeout",call->traceID);
         [p orderFront:nil];
+        atomic_store(&call->orderedNS,launchNowNS());
         // Commit the own probe's pending order-in before Rust reads its Space.
         // Upstream's launch probe explicitly flushes here; a registered AppKit
         // number alone does not establish WindowServer membership.
@@ -457,6 +466,8 @@ int32_t np_stage_launch_call(void *handle,uint32_t op,void *ctx,NPStageGuard gua
     if(getenv("NP_SPACES_LAUNCH_TRACE"))call->traceID=atomic_fetch_add_explicit(&launchTraceSequence,1,memory_order_relaxed)+1;
     dispatch_semaphore_t done=dispatch_semaphore_create(0);
     double enqueued=CACurrentMediaTime();
+    call->enqueuedNS=(uint64_t)(enqueued*NSEC_PER_SEC);
+    atomic_init(&call->orderedNS,0);
     unsigned enqueuedQoS=call->traceID?(unsigned)qos_class_self():0;
     if(call->traceID) {
         fprintf(stderr,"{\"event\":\"spacesLaunchScheduling\",\"phase\":\"enqueue\",\"callID\":%llu,\"operation\":%u,\"uptime\":%.9f,\"threadQoS\":%u}\n",
@@ -481,8 +492,15 @@ int32_t np_stage_launch_call(void *handle,uint32_t op,void *ctx,NPStageGuard gua
         }
     };
     if(NSThread.isMainThread)perform();else dispatch_async(dispatch_get_main_queue(),perform);
-    if(dispatch_semaphore_wait(done,dispatch_time(DISPATCH_TIME_NOW,300*NSEC_PER_MSEC))!=0) {
-        atomic_store(&call->expired,true);return launchTrace(token,op,0,"main-queue-timeout",call->traceID);
+    if(dispatch_semaphore_wait(done,dispatch_time(DISPATCH_TIME_NOW,NP_LAUNCH_PHASE_NS))!=0) {
+        // Main owns ctx (including its release), token and result through the
+        // signal. Never redispatch an Open or inspect its partial result here.
+        uint64_t ordered=atomic_load(&call->orderedNS);
+        uint64_t left=np_launch_readback_left(op,call->enqueuedNS,ordered,launchNowNS());
+        if(!left || dispatch_semaphore_wait(done,dispatch_time(DISPATCH_TIME_NOW,(int64_t)left))!=0) {
+            atomic_store(&call->expired,true);
+            return launchTrace(token,op,0,ordered?"open-readback-timeout":"main-queue-timeout",call->traceID);
+        }
     }
     if(call->result)*out=call->read;
     return call->result;

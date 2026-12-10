@@ -118,7 +118,7 @@ import Testing
 
     @Test func repeatedPrivateMissesAvoidRedundantProbesButStillReadEveryDirectory() async throws {
         let window = NativeSpaceWindow(pid: 614, birth: 3400, number: 8)
-        let key = StageWindowEngineWitness.BoundOpeningPolicy.Key(windows: [window],
+        let key = StageWindowEngineWitness.BoundOpeningPolicy.Key(
             bindings: [window: .init(lifetime: UUID(), receiver: ObjectIdentifier(DirectoryBoundaryFeed.self), readOnly: false)],
             topology: "ordinary", home: .init(display: UUID().uuidString, record: "4", uuid: UUID()))
         var policy = StageWindowEngineWitness.BoundOpeningPolicy()
@@ -148,14 +148,35 @@ import Testing
         #expect(received.count == 18)
     }
 
-    @Test(arguments: ["extraWindow", "lifetime", "receiver", "readOnly", "topology", "home", "reset"])
+    @Test func transientSameOwnerRowsRemainInRequestsWithoutChangingTheBoundOriginals() throws {
+        let fixture = StageHostGroupProjectionTests()
+        let window = NativeSpaceWindow(pid: 614, birth: 3400, number: 8)
+        let original = StageWindowEngineWitness.DirectoryBindingIdentity(
+            lifetime: UUID(), receiver: ObjectIdentifier(DirectoryBoundaryFeed.self), readOnly: false)
+        var policy = StageWindowEngineWitness.BoundOpeningPolicy()
+        var fullReads = [Bool]()
+        for number: UInt32 in [100, 103, 106, 109, 112] {
+            let snapshot = fixture.snapshot([fixture.window(8), fixture.window(number, rank: 1)])
+            let request = try #require(StageWindowEngineWitness.boundDirectoryWindows(
+                after: snapshot, retained: [window], required: [window]))
+            #expect(request == [window, NativeSpaceWindow(pid: 614, birth: 3400, number: number)])
+            let key = StageWindowEngineWitness.BoundOpeningPolicy.Key(bindings: [window: original],
+                topology: snapshot.topologyFingerprint, home: .init(display: fixture.display, record: "4", uuid: fixture.space))
+            let full = policy.preferFull(for: key)
+            fullReads.append(full)
+            if !full { policy.recoveredMiss(for: key) }
+        }
+        #expect(fullReads == [false, false, true, true, false])
+    }
+
+    @Test(arguments: ["newBinding", "lifetime", "receiver", "readOnly", "topology", "home", "reset"])
     func openingPreferenceCannotTransferToAnotherOriginalOrOutliveReset(_ change: String) {
         let window = NativeSpaceWindow(pid: 614, birth: 3400, number: 8)
         let sibling = NativeSpaceWindow(pid: 614, birth: 3400, number: 9)
         let home = OrdinaryDesktopIdentity(display: UUID().uuidString, record: "4", uuid: UUID())
         let original = StageWindowEngineWitness.DirectoryBindingIdentity(
             lifetime: UUID(), receiver: ObjectIdentifier(DirectoryBoundaryFeed.self), readOnly: false)
-        let key = StageWindowEngineWitness.BoundOpeningPolicy.Key(windows: [window],
+        let key = StageWindowEngineWitness.BoundOpeningPolicy.Key(
             bindings: [window: original], topology: "ordinary", home: home)
         var policy = StageWindowEngineWitness.BoundOpeningPolicy()
         for _ in 0..<2 {
@@ -168,9 +189,12 @@ import Testing
         if change == "receiver" { changed.receiver = ObjectIdentifier(StageWindowEngineWitness.self) }
         if change == "readOnly" { changed.readOnly = true }
         if change == "reset" { policy.reset() }
+        var bindings = [window: changed]
+        if change == "newBinding" {
+            bindings[sibling] = .init(lifetime: UUID(), receiver: ObjectIdentifier(StageWindowEngineWitness.self), readOnly: false)
+        }
         let next = StageWindowEngineWitness.BoundOpeningPolicy.Key(
-            windows: change == "extraWindow" ? [window, sibling] : [window],
-            bindings: [window: changed], topology: change == "topology" ? "changed" : "ordinary",
+            bindings: bindings, topology: change == "topology" ? "changed" : "ordinary",
             home: change == "home" ? .init(display: home.display, record: home.record, uuid: UUID()) : home)
         let nextUsesFull = policy.preferFull(for: next)
         let originalUsesFull = policy.preferFull(for: key)

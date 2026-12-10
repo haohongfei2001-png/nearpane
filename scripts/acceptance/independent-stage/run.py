@@ -514,6 +514,11 @@ def source_checks(out, env):
         HERE / "r4-file-identity-selftest.c", "-o", identity_test], out, "r4-file-identity-build", env, 30)
     if checks["r4FileIdentityBuild"]["status"] == "PASS":
         checks["r4FileIdentity"] = execute([identity_test], out, "r4-file-identity", env, 30)
+    readback_test = out / "launch-readback-selftest"
+    checks["launchReadbackBuild"] = execute(["xcrun", "clang", "-std=c11", "-O1", "-Wall", "-Wextra", "-Werror",
+        HERE / "launch-readback-selftest.c", "-o", readback_test], out, "launch-readback-build", env, 30)
+    if checks["launchReadbackBuild"]["status"] == "PASS":
+        checks["launchReadback"] = execute([readback_test], out, "launch-readback", env, 30)
     binding_test = out / "binding-attributes-selftest"
     checks["bindingAttributesBuild"] = execute(["xcrun", "clang", "-std=gnu11", "-O1", "-Wall", "-Wextra", "-Werror",
         HERE / "binding-attributes-selftest.c", "-framework", "ApplicationServices", "-framework", "CoreFoundation",

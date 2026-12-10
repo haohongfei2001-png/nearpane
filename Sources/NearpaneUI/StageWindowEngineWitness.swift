@@ -120,13 +120,14 @@ import NearpaneOrdinaryWindowRuntime
     /// start the next pair with the full reader. No observation is cached.
     struct BoundOpeningPolicy {
         struct Key: Equatable {
-            let windows: [NativeSpaceWindow]
+            // Transient same-owner rows belong in every private request, but
+            // they do not change which original receivers we have bound.
             let bindings: [NativeSpaceWindow: DirectoryBindingIdentity]
             let topology: String
             let home: OrdinaryDesktopIdentity
         }
         private var lastMiss: Key?
-        private var fullReadsRemaining = 0
+        private(set) var fullReadsRemaining = 0
 
         init() {}
 
@@ -2410,9 +2411,12 @@ import NearpaneOrdinaryWindowRuntime
                 boundOpeningPolicy.reset()
                 discardDirectoryBoundary()
             }
-            if let incompleteOpening, !Task.isCancelled, activeDirectoryReads == 0,
-               observation.sequence == sequence, observation.generation == generation {
-                boundOpeningPolicy.recoveredMiss(for: incompleteOpening)
+            if let incompleteOpening {
+                let recovered = !Task.isCancelled && activeDirectoryReads == 0 &&
+                    observation.sequence == sequence && observation.generation == generation
+                if recovered { boundOpeningPolicy.recoveredMiss(for: incompleteOpening) }
+                IndependentStageTrace.record("bound-opening-fallback", [
+                    "recovered": recovered, "fullReadsRemaining": boundOpeningPolicy.fullReadsRemaining])
             }
             return observation
         } onCancel: { [weak self] in
@@ -2666,9 +2670,8 @@ import NearpaneOrdinaryWindowRuntime
         // actual private opening. Both rosters and the closing read then take
         // the normal full path, including staging and fresh physical checks.
         let openingKey: BoundOpeningPolicy.Key?
-        if sharedOpening == nil, preparedOpening == nil, let boundState, let eligibleRequest {
-            openingKey = .init(windows: eligibleRequest, bindings: boundState.bindings,
-                               topology: boundState.topology, home: boundState.home)
+        if sharedOpening == nil, preparedOpening == nil, let boundState, eligibleRequest != nil {
+            openingKey = .init(bindings: boundState.bindings, topology: boundState.topology, home: boundState.home)
         } else { openingKey = nil }
         let directFull = openingKey.map { boundOpeningPolicy.preferFull(for: $0) } ?? false
         let boundRequest = directFull ? nil : eligibleRequest
