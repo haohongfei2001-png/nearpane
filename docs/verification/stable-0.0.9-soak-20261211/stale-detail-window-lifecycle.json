@@ -1,0 +1,246 @@
+{
+  "start": 1796945372.6339478,
+  "pid": 35399,
+  "routes": [
+    {
+      "route": "minimize-manager",
+      "tapElapsedBeforeDispatch": 0.15569520800000447,
+      "oldNativeThumbPress": {
+        "axerr": 0
+      },
+      "before": {
+        "epoch": 1796945374.7314172,
+        "read": {
+          "query": "#60",
+          "ids": [
+            "60CA5421-405E-4606-9F0E-9876F3784719"
+          ],
+          "labels": [
+            "截图 61"
+          ],
+          "empty": false,
+          "detailControls": [
+            "screenshot-library-back",
+            "screenshot-library-open-original",
+            "screenshot-library-copy",
+            "screenshot-library-delete"
+          ]
+        },
+        "screen": {
+          "file": "stale-route-minimize-manager-before.png",
+          "window": 27151,
+          "sha": "f1dad9cc46cad401a1a5b3c38bb2f04df597807e36717cb1ca4ed4a6793ea8a6"
+        }
+      },
+      "originalWindow": [
+        27151
+      ],
+      "dispatch": {
+        "axerr": 0
+      },
+      "windowGoneAt": 1796945375.290018,
+      "whileGone": [
+        "nearpane-main-window"
+      ],
+      "restoredWindow": [
+        27151
+      ],
+      "restoredOnArchive": true,
+      "after": {
+        "epoch": 1796945376.452773,
+        "read": {
+          "query": "#60",
+          "ids": [
+            "60CA5421-405E-4606-9F0E-9876F3784719"
+          ],
+          "labels": [
+            "截图 61"
+          ],
+          "empty": false,
+          "detailControls": [
+            "screenshot-library-back",
+            "screenshot-library-open-original",
+            "screenshot-library-copy",
+            "screenshot-library-delete"
+          ]
+        },
+        "screen": {
+          "file": "stale-route-minimize-manager-after.png",
+          "window": 27151,
+          "sha": "c1edace0ba89305118f76909d8168a93cb62b10ec5f4602c09bb0e06884827f2"
+        }
+      },
+      "settled": {
+        "query": "#60",
+        "ids": [
+          "60CA5421-405E-4606-9F0E-9876F3784719"
+        ],
+        "labels": [
+          "截图 61"
+        ],
+        "empty": false,
+        "detailControls": [
+          "screenshot-library-back",
+          "screenshot-library-open-original",
+          "screenshot-library-copy",
+          "screenshot-library-delete"
+        ]
+      },
+      "staleSurvives": true,
+      "queryRetained": true,
+      "oldDetailClosed": false,
+      "afterSelectingTarget": {
+        "epoch": 1796945378.1248572,
+        "read": {
+          "query": "#60",
+          "ids": [
+            "60CA5421-405E-4606-9F0E-9876F3784719"
+          ],
+          "labels": [
+            "截图 60"
+          ],
+          "empty": false,
+          "detailControls": [
+            "screenshot-library-back",
+            "screenshot-library-open-original",
+            "screenshot-library-copy",
+            "screenshot-library-delete"
+          ]
+        },
+        "screen": {
+          "file": "stale-route-minimize-manager-correct.png",
+          "window": 27151,
+          "sha": "725ae04c1e23796937817888e578887e6a6c2305397bbe4d05a0c4a95fca6f6a"
+        }
+      },
+      "allOriginalsIntact": true
+    },
+    {
+      "route": "close-manager",
+      "tapElapsedBeforeDispatch": 0.14881004099999728,
+      "oldNativeThumbPress": {
+        "axerr": 0
+      },
+      "before": {
+        "epoch": 1796945380.3858612,
+        "read": {
+          "query": "#60",
+          "ids": [
+            "60CA5421-405E-4606-9F0E-9876F3784719"
+          ],
+          "labels": [
+            "截图 61"
+          ],
+          "empty": false,
+          "detailControls": [
+            "screenshot-library-back",
+            "screenshot-library-open-original",
+            "screenshot-library-copy",
+            "screenshot-library-delete"
+          ]
+        },
+        "screen": {
+          "file": "stale-route-close-manager-before.png",
+          "window": 27151,
+          "sha": "c1edace0ba89305118f76909d8168a93cb62b10ec5f4602c09bb0e06884827f2"
+        }
+      },
+      "originalWindow": [
+        27151
+      ],
+      "dispatch": {
+        "axerr": 0
+      },
+      "windowGoneAt": 1796945380.8461142,
+      "whileGone": [],
+      "restoredWindow": [
+        27151
+      ],
+      "restoredOnArchive": true,
+      "after": {
+        "epoch": 1796945382.009707,
+        "read": {
+          "query": "#60",
+          "ids": [
+            "60CA5421-405E-4606-9F0E-9876F3784719"
+          ],
+          "labels": [
+            "截图 61"
+          ],
+          "empty": false,
+          "detailControls": [
+            "screenshot-library-back",
+            "screenshot-library-open-original",
+            "screenshot-library-copy",
+            "screenshot-library-delete"
+          ]
+        },
+        "screen": {
+          "file": "stale-route-close-manager-after.png",
+          "window": 27151,
+          "sha": "2e74fac7754802d930f7d7a37368bde06ae4de2ca52c5c491cdd340394da3d41"
+        }
+      },
+      "settled": {
+        "query": "#60",
+        "ids": [
+          "60CA5421-405E-4606-9F0E-9876F3784719"
+        ],
+        "labels": [
+          "截图 61"
+        ],
+        "empty": false,
+        "detailControls": [
+          "screenshot-library-back",
+          "screenshot-library-open-original",
+          "screenshot-library-copy",
+          "screenshot-library-delete"
+        ]
+      },
+      "staleSurvives": true,
+      "queryRetained": true,
+      "oldDetailClosed": false,
+      "afterSelectingTarget": {
+        "epoch": 1796945383.674718,
+        "read": {
+          "query": "#60",
+          "ids": [
+            "60CA5421-405E-4606-9F0E-9876F3784719"
+          ],
+          "labels": [
+            "截图 60"
+          ],
+          "empty": false,
+          "detailControls": [
+            "screenshot-library-back",
+            "screenshot-library-open-original",
+            "screenshot-library-copy",
+            "screenshot-library-delete"
+          ]
+        },
+        "screen": {
+          "file": "stale-route-close-manager-correct.png",
+          "window": 27151,
+          "sha": "d72df9ef92637296448118f3c77a9f369d48dde63e445a082a3725eaf210bf11"
+        }
+      },
+      "allOriginalsIntact": true
+    }
+  ],
+  "initialQuery": "",
+  "originalCount": 61,
+  "old": {
+    "id": "1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+    "seq": 61,
+    "sha": "406cc6ab2e184f3cdc91129f9d35369c5c9a67ce41ece593f1f77c399d66181c"
+  },
+  "new": {
+    "id": "60CA5421-405E-4606-9F0E-9876F3784719",
+    "seq": 60,
+    "sha": "d55538327200f5221da0922105369bf63df55156a034049fc75a38052c083141"
+  },
+  "verified": true,
+  "queryRestored": true,
+  "hashesRestored": true,
+  "end": 1796945385.528032
+}

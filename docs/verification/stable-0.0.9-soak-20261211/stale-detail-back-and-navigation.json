@@ -1,0 +1,307 @@
+{
+  "start": 1796945244.419442,
+  "pid": 35399,
+  "routes": [
+    {
+      "route": "back",
+      "tapElapsedBeforeDispatch": 0.14417075000000068,
+      "oldNativeThumbPress": {
+        "axerr": 0
+      },
+      "before": {
+        "epoch": 1796945246.769599,
+        "read": {
+          "query": "#60",
+          "ids": [
+            "60CA5421-405E-4606-9F0E-9876F3784719"
+          ],
+          "labels": [
+            "截图 61"
+          ],
+          "empty": false,
+          "detailControls": [
+            "screenshot-library-back",
+            "screenshot-library-open-original",
+            "screenshot-library-copy",
+            "screenshot-library-delete"
+          ]
+        },
+        "screen": {
+          "file": "stale-route-back-before.png",
+          "window": 27151,
+          "sha": "f1dad9cc46cad401a1a5b3c38bb2f04df597807e36717cb1ca4ed4a6793ea8a6"
+        }
+      },
+      "after": {
+        "epoch": 1796945247.721337,
+        "read": {
+          "query": "#60",
+          "ids": [
+            "60CA5421-405E-4606-9F0E-9876F3784719"
+          ],
+          "labels": [],
+          "empty": false,
+          "detailControls": []
+        },
+        "screen": {
+          "file": "stale-route-back-after.png",
+          "window": 27151,
+          "sha": "952566bbeeff1804d6737b82f92183755f08c189703c1f7e4af34ec1b5e9a9e9"
+        }
+      },
+      "settled": {
+        "query": "#60",
+        "ids": [
+          "60CA5421-405E-4606-9F0E-9876F3784719"
+        ],
+        "labels": [],
+        "empty": false,
+        "detailControls": []
+      },
+      "staleSurvives": false,
+      "queryRetained": true,
+      "oldDetailClosed": true,
+      "afterSelectingTarget": {
+        "epoch": 1796945249.3978372,
+        "read": {
+          "query": "#60",
+          "ids": [
+            "60CA5421-405E-4606-9F0E-9876F3784719"
+          ],
+          "labels": [
+            "截图 60"
+          ],
+          "empty": false,
+          "detailControls": [
+            "screenshot-library-back",
+            "screenshot-library-open-original",
+            "screenshot-library-copy",
+            "screenshot-library-delete"
+          ]
+        },
+        "screen": {
+          "file": "stale-route-back-correct.png",
+          "window": 27151,
+          "sha": "d46e452c37c081fc6b9854ac53ece41ddb40e984f138006640403b4c6dedbc15"
+        }
+      },
+      "allOriginalsIntact": true
+    },
+    {
+      "route": "adjacent-archive",
+      "tapElapsedBeforeDispatch": 0.15069233300000207,
+      "oldNativeThumbPress": {
+        "axerr": 0
+      },
+      "before": {
+        "epoch": 1796945251.6650329,
+        "read": {
+          "query": "#60",
+          "ids": [
+            "60CA5421-405E-4606-9F0E-9876F3784719"
+          ],
+          "labels": [
+            "截图 61"
+          ],
+          "empty": false,
+          "detailControls": [
+            "screenshot-library-back",
+            "screenshot-library-open-original",
+            "screenshot-library-copy",
+            "screenshot-library-delete"
+          ]
+        },
+        "screen": {
+          "file": "stale-route-adjacent-archive-before.png",
+          "window": 27151,
+          "sha": "f1dad9cc46cad401a1a5b3c38bb2f04df597807e36717cb1ca4ed4a6793ea8a6"
+        }
+      },
+      "exited": true,
+      "after": {
+        "epoch": 1796945253.350313,
+        "read": {
+          "query": "#60",
+          "ids": [
+            "60CA5421-405E-4606-9F0E-9876F3784719"
+          ],
+          "labels": [
+            "截图 61"
+          ],
+          "empty": false,
+          "detailControls": [
+            "screenshot-library-back",
+            "screenshot-library-open-original",
+            "screenshot-library-copy",
+            "screenshot-library-delete"
+          ]
+        },
+        "screen": {
+          "file": "stale-route-adjacent-archive-after.png",
+          "window": 27151,
+          "sha": "0480123e7c474d58a2d925d12af4a09dd936f27d94ade7f83ab47400e6d448f3"
+        }
+      },
+      "settled": {
+        "query": "#60",
+        "ids": [
+          "60CA5421-405E-4606-9F0E-9876F3784719"
+        ],
+        "labels": [
+          "截图 61"
+        ],
+        "empty": false,
+        "detailControls": [
+          "screenshot-library-back",
+          "screenshot-library-open-original",
+          "screenshot-library-copy",
+          "screenshot-library-delete"
+        ]
+      },
+      "staleSurvives": true,
+      "queryRetained": true,
+      "oldDetailClosed": false,
+      "afterSelectingTarget": {
+        "epoch": 1796945254.9704268,
+        "read": {
+          "query": "#60",
+          "ids": [
+            "60CA5421-405E-4606-9F0E-9876F3784719"
+          ],
+          "labels": [
+            "截图 60"
+          ],
+          "empty": false,
+          "detailControls": [
+            "screenshot-library-back",
+            "screenshot-library-open-original",
+            "screenshot-library-copy",
+            "screenshot-library-delete"
+          ]
+        },
+        "screen": {
+          "file": "stale-route-adjacent-archive-correct.png",
+          "window": 27151,
+          "sha": "dabdc31da86567e463926caa5e9149c70ecbe45681a2bcbe8067d1038211fc05"
+        }
+      },
+      "allOriginalsIntact": true
+    },
+    {
+      "route": "settings",
+      "tapElapsedBeforeDispatch": 0.15815016699999873,
+      "oldNativeThumbPress": {
+        "axerr": 0
+      },
+      "before": {
+        "epoch": 1796945257.274176,
+        "read": {
+          "query": "#60",
+          "ids": [
+            "60CA5421-405E-4606-9F0E-9876F3784719"
+          ],
+          "labels": [
+            "截图 61"
+          ],
+          "empty": false,
+          "detailControls": [
+            "screenshot-library-back",
+            "screenshot-library-open-original",
+            "screenshot-library-copy",
+            "screenshot-library-delete"
+          ]
+        },
+        "screen": {
+          "file": "stale-route-settings-before.png",
+          "window": 27151,
+          "sha": "f1dad9cc46cad401a1a5b3c38bb2f04df597807e36717cb1ca4ed4a6793ea8a6"
+        }
+      },
+      "exited": true,
+      "after": {
+        "epoch": 1796945258.910935,
+        "read": {
+          "query": "#60",
+          "ids": [
+            "60CA5421-405E-4606-9F0E-9876F3784719"
+          ],
+          "labels": [
+            "截图 61"
+          ],
+          "empty": false,
+          "detailControls": [
+            "screenshot-library-back",
+            "screenshot-library-open-original",
+            "screenshot-library-copy",
+            "screenshot-library-delete"
+          ]
+        },
+        "screen": {
+          "file": "stale-route-settings-after.png",
+          "window": 27151,
+          "sha": "0480123e7c474d58a2d925d12af4a09dd936f27d94ade7f83ab47400e6d448f3"
+        }
+      },
+      "settled": {
+        "query": "#60",
+        "ids": [
+          "60CA5421-405E-4606-9F0E-9876F3784719"
+        ],
+        "labels": [
+          "截图 61"
+        ],
+        "empty": false,
+        "detailControls": [
+          "screenshot-library-back",
+          "screenshot-library-open-original",
+          "screenshot-library-copy",
+          "screenshot-library-delete"
+        ]
+      },
+      "staleSurvives": true,
+      "queryRetained": true,
+      "oldDetailClosed": false,
+      "afterSelectingTarget": {
+        "epoch": 1796945260.561339,
+        "read": {
+          "query": "#60",
+          "ids": [
+            "60CA5421-405E-4606-9F0E-9876F3784719"
+          ],
+          "labels": [
+            "截图 60"
+          ],
+          "empty": false,
+          "detailControls": [
+            "screenshot-library-back",
+            "screenshot-library-open-original",
+            "screenshot-library-copy",
+            "screenshot-library-delete"
+          ]
+        },
+        "screen": {
+          "file": "stale-route-settings-correct.png",
+          "window": 27151,
+          "sha": "dabdc31da86567e463926caa5e9149c70ecbe45681a2bcbe8067d1038211fc05"
+        }
+      },
+      "allOriginalsIntact": true
+    }
+  ],
+  "initialQuery": "",
+  "originalCount": 61,
+  "old": {
+    "id": "1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+    "seq": 61,
+    "sha": "406cc6ab2e184f3cdc91129f9d35369c5c9a67ce41ece593f1f77c399d66181c"
+  },
+  "new": {
+    "id": "60CA5421-405E-4606-9F0E-9876F3784719",
+    "seq": 60,
+    "sha": "d55538327200f5221da0922105369bf63df55156a034049fc75a38052c083141"
+  },
+  "verified": true,
+  "queryRestored": true,
+  "hashesRestored": true,
+  "end": 1796945261.8560371
+}
