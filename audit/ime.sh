@@ -224,7 +224,8 @@ static void diskIME(NSString *phase){
  logEvent(@"notebookDiskComposition",@{@"phase":phase,@"files":files});
 }
 static void verifyReopen(NSString *expected,NSString *path){
- run(@"/usr/bin/open",@[path]);waitMS(650);pid_t old=app.processIdentifier;diskIME(@"beforeQuit");
+ run(@"/usr/bin/open",@[path]);waitMS(650);pid_t old=app.processIdentifier;inventory();BOOL liveEditor=elements[editorID]!=nil;NSString *atExit=liveEditor?fullText():nil;
+ logEvent(@"immediatePreQuit",@{@"editorAvailable":@(liveEditor),@"length":@(atExit.length),@"tail":tail(atExit?:@""),@"matchesLastTrial":@([expected isEqual:atExit])});diskIME(@"beforeQuit");
  if(!quitThroughProductMenu()){logEvent(@"reopenNotVerified",@{@"pid":@(old),@"detail":@"product menu exit unavailable or BSD PID still present"});return;}
  diskIME(@"verifiedExit");run(@"/usr/bin/open",@[path]);BOOL linked=NO;
  for(int n=0;n<35&&!linked;n++){for(NSRunningApplication *candidate in NSWorkspace.sharedWorkspace.runningApplications)
@@ -233,7 +234,7 @@ static void verifyReopen(NSString *expected,NSString *path){
     if(!linked)[[NSRunLoop currentRunLoop]runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];}
  if(!linked){logEvent(@"reopenNotVerified",@{@"detail":@"fresh candidate PID not found"});return;}
  waitMS(800);go(@"product-permission-guidance-close");go(@"main-nav-library");go(@"settings-nav-memoArchive");NSString *nowText=fullText();
- logEvent(@"reopenedComposition",@{@"previousPID":@(old),@"newPID":@(app.processIdentifier),@"wholeTextEqualsBeforeQuit":@([expected isEqual:nowText]),@"beforeLength":@(expected.length),@"afterLength":@(nowText.length),@"afterTail":tail(nowText)});
+ logEvent(@"reopenedComposition",@{@"previousPID":@(old),@"newPID":@(app.processIdentifier),@"wholeTextEqualsBeforeQuit":@(liveEditor && [atExit isEqual:nowText]),@"wholeTextEqualsLastTrial":@([expected isEqual:nowText]),@"beforeLength":@(atExit.length),@"afterLength":@(nowText.length),@"afterTail":tail(nowText)});
  diskIME(@"afterReopen");shot(@"08-fresh-candidate-notebook");
 }
 int main(void){@autoreleasepool{
