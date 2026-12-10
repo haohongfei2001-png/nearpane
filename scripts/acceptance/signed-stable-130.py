@@ -102,6 +102,136 @@ class Signed(install.Smoke):
         self.receipt.setdefault("scenarios",{})[label]={"exit":code}
         self.save();print(label,code,flush=True)
 
+    def snapshot(self,name):
+        try:self.write(name+"-tree.json",self.tree())
+        except Exception as e:self.write(name+"-tree-error.json",{"error":str(e)})
+        self.run(name+"-screen",["/usr/sbin/screencapture","-x",self.output/(name+".png")],required=False)
+
+    def uninstall_reinstall(self,profile):
+        self.go_modules()
+        if self.value("module-enabled-"+SCREEN) in (1,"1",True):self.press("module-enabled-"+SCREEN)
+        self.wait(lambda:self.value("module-enabled-"+SCREEN) in (0,"0",False),"Screenshot module did not disable")
+        self.receipt["checks"]["moduleDisabled"]="PASS";self.save()
+        anchor=self.wait(lambda:self.node("module-actions-"+SCREEN),"Native module actions unavailable")
+        self.snapshot("before-module-menu")
+        code,data=self.control("click",identifier="module-actions-"+SCREEN)
+        self.receipt["menuOpen"]={"exit":code,"receipt":data,"anchor":anchor["frame"]};self.save()
+        require(code==0,"Physical module menu click did not reach its actual target")
+        time.sleep(.4)
+        self.snapshot("opened-module-menu")
+        code,data=self.control("ownedMenuChoice",anchor=anchor["frame"],title="卸载模块")
+        self.receipt["menuChoice"]={"exit":code,"receipt":data};self.save()
+        require(code==0,"Native uninstall menu item not reached")
+        def confirmation():
+            rows=self.tree()
+            matches=[n for n in rows if n.get("role")=="AXButton" and "frame" in n and
+                n.get("AXEnabled",True) and (n.get("AXTitle")=="卸载模块" or n.get("AXDescription")=="卸载模块")]
+            return matches[0] if len(matches)==1 else None
+        button=self.wait(confirmation,"Actual uninstall confirmation unavailable")
+        self.snapshot("uninstall-confirmation")
+        code,data=self.control("click",identifier="卸载模块")
+        self.receipt["uninstallConfirm"]={"exit":code,"receipt":data};self.save()
+        require(code==0,"Uninstall confirmation click did not reach its actual target")
+        path=Path(profile["root"])/"generations"/profile["active"]/"Nearpane/Modules/Installed"/SCREEN
+        self.wait(lambda:not path.exists() and self.node("module-download-"+SCREEN),"Module did not uninstall",25)
+        self.install_screenshot(profile)
+        self.receipt["checks"]["moduleUninstallReinstall"]="PASS";self.save()
+
+    def native_file_transfer(self,profile):
+        files="com.holdsnow.nearpane.files"
+        self.go_modules()
+        if self.value("module-enabled-"+files) in (0,"0",False):self.press("module-enabled-"+files)
+        self.wait(lambda:self.value("module-enabled-"+files) in (1,"1",True),"File module not enabled")
+        domain="nearpane-domain-"+files
+        if not self.node("file-board-content"):
+            if not self.node(domain):self.press("nearpane-domain-more")
+            self.press(domain)
+        self.wait(lambda:self.node("file-board-content"),"File board unavailable")
+        fixture=self.work/"NearpaneDropFixture.app"
+        self.run("compile_drop_fixture",["bash",HERE/"stable-maturity/build-drop-fixture.sh",fixture],timeout=75)
+        data_dir=self.output/"native-receiver"
+        exe=fixture/"Contents/MacOS/drop-fixture"
+        with (self.output/"receiver.log").open("w") as log:
+            child=subprocess.Popen([str(exe),str(data_dir)],stdout=log,stderr=subprocess.STDOUT,
+                env={k:v for k,v in os.environ.items() if k not in ("GH_TOKEN","GITHUB_TOKEN")})
+        def state():
+            p=data_dir/"state.json"
+            try:
+                v=json.loads(p.read_text())
+                return v if v["pid"]==child.pid and Path(v["bundlePath"]).resolve()==fixture else None
+            except (OSError,ValueError,KeyError):return None
+        def ctl(operation,**kwargs):
+            r=self.work/"receiver-request.json"
+            r.write_text(json.dumps({"operation":operation,"pid":child.pid,"bundlePath":str(fixture),**kwargs}))
+            p=self.run("receiver_"+operation,[self.controller,r],required=False,log=False,timeout=15)
+            try:d=json.loads(p.stdout)
+            except ValueError:d={}
+            return p.returncode,d
+        def center(rect):return [rect[0]+rect[2]/2,rect[1]+rect[3]/2]
+        try:
+            v=self.wait(state,"Independent native receiver did not launch",15)
+            source=next(x for x in v["sources"] if x["id"]=="1")
+            name=source["file"]["name"]
+            sha=source["file"]["sha256"]
+            size=source["file"]["byteCount"]
+            self.receipt["nativeTransferSource"]={"name":name,"sha256":sha,"byteCount":size}
+            self.save()
+            board=self.wait(lambda:self.node("file-board-content"),"File board was obscured")
+            point=center(board["frame"])
+            code,fact=ctl("drag",identifier="fixture-source-1",destination=point,destinationPID=self.active_identity["pid"])
+            self.receipt["nativeImportAction"]={"exit":code,"receipt":fact};self.save()
+            require(code==0,"Original native file source or file board could not be hit")
+            def tile():
+                return next((n for n in self.tree() if n.get("id","").startswith("file-board-item-") and
+                    (n.get("AXTitle")==name or n.get("AXDescription")==name) and "frame" in n),None)
+            t=self.wait(tile,"Real file did not appear in board",20)
+            root=Path(profile["root"])/"generations"/profile["active"]
+            stored=[p for p in root.rglob(name) if p.is_file() and not p.is_symlink() and digest(p)==sha]
+            require(stored,"No exact saved file copy in the isolated profile")
+            self.receipt["checks"]["actualNativeFileImportExactBytes"]="PASS";self.save()
+            results=[]
+            for i,accept in enumerate([True,True,False,True],1):
+                v=self.wait(state,"Receiver state disappeared")
+                if v["acceptingDrops"]!=accept:
+                    code,d=ctl("press",identifier="fixture-accept-toggle")
+                    require(code==0,"Receiver acceptance switch refused")
+                    v=self.wait(lambda:(lambda x:x if x and x["acceptingDrops"]==accept else None)(state()),"Receiver did not change acceptance")
+                target=v["receiver"]["quartz"]
+                dest=[target["centerX"],target["centerY"]]
+                before=v["rounds"]
+                t=self.wait(tile,"Original file disappeared before repeated drag")
+                code,d=self.control("drag",identifier=t["id"],destination=dest,destinationPID=child.pid)
+                round_fact={"round":i,"acceptedExpected":accept,"inputExit":code,"inputReceipt":d}
+                results.append(round_fact);self.receipt["nativeTransfers"]=results;self.save()
+                require(code==0,"Native source or independent receiver lost actual hit ownership")
+                def received():
+                    cur=state()
+                    if not cur or cur["rounds"]<=before:return None
+                    p=data_dir/("drop-%s-%04d.json"%(cur["run"],cur["rounds"]))
+                    try:r=json.loads(p.read_text())
+                    except (OSError,ValueError):return None
+                    return r if r["verification"]!="pending" else None
+                result=self.wait(received,"Receiver did not observe the delivered drag",15)
+                round_fact["receiver"]=result
+                if accept:
+                    require(result["accepted"] and result["verification"]=="complete" and len(result["files"])==1 and
+                        result["files"][0]["sha256"]==sha and result["files"][0]["byteCount"]==size,"Received file bytes differ")
+                else:require(not result["accepted"] and result["verification"]=="receiverRejected","Receiver did not reject the drag")
+                round_fact["status"]="PASS";self.save()
+            self.receipt["checks"]["nativeRepeatedFileDragAndRejectionRecovery"]="PASS"
+            self.save()
+        finally:
+            if child.poll() is None:
+                code,_=ctl("quit")
+                try:child.wait(timeout=8)
+                except subprocess.TimeoutExpired:
+                    # Only this disposable receiver is owned by the test.
+                    child.terminate()
+                    try:child.wait(timeout=5)
+                    except subprocess.TimeoutExpired:child.kill();child.wait()
+            self.receipt["receiverExitCode"]=child.returncode
+            self.save()
+
     def execute(self):
         self.prepare()
         if self.args.mode=="boundary":
@@ -118,8 +248,13 @@ class Signed(install.Smoke):
         require(self.runtime_app==self.app,"Expected exact nontranslocated application path")
         self.receipt["checks"]["normalFirstLaunch"]="PASS";self.save()
         try:
-            self.install_screenshot(first)
-            if self.args.mode=="capture":
+            if self.args.mode=="transfer":
+                self.native_file_transfer(first)
+            else:
+                self.install_screenshot(first)
+            if self.args.mode=="module":
+                self.uninstall_reinstall(first)
+            elif self.args.mode=="capture":
                 # Reuse the audited independent-window capture driver. It is
                 # pinned to its source; only candidate identity is adapted.
                 driver=self.args.audit/"capture_use.py"
@@ -142,7 +277,7 @@ class Signed(install.Smoke):
                     self.receipt["captureReadback"]={"checks":checks,"reason":r.get("incompleteReason"),"scenarios":{k:v.get("blocked") for k,v in ss.items()}}
                     self.receipt["checks"]["realScreenshotCollection"]="PASS" if all(checks.values()) else "PARTIAL_OR_BLOCKED"
                     self.save()
-            else:
+            elif self.args.mode=="business":
                 identity=["--expected-source",SOURCE,"--version","0.0.10","--build","130"]
                 self.scenario("music",["python3",self.args.audit/"music_use.py",self.app,self.output/"music",*identity,"--lyrics"],timeout=260)
                 self.scenario("file",["python3",self.args.audit/"file_use.py",self.app,self.output/"file",*identity,"--warehouse"],timeout=260)
@@ -151,36 +286,38 @@ class Signed(install.Smoke):
                     if p.exists():
                         r=json.loads(p.read_text());self.receipt["checks"][name+"NativeBusiness"]="PASS" if r.get("status")=="COMPLETED" and all(r.get("checks",{}).values()) else r.get("status","BLOCKED")
                 self.save()
-            self.go_modules()
-            if self.value("module-enabled-"+SCREEN) in (1,"1",True):self.press("module-enabled-"+SCREEN)
-            self.wait(lambda:self.value("module-enabled-"+SCREEN) in (0,"0",False),"Screenshot module did not disable")
-            self.receipt["checks"]["moduleDisabled"]="PASS";self.save()
-            # Actual official uninstall confirmation. Observe filesystem removal
-            # and fresh download; never write the profile or module receipt.
-            self.press("module-actions-"+SCREEN)
-            code,data=self.control("press",identifier="module-uninstall-"+SCREEN)
-            require(code==0,"Module uninstall menu action refused")
-            code,data=self.control("press",identifier="卸载模块")
-            require(code==0,"Module uninstall confirmation unavailable")
-            path=Path(first["root"])/"generations"/first["active"]/"Nearpane/Modules/Installed"/SCREEN
-            self.wait(lambda:not path.exists() and self.node("module-download-"+SCREEN),"Module did not uninstall",25)
-            self.install_screenshot(first)
-            self.receipt["checks"]["moduleUninstallReinstall"]="PASS";self.save()
+        except Exception as original:
+            self.receipt["primaryFailure"]=str(original)
+            self.snapshot("before-failed-scenario-cleanup")
+            # A tracking menu or confirmation can own AppKit's modal event loop.
+            # Send Escape only to our exact isolated process, never force quit.
+            if self.args.mode=="module":
+                self.control("key",keyCode=53)
+                time.sleep(.4)
+                self.snapshot("after-owned-menu-dismiss")
+            raise
         finally:
             if self.active_identity is not None:
-                self.terminate("final-normal-exit")
-                self.receipt["checks"]["normalExitAndWriterRelease"]="PASS";self.save()
+                try:
+                    self.terminate("final-normal-exit")
+                    self.receipt["checks"]["normalExitAndWriterRelease"]="PASS";self.save()
+                except Exception as cleanup:
+                    self.receipt["cleanupFailure"]=str(cleanup)
+                    self.receipt["checks"]["normalExitAndWriterRelease"]="BLOCKED"
+                    self.snapshot("quit-blocked")
+                    self.save()
+                    if not self.receipt.get("primaryFailure"):raise
         self.receipt["status"]="PASS_SIGNED_BUSINESS" if all(x=="PASS" for x in self.receipt["checks"].values()) else "PARTIAL_OR_BLOCKED"
 
 
 def main():
     up.hosted()
     p=argparse.ArgumentParser()
-    p.add_argument("--mode",choices=("boundary","capture","business"),required=True)
+    p.add_argument("--mode",choices=("boundary","capture","business","module","transfer"),required=True)
     p.add_argument("--audit",type=Path)
     p.add_argument("--output",type=Path,required=True)
     a=p.parse_args();a.expected_source=SOURCE
-    require(a.mode=="boundary" or a.audit is not None,"Pinned audit helpers required")
+    require(a.mode in ("boundary","module","transfer") or a.audit is not None,"Pinned audit helpers required")
     s=Signed(a);code=1
     try:
         s.execute();code=0 if s.receipt["status"].startswith("PASS") else 2
