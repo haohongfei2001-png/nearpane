@@ -62,10 +62,10 @@ try:
             scenario("archive-multi-delivery", ["python3", tools/"usage-009-files-filter.py"],
                      {"APP":str(args.app), "OUT":str(out/"multi-delivery"),
                       "NP_MULTI_DELIVERY":"1"}, budget=135)
-        elif args.sequence // 4 == 19:
+        elif args.sequence // 4 in (19, 20):
             scenario("pdf-preview-delivery", ["python3", tools/"usage-009-files-filter.py"],
                      {"APP": str(args.app), "OUT": str(out/"pdf-delivery"),
-                      "NP_PDF_DELIVERY": "1"}, budget=155)
+                      "NP_PDF_DELIVERY": "1", "NP_PDF_RENDER": "1" if args.sequence // 4 == 20 else "0"}, budget=205)
         elif args.sequence // 4 in (17, 18):
             scenario("saved-file-preview", ["python3", tools/"usage-009-files-filter.py"],
                      {"APP": str(args.app), "OUT": str(out/"saved-preview"),
