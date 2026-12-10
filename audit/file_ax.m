@@ -95,6 +95,17 @@ int main(int argc, const char **argv) { @autoreleasepool {
         }
         CFRelease(a);return 0;
     }
+    if([op isEqual:@"windows"] && argc==3) {
+        pid_t wanted=atoi(argv[2]);
+        NSArray *windows=CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly|kCGWindowListExcludeDesktopElements,kCGNullWindowID));
+        NSMutableArray *result=[NSMutableArray array];
+        for(NSDictionary *w in windows){
+            if([w[(id)kCGWindowOwnerPID] intValue]!=wanted)continue;
+            [result addObject:@{@"number":w[(id)kCGWindowNumber], @"layer":w[(id)kCGWindowLayer],
+                                @"bounds":w[(id)kCGWindowBounds], @"alpha":w[(id)kCGWindowAlpha]?:@0}];
+        }
+        output(result);return 0;
+    }
     if([op isEqual:@"display"] && argc==2) {
         CGRect r=CGDisplayBounds(CGMainDisplayID());output(@{@"width":@(r.size.width),@"height":@(r.size.height)});return 0;
     }
