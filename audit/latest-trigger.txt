@@ -1,1 +1,1 @@
-After completed batch 12 (48526789630), resolve the newest verified Stable package. Batch 13 checks display sleep and recovery, and two-file Finder delivery if running 0.0.11 or later.
+After completed native batch 13 (48542776255), resolve the latest verified Stable host. Batch 14 checks repeat two-file Finder delivery, short and long notebook focus, and reopening retained module history.
