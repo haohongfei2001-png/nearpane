@@ -408,9 +408,11 @@ public struct LyricPanelView: View {
         hoverTask?.cancel()
         // An idle panel must not arm a timer against a future reveal.
         guard model.controlsVisible else { hoverTask = nil; return }
+        let generation = model.controlsRevealGeneration
         hoverTask = Task { @MainActor in
             do { try await Task.sleep(for: .milliseconds(280)) } catch { return }
-            guard !Task.isCancelled, !voiceOverEnabled, !pointerInside, !isSeeking, !controlsFocused,
+            guard !Task.isCancelled, generation == model.controlsRevealGeneration,
+                  !voiceOverEnabled, !pointerInside, !isSeeking, !controlsFocused,
                   !model.songMenuIsOpen, model.seekPreviewMS == nil else { return }
             withAnimation(.easeOut(duration: reduceMotion ? 0 : 0.16)) { model.setControlsVisible(false) }
         }

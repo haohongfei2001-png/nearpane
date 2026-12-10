@@ -35,6 +35,9 @@ public final class LyricAppModel: ObservableObject {
     @Published public var lyricFailure: String?
     @Published public var presentation: LyricAuxiliaryPage?
     @Published public var controlsVisible = false
+    // A second surface can reveal already-visible controls without a new
+    // publication. A pending hide on the first surface then becomes stale.
+    private(set) var controlsRevealGeneration: UInt64 = 0
     /// Actual pointer/keyboard interaction, separate from accessibility's always-visible controls.
     @Published public var panelInteractionActive = false
     @Published public var songMenuIsOpen = false
@@ -254,6 +257,7 @@ public final class LyricAppModel: ObservableObject {
     }
 
     public func setControlsVisible(_ visible: Bool) {
+        if visible { controlsRevealGeneration &+= 1 }
         guard controlsVisible != visible else { return }
         controlsVisible = visible
         if !visible { scheduleReturnToCurrent() }

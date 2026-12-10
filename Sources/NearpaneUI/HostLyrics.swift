@@ -92,18 +92,24 @@ final class HostLyrics: HostModule {
     }
 
     func setMounted(_ mounted: Bool, surface: UUID) {
-        if mounted { mountedSurfaces.insert(surface) } else { mountedSurfaces.remove(surface) }
+        if mounted {
+            mountedSurfaces.insert(surface)
+        } else if mountedSurfaces.remove(surface) != nil && mountedSurfaces.isEmpty {
+            // The last view may already be gone when isVisible changes.
+            clearPanelInteraction()
+        }
         updateVisibility()
         scheduleRefresh()
     }
     func setHostHidden(_ hidden: Bool) {
         hostHidden = hidden
-        if hidden {
-            module.model.panelInteractionActive = false
-            module.model.setControlsVisible(false)
-        }
+        if hidden { clearPanelInteraction() }
         updateVisibility()
         scheduleRefresh()
+    }
+    private func clearPanelInteraction() {
+        if module.model.panelInteractionActive { module.model.panelInteractionActive = false }
+        module.model.setControlsVisible(false)
     }
     private func scheduleRefresh() {
         guard !pendingRefresh else { return }
