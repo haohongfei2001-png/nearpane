@@ -58,14 +58,14 @@ try:
     theme = args.sequence % 4
     if theme == 0:
         if (tuple(map(int, os.environ["USAGE_VERSION"].split("."))) >= (0, 0, 11)
-                and args.sequence // 4 != 18 and ((args.sequence // 4) % 3 == 0 or args.sequence // 4 in (13, 14))):
+                and args.sequence // 4 not in (18, 21) and ((args.sequence // 4) % 3 == 0 or args.sequence // 4 in (13, 14))):
             scenario("archive-multi-delivery", ["python3", tools/"usage-009-files-filter.py"],
                      {"APP":str(args.app), "OUT":str(out/"multi-delivery"),
                       "NP_MULTI_DELIVERY":"1"}, budget=135)
-        elif args.sequence // 4 in (19, 20):
+        elif args.sequence // 4 in (19, 20, 21):
             scenario("pdf-preview-delivery", ["python3", tools/"usage-009-files-filter.py"],
                      {"APP": str(args.app), "OUT": str(out/"pdf-delivery"),
-                      "NP_PDF_DELIVERY": "1", "NP_PDF_RENDER": "1" if args.sequence // 4 == 20 else "0"}, budget=205)
+                      "NP_PDF_DELIVERY": "1", "NP_PDF_RENDER": "1" if args.sequence // 4 in (20, 21) else "0"}, budget=205)
         elif args.sequence // 4 in (17, 18):
             scenario("saved-file-preview", ["python3", tools/"usage-009-files-filter.py"],
                      {"APP": str(args.app), "OUT": str(out/"saved-preview"),
