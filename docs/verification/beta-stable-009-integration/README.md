@@ -4,17 +4,17 @@
 
 ## 当前结论
 
-源码已集成并推送原 Beta PR，产品候选身份为 **0.1.0（130）**。本轮既有编译、模块集成、预览与窗口管理问题已提交实际修复；当前源码为 `d6e1463f`。本页及问题中心的后续文档提交不改变该产品源码。
+源码已集成并推送原 Beta PR，产品候选身份为 **0.1.0（130）**。当前产品源码为 [`0bcc8ec4`](https://github.com/haohongfei2001-png/nearpane/commit/0bcc8ec4fce93e31b50cdfc7bbd22dd540ad39f0)，后续文档提交不改变该产品源码。
 
-- **已实测通过：** `0aaf2439` 的 macOS Rust 247 项、Swift 772 项（另 1 跳过）、完整 Release 与 public 优化编译；`65ed56eb` 的 31 项预览回归、连续两轮各 37 个原生场景，含八真实窗口/八流/八图像及受限歌词视口真实滚动。继承范围见下文。
-- **源码已修、当前仍待实测：** `d6e1463f` 的普通竖条临时展开尺寸；`0aaf2439` 的原生全屏期间原窗口归还和 Split View 返回后的同原面板就绪。
-- **仍待优化：** 首次调度曾出现接近 8 秒观察期限的长尾；不因其他较快样本而关闭。
-- **本轮停止点：** 最新三个 macOS 作业均未取得 hosted runner，没有产品执行结果；public 原文另明确指出 macOS ARM64 容量限制。集成代码和记录保存在 PR #16；未发行工程候选、未替换日用安装，也未把未执行的验收标记为通过。
+- **本轮修复：** 慢但有效的原窗完整读回不再仅因跨过内部 650 ms 观察窗口被改判未知。隐藏、显示和原 home 归还统一处理，仍需在原请求期限内取得两次独立完整确认；取消、身份、几何、scope 冲突和真正缺读继续拒绝，不重发移动。
+- **当前实测通过：** portable Rust 212 项、macOS Rust 254 项、Swift 773 项（另 1 跳过）、完整 Release；主 R4 24 次真实输入及全屏/Split View/组拆合/系统共存通过，另有 Host crash 自行归还和重启后 9 次生命周期调度通过。相同新增慢正证用例在 `5053d406` 旧实现确定失败。
+- **历史失败保留：** `5053d406` 原生启动自检第一完整读回是正证，但其 1368.439 ms 耗时触发旧 650 ms 完成界限，第二份完整读回未执行，整轮仍为 FAIL；原三窗归还与环境清理通过。该轮未进入 Split View，不能判定此前的短暂 AX 分类复读修复是否已解决配对。
+- **当前验证边界：** `0bcc8ec4` 原生核心流程及完整 public push 集成回归、Beta 工程应用构建通过。跨 650 ms 正证与短暂 AX 分类异常分支本轮未自然触发，由源码回归覆盖。首次调度长尾仍为 OPEN；物理桌面手势和独立 production mixed workflow 未运行，overall 仍 INCOMPLETE，未授予正式发行资格。
 
 ## 源码与产品行为
 
 - 已实际合并 Stable 0.0.9 集成基线 `a13dfbc8284f7e94ba0bdd5cfe5a4e7d22fe62f2` 与此前未回流 Beta 源码 `76a8527df53755d0c43945b6141a828f2f7f756c`；合并提交为 `0ef0c1d69782708ec96111e9eb882b46909892fe`，两条原历史保留。
-- 当前源码为 `d6e1463f52085f6711ce849685aedc5a203f5501`。Beta 工程候选身份为 **0.1.0（130）**，高于已发布 Stable 0.0.9（129）；这一身份不表示正式发行。
+- 当前源码为 `0bcc8ec4fce93e31b50cdfc7bbd22dd540ad39f0`。Beta 工程候选身份为 **0.1.0（130）**；该身份不表示正式发行，也不替代独立进行的 Stable 0.0.10 开发。
 - 接入按钮板与单领域工作板、异步配置与模块服务、连续记事本、独立截图与文件板、现行设置/主窗口和 44×82 pt 恢复竖条。切换领域只改变呈现，保留 R4 运行及原窗口控制责任。空间总览请求定位到相应显示器，选择 Spaces 并按需临时展开，不改用户保存的最小化偏好。
 - 原 R4 独立引擎、真实工作组、窗口隐藏/恢复、原生系统交互与归还边界保留。失败的避让交接先完成原窗和日志恢复，再自动恢复普通避让，不再要求用户重新开关功能。
 - 已发布版本的模块与资料兼容继续验证；修正官方前驱版本表，不将未发布的构建加入正式前驱名单。
@@ -31,7 +31,46 @@
 
 主动切出 Spaces 是不同事件：隐藏其预览后允许停止/重建流。第 28 个原生场景在歌词与 Spaces 间切换，检查同一面板、原来的真实 PID/进程出生时间/窗口编号和几何，以及返回后的新鲜图像，不错误要求跨领域沿用同一采集流。持续可见的 nil/慢读缺口另有身份连续性回归。
 
-## 当前验证
+## 当前修复与验证
+
+`8a46d828` 在同一原生 SpaceBoundary 内只解析一次隐藏空间成员表，保留逐窗原生查询和两次独立边界；`5053d406` 为 OriginalHome 归还中明确的 AXCannotComplete 增加现有 650 ms AX 预算内的一次只读复查。普通 SHOW、其他错误及实际 move 的次数保持原语义。
+
+随后 [`5053d406` 原生运行](https://github.com/haohongfei2001-png/nearpane/actions/runs/48443232508) 暴露独立的确认期限误用：启动自检窗 87 归还 home 12，ACK 65.458 ms；第一完整正证 1368.439 ms，closing scope 与原 Authority 均通过，原 9 秒请求只使用 2530.596 ms，仍被内部 650 ms 完成界限拒绝。第二份完整确认未运行，历史 FAIL 不改写。原件 artifact `16355651683`，SHA-256 `d031b32ba54ae64160d275008c4a723a60f6f984868ea98b134231efa7482fdd`。
+
+`0bcc8ec4` 将这两种时限职责分开：650 ms 仍约束未确认的 placement 等待和首次完整读回入场；已经开始并成功的原窗读回可以在原 request deadline/cancel/epoch 约束内完成第二份独立读回。每份仍重新核验原 AX 身份、双向成员、几何、scope 和 Authority。真正 Membership/Readback/AXCannotComplete 继续使用原 120 ms 恢复期限。没有扩大全局请求、重复 move 或把第一次证据复用为第二次证据；trace 字段改为准确的 `firstFullViewStartBudgetMS` 与 `positiveCompletionAuthority=originalRequest`。
+
+portable Rust **212 PASS**。共享虚拟时钟的原请求 Authority 覆盖 SHOW/HIDE/RELEASE_SPACES 的慢首读、慢次读、慢 scope、首读入场限制、原请求在两读前/中/后到期、取消/epoch、scope/身份/几何冲突及第二读真实 miss。仅将两个生产文件恢复到 `5053d406`，相同新增慢正证用例确定失败（SHOW、首 view 650 ms、原请求 2 秒有效时返回 TIMEOUT）。本候选云端运行：[Independent](https://github.com/haohongfei2001-png/nearpane/actions/runs/48452778397)、[Public PR](https://github.com/haohongfei2001-png/nearpane/actions/runs/48452786473)、[Public push](https://github.com/haohongfei2001-png/nearpane/actions/runs/48452778373)。
+
+### 0bcc8ec4 完整集成终态
+
+[Public push 48452778373](https://github.com/haohongfei2001-png/nearpane/actions/runs/48452778373) 完成 **success**。实际源码套件 2241 tests / 296 suites，108.182 秒；xUnit **2235 执行通过、6 skipped、0 failure/error**。优化编译、完整原生应用、native input 与 Beta measurement kit 均通过。真实 app 的 Info.plist 为 **0.1.0（130）/ beta / clean / source 0bcc8ec4**；[精简原件](public-0bcc8ec4-terminal.json)。
+
+工程日志 artifact `16357894407` 与 native input artifact `16359556433` 的下载摘要、ZIP CRC 均核验；内部 app ZIP SHA-256 为 `330f7309384cac8f03e657fd27dc9dd84bb371e94f0dcb289017bc0d65933398`，engine archive 为 `286eaa4dc8463ea845cda6123d19e7d659f1bffaf013831aa19aaf64a31dcd0d`。分发 Host/modules 打包、安装 smoke、Sparkle 及 public-profile 升级 lane 按 Beta 条件跳过，本轮交付范围为开发集成。[Public PR 48452786473](https://github.com/haohongfei2001-png/nearpane/actions/runs/48452786473) 于 10:29（北京时间）亦确认终态 success，源码与完整应用构建步骤通过；只核对一份 push 的完整 xUnit 和应用原件，不重复下载相同范围的 native input。
+
+### 0bcc8ec4 原生终态
+
+[Independent 48452778397](https://github.com/haohongfei2001-png/nearpane/actions/runs/48452778397) 在准确源码 `0bcc8ec4` 完成。artifact `16358389429`，81,672,334 bytes，SHA-256 `b4820858260aa1f6777033dc5b379f4bb54678d6164940cf2639d602bfacfcbf`，下载摘要和 ZIP CRC 均核对；[精简原件](r4-0bcc8ec4-terminal.json)。
+
+| 范围 | 实际结果 |
+| --- | --- |
+| macOS 源码及构建 | 17 项检查 PASS；Rust 254 PASS，Swift 773 PASS / 1 skipped；完整 Release、内嵌工具和 bundle 签名 PASS |
+| 真实主 R4 | PRODUCT_R4_PASS，24 次真实输入与原窗读回；全屏、Split View、组拆合、黄钮、Mission Control、App Exposé、桌面切换/显示桌面 PASS |
+| 全屏/分屏后控制 | 原 panel 80 保持；samePanel、originalHome、ordinaryDispatch、panelReady 均为 true |
+| Host crash / 重启 | Host exit -9，helperSignalSent=false，前后独立原窗读回及同 profile 重启 PASS；原 ledger 未变 |
+| 重启生命周期 | 独立 9 次输入；新建/关闭窗口、退出应用及幸存窗口继续调度 PASS。这些在 full product step 内真实运行，不能因额外 workflow lane 跳过而记成未执行 |
+| 共存与清理 | 主 R4 和重启生命周期均保持原记录，最终六个共存模块停用；原窗归还、fixture 退出、CI 临时桌面清理确认，回到原 desktop 1 |
+| 未覆盖 | 物理桌面手势、独立 production mixed workflow；overall=INCOMPLETE，qualificationGranted=false |
+
+14 份 worker 日志的 **127 次 move 确认全部完成两次独立正证**，最大 41.478 ms；14 次启动 canary 归还最大 30.936 ms，没有跨 650 ms 的现场实例，也没有 OriginalHome AXCannotComplete 复读实例。这次原生结果证明完整流程通过；两个异常分支由前述源码回归验证，不能描述成现场重现了相同异常。
+
+主 24 次输入的可见/焦点双读确认 p50 **440.681 ms**、p95 **1220.373 ms**、冷首 **1674.631 ms**；完整布局及双读确认 p50 **614.839 ms**、p95 **1680.611 ms**、冷首 **2308.237 ms**。R-7 分位数，包含冷首；它们是此次环境的确认观测上界，不是首像素测量，也不是不同候选之间的因果加速结论。首次调度与长尾仍需收敛。
+
+## 已补核的原生历史结果
+
+- [`d6e1463f` attempt 2](https://github.com/haohongfei2001-png/nearpane/actions/runs/48360973068/attempts/2)：主 R4 24 次真实 AXPress 和对应切换确认通过；原生全屏仍保持时两个原窗双读回 home，原 worker 销毁两个 parking、closed/owned=0。Split 配对、双方归还和系统空间移除通过；原生自动聚焦为 NOT_PROVEN，后续由明确 owner focus 恢复。另有 9 次重启生命周期输入，以及单独 1 次准备输入后的 Host crash/原 worker 自行归还/同 profile 重启通过。物理手势未运行，overall 仍 INCOMPLETE。artifact `16330069338`，SHA-256 `ae0c289f444f4b3a79bd8d434a1c0ac8db88aba98795127fe9acad562261e704`；[精简原件](r4-d6e1463f-attempt2.json)。
+- [`8a46d828` 原生](https://github.com/haohongfei2001-png/nearpane/actions/runs/48390328544)：22 次 R4 输入、原生全屏、组合拆分、Mission Control、黄色按钮通过；Split 配对为 BLOCKED，`pickerNativeHalfPresentationUnverified`，目标仍在旧 AX/CG frame。首次 OriginalHome pre-write 分类 AXCannotComplete，第二次归还约在系统 picker 呈现后，支持枚举错过的假设但不证明唯一根因。`5053d406` 据此增加一次既有预算内的分类复读；本轮候选继续验证。
+
+## 历史验证：截至 d6e1463f 首次运行
 
 `d6e1463f` 的 [Independent 48360973068](https://github.com/haohongfei2001-png/nearpane/actions/runs/48360973068)、[Public PR 48360989931](https://github.com/haohongfei2001-png/nearpane/actions/runs/48360989931) 与 public push 副本均已结束，为 **INFRA / NOT_RUN**。三个作业各排队 901 秒，runner_id=0、runner_name 为空、steps=[]；run=failure，candidate/full job=cancelled。三个原 check annotation 均为多次尝试仍未获得 hosted runner；public 的两条原文另注明 macOS ARM64 容量限制，Independent 自身未给出更细原因。没有开始编译、测试、工程打包或原生 R4 输入，也未手动取消或重跑。精简原件见 [public-d6e1463f-infra.json](public-d6e1463f-infra.json) 和 [r4-d6e1463f-infra.json](r4-d6e1463f-infra.json)。
 
@@ -129,13 +168,13 @@ public 的失败组为 `DualSurfaceTests`、`TrayWarehouseTests`、`OrdinaryWind
 
 ## 正式版边界
 
-相对已导入的 main 基线，本轮 `website/` 与 `Resources/Info.plist` 无改动。未执行 main 写入、正式签名/公证、Release 发布、更新源修改或用户安装替换。
+已导入的产品基线为 `a13dfbc8`；本轮读取 main `4937e3f1` 只比它增加问题中心文档，Stable 0.0.10 PR #66 仍 draft/open/unmerged（当时 head `2bea0935`）。相对已导入的 main 基线，本轮 `website/` 与 `Resources/Info.plist` 无改动。未执行 main 写入、正式签名/公证、Release 发布、更新源修改或用户安装替换。
 
-本轮最后于 2026-12-10 01:40（北京时间）再次读回的 Stable 0.0.9 Release 为 `475059738`，冻结源码 `ef3ba8739587fe2cc17217132878a9bd9b20d6f9`。以下已发布资产与本轮开始时一致：
+本轮于 2026-12-10 10:12（北京时间）再次读回的 Stable 0.0.9 Release 为 `475059738`，冻结源码 `ef3ba8739587fe2cc17217132878a9bd9b20d6f9`。以下已发布资产与本轮开始时一致：
 
 | 资产 | ID | SHA-256 |
 | --- | --- | --- |
 | Nearpane-0.0.9-129-arm64.dmg | 855008498 | `fcad923afea2d5c1d9007da645391674324b0111e8aa8ed7aa385b9d71d96259` |
 | Nearpane-0.0.9-129-arm64.zip | 855009971 | `945537c23b0e36e7bace7389e917e7994d7402fb38b953d4b497e2c3942a55d2` |
 
-工程构建、源码回归、云端原生操作与正式发行分别记录。`NP-WINDOW-PREVIEW-STREAM-001` 和 `NP-R4-LYRIC-VIEWPORT-001` 按上述 `65ed56eb` 的实际源码、两轮原生证据及明确继承范围标记已验证；R4 调度尚未整体通过。真实物理手势手感、目标显示器的苹果缩略图对照、签名安装与正式 Beta 发行不由本轮集成记录冒称完成。
+工程构建、源码回归、云端原生操作与正式发行分别记录。`NP-WINDOW-PREVIEW-STREAM-001` 和 `NP-R4-LYRIC-VIEWPORT-001` 按上述 `65ed56eb` 的实际源码、两轮原生证据及明确继承范围标记已验证；`0bcc8ec4` 的真实主 R4 与重启生命周期已按上述范围通过。真实物理手势手感、目标显示器的苹果缩略图对照、签名安装与正式 Beta 发行不由本轮集成记录冒称完成。

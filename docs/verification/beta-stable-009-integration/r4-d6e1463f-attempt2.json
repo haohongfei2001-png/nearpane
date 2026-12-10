@@ -1,0 +1,132 @@
+{
+  "schema": 1,
+  "scope": "Read-only historic attempt-2 retrieval; no rerun; does not stand for current 0bcc8ec4 native verification",
+  "runID": 48360973068,
+  "runAttempt": 2,
+  "jobID": 148608794381,
+  "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48360973068/attempts/2",
+  "artifactID": 16330069338,
+  "artifactBytes": 81782376,
+  "artifactSHA256": "ae0c289f444f4b3a79bd8d434a1c0ac8db88aba98795127fe9acad562261e704",
+  "buildRunID": "independent-48360973068-2-full",
+  "revision": "d6e1463f52085f6711ce849685aedc5a203f5501",
+  "sources": {
+    "product": "/workspace/scratch/ecf975771404/beta-review-d6e1463f-attempt2/evidence/independent-runtime/runtime/product/product-result.json",
+    "worker": "/workspace/scratch/ecf975771404/beta-review-d6e1463f-attempt2/evidence/independent-runtime/runtime/product/profile/Nearpane/spaces-worker-8954f48b-1819-4d78-badd-2f4da7affbde.jsonl",
+    "aggregate": "/workspace/scratch/ecf975771404/beta-review-d6e1463f-attempt2/evidence/independent-runtime/runtime/product-with-lifecycle.json",
+    "lifecycle": "/workspace/scratch/ecf975771404/beta-review-d6e1463f-attempt2/evidence/independent-runtime/runtime/product-crash/product-result.json",
+    "afterCrash": "/workspace/scratch/ecf975771404/beta-review-d6e1463f-attempt2/evidence/independent-runtime/runtime/product-crash/after-crash.json"
+  },
+  "mainProduct": {
+    "status": "PRODUCT_R4_PASS",
+    "actualR4Inputs": 24,
+    "nativeFullScreen": "PASS",
+    "fullScreenSplitView": "PASS",
+    "cleanup": true,
+    "fixtureHome": 12,
+    "fixtureDisplay": "2109FE05-700B-4D86-963C-08B091DE5E60",
+    "automaticLayoutReadbackRequired": true,
+    "r4AccessibilityButtonEvents": 24,
+    "r4SwitchConfirmedEvents": 24,
+    "externalPressReceipts": 24,
+    "allExternalPressesIssuedWithoutAXErrorOrDirectEngineInvocation": true,
+    "physicalPointerGestureClaimed": false
+  },
+  "runtimeBoundary": {
+    "R4ProductPath": "PASS",
+    "appExpose": "PASS",
+    "applicationExitLifecycle": "PASS",
+    "ciWorkspaceCleanupBeforeFixtures": null,
+    "coldHiddenPreview": "PASS",
+    "desktopGestures": "NOT_RUN",
+    "engine": "PASS",
+    "engineYellowButton": "BLOCKED",
+    "engineYellowGuardedRefusal": "PASS",
+    "exactTargetEngine": "NOT_PROVEN",
+    "fullScreenSplitView": "PASS",
+    "groupMergeSplit": "PASS",
+    "hostCrashRecovery": "PASS",
+    "hostSampling": "disabledByRequest",
+    "missionControl": "PASS",
+    "nativeDesktopReveal": "PASS",
+    "nativeDesktopSwitch": "PASS",
+    "nativeFullScreen": "PASS",
+    "newWindowLifecycle": "PASS",
+    "overall": "INCOMPLETE",
+    "platformDiagnosticReceipt": null,
+    "platformForeignMechanism": "NOT_RUN",
+    "productScenario": "full",
+    "qualificationGranted": false,
+    "schema": 1,
+    "tracePolicy": "diagnostic",
+    "windowCloseLifecycle": "PASS",
+    "yellowButtonRouting": "PASS"
+  },
+  "restartLifecycle": {
+    "status": "PRODUCT_LIFECYCLE_PASS",
+    "actualR4Inputs": 9,
+    "newWindowLifecycle": "PASS",
+    "windowCloseLifecycle": "PASS",
+    "applicationExitLifecycle": "PASS",
+    "cleanup": true
+  },
+  "crash": {
+    "status": "PASS",
+    "actualR4Inputs": 1,
+    "beforeReadback": "INDEPENDENT_READBACK_PASS",
+    "afterReadback": "INDEPENDENT_READBACK_PASS",
+    "cleanup": true,
+    "helperSignalSent": false,
+    "hostExit": -9,
+    "hostKilled": true,
+    "sameProfileRestart": "PASS",
+    "normalProfileReturnConfirmed": true
+  },
+  "fullScreenReturn": {
+    "originalFullScreenWindow": 53,
+    "fullScreenRemainedActive": true,
+    "returnedWindows": [
+      55,
+      56
+    ],
+    "originalHome": 12,
+    "physicalReadIntervals": [
+      [
+        1956.418699,
+        1956.42273
+      ],
+      [
+        1956.550819,
+        1956.561158
+      ]
+    ],
+    "eachWorkerConfirmation": {
+      "completed": true,
+      "fullViewAttempts": 2,
+      "positiveFullViews": 2
+    },
+    "destroyedParkingSpaces": [
+      60,
+      59
+    ],
+    "workerClosed": true,
+    "workerOwned": 0
+  },
+  "splitReturn": {
+    "pair": [
+      53,
+      55
+    ],
+    "nativeSpace": 72,
+    "pairAndHomeReturn": "PASS",
+    "nativeSpaceRemovalDoubleRead": "PASS",
+    "nativeAutomaticFocusSelection": "NOT_PROVEN",
+    "resumeFocus": "acknowledged owner focus command"
+  },
+  "interpretation": {
+    "NP-R4-SYSTEM-RETURN-001": "Native original-home return was verified on d6e1463f attempt 2; preserve the prior 65ed failure and attempt-1 infrastructure failure as history.",
+    "splitFocus": "Split pair/home return passed; nativeAutomaticFocusSelection remains NOT_PROVEN, and focused group resume occurred after an acknowledged owner focus command.",
+    "fullScreenGeometry": "During full-screen handoff the two original companions had stable actual frames, with pre-full-screen frame preservation not required; post-exit resume and final cleanup verified frames.",
+    "scopeLimits": "Runtime overall INCOMPLETE, exactTargetEngine NOT_PROVEN, desktopGestures NOT_RUN; native input fixtures are real AXPress/synthetic system input, not a claim of physical pointer or touchpad gestures."
+  }
+}
