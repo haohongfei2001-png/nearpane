@@ -1,0 +1,19 @@
+name: Inspect hosted patrol allocation
+on:
+  push:
+    branches: [audit/stable-latest-usage-20261210]
+    paths: ['.github/workflows/audit-runner-allocation.yml']
+permissions:
+  checks: read
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Read check annotations for the unassigned job
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/check-runs/149460966502" --jq '{status,conclusion,output}'
+          gh api "repos/$GITHUB_REPOSITORY/check-runs/149460966502/annotations" --jq '.[] | {annotation_level,title,message}'
