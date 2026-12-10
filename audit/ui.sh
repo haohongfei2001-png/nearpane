@@ -154,6 +154,78 @@ static void scenarioTask(void) {
     logEvent(@"taskFilterObservation",@{@"created":editor,@"filter":token,@"visibleBeforeAdd":filtered,@"visibleAfterAdd":afterAdd,@"visibleAfterReturnAndClear":cleared});
     snap(@"tasks-returned",NO);
 }
+// Fresh runner, before any Unicode injection: compare empty navigation with ordinary virtual-key input.
+static BOOL cleanClick(NSString *ident) {
+    inventory();
+    id target = elements[ident];
+    if(!target || !CGPreflightPostEventAccess())return NO;
+    AXUIElementRef el=(__bridge AXUIElementRef)target;
+    id pos=attr(el,@"AXPosition"),size=attr(el,@"AXSize");
+    CGPoint p; CGSize s;
+    if(!pos||!size||CFGetTypeID((__bridge CFTypeRef)pos)!=AXValueGetTypeID()||
+       CFGetTypeID((__bridge CFTypeRef)size)!=AXValueGetTypeID()||
+       !AXValueGetValue((__bridge AXValueRef)pos,kAXValueCGPointType,&p)||
+       !AXValueGetValue((__bridge AXValueRef)size,kAXValueCGSizeType,&s))return NO;
+    p.x+=s.width/2;p.y+=s.height/2;
+    AXUIElementRef sys=AXUIElementCreateSystemWide(),hit=NULL;
+    AXError rc=AXUIElementCopyElementAtPosition(sys,p.x,p.y,&hit);CFRelease(sys);
+    pid_t pid=0;
+    if(hit)AXUIElementGetPid(hit,&pid);
+    BOOL match=NO;
+    id a=CFBridgingRelease(hit);
+    for(int depth=0; a && depth<16; depth++,a=attr((__bridge AXUIElementRef)a,@"AXParent")){
+        AXUIElementRef node=(__bridge AXUIElementRef)a;
+        if(CFEqual(node,el)||[ident isEqual:attr(node,@"AXIdentifier")]){match=YES;break;}
+    }
+    logEvent(@"clean hit",@{@"id":ident,@"point":@[@(p.x),@(p.y)],@"pid":@(pid),@"match":@(match),@"ax":@(rc)});
+    if(!match||pid!=app.processIdentifier)return NO;
+    for(NSNumber *k in @[@(kCGEventMouseMoved),@(kCGEventLeftMouseDown),@(kCGEventLeftMouseUp)]){
+        CGEventRef e=CGEventCreateMouseEvent(NULL,k.intValue,p,kCGMouseButtonLeft);
+        if(!e)return NO;
+        if(k.intValue!=kCGEventMouseMoved)CGEventSetIntegerValueField(e,kCGMouseEventClickState,1);
+        CGEventPost(kCGHIDEventTap,e);CFRelease(e);waitMS(40);
+    }
+    waitMS(260);
+    return YES;
+}
+static BOOL cleanReturn(NSString *stage) {
+    if(!cleanClick(@"main-nav-modules")||!cleanClick(@"main-nav-library")||!cleanClick(@"settings-nav-memoArchive")){
+        logEvent(@"clean control blocked",@{@"stage":stage});return NO;
+    }
+    snap([stage stringByAppendingString:@"-return"],YES);
+    waitMS(700);snap([stage stringByAppendingString:@"-settled"],YES);
+    return YES;
+}
+static BOOL ordinaryWord(NSString *ident) {
+    if(!cleanClick(ident))return NO;
+    inventory();AXUIElementRef el=(__bridge AXUIElementRef)elements[ident];
+    NSArray *codes=@[@35,@15,@31,@11,@14]; // US 'probe', real keycodes, no Unicode payload
+    for(NSNumber *c in codes){
+        if(!el||![attr(el,@"AXFocused") boolValue]||NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=app.processIdentifier)return NO;
+        for(int i=0;i<2;i++){
+            CGEventRef e=CGEventCreateKeyboardEvent(NULL,c.unsignedShortValue,i==0);
+            if(!e)return NO;
+            CGEventPost(kCGHIDEventTap,e);CFRelease(e);waitMS(35);
+        }
+        logEvent(@"clean key",@{@"field":ident,@"keycode":c});
+    }
+    waitMS(350);id value=attr(el,@"AXValue");
+    BOOL ok=[value isKindOfClass:NSString.class]&&[value containsString:@"probe"];
+    logEvent(@"clean typed readback",@{@"field":ident,@"observed":@(ok),@"value":value?:@""});
+    return ok;
+}
+static void freshSearchControl(void) {
+    inventory();if(elements[@"product-permission-guidance-close"]&&!cleanClick(@"product-permission-guidance-close"))return;
+    if(!cleanReturn(@"clean-no-input"))return;
+    if(!ordinaryWord(@"notebook-editor-document"))return;
+    snap(@"clean-editor-keycodes",YES);
+    inventory();
+    if(!elements[@"notebook-search"]&&!cleanClick(@"notebook-show-search"))return;
+    if(!ordinaryWord(@"notebook-search"))return;
+    snap(@"clean-search-keycodes",YES);
+    cleanReturn(@"clean-after-keycodes");
+}
+
 static void runAX(void) {
     NSString *mod=@"com.holdsnow.nearpane.";
     for(NSString *suffix in @[@"memo",@"riftlet",@"files",@"lyrictile",@"tasks"]) {
@@ -212,7 +284,10 @@ int main(int argc,char **argv) { @autoreleasepool {
         @"axAccess":@(AXIsProcessTrusted()),@"postEventAccess":@(CGPreflightPostEventAccess()),
         @"os":NSProcessInfo.processInfo.operatingSystemVersionString});
     snap(@"startup",YES);
-    if(AXIsProcessTrusted()) runAX();
+    if(AXIsProcessTrusted()) {
+        if([out hasSuffix:@"/startup/setup"]) freshSearchControl();
+        runAX();
+    }
     else {logEvent(@"coverage",@{@"blocked":@"AX is unavailable; native clicking, keyboard entry and control inspection not performed"});
         int rc=run(@"/usr/bin/open",@[app.bundleURL.path]); waitMS(1000);logEvent(@"reopen",@{@"exit":@(rc)});snap(@"reopened",YES);}
     BOOL hid=[app hide];waitMS(450);snap(@"hidden",NO);
