@@ -2530,3 +2530,7 @@ NP-NOTE-IME-COMPOSITION-001 取得同机阳性对照。记事本输入苹果简�
 本批的截图仓库入口、签名音乐模块、原生全屏、多屏及显示器睡眠未获新增实证。第 19 批完成后核对在途作业，已串行提交第 20 批。下一批将为 PDF 返回及重开的转圈画面增加分时取证，并从仓库实际筛出两条自建待办，删除一条、点「撤销」、重开核对两条记录的身份及内容。下一批版本、结果和时长由该批产物单列。[第 20 批 · 48632794821](https://github.com/haohongfei2001-png/nearpane/actions/runs/48632794821)
 
 第四段「找不到放大镜」另有明确的工具缺口。此 SHA 的记事本在返回页面时可以用「编辑搜索词」按钮（`notebook-resume-search`）展示已有查询；点它才重新创建输入框。旧巡检只检测可编辑框及放大镜，可能漏掉这种画面。第 19 批未读取该按钮的标识，故保留为未验证。后续工具会在同一主窗读取三种状态，实际点击恢复编辑，并核对焦点、查询值与正文。以上为源码定位和测试修订，未追加体验秒数。[候选源码](https://github.com/haohongfei2001-png/nearpane/blob/b87624fdc92cf76119c45ec0bb35a874f4cbec11/Sources/NearpaneUI/NotebookLibraryView.swift) · [取证修订](https://github.com/haohongfei2001-png/nearpane/commit/5cd11e30a49dc030f7d9b51bb2cce43e14c28fb4)
+
+#### 第 20 批首次尝试 · 2026-12-11 北京时间 03:50–04:05
+
+GitHub 的两条检查注解确认 macOS arm64 容量受限，多次尝试后仍未分配托管 runner。作业没有 runner 名、执行步骤或产物，应用未启动。**本次有效 0 秒，距 2400 秒缺 2400 秒**，PDF 恢复和待办撤销均未执行。04:17 已在原 run 内重试同一 job（attempt 2），保留首轮短缺，补测按实际产物另计。正式 Release 仍为 0.0.9，Stable PR #68 仍为 0.0.11（131）`b87624fd`；本次没有包签名或运行身份的新回执。[首次作业](https://github.com/haohongfei2001-png/nearpane/actions/runs/48632794821/job/149460966502) · [调度注解](https://github.com/haohongfei2001-png/nearpane/actions/runs/48638332753) · [同批补测](https://github.com/haohongfei2001-png/nearpane/actions/runs/48632794821/job/149480341120)
