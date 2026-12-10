@@ -140,7 +140,7 @@ if os.environ.get("NP_MULTI_DELIVERY") == "1":
     inventory = {p.name: digest(p) for p in paths}
     deliveries = []
     ctl("place", pid, "nearpane-main-window", 0, 34, 735, 525)
-    for label, selected in (("single", [paths[2]]), ("pair", paths[:2])):
+    for label, selected in (("single", [paths[2]]), ("pair", paths[:2]), ("pair-again", paths[:2])):
         target = root / (unique + "-" + label)
         target.mkdir()
         subprocess.run(["open", str(target)], check=True)
@@ -148,16 +148,23 @@ if os.environ.get("NP_MULTI_DELIVERY") == "1":
         layout = ctl("windowplace", finder, target.name, 430, 320, 550, 370)
         bounds = layout.get("frame")
         if not bounds: raise RuntimeError("Finder destination window missing")
-        if label == "pair":
+        if label != "single":
             ctl("activate", pid)
             time.sleep(.35)
-            if node("file-archive-select").get("frame"):
-                click("file-archive-select")
-            for path in selected: click(rows[path.name])
-            state("delivery-02-pair-selected")
+            if label == "pair":
+                if node("file-archive-select").get("frame"):
+                    click("file-archive-select")
+                for path in selected:
+                    click(rows[path.name])
+            state("delivery-" + label + "-selection")
             labels = [str(n.get(k,"")).replace(" ","") for n in nodes()
                       for k in ("title","description","value")]
-            if "已选2项" not in labels: raise RuntimeError("Two-item selection was not verified")
+            if "已选2项" not in labels:
+                event("selection-readback", stage=label, verifiedPair=False,
+                      selectionLabels=[v for v in labels if "已选" in v], priorDeliveries=deliveries)
+                if label == "pair-again":
+                    break
+                raise RuntimeError("Two-item selection was not verified")
         item = node(rows[selected[0].name])
         x,y,w,h = item["frame"]
         source = (round(x+min(w*.25,42)),round(y+h/2))
@@ -193,6 +200,7 @@ if os.environ.get("NP_MULTI_DELIVERY") == "1":
         photo("delivery-"+label+"-after")
         deliveries.append(actual==expected)
     event("multi-result",singleControl=deliveries[0],pairMatched=deliveries[1],
+          repeatedPairMatched=deliveries[2] if len(deliveries)==3 else None,
           originalsPreserved=inventory=={p.name:digest(p) for p in paths})
     raise SystemExit(0)
 
