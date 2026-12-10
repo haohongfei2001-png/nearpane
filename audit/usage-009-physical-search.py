@@ -256,6 +256,82 @@ def cmdkey(key):
     return result.stdout
 
 
+if os.environ.get("NP_NOTE_EXPORT") == "1":
+    import hashlib
+    import uuid
+
+    target = Path(tempfile.mkdtemp(prefix="Nearpane-export-"))
+    marker = "ExportProof" + uuid.uuid4().hex[:8]
+    editor = "notebook-editor-document"
+
+    def panel_button(labels):
+        deadline = time.monotonic() + 6
+        while time.monotonic() < deadline:
+            for label in labels:
+                button = node(label, "text")
+                if button.get("role") != "AXButton" or not button.get("frame"):
+                    continue
+                x, y, w, h = button["frame"]
+                point = [x + w / 2, y + h / 2]
+                hit = ctl("rowhit", *point, label)
+                chain = hit.get("ancestors", [])
+                if not any(row.get("role") == "AXSheet" for row in chain):
+                    continue
+                if hit.get("pid") != pid or not any(row.get("role") == "AXButton" and
+                        label in (row.get("title"), row.get("description")) for row in chain):
+                    continue
+                event("sheet-button-hit", label=label, point=point, chain=chain, pid=pid)
+                if not ctl("click", *point).get("posted"):
+                    raise RuntimeError("Sheet mouse delivery failed")
+                return
+            time.sleep(.2)
+        raise RuntimeError("No verified sheet button: " + str(labels))
+
+    try:
+        click("main-nav-library")
+        click("settings-nav-memoArchive", optional=True)
+        click(editor)
+        cmdkey("end")
+        type_text(marker)
+        body = node(editor).get("value")
+        if not body or marker not in body:
+            raise RuntimeError("Typed marker missing from the notebook")
+        click("notebook-export")
+        snap("export-before-cancel")
+        panel_button(("Cancel", "取消"))
+        time.sleep(.5)
+        if node(editor).get("value") != body:
+            raise RuntimeError("Notebook changed after cancel")
+        click("notebook-export")
+        if not node("导出", "text").get("frame"):
+            raise RuntimeError("Export panel missing on second entry")
+        # Use the standard Go to Folder dialog with a fresh, empty destination.
+        subprocess.run(["osascript", "-e", 'tell application "System Events" to keystroke "g" using {command down, shift down}'], check=True)
+        time.sleep(.6)
+        type_text(str(target))
+        subprocess.run(["osascript","-e",'tell application "System Events" to key code 36'], check=True)
+        time.sleep(.6)
+        snap("export-chosen-folder")
+        panel_button(("导出",))
+        saved = target / "Nearpane 记事本.txt"
+        deadline = time.monotonic() + 8
+        while not saved.is_file() and time.monotonic() < deadline:
+            time.sleep(.2)
+        data = saved.read_bytes()
+        exported = data.decode("utf-8")
+        unchanged = node(editor).get("value") == body
+        event("export-file", folder=str(target), name=saved.name, bytes=len(data),
+              sha256=hashlib.sha256(data).hexdigest(), markerCount=exported.count(marker),
+              bodyUnchanged=unchanged)
+        (out / "exported.txt").write_bytes(data)
+        snap("export-returned")
+        if exported.count(marker) != 1 or not unchanged:
+            raise RuntimeError("Output marker or source-body check failed")
+    except Exception:
+        snap("export-blocked")
+        raise
+    raise SystemExit(0)
+
 if os.environ.get("NP_TASK_RECOVERY") == "1":
     import uuid
     tag = "recovery" + "".join(chr(ord("a") + n % 26) for n in uuid.uuid4().bytes[:6])
