@@ -1761,6 +1761,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     /// Reader service, but never enters readOutcome, management/UI publication or
     /// the lifetime directory. A failed/changed scope asks the caller for a full read.
     func readBoundWindows(_ windows: [NativeSpaceWindow], within metadata: StageMetadataReadScope,
+                          incomplete: @MainActor () -> Void = {},
                           current: @MainActor () -> Bool) async -> BoundDirectoryRead? {
         guard DesktopReadRequest.validBoundWindows(windows), !Task.isCancelled,
               let stamp = navigation.activeR4DisplayStamp, navigation.isCurrent(stamp.job),
@@ -1787,8 +1788,18 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
               sessionAvailable(), current(), let result,
               result.sessionID == request.session, result.revision == request.revision, result.isStructurallyValid,
               let native = result.native, native.beganUptime >= began,
-              native.boundWindows.map(Set.init) == Set(windows), native.confirmsBoundWindows(Set(windows)),
-              result.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime) else { return nil }
+              native.boundWindows.map(Set.init) == Set(windows) else { return nil }
+        let confirmed = native.confirmsBoundWindows(Set(windows))
+        guard result.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime) else { return nil }
+        guard confirmed else {
+            // Only a current, structurally valid reply can report missing coverage.
+            if native.boundWindowReadComplete == false {
+                incomplete()
+                IndependentStageTrace.record("bound-directory-incomplete", [
+                    "requestRevision": request.revision, "hasCatalogIssues": native.catalogIssues?.isEmpty == false])
+            }
+            return nil
+        }
         return .init(snapshot: result, identity: originalProducer, publication: publication,
                      metadata: metadata, selection: stamp, windows: Set(windows))
     }

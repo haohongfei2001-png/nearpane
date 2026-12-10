@@ -116,6 +116,67 @@ import Testing
             workArea: .init(x: 0, y: 0, width: 800, height: 600), windows: [:], focus: nil, nativeID: 4)
     }
 
+    @Test func repeatedPrivateMissesAvoidRedundantProbesButStillReadEveryDirectory() async throws {
+        let window = NativeSpaceWindow(pid: 614, birth: 3400, number: 8)
+        let key = StageWindowEngineWitness.BoundOpeningPolicy.Key(windows: [window],
+            bindings: [window: .init(lifetime: UUID(), receiver: ObjectIdentifier(DirectoryBoundaryFeed.self), readOnly: false)],
+            topology: "ordinary", home: .init(display: UUID().uuidString, record: "4", uuid: UUID()))
+        var policy = StageWindowEngineWitness.BoundOpeningPolicy()
+        var probes = [Int](), fullReads = [Int](), received = Set<UUID>()
+        for request in 1...18 {
+            let sample = try await StageWindowEngineWitness.readWithFullDirectoryFallback { opening, _ in
+                if opening && !policy.preferFull(for: key) {
+                    probes.append(request)
+                    if request == 2 {
+                        policy.reset()
+                        return fallbackSample()
+                    }
+                    throw StageWindowEngineWitness.BoundDirectoryUnavailable()
+                }
+                fullReads.append(request)
+                let fresh = fallbackSample()
+                if !opening { policy.recoveredMiss(for: key) }
+                return fresh
+            } invalidating: { Issue.record("Every private miss had a successful full read") }
+            received.insert(sample.generation)
+        }
+        // The one private hit breaks the initial miss streak. Later misses
+        // suppress two probes at a time, then check for recovery again.
+        #expect(probes == [1, 2, 3, 4, 7, 8, 11, 12, 15, 16])
+        let expectedFullReads = (1...18).filter { $0 != 2 }
+        #expect(fullReads == expectedFullReads)
+        #expect(received.count == 18)
+    }
+
+    @Test(arguments: ["extraWindow", "lifetime", "receiver", "readOnly", "topology", "home", "reset"])
+    func openingPreferenceCannotTransferToAnotherOriginalOrOutliveReset(_ change: String) {
+        let window = NativeSpaceWindow(pid: 614, birth: 3400, number: 8)
+        let sibling = NativeSpaceWindow(pid: 614, birth: 3400, number: 9)
+        let home = OrdinaryDesktopIdentity(display: UUID().uuidString, record: "4", uuid: UUID())
+        let original = StageWindowEngineWitness.DirectoryBindingIdentity(
+            lifetime: UUID(), receiver: ObjectIdentifier(DirectoryBoundaryFeed.self), readOnly: false)
+        let key = StageWindowEngineWitness.BoundOpeningPolicy.Key(windows: [window],
+            bindings: [window: original], topology: "ordinary", home: home)
+        var policy = StageWindowEngineWitness.BoundOpeningPolicy()
+        for _ in 0..<2 {
+            let preferFull = policy.preferFull(for: key)
+            #expect(!preferFull)
+            policy.recoveredMiss(for: key)
+        }
+        var changed = original
+        if change == "lifetime" { changed.lifetime = UUID() }
+        if change == "receiver" { changed.receiver = ObjectIdentifier(StageWindowEngineWitness.self) }
+        if change == "readOnly" { changed.readOnly = true }
+        if change == "reset" { policy.reset() }
+        let next = StageWindowEngineWitness.BoundOpeningPolicy.Key(
+            windows: change == "extraWindow" ? [window, sibling] : [window],
+            bindings: [window: changed], topology: change == "topology" ? "changed" : "ordinary",
+            home: change == "home" ? .init(display: home.display, record: home.record, uuid: UUID()) : home)
+        let nextUsesFull = policy.preferFull(for: next)
+        let originalUsesFull = policy.preferFull(for: key)
+        #expect(!nextUsesFull && !originalUsesFull)
+    }
+
     @Test(arguments: [StageMetadataReadScope.Purpose.show, .focusConfirmation])
     func aPrivateMissKeepsWriteConfirmationUntilTheFullReadFinishes(_ purpose: StageMetadataReadScope.Purpose) async throws {
         let original = StageMetadataReadScope(purpose: purpose), sample = fallbackSample()
@@ -277,16 +338,18 @@ import Testing
         #expect(harness.feed.retainClosingDirectory(read.snapshot, within: scope, boundRead: read) == nil)
     }
 
-    @Test(.timeLimit(.minutes(1)), arguments: ["intent", "newChoice", "scope", "epoch", "session", "producer", "cancel"])
-    func aPrivateReadCannotOutliveItsOwnerJobOrOriginalProducer(_ change: String) async throws {
+    @Test(.timeLimit(.minutes(1)), arguments: ["intent", "newChoice", "scope", "epoch", "session", "producer", "cancel"], [false, true])
+    func aPrivateReadCannotOutliveItsOwnerJobOrOriginalProducer(_ change: String, _ incomplete: Bool) async throws {
         let harness = DirectoryBoundaryFeed(), scope = StageMetadataReadScope(purpose: .witness)
         defer { harness.finish(scope) }
         try await harness.start(scope, selection: true)
         _ = try await harness.sample(scope)
         var current = true
         harness.holdNext = true
+        if incomplete { harness.replyScopeChange = "incomplete" }
+        var incompleteCount = 0
         let action = Task { await harness.feed.readBoundWindows([.init(pid: 614, birth: 3400, number: 8)],
-            within: scope, current: { current }) }
+            within: scope, incomplete: { incompleteCount += 1 }, current: { current }) }
         while harness.held == nil { await Task.yield() }
         switch change {
         case "intent": current = false
@@ -300,6 +363,7 @@ import Testing
         harness.held?.resume(); harness.held = nil
         let result = await action.value
         #expect(result == nil)
+        #expect(incompleteCount == 0)
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: ["identity", "incomplete", "full", "unexpectedPartial"])
@@ -313,9 +377,11 @@ import Testing
             let result = await harness.feed.readAfterAction(within: scope)
             #expect(result == nil && harness.feed.managementSnapshot == nil)
         } else {
+            var incompleteCount = 0
             let result = await harness.feed.readBoundWindows([.init(pid: 614, birth: 3400, number: 8)],
-                within: scope, current: { true })
+                within: scope, incomplete: { incompleteCount += 1 }, current: { true })
             #expect(result == nil && harness.feed.managementSnapshot == full)
+            #expect(incompleteCount == (change == "incomplete" ? 1 : 0))
         }
     }
 

@@ -115,6 +115,37 @@ import NearpaneOrdinaryWindowRuntime
     struct DirectoryBindingIdentity: Equatable {
         var lifetime: UUID, receiver: ObjectIdentifier, readOnly: Bool
     }
+    /// A private opening may repeatedly lack coverage for the same set of
+    /// originals. After two such misses recovered by complete observations,
+    /// start the next pair with the full reader. No observation is cached.
+    struct BoundOpeningPolicy {
+        struct Key: Equatable {
+            let windows: [NativeSpaceWindow]
+            let bindings: [NativeSpaceWindow: DirectoryBindingIdentity]
+            let topology: String
+            let home: OrdinaryDesktopIdentity
+        }
+        private var lastMiss: Key?
+        private var fullReadsRemaining = 0
+
+        init() {}
+
+        mutating func reset() { self = Self() }
+
+        mutating func recoveredMiss(for key: Key) {
+            fullReadsRemaining = lastMiss == key ? 2 : 0
+            lastMiss = key
+        }
+
+        mutating func preferFull(for key: Key) -> Bool {
+            guard lastMiss == key else { reset(); return false }
+            guard fullReadsRemaining > 0 else { return false }
+            fullReadsRemaining -= 1
+            if fullReadsRemaining == 0 { reset() }
+            return true
+        }
+    }
+    private var boundOpeningPolicy = BoundOpeningPolicy()
     struct DirectoryReadState: Equatable {
         var owner: StageEngineOwner, metadata: StageMetadataReadScope
         var scope: StageGroupScope, sequence: UInt64, topology: String
@@ -2365,15 +2396,25 @@ import NearpaneOrdinaryWindowRuntime
         } else { metadata = try await beginMetadataReadScope(owner: owner) }
         defer { if supplied == nil, let metadata { endMetadataReadScope(metadata) } }
         return try await withTaskCancellationHandler {
-            try await Self.readWithFullDirectoryFallback { allowingBoundDirectory, fallbackMS in
+            var incompleteOpening: BoundOpeningPolicy.Key?
+            let observation = try await Self.readWithFullDirectoryFallback { allowingBoundDirectory, fallbackMS in
                 guard current?() != false else { throw StageSwitchError.interrupted }
                 return try await readObserved(requested, owner: owner, candidate: candidate, measured: measured,
                     within: metadata, heldPreparationCurrent: heldPreparationCurrent,
                     coordinatedOpening: coordinatedOpening, transition: transition, current: current,
                     completedSelection: completedSelection,
                     initialDirectory: allowingBoundDirectory ? preparedDirectory : nil,
-                    allowingBoundDirectory: allowingBoundDirectory, fallbackMS: fallbackMS)
-            } invalidating: { discardDirectoryBoundary() }
+                    allowingBoundDirectory: allowingBoundDirectory, fallbackMS: fallbackMS,
+                    incompleteOpening: { incompleteOpening = $0 })
+            } invalidating: {
+                boundOpeningPolicy.reset()
+                discardDirectoryBoundary()
+            }
+            if let incompleteOpening, !Task.isCancelled, activeDirectoryReads == 0,
+               observation.sequence == sequence, observation.generation == generation {
+                boundOpeningPolicy.recoveredMiss(for: incompleteOpening)
+            }
+            return observation
         } onCancel: { [weak self] in
             if let metadata { Task { @MainActor in self?.endMetadataReadScope(metadata) } }
         }
@@ -2388,14 +2429,15 @@ import NearpaneOrdinaryWindowRuntime
                               current: (@MainActor () -> Bool)?,
                               completedSelection: SelectionContinuation?,
                               initialDirectory: (@MainActor (StageMetadataReadScope) -> DesktopSnapshot?)?,
-                              allowingBoundDirectory: Bool, fallbackMS: Double) async throws -> StageWindowSample {
+                              allowingBoundDirectory: Bool, fallbackMS: Double,
+                              incompleteOpening: @MainActor (BoundOpeningPolicy.Key) -> Void) async throws -> StageWindowSample {
         guard current?() != false else { throw StageSwitchError.interrupted }
         let readStarted = ProcessInfo.processInfo.systemUptime
         let presentationInput = NativeSelectionPermit.inputCounters()
         let tracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
         let initialAttempt = sequence == 0 && bindings.isEmpty && claims.isEmpty && self.owner == nil
         activeDirectoryReads += 1
-        if activeDirectoryReads > 1 { discardDirectoryBoundary() }
+        if activeDirectoryReads > 1 { boundOpeningPolicy.reset(); discardDirectoryBoundary() }
         defer { activeDirectoryReads -= 1 }
         // Consume before the first suspension. D1-P1-D2 / D2-P2-D3 share only
         // D2's directory boundary; P2 still reads every original AX receiver,
@@ -2616,10 +2658,20 @@ import NearpaneOrdinaryWindowRuntime
            heldBindings.allSatisfy({ heldStates[$0.key]?.lifetime == $0.value.lifetime }) {
             boundState = directoryReadState(owner: owner, within: metadata, requiringPostWrite: false)
         } else { boundState = nil }
-        let boundRequest = boundState.flatMap {
+        let eligibleRequest = boundState.flatMap {
             Self.boundDirectoryWindows(after: $0.snapshot, retained: Set($0.bindings.keys),
                 required: Set(authorizedLifetimes.keys).union(claims.keys).union(leases.keys))
         }
+        // Shared and prepared openings keep their own provenance. Skip only an
+        // actual private opening. Both rosters and the closing read then take
+        // the normal full path, including staging and fresh physical checks.
+        let openingKey: BoundOpeningPolicy.Key?
+        if sharedOpening == nil, preparedOpening == nil, let boundState, let eligibleRequest {
+            openingKey = .init(windows: eligibleRequest, bindings: boundState.bindings,
+                               topology: boundState.topology, home: boundState.home)
+        } else { openingKey = nil }
+        let directFull = openingKey.map { boundOpeningPolicy.preferFull(for: $0) } ?? false
+        let boundRequest = directFull ? nil : eligibleRequest
         let departingTarget = pendingDeparture?.target, departingSequence = pendingDeparture?.after
         func boundContextCurrent() -> Bool {
             guard let boundState, let metadata, boundRequest != nil,
@@ -2635,8 +2687,10 @@ import NearpaneOrdinaryWindowRuntime
         } else if let preparedOpening {
             openingRead = preparedOpening
         } else if let boundRequest, let metadata {
-            guard let fresh = await feed.readBoundWindows(boundRequest, within: metadata, current: boundContextCurrent)
-            else { try requireFullDirectory() }
+            guard let fresh = await feed.readBoundWindows(boundRequest, within: metadata, incomplete: {
+                if let openingKey { incompleteOpening(openingKey) }
+            }, current: boundContextCurrent) else { try requireFullDirectory() }
+            boundOpeningPolicy.reset()
             openingRead = fresh.snapshot
         } else if let staging {
             let cancellation = staging.cancellation
@@ -3184,6 +3238,7 @@ import NearpaneOrdinaryWindowRuntime
            let token = feed.retainClosingDirectory(last, within: metadata, boundRead: boundClosing) {
             closingDirectory = .init(token: token, state: state)
         }
+        if boundClosing != nil { boundOpeningPolicy.reset() }
         IndependentStageTrace.record("witness-read-completed", ["sequence": sequence, "windows": states.count,
             "managed": states.values.filter(mayManage).count, "roster": keys.count,
             "focusPID": focus?.pid ?? 0, "focusWindow": focus?.number ?? 0,
@@ -3197,6 +3252,7 @@ import NearpaneOrdinaryWindowRuntime
             "inheritedOpeningDirectory": sharedOpening != nil && boundary?.inheritedMetadata != nil,
             "preparedInitialDirectory": preparedOpening != nil,
             "boundDirectory": boundClosing != nil,
+            "directFullAfterBoundMisses": directFull,
             "bindingMS": (bindingsReady - directoryReady) * 1000,
             "physicalWindowsMS": (physicalReady - bindingsReady) * 1000,
             "closingDirectoryMS": (ProcessInfo.processInfo.systemUptime - physicalReady) * 1000])
