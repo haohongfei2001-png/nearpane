@@ -422,17 +422,33 @@ def editor_hit():
 
 permissions_route = os.environ.get("NP_PERMISSION_RETURN") == "1"
 def return_trial(index, show_search):
-    if node(search).get("frame"):
-        click("notebook-close-search")
+    resume = "notebook-resume-search"
+    close = "notebook-close-search"
+    show = "notebook-show-search"
+    def search_state():
+        state = {}
+        for name in (show, resume, search, close):
+            control = ctl("within", pid, "nearpane-main-window", name)
+            if control.get("frame"):
+                state[name] = {"frame": control["frame"], "value": control.get("value")}
+        return state
+    before = search_state()
+    event("search-before-trial", index=index, controls=before)
+    # On return the visible query can be a button until the user clicks to edit.
+    if close in before:
+        click(close)
+    if show not in search_state():
+        raise RuntimeError("Closed warehouse Find control not confirmed")
     if show_search:
-        click("notebook-show-search")
+        click(show)
         click(search)
         cmdkey("type-probe")
         time.sleep(.35)
-    query=node(search)
-    initial=body_hash()
-    if initial is None or bool(query.get("frame"))!=show_search or (show_search and query.get("value")!="probe"):
-        event("return-control-blocked",index=index,opened=show_search,field=query)
+    query = node(search)
+    initial = body_hash()
+    controls = search_state()
+    if initial is None or (show_search and controls.get(search, {}).get("value") != "probe") or (not show_search and show not in controls):
+        event("return-control-blocked", index=index, opened=show_search, controls=controls)
         return
     if permissions_route:
         click("main-nav-settings")
@@ -461,6 +477,15 @@ def return_trial(index, show_search):
         previous=ids
     event("return-readback",index=index,requestedOpen=show_search,query=node(search),
           beforeHash=initial,afterHash=body_hash(),editorHit=editor_hit())
+    returned = search_state()
+    event("search-on-return", index=index, requestedOpen=show_search, controls=returned)
+    if show_search and resume in returned:
+        subprocess.run(["screencapture", "-x", str(out / f"return-{index}-resume.png")], check=True)
+        click(resume)
+        value = node(search).get("value")
+        focus = json.loads(cmdkey("focus"))
+        event("resumed-search", index=index, value=value, focus=focus, sameBody=initial == body_hash())
+        subprocess.run(["screencapture", "-x", str(out / f"return-{index}-editing.png")], check=True)
     if previous and show_search:
         closed = click("notebook-close-search", optional=True)
         time.sleep(.4)
