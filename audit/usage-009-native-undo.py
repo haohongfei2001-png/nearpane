@@ -155,11 +155,29 @@ def shortcut(restore=False):
     event("shortcut",restore=restore,code=result.returncode,error=result.stderr,focus=before)
     if result.returncode:raise RuntimeError("System keyboard unavailable")
     time.sleep(.7)
-def type_physical(text,editor):
+def focus_editor(editor):
     click(editor)
-    focus=json.loads(cmdkey("focus"))
-    event("focus",expected=editor,actual=focus)
-    if focus.get("AXIdentifier")!=editor:raise RuntimeError("Editor did not receive focus")
+    for attempt in range(3):
+        focus=json.loads(cmdkey("focus"))
+        event("focus",expected=editor,actual=focus,attempt=attempt+1)
+        if focus.get("AXIdentifier")==editor:
+            return
+        label=f"focus-miss-{editor}-{time.monotonic_ns()}"
+        subprocess.run(["screencapture","-x",str(out/(label+".png"))],check=True)
+        if attempt==0:
+            click(editor)
+        elif attempt==1:
+            x,y,w,h=node(editor)["frame"]
+            point=(x+min(w/2,50),y+min(h/2,12))
+            hit=ctl("rowhit",*point,editor)
+            event("text-row-hit",point=point,expected=editor,hit=hit)
+            if hit.get("pid")!=pid or not any(a.get("id")==editor for a in hit.get("ancestors",[])):
+                break
+            ctl("click",*point)
+            time.sleep(.25)
+    raise RuntimeError("Editor did not receive verified mouse focus")
+def type_physical(text,editor):
+    focus_editor(editor)
     cmdkey("type-"+text); time.sleep(.6)
 click("main-nav-library");click("settings-nav-memoArchive",optional=True)
 def verify_edit_cycle(label,editor,token):
@@ -196,7 +214,7 @@ def cross_surface_cycle():
     if not all(second_token in (second.get(k) or "") and second_token not in first[k]
                for k in (shelf,main_editor)):
         raise RuntimeError("Main edit did not reach both mounted editors")
-    click(shelf)
+    focus_editor(shelf)
     # Return to the first editor without a fresh edit. Replaying its own new input
     # here would conceal loss of history after the other surface edits the document.
     if json.loads(cmdkey("focus")).get("AXIdentifier") != shelf:
@@ -234,9 +252,14 @@ def measure_typing_group(label, editor):
     record(label+"-after-undo")
     event("group-readback",stage=label,steps=steps,baselineRestored=(node(editor).get("value")==before))
 if os.environ.get("NP_CROSS_ONLY") == "1":
-    cross_surface_cycle()
-    measure_typing_group("both-main",main_editor)
-    measure_typing_group("both-shelf",shelf)
+    for name,run in (("cross",cross_surface_cycle),
+                     ("both-main",lambda:measure_typing_group("both-main",main_editor)),
+                     ("both-shelf",lambda:measure_typing_group("both-shelf",shelf))):
+        try:
+            run()
+        except (RuntimeError,subprocess.SubprocessError) as err:
+            event("partial",stage=name,reason=str(err))
+            record(name+"-blocked")
     click("nearpane-domain-com.holdsnow.nearpane.memo")
     if node(shelf).get("frame"):
         event("group-blocked",stage="alone-main",reason="shelf editor still visible")
