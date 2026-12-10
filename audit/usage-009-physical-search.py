@@ -192,11 +192,16 @@ def return_trial(index, show_search):
     event("return-readback",index=index,requestedOpen=show_search,query=node(search),
           beforeHash=initial,afterHash=body_hash())
 for index,opened in enumerate((False,True,True,False),1):
-    return_trial(index,opened)
+    try:
+        return_trial(index,opened)
+    except (RuntimeError, subprocess.SubprocessError) as err:
+        event("return-control-blocked",index=index,reason=str(err),windows=ctl("windows",pid))
+        subprocess.run(["screencapture","-x",str(out/("return-blocked-%d.png"%index))])
+        break
 marker="findme"
 baseline="freshbaseanchor"
 for label in ("caret","partial","all"):
-    click("关闭搜索","text",optional=True)
+    click("notebook-close-search",optional=True)
     click(editor);cmdkey("select-all");cmdkey("type-"+baseline);time.sleep(.35)
     if node(editor).get("value")!=baseline:raise RuntimeError("Could not reset fresh synthetic note")
     if label=="all":cmdkey("select-all")
@@ -214,7 +219,7 @@ for label in ("caret","partial","all"):
     current(label+"-explicit-field")
 
 # Reopen the note after the bulk-selection trial and compare actual persisted contents.
-click("关闭搜索","text",optional=True)
+click("notebook-close-search",optional=True)
 click("main-nav-modules");click("main-nav-library");click("settings-nav-memoArchive",optional=True)
 current("full-selection-before-relaunch")
 cmdkey("quit")
