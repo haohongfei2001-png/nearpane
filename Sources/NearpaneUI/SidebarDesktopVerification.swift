@@ -285,6 +285,8 @@ import NearpaneCore
     private let screen: ScreenGeometry
     private let host: HostSession
     private let modules: EmbeddedModules
+    private let press: @MainActor (String, NSWindow) async throws -> Bool
+    private var expectedDomain: String?
     private var expectedPanelFrame: NSRect?
     private var expectedCardSize: CGSize?
     private var sceneRequestUptime: TimeInterval = 0
@@ -298,13 +300,14 @@ import NearpaneCore
     private var packagedReaderOrder: [String: Any] = [:]
 
     public init(host: HostSession, modules: EmbeddedModules, screen: ScreenGeometry,
-                cohort: URL, support: URL) throws {
+                cohort: URL, support: URL, press: @escaping @MainActor (String, NSWindow) async throws -> Bool) throws {
         guard Bundle.main.bundleIdentifier == "com.holdsnow.nearpane.alpha",
               CommandLine.arguments.contains("--native-settings-readback"),
               ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_DESKTOP_VISUAL"] != nil else {
             throw CocoaError(.fileReadNoPermission)
         }
         self.host = host; self.modules = modules; self.screen = screen
+        self.press = press
         let source = try Source(url: cohort, screen: screen)
         self.source = source
         previews = WindowContentPreview(readOverview: { request in try await source.read(request) },
@@ -332,7 +335,7 @@ import NearpaneCore
         }
     }
 
-    public func present(edge: SurfaceEdge, spaceCount: Int, dark: Bool, documentLayout: String = "natural",
+    public func present(edge: SurfaceEdge, spaceCount: Int, domain: String, dark: Bool, documentLayout: String = "natural",
                         groupMemberCounts: [Int]? = nil, documentCount: Int? = nil,
                         commandUptime: TimeInterval) async throws {
         sceneRequestUptime = commandUptime
@@ -376,27 +379,64 @@ import NearpaneCore
         settings.edge = edge
         await host.setDisplaySettings(settings, id: screen.id)
         await host.setWindowThumbnails(true)
-        previews.setVisible(spaceCount > 0, on: screen.id)
-        previews.currentDesktop?.changed()
         controller.place(on: screen, primary: screen.id, content: spaceCount > 0 ? .full : .toolsOnly)
         controller.window?.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         controller.presentIfNeeded()
+        guard (domain == BuiltinCatalog.desktop) == (spaceCount > 0) else { throw CocoaError(.coderInvalidValue) }
+        try await selectWorkspace(domain, edge: edge, spaceCount: spaceCount)
+        try await waitForCaptureReadiness()
+        acceptedDocumentCommand = command
+        acceptedPixelStates = frameRequirements
+    }
+
+    /// Route through the shipping buttons. Keep the panel mouse-transparent
+    /// so no click can be forwarded to an underlying document window.
+    private func selectWorkspace(_ domain: String, edge: SurfaceEdge, spaceCount: Int) async throws {
+        let content: PanelContent = spaceCount > 0 ? .full : .toolsOnly
+        let preferences = DualSurfacePolicy.enabled(host.registry.preferences, content: content)
+            .filter { pref in host.registry.manifests.contains { $0.id == pref.id } }
+        guard let panel = controller.window, panel.isVisible, preferences.contains(where: { $0.id == domain }) else {
+            throw CocoaError(.coderInvalidValue)
+        }
+        let selection = controller.domainSelection
+        let favorites = DualSurfacePolicy.favorites(preferences)
+        expectedDomain = domain
+        func activate(_ identifier: String) async throws {
+            guard try await press(identifier, panel) else {
+                throw NSError(domain: "Nearpane.DesktopVisual", code: 10, userInfo: [NSLocalizedDescriptionKey:
+                    "Could not activate the native control \(identifier)."])
+            }
+        }
+        if selection.activeModuleID != domain {
+            if !selection.overflowExpanded && !favorites.contains(where: { $0.id == domain }) {
+                try await activate("nearpane-domain-more")
+            }
+            try await activate("nearpane-domain-" + domain)
+        } else if selection.overflowExpanded {
+            try await activate("nearpane-domain-overflow-close")
+        }
+        guard selectedWorkspaceIsVisible else { throw CocoaError(.coderInvalidValue) }
+        // Exposure follows EdgeSurfaceView. Never start the preview source
+        // independently while another domain owns the visible workspace.
+        if domain == BuiltinCatalog.desktop { previews.currentDesktop?.changed() }
         // Source publication, native layout and capture delivery are independent.
         // The final barrier below checks all three against this command before
         // admitting a screenshot; a same-count prior snapshot cannot pass it.
-        let enabled = Set(host.registry.preferences.filter(\.enabled).map(\.id))
         let resolved = host.panelPresentationSettings(on: screen.id)
         let notesWidth = edge.isHorizontal ? 240 : (resolved.panel(on: screen, fallbackEdge: edge)?.width ?? 240)
         guard let expected = PanelSizeLayout(settings: resolved, screen: screen, edge: edge,
-            content: spaceCount > 0 ? .full : .toolsOnly,
-            voice: enabled.contains(BuiltinCatalog.voice), tray: enabled.contains(BuiltinCatalog.screenshots), floating: false,
-            toolOrder: host.registry.preferences.filter(\.enabled).map(\.id), voiceCompact: modules.voiceCompact,
+            content: content, voice: domain == BuiltinCatalog.voice, tray: domain == BuiltinCatalog.screenshots, floating: false,
+            toolOrder: preferences.map(\.id), voiceCompact: modules.voiceCompact,
             trayRows: modules.trayRowCount, trayFeedbackHeight: modules.trayFeedbackHeight,
             fileRows: modules.fileRows, fileFeedbackHeight: modules.fileFeedbackHeight, lyricsHeight: modules.lyricsHeight,
             notesHeight: modules.notebook.sidebarHeight(width: notesWidth),
-            notesMinimumHeight: modules.notebook.sidebarMinimumHeight, voiceMinimumHeight: modules.voiceMinimumHeight, pinnedCount: host.registry.pinnedModules.count,
-            expanded: host.registry.expandedID != nil, spaceCount: spaceCount,
-            displayAspectRatio: screen.frame.width / max(1, screen.frame.height)) else {
+            notesMinimumHeight: modules.notebook.sidebarMinimumHeight, voiceMinimumHeight: modules.voiceMinimumHeight,
+            spaceCount: domain == BuiltinCatalog.desktop ? spaceCount : 0,
+            displayAspectRatio: screen.frame.width / max(1, screen.frame.height), activeModuleID: domain,
+            trayImageCount: domain == BuiltinCatalog.screenshots ? modules.trayImageCount : 0,
+            favoriteButtonCount: favorites.count, enabledButtonCount: preferences.count,
+            showsActiveOverflowButton: DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: domain) != nil,
+            usesDualSurface: true) else {
             throw CocoaError(.coderInvalidValue)
         }
         expectedPanelFrame = NSRect(x: expected.frame.x, y: expected.frame.y,
@@ -413,7 +453,7 @@ import NearpaneCore
         repeat {
             controller.window?.contentView?.layoutSubtreeIfNeeded()
             controller.window?.displayIfNeeded()
-            stableSamples = panelFitsExpectedFrame && groupCardsFitExpectedSize ? stableSamples + 1 : 0
+            stableSamples = selectedWorkspaceIsVisible && panelFitsExpectedFrame && groupCardsFitExpectedSize ? stableSamples + 1 : 0
             if stableSamples >= 3 { break }
             try await Task.sleep(for: .milliseconds(50))
         } while ContinuousClock.now < deadline
@@ -421,9 +461,51 @@ import NearpaneCore
             throw NSError(domain: "Nearpane.DesktopVisual", code: 2, userInfo: [NSLocalizedDescriptionKey:
                 "The native panel did not settle at its intrinsic content extent: \(layoutMetrics)."])
         }
+    }
+
+    private var selectedWorkspaceIsVisible: Bool {
+        expectedDomain != nil && controller.domainSelection.activeModuleID == expectedDomain &&
+            !controller.domainSelection.overflowExpanded && controller.window?.isVisible == true
+    }
+
+    /// Each tool temporarily replaces the desktop. The original documents,
+    /// group geometry, scroll positions and frame requirements must survive.
+    public func visitTool(_ domain: String, edge: SurfaceEdge, spaceCount: Int,
+                          action: @MainActor (NSWindow) async throws -> [String: Any]) async throws -> [String: Any] {
+        guard spaceCount > 0, expectedDomain == BuiltinCatalog.desktop,
+              let panel = controller.window, let original = acceptedCaptureState else { throw CocoaError(.coderInvalidValue) }
+        let before = try validateCaptureState()
+        let frame = panel.frame, cards = previews.desktopVisualGroups?.frames
+        let settings = host.panelPresentationSettings(on: screen.id)
+        // With one domain visible the vertical reader gets all 192 pt.
+        // Use the real 160 pt horizontal setting for the scrolling trial.
+        let narrowReader = domain == BuiltinCatalog.lyrics
+        if narrowReader {
+            var horizontal = settings
+            horizontal.edge = .bottom
+            horizontal.measures[.panelHeight] = .init(160)
+            await host.setDisplaySettings(horizontal, id: screen.id)
+            controller.place(on: screen, primary: screen.id, content: .full)
+        }
+        try await selectWorkspace(domain, edge: narrowReader ? .bottom : edge, spaceCount: spaceCount)
+        var result = try await action(panel)
+        guard selectedWorkspaceIsVisible, panelFitsExpectedFrame, try source.physicalCohort() == original else {
+            throw CocoaError(.coderInvalidValue)
+        }
+        result["toolLayout"] = layoutMetrics
+        if narrowReader {
+            await host.setDisplaySettings(settings, id: screen.id)
+            controller.place(on: screen, primary: screen.id, content: .full)
+        }
+        try await selectWorkspace(BuiltinCatalog.desktop, edge: edge, spaceCount: spaceCount)
         try await waitForCaptureReadiness()
-        acceptedDocumentCommand = command
-        acceptedPixelStates = frameRequirements
+        guard controller.window === panel, panel.frame == frame, acceptedCaptureState == original,
+              previews.desktopVisualGroups?.frames == cards else {
+            throw NSError(domain: "Nearpane.DesktopVisual", code: 11, userInfo: [NSLocalizedDescriptionKey:
+                "Returning from \(domain) changed the desktop panel, cards or original document cohort."])
+        }
+        result["captureBoundary"] = ["passed": true, "before": before, "after": try validateCaptureState()]
+        return result
     }
 
     private func captureObservation() throws -> (CaptureState, [String: Any]) {
@@ -515,7 +597,7 @@ import NearpaneCore
                 frames.append(frame)
             }
         }
-        guard controller.window?.isVisible == true, panelFitsExpectedFrame,
+        guard selectedWorkspaceIsVisible, panelFitsExpectedFrame,
               groupCardsFitExpectedSize, frames.count == source.maximumCount else {
             try reject("Native panel/card geometry or the complete current-frame cohort is not ready.")
         }
@@ -679,6 +761,7 @@ import NearpaneCore
 
     private var groupCardsFitExpectedSize: Bool {
         guard let fixture = previews.desktopVisualGroups else { return true }
+        if expectedDomain != BuiltinCatalog.desktop { return fixture.frames.isEmpty }
         guard let expected = expectedCardSize else { return false }
         let frames = fixture.frames
         return frames.count == fixture.groups.count && frames.values.allSatisfy {
@@ -691,7 +774,9 @@ import NearpaneCore
             guard let rect else { return NSNull() }
             return ["x": rect.minX, "y": rect.minY, "width": rect.width, "height": rect.height]
         }
-        return ["expectedPanelFrame": values(expectedPanelFrame), "actualPanelFrame": values(controller.window?.frame),
+        return ["expectedDomain": expectedDomain ?? "", "selectedDomain": controller.domainSelection.activeModuleID ?? "",
+                "workspaceExposed": selectedWorkspaceIsVisible,
+                "expectedPanelFrame": values(expectedPanelFrame), "actualPanelFrame": values(controller.window?.frame),
                 "requestedPanelFrame": values(controller.requestedFrame), "panelFitPassed": panelFitsExpectedFrame,
                 "groupCardSizePassed": groupCardsFitExpectedSize,
                 "expectedCardSize": expectedCardSize.map { ["width": $0.width, "height": $0.height] } ?? [:],

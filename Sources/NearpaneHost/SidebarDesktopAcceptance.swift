@@ -115,7 +115,9 @@ import SaytileKit
         let voiceFixture = try JSONSerialization.jsonObject(with: Data(contentsOf: output.appendingPathComponent("voice-fixture.json")))
         let cohortDirectory = session.directory.appendingPathComponent("visual-documents")
         let native = try SidebarDesktopVerification(host: host, modules: modules, screen: screen,
-            cohort: cohortDirectory.appendingPathComponent("windows.json"), support: session.support.appendingPathComponent("Nearpane"))
+            cohort: cohortDirectory.appendingPathComponent("windows.json"), support: session.support.appendingPathComponent("Nearpane")) {
+                try await UnifiedWorkbenchAcceptance.press($0, in: $1, diagnostics: output)
+            }
         defer { native.stop() }
         window.orderOut(nil)
         guard native.seedNotes() else { throw Failure("The isolated notebook fixture could not be saved.") }
@@ -134,6 +136,14 @@ import SaytileKit
             var groupMemberCounts: [Int]? = nil
             var checkCaptureMenu = false
             var checkGroupScroll = false
+
+            var domain: String {
+                if count > 0 { return BuiltinCatalog.desktop }
+                if independentTasks { return BuiltinCatalog.tasks }
+                if edge.isHorizontal { return BuiltinCatalog.voice }
+                if lyrics != "playing" { return BuiltinCatalog.lyrics }
+                return BuiltinCatalog.screenshots
+            }
         }
         let scenes = [
             Scene(name: "01-daily-three-spaces-light", count: 3, dark: false, edge: .right, modules: daily, lyrics: "playing"),
@@ -264,7 +274,7 @@ import SaytileKit
                     }
                 }
                 _ = modules.installLyricsVerificationState(scene.lyrics)
-                try await native.present(edge: scene.edge, spaceCount: scene.count, dark: scene.dark,
+                try await native.present(edge: scene.edge, spaceCount: scene.count, domain: scene.domain, dark: scene.dark,
                                          documentLayout: scene.documentLayout, groupMemberCounts: scene.groupMemberCounts,
                                          documentCount: scene.documentCount, commandUptime: commandUptime)
                 guard let panel = native.controller.window else { throw Failure("Native edge panel unavailable.") }
@@ -311,19 +321,34 @@ import SaytileKit
                 }
                 result["captureBoundary"] = ["passed": true, "before": beforeCapture,
                     "after": try native.validateCaptureState()]
+                if scene.count > 0 && (scene.independentTasks || scene.name == "04-full-one-space") {
+                    let board = scene.independentTasks ? BuiltinCatalog.tasks : BuiltinCatalog.memo
+                    result["writingBoard"] = try await native.visitTool(board, edge: scene.edge, spaceCount: scene.count) { tool in
+                        let kind = scene.independentTasks ? "task" : "note"
+                        guard let row = records.first(where: { $0.kind == kind }) else { throw Failure("Missing writing sample.") }
+                        let identifier = scene.independentTasks ? "task-board-editor-" + row.id.uuidString : "quick-notes-editor"
+                        guard UnifiedWorkbenchAcceptance.nativeTextEditor(identifier, in: tool)?.string == row.body else {
+                            throw Failure("The chosen writing board did not show its original content: " + board)
+                        }
+                        let url = output.appendingPathComponent(scene.name + "-writing-board.png")
+                        try capture(arguments: ["-x", "-o", "-l", String(tool.windowNumber), url.path], target: url)
+                        return ["screenshot": try imageReceipt(url)]
+                    }
+                }
                 if scene.checkCaptureMenu {
-                    let beforeMenu = try native.validateCaptureState()
-                    var menu = try await verifyCaptureMenu(in: panel, modules: modules,
-                        output: output, name: scene.name + "-capture-menu")
-                    menu["captureBoundary"] = ["passed": true, "before": beforeMenu,
-                        "after": try native.validateCaptureState()]
-                    result["captureMenu"] = menu
+                    result["captureMenu"] = try await native.visitTool(BuiltinCatalog.screenshots,
+                        edge: scene.edge, spaceCount: scene.count) { tool in
+                        try await verifyCaptureMenu(in: tool, modules: modules,
+                            output: output, name: scene.name + "-capture-menu")
+                    }
                 }
                 if scene.checkGroupScroll {
                     let beforeLyrics = native.layoutMetrics
-                    let beforeLyricsCapture = try native.validateCaptureState()
-                    var lyrics = try await SidebarLyricsViewportAcceptance.verify(in: panel, modules: modules,
-                        output: output, name: scene.name + "-lyrics-viewport")
+                    var lyrics = try await native.visitTool(BuiltinCatalog.lyrics,
+                        edge: scene.edge, spaceCount: scene.count) { tool in
+                        try await SidebarLyricsViewportAcceptance.verify(in: tool, modules: modules,
+                            output: output, name: scene.name + "-lyrics-viewport")
+                    }
                     let afterLyrics = native.layoutMetrics
                     guard let beforeCards = beforeLyrics["nativeGroupCardFrames"] as? [String: [String: Double]],
                           let afterCards = afterLyrics["nativeGroupCardFrames"] as? [String: [String: Double]],
@@ -335,8 +360,6 @@ import SaytileKit
                     lyrics["groupFramesBefore"] = beforeCards
                     lyrics["groupFramesAfter"] = afterCards
                     lyrics["nativeGroupFramesUnchanged"] = true
-                    lyrics["captureBoundary"] = ["passed": true, "before": beforeLyricsCapture,
-                        "after": try native.validateCaptureState()]
                     result["lyricsViewport"] = lyrics
                     result["groupScroll"] = try await native.exerciseGroupScroll()
                     let beforeScrollCapture = try native.validateCaptureState()
@@ -398,12 +421,18 @@ import SaytileKit
 
     private static func verifyCaptureMenu(in panel: NSWindow, modules: EmbeddedModules,
                                           output: URL, name: String) async throws -> [String: Any] {
-        guard try await UnifiedWorkbenchAcceptance.press("tray-camera-entry", in: panel, diagnostics: output),
-              let selection = modules.tray.captureSelection else {
-            throw Failure("The V2.3 entry did not start the default screenshot session.")
+        let modes = ["window", "region", "fullScreen"]
+        let defaultMode = modules.tray.defaultCapture
+        guard !modules.tray.captureSessionActive, modules.tray.captureSelection == nil,
+              try await UnifiedWorkbenchAcceptance.visibleAccessibilityControls(modes.map { "tray-capture-mode-" + $0 },
+                  in: panel, diagnostics: output, name: name + "-idle-controls"),
+              try await UnifiedWorkbenchAcceptance.press("tray-capture-mode-" + String(describing: defaultMode),
+                  in: panel, diagnostics: output),
+              let selection = modules.tray.captureSelection, selection == defaultMode else {
+            throw Failure("The screenshot workspace did not start the chosen default mode from its three idle controls.")
         }
         let active = String(describing: selection)
-        let identifiers = ["window", "region", "fullScreen"].map {
+        let identifiers = modes.map {
             $0 == active ? "tray-capture-cancel" : "tray-capture-mode-" + $0
         }
         guard try await UnifiedWorkbenchAcceptance.visibleAccessibilityControls(identifiers, in: panel,
@@ -424,9 +453,10 @@ import SaytileKit
             ["identifier": $0.0, "frame": NSStringFromRect($0.1)]
         }, "screenshot": try imageReceipt(url), "captureInvoked": modules.tray.captureSelection != nil,
             "scope": "Actual native AX button action and observed nonoverlapping control frames in the same board"]
-        // The V2.3 entry already started the default session. Cancel the real session.
-        modules.tray.collapseMenu()
-        try await Task.sleep(for: .milliseconds(120))
+        guard try await UnifiedWorkbenchAcceptance.press("tray-capture-cancel", in: panel, diagnostics: output),
+              modules.tray.captureSelection == nil, !modules.tray.captureSessionActive else {
+            throw Failure("The visible cancel control did not end the screenshot session.")
+        }
         return result
     }
 

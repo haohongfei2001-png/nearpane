@@ -96,13 +96,17 @@ struct ArchiveNativeTransferTests {
         let number = try #require(details["windowNumber"] as? Int)
         let ownerPID = try #require(details["pid"] as? Int32)
         try #require(ownerPID == receiver.processIdentifier && ownerPID != getpid())
-        let receiverView = try #require(details["receiver"] as? [String: Any])
-        let box = try #require(receiverView["appKit"] as? [String: NSNumber])
-        let x = try #require(box["centerX"]).doubleValue
-        let y = try #require(box["centerY"]).doubleValue
-        let target = CGPoint(x: x, y: y)
+        @MainActor func liveDropArea() -> CGRect? {
+            guard let info = json(state), info["run"] as? String == run,
+                  info["pid"] as? Int32 == ownerPID, info["windowNumber"] as? Int == number,
+                  info["acceptingDrops"] as? Bool == true,
+                  let view = info["receiver"] as? [String: Any], let bounds = view["appKit"] as? [String: NSNumber],
+                  let x = bounds["x"], let y = bounds["y"], let w = bounds["width"], let h = bounds["height"] else { return nil }
+            return CGRect(x: x.doubleValue, y: y.doubleValue, width: w.doubleValue, height: h.doubleValue)
+                .insetBy(dx: 16, dy: 16).intersection(screen.visibleFrame)
+        }
         let rect = CGRect(x: screen.visibleFrame.minX + 12, y: screen.visibleFrame.midY - 190, width: 560, height: 380)
-        try #require(screen.visibleFrame.contains(rect) && !rect.contains(target))
+        try #require(screen.visibleFrame.contains(rect))
         let policy = NSApp.activationPolicy()
         if policy == .prohibited { NSApp.setActivationPolicy(.accessory) }
         defer { if policy == .prohibited { NSApp.setActivationPolicy(policy) } }
@@ -135,11 +139,39 @@ struct ArchiveNativeTransferTests {
             // state.json establishes geometry, not z-order. The positive
             // control and every following round need both endpoints exposed
             // before mouse-down. Never replay a gesture after dispatch.
+            var dropPoint: CGPoint?
+            var reported = Set<Int>()
             try await wait("uncovered native endpoints for " + label) {
-                receiver.isRunning &&
-                NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) == window.windowNumber &&
-                NSWindow.windowNumber(at: target, belowWindowWithWindowNumber: 0) == number
+                guard receiver.isRunning, let box = liveDropArea(), !box.isEmpty else { return false }
+                let sourceNumber = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
+                if sourceNumber != window.windowNumber {
+                    if reported.insert(sourceNumber).inserted {
+                        print("ARCHIVE_ENDPOINT source=\(point) expected=\(window.windowNumber) hit=\(sourceNumber)")
+                    }
+                    return false
+                }
+                // Stay inside the visible drop view. A sheet over its center
+                // cannot be mistaken for a rejected transfer to the receiver.
+                for x: CGFloat in [0.5, 0.9, 0.1, 0.7, 0.3] {
+                    for y: CGFloat in [0.5, 0.1, 0.9, 0.3, 0.7] {
+                        let p = CGPoint(x: box.minX + x * box.width, y: box.minY + y * box.height)
+                        guard !window.frame.contains(p) else { continue }
+                        let hit = NSWindow.windowNumber(at: p, belowWindowWithWindowNumber: 0)
+                        if hit == number { dropPoint = p; return true }
+                        if reported.insert(hit).inserted {
+                            let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]]
+                            let row = rows?.first { $0[kCGWindowNumber as String] as? Int == hit }
+                            let level = row?[kCGWindowLayer as String] as? Int ?? -1
+                            let owner = row?[kCGWindowOwnerPID as String] as? Int32 ?? -1
+                            print("ARCHIVE_ENDPOINT receiver=\(number) box=\(box) point=\(p) hit=\(hit) pid=\(owner) layer=\(level)")
+                        }
+                    }
+                }
+                return false
             }
+            let target = try #require(dropPoint)
+            try #require(liveDropArea()?.contains(target) == true)
+            print("ARCHIVE_ENDPOINT \(label) source=\(point) verifiedDropPoint=\(target) receiver=\(number)")
             let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]]
             let owned = windows?.contains {
                 ($0[kCGWindowNumber as String] as? Int) == number && ($0[kCGWindowOwnerPID as String] as? Int32) == ownerPID

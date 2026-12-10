@@ -42,8 +42,12 @@ import NearpaneTray
                 Text(ModulePresentation.title(manifest) + "历史资料").font(.headline)
                 Text("只读").font(.caption).foregroundStyle(.secondary)
                 Spacer()
-                Button("完成") { dismiss() }.keyboardShortcut(.cancelAction)
-                    .accessibilityIdentifier("module-history-close")
+                NativeActionButton(title: "完成", label: "完成", identifier: "module-history-close",
+                                   cancelAction: true, windowAction: { _ in
+                    dismiss()
+                    return true
+                })
+                .frame(width: 56, height: 28)
             }
             switch manifest.id {
             #if canImport(NearpaneTray)
@@ -62,6 +66,7 @@ import NearpaneTray
         .frame(width: 640, height: 460)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("retained-history-" + manifest.id)
+        .nativeVerificationAccessibility()
     }
 }
 
@@ -148,6 +153,7 @@ private struct RetainedTextReader: View {
                 .accessibilityIdentifier("history-copy")
             }
             RetainedTextView(text: text, match: matches.indices.contains(current) ? matches[current] : nil)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .task(id: query) {
             let term = query

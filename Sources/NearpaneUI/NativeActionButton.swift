@@ -10,6 +10,7 @@ struct NativeActionButton: NSViewRepresentable {
     let label: String
     let identifier: String
     var symbolSize: CGFloat = 15
+    let cancelAction: Bool
     let windowAction: (NSWindow?) -> Bool
 
     init(symbol: String, label: String, identifier: String, symbolSize: CGFloat = 15,
@@ -19,12 +20,13 @@ struct NativeActionButton: NSViewRepresentable {
     }
 
     init(symbol: String? = nil, title: String = "", label: String, identifier: String,
-         symbolSize: CGFloat = 15, windowAction: @escaping (NSWindow?) -> Bool) {
+         symbolSize: CGFloat = 15, cancelAction: Bool = false, windowAction: @escaping (NSWindow?) -> Bool) {
         self.symbol = symbol
         self.title = title
         self.label = label
         self.identifier = identifier
         self.symbolSize = symbolSize
+        self.cancelAction = cancelAction
         self.windowAction = windowAction
     }
 
@@ -34,6 +36,9 @@ struct NativeActionButton: NSViewRepresentable {
         button.operation = windowAction
         button.isEnabled = context.environment.isEnabled
         button.title = title
+        button.isBordered = cancelAction
+        button.keyEquivalent = cancelAction ? "\u{1b}" : ""
+        button.keyEquivalentModifierMask = []
         button.image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }?
             .withSymbolConfiguration(.init(pointSize: symbolSize, weight: .regular))
         button.imagePosition = symbol == nil ? .noImage : .imageOnly
