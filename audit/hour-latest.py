@@ -64,7 +64,7 @@ try:
         if (args.sequence // 4) % 2 == 0:
             file_options.append("--changed-source")
         scenario("file", ["python3", tools/"file_use.py", args.app, out/"file", *identity, *file_options], budget=330)
-        if (args.sequence // 4) % 3 == 1:
+        if (args.sequence // 4) % 3 == 1 or args.sequence // 4 == 11:
             scenario("cross-surface-undo", ["python3", tools/"usage-009-native-undo.py"],
                      {"APP":str(args.app), "OUT":str(out/"cross-surface-undo"),
                       "NP_CROSS_ONLY":"1"}, budget=100)
