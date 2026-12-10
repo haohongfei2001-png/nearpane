@@ -1121,6 +1121,11 @@
 
 ### NP-LYRICS-IMPORT-001 — 中文音乐板把 LRC 偏移格式错误提示成读文件失败，并显示英文解析器原文
 
+**2026-12-11 正式 0.0.9（129）· 英文系统、中文音乐设置页的语言混排。** 此为原号下新确认的 P3 UI/UX 子场景。前置为 macOS 27.2 英文首选、en_US 地区；签名 Nearpane 的默认和唯一声明语言均为 zh-Hans。先在独立 Apple Music 测试曲目导入 48 句合成歌词，再从真实选择器依次选取无有效时间戳的 34 字节 LRC 和超出上限 1 字节的 2,097,153 字节 LRC，打开音乐板设置并滚至当前歌曲操作区。两次分别在中文页面看到英文时间格式说明和英文“超过 2 MiB”说明，周围的「当前歌曲」「完整歌词」「选择歌词版本」等仍为中文；歌曲原生菜单的相应导入项同为英文。两个不同输入各 1/1。原 48 句和绑定字节哈希均完整，错误说明正确区分了格式和容量。原 127 的通用文件读取误报未再次出现。[两份原图、系统首选及签名包声明](docs/verification/stable-0.0.9-soak-20261211/lrc-localization-and-validation.json)。
+
+预期同一处当前歌曲操作及其结果采用同一语言，用户无需在操作和纠错之间切换语言。宿主音乐设置的按钮使用固定中文，而歌词组件选择界面语言时直接读取系统首选，跳过宿主实际支持语言的回退。归因置信高。建议让嵌入宿主的歌词组件与宿主分享语言决策，仍为独立产品保留其支持语言。回归需以英文优先、简中优先分别核对菜单、设置页、两种错误、有效文件重试和原绑定保持。与已修复的原始解析器字符串外露分开验收。[正式宿主设置](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/HostLyrics.swift#L352-L367) · [歌词语言选择](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Products/LyricTile/Sources/LyricCore/LyricLocalization.swift#L10-L24) · [错误文案](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Products/LyricTile/Sources/LyricUI/LyricAppModel.swift#L817-L832)。
+
+
 **2026-12-11 层级观察复查。** 已分离出同曲重复进入时丢失未提交选择的条件，另见 NP-LYRICS-IMPORT-PICKER-001；进入选择器或解析文件本身的既有状态保留。
 
 
