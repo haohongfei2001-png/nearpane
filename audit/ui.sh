@@ -270,7 +270,11 @@ static void runAX(void) {
     }
     if (press(@"main-nav-library")) {
         for(NSString *page in @[@"screenshotArchive",@"fileArchive",@"memoArchive"]) {
-            if(press([@"settings-nav-" stringByAppendingString:page])) snap(page,YES);
+            NSString *identifier=[@"settings-nav-" stringByAppendingString:page];
+            BOOL startupControl=[out hasSuffix:@"/startup/setup"] &&
+                ([page isEqual:@"fileArchive"] || [page isEqual:@"memoArchive"]);
+            BOOL opened=startupControl ? cleanClick(identifier) : press(identifier);
+            if (opened) snap(page,YES);
         }
         inventory();
         if (elements[@"notebook-editor-document"] && auditEnterText(@"notebook-editor-document",@"云端巡检 A8")) {
