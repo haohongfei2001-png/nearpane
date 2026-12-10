@@ -2480,3 +2480,7 @@ NP-NOTE-IME-COMPOSITION-001 取得同机阳性对照。记事本输入苹果简�
 | 设置、仓库、记事本和待办轮换 | 665.432 | 按持续操作输入与读回核时。另有 AX 导航快照；hideRequest、unhideRequest 均为 false，未计作隐藏恢复或重启。[末次产物 16432194591](https://github.com/haohongfei2001-png/nearpane/actions/runs/48594680512/artifacts/16432194591) |
 
 四段持续操作累计 5450 次经宿主位置核实后投递的鼠标按压。其余计入区间有两端输入或观察回执；排队、辅助验收、无效预览和空闲已扣除。第 17 批结束后串行启动第 18 批，复测快速查看并增加 Apple Music 与歌词。同版本更新候选 `b87624fd` 的完整工程产物已生成，应用 ZIP SHA-256 `819243b5965b5cd30ddbca1425a302a6e656df7ec71e3466db2e0363c155082c`；后续以实际启动身份单列。[候选包 16431247447](https://github.com/haohongfei2001-png/nearpane/actions/runs/48580776285/artifacts/16431247447) · [第 18 批](https://github.com/haohongfei2001-png/nearpane/actions/runs/48606335250)
+
+**第 18 批 · 仓库快速查看已取得正文实证。** 在隔离的 macOS 26.7.2（25G332）arm64 上普通打开 0.0.11（131），PID 1431。使用 PR #68 的 `b87624fdc92cf76119c45ec0bb35a874f4cbec11` 完整 ad-hoc 工程包，无 Team ID，CDHash `3f8b5e7077cfa3b09dfe82fa6855ce343ea3beb2`，应用 ZIP SHA-256 `819243b5965b5cd30ddbca1425a302a6e656df7ec71e3466db2e0363c155082c`。从 Finder 拖入三个文本文件、移走源件后，在仓库单选 Alpha，点击预览、关闭、重开，再关闭并改看 Beta。行、预览按钮和关闭按钮均取得坐标命中。三次正文原图依次显示 Alpha、Alpha、Beta 的文件名和对应的唯一文本，返回后可以继续操作。第 17 批预览入口的取证缺口在本候选已补足；此结论限本轮文本文件。[正文原图与操作回执 · 16437030948](https://github.com/haohongfei2001-png/nearpane/actions/runs/48606335250/artifacts/16437030948)
+
+同批 Apple Music 播放器读回 A→B，并在 A 上成功暂停、继续。暂停和继续来自 Music 菜单的 AX 操作。Nearpane 音乐卡未取得两首曲名，宿主播放队列按钮未派发，歌词导入未到文件选择器，本段为部分覆盖；宿主控歌与长歌词仍待证。[播放器、宿主画面与逐步回执 · 16435854769](https://github.com/haohongfei2001-png/nearpane/actions/runs/48606335250/artifacts/16435854769)
