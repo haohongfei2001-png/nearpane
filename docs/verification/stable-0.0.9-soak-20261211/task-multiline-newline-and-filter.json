@@ -1,0 +1,184 @@
+{
+  "epoch": 1796940743.176548,
+  "pid": 35399,
+  "first": "QA-LINES-71db3bf",
+  "second": "核对附件 71db3bf 📎",
+  "priorCount": 22,
+  "priorDigest": "8312eaa979f66bf4485e19dc563d692fb8d3db9a871ca789f02fa84ee6494165",
+  "id": "38C8A722-4E3D-4359-A9BD-AEF57F478018",
+  "afterReturn": "QA-LINES-71db3bf\n",
+  "focusAfterReturn": {
+    "id": "task-board-editor-38C8A722-4E3D-4359-A9BD-AEF57F478018",
+    "role": "AXTextArea"
+  },
+  "restoredView": {
+    "mode": "全部",
+    "query": ""
+  },
+  "exception": "Traceback (most recent call last):\n  File \"/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/task_multiline_case.py\", line 73, in <module>\n    try:scenario(r)\n  File \"/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/task_multiline_case.py\", line 45, in scenario\n    assert wait(lambda:bool(marker(tree(),eid)))\nAssertionError\n",
+  "followupPriorOtherCount": 22,
+  "followupOriginalOtherSHA": "fbfdaad8386672ccdef31d84347946a99e34603aad88a6b0a56e92d0084f917e",
+  "comparisons": [
+    {
+      "epoch": 1796940827.7637792,
+      "matchingEditorVisible": false,
+      "visibleEditors": [],
+      "query": "核对附件 71db3bf 📎",
+      "filter": "全部",
+      "body": null,
+      "focused": {
+        "id": "tasks-search",
+        "role": "AXTextField"
+      },
+      "term": "核对附件 71db3bf 📎",
+      "appeared": false,
+      "picture": {
+        "file": "task-multiline-search-0.png",
+        "window": 27151,
+        "sha": "94e525765f2b6389b54156edbc8dab1869cd12145366e314d0274ab44507ae6e"
+      }
+    },
+    {
+      "epoch": 1796940828.696647,
+      "matchingEditorVisible": true,
+      "visibleEditors": [
+        "38C8A722-4E3D-4359-A9BD-AEF57F478018"
+      ],
+      "query": "QA-LINES-71db3bf",
+      "filter": "全部",
+      "body": "QA-LINES-71db3bf\n核对附件 71db3bf 📎",
+      "focused": {
+        "id": "tasks-search",
+        "role": "AXTextField"
+      },
+      "term": "QA-LINES-71db3bf",
+      "appeared": true,
+      "picture": {
+        "file": "task-multiline-search-1.png",
+        "window": 27151,
+        "sha": "41fcd5cceb03eb1e10f1ac8fc38d0bd827ef2368e85a587ca60878c16af3388a"
+      }
+    },
+    {
+      "epoch": 1796940829.6237388,
+      "matchingEditorVisible": true,
+      "visibleEditors": [
+        "38C8A722-4E3D-4359-A9BD-AEF57F478018"
+      ],
+      "query": "核对附件",
+      "filter": "全部",
+      "body": "QA-LINES-71db3bf\n核对附件 71db3bf 📎",
+      "focused": {
+        "id": "tasks-search",
+        "role": "AXTextField"
+      },
+      "term": "核对附件",
+      "appeared": true,
+      "picture": {
+        "file": "task-multiline-search-2.png",
+        "window": 27151,
+        "sha": "49624af1f2097c5df20864ac1cb649a26bdd2882dd7c90711e5d22935a2d98df"
+      }
+    },
+    {
+      "epoch": 1796940830.564051,
+      "matchingEditorVisible": true,
+      "visibleEditors": [
+        "38C8A722-4E3D-4359-A9BD-AEF57F478018"
+      ],
+      "query": "71db3bf",
+      "filter": "全部",
+      "body": "QA-LINES-71db3bf\n核对附件 71db3bf 📎",
+      "focused": {
+        "id": "tasks-search",
+        "role": "AXTextField"
+      },
+      "term": "71db3bf",
+      "appeared": true,
+      "picture": {
+        "file": "task-multiline-search-3.png",
+        "window": 27151,
+        "sha": "af8300e3f3b7c0b5139ebc60578d8a6253d0d6787266b7625bf244e2c26bd746"
+      }
+    },
+    {
+      "epoch": 1796940831.519592,
+      "matchingEditorVisible": true,
+      "visibleEditors": [
+        "38C8A722-4E3D-4359-A9BD-AEF57F478018"
+      ],
+      "query": "📎",
+      "filter": "全部",
+      "body": "QA-LINES-71db3bf\n核对附件 71db3bf 📎",
+      "focused": {
+        "id": "tasks-search",
+        "role": "AXTextField"
+      },
+      "term": "📎",
+      "appeared": true,
+      "picture": {
+        "file": "task-multiline-search-4.png",
+        "window": 27151,
+        "sha": "9ab6afcbb4a04e9aa2082b0ed8053162242c290597f715dee07f148810e62777"
+      }
+    },
+    {
+      "epoch": 1796940832.4532218,
+      "matchingEditorVisible": true,
+      "visibleEditors": [
+        "38C8A722-4E3D-4359-A9BD-AEF57F478018"
+      ],
+      "query": "核对附件 71db3bf 📎",
+      "filter": "全部",
+      "body": "QA-LINES-71db3bf\n核对附件 71db3bf 📎",
+      "focused": {
+        "id": "tasks-search",
+        "role": "AXTextField"
+      },
+      "term": "核对附件 71db3bf 📎",
+      "appeared": true,
+      "picture": {
+        "file": "task-multiline-search-5.png",
+        "window": 27151,
+        "sha": "939989e688971d89773a84eed53b85fea022b415013b832bdff7caa639736910"
+      }
+    }
+  ],
+  "reentrySearch": {
+    "found": true,
+    "observed": {
+      "epoch": 1796940834.048388,
+      "matchingEditorVisible": true,
+      "visibleEditors": [
+        "38C8A722-4E3D-4359-A9BD-AEF57F478018"
+      ],
+      "query": "核对附件 71db3bf 📎",
+      "filter": "全部",
+      "body": "QA-LINES-71db3bf\n核对附件 71db3bf 📎",
+      "focused": {
+        "id": "tasks-search",
+        "role": "AXTextField"
+      }
+    },
+    "picture": {
+      "file": "task-multiline-search-after-reentry.png",
+      "window": 27151,
+      "sha": "939989e688971d89773a84eed53b85fea022b415013b832bdff7caa639736910"
+    }
+  },
+  "hiddenInOpen": true,
+  "inCompleteMode": "QA-LINES-71db3bf\n核对附件 71db3bf 📎",
+  "completedPicture": {
+    "file": "tasks-second-line-complete.png",
+    "window": 27151,
+    "sha": "1ec220ff33c2e0814f8d9e7b8013658a0f612430469cfbad3fa26cdc951da877"
+  },
+  "completedSearchFound": true,
+  "storedAfterReentry": [
+    "QA-LINES-71db3bf\n核对附件 71db3bf 📎",
+    true
+  ],
+  "afterReentry": "QA-LINES-71db3bf\n核对附件 71db3bf 📎",
+  "otherDigest": "fbfdaad8386672ccdef31d84347946a99e34603aad88a6b0a56e92d0084f917e",
+  "verified": true
+}
