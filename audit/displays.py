@@ -30,7 +30,11 @@ def run():
     def save(name, data):
         (out / name).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
 
-    if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted" or summary["source"] != PIN:
+    current = bool(os.environ.get("USAGE_SOURCE"))
+    identity_ok = (summary["source"] == os.environ["USAGE_SOURCE"] and
+                   info.get("CFBundleShortVersionString") == os.environ.get("USAGE_VERSION") and
+                   str(info.get("CFBundleVersion")) == os.environ.get("USAGE_BUILD")) if current else summary["source"] == PIN
+    if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted" or not identity_ok:
         save("result.json", {**summary, "status": "NOT_RUN", "reason": "environment or candidate mismatch"})
         return
     summary["hostSHA256"] = hashlib.sha256((app / "Contents/MacOS" / info["CFBundleExecutable"]).read_bytes()).hexdigest()
@@ -131,20 +135,32 @@ def run():
             # Reuse the repo's public-boundary acceptance launcher so the frozen
             # binary may inherit the hosted runner's normal accessibility authority.
             previous=probe("snapshot")
-            if previous.get("candidatePID"):
-                summary["stopExisting"]=probe("terminate-owned")
-                for _ in range(65):
-                    if not probe("snapshot").get("candidatePID"):break
+            if current:
+                if not previous.get("candidatePID"):
+                    call("open", str(app))
+                for _ in range(45):
+                    ordinary_pid = probe("snapshot").get("candidatePID")
+                    if ordinary_pid:
+                        break
                     time.sleep(.2)
-                else:raise RuntimeError("Existing candidate did not quit normally")
-            host_child=sp.Popen([str(app/"Contents/MacOS"/info["CFBundleExecutable"])],stdout=log,stderr=log)
-            for _ in range(55):
-                if probe("snapshot").get("candidatePID")==host_child.pid:break
-                if host_child.poll() is not None:raise RuntimeError("Candidate child exited during startup")
-                time.sleep(.2)
-            else:raise RuntimeError("Direct candidate failed to register under its own bundle")
-            summary["launch"]={"method":"original candidate child of CI driver", "pid":host_child.pid,
-                               "observedParent":call("ps","-p",str(host_child.pid),"-o","ppid="),"driverPID":os.getpid()}
+                else:
+                    raise RuntimeError("Standard launched host not visible to WindowServer")
+                summary["launch"] = {"method": "ordinary LaunchServices session", "pid": ordinary_pid}
+            else:
+                if previous.get("candidatePID"):
+                    summary["stopExisting"]=probe("terminate-owned")
+                    for _ in range(65):
+                        if not probe("snapshot").get("candidatePID"):break
+                        time.sleep(.2)
+                    else:raise RuntimeError("Existing candidate did not quit normally")
+                host_child=sp.Popen([str(app/"Contents/MacOS"/info["CFBundleExecutable"])],stdout=log,stderr=log)
+                for _ in range(55):
+                    if probe("snapshot").get("candidatePID")==host_child.pid:break
+                    if host_child.poll() is not None:raise RuntimeError("Candidate child exited during startup")
+                    time.sleep(.2)
+                else:raise RuntimeError("Direct candidate failed to register under its own bundle")
+                summary["launch"]={"method":"original candidate child of CI driver", "pid":host_child.pid,
+                                   "observedParent":call("ps","-p",str(host_child.pid),"-o","ppid="),"driverPID":os.getpid()}
             settings()
             baseline=snap("01-single"); initial_toggle=flag(baseline)
             if len(screens(baseline))!=1: raise RuntimeError("Runner did not start with one active display")
