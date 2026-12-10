@@ -64,6 +64,10 @@ try:
         if (args.sequence // 4) % 2 == 0:
             file_options.append("--changed-source")
         scenario("file", ["python3", tools/"file_use.py", args.app, out/"file", *identity, *file_options], budget=330)
+        if (args.sequence // 4) % 3 == 1:
+            scenario("cross-surface-undo", ["python3", tools/"usage-009-native-undo.py"],
+                     {"APP":str(args.app), "OUT":str(out/"cross-surface-undo"),
+                      "NP_CROSS_ONLY":"1"}, budget=100)
     elif (theme == 1 and (args.sequence // 4) % 2 == 0
           and json.loads((out / "candidate.json").read_text())["packageType"] == "engineering candidate"):
         scenario("native-fullscreen", ["python3", tools/"usage-009-native-fullscreen.py"],
