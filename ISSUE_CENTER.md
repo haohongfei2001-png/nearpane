@@ -556,6 +556,8 @@
 
 ### NP-WAREHOUSE-SCREENSHOT-004 — 截图仓库从网格底部一次输入有效序号可能出现空白
 
+**同一目标的恢复与真实键码速度对照。** 另一次在相同底部位置完整输入 `#61` 又呈空白。保持原查询，在空白区域内向上滚一次，立即显示正确 UUID 的缩略图。再进入仓库后仍显示同项；清空、回顶重新输入并打开详情，读得“截图 61”且原件摘要一致。待办原项同类空白状态内上滚两次仍未恢复，两处单独统计。随后继续从下部开始，以三次独立键码输入 `Shift+3`、`6`、`1`。慢、快、慢、快四轮实际事件总时长为 1.569、0.271、0.982、0.282 秒；两次慢速搜索均显示原件，两次快速搜索均留空。所有轮次搜索框都为 `#61`。该结果排除了只发生于整串投递的解释。快速输入与视口更新时序相关，是否由异步加载、旧滚动偏移或二者交互导致仍需应用内部读回。[保持查询的一轮恢复及详情](docs/verification/stable-0.0.9-soak-20261211/screenshot-archive-blank-query-recovery-whole61.json) · [独立实体键码的四轮速度对照](docs/verification/stable-0.0.9-soak-20261211/screenshot-search-individual-key-events.json) · [快速键入时的空白](docs/verification/stable-0.0.9-soak-20261211/screenshot-query-actual-keys-1.png) · [不改查询滚动后恢复](docs/verification/stable-0.0.9-soak-20261211/screenshot-blank-recovery-wheel-unchanged-query-whole61.png)。
+
 1. **编号。** NP-WAREHOUSE-SCREENSHOT-004。
 2. **标题。** 先滚到截图仓库下部，再一次输入合法序号 `#61`，结果区域显示空白。
 3. **模块与分类。** 截图仓库，已确认功能缺陷。
@@ -585,6 +587,8 @@
 - **验收：** 单模块、无播放会话、模块停用/重启、所有板收起、连续点击和四边全屏；明确区分空音乐板不占位与音乐入口消失。
 
 ### NP-NOTE-SEARCH-001 — 连续记事本检索无法遍历精确匹配
+
+**2026-12-11 真实混合文字检索。** 在宿主 129 专属笔记尾部写入由预组重音、分解重音及全角字符组成的三个不同词，以及一组包含肤色与零宽连接符的 emoji。用同一个小写、半角、无重音的查询轮询，三次依次选中原文的三个不同拼写。搜索 emoji 时整段选区亦正确。四个选区的原字符和 UTF-16 范围均与原文相符，关闭检索后全文及落盘内容完整。[文字与精确范围](docs/verification/stable-0.0.9-soak-20261211/note-unicode-native-range-search.json)。
 
 - **当前状态（2026-12-09）：** 已验证（查询与真实上一项／下一项循环定位范围）。原生 UTF-16／中文／emoji／全半角／多次与跨日期查询 35/35 及 64d8 NotebookTextSearchTests 通过。acf4177 签名 Release 的真实仓库中，NP009FIND 三处匹配按 1/3→2/3→3/3→1/3→3/3 遍历，独立选中文字均为查询，UTF-16 选区依次为 [29,9]、[45,9]、[62,9]、[29,9]、[62,9]。首个 AXPress 返回 -25200 但实际只前进一次，之后真实鼠标的下一项／循环／上一项均通过；功能定位关闭；打开搜索的首次键入会误写正文是新独立 P0 NP-NOTE-SEARCH-FOCUS-001，不能据此关闭；AX 回执分歧继续关联 NP-TASK-ACCESSIBILITY-001，不因副作用成功忽略它。[实际选区与原始范围](docs/verification/stable-0.0.9-native/notebook-search-navigation-acf4177.json) · [查询形式](docs/verification/stable-0.0.9-native/history-and-query-compatibility.json)。
 
@@ -2695,6 +2699,8 @@ NP-NOTE-IME-COMPOSITION-001 取得同机阳性对照。记事本输入苹果简�
 ## 正式 0.0.9（129）隔离连续使用巡检（2026-12-11 起）
 
 ### NP-MODULE-ORDER-RESET-001 — 模块已按默认顺序排列时，恢复操作仍显示可用
+
+**2026-12-11 活动工作板跨重排对照。** 记事本工作板打开时，在管理窗真实拖动其模块行至首位，工作板保持且侧栏按钮顺序立即一致。先连点截图、记事本、音乐，最后显示音乐；再连点记事本、截图、记事本、记事本，最后收起。全部两组通过。恢复后原始五项配置和测试资料摘要完全相同。[重排手势、新旧顺序与七次按钮输入](docs/verification/stable-0.0.9-soak-20261211/real-module-order-active-bursts.json)。
 
 - **模块、分类和优先级。** 设置与模块管理。产品设计优化机会，P2，待开发。本轮使用正式 0.0.9（129）。
 - **场景与前提。** macOS 27.2（26B123）隔离访客，测试进程 PID 557。截图、文件、音乐和记事本四个模块已启用，起始为默认顺序。

@@ -1,0 +1,1604 @@
+{
+  "version": "0.0.9 (129)",
+  "start": 1796941685.447316,
+  "pid": 54818,
+  "before": {
+    "title": null,
+    "artist": null,
+    "album": null,
+    "bundleIdentifier": "com.apple.Music",
+    "playing": false,
+    "elapsedTimeMicros": null,
+    "durationMicros": null,
+    "playbackRate": null,
+    "timestampEpochMicros": null
+  },
+  "frontBefore": "[ NULL ]  ASN:0x0-0x7c67c6: (in front) \n    bundleID=\"com.holdsnow.nearpane.alpha\"\n    bundle path=[ NULL ] \n    executable path=[ NULL ] \n !cgsConnection !signalled type=[ NULL ]  flavor=[ NULL ]  Version=[ NULL ]  Arch=!!none",
+  "fixtureSource": "/Users/riftqa/soak129-media/tracks/NP129-Longplay.lrc",
+  "sourceSHA": "d639f551609d17dce1724feb54dec295e2a4e084fc98bc2c8646f7c02437bd1e",
+  "cues": [
+    {
+      "seconds": 0.0,
+      "text": "NP129 copper verse 00 铜色歌词"
+    },
+    {
+      "seconds": 120.0,
+      "text": "NP129 copper verse 02 铜色歌词"
+    },
+    {
+      "seconds": 240.0,
+      "text": "NP129 copper verse 04 铜色歌词"
+    },
+    {
+      "seconds": 360.0,
+      "text": "NP129 copper verse 06 铜色歌词"
+    },
+    {
+      "seconds": 480.0,
+      "text": "NP129 copper verse 08 铜色歌词"
+    },
+    {
+      "seconds": 600.0,
+      "text": "NP129 copper verse 10 铜色歌词"
+    },
+    {
+      "seconds": 720.0,
+      "text": "NP129 copper verse 12 铜色歌词"
+    },
+    {
+      "seconds": 840.0,
+      "text": "NP129 copper verse 14 铜色歌词"
+    },
+    {
+      "seconds": 960.0,
+      "text": "NP129 copper verse 16 铜色歌词"
+    },
+    {
+      "seconds": 1080.0,
+      "text": "NP129 copper verse 18 铜色歌词"
+    },
+    {
+      "seconds": 1200.0,
+      "text": "NP129 copper verse 20 铜色歌词"
+    },
+    {
+      "seconds": 1320.0,
+      "text": "NP129 copper verse 22 铜色歌词"
+    },
+    {
+      "seconds": 1440.0,
+      "text": "NP129 copper verse 24 铜色歌词"
+    },
+    {
+      "seconds": 1560.0,
+      "text": "NP129 copper verse 26 铜色歌词"
+    },
+    {
+      "seconds": 1680.0,
+      "text": "NP129 copper verse 28 铜色歌词"
+    },
+    {
+      "seconds": 1800.0,
+      "text": "NP129 copper verse 30 铜色歌词"
+    },
+    {
+      "seconds": 1920.0,
+      "text": "NP129 copper verse 32 铜色歌词"
+    },
+    {
+      "seconds": 2040.0,
+      "text": "NP129 copper verse 34 铜色歌词"
+    },
+    {
+      "seconds": 2160.0,
+      "text": "NP129 copper verse 36 铜色歌词"
+    },
+    {
+      "seconds": 2280.0,
+      "text": "NP129 copper verse 38 铜色歌词"
+    },
+    {
+      "seconds": 2400.0,
+      "text": "NP129 copper verse 40 铜色歌词"
+    },
+    {
+      "seconds": 2520.0,
+      "text": "NP129 copper verse 42 铜色歌词"
+    },
+    {
+      "seconds": 2640.0,
+      "text": "NP129 copper verse 44 铜色歌词"
+    },
+    {
+      "seconds": 2760.0,
+      "text": "NP129 copper verse 46 铜色歌词"
+    },
+    {
+      "seconds": 2880.0,
+      "text": "NP129 copper verse 48 铜色歌词"
+    },
+    {
+      "seconds": 3000.0,
+      "text": "NP129 copper verse 50 铜色歌词"
+    },
+    {
+      "seconds": 3120.0,
+      "text": "NP129 copper verse 52 铜色歌词"
+    },
+    {
+      "seconds": 3240.0,
+      "text": "NP129 copper verse 54 铜色歌词"
+    },
+    {
+      "seconds": 3360.0,
+      "text": "NP129 copper verse 56 铜色歌词"
+    },
+    {
+      "seconds": 3480.0,
+      "text": "NP129 copper verse 58 铜色歌词"
+    },
+    {
+      "seconds": 3600.0,
+      "text": "NP129 copper verse 60 铜色歌词"
+    },
+    {
+      "seconds": 3720.0,
+      "text": "NP129 copper verse 62 铜色歌词"
+    },
+    {
+      "seconds": 3840.0,
+      "text": "NP129 copper verse 64 铜色歌词"
+    },
+    {
+      "seconds": 3960.0,
+      "text": "NP129 copper verse 66 铜色歌词"
+    },
+    {
+      "seconds": 4080.0,
+      "text": "NP129 copper verse 68 铜色歌词"
+    },
+    {
+      "seconds": 4200.0,
+      "text": "NP129 copper verse 70 铜色歌词"
+    },
+    {
+      "seconds": 4320.0,
+      "text": "NP129 copper verse 72 铜色歌词"
+    },
+    {
+      "seconds": 4440.0,
+      "text": "NP129 copper verse 74 铜色歌词"
+    },
+    {
+      "seconds": 4560.0,
+      "text": "NP129 copper verse 76 铜色歌词"
+    },
+    {
+      "seconds": 4680.0,
+      "text": "NP129 copper verse 78 铜色歌词"
+    },
+    {
+      "seconds": 4800.0,
+      "text": "NP129 copper verse 80 铜色歌词"
+    },
+    {
+      "seconds": 4920.0,
+      "text": "NP129 copper verse 82 铜色歌词"
+    },
+    {
+      "seconds": 5040.0,
+      "text": "NP129 copper verse 84 铜色歌词"
+    },
+    {
+      "seconds": 5160.0,
+      "text": "NP129 copper verse 86 铜色歌词"
+    },
+    {
+      "seconds": 5280.0,
+      "text": "NP129 copper verse 88 铜色歌词"
+    },
+    {
+      "seconds": 5400.0,
+      "text": "NP129 copper verse 90 铜色歌词"
+    },
+    {
+      "seconds": 5520.0,
+      "text": "NP129 copper verse 92 铜色歌词"
+    },
+    {
+      "seconds": 5640.0,
+      "text": "NP129 copper verse 94 铜色歌词"
+    }
+  ],
+  "events": [
+    {
+      "label": "before-to-middle",
+      "readStart": 1796941712.1365,
+      "readEnd": 1796941712.994751,
+      "nativeMediaSource": {
+        "title": "NP129-Longplay",
+        "artist": "Nearpane Soak",
+        "album": "Nearpane 129 Studio",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": true,
+        "elapsedTimeMicros": 0,
+        "durationMicros": 5760000000,
+        "playbackRate": 1,
+        "timestampEpochMicros": 1796941686759740,
+        "projectedSeconds": 26.838
+      },
+      "expected": {
+        "seconds": 0.0,
+        "text": "NP129 copper verse 00 铜色歌词"
+      },
+      "elapsed": 26.838,
+      "sidebar": [
+        "截图板",
+        "文件板",
+        "音乐板",
+        "记事本",
+        "NP129-Longplay",
+        "Nearpane Soak",
+        "Choose a lyric version, adjust timing, or import lyrics",
+        "NP129 copper verse",
+        "00 铜色歌词",
+        "8:25",
+        "96:00"
+      ],
+      "match": true,
+      "screen": "EVIDENCE/screens/1211-062833-seek-lyric-before-to-middle-5077af42e9.png"
+    },
+    {
+      "label": "to-middle",
+      "readStart": 1796941717.126071,
+      "readEnd": 1796941717.946062,
+      "nativeMediaSource": {
+        "title": "NP129-Longplay",
+        "artist": "Nearpane Soak",
+        "album": "Nearpane 129 Studio",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": true,
+        "elapsedTimeMicros": 0,
+        "durationMicros": 5760000000,
+        "playbackRate": 1,
+        "timestampEpochMicros": 1796941686759740,
+        "projectedSeconds": 31.792
+      },
+      "expected": {
+        "seconds": 0.0,
+        "text": "NP129 copper verse 00 铜色歌词"
+      },
+      "elapsed": 31.792,
+      "sidebar": [
+        "截图板",
+        "记事本",
+        "文件板",
+        "音乐板",
+        "NP129 copper verse",
+        "00 铜色歌词",
+        "NP129 copper verse 02 铜色歌词",
+        "NP129 copper verse 04 铜色歌词"
+      ],
+      "match": true,
+      "screen": "EVIDENCE/screens/1211-062838-seek-lyric-to-middle-bf8b4ef891.png",
+      "guestInput": [
+        {
+          "down": false,
+          "dragPasteboardChange": 70,
+          "time": 1796941714.010734,
+          "x": 1298,
+          "y": 197
+        },
+        {
+          "down": false,
+          "dragPasteboardChange": 70,
+          "time": 1796941714.693126,
+          "x": 1245,
+          "y": 343
+        },
+        {
+          "down": false,
+          "dragPasteboardChange": 70,
+          "time": 1796941715.103394,
+          "x": 975,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 70,
+          "offeredFile": "NP129-612067926459-草稿 3.txt",
+          "time": 1796941715.1435719,
+          "x": 975,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 70,
+          "offeredFile": "NP129-612067926459-草稿 3.txt",
+          "time": 1796941715.303895,
+          "x": 978,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941715.342836,
+          "x": 984,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941715.384809,
+          "x": 987,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941715.423351,
+          "x": 990,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941715.460366,
+          "x": 995,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941715.502475,
+          "x": 998,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941715.542836,
+          "x": 1001,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941715.583734,
+          "x": 1007,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941715.620432,
+          "x": 1009,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941715.6618009,
+          "x": 1012,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941715.703229,
+          "x": 1018,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941715.7402902,
+          "x": 1021,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941715.7806458,
+          "x": 1024,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941715.820977,
+          "x": 1029,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941715.89768,
+          "x": 1035,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941715.9368181,
+          "x": 1038,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941715.9772248,
+          "x": 1043,
+          "y": 343
+        },
+        {
+          "down": false,
+          "dragPasteboardChange": 71,
+          "time": 1796941716.212309,
+          "x": 1043,
+          "y": 343
+        }
+      ],
+      "gesture": [
+        1246,
+        344,
+        1314,
+        344
+      ],
+      "delta": 4.954000000000001
+    },
+    {
+      "label": "before-middle-physical",
+      "readStart": 1796941783.9550872,
+      "readEnd": 1796941784.819026,
+      "nativeMediaSource": {
+        "title": "NP129-Longplay",
+        "artist": "Nearpane Soak",
+        "album": "Nearpane 129 Studio",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": true,
+        "elapsedTimeMicros": 0,
+        "durationMicros": 5760000000,
+        "playbackRate": 1,
+        "timestampEpochMicros": 1796941686759740,
+        "projectedSeconds": 98.672
+      },
+      "expected": {
+        "seconds": 0.0,
+        "text": "NP129 copper verse 00 铜色歌词"
+      },
+      "elapsed": 98.672,
+      "sidebar": [
+        "截图板",
+        "文件板",
+        "音乐板",
+        "记事本",
+        "NP129-Longplay",
+        "Nearpane Soak",
+        "NP129 copper verse",
+        "00 铜色歌词",
+        "1:37",
+        "96:00"
+      ],
+      "match": true,
+      "screen": "EVIDENCE/screens/1211-062945-seek-lyric-before-middle-physical-b54a6ac14f.png"
+    },
+    {
+      "label": "after-driver-intermediate",
+      "readStart": 1796941800.383903,
+      "readEnd": 1796941801.2335339,
+      "nativeMediaSource": {
+        "title": "NP129-Longplay",
+        "artist": "Nearpane Soak",
+        "album": "Nearpane 129 Studio",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": true,
+        "elapsedTimeMicros": 0,
+        "durationMicros": 5760000000,
+        "playbackRate": 1,
+        "timestampEpochMicros": 1796941686759740,
+        "projectedSeconds": 115.08
+      },
+      "expected": {
+        "seconds": 0.0,
+        "text": "NP129 copper verse 00 铜色歌词"
+      },
+      "elapsed": 115.08,
+      "sidebar": [
+        "截图板",
+        "文件板",
+        "音乐板",
+        "记事本",
+        "NP129-Longplay",
+        "Nearpane Soak",
+        "NP129 copper verse",
+        "00 铜色歌词",
+        "1:53",
+        "96:00"
+      ],
+      "match": true,
+      "screen": "EVIDENCE/screens/1211-063002-seek-lyric-after-driver-intermediate-6872b84238.png"
+    },
+    {
+      "label": "before-enter-song-middle",
+      "readStart": 1796941839.669806,
+      "readEnd": 1796941840.493991,
+      "nativeMediaSource": {
+        "title": "NP129-Longplay",
+        "artist": "Nearpane Soak",
+        "album": "Nearpane 129 Studio",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": true,
+        "elapsedTimeMicros": 0,
+        "durationMicros": 5760000000,
+        "playbackRate": 1,
+        "timestampEpochMicros": 1796941686759740,
+        "projectedSeconds": 154.345
+      },
+      "expected": {
+        "seconds": 120.0,
+        "text": "NP129 copper verse 02 铜色歌词"
+      },
+      "elapsed": 154.345,
+      "sidebar": [
+        "截图板",
+        "文件板",
+        "音乐板",
+        "记事本",
+        "NP129-Longplay",
+        "Nearpane Soak",
+        "Choose a lyric version, adjust timing, or import lyrics",
+        "NP129 copper verse",
+        "02 铜色歌词",
+        "2:32",
+        "96:00"
+      ],
+      "match": true,
+      "screen": "EVIDENCE/screens/1211-063041-seek-lyric-before-enter-song-middle-039cbedfe1.png"
+    },
+    {
+      "label": "enter-song-middle",
+      "readStart": 1796941845.279074,
+      "readEnd": 1796941846.117367,
+      "nativeMediaSource": {
+        "title": "NP129-Longplay",
+        "artist": "Nearpane Soak",
+        "album": "Nearpane 129 Studio",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": true,
+        "elapsedTimeMicros": 2269122000,
+        "durationMicros": 5760000000,
+        "playbackRate": 1,
+        "timestampEpochMicros": 1796941844379791,
+        "projectedSeconds": 2271.471
+      },
+      "expected": {
+        "seconds": 2160.0,
+        "text": "NP129 copper verse 36 铜色歌词"
+      },
+      "elapsed": 2271.471,
+      "sidebar": [
+        "截图板",
+        "文件板",
+        "音乐板",
+        "记事本",
+        "NP129-Longplay",
+        "Nearpane Soak",
+        "NP129 copper verse",
+        "36 铜色歌词",
+        "37:50",
+        "96:00"
+      ],
+      "match": true,
+      "screen": "EVIDENCE/screens/1211-063046-seek-lyric-enter-song-middle-2ea2d08ea7.png",
+      "guestInput": [
+        {
+          "down": false,
+          "dragPasteboardChange": 71,
+          "time": 1796941841.5121841,
+          "x": 1298,
+          "y": 197
+        },
+        {
+          "down": false,
+          "dragPasteboardChange": 71,
+          "time": 1796941842.223834,
+          "x": 1248,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941843.25419,
+          "x": 1248,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941843.414999,
+          "x": 1250,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941843.4514031,
+          "x": 1252,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941843.487616,
+          "x": 1256,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941843.52494,
+          "x": 1258,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941843.565374,
+          "x": 1262,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941843.605695,
+          "x": 1264,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941843.643219,
+          "x": 1266,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941843.68402,
+          "x": 1269,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941843.721778,
+          "x": 1271,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941843.762346,
+          "x": 1273,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941843.803853,
+          "x": 1275,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941843.844528,
+          "x": 1277,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941843.885488,
+          "x": 1281,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941843.92591,
+          "x": 1283,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941843.967492,
+          "x": 1285,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941844.0049272,
+          "x": 1287,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941844.044991,
+          "x": 1291,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941844.086834,
+          "x": 1292,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941844.1239219,
+          "x": 1294,
+          "y": 343
+        },
+        {
+          "down": false,
+          "dragPasteboardChange": 71,
+          "time": 1796941844.245368,
+          "x": 1294,
+          "y": 343
+        }
+      ],
+      "gesture": [
+        1249,
+        344,
+        1295,
+        344
+      ],
+      "delta": 2117.126
+    },
+    {
+      "label": "before-forward-from-middle",
+      "readStart": 1796941860.29553,
+      "readEnd": 1796941861.092267,
+      "nativeMediaSource": {
+        "title": "NP129-Longplay",
+        "artist": "Nearpane Soak",
+        "album": "Nearpane 129 Studio",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": true,
+        "elapsedTimeMicros": 2269122000,
+        "durationMicros": 5760000000,
+        "playbackRate": 1,
+        "timestampEpochMicros": 1796941844379791,
+        "projectedSeconds": 2286.445
+      },
+      "expected": {
+        "seconds": 2280.0,
+        "text": "NP129 copper verse 38 铜色歌词"
+      },
+      "elapsed": 2286.445,
+      "sidebar": [
+        "截图板",
+        "文件板",
+        "音乐板",
+        "记事本",
+        "NP129-Longplay",
+        "Nearpane Soak",
+        "NP129 copper verse",
+        "38 铜色歌词",
+        "38:05",
+        "96:00"
+      ],
+      "match": true,
+      "screen": "EVIDENCE/screens/1211-063101-seek-lyric-before-forward-from-middle-430b028600.png"
+    },
+    {
+      "label": "forward-from-middle",
+      "readStart": 1796941865.8226619,
+      "readEnd": 1796941866.639406,
+      "nativeMediaSource": {
+        "title": "NP129-Longplay",
+        "artist": "Nearpane Soak",
+        "album": "Nearpane 129 Studio",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": true,
+        "elapsedTimeMicros": 2269122000,
+        "durationMicros": 5760000000,
+        "playbackRate": 1,
+        "timestampEpochMicros": 1796941844379791,
+        "projectedSeconds": 2291.996
+      },
+      "expected": {
+        "seconds": 2280.0,
+        "text": "NP129 copper verse 38 铜色歌词"
+      },
+      "elapsed": 2291.996,
+      "sidebar": [
+        "截图板",
+        "文件板",
+        "音乐板",
+        "记事本",
+        "NP129 copper verse 34 铜色歌词",
+        "NP129 copper verse 36 铜色歌词",
+        "NP129 copper verse",
+        "38 铜色歌词",
+        "NP129 copper verse 40铜色歌词",
+        "NP129 copper verse 42铜色歌词"
+      ],
+      "match": true,
+      "screen": "EVIDENCE/screens/1211-063107-seek-lyric-forward-from-middle-df978c74fe.png",
+      "guestInput": [
+        {
+          "down": false,
+          "dragPasteboardChange": 71,
+          "time": 1796941862.120174,
+          "x": 1294,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941863.843131,
+          "x": 1024,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941864.008368,
+          "x": 1026,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941864.0486732,
+          "x": 1028,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941864.089292,
+          "x": 1032,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941864.1296139,
+          "x": 1034,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941864.1702352,
+          "x": 1036,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941864.2076058,
+          "x": 1038,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941864.248005,
+          "x": 1041,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941864.289187,
+          "x": 1043,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941864.325903,
+          "x": 1045,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941864.367155,
+          "x": 1049,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941864.408319,
+          "x": 1051,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941864.449058,
+          "x": 1054,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941864.489963,
+          "x": 1056,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941864.529022,
+          "x": 1058,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941864.564457,
+          "x": 1062,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941864.603784,
+          "x": 1064,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941864.645726,
+          "x": 1066,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941864.687084,
+          "x": 1069,
+          "y": 343
+        },
+        {
+          "down": false,
+          "dragPasteboardChange": 71,
+          "time": 1796941864.810261,
+          "x": 1069,
+          "y": 343
+        }
+      ],
+      "gesture": [
+        1295,
+        344,
+        1340,
+        344
+      ],
+      "delta": 5.550999999999931
+    },
+    {
+      "label": "before-backward-from-later",
+      "readStart": 1796941868.326002,
+      "readEnd": 1796941869.128362,
+      "nativeMediaSource": {
+        "title": "NP129-Longplay",
+        "artist": "Nearpane Soak",
+        "album": "Nearpane 129 Studio",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": true,
+        "elapsedTimeMicros": 2269122000,
+        "durationMicros": 5760000000,
+        "playbackRate": 1,
+        "timestampEpochMicros": 1796941844379791,
+        "projectedSeconds": 2294.479
+      },
+      "expected": {
+        "seconds": 2280.0,
+        "text": "NP129 copper verse 38 铜色歌词"
+      },
+      "elapsed": 2294.479,
+      "sidebar": [
+        "截图板",
+        "文件板",
+        "音乐板",
+        "记事本",
+        "NP129 copper verse 34 铜色歌词",
+        "NP129 copper verse 36 铜色歌词",
+        "NP129 copper verse",
+        "38 铜色歌词",
+        "NP129 copper verse 40铜色歌词",
+        "NP129 copper verse 42铜色歌词"
+      ],
+      "match": true,
+      "screen": "EVIDENCE/screens/1211-063109-seek-lyric-before-backward-from-later-233c31ea93.png"
+    },
+    {
+      "label": "backward-from-later",
+      "readStart": 1796941873.8778439,
+      "readEnd": 1796941874.700064,
+      "nativeMediaSource": {
+        "title": "NP129-Longplay",
+        "artist": "Nearpane Soak",
+        "album": "Nearpane 129 Studio",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": true,
+        "elapsedTimeMicros": 1250383000,
+        "durationMicros": 5760000000,
+        "playbackRate": 1,
+        "timestampEpochMicros": 1796941873060879,
+        "projectedSeconds": 1252.655
+      },
+      "expected": {
+        "seconds": 1200.0,
+        "text": "NP129 copper verse 20 铜色歌词"
+      },
+      "elapsed": 1252.655,
+      "sidebar": [
+        "截图板",
+        "文件板",
+        "音乐板",
+        "记事本",
+        "NP129-Longplay",
+        "Nearpane Soak",
+        "NP129 copper verse",
+        "20 铜色歌词",
+        "20:51",
+        "96:00"
+      ],
+      "match": true,
+      "screen": "EVIDENCE/screens/1211-063115-seek-lyric-backward-from-later-355561d695.png",
+      "guestInput": [
+        {
+          "down": false,
+          "dragPasteboardChange": 71,
+          "time": 1796941870.151763,
+          "x": 1069,
+          "y": 343
+        },
+        {
+          "down": false,
+          "dragPasteboardChange": 71,
+          "time": 1796941870.897759,
+          "x": 1339,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941871.891101,
+          "x": 1339,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941872.052631,
+          "x": 1337,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941872.090672,
+          "x": 1334,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941872.1288981,
+          "x": 1332,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941872.1695151,
+          "x": 1327,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941872.209873,
+          "x": 1324,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941872.24768,
+          "x": 1322,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941872.288624,
+          "x": 1317,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941872.328918,
+          "x": 1314,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941872.366761,
+          "x": 1309,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941872.407065,
+          "x": 1306,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941872.4424539,
+          "x": 1304,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941872.4788508,
+          "x": 1301,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941872.51537,
+          "x": 1296,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941872.555678,
+          "x": 1294,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941872.595869,
+          "x": 1291,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941872.636595,
+          "x": 1286,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941872.676939,
+          "x": 1284,
+          "y": 343
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941872.717509,
+          "x": 1278,
+          "y": 343
+        },
+        {
+          "down": false,
+          "dragPasteboardChange": 71,
+          "time": 1796941872.8760738,
+          "x": 1278,
+          "y": 343
+        }
+      ],
+      "gesture": [
+        1340,
+        344,
+        1279,
+        344
+      ],
+      "delta": -1041.8239999999998
+    },
+    {
+      "label": "before-forward-from-21min",
+      "readStart": 1796941910.293539,
+      "readEnd": 1796941911.181921,
+      "nativeMediaSource": {
+        "title": "NP129-Longplay",
+        "artist": "Nearpane Soak",
+        "album": "Nearpane 129 Studio",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": true,
+        "elapsedTimeMicros": 1250383000,
+        "durationMicros": 5760000000,
+        "playbackRate": 1,
+        "timestampEpochMicros": 1796941873060879,
+        "projectedSeconds": 1289.103
+      },
+      "expected": {
+        "seconds": 1200.0,
+        "text": "NP129 copper verse 20 铜色歌词"
+      },
+      "elapsed": 1289.103,
+      "sidebar": [
+        "截图板",
+        "文件板",
+        "音乐板",
+        "记事本",
+        "NP129-Longplay",
+        "Nearpane Soak",
+        "NP129 copper verse",
+        "20 铜色歌词",
+        "21:27",
+        "96:00"
+      ],
+      "match": true,
+      "screen": "EVIDENCE/screens/1211-063152-seek-lyric-before-forward-from-21min-7100d1ab00.png"
+    },
+    {
+      "label": "before-forward-mid-turn",
+      "readStart": 1796941932.174391,
+      "readEnd": 1796941933.0077481,
+      "nativeMediaSource": {
+        "title": "NP129-Longplay",
+        "artist": "Nearpane Soak",
+        "album": "Nearpane 129 Studio",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": true,
+        "elapsedTimeMicros": 1250383000,
+        "durationMicros": 5760000000,
+        "playbackRate": 1,
+        "timestampEpochMicros": 1796941873060879,
+        "projectedSeconds": 1310.929
+      },
+      "expected": {
+        "seconds": 1200.0,
+        "text": "NP129 copper verse 20 铜色歌词"
+      },
+      "elapsed": 1310.929,
+      "sidebar": [
+        "截图板",
+        "文件板",
+        "音乐板",
+        "记事本",
+        "NP129-Longplay",
+        "Nearpane Soak",
+        "NP129 copper verse",
+        "20 铜色歌词",
+        "21:49",
+        "96:00"
+      ],
+      "match": true,
+      "screen": "EVIDENCE/screens/1211-063213-seek-lyric-before-forward-mid-turn-9981876ed2.png"
+    },
+    {
+      "label": "forward-mid-turn",
+      "readStart": 1796941937.0812092,
+      "readEnd": 1796941937.8163579,
+      "nativeMediaSource": {
+        "title": "NP129-Longplay",
+        "artist": "Nearpane Soak",
+        "album": "Nearpane 129 Studio",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": true,
+        "elapsedTimeMicros": 2055473000,
+        "durationMicros": 5760000000,
+        "playbackRate": 1,
+        "timestampEpochMicros": 1796941936229355,
+        "projectedSeconds": 2057.67
+      },
+      "expected": {
+        "seconds": 2040.0,
+        "text": "NP129 copper verse 34 铜色歌词"
+      },
+      "elapsed": 2057.67,
+      "sidebar": [
+        "截图板",
+        "文件板",
+        "音乐板",
+        "记事本",
+        "NP129-Longplay",
+        "Nearpane Soak",
+        "NP129 copper verse",
+        "34铜色歌词",
+        "34:16",
+        "96:00"
+      ],
+      "match": true,
+      "screen": "EVIDENCE/screens/1211-063218-seek-lyric-forward-mid-turn-a314972f5e.png",
+      "guestInput": [
+        {
+          "down": false,
+          "dragPasteboardChange": 71,
+          "time": 1796941934.0239038,
+          "x": 1278,
+          "y": 343
+        },
+        {
+          "down": false,
+          "dragPasteboardChange": 71,
+          "time": 1796941934.72234,
+          "x": 1278,
+          "y": 341
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941935.139401,
+          "x": 1278,
+          "y": 341
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941935.297988,
+          "x": 1279,
+          "y": 341
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941935.338738,
+          "x": 1280,
+          "y": 341
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941935.378618,
+          "x": 1281,
+          "y": 341
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941935.419858,
+          "x": 1282,
+          "y": 341
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941935.4603071,
+          "x": 1283,
+          "y": 341
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941935.4977798,
+          "x": 1284,
+          "y": 341
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941935.576396,
+          "x": 1285,
+          "y": 341
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941935.617398,
+          "x": 1286,
+          "y": 341
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941935.654798,
+          "x": 1287,
+          "y": 341
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941935.6913881,
+          "x": 1288,
+          "y": 341
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941935.731155,
+          "x": 1289,
+          "y": 341
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941935.769382,
+          "x": 1290,
+          "y": 341
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941935.8097448,
+          "x": 1291,
+          "y": 341
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941935.847081,
+          "x": 1292,
+          "y": 341
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 71,
+          "time": 1796941935.9277081,
+          "x": 1294,
+          "y": 341
+        },
+        {
+          "down": false,
+          "dragPasteboardChange": 71,
+          "time": 1796941936.085795,
+          "x": 1294,
+          "y": 341
+        }
+      ],
+      "gesture": [
+        1279,
+        342,
+        1295,
+        342
+      ],
+      "delta": 746.741
+    }
+  ],
+  "verified": true,
+  "restored": {
+    "title": null,
+    "artist": null,
+    "album": null,
+    "bundleIdentifier": "com.apple.Music",
+    "playing": false,
+    "elapsedTimeMicros": null,
+    "durationMicros": null,
+    "playbackRate": null,
+    "timestampEpochMicros": null
+  },
+  "afterStopScreen": "EVIDENCE/screens/1211-063249-seek-source-stopped-8574f02680.png",
+  "restoreMethod": "Apple Music Controls > Stop followed by independently advertised, enabled system MediaRemote Stop command 3 to the active synthetic track. The stopped track remained selected; sought to its ending and allowed the sole synthetic track to reach natural completion to restore the initial empty Now Playing selection.",
+  "afterNativeStopAttempt": {
+    "title": "NP129-Longplay",
+    "artist": "Nearpane Soak",
+    "album": "Nearpane 129 Studio",
+    "bundleIdentifier": "com.apple.Music",
+    "playing": true,
+    "elapsedTimeMicros": 2055473000,
+    "durationMicros": 5760000000,
+    "playbackRate": 1,
+    "timestampEpochMicros": 1796941936229355,
+    "projectedSeconds": 2087.616
+  },
+  "beforeMediaStop": {
+    "title": "NP129-Longplay",
+    "artist": "Nearpane Soak",
+    "album": "Nearpane 129 Studio",
+    "bundleIdentifier": "com.apple.Music",
+    "playing": true,
+    "elapsedTimeMicros": 2055473000,
+    "durationMicros": 5760000000,
+    "playbackRate": 1,
+    "timestampEpochMicros": 1796941936229355
+  },
+  "mediaStopIssuedAt": 1796942033.623361,
+  "stopCommandResult": "",
+  "afterSystemStop": {
+    "title": "NP129-Longplay",
+    "artist": "Nearpane Soak",
+    "album": "Nearpane 129 Studio",
+    "bundleIdentifier": "com.apple.Music",
+    "playing": false,
+    "elapsedTimeMicros": 2152996146,
+    "durationMicros": 5760000000,
+    "playbackRate": 0,
+    "timestampEpochMicros": 1796942033860924
+  },
+  "restoredAt": 1796942057.215999,
+  "validSeekPairs": [
+    {
+      "direction": "后退",
+      "gesture": [
+        1340,
+        344,
+        1279,
+        344
+      ],
+      "guestDown": [
+        1339,
+        343,
+        1796941871.891101
+      ],
+      "guestUp": [
+        1278,
+        343,
+        1796941872.8760738
+      ],
+      "sourceSecondsBefore": 2294.479,
+      "beforeCue": "NP129 copper verse 38 铜色歌词",
+      "sourceElapsedSinceSeekAnchor": 1250.383,
+      "sourceSecondsAfter": 1252.655,
+      "nearpaneVisibleClock": "20:51",
+      "verifiedActiveLRCText": "NP129 copper verse 20 铜色歌词",
+      "beforeScreen": "EVIDENCE/screens/1211-063109-seek-lyric-before-backward-from-later-233c31ea93.png",
+      "afterScreen": "EVIDENCE/screens/1211-063115-seek-lyric-backward-from-later-355561d695.png",
+      "verified": true
+    },
+    {
+      "direction": "前进",
+      "gesture": [
+        1279,
+        342,
+        1295,
+        342
+      ],
+      "guestDown": [
+        1278,
+        341,
+        1796941935.139401
+      ],
+      "guestUp": [
+        1294,
+        341,
+        1796941936.085795
+      ],
+      "sourceSecondsBefore": 1310.929,
+      "beforeCue": "NP129 copper verse 20 铜色歌词",
+      "sourceElapsedSinceSeekAnchor": 2055.473,
+      "sourceSecondsAfter": 2057.67,
+      "nearpaneVisibleClock": "34:16",
+      "verifiedActiveLRCText": "NP129 copper verse 34 铜色歌词",
+      "beforeScreen": "EVIDENCE/screens/1211-063213-seek-lyric-before-forward-mid-turn-9981876ed2.png",
+      "afterScreen": "EVIDENCE/screens/1211-063218-seek-lyric-forward-mid-turn-a314972f5e.png",
+      "verified": true
+    }
+  ],
+  "restoredOriginalPlaybackCondition": true,
+  "outcomeNote": "正式版音乐板的真实进度拖动。Apple Music 的系统 Now Playing 提供时标锚点与速率，分别独立记录到新的曲中位置。用测试 LRC 的上一条有效时标计算应显示的当前句，再和侧栏字号较大的当前句及播放时间比对。",
+  "excludedGestures": [
+    {
+      "event": "to-middle",
+      "reason": "访客记录的按下比请求横坐标偏左 271px，未实际拖到进度条。"
+    },
+    {
+      "event": "forward-from-middle",
+      "reason": "同样横向偏移，来源播放时钟未跳转。"
+    },
+    {
+      "event": "before-middle-physical / before-forward-from-21min",
+      "reason": "驱动拒绝完整提交拖拽，无对应产品结论。"
+    }
+  ]
+}

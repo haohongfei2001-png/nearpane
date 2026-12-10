@@ -1,0 +1,107 @@
+{
+  "epoch": 1796941999.344262,
+  "pid": 35399,
+  "queries": [
+    {
+      "query": "np2cbc4elan",
+      "expectedTokens": [
+        "NP2cbc4Élan",
+        "NP2cbc4ÉLAN",
+        "ＮＰ２ｃｂｃ４ｅｌａｎ"
+      ],
+      "expectedUTF16Ranges": [
+        [
+          2550,
+          11
+        ],
+        [
+          2564,
+          12
+        ],
+        [
+          2579,
+          11
+        ]
+      ],
+      "initial": {
+        "count": "1 / 3",
+        "selected": "NP2cbc4Élan",
+        "range": [
+          2550,
+          11
+        ]
+      },
+      "events": [
+        {
+          "count": "2 / 3",
+          "selected": "NP2cbc4ÉLAN",
+          "range": [
+            2564,
+            12
+          ]
+        },
+        {
+          "count": "3 / 3",
+          "selected": "ＮＰ２ｃｂｃ４ｅｌａｎ",
+          "range": [
+            2579,
+            11
+          ]
+        },
+        {
+          "count": "1 / 3",
+          "selected": "NP2cbc4Élan",
+          "range": [
+            2550,
+            11
+          ]
+        }
+      ],
+      "verified": true
+    },
+    {
+      "query": "NP2cbc4👩🏽‍💻",
+      "expectedTokens": [
+        "NP2cbc4👩🏽‍💻"
+      ],
+      "expectedUTF16Ranges": [
+        [
+          2593,
+          14
+        ]
+      ],
+      "initial": {
+        "count": "1 / 1",
+        "selected": "NP2cbc4👩🏽‍💻",
+        "range": [
+          2593,
+          14
+        ]
+      },
+      "events": [
+        {
+          "count": "1 / 1",
+          "selected": "NP2cbc4👩🏽‍💻",
+          "range": [
+            2593,
+            14
+          ]
+        }
+      ],
+      "verified": true
+    }
+  ],
+  "noteBefore": "6cd6bcc5f83f3d1a0966c742b48936a3d6621790ffaaf8af1efe5105671634a5",
+  "token": "NP2cbc4",
+  "utf16": 2612,
+  "noteAfter": "0c40320d6e5c1b4953b77a9d04d85d2567ad7b1f41fa404de56ff0344f22df9f",
+  "addedTokens": [
+    "NP2cbc4Élan",
+    "NP2cbc4ÉLAN",
+    "ＮＰ２ｃｂｃ４ｅｌａｎ",
+    "NP2cbc4👩🏽‍💻"
+  ],
+  "savedExactlyOnce": true,
+  "docsUnchangedBySearch": true,
+  "verified": true
+}
