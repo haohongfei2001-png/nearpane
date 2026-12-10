@@ -1,4 +1,4 @@
-"""Check undo and redo with OS-generated shortcuts after normal editing in each window."""
+"""Check where a search term goes after opening Find with a caret, partial selection or full selection."""
 import json
 import os
 from pathlib import Path
@@ -6,7 +6,9 @@ import plistlib
 import subprocess
 import time
 
-out = Path("evidence/physical-search")
+import tempfile
+
+out = Path(os.environ.get("OUT", "evidence/physical-search"))
 out.mkdir(parents=True)
 app = Path(os.environ["APP"]).resolve()
 info = plistlib.loads((app/"Contents/Info.plist").read_bytes())
@@ -52,6 +54,16 @@ def snap(stage):
 
 if os.environ.get("RUNNER_ENVIRONMENT")!="github-hosted":
     raise RuntimeError("Requires a disposable runner")
+if os.environ.get("USAGE_SOURCE") and (
+    info.get("NearpaneSourceRevision"), info.get("CFBundleShortVersionString"), str(info.get("CFBundleVersion"))
+) != (os.environ["USAGE_SOURCE"], os.environ["USAGE_VERSION"], os.environ["USAGE_BUILD"]):
+    raise RuntimeError("Opened bundle differs from the fixed candidate")
+if not os.environ.get("INPUT_TOOL"):
+    helper_dir = tempfile.TemporaryDirectory()
+    pointer = Path(helper_dir.name) / "input"
+    subprocess.run(["xcrun", "clang", "-O1", "-fobjc-arc", "-framework", "AppKit", "-framework",
+                    "ApplicationServices", str(Path(__file__).with_name("file_ax.m")), "-o", str(pointer)], check=True)
+    os.environ["INPUT_TOOL"] = str(pointer)
 hosts=[a for a in ctl("apps",info["CFBundleIdentifier"]) if Path(a["path"]).resolve()==app]
 if len(hosts)!=1: raise RuntimeError("Candidate host is ambiguous")
 pid=hosts[0]["pid"]; access=ctl("access")
@@ -59,7 +71,6 @@ event("identity",source=info["NearpaneSourceRevision"],version=info["CFBundleSho
 if not all(access.get(k) for k in ("ax","post","screen")):raise RuntimeError("Incomplete desktop access")
 ctl("activate",pid)
 click("product-permission-guidance-close",optional=True)
-import tempfile
 native = Path(tempfile.mkdtemp())/"key"
 source = native.with_suffix(".m")
 source.write_text(r'''
@@ -163,7 +174,7 @@ for label in ("caret","partial","all"):
     cmdkey("type-control");time.sleep(.5)
     current(label+"-explicit-field")
 
-# Re-enter the note after the ordinary bulk-selection overwrite; verify what survives normal termination.
+# Reopen the note after the bulk-selection trial and compare actual persisted contents.
 click("关闭搜索","text",optional=True)
 click("main-nav-modules");click("main-nav-library");click("settings-nav-memoArchive",optional=True)
 current("full-selection-before-relaunch")
