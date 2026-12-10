@@ -1016,7 +1016,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
         let preparation = ApplicationTerminationPreparation(requestIsCurrent: isCurrent) { [weak self, weak sender] failure in
             guard let self, let sender else { return }
-            if isCurrent() { updater?.terminationWasCancelled(reason: failure.reason) }
+            if request != nil, isCurrent() { updater?.terminationWasCancelled(reason: failure.reason) }
             Logger(subsystem: "com.holdsnow.nearpane.alpha", category: "Termination")
                 .error("Quit refused stage=\(failure.stage.rawValue, privacy: .public) timeout=\(failure.timedOut, privacy: .public) reason=\(failure.reason)")
             sender.reply(toApplicationShouldTerminate: false)
@@ -1035,7 +1035,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                 terminationPreparation = nil
                 DesktopOverviewShortcut.shared.refreshOwnership()
             }
-            let ready = await prepareTermination(preparation, stoppedHost: &stoppedHost)
+            let ready = await prepareTermination(preparation, installation: request, stoppedHost: &stoppedHost)
             guard ready, preparation.commit() else {
                 if let stoppedHost {
                     await modules?.finishStopping(restoreWindows: false, retiringServices: false)
@@ -1076,7 +1076,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         return .terminateLater
     }
 
-    private func prepareTermination(_ preparation: ApplicationTerminationPreparation,
+    private func prepareTermination(_ preparation: ApplicationTerminationPreparation, installation: UInt64?,
                                     stoppedHost: inout HostSession?) async -> Bool {
         guard await preparation.check(.startup, reason: { "启动任务尚未结束，请稍后重试退出。" }, operation: {
             // A refused quit must leave startup able to finish wiring the same
@@ -1090,7 +1090,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }, operation: { await modules?.finishNotebookSaving() != false }) else { return false }
         guard await preparation.check(.update, reason: {
             updater?.status ?? "更新尚未准备完成，请稍后重试退出。"
-        }, operation: { await updater?.permitsTermination() != false }) else { return false }
+        }, operation: { await updater?.permitsTermination(for: installation) != false }) else { return false }
         #if canImport(SaytileKit)
         guard await preparation.check(.feedback, reason: {
             feedback?.draftSaveIssue ?? feedback?.notice ?? "反馈尚未保存，请完成当前操作后重试退出。"
@@ -1098,7 +1098,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         #endif
         guard await preparation.check(.update, reason: {
             updater?.status ?? "更新尚未准备完成，请稍后重试退出。"
-        }, operation: { await updater?.permitsTermination() != false }) else { return false }
+        }, operation: { await updater?.permitsTermination(for: installation) != false }) else { return false }
         #if canImport(SaytileKit)
         guard await preparation.check(.profile, reason: { "资料切换尚未完成，请稍后重试退出。" }, operation: {
             if let profileSwitch { _ = await profileSwitch.result }

@@ -32,6 +32,10 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
     var reportOffer: ((String?) -> Void)?
     var retryInstallation: ((@escaping () -> Void) -> Void)?
     var installationPresentationChanged: ((Phase) -> Void)?
+    // Sparkle permits multiple uses after cancelled termination, only until
+    // the next installer presentation or dismissal. Keep it separate from
+    // the one-shot UI actions consumed by performPrimary().
+    private(set) var terminationRetry: (() -> Void)?
     private var primaryAction: (() -> Void)?
     private var secondaryAction: (() -> Void)?
     private var downloaded: UInt64 = 0
@@ -47,13 +51,14 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
         guard !stopped, let action = secondaryAction else { return }
         userInitiatedSession = true; clearActions(); action()
     }
-    func stop() { stopped = true; clearActions(); progress = nil }
+    func stop() { stopped = true; clearActions(); terminationRetry = nil; progress = nil }
 
     private func clearActions() {
         primaryAction = nil; secondaryAction = nil
         primaryTitle = nil; secondaryTitle = nil
     }
     private func transition(_ phase: Phase, _ message: String) {
+        terminationRetry = nil
         clearActions(); progress = nil
         self.phase = phase
         if phase == .installing || phase == .result || phase == .available || phase == .ready {
@@ -204,6 +209,7 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
         guard !stopped else { return }
         transition(.installing, applicationTerminated ? "正在安装更新…" : "正在等待 Nearpane 完成当前任务…")
         if !applicationTerminated {
+            terminationRetry = retryTerminatingApplication
             primaryTitle = "继续安装"
             primaryAction = { [weak self] in
                 guard let self else { return }
@@ -224,6 +230,7 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
         reportOffer?(nil)
     }
     func dismissUpdateInstallation() {
+        terminationRetry = nil
         clearActions(); phase = .idle; progress = nil; releaseNotes = nil; informationURL = nil
         userInitiatedSession = false
     }

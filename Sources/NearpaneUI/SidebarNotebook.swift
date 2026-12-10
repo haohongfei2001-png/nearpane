@@ -41,6 +41,7 @@ import SwiftUI
     private let legacyJournalFile: URL
     private let migrateOnLoad: Bool
     @ObservationIgnored private let persistence: NotebookPersistence
+    @ObservationIgnored let exportWriter = NotebookExport.Writer()
     @ObservationIgnored private var saveSequence: UInt64 = 0
     @ObservationIgnored private var completedSaveSequence: UInt64 = 0
     @ObservationIgnored private var snapshotQueued = false

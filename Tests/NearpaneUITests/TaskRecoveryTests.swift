@@ -98,6 +98,53 @@ import Testing
         #expect(await notebook.finishSaving())
     }
 
+    @Test func filteredLibraryDeleteAndUndoPreserveBothMatchesOnReopen() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let first = try #require(notebook.appendTaskBlock(body: "检查第一份稿"))
+        let hidden = try #require(notebook.appendTaskBlock(body: "另一个项目"))
+        let last = try #require(notebook.appendTaskBlock(body: "检查第二份稿"))
+        let completed = try #require(notebook.appendTaskBlock(body: "检查已定稿"))
+        try #require(notebook.setCompleted(completed, completed: true))
+        let original = notebook.taskRecords
+        let navigation = SettingsNavigation()
+        navigation.page = .tasksArchive
+        navigation.rememberNotebookBookmark(.init(query: "检查", selectedDate: nil, targetBlockID: nil,
+            handledLinkRevision: nil, taskFilter: "unfinished"), for: .tasksArchive)
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .tasks,
+            navigation: navigation).environment(\.accessibilityEnabled, true))
+        let panel = TaskRecoveryReferencePanel(contentRect: NSRect(x: 10000, y: 10000, width: 640, height: 500),
+            styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.alphaValue = 0
+        panel.contentView = host
+        panel.orderFront(nil)
+        defer { panel.close() }
+        func deleteButton(_ id: UUID) -> NativeActionButton.Button? {
+            button(in: host, id: "task-board-delete-" + id.uuidString)
+        }
+        func onlyMatchesVisible() -> Bool {
+            deleteButton(first) != nil && deleteButton(last) != nil &&
+                deleteButton(hidden) == nil && deleteButton(completed) == nil
+        }
+        try await settle([host], "two unfinished search results") { onlyMatchesVisible() }
+        let remove = try #require(deleteButton(last))
+        remove.performClick(nil)
+        try await settle([host], "only the selected match leaves the filtered list") {
+            deleteButton(first) != nil && deleteButton(last) == nil &&
+                self.button(in: host, id: "tasks-undo-delete") != nil
+        }
+        #expect(notebook.record(last) == nil)
+        let undo = try #require(button(in: host, id: "tasks-undo-delete"))
+        undo.performClick(nil)
+        try await settle([host], "undo restores the filtered list") { onlyMatchesVisible() }
+        #expect(notebook.taskRecords == original)
+        try #require(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: directory).taskRecords == original)
+    }
+
     @Test func undoRestoresOnlyTheDeletedRecordAndPersistsItsIdentityOrderAndCompletion() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

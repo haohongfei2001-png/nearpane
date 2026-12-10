@@ -62,8 +62,12 @@ final class ApplicationUpdater: NSObject, ObservableObject {
             // actionable until its acknowledgement finishes the Sparkle cycle.
             if phase != .installing {
                 invalidateInstallationActions()
-            } else if pendingInstallation != nil {
-                discardPendingInstallation()
+            } else {
+                // The on-quit block belongs to the earlier staging phase. A
+                // second refusal must reuse the driver's current retry only.
+                installOnQuitHandler = nil
+                installOnQuit = false
+                if pendingInstallation != nil { discardPendingInstallation() }
             }
         }
         #endif
@@ -293,9 +297,13 @@ final class ApplicationUpdater: NSObject, ObservableObject {
     }
 
     private func offerOnQuitRetryIfNeeded() {
-        guard !driverOwnsInstallationAction, pendingInstallation == nil, let install = installOnQuitHandler else { return }
-        pendingInstallation = install
-        installationDeferred = true
+        guard !driverOwnsInstallationAction, pendingInstallation == nil else { return }
+        #if canImport(Sparkle)
+        pendingInstallation = userDriver.terminationRetry ?? installOnQuitHandler
+        #else
+        pendingInstallation = installOnQuitHandler
+        #endif
+        installationDeferred = pendingInstallation != nil
     }
 
     private func discardPendingInstallation() {
@@ -326,7 +334,12 @@ final class ApplicationUpdater: NSObject, ObservableObject {
     /// Some Sparkle paths do not deliver the postpone callback. Recheck in the Host's
     /// termination barrier before stopping capture or restoring managed windows.
     func permitsTermination() async -> Bool {
-        guard let generation = terminationGeneration else { return true }
+        await permitsTermination(for: terminationGeneration)
+    }
+
+    func permitsTermination(for request: UInt64?) async -> Bool {
+        guard let generation = request else { return true }
+        guard !stopped, terminationGeneration == generation else { return false }
         let problem = await liveRelaunchBlock()
         // An obsolete installer request cannot be reclassified as a new
         // ordinary Quit just because its cycle ended while saving.

@@ -121,6 +121,61 @@ struct FileQuickLookTests {
         #expect(session.currentURL() == file.url && session.fingerprint != nil)
     }
 
+    @Test func movingAwayAndRestoringAFileOrItsRecordIsObservedWhileOpen() async throws {
+        let root = try directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("watched.txt")
+        try Data("owned".utf8).write(to: source)
+        let store = TrayFileStore(root: root.appendingPathComponent("saved"))
+        let file = try await store.save(source)
+        let session = FileQuickLookSession(file: file, root: store.root)
+        session.start()
+        defer { session.stop() }
+        func waitForURL(_ expected: URL?) async throws {
+            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+            while session.previewURL != expected, ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            try #require(session.previewURL == expected)
+        }
+        let elsewhere = root.appendingPathComponent("holding")
+        for item in [file.url, file.url.deletingLastPathComponent()] {
+            try FileManager.default.moveItem(at: item, to: elsewhere)
+            try await waitForURL(nil)
+            try FileManager.default.moveItem(at: elsewhere, to: item)
+            try await waitForURL(file.url)
+        }
+        #expect(session.fingerprint == (try? TrayFileFingerprint.read(file.url)))
+    }
+
+    @Test func outdatedPDFReadRechecksOwnershipBeforeInstallingAnyRenderer() async throws {
+        _ = NSApplication.shared
+        let root = try directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("replace.pdf")
+        try writePDF(to: source)
+        let store = TrayFileStore(root: root.appendingPathComponent("saved"))
+        let file = try await store.save(source)
+        let session = FileQuickLookSession(file: file, root: store.root)
+        session.start()
+        let host = FileQuickLookHostView(frame: .zero)
+        defer { host.closePreview(); session.stop() }
+        let snapshot = try #require(session.fingerprint)
+        let revision = session.revision
+        try writePDF(to: source, marker: "NEW BODY")
+        try Data(contentsOf: source).write(to: file.url, options: .atomic)
+        var checked = false
+        host.present(url: file.url, title: "replace.pdf", revision: revision, fingerprint: snapshot) { old in
+            checked = true
+            return session.stillOwns(old)
+        }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while !checked, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(checked && session.revision > revision)
+        #expect(host.subviews.isEmpty && host.preview == nil && host.pdf == nil)
+        #expect(session.fingerprint == (try? TrayFileFingerprint.read(file.url)))
+    }
+
     @Test func pdfSwitchReturnAndReopenRenderTheCurrentSavedBody() async throws {
         _ = NSApplication.shared
         let root = try directory()

@@ -14,6 +14,7 @@ public extension EmbeddedModules {
 
     var lyricsVerificationHeight: Double { lyrics?.height ?? 0 }
     var lyricsVerificationControlsVisible: Bool { lyrics?.module.model.controlsVisible ?? false }
+    var lyricsVerificationHasCurrentPosition: Bool { lyrics?.module.model.playbackPositionMS != nil }
     var lyricsVerificationOwnsSession: Bool { lyrics?.module.model.ownsSession ?? false }
     /// Read-only continuity of the existing model. In fixture sessions these
     /// identify authored test content; they do not claim real-player acceptance.
