@@ -116,11 +116,14 @@ struct NotebookLibraryView: View {
                             .accessibilityLabel("编辑搜索词").accessibilityValue(query)
                             .accessibilityIdentifier("notebook-resume-search")
                         }
-                        Button { query = ""; showsSearch = false; openingSearch = false } label: {
-                            Image(systemName: "xmark.circle.fill").warehouseToolTarget().foregroundStyle(.tertiary)
+                        NativeActionButton(symbol: "xmark.circle.fill", label: "关闭搜索",
+                                           identifier: "notebook-close-search", symbolSize: 13) {
+                            query = ""
+                            showsSearch = false
+                            openingSearch = false
+                            return true
                         }
-                        .buttonStyle(.plain).accessibilityLabel("关闭搜索")
-                        .accessibilityIdentifier("notebook-close-search")
+                        .frame(width: 28, height: 28)
                     }
                     .padding(.leading, 10).padding(.trailing, 2).padding(.vertical, 2)
                     .frame(maxWidth: 260)
@@ -129,13 +132,20 @@ struct NotebookLibraryView: View {
                 Spacer(minLength: 0)
                 NotebookExportButton(notebook: notebook)
                 if !showsSearch {
-                    Button { openingSearch = true; showsSearch = true } label: { Image(systemName: "magnifyingglass").warehouseToolTarget() }
-                        .buttonStyle(.borderless).accessibilityLabel("搜索记事本")
-                        .accessibilityIdentifier("notebook-show-search")
+                    NativeActionButton(symbol: "magnifyingglass", label: "搜索记事本",
+                                       identifier: "notebook-show-search", symbolSize: 13) {
+                        openingSearch = true
+                        showsSearch = true
+                        return true
+                    }
+                    .frame(width: 28, height: 28)
                 }
-                Button { showsDateNavigation.toggle() } label: { Image(systemName: "calendar").warehouseToolTarget() }
-                    .buttonStyle(.borderless).accessibilityLabel("定位日期")
-                    .accessibilityIdentifier("notebook-date-jump")
+                NativeActionButton(symbol: "calendar", label: "定位日期",
+                                   identifier: "notebook-date-jump", symbolSize: 13) {
+                    showsDateNavigation.toggle()
+                    return true
+                }
+                    .frame(width: 28, height: 28)
                     .popover(isPresented: $showsDateNavigation) {
                         DatePicker("定位日期", selection: Binding(
                             get: { selectedDate ?? Date() },

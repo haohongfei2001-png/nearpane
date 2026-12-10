@@ -57,6 +57,7 @@ import SwiftUI
     private var taskLocations: [UUID: Int] = [:]
     private var blockRecords: [UUID: Record] = [:]
     @ObservationIgnored var continuousProjectionCache: NotebookTextProjection?
+    @ObservationIgnored var noteHeightMeasurements = NotebookHeightMeasurements()
     @ObservationIgnored let editingPosition = NotebookTextEditor.Position()
     @ObservationIgnored lazy var taskRecovery = TaskRecovery(notebook: self)
     @ObservationIgnored let documentHistory = NotebookDocumentHistory()

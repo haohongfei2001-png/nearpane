@@ -299,8 +299,12 @@ import NearpaneCore
 
     private func pollSystemOwnership() {
         guard !stopped, let missionControlReader else { return }
-        pollNativeStageThumbnails()
-        setSystemManagesWindows(StageManagerPreference.ownsWindowDispatch)
+        // Use one observation for both decisions in this synchronous poll.
+        // A missing/unknown reading cannot authorize dispatch or show frames.
+        // Recheck separately after each asynchronous observation returns.
+        let stageManager = StageManagerPreference.read()
+        pollNativeStageThumbnails(enabled: stageManager == true)
+        setSystemManagesWindows(stageManager != false)
         guard !suspended else { return }
         wallpaperMonitor?.poll()
         if let sampleBegan {
@@ -352,8 +356,8 @@ import NearpaneCore
 
     /// Reuse the existing system monitor. Geometry reads run independently of a
     /// slow Dock observation, and only while the system switcher is actually on.
-    private func pollNativeStageThumbnails() {
-        guard !suspended, StageManagerPreference.read() == true else {
+    private func pollNativeStageThumbnails(enabled: Bool) {
+        guard !suspended, enabled else {
             nativeStageThumbnailRead?.cancel()
             nativeStageThumbnailRead = nil
             setNativeStageThumbnailFrames([])

@@ -97,22 +97,37 @@ struct NotebookSearchFocusTests {
         let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .notes)
             .environment(\.accessibilityEnabled, true).transaction { $0.disablesAnimations = true })
         let window = makeWindow()
+        host.sizingOptions = []
+        host.frame = window.contentLayoutRect
         window.contentView = host
         window.makeKeyAndOrderFront(nil)
         defer { window.close(); try? FileManager.default.removeItem(at: directory) }
-        for delta in [CGPoint(x: 11, y: 0), CGPoint(x: -11, y: 0),
+        // The virtual AX element and a native view may have different coordinate
+        // conventions offscreen. Use the real view for geometry, dispatch mouse
+        // events through its window and independently require the search field.
+        func button(_ identifier: String, in view: NSView) -> NativeActionButton.Button? {
+            if let action = view as? NativeActionButton.Button,
+               action.accessibilityIdentifier() == identifier { return action }
+            for child in view.subviews {
+                if let target = button(identifier, in: child) { return target }
+            }
+            return nil
+        }
+        for delta in [CGPoint.zero, CGPoint(x: 11, y: 0), CGPoint(x: -11, y: 0),
                       CGPoint(x: 0, y: 11), CGPoint(x: 0, y: -11)] {
-            try await settle(host) { accessibilityNode(host, identifier: "notebook-show-search") != nil }
-            let target = try #require(accessibilityNode(host, identifier: "notebook-show-search"))
-            let selector = NSSelectorFromString("accessibilityFrame")
-            try #require(target.responds(to: selector))
-            typealias Frame = @convention(c) (AnyObject, Selector) -> CGRect
-            let screen = unsafeBitCast(target.method(for: selector), to: Frame.self)(target, selector)
-            let point = window.convertPoint(fromScreen: CGPoint(x: screen.midX + delta.x, y: screen.midY + delta.y))
+            try await settle(host) { button("notebook-show-search", in: host)?.window === window }
+            let target = try #require(button("notebook-show-search", in: host))
+            let rect = target.convert(target.bounds, to: nil)
+            try #require(rect.width >= 28 && rect.height >= 28)
+            let point = CGPoint(x: rect.midX + delta.x, y: rect.midY + delta.y)
+            let eventPoint = host.convert(point, from: nil)
+            let hit = host.hitTest(host.convert(eventPoint, to: host.superview))
+            print("NOTE_SEARCH_CLICK rect=\(rect) delta=\(delta) hit=\(String(describing: hit))")
+            try #require(hit === target || hit?.isDescendant(of: target) == true)
             try click(point, in: window)
-            try await settle(host) { nativeSearch(in: host) != nil }
-            let close = try #require(accessibilityNode(host, identifier: "notebook-close-search"))
-            _ = performPress(close)
+            try await settle(host) { nativeSearch(in: host)?.currentEditor() != nil }
+            let close = try #require(button("notebook-close-search", in: host))
+            try #require(close.accessibilityPerformPress())
             try await settle(host) { nativeSearch(in: host) == nil }
         }
         #expect(notebook.continuousText == "保留正文")
@@ -180,14 +195,15 @@ struct NotebookSearchFocusTests {
 
     private func click(_ point: CGPoint, in window: NSWindow) throws {
         let now = ProcessInfo.processInfo.systemUptime
-        for kind in [NSEvent.EventType.leftMouseUp, .leftMouseDown] {
-            let event = try #require(NSEvent.mouseEvent(with: kind, location: point, modifierFlags: [],
-                timestamp: now + (kind == .leftMouseUp ? 0.01 : 0), windowNumber: window.windowNumber,
-                context: nil, eventNumber: 1, clickCount: 1, pressure: kind == .leftMouseUp ? 0 : 1))
-            NSApp.postEvent(event, atStart: true)
+        let down = try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [],
+            timestamp: now, windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        let up = try #require(NSEvent.mouseEvent(with: .leftMouseUp, location: point, modifierFlags: [],
+            timestamp: now + 0.02, windowNumber: window.windowNumber, context: nil, eventNumber: 2, clickCount: 1, pressure: 0))
+        NSApp.postEvent(up, atStart: true)
+        window.sendEvent(down)
+        while let event = NSApp.nextEvent(matching: .leftMouseUp, until: Date(), inMode: .default, dequeue: true) {
+            window.sendEvent(event)
         }
-        while let event = NSApp.nextEvent(matching: [.leftMouseDown, .leftMouseUp], until: Date(),
-                                          inMode: .default, dequeue: true) { NSApp.sendEvent(event) }
     }
 
     private func makeWindow() -> NSPanel {

@@ -86,7 +86,8 @@ public struct EdgeSurfaceView: View {
         GeometryReader { geometry in
             let horizontal = selectedEdge.isHorizontal
             let preferences = eligiblePreferences
-            let notesEnabled = preferences.contains { $0.id == BuiltinCatalog.memo }
+            let notesEnabled = domainSelection.activeModuleID == BuiltinCatalog.memo &&
+                preferences.contains { $0.id == BuiltinCatalog.memo }
             let notesHeight = notesEnabled
                 ? (modules?.notebook.sidebarHeight(width: horizontal ? 240 : geometry.size.width) ?? 112) : 112
             // Measure against the available work area, not the window's previous

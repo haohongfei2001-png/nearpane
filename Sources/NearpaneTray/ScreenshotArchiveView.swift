@@ -253,7 +253,10 @@ private typealias ViewState<T> = State<T>
             if explicit || (!pinned && entries.first?.id != refreshed.first?.id) {
                 navigation.scrollID = nil
                 navigation.atNewest = true
-                revealNewest += 1
+                // A reader already at the top has no move to make. A queued
+                // scroll-to-top can otherwise outlive this refresh and undo
+                // the first scroll gesture after a burst of arrivals.
+                if explicit { revealNewest += 1 }
             }
             requestedNewest = false
             if refreshed.isEmpty {
@@ -315,7 +318,6 @@ private typealias ViewState<T> = State<T>
     }
 
     private func library(layout: ScreenshotArchiveLayout) -> some View {
-        @Bindable var navigation = navigation
         let minimumColumnWidth: CGFloat = 140
         let columnSpacing: CGFloat = 16
         let padding: CGFloat = 4
@@ -363,7 +365,16 @@ private typealias ViewState<T> = State<T>
             }.padding(padding).id("screenshot-archive-start")
         }
         .scrollIndicators(.never)
-        .scrollPosition(id: $navigation.scrollID, anchor: .top)
+        // A retained ID is a bookmark for a *new* grid or a column reflow.
+        // Feeding it back as a live .top scroll position snaps partial rows
+        // to a whole-row boundary when the notification or snapshots change.
+        .onScrollTargetVisibilityChange(idType: UUID.self, threshold: 0.01) { visible in
+            guard layout.showsLibrary, !visible.isEmpty else { return }
+            let ids = Set(visible)
+            if let first = entries.first(where: { ids.contains($0.id) }), navigation.scrollID != first.id {
+                navigation.scrollID = first.id
+            }
+        }
         .onScrollGeometryChange(for: Bool.self) { geometry in
             geometry.contentOffset.y <= geometry.contentInsets.top + 1
         } action: { _, atNewest in
@@ -379,14 +390,14 @@ private typealias ViewState<T> = State<T>
             // Reveal it once after reflow, and restore the retained identity
             // when returning from detail or Settings. Ordinary scrolling and
             // archive refreshes do not create another reveal request.
+            let detail = current.selectedID ?? previous.selectedID ?? navigation.selectedID
             guard current.visible,
-                  let target = current.selectedID ?? previous.selectedID
-                    ?? navigation.selectedID ?? navigation.scrollID else { return }
+                  let target = detail ?? (navigation.atNewest ? nil : navigation.scrollID) else { return }
             let selection = navigation.selectedID
             DispatchQueue.main.async {
-                guard navigation.selectedID == selection,
+                guard module.archiveSession == session, navigation.selectedID == selection,
                       entries.contains(where: { $0.id == target }) else { return }
-                proxy.scrollTo(target)
+                proxy.scrollTo(target, anchor: detail == nil ? .top : nil)
             }
         }
         }

@@ -19,14 +19,37 @@ private enum QuickNotesMetrics {
     }
 }
 
+/// Panel placement, overflow checks and SwiftUI often ask for the same
+/// measurement. Keep only heights, never another copy of the notebook.
+struct NotebookHeightMeasurements {
+    private var revision: UInt64?
+    private var heights: [Double: Double] = [:]
+
+    mutating func height(revision: UInt64, width: Double, measure: () -> Double) -> Double {
+        if self.revision != revision {
+            heights.removeAll(keepingCapacity: true)
+            self.revision = revision
+        }
+        if let height = heights[width] { return height }
+        let value = measure()
+        // A live resize can visit many fractional widths. A handful covers
+        // simultaneous vertical, horizontal and full-screen presentations.
+        if heights.count >= 4 { heights.removeAll(keepingCapacity: true) }
+        heights[width] = value
+        return value
+    }
+}
+
 extension SidebarNotebook {
     var sidebarMinimumHeight: Double { readable ? 88 : 128 }
 
     func sidebarHeight(width: Double) -> Double {
         guard readable else { return 128 }
         let availableTextWidth = max(100, width - 2 * QuickNotesMetrics.inset)
-        let bodyHeight = Self.editorHeight(String(continuousText.suffix(2_000)), width: availableTextWidth)
-        return min(280, max(112, bodyHeight + 24))
+        return noteHeightMeasurements.height(revision: textRevision, width: availableTextWidth) {
+            let bodyHeight = Self.editorHeight(String(continuousText.suffix(2_000)), width: availableTextWidth)
+            return min(280, max(112, bodyHeight + 24))
+        }
     }
 
     static func editorHeight(_ body: String, width: Double) -> Double {

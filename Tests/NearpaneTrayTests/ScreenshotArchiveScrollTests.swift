@@ -39,7 +39,9 @@ struct ScreenshotArchiveScrollTests {
         let pending = "screenshot-archive-new-captures"
         func tile(_ row: AssetRecord) -> NSObject? { node("archive-capture-" + row.id.uuidString, in: window) }
         func diagnostics() -> String {
-            "ceiling=\(String(describing: navigation.throughSequence)), newest=\(navigation.atNewest), selection=\(navigation.selection.ids)"
+            let clip = nativeViews(hosting).compactMap { $0 as? NSScrollView }.first?.contentView.bounds
+            return "ceiling=\(String(describing: navigation.throughSequence)), newest=\(navigation.atNewest), selection=\(navigation.selection.ids), "
+                + "clip=\(String(describing: clip)), anchor=\(String(describing: navigation.scrollID)), session=\(String(describing: module.archiveSession))"
         }
         try await until("opened the empty archive", diagnostics: diagnostics) {
             navigation.throughSequence != nil && node("screenshot-archive-select", in: window) != nil
@@ -78,15 +80,27 @@ struct ScreenshotArchiveScrollTests {
             tile(newest) != nil && navigation.atNewest
         }
         let scroll = try #require(nativeViews(hosting).compactMap { $0 as? NSScrollView }.first)
+        #expect(scroll.contentView.bounds.minY <= 1, "\(diagnostics())")
         try await scrollVertically(scroll, in: window, pixels: -120)
         try await until("reading below newest", diagnostics: diagnostics) {
             !navigation.atNewest && scroll.contentView.bounds.minY > 100
         }
         let offset = scroll.contentView.bounds.minY
+        let before = diagnostics()
+        let historyCeiling = navigation.throughSequence
         let arrival = try await capture(26)
         await module.refresh()
         try await until("history offers explicit reveal", diagnostics: diagnostics) { node(pending, in: window) != nil }
-        #expect(abs(scroll.contentView.bounds.minY - offset) < 1)
+        #expect(abs(scroll.contentView.bounds.minY - offset) < 1, "before: \(before), after: \(diagnostics())")
+        #expect(navigation.throughSequence == historyCeiling && !navigation.atNewest)
+        #expect(tile(arrival) == nil)
+        // A second revision must not reapply an old automatic reveal or turn
+        // this partially visible row into a top-aligned scroll destination.
+        await module.refresh()
+        try await Task.sleep(for: .milliseconds(120))
+        hosting.layoutSubtreeIfNeeded()
+        #expect(abs(scroll.contentView.bounds.minY - offset) < 1, "before: \(before), repeated: \(diagnostics())")
+        #expect(navigation.throughSequence == historyCeiling && !navigation.atNewest)
         #expect(press(try #require(node(pending, in: window))))
         try await until("reveal returns to first row", diagnostics: diagnostics) {
             navigation.atNewest && scroll.contentView.bounds.minY <= 1 && tile(arrival) != nil

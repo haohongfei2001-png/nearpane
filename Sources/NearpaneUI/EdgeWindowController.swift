@@ -520,14 +520,16 @@ public final class EdgeWindowController: NSWindowController {
     private func notebookHeight(width: Double, content: PanelContent) -> Double {
         // Loading a legacy notebook may migrate it. A layout measurement must
         // not open an unavailable or disabled module's personal data.
-        guard content == .full || content == .toolsOnly,
+        guard display.domainSelection.activeModuleID == BuiltinCatalog.memo,
+              content == .full || content == .toolsOnly,
               host.registry.manifests.contains(where: { $0.id == BuiltinCatalog.memo }),
               host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.memo && $0.enabled }) else { return 44 }
         return modules?.notebook.sidebarHeight(width: width) ?? 44
     }
 
     private func notebookMinimumHeight(content: PanelContent) -> Double {
-        guard content == .full || content == .toolsOnly,
+        guard display.domainSelection.activeModuleID == BuiltinCatalog.memo,
+              content == .full || content == .toolsOnly,
               host.registry.manifests.contains(where: { $0.id == BuiltinCatalog.memo }),
               host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.memo && $0.enabled }) else { return 80 }
         return modules?.notebook.sidebarMinimumHeight ?? 80

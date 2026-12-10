@@ -210,6 +210,35 @@ import Testing
         #expect(await notebook.finishSaving())
     }
 
+    @Test func repeatedPlacementMeasuresEachWidthOnceUntilTheTextChanges() throws {
+        var measurements = NotebookHeightMeasurements()
+        var measured: [Double] = []
+        for width in [212.0, 156, 212, 156, 212, 212] {
+            let actual = measurements.height(revision: 11, width: width) {
+                measured.append(width)
+                return width == 212 ? 152 : 208
+            }
+            #expect(actual == (width == 212 ? 152 : 208))
+        }
+        #expect(measured == [212, 156])
+        let afterTyping = measurements.height(revision: 12, width: 212) {
+            measured.append(212)
+            return 174
+        }
+        #expect(afterTyping == 174 && measured.count == 3)
+
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        for text in ["简短", String(repeating: "文字排版与换行 ", count: 7), String(repeating: "长文", count: 1200), "恢复"] {
+            try #require(notebook.updateContinuousText(text))
+            for width in [240.0, 320, 240, 180, 240] {
+                let height = SidebarNotebook.editorHeight(String(text.suffix(2_000)), width: width - 28)
+                #expect(notebook.sidebarHeight(width: width) == min(280, max(112, height + 24)))
+            }
+        }
+    }
+
     @Test func sideBoardUsesInternalScrollingInsteadOfShrinkingTextOrCreatingPreviewCards() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("notebook-layout-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
