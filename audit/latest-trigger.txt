@@ -1,1 +1,1 @@
-Batch 19 follows completed run 48606335250. Resolve the current Stable host, verify PDF archive navigation and external opening after replacing the source, exercise cross-surface undo, and capture any search-selection miss.
+Batch 20 follows completed run 48620685146. Resolve the current Stable package; time PDF body recovery with the replaced-source control and verify filtered task deletion, visible undo, sibling preservation and persistence after reopen.
