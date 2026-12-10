@@ -75,6 +75,9 @@ try:
         scenario("music", ["python3", media/"music_use.py", args.app, out/"music", *identity, "--lyrics"], budget=330)
     elif theme == 2:
         scenario("ime", ["bash", tools/"ime.sh"], {"APP":str(args.app), "OUT":str(out/"ime")}, budget=330)
+    elif theme == 3 and (args.sequence // 4) % 3 == 0:
+        scenario("notebook-undo", ["python3",tools/"usage-009-native-undo.py"],
+                 {"APP":str(args.app), "OUT":str(out/"notebook-undo")},budget=175)
     else:
         scenario("external-ui", ["bash",tools/"ui.sh"], {"APP":str(args.app),"OUT":str(out/"ui")}, budget=180)
     subprocess.run(["open", str(args.app)],timeout=12,check=True)
