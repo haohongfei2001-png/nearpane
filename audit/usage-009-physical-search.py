@@ -71,6 +71,108 @@ event("identity",source=info["NearpaneSourceRevision"],version=info["CFBundleSho
 if not all(access.get(k) for k in ("ax","post","screen")):raise RuntimeError("Incomplete desktop access")
 ctl("activate",pid)
 click("product-permission-guidance-close",optional=True)
+if os.environ.get("NP_RETAINED_HISTORY") == "1":
+    import uuid
+    suffix = "com.holdsnow.nearpane.memo"
+    toggle = "module-enabled-" + suffix
+    history = "module-history-" + suffix
+    marker = "HistoryCheck" + uuid.uuid4().hex[:8]
+    def photo(stage):
+        p = out / (stage + ".png")
+        subprocess.run(["screencapture", "-x", str(p)], check=True)
+        return p
+    def state(stage):
+        body = node("history-readonly-body")
+        row = node(toggle)
+        event("history-state", stage=stage, visible=bool(body.get("frame")),
+              containsMarker=marker in str(body.get("value", "")),
+              toggle=row, entrance=node(history), close=node("module-history-close"),
+              windows=ctl("desktop-windows"))
+        return body
+    try:
+        click("main-nav-library")
+        click("settings-nav-memoArchive")
+        click("notebook-editor-document")
+        type_text(marker)
+        if marker not in str(node("notebook-editor-document").get("value", "")):
+            raise RuntimeError("Typed fixture not found in notebook")
+        click("main-nav-modules")
+        state("enabled-before")
+        click(toggle)
+        time.sleep(.6)
+        state("disabled")
+        photo("01-disabled-before-history")
+        click(history)
+        time.sleep(.6)
+        opened = state("opened")
+        shot = photo("02-visible-read-only-history")
+        if marker not in str(opened.get("value", "")):
+            raise RuntimeError("Fixture text unavailable in the read-only sheet")
+        closed = click("module-history-close", optional=True)
+        if not closed:
+            closed = click("完成", mode="text", optional=True)
+        if not closed:
+            # Locate the rendered button on the actual desktop when AX omits its name.
+            swift = out / "locate-done.swift"
+            swift.write_text("""
+    import AppKit
+    import Vision
+    let url = URL(fileURLWithPath: CommandLine.arguments[1])
+    let request = VNRecognizeTextRequest()
+    request.recognitionLevel = .accurate
+    request.recognitionLanguages = ["zh-Hans", "en-US"]
+    try VNImageRequestHandler(url: url).perform([request])
+    let screen = CGDisplayBounds(CGMainDisplayID())
+    let matches = (request.results ?? []).compactMap { obs -> [String:Double]? in
+        guard let rec = obs.topCandidates(1).first, rec.confidence >= 0.65,
+              ["完成","Done"].contains(rec.string.trimmingCharacters(in: .whitespacesAndNewlines)) else {return nil}
+        return ["x": screen.minX + screen.width * obs.boundingBox.midX,
+                "y": screen.minY + screen.height * (1 - obs.boundingBox.midY),
+                "confidence": Double(rec.confidence)]
+    }
+    FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: matches))
+    """)
+            matches = json.loads(subprocess.check_output(["xcrun","swift",str(swift),str(shot)],timeout=70))
+            event("done-on-screen",matches=matches)
+            if len(matches)==1:
+                point=[matches[0]["x"],matches[0]["y"]]
+                hit=ctl("rowhit",*point,"module-history-close")
+                event("visual-done-hit",point=point,hit=hit)
+                if hit.get("pid")==pid and node("history-readonly-body").get("frame"):
+                    ctl("click",*point)
+                    closed=True
+        time.sleep(.7)
+        still_visible=bool(state("after-done").get("frame"))
+        photo("03-after-done")
+        event("done-result",mousePosted=closed,sheetGone=not still_visible)
+        if not closed or still_visible:
+            raise RuntimeError("History close not confirmed by the visible sheet")
+        click(history)
+        state("reopened-with-module-disabled")
+        if marker not in str(node("history-readonly-body").get("value", "")):
+            raise RuntimeError("Reopened history lost the fixture")
+        # Restore the disposable session via the visible close or the same fallback point.
+        if not click("module-history-close",optional=True) and not click("完成",mode="text",optional=True):
+            if "point" not in locals() or ctl("rowhit",*point,"module-history-close").get("pid")!=pid:
+                raise RuntimeError("No verified close position on the reopened sheet")
+            ctl("click",*point)
+        time.sleep(.5)
+        if node("history-readonly-body").get("frame"):
+            raise RuntimeError("Second dismissal was not verified")
+        click(toggle)
+        click("main-nav-library")
+        click("settings-nav-memoArchive")
+        value=node("notebook-editor-document").get("value","")
+        event("restored-notebook", containsMarker=marker in str(value),length=len(str(value)))
+        photo("04-restored-editable-notebook")
+        raise SystemExit(0 if marker in str(value) else 3)
+    finally:
+        if node("history-readonly-body").get("frame"):
+            event("cleanup-escape",result=ctl("keyboard",pid,"escape"))
+            time.sleep(.45)
+        if node(history).get("frame") and node(toggle).get("frame"):
+            event("restore-disabled-module",clicked=click(toggle,optional=True))
+
 native = Path(tempfile.mkdtemp())/"key"
 source = native.with_suffix(".m")
 source.write_text(r'''
