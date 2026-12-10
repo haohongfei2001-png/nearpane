@@ -45,6 +45,33 @@ enum NotebookExport {
         }
     }
 
+    /// Confirmed exports belong to the document, not the sheet. Atomic writes
+    /// protect one file, but without ordering an older slow save could replace
+    /// the user's newer export. Keep this work off the autosave queue.
+    @MainActor final class Writer {
+        private var last: Task<Void, Never>?
+        private var sequence: UInt64 = 0
+        var isWriting: Bool { last != nil }
+
+        func enqueue(_ snapshot: Snapshot, to url: URL, onFailure: @escaping @MainActor (Error) -> Void) {
+            sequence &+= 1
+            let ticket = sequence, previous = last
+            last = Task { @MainActor in
+                await previous?.value
+                defer { if ticket == self.sequence { self.last = nil } }
+                do {
+                    try await Task.detached(priority: .userInitiated) {
+                        try Data(snapshot.plainText.utf8).write(to: url, options: .atomic)
+                    }.value
+                } catch { onFailure(error) }
+            }
+        }
+
+        func finish() async {
+            while let pending = last { await pending.value }
+        }
+    }
+
     @MainActor static func export(notebook: SidebarNotebook, window: NSWindow?) {
         guard notebook.readable else { return }
         NotebookTextEditor.finishMarkedText()
@@ -62,17 +89,11 @@ enum NotebookExport {
             // Capture the latest accepted text when the user confirms the file.
             // Export never submits an edit, changes dates or restarts a session.
             let snapshot = Snapshot(notebook: notebook)
-            Task { @MainActor in
-                do {
-                    try await Task.detached(priority: .userInitiated) {
-                        try Data(snapshot.plainText.utf8).write(to: url, options: .atomic)
-                    }.value
-                } catch {
-                    if let window, window.isVisible {
-                        NSAlert(error: error).beginSheetModal(for: window) { _ in }
-                    } else {
-                        NSApp.presentError(error)
-                    }
+            notebook.exportWriter.enqueue(snapshot, to: url) { [weak window] error in
+                if let window, window.isVisible {
+                    NSAlert(error: error).beginSheetModal(for: window) { _ in }
+                } else {
+                    NSApp.presentError(error)
                 }
             }
         }

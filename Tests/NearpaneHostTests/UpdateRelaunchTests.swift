@@ -126,6 +126,20 @@ import Testing
         updater.stop()
     }
 
+    @Test func anOrdinaryQuitAlreadySavingDoesNotAdoptALaterInstallerRequest() async {
+        var checks = 0
+        let updater = ApplicationUpdater(allowNetwork: false, activityBlock: { checks += 1; return "正在保存" })
+        let ordinary = updater.terminationGeneration
+        updater.willRequestInstallation()
+        let installer = updater.terminationGeneration
+        #expect(ordinary == nil && installer != nil)
+        #expect(await updater.permitsTermination(for: ordinary))
+        #expect(checks == 0 && updater.terminationGeneration == installer)
+        #expect(await updater.permitsTermination(for: installer) == false)
+        #expect(checks == 1)
+        updater.stop()
+    }
+
     @Test func aFinishedCyclesLateAdmissionCannotRunOrUnlockTheNextCyclesHandler() async throws {
         var checks: [CheckedContinuation<String?, Never>] = []
         var oldInstalls = 0
@@ -267,6 +281,11 @@ import Testing
         updater.continueInstallation()
         for _ in 0..<100 where retries == 0 { await Task.yield() }
         #expect(retries == 1 && oldInstalls == 0)
+        updater.terminationWasCancelled(reason: "最后一次保存仍未完成")
+        #expect(updater.installationDeferred && !updater.canInstallPreparedUpdate)
+        updater.continueInstallation()
+        for _ in 0..<100 where retries == 1 { await Task.yield() }
+        #expect(retries == 2 && oldInstalls == 0)
         updater.finishUpdateCycle()
         #expect(await updater.permitsTermination())
         #expect(!updater.canInstallPreparedUpdate && !updater.installationDeferred && !updater.installOnQuit)
@@ -274,7 +293,7 @@ import Testing
         // exited. This protection is only for profile replacement, never Quit.
         #expect(!updater.canSwitchProfile)
         updater.userDriver.performPrimary()
-        #expect(retries == 1 && oldInstalls == 0)
+        #expect(retries == 2 && oldInstalls == 0)
         updater.stop()
     }
 

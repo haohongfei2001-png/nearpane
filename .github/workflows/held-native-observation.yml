@@ -27,7 +27,8 @@ jobs:
           set -euo pipefail
           mkdir -p audit/evidence
           git rev-parse HEAD:Sources HEAD:Tests | tee audit/evidence/source-trees.txt
-          NEARPANE_VISUAL_V2_SAMPLE_DIR="$PWD/audit/evidence" bash scripts/test-native-appkit.sh --no-parallel --filter 'FileQuickLookTests|interruptedThumbnailCannotBorrow' 2>&1 | tee audit/evidence/tests.log
+          cp audit/IsolatedWindowReadback.swift Tests/NearpaneHostTests/
+          NEARPANE_VISUAL_V2_SAMPLE_DIR="$PWD/audit/evidence" bash scripts/test-native-appkit.sh --no-parallel --filter 'FileQuickLookTests|interruptedThumbnailCannotBorrow|replayAgedViewportInAnIsolatedWindow' 2>&1 | tee audit/evidence/tests.log
       - name: Exercise deliveries and cancellation under Guard Malloc
         if: always()
         run: |

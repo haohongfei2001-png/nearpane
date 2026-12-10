@@ -255,12 +255,18 @@ public final class EmbeddedModules {
     /// save must succeed before its in-memory draft can be released by the Host.
     @discardableResult public func prepareNotebookShutdown() -> Bool {
         NotebookTextEditor.finishMarkedText()
-        return notebook.finishSavingSynchronously()
+        return notebook.finishSavingSynchronously() && !notebook.exportWriter.isWriting
     }
 
     @discardableResult public func finishNotebookSaving() async -> Bool {
         NotebookTextEditor.finishMarkedText()
-        return await notebook.finishSaving()
+        // A confirmed export can outlive its sheet. Drain it before quit,
+        // profile release or update, including edits made during that write.
+        repeat {
+            await notebook.exportWriter.finish()
+            guard await notebook.finishSaving() else { return false }
+        } while notebook.exportWriter.isWriting
+        return true
     }
 
     @MainActor public func updateRelaunchBlock() async -> String? {

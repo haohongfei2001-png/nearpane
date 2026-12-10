@@ -31,18 +31,20 @@ def accepted():
 results=[]
 try:
     sink=launch('NearpaneDropFixture','drop-fixture','sink',dict(NEARPANE_ARCHIVE_TEST_RECEIVER='1'))
-    source=launch('HeldDragRefresh','held','src',dict(NEARPANE_DRAG_PRESESSION='1',DYLD_INSERT_LIBRARIES='/usr/lib/libgmalloc.dylib',MallocScribble='1',MallocStackLogging='1'))
+    source=launch('HeldDragRefresh','held','src',dict(NEARPANE_DRAG_PRESESSION='1',DYLD_INSERT_LIBRARIES='/usr/lib/libgmalloc.dylib',MALLOC_PROTECT_BEFORE='1',MallocScribble='1',MallocStackLogging='1'))
     assert len(read(out/'src/restored.json')['restoredBeforeInput'])==6
     time.sleep(1)
-    for n in range(1,9):
-        cancel=n in (3,6)
+    for n in range(1,17):
+        cancel=n in (3,6,10,13)
         before=len(accepted())
         p=None
         for attempt in range(8):
             source=read(out/'src/state.json')
             sink=read(out/'sink/state.json')
             rec=sink['receiver']['quartz']
-            for row in sorted(source['sources'],key=lambda x: x['frameQuartz'][1]):
+            rows=sorted(source['sources'],key=lambda x:(x['frameQuartz'][1],x['frameQuartz'][0]))
+            at=(n-1)%len(rows)
+            for row in rows[at:]+rows[:at]:
                 req=dict(pid=source['pid'],bundlePath=source['bundlePath'],operation='heldDrag',
                   identifier=row['id'],destinationPID=sink['pid'],destination=[rec['centerX'],rec['centerY']],
                   cancel=cancel,preSession=True,refreshReceipt=str(out/f'src/held-refresh-{n}.json'))
@@ -77,6 +79,7 @@ finally:
             except sp.TimeoutExpired: proc.terminate()
         print(a.stem,proc.poll(),flush=True)
     (out/'rounds.json').write_text(json.dumps(results))
+assert len({i['sha256'] for i in results})>=6
 assert all(p.poll()==0 for p,a in apps)
-assert read(out/'src/closed.json')==dict(rounds=8,clean=True)
+assert read(out/'src/closed.json')==dict(rounds=16,clean=True)
 assert 'guardmalloc' in (out/'src.log').read_text(errors='replace').lower()

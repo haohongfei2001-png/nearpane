@@ -78,10 +78,10 @@ private typealias HistoryState<Value> = SwiftUI.State<Value>
         }
 
         var body: some View {
-            Group {
+            ZStack {
                 if let url = session.previewURL {
                     FileQuickLookPreview(url: url, title: url.lastPathComponent,
-                                         revision: session.revision, fingerprint: session.fingerprint)
+                                         revision: session.revision, session: session)
                 } else {
                     ContentUnavailableView("无法预览保存副本", systemImage: "doc.questionmark")
                 }

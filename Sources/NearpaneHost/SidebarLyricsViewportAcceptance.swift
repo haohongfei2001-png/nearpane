@@ -39,6 +39,22 @@ enum SidebarLyricsViewportAcceptance {
         let clip = scroll.contentView
         let originalOrigin = clip.bounds.origin
         let contentSize = document.bounds.size
+        // This authored fixture has no player to send periodic positions. The
+        // eight-window setup and earlier tools can outlast a playing anchor.
+        // Start the spatial measurement with a fresh sample of the same track,
+        // retaining production expiry and the original native scroll checks.
+        let positionOnEntry = modules.lyricsVerificationHasCurrentPosition
+        let identity = modules.lyricsVerificationModelIdentity
+        guard let session = modules.lyricsVerificationSessionID,
+              let recording = modules.lyricsVerificationRecordingFingerprint,
+              modules.lyricsVerificationPlaybackState == "playing",
+              modules.installLyricsVerificationState("playing"),
+              modules.lyricsVerificationModelIdentity == identity,
+              modules.lyricsVerificationSessionID == session,
+              modules.lyricsVerificationRecordingFingerprint == recording,
+              modules.lyricsVerificationHasCurrentPosition, !modules.lyricsVerificationOwnsSession else {
+            throw Failure("The existing spatial lyric fixture did not supply a current position.")
+        }
         guard modules.showLyricsVerificationControls() else { throw Failure("The scoped lyric controls could not be shown.") }
         defer { _ = modules.clearLyricsVerificationControls() }
         try await Task.sleep(for: .milliseconds(250))
@@ -58,7 +74,12 @@ enum SidebarLyricsViewportAcceptance {
         let progressCandidates = identifiedProgress.isEmpty
             ? after.filter { $0.role == "AXSlider" && viewport.insetBy(dx: -1, dy: -1).contains($0.frame) }
             : identifiedProgress
-        guard let playback = after.first(where: { $0.identifier == "lyric-playback-toggle" && $0.role == "AXButton" }),
+        let observation = ["positionOnEntry": positionOnEntry,
+                           "positionAtBottom": modules.lyricsVerificationHasCurrentPosition,
+                           "controlsVisibleAtBottom": modules.lyricsVerificationControlsVisible,
+                           "refreshedFixtureAnchor": true]
+        guard modules.lyricsVerificationHasCurrentPosition, modules.lyricsVerificationControlsVisible,
+              let playback = after.first(where: { $0.identifier == "lyric-playback-toggle" && $0.role == "AXButton" }),
               progressCandidates.count == 1, let progress = progressCandidates.first,
               viewport.insetBy(dx: -1, dy: -1).contains(playback.frame),
               viewport.insetBy(dx: -1, dy: -1).contains(progress.frame),
@@ -69,7 +90,13 @@ enum SidebarLyricsViewportAcceptance {
               document.bounds.size == contentSize, panel.frame == beforePanel,
               !modules.lyricsVerificationOwnsSession else {
             let observed = after.filter { $0.identifier == "lyric-playback-toggle" || $0.role == "AXSlider" }.map(\.json)
-            try save(["passed": false, "viewport": NSStringFromRect(viewport),
+            // The outer failure image is taken after defer clears the controls.
+            // Preserve this state's actual pixels before it is dismantled.
+            let failed = output.appendingPathComponent(name + "-failure.png")
+            let captured = (try? capturePanel(panel, at: failed)) != nil
+            try save(["passed": false, "playbackObservation": observation,
+                      "beforeCleanupCapture": captured ? failed.lastPathComponent : "unavailable",
+                      "viewport": NSStringFromRect(viewport),
                       "controlsBefore": controlsBefore, "controls": observed,
                       "clipBounds": NSStringFromRect(clip.bounds), "documentBounds": NSStringFromRect(document.bounds),
                       "beforeOrigin": NSStringFromPoint(originalOrigin), "nativeWheelDispatches": dispatches,
@@ -80,12 +107,7 @@ enum SidebarLyricsViewportAcceptance {
         }
         let bottomOrigin = clip.bounds.origin
         let screenshot = output.appendingPathComponent(name + "-sidebar.png")
-        let capture = Process()
-        capture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-        capture.arguments = ["-x", "-o", "-l", String(panel.windowNumber), screenshot.path]
-        capture.standardOutput = FileHandle.nullDevice; capture.standardError = FileHandle.nullDevice
-        try capture.run(); capture.waitUntilExit()
-        guard capture.terminationStatus == 0 else { throw Failure("Lyric viewport native screenshot failed.") }
+        try capturePanel(panel, at: screenshot)
         let bytes = try Data(contentsOf: screenshot)
         guard let bitmap = NSBitmapImageRep(data: bytes), bitmap.pixelsWide > 0, bitmap.pixelsHigh > 0 else {
             throw Failure("Lyric viewport screenshot is not a native bitmap.")
@@ -102,6 +124,7 @@ enum SidebarLyricsViewportAcceptance {
             "beforeOrigin": NSStringFromPoint(originalOrigin), "bottomOrigin": NSStringFromPoint(bottomOrigin),
             "restoredOrigin": NSStringFromPoint(clip.bounds.origin),
             "controlsBefore": controlsBefore,
+            "playbackObservation": observation,
             "controlsAtBottom": [playback.json, progress.json],
             "nativeWheelDispatches": dispatches, "directScrollOffsetWrite": false,
             "panelFrameUnchanged": true, "matureContentSizeUnchanged": true,
@@ -112,6 +135,15 @@ enum SidebarLyricsViewportAcceptance {
             "scope": "DEBUG controls presentation; actual native clip, disabled fixture AX frames and hit-tested AppKit wheel input; no playback qualification"]
         try save(result, to: output.appendingPathComponent(name + ".json"))
         return result
+    }
+
+    private static func capturePanel(_ panel: NSWindow, at screenshot: URL) throws {
+        let capture = Process()
+        capture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        capture.arguments = ["-x", "-o", "-l", String(panel.windowNumber), screenshot.path]
+        capture.standardOutput = FileHandle.nullDevice; capture.standardError = FileHandle.nullDevice
+        try capture.run(); capture.waitUntilExit()
+        guard capture.terminationStatus == 0 else { throw Failure("Lyric viewport native screenshot failed.") }
     }
 
     private static func wheel(toBottom: Bool, scroll: NSScrollView, panel: NSWindow,

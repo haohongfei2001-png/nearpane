@@ -50,7 +50,7 @@ struct FileQuickLookSheet: View {
     }
 }
 
-/// Each page owns exactly one file watch. Changing focus closes the old Quick
+/// Each page owns its saved-copy observation. Changing focus closes the old Quick
 /// Look renderer before later file events can update the new page.
 @MainActor
 private struct FilePreviewPage: View {
@@ -105,7 +105,7 @@ private struct FilePreviewPage: View {
             Group {
                 if let url = session.previewURL {
                     FileQuickLookPreview(url: url, title: file.url.lastPathComponent,
-                                         revision: session.revision, fingerprint: session.fingerprint)
+                                         revision: session.revision, session: session)
                         .accessibilityIdentifier("file-quick-look-content")
                 } else {
                     ContentUnavailableView("无法预览保存副本", systemImage: "doc.questionmark",
@@ -157,16 +157,16 @@ private struct FilePreviewPage: View {
     }
 }
 
-/// One watch, only while the sheet is visible. There is no background polling
-/// or observation of the original file or the user's other folders.
+/// Observe only the saved file and its managed location while previewing.
+/// A descriptor for a removed file cannot report its subsequent restoration.
 private final class FileQuickLookWatch: @unchecked Sendable {
     private let source: DispatchSourceFileSystemObject
 
-    init(url: URL, changed: @escaping @Sendable () -> Void) throws {
+    init(url: URL, directory: Bool = false, changed: @escaping @Sendable () -> Void) throws {
         let fd = Darwin.open(url.path, O_EVTONLY | O_NOFOLLOW | O_CLOEXEC)
         guard fd >= 0 else { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }
         var info = stat()
-        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG else {
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == (directory ? S_IFDIR : S_IFREG) else {
             Darwin.close(fd)
             throw CocoaError(.fileReadNoSuchFile)
         }
@@ -190,6 +190,7 @@ final class FileQuickLookSession: ObservableObject {
     private let file: SavedTrayFile
     private let root: URL
     private var watch: FileQuickLookWatch?
+    private var directoryWatch: FileQuickLookWatch?
     private var active = false
     private var generation: UInt64 = 0
 
@@ -212,21 +213,29 @@ final class FileQuickLookSession: ObservableObject {
         // A foreground notification and an explicit Open both recheck the
         // saved copy. Neither is an instruction to restart an unchanged
         // renderer (or discard its scroll position and text selection).
-        if watch != nil, current != nil, current == fingerprint { return }
+        if watch != nil, directoryWatch != nil, current != nil, current == fingerprint { return }
         generation &+= 1
         let generation = generation
         watch?.cancel()
         watch = nil
-        guard current != nil else {
-            fingerprint = nil
-            previewURL = nil
-            return
-        }
-        watch = try? FileQuickLookWatch(url: file.url) { [weak self] in
+        directoryWatch?.cancel()
+        directoryWatch = nil
+        let changed: @Sendable () -> Void = { [weak self] in
             Task { @MainActor in
                 guard let self, self.active, self.generation == generation else { return }
                 self.refresh()
             }
+        }
+        // Never observe a caller-supplied parent. The store names one
+        // directory per UUID and the base itself may not be a link.
+        var info = stat()
+        if root.isFileURL, lstat(root.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR {
+            let directory = root.appendingPathComponent(file.id.uuidString, isDirectory: true)
+            directoryWatch = (try? FileQuickLookWatch(url: directory, directory: true, changed: changed))
+                ?? (try? FileQuickLookWatch(url: root, directory: true, changed: changed))
+        }
+        if current != nil {
+            watch = try? FileQuickLookWatch(url: file.url, changed: changed)
         }
         // A removal between admission and installing the watch must not leave
         // a stale preview until the app next becomes active.
@@ -255,16 +264,24 @@ final class FileQuickLookSession: ObservableObject {
         return previewURL
     }
 
+    func stillOwns(_ snapshot: TrayFileFingerprint) -> Bool {
+        guard active else { return false }
+        refresh()
+        return fingerprint == snapshot
+    }
+
     func stop() {
         active = false
         generation &+= 1
         watch?.cancel()
         watch = nil
+        directoryWatch?.cancel()
+        directoryWatch = nil
         fingerprint = nil
         previewURL = nil
     }
 
-    deinit { watch?.cancel() }
+    deinit { watch?.cancel(); directoryWatch?.cancel() }
 
     nonisolated static func ownedURL(_ file: SavedTrayFile, root: URL) throws -> URL {
         _ = try inspect(file, root: root)
@@ -307,16 +324,18 @@ struct FileQuickLookPreview: NSViewRepresentable {
     let url: URL
     let title: String
     let revision: UInt64
-    let fingerprint: TrayFileFingerprint?
+    let session: FileQuickLookSession
 
     func makeNSView(context: Context) -> FileQuickLookHostView {
         let view = FileQuickLookHostView(frame: .zero)
-        view.present(url: url, title: title, revision: revision, fingerprint: fingerprint)
+        updateNSView(view, context: context)
         return view
     }
 
     func updateNSView(_ view: FileQuickLookHostView, context: Context) {
-        view.present(url: url, title: title, revision: revision, fingerprint: fingerprint)
+        view.present(url: url, title: title, revision: revision, fingerprint: session.fingerprint) {
+            [weak session] snapshot in session?.stillOwns(snapshot) == true
+        }
     }
 
     static func dismantleNSView(_ view: FileQuickLookHostView, coordinator: ()) {
@@ -333,7 +352,8 @@ final class FileQuickLookHostView: NSView {
     private var revision: UInt64?
     private var target: URL?
 
-    func present(url: URL, title: String, revision: UInt64, fingerprint: TrayFileFingerprint? = nil) {
+    func present(url: URL, title: String, revision: UInt64, fingerprint: TrayFileFingerprint? = nil,
+                 validate: (@MainActor (TrayFileFingerprint) -> Bool)? = nil) {
         if target == url, self.revision == revision,
            pdf != nil || loading != nil || (preview != nil && item?.previewItemTitle == title) { return }
         if pdf != nil || loading != nil { closePreview() }
@@ -349,7 +369,9 @@ final class FileQuickLookHostView: NSView {
                 let document = await Self.loadPDF(url, matching: fingerprint)
                 guard !Task.isCancelled, let self else { return }
                 self.loading = nil
-                guard (try? TrayFileFingerprint.read(url)) == fingerprint else { return }
+                // Recheck the managed path as well as the bytes. A replacement
+                // must trigger a new revision even if the file watch missed it.
+                guard validate?(fingerprint) ?? ((try? TrayFileFingerprint.read(url)) == fingerprint) else { return }
                 guard let document else {
                     self.presentQuickLook(url: url, title: title, revision: revision)
                     return
