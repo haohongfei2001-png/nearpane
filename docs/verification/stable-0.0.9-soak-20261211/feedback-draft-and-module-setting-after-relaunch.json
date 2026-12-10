@@ -1,0 +1,39 @@
+{
+  "start": 1796945407.080205,
+  "first": {
+    "pid": 96394,
+    "app": "/private/tmp/nearpane-timer-129-r445gam_/Nearpane.app",
+    "home": "/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/timer-129/profile",
+    "start": 1796945407.28624
+  },
+  "policyBefore": {
+    "before": "2 分钟后",
+    "after": "30 秒后"
+  },
+  "disclosure": [
+    [
+      3,
+      "matching live disclosure count 0",
+      {
+        "axerr": 0
+      }
+    ]
+  ],
+  "beforeOpening": [
+    {
+      "window": "nearpane-main-window",
+      "depth": 4,
+      "enabled": true,
+      "id": "np.feedback.open",
+      "role": "AXDisclosureTriangle",
+      "title": "",
+      "value": false,
+      "desc": "反馈与建议",
+      "actions": []
+    }
+  ],
+  "firstEnd": true,
+  "firstClosedAt": 1796945415.4786508,
+  "error": "Traceback (most recent call last):\n  File \"/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/feedback_native_reopen.py\", line 40, in <module>\n    try:test(d)\n  File \"/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/feedback_native_reopen.py\", line 26, in test\n    ax(x,'activate-private');ax(x,'raise-main',k);assert ax(x,'is-private-front')['frontMatches'];d['policyBefore']=policy(x,'30 秒后');original=form(x,d);assert original=='' or original.startswith('NQASAFE'),original\n  File \"/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/feedback_native_reopen.py\", line 20, in form\n    assert wait(lambda:marker(rows(x),field),4),'feedback editor did not open'\nAssertionError: feedback editor did not open\n",
+  "end": 1796945415.4792142
+}

@@ -1,0 +1,123 @@
+{
+  "start": 1796945628.463062,
+  "input": "NQASAFE 反馈重开 17f6aeb5 · 会议纪要 📎",
+  "first": {
+    "pid": 99079,
+    "app": "/private/tmp/nearpane-timer-129-r445gam_/Nearpane.app",
+    "home": "/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/timer-129/profile",
+    "start": 1796945498.3607512
+  },
+  "firstClosedAt": 1796945514.669454,
+  "diskAfterFirstExitBeforeReopening": {
+    "body": {
+      "revision": 1,
+      "kind": "problem",
+      "text": "product=Nearpane\ncomponent=general\nmacOS=not-included\n\nNQASAFE 反馈重开 17f6aeb5 · 会议纪要 📎"
+    },
+    "reports": 0,
+    "submissions": 0
+  },
+  "initialAttempt": "feedback-draft-and-settings-actual-relaunch.json",
+  "reasonForFollowup": "原始本地字段含产品、组件及系统信息选择三行，正文单独比较。",
+  "reopened": {
+    "pid": 3511,
+    "app": "/private/tmp/nearpane-timer-129-r445gam_/Nearpane.app",
+    "home": "/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/timer-129/profile",
+    "start": 1796945628.687687
+  },
+  "displays": [
+    {
+      "id": 49,
+      "original": {
+        "y": 149,
+        "w": 920,
+        "x": 275,
+        "h": 692
+      },
+      "moved": {
+        "y": 35,
+        "w": 750,
+        "x": 1490,
+        "h": 525
+      },
+      "restoredWindow": true,
+      "restoredTopology": true
+    }
+  ],
+  "disclosurePhysical": [
+    {
+      "window": 33473,
+      "point": [
+        1666,
+        445
+      ],
+      "rc": 0,
+      "geometry": {
+        "y": 438,
+        "w": 88.5,
+        "x": 1662,
+        "h": 14
+      }
+    },
+    {
+      "window": 33473,
+      "point": [
+        1675,
+        445
+      ],
+      "rc": 0,
+      "geometry": {
+        "y": 438,
+        "w": 88.5,
+        "x": 1662,
+        "h": 14
+      }
+    },
+    {
+      "window": 33473,
+      "point": [
+        1690,
+        445
+      ],
+      "rc": 0,
+      "geometry": {
+        "y": 438,
+        "w": 88.5,
+        "x": 1662,
+        "h": 14
+      }
+    }
+  ],
+  "uiAfterOrdinaryRelaunch": "NQASAFE 反馈重开 17f6aeb5 · 会议纪要 📎",
+  "picture": {
+    "window": 33473,
+    "file": "feedback-relaunch-unsubmitted-draft.png",
+    "sha": "d0f7904821da9ecdd162687174cfd0ee652ac70ceade7e72a3b724e41dd361a8"
+  },
+  "diskAfterPanelReopen": {
+    "body": {
+      "revision": 1,
+      "kind": "problem",
+      "text": "product=Nearpane\ncomponent=general\nmacOS=not-included\n\nNQASAFE 反馈重开 17f6aeb5 · 会议纪要 📎"
+    },
+    "reports": 0,
+    "submissions": 0
+  },
+  "settingRestore": {
+    "before": "从不",
+    "after": "2 分钟后"
+  },
+  "secondEnd": true,
+  "secondClosedAt": 1796945639.762845,
+  "finalDisk": {
+    "body": {
+      "revision": 1,
+      "kind": "problem",
+      "text": "product=Nearpane\ncomponent=general\nmacOS=not-included\n\nNQASAFE 反馈重开 17f6aeb5 · 会议纪要 📎"
+    },
+    "reports": 0,
+    "submissions": 0
+  },
+  "verified": true,
+  "end": 1796945639.763296
+}
