@@ -556,6 +556,8 @@
 
 ### NP-WAREHOUSE-SCREENSHOT-004 — 截图仓库从网格底部一次输入有效序号可能出现空白
 
+**空白与真正零结果的正反对照。** 在 61 份原件不变的情况下，真实无匹配查询显示“没有匹配的截图”并禁用“选择”。从网格下部快速输入 `#61` 后再次出现整片空白；此时没有零匹配文案，“选择”仍可用。保持原查询，实际点“选择”即出现正确缩略图；“全选已载入”计数为 1，取消后回到 0。61 个原件逐份字节摘要未变。已加载集合至少有一个匹配项，呈现或视口定位失配的证据增强；具体是哪一层复用旧位置或何时发布新布局仍待查。用户在此场景除滚动外，还可通过进入选择模式找回图片。[真零结果、空网格与选择状态对照](docs/verification/stable-0.0.9-soak-20261211/screenshot-selection-on-blank-filter.json) · [在空白结果进入选择后](docs/verification/stable-0.0.9-soak-20261211/screenshot-hidden-selection-entered-select.png)。
+
 **同一目标的恢复与真实键码速度对照。** 另一次在相同底部位置完整输入 `#61` 又呈空白。保持原查询，在空白区域内向上滚一次，立即显示正确 UUID 的缩略图。再进入仓库后仍显示同项；清空、回顶重新输入并打开详情，读得“截图 61”且原件摘要一致。待办原项同类空白状态内上滚两次仍未恢复，两处单独统计。随后继续从下部开始，以三次独立键码输入 `Shift+3`、`6`、`1`。慢、快、慢、快四轮实际事件总时长为 1.569、0.271、0.982、0.282 秒；两次慢速搜索均显示原件，两次快速搜索均留空。所有轮次搜索框都为 `#61`。该结果排除了只发生于整串投递的解释。快速输入与视口更新时序相关，是否由异步加载、旧滚动偏移或二者交互导致仍需应用内部读回。[保持查询的一轮恢复及详情](docs/verification/stable-0.0.9-soak-20261211/screenshot-archive-blank-query-recovery-whole61.json) · [独立实体键码的四轮速度对照](docs/verification/stable-0.0.9-soak-20261211/screenshot-search-individual-key-events.json) · [快速键入时的空白](docs/verification/stable-0.0.9-soak-20261211/screenshot-query-actual-keys-1.png) · [不改查询滚动后恢复](docs/verification/stable-0.0.9-soak-20261211/screenshot-blank-recovery-wheel-unchanged-query-whole61.png)。
 
 1. **编号。** NP-WAREHOUSE-SCREENSHOT-004。
@@ -1758,6 +1760,8 @@
 <a id="stable-009-usage"></a>
 
 ## Stable 0.0.9 使用巡检（2026-12-09 起）
+
+**2026-12-11 截图板 30 秒自动收起。** 从公开 ZIP 运行独立正式 129，在新专属资料的模块管理页正常下载截图模块，将原默认 2 分钟改为 30 秒。通过系统区域选择器在任务专属副屏保存 236×176 青橙合成原图，41,536 像素全部匹配。新卡在约 0.1、10.1、24.1 秒可见，32.3、37.1 秒已从托盘消失；其间切换设置和仓库，截图工作板及相机始终可用。到期后仓库可打开原序号与原图，改为“从不”时同一张卡再次出现，随后恢复原默认值。测试副本正常退出，辅助进程时间单独列示。[五次时间采样、仓库回读及设置恢复](docs/verification/stable-0.0.9-soak-20261211/screenshot-timer-live-observation.json) · [安全选区原图](docs/verification/stable-0.0.9-soak-20261211/screenshot-timer-policy-ba91654646e8.png)。
 
 **2026-12-11 副屏原生选区原图。** 真实宿主上的独立正式 129，在任务专用 800×600 非镜像副屏直接框选不透明双色窗口。选择前、选择器开启后与拖动中 14 个点位都核实目标覆盖保护区域。新入库序 66 的 236×176 PNG 共 41,536 个像素，全部匹配左右颜色和不透明度。退出副屏后原主屏身份、尺寸和位置恢复。另两轮把专用管理窗移入 800×600 非镜像副屏，全窗 750×525，真实点击文件仓库、再点击记事本，四次均命中同一签名窗口并显示正确内容；两次离开后原主屏和 920×692 的窗口位置尺寸完全还原。[副屏点击及前后回读](docs/verification/stable-0.0.9-soak-20261211/secondary-manager-native-operation-43.json) · [管理窗口原图](docs/verification/stable-0.0.9-soak-20261211/secondary-manager-window-only-43.png)。[副屏区域、手势范围、原图和前后显示器拓扑](docs/verification/stable-0.0.9-soak-20261211/second-display-native-region.json) · [签名产品保存的原图](docs/verification/stable-0.0.9-soak-20261211/second-display-region-4b61d5b9a99c.png)。
 
