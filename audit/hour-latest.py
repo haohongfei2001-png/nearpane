@@ -57,7 +57,7 @@ try:
     identity = ["--expected-source", os.environ["USAGE_SOURCE"], "--version", os.environ["USAGE_VERSION"], "--build", os.environ["USAGE_BUILD"]]
     theme = args.sequence % 4
     if theme == 0:
-        scenario("file", ["python3", media/"file_use.py", args.app, out/"file", *identity, "--warehouse"], budget=330)
+        scenario("file", ["python3", tools/"file_use.py", args.app, out/"file", *identity, "--warehouse"], budget=330)
     elif theme == 1:
         scenario("music", ["python3", media/"music_use.py", args.app, out/"music", *identity, "--lyrics"], budget=330)
     elif theme == 2:
