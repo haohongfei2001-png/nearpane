@@ -137,9 +137,16 @@ static void notebook(NSString *token){
     NSString *v=valueOf(@"notebook-editor-document");checkResult(@"notebook survived navigation",[v containsString:token],token,@(v.length));
     inventory();if(!elements[@"notebook-search"])tap(@"notebook-show-search");
     if(enterMarker(@"notebook-search",token,YES)){
-        NSArray *hits=keys(@"notebook-search-hit-");
-        checkResult(@"notebook search found marker",hits.count>0,token,@(hits.count));
-        if(hits.count)tap(hits.firstObject);
+        NSString *count=valueOf(@"notebook-search-count");
+        NSArray *parts=[count componentsSeparatedByString:@"/"];
+        BOOL found=parts.count==2 && [parts[0] integerValue]>0 && [parts[1] integerValue]>0;
+        checkResult(@"notebook search has visible match",found,token,count);
+        if(found && tap(@"notebook-search-next")){
+            inventory();
+            AXUIElementRef editor=(__bridge AXUIElementRef)elements[@"notebook-editor-document"];
+            id selected=editor?attr(editor,@"AXSelectedText"):nil;
+            checkResult(@"selected match text", [selected isEqual:token],token,selected);
+        }
     }
 }
 static BOOL clearTaskFilter(void) {
