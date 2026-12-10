@@ -94,6 +94,10 @@ try:
                      {"APP":str(args.app), "OUT":str(out/"permission-return"),
                       "NP_PERMISSION_RETURN":"1"}, budget=125)
         scenario("external-ui", ["bash",tools/"ui.sh"], {"APP":str(args.app),"OUT":str(out/"ui")}, budget=180)
+    if theme == 3 and args.sequence // 4 == 13:
+        subprocess.run(["open", str(args.app)], timeout=12, check=True)
+        scenario("display-sleep-wake", ["xcrun", "swift", tools/"display-power.swift",
+                 args.app, out/"display-power"], budget=120)
     subprocess.run(["open", str(args.app)],timeout=12,check=True)
     step = 0
     while time.monotonic() < deadline - 3:
