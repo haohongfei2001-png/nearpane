@@ -5,6 +5,29 @@ import Testing
 
 @MainActor
 struct PublicBoundaryRecoveryTests {
+    @Test func idleBoundarySkipsUnrelatedWindowsButKeepsEveryRecoveryRoute() {
+        let screen = SurfaceRect(width: 1440, height: 900)
+        let clear = SurfaceRect(width: 1200, height: 900)
+        let right = PublicBoundaryReservation(displayID: "main", screen: screen, usable: screen, ordinary: clear)
+        let front = PublicBoundarySurface(pid: 1, number: 1, frame: clear, onScreen: true)
+        let covered = PublicBoundarySurface(pid: 1, number: 2, frame: screen, onScreen: true)
+        let hidden = PublicBoundarySurface(pid: 1, number: 3, frame: screen, onScreen: false)
+
+        #expect(!PublicBoundarySurface.needsInventory([], adjusting: true, recovering: false))
+        #expect(!PublicBoundarySurface.needsInventory([hidden], adjusting: true, recovering: false))
+        #expect(PublicBoundarySurface.needsInventory([hidden, front], adjusting: true, recovering: false))
+        #expect(!PublicBoundarySurface.needsInventory([front], adjusting: false, recovering: false))
+        #expect(PublicBoundarySurface.needsInventory([], adjusting: false, recovering: true))
+        #expect(PublicBoundarySurface.needsInventory([hidden], adjusting: false, recovering: true))
+
+        #expect(!front.needsDetails(axFrame: clear, reservations: [right], recovering: false))
+        #expect(!hidden.needsDetails(axFrame: screen, reservations: [right], recovering: false))
+        #expect(front.needsDetails(axFrame: screen, reservations: [right], recovering: false))
+        #expect(covered.needsDetails(axFrame: clear, reservations: [right], recovering: false))
+        #expect(hidden.needsDetails(axFrame: screen, reservations: [], recovering: true))
+        #expect(front.needsDetails(axFrame: clear, reservations: [], recovering: true))
+    }
+
     private func temporarySupport() throws -> URL {
         let support = FileManager.default.temporaryDirectory
             .appendingPathComponent("nearpane-recovery-" + UUID().uuidString, isDirectory: true)

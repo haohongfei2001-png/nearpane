@@ -181,6 +181,8 @@ struct PublicBoundaryPolicyTests {
         for (ordinary, clear, blocked) in cases {
             let reservation = PublicBoundaryReservation(displayID: "display", screen: screen,
                 usable: usable, ordinary: ordinary)
+            #expect(!reservation.overlapsReservedStrip(clear))
+            #expect(reservation.overlapsReservedStrip(blocked))
             #expect(try PublicBoundaryPolicy.correction(clear, reservation: reservation) == nil)
             #expect(try PublicBoundaryPolicy.correction(clear, reservations: [reservation]) == nil)
             let corrected = try #require(try PublicBoundaryPolicy.correction(blocked, reservation: reservation))

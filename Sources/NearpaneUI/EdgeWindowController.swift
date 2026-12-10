@@ -80,6 +80,14 @@ public final class EdgeWindowController: NSWindowController {
     private var savedPanelWidth: Measure?, savedPanelHeight: Measure?
     private var savedPanelEdge: SurfaceEdge?
     private var folded = false
+    private var requiresCompactRail = false
+
+    /// An undersized viewport uses a rail even with the saved minimization
+    /// preference off. Opening either kind of rail is local to this placement.
+    var temporaryRailMinimized: Bool? {
+        guard hasPlacement, presentationAllowed, requiresCompactRail || temporarilyExpanded else { return nil }
+        return !temporarilyExpanded
+    }
     private var interactionHidden: Bool?
     var nativeStageThumbnailFrames: [CGRect] = []
     var placementDidChange: ((String, CGRect) -> Void)?
@@ -300,6 +308,7 @@ public final class EdgeWindowController: NSWindowController {
                                            usesDualSurface: true) else {
             hasPlacement = false; hide(); return
         }
+        requiresCompactRail = layout.form != .full
         let userMinimized = host.configuration.surfaceMinimized
         let form: PanelSizeForm = userMinimized && !temporarilyExpanded ? .compact : layout.form
         var r = layout.frame, referenceHeight = layout.referenceHeight, referenceWidth = layout.referenceWidth

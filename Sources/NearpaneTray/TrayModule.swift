@@ -97,6 +97,9 @@ public final class TrayModule: HostModule {
     @ObservationIgnored private var pressTask: Task<TargetLease, Error>?
     @ObservationIgnored private var resolvingPresses: [UUID: Task<TargetLease, Error>] = [:]
     @ObservationIgnored var pointer = TrayPointerSelection()
+    // A drag awaiting its original outlives the attachment selection, but
+    // cannot outlive the physical press. Never retain a recycled thumbnail.
+    @ObservationIgnored weak var pressedThumbnail: ThumbnailHit.HitView?
     @ObservationIgnored private var fileStore: (any TrayFileStorage)?
     @ObservationIgnored private var fileGeneration: UInt64 = 0
     @ObservationIgnored private var fileReadRevision: UInt64 = 0
@@ -699,6 +702,7 @@ public final class TrayModule: HostModule {
         } catch { if epoch == entry { generalIssue = (error as? LibraryError)?.localizedDescription ?? "无法连接此资料库。原文件已保留。" } }
     }
     public func disconnect() {
+        pressedThumbnail?.abort()
         if let browserActivation { activationNotifications.removeObserver(browserActivation) }
         browserActivation = nil
         attachmentAccessTask?.cancel(); attachmentAccessTask = nil
@@ -913,7 +917,7 @@ public final class TrayModule: HostModule {
 
     public func surfaceHidden(_ value: Bool) {
         hidden = value
-        if value { cancelInteraction(); cancelArrival() }
+        if value { pressedThumbnail?.abort(); cancelInteraction(); cancelArrival() }
         prepareAttachments(invalidate: value)
     }
     @discardableResult func prepareAttachments(invalidate: Bool = false) -> Task<Void, Never>? {

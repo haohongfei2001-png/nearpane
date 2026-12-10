@@ -555,11 +555,10 @@ struct ThumbnailHit: NSViewRepresentable {
         private var activeDragUse: UUID?
         private var downEvent: NSEvent?
         private weak var gestureWindow: NSWindow?
-        private var pendingDragEvent: NSEvent?
+        private var awaitingDrag = false
         private var originalReadFailed = false
         private struct OriginalIdentity: Equatable {
-            let id: UUID
-            let fingerprint: String
+            let image: ImportedAsset
             let session: UUID?
         }
         private var originalIdentity: OriginalIdentity?
@@ -572,7 +571,7 @@ struct ThumbnailHit: NSViewRepresentable {
         private var tracking: NSTrackingArea?
 
         func configure(row: AssetRecord, module: TrayModule) {
-            let identity = OriginalIdentity(id: row.id, fingerprint: row.image.sha256, session: module.archiveSession)
+            let identity = OriginalIdentity(image: row.image, session: module.archiveSession)
             let changed = originalIdentity != identity || self.module !== module
             // A session or original change also invalidates the held gesture,
             // even if the visible row happens to have the same identifier.
@@ -618,14 +617,14 @@ struct ThumbnailHit: NSViewRepresentable {
                 module.reportDragPreparationIssue(nil, assetID: row.id, session: session)
             }
             needsDisplay = true
-            guard pendingDragEvent != nil else { return }
+            guard awaitingDrag else { return }
             if url != nil { beginPreparedDrag() }
             else { reportUnavailableOriginal() }
         }
 
         override func draw(_ dirtyRect: NSRect) {
             super.draw(dirtyRect)
-            guard pendingDragEvent != nil, dragURL == nil, !originalReadFailed else { return }
+            guard awaitingDrag, dragURL == nil, !originalReadFailed else { return }
             let badge = NSRect(x: max(0, bounds.maxX - 23), y: max(0, bounds.minY + 3), width: 20, height: 20)
             NSColor.windowBackgroundColor.withAlphaComponent(0.9).setFill()
             NSBezierPath(ovalIn: badge).fill()
@@ -645,7 +644,7 @@ struct ThumbnailHit: NSViewRepresentable {
         }
         override func mouseExited(with event: NSEvent) {
             // Leaving during a held drag must not cancel its ready continuation.
-            guard downPoint == nil, pendingDragEvent == nil, activeDrag == nil else { return }
+            guard downPoint == nil, activeDrag == nil else { return }
             cancelOriginalPreparation()
         }
         override var needsPanelToBecomeKey: Bool { false }
@@ -660,11 +659,25 @@ struct ThumbnailHit: NSViewRepresentable {
             }
             super.viewWillMove(toWindow: newWindow)
         }
+        override func viewDidHide() {
+            abort()
+            cancelOriginalPreparation()
+            super.viewDidHide()
+        }
+        // Collection inserts and scroll settling can move a cell under an
+        // almost stationary pointer. Measure actual motion in screen points.
+        private func pointerPosition(_ event: NSEvent) -> CGPoint {
+            window?.convertPoint(toScreen: event.locationInWindow) ?? event.locationInWindow
+        }
         override func mouseDown(with event: NSEvent) {
             onContentUse?()
             abort()
             if let row, let module { configure(row: row, module: module) }
-            downPoint = convert(event.locationInWindow, from: nil)
+            // A mouse-up lost during a surface change must not let the old
+            // cell mistake this new left button hold for its own drag.
+            module?.pressedThumbnail?.abort()
+            module?.pressedThumbnail = self
+            downPoint = pointerPosition(event)
             downEvent = event
             gestureWindow = window
             prepareOriginal() // Retry a previous failed prefetch on a new user gesture.
@@ -674,8 +687,8 @@ struct ThumbnailHit: NSViewRepresentable {
             if held == nil { module.pointer.cancel() }
         }
         override func mouseUp(with event: NSEvent) {
-            let unfinishedDrag = pendingDragEvent != nil
-            downPoint = nil; downEvent = nil; gestureWindow = nil; pendingDragEvent = nil; needsDisplay = true
+            let unfinishedDrag = awaitingDrag
+            clearGesture()
             if unfinishedDrag {
                 if originalReadFailed { reportUnavailableOriginal() }
                 else if let row, let module, let session = module.archiveSession {
@@ -691,10 +704,10 @@ struct ThumbnailHit: NSViewRepresentable {
         }
         override func mouseDragged(with event: NSEvent) {
             guard let downPoint else { return }
-            let point = convert(event.locationInWindow, from: nil)
+            let point = pointerPosition(event)
             guard hypot(point.x - downPoint.x, point.y - downPoint.y) >= 4 else { return }
             cancelAttachmentPress()
-            pendingDragEvent = event
+            awaitingDrag = true
             needsDisplay = true
             if let verifiedOriginal, dragURL != nil, !verifiedOriginal.isCurrent {
                 // Only the first threshold crossing after a change re-reads
@@ -709,13 +722,16 @@ struct ThumbnailHit: NSViewRepresentable {
         }
 
         private func beginPreparedDrag() {
-            guard pendingDragEvent != nil, downPoint != nil, let downEvent,
-                  mouseButtonIsDown(), let dragURL, let row, let module,
+            guard awaitingDrag, downPoint != nil, let downEvent,
+                  mouseButtonIsDown(), let dragURL, let row, let module, module.pressedThumbnail === self,
                   let session = module.archiveSession, activeDrag == nil,
-                  originalIdentity == OriginalIdentity(id: row.id, fingerprint: row.image.sha256, session: session),
+                  originalIdentity == OriginalIdentity(image: row.image, session: session),
                   let sourceWindow = window, sourceWindow === gestureWindow,
                   sourceWindow.isVisible, !isHiddenOrHasHiddenAncestor,
-                  downEvent.windowNumber == sourceWindow.windowNumber, !bounds.isEmpty else { return }
+                  downEvent.windowNumber == sourceWindow.windowNumber, !bounds.isEmpty else {
+                abort()
+                return
+            }
             guard let use = module.beginNativeDrag(row, session: session) else {
                 if module.archiveDeletionIsPending(row.id) {
                     module.reportDragPreparationIssue("这张截图正在删除。", assetID: row.id, session: session)
@@ -723,7 +739,7 @@ struct ThumbnailHit: NSViewRepresentable {
                 abort()
                 return
             }
-            downPoint = nil; self.downEvent = nil; gestureWindow = nil; pendingDragEvent = nil; needsDisplay = true
+            clearGesture()
             activeDrag = (module, row, session)
             activeDragUse = use
             let frame = imageFrame
@@ -770,7 +786,11 @@ struct ThumbnailHit: NSViewRepresentable {
             cancelAttachmentPress()
             // Retire an earlier mouse-down. A system drag already in flight keeps
             // its frozen activeDrag until AppKit reports completion or cancellation.
-            downPoint = nil; downEvent = nil; gestureWindow = nil; pendingDragEvent = nil; needsDisplay = true
+            clearGesture()
+        }
+        private func clearGesture() {
+            if module?.pressedThumbnail === self { module?.pressedThumbnail = nil }
+            downPoint = nil; downEvent = nil; gestureWindow = nil; awaitingDrag = false; needsDisplay = true
         }
         private func cancelAttachmentPress() {
             if let held {

@@ -37,13 +37,16 @@ enum StageManagerPanelPlacement {
 
         // Only an otherwise unplaceable viewport may lose width. This is not a
         // content scale: callers retain the normal sizes of controls and text.
-        let left = obstacles.filter { $0.midX < visible.midX }.map(\.maxX).max() ?? visible.minX
-        let right = obstacles.filter { $0.midX >= visible.midX }.map(\.minX).min() ?? visible.maxX
-        guard right > left, desired.height <= visible.height else { return desired }
+        guard desired.height <= visible.height else { return desired }
+        let y = min(max(desired.minY, visible.minY), visible.maxY - desired.height)
+        // A wide thumbnail elsewhere on this display must not narrow a
+        // horizontal board. The obstacles already include the 8 pt clearance.
+        let band = obstacles.filter { $0.maxY > y && $0.minY < y + desired.height }
+        let left = band.filter { $0.midX < visible.midX }.map(\.maxX).max() ?? visible.minX
+        let right = band.filter { $0.midX >= visible.midX }.map(\.minX).min() ?? visible.maxX
+        guard right > left else { return desired }
         let width = min(desired.width, right - left)
-        return CGRect(x: min(max(desired.minX, left), right - width),
-            y: min(max(desired.minY, visible.minY), visible.maxY - desired.height),
-            width: width, height: desired.height)
+        return CGRect(x: min(max(desired.minX, left), right - width), y: y, width: width, height: desired.height)
     }
 
     private static func valid(_ rect: CGRect) -> Bool {

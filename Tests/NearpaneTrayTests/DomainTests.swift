@@ -2016,6 +2016,87 @@ extension TrayDomainTests {
 }
 
 extension TrayDomainTests {
+    @Test(arguments: ["newPress", "hiddenSurface", "hiddenView", "buttonUp", "interruptedClick"])
+    func interruptedThumbnailCannotBorrowAnotherPressWhileTheOriginalLoads(interruption: String) async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        func imported(_ name: String) async throws -> AssetRecord {
+            try await store.importAsset(.init(sourceKey: name, fileName: name + ".png",
+                sha256: String(repeating: name, count: 64), byteCount: 10, pixelWidth: 40, pixelHeight: 17,
+                mediaType: "image/png", origin: .synthetic))
+        }
+        let first = try await imported("a")
+        let second = try await imported("b")
+        let tray = TrayModule(productAttachments: true) { changed, report in
+            TrayOwner(store: store, root: dir, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
+        }
+        try tray.start(); await tray.connect()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 220, height: 60),
+            styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let old = ObservedThumbnailDrag(frame: NSRect(x: 0, y: 0, width: 100, height: 60))
+        let next = ObservedThumbnailDrag(frame: NSRect(x: 110, y: 0, width: 100, height: 60))
+        defer {
+            for view in [old, next] { view.abort(); view.cancelOriginalPreparation(); _ = view.finishDrag([]) }
+            window.close(); tray.stop()
+        }
+        window.contentView?.addSubview(old); window.contentView?.addSubview(next)
+        window.center(); window.orderFront(nil)
+        try #require(window.isVisible && old.window === window && next.window === window)
+        old.configure(row: first, module: tray); next.configure(row: second, module: tray)
+        old.mouseButtonIsDown = { true }; next.mouseButtonIsDown = { true }
+        func event(_ type: NSEvent.EventType, _ x: CGFloat) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: 20), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        }
+
+        old.mouseDown(with: try event(.leftMouseDown, 15))
+        try #require(old.held?.id == first.id && tray.pointer.isHolding)
+        if interruption != "interruptedClick" {
+            old.mouseDragged(with: try event(.leftMouseDragged, 40))
+            try #require(old.held == nil && old.downPoint != nil && old.launches.isEmpty)
+        }
+        let firstURL = dir.appendingPathComponent("media/a.png")
+        switch interruption {
+        case "hiddenSurface": tray.surfaceHidden(true); tray.surfaceHidden(false)
+        case "hiddenView": old.isHidden = true; old.isHidden = false
+        case "buttonUp":
+            old.mouseButtonIsDown = { false }
+            old.originalPrepared(firstURL)
+            old.mouseButtonIsDown = { true }
+        default: break
+        }
+        if interruption == "newPress" || interruption == "interruptedClick" {
+            next.mouseDown(with: try event(.leftMouseDown, 130))
+        }
+        // No mouse-up reached the old view. A late read must never launch a
+        // session, even after the same window and button are active again.
+        old.originalPrepared(firstURL)
+        #expect(old.downPoint == nil && old.launches.isEmpty && !tray.dragOriginalInUse(first.id))
+        if next.downPoint == nil { next.mouseDown(with: try event(.leftMouseDown, 130)) }
+        ThumbnailHit.dismantleNSView(old, coordinator: ())
+        #expect(next.held?.id == second.id && tray.pointer.isHolding)
+
+        // A layout change alone cannot convert a one-point movement into a drag.
+        next.setFrameOrigin(CGPoint(x: 120, y: 0))
+        next.mouseDragged(with: try event(.leftMouseDragged, 131))
+        #expect(next.held?.id == second.id && tray.pointer.isHolding)
+        next.mouseDragged(with: try event(.leftMouseDragged, 160))
+        let secondURL = dir.appendingPathComponent("media/b.png")
+        next.originalPrepared(secondURL)
+        next.cancelOriginalPreparation()
+        #expect(next.launches.count == 1 && next.launches.first?.url == secondURL)
+        #expect(tray.dragOriginalInUse(second.id) && !tray.pointer.isHolding)
+        tray.surfaceHidden(true)
+        #expect(tray.dragOriginalInUse(second.id))
+        _ = next.finishDrag([])
+        #expect(await !tray.updateRequiresTrayToFinish())
+        #expect(try await store.historySnapshot().allSatisfy { $0.operation == nil && $0.record.visibility == .visible })
+        tray.stop(); await tray.finishStopping()
+    }
+
     @Test(arguments: [NSDragOperation.copy, NSDragOperation(), NSDragOperation.move])
     func nativeDragDefersUpdateUntilItsAcceptedRejectedOrCancelledSessionEnds(operation: NSDragOperation) async throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
@@ -2213,6 +2294,7 @@ extension TrayDomainTests {
         view.originalPrepared(dir.appendingPathComponent("media/original.png"))
         view.cancelOriginalPreparation()
         #expect(view.launches.isEmpty && view.activeDrag == nil)
+        #expect(view.downPoint == nil)
         #expect(await !tray.updateRequiresTrayToFinish())
         #expect(try await store.asset(id: row.id)?.visibility == .visible)
         view.abort()

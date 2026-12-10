@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import Darwin
+import PDFKit
 import QuickLookUI
 import SwiftUI
 
@@ -103,7 +104,8 @@ private struct FilePreviewPage: View {
             Divider()
             Group {
                 if let url = session.previewURL {
-                    FileQuickLookPreview(url: url, title: file.url.lastPathComponent, revision: session.revision)
+                    FileQuickLookPreview(url: url, title: file.url.lastPathComponent,
+                                         revision: session.revision, fingerprint: session.fingerprint)
                         .accessibilityIdentifier("file-quick-look-content")
                 } else {
                     ContentUnavailableView("无法预览保存副本", systemImage: "doc.questionmark",
@@ -184,6 +186,7 @@ private final class FileQuickLookWatch: @unchecked Sendable {
 final class FileQuickLookSession: ObservableObject {
     @Published private(set) var previewURL: URL?
     @Published private(set) var revision: UInt64 = 0
+    private(set) var fingerprint: TrayFileFingerprint?
     private let file: SavedTrayFile
     private let root: URL
     private var watch: FileQuickLookWatch?
@@ -193,7 +196,8 @@ final class FileQuickLookSession: ObservableObject {
     init(file: SavedTrayFile, root: URL) {
         self.file = file
         self.root = root
-        previewURL = try? Self.ownedURL(file, root: root)
+        fingerprint = try? Self.inspect(file, root: root)
+        previewURL = fingerprint == nil ? nil : file.url
     }
 
     func start() {
@@ -204,15 +208,21 @@ final class FileQuickLookSession: ObservableObject {
 
     func refresh() {
         guard active else { return }
+        let current = try? Self.inspect(file, root: root)
+        // A foreground notification and an explicit Open both recheck the
+        // saved copy. Neither is an instruction to restart an unchanged
+        // renderer (or discard its scroll position and text selection).
+        if watch != nil, current != nil, current == fingerprint { return }
         generation &+= 1
         let generation = generation
         watch?.cancel()
         watch = nil
-        guard let url = try? Self.ownedURL(file, root: root) else {
+        guard current != nil else {
+            fingerprint = nil
             previewURL = nil
             return
         }
-        watch = try? FileQuickLookWatch(url: url) { [weak self] in
+        watch = try? FileQuickLookWatch(url: file.url) { [weak self] in
             Task { @MainActor in
                 guard let self, self.active, self.generation == generation else { return }
                 self.refresh()
@@ -220,9 +230,24 @@ final class FileQuickLookSession: ObservableObject {
         }
         // A removal between admission and installing the watch must not leave
         // a stale preview until the app next becomes active.
-        previewURL = try? Self.ownedURL(file, root: root)
-        if previewURL == nil { watch?.cancel(); watch = nil }
-        revision &+= 1
+        let observed = try? Self.inspect(file, root: root)
+        if observed == nil || observed?.identity != current?.identity {
+            watch?.cancel()
+            watch = nil
+        }
+        if fingerprint != observed {
+            fingerprint = observed
+            previewURL = observed == nil ? nil : file.url
+            revision &+= 1
+        }
+        // An atomic save can replace the inode while the watch is being
+        // installed. Arm the replacement, never the detached descriptor.
+        if observed != nil, observed?.identity != current?.identity {
+            Task { @MainActor [weak self] in
+                guard let self, self.generation == generation else { return }
+                self.refresh()
+            }
+        }
     }
 
     func currentURL() -> URL? {
@@ -235,12 +260,18 @@ final class FileQuickLookSession: ObservableObject {
         generation &+= 1
         watch?.cancel()
         watch = nil
+        fingerprint = nil
         previewURL = nil
     }
 
     deinit { watch?.cancel() }
 
     nonisolated static func ownedURL(_ file: SavedTrayFile, root: URL) throws -> URL {
+        _ = try inspect(file, root: root)
+        return file.url
+    }
+
+    private nonisolated static func inspect(_ file: SavedTrayFile, root: URL) throws -> TrayFileFingerprint {
         let directory = root.appendingPathComponent(file.id.uuidString, isDirectory: true)
         guard root.isFileURL, file.url.isFileURL,
               file.url.deletingLastPathComponent().resolvingSymlinksInPath() == directory.resolvingSymlinksInPath(),
@@ -253,11 +284,11 @@ final class FileQuickLookSession: ObservableObject {
                 throw CocoaError(.fileReadNoSuchFile)
             }
         }
-        _ = try TrayFileFingerprint.read(file.url)
+        let snapshot = try TrayFileFingerprint.read(file.url)
         guard FileManager.default.isReadableFile(atPath: file.url.path) else {
             throw CocoaError(.fileReadNoPermission)
         }
-        return file.url
+        return snapshot
     }
 }
 
@@ -276,15 +307,16 @@ struct FileQuickLookPreview: NSViewRepresentable {
     let url: URL
     let title: String
     let revision: UInt64
+    let fingerprint: TrayFileFingerprint?
 
     func makeNSView(context: Context) -> FileQuickLookHostView {
         let view = FileQuickLookHostView(frame: .zero)
-        view.present(url: url, title: title, revision: revision)
+        view.present(url: url, title: title, revision: revision, fingerprint: fingerprint)
         return view
     }
 
     func updateNSView(_ view: FileQuickLookHostView, context: Context) {
-        view.present(url: url, title: title, revision: revision)
+        view.present(url: url, title: title, revision: revision, fingerprint: fingerprint)
     }
 
     static func dismantleNSView(_ view: FileQuickLookHostView, coordinator: ()) {
@@ -295,10 +327,66 @@ struct FileQuickLookPreview: NSViewRepresentable {
 @MainActor
 final class FileQuickLookHostView: NSView {
     private(set) var preview: QLPreviewView?
+    private(set) var pdf: PDFView?
+    private var loading: Task<Void, Never>?
     private var item: FileQuickLookItem?
     private var revision: UInt64?
+    private var target: URL?
 
-    func present(url: URL, title: String, revision: UInt64) {
+    func present(url: URL, title: String, revision: UInt64, fingerprint: TrayFileFingerprint? = nil) {
+        if target == url, self.revision == revision,
+           pdf != nil || loading != nil || (preview != nil && item?.previewItemTitle == title) { return }
+        if pdf != nil || loading != nil { closePreview() }
+        target = url
+        // Rapid navigation otherwise starts and tears down a new remote PDF
+        // generator for every page. Open ordinary PDFs off the UI thread and
+        // give the visible page sole ownership of its read-only snapshot.
+        if url.pathExtension.lowercased() == "pdf", let fingerprint,
+           fingerprint.size > 0, fingerprint.size <= 32 * 1024 * 1024 {
+            closeQuickLook()
+            self.revision = revision
+            loading = Task { [weak self] in
+                let document = await Self.loadPDF(url, matching: fingerprint)
+                guard !Task.isCancelled, let self else { return }
+                self.loading = nil
+                guard (try? TrayFileFingerprint.read(url)) == fingerprint else { return }
+                guard let document else {
+                    self.presentQuickLook(url: url, title: title, revision: revision)
+                    return
+                }
+                let reader = PDFView(frame: self.bounds)
+                reader.autoresizingMask = [.width, .height]
+                reader.displayMode = .singlePageContinuous
+                reader.autoScales = true
+                self.addSubview(reader)
+                reader.document = document
+                self.pdf = reader
+            }
+            return
+        }
+        presentQuickLook(url: url, title: title, revision: revision)
+    }
+
+    // Keep large, password-protected and unsupported files on system Quick
+    // Look. A closed or superseded page never installs its late completion.
+    private nonisolated static func loadPDF(_ url: URL, matching snapshot: TrayFileFingerprint) async -> sending PDFDocument? {
+        guard !Task.isCancelled else { return nil }
+        let fd = Darwin.open(url.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
+        guard fd >= 0 else { return nil }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              info.st_dev == snapshot.identity.device, info.st_ino == snapshot.identity.inode,
+              info.st_size == snapshot.size,
+              let data = try? handle.read(upToCount: Int(snapshot.size)), data.count == snapshot.size,
+              !Task.isCancelled, (try? TrayFileFingerprint.read(url)) == snapshot,
+              let document = PDFDocument(data: data), !document.isLocked, document.pageCount > 0
+        else { return nil }
+        return document
+    }
+
+    private func presentQuickLook(url: URL, title: String, revision: UInt64) {
         if preview == nil {
             let native: QLPreviewView? = QLPreviewView(frame: bounds, style: .normal)
             guard let native else { return }
@@ -329,6 +417,17 @@ final class FileQuickLookHostView: NSView {
     }
 
     func closePreview() {
+        loading?.cancel()
+        loading = nil
+        pdf?.document = nil
+        pdf?.removeFromSuperview()
+        pdf = nil
+        target = nil
+        revision = nil
+        closeQuickLook()
+    }
+
+    private func closeQuickLook() {
         guard let preview else { return }
         preview.previewItem = nil
         preview.close()

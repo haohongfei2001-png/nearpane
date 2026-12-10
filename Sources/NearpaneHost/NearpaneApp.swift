@@ -1010,9 +1010,13 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             }
             return .terminateLater
         }
-        let preparation = ApplicationTerminationPreparation { [weak self, weak sender] failure in
+        let request = updater?.terminationGeneration
+        let isCurrent: @MainActor () -> Bool = { [weak self] in
+            request == nil || self?.updater?.terminationGeneration == request
+        }
+        let preparation = ApplicationTerminationPreparation(requestIsCurrent: isCurrent) { [weak self, weak sender] failure in
             guard let self, let sender else { return }
-            updater?.terminationWasCancelled(reason: failure.reason)
+            if isCurrent() { updater?.terminationWasCancelled(reason: failure.reason) }
             Logger(subsystem: "com.holdsnow.nearpane.alpha", category: "Termination")
                 .error("Quit refused stage=\(failure.stage.rawValue, privacy: .public) timeout=\(failure.timedOut, privacy: .public) reason=\(failure.reason)")
             sender.reply(toApplicationShouldTerminate: false)

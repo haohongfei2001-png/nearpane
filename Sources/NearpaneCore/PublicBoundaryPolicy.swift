@@ -13,6 +13,10 @@ public struct PublicBoundaryReservation: Equatable, Sendable {
         self.displayID = displayID; self.screen = screen; self.usable = usable; self.ordinary = ordinary
     }
 
+    public func overlapsReservedStrip(_ frame: SurfaceRect) -> Bool {
+        frame.geometry.intersection(strip.geometry) != nil
+    }
+
     fileprivate var strip: SurfaceRect {
         if ordinary.x > usable.x + 1 {
             return .init(x: usable.x, y: usable.y, width: ordinary.x - usable.x, height: usable.height)
@@ -161,7 +165,7 @@ public enum PublicBoundaryPolicy {
         }
         var result = frame
         for reservation in ordered {
-            guard result.geometry.intersection(reservation.strip.geometry) != nil else { continue }
+            guard reservation.overlapsReservedStrip(result) else { continue }
             if !containsCenter(reservation),
                let home = ordered.first(where: containsCenter)?.ordinary
                     ?? visibleAreas.first(where: { $0.geometry.contains(.init(centerX, centerY)) }) {

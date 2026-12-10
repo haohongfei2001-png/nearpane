@@ -37,7 +37,7 @@ import NearpaneCore
     public var missionControlDispatchState: String { missionControl.rawValue }
     public var isSidebarMinimized: Bool {
         if fullscreen.isVisible { return fullscreen.isCollapsed }
-        return host.configuration.surfaceHidden || host.configuration.surfaceMinimized
+        return host.configuration.surfaceHidden || (primary.temporaryRailMinimized ?? host.configuration.surfaceMinimized)
     }
 
     public func toggleSidebarMinimization() async {
@@ -45,6 +45,10 @@ import NearpaneCore
             await host.setSurfaceHidden(false)
         } else if fullscreen.isVisible {
             _ = fullscreen.toggleMinimization()
+        } else if primary.temporaryRailMinimized != nil {
+            // The menu must operate on the surface the user actually sees.
+            // Toggling the stored preference cannot unfold a constrained panel.
+            primary.toggleTemporaryExpansion()
         } else {
             _ = await host.toggleSurfaceMinimized()
         }

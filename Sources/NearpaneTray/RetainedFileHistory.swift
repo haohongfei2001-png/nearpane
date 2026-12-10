@@ -1,16 +1,19 @@
 import AppKit
+import Combine
 import SwiftUI
+
+private typealias HistoryState<Value> = SwiftUI.State<Value>
 
 /// Reads only committed saved copies. It never mounts the active board's import,
 /// rename, delete, attach or download-collection controls.
 @MainActor public struct RetainedFileHistory: View {
     private let module: FileTrayModule
-    @State private var inventory: TrayFileInventory?
-    @State private var index = FileArchiveIndex()
-    @State private var results: FileArchiveSnapshot?
-    @State private var query = ""
-    @State private var preview: SavedTrayFile?
-    @State private var failed = false
+    @HistoryState private var inventory: TrayFileInventory?
+    @HistoryState private var index = FileArchiveIndex()
+    @HistoryState private var results: FileArchiveSnapshot?
+    @HistoryState private var query = ""
+    @HistoryState private var preview: SavedTrayFile?
+    @HistoryState private var failed = false
 
     public init(module: FileTrayModule) { self.module = module }
 
@@ -22,11 +25,7 @@ import SwiftUI
                     Text(preview.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
                     Spacer()
                 }
-                if let url = try? FileQuickLookSession.ownedURL(preview, root: module.savedFilesDirectory) {
-                    FileQuickLookPreview(url: url, title: url.lastPathComponent, revision: 0)
-                } else {
-                    ContentUnavailableView("无法预览保存副本", systemImage: "doc.questionmark")
-                }
+                ReadOnlyPreview(file: preview, root: module.savedFilesDirectory).id(preview.url)
             } else if let inventory {
                 TextField("搜索文件", text: $query)
                     .textFieldStyle(.roundedBorder)
@@ -68,6 +67,30 @@ import SwiftUI
         .task {
             do { inventory = try await module.retainedInventory() }
             catch { failed = true }
+        }
+    }
+
+    private struct ReadOnlyPreview: View {
+        @StateObject private var session: FileQuickLookSession
+
+        init(file: SavedTrayFile, root: URL) {
+            _session = StateObject(wrappedValue: FileQuickLookSession(file: file, root: root))
+        }
+
+        var body: some View {
+            Group {
+                if let url = session.previewURL {
+                    FileQuickLookPreview(url: url, title: url.lastPathComponent,
+                                         revision: session.revision, fingerprint: session.fingerprint)
+                } else {
+                    ContentUnavailableView("无法预览保存副本", systemImage: "doc.questionmark")
+                }
+            }
+            .onAppear { session.start() }
+            .onDisappear { session.stop() }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                session.refresh()
+            }
         }
     }
 

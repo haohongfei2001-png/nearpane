@@ -31,6 +31,7 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
     var reportStatus: ((String) -> Void)?
     var reportOffer: ((String?) -> Void)?
     var retryInstallation: ((@escaping () -> Void) -> Void)?
+    var installationPresentationChanged: ((Phase) -> Void)?
     private var primaryAction: (() -> Void)?
     private var secondaryAction: (() -> Void)?
     private var downloaded: UInt64 = 0
@@ -54,7 +55,11 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
     }
     private func transition(_ phase: Phase, _ message: String) {
         clearActions(); progress = nil
-        self.phase = phase; reportStatus?(message)
+        self.phase = phase
+        if phase == .installing || phase == .result || phase == .available || phase == .ready {
+            installationPresentationChanged?(phase)
+        }
+        reportStatus?(message)
     }
 
     func show(_ request: SPUUpdatePermissionRequest, reply: @escaping (SUUpdatePermissionResponse) -> Void) {

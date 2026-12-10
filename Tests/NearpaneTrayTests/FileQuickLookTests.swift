@@ -1,6 +1,7 @@
 import AppKit
 import CoreText
 import Foundation
+import PDFKit
 import QuickLookUI
 import ScreenCaptureKit
 import SwiftUI
@@ -90,6 +91,74 @@ struct FileQuickLookTests {
         let second = try #require(host.preview)
         #expect(first !== second)
         host.closePreview()
+    }
+
+    @Test func foregroundAndOpenKeepTheRendererUntilTheCopyActuallyChanges() async throws {
+        let root = try directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("stable.txt")
+        try Data("first".utf8).write(to: source)
+        let store = TrayFileStore(root: root.appendingPathComponent("saved"))
+        let file = try await store.save(source)
+        let session = FileQuickLookSession(file: file, root: store.root)
+        defer { session.stop() }
+        let initial = session.revision
+        session.start()
+        for _ in 0..<5 {
+            session.refresh()
+            #expect(session.currentURL() == file.url)
+        }
+        #expect(session.revision == initial)
+        try Data("other".utf8).write(to: file.url, options: .atomic)
+        session.refresh()
+        #expect(session.revision == initial + 1)
+        #expect(session.fingerprint == (try? TrayFileFingerprint.read(file.url)))
+        session.refresh()
+        #expect(session.revision == initial + 1)
+        try FileManager.default.removeItem(at: file.url)
+        #expect(session.currentURL() == nil && session.fingerprint == nil)
+        try Data("back".utf8).write(to: file.url)
+        #expect(session.currentURL() == file.url && session.fingerprint != nil)
+    }
+
+    @Test func pdfSwitchReturnAndReopenRenderTheCurrentSavedBody() async throws {
+        _ = NSApplication.shared
+        let root = try directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = TrayFileStore(root: root.appendingPathComponent("saved"))
+        let host = FileQuickLookHostView(frame: NSRect(x: 0, y: 0, width: 560, height: 380))
+        defer { host.closePreview() }
+        var files: [SavedTrayFile] = []
+        for title in ["Alpha", "Beta"] {
+            let source = root.appendingPathComponent(title + ".PDF")
+            try writePDF(to: source, marker: title)
+            files.append(try await store.save(source))
+            try writePDF(to: source, marker: "REPLACEMENT")
+        }
+        func present(_ file: SavedTrayFile) throws {
+            host.present(url: file.url, title: file.url.lastPathComponent, revision: 0,
+                         fingerprint: try TrayFileFingerprint.read(file.url))
+        }
+        for index in [1, 0, 1, 0, 1] {
+            // Change direction before the previous document can finish opening.
+            try present(files[1 - index])
+            try present(files[index])
+            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+            while host.pdf == nil, ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            let reader = try #require(host.pdf)
+            let body = try #require(reader.document?.page(at: 0)?.string)
+            #expect(body.contains(index == 0 ? "Alpha" : "Beta"))
+            #expect(!body.contains("REPLACEMENT"))
+            try present(files[index])
+            #expect(host.pdf === reader && host.preview == nil && host.subviews.count == 1)
+            if index == 0 { host.closePreview() }
+        }
+        try present(files[0])
+        host.closePreview()
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(host.subviews.isEmpty && host.pdf == nil && host.preview == nil)
     }
 
     /// This produces real compositor pixels for review; neither assigning
@@ -192,7 +261,7 @@ struct FileQuickLookTests {
         }
     }
 
-    private func writePDF(to url: URL) throws {
+    private func writePDF(to url: URL, marker: String = "SAVED PDF CONTENT 010") throws {
         var page = CGRect(x: 0, y: 0, width: 612, height: 792)
         guard let consumer = CGDataConsumer(url: url as CFURL),
               let context = CGContext(consumer: consumer, mediaBox: &page, nil) else {
@@ -201,7 +270,7 @@ struct FileQuickLookTests {
         context.beginPDFPage(nil)
         context.setFillColor(NSColor.white.cgColor)
         context.fill(page)
-        let text = NSAttributedString(string: "SAVED PDF CONTENT 010\n\nA real PDF page in native Quick Look.\n\nThe original source was removed before preview.",
+        let text = NSAttributedString(string: marker + "\n\nA real PDF page in the file archive.\n\nThe original source was removed before preview.",
             attributes: [.font: NSFont.systemFont(ofSize: 22), .foregroundColor: NSColor.black])
         let setter = CTFramesetterCreateWithAttributedString(text as CFAttributedString)
         let path = CGPath(rect: page.insetBy(dx: 40, dy: 50), transform: nil)

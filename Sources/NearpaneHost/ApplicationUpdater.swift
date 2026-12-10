@@ -54,6 +54,18 @@ final class ApplicationUpdater: NSObject, ObservableObject {
         userDriver.reportStatus = { [weak self] in self?.status = $0 }
         userDriver.reportOffer = { [weak self] in self?.offeredVersion = $0 }
         userDriver.retryInstallation = { [weak self] install in self?.deferInstallation(install) }
+        userDriver.installationPresentationChanged = { [weak self] phase in
+            guard let self, !stopped else { return }
+            // A fresh installer retry replaces a previous on-quit fallback,
+            // even if its activity check is still suspended. Do not start it
+            // until the user presses the driver's button. A result must stay
+            // actionable until its acknowledgement finishes the Sparkle cycle.
+            if phase != .installing {
+                invalidateInstallationActions()
+            } else if pendingInstallation != nil {
+                discardPendingInstallation()
+            }
+        }
         #endif
     }
 
@@ -127,6 +139,16 @@ final class ApplicationUpdater: NSObject, ObservableObject {
 
     var canInstallPreparedUpdate: Bool {
         !stopped && installOnQuitHandler != nil && !installationDeferred && !installerRequestedTermination
+            && !driverOwnsInstallationAction
+    }
+
+    private var driverOwnsInstallationAction: Bool {
+        #if canImport(Sparkle)
+        return (userDriver.phase == .available || userDriver.phase == .ready || userDriver.phase == .installing)
+            && userDriver.primaryTitle != nil
+        #else
+        return false
+        #endif
     }
 
     var canSwitchProfile: Bool {
@@ -161,10 +183,7 @@ final class ApplicationUpdater: NSObject, ObservableObject {
     @discardableResult
     func registerInstallationOnQuit(version: String, install: @escaping () -> Void) -> Bool {
         guard !stopped else { return false }
-        installationGeneration &+= 1
-        checkingRelaunch = false
-        pendingInstallation = nil
-        installationDeferred = false
+        discardPendingInstallation()
         installerRequestedTermination = false
         installOnQuitHandler = install
         installOnQuit = true
@@ -253,6 +272,12 @@ final class ApplicationUpdater: NSObject, ObservableObject {
         installationAdmission.acceptInstallation()
     }
 
+    /// A background download or staged install does not own an ordinary Quit.
+    /// Only an active installer can bind an AppKit request to its generation.
+    var terminationGeneration: UInt64? {
+        installerRequestedTermination ? installationGeneration : nil
+    }
+
     func terminationWasCancelled(reason: String? = nil) {
         guard !stopped else { return }
         let wasInstalling = installerRequestedTermination || pendingInstallation != nil
@@ -263,24 +288,35 @@ final class ApplicationUpdater: NSObject, ObservableObject {
         installationGeneration &+= 1
         checkingRelaunch = false
         guard wasInstalling else { return }
-        if pendingInstallation == nil, let install = installOnQuitHandler {
-            pendingInstallation = install
-            installationDeferred = true
-        }
+        offerOnQuitRetryIfNeeded()
         status = reason.map { "安装暂缓。" + $0 } ?? "安装暂缓。请先完成阻止退出的操作，再选择继续安装。"
+    }
+
+    private func offerOnQuitRetryIfNeeded() {
+        guard !driverOwnsInstallationAction, pendingInstallation == nil, let install = installOnQuitHandler else { return }
+        pendingInstallation = install
+        installationDeferred = true
+    }
+
+    private func discardPendingInstallation() {
+        installationGeneration &+= 1
+        checkingRelaunch = false
+        pendingInstallation = nil
+        installationDeferred = false
+    }
+
+    private func invalidateInstallationActions() {
+        discardPendingInstallation()
+        installerRequestedTermination = false
+        installOnQuitHandler = nil
+        installOnQuit = false
     }
 
     /// Sparkle has invalidated this cycle's driver. Its independent installer
     /// may still be alive, so retain that profile-switch admission; its old UI
     /// and relaunch closures must nevertheless never control another cycle.
     func finishUpdateCycle() {
-        installationGeneration &+= 1
-        checkingRelaunch = false
-        installerRequestedTermination = false
-        pendingInstallation = nil
-        installationDeferred = false
-        installOnQuitHandler = nil
-        installOnQuit = false
+        invalidateInstallationActions()
         installationAdmission.cancelDownload()
         #if canImport(Sparkle)
         userDriver.dismissUpdateInstallation()
@@ -290,20 +326,19 @@ final class ApplicationUpdater: NSObject, ObservableObject {
     /// Some Sparkle paths do not deliver the postpone callback. Recheck in the Host's
     /// termination barrier before stopping capture or restoring managed windows.
     func permitsTermination() async -> Bool {
-        guard installerRequestedTermination else { return true }
-        let generation = installationGeneration
-        if let problem = await liveRelaunchBlock() {
-            guard !stopped, installationGeneration == generation else { return !installerRequestedTermination }
+        guard let generation = terminationGeneration else { return true }
+        let problem = await liveRelaunchBlock()
+        // An obsolete installer request cannot be reclassified as a new
+        // ordinary Quit just because its cycle ended while saving.
+        guard !stopped, terminationGeneration == generation else { return false }
+        if let problem {
             status = problem
             // Sparkle permits reusing its on-quit immediate handler after a refused
             // termination. Expose a user-driven retry, never retry automatically.
-            if pendingInstallation == nil, let install = installOnQuitHandler {
-                pendingInstallation = install
-                installationDeferred = true
-            }
+            offerOnQuitRetryIfNeeded()
             return false
         }
-        return !stopped && installationGeneration == generation || !installerRequestedTermination
+        return true
     }
 
     #if canImport(Sparkle)
@@ -488,8 +523,8 @@ struct ApplicationUpdateSettings: View {
                         .accessibilityIdentifier("np.update.continue")
                 }
                 #if canImport(Sparkle)
-                if EmbeddedUpdateProgress.hasContent(driver) {
-                    EmbeddedUpdateProgress(driver: driver).disabled(updater.installationDeferred)
+                if !updater.installationDeferred && EmbeddedUpdateProgress.hasContent(driver) {
+                    EmbeddedUpdateProgress(driver: driver)
                 }
                 #endif
                 if !updater.installationDeferred && !updater.sessionInProgress {

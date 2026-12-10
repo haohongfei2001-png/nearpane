@@ -171,6 +171,17 @@ public final class HostSession {
     @discardableResult
     public func handle(_ action: HostAction, userInitiated: Bool = true) async -> ActionResult {
         guard isRunning else { return .rejected(.hostStopped) }
+        if configurationProtected, userInitiated {
+            // Do not apply a preference to the runtime if we cannot even
+            // admit a write. Enqueuing such a preference would leave every
+            // subsequent normal quit retrying a deliberately read-only store.
+            switch action {
+            case .setEnabled, .setPinned, .move:
+                lastAction = .rejected(.configurationWriteFailed)
+                return .rejected(.configurationWriteFailed)
+            default: break
+            }
+        }
         var result = await router.route(action, userInitiated: userInitiated)
         guard isRunning else { return .rejected(.hostStopped) }
         if result == .accepted {

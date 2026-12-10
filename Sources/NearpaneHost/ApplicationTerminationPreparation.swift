@@ -27,9 +27,13 @@ final class ApplicationTerminationPreparation {
     private(set) var failure: Failure?
     private(set) var committed = false
     private var deadline: Task<Void, Never>?
+    private let requestIsCurrent: @MainActor () -> Bool
     private let refused: @MainActor (Failure) -> Void
 
-    init(timeout: Duration = .seconds(15), refused: @escaping @MainActor (Failure) -> Void) {
+    init(timeout: Duration = .seconds(15),
+         requestIsCurrent: @escaping @MainActor () -> Bool = { true },
+         refused: @escaping @MainActor (Failure) -> Void) {
+        self.requestIsCurrent = requestIsCurrent
         self.refused = refused
         deadline = Task { [weak self] in
             do { try await Task.sleep(for: timeout) } catch { return }
@@ -38,12 +42,22 @@ final class ApplicationTerminationPreparation {
         }
     }
 
+    private func canProceed() -> Bool {
+        guard failure == nil, !committed else { return false }
+        guard requestIsCurrent() else {
+            stage = .update
+            refuse(reason: "更新状态已变化，已取消本次退出。你可以继续使用 Nearpane 或重新检查更新。")
+            return false
+        }
+        return true
+    }
+
     func check(_ stage: Stage, reason: @MainActor () -> String,
                operation: @MainActor () async -> Bool) async -> Bool {
-        guard failure == nil, !committed else { return false }
+        guard canProceed() else { return false }
         self.stage = stage
         let ready = await operation()
-        guard failure == nil, !committed else { return false }
+        guard canProceed() else { return false }
         if !ready { refuse(reason: reason()) }
         return ready
     }
@@ -58,7 +72,7 @@ final class ApplicationTerminationPreparation {
     }
 
     func commit() -> Bool {
-        guard failure == nil, !committed else { return false }
+        guard canProceed() else { return false }
         committed = true
         deadline?.cancel()
         deadline = nil

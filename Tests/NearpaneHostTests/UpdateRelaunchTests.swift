@@ -178,7 +178,71 @@ import Testing
         updater.stop()
     }
 
+    @Test func aFinishedInstallerCannotConvertItsPendingTerminationIntoAnOrdinaryQuit() async throws {
+        for answer: String? in [nil, "旧的拒绝原因"] {
+            var check: CheckedContinuation<String?, Never>?
+            let updater = ApplicationUpdater(allowNetwork: false, activityBlock: {
+                await withCheckedContinuation { check = $0 }
+            })
+            updater.willRequestInstallation()
+            let pending = Task { await updater.permitsTermination() }
+            for _ in 0..<100 where check == nil { await Task.yield() }
+            let release = try #require(check)
+            updater.finishUpdateCycle()
+            release.resume(returning: answer)
+            #expect(await pending.value == false)
+            #expect(await updater.permitsTermination())
+            #expect(updater.status != "旧的拒绝原因")
+            updater.stop()
+        }
+    }
+
+    @Test func expiredInstallRequestCannotCommitOrCancelItsReplacementAfterTheFinalSave() async {
+        let updater = ApplicationUpdater(allowNetwork: false)
+        updater.willRequestInstallation()
+        let request = updater.terminationGeneration
+        let current: @MainActor () -> Bool = { request == updater.terminationGeneration }
+        var replies: [ApplicationTerminationPreparation.Failure] = []
+        let preparation = ApplicationTerminationPreparation(requestIsCurrent: current) { failure in
+            replies.append(failure)
+            if current() { updater.terminationWasCancelled() }
+        }
+        #expect(await preparation.check(.update, reason: { "无法更新" }, operation: { await updater.permitsTermination() }))
+        updater.finishUpdateCycle()
+        updater.willRequestInstallation()
+        #expect(!preparation.commit())
+        #expect(!preparation.commit())
+        #expect(replies.count == 1 && replies.first?.stage == .update)
+        #expect(updater.terminationGeneration != nil && updater.terminationGeneration != request)
+        updater.stop()
+    }
+
     #if canImport(Sparkle)
+    @Test func aNewOfferOrReadyPromptSupersedesTheDeferredInstallation() {
+        for ready in [false, true] {
+            var obsolete = 0
+            var choices = 0
+            let updater = ApplicationUpdater(allowNetwork: false)
+            #expect(updater.registerInstallationOnQuit(version: "0.0.10（130）", install: { obsolete += 1 }))
+            updater.willRequestInstallation()
+            updater.terminationWasCancelled()
+            #expect(updater.installationDeferred)
+            if ready {
+                updater.userDriver.showReady(toInstallAndRelaunch: { _ in choices += 1 })
+            } else {
+                updater.userDriver.present(.init(version: "0.0.11", build: "131", stage: .notDownloaded,
+                    userInitiated: true)) { _ in choices += 1 }
+            }
+            #expect(!updater.installationDeferred && !updater.canInstallPreparedUpdate)
+            #expect(updater.userDriver.primaryTitle != nil && updater.userDriver.secondaryTitle != nil)
+            updater.continueInstallation()
+            updater.userDriver.performSecondary()
+            updater.userDriver.performPrimary()
+            #expect(obsolete == 0 && choices == 1)
+            updater.stop()
+        }
+    }
+
     @Test func userDriverRetryReplacesARefusedOnQuitHandlerAndRechecksCurrentWork() async {
         let activity = Activity()
         var oldInstalls = 0
@@ -189,6 +253,13 @@ import Testing
         updater.terminationWasCancelled()
         #expect(updater.installationDeferred)
         updater.userDriver.showInstallingUpdate(withApplicationTerminated: false) { retries += 1 }
+        // These are the two conditions the actual settings surface checks.
+        // Calling performPrimary directly on a disabled driver hid this bug.
+        #expect(!updater.installationDeferred && !updater.canInstallPreparedUpdate)
+        #expect(updater.userDriver.primaryTitle == "继续安装")
+        updater.continueInstallation()
+        updater.installPreparedUpdate()
+        #expect(retries == 0 && oldInstalls == 0)
         updater.userDriver.performPrimary()
         for _ in 0..<100 where updater.status != "仍在保存" { await Task.yield() }
         #expect(retries == 0 && oldInstalls == 0 && updater.installationDeferred)
@@ -204,6 +275,77 @@ import Testing
         #expect(!updater.canSwitchProfile)
         updater.userDriver.performPrimary()
         #expect(retries == 1 && oldInstalls == 0)
+        updater.stop()
+    }
+
+    @Test func retryPresentedBeforeAppKitRefusalRemainsTheOnlyInstallationAction() async {
+        let updater = ApplicationUpdater(allowNetwork: false)
+        var fallback = 0
+        var retries = 0
+        #expect(updater.registerInstallationOnQuit(version: "0.0.11（131）", install: { fallback += 1 }))
+        updater.willRequestInstallation()
+        updater.userDriver.showInstallingUpdate(withApplicationTerminated: false) { retries += 1 }
+        updater.terminationWasCancelled(reason: "仍在保存")
+        #expect(!updater.installationDeferred && !updater.canInstallPreparedUpdate)
+        #expect(updater.userDriver.primaryTitle == "继续安装")
+        #expect(await updater.permitsTermination())
+        updater.installPreparedUpdate()
+        updater.continueInstallation()
+        for _ in 0..<5 { await Task.yield() }
+        #expect(fallback == 0 && retries == 0)
+        updater.userDriver.performPrimary()
+        for _ in 0..<100 where retries == 0 { await Task.yield() }
+        #expect(retries == 1 && fallback == 0)
+        updater.stop()
+    }
+
+    @Test func newerInstallerRetryRevokesSuspendedAdmissionWithoutRequestingAQuit() async throws {
+        var check: CheckedContinuation<String?, Never>?
+        var checks = 0
+        var fallback = 0
+        var retries = 0
+        let updater = ApplicationUpdater(allowNetwork: false, activityBlock: {
+            checks += 1
+            if checks == 1 { return await withCheckedContinuation { check = $0 } }
+            return nil
+        })
+        #expect(updater.registerInstallationOnQuit(version: "0.0.11（131）", install: { fallback += 1 }))
+        updater.installPreparedUpdate()
+        for _ in 0..<100 where check == nil { await Task.yield() }
+        let finish = try #require(check)
+        updater.userDriver.showInstallingUpdate(withApplicationTerminated: false) { retries += 1 }
+        finish.resume(returning: nil)
+        for _ in 0..<10 { await Task.yield() }
+        #expect(fallback == 0 && checks == 1 && retries == 0)
+        #expect(!updater.installationDeferred && !updater.canInstallPreparedUpdate)
+        updater.userDriver.performPrimary()
+        for _ in 0..<100 where retries == 0 { await Task.yield() }
+        #expect(fallback == 0 && checks == 2 && retries == 1)
+        updater.stop()
+    }
+
+    @Test func terminalErrorLeavesOnlyTheAcknowledgementAndInvalidatesAnOutstandingCheck() async throws {
+        var check: CheckedContinuation<String?, Never>?
+        var installs = 0
+        var acknowledgements = 0
+        let updater = ApplicationUpdater(allowNetwork: false, activityBlock: {
+            await withCheckedContinuation { check = $0 }
+        })
+        #expect(updater.registerInstallationOnQuit(version: "0.0.11（131）", install: { installs += 1 }))
+        updater.installPreparedUpdate()
+        for _ in 0..<100 where check == nil { await Task.yield() }
+        let finish = try #require(check)
+        updater.userDriver.showUpdaterError(NSError(domain: "test", code: 1)) { acknowledgements += 1 }
+        finish.resume(returning: nil)
+        for _ in 0..<10 { await Task.yield() }
+        #expect(!updater.installationDeferred && !updater.installOnQuit && !updater.canInstallPreparedUpdate)
+        #expect(updater.userDriver.primaryTitle == "知道了" && acknowledgements == 0 && installs == 0)
+        #expect(!updater.canSwitchProfile)
+        updater.userDriver.performPrimary()
+        updater.userDriver.performPrimary()
+        #expect(acknowledgements == 1 && installs == 0)
+        updater.finishUpdateCycle()
+        #expect(await updater.permitsTermination())
         updater.stop()
     }
     #endif

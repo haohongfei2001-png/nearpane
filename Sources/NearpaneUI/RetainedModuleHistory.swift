@@ -1,6 +1,8 @@
 import AppKit
 import NearpaneCore
 import SwiftUI
+
+private typealias HistoryState<Value> = SwiftUI.State<Value>
 #if canImport(NearpaneTray)
 import NearpaneTray
 #endif
@@ -73,9 +75,9 @@ import NearpaneTray
 private struct RetainedWritingHistory: View {
     let modules: EmbeddedModules
     let tasks: Bool
-    @State private var text: String?
-    @State private var incomplete = false
-    @State private var failed = false
+    @HistoryState private var text: String?
+    @HistoryState private var incomplete = false
+    @HistoryState private var failed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -117,9 +119,9 @@ private struct RetainedWritingHistory: View {
 private struct RetainedTextReader: View {
     let text: String
     let tasks: Bool
-    @State private var query = ""
-    @State private var matches: [NSRange] = []
-    @State private var current = 0
+    @HistoryState private var query = ""
+    @HistoryState private var matches: [NSRange] = []
+    @HistoryState private var current = 0
 
     private func select(_ step: Int) {
         guard !matches.isEmpty else { return }
