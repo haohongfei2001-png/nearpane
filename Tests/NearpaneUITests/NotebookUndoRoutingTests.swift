@@ -3,11 +3,11 @@ import SwiftUI
 import Testing
 @testable import NearpaneUI
 
-/// Product text views must handle standard responder actions with their retained
-/// surface history. A direct UndoManager call misses this command-routing boundary.
+/// Product text views must handle standard responder actions with their shared
+/// document history. A direct UndoManager call misses this routing boundary.
 @MainActor @Suite(.serialized)
 struct NotebookUndoRoutingTests {
-    @Test func responderUndoUsesTheFocusedSurfaceHistoryAndPublishesUndoAndRedo() async throws {
+    @Test func responderUndoUsesTheDocumentHistoryAndPublishesUndoAndRedo() async throws {
         let fixture = try Fixture()
         defer { fixture.close() }
         let main = try await fixture.editor(in: fixture.main)
@@ -15,7 +15,7 @@ struct NotebookUndoRoutingTests {
         for (paper, text) in [(main, "alpha"), (sidebar, "bravo")] {
             try #require(fixture.window.makeFirstResponder(paper))
             let original = fixture.notebook.continuousText
-            let history = try #require(paper.undoManager)
+            let history = try #require(paper.commandUndoManager)
             try #require(history !== fixture.window.undoManager)
             history.groupsByEvent = false
             history.beginUndoGrouping()
@@ -40,6 +40,39 @@ struct NotebookUndoRoutingTests {
             #expect(paper.string == original + text && fixture.notebook.continuousText == original + text)
             try await fixture.settle { main.string == fixture.notebook.continuousText && sidebar.string == fixture.notebook.continuousText }
         }
+        #expect(await fixture.notebook.finishSaving())
+        #expect(SidebarNotebook(directory: fixture.directory).continuousText == Fixture.original + "alphabravo")
+    }
+
+    @Test func editingBothSurfacesThenReturningUndoesTheLatestDocumentEdit() async throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        let main = try await fixture.editor(in: fixture.main)
+        let sidebar = try await fixture.editor(in: fixture.sidebar)
+        let history = try #require(main.commandUndoManager)
+        try #require(sidebar.commandUndoManager === history)
+        #expect(main.undoManager !== history && sidebar.undoManager !== history)
+        for (paper, text) in [(sidebar, "alpha"), (main, "bravo")] {
+            try #require(fixture.window.makeFirstResponder(paper))
+            paper.setSelectedRange(NSRange(location: (paper.string as NSString).length, length: 0))
+            for character in text {
+                paper.insertText(String(character), replacementRange: NSRange(location: NSNotFound, length: 0))
+            }
+        }
+        try #require(fixture.notebook.continuousText == Fixture.original + "alphabravo")
+        try #require(fixture.window.makeFirstResponder(sidebar))
+        let undo = Selector(("undo:")), redo = Selector(("redo:"))
+        #expect(sidebar.validateMenuItem(NSMenuItem(title: "撤销", action: undo, keyEquivalent: "z")))
+        #expect(sidebar.tryToPerform(undo, with: nil))
+        #expect(fixture.notebook.continuousText == Fixture.original + "alpha")
+        #expect(main.string == fixture.notebook.continuousText && sidebar.string == main.string)
+        #expect(sidebar.tryToPerform(undo, with: nil))
+        #expect(fixture.notebook.continuousText == Fixture.original)
+        try #require(fixture.window.makeFirstResponder(main))
+        #expect(main.tryToPerform(redo, with: nil))
+        #expect(fixture.notebook.continuousText == Fixture.original + "alpha")
+        #expect(main.tryToPerform(redo, with: nil))
+        #expect(fixture.notebook.continuousText == Fixture.original + "alphabravo")
         #expect(await fixture.notebook.finishSaving())
         #expect(SidebarNotebook(directory: fixture.directory).continuousText == Fixture.original + "alphabravo")
     }

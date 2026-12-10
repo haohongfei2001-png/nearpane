@@ -1,0 +1,55 @@
+name: Frozen notarized Stable 130 product qualification
+on:
+  push:
+    branches: [feature/stable-010-experience]
+    paths: ['.github/workflows/audit-010-signed.yml', 'scripts/acceptance/signed-stable-130.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: stable-130-signed-qualification
+  cancel-in-progress: false
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        scenario: [module, transfer]
+    runs-on: macos-26
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        if: matrix.scenario == 'capture' || matrix.scenario == 'business'
+        with:
+          ref: 9b73b2f9389bbe78d314327e91d4068a1e566696
+          path: audit-capture
+          sparse-checkout: audit
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        if: matrix.scenario == 'business'
+        with:
+          ref: 46abd330577d4419d9e6ac33303a854033854fac
+          path: audit-media
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Exercise exact notarized Host and real production modules
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          if [[ "$SCENARIO" == business ]]; then AUDIT="$PWD/audit-media/audit"; else AUDIT="$PWD/audit-capture/audit"; fi
+          python3 scripts/acceptance/signed-stable-130.py --mode "$SCENARIO" --audit "$AUDIT" --output "$PWD/build/signed-130-$SCENARIO"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: signed-130-${{ matrix.scenario }}-${{ github.run_id }}
+          path: build/signed-130-${{ matrix.scenario }}
+          if-no-files-found: warn
+          retention-days: 14

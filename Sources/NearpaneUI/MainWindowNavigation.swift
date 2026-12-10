@@ -6,7 +6,7 @@ import NearpaneTray
 #endif
 
 enum MainWindowSection: String, CaseIterable, Identifiable {
-    case modules, library, settings
+    case library, modules, settings
     var id: Self { self }
     var title: String {
         switch self {
@@ -106,8 +106,10 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         var targetBlockID: UUID?
         var handledLinkRevision: UInt64?
         var searchMatchIndex = 0
+        var taskFilter = "all"
+        var taskScrollID: UUID?
     }
-    private var destination = Destination(page: .modules)
+    private var destination: Destination
     private var history: [Destination] = []
     private var notebookBookmarks: [SettingsPage: NotebookBookmark] = [:]
     @ObservationIgnored let notebookEditorSession = NotebookTextEditor.Session()
@@ -115,8 +117,12 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     let screenshotArchive = ScreenshotArchiveNavigationState()
     let fileArchive = FileArchiveNavigationState()
     #endif
-    private var lastLibrary = Destination(page: PublicReleasePreset.isActive ? .screenshotArchive : .voiceArchive)
+    private var lastLibrary: Destination
     private var lastSettings = Destination(page: .general)
+    @ObservationIgnored private let defaults: UserDefaults?
+    private static let lastLibraryKey = "NearpaneLastLibraryPage"
+    private var hasNavigated = false
+    private let restoredLibrary: Bool
 
     var page: SettingsPage {
         get { destination.page }
@@ -145,7 +151,15 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         default: nil
         }
     }
-    public init() {}
+    public init(defaults: UserDefaults? = nil) {
+        self.defaults = defaults
+        let restored = defaults?.string(forKey: Self.lastLibraryKey).flatMap(SettingsPage.init(rawValue:))
+        let page = restored.flatMap { $0.section == .library ? $0 : nil } ?? .memoArchive
+        restoredLibrary = restored?.section == .library
+        let initial = Destination(page: page)
+        lastLibrary = initial
+        destination = initial
+    }
 
     func select(_ section: MainWindowSection) {
         switch section {
@@ -183,6 +197,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         if previous.page.section == .library { notebookNavigationRevision &+= 1 }
     }
     private func navigate(_ next: Destination, rememberingOrigin: Bool = true) {
+        hasNavigated = true
         if !rememberingOrigin { history.removeAll() }
         guard next != destination else {
             destination = next
@@ -195,7 +210,10 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         remember(next)
     }
     private func remember(_ next: Destination) {
-        if next.page.section == .library { lastLibrary = next }
+        if next.page.section == .library {
+            lastLibrary = next
+            defaults?.set(next.page.rawValue, forKey: Self.lastLibraryKey)
+        }
         if next.page.section == .settings { lastSettings = next }
     }
     private func title(for route: Destination) -> String {
@@ -215,7 +233,19 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         return route.page.label
     }
     public func showModules() { navigate(Destination(page: .modules)) }
+    public func prepareFirstOpen(currentModuleID: String?) {
+        guard !hasNavigated else { return }
+        hasNavigated = true
+        guard !restoredLibrary, let currentModuleID else { return }
+        let page = Self.contentPage(for: currentModuleID)
+        guard page.section == .library else { return }
+        navigate(Destination(page: page), rememberingOrigin: false)
+    }
     public func showLibrary() { navigate(lastLibrary) }
+    public func showLibrary(for moduleID: String?) {
+        if let moduleID { showModuleContent(moduleID) }
+        else { navigate(lastLibrary) }
+    }
     public func showAppearance() { navigate(Destination(page: .dimensions)) }
     public func showDisplays() { navigate(Destination(page: .displays)) }
     public func showVoiceArchive() { navigate(Destination(page: .voiceArchive)) }
@@ -252,16 +282,39 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         let isTask = ["tasks", "pending", "unfinished", "completed"].contains(kind)
         navigate(Destination(page: isTask ? .tasksArchive : .memoArchive,
             notebookFilter: selectedID == nil ? filter : "all", notebookRecordID: selectedID,
-            notebookLinkRevision: selectedID == nil ? nil : notebookNavigationRevision))
+            notebookLinkRevision: notebookNavigationRevision))
     }
     public func showNotebookRecord(_ id: UUID) { showNotebookLibrary(recordID: id) }
+    static func contentPage(for id: String) -> SettingsPage {
+        switch id {
+        case BuiltinCatalog.voice: .voiceArchive
+        case BuiltinCatalog.screenshots: .screenshotArchive
+        case BuiltinCatalog.files: .fileArchive
+        case BuiltinCatalog.memo: .memoArchive
+        case BuiltinCatalog.tasks: .tasksArchive
+        case BuiltinCatalog.lyrics: .lyrics
+        case BuiltinCatalog.desktop: .windowManagement
+        default: .module
+        }
+    }
+    public func showModuleContent(_ id: String) {
+        switch id {
+        case BuiltinCatalog.memo, BuiltinCatalog.tasks:
+            // Opening a workspace resumes its bookmark. Only an explicit
+            // filter or record link should replace the user's browsing state.
+            navigate(Destination(page: Self.contentPage(for: id)))
+        case BuiltinCatalog.lyrics: showLyrics("fullLyrics")
+        default:
+            let page = Self.contentPage(for: id)
+            navigate(Destination(page: page, moduleID: page == .module ? id : nil))
+        }
+    }
     public func showModule(_ id: String) {
         switch id {
         case BuiltinCatalog.voice: navigate(Destination(page: .voice))
         case BuiltinCatalog.screenshots: navigate(Destination(page: .tray))
         case BuiltinCatalog.files: navigate(Destination(page: .files))
-        case BuiltinCatalog.memo: showNotebookLibrary()
-        case BuiltinCatalog.tasks: showNotebookLibrary("tasks")
+        case BuiltinCatalog.memo, BuiltinCatalog.tasks: showModuleContent(id)
         case BuiltinCatalog.lyrics: showLyrics()
         case BuiltinCatalog.desktop: showWindowManagement()
         default: navigate(Destination(page: .module, moduleID: id))

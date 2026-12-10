@@ -168,6 +168,51 @@ struct PublicBoundaryRecoveryTests {
         #expect(restored.pending.isEmpty && restored.adjustments == 0)
     }
 
+    @Test func aLaterSaveRefusalReopensAvoidanceSettingsWithoutMovingRestoredWindows() async throws {
+        let support = try temporarySupport()
+        defer { try? FileManager.default.removeItem(at: support) }
+        let configuration = support.appendingPathComponent("host-configuration.json")
+        let store = FileConfigurationStore(url: configuration)
+        try await store.save(HostConfiguration())
+        let host = HostSession(store: store, includeSampleModules: false)
+        await host.start()
+        defer { host.stop() }
+        // A real failed atomic write leaves the current workspace choice in
+        // memory and makes the quit-time retry refuse, after windows restored.
+        try FileManager.default.removeItem(at: configuration)
+        try FileManager.default.createDirectory(at: configuration, withIntermediateDirectories: false)
+        #expect(await host.updateWorkspacePreferences { $0.excludedApps.insert("org.example.retained-choice") } == false)
+        let worker = SimulatedBoundaryRecoveryWorker()
+        await worker.allowSecondWindow()
+        let boundary = PublicBoundaryAvoidance(support: support, worker: worker)
+        boundary.setEnabled(true)
+        let preference = support.appendingPathComponent("PublicBoundary/preferences.json")
+        let savedPreference = try Data(contentsOf: preference)
+        boundary.start(host: host)
+        #expect(await boundary.finish(processes: [], visibleAreas: [], trusted: true))
+        #expect(await host.stopAfterSavingConfiguration() == false)
+        #expect(host.isRunning && host.configurationSaveFailed)
+        #expect(host.unsavedWorkspacePreferences?.excludedApps.contains("org.example.retained-choice") == true)
+
+        // The production rollback calls this only after its finish/drain awaits
+        // have returned. It must unlock controls without reapplying avoidance.
+        boundary.resumeAfterCancelledQuit()
+        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
+        let recovered = await worker.readback()
+        #expect(boundary.enabled && boundary.recoveringAfterQuit)
+        #expect(recovered.originalWindows == ["first", "second"] && recovered.adjustments == 0)
+        #expect((try? Data(contentsOf: preference)) == savedPreference)
+
+        boundary.setEnabled(false)
+        #expect(!boundary.enabled && !boundary.recoveringAfterQuit && boundary.settingsIssue == nil)
+        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
+        #expect(await worker.readback().adjustments == 0)
+        boundary.setEnabled(true)
+        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
+        #expect(await worker.readback().adjustments == 2)
+        #expect(await boundary.finish(processes: [], visibleAreas: [], trusted: true))
+    }
+
     @Test func desktopGateRejectsStaleOrFutureOrdinaryObservationsAndChangesGeneration() {
         var gate = PublicBoundaryDesktopGate()
         let accepted = gate.observe((.ordinary, "fixture", 1, 1.01), now: 1.02)

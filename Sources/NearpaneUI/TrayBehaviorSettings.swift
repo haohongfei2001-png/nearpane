@@ -10,11 +10,6 @@ struct TrayBehaviorSettings: View {
     var body: some View {
         Form {
             Section {
-                Picker("默认截图方式", selection: Binding(get: { module.defaultCapture }, set: { module.setDefaultCapture($0) })) {
-                    Text("窗口").tag(TrayCapture.window)
-                    Text("区域").tag(TrayCapture.region)
-                    Text("全屏").tag(TrayCapture.fullScreen)
-                }.accessibilityIdentifier("settings-tray-mode")
                 Picker("自动收起", selection: Binding(get: { module.screenshotDisplaySeconds }, set: { module.setScreenshotDisplaySeconds($0) })) {
                     ForEach([30.0, 60, 120, 300, 600, 1800], id: \.self) { seconds in
                         Text(seconds < 60 ? "30 秒后" : "\(Int(seconds / 60)) 分钟后").tag(Optional(seconds))

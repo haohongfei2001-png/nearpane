@@ -1,0 +1,459 @@
+{
+  "source": "31aaf2c073020e8fe939350c59d03e4d11e4ea51",
+  "scope": "native production TraySurface debug objects, synthetic screenshots, independent native receiver, Guard Malloc only on source fixture",
+  "status": "PASS",
+  "guardMallocStartupObserved": true,
+  "guardMallocLogSHA256": "dc92dbbdf3f6edb0ff3e95e23d46849a73ca705b1f6c4036ec0d1be6270a6f98",
+  "rawEvidenceSHA256": "225cd3b0b41e7402790ea272b1e2120e4f7e22a2501f6d3fd954ed04c42a6ab7",
+  "previousSetupFailure": {
+    "reason": "no reachable fixture source",
+    "nativeDragCount": 0,
+    "cleanup": [
+      {
+        "app": "HeldDragRefresh.app",
+        "pid": 49750,
+        "returnCode": 0,
+        "quit": {
+          "accepted": true
+        }
+      },
+      {
+        "app": "NearpaneDropFixture.app",
+        "pid": 49747,
+        "returnCode": 0,
+        "quit": {
+          "accepted": true
+        }
+      }
+    ]
+  },
+  "sourceClosed": {
+    "clean": true,
+    "rounds": 10
+  },
+  "cleanup": [
+    {
+      "app": "HeldDragRefresh.app",
+      "pid": 49829,
+      "returnCode": 0,
+      "quit": {
+        "accepted": true
+      }
+    },
+    {
+      "app": "NearpaneDropFixture.app",
+      "pid": 49827,
+      "returnCode": 0,
+      "quit": {
+        "accepted": true
+      }
+    }
+  ],
+  "dailyInstalledUnchanged": true,
+  "rounds": [
+    {
+      "round": 1,
+      "mode": "accept",
+      "sourceAsset": "2704DB95-DC40-4746-BD4B-50157B946F7E",
+      "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+      "status": "PASS",
+      "controlExit": 0,
+      "refresh": {
+        "addedRecordInNativeCollection": true,
+        "addedRecordInProjection": true,
+        "dragPasteboardMatchesOriginal": true,
+        "nativeCollectionCounts": [
+          7
+        ],
+        "nativeSourceActive": true,
+        "refreshWhileButtonDown": true,
+        "round": 1,
+        "rowsAfter": 7,
+        "rowsBefore": 6,
+        "sameSourceViewStillInHierarchy": true,
+        "sourceAssetID": "2704DB95-DC40-4746-BD4B-50157B946F7E",
+        "sourceBytesMatch": true,
+        "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+        "updateDeferredDuringDrag": true
+      },
+      "ended": {
+        "round": 1,
+        "updateStillDeferred": false
+      },
+      "receiver": {
+        "accepted": true,
+        "verification": "complete",
+        "files": [
+          {
+            "sha256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+            "byteCount": 1347,
+            "readError": null,
+            "pixelWidth": 320,
+            "pixelHeight": 180,
+            "receivedType": "public.file-url"
+          }
+        ]
+      }
+    },
+    {
+      "round": 2,
+      "mode": "cancel",
+      "sourceAsset": "2704DB95-DC40-4746-BD4B-50157B946F7E",
+      "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+      "status": "PASS",
+      "controlExit": 0,
+      "refresh": {
+        "addedRecordInNativeCollection": true,
+        "addedRecordInProjection": true,
+        "dragPasteboardMatchesOriginal": true,
+        "nativeCollectionCounts": [
+          8
+        ],
+        "nativeSourceActive": true,
+        "refreshWhileButtonDown": true,
+        "round": 2,
+        "rowsAfter": 8,
+        "rowsBefore": 7,
+        "sameSourceViewStillInHierarchy": true,
+        "sourceAssetID": "2704DB95-DC40-4746-BD4B-50157B946F7E",
+        "sourceBytesMatch": true,
+        "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+        "updateDeferredDuringDrag": true
+      },
+      "ended": {
+        "round": 2,
+        "updateStillDeferred": false
+      },
+      "receiver": {
+        "accepted": false,
+        "verification": "notPerformed",
+        "files": []
+      }
+    },
+    {
+      "round": 3,
+      "mode": "accept",
+      "sourceAsset": "2704DB95-DC40-4746-BD4B-50157B946F7E",
+      "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+      "status": "PASS",
+      "controlExit": 0,
+      "refresh": {
+        "addedRecordInNativeCollection": true,
+        "addedRecordInProjection": true,
+        "dragPasteboardMatchesOriginal": true,
+        "nativeCollectionCounts": [
+          9
+        ],
+        "nativeSourceActive": true,
+        "refreshWhileButtonDown": true,
+        "round": 3,
+        "rowsAfter": 9,
+        "rowsBefore": 8,
+        "sameSourceViewStillInHierarchy": true,
+        "sourceAssetID": "2704DB95-DC40-4746-BD4B-50157B946F7E",
+        "sourceBytesMatch": true,
+        "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+        "updateDeferredDuringDrag": true
+      },
+      "ended": {
+        "round": 3,
+        "updateStillDeferred": false
+      },
+      "receiver": {
+        "accepted": true,
+        "verification": "complete",
+        "files": [
+          {
+            "sha256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+            "byteCount": 1347,
+            "readError": null,
+            "pixelWidth": 320,
+            "pixelHeight": 180,
+            "receivedType": "public.file-url"
+          }
+        ]
+      }
+    },
+    {
+      "round": 4,
+      "mode": "reject",
+      "sourceAsset": "2704DB95-DC40-4746-BD4B-50157B946F7E",
+      "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+      "status": "PASS",
+      "controlExit": 0,
+      "refresh": {
+        "addedRecordInNativeCollection": true,
+        "addedRecordInProjection": true,
+        "dragPasteboardMatchesOriginal": true,
+        "nativeCollectionCounts": [
+          10
+        ],
+        "nativeSourceActive": true,
+        "refreshWhileButtonDown": true,
+        "round": 4,
+        "rowsAfter": 10,
+        "rowsBefore": 9,
+        "sameSourceViewStillInHierarchy": true,
+        "sourceAssetID": "2704DB95-DC40-4746-BD4B-50157B946F7E",
+        "sourceBytesMatch": true,
+        "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+        "updateDeferredDuringDrag": true
+      },
+      "ended": {
+        "round": 4,
+        "updateStillDeferred": false
+      },
+      "receiver": {
+        "accepted": false,
+        "verification": "receiverRejected",
+        "files": []
+      }
+    },
+    {
+      "round": 5,
+      "mode": "accept",
+      "sourceAsset": "2704DB95-DC40-4746-BD4B-50157B946F7E",
+      "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+      "status": "PASS",
+      "controlExit": 0,
+      "refresh": {
+        "addedRecordInNativeCollection": true,
+        "addedRecordInProjection": true,
+        "dragPasteboardMatchesOriginal": true,
+        "nativeCollectionCounts": [
+          11
+        ],
+        "nativeSourceActive": true,
+        "refreshWhileButtonDown": true,
+        "round": 5,
+        "rowsAfter": 11,
+        "rowsBefore": 10,
+        "sameSourceViewStillInHierarchy": true,
+        "sourceAssetID": "2704DB95-DC40-4746-BD4B-50157B946F7E",
+        "sourceBytesMatch": true,
+        "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+        "updateDeferredDuringDrag": true
+      },
+      "ended": {
+        "round": 5,
+        "updateStillDeferred": false
+      },
+      "receiver": {
+        "accepted": true,
+        "verification": "complete",
+        "files": [
+          {
+            "sha256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+            "byteCount": 1347,
+            "readError": null,
+            "pixelWidth": 320,
+            "pixelHeight": 180,
+            "receivedType": "public.file-url"
+          }
+        ]
+      }
+    },
+    {
+      "round": 6,
+      "mode": "cancel",
+      "sourceAsset": "2704DB95-DC40-4746-BD4B-50157B946F7E",
+      "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+      "status": "PASS",
+      "controlExit": 0,
+      "refresh": {
+        "addedRecordInNativeCollection": true,
+        "addedRecordInProjection": true,
+        "dragPasteboardMatchesOriginal": true,
+        "nativeCollectionCounts": [
+          12
+        ],
+        "nativeSourceActive": true,
+        "refreshWhileButtonDown": true,
+        "round": 6,
+        "rowsAfter": 12,
+        "rowsBefore": 11,
+        "sameSourceViewStillInHierarchy": true,
+        "sourceAssetID": "2704DB95-DC40-4746-BD4B-50157B946F7E",
+        "sourceBytesMatch": true,
+        "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+        "updateDeferredDuringDrag": true
+      },
+      "ended": {
+        "round": 6,
+        "updateStillDeferred": false
+      },
+      "receiver": {
+        "accepted": false,
+        "verification": "notPerformed",
+        "files": []
+      }
+    },
+    {
+      "round": 7,
+      "mode": "accept",
+      "sourceAsset": "2704DB95-DC40-4746-BD4B-50157B946F7E",
+      "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+      "status": "PASS",
+      "controlExit": 0,
+      "refresh": {
+        "addedRecordInNativeCollection": true,
+        "addedRecordInProjection": true,
+        "dragPasteboardMatchesOriginal": true,
+        "nativeCollectionCounts": [
+          13
+        ],
+        "nativeSourceActive": true,
+        "refreshWhileButtonDown": true,
+        "round": 7,
+        "rowsAfter": 13,
+        "rowsBefore": 12,
+        "sameSourceViewStillInHierarchy": true,
+        "sourceAssetID": "2704DB95-DC40-4746-BD4B-50157B946F7E",
+        "sourceBytesMatch": true,
+        "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+        "updateDeferredDuringDrag": true
+      },
+      "ended": {
+        "round": 7,
+        "updateStillDeferred": false
+      },
+      "receiver": {
+        "accepted": true,
+        "verification": "complete",
+        "files": [
+          {
+            "sha256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+            "byteCount": 1347,
+            "readError": null,
+            "pixelWidth": 320,
+            "pixelHeight": 180,
+            "receivedType": "public.file-url"
+          }
+        ]
+      }
+    },
+    {
+      "round": 8,
+      "mode": "reject",
+      "sourceAsset": "2704DB95-DC40-4746-BD4B-50157B946F7E",
+      "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+      "status": "PASS",
+      "controlExit": 0,
+      "refresh": {
+        "addedRecordInNativeCollection": true,
+        "addedRecordInProjection": true,
+        "dragPasteboardMatchesOriginal": true,
+        "nativeCollectionCounts": [
+          14
+        ],
+        "nativeSourceActive": true,
+        "refreshWhileButtonDown": true,
+        "round": 8,
+        "rowsAfter": 14,
+        "rowsBefore": 13,
+        "sameSourceViewStillInHierarchy": true,
+        "sourceAssetID": "2704DB95-DC40-4746-BD4B-50157B946F7E",
+        "sourceBytesMatch": true,
+        "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+        "updateDeferredDuringDrag": true
+      },
+      "ended": {
+        "round": 8,
+        "updateStillDeferred": false
+      },
+      "receiver": {
+        "accepted": false,
+        "verification": "receiverRejected",
+        "files": []
+      }
+    },
+    {
+      "round": 9,
+      "mode": "accept",
+      "sourceAsset": "2704DB95-DC40-4746-BD4B-50157B946F7E",
+      "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+      "status": "PASS",
+      "controlExit": 0,
+      "refresh": {
+        "addedRecordInNativeCollection": true,
+        "addedRecordInProjection": true,
+        "dragPasteboardMatchesOriginal": true,
+        "nativeCollectionCounts": [
+          15
+        ],
+        "nativeSourceActive": true,
+        "refreshWhileButtonDown": true,
+        "round": 9,
+        "rowsAfter": 15,
+        "rowsBefore": 14,
+        "sameSourceViewStillInHierarchy": true,
+        "sourceAssetID": "2704DB95-DC40-4746-BD4B-50157B946F7E",
+        "sourceBytesMatch": true,
+        "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+        "updateDeferredDuringDrag": true
+      },
+      "ended": {
+        "round": 9,
+        "updateStillDeferred": false
+      },
+      "receiver": {
+        "accepted": true,
+        "verification": "complete",
+        "files": [
+          {
+            "sha256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+            "byteCount": 1347,
+            "readError": null,
+            "pixelWidth": 320,
+            "pixelHeight": 180,
+            "receivedType": "public.file-url"
+          }
+        ]
+      }
+    },
+    {
+      "round": 10,
+      "mode": "accept",
+      "sourceAsset": "2704DB95-DC40-4746-BD4B-50157B946F7E",
+      "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+      "status": "PASS",
+      "controlExit": 0,
+      "refresh": {
+        "addedRecordInNativeCollection": true,
+        "addedRecordInProjection": true,
+        "dragPasteboardMatchesOriginal": true,
+        "nativeCollectionCounts": [
+          16
+        ],
+        "nativeSourceActive": true,
+        "refreshWhileButtonDown": true,
+        "round": 10,
+        "rowsAfter": 16,
+        "rowsBefore": 15,
+        "sameSourceViewStillInHierarchy": true,
+        "sourceAssetID": "2704DB95-DC40-4746-BD4B-50157B946F7E",
+        "sourceBytesMatch": true,
+        "sourceSHA256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+        "updateDeferredDuringDrag": true
+      },
+      "ended": {
+        "round": 10,
+        "updateStillDeferred": false
+      },
+      "receiver": {
+        "accepted": true,
+        "verification": "complete",
+        "files": [
+          {
+            "sha256": "d3cf734da7739214b0e570b46782cccf2a647a56209e88941f7caf93026e48c8",
+            "byteCount": 1347,
+            "readError": null,
+            "pixelWidth": 320,
+            "pixelHeight": 180,
+            "receivedType": "public.file-url"
+          }
+        ]
+      }
+    }
+  ]
+}

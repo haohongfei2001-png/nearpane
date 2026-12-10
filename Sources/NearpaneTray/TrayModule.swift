@@ -20,6 +20,18 @@ struct TrayPress {
     var failureProbe: TrayAttachmentFailureProbe? = nil
 }
 
+enum TrayFeedbackRecovery: Equatable, Sendable {
+    case screenCapturePermission, attachmentPermission, reloadWarehouse, retryAttachment(UUID)
+
+    var title: String {
+        switch self {
+        case .screenCapturePermission, .attachmentPermission: "查看权限"
+        case .reloadWarehouse: "重新读取"
+        case .retryAttachment: "重试附加"
+        }
+    }
+}
+
 /// An ephemeral view of Riftlet's durable visibility/operations, not a Host queue.
 @MainActor @Observable
 public final class TrayModule: HostModule {
@@ -228,16 +240,47 @@ public final class TrayModule: HostModule {
     /// The durable last-result explanation remains in settings/history. Only
     /// the current user action may present it in the board's feedback row.
     var boardFeedback: String? {
+        if let captureIssue { return captureIssue }
         guard !captureSessionActive else { return nil }
-        if let immediate = captureIssue ?? dragPreparationIssue?.message ?? (presentsGeneralIssue ? generalIssue : nil) ?? warehouseReadIssue { return immediate }
+        if let immediate = dragPreparationIssue?.message ?? (presentsGeneralIssue ? generalIssue : nil) ?? warehouseReadIssue {
+            return immediate.hasPrefix("正在") ? nil : immediate
+        }
         guard let message = presentedAttachmentFeedback,
               !message.hasPrefix("已"), !message.hasPrefix("正在") else { return nil }
         return message
     }
-    /// A result never changes the tray's geometry or moves its camera.
-    public var feedbackHeight: Double { 0 }
-    /// During capture the same cancel control presents this warning without a
-    /// text banner covering its modes or changing the board's normal height.
+    /// Only actionable failures and unconfirmed results reserve a footer. It
+    /// never covers the capture controls or an image's click/drag target.
+    public var feedbackHeight: Double { boardFeedback == nil ? 0 : WorkbenchVisualPolicy.trayFeedbackHeight }
+    var boardFeedbackRecovery: TrayFeedbackRecovery? {
+        guard boardFeedback != nil else { return nil }
+        if captureIssue != nil {
+            return captureIssueRequiresPermission && screenCapturePermissionRequired != nil ? .screenCapturePermission : nil
+        }
+        if dragPreparationIssue != nil { return nil }
+        if presentsGeneralIssue, generalIssue != nil {
+            return generalIssueRequiresAttachmentPermission && attachmentPermissionRequired != nil ? .attachmentPermission : nil
+        }
+        if warehouseReadIssue != nil { return .reloadWarehouse }
+        guard let id = presentedFeedbackAsset,
+              warehouseRows.first(where: { $0.id == id })?.status == .failed else { return nil }
+        return .retryAttachment(id)
+    }
+    func recoverFromBoardFeedback(_ recovery: TrayFeedbackRecovery) async {
+        // A stale open explanation must not retry a now-unconfirmed receipt.
+        // The recovery button is a new explicit user action, never an observer retry.
+        guard boardFeedbackRecovery == recovery else { return }
+        switch recovery {
+        case .screenCapturePermission: screenCapturePermissionRequired?()
+        case .attachmentPermission: attachmentPermissionRequired?()
+        case .reloadWarehouse: await refresh()
+        case .retryAttachment(let id):
+            guard let row = warehouseRows.first(where: { $0.id == id }), let press = beginPress(row) else { return }
+            await finishPress(press)
+        }
+    }
+    /// The compact cancel control retains the same explanation when only the
+    /// minimized rail is visible; the full board also shows its readable footer.
     var activeCaptureFeedback: String? { captureSessionActive ? captureIssue : nil }
     @ObservationIgnored private var permissionRequest = UUID()
     @ObservationIgnored private var attachmentRefresh = UUID()
@@ -281,6 +324,7 @@ public final class TrayModule: HostModule {
     public private(set) var captureSelection: TrayCapture?
     public private(set) var defaultCapture: TrayCapture = .window
     private var storedGeneralIssue: String?
+    private var generalIssueRequiresAttachmentPermission = false
     @ObservationIgnored private var generalIssueIsCollection = false
     private var backgroundAttachmentIssue: String?
     private var warehouseReadIssue: String?
@@ -291,6 +335,8 @@ public final class TrayModule: HostModule {
         set {
             storedGeneralIssue = newValue
             generalIssueIsCollection = false
+            generalIssueRequiresAttachmentPermission = newValue != nil && newValue == attachmentAccessNotice
+                && automationPermissionState == .denied
             // A later file/attachment action owns the visible feedback, even
             // when it reports the same message as its previous attempt.
             if newValue != nil { captureIssue = nil; presentsGeneralIssue = true }
@@ -308,16 +354,17 @@ public final class TrayModule: HostModule {
     @ObservationIgnored private var flight: MagnetFlightPresenter?
 
     func cancelArrival() { arrival = nil; flight?.cancel(); flyingID = nil }
-    func presentArrival(_ row: AssetRecord, view: NSView, left: Bool, image: CGImage) {
+    func presentArrival(_ row: AssetRecord, view: NSView, left: Bool, image: CGImage, frame: CGRect? = nil) {
+        let imageFrame = frame ?? view.bounds
         guard let hint = arrival, hint.id == row.id, !hidden, !pointer.isHolding,
               row.status == .pending, acceptedRows[row.id] == row.visibilityRevision,
               let window = view.window, window.isVisible, let screen = window.screen,
-              !view.bounds.isEmpty, view.visibleRect.contains(view.bounds),
+              !imageFrame.isEmpty, view.visibleRect.contains(imageFrame),
               !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         arrival = nil
         let age = ProcessInfo.processInfo.systemUptime - hint.ready
         guard age >= 0, age < 0.45, let plan = hint.plan(image: row.image, screen: screen,
-            target: window.convertToScreen(view.convert(view.bounds, to: nil)), left: left) else { return }
+            target: window.convertToScreen(view.convert(imageFrame, to: nil)), left: left) else { return }
         let presenter = flight ?? MagnetFlightPresenter()
         flight = presenter
         let entry = epoch
@@ -1008,9 +1055,10 @@ public final class TrayModule: HostModule {
         presentedAttachmentFeedback = nil
         presentsGeneralIssue = false
     }
-    private func receiveAttachmentIssue(_ message: String, feedbackEpoch: UUID) {
+    private func receiveAttachmentIssue(_ message: String, feedbackEpoch: UUID, requiresPermission: Bool = false) {
         if feedbackEpoch == feedbackPresentationEpoch, !captureSessionActive {
             generalIssue = message
+            generalIssueRequiresAttachmentPermission = requiresPermission
         } else {
             // A late result still explains its operation in settings. It must
             // neither regain the board nor replace any newer action's error.
@@ -1433,11 +1481,13 @@ public final class TrayModule: HostModule {
             return nil
         } catch {
             let notice: String
+            var permissionDenied = false
             switch error as? WebAdapterError {
             case .nativeEventFailed(-1743):
                 permissionInspection = UUID()
                 automationPermissionState = .denied; checkedAttachmentBrowser = nil
                 attachmentPermissionRequired?()
+                permissionDenied = true
                 notice = "请在系统设置「隐私与安全性 → 自动化」中允许 Nearpane 控制当前浏览器，再点截图重试；原图已保留。"
             case .nativeEventFailed(-1744):
                 permissionInspection = UUID()
@@ -1456,6 +1506,7 @@ public final class TrayModule: HostModule {
                 notice = "这次未能附加，截图仍在原位，可直接重试。"
             }
             generalIssue = notice
+            generalIssueRequiresAttachmentPermission = permissionDenied
             guard productAttachments else { return nil }
             return .init(id: row.id, revision: row.visibilityRevision, epoch: interaction,
                          feedbackEpoch: feedbackEpoch,
@@ -1553,7 +1604,8 @@ public final class TrayModule: HostModule {
             let notice = press.targetFailureNotice ?? (resolvedDestination
                 ? "暂未确认结果，请查看草稿或再次点击。"
                 : "这次未能附加，截图仍在原位，可直接重试。")
-            receiveAttachmentIssue(notice, feedbackEpoch: press.feedbackEpoch)
+            receiveAttachmentIssue(notice, feedbackEpoch: press.feedbackEpoch,
+                requiresPermission: generalIssue == notice && generalIssueRequiresAttachmentPermission)
             await refresh()
             if !cancelled { diagnoseAttachmentFailure(press, owner: owner, replacing: notice) }
         }
@@ -1575,12 +1627,14 @@ public final class TrayModule: HostModule {
                   self.generalIssue == notice else { return }
             let browser = probe.browser == .chrome ? "Chrome" : "Edge"
             let message: String
+            var permissionDenied = false
             switch result {
             case .javaScriptDisabled:
                 self.browserJavaScriptDenied = true
                 message = "请在 \(browser)「查看 → 开发者」中允许 Apple 事件中的 JavaScript，再点截图重试；原图已保留。"
             case .permissionDenied:
                 self.attachmentPermissionRequired?()
+                permissionDenied = true
                 message = "请在系统设置「隐私与安全性 → 自动化」中允许 Nearpane 控制 \(browser)，再点截图重试；原图已保留。"
             case .permissionNotRequested:
                 message = "尚未允许 Nearpane 控制 \(browser)。请再点截图，在 macOS 提示中授权后重试；原图已保留。"
@@ -1589,7 +1643,7 @@ public final class TrayModule: HostModule {
                 // permission. Keep the original failure and its drag fallback.
                 return
             }
-            self.receiveAttachmentIssue(message, feedbackEpoch: press.feedbackEpoch)
+            self.receiveAttachmentIssue(message, feedbackEpoch: press.feedbackEpoch, requiresPermission: permissionDenied)
         }
     }
     private func scheduleObservation(_ value: TrayOwner, feedbackEpoch: UUID) {

@@ -1,8 +1,32 @@
 import Foundation
 import Testing
+import NearpaneCore
 @testable import NearpaneUI
 
 @MainActor struct QuickNotesShutdownTests {
+    @Test func stableShutdownHasNoExperimentalSupervisorButStillPersistsDisabledWritingModules() async throws {
+        let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("stable-quit-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
+        // The production boundary worker requires a canonical recovery root;
+        // macOS's temporary directory can include the /var symlink.
+        let root = temporary.resolvingSymlinksInPath().standardizedFileURL
+        defer { try? FileManager.default.removeItem(at: root) }
+        let installation = OfficialModuleStore(root: root.appendingPathComponent("Modules"), catalog: nil,
+            hostBuild: PublicReleasePreset.build)
+        let modules = EmbeddedModules(support: root, testSession: root, candidate: true, installation: installation)
+        #expect(modules.workRect == nil && modules.windowPreviews.currentDesktop == nil)
+        #expect(!modules.factories.keys.contains(BuiltinCatalog.voice))
+        #expect(!modules.factories.keys.contains(BuiltinCatalog.desktop))
+        #expect(modules.notebook.updateContinuousText("停用页面仍须保留的内容", asynchronously: true))
+        #expect(await modules.updateRelaunchBlock() == nil)
+        #expect(SidebarNotebook(directory: root).continuousText == "停用页面仍须保留的内容")
+        let recovery = root.appendingPathComponent("PublicBoundary", isDirectory: true)
+        #expect(!FileManager.default.fileExists(atPath: recovery.path))
+        #expect(await modules.prepareStageWindowShutdown())
+        #expect(modules.windowShutdownIssue == nil)
+        await modules.finishStopping()
+    }
+
     @Test func aHealthyNotebookDoesNotWriteOrBlockNormalShutdown() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("notes-shutdown-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

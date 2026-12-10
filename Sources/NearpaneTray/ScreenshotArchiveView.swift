@@ -258,12 +258,7 @@ private typealias ViewState<T> = State<T>
                         Section {
                             ForEach(section.entries) { entry in
                                 Button {
-                                    let flags = NSEvent.modifierFlags
-                                    navigation.selection.select(entry.id, in: entries.map(\.id), extending: flags.contains(.shift),
-                                        toggling: navigation.selecting || flags.contains(.command))
-                                    if !navigation.selecting && !flags.contains(.shift) && !flags.contains(.command) {
-                                        navigation.selectedID = entry.id
-                                    }
+                                    select(entry, flags: ArchiveSelectionInput.currentModifiers())
                                 } label: {
                                     VStack(alignment: .leading, spacing: 3) {
                                         ArchiveImage(module: module, session: session, entry: entry, pixels: 480,
@@ -284,6 +279,7 @@ private typealias ViewState<T> = State<T>
                                 .help(entry.date.formatted(date: .complete, time: .standard))
                                 .accessibilityLabel("截图 \(entry.record.sequence)，\(entry.date.formatted())，\(entry.attachment ?? entry.visibility)")
                                 .accessibilityIdentifier("archive-capture-\(entry.id.uuidString)")
+                                .accessibilityAction { select(entry, flags: []) }
                             }
                         } header: {
                             Text(section.title()).font(.subheadline.weight(.medium))
@@ -318,6 +314,13 @@ private typealias ViewState<T> = State<T>
             }
         }
         }
+    }
+
+    private func select(_ entry: ScreenshotArchiveEntry, flags: NSEvent.ModifierFlags) {
+        let extending = flags.contains(.shift)
+        let toggling = navigation.selecting || flags.contains(.command)
+        navigation.selection.select(entry.id, in: entries.map(\.id), extending: extending, toggling: toggling)
+        if !extending && !toggling { navigation.selectedID = entry.id }
     }
 
     private func removeSelection(invalidOnly: Bool) {

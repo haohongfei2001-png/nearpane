@@ -343,7 +343,11 @@ public struct SettingsView: View {
         case .files:
             fileSettings
         case .general: MainWindowGeneralSettings(host: host, menuVisibilityChanged: menuVisibilityChanged)
-        case .modules: ModuleManagementView(host: host, modules: domains, switches: moduleSwitches, open: { navigation.showModule($0) })
+        case .modules: ModuleManagementView(host: host, modules: domains, switches: moduleSwitches,
+            open: { navigation.showModuleContent($0) }, canOpen: { id in
+                let page = SettingsNavigation.contentPage(for: id)
+                return page == .module ? host.registry.manifests.contains { $0.id == id } : availablePages.contains(page)
+            })
         case .module: genericModule
         case .lyrics:
             #if canImport(NearpaneLyricsModule)
@@ -433,8 +437,8 @@ public struct SettingsView: View {
         case .voice: navigation.showVoiceArchive()
         case .screenshots: navigation.showScreenshotArchive()
         case .files: navigation.showFileArchive()
-        case .notes: navigation.showNotebookLibrary()
-        case .tasks: navigation.showNotebookLibrary("tasks")
+        case .notes: navigation.showModuleContent(BuiltinCatalog.memo)
+        case .tasks: navigation.showModuleContent(BuiltinCatalog.tasks)
         case .vocabulary: navigation.showNotebookLibrary("vocabulary")
         }
     }

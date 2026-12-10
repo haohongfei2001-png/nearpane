@@ -9,6 +9,7 @@ struct ModuleManagementView: View {
     let modules: EmbeddedModules?
     let switches: ModuleSwitchCoordinator
     let open: (String) -> Void
+    let canOpen: (String) -> Bool
 
     var enabled: [ModuleManifest] { manifests(enabled: true) }
     var disabled: [ModuleManifest] { manifests(enabled: false) }
@@ -94,7 +95,8 @@ struct ModuleManagementView: View {
 
     private func row(_ manifest: ModuleManifest, enabled: Bool, movable: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            ModuleManagementRow(host: host, modules: modules, switches: switches, manifest: manifest, enabled: enabled, movable: movable, open: open)
+            ModuleManagementRow(host: host, modules: modules, switches: switches, manifest: manifest,
+                enabled: enabled, movable: movable, open: open, canOpen: canOpen)
             ModuleSwitchNotice(switches: switches, id: manifest.id, host: host, modules: modules)
         }
     }
@@ -108,21 +110,29 @@ private struct ModuleManagementRow: View {
     let enabled: Bool
     let movable: Bool
     let open: (String) -> Void
+    let canOpen: (String) -> Bool
     @ViewState private var targeted = false
+
+    private var hasDestination: Bool {
+        (!PublicReleasePreset.hostModuleIDs.contains(manifest.id) || enabled) && canOpen(manifest.id)
+    }
+    private var showsFavoriteChoice: Bool {
+        enabled && DualSurfacePolicy.enabled(host.registry.preferences).count > DualSurfacePolicy.directEntryLimit
+    }
 
     var body: some View {
         HStack(spacing: 14) {
             if movable {
-                detailButton.draggable(manifest.id) {
+                detail.draggable(manifest.id) {
                     Label(ModulePresentation.title(manifest), systemImage: manifest.symbol)
                         .padding(12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
                 }
-            } else { detailButton }
+            } else { detail }
             if enabled && host.registry.states[manifest.id] == .degraded {
                 Button("重试") { Task { await switches.setEnabled(manifest.id, true, host: host, modules: modules) } }
                     .controlSize(.small).accessibilityIdentifier("module-retry-" + manifest.id)
             }
-            if enabled {
+            if showsFavoriteChoice {
                 let favorites = DualSurfacePolicy.favorites(host.registry.preferences)
                 let isFavorite = favorites.contains { $0.id == manifest.id }
                 let favoriteCount = favorites.count
@@ -165,32 +175,52 @@ private struct ModuleManagementRow: View {
         } isTargeted: { targeted = movable && $0 }
     }
 
-    private var detailButton: some View {
-        Button { open(manifest.id) } label: {
-            HStack(spacing: 14) {
-                Image(systemName: manifest.symbol)
-                    .font(.system(size: 20, weight: .regular))
-                    .foregroundStyle(enabled ? host.configuration.accent.color : .secondary)
-                    .frame(width: 38, height: 38)
-                    .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack(spacing: 8) {
-                        Text(ModulePresentation.title(manifest)).font(.system(size: 14, weight: .semibold))
-                        if let state = ModulePresentation.status(host.registry.states[manifest.id] ?? .available) {
-                            Text(state).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
-                        } else if enabled && !DualSurfacePolicy.favorites(host.registry.preferences).contains(where: { $0.id == manifest.id }) {
-                            Text("更多").font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
-                        }
+    @ViewBuilder private var detail: some View {
+        if hasDestination {
+            Button { open(manifest.id) } label: { detailLabel }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("module-open-" + manifest.id)
+                .help(destinationHelp)
+        } else {
+            detailLabel
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("module-info-" + manifest.id)
+        }
+    }
+
+    private var destinationHelp: String {
+        switch manifest.id {
+        case BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.memo, BuiltinCatalog.tasks:
+            "打开仓库"
+        case BuiltinCatalog.lyrics: "查看完整歌词"
+        default: "打开模块设置"
+        }
+    }
+
+    private var detailLabel: some View {
+        HStack(spacing: 14) {
+            Image(systemName: manifest.symbol)
+                .font(.system(size: 20, weight: .regular))
+                .foregroundStyle(enabled ? host.configuration.accent.color : .secondary)
+                .frame(width: 38, height: 38)
+                .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 8) {
+                    Text(ModulePresentation.title(manifest)).font(.system(size: 14, weight: .semibold))
+                    if let state = ModulePresentation.status(host.registry.states[manifest.id] ?? .available) {
+                        Text(state).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
+                    } else if showsFavoriteChoice && !DualSurfacePolicy.favorites(host.registry.preferences).contains(where: { $0.id == manifest.id }) {
+                        Text("更多").font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
                     }
-                    Text(manifest.summary).font(.system(size: 12)).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true).lineLimit(2)
                 }
-                Spacer(minLength: 2)
+                Text(manifest.summary).font(.system(size: 12)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true).lineLimit(2)
+            }
+            Spacer(minLength: 2)
+            if hasDestination {
                 Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(.tertiary)
-            }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-        }.buttonStyle(.plain)
-            .accessibilityIdentifier("module-open-" + manifest.id)
-            .help([BuiltinCatalog.memo, BuiltinCatalog.tasks].contains(manifest.id) ? "打开仓库" : "打开模块设置")
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
     }
 }
 

@@ -23,10 +23,12 @@ final class ApplicationUpdater: NSObject, ObservableObject {
     private let bundle: Bundle
     private let installationBlock: @MainActor () -> String?
     private let activityBlock: @MainActor () async -> String?
+    private let relaunchCheckTimeout: Duration
     private var started = false
     private var stopped = false
     private var pendingInstallation: (() -> Void)?
     private var checkingRelaunch = false
+    private var installationGeneration: UInt64 = 0
     private var installerRequestedTermination = false
     private var installOnQuitHandler: (() -> Void)?
     private var engineReady = false
@@ -37,19 +39,21 @@ final class ApplicationUpdater: NSObject, ObservableObject {
     private var observations: [NSKeyValueObservation] = []
     #endif
 
-    init(allowNetwork: Bool, bundle: Bundle = .main,
+    init(allowNetwork: Bool, bundle: Bundle = .main, relaunchCheckTimeout: Duration = .seconds(15),
          activityBlock: @escaping @MainActor () async -> String? = { nil },
          installationBlock: @escaping @MainActor () -> String? = { nil }) {
         self.allowNetwork = allowNetwork
         self.bundle = bundle
         self.installationBlock = installationBlock
         self.activityBlock = activityBlock
+        self.relaunchCheckTimeout = relaunchCheckTimeout
         status = allowNetwork ? "更新尚未开始检查。" : "隔离验收期间不连接更新服务。"
         super.init()
         #if canImport(Sparkle)
         userDriver.requestManagement = { [weak self] in self?.openManagement?() }
         userDriver.reportStatus = { [weak self] in self?.status = $0 }
         userDriver.reportOffer = { [weak self] in self?.offeredVersion = $0 }
+        userDriver.retryInstallation = { [weak self] install in self?.deferInstallation(install) }
         #endif
     }
 
@@ -105,10 +109,7 @@ final class ApplicationUpdater: NSObject, ObservableObject {
     func stop() {
         stopped = true
         canCheck = false
-        pendingInstallation = nil
-        installationDeferred = false
-        installOnQuitHandler = nil
-        installOnQuit = false
+        finishUpdateCycle()
         engineReady = false
         #if canImport(Sparkle)
         observations.removeAll()
@@ -160,6 +161,11 @@ final class ApplicationUpdater: NSObject, ObservableObject {
     @discardableResult
     func registerInstallationOnQuit(version: String, install: @escaping () -> Void) -> Bool {
         guard !stopped else { return false }
+        installationGeneration &+= 1
+        checkingRelaunch = false
+        pendingInstallation = nil
+        installationDeferred = false
+        installerRequestedTermination = false
         installOnQuitHandler = install
         installOnQuit = true
         installationAdmission.acceptInstallation()
@@ -190,31 +196,46 @@ final class ApplicationUpdater: NSObject, ObservableObject {
     }
 
     private func liveRelaunchBlock() async -> String? {
+        if let problem = installationBlock() { return problem }
         let activity = await activityBlock()
         return installationBlock() ?? activity
     }
 
     func deferInstallation(_ install: @escaping () -> Void) {
-        guard !stopped, pendingInstallation == nil else { return }
+        guard !stopped else { return }
+        // The user-driver retry can arrive while a refused on-quit installation
+        // already owns a pending handler. The newest explicit request replaces
+        // it and gets a fresh check; it must not consume a click and do nothing.
+        installationGeneration &+= 1
+        checkingRelaunch = false
         pendingInstallation = install
         installationDeferred = true
         continueInstallation()
     }
 
     func continueInstallation() {
-        guard !stopped, pendingInstallation != nil, !checkingRelaunch else { return }
+        guard !stopped, let install = pendingInstallation, !checkingRelaunch else { return }
         checkingRelaunch = true
+        installationGeneration &+= 1
+        let generation = installationGeneration
+        let admission = ApplicationTerminationPreparation(timeout: relaunchCheckTimeout) { [weak self] failure in
+            guard let self, !stopped, installationGeneration == generation else { return }
+            checkingRelaunch = false
+            status = failure.timedOut
+                ? "安装前的保存或任务检查仍未完成。资料会继续保留，请稍后选择继续安装。"
+                : failure.reason
+        }
         Task {
-            let problem = await liveRelaunchBlock()
-            guard !stopped, let install = pendingInstallation else {
-                checkingRelaunch = false
-                return
-            }
-            if let problem {
-                status = problem
-                checkingRelaunch = false
-                return
-            }
+            var problem: String?
+            let permitted = await admission.check(.update, reason: { problem ?? "暂时无法安装，请稍后重试。" }, operation: {
+                problem = await liveRelaunchBlock()
+                return problem == nil
+            })
+            // The old cycle may finish while its live check is suspended. Never
+            // run a later cycle's handler using the old check's result, or clear
+            // the later cycle's in-flight state when the old result arrives.
+            guard !stopped, installationGeneration == generation else { return }
+            guard permitted, admission.commit() else { return }
             pendingInstallation = nil
             installationDeferred = false
             installerRequestedTermination = true
@@ -227,23 +248,52 @@ final class ApplicationUpdater: NSObject, ObservableObject {
     }
 
     func willRequestInstallation() {
+        guard !stopped else { return }
         installerRequestedTermination = true
         installationAdmission.acceptInstallation()
     }
 
-    func terminationWasCancelled() {
-        guard !stopped, installerRequestedTermination, pendingInstallation == nil,
-              let install = installOnQuitHandler else { return }
-        pendingInstallation = install
-        installationDeferred = true
-        status = "安装暂缓。请先完成阻止退出的操作，再选择继续安装。"
+    func terminationWasCancelled(reason: String? = nil) {
+        guard !stopped else { return }
+        let wasInstalling = installerRequestedTermination || pendingInstallation != nil
+        // This identity belongs to one termination request. Keeping it after a
+        // refusal makes every later ordinary Quit repeat an installation-only
+        // barrier, even though the Host can safely save and stop those modules.
+        installerRequestedTermination = false
+        installationGeneration &+= 1
+        checkingRelaunch = false
+        guard wasInstalling else { return }
+        if pendingInstallation == nil, let install = installOnQuitHandler {
+            pendingInstallation = install
+            installationDeferred = true
+        }
+        status = reason.map { "安装暂缓。" + $0 } ?? "安装暂缓。请先完成阻止退出的操作，再选择继续安装。"
+    }
+
+    /// Sparkle has invalidated this cycle's driver. Its independent installer
+    /// may still be alive, so retain that profile-switch admission; its old UI
+    /// and relaunch closures must nevertheless never control another cycle.
+    func finishUpdateCycle() {
+        installationGeneration &+= 1
+        checkingRelaunch = false
+        installerRequestedTermination = false
+        pendingInstallation = nil
+        installationDeferred = false
+        installOnQuitHandler = nil
+        installOnQuit = false
+        installationAdmission.cancelDownload()
+        #if canImport(Sparkle)
+        userDriver.dismissUpdateInstallation()
+        #endif
     }
 
     /// Some Sparkle paths do not deliver the postpone callback. Recheck in the Host's
     /// termination barrier before stopping capture or restoring managed windows.
     func permitsTermination() async -> Bool {
         guard installerRequestedTermination else { return true }
+        let generation = installationGeneration
         if let problem = await liveRelaunchBlock() {
+            guard !stopped, installationGeneration == generation else { return !installerRequestedTermination }
             status = problem
             // Sparkle permits reusing its on-quit immediate handler after a refused
             // termination. Expose a user-driven retry, never retry automatically.
@@ -253,7 +303,7 @@ final class ApplicationUpdater: NSObject, ObservableObject {
             }
             return false
         }
-        return true
+        return !stopped && installationGeneration == generation || !installerRequestedTermination
     }
 
     #if canImport(Sparkle)
@@ -366,6 +416,7 @@ extension ApplicationUpdater: SPUUpdaterDelegate {
 
     func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: Error?) {
         guard !stopped else { return }
+        finishUpdateCycle()
         if let problem = error as NSError? {
             if problem.domain == SUSparkleErrorDomain && problem.code == Int(SUError.noUpdateError.rawValue) {
                 status = "当前已经是可用的最新版本。"

@@ -36,6 +36,52 @@ import Testing
         #expect(SidebarNotebook(directory: fixture.directory).continuousText == "原文。nihao")
     }
 
+    @Test func markedTextIsPrivateAndOneCommitCreatesOneSharedUndoStep() async throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        let editor = try await fixture.mainEditor()
+        let sidebar = try await fixture.sidebarEditor()
+        let history = fixture.notebook.documentHistory.manager
+        let native = try #require(editor.undoManager)
+        #expect(editor.commandUndoManager === history && sidebar.commandUndoManager === history)
+        #expect(native !== history && native !== sidebar.undoManager)
+        #expect(native.groupsByEvent && !history.groupsByEvent)
+        try #require(!history.canUndo && history.groupingLevel == 0)
+
+        // No artificial beginUndoGrouping surrounds the real native IME calls.
+        // In particular, AppKit is free to register its private provisional edit.
+        try fixture.beginComposition(in: editor, text: "ni")
+        editor.setMarkedText("ni'hao", selectedRange: NSRange(location: 6, length: 0),
+                             replacementRange: editor.markedRange())
+        #expect(editor.hasMarkedText() && fixture.notebook.continuousText == "原文。")
+        #expect(!history.canUndo && history.groupingLevel == 0)
+        editor.setMarkedText("", selectedRange: NSRange(location: 0, length: 0), replacementRange: editor.markedRange())
+        #expect(!editor.hasMarkedText() && fixture.notebook.continuousText == "原文。")
+        #expect(!history.canUndo && !native.canUndo)
+
+        try fixture.beginComposition(in: editor, text: "ni'hao")
+        editor.insertText("你好🧪", replacementRange: editor.markedRange())
+        #expect(fixture.notebook.continuousText == "原文。你好🧪")
+        #expect(history.canUndo && history.groupingLevel == 0 && !native.canUndo)
+        try #require(fixture.window.makeFirstResponder(sidebar))
+        #expect(sidebar.tryToPerform(Selector(("undo:")), with: nil))
+        #expect(fixture.notebook.continuousText == "原文。")
+        #expect(!history.canUndo && history.canRedo)
+
+        // Starting and cancelling another composition must not discard the
+        // document's redo, as registering native snapshots in it would do.
+        try fixture.beginComposition(in: editor, text: "临时")
+        #expect(history.canRedo && !history.canUndo)
+        editor.setMarkedText("", selectedRange: NSRange(location: 0, length: 0), replacementRange: editor.markedRange())
+        #expect(history.canRedo && !history.canUndo)
+        try #require(fixture.window.makeFirstResponder(sidebar))
+        #expect(sidebar.tryToPerform(Selector(("redo:")), with: nil))
+        #expect(editor.string == "原文。你好🧪" && sidebar.string == editor.string)
+        #expect(fixture.notebook.continuousText == editor.string && !history.canRedo)
+        #expect(await fixture.notebook.finishSaving())
+        #expect(SidebarNotebook(directory: fixture.directory).continuousText == "原文。你好🧪")
+    }
+
     @Test func nativeUnmarkAfterDismantlePublishesItsFinalText() async throws {
         let fixture = try Fixture()
         defer { fixture.close() }
@@ -52,6 +98,99 @@ import Testing
         #expect(SidebarNotebook(directory: fixture.directory).continuousText == "原文。中文")
     }
 
+    @Test(arguments: [false, true])
+    func documentNavigationWaitsForCompositionAndKeepsOnlyTheLatestTarget(commit: Bool) async throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        let first = SidebarNotebook.Record(body: "第一段。")
+        let last = SidebarNotebook.Record(body: "第二段。", joinsPrevious: true)
+        try #require(fixture.notebook.edit { $0.records = [first, last] })
+        let original = fixture.notebook.continuousText
+        let editor = try await fixture.mainEditor()
+        try await fixture.settle { editor.string == original }
+        let coordinator = try #require(editor.delegate as? NotebookTextEditor.Coordinator)
+        try fixture.beginComposition(in: editor, text: "ni'hao", at: 1)
+        // Explicitly model the native interval after focus resignation but
+        // before the IME's final insert/cancel callback. This does not depend on
+        // which window a preceding test left key.
+        try #require(fixture.window.makeFirstResponder(nil))
+        try #require(editor.hasMarkedText())
+        let marked = editor.markedRange(), selection = editor.selectedRange()
+        let revision = fixture.notebook.textRevision
+
+        fixture.navigation.showNotebookRecord(first.id)
+        try await fixture.settle { coordinator.parent.scrollRequest > 0 && coordinator.parent.scrollRange?.location == 0 }
+        let firstRequest = coordinator.parent.scrollRequest
+        await fixture.drainNavigation()
+        try #require(editor.hasMarkedText())
+        #expect(editor.markedRange() == marked && editor.selectedRange() == selection)
+        #expect(fixture.notebook.continuousText == original && fixture.notebook.textRevision == revision)
+
+        fixture.navigation.showNotebookRecord(last.id)
+        let target = try #require(fixture.notebook.continuousProjection.sections.last?.bodyRange.location)
+        try await fixture.settle {
+            coordinator.parent.scrollRequest > firstRequest && coordinator.parent.scrollRange?.location == target
+        }
+        await fixture.drainNavigation()
+        try #require(editor.hasMarkedText())
+        #expect(editor.markedRange() == marked && editor.selectedRange() == selection)
+        #expect(coordinator.lastScrollRequest != coordinator.parent.scrollRequest)
+
+        if commit { editor.insertText("你好", replacementRange: editor.markedRange()) }
+        else {
+            editor.setMarkedText("", selectedRange: NSRange(location: 0, length: 0),
+                                 replacementRange: editor.markedRange())
+            // Cancellation has no new model publication to retry navigation.
+            #expect(fixture.notebook.textRevision == revision)
+        }
+        let finalTarget = target + (commit ? ("你好" as NSString).length : 0)
+        try await fixture.settle {
+            !editor.hasMarkedText() && editor.selectedRange() == NSRange(location: finalTarget, length: 0)
+                && coordinator.lastScrollRequest == coordinator.parent.scrollRequest
+        }
+        let expected = (original as NSString).replacingCharacters(in: NSRange(location: 1, length: 0),
+                                                                with: commit ? "你好" : "")
+        #expect(editor.string == expected && fixture.notebook.continuousText == expected)
+        #expect(await fixture.notebook.finishSaving())
+        #expect(SidebarNotebook(directory: fixture.directory).continuousText == expected)
+    }
+
+    @Test(arguments: [false, true])
+    func cancelAfterUndoRefreshesMountedTextBeforeTheNextInput(otherSurfaceEdits: Bool) async throws {
+        let fixture = try Fixture(original: "")
+        defer { fixture.close() }
+        let editor = try await fixture.mainEditor()
+        let sidebar = try await fixture.sidebarEditor()
+        try #require(fixture.window.makeFirstResponder(editor))
+        editor.insertText("甲", replacementRange: NSRange(location: 0, length: 0))
+        try #require(fixture.notebook.continuousText == "甲")
+        try fixture.beginComposition(in: editor, text: "ni")
+        #expect(editor.tryToPerform(Selector(("undo:")), with: nil))
+        try #require(fixture.notebook.continuousText.isEmpty && editor.hasMarkedText())
+        if otherSurfaceEdits {
+            try #require(fixture.window.makeFirstResponder(sidebar))
+            sidebar.insertText("丙", replacementRange: NSRange(location: 0, length: 0))
+            try #require(fixture.window.makeFirstResponder(editor))
+        }
+        let accepted = otherSurfaceEdits ? "丙" : ""
+        try #require(fixture.notebook.continuousText == accepted && editor.hasMarkedText())
+        let coordinator = try #require(editor.delegate as? NotebookTextEditor.Coordinator)
+        // Consume the model-driven SwiftUI update while marked text is still
+        // protected. Cancelling below must not rely on another render/remount.
+        try await fixture.settle { coordinator.parent.revision == fixture.notebook.textRevision }
+        try #require(editor.hasMarkedText() && editor.window === fixture.window)
+        let beforeCancel = fixture.notebook.contents
+        editor.setMarkedText("", selectedRange: NSRange(location: 0, length: 0), replacementRange: editor.markedRange())
+        #expect(!editor.hasMarkedText() && editor.string == accepted)
+        #expect(fixture.notebook.contents == beforeCancel, "Cancelling must not commit provisional input or change dates.")
+        // Deliberately no wait or focus transition between cancel and typing.
+        editor.insertText("乙", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(editor.string == accepted + "乙")
+        #expect(fixture.notebook.continuousText == accepted + "乙")
+        #expect(await fixture.notebook.finishSaving())
+        #expect(SidebarNotebook(directory: fixture.directory).continuousText == accepted + "乙")
+    }
+
     @Test func canceledDetachedCompositionPreservesNewerInputFromTheOtherSurface() async throws {
         let fixture = try Fixture()
         defer { fixture.close() }
@@ -65,7 +204,7 @@ import Testing
 
         // A real cancel removes the marked display instead of accepting it.
         editor.setMarkedText("", selectedRange: NSRange(location: 0, length: 0), replacementRange: editor.markedRange())
-        try #require(!editor.hasMarkedText() && editor.string == "原文。")
+        try #require(!editor.hasMarkedText() && editor.string == "原文。乙")
         #expect(fixture.notebook.continuousText == "原文。乙")
         fixture.showMain()
         let returned = try await fixture.mainEditor()
@@ -112,6 +251,13 @@ import Testing
         fixture.showMain()
         let returned = try await fixture.mainEditor()
         try await fixture.settle { returned.string == expected }
+        // The late commit is one accepted delta in the shared document. Undo
+        // it from the other surface without losing the input that preceded it.
+        try #require(fixture.window.makeFirstResponder(sidebar))
+        #expect(sidebar.tryToPerform(Selector(("undo:")), with: nil))
+        #expect(fixture.notebook.continuousText == (atSamePosition ? "原文。乙" : "乙原文。"))
+        #expect(sidebar.tryToPerform(Selector(("redo:")), with: nil))
+        #expect(fixture.notebook.continuousText == expected)
         #expect(await fixture.notebook.finishSaving())
         #expect(SidebarNotebook(directory: fixture.directory).continuousText == expected)
     }
@@ -146,11 +292,11 @@ import Testing
         let main: NSHostingView<AnyView>
         let sidebar: NSHostingView<AnyView>
 
-        init() throws {
+        init(original: String = "原文。") throws {
             _ = NSApplication.shared
             directory = FileManager.default.temporaryDirectory.appendingPathComponent("notebook-composition-" + UUID().uuidString)
             notebook = SidebarNotebook(directory: directory)
-            try #require(notebook.updateContinuousText("原文。"))
+            try #require(notebook.updateContinuousText(original))
             main = NSHostingView(rootView: AnyView(Color.clear.frame(width: 680, height: 320)))
             sidebar = NSHostingView(rootView: AnyView(QuickNotesCard(notebook: notebook, openLibrary: { _ in })
                 .frame(width: 260, height: 320)))
@@ -187,15 +333,21 @@ import Testing
             return try #require(findEditor(in: sidebar))
         }
 
-        func beginComposition(in editor: NotebookTextEditor.TextView, text: String) throws {
+        func beginComposition(in editor: NotebookTextEditor.TextView, text: String, at location: Int? = nil) throws {
             try #require(window.makeFirstResponder(editor))
             editor.setMarkedText(text, selectedRange: NSRange(location: (text as NSString).length, length: 0),
-                replacementRange: NSRange(location: (editor.string as NSString).length, length: 0))
+                replacementRange: NSRange(location: location ?? (editor.string as NSString).length, length: 0))
             try #require(editor.hasMarkedText())
         }
 
         func waitForSidebar(_ text: String) async throws {
             try await settle { self.findEditor(in: self.sidebar)?.string == text }
+        }
+
+        func drainNavigation() async {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                DispatchQueue.main.async { continuation.resume() }
+            }
         }
 
         func settle(_ condition: @MainActor () -> Bool) async throws {

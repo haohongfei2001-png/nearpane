@@ -120,11 +120,11 @@ enum UnifiedWorkbenchAcceptance {
             try await picture("02-modules-dark", appearance: .darkAqua)
             try await picture("03-modules-compact", size: NSSize(width: 740, height: 520))
 
-            try await input("module-open-" + BuiltinCatalog.screenshots, name: "module-detail-route",
-                            expected: { navigation.selectedPageIdentifier == "tray" },
-                            fallback: { navigation.showModule(BuiltinCatalog.screenshots) })
-            try await picture("04-screenshot-module")
-            try await input("main-go-back", name: "module-detail-return",
+            try await input("module-open-" + BuiltinCatalog.screenshots, name: "module-content-route",
+                            expected: { navigation.selectedPageIdentifier == "screenshotArchive" },
+                            fallback: { navigation.showModuleContent(BuiltinCatalog.screenshots) })
+            try await picture("04-screenshot-workspace")
+            try await input("main-go-back", name: "module-content-return",
                             expected: { navigation.selectedPageIdentifier == "modules" }, fallback: navigation.showModules)
 
             try await input("main-nav-library", name: "library-navigation",

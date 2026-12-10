@@ -102,4 +102,109 @@ import Testing
         #expect(installs == 0 && !updater.installOnQuit && !updater.canInstallPreparedUpdate)
         #expect(!updater.registerInstallationOnQuit(version: "0.0.0（103）", install: { installs += 1 }))
     }
+
+    @Test func refusedInstallationDoesNotMakeALaterOrdinaryQuitUseTheInstallBarrier() async {
+        let activity = Activity()
+        var checks = 0
+        var installs = 0
+        let updater = ApplicationUpdater(allowNetwork: false, activityBlock: {
+            checks += 1
+            return activity.busy ? "文件尚未保存" : nil
+        })
+        #expect(updater.registerInstallationOnQuit(version: "0.0.10（130）", install: { installs += 1 }))
+        updater.willRequestInstallation()
+        #expect(await updater.permitsTermination() == false)
+        updater.terminationWasCancelled(reason: "文件尚未保存")
+        let previousChecks = checks
+        #expect(updater.installationDeferred && updater.status.contains("文件尚未保存"))
+        #expect(await updater.permitsTermination())
+        #expect(checks == previousChecks && installs == 0)
+        activity.busy = false
+        updater.continueInstallation()
+        for _ in 0..<100 where installs == 0 { await Task.yield() }
+        #expect(installs == 1 && checks == previousChecks + 1)
+        updater.stop()
+    }
+
+    @Test func aFinishedCyclesLateAdmissionCannotRunOrUnlockTheNextCyclesHandler() async throws {
+        var checks: [CheckedContinuation<String?, Never>] = []
+        var oldInstalls = 0
+        var newInstalls = 0
+        let updater = ApplicationUpdater(allowNetwork: false, activityBlock: {
+            await withCheckedContinuation { checks.append($0) }
+        })
+        updater.deferInstallation { oldInstalls += 1 }
+        for _ in 0..<100 where checks.count < 1 { await Task.yield() }
+        try #require(checks.count == 1)
+        updater.finishUpdateCycle()
+        #expect(!updater.installOnQuit && !updater.installationDeferred)
+        updater.deferInstallation { newInstalls += 1 }
+        for _ in 0..<100 where checks.count < 2 { await Task.yield() }
+        try #require(checks.count == 2)
+        checks[0].resume(returning: nil)
+        for _ in 0..<10 { await Task.yield() }
+        updater.continueInstallation()
+        for _ in 0..<10 { await Task.yield() }
+        #expect(checks.count == 2 && oldInstalls == 0 && newInstalls == 0)
+        #expect(updater.installationDeferred)
+        checks[1].resume(returning: nil)
+        for _ in 0..<100 where newInstalls == 0 { await Task.yield() }
+        #expect(oldInstalls == 0 && newInstalls == 1 && !updater.installationDeferred)
+        updater.stop()
+    }
+
+    @Test func aStuckInstallationCheckCanBeRetriedWithoutUsingItsLateResult() async throws {
+        var checks: [CheckedContinuation<String?, Never>] = []
+        var installs = 0
+        let updater = ApplicationUpdater(allowNetwork: false, relaunchCheckTimeout: .milliseconds(40), activityBlock: {
+            await withCheckedContinuation { checks.append($0) }
+        })
+        updater.deferInstallation { installs += 1 }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(1))
+        while !updater.status.contains("检查仍未完成"), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        try #require(checks.count == 1)
+        #expect(updater.installationDeferred && installs == 0 && updater.status.contains("检查仍未完成"))
+        updater.continueInstallation()
+        for _ in 0..<100 where checks.count < 2 { await Task.yield() }
+        try #require(checks.count == 2)
+        checks[0].resume(returning: nil)
+        for _ in 0..<5 { await Task.yield() }
+        #expect(installs == 0)
+        checks[1].resume(returning: nil)
+        for _ in 0..<100 where installs == 0 { await Task.yield() }
+        #expect(installs == 1 && !updater.installationDeferred)
+        updater.stop()
+    }
+
+    #if canImport(Sparkle)
+    @Test func userDriverRetryReplacesARefusedOnQuitHandlerAndRechecksCurrentWork() async {
+        let activity = Activity()
+        var oldInstalls = 0
+        var retries = 0
+        let updater = ApplicationUpdater(allowNetwork: false, activityBlock: { activity.busy ? "仍在保存" : nil })
+        #expect(updater.registerInstallationOnQuit(version: "0.0.10（130）", install: { oldInstalls += 1 }))
+        updater.willRequestInstallation()
+        updater.terminationWasCancelled()
+        #expect(updater.installationDeferred)
+        updater.userDriver.showInstallingUpdate(withApplicationTerminated: false) { retries += 1 }
+        updater.userDriver.performPrimary()
+        for _ in 0..<100 where updater.status != "仍在保存" { await Task.yield() }
+        #expect(retries == 0 && oldInstalls == 0 && updater.installationDeferred)
+        activity.busy = false
+        updater.continueInstallation()
+        for _ in 0..<100 where retries == 0 { await Task.yield() }
+        #expect(retries == 1 && oldInstalls == 0)
+        updater.finishUpdateCycle()
+        #expect(await updater.permitsTermination())
+        #expect(!updater.canInstallPreparedUpdate && !updater.installationDeferred && !updater.installOnQuit)
+        // A finished Sparkle UI cycle does not prove its external installer has
+        // exited. This protection is only for profile replacement, never Quit.
+        #expect(!updater.canSwitchProfile)
+        updater.userDriver.performPrimary()
+        #expect(retries == 1 && oldInstalls == 0)
+        updater.stop()
+    }
+    #endif
 }

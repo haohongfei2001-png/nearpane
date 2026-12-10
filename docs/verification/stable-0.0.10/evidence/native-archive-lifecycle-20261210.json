@@ -1,0 +1,203 @@
+{
+  "environment": "authorized isolated native macOS 27.0 / Swift 6.4",
+  "scope": "relevant native suites; not an installer, public Release, or external application transfer",
+  "runs": [
+    {
+      "baseSource": "9fba2ef01826371f652b4580fcf5fc4b07b42c22",
+      "sourceTree": "f2bb762565589c7c7629e647a4a13755a160b21c",
+      "exitCode": 0,
+      "summary": [
+        "✔ Test run with 33 tests in 4 suites passed after 5.942 seconds."
+      ],
+      "failures": [],
+      "run": "stable010-gesture-recheck",
+      "logSHA256": "f8f7b50f57256551397bee3b463a634aafc73fe408bf8cd245e466274323d1d9"
+    },
+    {
+      "baseSource": "9fba2ef01826371f652b4580fcf5fc4b07b42c22",
+      "sourceTree": "f2bb762565589c7c7629e647a4a13755a160b21c",
+      "exitCode": 1,
+      "summary": [
+        "✘ Test run with 448 tests in 75 suites failed after 34.439 seconds with 20 issues."
+      ],
+      "failures": [
+        "✘ Test nativeDragDefersUpdateUntilItsAcceptedRejectedOrCancelledSessionEnds(operation:) recorded an issue with 1 argument operation → NSDragOperation(rawValue: 1) at DomainTests.swift:1934:9: Expectation failed: view.launches.count == 1 && view.held == nil && !tray.pointer.isHolding",
+        "✘ Test nativeDragDefersUpdateUntilItsAcceptedRejectedOrCancelledSessionEnds(operation:) recorded an issue with 1 argument operation → NSDragOperation(rawValue: 1) at DomainTests.swift:1937:9: Expectation failed: await tray.updateRequiresTrayToFinish()",
+        "✘ Test nativeDragDefersUpdateUntilItsAcceptedRejectedOrCancelledSessionEnds(operation:) recorded an issue with 1 argument operation → NSDragOperation(rawValue: 1) at DomainTests.swift:1939:9: Expectation failed: await tray.updateRequiresTrayToFinish()",
+        "✘ Test nativeDragDefersUpdateUntilItsAcceptedRejectedOrCancelledSessionEnds(operation:) recorded an issue with 1 argument operation → NSDragOperation(rawValue: 1) at DomainTests.swift:1943:9: Expectation failed: try await store.asset(id: row.id)?.visibility == (operation == .copy ? .swallowed : .visible)",
+        "✘ Test nativeDragDefersUpdateUntilItsAcceptedRejectedOrCancelledSessionEnds(operation:) recorded an issue with 1 argument operation → NSDragOperation(rawValue: 0) at DomainTests.swift:1934:9: Expectation failed: view.launches.count == 1 && view.held == nil && !tray.pointer.isHolding",
+        "✘ Test nativeDragDefersUpdateUntilItsAcceptedRejectedOrCancelledSessionEnds(operation:) recorded an issue with 1 argument operation → NSDragOperation(rawValue: 0) at DomainTests.swift:1937:9: Expectation failed: await tray.updateRequiresTrayToFinish()",
+        "✘ Test nativeDragDefersUpdateUntilItsAcceptedRejectedOrCancelledSessionEnds(operation:) recorded an issue with 1 argument operation → NSDragOperation(rawValue: 0) at DomainTests.swift:1939:9: Expectation failed: await tray.updateRequiresTrayToFinish()",
+        "✘ Test nativeDragDefersUpdateUntilItsAcceptedRejectedOrCancelledSessionEnds(operation:) recorded an issue with 1 argument operation → NSDragOperation(rawValue: 16) at DomainTests.swift:1934:9: Expectation failed: view.launches.count == 1 && view.held == nil && !tray.pointer.isHolding",
+        "✘ Test nativeDragDefersUpdateUntilItsAcceptedRejectedOrCancelledSessionEnds(operation:) recorded an issue with 1 argument operation → NSDragOperation(rawValue: 16) at DomainTests.swift:1937:9: Expectation failed: await tray.updateRequiresTrayToFinish()",
+        "✘ Test nativeDragDefersUpdateUntilItsAcceptedRejectedOrCancelledSessionEnds(operation:) recorded an issue with 1 argument operation → NSDragOperation(rawValue: 16) at DomainTests.swift:1939:9: Expectation failed: await tray.updateRequiresTrayToFinish()",
+        "✘ Test originalReadyResumesHeldDragWithoutAnotherMoveAndKeepsSourceUntilCompletion(imageSize:) recorded an issue with 1 argument imageSize → (100.0, 60.0) at DomainTests.swift:1983:13: Expectation failed: view?.launches.count == 1 && view?.launches.first?.url == originalURL",
+        "✘ Test originalReadyResumesHeldDragWithoutAnotherMoveAndKeepsSourceUntilCompletion(imageSize:) recorded an issue with 1 argument imageSize → (100.0, 60.0) at DomainTests.swift:1984:13: Expectation failed: view?.launches.first?.eventType == .leftMouseDown",
+        "✘ Test originalReadyResumesHeldDragWithoutAnotherMoveAndKeepsSourceUntilCompletion(imageSize:) recorded an issue with 1 argument imageSize → (100.0, 60.0) at DomainTests.swift:1987:13: Expectation failed: view?.launches.first?.frame == expectedPreview",
+        "✘ Test originalReadyResumesHeldDragWithoutAnotherMoveAndKeepsSourceUntilCompletion(imageSize:) recorded an issue with 1 argument imageSize → (3.0, 59.0) at DomainTests.swift:1983:13: Expectation failed: view?.launches.count == 1 && view?.launches.first?.url == originalURL",
+        "✘ Test originalReadyResumesHeldDragWithoutAnotherMoveAndKeepsSourceUntilCompletion(imageSize:) recorded an issue with 1 argument imageSize → (3.0, 59.0) at DomainTests.swift:1984:13: Expectation failed: view?.launches.first?.eventType == .leftMouseDown",
+        "✘ Test originalReadyResumesHeldDragWithoutAnotherMoveAndKeepsSourceUntilCompletion(imageSize:) recorded an issue with 1 argument imageSize → (3.0, 59.0) at DomainTests.swift:1987:13: Expectation failed: view?.launches.first?.frame == expectedPreview",
+        "✘ Test originalReadyResumesHeldDragWithoutAnotherMoveAndKeepsSourceUntilCompletion(imageSize:) recorded an issue with 1 argument imageSize → (96.0, 3.0) at DomainTests.swift:1983:13: Expectation failed: view?.launches.count == 1 && view?.launches.first?.url == originalURL",
+        "✘ Test originalReadyResumesHeldDragWithoutAnotherMoveAndKeepsSourceUntilCompletion(imageSize:) recorded an issue with 1 argument imageSize → (96.0, 3.0) at DomainTests.swift:1984:13: Expectation failed: view?.launches.first?.eventType == .leftMouseDown",
+        "✘ Test originalReadyResumesHeldDragWithoutAnotherMoveAndKeepsSourceUntilCompletion(imageSize:) recorded an issue with 1 argument imageSize → (96.0, 3.0) at DomainTests.swift:1987:13: Expectation failed: view?.launches.first?.frame == expectedPreview",
+        "✘ Test selectedImageStaysVisibleThroughDetailReflowAndSettingsReturn() recorded an issue at ScreenshotArchiveScrollTests.swift:125:29: Expectation failed: succeeded"
+      ],
+      "run": "stable010-9fba-full",
+      "logSHA256": "43d944e2985c702b291ecbabf17561cf9bb2f04375910ebcf76427f51e13dddb"
+    },
+    {
+      "baseSource": "9fba2ef01826371f652b4580fcf5fc4b07b42c22",
+      "sourceTree": "5075f6b8b27641decba14bc8e2eb36971a8a6ffc",
+      "exitCode": 1,
+      "summary": [
+        "✘ Test run with 4 tests in 2 suites failed after 3.324 seconds with 1 issue."
+      ],
+      "failures": [
+        "✘ Test selectedImageStaysVisibleThroughDetailReflowAndSettingsReturn() recorded an issue at ScreenshotArchiveScrollTests.swift:127:29: Expectation failed: succeeded"
+      ],
+      "run": "stable010-lifecycle-recheck",
+      "logSHA256": "4be182fcb8bb81995a719f45049f52e6ff682142400294963fde979f697ca1b9"
+    },
+    {
+      "baseSource": "9fba2ef01826371f652b4580fcf5fc4b07b42c22",
+      "sourceTree": "5fe015e022c3122c03924bcbd48984fa1b057365",
+      "exitCode": 1,
+      "summary": [
+        "✘ Test run with 1 test in 1 suite failed after 3.193 seconds with 1 issue."
+      ],
+      "failures": [
+        "✘ Test selectedImageStaysVisibleThroughDetailReflowAndSettingsReturn() recorded an issue at ScreenshotArchiveScrollTests.swift:127:29: Expectation failed: succeeded"
+      ],
+      "run": "stable010-archive-diagnose",
+      "logSHA256": "d40beb900235fdb4750b8b453531e523ab12e7d10606c0ea9ac9a0f2d73f1fa2"
+    },
+    {
+      "baseSource": "9fba2ef01826371f652b4580fcf5fc4b07b42c22",
+      "sourceTree": "cd570bc8e25e9c7303beeae04bc1c44a7824004f",
+      "exitCode": 1,
+      "summary": [
+        "✘ Test run with 63 tests in 6 suites failed after 6.620 seconds with 1 issue."
+      ],
+      "failures": [
+        "✘ Test selectedImageStaysVisibleThroughDetailReflowAndSettingsReturn() recorded an issue at ScreenshotArchiveScrollTests.swift:128:29: Expectation failed: succeeded"
+      ],
+      "run": "stable010-archive-input",
+      "logSHA256": "ba0f8aba34e53e56836048032f08563f42b8b9adb68e7d99343e2bf26d33bf15"
+    },
+    {
+      "baseSource": "9fba2ef01826371f652b4580fcf5fc4b07b42c22",
+      "sourceTree": "92eb9252d9d639e5509d834b6a26372e1215aaeb",
+      "exitCode": 1,
+      "summary": [
+        "✘ Test run with 3 tests in 3 suites failed after 4.695 seconds with 1 issue."
+      ],
+      "failures": [
+        "✘ Test selectedImageStaysVisibleThroughDetailReflowAndSettingsReturn() recorded an issue at ScreenshotArchiveScrollTests.swift:128:29: Expectation failed: succeeded"
+      ],
+      "run": "stable010-archive-ax-recheck",
+      "logSHA256": "63af756639344e364af20cbd90b6e082767c32dbeaf237f1e7e82d8847afbcd7"
+    },
+    {
+      "baseSource": "9fba2ef01826371f652b4580fcf5fc4b07b42c22",
+      "sourceTree": "5f70c661b5b584054ab39c487d20d0dd3a0fdc37",
+      "exitCode": 1,
+      "summary": [
+        "✘ Test run with 3 tests in 3 suites failed after 4.721 seconds with 1 issue."
+      ],
+      "failures": [
+        "✘ Test selectedImageStaysVisibleThroughDetailReflowAndSettingsReturn() recorded an issue at ScreenshotArchiveScrollTests.swift:128:29: Expectation failed: succeeded"
+      ],
+      "run": "stable010-archive-anchor",
+      "logSHA256": "9516fafcca197a8acec4d53368ef63d0f37111859acb323e8fee799a7dd7bbeb"
+    },
+    {
+      "baseSource": "9fba2ef01826371f652b4580fcf5fc4b07b42c22",
+      "sourceTree": "5c60f871d63712225cda8959fd52932c14750675",
+      "exitCode": 1,
+      "summary": [],
+      "failures": [
+        "   |                                                                                                                               `- error: missing argument for parameter 'in' in call",
+        "/private/tmp/nearpane-010-verify-e66e399b/Tests/NearpaneTrayTests/ArchiveSelectionInputTests.swift:31:119: error: extra argument 'in' in call",
+        "   |                                                                                                                       `- error: extra argument 'in' in call",
+        "/private/tmp/nearpane-010-verify-e66e399b/Tests/NearpaneTrayTests/ArchiveSelectionInputTests.swift:31:127: error: missing argument for parameter 'in' in call",
+        "   |                                                                                                                               `- error: missing argument for parameter 'in' in call",
+        "/private/tmp/nearpane-010-verify-e66e399b/Tests/NearpaneTrayTests/ArchiveSelectionInputTests.swift:31:119: error: extra argument 'in' in call",
+        "   |                                                                                                                       `- error: extra argument 'in' in call",
+        "/private/tmp/nearpane-010-verify-e66e399b/Tests/NearpaneTrayTests/ArchiveSelectionInputTests.swift:31:127: error: missing argument for parameter 'in' in call",
+        "   |                                                                                                                               `- error: missing argument for parameter 'in' in call",
+        "/private/tmp/nearpane-010-verify-e66e399b/Tests/NearpaneTrayTests/ArchiveSelectionInputTests.swift:31:119: error: extra argument 'in' in call",
+        "   |                                                                                                                       `- error: extra argument 'in' in call",
+        "/private/tmp/nearpane-010-verify-e66e399b/Tests/NearpaneTrayTests/ArchiveSelectionInputTests.swift:31:127: error: missing argument for parameter 'in' in call",
+        "   |                                                                                                                               `- error: missing argument for parameter 'in' in call",
+        "/private/tmp/nearpane-010-verify-e66e399b/Tests/NearpaneTrayTests/ArchiveSelectionInputTests.swift:31:119: error: extra argument 'in' in call",
+        "   |                                                                                                                       `- error: extra argument 'in' in call",
+        "/private/tmp/nearpane-010-verify-e66e399b/Tests/NearpaneTrayTests/ArchiveSelectionInputTests.swift:31:127: error: missing argument for parameter 'in' in call",
+        "   |                                                                                                                               `- error: missing argument for parameter 'in' in call",
+        "/private/tmp/nearpane-010-verify-e66e399b/Tests/NearpaneTrayTests/ArchiveSelectionInputTests.swift:31:119: error: extra argument 'in' in call",
+        "   |                                                                                                                       `- error: extra argument 'in' in call",
+        "error: fatalError"
+      ],
+      "run": "stable010-archive-action",
+      "logSHA256": "7c71d0df4700d3d398b8997783d18a643fb7026b4445b138fe2d58550e31e2fe"
+    },
+    {
+      "baseSource": "9fba2ef01826371f652b4580fcf5fc4b07b42c22",
+      "sourceTree": "9d020cdc27fb3f6e8ac6a7b6fb62173603bb8729",
+      "exitCode": 0,
+      "summary": [
+        "✔ Test run with 3 tests in 3 suites passed after 2.655 seconds."
+      ],
+      "failures": [],
+      "run": "stable010-archive-action-fixed",
+      "logSHA256": "42c87cb945b523bc7e304bc0906f0c4d234806a9e21d23568e65e9709ade0ce3"
+    },
+    {
+      "baseSource": "9fba2ef01826371f652b4580fcf5fc4b07b42c22",
+      "sourceTree": "9d020cdc27fb3f6e8ac6a7b6fb62173603bb8729",
+      "exitCode": 1,
+      "summary": [
+        "✘ Test run with 450 tests in 76 suites failed after 35.475 seconds with 1 issue."
+      ],
+      "failures": [
+        "✘ Test selectedImageStaysVisibleThroughDetailReflowAndSettingsReturn() recorded an issue at ScreenshotArchiveScrollTests.swift:119:9: Expectation failed: abs(scroll.contentView.bounds.minY - position.y) < 1"
+      ],
+      "run": "stable010-consolidated",
+      "logSHA256": "dfb56f05d6f00e18fe74605f3347866c1743c2cbce594bc985a084da43f3f6e1"
+    },
+    {
+      "baseSource": "9fba2ef01826371f652b4580fcf5fc4b07b42c22",
+      "sourceTree": "8ff7d2f366a6be1bc9fd89424a61e4e02687a655",
+      "exitCode": 1,
+      "summary": [
+        "✘ Test run with 1 test in 1 suite failed after 1.045 seconds with 1 issue."
+      ],
+      "failures": [
+        "✘ Test selectedImageStaysVisibleThroughDetailReflowAndSettingsReturn() recorded an issue at ScreenshotArchiveScrollTests.swift:122:9: Expectation failed: abs(scroll.contentView.bounds.minY - position.y) < 1"
+      ],
+      "run": "stable010-archive-native-refresh",
+      "logSHA256": "b10c3859107eb1df8efc41e8c2906e885df0716f8a65e3205a06b9d1bb24cd09"
+    },
+    {
+      "baseSource": "9fba2ef01826371f652b4580fcf5fc4b07b42c22",
+      "sourceTree": "eec23872f6d6fd3bdc2a6f161dd089136326b8e7",
+      "exitCode": 0,
+      "summary": [
+        "✔ Test run with 1 test in 1 suite passed after 0.916 seconds."
+      ],
+      "failures": [],
+      "run": "stable010-archive-native-settled",
+      "logSHA256": "d5fdeae8cb5a55d13f08c2be9000a76d71a889507260cb08e6d6821237830c05"
+    },
+    {
+      "baseSource": "9fba2ef01826371f652b4580fcf5fc4b07b42c22",
+      "sourceTree": "eec23872f6d6fd3bdc2a6f161dd089136326b8e7",
+      "exitCode": 0,
+      "summary": [
+        "✔ Test run with 450 tests in 76 suites passed after 34.346 seconds."
+      ],
+      "failures": [],
+      "run": "stable010-consolidated-final",
+      "logSHA256": "747f3ab19bb922b370e95bee40eb463516d07af40a24b4975b9841faa416f6c6"
+    }
+  ]
+}

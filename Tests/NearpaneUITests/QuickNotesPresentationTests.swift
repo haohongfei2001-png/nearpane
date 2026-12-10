@@ -193,14 +193,14 @@ import Testing
         defer { board.releaseGlobally() }
         #expect(editor.writeSelection(to: board, types: editor.writablePasteboardTypes))
         #expect(board.string(forType: .string) == (text as NSString).substring(with: selection))
-        let history = try #require(editor.undoManager)
+        let history = try #require(editor.commandUndoManager)
         history.removeAllActions()
         history.groupsByEvent = false
         history.beginUndoGrouping()
         editor.insertText("跨日期编辑", replacementRange: selection)
         history.endUndoGrouping()
         #expect(notebook.continuousText == editor.string)
-        history.undo()
+        #expect(editor.tryToPerform(#selector(NotebookTextEditor.TextView.undo(_:)), with: nil))
         #expect(notebook.continuousText == text && editor.string == text)
         #expect(notebook.notebookRecords.map(\.id) == [first.id, last.id])
         #expect(notebook.record(first.id)?.body == first.body)

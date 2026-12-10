@@ -39,8 +39,25 @@ struct DualSurfaceTests {
         #expect(state.activeModuleID == "files")
     }
 
+    @Test func usingTheCurrentAutomaticDomainProtectsItUntilTheUserClosesOrSwitchesIt() {
+        let state = DualSurfaceSelection()
+        let direct: Set<String> = ["files", "music"]
+        #expect(state.presentAutomatically("files", favoriteIDs: direct))
+        state.adoptCurrentDomain("music")
+        #expect(!state.manuallySelected)
+        state.adoptCurrentDomain("files")
+        #expect(state.manuallySelected && !state.overflowExpanded)
+        #expect(!state.presentAutomatically("music", favoriteIDs: direct))
+        #expect(state.activeModuleID == "files")
+        state.toggle("files", favoriteIDs: direct)
+        #expect(state.activeModuleID == nil && !state.manuallySelected)
+        #expect(state.presentAutomatically("music", favoriteIDs: direct))
+        state.adoptCurrentDomain("files")
+        #expect(!state.manuallySelected && state.activeModuleID == "music")
+    }
+
     @Test func choosingMoreKeepsTheCurrentDomainVisibleUntilItsDirectRepeatClosesIt() {
-        let preferences = ["music", "screenshots", "files", "notes", "clock"].enumerated().map {
+        let preferences = ["music", "screenshots", "files", "notes", "clock", "voice"].enumerated().map {
             ModulePreference(id: $0.element, enabled: true, pinned: $0.offset < 4)
         }
         let favorites = DualSurfacePolicy.favorites(preferences)
@@ -65,6 +82,9 @@ struct DualSurfaceTests {
     @Test func automaticArrivalAndPreferenceChangesDoNotLeaveADuplicateOrStaleCurrentButton() {
         var preferences = [ModulePreference(id: "notes", enabled: true, pinned: true),
                            ModulePreference(id: "music", enabled: true, pinned: false)]
+            + ["screenshots", "files", "tasks", "clock"].map {
+                ModulePreference(id: $0, enabled: true, pinned: false)
+            }
         let state = DualSurfaceSelection()
         #expect(state.presentAutomatically("music", favoriteIDs: ["notes"]))
         state.selectManually("music", favoriteIDs: ["notes"])
@@ -81,7 +101,8 @@ struct DualSurfaceTests {
     }
 
     @Test func currentOverflowButtonGetsItsOwnCellOnEveryEdgeWithoutMovingTheDomainWhenMoreOpens() throws {
-        let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.clock]
+        let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.memo,
+                   BuiltinCatalog.clock, BuiltinCatalog.files, BuiltinCatalog.tasks]
         for edge in SurfaceEdge.allCases {
             func make(_ more: Bool) -> DualSurfaceLayout {
                 DualSurfaceLayout(width: edge.isHorizontal ? 1000 : 168,
@@ -103,7 +124,7 @@ struct DualSurfaceTests {
 
     @Test func currentOverflowButtonKeepsCaptureCancellationAndFullscreenSizingIntact() throws {
         let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.files,
-                   BuiltinCatalog.memo, BuiltinCatalog.clock]
+                   BuiltinCatalog.memo, BuiltinCatalog.clock, BuiltinCatalog.tasks]
         let layout = DualSurfaceLayout(width: 168, height: 800, enabledModuleIDs: ids,
             favoriteButtonCount: 4, activeModuleID: BuiltinCatalog.clock,
             showsActiveOverflowButton: true, captureSessionActive: true)
@@ -153,7 +174,99 @@ struct DualSurfaceTests {
         #expect(horizontal.screenshots.width == WorkbenchVisualPolicy.horizontalScreenshotWidth)
     }
 
-    @Test func favoritePolicyPreservesOrderAndCapsAtFour() {
+    @Test func upToFiveDomainsAreDirectWithoutChangingSavedChoicesOrRequiringMore() {
+        let ids = [BuiltinCatalog.tasks, BuiltinCatalog.screenshots, BuiltinCatalog.memo,
+                   BuiltinCatalog.files, BuiltinCatalog.lyrics]
+        let preferences = ids.map { ModulePreference(id: $0, enabled: true, pinned: $0 == BuiltinCatalog.memo) }
+        for count in 1...5 {
+            let available = Array(preferences.prefix(count))
+            let direct = DualSurfacePolicy.favorites(available)
+            #expect(direct == available)
+            let state = DualSurfaceSelection()
+            let directIDs = Set(direct.map(\.id))
+            for preference in available {
+                state.toggle(preference.id, favoriteIDs: directIDs)
+                #expect(state.activeModuleID == preference.id && !state.overflowExpanded)
+                #expect(DualSurfacePolicy.activeOverflowModuleID(available, activeModuleID: preference.id) == nil)
+                state.toggle(preference.id, favoriteIDs: directIDs)
+                #expect(state.activeModuleID == nil && !state.overflowExpanded)
+            }
+        }
+    }
+
+    @Test func fiveDirectDomainsRetainNormalGeometryOnEveryEdgeAndFullscreen() throws {
+        let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.lyrics,
+                   BuiltinCatalog.memo, BuiltinCatalog.tasks]
+        for width in [220.0, 240, 280, 420] {
+            for edge in [SurfaceEdge.left, .right] {
+                let layout = DualSurfaceLayout(width: width, height: 800,
+                    enabledModuleIDs: ids, favoriteButtonCount: 4, activeModuleID: BuiltinCatalog.tasks,
+                    overflowExpanded: true, showsActiveOverflowButton: true, edge: edge)
+                #expect(layout.buttonBoard == SurfaceRect(width: width, height: 128))
+                #expect(layout.overflowBoard == nil)
+                #expect(try #require(layout.content.frame(for: BuiltinCatalog.tasks)).y == 136)
+            }
+        }
+        for edge in [SurfaceEdge.top, .bottom] {
+            let layout = DualSurfaceLayout(width: 1200, height: 192,
+                enabledModuleIDs: ids, favoriteButtonCount: 4, activeModuleID: BuiltinCatalog.tasks,
+                overflowExpanded: true, showsActiveOverflowButton: true, edge: edge)
+            #expect(layout.buttonBoard == SurfaceRect(width: 188, height: 192))
+            #expect(layout.overflowBoard == nil)
+            #expect(try #require(layout.content.frame(for: BuiltinCatalog.tasks)).x == 196)
+        }
+        let rect = SurfaceRect(width: 1440, height: 900)
+        let screen = ScreenGeometry(id: "five-direct", frame: rect, visibleFrame: rect)
+        let fullscreen = try #require(FullscreenWorkspaceLayout(on: screen, settings: .init(),
+            enabledModuleIDs: ids, activeModuleID: BuiltinCatalog.tasks, favoriteButtonCount: 4,
+            buttonBoardExpanded: true, usesDualSurface: true))
+        #expect(fullscreen.content.buttonBoard?.height == 128)
+        #expect(fullscreen.content.overflowBoard == nil)
+    }
+
+    @Test func droppingToFiveClosesMoreWithoutLosingTheActiveDomainOrSavedFavorites() {
+        var preferences = (0..<6).map { ModulePreference(id: "module-\($0)", enabled: true, pinned: $0 < 4) }
+        let savedPins = preferences.map(\.pinned)
+        let state = DualSurfaceSelection()
+        state.presentAutomatically("module-5", favoriteIDs: Set(DualSurfacePolicy.favorites(preferences).map(\.id)))
+        #expect(state.overflowExpanded)
+        preferences[0].enabled = false
+        state.reconcile(availableModuleIDs: Set(DualSurfacePolicy.enabled(preferences).map(\.id)))
+        #expect(!state.overflowExpanded && state.activeModuleID == "module-5")
+        #expect(DualSurfacePolicy.favorites(preferences).count == 5)
+        #expect(DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: state.activeModuleID) == nil)
+        preferences[0].enabled = true
+        #expect(DualSurfacePolicy.favorites(preferences).map(\.id) == ["module-0", "module-1", "module-2", "module-3"])
+        #expect(DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: state.activeModuleID) == "module-5")
+        #expect(preferences.map(\.pinned) == savedPins)
+    }
+
+    @Test func directEntryCapacityUsesTheDomainsAvailableOnEachSurface() {
+        let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.memo,
+                   BuiltinCatalog.tasks, BuiltinCatalog.lyrics, BuiltinCatalog.desktop]
+        let preferences = ids.enumerated().map { ModulePreference(id: $0.element, enabled: true, pinned: $0.offset < 4) }
+        #expect(DualSurfacePolicy.favorites(preferences).count == 4)
+        #expect(DualSurfacePolicy.favorites(preferences, fullscreen: true).map(\.id) == Array(ids.prefix(5)))
+        #expect(DualSurfacePolicy.favorites(preferences, content: .toolsOnly).map(\.id) == Array(ids.prefix(5)))
+    }
+
+    @Test func fiveDomainUpgradeAndRestartPreserveTheStoredOrderAndFavorites() async {
+        let ids = [BuiltinCatalog.tasks, BuiltinCatalog.screenshots, BuiltinCatalog.memo,
+                   BuiltinCatalog.files, BuiltinCatalog.lyrics]
+        var configuration = HostConfiguration()
+        configuration.modules = ids.map { .init(id: $0, enabled: true, pinned: $0 != BuiltinCatalog.tasks) }
+        let store = MemoryConfigurationStore(configuration)
+        for _ in 0..<2 {
+            let host = HostSession(store: store, includeSampleModules: false,
+                coreFactories: [BuiltinCatalog.lyrics: { SampleModule(message: "") }], publicRelease: true)
+            await host.start()
+            #expect(host.registry.preferences == configuration.modules)
+            #expect(DualSurfacePolicy.favorites(host.registry.preferences).map(\.id) == ids)
+            host.stop()
+        }
+    }
+
+    @Test func largerCatalogPreservesFourSavedFavoritesAndMore() {
         let preferences = (0..<7).map { index in
             ModulePreference(id: "module-\(index)", enabled: true, pinned: true)
         }
@@ -200,7 +313,7 @@ struct DualSurfaceTests {
             ModulePreference(id: "notes", enabled: false, pinned: true),
             ModulePreference(id: "files", enabled: true, pinned: false)
         ]
-        #expect(DualSurfacePolicy.favorites(preferences).map(\.id) == ["music"])
+        #expect(DualSurfacePolicy.favorites(preferences).map(\.id) == ["music", "files"])
         #expect(DualSurfacePolicy.enabled(preferences).map(\.id) == ["music", "files"])
     }
 
