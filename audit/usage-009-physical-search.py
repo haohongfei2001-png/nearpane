@@ -444,7 +444,6 @@ def return_trial(index, show_search):
         click(search)
         cmdkey("type-probe")
         time.sleep(.35)
-    query = node(search)
     initial = body_hash()
     controls = search_state()
     if initial is None or (show_search and controls.get(search, {}).get("value") != "probe") or (not show_search and show not in controls):
