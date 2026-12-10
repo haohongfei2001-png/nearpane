@@ -668,6 +668,8 @@
 
 ### NP-NOTE-SEARCH-002 — 较早的查找结果覆盖随后点击的“最新”，把光标从文末拉回旧匹配
 
+**紧随导航的普通按键实际进入搜索框。** 独立正式进程中的一次性笔记长 966 个 UTF-16 单元。每轮只在输入查询前真实点击搜索框；随后能识别按钮的指针实际点击“最新”，其后没有强制设置焦点。按普通实体键码 X，交给该应用的自然键盘响应者处理。快点并在抬起后 11.38 毫秒送键时，正文选区已在文末 [966,0]。另外两轮快点后约 286／287 毫秒等到正文回到第一处旧匹配 [37,7] 再送键。三轮真实响应者均为 notebook-search。较慢点击、零匹配各一轮也终止于搜索框。五轮有点击加一轮保持搜索焦点的独立正对照，均仅在查询末尾增加 x，正文编辑器和磁盘 6/6 保持原内容。此处确认的是正文导航被覆盖，未观察到普通首键覆盖旧正文。[每轮按键前当前焦点、选区、最终正文与持久资料](docs/verification/stable-0.0.9-soak-20261211/note-disposable-natural-key-target.json) · [快点后旧选区出现再送键](docs/verification/stable-0.0.9-soak-20261211/user-key-after-latest-fast-after-settled.png)。
+
 **无匹配对照。** 在相同管理窗、相同正文与受保护的系统鼠标路径上，换为同样长度的 ZQNOHIT。界面明确无匹配，快速与较慢点击“最新”各 1 次均停在文末。与有三个匹配时的两次快速“文末→旧匹配”对照，范围可收窄为异步查询确有可定位结果的情况。[两种时机及原生选区](docs/verification/stable-0.0.9-soak-20261211/note-no-match-latest-control.json) · [较快回合](docs/verification/stable-0.0.9-soak-20261211/note-no-hit-latest-0.png) · [较慢回合](docs/verification/stable-0.0.9-soak-20261211/note-no-hit-latest-1.png)。
 
 1. **编号。** NP-NOTE-SEARCH-002。

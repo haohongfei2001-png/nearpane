@@ -1,0 +1,585 @@
+{
+  "start": 1796946968.646297,
+  "instance": {
+    "pid": 36133,
+    "app": "/private/tmp/nearpane-timer-129-r445gam_/Nearpane.app",
+    "home": "/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/timer-129/profile",
+    "start": 1796946968.88764
+  },
+  "displays": [
+    {
+      "id": 58,
+      "original": {
+        "y": 149,
+        "w": 920,
+        "x": 275,
+        "h": 692
+      },
+      "moved": {
+        "y": 35,
+        "w": 750,
+        "x": 1490,
+        "h": 525
+      },
+      "restoredWindow": true,
+      "restoredTopology": true
+    }
+  ],
+  "priorBytes": "NQA-DISPOSABLE-129. Earlier decision NQASAFE applies to the morning sample. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Separate milestone NQASAFE recorded during drafting. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Third NQASAFE appears before the end. Final intended entry belongs here.",
+  "baseline": "NQA-DISPOSABLE-129. Earlier decision NQASAFE applies to the morning sample. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Separate milestone NQASAFE recorded during drafting. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Third NQASAFE appears before the end. Final intended entry belongs here.",
+  "trials": [
+    {
+      "label": "focused-search-no-latest",
+      "delayBeforeLatest": 0,
+      "delayBeforePlainKey": 140,
+      "query": "NQASAFE",
+      "searchClick": {
+        "point": [
+          1826,
+          143
+        ],
+        "window": 34723
+      },
+      "gestureResult": 0,
+      "gesture": {
+        "downMs": 42.854583356529474,
+        "observedChanges": [
+          {
+            "msFromMouseUp": 0.015500001609325409,
+            "state": [
+              7,
+              0,
+              "notebook-search",
+              "AXTextField",
+              "NQASAFE"
+            ]
+          },
+          {
+            "msFromMouseUp": 134.1021249536425,
+            "state": [
+              37,
+              7,
+              "notebook-search",
+              "AXTextField",
+              "NQASAFE"
+            ]
+          },
+          {
+            "msFromMouseUp": 184.50924998614937,
+            "state": [
+              37,
+              7,
+              "notebook-search",
+              "AXTextField",
+              "NQASAFEx"
+            ]
+          }
+        ],
+        "queryAtGesture": "NQASAFE",
+        "actualMouseClicked": false,
+        "beforeKey": {
+          "documentSelection": [
+            37,
+            7
+          ],
+          "query": "NQASAFE",
+          "focus": "notebook-search",
+          "role": "AXTextField",
+          "msFromMouseUp": 146.34833333548158
+        },
+        "upMs": 42.8546667098999,
+        "sentOrdinaryX": true
+      },
+      "actualFocused": {
+        "id": "notebook-search",
+        "role": "AXTextField"
+      },
+      "searchAfter": "NQASAFEx",
+      "documentAfter": "NQA-DISPOSABLE-129. Earlier decision NQASAFE applies to the morning sample. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Separate milestone NQASAFE recorded during drafting. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Third NQASAFE appears before the end. Final intended entry belongs here.",
+      "documentSelection": [
+        37,
+        7
+      ],
+      "resultLabel": "1 / 3",
+      "positionOfX": [],
+      "savedBodies": [
+        "NQA-DISPOSABLE-129. Earlier decision NQASAFE applies to the morning sample. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Separate milestone NQASAFE recorded during drafting. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Third NQASAFE appears before the end. Final intended entry belongs here."
+      ],
+      "screen": {
+        "window": 34723,
+        "file": "user-key-after-latest-focused-search-no-latest.png",
+        "sha": "918dc2cbf461ac67cb3a5cc529775040575e087675fd48d9428ed48f1b7ba4b1"
+      },
+      "documentChanged": false,
+      "matchesDurable": true,
+      "whereKeyWent": "search"
+    },
+    {
+      "label": "fast-immediate",
+      "delayBeforeLatest": 0,
+      "delayBeforePlainKey": 7,
+      "query": "NQASAFE",
+      "searchClick": {
+        "point": [
+          1826,
+          143
+        ],
+        "window": 34834
+      },
+      "gestureResult": 0,
+      "gesture": {
+        "downMs": 47.86833334947005,
+        "observedChanges": [
+          {
+            "msFromMouseUp": 0.03487500362098217,
+            "state": [
+              7,
+              0,
+              "notebook-search",
+              "AXTextField",
+              "NQASAFE"
+            ]
+          },
+          {
+            "msFromMouseUp": 11.384666664525867,
+            "state": [
+              966,
+              0,
+              "notebook-search",
+              "AXTextField",
+              "NQASAFE"
+            ]
+          },
+          {
+            "msFromMouseUp": 47.390958352480084,
+            "state": [
+              966,
+              0,
+              "notebook-search",
+              "AXTextField",
+              "NQASAFEx"
+            ]
+          },
+          {
+            "msFromMouseUp": 66.79995835293084,
+            "state": [
+              37,
+              7,
+              "notebook-search",
+              "AXTextField",
+              "NQASAFEx"
+            ]
+          }
+        ],
+        "queryAtGesture": "NQASAFE",
+        "actualMouseClicked": true,
+        "beforeKey": {
+          "documentSelection": [
+            966,
+            0
+          ],
+          "query": "NQASAFE",
+          "focus": "notebook-search",
+          "role": "AXTextField",
+          "msFromMouseUp": 11.384666664525867
+        },
+        "upMs": 84.94416665052995,
+        "sentOrdinaryX": true
+      },
+      "actualFocused": {
+        "id": "notebook-search",
+        "role": "AXTextField"
+      },
+      "searchAfter": "NQASAFEx",
+      "documentAfter": "NQA-DISPOSABLE-129. Earlier decision NQASAFE applies to the morning sample. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Separate milestone NQASAFE recorded during drafting. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Third NQASAFE appears before the end. Final intended entry belongs here.",
+      "documentSelection": [
+        37,
+        7
+      ],
+      "resultLabel": "1 / 3",
+      "positionOfX": [],
+      "savedBodies": [
+        "NQA-DISPOSABLE-129. Earlier decision NQASAFE applies to the morning sample. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Separate milestone NQASAFE recorded during drafting. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Third NQASAFE appears before the end. Final intended entry belongs here."
+      ],
+      "screen": {
+        "window": 34834,
+        "file": "user-key-after-latest-fast-immediate.png",
+        "sha": "918dc2cbf461ac67cb3a5cc529775040575e087675fd48d9428ed48f1b7ba4b1"
+      },
+      "documentChanged": false,
+      "matchesDurable": true,
+      "whereKeyWent": "search"
+    },
+    {
+      "label": "fast-after-settled",
+      "delayBeforeLatest": 0,
+      "delayBeforePlainKey": 280,
+      "query": "NQASAFE",
+      "searchClick": {
+        "point": [
+          1826,
+          143
+        ],
+        "window": 34834
+      },
+      "gestureResult": 0,
+      "gesture": {
+        "downMs": 43.02979167550802,
+        "observedChanges": [
+          {
+            "msFromMouseUp": 0.022625026758760214,
+            "state": [
+              7,
+              0,
+              "notebook-search",
+              "AXTextField",
+              "NQASAFE"
+            ]
+          },
+          {
+            "msFromMouseUp": 12.289875012356788,
+            "state": [
+              966,
+              0,
+              "notebook-search",
+              "AXTextField",
+              "NQASAFE"
+            ]
+          },
+          {
+            "msFromMouseUp": 74.8107917024754,
+            "state": [
+              37,
+              7,
+              "notebook-search",
+              "AXTextField",
+              "NQASAFE"
+            ]
+          },
+          {
+            "msFromMouseUp": 328.69766670046374,
+            "state": [
+              37,
+              7,
+              "notebook-search",
+              "AXTextField",
+              "NQASAFEx"
+            ]
+          }
+        ],
+        "queryAtGesture": "NQASAFE",
+        "actualMouseClicked": true,
+        "beforeKey": {
+          "documentSelection": [
+            37,
+            7
+          ],
+          "query": "NQASAFE",
+          "focus": "notebook-search",
+          "role": "AXTextField",
+          "msFromMouseUp": 287.3559583676979
+        },
+        "upMs": 80.07520833052695,
+        "sentOrdinaryX": true
+      },
+      "actualFocused": {
+        "id": "notebook-search",
+        "role": "AXTextField"
+      },
+      "searchAfter": "NQASAFEx",
+      "documentAfter": "NQA-DISPOSABLE-129. Earlier decision NQASAFE applies to the morning sample. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Separate milestone NQASAFE recorded during drafting. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Third NQASAFE appears before the end. Final intended entry belongs here.",
+      "documentSelection": [
+        37,
+        7
+      ],
+      "resultLabel": "1 / 3",
+      "positionOfX": [],
+      "savedBodies": [
+        "NQA-DISPOSABLE-129. Earlier decision NQASAFE applies to the morning sample. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Separate milestone NQASAFE recorded during drafting. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Third NQASAFE appears before the end. Final intended entry belongs here."
+      ],
+      "screen": {
+        "window": 34834,
+        "file": "user-key-after-latest-fast-after-settled.png",
+        "sha": "918dc2cbf461ac67cb3a5cc529775040575e087675fd48d9428ed48f1b7ba4b1"
+      },
+      "documentChanged": false,
+      "matchesDurable": true,
+      "whereKeyWent": "search"
+    },
+    {
+      "label": "slower-click",
+      "delayBeforeLatest": 420,
+      "delayBeforePlainKey": 10,
+      "query": "NQASAFE",
+      "searchClick": {
+        "point": [
+          1826,
+          143
+        ],
+        "window": 34834
+      },
+      "gestureResult": 0,
+      "gesture": {
+        "downMs": 467.95387502061203,
+        "observedChanges": [
+          {
+            "msFromMouseUp": 0.04066666588187218,
+            "state": [
+              37,
+              7,
+              "notebook-search",
+              "AXTextField",
+              "NQASAFE"
+            ]
+          },
+          {
+            "msFromMouseUp": 12.307958328165114,
+            "state": [
+              966,
+              0,
+              "notebook-search",
+              "AXTextField",
+              "NQASAFE"
+            ]
+          },
+          {
+            "msFromMouseUp": 46.589791658334434,
+            "state": [
+              966,
+              0,
+              "notebook-search",
+              "AXTextField",
+              "NQASAFEx"
+            ]
+          }
+        ],
+        "queryAtGesture": "NQASAFE",
+        "actualMouseClicked": true,
+        "beforeKey": {
+          "documentSelection": [
+            966,
+            0
+          ],
+          "query": "NQASAFE",
+          "focus": "notebook-search",
+          "role": "AXTextField",
+          "msFromMouseUp": 12.307958328165114
+        },
+        "upMs": 505.01937500666827,
+        "sentOrdinaryX": true
+      },
+      "actualFocused": {
+        "id": "notebook-search",
+        "role": "AXTextField"
+      },
+      "searchAfter": "NQASAFEx",
+      "documentAfter": "NQA-DISPOSABLE-129. Earlier decision NQASAFE applies to the morning sample. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Separate milestone NQASAFE recorded during drafting. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Third NQASAFE appears before the end. Final intended entry belongs here.",
+      "documentSelection": [
+        966,
+        0
+      ],
+      "resultLabel": "1 / 3",
+      "positionOfX": [],
+      "savedBodies": [
+        "NQA-DISPOSABLE-129. Earlier decision NQASAFE applies to the morning sample. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Separate milestone NQASAFE recorded during drafting. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Third NQASAFE appears before the end. Final intended entry belongs here."
+      ],
+      "screen": {
+        "window": 34834,
+        "file": "user-key-after-latest-slower-click.png",
+        "sha": "e7aed52e9e304bb1118e8f42355222d4687c02a69a6b1bdc96147473cb68b6ba"
+      },
+      "documentChanged": false,
+      "matchesDurable": true,
+      "whereKeyWent": "search"
+    },
+    {
+      "label": "fast-no-match",
+      "delayBeforeLatest": 0,
+      "delayBeforePlainKey": 280,
+      "query": "ZQNOHIT",
+      "searchClick": {
+        "point": [
+          1826,
+          143
+        ],
+        "window": 34834
+      },
+      "gestureResult": 0,
+      "gesture": {
+        "downMs": 46.17658333154395,
+        "observedChanges": [
+          {
+            "msFromMouseUp": 0.024500011932104826,
+            "state": [
+              7,
+              0,
+              "notebook-search",
+              "AXTextField",
+              "ZQNOHIT"
+            ]
+          },
+          {
+            "msFromMouseUp": 12.277624977286905,
+            "state": [
+              966,
+              0,
+              "notebook-search",
+              "AXTextField",
+              "ZQNOHIT"
+            ]
+          },
+          {
+            "msFromMouseUp": 332.2972083115019,
+            "state": [
+              966,
+              0,
+              "notebook-search",
+              "AXTextField",
+              "ZQNOHITx"
+            ]
+          }
+        ],
+        "queryAtGesture": "ZQNOHIT",
+        "actualMouseClicked": true,
+        "beforeKey": {
+          "documentSelection": [
+            966,
+            0
+          ],
+          "query": "ZQNOHIT",
+          "focus": "notebook-search",
+          "role": "AXTextField",
+          "msFromMouseUp": 291.8329583480954
+        },
+        "upMs": 78.26633332297206,
+        "sentOrdinaryX": true
+      },
+      "actualFocused": {
+        "id": "notebook-search",
+        "role": "AXTextField"
+      },
+      "searchAfter": "ZQNOHITx",
+      "documentAfter": "NQA-DISPOSABLE-129. Earlier decision NQASAFE applies to the morning sample. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Separate milestone NQASAFE recorded during drafting. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Third NQASAFE appears before the end. Final intended entry belongs here.",
+      "documentSelection": [
+        966,
+        0
+      ],
+      "resultLabel": null,
+      "positionOfX": [],
+      "savedBodies": [
+        "NQA-DISPOSABLE-129. Earlier decision NQASAFE applies to the morning sample. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Separate milestone NQASAFE recorded during drafting. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Third NQASAFE appears before the end. Final intended entry belongs here."
+      ],
+      "screen": {
+        "window": 34834,
+        "file": "user-key-after-latest-fast-no-match.png",
+        "sha": "997f3786baa8e2de6488e54db9248cd2d8278d0f014ae548dcad22fc94f7ffac"
+      },
+      "documentChanged": false,
+      "matchesDurable": true,
+      "whereKeyWent": "search"
+    },
+    {
+      "label": "fast-after-settled-repeat",
+      "delayBeforeLatest": 0,
+      "delayBeforePlainKey": 280,
+      "query": "NQASAFE",
+      "searchClick": {
+        "point": [
+          1826,
+          143
+        ],
+        "window": 34834
+      },
+      "gestureResult": 0,
+      "gesture": {
+        "downMs": 48.015416658017784,
+        "observedChanges": [
+          {
+            "msFromMouseUp": 0.019625003915280104,
+            "state": [
+              7,
+              0,
+              "notebook-search",
+              "AXTextField",
+              "NQASAFE"
+            ]
+          },
+          {
+            "msFromMouseUp": 10.100874991621822,
+            "state": [
+              966,
+              0,
+              "notebook-search",
+              "AXTextField",
+              "NQASAFE"
+            ]
+          },
+          {
+            "msFromMouseUp": 77.59808335686103,
+            "state": [
+              37,
+              7,
+              "notebook-search",
+              "AXTextField",
+              "NQASAFE"
+            ]
+          },
+          {
+            "msFromMouseUp": 319.980249973014,
+            "state": [
+              37,
+              7,
+              "notebook-search",
+              "AXTextField",
+              "NQASAFEx"
+            ]
+          }
+        ],
+        "queryAtGesture": "NQASAFE",
+        "actualMouseClicked": true,
+        "beforeKey": {
+          "documentSelection": [
+            37,
+            7
+          ],
+          "query": "NQASAFE",
+          "focus": "notebook-search",
+          "role": "AXTextField",
+          "msFromMouseUp": 286.33124998304993
+        },
+        "upMs": 83.77608330920339,
+        "sentOrdinaryX": true
+      },
+      "actualFocused": {
+        "id": "notebook-search",
+        "role": "AXTextField"
+      },
+      "searchAfter": "NQASAFEx",
+      "documentAfter": "NQA-DISPOSABLE-129. Earlier decision NQASAFE applies to the morning sample. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Separate milestone NQASAFE recorded during drafting. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Third NQASAFE appears before the end. Final intended entry belongs here.",
+      "documentSelection": [
+        37,
+        7
+      ],
+      "resultLabel": "1 / 3",
+      "positionOfX": [],
+      "savedBodies": [
+        "NQA-DISPOSABLE-129. Earlier decision NQASAFE applies to the morning sample. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Separate milestone NQASAFE recorded during drafting. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Third NQASAFE appears before the end. Final intended entry belongs here."
+      ],
+      "screen": {
+        "window": 34834,
+        "file": "user-key-after-latest-fast-after-settled-repeat.png",
+        "sha": "918dc2cbf461ac67cb3a5cc529775040575e087675fd48d9428ed48f1b7ba4b1"
+      },
+      "documentChanged": false,
+      "matchesDurable": true,
+      "whereKeyWent": "search"
+    }
+  ],
+  "inheritedReceipts": "note-disposable-plain-key-after-latest.json",
+  "finalDisk": [
+    "NQA-DISPOSABLE-129. Earlier decision NQASAFE applies to the morning sample. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Separate milestone NQASAFE recorded during drafting. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Third NQASAFE appears before the end. Final intended entry belongs here."
+  ],
+  "verified": true,
+  "closed": true,
+  "end": 1796946993.8620548
+}

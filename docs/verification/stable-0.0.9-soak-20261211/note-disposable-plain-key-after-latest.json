@@ -1,0 +1,121 @@
+{
+  "start": 1796946926.046454,
+  "instance": {
+    "pid": 35216,
+    "app": "/private/tmp/nearpane-timer-129-r445gam_/Nearpane.app",
+    "home": "/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/timer-129/profile",
+    "start": 1796946926.4506822
+  },
+  "displays": [
+    {
+      "id": 57,
+      "original": {
+        "y": 149,
+        "w": 920,
+        "x": 275,
+        "h": 692
+      },
+      "moved": {
+        "y": 35,
+        "w": 750,
+        "x": 1490,
+        "h": 525
+      },
+      "restoredWindow": true,
+      "restoredTopology": true
+    }
+  ],
+  "priorBytes": "",
+  "baseline": "NQA-DISPOSABLE-129. Earlier decision NQASAFE applies to the morning sample. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Separate milestone NQASAFE recorded during drafting. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Third NQASAFE appears before the end. Final intended entry belongs here.",
+  "trials": [
+    {
+      "label": "focused-search-no-latest",
+      "delayBeforeLatest": 0,
+      "delayBeforePlainKey": 140,
+      "query": "NQASAFE",
+      "searchClick": {
+        "point": [
+          1826,
+          143
+        ],
+        "window": 34723
+      },
+      "gestureResult": 0,
+      "gesture": {
+        "downMs": 42.854583356529474,
+        "observedChanges": [
+          {
+            "msFromMouseUp": 0.015500001609325409,
+            "state": [
+              7,
+              0,
+              "notebook-search",
+              "AXTextField",
+              "NQASAFE"
+            ]
+          },
+          {
+            "msFromMouseUp": 134.1021249536425,
+            "state": [
+              37,
+              7,
+              "notebook-search",
+              "AXTextField",
+              "NQASAFE"
+            ]
+          },
+          {
+            "msFromMouseUp": 184.50924998614937,
+            "state": [
+              37,
+              7,
+              "notebook-search",
+              "AXTextField",
+              "NQASAFEx"
+            ]
+          }
+        ],
+        "queryAtGesture": "NQASAFE",
+        "actualMouseClicked": false,
+        "beforeKey": {
+          "documentSelection": [
+            37,
+            7
+          ],
+          "query": "NQASAFE",
+          "focus": "notebook-search",
+          "role": "AXTextField",
+          "msFromMouseUp": 146.34833333548158
+        },
+        "upMs": 42.8546667098999,
+        "sentOrdinaryX": true
+      },
+      "actualFocused": {
+        "id": "notebook-search",
+        "role": "AXTextField"
+      },
+      "searchAfter": "NQASAFEx",
+      "documentAfter": "NQA-DISPOSABLE-129. Earlier decision NQASAFE applies to the morning sample. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Separate milestone NQASAFE recorded during drafting. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Third NQASAFE appears before the end. Final intended entry belongs here.",
+      "documentSelection": [
+        37,
+        7
+      ],
+      "resultLabel": "1 / 3",
+      "positionOfX": [],
+      "savedBodies": [
+        "NQA-DISPOSABLE-129. Earlier decision NQASAFE applies to the morning sample. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Verified project detail. Separate milestone NQASAFE recorded during drafting. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Unrelated follow-up item. Third NQASAFE appears before the end. Final intended entry belongs here."
+      ],
+      "screen": {
+        "window": 34723,
+        "file": "user-key-after-latest-focused-search-no-latest.png",
+        "sha": "918dc2cbf461ac67cb3a5cc529775040575e087675fd48d9428ed48f1b7ba4b1"
+      },
+      "documentChanged": false,
+      "matchesDurable": true,
+      "whereKeyWent": "search"
+    }
+  ],
+  "closed": true,
+  "error": "Traceback (most recent call last):\n  File \"/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/disposable_latest_user_key.py\", line 45, in <module>\n    try:run(d)\n  File \"/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/disposable_latest_user_key.py\", line 33, in run\n    if marker(rows(x),hide):go(x,hide,show)\n  File \"/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/timer_private_fixture.py\", line 35, in go\n    assert marker(rows(x,scope),key),(key,dest);ax(x,'press',key,scope=scope);assert wait(lambda:marker(rows(x,scope),dest),5),(key,dest)\n  File \"/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/timer_private_fixture.py\", line 29, in ax\n    if r.returncode and not optional:raise ValueError((a,r.returncode))\nValueError: (('press', 'notebook-close-search'), 1)\n",
+  "end": 1796946939.4799738
+}
