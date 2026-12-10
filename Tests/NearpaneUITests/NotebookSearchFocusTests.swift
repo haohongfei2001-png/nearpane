@@ -59,6 +59,36 @@ struct NotebookSearchFocusTests {
         #expect(notebook.continuousText == original)
     }
 
+    @Test func returningToResultsWaitsForAnExplicitClickBeforeInstallingTheSearchEditor() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let notebook = SidebarNotebook(directory: directory)
+        let original = "段落一\n段落二\n段落三"
+        try #require(notebook.updateContinuousText(original))
+        let navigation = SettingsNavigation()
+        navigation.rememberNotebookBookmark(.init(query: "段落", selectedDate: nil, targetBlockID: nil,
+            handledLinkRevision: nil, searchMatchIndex: 1), for: .memoArchive)
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .notes,
+            navigation: navigation).environment(\.accessibilityEnabled, true))
+        let window = makeWindow()
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close(); try? FileManager.default.removeItem(at: directory) }
+        try await settle(host) { accessibilityNode(host, identifier: "notebook-search-count") != nil }
+        let paper = try #require(nativeEditor(in: host))
+        let resume = try #require(accessibilityNode(host, identifier: "notebook-resume-search"))
+        let count = try #require(accessibilityNode(host, identifier: "notebook-search-count"))
+        let label = objectValue(count, "accessibilityValue") as? String ?? legacyValue(count, "AXValue") as? String
+        #expect(label == "2 / 3")
+        #expect(nativeSearch(in: host) == nil)
+        #expect(paper.selectedRange().length == 0)
+        _ = performPress(resume)
+        try await settle(host) { nativeSearch(in: host)?.currentEditor() != nil }
+        #expect(nativeSearch(in: host)?.stringValue == "段落")
+        #expect(window.firstResponder !== paper)
+        #expect(notebook.continuousText == original)
+    }
+
     @Test func surroundingClicksOpenProductionSearchWithoutTouchingTheDocument() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

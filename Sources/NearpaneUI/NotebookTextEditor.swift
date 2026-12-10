@@ -227,12 +227,6 @@ struct NotebookTextEditor: NSViewRepresentable {
         context.coordinator.applyTypographyIfNeeded(to: editor, force: replacedText)
         context.coordinator.recordIdentifier = identifier
         if let native = editor as? TextView, !editor.hasMarkedText() { native.dateMarkers = dateMarkers }
-        if replacedText, editor.window?.isKeyWindow != true || editor.window?.firstResponder !== editor {
-            // AppKit can coalesce the storage and attribute invalidations across
-            // peers. Invalidate the visible glyphs after both edits and date layout,
-            // without changing the reading anchor or forcing layout of a long note.
-            editor.setNeedsDisplay(editor.visibleRect)
-        }
         context.coordinator.scheduleDocumentNavigation(in: editor)
         if focusRequest != context.coordinator.lastFocusRequest {
             context.coordinator.lastFocusRequest = focusRequest
@@ -247,7 +241,9 @@ struct NotebookTextEditor: NSViewRepresentable {
         if editor.hasMarkedText() || editor.window?.firstResponder === editor {
             finishNativeEditing(editor, coordinator: coordinator)
         }
-        coordinator.parent.position?.selection = editor.selectedRange()
+        if editor.window?.isKeyWindow == true, editor.window?.firstResponder === editor {
+            coordinator.parent.position?.selection = editor.selectedRange()
+        }
         if editor.window?.firstResponder === editor { editor.window?.makeFirstResponder(nil) }
         (editor as? TextView)?.editingSession?.scrollOrigin = scroll.contentView.bounds.origin
         if let native = editor as? TextView { native.detachCoordinator(coordinator) }
@@ -521,7 +517,23 @@ struct NotebookTextEditor: NSViewRepresentable {
             return layoutDateMarkers[lowerBound(range.location)..<lowerBound(NSMaxRange(range))]
         }
 
+        // A document can be reconciled by the undo manager or at the input
+        // boundary before SwiftUI sees the new revision. Invalidate on that
+        // common path. Prepare the visible glyphs *before* painting text and
+        // date headings, without making a dormant editor scroll to its caret.
+        private var pendingDocumentDisplay = false
+        fileprivate func invalidateDocumentDisplay() {
+            pendingDocumentDisplay = true
+            if !visibleRect.isEmpty { setNeedsDisplay(visibleRect) }
+        }
+
         override func draw(_ dirtyRect: NSRect) {
+            if pendingDocumentDisplay, let layoutManager, let textContainer, !visibleRect.isEmpty {
+                pendingDocumentDisplay = false
+                let origin = textContainerOrigin
+                let region = visibleRect.offsetBy(dx: -origin.x, dy: -origin.y)
+                layoutManager.ensureLayout(forBoundingRect: region, in: textContainer)
+            }
             super.draw(dirtyRect)
             guard !dateMarkers.isEmpty, let layoutManager, let textContainer, let storage = textStorage,
                   storage.length > 0 else { return }
@@ -576,7 +588,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         override func becomeFirstResponder() -> Bool {
             let accepted = super.becomeFirstResponder()
             if accepted {
-                documentHistory?.endTyping()
+                if window?.isKeyWindow == true { documentHistory?.endTyping() }
                 synchronizeBeforeInput()
                 observeUndoManager()
             }
@@ -704,6 +716,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         private var pendingNativeRange: NSRange?
         private var pendingOriginalLength = 0
         private var ambiguousNativeEdit = false
+        private var reconcilingStorage = false
         private var appliedFontSize: CGFloat?
         private var appliedLineSpacing: CGFloat?
         private var appliedForeground: NSColor?
@@ -741,6 +754,8 @@ struct NotebookTextEditor: NSViewRepresentable {
             guard !editor.hasMarkedText() else { return false }
             let value = parent.text
             guard editor.string != value else { return false }
+            reconcilingStorage = true
+            defer { reconcilingStorage = false }
             let selection = editor.selectedRange()
             editor.string = value
             let count = (value as NSString).length
@@ -750,6 +765,7 @@ struct NotebookTextEditor: NSViewRepresentable {
             // The document's separate committed history is never cleared here.
             editor.undoManager?.removeAllActions()
             displayedRevision = parent.revision
+            (editor as? TextView)?.invalidateDocumentDisplay()
             return true
         }
 
@@ -914,8 +930,9 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
 
         func textViewDidChangeSelection(_ notification: Notification) {
-            guard let editor = notification.object as? NSTextView,
-                  editor.window?.firstResponder === editor else { return }
+            guard !reconcilingStorage, let editor = notification.object as? NSTextView,
+                  editor.window?.firstResponder === editor,
+                  editor.window?.isKeyWindow == true else { return }
             if let native = editor as? TextView, !native.isProcessingNativeInput {
                 parent.documentHistory?.endTyping(in: native.undoSource)
             }

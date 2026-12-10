@@ -197,14 +197,16 @@ struct DualSurfaceTests {
     @Test func fiveDirectDomainsRetainNormalGeometryOnEveryEdgeAndFullscreen() throws {
         let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.lyrics,
                    BuiltinCatalog.memo, BuiltinCatalog.tasks]
-        for width in [220.0, 240, 280, 420] {
+        // Five 56 pt targets with four 4 pt gaps and two 6 pt insets first fit at 308 pt.
+        for (width, boardHeight, contentY) in [(220.0, 128.0, 136.0), (240, 128, 136),
+            (280, 128, 136), (307, 128, 136), (308, 68, 76), (320, 68, 76), (420, 68, 76)] {
             for edge in [SurfaceEdge.left, .right] {
                 let layout = DualSurfaceLayout(width: width, height: 800,
                     enabledModuleIDs: ids, favoriteButtonCount: 4, activeModuleID: BuiltinCatalog.tasks,
                     overflowExpanded: true, showsActiveOverflowButton: true, edge: edge)
-                #expect(layout.buttonBoard == SurfaceRect(width: width, height: 128))
+                #expect(layout.buttonBoard == SurfaceRect(width: width, height: boardHeight))
                 #expect(layout.overflowBoard == nil)
-                #expect(try #require(layout.content.frame(for: BuiltinCatalog.tasks)).y == 136)
+                #expect(try #require(layout.content.frame(for: BuiltinCatalog.tasks)).y == contentY)
             }
         }
         for edge in [SurfaceEdge.top, .bottom] {

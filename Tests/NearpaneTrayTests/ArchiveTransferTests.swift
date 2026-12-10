@@ -15,6 +15,60 @@ import UniformTypeIdentifiers
         }
     }
 
+    @Test func archiveSelfDropIgnoresOnlyThisStoresCopiesInMixedBatches() async throws {
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+            .appendingPathComponent("Nearpane-returned-files-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = TrayFileStore(root: root.appendingPathComponent("saved"))
+        let source = root.appendingPathComponent("sample.txt")
+        try Data("first".utf8).write(to: source)
+        let first = try await store.save(source)
+        try Data("second".utf8).write(to: source)
+        let second = try await store.save(source)
+        let module = FileTrayModule(store: store)
+        try module.start()
+        defer { module.stop() }
+        await module.refresh()
+        func exported(_ file: SavedTrayFile) -> NSItemProvider {
+            let provider = NSItemProvider()
+            let item = ArchiveFileExport(file: file, root: store.root)
+            provider.register(item)
+            return provider
+        }
+        #expect(module.importDroppedFiles([exported(first), exported(second)]))
+        await module.finishStopping()
+        #expect(module.archivedFiles.count == 2 && module.importedFilesRevision == 0 && module.issue == nil)
+        // Same UUID and leaf name in a different directory are legitimate.
+        let folder = root.appendingPathComponent("other").appendingPathComponent(first.id.uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let foreign = folder.appendingPathComponent("sample.txt")
+        try Data("outside".utf8).write(to: foreign)
+        let alias = root.appendingPathComponent("saved-alias")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: first.url.deletingLastPathComponent())
+        let viaAlias = alias.appendingPathComponent("sample.txt")
+        #expect(module.importDroppedFiles([exported(first), NSItemProvider(object: foreign as NSURL),
+            NSItemProvider(object: viaAlias as NSURL), exported(second), NSItemProvider(object: source as NSURL)]))
+        await module.finishStopping()
+        #expect(module.archivedFiles.count == 4 && module.importedFilesRevision == 1 && module.issue == nil)
+        #expect(module.lastImportedFileIDs.count == 2)
+        let additions = module.archivedFiles.filter { module.lastImportedFileIDs.contains($0.id) }
+        let data = try Set(additions.map { try Data(contentsOf: $0.url) })
+        #expect(data == Set([Data("outside".utf8), Data("second".utf8)]))
+        #expect(try Data(contentsOf: first.url) == Data("first".utf8))
+
+        // Stale or redirected URLs are errors, never silently accepted copies.
+        try FileManager.default.removeItem(at: first.url)
+        await #expect(throws: (any Error).self) { try await store.saveDroppedCopy(first.url) }
+        try FileManager.default.createSymbolicLink(at: first.url, withDestinationURL: foreign)
+        await #expect(throws: (any Error).self) { try await store.saveDroppedCopy(first.url) }
+        let directory = second.url.deletingLastPathComponent()
+        try FileManager.default.removeItem(at: directory)
+        try FileManager.default.createSymbolicLink(at: directory, withDestinationURL: folder)
+        await #expect(throws: (any Error).self) { try await store.saveDroppedCopy(second.url) }
+        #expect(try Data(contentsOf: foreign) == Data("outside".utf8))
+    }
+
     @Test func selectedCopiesKeepResultOrderAndDistinctBytesAcrossFilterAndRetry() async throws {
         let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
             .appendingPathComponent("Nearpane-archive-transfer-" + UUID().uuidString)

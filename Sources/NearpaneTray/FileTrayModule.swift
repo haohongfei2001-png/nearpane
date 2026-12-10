@@ -12,6 +12,7 @@ private typealias FileBoardState<Value> = State<Value>
 @MainActor @Observable
 public final class FileTrayModule: HostModule {
     @ObservationIgnored private let store: any TrayFileStorage
+    @ObservationIgnored private let dropURLTimeout: Duration
     @ObservationIgnored private let archiveIndex = FileArchiveIndex()
     @ObservationIgnored private var expiry: Task<Void, Never>?
     @ObservationIgnored private var pending: [CheckedContinuation<Void, Never>] = []
@@ -71,8 +72,9 @@ public final class FileTrayModule: HostModule {
         self.init(store: TrayFileStore(root: existingRoot), attachmentService: productAttachments ? SavedFileAttachmentService() : nil)
     }
     init(store: any TrayFileStorage, downloadsDirectory: URL? = nil, downloadQuietInterval: TimeInterval = 2,
-         attachmentService: (any SavedFileAttaching)? = nil) {
+         attachmentService: (any SavedFileAttaching)? = nil, dropURLTimeout: Duration = DroppedFileURLs.timeout) {
         self.store = store
+        self.dropURLTimeout = dropURLTimeout
         self.attachmentService = attachmentService
         self.downloadsDirectory = downloadsDirectory ?? FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
         self.downloadQuietInterval = downloadQuietInterval
@@ -363,17 +365,17 @@ public final class FileTrayModule: HostModule {
         importIssue = nil
         imports += 1
         let token = generation
+        let drop = DroppedFileURLs(providers, timeout: dropURLTimeout)
         Task {
             defer { finishImport() }
             var imported: [UUID] = []
-            for provider in providers {
-                let url: URL? = await withCheckedContinuation { continuation in
-                    provider.loadDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier) { data, _ in
-                        continuation.resume(returning: data.flatMap { URL(dataRepresentation: $0, relativeTo: nil) })
-                    }
+            await drop.receive { delivery in
+                switch delivery {
+                case .file(let url):
+                    await save([url], acceptedGeneration: token, imported: &imported)
+                case .failed(let message):
+                    if generation == token { importIssue = message }
                 }
-                if let url, url.isFileURL { await save([url], acceptedGeneration: token, imported: &imported) }
-                else if generation == token { importIssue = "未能读取拖入的文件，请重新拖入。" }
             }
             await refresh()
         }
@@ -382,7 +384,7 @@ public final class FileTrayModule: HostModule {
     private func save(_ urls: [URL], acceptedGeneration: UInt64, imported: inout [UUID]) async {
         for url in urls {
             do {
-                let saved = try await store.save(url)
+                guard let saved = try await store.saveDroppedCopy(url) else { continue }
                 publishImported(saved, acceptedGeneration: acceptedGeneration, imported: &imported)
             } catch {
                 if generation == acceptedGeneration { importIssue = Self.importMessage(error, name: url.lastPathComponent) }

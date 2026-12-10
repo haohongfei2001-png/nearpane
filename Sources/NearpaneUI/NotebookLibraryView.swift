@@ -97,12 +97,26 @@ struct NotebookLibraryView: View {
                 if showsSearch {
                     HStack(spacing: 8) {
                         Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                        NativeSearchField(text: $query, prompt: "搜索记事本",
-                            identifier: "notebook-search", focusWhenAttached: openingSearch) {
-                            _ = selectSearchMatch(step: 1)
+                        if openingSearch {
+                            NativeSearchField(text: $query, prompt: "搜索记事本",
+                                identifier: "notebook-search", focusWhenAttached: true) {
+                                _ = selectSearchMatch(step: 1)
+                            }
+                            .frame(maxWidth: .infinity)
+                        } else {
+                            // Restore results without installing an editable field.
+                            // AppKit can nominate one automatically on reattachment,
+                            // bringing a completion panel over the reading surface.
+                            Button { openingSearch = true } label: {
+                                Text(query).lineLimit(1)
+                                    .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("编辑搜索词").accessibilityValue(query)
+                            .accessibilityIdentifier("notebook-resume-search")
                         }
-                        .frame(maxWidth: .infinity)
-                        Button { query = ""; showsSearch = false } label: {
+                        Button { query = ""; showsSearch = false; openingSearch = false } label: {
                             Image(systemName: "xmark.circle.fill").warehouseToolTarget().foregroundStyle(.tertiary)
                         }
                         .buttonStyle(.plain).accessibilityLabel("关闭搜索")
@@ -242,7 +256,7 @@ struct NotebookLibraryView: View {
         selectedMatchIndex = min(selectedMatchIndex, max(0, result.count - 1))
         searchedQuery = request.query
         searchedRevision = request.revision
-        if queryChanged, !result.isEmpty {
+        if openingSearch, queryChanged, !result.isEmpty {
             selectedDate = nil; targetBlockID = nil
             searchNavigationActive = true
             focusRevision &+= 1
@@ -407,6 +421,7 @@ struct NotebookLibraryView: View {
     private func restoreNavigation() {
         guard kind != .vocabulary else { return }
         if let bookmark = navigation?.notebookBookmark(for: archivePage) {
+            openingSearch = false
             query = bookmark.query
             showsSearch = !query.isEmpty
             selectedDate = bookmark.selectedDate

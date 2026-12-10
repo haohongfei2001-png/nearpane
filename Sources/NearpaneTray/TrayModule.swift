@@ -158,18 +158,16 @@ public final class TrayModule: HostModule {
         guard !candidates.isEmpty else { return false }
         let generation = fileGeneration
         fileImports += 1
+        let drop = DroppedFileURLs(candidates)
         Task {
             defer { finishFileImport() }
             var urls: [URL] = []
-            for provider in candidates {
-                let url: URL? = await withCheckedContinuation { resume in
-                    provider.loadDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier) { data, _ in
-                        let resolved = data.flatMap { URL(dataRepresentation: $0, relativeTo: nil) }
-                        resume.resume(returning: resolved?.isFileURL == true ? resolved : nil)
-                    }
+            await drop.receive { delivery in
+                switch delivery {
+                case .file(let url): urls.append(url)
+                case .failed(let message):
+                    if active, generation == fileGeneration { generalIssue = message }
                 }
-                if let url { urls.append(url) }
-                else if active, generation == fileGeneration { generalIssue = "未能读取拖入的文件，请重新拖入。" }
             }
             await saveFiles(urls, to: fileStore, generation: generation)
         }
@@ -187,7 +185,7 @@ public final class TrayModule: HostModule {
 
     private func saveFiles(_ urls: [URL], to fileStore: any TrayFileStorage, generation: UInt64) async {
         for url in urls where url.isFileURL {
-            do { _ = try await fileStore.save(url) }
+            do { _ = try await fileStore.saveDroppedCopy(url) }
             catch { if active, generation == fileGeneration { generalIssue = "文件未保存：" + error.localizedDescription } }
         }
         if active, generation == fileGeneration { await refreshFiles() }

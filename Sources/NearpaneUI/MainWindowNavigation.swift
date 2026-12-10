@@ -220,7 +220,6 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     private func title(for route: Destination) -> String {
         if route.page == .lyrics {
             switch route.lyricsPage {
-            case "fullLyrics": return "完整歌词"
             case "source": return "歌词来源"
             case "adjustment": return "时间校准"
             case "candidates": return "选择歌词"

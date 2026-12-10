@@ -117,7 +117,10 @@ jobs:
         run: |
           mkdir -p build/public-000-evidence
           set -o pipefail
-          bash scripts/test.sh --no-parallel 2>&1 | tee build/public-000-evidence/source-tests.log
+          # Keep the same full suite. AppKit may stop SwiftPM's async-main
+          # run loop early with exit 0 before Swift Testing reports failures.
+          bash scripts/test-native-appkit.sh --no-parallel 2>&1 | tee build/public-000-evidence/source-tests.log
+          grep -Eq 'Test run with [1-9][0-9]* tests?.* passed' build/public-000-evidence/source-tests.log
       - name: Build the complete native application
         run: |
           set -o pipefail
