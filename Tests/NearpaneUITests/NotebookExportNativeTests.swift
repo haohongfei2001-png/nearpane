@@ -24,6 +24,9 @@ struct NotebookExportNativeTests {
         let origin = CGPoint(x: screen.visibleFrame.midX - 380, y: screen.visibleFrame.midY - 260)
         let window = ExportTestPanel(contentRect: CGRect(origin: origin, size: CGSize(width: 760, height: 520)),
             styleMask: [.titled, .closable, .nonactivatingPanel], backing: .buffered, defer: false)
+        // The CLI host also owns windows from other suites. Give the AX client
+        // one unambiguous parent without changing either real save panel.
+        window.title = "Notebook Export " + UUID().uuidString
         window.hidesOnDeactivate = false
         window.isReleasedWhenClosed = false
         defer {
@@ -33,21 +36,34 @@ struct NotebookExportNativeTests {
         window.contentView = host
         window.makeKeyAndOrderFront(nil)
         try #require(window.screen != nil)
-        try await settle(host) { self.accessibilityNode(host, identifier: "notebook-export") != nil }
-        let button = try #require(accessibilityNode(host, identifier: "notebook-export"))
+        try await settle(host) { self.exportButton(in: host) != nil }
+        let button = try #require(exportButton(in: host))
         try #require(await notebook.finishSaving())
         let before = notebook.contents
         let beforeRevision = notebook.textRevision
         let beforeFiles = try storedFiles(in: directory)
-        // Establish the key-window precondition in the inactive CLI test host
-        // without activating the process over the user's installed application.
-        window.makeKey()
-        try #require(NSApp.keyWindow === window && window.attachedSheet == nil)
-
-        // Use the actual SwiftUI accessibility action, never call export(...)
-        // from this test. The business result proves the button is connected.
-        let pressReturned = performPress(button)
-        try await settle(host) { window.attachedSheet is NSSavePanel }
+        // An AX action in the library must not attach its save panel to a
+        // different key window, for example the sidebar's active editor.
+        let other = ExportTestPanel(contentRect: CGRect(origin: screen.visibleFrame.origin,
+            size: CGSize(width: 140, height: 100)), styleMask: [.titled, .nonactivatingPanel],
+            backing: .buffered, defer: false)
+        other.isReleasedWhenClosed = false
+        other.hidesOnDeactivate = false
+        defer {
+            (other.attachedSheet as? NSSavePanel)?.cancel(nil)
+            other.close()
+        }
+        other.makeKeyAndOrderFront(nil)
+        other.makeKey()
+        try #require(NSApp.keyWindow === other && window.attachedSheet == nil && other.attachedSheet == nil)
+        try #require(button.window === window)
+        let pressReturned = button.accessibilityPerformPress()
+        try #require(pressReturned)
+        try await settle(host) {
+            if other.attachedSheet != nil { return true }
+            return window.attachedSheet is NSSavePanel && window.attachedSheet?.isVisible == true
+        }
+        try #require(other.attachedSheet == nil)
         let sheet = try #require(window.attachedSheet as? NSSavePanel)
         #expect(sheet.isVisible && sheet.sheetParent === window)
         #expect(sheet.title == "导出记事本" && sheet.prompt == "导出")
@@ -55,7 +71,7 @@ struct NotebookExportNativeTests {
         let beforeProposedFile = proposedURL.flatMap { try? Data(contentsOf: $0) }
         let sheetNumber = sheet.windowNumber
         sheet.cancel(nil)
-        try await settle(host) { window.attachedSheet == nil }
+        try await settle(host) { window.attachedSheet == nil && !sheet.isVisible && sheet.sheetParent == nil }
 
         #expect(notebook.contents == before && notebook.textRevision == beforeRevision)
         #expect(try storedFiles(in: directory) == beforeFiles)
@@ -63,12 +79,17 @@ struct NotebookExportNativeTests {
             #expect((try? Data(contentsOf: proposedURL)) == beforeProposedFile)
         }
 
+        other.orderOut(nil)
         window.makeKeyAndOrderFront(nil)
         window.makeKey()
         try #require(NSApp.keyWindow === window)
-        let saveButton = try #require(accessibilityNode(host, identifier: "notebook-export"))
-        let savePressReturned = performPress(saveButton)
-        try await settle(host) { window.attachedSheet is NSSavePanel }
+        let saveButton = try #require(exportButton(in: host))
+        let savePressReturned = saveButton.accessibilityPerformPress()
+        try #require(savePressReturned)
+        try await settle(host) {
+            guard let panel = window.attachedSheet as? NSSavePanel else { return false }
+            return panel.sheetParent === window && panel.isVisible && panel.isKeyWindow
+        }
         let saving = try #require(window.attachedSheet as? NSSavePanel)
         print("NOTEBOOK_EXPORT_PANEL screen=\(saving.screen != nil) key=\(saving.isKeyWindow) appRunning=\(NSApp.isRunning) active=\(NSApp.isActive) policy=\(NSApp.activationPolicy().rawValue) responder=\(String(describing: saving.firstResponder))")
         // Accept the real panel's default selection. Do not reconfigure a live
@@ -83,7 +104,8 @@ struct NotebookExportNativeTests {
                 try? FileManager.default.removeItem(at: destination)
             }
         }
-        let confirmation = try await confirmNativeSavePanel(saving)
+        print("NOTEBOOK_EXPORT_DESTINATION checked, waiting for the owned sheet's AX button")
+        let confirmation = try await confirmNativeSavePanel(saving, ownerTitle: window.title)
         print("NOTEBOOK_EXPORT_CONFIRM driver=\(confirmation.driver) ax=\(String(describing: confirmation.pressReturned))")
         try await settle(host) {
             window.attachedSheet == nil && FileManager.default.fileExists(atPath: destination.path)
@@ -98,6 +120,7 @@ struct NotebookExportNativeTests {
             try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
             var receipt: [String: Any] = [
                 "entry": "production notebook-export accessibility action",
+                "cancelSheetOwnedByLibraryWhileAnotherWindowWasKeyAtPress": true,
                 "accessibilityPressReturned": pressReturned,
                 "saveAccessibilityPressReturned": savePressReturned,
                 "panelClass": NSStringFromClass(type(of: sheet)), "panelWindowNumber": sheetNumber,
@@ -122,7 +145,7 @@ struct NotebookExportNativeTests {
         return try Dictionary(uniqueKeysWithValues: files.map { ($0.lastPathComponent, try Data(contentsOf: $0)) })
     }
 
-    private func confirmNativeSavePanel(_ panel: NSSavePanel) async throws -> (driver: String, pressReturned: Bool?) {
+    private func confirmNativeSavePanel(_ panel: NSSavePanel, ownerTitle: String) async throws -> (driver: String, pressReturned: Bool?) {
         let pid = ProcessInfo.processInfo.processIdentifier
         let title = panel.title, prompt = panel.prompt
         // The save panel's children live in a system process. Its in-process
@@ -138,7 +161,15 @@ struct NotebookExportNativeTests {
             let deadline = Date().addingTimeInterval(8)
             var observed: [String] = []
             while Date() < deadline {
-                var pending = [(application, false)], seen: [AXUIElement] = []
+                // Do not walk the whole test process, in particular stale
+                // SwiftUI trees and other sheets during AppKit transitions.
+                let windows = value(application, kAXWindowsAttribute) as? [AXUIElement] ?? []
+                guard let owner = windows.first(where: { value($0, kAXTitleAttribute) as? String == ownerTitle }) else {
+                    observed = ["waiting for export window"]
+                    usleep(20_000)
+                    continue
+                }
+                var pending = [(owner, false)], seen: [AXUIElement] = []
                 observed = []
                 while let (node, inSheet) = pending.popLast(), seen.count < 500, Date() < deadline {
                     guard !seen.contains(where: { CFEqual($0, node) }) else { continue }
@@ -153,11 +184,29 @@ struct NotebookExportNativeTests {
                         var actions: CFArray?
                         if AXUIElementCopyActionNames(node, &actions) == .success,
                            (actions as? [String])?.contains(kAXPressAction) == true {
+                            print("NOTEBOOK_EXPORT_PRESS owned native export button")
                             return AXUIElementPerformAction(node, kAXPressAction as CFString).rawValue
                         }
                     }
-                    for attribute in [kAXWindowsAttribute, kAXChildrenAttribute, "AXSheets"] {
-                        pending.append(contentsOf: (value(node, attribute) as? [AXUIElement] ?? []).map { ($0, ownedSheet) })
+                    if !ownedSheet {
+                        // AppKit exposes attached sheets under AXChildren or
+                        // AXSheets. Never descend into the notebook's contents.
+                        guard CFEqual(node, owner) else { continue }
+                        for attribute in [kAXChildrenAttribute, "AXSheets"] {
+                            let children = value(node, attribute) as? [AXUIElement] ?? []
+                            for child in children where value(child, kAXRoleAttribute) as? String == kAXSheetRole {
+                                pending.append((child, false))
+                            }
+                        }
+                        continue
+                    }
+                    let children = value(node, kAXChildrenAttribute) as? [AXUIElement] ?? []
+                    pending.append(contentsOf: children.map { ($0, true) })
+                    // Prefer the native default button, still checking its name,
+                    // role, enabled state and AXPress action before using it.
+                    if role == kAXSheetRole, let button = value(node, kAXDefaultButtonAttribute),
+                       CFGetTypeID(button) == AXUIElementGetTypeID() {
+                        pending.append((button as! AXUIElement, true))
                     }
                 }
                 usleep(20_000)
@@ -184,32 +233,13 @@ struct NotebookExportNativeTests {
         try #require(condition())
     }
 
-    // Same native AX traversal and exact BOOL bridge used by search/addition
-    // regressions. The save panel itself is the actual NSSavePanel object.
-    private func accessibilityNode(_ host: NSView, identifier: String) -> NSObject? {
-        var pending: [NSObject] = [host]
-        var seen = Set<ObjectIdentifier>()
-        while let object = pending.popLast(), seen.count < 2400 {
-            guard seen.insert(ObjectIdentifier(object)).inserted else { continue }
-            if object is NSApplication { continue }
-            if objectValue(object, "accessibilityIdentifier") as? String == identifier { return object }
-            if let view = object as? NSView { pending.append(contentsOf: view.subviews) }
-            for selector in ["accessibilityChildren", "accessibilityContents", "accessibilityVisibleChildren", "accessibilityChildrenInNavigationOrder"] {
-                pending.append(contentsOf: objectValue(object, selector) as? [NSObject] ?? [])
-            }
+    private func exportButton(in view: NSView) -> NativeActionButton.Button? {
+        if let button = view as? NativeActionButton.Button, button.accessibilityIdentifier() == "notebook-export" {
+            return button
+        }
+        for child in view.subviews {
+            if let button = exportButton(in: child) { return button }
         }
         return nil
-    }
-    private func objectValue(_ object: NSObject, _ name: String) -> Any? {
-        let selector = NSSelectorFromString(name)
-        guard object.responds(to: selector) else { return nil }
-        return object.perform(selector)?.takeUnretainedValue()
-    }
-    private func performPress(_ object: NSObject) -> Bool {
-        if let accessible = object as? any NSAccessibilityProtocol { return accessible.accessibilityPerformPress() }
-        let selector = NSSelectorFromString("accessibilityPerformPress")
-        guard object.responds(to: selector) else { return false }
-        typealias Press = @convention(c) (AnyObject, Selector) -> Bool
-        return unsafeBitCast(object.method(for: selector), to: Press.self)(object, selector)
     }
 }

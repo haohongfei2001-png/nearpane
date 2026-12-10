@@ -256,6 +256,17 @@ enum UnifiedWorkbenchAcceptance {
                         let peer = nativeTextEditor("notebook-editor-document", in: window)
                         try check("warehouse-reflects-sidebar-input", peer?.string == text && !window.isKeyWindow,
                                   detail: "The inactive editor reflects sidebar input. Review the unforced window images separately for visible glyphs.")
+                        // Give each inactive surface exactly one physical click.
+                        // Confirm delivery and focus before using its text client.
+                        let fromLibrary = try await replaceText(text + "仓库", identifier: "notebook-editor-document",
+                            in: window, diagnostics: output, receipt: "first-click-warehouse")
+                        try check("warehouse-edit-on-first-click", fromLibrary && window.isKeyWindow &&
+                                  nativeTextEditor("quick-notes-editor", in: panel)?.string == text + "仓库",
+                                  detail: "One click returns from the sidebar to the warehouse and the edit reaches its peer.", required: true)
+                        let fromSidebar = try await replaceText(text, identifier: "quick-notes-editor",
+                            in: panel, diagnostics: output, receipt: "first-click-sidebar")
+                        try check("sidebar-edit-on-first-click", fromSidebar && panel.isKeyWindow && peer?.string == text,
+                                  detail: "One click returns to the sidebar without refocusing the warehouse.", required: true)
                         let marked = try beginMarkedText("中", identifier: "quick-notes-editor", in: panel, diagnostics: output)
                         try check("sidebar-notebook-native-composition", marked,
                                   detail: "The actual NSTextInputClient has a live marked range when the domain switch begins. This does not claim a real system IME candidate-window test.", required: true)
@@ -1416,7 +1427,8 @@ enum UnifiedWorkbenchAcceptance {
     /// NSTextView. A missing editor or unsuccessful focus cannot fall back to a
     /// model write and still count as an interaction pass.
     static func replaceText(_ text: String, identifier: String, in window: NSWindow,
-                            diagnostics output: URL) async throws -> Bool {
+                            diagnostics output: URL, receipt: String? = nil) async throws -> Bool {
+        let inputReceipt = output.appendingPathComponent("input-" + (receipt ?? identifier) + ".json")
         var editor: NSTextView?
         for _ in 0..<20 {
             window.contentView?.layoutSubtreeIfNeeded()
@@ -1434,11 +1446,11 @@ enum UnifiedWorkbenchAcceptance {
         }
         var diagnostic: [String: Any] = ["identifier": identifier,
             "evidenceKind": "Quartz physical mouse event and NSTextInputClient.insertText",
-            "windowNumber": window.windowNumber, "editorFound": editor != nil,
+            "windowNumber": window.windowNumber, "editorFound": editor != nil, "keyBeforeClick": window.isKeyWindow,
             "directModelWrite": false]
         guard let editor else {
             let bytes = try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
-            try bytes.write(to: output.appendingPathComponent("input-" + identifier + ".json"), options: .atomic)
+            try bytes.write(to: inputReceipt, options: .atomic)
             return false
         }
         let visible = editor.visibleRect.intersection(editor.bounds)
@@ -1454,7 +1466,7 @@ enum UnifiedWorkbenchAcceptance {
         guard let witness = editor as? any NotebookNativeMouseWitness else {
             diagnostic["mouseWitnessAvailable"] = false
             let bytes = try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
-            try bytes.write(to: output.appendingPathComponent("input-" + identifier + ".json"), options: .atomic)
+            try bytes.write(to: inputReceipt, options: .atomic)
             return false
         }
         let mouseDownBefore = witness.notebookMouseDownCount
@@ -1473,7 +1485,7 @@ enum UnifiedWorkbenchAcceptance {
             guard await movePointer(to: screenPoint) else {
                 diagnostic["pointerReachedEditor"] = false
                 let bytes = try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
-                try bytes.write(to: output.appendingPathComponent("input-" + identifier + ".json"), options: .atomic)
+                try bytes.write(to: inputReceipt, options: .atomic)
                 return false
             }
             diagnostic["pointerReachedEditor"] = true
@@ -1509,7 +1521,7 @@ enum UnifiedWorkbenchAcceptance {
         diagnostic["nativeTextMatches"] = editor.string == text
         diagnostic["passed"] = succeeded
         let bytes = try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
-        try bytes.write(to: output.appendingPathComponent("input-" + identifier + ".json"), options: .atomic)
+        try bytes.write(to: inputReceipt, options: .atomic)
         return succeeded
     }
 

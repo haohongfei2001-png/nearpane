@@ -93,4 +93,9 @@ xcrun swiftc "${host_flags[@]}" scripts/native-test-host.swift -o "$host"
 # SwiftPM likewise forwards its original arguments to this Testing entry point.
 # Keep all filters and --no-parallel intact; Testing owns reporting and exit code.
 export NEARPANE_NATIVE_TEST_BUNDLE="$bundle"
+if [ "${GITHUB_ACTIONS:-}" = true ]; then
+  # Keep the original exit status. A signal on CI also reports this process's
+  # faulting stack to the job's existing test log without uploading raw reports.
+  exec python3 -B scripts/native-test-crash.py "$host" "$@"
+fi
 exec "$host" "$@"

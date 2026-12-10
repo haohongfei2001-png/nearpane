@@ -585,6 +585,18 @@ struct NotebookTextEditor: NSViewRepresentable {
             observeUndoManager()
         }
 
+        // A click on the other visible copy of the notebook is already an
+        // editing gesture. Let AppKit place the caret and arbitrate composition
+        // on that same click. Leave independent rows and other mouse buttons
+        // to NSTextView, and never take focus from an attached sheet.
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+            guard documentHistory != nil, isEditable, event?.type == .leftMouseDown,
+                  let window, event?.window === window, window.attachedSheet == nil else {
+                return super.acceptsFirstMouse(for: event)
+            }
+            return true
+        }
+
         override func becomeFirstResponder() -> Bool {
             let accepted = super.becomeFirstResponder()
             if accepted {

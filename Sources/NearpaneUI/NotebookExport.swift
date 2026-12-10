@@ -86,15 +86,16 @@ struct NotebookExportButton: View {
     let notebook: SidebarNotebook
 
     var body: some View {
-        Button {
-            NotebookExport.export(notebook: notebook, window: NSApp.keyWindow ?? NSApp.mainWindow)
-        } label: {
-            Image(systemName: "square.and.arrow.up").warehouseToolTarget()
-        }
-        .buttonStyle(.borderless)
+        // The sidebar can still be key when the library is invoked via AX.
+        // Always present the document sheet on the window owning this control.
+        NativeActionButton(symbol: "square.and.arrow.up", label: "导出记事本",
+                           identifier: "notebook-export", symbolSize: 13, windowAction: { owner in
+            guard let owner, owner.attachedSheet == nil, notebook.readable else { return false }
+            NotebookExport.export(notebook: notebook, window: owner)
+            return true
+        })
+        .frame(width: 28, height: 28)
         .help("导出记事本…")
-        .accessibilityLabel("导出记事本")
-        .accessibilityIdentifier("notebook-export")
         .disabled(!notebook.readable)
     }
 }
