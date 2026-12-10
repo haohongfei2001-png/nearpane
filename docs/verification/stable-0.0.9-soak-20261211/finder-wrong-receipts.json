@@ -1,0 +1,48 @@
+{
+  "661557aa3fae": {
+    "directory": "/Users/riftqa/soak129-media/runs/661557aa3fae/Finder-Receipt-661557aa3fae",
+    "received": "0111e6d459b6efbf1b6d2c4e841b13e6c68b87e4216b1f08dae4069516ea1ce8  /Users/riftqa/soak129-media/runs/661557aa3fae/Finder-Receipt-661557aa3fae/NP129-23a30876988e-草稿 0.txt",
+    "expectedFiles": {
+      "NP129-661557aa3fae-草稿 0.txt": "affbcb519a73b5a467152685390f19fa6b22fc26717120877117da42825c15f0",
+      "NP129-661557aa3fae-草稿 1.csv": "b620f49cee87e8bfa71092df4e0d8df2901fded042890a493191374a10963a70",
+      "NP129-661557aa3fae-草稿 2.bin": "f3c0ee3dc99c49fe275daf0ea74651195b910801af72073eb2f3e49f07798ea6",
+      "NP129-661557aa3fae-草稿 3.txt": "48fc4a0f1b59d4bbda9dbd58b3ef6fca9d680d5951eb3ca11226385e7a3b2974"
+    },
+    "comparison": {
+      "NP129-23a30876988e-草稿 0.txt": "0111e6d459b6efbf1b6d2c4e841b13e6c68b87e4216b1f08dae4069516ea1ce8"
+    },
+    "fileStats": [
+      "/Users/riftqa/soak129-media/runs/661557aa3fae/Finder-Receipt-661557aa3fae birth=1796933186 change=1796933196 modify=1796933196 inode=149809 dev=16777229",
+      "/Users/riftqa/soak129-media/runs/661557aa3fae/Finder-Receipt-661557aa3fae/NP129-23a30876988e-草稿 0.txt birth=1796932803 change=1796933191 modify=1796932803 inode=149845 dev=16777229"
+    ],
+    "before": "EVIDENCE/screens/1211-040629-file-external-before-f4481a7eba.png",
+    "after": "EVIDENCE/screens/1211-040633-file-external-after-72605cd4a9.png",
+    "assessment": "初次发现四个可见图标都使用当前批次前缀，目标文件夹实际含另一批次的字节。未同时采集访客按下瞬间及拖板变化，根因待验证。"
+  },
+  "1297c2b12acc": {
+    "directory": "/Users/riftqa/soak129-media/runs/1297c2b12acc/Finder-Receipt-1297c2b12acc",
+    "received": "",
+    "expectedFiles": {
+      "NP129-1297c2b12acc-草稿 0.txt": "bb6adb716e01c50f4a24f220c9160d91ee434c9f43343b3bec50a37a87702f90",
+      "NP129-1297c2b12acc-草稿 1.csv": "e2b9b859cd04b0ecbd97adb9063c99ee5087187e32ccdd4236ee1ff93ff58781"
+    }
+  },
+  "controls": [
+    {
+      "ref": "EVIDENCE/media/9690455d64f6-visible-card-drag.json",
+      "outcome": "Three different fully readable cards, all names and digests matched destination"
+    },
+    {
+      "ref": "EVIDENCE/media/15f0cea40fe1-drag-origins.jsonl",
+      "outcome": "OCR originally merged two side-by-side names; guest dragged left tile and Finder matched physical input. Driver corrected."
+    },
+    {
+      "ref": "EVIDENCE/media/a241b773e53a-drag-origins.jsonl",
+      "outcome": "Single-transaction four long names plus renamed original files, actual pasteboard and destination matched top-left visible name and digest"
+    },
+    {
+      "ref": "EVIDENCE/native-host/file-multiple-batches-38d20e8.json",
+      "outcome": "Independent host private-profile multiple batch AX source and native recipient, seven exact matches"
+    }
+  ]
+}
