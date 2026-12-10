@@ -61,6 +61,10 @@ try:
         if (args.sequence // 4) % 2 == 0:
             file_options.append("--changed-source")
         scenario("file", ["python3", tools/"file_use.py", args.app, out/"file", *identity, *file_options], budget=330)
+    elif (theme == 1 and (args.sequence // 4) % 2 == 0
+          and json.loads((out / "candidate.json").read_text())["packageType"] == "engineering candidate"):
+        scenario("native-fullscreen", ["python3", tools/"usage-009-native-fullscreen.py"],
+                 {"APP": str(args.app), "OUT": str(out/"fullscreen")}, budget=180)
     elif theme == 1:
         scenario("music", ["python3", media/"music_use.py", args.app, out/"music", *identity, "--lyrics"], budget=330)
     elif theme == 2:
