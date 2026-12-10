@@ -143,6 +143,11 @@ if os.environ.get("NP_SAVED_PREVIEW") == "1":
     for label, source in (("first", paths[0]), ("again", paths[0]), ("another", paths[1])):
         if label != "again":
             click(rows[source.name])
+        if not wait(lambda: node("file-archive-preview").get("frame"), seconds=3):
+            state(label + "-after-row-click")
+            event("preview-unavailable", stage=label, row=node(rows[source.name]))
+            raise RuntimeError("Preview unavailable after observing selection for 3 seconds")
+        photo(label + "-selection")
         click("file-archive-preview")
         def visible_name():
             title = node("file-quick-look-name")
