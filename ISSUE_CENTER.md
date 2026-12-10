@@ -235,6 +235,21 @@
 - **目标时机：** 下一步适用的 Stable 或 Beta 开发任务；由启动时的最新主线和产品线范围决定，不预先指定版本号。
 
 
+
+### NP-NOTE-DATE-FEEDBACK-001 — 日期定位未命中时，提示没有显示所查日期
+
+- **分类与优先级**　P3 产品设计优化机会。模块为主窗口仓库的连续记事本与日期定位。范围关联 NP-NOTE-001。
+- **版本及环境**　公开签名 Stable 0.0.9（129），2026-12-11，宿主原生 macOS，私有测试资料，PID 35399。
+- **发生场景及前置条件**　核对过往两天是否记过笔记。资料只有 2026-12-11 的实记段落，12 月 9 日、10 日均为空。当前打开仓库中的记事本。
+- **复现步骤**　① 打开工具栏日历，选 12 月 10 日，等日历收起，读完整窗口。② 重新展开，核实原生选中日期；改选 12 月 9 日，再读窗口。③ 再次展开，核实第二个选中值，返回“最新”。另外选回 12 月 11 日核对有记录的日期。
+- **实际表现**　空日期均显示“这一天没有记录”，下方为原连续正文，日历按钮没有显示选中日期。两个全窗 PNG 的 SHA-256 均为 `5f8d755ff73b4752614c184592521f9de12eadb3e5f81dac8aad5ea2a1daa345`，两个窗口的可访问性标签也相同。再次展开日历分别能读到正确的 12 月 10 日和 9 日。选择有记录的 11 日后提示消失，完整正文与磁盘记录保持原值。
+- **预期及用户影响**　日期定位失败时，用户能从当前提示识别其指明的日期。连续核对多个日期时，可免去为了确认所选日期而重复展开日历的一步。影响限于结果说明。
+- **复现性及频率**　2/2 个无记录日期得到相同的完整画面。另有 1 个有记录日期作对照。
+- **技术判断及置信度**　高。正式标签 `NotebookLibraryView.timeline` 保存 `selectedDate`，当定位区间为空时渲染固定提示文字。工具栏使用图标和固定的“定位日期”标签。选择与数据持久化在本组回读正确。[正式源码](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/NotebookLibraryView.swift#L115-L148)。
+- **可能方向**　在现有一句提示中以本地日期格式注明具体日期，例如“12 月 9 日没有记录”，并让辅助功能读出同一信息。沿用连续文档日期定位规则。
+- **建议回归**　覆盖同月相邻空日、跨年空日、已有日期及“最新”。核对空日提示可区分，有内容时定位原段落；查询或切换日期后，正文、原有记录归属、光标和写作会话仍符合现行规则。
+- **证据**　[两个不同定位值与同一组窗口标签](docs/verification/stable-0.0.9-soak-20261211/empty-calendar-date-feedback.json) · [12 月 10 日全窗](docs/verification/stable-0.0.9-soak-20261211/calendar-empty-2026-12-10.png) · [12 月 9 日全窗](docs/verification/stable-0.0.9-soak-20261211/calendar-empty-2026-12-09.png) · [有记录日与回到最新](docs/verification/stable-0.0.9-soak-20261211/note-calendar-paired-days.json)。
+
 ### NP-UI-SCROLL-001 — 全产品垂直滚动指示器去黑化
 
 **0.0.9 后续进展（2026-12-08）：** 首批19357d3原生模块图确认仍有深色粗滚动条。Apple公开文档明确 `.hidden` 会受鼠标/平台行为覆盖；全产品改用 `.never`，删除原生视图反复配置探针，保留原生滚动和可见内容几何回归。不修改系统偏好，本批画面和实际滚动待复验。依据：[hidden](https://developer.apple.com/documentation/swiftui/scrollindicatorvisibility/hidden)、[never](https://developer.apple.com/documentation/swiftui/scrollindicatorvisibility/never)。

@@ -1,0 +1,89 @@
+{
+  "pid": 35399,
+  "epoch": 1796938565.952232,
+  "rounds": [
+    {
+      "selected": "2026-12-10",
+      "visibleAccessibilityLabels": [
+        "Nearpane",
+        "记事本",
+        "模块",
+        "搜索记事本",
+        "定位日期",
+        "最新",
+        "仓库",
+        "这一天没有记录",
+        "设置",
+        "Nearpane 页面导航",
+        "截图",
+        "文件",
+        "记事本",
+        "待办",
+        "Nearpane"
+      ],
+      "calendarButton": {
+        "window": "nearpane-main-window",
+        "depth": 2,
+        "enabled": true,
+        "id": "notebook-date-jump",
+        "role": "AXButton",
+        "title": "",
+        "desc": "定位日期",
+        "actions": [
+          "AXPress"
+        ]
+      },
+      "screen": {
+        "file": "calendar-empty-2026-12-10.png",
+        "window": 27151,
+        "sha": "5f8d755ff73b4752614c184592521f9de12eadb3e5f81dac8aad5ea2a1daa345"
+      },
+      "dateRecoveredOnlyAfterReopening": "2026-12-10",
+      "unchangedText": true
+    },
+    {
+      "selected": "2026-12-09",
+      "visibleAccessibilityLabels": [
+        "Nearpane",
+        "记事本",
+        "模块",
+        "搜索记事本",
+        "定位日期",
+        "最新",
+        "仓库",
+        "这一天没有记录",
+        "设置",
+        "Nearpane 页面导航",
+        "截图",
+        "文件",
+        "记事本",
+        "待办",
+        "Nearpane"
+      ],
+      "calendarButton": {
+        "window": "nearpane-main-window",
+        "depth": 2,
+        "enabled": true,
+        "id": "notebook-date-jump",
+        "role": "AXButton",
+        "title": "",
+        "desc": "定位日期",
+        "actions": [
+          "AXPress"
+        ]
+      },
+      "screen": {
+        "file": "calendar-empty-2026-12-09.png",
+        "window": 27151,
+        "sha": "5f8d755ff73b4752614c184592521f9de12eadb3e5f81dac8aad5ea2a1daa345"
+      },
+      "dateRecoveredOnlyAfterReopening": "2026-12-09",
+      "unchangedText": true
+    }
+  ],
+  "datestampsOnDisk": [
+    "2026-12-11"
+  ],
+  "returnedLatest": true,
+  "sameClosedAccessibilityLabels": true
+}
