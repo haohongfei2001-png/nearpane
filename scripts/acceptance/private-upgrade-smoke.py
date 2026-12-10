@@ -22,6 +22,7 @@ import ssl
 import subprocess
 import sys
 import time
+import threading
 import urllib.parse
 import xml.etree.ElementTree as ET
 
@@ -97,16 +98,25 @@ def serve(work):
                         "sha256": hashlib.sha256(raw).hexdigest(), "complete": complete,
                         "at": install.now()}) + "\n")
 
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 443), Handler)
+    class IPv6Server(http.server.ThreadingHTTPServer):
+        address_family = socket.AF_INET6
+        def server_bind(self):
+            self.socket.setsockopt(socket.IPPROTO_IPV6,socket.IPV6_V6ONLY,1)
+            super().server_bind()
+
+    servers = [http.server.ThreadingHTTPServer(("127.0.0.1", 443), Handler),
+               IPv6Server(("::1",443),Handler)]
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.load_cert_chain(work / "leaf.pem", work / "leaf.key")
-    server.socket = context.wrap_socket(server.socket, server_side=True)
+    for server in servers:
+        server.socket = context.wrap_socket(server.socket, server_side=True)
     os.setgroups([])
     os.setgid(gid)
     os.setuid(uid)
     (work / "server.pid").write_text(str(os.getpid()))
-    server.serve_forever(poll_interval=.2)
+    threading.Thread(target=servers[1].serve_forever,kwargs={"poll_interval":.2},daemon=True).start()
+    servers[0].serve_forever(poll_interval=.2)
 
 
 class PrivateHTTPS:
@@ -119,14 +129,24 @@ class PrivateHTTPS:
         self.original = HOSTS.read_bytes()
         require(not re.search(rb"(?m)^[^#\n]*\bnearpane\.com\b", self.original),
                 "Runner already overrides the production hostname")
-        self.replacement = self.original.rstrip(b"\n") + b"\n127.0.0.1 nearpane.com # nearpane-isolated-qualification\n"
+        self.replacement = self.original.rstrip(b"\n") + b"\n127.0.0.1 nearpane.com # nearpane-isolated-qualification\n::1 nearpane.com # nearpane-isolated-qualification\n"
         self.trusted = False
         self.routed = False
         self.proc = None
         self.root_hash = None
 
     def command(self, label, *args, timeout=30):
-        return self.smoke.run(label, list(args), timeout=timeout, log=False)
+        # Retain bounded step diagnostics. Never record TLS keys or auth tokens.
+        try:
+            result=self.smoke.run(label,list(args),timeout=timeout,required=False,log=False)
+            evidence={"step":label,"exit":result.returncode,
+                      "stderr":result.stderr.decode(errors="replace")[-1500:]}
+            with (self.smoke.output/"fixture-steps.jsonl").open("a") as f:f.write(json.dumps(evidence)+"\n")
+            require(result.returncode==0,label+" failed: "+evidence["stderr"][-500:])
+            return result
+        except subprocess.TimeoutExpired:
+            with (self.smoke.output/"fixture-steps.jsonl").open("a") as f:f.write(json.dumps({"step":label,"timeout":timeout})+"\n")
+            raise
 
     def __enter__(self):
         try:
@@ -155,21 +175,25 @@ class PrivateHTTPS:
             self.command("set_runner_only_route", "sudo", "-n", "/bin/cp", route, HOSTS)
             self.routed = True
             self.command("flush_runner_DNS", "sudo", "-n", "/usr/bin/dscacheutil", "-flushcache")
-            require({row[4][0] for row in socket.getaddrinfo(HOSTNAME, 443, type=socket.SOCK_STREAM)} == {"127.0.0.1"},
-                    "Runner hostname does not resolve exclusively to loopback")
+            addresses={row[4][0] for row in socket.getaddrinfo(HOSTNAME,443,type=socket.SOCK_STREAM)}
+            self.smoke.write("fixture-DNS.json",{"addresses":sorted(addresses)})
+            require(addresses and addresses <= {"127.0.0.1","::1"},
+                    "Runner hostname does not resolve exclusively to loopback: "+repr(addresses))
+            self.command("verify_ephemeral_system_trust","/usr/bin/security","verify-cert","-c",w/"leaf.pem","-p","ssl","-s",HOSTNAME)
             env = {k:v for k,v in os.environ.items() if k not in ("GH_TOKEN","GITHUB_TOKEN")}
             with (w/"listener.log").open("w") as log:
                 self.proc = subprocess.Popen(["sudo", "-n", sys.executable, str(Path(__file__).resolve()), "--serve", str(w)],
                                              stdout=log, stderr=subprocess.STDOUT, env=env)
             until(lambda: (w/"server.pid").is_file() and self.proc.poll() is None, 15, "HTTPS listener did not start")
             response = self.command("check_fixture_system_TLS", "/usr/bin/curl", "--fail", "--silent", "--show-error", "--noproxy", "*",
-                                    "--max-time", "10", "https://" + HOSTNAME + FEED_PATH).stdout
+                                    "--cacert",w/"root.pem","--max-time", "10", "https://" + HOSTNAME + FEED_PATH).stdout
             require(hashlib.sha256(response).hexdigest() == digest(w/"appcast.xml"),
                     "System TLS client did not read the exact local signed feed")
             self.smoke.receipt["checks"]["loopbackHTTPSAndSystemTrust"] = "PASS"
             self.smoke.save()
             return self
-        except BaseException:
+        except BaseException as original:
+            self.smoke.receipt["fixtureSetupFailure"]=str(original)
             log=self.work/"listener.log"
             if log.exists():
                 self.smoke.write("listener-startup.json",{"tail":log.read_text(errors="replace")[-2000:]})
@@ -195,7 +219,7 @@ class PrivateHTTPS:
                     self.proc.wait(timeout=5)
         except Exception as e: errors.append("listener: "+str(e))
         try:
-            if self.routed:
+            if self.routed or HOSTS.read_bytes()==self.replacement:
                 require(HOSTS.read_bytes() == self.replacement, "Unexpected runner hosts change; do not overwrite")
                 backup = self.work / "hosts.original"
                 backup.write_bytes(self.original)
@@ -203,11 +227,13 @@ class PrivateHTTPS:
                 self.command("flush_restored_DNS", "sudo", "-n", "/usr/bin/dscacheutil", "-flushcache")
                 require(HOSTS.read_bytes() == self.original, "Runner hosts restoration failed")
         except Exception as e: errors.append("routing: "+str(e))
-        try:
-            if self.trusted:
-                self.command("remove_runner_CA_trust", "sudo", "-n", "/usr/bin/security", "remove-trusted-cert", "-d", self.work/"root.pem")
-                self.command("remove_runner_CA_cert", "sudo", "-n", "/usr/bin/security", "delete-certificate", "-Z", self.root_hash, SYSTEM_KEYCHAIN)
-        except Exception as e: errors.append("trust: "+str(e))
+        if self.trusted:
+            try:
+                self.command("remove_runner_CA_trust","sudo","-n","/usr/bin/security","remove-trusted-cert","-d",self.work/"root.pem",timeout=8)
+            except Exception as e: errors.append("trust-settings: "+str(e))
+            try:
+                self.command("remove_runner_CA_cert","sudo","-n","/usr/bin/security","delete-certificate","-Z",self.root_hash,SYSTEM_KEYCHAIN,timeout=8)
+            except Exception as e: errors.append("certificate: "+str(e))
         self.smoke.receipt["fixtureCleanup"] = {"status":"PASS" if not errors else "FAIL","errors":errors,
                 "originalHostsRestored": HOSTS.read_bytes()==self.original,
                 "scope":"disposable runner only; no certificate or key in evidence"}
@@ -216,10 +242,12 @@ class PrivateHTTPS:
         # Private key bytes remain only under RUNNER_TEMP and are never uploaded.
         for name in ("root.key","leaf.key"):
             (self.work/name).unlink(missing_ok=True)
-        if errors: raise ValueError("Isolated network fixture cleanup failed: "+"; ".join(errors))
+        return errors
 
     def __exit__(self, typ, value, tb):
-        self.cleanup()
+        errors=self.cleanup()
+        if errors and typ is None:
+            raise ValueError("Isolated network fixture cleanup failed: "+"; ".join(errors))
 
 
 def until(fn, seconds, reason):
