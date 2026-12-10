@@ -94,7 +94,7 @@ pub(super) struct MoveConfirmationTiming {
     target: u64,
     began: Instant,
     acknowledgement_budget: Duration,
-    confirmation_budget: Duration,
+    first_view_start_budget: Duration,
     acknowledged: Option<Duration>,
     ack_attempts: u32,
     first_ack_reads: Vec<AckRead>,
@@ -107,10 +107,10 @@ pub(super) struct MoveConfirmationTiming {
 }
 impl MoveConfirmationTiming {
     pub(super) fn new(window: Window, target: u64, began: Instant,
-        acknowledgement_budget: Duration, confirmation_budget: Duration) -> Self {
+        acknowledgement_budget: Duration, first_view_start_budget: Duration) -> Self {
         let enabled = std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some();
         Self { enabled,
-            window, target, began, acknowledgement_budget, confirmation_budget,
+            window, target, began, acknowledgement_budget, first_view_start_budget,
             acknowledged: None, ack_attempts: 0, first_ack_reads: Vec::with_capacity(if enabled { 5 } else { 0 }),
             latest_retry_reads: Vec::new(), latest_wait: None, pending_wait: None,
             full_view_attempts: 0, positive_full_views: 0, completed: false }
@@ -185,10 +185,10 @@ impl Drop for MoveConfirmationTiming {
         if let Some(wait) = self.pending_wait {
             let _ = write!(terminal, r#","waitWithoutAcknowledgementRetry":{}"#, format_wait(wait));
         }
-        let _ = writeln!(std::io::stderr().lock(), "{{\"event\":\"spacesMoveConfirmation\",\"window\":{},\"pid\":{},\"target\":{},\"completed\":{},\"finalStage\":\"{}\",\"acknowledgementMS\":{},\"acknowledgementBudgetMS\":{:.3},\"confirmationBudgetMS\":{:.3},\"fullViewAttempts\":{},\"positiveFullViews\":{},\"durationMS\":{:.3},\"acknowledgementAttempts\":{},\"firstAcknowledgementReads\":[{}]{}}}",
+        let _ = writeln!(std::io::stderr().lock(), "{{\"event\":\"spacesMoveConfirmation\",\"window\":{},\"pid\":{},\"target\":{},\"completed\":{},\"finalStage\":\"{}\",\"acknowledgementMS\":{},\"acknowledgementBudgetMS\":{:.3},\"firstFullViewStartBudgetMS\":{:.3},\"positiveCompletionAuthority\":\"originalRequest\",\"fullViewAttempts\":{},\"positiveFullViews\":{},\"durationMS\":{:.3},\"acknowledgementAttempts\":{},\"firstAcknowledgementReads\":[{}]{}}}",
             self.window.number, self.window.pid, self.target, self.completed, stage, ack,
             self.acknowledgement_budget.as_secs_f64() * 1000.0,
-            self.confirmation_budget.as_secs_f64() * 1000.0,
+            self.first_view_start_budget.as_secs_f64() * 1000.0,
             self.full_view_attempts, self.positive_full_views,
             duration.as_secs_f64() * 1000.0, self.ack_attempts, first, terminal);
     }

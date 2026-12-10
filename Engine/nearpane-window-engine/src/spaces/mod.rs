@@ -16,9 +16,11 @@ type Check<T> = Result<T, Fault>;
 type Rows = BTreeSet<u64>;
 const LIMIT: usize = 64;
 const DEADLINE: Duration = Duration::from_millis(120);
-// Membership and both complete original-AX views share this total budget,
-// measured from the one issued move. A delayed poll wake is not evidence that
-// placement failed. Actual AX/readback failures retain their shorter retry limit.
+// Bound waiting for placement and starting its first complete original-AX view,
+// measured from the one issued move. Once a view succeeds, finish the two-read
+// confirmation under the original request's authority: a slow positive native
+// read is not an unknown window state. Actual read failures keep their shorter
+// retry limit, and no path renews the request or sends another move.
 const MOVE_CONFIRMATION_BUDGET: Duration = Duration::from_millis(650);
 const AX_OBSERVATION_BUDGET: Duration = Duration::from_millis(650);
 // A same-app native animation can keep the original AX object temporarily
@@ -816,7 +818,7 @@ impl<P: Platform> State<P> {
             return Err(fail(Why::NoDelivery));
         }
         // Preserve the original anchor immediately after move_window returns;
-        // preflight and the native write itself are outside both read budgets.
+        // preflight and the native write itself remain under the same request.
         let started = self.sys.now();
         let until = started + DEADLINE;
         let confirmation_until = started + MOVE_CONFIRMATION_BUDGET;
@@ -879,7 +881,7 @@ impl<P: Platform> State<P> {
             timing.wait_before_retry(clock, || self.sys.wait(Duration::from_millis(4)));
             if self.sys.now() >= confirmation_until {
                 // A late wake never starts a new budget or authorizes a read
-                // after the original move's total confirmation deadline.
+                // after the original move's placement observation deadline.
                 a.observation()?;
                 self.failed = true;
                 return Err(Fault(TIMEOUT, Why::Uncertain));
@@ -890,8 +892,16 @@ impl<P: Platform> State<P> {
         let confirmed = loop {
             self.window_scope(c, lease.slot.home, scope, a)?;
             a.observation()?;
-            let read_until = if retrying_miss { until } else { confirmation_until };
-            if self.sys.now() >= read_until {
+            // Before the first positive view, an unconfirmed placement still
+            // has its original observation window. A successful first view
+            // grants only the next independent read, never a write or a new
+            // request deadline. Scope and original authority bracket both.
+            let observation_expired = if retrying_miss {
+                self.sys.now() >= until
+            } else {
+                hit == 0 && self.sys.now() >= confirmation_until
+            };
+            if observation_expired {
                 self.failed = true;
                 return Err(Fault(TIMEOUT, Why::Uncertain));
             }
@@ -900,12 +910,14 @@ impl<P: Platform> State<P> {
             match observation {
                 Ok(seen) if overview_frame.is_some() || seen.rect == original.rect => {
                     timing.positive_full_view();
-                    // Both complete views, including the second, must return
-                    // before the original move's total budget expires. Scope
-                    // may itself block, so recheck authority and time after it.
+                    // A completed positive read must still match the current
+                    // scope and the original request's deadline/cancel/epoch.
+                    // Do not discard correct native evidence solely because
+                    // producing it crossed the placement observation window.
+                    // Recovery from a real miss retains its shorter deadline.
                     self.window_scope(c, lease.slot.home, scope, a)?;
                     a.observation()?;
-                    if self.sys.now() >= read_until {
+                    if retrying_miss && self.sys.now() >= until {
                         self.failed = true;
                         return Err(Fault(TIMEOUT, Why::Uncertain));
                     }

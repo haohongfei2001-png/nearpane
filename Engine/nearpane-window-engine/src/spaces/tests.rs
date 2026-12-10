@@ -70,6 +70,27 @@ impl Authority for MoveAuthority {
         if self.0.get() { Ok(()) } else { Err(Fault(CANCELLED, Why::Stale)) }
     }
 }
+// The production Control checks the original request deadline, cancellation and
+// epoch on every observation. Share Fake's clock so native read latency can
+// expire that same authority without sleeping or issuing a replacement ticket.
+struct TimedMoveAuthority {
+    allowed: Rc<Cell<bool>>,
+    clock: Rc<Cell<Option<Instant>>>,
+    deadline: Instant,
+}
+impl TimedMoveAuthority {
+    fn new(sys: &Fake, budget: Duration, allowed: Rc<Cell<bool>>) -> Self {
+        Self { allowed, clock: sys.clock.clone(), deadline: sys.now() + budget }
+    }
+}
+impl Authority for TimedMoveAuthority {
+    fn active(&self) -> Check<()> { self.observation() }
+    fn observation(&self) -> Check<()> {
+        if !self.allowed.get() { return Err(Fault(CANCELLED, Why::Stale)); }
+        if self.clock.get().unwrap() >= self.deadline { return Err(Fault(TIMEOUT, Why::Stale)); }
+        Ok(())
+    }
+}
 #[derive(Default)]
 struct Fake {
     owner_marker: Cell<bool>,
@@ -87,7 +108,7 @@ struct Fake {
     owner_return_reads: RefCell<VecDeque<i32>>,
     owner_read_costs: RefCell<VecDeque<Duration>>,
     owner_persisted: Cell<Option<(u64, Id, Window)>>,
-    clock: Cell<Option<Instant>>,
+    clock: Rc<Cell<Option<Instant>>>,
     windows: BTreeMap<u32, (Window, u64, u64, bool)>,
     departure_read_costs: BTreeMap<u32, Duration>,
     unavailable_departures: BTreeSet<u32>,
@@ -1916,17 +1937,22 @@ fn move_probe_fixture(hidden: bool, probe: MoveReadProbe) -> (State<Fake>, Guard
 }
 
 fn assert_pending_return(state: &State<Fake>, original: (Lease, u64), writes: usize, destroyed: usize) {
+    assert_pending_move(state, original, original.0.slot.home.id, writes, destroyed);
+    assert!(state.failed);
+}
+
+fn assert_pending_move(state: &State<Fake>, original: (Lease, u64), target: u64, writes: usize, destroyed: usize) {
     let bound = &state.owned[&original.0.window];
     assert_eq!(bound.lease, original.0);
     assert_eq!(bound.witness, original.1);
-    assert_eq!(bound.pending_target.get(), Some(10));
+    assert_eq!(bound.pending_target.get(), Some(target));
     assert_eq!(state.sys.moved.len(), writes + 1, "confirmation never resends the move");
     assert_eq!(state.sys.destroyed.len(), destroyed, "uncertain proof cannot destroy the retained Space");
-    assert!(state.failed && !state.slots.is_empty());
+    assert!(!state.slots.is_empty());
 }
 
 #[test]
-fn move_ack_and_two_complete_positive_views_share_the_total_budget() {
+fn move_ack_and_two_complete_positive_views_need_no_retry_wait() {
     for hidden in [false, true] {
         for ack_ms in [0, 100, 120, 180, 300] {
             let (mut state, guard) = move_probe_fixture(hidden, MoveReadProbe {
@@ -1937,7 +1963,7 @@ fn move_ack_and_two_complete_positive_views_share_the_total_budget() {
             let writes = state.sys.moved.len();
             let result = state.run(&request(1, if hidden { HIDE } else { SHOW }, 3), &guard);
             let probe = state.sys.move_read_probe.as_ref().unwrap();
-            assert_eq!(result.status, PASS, "membership ACK and both full original-AX views finish within the same move budget");
+            assert_eq!(result.status, PASS, "membership ACK and both full original-AX views remain independently verified");
             assert_eq!(probe.see_calls.get(), 4);
             assert_eq!(state.sys.now() - probe.began.get().unwrap(), Duration::from_millis(ack_ms + 336),
                 "both independent positive views run without an artificial scheduling interval");
@@ -2047,7 +2073,7 @@ fn an_overslept_membership_poll_reobserves_the_same_original_move() {
 
 #[test]
 fn an_overslept_poll_cannot_renew_authority_or_the_original_confirmation_budget() {
-    for failure in 0..6 {
+    for failure in 0..5 {
         let allowed = Rc::new(Cell::new(true));
         let mut probe = MoveReadProbe {
             missing_forward_for: Duration::from_millis(20),
@@ -2062,13 +2088,7 @@ fn an_overslept_poll_cannot_renew_authority_or_the_original_confirmation_budget(
             1 => { probe.revoke_on_desktop = Some((2, allowed.clone())); ((CANCELLED, Why::Stale), 0) }
             2 => { probe.changed_scope_on_desktop = Some(2); ((UNKNOWN, Why::Scope), 0) }
             3 => { probe.fault_on_see = Some((1, Why::Identity)); ((UNKNOWN, Why::Identity), 1) }
-            4 => { probe.fault_on_see = Some((1, Why::AXCannotComplete)); ((TIMEOUT, Why::Uncertain), 1) }
-            _ => {
-                // Real native reads, rather than a removed positive-view sleep,
-                // now spend the rest of the same move's total budget.
-                probe.see_costs = RefCell::new(VecDeque::from([Duration::from_millis(235); 2]));
-                ((TIMEOUT, Why::Uncertain), 2)
-            }
+            _ => { probe.fault_on_see = Some((1, Why::AXCannotComplete)); ((TIMEOUT, Why::Uncertain), 1) }
         };
         let (mut state, _) = move_probe_fixture(false, probe);
         let window = state.sys.windows[&1].0;
@@ -2170,55 +2190,173 @@ fn timed_out_hide_ack_retains_the_original_for_worker_return() {
 }
 
 #[test]
-fn first_and_second_positive_views_share_the_original_move_confirmation_deadline() {
-    for (ack_ms, costs, expected_reads, elapsed_ms) in [
-        (0, [325, 325, 0, 0], 2, 650),
-        (0, [0, 0, 325, 325], 4, 650),
-        (100, [140, 140, 140, 140], 4, 660),
-    ] {
-        let (mut state, guard) = move_probe_fixture(false, MoveReadProbe {
-            ack_forward_cost: Duration::from_millis(ack_ms),
-            see_costs: RefCell::new(costs.into_iter().map(Duration::from_millis).collect()),
-            ..Default::default()
-        });
-        let window = state.sys.windows[&1].0;
-        let original = (state.owned[&window].lease, state.owned[&window].witness);
-        let writes = state.sys.moved.len();
-        let destroyed = state.sys.destroyed.len();
-        let result = state.run(&request(1, SHOW, 3), &guard);
-        let probe = state.sys.move_read_probe.as_ref().unwrap();
-        assert_eq!((result.status, result.detail), (TIMEOUT, Why::Uncertain as u32));
-        assert_eq!(probe.see_calls.get(), expected_reads);
-        assert_eq!(state.sys.now() - probe.began.get().unwrap(), Duration::from_millis(elapsed_ms));
-        assert_pending_return(&state, original, writes, destroyed);
+fn slow_positive_move_views_finish_under_the_original_request_authority() {
+    for operation in [SHOW, HIDE, RELEASE_SPACES] {
+        for (ack_ms, costs, elapsed_ms) in [
+            (0, [325, 325, 0, 0], 650),
+            (0, [0, 0, 325, 325], 650),
+            (100, [140, 140, 140, 140], 660),
+            // A launch-canary-like first view takes 1368 ms after a quick ACK.
+            (65, [684, 684, 100, 100], 1633),
+            (0, [100, 100, 684, 684], 1568),
+        ] {
+            let (mut state, _) = move_probe_fixture(operation == HIDE, MoveReadProbe {
+                ack_forward_cost: Duration::from_millis(ack_ms),
+                see_costs: RefCell::new(costs.into_iter().map(Duration::from_millis).collect()),
+                // Completing positive evidence never sleeps or resends a move.
+                poll_wait_costs: RefCell::new(VecDeque::from([Duration::from_secs(3)])),
+                ..Default::default()
+            });
+            let mut command = if operation == RELEASE_SPACES { launch_request(operation) } else { request(1, operation, 3) };
+            command.timeout_ms = 2000;
+            let guard = TimedMoveAuthority::new(&state.sys, Duration::from_millis(command.timeout_ms.into()), Rc::new(Cell::new(true)));
+            let writes = state.sys.moved.len();
+            let result = state.run(&command, &guard);
+            let probe = state.sys.move_read_probe.as_ref().unwrap();
+            assert_eq!(result.status, PASS, "operation {operation}, ACK {ack_ms} ms, native costs {costs:?}");
+            assert_eq!(probe.see_calls.get(), 4, "both complete views reread the original AX object around fresh membership");
+            assert!(probe.see_costs.borrow().is_empty());
+            assert_eq!(probe.poll_wait_costs.borrow().len(), 1, "positive confirmation does not schedule retries");
+            assert_eq!(state.sys.now() - probe.began.get().unwrap(), Duration::from_millis(elapsed_ms));
+            assert_eq!(state.sys.moved.len(), writes + 1);
+            assert_eq!(state.owned.is_empty(), operation != HIDE);
+            assert_eq!(state.slots.is_empty(), operation != HIDE);
+            if operation == HIDE {
+                assert_eq!(state.owned[&state.sys.windows[&1].0].pending_target.get(), None);
+            }
+            assert!(!state.failed);
+        }
     }
 }
 
 #[test]
-fn post_view_scope_latency_and_authority_revocation_cannot_seal_a_move() {
+fn slow_positive_views_after_a_delayed_ack_do_not_restart_the_move() {
+    let (mut state, _) = move_probe_fixture(false, MoveReadProbe {
+        missing_forward_for: Duration::from_millis(20),
+        poll_wait_costs: RefCell::new(VecDeque::from([Duration::from_millis(180)])),
+        see_costs: RefCell::new([235, 235, 100, 100].into_iter().map(Duration::from_millis).collect()),
+        ..Default::default()
+    });
+    let guard = TimedMoveAuthority::new(&state.sys, Duration::from_secs(2), Rc::new(Cell::new(true)));
+    let writes = state.sys.moved.len();
+    assert_eq!(state.run(&request(1, SHOW, 3), &guard).status, PASS);
+    let probe = state.sys.move_read_probe.as_ref().unwrap();
+    assert_eq!(probe.see_calls.get(), 4);
+    assert_eq!(state.sys.now() - probe.began.get().unwrap(), Duration::from_millis(850));
+    assert_eq!(state.sys.moved.len(), writes + 1);
+    assert!(state.owned.is_empty() && state.slots.is_empty() && !state.failed);
+}
+
+#[test]
+fn slow_scope_reads_between_positive_views_keep_the_original_request_authority() {
     // Post-move Desktop reads: ACK before/after (1/2), view 1 before/inside/after
-    // (3/4/5), view 2 before/inside/after (6/7/8). Probe cost/revocation happens
-    // inside that native read, after scope has checked Authority on entry.
-    for failure in 0..7 {
-        let allowed = Rc::new(Cell::new(true));
-        let mut probe = MoveReadProbe::default();
-        let expected = match failure {
-            0 => { probe.desktop_costs.insert(5, MOVE_CONFIRMATION_BUDGET); (TIMEOUT, Why::Uncertain) }
-            1 => { probe.desktop_costs.insert(8, MOVE_CONFIRMATION_BUDGET); (TIMEOUT, Why::Uncertain) }
-            2 => { probe.revoke_on_desktop = Some((2, allowed.clone())); (CANCELLED, Why::Stale) }
-            3 => { probe.revoke_on_see = Some((2, allowed.clone())); (CANCELLED, Why::Stale) }
-            4 => { probe.revoke_on_see = Some((4, allowed.clone())); (CANCELLED, Why::Stale) }
-            5 => { probe.revoke_on_desktop = Some((8, allowed.clone())); (CANCELLED, Why::Stale) }
-            _ => { probe.changed_scope_on_desktop = Some(8); (UNKNOWN, Why::Scope) }
-        };
-        let (mut state, _) = move_probe_fixture(false, probe);
-        let window = state.sys.windows[&1].0;
-        let original = (state.owned[&window].lease, state.owned[&window].witness);
+    // (3/4/5), view 2 before/inside/after (6/7/8). Costs occur inside native reads.
+    for operation in [SHOW, HIDE, RELEASE_SPACES] {
+        for delayed_scope in [5, 6, 8] {
+            let (mut state, _) = move_probe_fixture(operation == HIDE, MoveReadProbe {
+                desktop_costs: BTreeMap::from([(delayed_scope, MOVE_CONFIRMATION_BUDGET)]),
+                ..Default::default()
+            });
+            let guard = TimedMoveAuthority::new(&state.sys, Duration::from_secs(2), Rc::new(Cell::new(true)));
+            let command = if operation == RELEASE_SPACES { launch_request(operation) } else { request(1, operation, 3) };
+            let writes = state.sys.moved.len();
+            assert_eq!(state.run(&command, &guard).status, PASS, "operation {operation}, scope read {delayed_scope}");
+            let probe = state.sys.move_read_probe.as_ref().unwrap();
+            assert_eq!(probe.see_calls.get(), 4);
+            assert_eq!(state.sys.now() - probe.began.get().unwrap(), MOVE_CONFIRMATION_BUDGET);
+            assert_eq!(state.sys.moved.len(), writes + 1);
+            assert_eq!(state.owned.is_empty(), operation != HIDE);
+            assert!(!state.failed);
+        }
+    }
+}
+
+#[test]
+fn a_first_full_view_cannot_start_after_the_move_observation_budget() {
+    for operation in [SHOW, HIDE, RELEASE_SPACES] {
+        let (mut state, _) = move_probe_fixture(operation == HIDE, MoveReadProbe {
+            desktop_costs: BTreeMap::from([(3, MOVE_CONFIRMATION_BUDGET)]),
+            ..Default::default()
+        });
+        let guard = TimedMoveAuthority::new(&state.sys, Duration::from_secs(2), Rc::new(Cell::new(true)));
+        let lease = Lease::from(&request(1, HIDE, 3)).unwrap();
+        let original = (lease, state.sys.bind(lease.window).unwrap());
+        let command = if operation == RELEASE_SPACES { launch_request(operation) } else { request(1, operation, 3) };
         let writes = state.sys.moved.len();
         let destroyed = state.sys.destroyed.len();
-        let result = state.run(&request(1, SHOW, 3), &MoveAuthority(allowed));
-        assert_eq!((result.status, result.detail), (expected.0, expected.1 as u32), "post-read case {failure}");
-        assert_pending_return(&state, original, writes, destroyed);
+        let result = state.run(&command, &guard);
+        assert_eq!((result.status, result.detail), (TIMEOUT, Why::Uncertain as u32));
+        assert_eq!(state.sys.move_read_probe.as_ref().unwrap().see_calls.get(), 0);
+        let target = if operation == HIDE { state.slots[&lease.slot].id } else { lease.slot.home.id };
+        assert_pending_move(&state, original, target, writes, destroyed);
+    }
+}
+
+#[test]
+fn original_request_expiration_before_during_or_after_either_view_retains_the_move() {
+    for operation in [SHOW, HIDE, RELEASE_SPACES] {
+        for (stage, deadline_ms, costs, scope_cost, reads) in [
+            ("before first view", 400, [0, 0, 0, 0], Some((3, 400)), 0),
+            ("during first view", 1000, [600, 600, 0, 0], None, 2),
+            ("after first view", 1000, [300, 300, 0, 0], Some((5, 400)), 2),
+            ("before second view", 1000, [350, 350, 0, 0], Some((6, 300)), 2),
+            ("during second view", 1000, [350, 350, 150, 150], None, 4),
+            ("after second view", 1000, [350, 350, 100, 100], Some((8, 100)), 4),
+        ] {
+            let (mut state, _) = move_probe_fixture(operation == HIDE, MoveReadProbe {
+                see_costs: RefCell::new(costs.into_iter().map(Duration::from_millis).collect()),
+                desktop_costs: scope_cost.into_iter().map(|(call, cost)| (call, Duration::from_millis(cost))).collect(),
+                ..Default::default()
+            });
+            let lease = Lease::from(&request(1, HIDE, 3)).unwrap();
+            let original = (lease, state.sys.bind(lease.window).unwrap());
+            let mut command = if operation == RELEASE_SPACES { launch_request(operation) } else { request(1, operation, 3) };
+            command.timeout_ms = deadline_ms;
+            let guard = TimedMoveAuthority::new(&state.sys, Duration::from_millis(deadline_ms.into()), Rc::new(Cell::new(true)));
+            let writes = state.sys.moved.len();
+            let destroyed = state.sys.destroyed.len();
+            let result = state.run(&command, &guard);
+            assert_eq!((result.status, result.detail), (TIMEOUT, Why::Stale as u32), "operation {operation}, {stage}");
+            assert_eq!(state.sys.move_read_probe.as_ref().unwrap().see_calls.get(), reads, "operation {operation}, {stage}");
+            assert_eq!([result.frame.x, result.frame.y, result.frame.width, result.frame.height], [0.0; 4]);
+            let target = if operation == HIDE { state.slots[&lease.slot].id } else { lease.slot.home.id };
+            assert_pending_move(&state, original, target, writes, destroyed);
+        }
+    }
+}
+
+#[test]
+fn positive_views_cannot_outlive_authority_revocation_or_scope_changes() {
+    for operation in [SHOW, HIDE, RELEASE_SPACES] {
+        for failure in 0..7 {
+            // False represents either cancellation or an epoch superseded by
+            // newer input, both of which invalidate the original Control.
+            let allowed = Rc::new(Cell::new(true));
+            let mut probe = MoveReadProbe {
+                see_costs: RefCell::new(VecDeque::from([Duration::from_millis(350); 2])),
+                ..Default::default()
+            };
+            let expected = match failure {
+                0 => { probe.revoke_on_desktop = Some((2, allowed.clone())); (CANCELLED, Why::Stale) }
+                1 => { probe.revoke_on_see = Some((2, allowed.clone())); (CANCELLED, Why::Stale) }
+                2 => { probe.revoke_on_see = Some((4, allowed.clone())); (CANCELLED, Why::Stale) }
+                3 => { probe.revoke_on_desktop = Some((6, allowed.clone())); (CANCELLED, Why::Stale) }
+                4 => { probe.revoke_on_desktop = Some((8, allowed.clone())); (CANCELLED, Why::Stale) }
+                5 => { probe.changed_scope_on_desktop = Some(5); (UNKNOWN, Why::Scope) }
+                _ => { probe.changed_scope_on_desktop = Some(8); (UNKNOWN, Why::Scope) }
+            };
+            let (mut state, _) = move_probe_fixture(operation == HIDE, probe);
+            let guard = TimedMoveAuthority::new(&state.sys, Duration::from_secs(2), allowed);
+            let lease = Lease::from(&request(1, HIDE, 3)).unwrap();
+            let original = (lease, state.sys.bind(lease.window).unwrap());
+            let command = if operation == RELEASE_SPACES { launch_request(operation) } else { request(1, operation, 3) };
+            let writes = state.sys.moved.len();
+            let destroyed = state.sys.destroyed.len();
+            let result = state.run(&command, &guard);
+            assert_eq!((result.status, result.detail), (expected.0, expected.1 as u32), "operation {operation}, post-read case {failure}");
+            let target = if operation == HIDE { state.slots[&lease.slot].id } else { lease.slot.home.id };
+            assert_pending_move(&state, original, target, writes, destroyed);
+        }
     }
 }
 
@@ -2226,7 +2364,7 @@ fn post_view_scope_latency_and_authority_revocation_cannot_seal_a_move() {
 fn positive_identity_or_geometry_conflicts_never_use_confirmation_grace() {
     for geometry in [false, true] {
         let (mut state, guard) = move_probe_fixture(false, MoveReadProbe {
-            see_costs: RefCell::new(VecDeque::from([Duration::from_millis(80); 2])),
+            see_costs: RefCell::new(VecDeque::from([Duration::from_millis(350); 2])),
             fault_on_see: (!geometry).then_some((3, Why::Identity)),
             changed_frame_on_see: geometry.then_some(3),
             ..Default::default()
@@ -2245,11 +2383,12 @@ fn positive_identity_or_geometry_conflicts_never_use_confirmation_grace() {
 #[test]
 fn transient_full_view_errors_cannot_borrow_the_positive_confirmation_budget() {
     for fault in [Why::Membership, Why::Readback, Why::AXCannotComplete] {
-        for scenario in 0..3 {
+        for scenario in 0..4 {
             let (costs, fault_at, reads, elapsed_ms) = match scenario {
                 0 => (vec![0, 60, 60], 1, 3, 124),
                 1 => (vec![80, 80], 3, 3, 160),
-                _ => (vec![116], 1, 1, 120),
+                2 => (vec![116], 1, 1, 120),
+                _ => (vec![350, 350], 3, 3, 700),
             };
             let (mut state, guard) = move_probe_fixture(false, MoveReadProbe {
                 see_costs: RefCell::new(costs.into_iter().map(Duration::from_millis).collect()),
