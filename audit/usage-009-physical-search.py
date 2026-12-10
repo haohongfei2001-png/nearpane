@@ -175,6 +175,17 @@ import hashlib
 def body_hash():
     value=node(editor).get("value")
     return hashlib.sha256(value.encode()).hexdigest() if isinstance(value,str) else None
+def editor_hit():
+    target = node(editor)
+    if not target.get("frame"):
+        return {"available":False}
+    x, y, width, height = target["frame"]
+    point = [x + width / 2, y + height / 2]
+    hit = ctl("rowhit", *point, editor)
+    return {"point":point, "hit":hit, "editorMatched":hit.get("pid")==pid and
+            any(a.get("id")==editor for a in hit.get("ancestors", []))}
+
+permissions_route = os.environ.get("NP_PERMISSION_RETURN") == "1"
 def return_trial(index, show_search):
     if node(search).get("frame"):
         click("notebook-close-search")
@@ -188,10 +199,18 @@ def return_trial(index, show_search):
     if initial is None or bool(query.get("frame"))!=show_search or (show_search and query.get("value")!="probe"):
         event("return-control-blocked",index=index,opened=show_search,field=query)
         return
-    click("settings-nav-tasksArchive")
-    if not node("tasks-add").get("frame"):
-        event("return-control-blocked",index=index,reason="task destination unconfirmed")
-        return
+    if permissions_route:
+        click("main-nav-settings")
+        click("settings-nav-permissions")
+        if not node("settings-permission-accessibility").get("frame"):
+            raise RuntimeError("Permissions destination unconfirmed")
+        click("main-nav-library")
+        event("library-return",index=index,editorPresent=bool(node(editor).get("frame")),
+              windows=ctl("windows",pid))
+    else:
+        click("settings-nav-tasksArchive")
+        if not node("tasks-add").get("frame"):
+            raise RuntimeError("Task destination unconfirmed")
     click("settings-nav-memoArchive")
     zero=time.monotonic()
     previous=None
@@ -206,14 +225,24 @@ def return_trial(index, show_search):
             event("return-frame",stage=label,windowsAfter=ctl("windows",pid),focus=json.loads(cmdkey("focus")))
         previous=ids
     event("return-readback",index=index,requestedOpen=show_search,query=node(search),
-          beforeHash=initial,afterHash=body_hash())
+          beforeHash=initial,afterHash=body_hash(),editorHit=editor_hit())
+    if previous and show_search:
+        closed = click("notebook-close-search", optional=True)
+        time.sleep(.4)
+        event("close-recovery",index=index,clicked=closed,windows=ctl("windows",pid),
+              query=node(search),editorHit=editor_hit(),beforeHash=initial,afterHash=body_hash())
+        subprocess.run(["screencapture","-x",str(out/("close-recovery-%d.png"%index))],check=True)
 for index,opened in enumerate((False,True,True,False),1):
     try:
         return_trial(index,opened)
     except (RuntimeError, subprocess.SubprocessError) as err:
         event("return-control-blocked",index=index,reason=str(err),windows=ctl("windows",pid))
         subprocess.run(["screencapture","-x",str(out/("return-blocked-%d.png"%index))])
+        if permissions_route:
+            raise
         break
+if permissions_route:
+    raise SystemExit(0)
 marker="findme"
 baseline="freshbaseanchor"
 for label in ("caret","partial","all"):
