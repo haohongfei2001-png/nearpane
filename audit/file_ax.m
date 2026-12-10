@@ -125,16 +125,38 @@ int main(int argc, const char **argv) { @autoreleasepool {
             code=9;flags=kCGEventFlagMaskCommand;
         }
         else return 2;
+        CGEventFlags before = CGEventSourceFlagsState(kCGEventSourceStateCombinedSessionState);
+        if ([action isEqual:@"fullscreen"] && (before & (kCGEventFlagMaskControl | kCGEventFlagMaskCommand))) {
+            output(@{@"posted":@NO, @"sessionBefore":@(before), @"reason":@"modifier already down"});
+            return 0;
+        }
         for(int i=0;i<2;i++) {
             CGEventRef e=CGEventCreateKeyboardEvent(NULL,code,i==0);
-            if(flags)CGEventSetFlags(e,flags);
+            CGEventSetFlags(e,flags);
             if([action isEqual:@"text"]) {
                 NSString *s=@(argv[4]); if(s.length>1024){CFRelease(e);return 2;}
                 UniChar b[1024];[s getCharacters:b range:NSMakeRange(0,s.length)];CGEventKeyboardSetUnicodeString(e,s.length,b);
             }
             CGEventPost(kCGHIDEventTap,e);CFRelease(e);usleep(35000);
         }
-        output(@{@"posted":@YES});return 0;
+        CGEventFlags after = CGEventSourceFlagsState(kCGEventSourceStateCombinedSessionState);
+        if ([action isEqual:@"fullscreen"]) {
+            CGEventFlags remaining = after;
+            const CGEventFlags masks[] = { kCGEventFlagMaskCommand, kCGEventFlagMaskControl };
+            const CGKeyCode keys[] = {55, 59};
+            for (int i=0;i<2;i++) {
+                if (!(remaining & masks[i]))continue;
+                remaining &= ~masks[i];
+                CGEventRef up=CGEventCreateKeyboardEvent(NULL,keys[i],false);
+                if(!up)return 4;
+                CGEventSetFlags(up,remaining);
+                CGEventPost(kCGHIDEventTap,up);
+                CFRelease(up);
+                usleep(45000);
+            }
+        }
+        CGEventFlags final = CGEventSourceFlagsState(kCGEventSourceStateCombinedSessionState);
+        output(@{@"posted":@YES, @"sessionBefore":@(before), @"sessionAfterShortcut":@(after), @"sessionAfterRelease":@(final)});return 0;
     }
     if([op isEqual:@"wheel"] && argc==5) {
         if (!CGPreflightPostEventAccess())return 4;
