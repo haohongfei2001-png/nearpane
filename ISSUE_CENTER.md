@@ -238,6 +238,9 @@
 
 ### NP-NOTE-DATE-FEEDBACK-001 — 日期定位未命中时，提示没有显示所查日期
 
+**同版查找与日期定位交替的范围。** 从三处相同检索词的第二项出发，定位到没有记录的昨天，再按下一匹配回到 3/3；定位到另一个空日期后，按上一匹配回到 2/3。两轮实际选区正确、空日期提示在成功导航后消失，返回最新后原连续文本和磁盘摘要保持。[查询、索引、选区与日期交替](docs/verification/stable-0.0.9-soak-20261211/note-search-and-date-alternation.json)。
+
+
 - **分类与优先级**　P3 产品设计优化机会。模块为主窗口仓库的连续记事本与日期定位。范围关联 NP-NOTE-001。
 - **版本及环境**　公开签名 Stable 0.0.9（129），2026-12-11，宿主原生 macOS，私有测试资料，PID 35399。
 - **发生场景及前置条件**　核对过往两天是否记过笔记。资料只有 2026-12-11 的实记段落，12 月 9 日、10 日均为空。当前打开仓库中的记事本。
@@ -675,6 +678,9 @@
 **2026-12-08，文件夹误拖的反馈与恢复。** 在同一签名 127 的文件板，从系统拖入内含一份合成文件的文件夹。五轮均未新增保存副本，测试源文件字节未变，文件板当页的辅助功能树未读到失败说明。打开文件仓库，五轮均见「文件未保存：The file couldn’t be opened because the specified URL type isn’t supported.」。改为拖入该文件夹中的普通文件，五轮均生成了与源文件 SHA 一致的独立副本，提示消失。建议在拖入位置直接说明仅支持文件，并保留通过选择其中的文件重试的路径。[五轮原目录拒收与文件重试](docs/verification/stable-0.0.7-patrol/file-import-folder.json) · [支持的输入类型](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/TrayFiles.swift#L23) · [失败提示](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/FileTrayModule.swift#L134)。 另五轮对照以仓库结果的 AXStaticText 确认行身份。拖入文件夹后 5/5 无内部文件结果行；改拖其中的普通文件后 5/5 同时出现真实结果行、哈希一致的保存副本，且失败提示消失。
 
 ### NP-TASK-WAREHOUSE-001 — 待办缺失基本管理且检索状态下新增不可达
+
+**同版 05:52 一次输入未获回读及同 UUID 的输入对照。** 自动动作向专属进程的待办编辑器发送一段标记，随后界面与磁盘均未找到该标记。原次只有 AX 焦点请求和派发后的结果，缺少实际命中、派发前后的完整正文，无法确认系统是否向目标编辑器交付按键。随后复用同一 UUID，分别在背景进程的原生辅助功能焦点，以及实际鼠标命中并独立确认的前台行焦点下再输入。2/2 次完整正文及磁盘摘要相符，完成位切换也更新对应 UUID。现有测试驱动已逐次记录前台状态、焦点、输入前后全文摘要及实际保存状态。[两个输入路径](docs/verification/stable-0.0.9-soak-20261211/task-key-delivery-controlled.json)。
+
 
 **2026-12-11 正式 0.0.9（129）筛中任务的实际逐键替换。** 宿主私有资料，在“全部”“未完成”两种状态分别筛出同一个测试 UUID，选中其全文，逐键改成不再匹配原搜索词的新正文。全程每个输入单元（含中文及 emoji）都由原编辑器回读，继续输入时仍聚焦同一行。离开编辑器后该行才退出原查询；检索新文本又返回同一 UUID，磁盘正文完整，其余任务状态和内容相同。2/2 组均通过。另连续三次改写该 UUID 后立即搜索完整新值，在 0.24、约 0.9、约 2.2 秒的读回及重新进入仓库时均可定位。较早一次在页面上正确显示查询时，辅助功能没有列出目标行，切回仓库后可见；当时未留同帧画面，上述 3 次带前后图的用例未复现。本组仅补证筛中输入与随后的重新定位。[逐键、UUID 和其余数据](docs/verification/stable-0.0.9-soak-20261211/task-replacement-with-active-filter.json) · [三次改写后重新查找](docs/verification/stable-0.0.9-soak-20261211/task-filter-exact-after-edit.json) · [原页](docs/verification/stable-0.0.9-soak-20261211/task-filter-same-page-1.png) · [返回后](docs/verification/stable-0.0.9-soak-20261211/task-filter-after-reopen-1.png)。
 
@@ -1237,6 +1243,9 @@
 - **修复与回归。** 让正文右键能直接到达逐句播放，并保留复制和选择。分别右键实词、空白行内区域、已有选区，核对未选中过的五个不同时间点。再用 Apple Music 自身的位置验证跳转，并覆盖已校准歌词、无法跳转的曲目、纯文本歌词与无障碍键盘路径。
 
 ### NP-FILE-DRAG-001 — 文件仓库中同一结果连续拖出，首次送达后再次拖动不能启动传输
+
+**2026-12-11 正式 129 离线来源卷与第二个原生收件方。** 访客用 Finder 拖一份 241 字节测试 ZIP 到 TextEdit 富文本，再把同一来源收录到 Nearpane。正常弹出专用卷 disk6，确认原路径消失，再实拖 Nearpane 卡片到第二份 TextEdit 富文本。两份均保存、关闭、重开，内部同名附件的 SHA-256 均为 `0f1eb59dbbca22ea5fe1808c00f5dee95a04527c6cef54fd10ff652a1e35fc4f`，原正文标记与附件引用都保留。这是同一离线来源向 TextEdit 独立收件成功的对照，单独统计。前述 4 批 Finder 的分母与一次旧件观察保持原口径。[源卷、应用及 RTFD 独立读回](docs/verification/stable-0.0.9-soak-20261211/offline-volume-textedit-receipt.json) · [两份保存后重开的文稿](docs/verification/stable-0.0.9-soak-20261211/offline-volume-textedit-original-documents.zip)。
+
 
 **2026-12-11 05:31 访客正式 129 原项补证。** 四次有最终回执的双文件批次中，2 次 Finder 收件成功，2 次在放下后出现 Finder −43、目标目录为空。05:21 当前 CSV 的拖板变化号 59，此后连续 19 个鼠标仍按下的样本提供相同正确文件名。系统实际交付的是 SwiftUI 缓存 URL。随后独立读取该缓存、应用保存副本及已改名来源，三处均为 245 字节且 SHA-256 相同。可证明事后这三份数据可读；尚缺 Finder 在松手瞬间持有的读取能力、各拖放类型交付时序。另一份失败回执为 03:42，同样原图可见 −43 且目标为空，那一轮没有逐步手势记录。此前 04:06 收到旧批次文件仅 1 次，继续独立追踪。当前可以确认两次未完成向 Finder 导出的业务结果，产品端具体根因和与旧件现象的关系待验证。[缓存、保存副本、来源和四批回执](docs/verification/stable-0.0.9-soak-20261211/c90b0c8d9f11-readonly-triage.json) · [03:42 Finder 原图](docs/verification/stable-0.0.9-soak-20261211/1211-034259-file-external-after-a8071be87b.png)。
 

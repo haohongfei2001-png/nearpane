@@ -1,0 +1,101 @@
+{
+  "pid": 35399,
+  "epoch": 1796939956.705035,
+  "trials": [
+    {
+      "route": "native-accessibility",
+      "inputFront": 0,
+      "beforeBodySHA": "7f0519383b46b29414ee75396506f64eb4b14e83bd454699f473e28f7fb6633f",
+      "business": {
+        "epoch": 1796939966.173142,
+        "pid": 35399,
+        "scenario": "待办/逐项编辑后核对原生焦点、完整正文与保存的 UUID",
+        "verified": true,
+        "detail": {
+          "token": "任务269cc4a",
+          "id": "72CB8502-5A4E-4C43-A6F7-70AC42C5549F",
+          "frontMatches": 0,
+          "frontAfter": 0,
+          "actualFocusBefore": {
+            "id": "task-board-editor-72CB8502-5A4E-4C43-A6F7-70AC42C5549F",
+            "role": "AXTextArea"
+          },
+          "focusAfter": {
+            "id": "task-board-editor-72CB8502-5A4E-4C43-A6F7-70AC42C5549F",
+            "role": "AXTextArea"
+          },
+          "beforeSHA": "7f0519383b46b29414ee75396506f64eb4b14e83bd454699f473e28f7fb6633f",
+          "returnedSHA": "93a3c251bdfa481be58d12b412296d45074282dd42a8d407e2254768f5033fb6",
+          "storedBeforeSHA": "7f0519383b46b29414ee75396506f64eb4b14e83bd454699f473e28f7fb6633f",
+          "expectedSHA": "93a3c251bdfa481be58d12b412296d45074282dd42a8d407e2254768f5033fb6",
+          "storedCompletedBefore": true,
+          "actualChars": 99,
+          "originalChars": 90,
+          "markerInEditor": true,
+          "storedAfterSHA": "93a3c251bdfa481be58d12b412296d45074282dd42a8d407e2254768f5033fb6",
+          "markerInStoredRow": true
+        }
+      }
+    },
+    {
+      "route": "physical-focus",
+      "inputFront": 0,
+      "beforeBodySHA": "93a3c251bdfa481be58d12b412296d45074282dd42a8d407e2254768f5033fb6",
+      "physicalHit": [
+        [
+          [
+            572,
+            351
+          ],
+          0
+        ]
+      ],
+      "actualFocusedAfterClick": {
+        "id": "task-board-editor-72CB8502-5A4E-4C43-A6F7-70AC42C5549F",
+        "role": "AXTextArea"
+      },
+      "business": {
+        "epoch": 1796939967.9850528,
+        "pid": 35399,
+        "scenario": "待办/逐项编辑后核对原生焦点、完整正文与保存的 UUID",
+        "verified": true,
+        "detail": {
+          "token": "任务2a52707",
+          "id": "72CB8502-5A4E-4C43-A6F7-70AC42C5549F",
+          "frontMatches": 1,
+          "frontAfter": 1,
+          "actualFocusBefore": {
+            "id": "task-board-editor-72CB8502-5A4E-4C43-A6F7-70AC42C5549F",
+            "role": "AXTextArea"
+          },
+          "focusAfter": {
+            "id": "task-board-editor-72CB8502-5A4E-4C43-A6F7-70AC42C5549F",
+            "role": "AXTextArea"
+          },
+          "beforeSHA": "93a3c251bdfa481be58d12b412296d45074282dd42a8d407e2254768f5033fb6",
+          "returnedSHA": "05f48f07b5f3e3df337d1cfff94d8d97f08af7af7b1594c39be01738ff662a54",
+          "storedBeforeSHA": "93a3c251bdfa481be58d12b412296d45074282dd42a8d407e2254768f5033fb6",
+          "expectedSHA": "05f48f07b5f3e3df337d1cfff94d8d97f08af7af7b1594c39be01738ff662a54",
+          "storedCompletedBefore": false,
+          "actualChars": 108,
+          "originalChars": 99,
+          "markerInEditor": true,
+          "storedAfterSHA": "05f48f07b5f3e3df337d1cfff94d8d97f08af7af7b1594c39be01738ff662a54",
+          "markerInStoredRow": true
+        }
+      }
+    }
+  ],
+  "initialSearch": {
+    "q": "任务c5e4dc8",
+    "targetPrefix": "任务c5e4dc8",
+    "front": 0,
+    "rowVisible": true,
+    "screen": {
+      "file": "task-input-before-lookup.png",
+      "window": 27151,
+      "sha": "e303c5dba837a4e372ad9879b3d1fe544f8b7013b7b8a77ccb7e34cf631a76b2"
+    }
+  },
+  "verified": true
+}

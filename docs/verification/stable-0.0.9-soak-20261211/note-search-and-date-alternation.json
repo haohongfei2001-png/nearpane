@@ -1,0 +1,74 @@
+{
+  "epoch": 1796939891.400498,
+  "pid": 35399,
+  "rounds": [
+    {
+      "date": "2026-12-10",
+      "emptyDateState": {
+        "query": "NQASAFE",
+        "index": "2 / 3",
+        "selected": "NQASAFE",
+        "selection": [
+          1772,
+          7
+        ],
+        "noRecords": true,
+        "bodySHA": "2977292fc21e3662dd58f2648f9e1bf59f74eb6d50cc75a8de714a9d77700a3f"
+      },
+      "searchNavigation": "notebook-search-next",
+      "after": {
+        "query": "NQASAFE",
+        "index": "3 / 3",
+        "selected": "NQASAFE",
+        "selection": [
+          1793,
+          7
+        ],
+        "noRecords": false,
+        "bodySHA": "2977292fc21e3662dd58f2648f9e1bf59f74eb6d50cc75a8de714a9d77700a3f"
+      },
+      "confirmed": true
+    },
+    {
+      "date": "2026-12-09",
+      "emptyDateState": {
+        "query": "NQASAFE",
+        "index": "3 / 3",
+        "selected": "NQASAFE",
+        "selection": [
+          1793,
+          7
+        ],
+        "noRecords": true,
+        "bodySHA": "2977292fc21e3662dd58f2648f9e1bf59f74eb6d50cc75a8de714a9d77700a3f"
+      },
+      "searchNavigation": "notebook-search-previous",
+      "after": {
+        "query": "NQASAFE",
+        "index": "2 / 3",
+        "selected": "NQASAFE",
+        "selection": [
+          1772,
+          7
+        ],
+        "noRecords": false,
+        "bodySHA": "2977292fc21e3662dd58f2648f9e1bf59f74eb6d50cc75a8de714a9d77700a3f"
+      },
+      "confirmed": true
+    }
+  ],
+  "initialResult": {
+    "query": "NQASAFE",
+    "index": "2 / 3",
+    "selected": "NQASAFE",
+    "selection": [
+      1772,
+      7
+    ],
+    "noRecords": false,
+    "bodySHA": "2977292fc21e3662dd58f2648f9e1bf59f74eb6d50cc75a8de714a9d77700a3f"
+  },
+  "storedUnchanged": true,
+  "restoredLatest": true,
+  "verified": true
+}
