@@ -2457,3 +2457,7 @@ NP-NOTE-IME-COMPOSITION-001 取得同机阳性对照。记事本输入苹果简�
 截至补测排队时，最新正式 Release 仍为 0.0.9。Stable PR #68 的 `b87624fd` 尚无成功候选产物；最近可核验的 0.0.11（131）完整工程包取自 `a73676089e1e43d1bfa193e366f30690ea687522`，完整宿主 ZIP SHA-256 `f2eddd5f6a7d5dff02bbc831955205e022634aff764756bd0d16bec2783adaf5`，包内验证清单标明 ad-hoc、未公证。此为备选包核验，第 16 批实际选包仍以执行器回执为准。[完整包 · 16421605009](https://github.com/haohongfei2001-png/nearpane/actions/runs/48573391142/artifacts/16421605009)
 
 开发验收产物 `16420741958` 中，文本和 PDF Quick Look 原图各可见实际正文；作业 head 为 `a7367608`，附带的工作板、桌面及记事本 runner 回执均标记另一源码 `025c0146aa053341e3e4a11829d176aad0fa60f9`。两张图自身缺少普通启动宿主的绑定信息，故不认定上述完整包已完成此流程，计入本轮 0 秒。[开发验收产物](https://github.com/haohongfei2001-png/nearpane/actions/runs/48573391125/artifacts/16420741958)
+
+**第 16 批补测结算（北京时间 12 月 11 日 00:35）。** 同一运行的第二次尝试在 00:20:17–00:35:18 等待 `macos-26`，最终仍为 `cancelled`、`runner_id=0`、零步骤。两次尝试合计普通桌面、双屏、其他原生操作均为 **0 秒**，本轮最低时长仍缺 **2400 秒**，无本轮截图或产物 ID。同期其他构建曾取得同标签机器，现有记录只足以确认这两个作业没有分到执行器。第 17 批在第 16 批结束后串行入队，将补双屏，并加入实际仓库单选、打开快速查看、核对保存副本正文、关闭、重开和改看另一文件的流程；等待与后续批次分别记账。[第二次尝试 · 149312174440](https://github.com/haohongfei2001-png/nearpane/actions/runs/48579627101/job/149312174440) · [第 17 批 · 48594680512](https://github.com/haohongfei2001-png/nearpane/actions/runs/48594680512)
+
+上列开发验收的 `025c0146` 是 PR 的测试合并提交；与候选 `a7367608` 比较仅问题中心文件不同。其 Quick Look 正文画面可作同产品源码的开发环境对照，普通启动完整包仍需独立复验。[两个提交的差异](https://github.com/haohongfei2001-png/nearpane/compare/a73676089e1e43d1bfa193e366f30690ea687522...025c0146aa053341e3e4a11829d176aad0fa60f9)
