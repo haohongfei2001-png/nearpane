@@ -30,6 +30,27 @@ def click(identifier, mode="id", optional=False):
     h=ctl("rowhit",*point,identifier)
     matched=any(a.get("id")==identifier if mode=="id" else identifier in (a.get("description"),a.get("title"),a.get("value")) for a in h.get("ancestors",[]))
     event("hit",identifier=identifier,point=point,pid=h.get("pid"),matched=matched,role=h.get("role"))
+    if identifier == "quick-notes-editor" and not matched:
+        # A scrolled text area's AX frame can put its centre above the visible text.
+        # Only post a click after the system resolves a visible point to this editor.
+        for window in ctl("desktop-windows"):
+            if window.get("pid") != pid or window.get("layer") != 3:
+                continue
+            b = window["bounds"]
+            if not b["X"] <= point[0] < b["X"] + b["Width"]:
+                continue
+            for fraction in (.65, .82, .48):
+                candidate = (point[0], b["Y"] + b["Height"] * fraction)
+                hit = ctl("rowhit", *candidate, identifier)
+                matched = hit.get("pid") == pid and any(
+                    a.get("id") == identifier for a in hit.get("ancestors", []))
+                event("visible-shelf-hit", identifier=identifier, point=candidate,
+                      pid=hit.get("pid"), matched=matched, role=hit.get("role"))
+                if matched:
+                    point, h = candidate, hit
+                    break
+            if matched:
+                break
     if not matched or h.get("pid")!=pid:
         if optional:return False
         raise RuntimeError("Covered control: "+identifier)
