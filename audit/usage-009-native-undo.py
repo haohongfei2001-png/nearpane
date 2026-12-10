@@ -133,8 +133,10 @@ main_editor="notebook-editor-document"
 shelf="quick-notes-editor"
 def record(stage):
     values={k:node(k).get("value") for k in (main_editor,shelf)}
-    event("editors",stage=stage,**values)
+    event("editors",stage=stage,windows=ctl("desktop-windows"),editor=node(main_editor).get("frame"),
+          focus=json.loads(cmdkey("focus")),**values)
     subprocess.run(["screencapture","-x",str(out/(stage+".png"))],check=True)
+    event("frame-complete",stage=stage,windows=ctl("desktop-windows"))
     return values
 def shelf_open():
     if node(shelf).get("frame"):return
@@ -205,6 +207,10 @@ def cross_surface_cycle():
     token = "cross" + "".join(chr(97 + int(c,16)) for c in uuid.uuid4().hex[:8])
     type_physical(token, shelf)
     first = record("cross-1-side-input")
+    observed_at=time.monotonic()
+    for delay in (1,2,4):
+        time.sleep(max(0,observed_at+delay-time.monotonic()))
+        record("cross-1-side-input-plus-"+str(delay))
     if not all(isinstance(first.get(k),str) and token in first[k] and
                token not in (before.get(k) or "") for k in (shelf,main_editor)):
         raise RuntimeError("Shelf edit did not reach both mounted editors")
