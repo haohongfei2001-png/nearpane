@@ -6,7 +6,7 @@ import plistlib
 import subprocess
 import time
 
-out = Path("evidence/undo")
+out = Path(os.environ.get("OUT","evidence/undo"))
 out.mkdir(parents=True)
 app = Path(os.environ["APP"]).resolve()
 info = plistlib.loads((app/"Contents/Info.plist").read_bytes())
@@ -52,6 +52,17 @@ def snap(stage):
 
 if os.environ.get("RUNNER_ENVIRONMENT")!="github-hosted":
     raise RuntimeError("Requires a disposable runner")
+if os.environ.get("USAGE_SOURCE") and (
+    info.get("NearpaneSourceRevision"), info.get("CFBundleShortVersionString"), str(info.get("CFBundleVersion"))
+) != (os.environ["USAGE_SOURCE"], os.environ["USAGE_VERSION"], os.environ["USAGE_BUILD"]):
+    raise RuntimeError("Opened app does not match the fixed candidate")
+if not os.environ.get("INPUT_TOOL"):
+    import tempfile
+    helper = tempfile.TemporaryDirectory()
+    pointer = Path(helper.name) / "native-input"
+    subprocess.run(["xcrun","clang","-O1","-fobjc-arc","-framework","AppKit","-framework",
+                    "ApplicationServices",str(Path(__file__).with_name("file_ax.m")),"-o",str(pointer)],check=True)
+    os.environ["INPUT_TOOL"] = str(pointer)
 hosts=[a for a in ctl("apps",info["CFBundleIdentifier"]) if Path(a["path"]).resolve()==app]
 if len(hosts)!=1: raise RuntimeError("Candidate host is ambiguous")
 pid=hosts[0]["pid"]; access=ctl("access")
@@ -145,17 +156,31 @@ def shortcut(restore=False):
     if result.returncode:raise RuntimeError("System keyboard unavailable")
     time.sleep(.7)
 def type_physical(text,editor):
-    click(editor); event("focus",expected=editor,actual=json.loads(cmdkey("focus")))
+    click(editor)
+    focus=json.loads(cmdkey("focus"))
+    event("focus",expected=editor,actual=focus)
+    if focus.get("AXIdentifier")!=editor:raise RuntimeError("Editor did not receive focus")
     cmdkey("type-"+text); time.sleep(.6)
 click("main-nav-library");click("settings-nav-memoArchive",optional=True)
-if node(main_editor).get("value") not in ("",None):raise RuntimeError("Need fresh disposable notebook")
-type_physical("alpha",main_editor);record("01-main-typed")
-shortcut();record("02-main-undo");shortcut(True);record("03-main-redo")
+def verify_edit_cycle(label,editor,token):
+    baseline=record(label+"-before")[editor]
+    if not isinstance(baseline,str):
+        raise RuntimeError("Could not read the initial user-visible editor")
+    type_physical(token,editor)
+    typed=record(label+"-typed")[editor]
+    inserted=isinstance(typed,str) and typed.count(token)>baseline.count(token)
+    event("typing-control",stage=label,inserted=inserted)
+    if not inserted:
+        return
+    shortcut()
+    undone=record(label+"-undo")[editor]
+    shortcut(True)
+    redone=record(label+"-redo")[editor]
+    event("undo-redo-readback",stage=label,undoEqualsBaseline=(undone==baseline),redoEqualsTyped=(redone==typed))
+verify_edit_cycle("01-main",main_editor,"alpha")
 shelf_open()
-type_physical("bravo",shelf);record("04-shelf-typed")
-shortcut();record("05-shelf-undo");shortcut(True);record("06-shelf-redo")
-type_physical("delta",main_editor);record("07-cross-typed")
-shortcut();record("08-cross-undo");shortcut(True);record("09-cross-redo")
+verify_edit_cycle("02-shelf",shelf,"bravo")
+verify_edit_cycle("03-return-main",main_editor,"delta")
 
 # Test the same keystroke delivery against the system's shipping TextEdit, using only a disposable file.
 from pathlib import Path
@@ -164,6 +189,7 @@ path.write_text("PRE")
 subprocess.run(["open","-a","TextEdit",str(path)],check=True)
 limit=time.monotonic()+15
 native_pid=None
+te=None
 while time.monotonic()<limit:
     candidates=ctl("apps","com.apple.TextEdit")
     if candidates:
@@ -194,6 +220,7 @@ for label,mods in (("undo","command down"),("redo","{command down, shift down}")
 # Revisit Nearpane, compare generic Command+A with undo dispatch in the same active text area.
 subprocess.run(["open",str(app)],check=True);time.sleep(.7)
 click(main_editor)
-cmdkey("select-all")
+subprocess.run(["osascript","-e",'tell application "System Events" to keystroke "a" using command down'],timeout=10,check=True)
+time.sleep(.3)
 event("candidate-command-control",selected=cmdkey("selected"),whole=node(main_editor).get("value"))
 event("os-processes",host=pid,textedit=native_pid)
