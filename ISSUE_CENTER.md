@@ -932,6 +932,8 @@
 
 ### NP-TASK-ACCESSIBILITY-001 — 待办仓库按下「添加待办」返回 AX 错误，实际已新增一项
 
+**独立焦点对照。** 在正式 129 的同一管理窗，用两个新建、名称唯一的任务分别检索出一行。一次把实际焦点放在这条任务的原生正文编辑器，一次放在原生搜索框。分别只对当前 UUID 的删除按钮发出一次 AXPress，两次都返回 −25200。保留同一查询后，正文行和删除按钮均已从窗口消失，磁盘恢复到与之前相同的全部 23 条和摘要。此两次与最初两个查询下的两次独立，合计 4/4。完成控件采用 NativeActionButton，删除控件为普通 SwiftUI Button，其回调会移除所在行。此实现差异可用于回归对照；错误返回的具体层与时序仍待定位。[两种焦点、操作返回、UI 和磁盘](docs/verification/stable-0.0.9-soak-20261211/task-delete-ax-response-and-actual-removal.json) · [正文焦点的删除前](docs/verification/stable-0.0.9-soak-20261211/task-ax-delete-editor-before.png) · [删除后](docs/verification/stable-0.0.9-soak-20261211/task-ax-delete-editor-after.png) · [搜索框焦点的删除前](docs/verification/stable-0.0.9-soak-20261211/task-ax-delete-search-before.png) · [删除后](docs/verification/stable-0.0.9-soak-20261211/task-ax-delete-search-after.png)。
+
 **2026-12-11 正式 129 新确认子场景：待办删除实际成功，但可辅助操作的原生结果返回失败。** 此项记录按 UUID 定位的行内删除，原新增、完成按钮已验证范围保持。
 
 | 项目 | 本轮结果 |

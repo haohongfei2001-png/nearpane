@@ -1,0 +1,106 @@
+{
+  "epoch": 1796945729.706528,
+  "pid": 35399,
+  "trials": [
+    {
+      "focusCase": "editor",
+      "tag": "SOAK-TASK-AX-75760902",
+      "addDispatch": {
+        "axerr": -25200
+      },
+      "id": "2A82C2F0-5C0A-4C37-A96C-FB1690CCC504",
+      "before": {
+        "query": "SOAK-TASK-AX-75760902",
+        "visibleIDs": [
+          "task-board-editor-2A82C2F0-5C0A-4C37-A96C-FB1690CCC504"
+        ],
+        "focus": {
+          "id": "task-board-editor-2A82C2F0-5C0A-4C37-A96C-FB1690CCC504",
+          "role": "AXTextArea"
+        },
+        "selectedRecord": [
+          "SOAK-TASK-AX-75760902",
+          false
+        ],
+        "picture": {
+          "file": "task-ax-delete-editor-before.png",
+          "window": 27151,
+          "sha": "a297faec5027fb6b6f51c948e19f8ff9c778255420c9caa35dc80b1550aeeaca"
+        }
+      },
+      "deleteDispatch": {
+        "axerr": -25200
+      },
+      "dispatchMs": 83.32,
+      "removed": true,
+      "after": {
+        "query": "SOAK-TASK-AX-75760902",
+        "visibleIDs": [],
+        "focus": {
+          "id": "nearpane-main-window",
+          "role": "AXWindow"
+        },
+        "remaining": "14fa9dc46359f98bf4f92153e141be48e62f222f5f2cd7a2269c47f2c95963e7",
+        "recordCount": 23,
+        "picture": {
+          "file": "task-ax-delete-editor-after.png",
+          "window": 27151,
+          "sha": "61b13298f9f0dfea7fbf54d4a0b7e5a5cd92e34ba8c0739b433d4043260464ea"
+        }
+      }
+    },
+    {
+      "focusCase": "search",
+      "tag": "SOAK-TASK-AX-8649d25e",
+      "addDispatch": {
+        "axerr": -25200
+      },
+      "id": "93CA3466-1501-4AA8-9036-4BD8251FACFB",
+      "before": {
+        "query": "SOAK-TASK-AX-8649d25e",
+        "visibleIDs": [
+          "task-board-editor-93CA3466-1501-4AA8-9036-4BD8251FACFB"
+        ],
+        "focus": {
+          "id": "tasks-search",
+          "role": "AXTextField"
+        },
+        "selectedRecord": [
+          "SOAK-TASK-AX-8649d25e",
+          false
+        ],
+        "picture": {
+          "file": "task-ax-delete-search-before.png",
+          "window": 27151,
+          "sha": "fd3209ac47b922867eb49fd0ba12282f0dbcbdba94365021ab46216184664240"
+        }
+      },
+      "deleteDispatch": {
+        "axerr": -25200
+      },
+      "dispatchMs": 72.51,
+      "removed": true,
+      "after": {
+        "query": "SOAK-TASK-AX-8649d25e",
+        "visibleIDs": [],
+        "focus": {
+          "id": "tasks-search",
+          "role": "AXTextField"
+        },
+        "remaining": "14fa9dc46359f98bf4f92153e141be48e62f222f5f2cd7a2269c47f2c95963e7",
+        "recordCount": 23,
+        "picture": {
+          "file": "task-ax-delete-search-after.png",
+          "window": 27151,
+          "sha": "851d249fb526f35a14cdd70ade2401e620bc876cd584e27373aa093d15c1720e"
+        }
+      }
+    }
+  ],
+  "baselineCount": 23,
+  "baselineSHA": "14fa9dc46359f98bf4f92153e141be48e62f222f5f2cd7a2269c47f2c95963e7",
+  "verified": true,
+  "unfinishedNewID": null,
+  "restored": true,
+  "end": 1796945737.49965
+}
