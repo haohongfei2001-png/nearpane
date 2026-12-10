@@ -476,6 +476,9 @@
 
 ### NP-WAREHOUSE-SCREENSHOT-001 — 截图仓库资料管理与大规模浏览
 
+**2026-12-11 正式 129 截图详情、多选与横竖窗口。** 在完整遮挡由自制图窗保护的区域，新采两张不同尺寸的双色截图 64、65。用 06:11 的实际截取时分过滤，当前列表只剩这两个新 UUID。打开 64 详情后全选，界面明确为“已选 2 项”。先点详情底部“移到废纸篓”，只移除 64，详情关闭，65 仍在列表且被选中，原图摘要不变；再点批量菜单“移到废纸篓”，65 才移除，原查询显示无匹配。测试前已有的 60 份原图在两步后都逐字节保持。另以同一签名进程在 740 × 808 pt 竖窗和 1050 × 550 pt 横窗中实际查阅相同笔记、尺寸设置和固定截图 61 的详情。竖窗显示原图详情，横窗同时呈现网格与详情，两种画面的双色均经像素核对，原窗口尺寸及位置最后恢复。[选中范围、原图与顺序](docs/verification/stable-0.0.9-soak-20261211/archive-two-delete-scopes.json) · [双选与当前详情](docs/verification/stable-0.0.9-soak-20261211/mixed-scope-before-detail-delete.png) · [单图删除后](docs/verification/stable-0.0.9-soak-20261211/mixed-scope-after-detail-delete.png) · [剩余项删除后](docs/verification/stable-0.0.9-soak-20261211/mixed-scope-batch-result.png) · [实际横竖布局与记录](docs/verification/stable-0.0.9-soak-20261211/portrait-landscape-native.json)。
+
+
 **2026-12-11 正式 0.0.9（129）非空仓库复查。** 在同一签名宿主和自建测试画面上，分别停在刚刷新过的最新网格、旧图 52 的详情，以及勾选两图的列表，各真实连拍两张区域图。6 个新 UUID、独立原图及双色像素均可核对。三组在用户主动点击「查看新截图」前都维持原列表，并明确出现该按钮；点击后新 UUID 按倒序可读。详情在新图到达和显式刷新后仍标为“截图 52”，多选组的“已选 2 项”数量保持。最新网格也须多一次点击。此处未观察初始空仓库，历史选择项未逐个验证身份。[三种页面逐帧回读和六个新 UUID](docs/verification/stable-0.0.9-soak-20261211/archive-arrival-contexts.json)。
 
 另两次在区域截图手势完成后约 0.106 秒，分别向同一管理窗派发关闭、最小化按钮事件。WindowServer 两次观察到该窗退出屏幕，从该进程的状态菜单重新打开后恢复原窗号；新增 58、59 各对应唯一 UUID 及一个原图，处于最新位置，后四项顺序和两份原图的 SHA-256 均正确。最小化按钮路径的 AXMinimized 未变为 true，实际退出和恢复采用 WindowServer 清单读回。[两个窗口往返与原图哈希](docs/verification/stable-0.0.9-soak-20261211/capture-then-manage-window.json)。
