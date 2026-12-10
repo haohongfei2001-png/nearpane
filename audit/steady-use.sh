@@ -84,7 +84,7 @@ static BOOL focusForTyping(NSString *ident){
     NSString *focusedID=focused?scalar(attr((__bridge AXUIElementRef)focused,@"AXIdentifier")):@"";
     BOOL same=el && focused && (CFEqual(el,(__bridge AXUIElementRef)focused)||[focusedID isEqual:ident]);
     pid_t front=NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
-    journal(@"keyboard focus",@{@"requested":ident,@"actual":focusedID?:@"",@"frontPID":@(front),@"hostPID":@(app.processIdentifier),@"matched":@(same)});
+    journal(@"keyboard focus",@{@"requested":ident,@"actual":focusedID?:@"",@"frontPID":@(front),@"hostPID":@(app.processIdentifier),@"matched":@(same),@"sessionFlags":@(CGEventSourceFlagsState(kCGEventSourceStateCombinedSessionState))});
     return same && front==app.processIdentifier;
 }
 static NSString *valueOf(NSString *idn) {
@@ -112,7 +112,7 @@ static BOOL enterMarker(NSString *idn,NSString *token,BOOL replace) {
             AXUIElementSetAttributeValue(el,kAXSelectedTextRangeAttribute,range); CFRelease(range);}
     }
     UniChar chars[128];NSUInteger len=MIN(token.length,128);[token getCharacters:chars range:NSMakeRange(0,len)];
-    for(int i=0;i<2;i++){CGEventRef e=CGEventCreateKeyboardEvent(NULL,0,i==0);CGEventKeyboardSetUnicodeString(e,len,chars);CGEventPostToPid(app.processIdentifier,e);CFRelease(e);}
+    for(int i=0;i<2;i++){CGEventRef e=CGEventCreateKeyboardEvent(NULL,0,i==0);CGEventSetFlags(e,0);CGEventKeyboardSetUnicodeString(e,len,chars);CGEventPostToPid(app.processIdentifier,e);CFRelease(e);}
     activeTime+=now()-t;
     waitMS(330);
     NSString *v=valueOf(idn);BOOL seen=[v containsString:token]; if(seen)delivered++;
@@ -172,7 +172,7 @@ static BOOL clearTaskFilter(void) {
     const int codes[]={0,0,51,51};
     for(int i=0;i<4;i++){
         CGEventRef e=CGEventCreateKeyboardEvent(NULL,codes[i],i%2==0);
-        if(i<2)CGEventSetFlags(e,kCGEventFlagMaskCommand);
+        CGEventSetFlags(e,i<2?kCGEventFlagMaskCommand:0);
         CGEventPostToPid(app.processIdentifier,e);CFRelease(e);
     }
     activeTime+=now()-t;waitMS(320);
