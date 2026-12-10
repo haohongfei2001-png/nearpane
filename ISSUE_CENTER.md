@@ -2436,3 +2436,16 @@ NP-NOTE-IME-COMPOSITION-001 取得同机阳性对照。记事本输入苹果简�
 **第 15 批，Finder 成组交付和拼音重开取得同候选实证。** macOS 26.7.2 arm64，普通启动 Stable 0.0.11（131）`cf49f347856bd860b0e1b8ca26d82ad71bf4b7b6`，完整 ad-hoc 工程包，无 Team ID。之前被 Finder 源窗口遮挡的路径本次已走完。三份不同内容的文件分别拖入 Nearpane，仓库行到 Finder 目标文件夹的鼠标单件对照交付 Keep 成功；随后选中 Alpha、Beta，成组拖出并再次交付，两次接收目录均只有这两个文件，逐件 SHA-256 符合预期，三个源文件均保留。该候选的 Finder 成组交付已验证。[原图、端点及逐文件回执 · 16416434485](https://github.com/haohongfei2001-png/nearpane/actions/runs/48566863180/artifacts/16416434485)
 
 系统简体拼音处于组合态时，两次点同窗查找框均取得 `notebook-search` 焦点，返回正文后均为 `nihao`。同机 TextEdit 查找框对照也保留 `nihao`。Nearpane 切换页面的两次结果为 `ni hao`，空格提交的两次结果为“你好”。菜单退出前读回全文 1170 字符，启动新进程（1453 → 54624）后全文逐字一致，消除了第 14 批退出前取样时机的歧义。在这组操作中没有复现重开丢字，未选定候选时切走仍会留下拉丁字母。[组合、焦点、苹果对照与重开原图 · 16418443568](https://github.com/haohongfei2001-png/nearpane/actions/runs/48566863180/artifacts/16418443568)
+
+#### 第 15 批结算 · 2026-12-10 北京时间 22:24:04–23:22:19
+
+四段身份文件一致。Stable 0.0.11（131）普通启动完整工程候选，源码 `cf49f347856bd860b0e1b8ca26d82ad71bf4b7b6`，应用 ZIP SHA-256 `9c77a6f548ce6c8ae9b14b79f5a5bcfd18eeb4ffc74237e575c14646709fc812`，ad-hoc、无 Team ID，CDHash `a151290a527be838b140d4de16e133c1aca5bb97`。启动试跑 **49.893 秒**单列。[包身份及启动原图 · 16415157270](https://github.com/haohongfei2001-png/nearpane/actions/runs/48566863180/artifacts/16415157270)
+
+| 正式段 | 核实有效秒数 | 场景与回执 |
+|---|---:|---|
+| 文件交付 | 599.769 | Finder 单件、双件、双件再次交付均有逐文件摘要；Chrome 对照有 9 次 drop，按接收事件核对文件及草稿。[27 张图与日志 · 16416434485](https://github.com/haohongfei2001-png/nearpane/actions/runs/48566863180/artifacts/16416434485) |
+| 双屏尝试及普通桌面 | 669.853 | 双屏夹具编译时找不到 Fixture.m，窗口事件为零，该专项计 0 秒。有效时间来自随后普通桌面的设置、记事本、文件、待办和调宽操作。[6 张图与编译日志 · 16417498153](https://github.com/haohongfei2001-png/nearpane/actions/runs/48566863180/artifacts/16417498153) |
+| 拼音与重开 | 639.049 | NP-NOTE-IME-COMPOSITION-001 复核见上；包括焦点和全文有前后回执的操作。[34 张图与输入日志 · 16418443568](https://github.com/haohongfei2001-png/nearpane/actions/runs/48566863180/artifacts/16418443568) |
+| 记事本撤销与重做 | 665.570 | NP-010-NOTE-UNDO-001 补证：仓库、侧栏、再回仓库，各自取得目标编辑器焦点后输入、撤销和重做。三次撤销全文回到各自基线，三次重做恢复刚输入的全文。另有 TextEdit 同机对照。[22 张图与逐次读回 · 末次产物 16422255554](https://github.com/haohongfei2001-png/nearpane/actions/runs/48566863180/artifacts/16422255554) |
+
+四段串行共 **2574.241 秒（42 分 54.241 秒）**，超出最低要求 174.241 秒，距 60 分钟差 1025.759 秒。持续交互部分取得 5400 次宿主命中后的鼠标按压，AX 调宽另辨；按短连续动作和回执核算，Finder 每次只计端点到首次匹配回执，撤销和重开以焦点、文本或新 PID 读回结束。队列、编译、图像复审、无操作和试跑均已排除。双屏仍待验证。已在隔离 QA 工作流补入夹具检出路径；确认第 15 批结束后，第 16 批单独排队，下批的版本及时间以新回执为准。[第 16 批 · 48579627101](https://github.com/haohongfei2001-png/nearpane/actions/runs/48579627101)
