@@ -197,6 +197,16 @@ int main(int argc, const char **argv) { @autoreleasepool {
         if (!CGPreflightPostEventAccess()) return 4;
         post(kCGEventMouseMoved,CGPointMake(atof(argv[2]),atof(argv[3]))); output(@{@"posted":@YES});return 0;
     }
+    if ([op isEqual:@"within"] && argc==5) {
+        AXUIElementRef app=AXUIElementCreateApplication(atoi(argv[2]));
+        AXUIElementSetMessagingTimeout(app,0.5);
+        probe(app,@"subtree",@(argv[3]),NO);
+        id anchor=[NSThread currentThread].threadDictionary[@"subtreeRoot"];
+        NSDictionary *match=anchor ? probe((__bridge AXUIElementRef)anchor,@"id",@(argv[4]),NO) : nil;
+        output(match ?: @{});
+        CFRelease(app);
+        return 0;
+    }
     if(([op isEqual:@"dump"] && argc==3) || ([op isEqual:@"subtree"] && argc==4)) {
         NSMutableArray *rows=[NSMutableArray array]; [NSThread currentThread].threadDictionary[@"auditRows"]=rows;
         AXUIElementRef a=AXUIElementCreateApplication(atoi(argv[2])); AXUIElementSetMessagingTimeout(a,0.5);
