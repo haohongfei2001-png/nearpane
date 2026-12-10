@@ -4,6 +4,100 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor @Suite(.serialized) struct TaskRecoveryTests {
+    @Test func completionHistoryCoexistsWithNewerTextAndDeletion() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let first = try #require(notebook.appendTaskBlock(body: "first"))
+        let second = try #require(notebook.appendTaskBlock(body: "second"))
+        let history = notebook.taskRecovery
+        try #require(history.toggleCompletion(first))
+        let completed = try #require(notebook.record(first)?.completedAt)
+        #expect(history.undoAction == .complete)
+        try #require(history.toggleCompletion(first))
+        #expect(history.undoAction == .reopen)
+        #expect(notebook.record(first)?.completedAt == nil)
+        try #require(notebook.updateRecord(first, body: "new body", asynchronously: true))
+        try #require(notebook.updateRecord(second, body: "other edit", asynchronously: true))
+        let edited = try #require(notebook.record(first))
+        try #require(history.delete(first))
+        #expect(history.undoAction == .delete)
+        history.undo()
+        #expect(notebook.record(first) == edited)
+        #expect(history.notice == nil && history.undoAction == .reopen)
+        history.undo()
+        #expect(notebook.record(first)?.completedAt == completed)
+        #expect(notebook.record(first)?.updatedAt == edited.updatedAt)
+        #expect(notebook.record(first)?.body == "new body")
+        history.undo()
+        #expect(notebook.record(first) == edited)
+        #expect(!history.canUndo)
+        history.redo()
+        #expect(notebook.record(first)?.completedAt == completed)
+        history.redo()
+        #expect(notebook.record(first) == edited)
+        history.redo()
+        #expect(notebook.record(first) == nil)
+        history.undo()
+        #expect(notebook.taskRecords.map(\.id) == [first, second])
+        #expect(notebook.record(second)?.body == "other edit")
+        #expect(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: directory).taskRecords == notebook.taskRecords)
+    }
+
+    @Test func filteredCompletionCanBeUndoneAfterChangingSurfaceAndNoticeExpiry() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let old = SidebarNotebook.Record(body: "review older draft", kind: .task)
+        let newer = (1...20).map { SidebarNotebook.Record(body: "review \($0)", kind: .task,
+            isCompleted: true, completedAt: Date()) }
+        let other = SidebarNotebook.Record(body: "another activity", kind: .task)
+        try #require(notebook.edit { $0.records = [old] + newer + [other] })
+        let original = try #require(notebook.record(old.id))
+        let navigation = SettingsNavigation()
+        navigation.page = .tasksArchive
+        navigation.rememberNotebookBookmark(.init(query: "review", selectedDate: nil, targetBlockID: nil,
+            handledLinkRevision: nil, taskFilter: "unfinished"), for: .tasksArchive)
+        let host = NSHostingView(rootView: AnyView(NotebookLibraryView(notebook: notebook, kind: .tasks,
+            navigation: navigation).environment(\.accessibilityEnabled, true)))
+        let panel = TaskRecoveryReferencePanel(contentRect: NSRect(x: 10000, y: 10000, width: 600, height: 420),
+            styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.contentView = host
+        panel.makeKeyAndOrderFront(nil)
+        defer { panel.close() }
+        let control = "task-board-toggle-" + old.id.uuidString
+        try await settle([host], "query and unfinished filter show the original task") {
+            self.button(in: host, id: control) != nil &&
+                self.editor(in: host, id: "task-board-editor-" + other.id.uuidString) == nil
+        }
+        let toggle = try #require(button(in: host, id: control))
+        #expect(toggle.accessibilityPerformPress())
+        #expect(notebook.record(old.id)?.isCompleted == true)
+        #expect(notebook.taskRecovery.notice != nil)
+        try await settle([host], "task leaves the filtered library with immediate undo") {
+            self.button(in: host, id: control) == nil &&
+                self.button(in: host, id: "tasks-undo-completion") != nil
+        }
+        host.rootView = AnyView(TaskBoardCard(notebook: notebook).environment(\.accessibilityEnabled, true))
+        try #require(notebook.updateRecord(other.id, body: "keep this edit", asynchronously: true))
+        try await settle([host], "notice expires but mouse undo survives remount", timeout: .seconds(6)) {
+            notebook.taskRecovery.notice == nil && self.button(in: host, id: "tasks-undo-completion") != nil
+        }
+        #expect(button(in: host, id: control) == nil)
+        let undo = try #require(button(in: host, id: "tasks-undo-completion"))
+        undo.performClick(nil)
+        try await settle([host], "restored task is visible without expanding completed history") {
+            self.button(in: host, id: control) != nil
+        }
+        #expect(notebook.record(old.id) == original)
+        #expect(notebook.currentTasks.map(\.id) == [other.id, old.id])
+        #expect(notebook.record(other.id)?.body == "keep this edit")
+        #expect(await notebook.finishSaving())
+    }
+
     @Test func undoRestoresOnlyTheDeletedRecordAndPersistsItsIdentityOrderAndCompletion() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -166,8 +260,9 @@ import Testing
         // presented editor/control participates in the user's current board.
         return nativeViews(host).filter { $0.window === window && !$0.isHiddenOrHasHiddenAncestor }
     }
-    private func settle(_ hosts: [NSView], _ stage: String, until condition: @MainActor () -> Bool) async throws {
-        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+    private func settle(_ hosts: [NSView], _ stage: String, timeout: Duration = .seconds(3),
+                        until condition: @MainActor () -> Bool) async throws {
+        let deadline = ContinuousClock.now.advanced(by: timeout)
         while !condition(), ContinuousClock.now < deadline {
             hosts.forEach { $0.layoutSubtreeIfNeeded() }
             try await Task.sleep(for: .milliseconds(20))

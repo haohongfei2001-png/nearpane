@@ -103,6 +103,20 @@ struct FileArchiveContinuityTests {
                 Native.accessibilityNode("file-quick-look-close", in: sheet) != nil
         }
         let sheet = try #require(window.attachedSheet)
+        let selectedID = try #require(selected.first)
+        let originalIndex = try #require(module.archivedFiles.firstIndex(where: { $0.id == selectedID }))
+        let neighbour = module.archivedFiles[originalIndex + 1]
+        let next = try #require(Native.accessibilityNode("file-quick-look-next", in: sheet))
+        #expect(Native.accessibilityPress(next))
+        try await until("the next page hands off only its own saved copy", diagnostics: sheetObservation) {
+            Native.accessibilityNode("file-quick-look-drag-" + neighbour.id.uuidString, in: sheet) != nil
+        }
+        #expect(navigation.selection.ids == selected)
+        let previous = try #require(Native.accessibilityNode("file-quick-look-previous", in: sheet))
+        #expect(Native.accessibilityPress(previous))
+        try await until("the previous page restores the original file", diagnostics: sheetObservation) {
+            Native.accessibilityNode("file-quick-look-drag-" + selectedID.uuidString, in: sheet) != nil
+        }
         let close = try #require(Native.accessibilityNode("file-quick-look-close", in: sheet))
         let closeFrame = Native.accessibilityFrame(close)
         print("FILE_ARCHIVE_QUICK_LOOK_AX name=file-quick-look-name close=file-quick-look-close frame=\(closeFrame)")

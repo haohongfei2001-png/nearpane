@@ -99,6 +99,7 @@ struct NotebookTextEditor: NSViewRepresentable {
 
     @Binding var text: String
     let identifier: String
+    var accessibilityHelp: String? = nil
     var isSidebarEditor = false
     var fontSize: CGFloat = 14
     var lineSpacing: CGFloat = 0
@@ -190,6 +191,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         editor.autoresizingMask = [.width]
         editor.setAccessibilityIdentifier(identifier)
         editor.setAccessibilityLabel(identifier.hasPrefix("task-board") ? "待办正文" : "记事本正文")
+        editor.setAccessibilityHelp(accessibilityHelp)
         editor.string = text
         context.coordinator.recordIdentifier = identifier
         context.coordinator.displayedRevision = revision
@@ -214,6 +216,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         context.coordinator.parent = session == nil ? self : coordinatorParent
         guard let editor = scroll.documentView as? NSTextView else { return }
         editor.setAccessibilityIdentifier(identifier)
+        editor.setAccessibilityHelp(accessibilityHelp)
         var replacedText = false
         let alreadyCurrent = revision != nil && context.coordinator.displayedRevision == revision &&
             context.coordinator.recordIdentifier == identifier
@@ -224,6 +227,12 @@ struct NotebookTextEditor: NSViewRepresentable {
         context.coordinator.applyTypographyIfNeeded(to: editor, force: replacedText)
         context.coordinator.recordIdentifier = identifier
         if let native = editor as? TextView, !editor.hasMarkedText() { native.dateMarkers = dateMarkers }
+        if replacedText, editor.window?.firstResponder !== editor {
+            // AppKit can coalesce the storage and attribute invalidations across
+            // peers. Invalidate the visible glyphs after both edits and date layout,
+            // without changing the reading anchor or forcing layout of a long note.
+            editor.setNeedsDisplay(editor.visibleRect)
+        }
         context.coordinator.scheduleDocumentNavigation(in: editor)
         if focusRequest != context.coordinator.lastFocusRequest {
             context.coordinator.lastFocusRequest = focusRequest

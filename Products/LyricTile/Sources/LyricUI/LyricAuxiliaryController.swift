@@ -357,17 +357,20 @@ public struct LyricAuxiliaryView: View {
             HStack {
                 songHeading
                 Spacer()
-                Button(localized("回到当前句", "Current line")) {
-                    followsCurrentLine = true
-                    model.returnToCurrent()
-                    if let id = model.currentCue?.id {
-                        withAnimation(.easeOut(duration: 0.22)) {
-                            fullLyricsPosition.scrollTo(id: id, anchor: .center)
+                if !model.leadCues.isEmpty, model.document?.timingLevel != .some(.none) {
+                    Button(localized("回到当前句", "Current line")) {
+                        followsCurrentLine = true
+                        model.returnToCurrent()
+                        if let id = model.currentCue?.id {
+                            withAnimation(.easeOut(duration: 0.22)) {
+                                fullLyricsPosition.scrollTo(id: id, anchor: .center)
+                            }
                         }
                     }
+                    .font(.system(size: 11))
+                    .disabled(currentID == nil)
+                    .accessibilityIdentifier("lyrics-current-line")
                 }
-                .font(.system(size: 11)).disabled(model.document?.timingLevel == .some(.none))
-                .accessibilityIdentifier("lyrics-current-line")
             }.padding(contentInsets(18))
             Divider()
             ScrollView {
@@ -376,7 +379,7 @@ public struct LyricAuxiliaryView: View {
                         LyricSelectableLine(text: cue.text, identifier: "lyrics-line-" + cue.id,
                             current: currentID == cue.id,
                             canSeek: canSeek && cue.sourceStartMS != nil,
-                            seekTitle: localized("从这一句播放", "Play from this line"), seek: {
+                            seekTitle: localized("跳到这一句", "Jump to this line"), seek: {
                                 guard LyricAppModel.sameSession(model.snapshot.selection, selection),
                                       model.document?.contentHash == documentHash else { return }
                                 model.seek(to: cue)
@@ -394,6 +397,9 @@ public struct LyricAuxiliaryView: View {
                     onVisibilityChanged: { [weak model] in model?.setFullLyricsVisible($0) }))
             }
             .scrollPosition($fullLyricsPosition, anchor: .center)
+            .overlay {
+                if model.leadCues.isEmpty { emptyReader }
+            }
             .simultaneousGesture(DragGesture(minimumDistance: 2).onChanged { _ in followsCurrentLine = false })
             .onChange(of: documentHash, initial: true) { _, _ in
                 // A paused track may never emit another cue. Make initial
@@ -416,6 +422,44 @@ public struct LyricAuxiliaryView: View {
             }
         }
     }
+    private var emptyReaderMessage: String {
+        if model.snapshot.selection == nil { return localized("当前没有歌曲", "No current track") }
+        if model.isResolving { return localized("正在查找歌词…", "Finding lyrics…") }
+        if model.frame.phase == .instrumental { return localized("纯音乐", "Instrumental") }
+        if model.hasRejectedLyrics { return localized("已停用这份歌词", "Lyric version dismissed") }
+        if let message = model.lyricFailure, !message.isEmpty {
+            return message == model.actionMessage ? localized("暂时无法取得歌词", "Lyrics unavailable") : message
+        }
+        if !model.settings.onlineLyrics { return localized("未开启在线查找", "Online lookup is off") }
+        if !model.candidates.isEmpty { return localized("找到多个歌词版本", "Multiple lyric versions found") }
+        return localized("暂无歌词", "No lyrics found")
+    }
+
+    private var emptyReader: some View {
+        VStack(spacing: 14) {
+            if model.isResolving { ProgressView().controlSize(.small) }
+            Text(emptyReaderMessage).foregroundStyle(.secondary)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("lyrics-empty-status")
+            if model.ownsSession, model.snapshot.selection != nil {
+                HStack(spacing: 10) {
+                    Button(localized("导入歌词…", "Import lyrics…")) { model.importLyrics() }
+                        .accessibilityIdentifier("lyrics-empty-import")
+                    if model.settings.onlineLyrics && !model.isResolving {
+                        if model.candidates.isEmpty {
+                            Button(localized("重新查找", "Retry")) { model.retryLyrics() }
+                                .accessibilityIdentifier("lyrics-empty-retry")
+                        } else {
+                            Button(localized("选择版本…", "Choose version…")) { model.show(.candidates) }
+                                .accessibilityIdentifier("lyrics-empty-candidates")
+                        }
+                    }
+                }
+            }
+        }
+        .padding(16)
+    }
+
     private var songHeading: some View {
         VStack(alignment: .leading, spacing: 5) {
             let title = model.snapshot.selection?.recording.title?.trimmingCharacters(in: .whitespacesAndNewlines)

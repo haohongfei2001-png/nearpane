@@ -678,6 +678,12 @@ fileprivate struct FileArchiveLoadedContent {
                             }
                         }
                         .scrollTargetLayout()
+                        .dragContainer(for: ArchiveFileExport.self) { ids in
+                            ArchiveSelection.dragItems(ids, in: files).map {
+                                ArchiveFileExport(file: $0, root: module.savedFilesDirectory)
+                            }
+                        }
+                        .dragContainerSelection(state.selection.dragIDs(in: order))
                         .padding(2)
                     }
                     .scrollIndicators(.never)
@@ -750,7 +756,7 @@ fileprivate struct FileArchiveLoadedContent {
             }
         }
         .sheet(item: $previewFile) { file in
-            FileQuickLookSheet(file: file, savedFilesDirectory: module.savedFilesDirectory)
+            FileQuickLookSheet(file: file, savedFilesDirectory: module.savedFilesDirectory, results: files)
         }
     }
     // Separate the visual, input, menu and accessibility type-checking
@@ -776,7 +782,7 @@ fileprivate struct FileArchiveLoadedContent {
             .contentShape(Rectangle())
             .onTapGesture(count: 2) { NSWorkspace.shared.open(file.url) }
             .onTapGesture { select(file, order: order, flags: ArchiveSelectionInput.currentModifiers()) }
-            .onDrag { NSItemProvider(object: file.url as NSURL) }
+            .draggable(containerItemID: file.id)
     }
 
     private func rowContent(_ file: SavedTrayFile, originHint: String?, selected: Bool) -> some View {

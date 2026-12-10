@@ -15,6 +15,14 @@ private typealias ViewState<T> = State<T>
     var scrollID: UUID?
     var selection = ArchiveSelection()
     var selecting = false
+    var dragging = false
+    var atNewest = true
+
+    // A first-row ID can change when the grid reflows. Follow arrivals only
+    // at the physical top, and never change what an active operation means.
+    var followsArrivals: Bool {
+        atNewest && !dragging && !selecting && selection.ids.isEmpty && selectedID == nil
+    }
     public init() {}
 }
 
@@ -63,6 +71,8 @@ private typealias ViewState<T> = State<T>
     @ViewState private var selectedEntry: ScreenshotArchiveEntry?
     @ViewState private var hasOlder = false
     @ViewState private var hasNewCaptures = false
+    @ViewState private var requestedNewest = false
+    @ViewState private var revealNewest = 0
     @ViewState private var loaded = false
     @ViewState private var loadingMore = false
     @ViewState private var failed = false
@@ -99,8 +109,8 @@ private typealias ViewState<T> = State<T>
                 }
                 if hasNewCaptures {
                     Button("查看新截图") {
-                        navigation.throughSequence = nil
-                        navigation.scrollID = nil
+                        // Keep the old anchor until the new snapshot is readable.
+                        requestedNewest = true
                         retry += 1
                     }.accessibilityIdentifier("screenshot-archive-new-captures")
                 }
@@ -152,7 +162,12 @@ private typealias ViewState<T> = State<T>
         }
         .task(id: LoadKey(query: navigation.query, revision: module.archiveRevision, retry: retry)) { await reload() }
         .task(id: navigation.selectedID) { await refreshDetail() }
+        .onChange(of: hasNewCaptures && navigation.followsArrivals) { _, ready in
+            if ready { retry += 1 }
+        }
         .onChange(of: navigation.query) { _, _ in
+            requestedNewest = false
+            navigation.atNewest = true
             navigation.throughSequence = nil
             navigation.loadedCount = 200
             navigation.scrollID = nil
@@ -180,7 +195,14 @@ private typealias ViewState<T> = State<T>
             if !navigation.query.isEmpty { try await Task.sleep(for: .milliseconds(160)) }
             var refreshed: [ScreenshotArchiveEntry] = []
             var last: ScreenshotArchiveBatch?
-            var ceiling = navigation.throughSequence
+            let explicit = requestedNewest
+            let previous = navigation.throughSequence
+            let pinned = !explicit && !navigation.followsArrivals
+            var ceiling = pinned ? previous : nil
+            // Explicitly jumping to the newest captures can push a selection
+            // beyond the last loaded page. Keep reading through its old range.
+            let retained = explicit ? entries.last { navigation.selection.ids.contains($0.id) } : nil
+            var needsSelectionPage = false
             repeat {
                 let page = try await module.archiveBatch(query: HistoryQuery(text: navigation.query), offset: refreshed.count,
                     throughSequence: ceiling, session: session)
@@ -189,8 +211,31 @@ private typealias ViewState<T> = State<T>
                 refreshed.append(contentsOf: page.entries)
                 ceiling = page.throughSequence
                 last = page
-            } while last?.hasOlder == true && refreshed.count < navigation.loadedCount
+                if let retained, let tail = page.entries.last {
+                    needsSelectionPage = tail.date > retained.date
+                        || (tail.date == retained.date && tail.record.sequence > retained.record.sequence)
+                }
+            } while last?.hasOlder == true && (refreshed.count < navigation.loadedCount || needsSelectionPage)
+
+            // The user can scroll, select or start a drag while the database
+            // is reading. In that case re-read using the retained ceiling.
+            if !pinned, !explicit, let previous, previous != ceiling, !navigation.followsArrivals {
+                retry += 1
+                return
+            }
+            if explicit || (!pinned && entries.first?.id != refreshed.first?.id) {
+                navigation.scrollID = nil
+                navigation.atNewest = true
+                revealNewest += 1
+            }
+            requestedNewest = false
+            if refreshed.isEmpty {
+                navigation.atNewest = true
+                navigation.selecting = false
+                navigation.scrollID = nil
+            }
             entries = refreshed
+            navigation.loadedCount = max(navigation.loadedCount, refreshed.count)
             navigation.throughSequence = ceiling
             navigation.selection.retain(Set(refreshed.map(\.id)))
             hasOlder = last?.hasOlder ?? false
@@ -257,29 +302,7 @@ private typealias ViewState<T> = State<T>
                     ForEach(ScreenshotArchiveDay.sections(entries)) { section in
                         Section {
                             ForEach(section.entries) { entry in
-                                Button {
-                                    select(entry, flags: ArchiveSelectionInput.currentModifiers())
-                                } label: {
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        ArchiveImage(module: module, session: session, entry: entry, pixels: 480,
-                                            selected: navigation.selection.ids.contains(entry.id))
-                                            .frame(height: 108).padding(.bottom, 2)
-                                            .overlay(alignment: .topTrailing) {
-                                                if navigation.selecting {
-                                                    Image(systemName: navigation.selection.ids.contains(entry.id) ? "checkmark.circle.fill" : "circle")
-                                                        .foregroundStyle(.tint).padding(6)
-                                                }
-                                            }
-                                        Text(entry.date, format: .dateTime.hour().minute()).monospacedDigit()
-                                        Text(entry.attachment ?? entry.visibility)
-                                    }
-                                    .foregroundStyle(.secondary).font(.caption).contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain).id(entry.id)
-                                .help(entry.date.formatted(date: .complete, time: .standard))
-                                .accessibilityLabel("截图 \(entry.record.sequence)，\(entry.date.formatted())，\(entry.attachment ?? entry.visibility)")
-                                .accessibilityIdentifier("archive-capture-\(entry.id.uuidString)")
-                                .accessibilityAction { select(entry, flags: []) }
+                                captureButton(entry)
                             }
                         } header: {
                             Text(section.title()).font(.subheadline.weight(.medium))
@@ -287,15 +310,41 @@ private typealias ViewState<T> = State<T>
                         }
                     }
                 }.scrollTargetLayout()
+                .dragContainer(for: ArchiveImageExport.self) { ids in
+                    let selected = ArchiveSelection.dragItems(ids, in: entries)
+                    let payload = selected.compactMap {
+                        ArchiveImageExport($0.record.image, module: module, session: session)
+                    }
+                    // Don't start a partially admitted group during deletion.
+                    return payload.count == selected.count ? payload : []
+                }
+                .dragContainerSelection(navigation.selection.dragIDs(in: entries.map(\.id)))
+                .onDragSessionUpdated { drag in
+                    switch drag.phase {
+                    case .initial, .active:
+                        if !navigation.dragging { navigation.dragging = true }
+                    case .ended: navigation.dragging = false
+                    default: break
+                    }
+                }
+                .onDisappear { navigation.dragging = false }
                 if hasOlder {
                     Button("载入更早截图") { Task { await loadMore() } }
                         .disabled(loadingMore).frame(maxWidth: .infinity)
                         .onAppear { Task { await loadMore() } }
                 }
-            }.padding(padding)
+            }.padding(padding).id("screenshot-archive-start")
         }
         .scrollIndicators(.never)
         .scrollPosition(id: $navigation.scrollID, anchor: .top)
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.contentOffset.y <= geometry.contentInsets.top + 1
+        } action: { _, atNewest in
+            if layout.showsLibrary { navigation.atNewest = atNewest }
+        }
+        .onChange(of: revealNewest) { _, _ in
+            proxy.scrollTo("screenshot-archive-start", anchor: .top)
+        }
         .accessibilityIdentifier("screenshot-archive-grid")
         .onChange(of: presentation, initial: true) { previous, current in
             // Opening the detail changes the grid's column count. Its former
@@ -314,6 +363,33 @@ private typealias ViewState<T> = State<T>
             }
         }
         }
+    }
+
+    private func captureButton(_ entry: ScreenshotArchiveEntry) -> some View {
+        Button {
+            select(entry, flags: ArchiveSelectionInput.currentModifiers())
+        } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                ArchiveImage(module: module, session: session, entry: entry, pixels: 480,
+                    selected: navigation.selection.ids.contains(entry.id))
+                    .frame(height: 108).padding(.bottom, 2)
+                    .overlay(alignment: .topTrailing) {
+                        if navigation.selecting {
+                            Image(systemName: navigation.selection.ids.contains(entry.id) ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(.tint).padding(6)
+                        }
+                    }
+                Text(entry.date, format: .dateTime.hour().minute()).monospacedDigit()
+                Text(entry.attachment ?? entry.visibility)
+            }
+            .foregroundStyle(.secondary).font(.caption).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).id(entry.id)
+        .draggable(containerItemID: entry.id)
+        .help(entry.date.formatted(date: .complete, time: .standard))
+        .accessibilityLabel("截图 \(entry.record.sequence)，\(entry.date.formatted())，\(entry.attachment ?? entry.visibility)")
+        .accessibilityIdentifier("archive-capture-\(entry.id.uuidString)")
+        .accessibilityAction { select(entry, flags: []) }
     }
 
     private func select(_ entry: ScreenshotArchiveEntry, flags: NSEvent.ModifierFlags) {
@@ -376,6 +452,7 @@ private typealias ViewState<T> = State<T>
                 ArchiveImage(module: module, session: session, entry: entry,
                     pixels: ScreenshotArchivePreview.pixels(for: entry.record.image, in: preview.size, displayScale: displayScale))
                     .frame(width: preview.size.width, height: preview.size.height)
+                    .onDrag { module.archiveDragProvider(entry.record.image, session: session) }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier("screenshot-library-preview")
             Text("截图 \(entry.record.sequence)").font(.title3.weight(.semibold))
@@ -480,7 +557,6 @@ private typealias ViewState<T> = State<T>
                 Label("图像不可用", systemImage: "photo").foregroundStyle(.secondary).font(.caption)
             }
         }
-        .onDrag { module.archiveDragProvider(entry.record.image, session: session) }
         .task(id: PreviewKey(asset: entry.record.image, pixels: pixels)) {
             guard pixels > 0 else { return }
             if renderedAsset == entry.record.image, image != nil {

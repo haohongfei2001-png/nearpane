@@ -353,8 +353,8 @@ struct HostLyricsSettings: View {
                     if let title = selection.recording.title, !title.isEmpty {
                         LabeledContent("歌曲", value: title)
                     }
+                    managementLink("完整歌词", page: .fullLyrics, identifier: "nearpane-lyrics-full")
                     if model.document != nil {
-                        managementLink("完整歌词", page: .fullLyrics, identifier: "nearpane-lyrics-full")
                         managementLink("歌词来源", page: .source, identifier: "nearpane-lyrics-source")
                         managementLink("时间校准", page: .adjustment, identifier: "nearpane-lyrics-adjustment")
                     }

@@ -557,14 +557,18 @@ extension SidebarNotebook {
     @discardableResult func setCompleted(_ id: UUID, completed: Bool, asynchronously: Bool = false) -> Bool {
         guard let item = record(id), item.kind == .task else { return false }
         guard item.isCompleted != completed else { return asynchronously || !hasUnsavedChanges || retrySave() }
+        let now = Date()
+        return setTaskCompletion(id, completedAt: completed ? now : nil, updatedAt: now, asynchronously: asynchronously)
+    }
+
+    /// Restoring a previous completion must preserve its actual completion time.
+    @discardableResult func setTaskCompletion(_ id: UUID, completedAt: Date?, updatedAt: Date,
+                                              asynchronously: Bool) -> Bool {
+        guard let index = taskRecords.firstIndex(where: { $0.id == id }) else { return false }
         return edit(asynchronously: asynchronously) { data in
-            guard let location = data.locationForSidebar(id) else { return }
-            data.mutateForSidebar(location) { item in
-                let now = Date()
-                item.isCompleted = completed
-                item.completedAt = completed ? now : nil
-                item.updatedAt = now
-            }
+            data.taskRecords[index].isCompleted = completedAt != nil
+            data.taskRecords[index].completedAt = completedAt
+            data.taskRecords[index].updatedAt = updatedAt
         }
     }
 

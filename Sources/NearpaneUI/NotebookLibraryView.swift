@@ -20,6 +20,8 @@ struct NotebookLibraryView: View {
     @ViewState private var focusRevision: UInt64 = 0
     @ViewState private var pendingRemoval: UUID?
     @ViewState private var showsSearch = false
+    // Restoring a query restores its results, not a new request to start typing.
+    @ViewState private var openingSearch = false
     @ViewState private var showsDateNavigation = false
     @ViewState private var matchingRanges: [NSRange] = []
     @ViewState private var searchedQuery = ""
@@ -96,7 +98,7 @@ struct NotebookLibraryView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                         NativeSearchField(text: $query, prompt: "搜索记事本",
-                            identifier: "notebook-search", focusWhenAttached: true) {
+                            identifier: "notebook-search", focusWhenAttached: openingSearch) {
                             _ = selectSearchMatch(step: 1)
                         }
                         .frame(maxWidth: .infinity)
@@ -113,7 +115,7 @@ struct NotebookLibraryView: View {
                 Spacer(minLength: 0)
                 NotebookExportButton(notebook: notebook)
                 if !showsSearch {
-                    Button { showsSearch = true } label: { Image(systemName: "magnifyingglass").warehouseToolTarget() }
+                    Button { openingSearch = true; showsSearch = true } label: { Image(systemName: "magnifyingglass").warehouseToolTarget() }
                         .buttonStyle(.borderless).accessibilityLabel("搜索记事本")
                         .accessibilityIdentifier("notebook-show-search")
                 }
@@ -274,31 +276,43 @@ struct NotebookLibraryView: View {
                     targetBlockID = id
                     addedTaskID = id
                     focusRevision &+= 1
-                } label: { Image(systemName: "plus") }
+                } label: {
+                    Image(systemName: "plus").frame(width: 28, height: 28).contentShape(Rectangle())
+                }
                 .buttonStyle(.borderless).accessibilityLabel("添加待办")
                 .accessibilityIdentifier("tasks-add")
             }
-            Picker("待办状态", selection: Binding(get: { taskFilter }, set: {
-                taskFilter = $0
-                taskScrollID = nil
-            })) {
-                ForEach(TaskFilter.allCases, id: \.self) { Text($0.title).tag($0) }
+            HStack(spacing: 8) {
+                Picker("待办状态", selection: Binding(get: { taskFilter }, set: {
+                    taskFilter = $0
+                    taskScrollID = nil
+                })) {
+                    ForEach(TaskFilter.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 240)
+                .accessibilityLabel("待办状态")
+                .accessibilityIdentifier("tasks-status-filter")
+                Spacer(minLength: 0)
+                TaskRecoveryNotice(notebook: notebook)
             }
-            .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 240)
-            .accessibilityLabel("待办状态")
-            .accessibilityIdentifier("tasks-status-filter")
+            .frame(minHeight: 28)
             GeometryReader { geometry in
                 ScrollViewReader { proxy in
                     ScrollView {
+                        let visible = (notebook.currentTasks + notebook.completedTasks).filter {
+                            taskFilter.includes($0) && (editingTaskID == $0.id || query.isEmpty
+                                || $0.body.localizedStandardContains(query))
+                        }
                         LazyVStack(alignment: .leading, spacing: 14) {
-                            ForEach((notebook.currentTasks + notebook.completedTasks).filter {
-                                taskFilter.includes($0) && (editingTaskID == $0.id || query.isEmpty
-                                    || $0.body.localizedStandardContains(query))
-                            }) { task in
+                            ForEach(Array(visible.enumerated()), id: \.element.id) { index, task in
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(task.localDayKey ?? "日期不详").font(.caption).foregroundStyle(.secondary)
+                                    if index == 0 || visible[index - 1].localDayKey != task.localDayKey
+                                        || visible[index - 1].isCompleted != task.isCompleted {
+                                        Text(task.localDayKey ?? "日期不详").font(.caption).foregroundStyle(.secondary)
+                                            .accessibilityIdentifier("task-day-" + task.id.uuidString)
+                                    }
                                     TaskBoardRow(notebook: notebook, task: task, width: min(760, geometry.size.width),
-                                        isSidebar: false,
+                                        isSidebar: false, completedOnly: taskFilter == .completed,
                                         focusRequest: addedTaskID == task.id ? 1 : 0,
                                         onFocusAcquired: { if addedTaskID == task.id { addedTaskID = nil } },
                                         onFocusChanged: { editing in
@@ -327,7 +341,6 @@ struct NotebookLibraryView: View {
                     }
                 }
             }
-            TaskRecoveryNotice(notebook: notebook)
             if notebook.issue != nil { NotebookSaveStatus(notebook: notebook) }
         }
         .accessibilityElement(children: .contain)
@@ -410,6 +423,7 @@ struct NotebookLibraryView: View {
     }
 
     private func rememberNavigation() {
+        openingSearch = false
         guard kind != .vocabulary else { return }
         navigation?.rememberNotebookBookmark(.init(query: query, selectedDate: selectedDate,
             targetBlockID: targetBlockID, handledLinkRevision: handledLinkRevision,

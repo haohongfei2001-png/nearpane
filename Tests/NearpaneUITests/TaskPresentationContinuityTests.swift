@@ -10,12 +10,63 @@ import NearpaneCore
 /// claim a click on the full application's navigation sidebar.
 @MainActor @Suite(.serialized)
 struct TaskPresentationContinuityTests {
+    @Test func libraryGroupsOnlyAdjacentVisibleDatesWithinTheSameStatus() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let first = SidebarNotebook.Record(body: "latest", kind: .task, localDayKey: "2026-12-10")
+        let second = SidebarNotebook.Record(body: "keep next", kind: .task, localDayKey: "2026-12-10")
+        let prior = SidebarNotebook.Record(body: "keep older", kind: .task, localDayKey: "2026-12-09")
+        let done = SidebarNotebook.Record(body: "keep finished", kind: .task, isCompleted: true,
+            completedAt: Date(), localDayKey: "2026-12-09")
+        try #require(notebook.edit { $0.records = [done, prior, second, first] })
+        let navigation = SettingsNavigation()
+        navigation.page = .tasksArchive
+        func library() -> AnyView {
+            AnyView(NotebookLibraryView(notebook: notebook, kind: .tasks, navigation: navigation)
+                .frame(width: 620, height: 420).environment(\.accessibilityEnabled, true))
+        }
+        let host = NSHostingView(rootView: library())
+        let window = makeWindow(size: CGSize(width: 620, height: 420), title: "Nearpane · 日期分组")
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        func rowCenter(_ row: SidebarNotebook.Record) -> CGFloat? {
+            guard let paper = taskEditor(row.id, in: host)?.enclosingScrollView else { return nil }
+            return paper.convert(paper.bounds, to: nil).midY
+        }
+        try await until(host, "mixed task rows are mounted") {
+            self.taskIDs(in: host) == Set([first.id, second.id, prior.id, done.id])
+        }
+        let y1 = try #require(rowCenter(first)), y2 = try #require(rowCenter(second))
+        let y3 = try #require(rowCenter(prior)), y4 = try #require(rowCenter(done))
+        let adjacentPitch = y1 - y2
+        #expect(adjacentPitch > 0)
+        #expect(y2 - y3 > adjacentPitch + 8)
+        #expect(y3 - y4 > adjacentPitch + 8)
+        #expect(taskEditor(second.id, in: host)?.accessibilityHelp() == second.localDayKey)
+        host.rootView = AnyView(Color.clear.frame(width: 620, height: 420))
+        try await until(host, "task library unmounts") { self.taskIDs(in: host).isEmpty }
+        navigation.rememberNotebookBookmark(.init(query: "keep", selectedDate: nil, targetBlockID: nil,
+            handledLinkRevision: nil), for: .tasksArchive)
+        host.rootView = library()
+        try await until(host, "searching makes the second task the first visible result") {
+            self.taskIDs(in: host) == Set([second.id, prior.id, done.id])
+        }
+        let firstMatch = try #require(rowCenter(second))
+        #expect(abs(firstMatch - y1) < 2)
+        #expect(await notebook.finishSaving())
+    }
+
     @Test func taskLibraryReturnsToItsFilterAndViewportAndEachSurfaceFitsItsPurpose() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("task-presentation-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let notebook = SidebarNotebook(directory: directory)
-        let completed = (1...20).map { SidebarNotebook.Record(body: String(format: "已完成资料 %02d", $0),
+        // With one heading per date, use enough rows to keep the original
+        // scroll-distance and viewport restoration checks meaningful.
+        let completed = (1...26).map { SidebarNotebook.Record(body: String(format: "已完成资料 %02d", $0),
             kind: .task, isCompleted: true, completedAt: Date()) }
         let pending = (1...3).map { SidebarNotebook.Record(body: String(format: "当前待办 %02d", $0), kind: .task) }
         let long = SidebarNotebook.Record(body: (1...10).map {
@@ -137,7 +188,7 @@ struct TaskPresentationContinuityTests {
         #expect(await notebook.finishSaving())
         #expect(SidebarNotebook(directory: directory).contents == original)
         if let path = ProcessInfo.processInfo.environment["NEARPANE_VISUAL_V2_SAMPLE_DIR"] {
-            let receipt: [String: Any] = ["status": "PASS_REQUIRES_VISUAL_REVIEW", "syntheticRecords": 24,
+            let receipt: [String: Any] = ["status": "PASS_REQUIRES_VISUAL_REVIEW", "syntheticRecords": original.taskRecords.count,
                 "completedRecords": 20, "unfinishedRecords": 4, "nativeFilter": bookmark.taskFilter,
                 "beforeOffsetY": beforeY, "returnedOffsetY": afterY, "anchor": anchor.uuidString,
                 "maximumAnchorAlignmentDifference": rowPitch + 1,

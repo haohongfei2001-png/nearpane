@@ -45,7 +45,7 @@ struct LyricSongMenu: NSViewRepresentable {
             menu.delegate = self
             menu.autoenablesItems = false
             add(LyricLocalization.text("打开播放器", "Open player"), "player", to: menu, enabled: model.snapshot.player != nil)
-            add(LyricLocalization.text("完整歌词", "Full lyrics"), "full", to: menu, enabled: model.document != nil)
+            add(LyricLocalization.text("完整歌词", "Full lyrics"), "full", to: menu, enabled: model.snapshot.selection != nil)
             menu.addItem(.separator())
             if model.document == nil && model.settings.onlineLyrics {
                 add(LyricLocalization.text("重新查找歌词", "Retry lyric lookup"), "retry", to: menu, enabled: !model.isResolving)

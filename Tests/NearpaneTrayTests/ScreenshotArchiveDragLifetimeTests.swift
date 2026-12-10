@@ -1,4 +1,5 @@
 import AppKit
+import CoreTransferable
 import CryptoKit
 import ImageIO
 import Testing
@@ -90,5 +91,41 @@ import RiftletCore
         let received = await receive(provider)
         #expect(received.0 == nil && received.1)
         fixture.module.closeArchive(); await fixture.module.finishStopping()
+    }
+
+    @Test func selectedImagesExposeDistinctVerifiedOriginalsAfterArchiveCloses() async throws {
+        let fixture = try Fixture()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        await fixture.module.openArchive()
+        let session = try #require(fixture.module.archiveSession)
+        var images = [fixture.image]
+        var expected = [fixture.bytes]
+        for index in 1...2 {
+            let bitmap = try #require(NSBitmapImageRep(data: fixture.bytes))
+            bitmap.setColor(.black, atX: index, y: 1)
+            let bytes = try #require(bitmap.representation(using: .png, properties: [:]))
+            let url = fixture.original.deletingLastPathComponent().appendingPathComponent("capture-\(index).png")
+            try bytes.write(to: url)
+            expected.append(bytes)
+            images.append(ImportedAsset(sourceKey: "group-\(index)", fileName: url.lastPathComponent,
+                sha256: SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined(),
+                byteCount: Int64(bytes.count), pixelWidth: 40, pixelHeight: 17, mediaType: "image/png", origin: .synthetic))
+        }
+        #expect(Set(expected).count == 3)
+        let exports = images.compactMap { ArchiveImageExport($0, module: fixture.module, session: session) }
+        #expect(exports.map(\.id) == images.map(\.id))
+        fixture.module.closeArchive()
+        await fixture.module.finishStopping()
+        for (index, export) in exports.enumerated() {
+            let provider = NSItemProvider()
+            provider.register(export)
+            let first = await receive(provider)
+            #expect(first.0 == expected[index] && !first.1)
+            try FileManager.default.removeItem(at: fixture.original.deletingLastPathComponent()
+                .appendingPathComponent(images[index].fileName))
+            let repeated = await receive(provider)
+            #expect(repeated.0 == expected[index] && !repeated.1)
+        }
+        #expect(ArchiveImageExport(fixture.image, module: fixture.module, session: session) == nil)
     }
 }

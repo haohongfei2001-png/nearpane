@@ -10,14 +10,78 @@ private typealias QuickLookState<Value> = State<Value>
 /// state and previews only the record's saved copy, never its import source.
 @MainActor
 struct FileQuickLookSheet: View {
+    let savedFilesDirectory: URL
+    let results: [SavedTrayFile]
+    @QuickLookState private var focusedID: UUID
+
+    init(file: SavedTrayFile, savedFilesDirectory: URL, results: [SavedTrayFile]? = nil) {
+        self.savedFilesDirectory = savedFilesDirectory
+        self.results = results ?? [file]
+        _focusedID = QuickLookState(initialValue: file.id)
+    }
+
+    var body: some View {
+        // Keep the preview cursor separate from the archive selection. Resolve
+        // against the live result so a renamed file never exports its old path.
+        if let index = results.firstIndex(where: { $0.id == focusedID }) {
+            let file = results[index]
+            FilePreviewPage(file: file, root: savedFilesDirectory,
+                            position: index, count: results.count) { delta in
+                let next = index + delta
+                if results.indices.contains(next) { focusedID = results[next].id }
+            }
+            .id(file.url)
+        } else {
+            MissingPreview()
+        }
+    }
+
+    private struct MissingPreview: View {
+        @Environment(\.dismiss) private var dismiss
+        var body: some View {
+            ContentUnavailableView {
+                Label("这份文件已不在当前结果中", systemImage: "doc.questionmark")
+            } actions: {
+                Button("返回文件仓库") { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+            .frame(width: 640, height: 480)
+        }
+    }
+}
+
+/// Each page owns exactly one file watch. Changing focus closes the old Quick
+/// Look renderer before later file events can update the new page.
+@MainActor
+private struct FilePreviewPage: View {
     let file: SavedTrayFile
+    let root: URL
+    let position: Int
+    let count: Int
+    let move: (Int) -> Void
     @Environment(\.dismiss) private var dismiss
     @StateObject private var session: FileQuickLookSession
     @QuickLookState private var openFailed = false
 
-    init(file: SavedTrayFile, savedFilesDirectory: URL) {
+    init(file: SavedTrayFile, root: URL, position: Int, count: Int, move: @escaping (Int) -> Void) {
         self.file = file
-        _session = StateObject(wrappedValue: FileQuickLookSession(file: file, root: savedFilesDirectory))
+        self.root = root
+        self.position = position
+        self.count = count
+        self.move = move
+        _session = StateObject(wrappedValue: FileQuickLookSession(file: file, root: root))
+    }
+
+    private func navigationButton(previous: Bool) -> some View {
+        let title = previous ? "上一个文件" : "下一个文件"
+        return Button { move(previous ? -1 : 1) } label: {
+            Image(systemName: previous ? "chevron.left" : "chevron.right")
+                .frame(width: 28, height: 28).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(title).accessibilityLabel(title)
+        .accessibilityIdentifier(previous ? "file-quick-look-previous" : "file-quick-look-next")
+        .keyboardShortcut(previous ? .leftArrow : .rightArrow, modifiers: [])
+        .disabled(previous ? position == 0 : position + 1 == count)
     }
 
     var body: some View {
@@ -49,8 +113,22 @@ struct FileQuickLookSheet: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
-            HStack {
+            HStack(spacing: 8) {
+                if count > 1 {
+                    navigationButton(previous: true)
+                    Text("\(position + 1) / \(count)").monospacedDigit().foregroundStyle(.secondary)
+                        .accessibilityIdentifier("file-quick-look-position")
+                    navigationButton(previous: false)
+                }
                 Spacer()
+                if session.previewURL != nil {
+                    Label("拖出此文件", systemImage: "doc")
+                        .padding(.horizontal, 8).frame(height: 28)
+                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
+                        .contentShape(Rectangle())
+                        .draggable(ArchiveFileExport(file: file, root: root))
+                        .accessibilityIdentifier("file-quick-look-drag-" + file.id.uuidString)
+                }
                 Button("打开保存副本") {
                     // Recheck the owned copy at this separate, explicit action.
                     guard let url = session.currentURL() else { return }
@@ -162,7 +240,7 @@ final class FileQuickLookSession: ObservableObject {
 
     deinit { watch?.cancel() }
 
-    private static func ownedURL(_ file: SavedTrayFile, root: URL) throws -> URL {
+    nonisolated static func ownedURL(_ file: SavedTrayFile, root: URL) throws -> URL {
         let directory = root.appendingPathComponent(file.id.uuidString, isDirectory: true)
         guard root.isFileURL, file.url.isFileURL,
               file.url.deletingLastPathComponent().resolvingSymlinksInPath() == directory.resolvingSymlinksInPath(),
