@@ -2449,3 +2449,11 @@ NP-NOTE-IME-COMPOSITION-001 取得同机阳性对照。记事本输入苹果简�
 | 记事本撤销与重做 | 665.570 | NP-010-NOTE-UNDO-001 补证：仓库、侧栏、再回仓库，各自取得目标编辑器焦点后输入、撤销和重做。三次撤销全文回到各自基线，三次重做恢复刚输入的全文。另有 TextEdit 同机对照。[22 张图与逐次读回 · 末次产物 16422255554](https://github.com/haohongfei2001-png/nearpane/actions/runs/48566863180/artifacts/16422255554) |
 
 四段串行共 **2574.241 秒（42 分 54.241 秒）**，超出最低要求 174.241 秒，距 60 分钟差 1025.759 秒。持续交互部分取得 5400 次宿主命中后的鼠标按压，AX 调宽另辨；按短连续动作和回执核算，Finder 每次只计端点到首次匹配回执，撤销和重开以焦点、文本或新 PID 读回结束。队列、编译、图像复审、无操作和试跑均已排除。双屏仍待验证。已在隔离 QA 工作流补入夹具检出路径；确认第 15 批结束后，第 16 批单独排队，下批的版本及时间以新回执为准。[第 16 批 · 48579627101](https://github.com/haohongfei2001-png/nearpane/actions/runs/48579627101)
+
+#### 第 16 批首次尝试 · macOS runner 分配前中断
+
+北京时间 12 月 10 日 23:23:09–23:38:10，作业记录 `runner_id=0`、runner 名称为空、步骤列表为空，结论 cancelled，运行结论 failure。作业日志返回 BlobNotFound，产物数为 0，尚未执行选包、启动或双屏补测。实际原生交互 **0 秒**，距 2400 秒缺 **2400 秒**。12 月 11 日已对同一作业发起第 2 次尝试；单独登记补测，保留首次短缺。[首次作业](https://github.com/haohongfei2001-png/nearpane/actions/runs/48579627101/job/149269464214) · [第二次尝试](https://github.com/haohongfei2001-png/nearpane/actions/runs/48579627101/attempts/2)
+
+截至补测排队时，最新正式 Release 仍为 0.0.9。Stable PR #68 的 `b87624fd` 尚无成功候选产物；最近可核验的 0.0.11（131）完整工程包取自 `a73676089e1e43d1bfa193e366f30690ea687522`，完整宿主 ZIP SHA-256 `f2eddd5f6a7d5dff02bbc831955205e022634aff764756bd0d16bec2783adaf5`，包内验证清单标明 ad-hoc、未公证。此为备选包核验，第 16 批实际选包仍以执行器回执为准。[完整包 · 16421605009](https://github.com/haohongfei2001-png/nearpane/actions/runs/48573391142/artifacts/16421605009)
+
+开发验收产物 `16420741958` 中，文本和 PDF Quick Look 原图各可见实际正文；作业 head 为 `a7367608`，附带的工作板、桌面及记事本 runner 回执均标记另一源码 `025c0146aa053341e3e4a11829d176aad0fa60f9`。两张图自身缺少普通启动宿主的绑定信息，故不认定上述完整包已完成此流程，计入本轮 0 秒。[开发验收产物](https://github.com/haohongfei2001-png/nearpane/actions/runs/48573391125/artifacts/16420741958)
