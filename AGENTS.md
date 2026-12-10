@@ -8,6 +8,8 @@
 
 开始任何产品、UI、模块、技术路线或发行任务前，先读取仓库根目录 [PRODUCT_CONSTITUTION.md](PRODUCT_CONSTITUTION.md)，包括 2026-12-03 产品与工程边界。核对 main 及活跃 PR 的最新明确裁决，避免在旧工作分支执行过时决策；main 尚未集成不使已经确认的新裁决失效。
 
+所有用户可见交互、操作入口、数据状态与错误反馈任务，还须遵守 [design/INTERACTION-SPEC.md](design/INTERACTION-SPEC.md) 和 [design/NEARPANE-VISUAL-AUTHORITY.md](design/NEARPANE-VISUAL-AUTHORITY.md)：同一用户意图只提供一个直接入口；底层状态差异由软件内部处理，只有用户目标或实际后果确实不同才拆分操作。
+
 - App 图标、Logo、字标及品牌资产任务必须读取 [design/NEARPANE-BRAND-AUTHORITY.md](design/NEARPANE-BRAND-AUTHORITY.md)。2026-12-05 所有者选定的蓝色双部件图为当前品牌设计权威；本轮唯一编辑是左侧 App 图标内完整图形上移 12 px 以垂直居中，颜色、形态、比例与右侧字标保持原图。不得以旧黑橙方案或已否定的 V3／V4 重绘稿覆盖该裁决；设计归档不等于安装包已采用新图标。
 - 侧栏外观任务还必须读取 [design/NEARPANE-VISUAL-AUTHORITY.md](design/NEARPANE-VISUAL-AUTHORITY.md)：当前 V2.4 包含所有者已批准原则及 0.0.2 授权完成的精确全屏竖条/完整产品设计。原图册与本次修订冲突处以修订为准，禁止把旧总外壳／固定比例／壁纸缩略图重新引入。
 - 2026-11-29 的 0.0.0 实用反馈已纳入宪章与视觉权威：歌词不因句间空隙频繁显示间奏；预装模块删除后可显式原装恢复；截图按 V2.3 采用窗口／区域／全屏三槽位与可点击的滑动取消盖片；入口立即启动默认方式，操作格随新图自然后移，历史连续滚动。0.0.1 专属菜单栏图标已实现，0.0.2 继承并补齐图册与增量状态；不能复活通用占位符。
