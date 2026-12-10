@@ -1,0 +1,494 @@
+{
+  "epoch": 1796941155.980313,
+  "pid": 35399,
+  "rows": [
+    {
+      "delta": 480,
+      "starting": {
+        "epoch": 1796941157.3095522,
+        "query": "",
+        "matching": true,
+        "rowIDs": [
+          "7C6B2535-B28C-4596-BF9C-0B1BE584370A",
+          "69589066-AB55-478C-B044-72CF31232FFF",
+          "260C0533-6CF5-441B-A85C-0646E025CEB7",
+          "C3755680-F2CF-46BD-9DF8-D35ED24C1DE7",
+          "398CB3B6-0541-4AB2-96C8-937BABF78FFC",
+          "D49057B8-0547-45C5-922A-0DDCB4309EA7",
+          "72CB8502-5A4E-4C43-A6F7-70AC42C5549F",
+          "57821AB4-7A4C-4A9C-99E2-270AD3CB5031",
+          "CC24C253-925D-4377-8FBA-8CB029154B10",
+          "61EED3AA-E349-4F7C-8A6B-D41CA72D8C2D",
+          "BEE66ADE-324B-46ED-8EEC-9DADEABBCB36",
+          "A76527B8-054E-4A23-838C-147D80A82BC8",
+          "3DD35023-5BBC-4690-8473-498D2495A3C6",
+          "09411F20-56FE-4008-A2CB-6ECAF094F4C8",
+          "021E5E39-20C4-4F3D-BA1C-F5C9CCF0FD85",
+          "685784E0-F6E4-45A3-B123-2D3A9ECA3A03",
+          "38C8A722-4E3D-4359-A9BD-AEF57F478018"
+        ],
+        "targetBody": "QA-LINES-71db3bf\n核对附件 71db3bf 📎",
+        "status": "全部",
+        "geometry": {
+          "y": 776,
+          "w": 620,
+          "x": 417,
+          "h": 41
+        }
+      },
+      "wheel": {
+        "point": [
+          686,
+          610
+        ],
+        "delta": 480,
+        "window": 27151,
+        "attempts": [
+          [
+            [
+              686,
+              610
+            ],
+            0
+          ]
+        ]
+      },
+      "beforeQuery": {
+        "epoch": 1796941159.0968719,
+        "query": "",
+        "matching": false,
+        "rowIDs": [
+          "BAAF9526-E810-41C8-A362-4788C61C0534",
+          "B3708FD5-FCF4-410E-9DB3-C98D21140BF2",
+          "23525429-CF96-4880-980C-30CEB4D0824B",
+          "2F3B6F0A-F5B4-4B46-819F-908C3AED2290",
+          "C0CEB081-6CE2-4B9B-829E-B042A534EE7C",
+          "F78C2F0B-EA72-4169-88E1-4E43AF5F6804",
+          "7C6B2535-B28C-4596-BF9C-0B1BE584370A",
+          "69589066-AB55-478C-B044-72CF31232FFF",
+          "260C0533-6CF5-441B-A85C-0646E025CEB7",
+          "C3755680-F2CF-46BD-9DF8-D35ED24C1DE7",
+          "398CB3B6-0541-4AB2-96C8-937BABF78FFC",
+          "D49057B8-0547-45C5-922A-0DDCB4309EA7",
+          "72CB8502-5A4E-4C43-A6F7-70AC42C5549F",
+          "57821AB4-7A4C-4A9C-99E2-270AD3CB5031",
+          "CC24C253-925D-4377-8FBA-8CB029154B10",
+          "61EED3AA-E349-4F7C-8A6B-D41CA72D8C2D",
+          "BEE66ADE-324B-46ED-8EEC-9DADEABBCB36"
+        ],
+        "targetBody": null,
+        "status": "全部",
+        "geometry": null
+      },
+      "beforePic": {
+        "file": "task-scroll-position-0.png",
+        "window": 27151,
+        "sha": "a54e15ebcb00b0c68afd8eb0eb800b1b284a816ffac6cf56f83005de174bcdfa"
+      },
+      "afterQuery": {
+        "epoch": 1796941160.9465652,
+        "query": "核对附件 71db3bf 📎",
+        "matching": true,
+        "rowIDs": [
+          "38C8A722-4E3D-4359-A9BD-AEF57F478018"
+        ],
+        "targetBody": "QA-LINES-71db3bf\n核对附件 71db3bf 📎",
+        "status": "全部",
+        "geometry": {
+          "y": 338.5,
+          "w": 620,
+          "x": 417,
+          "h": 41
+        }
+      },
+      "afterPic": {
+        "file": "task-scroll-query-0.png",
+        "window": 27151,
+        "sha": "ab07fc8cd87b246dfc514681672a99d3960f186601e8f3b1e389905937b0c3aa"
+      },
+      "diskStillMatches": true
+    },
+    {
+      "delta": -480,
+      "starting": {
+        "epoch": 1796941161.753599,
+        "query": "",
+        "matching": false,
+        "rowIDs": [
+          "BAAF9526-E810-41C8-A362-4788C61C0534",
+          "B3708FD5-FCF4-410E-9DB3-C98D21140BF2",
+          "23525429-CF96-4880-980C-30CEB4D0824B",
+          "2F3B6F0A-F5B4-4B46-819F-908C3AED2290",
+          "C0CEB081-6CE2-4B9B-829E-B042A534EE7C",
+          "F78C2F0B-EA72-4169-88E1-4E43AF5F6804",
+          "7C6B2535-B28C-4596-BF9C-0B1BE584370A",
+          "69589066-AB55-478C-B044-72CF31232FFF",
+          "260C0533-6CF5-441B-A85C-0646E025CEB7",
+          "C3755680-F2CF-46BD-9DF8-D35ED24C1DE7",
+          "398CB3B6-0541-4AB2-96C8-937BABF78FFC",
+          "D49057B8-0547-45C5-922A-0DDCB4309EA7",
+          "72CB8502-5A4E-4C43-A6F7-70AC42C5549F",
+          "57821AB4-7A4C-4A9C-99E2-270AD3CB5031",
+          "CC24C253-925D-4377-8FBA-8CB029154B10",
+          "61EED3AA-E349-4F7C-8A6B-D41CA72D8C2D",
+          "BEE66ADE-324B-46ED-8EEC-9DADEABBCB36"
+        ],
+        "targetBody": null,
+        "status": "全部",
+        "geometry": null
+      },
+      "wheel": {
+        "point": [
+          829,
+          679
+        ],
+        "delta": -480,
+        "window": 27151,
+        "attempts": [
+          [
+            [
+              686,
+              610
+            ],
+            4
+          ],
+          [
+            [
+              829,
+              679
+            ],
+            0
+          ]
+        ]
+      },
+      "beforeQuery": {
+        "epoch": 1796941163.4868312,
+        "query": "",
+        "matching": true,
+        "rowIDs": [
+          "7C6B2535-B28C-4596-BF9C-0B1BE584370A",
+          "69589066-AB55-478C-B044-72CF31232FFF",
+          "260C0533-6CF5-441B-A85C-0646E025CEB7",
+          "C3755680-F2CF-46BD-9DF8-D35ED24C1DE7",
+          "398CB3B6-0541-4AB2-96C8-937BABF78FFC",
+          "D49057B8-0547-45C5-922A-0DDCB4309EA7",
+          "72CB8502-5A4E-4C43-A6F7-70AC42C5549F",
+          "57821AB4-7A4C-4A9C-99E2-270AD3CB5031",
+          "CC24C253-925D-4377-8FBA-8CB029154B10",
+          "61EED3AA-E349-4F7C-8A6B-D41CA72D8C2D",
+          "BEE66ADE-324B-46ED-8EEC-9DADEABBCB36",
+          "A76527B8-054E-4A23-838C-147D80A82BC8",
+          "3DD35023-5BBC-4690-8473-498D2495A3C6",
+          "09411F20-56FE-4008-A2CB-6ECAF094F4C8",
+          "021E5E39-20C4-4F3D-BA1C-F5C9CCF0FD85",
+          "685784E0-F6E4-45A3-B123-2D3A9ECA3A03",
+          "38C8A722-4E3D-4359-A9BD-AEF57F478018"
+        ],
+        "targetBody": "QA-LINES-71db3bf\n核对附件 71db3bf 📎",
+        "status": "全部",
+        "geometry": {
+          "y": 776,
+          "w": 620,
+          "x": 417,
+          "h": 41
+        }
+      },
+      "beforePic": {
+        "file": "task-scroll-position-1.png",
+        "window": 27151,
+        "sha": "bc91ee1f33f58f2440fb899b622e38cf4b70a21cf1961933f2f735e43cf1c710"
+      },
+      "afterQuery": {
+        "epoch": 1796941165.396502,
+        "query": "核对附件 71db3bf 📎",
+        "matching": false,
+        "rowIDs": [],
+        "targetBody": null,
+        "status": "全部",
+        "geometry": null
+      },
+      "afterPic": {
+        "file": "task-scroll-query-1.png",
+        "window": 27151,
+        "sha": "967bd5325df4410d45ec4ceddadc12b2f9d40a5ce5c96d811a9c61d2584ef8f1"
+      },
+      "scrollWithSameQuery": {
+        "point": [
+          686,
+          610
+        ],
+        "delta": 420,
+        "window": 27151,
+        "attempts": [
+          [
+            [
+              686,
+              610
+            ],
+            0
+          ]
+        ]
+      },
+      "afterScroll": {
+        "epoch": 1796941167.182391,
+        "query": "核对附件 71db3bf 📎",
+        "matching": false,
+        "rowIDs": [],
+        "targetBody": null,
+        "status": "全部",
+        "geometry": null
+      },
+      "afterScrollPic": {
+        "file": "task-scroll-same-query-recovery-1.png",
+        "window": 27151,
+        "sha": "967bd5325df4410d45ec4ceddadc12b2f9d40a5ce5c96d811a9c61d2584ef8f1"
+      },
+      "diskStillMatches": true
+    },
+    {
+      "delta": 480,
+      "starting": {
+        "epoch": 1796941167.906168,
+        "query": "",
+        "matching": false,
+        "rowIDs": [
+          "BAAF9526-E810-41C8-A362-4788C61C0534",
+          "B3708FD5-FCF4-410E-9DB3-C98D21140BF2",
+          "23525429-CF96-4880-980C-30CEB4D0824B",
+          "2F3B6F0A-F5B4-4B46-819F-908C3AED2290",
+          "C0CEB081-6CE2-4B9B-829E-B042A534EE7C",
+          "F78C2F0B-EA72-4169-88E1-4E43AF5F6804",
+          "7C6B2535-B28C-4596-BF9C-0B1BE584370A",
+          "69589066-AB55-478C-B044-72CF31232FFF",
+          "260C0533-6CF5-441B-A85C-0646E025CEB7",
+          "C3755680-F2CF-46BD-9DF8-D35ED24C1DE7",
+          "398CB3B6-0541-4AB2-96C8-937BABF78FFC",
+          "D49057B8-0547-45C5-922A-0DDCB4309EA7",
+          "72CB8502-5A4E-4C43-A6F7-70AC42C5549F",
+          "57821AB4-7A4C-4A9C-99E2-270AD3CB5031",
+          "CC24C253-925D-4377-8FBA-8CB029154B10",
+          "61EED3AA-E349-4F7C-8A6B-D41CA72D8C2D",
+          "BEE66ADE-324B-46ED-8EEC-9DADEABBCB36"
+        ],
+        "targetBody": null,
+        "status": "全部",
+        "geometry": null
+      },
+      "wheel": {
+        "point": [
+          829,
+          679
+        ],
+        "delta": 480,
+        "window": 27151,
+        "attempts": [
+          [
+            [
+              686,
+              610
+            ],
+            4
+          ],
+          [
+            [
+              829,
+              679
+            ],
+            0
+          ]
+        ]
+      },
+      "beforeQuery": {
+        "epoch": 1796941169.642259,
+        "query": "",
+        "matching": false,
+        "rowIDs": [
+          "BAAF9526-E810-41C8-A362-4788C61C0534",
+          "B3708FD5-FCF4-410E-9DB3-C98D21140BF2",
+          "23525429-CF96-4880-980C-30CEB4D0824B",
+          "2F3B6F0A-F5B4-4B46-819F-908C3AED2290",
+          "C0CEB081-6CE2-4B9B-829E-B042A534EE7C",
+          "F78C2F0B-EA72-4169-88E1-4E43AF5F6804",
+          "7C6B2535-B28C-4596-BF9C-0B1BE584370A",
+          "69589066-AB55-478C-B044-72CF31232FFF",
+          "260C0533-6CF5-441B-A85C-0646E025CEB7",
+          "C3755680-F2CF-46BD-9DF8-D35ED24C1DE7",
+          "398CB3B6-0541-4AB2-96C8-937BABF78FFC",
+          "D49057B8-0547-45C5-922A-0DDCB4309EA7",
+          "72CB8502-5A4E-4C43-A6F7-70AC42C5549F",
+          "57821AB4-7A4C-4A9C-99E2-270AD3CB5031",
+          "CC24C253-925D-4377-8FBA-8CB029154B10",
+          "61EED3AA-E349-4F7C-8A6B-D41CA72D8C2D",
+          "BEE66ADE-324B-46ED-8EEC-9DADEABBCB36"
+        ],
+        "targetBody": null,
+        "status": "全部",
+        "geometry": null
+      },
+      "beforePic": {
+        "file": "task-scroll-position-2.png",
+        "window": 27151,
+        "sha": "82985a11ada0c888594531aa46d96c8d8907b7a4470a049f0ae804a28a6dd663"
+      },
+      "afterQuery": {
+        "epoch": 1796941171.488266,
+        "query": "核对附件 71db3bf 📎",
+        "matching": true,
+        "rowIDs": [
+          "38C8A722-4E3D-4359-A9BD-AEF57F478018"
+        ],
+        "targetBody": "QA-LINES-71db3bf\n核对附件 71db3bf 📎",
+        "status": "全部",
+        "geometry": {
+          "y": 338.5,
+          "w": 620,
+          "x": 417,
+          "h": 41
+        }
+      },
+      "afterPic": {
+        "file": "task-scroll-query-2.png",
+        "window": 27151,
+        "sha": "ab07fc8cd87b246dfc514681672a99d3960f186601e8f3b1e389905937b0c3aa"
+      },
+      "diskStillMatches": true
+    },
+    {
+      "delta": -480,
+      "starting": {
+        "epoch": 1796941172.288693,
+        "query": "",
+        "matching": false,
+        "rowIDs": [
+          "BAAF9526-E810-41C8-A362-4788C61C0534",
+          "B3708FD5-FCF4-410E-9DB3-C98D21140BF2",
+          "23525429-CF96-4880-980C-30CEB4D0824B",
+          "2F3B6F0A-F5B4-4B46-819F-908C3AED2290",
+          "C0CEB081-6CE2-4B9B-829E-B042A534EE7C",
+          "F78C2F0B-EA72-4169-88E1-4E43AF5F6804",
+          "7C6B2535-B28C-4596-BF9C-0B1BE584370A",
+          "69589066-AB55-478C-B044-72CF31232FFF",
+          "260C0533-6CF5-441B-A85C-0646E025CEB7",
+          "C3755680-F2CF-46BD-9DF8-D35ED24C1DE7",
+          "398CB3B6-0541-4AB2-96C8-937BABF78FFC",
+          "D49057B8-0547-45C5-922A-0DDCB4309EA7",
+          "72CB8502-5A4E-4C43-A6F7-70AC42C5549F",
+          "57821AB4-7A4C-4A9C-99E2-270AD3CB5031",
+          "CC24C253-925D-4377-8FBA-8CB029154B10",
+          "61EED3AA-E349-4F7C-8A6B-D41CA72D8C2D",
+          "BEE66ADE-324B-46ED-8EEC-9DADEABBCB36"
+        ],
+        "targetBody": null,
+        "status": "全部",
+        "geometry": null
+      },
+      "wheel": {
+        "point": [
+          686,
+          610
+        ],
+        "delta": -480,
+        "window": 27151,
+        "attempts": [
+          [
+            [
+              686,
+              610
+            ],
+            0
+          ]
+        ]
+      },
+      "beforeQuery": {
+        "epoch": 1796941174.012328,
+        "query": "",
+        "matching": true,
+        "rowIDs": [
+          "7C6B2535-B28C-4596-BF9C-0B1BE584370A",
+          "69589066-AB55-478C-B044-72CF31232FFF",
+          "260C0533-6CF5-441B-A85C-0646E025CEB7",
+          "C3755680-F2CF-46BD-9DF8-D35ED24C1DE7",
+          "398CB3B6-0541-4AB2-96C8-937BABF78FFC",
+          "D49057B8-0547-45C5-922A-0DDCB4309EA7",
+          "72CB8502-5A4E-4C43-A6F7-70AC42C5549F",
+          "57821AB4-7A4C-4A9C-99E2-270AD3CB5031",
+          "CC24C253-925D-4377-8FBA-8CB029154B10",
+          "61EED3AA-E349-4F7C-8A6B-D41CA72D8C2D",
+          "BEE66ADE-324B-46ED-8EEC-9DADEABBCB36",
+          "A76527B8-054E-4A23-838C-147D80A82BC8",
+          "3DD35023-5BBC-4690-8473-498D2495A3C6",
+          "09411F20-56FE-4008-A2CB-6ECAF094F4C8",
+          "021E5E39-20C4-4F3D-BA1C-F5C9CCF0FD85",
+          "685784E0-F6E4-45A3-B123-2D3A9ECA3A03",
+          "38C8A722-4E3D-4359-A9BD-AEF57F478018"
+        ],
+        "targetBody": "QA-LINES-71db3bf\n核对附件 71db3bf 📎",
+        "status": "全部",
+        "geometry": {
+          "y": 776,
+          "w": 620,
+          "x": 417,
+          "h": 41
+        }
+      },
+      "beforePic": {
+        "file": "task-scroll-position-3.png",
+        "window": 27151,
+        "sha": "bc91ee1f33f58f2440fb899b622e38cf4b70a21cf1961933f2f735e43cf1c710"
+      },
+      "afterQuery": {
+        "epoch": 1796941175.943255,
+        "query": "核对附件 71db3bf 📎",
+        "matching": false,
+        "rowIDs": [],
+        "targetBody": null,
+        "status": "全部",
+        "geometry": null
+      },
+      "afterPic": {
+        "file": "task-scroll-query-3.png",
+        "window": 27151,
+        "sha": "967bd5325df4410d45ec4ceddadc12b2f9d40a5ce5c96d811a9c61d2584ef8f1"
+      },
+      "scrollWithSameQuery": {
+        "point": [
+          829,
+          679
+        ],
+        "delta": 420,
+        "window": 27151,
+        "attempts": [
+          [
+            [
+              686,
+              610
+            ],
+            4
+          ],
+          [
+            [
+              829,
+              679
+            ],
+            0
+          ]
+        ]
+      },
+      "afterScroll": {
+        "epoch": 1796941177.735879,
+        "query": "核对附件 71db3bf 📎",
+        "matching": false,
+        "rowIDs": [],
+        "targetBody": null,
+        "status": "全部",
+        "geometry": null
+      },
+      "afterScrollPic": {
+        "file": "task-scroll-same-query-recovery-3.png",
+        "window": 27151,
+        "sha": "967bd5325df4410d45ec4ceddadc12b2f9d40a5ce5c96d811a9c61d2584ef8f1"
+      },
+      "diskStillMatches": true
+    }
+  ]
+}
