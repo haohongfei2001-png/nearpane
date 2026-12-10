@@ -1,0 +1,73 @@
+{
+  "track": "NP129-Longplay",
+  "durationSeconds": 5760.0,
+  "observedStartAnchor": "2026-12-11T03:21:23+08:00",
+  "nativeMusicStoppedAt": "2026-12-11T04:57:23+08:00",
+  "startAnchorToNativeStopSeconds": 5760.202,
+  "verifiedNaturalEnd": true,
+  "nativeChanges": [
+    {
+      "epoch": 1796936243.630073,
+      "sender": "com.apple.iTunes.playerInfo",
+      "state": "Paused",
+      "total": 5760000,
+      "track": "NP129-Longplay"
+    },
+    {
+      "epoch": 1796936243.6309218,
+      "sender": "com.apple.Music.playerInfo",
+      "state": "Paused",
+      "total": 5760000,
+      "track": "NP129-Longplay"
+    },
+    {
+      "epoch": 1796936243.6563358,
+      "sender": "com.apple.iTunes.playerInfo",
+      "state": "Stopped"
+    },
+    {
+      "epoch": 1796936243.656423,
+      "sender": "com.apple.Music.playerInfo",
+      "state": "Stopped"
+    },
+    {
+      "epoch": 1796936243.7462091,
+      "sender": "com.apple.iTunes.playerInfo",
+      "state": "Stopped"
+    },
+    {
+      "epoch": 1796936243.74631,
+      "sender": "com.apple.Music.playerInfo",
+      "state": "Stopped"
+    }
+  ],
+  "lastLyricAfterNativeStop": [
+    {
+      "secondsAfterStop": 19.1,
+      "screen": "1211-045742-music-long-after4s-44699e5764.png",
+      "sourceReportedPlaying": false
+    },
+    {
+      "secondsAfterStop": 38.3,
+      "sourceReportedPlaying": false
+    },
+    {
+      "secondsAfterStop": 57.5,
+      "sourceReportedPlaying": false
+    },
+    {
+      "secondsAfterStop": 76.9,
+      "sourceReportedPlaying": false
+    },
+    {
+      "secondsAfterStop": 96.1,
+      "sourceReportedPlaying": false
+    },
+    {
+      "secondsAfterStop": 122.7,
+      "screen": "1211-045925-music-long-after4s-dde6890e56.png",
+      "sourceReportedPlaying": false
+    }
+  ],
+  "retentionContext": "The released visibility policy retains a selected player session until its process exits. Seeing the final cue after normal stop alone does not establish a playback-status error."
+}
