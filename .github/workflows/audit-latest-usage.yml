@@ -1,0 +1,59 @@
+name: Nearpane latest-version continuous native usage
+on:
+  push:
+    branches: [audit/stable-latest-usage-20261210]
+    paths:
+      - '.github/workflows/audit-latest-usage.yml'
+      - 'audit/latest-trigger.txt'
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  use:
+    runs-on: macos-26
+    timeout-minutes: 78
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: audit
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 264b2bfd0f436fb6acd90ef2f3bd481e1783aaf0
+          path: media-tools
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Resolve newest runnable Stable 0.0.10 candidate and verify bundle identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 audit/resolve-latest-hour.py
+      - name: Open candidate and verify visible user flows
+        run: |
+          open "$APP"
+          sleep 2
+          open "$APP"
+          OUT="$PWD/startup/setup" bash audit/ui.sh > startup/setup.log
+          OUT="$PWD/startup/pilot" STEADY_SECONDS=65 STEADY_SEED=1000 bash audit/steady-use.sh > startup/pilot.log
+          python3 -c 'import json; d=json.load(open("startup/pilot/steady-summary.json")); assert d["positiveReadbacks"] and d["deliveredActions"]'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: latest-0-startup
+          path: startup
+          retention-days: 14
+      - name: Continue sustained input for this fixed candidate
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: python3 audit/hour-latest.py "$APP" hour 1000 --seconds "$USAGE_SECONDS"
+      - name: Attach verified candidate identity
+        if: always()
+        run: |
+          mkdir -p hour
+          cp startup/candidate.json hour/candidate.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: latest-0-hour
+          path: hour
+          retention-days: 14
