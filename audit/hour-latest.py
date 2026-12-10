@@ -62,6 +62,10 @@ try:
             scenario("archive-multi-delivery", ["python3", tools/"usage-009-files-filter.py"],
                      {"APP":str(args.app), "OUT":str(out/"multi-delivery"),
                       "NP_MULTI_DELIVERY":"1"}, budget=135)
+        elif args.sequence // 4 == 19:
+            scenario("pdf-preview-delivery", ["python3", tools/"usage-009-files-filter.py"],
+                     {"APP": str(args.app), "OUT": str(out/"pdf-delivery"),
+                      "NP_PDF_DELIVERY": "1"}, budget=155)
         elif args.sequence // 4 in (17, 18):
             scenario("saved-file-preview", ["python3", tools/"usage-009-files-filter.py"],
                      {"APP": str(args.app), "OUT": str(out/"saved-preview"),

@@ -99,10 +99,39 @@ def photo(name):
     subprocess.run(["screencapture","-x",str(out/(name+".png"))],check=True)
 unique=uuid.uuid4().hex[:6]
 folder=Path(tempfile.mkdtemp(prefix="NP009-selection-"))
-paths=[folder/("NP009-"+unique+"-"+name+".txt") for name in ("Alpha","Beta","Keep")]
+pdf_delivery = os.environ.get("NP_PDF_DELIVERY") == "1"
+suffix = ".pdf" if pdf_delivery else ".txt"
+paths = [folder / ("NP009-" + unique + "-" + name + suffix) for name in ("Alpha", "Beta", "Keep")]
+
+def write_pdf(path, caption):
+    # A one-page ASCII fixture. Both versions use the same name and distinct visible text.
+    assert all(c.isalnum() or c in " .-" for c in caption)
+    page = ("BT /F1 15 Tf 30 240 Td (" + caption + ") Tj ET\n").encode("ascii")
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 500 300] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        b"<< /Length %d >>\nstream\n" % len(page) + page + b"endstream",
+    ]
+    data = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for index, obj in enumerate(objects, 1):
+        offsets.append(len(data))
+        data.extend(b"%d 0 obj\n" % index + obj + b"\nendobj\n")
+    xref = len(data)
+    data.extend(b"xref\n0 6\n0000000000 65535 f \n")
+    for offset in offsets:
+        data.extend(b"%010d 00000 n \n" % offset)
+    data.extend(b"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % xref)
+    path.write_bytes(data)
+
 def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest() if p.exists() else None
 for i,path in enumerate(paths):
-    path.write_text("Synthetic warehouse test %s.\n" % path.name)
+    if pdf_delivery:
+        write_pdf(path, "ARCHIVED " + path.name)
+    else:
+        path.write_text("Synthetic warehouse test %s.\n" % path.name)
     subprocess.run(["open","-R",str(path)],check=True);time.sleep(.8)
     finder=ctl("apps","com.apple.finder")[0]["pid"]
     source=wait(lambda:ctl("find",finder,"text",path.name))
@@ -133,6 +162,75 @@ def state(stage):
 time.sleep(.55)
 rows=state("01-all")
 if set(rows)!=set(p.name for p in paths):raise RuntimeError("Three exact disposable rows required")
+if pdf_delivery:
+    from urllib.parse import unquote, urlparse
+
+    saved = {p.name: digest(p) for p in paths}
+    for source in paths:
+        write_pdf(source, "CHANGED SOURCE " + source.name)
+        assert digest(source) != saved[source.name]
+    event("pdf-source-replaced", archived=saved, source={p.name: digest(p) for p in paths})
+
+    original = paths[1]
+    click(rows[original.name])
+    if not wait(lambda: node("file-archive-preview").get("frame")):
+        raise RuntimeError("Selection did not expose Quick Look")
+    click("file-archive-preview")
+
+    def title():
+        item = node("file-quick-look-name")
+        return next((item.get(k) for k in ("value", "title", "description") if item.get(k) in saved), None)
+
+    def observe_pdf(label, predicate):
+        current = wait(lambda: (name if (name := title()) and predicate(name) else None))
+        photo(label + "-title")
+        if not current:
+            raise RuntimeError("No matching sheet title at " + label)
+        time.sleep(1.0)
+        photo(label + "-body")
+        event("pdf-preview", stage=label, name=current, expectedBody="ARCHIVED " + current)
+        return current
+
+    observe_pdf("first", lambda name: name == original.name)
+    click("file-quick-look-next")
+    neighbour = observe_pdf("next", lambda name: name != original.name)
+    click("file-quick-look-previous")
+    observe_pdf("back", lambda name: name == original.name)
+    click("file-quick-look-next")
+    observe_pdf("next-again", lambda name: name == neighbour)
+    click("file-quick-look-open")
+    def external_window():
+        current = ctl("front-document")
+        external = current["pid"] != pid and current["bundle"] not in ("", "com.apple.finder")
+        window_name = current["title"]
+        document_name = Path(unquote(urlparse(current["document"]).path)).name
+        matches = neighbour in window_name or window_name == Path(neighbour).stem or document_name == neighbour
+        return current if external and matches else None
+    receiver = wait(external_window, seconds=12)
+    photo("external-receiver")
+    if not receiver:
+        event("receiver-inconclusive", front=ctl("front-document"))
+        raise RuntimeError("The expected external PDF window was not observed")
+    uri = urlparse(receiver["document"])
+    path = Path(unquote(uri.path)) if uri.scheme == "file" and uri.netloc in ("", "localhost") else None
+    received = digest(path) if path and path.is_file() else None
+    event("external-document", **receiver, receivedDigest=received, expected=saved[neighbour])
+    if not received or received != saved[neighbour]:
+        raise RuntimeError("Receiver document bytes could not be matched to the imported PDF")
+    ctl("activate", pid)
+    if not wait(lambda: ctl("front-document")["pid"] == pid):
+        raise RuntimeError("Nearpane did not return to the foreground")
+    observe_pdf("return", lambda name: name == neighbour)
+    click("file-quick-look-close")
+    if not wait(lambda: not node("file-quick-look-close") and bool(node(rows[original.name]))):
+        raise RuntimeError("The archive did not return")
+    photo("archive-return")
+    click("file-archive-preview")
+    observe_pdf("reopened", lambda name: name == original.name)
+    click("file-quick-look-close")
+    event("pdf-delivery-finished", selected=original.name, delivered=neighbour)
+    raise SystemExit(0)
+
 if os.environ.get("NP_SAVED_PREVIEW") == "1":
     # Only move the three generated source files. The archive keeps its own copies.
     moved = folder / "moved-after-import"

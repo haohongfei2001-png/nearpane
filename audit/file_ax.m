@@ -64,6 +64,23 @@ int main(int argc, const char **argv) { @autoreleasepool {
     if(argc<2) return 2;
     NSString *op=@(argv[1]);
     if([op isEqual:@"access"]) { output(@{@"ax":@(AXIsProcessTrusted()),@"post":@(CGPreflightPostEventAccess()),@"screen":@(CGPreflightScreenCaptureAccess())}); return 0; }
+    if ([op isEqual:@"front-document"] && argc == 2) {
+        NSRunningApplication *front = NSWorkspace.sharedWorkspace.frontmostApplication;
+        AXUIElementRef process = AXUIElementCreateApplication(front.processIdentifier);
+        AXUIElementSetMessagingTimeout(process, 0.5);
+        id focused = get(process, @"AXFocusedWindow");
+        NSString *document = @"", *title = @"";
+        if (focused) {
+            AXUIElementRef window = (__bridge AXUIElementRef)focused;
+            id raw = get(window, @"AXDocument");
+            document = [raw isKindOfClass:NSURL.class] ? [raw absoluteString] : str(raw);
+            title = str(get(window, @"AXTitle"));
+        }
+        output(@{@"bundle":front.bundleIdentifier ?: @"", @"pid":@(front.processIdentifier),
+                 @"title":title, @"document":document});
+        CFRelease(process);
+        return 0;
+    }
     if([op isEqual:@"apps"] && argc==3) {
         NSMutableArray *hits=[NSMutableArray array];
         for (NSRunningApplication *p in NSWorkspace.sharedWorkspace.runningApplications)
