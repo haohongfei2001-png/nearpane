@@ -120,7 +120,7 @@ macOS 27、Swift 6.4、`-O` 隔离实验直接取变更前后两个高度函数�
 6. **根因：** 界面将 invalidOnly 作为公开操作参数，垃圾桶使用两个菜单项分别触发，并在普通删除未清理全部记录时提示用户再执行另一项清理。底层清理能力与用户交互被错误地绑定成两套功能。
 7. **目标行为：** 只保留一个直接垃圾桶操作。由软件逐项处理：身份匹配且归 Nearpane 所有的原图移入废纸篓并移除记录；原图已不存在时只移除失效记录并视为成功；原图身份已变更或属于外部/关联对象时只移除 Nearpane 自身记录，不触碰外部文件；此前已转交其他应用的附件/副本不受影响。只有真实文件移动或仓库持久化失败才保留该项并显示可恢复提示。
 8. **优先级 / 版本：** P1；0.0.11 必须修复，当前待开发。
-9. **证据：** 所有者提供的 2026-12-10 截图；当前开发分支 ScreenshotArchiveView.swift 中的删除菜单、removeSelection(invalidOnly:) 及底部反馈分支。相关底层失效记录清理曾在 [NP-WAREHOUSE-SCREENSHOT-002](#np-warehouse-screenshot-002) 标记已验证。
+9. **证据：** 所有者提供的 2026-12-10 截图；当前开发分支 [删除菜单与反馈](https://github.com/haohongfei2001-png/nearpane/blob/feature/continuous-workbench/Sources/NearpaneTray/ScreenshotArchiveView.swift#L122-L130) 及 [删除执行分支](https://github.com/haohongfei2001-png/nearpane/blob/feature/continuous-workbench/Sources/NearpaneTray/ScreenshotArchiveView.swift#L429-L439) 仍包含 invalidOnly 分支。相关底层失效记录清理曾在 NP-WAREHOUSE-SCREENSHOT-002 中标记已验证。
 10. **验证状态：** 设计缺陷由用户截图直接确认，当前分支源码确认该交互仍存在；尚未修复，也未对 131 候选进行删除交互原生验收。
 11. **验收：** 正常原图、原图缺失、原图被替换、外部/关联资料、已转交附件及混合批量删除均只需同一个垃圾桶操作；成功项从仓库移除，真实失败项保留且说明具体可采取的下一步；原件归属与其他应用附件不受损；批量中单项失败不阻断其余项目；重复执行安全；界面不再出现「移除失效记录」菜单项或要求另行清理失效记录的底部提示。
 12. **关联：** 不重开 NP-WAREHOUSE-SCREENSHOT-002 已验证的底层失效记录清理与预览缓存修复。本项专门修正技术状态被暴露为独立产品操作的问题；通用设计规则见产品宪章第 1.1 节、视觉权威第 6.3.3 与 9.1 节、交互规格 V2.8。
