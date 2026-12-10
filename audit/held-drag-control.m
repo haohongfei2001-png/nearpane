@@ -46,6 +46,10 @@ int main(int argc, const char **argv) { @autoreleasepool {
     AXUIElementRef target = (__bridge AXUIElementRef)matches.firstObject;
     CGRect box; if (!rect(target, &box) || box.size.width <= 0 || box.size.height <= 0) return 7;
     CGPoint start = CGPointMake(CGRectGetMidX(box), CGRectGetMidY(box));
+    NSArray *origin = request[@"start"];
+    if (origin.count != 2) return 7;
+    start = CGPointMake([origin[0] doubleValue], [origin[1] doubleValue]);
+    if (!isfinite(start.x) || !isfinite(start.y) || !CGRectContainsPoint(box,start)) return 7;
     NSArray *destination = request[@"destination"];
     if (destination.count != 2 || !hits(target, start)) return 8;
     CGPoint end = CGPointMake([destination[0] doubleValue], [destination[1] doubleValue]);

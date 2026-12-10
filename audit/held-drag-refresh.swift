@@ -147,9 +147,13 @@ import RiftletCore
             let id = "held-drag-source-" + row.id.uuidString
             view.setAccessibilityIdentifier(id)
             let frame = window.convertToScreen(view.convert(view.bounds, to: nil))
-            let middle = view.convert(NSPoint(x:view.bounds.midX, y:view.bounds.midY), to:host.superview)
+            let visible = view.visibleRect.intersection(view.bounds)
+            guard visible.width >= 4, visible.height >= 4 else { return nil }
+            let localPoint = NSPoint(x: visible.midX, y: visible.midY)
+            let screenPoint = window.convertPoint(toScreen: view.convert(localPoint, to:nil))
+            let middle = view.convert(localPoint, to:host.superview)
             let native = host.hitTest(middle)
-            return ["nativeCenter": native === view || native?.isDescendant(of: view) == true,
+            return ["start":[screenPoint.x,screen.frame.maxY-screenPoint.y], "nativeCenter": native === view || native?.isDescendant(of: view) == true,
                 "clip":NSStringFromRect(view.visibleRect),"hit":String(describing:native.map { type(of:$0) }),
                 "id": id, "assetID": row.id.uuidString, "sequence": row.sequence,
                 "sha256": row.image.sha256, "bytes": row.image.byteCount,

@@ -45,9 +45,9 @@ try:
             (out/f'available-{n}.json').write_text(json.dumps(source))
             rows=sorted([r for r in source['sources'] if r['nativeCenter']] or source['sources'],key=lambda x:(x['frameQuartz'][1],x['frameQuartz'][0]))
             at=(n-1)%len(rows)
-            for row in rows[at:]+rows[:at]:
+            for row in [rows[at]]:
                 req=dict(pid=source['pid'],bundlePath=source['bundlePath'],operation='heldDrag',
-                  identifier=row['id'],destinationPID=sink['pid'],destination=[rec['centerX'],rec['centerY']],
+                  identifier=row['id'],start=row['start'],destinationPID=sink['pid'],destination=[rec['centerX'],rec['centerY']],
                   cancel=cancel,preSession=True,refreshReceipt=str(out/f'src/held-refresh-{n}.json'))
                 p=send(req,f'round-{n}-{attempt}-'+row['assetID'])
                 if p.returncode not in (5,7,8): break
@@ -56,6 +56,8 @@ try:
         if not p or p.returncode!=0:
             sp.run(["/usr/sbin/screencapture","-x",str(out/f"trace-{n}.png")])
         assert p and p.returncode==0,(n,p and p.returncode,p and p.stdout[:300])
+        down = read(out/f'src/actual-down-{n}.json')
+        assert down['hitID']==row['assetID']
         end=wait(out/f'src/ended-{n}.json')
         assert not end['updateStillDeferred']
         r=read(out/f'src/held-refresh-{n}.json')
@@ -71,7 +73,7 @@ try:
             assert len(a)==before+1
             files=a[-1]['files']
             assert len(files)==1 and files[0]['sha256']==row['sha256']==r['sourceSHA256']
-        results.append(dict(round=n,action='cancel' if cancel else 'copy',sha256=row['sha256']))
+        results.append(dict(round=n,sourceNumber=row['sequence'],action='cancel' if cancel else 'copy',sha256=row['sha256']))
         print(results[-1],flush=True)
         time.sleep(.7)
 finally:
@@ -82,7 +84,7 @@ finally:
             except sp.TimeoutExpired: proc.terminate()
         print(a.stem,proc.poll(),flush=True)
     (out/'rounds.json').write_text(json.dumps(results))
-assert len({i['sha256'] for i in results})>=6
+assert len({i['sha256'] for i in results})>=8
 assert all(p.poll()==0 for p,a in apps)
 assert read(out/'src/closed.json')==dict(rounds=16,clean=True)
 assert 'guardmalloc' in (out/'src.log').read_text(errors='replace').lower()
