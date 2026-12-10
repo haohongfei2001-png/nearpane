@@ -244,11 +244,14 @@ struct ScreenshotArchiveDeletionTests {
         await fixture.close()
     }
 
-    @Test func oneMixedBatchFinishesEveryIndependentItemAndRetriesOnlyTheFailedMove() async throws {
+    @Test(arguments: [true, false])
+    func oneMixedBatchFinishesEveryIndependentItemAndRetriesOnlyTheFailedMove(initiallyVisible: Bool) async throws {
         let fixture = try Fixture()
-        let blocked = try await fixture.open()
+        let first = (row: try await fixture.open(), url: fixture.media)
         let session = try #require(fixture.module.archiveSession)
-        let missing = try await fixture.addCapture()
+        let second = try await fixture.addCapture()
+        let missing = initiallyVisible ? first : second
+        let (blocked, blockedURL) = initiallyVisible ? second : first
         let changed = try await fixture.addCapture()
         let linked = try await fixture.addCapture()
         let owned = try await fixture.addCapture()
@@ -258,6 +261,8 @@ struct ScreenshotArchiveDeletionTests {
         try FileManager.default.removeItem(at: linked.url)
         try FileManager.default.createSymbolicLink(at: linked.url, withDestinationURL: fixture.external)
         await fixture.module.refresh()
+        try #require(fixture.module.visibleIDs.count == 4)
+        try #require(fixture.module.visibleIDs.contains(blocked.id) == initiallyVisible)
         let move = fixture.module.moveArchiveFileToTrash
         fixture.module.moveArchiveFileToTrash = { source in
             if source.lastPathComponent == blocked.image.fileName { throw CocoaError(.fileWriteNoPermission) }
@@ -269,8 +274,13 @@ struct ScreenshotArchiveDeletionTests {
         #expect(removed == expected)
         #expect(Set(fixture.reported) == expected && fixture.reported.count == expected.count)
         #expect(try await fixture.module.archivePage(offset: 0, session: session).entries.map(\.id) == [blocked.id])
-        #expect(fixture.module.visibleIDs == [blocked.id])
-        #expect(try Data(contentsOf: fixture.media) == fixture.bytes)
+        if initiallyVisible {
+            #expect(fixture.module.visibleIDs == [blocked.id])
+        } else {
+            // Never reinsert a previously folded historical item.
+            #expect(fixture.module.visibleIDs.isEmpty)
+        }
+        #expect(try Data(contentsOf: blockedURL) == fixture.bytes)
         #expect(!FileManager.default.fileExists(atPath: owned.url.path))
         #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.trash.path) == [owned.url.lastPathComponent])
         #expect(try Data(contentsOf: fixture.trash.appendingPathComponent(owned.url.lastPathComponent)) == fixture.bytes)
@@ -283,7 +293,7 @@ struct ScreenshotArchiveDeletionTests {
         fixture.module.moveArchiveFileToTrash = move
         #expect(await fixture.module.deleteArchiveImages([retry], session: session) == [blocked.id])
         #expect(try await fixture.module.archivePage(offset: 0, session: session).entries.isEmpty)
-        #expect(try Data(contentsOf: fixture.trash.appendingPathComponent(fixture.media.lastPathComponent)) == fixture.bytes)
+        #expect(try Data(contentsOf: fixture.trash.appendingPathComponent(blockedURL.lastPathComponent)) == fixture.bytes)
         await fixture.close()
     }
 

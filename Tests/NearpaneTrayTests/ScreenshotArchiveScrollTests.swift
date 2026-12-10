@@ -28,7 +28,7 @@ struct ScreenshotArchiveScrollTests {
             capturedAt: day.addingTimeInterval(Double(index)), origin: .synthetic))
     }
 
-    enum DeletionPath: CaseIterable, Sendable { case mixed, retry, detail, readOnly }
+    enum DeletionPath: CaseIterable, Sendable { case mixed, retry, detail, detailRetry, readOnly }
 
     @Test(arguments: DeletionPath.allCases)
     func archiveTrashActsOnTheSelectionInOnePress(path: DeletionPath) async throws {
@@ -61,7 +61,7 @@ struct ScreenshotArchiveScrollTests {
         }
         let blocked = last.image.fileName
         module.moveArchiveFileToTrash = { source in
-            if path == .retry && source.lastPathComponent == blocked { throw CocoaError(.fileWriteNoPermission) }
+            if (path == .retry || path == .detailRetry) && source.lastPathComponent == blocked { throw CocoaError(.fileWriteNoPermission) }
             try move(source)
         }
         let navigation = ScreenshotArchiveNavigationState()
@@ -83,7 +83,7 @@ struct ScreenshotArchiveScrollTests {
         func tile(_ row: AssetRecord) -> String { "archive-capture-" + row.id.uuidString }
         func present(_ id: String) -> Bool { node(id, in: window) != nil }
         func diagnostics() -> String {
-            "path=\(path), rows=\(module.warehouseRows.map(\.id)), selected=\(navigation.selection.ids), issue=\(String(describing: module.issue))"
+            "path=\(path), rows=\(module.warehouseRows.map { ($0.id, $0.visibilityRevision) }), retry=\(present(notice)), selected=\(navigation.selection.ids), issue=\(String(describing: module.issue))"
         }
         func pressOnce(_ id: String) async throws {
             try await until(id, diagnostics: diagnostics) { present(id) }
@@ -96,7 +96,24 @@ struct ScreenshotArchiveScrollTests {
             try #require(press(control))
         }
         try await until("all four thumbnails", diagnostics: diagnostics) { rows.allSatisfy { present(tile($0)) } }
-        if path == .readOnly || path == .detail {
+        if path == .detailRetry {
+            try await pressOnce(tile(last))
+            try await pressOnce(detail)
+            try await until("failed detail keeps both its image and its action", diagnostics: diagnostics) {
+                navigation.selectedID == last.id && present(notice) && present(detail) && !present(batch)
+            }
+            #expect(FileManager.default.fileExists(atPath: original(last).path))
+            let rollback = try #require(try await store.asset(id: last.id))
+            #expect(rollback.visibilityRevision > last.visibilityRevision)
+            module.moveArchiveFileToTrash = move
+            try await pressOnce(detail)
+            try await until("one retry closes only the successfully removed detail", diagnostics: diagnostics) {
+                navigation.selectedID == nil && !present(detail) && !present(tile(last)) && !present(notice) &&
+                    [owned, missing, replaced].allSatisfy { present(tile($0)) }
+            }
+            #expect(try FileManager.default.contentsOfDirectory(atPath: trash.path) == [last.image.fileName])
+            #expect(try await store.isRetiredMedia(last.id))
+        } else if path == .readOnly || path == .detail {
             try await pressOnce(tile(path == .readOnly ? owned : missing))
             try await until("opened detail", diagnostics: diagnostics) { present("screenshot-library-copy") }
             #expect(!present(batch))

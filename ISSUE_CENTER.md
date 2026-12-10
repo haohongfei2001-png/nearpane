@@ -75,6 +75,8 @@ macOS 27、Swift 6.4、`-O` 隔离实验直接取变更前后两个高度函数�
 
 **文件接收与退出补证**　NP-FILE-IMPORT-001、NP-010-QUIT-UPDATE-BLOCK-001。向仓库回投自身已保存副本时跳过重复收录，外部同名文件仍可接收。若外部拖入方永久不返回 URL，旧路径会使导入计数无法归零，宿主等待超时后重试仍可能被占用。131 给同批 URL 请求设置共同等待期限，保留已交付的原件与写入，拒收迟到的回调。按无回调、晚回调、混合批次与正常慢写逐项验证。macOS 27、Swift 6.4 隔离运行 `bac3f73` 的 DroppedFileURLs 和真实 NSItemProvider。5 个不响应来源和 1 个正常地址合计等待 10.56 秒，前者各报一次超时，后者交付一次，迟到补发未造成再次交付。该实验只覆盖地址接收。该路径与历史 127 故障的因果关系未证实。
 
+**部分删除失败后的立即重试**　[ac10c32 原生回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/48532308059/artifacts/16399962790)确认短屏临时恢复的宽度已正确。该轮还发现连续两次点击时，第一次移入废纸篓失败会回滚记录并使旧版本号失效，列表可能在重读前提供重试。131 改为先同步失败项的网格与详情，再开放下一次点击。补测详情和多选中立即重试、原本可见项保持可见、原本折叠项不自动回填。另将读取失败用例的文件名改为同一受管 UUID，使故障注入能真实触发，保留原始字节、错误反馈和失效拖拽地址的断言。待下一轮核验。
+
 **当前状态**　上述改动在 `2082b90`、`e1babba`、`7ecd9de` 落地，原生验证中。NP-TRAY-DRAG-CRASH-001 的首次内存破坏、NP-010-QUIT-UPDATE-BLOCK-001 的签名升级链、NP-STABLE-BACKGROUND-COST-001 的长期资源消耗、NP-STAGE-MANAGER-AVOIDANCE-001 的真实系统环境和 NP-010-AUTO-PRESENTATION-001 的提醒收益各保留原验证范围。未以候选代码或其他构建通过代替关闭证据。
 
 <a id="stable-011-product-review"></a>
@@ -2506,3 +2508,7 @@ NP-NOTE-IME-COMPOSITION-001 取得同机阳性对照。记事本输入苹果简�
 **撤销的源码排查线索。** 同一冻结源码中，共享历史会合并同源连续字符；编辑器同步外部文本时会重设选区，本地选区通知在满足 firstResponder 等条件时会结束当前输入组。建议追踪非键窗口同步时是否触发该通知，并用上述同词三组对照验收。本轮没有记录到调用栈，确切触发点仍待确认。[同步与选区通知](https://github.com/haohongfei2001-png/nearpane/blob/39d9aa614b0c9889ef9613045ea49ad4ee153d18/Sources/NearpaneUI/NotebookTextEditor.swift#L732) · [共享撤销分组](https://github.com/haohongfei2001-png/nearpane/blob/39d9aa614b0c9889ef9613045ea49ad4ee153d18/Sources/NearpaneUI/NotebookDocumentHistory.swift#L100)
 
 第 11 批结束后已串行接续第 12 批，开批重新解析正式包与开发 PR。已安排分开抓取鼠标点正文后和继续键入后的画面。如取得 0.0.11，再将仓库选中两项拖到 Finder 独立空目录，与单文件对照，逐项核对接收端字节。[第 12 批 · 48526789630](https://github.com/haohongfei2001-png/nearpane/actions/runs/48526789630)
+
+**第 12 批待分配执行器（12 月 10 日 19:06，北京时间）。** 第 11 批已结算。第 12 批从 18:36 起等待 GitHub 托管 `macos-26`；复查 job 149083517298 仍为 queued，runner 名为空、执行步骤 0、产物 0。当前可核实原生操作 **0 秒**，距本批门槛仍缺 **2400 秒**；尚无开包、覆盖流程或补测回执。最近已审的正式产物仍为第 11 批末段 `16394224803`。本次读取的最新公开宿主为 0.0.9，0.0.11 开发 PR #68 已推进至 `a8fed960`；其此前 `bac3f730` 的构建中途取消，Stable 组包步骤跳过，诊断产物不能用于该 SHA 的原生体验认定。下一检查点直接读同一批 startup/candidate.json，再按实际包登记。[待分配的作业](https://github.com/haohongfei2001-png/nearpane/actions/runs/48526789630/job/149083517298) · [开发候选构建回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/48526152594)
+
+**第 12 批启动回执，短笔记的鼠标对照。** 12 月 10 日 19:09 起，GitHub 托管 macOS 26.7.2 arm64 已开包，PID 1534。实际固定为 0.0.10（130）Stable 工程预设，源码 `39d9aa614b0c9889ef9613045ea49ad4ee153d18`，ZIP SHA-256 `f910a374496dbd9aed473dc51932e765554a09c23896c0708190de701948ebc2`，ad-hoc、无 Team ID，CDHash `ec4331bcdd2cc5d5956e2c1d164a909ea816c197`。文件仓库返回记事本时，系统核准鼠标坐标 (82,321) 与目标 PID。随后 `memoArchive.png` 可见查找框下空灰窗挡住短正文，窗口 52、layer 101、352×293 pt。正文和查询均为 `probe`，AX 的 `CompletionListTableView` 显示“自动填充0个结果”。此前同类短笔记的鼠标对照有一次未出现；本次证明短文本、真实鼠标返回也足以出现该现象。单帧未确定持续时间。启动 27 张原图，试跑有效 **49.558 秒**，与正式四段分开。19:11 进入首段，启动产物 ID **16399183646**。[输入、窗口与原图](https://github.com/haohongfei2001-png/nearpane/actions/runs/48526789630/artifacts/16399183646)

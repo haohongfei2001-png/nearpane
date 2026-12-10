@@ -1929,10 +1929,11 @@ extension TrayDomainTests {
         let store = try QueueStore(databaseURL: database, mode: .simulation)
         let media = dir.appendingPathComponent("media", isDirectory: true)
         try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
-        let original = media.appendingPathComponent("delete-then-read-fault.png")
+        let id = UUID()
+        let original = media.appendingPathComponent(id.uuidString.lowercased() + ".png")
         try makePNG(original)
         let bytes = try Data(contentsOf: original)
-        let image = ImportedAsset(sourceKey: "delete-read-fault", fileName: original.lastPathComponent,
+        let image = ImportedAsset(id: id, sourceKey: "delete-read-fault", fileName: original.lastPathComponent,
             sha256: SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined(), byteCount: Int64(bytes.count),
             pixelWidth: 40, pixelHeight: 17, mediaType: "image/png", origin: .synthetic)
         let row = try await store.importAsset(image)

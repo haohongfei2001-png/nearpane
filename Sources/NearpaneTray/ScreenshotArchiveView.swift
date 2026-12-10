@@ -202,7 +202,11 @@ private typealias ViewState<T> = State<T>
                 }
             }
         }
-        .task(id: LoadKey(query: navigation.query, revision: module.archiveRevision, retry: retry)) { await reload() }
+        .task(id: LoadKey(query: navigation.query, revision: module.archiveRevision, retry: retry)) {
+            // The deletion owns the next coherent read. An intermediate read
+            // can temporarily hide a row whose move is about to roll back.
+            if !deleting { await reload() }
+        }
         .task(id: navigation.selectedID) { await refreshDetail() }
         .onChange(of: hasNewCaptures && navigation.followsArrivals) { _, ready in
             if ready { retry += 1 }
@@ -211,6 +215,7 @@ private typealias ViewState<T> = State<T>
             deletionFailures.formIntersection(ids)
         }
         .onChange(of: navigation.query) { _, _ in
+            if deleting { readToken = UUID() }
             deletionFailures = []
             requestedNewest = false
             navigation.atNewest = true
@@ -312,7 +317,7 @@ private typealias ViewState<T> = State<T>
     }
 
     private func loadMore() async {
-        guard hasOlder, !loadingMore else { return }
+        guard hasOlder, !loadingMore, !deleting else { return }
         loadingMore = true
         defer { loadingMore = false }
         let token = readToken
@@ -463,11 +468,19 @@ private typealias ViewState<T> = State<T>
         guard !readOnly, !deleting, !records.isEmpty, module.archiveSession == session else { return }
         let requested = Set(records.map(\.id))
         let query = navigation.query
+        readToken = UUID()
         deleting = true
         copyNotice = nil
         deletionFailures = []
         Task { @MainActor in
-            defer { deleting = false }
+            var refreshedRevision: UInt64?
+            defer {
+                deleting = false
+                // Coalesce arrivals and search edits made while the move ran.
+                if refreshedRevision != module.archiveRevision || query != navigation.query || requestedNewest {
+                    retry += 1
+                }
+            }
             let removed = await module.deleteArchiveImages(records, session: session) { id in
                 guard module.archiveSession == session else { return }
                 // A load that began before this commit may still hold the row.
@@ -480,9 +493,18 @@ private typealias ViewState<T> = State<T>
                 if navigation.scrollID == id { navigation.scrollID = nil }
             }
             guard module.archiveSession == session, navigation.query == query else { return }
+            let unsuccessful = requested.subtracting(removed)
+            if !unsuccessful.isEmpty {
+                // Rollback restores the record but advances its revision to
+                // fence old clicks. Refresh both the grid and the detail before
+                // offering retry, even when a user clicks it immediately.
+                refreshedRevision = module.archiveRevision
+                await reload()
+                guard module.archiveSession == session, navigation.query == query else { return }
+            }
             var current = navigation.selection.ids
             if let detail = navigation.selectedID { current.insert(detail) }
-            deletionFailures = requested.subtracting(removed).intersection(current)
+            deletionFailures = unsuccessful.intersection(current)
             if current.isEmpty && !removed.isEmpty { navigation.selecting = false }
         }
     }
