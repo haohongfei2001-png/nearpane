@@ -1297,6 +1297,27 @@
 
 **2026-12-08，不透明背景的配对截图。** 用独立、完全不透明的合成背景覆盖测试窗背后的屏幕，再单独验证窗口模式已激活。5/5 轮中，指针下的辅助功能元素属于测试窗；系统按该窗的已知 ID 截图输出 440×334，青色约 72%、橙色约 7%。同轮正式产品增加一张图像，均为 776×260、两种标记色比例均为零。冻结候选排序首先匹配系统通知中心的高层全屏表面。其中一轮直接观测正式 Host（PID 3953）的系统截图子进程（PID 84870）使用 -l 61。同期系统窗口清单确认 61 属于通知中心，测试窗口为 12014。这一轮确认产品确实将错误的系统窗口传给截图工具；其余四轮只有模式、候选和像素对照。连同初始两次，目标签名不符共 7 次。[逐轮几何、模式和像素对照](docs/verification/stable-0.0.7-patrol/window-capture-opaque-control.json)。
 
+### NP-FEEDBACK-ACCESSIBILITY-001 — 关于页的反馈折叠控件没有发布可执行的辅助功能操作
+
+1. **编号。** NP-FEEDBACK-ACCESSIBILITY-001。
+2. **标题。** 设置页“反馈与建议”的折叠三角在系统辅助功能树中可读，但无法通过该控件的按下操作展开或收起。
+3. **模块与分类。** 关于与更新、反馈表单，macOS 辅助功能兼容性。
+4. **版本与环境。** 官方签名 Stable 0.0.9（129），macOS 27.0，单独资料、专属签名进程、同一普通用户会话和已有辅助功能授权，未修改系统键盘或辅助功能设置。
+5. **严重程度。** P2。依赖系统控件动作的客户端只能读出当前状态，无法由公开控件动作开启本地反馈编辑器。
+6. **场景。** 用户通过系统辅助工具在“设置 → 关于与更新”定位“反馈与建议”，准备打开表单或完成后收起。
+7. **前置条件。** 确认属于正式进程的管理窗、系统反馈控件 np.feedback.open，角色 AXDisclosureTriangle。可在同一窗对对应箭头作归属校验后的单击。草稿为未提交的合成资料。
+8. **复现步骤。** 折叠时读取 AXUIElementCopyActionNames、AXValue、AXDisclosing 及可写性。只给目标一次 AXPress，等待控件值与编辑器显隐改变。独立重复。用鼠标实际点箭头打开，在展开状态再做两次独立操作。对照同系统单独承载的原生 AppKit 和 SwiftUI 折叠控件。
+9. **实际表现。** 正式控件列举动作成功但列表为空。直接发送未被列出的 AXPress 返回 0，折叠时编辑器保持不见，展开时编辑器仍在。AXValue、AXDisclosing、AXExpanded 均未标为可写。由箭头像素做系统辅助功能命中，返回的仍为该对象，其近祖先没有其他可按的同功能控件。
+10. **预期表现。** 控件应发布实际可用的按下操作。执行时表单显隐与可读展开状态应同步。
+11. **复现性。** 在两个独立正式进程中检查折叠和展开两个方向。目标坐标与实际控件同属专属管理窗。
+12. **频率。** 折叠时 2/2、展开时 2/2 的外部 AXPress 都没有切换。物理箭头在另一对照中展开 2/2、收起 2/2。标准 AppKit 与最小 SwiftUI DisclosureGroup 同一环境均发布 AXPress，均能各执行一次展开和收起，且应用侧状态回调与 AX 值相符。
+13. **证据。** [折叠时的原始动作列表、属性和回执](docs/verification/stable-0.0.9-soak-20261211/feedback-disclosure-accessibility-and-pointer.json) · [箭头像素命中、鼠标和祖先链](docs/verification/stable-0.0.9-soak-20261211/feedback-disclosure-arrow-and-label.json) · [展开时的回执及键盘焦点观察](docs/verification/stable-0.0.9-soak-20261211/feedback-disclosure-keyboard-and-expanded-state.json) · [两个框架的正向原生对照](docs/verification/stable-0.0.9-soak-20261211/feedback-disclosure-framework-controls.json) · [对照窗口源码](docs/verification/stable-0.0.9-soak-20261211/disclosure_platform.swift)。
+14. **初步根因。** 正式实现将标识放在 DisclosureGroup 的文字标签，外层设置页把反馈内容放入分组表单。正式应用中最终输出的 AXDisclosureTriangle 缺少默认动作。最小普通 SwiftUI 视图有该动作，仍需区分分组表单样式、父级组合语义及系统桥接各自影响。[反馈折叠组](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/ProductFeedbackSettings.swift#L264-L277) · [设置表单](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneHost/NearpaneApp.swift#L1761-L1769)。
+15. **置信度。** 已发布的动作、系统调用结果和编辑器是否可见均有独立回读，行为结论置信高。具体视图修饰或系统组件责任待验证。
+16. **用户影响。** 按公开 AX 动作操纵这一控件无法到达反馈正文。实际鼠标操作可以到达，已存草稿始终完整。本轮没有启动 VoiceOver，不推断特定屏幕朗读器的其他导航路径。
+17. **可能解决方向。** 让可被辅助工具定位的展开控件和真正执行切换的控件共享动作与值，例如使用有默认动作的原生按钮并公开当前展开状态。
+18. **建议回归。** 从收起状态读取动作，按一次打开，确认 AX 值、表单可见、原草稿；再按一次关闭。与实际箭头点击、普通键盘、VoiceOver 及当前支持的系统版本分别对照。
+
 ### NP-FEEDBACK-DRAFT-001 — 本机预览清除了未保存草稿的警告，恢复可写后没有自动补存
 
 - **当前状态（2026-12-09）：** 已验证（预览掩盖未保存、恢复后补存与首次载入三个范围）。64d8 原生反馈套件通过 previewCannotHideAnUnsavedDraftAndStorageRecoveryRetriesWithoutAnotherEdit；隐藏 AppKit 窗口的真实 NSTextView／存储未就绪正反对照、修复后恢复编辑与独立 SQLite 读回已完成。全部为本地草稿，不产生反馈外发。[原生首载对照](docs/verification/stable-0.0.9-native/feedback-initial-load.json) · [本轮原生结果](https://github.com/haohongfei2001-png/nearpane/actions/runs/48232589297)。

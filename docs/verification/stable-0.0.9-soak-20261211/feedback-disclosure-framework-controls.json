@@ -1,0 +1,136 @@
+{
+  "start": 1796946326.869615,
+  "fixture": {
+    "display": 52,
+    "window": 34089,
+    "kind": "ready",
+    "pid": 20650
+  },
+  "trials": [
+    {
+      "before": 0,
+      "actionsRc": 0,
+      "id": "qa-native-disclosure",
+      "role": "AXDisclosureTriangle",
+      "axPress": 0,
+      "label": "Native group",
+      "after": 1,
+      "actions": [
+        "AXPress"
+      ],
+      "applicationEvents": [
+        {
+          "kind": "native",
+          "open": true
+        }
+      ]
+    },
+    {
+      "before": false,
+      "actionsRc": 0,
+      "id": "qa-swift-disclosure",
+      "role": "AXDisclosureTriangle",
+      "axPress": 0,
+      "label": "SwiftUI group",
+      "after": true,
+      "actions": [
+        "AXPress"
+      ],
+      "applicationEvents": [
+        {
+          "kind": "native",
+          "open": true
+        },
+        {
+          "open": true,
+          "kind": "swift"
+        }
+      ]
+    },
+    {
+      "before": 1,
+      "actionsRc": 0,
+      "id": "qa-native-disclosure",
+      "role": "AXDisclosureTriangle",
+      "axPress": 0,
+      "label": "Native group",
+      "after": 0,
+      "actions": [
+        "AXPress"
+      ],
+      "applicationEvents": [
+        {
+          "kind": "native",
+          "open": true
+        },
+        {
+          "open": true,
+          "kind": "swift"
+        },
+        {
+          "kind": "native",
+          "open": false
+        }
+      ]
+    },
+    {
+      "before": true,
+      "actionsRc": 0,
+      "id": "qa-swift-disclosure",
+      "role": "AXDisclosureTriangle",
+      "axPress": 0,
+      "label": "SwiftUI group",
+      "after": false,
+      "actions": [
+        "AXPress"
+      ],
+      "applicationEvents": [
+        {
+          "kind": "native",
+          "open": true
+        },
+        {
+          "open": true,
+          "kind": "swift"
+        },
+        {
+          "kind": "native",
+          "open": false
+        },
+        {
+          "open": false,
+          "kind": "swift"
+        }
+      ]
+    }
+  ],
+  "recordedEvents": [
+    {
+      "display": 52,
+      "window": 34089,
+      "kind": "ready",
+      "pid": 20650
+    },
+    {
+      "kind": "native",
+      "open": true
+    },
+    {
+      "open": true,
+      "kind": "swift"
+    },
+    {
+      "kind": "native",
+      "open": false
+    },
+    {
+      "open": false,
+      "kind": "swift"
+    }
+  ],
+  "normalAppKitOpenedAndClosed": true,
+  "origSourceSHA": "6bd2a97430e56b998017ecffaaadc84881fce56078ec4c85ad4599decbcb0dfe",
+  "verified": true,
+  "displayRestored": true,
+  "end": 1796946334.1509252
+}

@@ -1,0 +1,568 @@
+{
+  "start": 1796945947.76913,
+  "instance": {
+    "pid": 11189,
+    "app": "/private/tmp/nearpane-timer-129-r445gam_/Nearpane.app",
+    "home": "/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/timer-129/profile",
+    "start": 1796945948.099401
+  },
+  "displays": [
+    {
+      "id": 50,
+      "original": {
+        "y": 149,
+        "w": 920,
+        "x": 275,
+        "h": 692
+      },
+      "moved": {
+        "y": 35,
+        "w": 750,
+        "x": 1490,
+        "h": 552
+      },
+      "restoredWindow": true,
+      "restoredTopology": true
+    }
+  ],
+  "before": {
+    "form": false,
+    "disclosure": false
+  },
+  "trials": [
+    {
+      "action": "press",
+      "before": {
+        "form": false,
+        "disclosure": false
+      },
+      "receipt": {
+        "result": 0,
+        "AXAttributesResult": 0,
+        "role": "AXDisclosureTriangle",
+        "AXExpanded": {
+          "current": null,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "AXDisclosing": {
+          "current": false,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "front": 1,
+        "AXFocused": {
+          "current": null,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "attributes": [
+          "AXDisclosing",
+          "AXParent",
+          "AXAutoInteractable",
+          "AXRoleDescription",
+          "AXValueDescription",
+          "AXImageData",
+          "AXChildren",
+          "AXIdentifier",
+          "AXPath",
+          "AXAttributedDescription",
+          "AXTopLevelUIElement",
+          "AXEnabled",
+          "AXSubrole",
+          "AXWindow",
+          "AXRole",
+          "AXActivationPoint",
+          "AXValue",
+          "AXChildrenInNavigationOrder",
+          "AXFrame",
+          "AXSize",
+          "AXPosition"
+        ],
+        "AXValue": {
+          "current": false,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "actions": [],
+        "AXActionsResult": 0
+      },
+      "after200ms": {
+        "form": false,
+        "disclosure": false
+      },
+      "settled": {
+        "form": false,
+        "disclosure": false
+      },
+      "changed": false,
+      "screenshot": {
+        "window": 33676,
+        "file": "feedback-disclosure-press-0.png",
+        "sha": "81e9fe15b319aba89aa09ea1c80ffe48dc204bad67d5b1132037de5a4a869273"
+      }
+    },
+    {
+      "action": "press",
+      "before": {
+        "form": false,
+        "disclosure": false
+      },
+      "receipt": {
+        "result": 0,
+        "AXAttributesResult": 0,
+        "role": "AXDisclosureTriangle",
+        "AXExpanded": {
+          "current": null,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "AXDisclosing": {
+          "current": false,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "front": 1,
+        "AXFocused": {
+          "current": null,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "attributes": [
+          "AXDisclosing",
+          "AXParent",
+          "AXAutoInteractable",
+          "AXRoleDescription",
+          "AXValueDescription",
+          "AXImageData",
+          "AXChildren",
+          "AXIdentifier",
+          "AXPath",
+          "AXAttributedDescription",
+          "AXTopLevelUIElement",
+          "AXEnabled",
+          "AXSubrole",
+          "AXWindow",
+          "AXRole",
+          "AXActivationPoint",
+          "AXValue",
+          "AXChildrenInNavigationOrder",
+          "AXFrame",
+          "AXSize",
+          "AXPosition"
+        ],
+        "AXValue": {
+          "current": false,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "actions": [],
+        "AXActionsResult": 0
+      },
+      "after200ms": {
+        "form": false,
+        "disclosure": false
+      },
+      "settled": {
+        "form": false,
+        "disclosure": false
+      },
+      "changed": false
+    },
+    {
+      "action": "setvalue",
+      "before": {
+        "form": false,
+        "disclosure": false
+      },
+      "receipt": {
+        "skipped": "attribute is not settable",
+        "AXAttributesResult": 0,
+        "role": "AXDisclosureTriangle",
+        "AXExpanded": {
+          "current": null,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "AXDisclosing": {
+          "current": false,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "front": 1,
+        "AXFocused": {
+          "current": null,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "attributes": [
+          "AXDisclosing",
+          "AXParent",
+          "AXAutoInteractable",
+          "AXRoleDescription",
+          "AXValueDescription",
+          "AXImageData",
+          "AXChildren",
+          "AXIdentifier",
+          "AXPath",
+          "AXAttributedDescription",
+          "AXTopLevelUIElement",
+          "AXEnabled",
+          "AXSubrole",
+          "AXWindow",
+          "AXRole",
+          "AXActivationPoint",
+          "AXValue",
+          "AXChildrenInNavigationOrder",
+          "AXFrame",
+          "AXSize",
+          "AXPosition"
+        ],
+        "AXValue": {
+          "current": false,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "actions": [],
+        "AXActionsResult": 0
+      },
+      "after200ms": {
+        "form": false,
+        "disclosure": false
+      },
+      "settled": {
+        "form": false,
+        "disclosure": false
+      },
+      "changed": false
+    },
+    {
+      "action": "setexpanded",
+      "before": {
+        "form": false,
+        "disclosure": false
+      },
+      "receipt": {
+        "skipped": "attribute is not settable",
+        "AXAttributesResult": 0,
+        "role": "AXDisclosureTriangle",
+        "AXExpanded": {
+          "current": null,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "AXDisclosing": {
+          "current": false,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "front": 1,
+        "AXFocused": {
+          "current": null,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "attributes": [
+          "AXDisclosing",
+          "AXParent",
+          "AXAutoInteractable",
+          "AXRoleDescription",
+          "AXValueDescription",
+          "AXImageData",
+          "AXChildren",
+          "AXIdentifier",
+          "AXPath",
+          "AXAttributedDescription",
+          "AXTopLevelUIElement",
+          "AXEnabled",
+          "AXSubrole",
+          "AXWindow",
+          "AXRole",
+          "AXActivationPoint",
+          "AXValue",
+          "AXChildrenInNavigationOrder",
+          "AXFrame",
+          "AXSize",
+          "AXPosition"
+        ],
+        "AXValue": {
+          "current": false,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "actions": [],
+        "AXActionsResult": 0
+      },
+      "after200ms": {
+        "form": false,
+        "disclosure": false
+      },
+      "settled": {
+        "form": false,
+        "disclosure": false
+      },
+      "changed": false
+    },
+    {
+      "action": "setdisclosing",
+      "before": {
+        "form": false,
+        "disclosure": false
+      },
+      "receipt": {
+        "skipped": "attribute is not settable",
+        "AXAttributesResult": 0,
+        "role": "AXDisclosureTriangle",
+        "AXExpanded": {
+          "current": null,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "AXDisclosing": {
+          "current": false,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "front": 1,
+        "AXFocused": {
+          "current": null,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "attributes": [
+          "AXDisclosing",
+          "AXParent",
+          "AXAutoInteractable",
+          "AXRoleDescription",
+          "AXValueDescription",
+          "AXImageData",
+          "AXChildren",
+          "AXIdentifier",
+          "AXPath",
+          "AXAttributedDescription",
+          "AXTopLevelUIElement",
+          "AXEnabled",
+          "AXSubrole",
+          "AXWindow",
+          "AXRole",
+          "AXActivationPoint",
+          "AXValue",
+          "AXChildrenInNavigationOrder",
+          "AXFrame",
+          "AXSize",
+          "AXPosition"
+        ],
+        "AXValue": {
+          "current": false,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "actions": [],
+        "AXActionsResult": 0
+      },
+      "after200ms": {
+        "form": false,
+        "disclosure": false
+      },
+      "settled": {
+        "form": false,
+        "disclosure": false
+      },
+      "changed": false
+    },
+    {
+      "action": "space",
+      "before": {
+        "form": false,
+        "disclosure": false
+      },
+      "receipt": {
+        "skipped": "focus guard",
+        "actualFocus": "nearpane-main-window",
+        "actions": [],
+        "AXFocused": {
+          "current": null,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "focusResult": 0,
+        "AXDisclosing": {
+          "current": false,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "attributes": [
+          "AXDisclosing",
+          "AXParent",
+          "AXAutoInteractable",
+          "AXRoleDescription",
+          "AXValueDescription",
+          "AXImageData",
+          "AXChildren",
+          "AXIdentifier",
+          "AXPath",
+          "AXAttributedDescription",
+          "AXTopLevelUIElement",
+          "AXEnabled",
+          "AXSubrole",
+          "AXWindow",
+          "AXRole",
+          "AXActivationPoint",
+          "AXValue",
+          "AXChildrenInNavigationOrder",
+          "AXFrame",
+          "AXSize",
+          "AXPosition"
+        ],
+        "role": "AXDisclosureTriangle",
+        "AXAttributesResult": 0,
+        "AXValue": {
+          "current": false,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "front": 1,
+        "AXExpanded": {
+          "current": null,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "AXActionsResult": 0
+      },
+      "after200ms": {
+        "form": false,
+        "disclosure": false
+      },
+      "settled": {
+        "form": false,
+        "disclosure": false
+      },
+      "changed": false
+    },
+    {
+      "action": "pointer",
+      "before": {
+        "form": false,
+        "disclosure": false
+      },
+      "receipt": {
+        "window": 33676,
+        "point": [
+          1696,
+          445
+        ],
+        "status": 0
+      },
+      "after200ms": {
+        "form": false,
+        "disclosure": false
+      },
+      "settled": {
+        "form": false,
+        "disclosure": false
+      },
+      "changed": false
+    },
+    {
+      "action": "pointer",
+      "before": {
+        "form": false,
+        "disclosure": false
+      },
+      "receipt": {
+        "window": 33676,
+        "point": [
+          1696,
+          445
+        ],
+        "status": 0
+      },
+      "after200ms": {
+        "form": false,
+        "disclosure": false
+      },
+      "settled": {
+        "form": false,
+        "disclosure": false
+      },
+      "changed": false
+    },
+    {
+      "action": "space",
+      "before": {
+        "form": false,
+        "disclosure": false
+      },
+      "receipt": {
+        "skipped": "focus guard",
+        "actualFocus": "nearpane-main-window",
+        "actions": [],
+        "AXFocused": {
+          "current": null,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "focusResult": 0,
+        "AXDisclosing": {
+          "current": false,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "attributes": [
+          "AXDisclosing",
+          "AXParent",
+          "AXAutoInteractable",
+          "AXRoleDescription",
+          "AXValueDescription",
+          "AXImageData",
+          "AXChildren",
+          "AXIdentifier",
+          "AXPath",
+          "AXAttributedDescription",
+          "AXTopLevelUIElement",
+          "AXEnabled",
+          "AXSubrole",
+          "AXWindow",
+          "AXRole",
+          "AXActivationPoint",
+          "AXValue",
+          "AXChildrenInNavigationOrder",
+          "AXFrame",
+          "AXSize",
+          "AXPosition"
+        ],
+        "role": "AXDisclosureTriangle",
+        "AXAttributesResult": 0,
+        "AXValue": {
+          "current": false,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "front": 1,
+        "AXExpanded": {
+          "current": null,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "AXActionsResult": 0
+      },
+      "after200ms": {
+        "form": false,
+        "disclosure": false
+      },
+      "settled": {
+        "form": false,
+        "disclosure": false
+      },
+      "changed": false
+    }
+  ],
+  "draftPreserved": true,
+  "final": {
+    "form": false,
+    "disclosure": false
+  },
+  "verified": true,
+  "closed": true,
+  "end": 1796945970.631926
+}

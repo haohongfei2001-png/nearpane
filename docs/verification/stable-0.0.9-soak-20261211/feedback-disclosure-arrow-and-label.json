@@ -1,0 +1,623 @@
+{
+  "start": 1796946041.70331,
+  "instance": {
+    "pid": 13652,
+    "app": "/private/tmp/nearpane-timer-129-r445gam_/Nearpane.app",
+    "home": "/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/timer-129/profile",
+    "start": 1796946041.905851
+  },
+  "displays": [
+    {
+      "id": 51,
+      "original": {
+        "y": 149,
+        "w": 920,
+        "x": 275,
+        "h": 692
+      },
+      "moved": {
+        "y": 35,
+        "w": 750,
+        "x": 1490,
+        "h": 525
+      },
+      "restoredWindow": true,
+      "restoredTopology": true
+    }
+  ],
+  "trials": [
+    {
+      "kind": "label",
+      "pos": [
+        1735,
+        445
+      ],
+      "pre": {
+        "form": false,
+        "disclosure": false
+      },
+      "hit": {
+        "chain": [
+          {
+            "actionNames": [],
+            "id": "np.feedback.open",
+            "actionNamesRc": 0,
+            "description": "反馈与建议",
+            "role": "AXDisclosureTriangle"
+          },
+          {
+            "actionNames": [],
+            "id": "",
+            "actionNamesRc": 0,
+            "description": "",
+            "role": "AXGroup"
+          },
+          {
+            "actionNames": [
+              "AXScrollLeftByPage",
+              "AXScrollRightByPage",
+              "AXScrollUpByPage",
+              "AXScrollDownByPage"
+            ],
+            "id": "",
+            "actionNamesRc": 0,
+            "description": "",
+            "role": "AXScrollArea"
+          },
+          {
+            "actionNames": [],
+            "id": "",
+            "actionNamesRc": 0,
+            "description": "",
+            "role": "AXGroup"
+          },
+          {
+            "actionNames": [
+              "AXRaise"
+            ],
+            "id": "nearpane-main-window",
+            "actionNamesRc": 0,
+            "description": "",
+            "role": "AXWindow"
+          }
+        ]
+      },
+      "axStatus": {
+        "AXAttributesResult": 0,
+        "role": "AXDisclosureTriangle",
+        "AXExpanded": {
+          "current": null,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "AXDisclosing": {
+          "current": false,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "front": 1,
+        "AXFocused": {
+          "current": null,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "attributes": [
+          "AXDisclosing",
+          "AXParent",
+          "AXAutoInteractable",
+          "AXRoleDescription",
+          "AXValueDescription",
+          "AXImageData",
+          "AXChildren",
+          "AXIdentifier",
+          "AXPath",
+          "AXAttributedDescription",
+          "AXTopLevelUIElement",
+          "AXEnabled",
+          "AXSubrole",
+          "AXWindow",
+          "AXRole",
+          "AXActivationPoint",
+          "AXValue",
+          "AXChildrenInNavigationOrder",
+          "AXFrame",
+          "AXSize",
+          "AXPosition"
+        ],
+        "AXValue": {
+          "current": false,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "actions": [],
+        "AXActionsResult": 0
+      },
+      "systemWindowHit": true,
+      "post": {
+        "form": false,
+        "disclosure": false
+      },
+      "changed": false,
+      "picture": {
+        "window": 33807,
+        "file": "feedback-arrow-hit-1.png",
+        "sha": "727318aa6d2831fa15882e87fcd0274d8e579d6d466b0a2f68d1f1bcbdcf39c0"
+      }
+    },
+    {
+      "kind": "arrow",
+      "pos": [
+        1690,
+        445
+      ],
+      "pre": {
+        "form": false,
+        "disclosure": false
+      },
+      "hit": {
+        "chain": [
+          {
+            "actionNames": [],
+            "id": "np.feedback.open",
+            "actionNamesRc": 0,
+            "description": "反馈与建议",
+            "role": "AXDisclosureTriangle"
+          },
+          {
+            "actionNames": [],
+            "id": "",
+            "actionNamesRc": 0,
+            "description": "",
+            "role": "AXGroup"
+          },
+          {
+            "actionNames": [
+              "AXScrollLeftByPage",
+              "AXScrollRightByPage",
+              "AXScrollUpByPage",
+              "AXScrollDownByPage"
+            ],
+            "id": "",
+            "actionNamesRc": 0,
+            "description": "",
+            "role": "AXScrollArea"
+          },
+          {
+            "actionNames": [],
+            "id": "",
+            "actionNamesRc": 0,
+            "description": "",
+            "role": "AXGroup"
+          },
+          {
+            "actionNames": [
+              "AXRaise"
+            ],
+            "id": "nearpane-main-window",
+            "actionNamesRc": 0,
+            "description": "",
+            "role": "AXWindow"
+          }
+        ]
+      },
+      "axStatus": {
+        "AXAttributesResult": 0,
+        "role": "AXDisclosureTriangle",
+        "AXExpanded": {
+          "current": null,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "AXDisclosing": {
+          "current": false,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "front": 1,
+        "AXFocused": {
+          "current": null,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "attributes": [
+          "AXDisclosing",
+          "AXParent",
+          "AXAutoInteractable",
+          "AXRoleDescription",
+          "AXValueDescription",
+          "AXImageData",
+          "AXChildren",
+          "AXIdentifier",
+          "AXPath",
+          "AXAttributedDescription",
+          "AXTopLevelUIElement",
+          "AXEnabled",
+          "AXSubrole",
+          "AXWindow",
+          "AXRole",
+          "AXActivationPoint",
+          "AXValue",
+          "AXChildrenInNavigationOrder",
+          "AXFrame",
+          "AXSize",
+          "AXPosition"
+        ],
+        "AXValue": {
+          "current": false,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "actions": [],
+        "AXActionsResult": 0
+      },
+      "systemWindowHit": true,
+      "post": {
+        "form": true,
+        "disclosure": true
+      },
+      "changed": true,
+      "picture": {
+        "window": 33807,
+        "file": "feedback-arrow-hit-2.png",
+        "sha": "d0f7904821da9ecdd162687174cfd0ee652ac70ceade7e72a3b724e41dd361a8"
+      }
+    },
+    {
+      "kind": "arrow",
+      "pos": [
+        1690,
+        445
+      ],
+      "pre": {
+        "form": true,
+        "disclosure": true
+      },
+      "hit": {
+        "chain": [
+          {
+            "actionNames": [],
+            "id": "np.feedback.open",
+            "actionNamesRc": 0,
+            "description": "反馈与建议",
+            "role": "AXDisclosureTriangle"
+          },
+          {
+            "actionNames": [],
+            "id": "",
+            "actionNamesRc": 0,
+            "description": "",
+            "role": "AXGroup"
+          },
+          {
+            "actionNames": [
+              "AXScrollLeftByPage",
+              "AXScrollRightByPage",
+              "AXScrollUpByPage",
+              "AXScrollDownByPage"
+            ],
+            "id": "",
+            "actionNamesRc": 0,
+            "description": "",
+            "role": "AXScrollArea"
+          },
+          {
+            "actionNames": [],
+            "id": "",
+            "actionNamesRc": 0,
+            "description": "",
+            "role": "AXGroup"
+          },
+          {
+            "actionNames": [
+              "AXRaise"
+            ],
+            "id": "nearpane-main-window",
+            "actionNamesRc": 0,
+            "description": "",
+            "role": "AXWindow"
+          }
+        ]
+      },
+      "axStatus": {
+        "AXAttributesResult": 0,
+        "role": "AXDisclosureTriangle",
+        "AXExpanded": {
+          "current": null,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "AXDisclosing": {
+          "current": true,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "front": 1,
+        "AXFocused": {
+          "current": null,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "attributes": [
+          "AXDisclosing",
+          "AXParent",
+          "AXAutoInteractable",
+          "AXRoleDescription",
+          "AXValueDescription",
+          "AXImageData",
+          "AXChildren",
+          "AXIdentifier",
+          "AXPath",
+          "AXAttributedDescription",
+          "AXTopLevelUIElement",
+          "AXEnabled",
+          "AXSubrole",
+          "AXWindow",
+          "AXRole",
+          "AXActivationPoint",
+          "AXValue",
+          "AXChildrenInNavigationOrder",
+          "AXFrame",
+          "AXSize",
+          "AXPosition"
+        ],
+        "AXValue": {
+          "current": true,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "actions": [],
+        "AXActionsResult": 0
+      },
+      "systemWindowHit": true,
+      "post": {
+        "form": false,
+        "disclosure": false
+      },
+      "changed": true,
+      "picture": {
+        "window": 33807,
+        "file": "feedback-arrow-hit-3.png",
+        "sha": "727318aa6d2831fa15882e87fcd0274d8e579d6d466b0a2f68d1f1bcbdcf39c0"
+      }
+    },
+    {
+      "kind": "arrow",
+      "pos": [
+        1690,
+        445
+      ],
+      "pre": {
+        "form": false,
+        "disclosure": false
+      },
+      "hit": {
+        "chain": [
+          {
+            "actionNames": [],
+            "id": "np.feedback.open",
+            "actionNamesRc": 0,
+            "description": "反馈与建议",
+            "role": "AXDisclosureTriangle"
+          },
+          {
+            "actionNames": [],
+            "id": "",
+            "actionNamesRc": 0,
+            "description": "",
+            "role": "AXGroup"
+          },
+          {
+            "actionNames": [
+              "AXScrollLeftByPage",
+              "AXScrollRightByPage",
+              "AXScrollUpByPage",
+              "AXScrollDownByPage"
+            ],
+            "id": "",
+            "actionNamesRc": 0,
+            "description": "",
+            "role": "AXScrollArea"
+          },
+          {
+            "actionNames": [],
+            "id": "",
+            "actionNamesRc": 0,
+            "description": "",
+            "role": "AXGroup"
+          },
+          {
+            "actionNames": [
+              "AXRaise"
+            ],
+            "id": "nearpane-main-window",
+            "actionNamesRc": 0,
+            "description": "",
+            "role": "AXWindow"
+          }
+        ]
+      },
+      "axStatus": {
+        "AXAttributesResult": 0,
+        "role": "AXDisclosureTriangle",
+        "AXExpanded": {
+          "current": null,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "AXDisclosing": {
+          "current": false,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "front": 1,
+        "AXFocused": {
+          "current": null,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "attributes": [
+          "AXDisclosing",
+          "AXParent",
+          "AXAutoInteractable",
+          "AXRoleDescription",
+          "AXValueDescription",
+          "AXImageData",
+          "AXChildren",
+          "AXIdentifier",
+          "AXPath",
+          "AXAttributedDescription",
+          "AXTopLevelUIElement",
+          "AXEnabled",
+          "AXSubrole",
+          "AXWindow",
+          "AXRole",
+          "AXActivationPoint",
+          "AXValue",
+          "AXChildrenInNavigationOrder",
+          "AXFrame",
+          "AXSize",
+          "AXPosition"
+        ],
+        "AXValue": {
+          "current": false,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "actions": [],
+        "AXActionsResult": 0
+      },
+      "systemWindowHit": true,
+      "post": {
+        "form": true,
+        "disclosure": true
+      },
+      "changed": true,
+      "picture": {
+        "window": 33807,
+        "file": "feedback-arrow-hit-4.png",
+        "sha": "d0f7904821da9ecdd162687174cfd0ee652ac70ceade7e72a3b724e41dd361a8"
+      }
+    },
+    {
+      "kind": "arrow",
+      "pos": [
+        1690,
+        445
+      ],
+      "pre": {
+        "form": true,
+        "disclosure": true
+      },
+      "hit": {
+        "chain": [
+          {
+            "actionNames": [],
+            "id": "np.feedback.open",
+            "actionNamesRc": 0,
+            "description": "反馈与建议",
+            "role": "AXDisclosureTriangle"
+          },
+          {
+            "actionNames": [],
+            "id": "",
+            "actionNamesRc": 0,
+            "description": "",
+            "role": "AXGroup"
+          },
+          {
+            "actionNames": [
+              "AXScrollLeftByPage",
+              "AXScrollRightByPage",
+              "AXScrollUpByPage",
+              "AXScrollDownByPage"
+            ],
+            "id": "",
+            "actionNamesRc": 0,
+            "description": "",
+            "role": "AXScrollArea"
+          },
+          {
+            "actionNames": [],
+            "id": "",
+            "actionNamesRc": 0,
+            "description": "",
+            "role": "AXGroup"
+          },
+          {
+            "actionNames": [
+              "AXRaise"
+            ],
+            "id": "nearpane-main-window",
+            "actionNamesRc": 0,
+            "description": "",
+            "role": "AXWindow"
+          }
+        ]
+      },
+      "axStatus": {
+        "AXAttributesResult": 0,
+        "role": "AXDisclosureTriangle",
+        "AXExpanded": {
+          "current": null,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "AXDisclosing": {
+          "current": true,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "front": 1,
+        "AXFocused": {
+          "current": null,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "attributes": [
+          "AXDisclosing",
+          "AXParent",
+          "AXAutoInteractable",
+          "AXRoleDescription",
+          "AXValueDescription",
+          "AXImageData",
+          "AXChildren",
+          "AXIdentifier",
+          "AXPath",
+          "AXAttributedDescription",
+          "AXTopLevelUIElement",
+          "AXEnabled",
+          "AXSubrole",
+          "AXWindow",
+          "AXRole",
+          "AXActivationPoint",
+          "AXValue",
+          "AXChildrenInNavigationOrder",
+          "AXFrame",
+          "AXSize",
+          "AXPosition"
+        ],
+        "AXValue": {
+          "current": true,
+          "settable": 0,
+          "settableRc": 0
+        },
+        "actions": [],
+        "AXActionsResult": 0
+      },
+      "systemWindowHit": true,
+      "post": {
+        "form": false,
+        "disclosure": false
+      },
+      "changed": true,
+      "picture": {
+        "window": 33807,
+        "file": "feedback-arrow-hit-5.png",
+        "sha": "727318aa6d2831fa15882e87fcd0274d8e579d6d466b0a2f68d1f1bcbdcf39c0"
+      }
+    }
+  ],
+  "allDraftFieldsSame": true,
+  "closed": true,
+  "end": 1796946057.442792
+}
