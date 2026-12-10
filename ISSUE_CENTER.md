@@ -676,6 +676,9 @@
 
 ### NP-TASK-WAREHOUSE-001 — 待办缺失基本管理且检索状态下新增不可达
 
+**2026-12-11 正式 0.0.9（129）筛中任务的实际逐键替换。** 宿主私有资料，在“全部”“未完成”两种状态分别筛出同一个测试 UUID，选中其全文，逐键改成不再匹配原搜索词的新正文。全程每个输入单元（含中文及 emoji）都由原编辑器回读，继续输入时仍聚焦同一行。离开编辑器后该行才退出原查询；检索新文本又返回同一 UUID，磁盘正文完整，其余任务状态和内容相同。2/2 组均通过。另连续三次改写该 UUID 后立即搜索完整新值，在 0.24、约 0.9、约 2.2 秒的读回及重新进入仓库时均可定位。较早一次在页面上正确显示查询时，辅助功能没有列出目标行，切回仓库后可见；当时未留同帧画面，上述 3 次带前后图的用例未复现。本组仅补证筛中输入与随后的重新定位。[逐键、UUID 和其余数据](docs/verification/stable-0.0.9-soak-20261211/task-replacement-with-active-filter.json) · [三次改写后重新查找](docs/verification/stable-0.0.9-soak-20261211/task-filter-exact-after-edit.json) · [原页](docs/verification/stable-0.0.9-soak-20261211/task-filter-same-page-1.png) · [返回后](docs/verification/stable-0.0.9-soak-20261211/task-filter-after-reopen-1.png)。
+
+
 - **当前状态（2026-12-09）：** 已验证。acf4177 未改签名 Host 在匹配查询 NP009、不匹配查询 NO_MATCH_NP009、完成筛选三种场景各只发一次新增：AXPress=0，持久化恰好新增一个 UUID，移除遮挡新任务的查询／筛选并聚焦新编辑器；既有逐字替换与窄宽重排原生回归继续通过。完成按钮的 AX 语义另归 NP-TASK-ACCESSIBILITY-001；本条七任务／筛选范围不覆盖新发现的长列表首次键入错误，后者继续由 NP-TASK-ADD-FOCUS-001 修复。[本轮三个新增场景](docs/verification/stable-0.0.9-native/tasks-filtered-add-acf4177.json) · [逐字输入和宽度](docs/verification/stable-0.0.9-native/2026-12-08-checkpoint.json)。
 
 **0.0.9 开发进展（2026-12-08）：** 加入完成状态筛选、删除及明确的新建定位；搜索期间新增会移除遮住新条目的筛选并聚焦唯一新任务。原生输入与持久化回归待本批执行。 统一跟踪于 [PR #64](https://github.com/haohongfei2001-png/nearpane/pull/64)。
