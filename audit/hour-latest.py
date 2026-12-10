@@ -65,6 +65,9 @@ try:
           and json.loads((out / "candidate.json").read_text())["packageType"] == "engineering candidate"):
         scenario("native-fullscreen", ["python3", tools/"usage-009-native-fullscreen.py"],
                  {"APP": str(args.app), "OUT": str(out/"fullscreen")}, budget=180)
+    elif (theme == 1 and json.loads((out / "candidate.json").read_text())["packageType"] == "engineering candidate"):
+        scenario("physical-find", ["python3", tools/"usage-009-physical-search.py"],
+                 {"APP": str(args.app), "OUT": str(out/"physical-find")}, budget=190)
     elif theme == 1:
         scenario("music", ["python3", media/"music_use.py", args.app, out/"music", *identity, "--lyrics"], budget=330)
     elif theme == 2:
