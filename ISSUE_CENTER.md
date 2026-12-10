@@ -287,6 +287,8 @@
 
 **冻结提交原生复现。** `a1b712f`、ARM macOS 26.7.2 的原生模块操作中，从截图板打开卸载，终态确认框仍只显示「卸载模块？」与「卸载模块」。[本轮确认框原图](https://github.com/haohongfei2001-png/nearpane/blob/45e3eb45e8bf73df4a32848513c5ab9ff9ad6164/evidence/a1b712f/lifecycle-uninstall-confirmation.png)
 
+**0.0.10（130）卸载确认文案仍可复现，P2。** 公证工程候选 `0481d85` 中，从已停用的截图板行尾真实打开菜单和确认面板。对话框标题为「卸载模块？」，破坏性按钮为「卸载模块」，正文仅告知会保留资料。截图板名称被灰色背景及确认面板遮住，用户在最后一步无法从弹窗核对目标。第二份独立证据为 `39d9aa6` 同版本 DEBUG 宿主的 `lifecycle-uninstall-confirmation.png`，同样显示没有目标名的文案。PR #66 `2bea0935` 第 272–276 行仍使用固定字符串，本次对该 SHA 仅有源码证据。沿用本条，卸载执行及保留资料已有各自结论。将当前行的模块名带入确认标题；验收时分别从截图板、音乐板进入并取消，再确认移除一个隔离安装的模块。此次复审不新增交互时长。[公证候选实图](https://github.com/haohongfei2001-png/nearpane/actions/runs/48451098136/artifacts/16355349317) · [独立 DEBUG 对照](https://github.com/haohongfei2001-png/nearpane/actions/runs/48451097709/artifacts/16357562052) · [候选文案](https://github.com/haohongfei2001-png/nearpane/blob/2bea09359f6ab3b8bf424b0abf05ab37cbda60b9/Sources/NearpaneUI/ModuleManagementView.swift#L272-L276)
+
 ### NP-MODULE-REPOSITORY-001 — 模块启停与对应仓库状态联动
 
 - **优先级：** P1
