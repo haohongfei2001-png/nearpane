@@ -1,0 +1,34 @@
+name: Review published native patrol evidence
+on:
+  push:
+    branches: [audit/stable-latest-usage-20261210]
+    paths:
+      - 'audit/evidence-review-target'
+      - '.github/workflows/audit-evidence-review.yml'
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: native-patrol-evidence-review
+  cancel-in-progress: false
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Read verified artifact, operation receipts and images
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PART: ${{ matrix.part }}
+        run: |
+          /usr/bin/python3 -c 'import PIL' || (sudo apt-get update -qq && sudo apt-get install -y python3-pil)
+          /usr/bin/python3 audit/review-published-segment.py
