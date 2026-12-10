@@ -133,6 +133,69 @@ def state(stage):
 time.sleep(.55)
 rows=state("01-all")
 if set(rows)!=set(p.name for p in paths):raise RuntimeError("Three exact disposable rows required")
+if os.environ.get("NP_MULTI_DELIVERY") == "1":
+    # Compare a single archived file and a selected pair in separate empty Finder folders.
+    # Verify the actual receiving directory, item count, names and bytes after each release.
+    root = Path(tempfile.mkdtemp(prefix="NP-delivery-"))
+    inventory = {p.name: digest(p) for p in paths}
+    deliveries = []
+    ctl("place", pid, "nearpane-main-window", 0, 34, 735, 525)
+    for label, selected in (("single", [paths[2]]), ("pair", paths[:2])):
+        target = root / (unique + "-" + label)
+        target.mkdir()
+        subprocess.run(["open", str(target)], check=True)
+        time.sleep(0.7)
+        layout = ctl("windowplace", finder, target.name, 430, 320, 550, 370)
+        bounds = layout.get("frame")
+        if not bounds: raise RuntimeError("Finder destination window missing")
+        if label == "pair":
+            ctl("activate", pid)
+            time.sleep(.35)
+            if node("file-archive-select").get("frame"):
+                click("file-archive-select")
+            for path in selected: click(rows[path.name])
+            state("delivery-02-pair-selected")
+            labels = [str(n.get(k,"")).replace(" ","") for n in nodes()
+                      for k in ("title","description","value")]
+            if "已选2项" not in labels: raise RuntimeError("Two-item selection was not verified")
+        item = node(rows[selected[0].name])
+        x,y,w,h = item["frame"]
+        source = (round(x+min(w*.25,42)),round(y+h/2))
+        # Keep the destination visible even while the Nearpane management window is frontmost.
+        x,y,w,h = bounds
+        target_hit = None
+        for fx in (.86,.74,.64):
+            dest = (round(x+w*fx), round(y+h*.70))
+            htest = ctl("rowhit", *dest, target.name)
+            if htest.get("pid")==finder and any(
+                n.get("role")=="AXWindow" and n.get("title")==target.name
+                for n in htest.get("ancestors",[])):
+                target_hit = htest
+                break
+        source_hit = ctl("rowhit",*source,rows[selected[0].name])
+        event("multi-endpoints",stage=label,source=source,sourceHit=source_hit,
+              destination=dest,destinationHit=target_hit,layout=layout)
+        if not target_hit or source_hit.get("pid")!=pid or not any(
+            n.get("id")==rows[selected[0].name] for n in source_hit.get("ancestors",[])):
+            photo("delivery-"+label+"-unavailable")
+            raise RuntimeError("Could not hit the named file and its independent Finder destination")
+        photo("delivery-"+label+"-before")
+        posted = ctl("drag",*source,*dest)
+        event("multi-drop",stage=label,posted=posted)
+        expected = {p.name:inventory[p.name] for p in selected}
+        deadlines = (0.3,1.2,3.0,5.0)
+        started = time.monotonic()
+        for delay in deadlines:
+            time.sleep(max(0,started+delay-time.monotonic()))
+            actual = {p.name:digest(p) for p in target.iterdir() if p.is_file() and not p.name.startswith(".")}
+            event("finder-receipt",stage=label,expected=expected,actual=actual,
+                  originals={p.name:digest(p) for p in paths})
+        photo("delivery-"+label+"-after")
+        deliveries.append(actual==expected)
+    event("multi-result",singleControl=deliveries[0],pairMatched=deliveries[1],
+          originalsPreserved=inventory=={p.name:digest(p) for p in paths})
+    raise SystemExit(0)
+
 click("file-archive-select"); click(rows[paths[0].name])
 state("02-alpha-selected")
 click("file-archive-search");type_text("Beta")
