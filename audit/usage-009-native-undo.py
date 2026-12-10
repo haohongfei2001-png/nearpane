@@ -208,8 +208,40 @@ def cross_surface_cycle():
     event("cross-history-readback",token=token,secondToken=second_token,
           undoRestoredFirst={k:undo.get(k)==first[k] for k in first},
           redoRestoredSecond={k:redo.get(k)==second[k] for k in second})
+def measure_typing_group(label, editor):
+    token = "kiwifruit"
+    before = record(label+"-before")[editor]
+    if not isinstance(before,str):
+        raise RuntimeError("Initial editor unavailable")
+    type_physical(token,editor)
+    typed = record(label+"-typed")[editor]
+    # Identify the insertion point even when earlier trials contain the same word.
+    pos = next((i for i in range(len(before)+1)
+                if typed==before[:i]+token+before[i:]), None)
+    if pos is None:
+        event("group-blocked",stage=label,reason="insertion not established")
+        return
+    steps = []
+    for attempt in range(len(token)):
+        shortcut()
+        actual = node(editor).get("value")
+        remaining = next((n for n in range(len(token)+1)
+                          if actual==before[:pos]+token[:n]+before[pos:]),None)
+        steps.append(remaining)
+        event("group-step",stage=label,remaining=remaining,attempt=attempt+1)
+        if remaining is None or remaining==0 or (len(steps)>1 and remaining==steps[-2]):
+            break
+    record(label+"-after-undo")
+    event("group-readback",stage=label,steps=steps,baselineRestored=(node(editor).get("value")==before))
 if os.environ.get("NP_CROSS_ONLY") == "1":
     cross_surface_cycle()
+    measure_typing_group("both-main",main_editor)
+    measure_typing_group("both-shelf",shelf)
+    click("nearpane-domain-com.holdsnow.nearpane.memo")
+    if node(shelf).get("frame"):
+        event("group-blocked",stage="alone-main",reason="shelf editor still visible")
+    else:
+        measure_typing_group("alone-main",main_editor)
     raise SystemExit(0)
 verify_edit_cycle("01-main",main_editor,"alpha")
 shelf_open()
