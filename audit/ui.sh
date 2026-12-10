@@ -245,6 +245,17 @@ static void runAX(void) {
     }
     if (press(@"main-nav-modules")) {
         snap(@"modules",YES);
+        if ([out hasSuffix:@"/startup/setup"] && cleanClick(@"main-nav-settings")) {
+            for (NSString *suffix in @[@"riftlet", @"files", @"lyrictile"]) {
+                NSString *key=[@"main-module-nav-com.holdsnow.nearpane." stringByAppendingString:suffix];
+                BOOL found=cleanClick(key);
+                NSString *stage=[@"module-settings-entry-" stringByAppendingString:suffix];
+                logEvent(@"module settings visit",@{@"entry":key,@"clickDispatched":@(found)});
+                snap(stage,YES);
+                cleanClick(@"main-nav-settings");
+            }
+            cleanClick(@"main-nav-modules");
+        }
         for(NSString *suffix in @[@"tasks",@"files"]) {
             NSString *ident = [@"module-enabled-com.holdsnow.nearpane." stringByAppendingString:suffix];
             inventory();
