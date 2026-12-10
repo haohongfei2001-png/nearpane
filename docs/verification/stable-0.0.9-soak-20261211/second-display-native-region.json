@@ -1,0 +1,159 @@
+{
+  "epoch": 1796941227.3699908,
+  "pid": 35399,
+  "topologyBefore": [
+    {
+      "main": true,
+      "w": 1470,
+      "id": 1,
+      "h": 956,
+      "x": 0,
+      "mirrored": false,
+      "y": 0
+    }
+  ],
+  "addedDisplay": {
+    "did": 41,
+    "fixture": 4806,
+    "originalDisplaysUnchanged": true,
+    "wid": 31198,
+    "originalMain": 1
+  },
+  "windowBeforeSelection": {
+    "height": 600,
+    "otherUserWindows": 4,
+    "x": 1470,
+    "y": 0,
+    "width": 800,
+    "foreignVisibleWindowsAbove": 0,
+    "fullOpaqueGeometry": true,
+    "systemWindows": 13,
+    "safe": 1,
+    "exclusiveDisplay": true
+  },
+  "isolatedWindowReference": {
+    "checked": 480000,
+    "height": 600,
+    "nonOpaque": 0,
+    "offPaletteOrWrongHalf": 0,
+    "width": 800
+  },
+  "before": [
+    {
+      "box": [
+        1752,
+        212,
+        1988,
+        388
+      ],
+      "safe": true,
+      "readback": {
+        "frontmostFixture": true
+      },
+      "obstructionCategory": {}
+    },
+    {
+      "box": [
+        1772,
+        137,
+        1968,
+        263
+      ],
+      "safe": true,
+      "readback": {
+        "frontmostFixture": true
+      },
+      "obstructionCategory": {}
+    },
+    {
+      "box": [
+        1762,
+        374,
+        1978,
+        468
+      ],
+      "safe": true,
+      "readback": {
+        "frontmostFixture": true
+      },
+      "obstructionCategory": {}
+    }
+  ],
+  "regionSelectorOpen": true,
+  "during": [
+    {
+      "box": [
+        1752,
+        212,
+        1988,
+        388
+      ],
+      "safe": true,
+      "readback": {
+        "frontmostFixture": true
+      },
+      "obstructionCategory": {}
+    },
+    {
+      "box": [
+        1772,
+        137,
+        1968,
+        263
+      ],
+      "safe": true,
+      "readback": {
+        "frontmostFixture": true
+      },
+      "obstructionCategory": {}
+    },
+    {
+      "box": [
+        1762,
+        374,
+        1978,
+        468
+      ],
+      "safe": true,
+      "readback": {
+        "frontmostFixture": true
+      },
+      "obstructionCategory": {}
+    }
+  ],
+  "box": [
+    1752,
+    212,
+    1988,
+    388
+  ],
+  "checkedGesture": {
+    "motionSamples": 14,
+    "protectedWholeRectAtEachStep": true
+  },
+  "original": {
+    "checked": 41536,
+    "height": 176,
+    "nonOpaque": 0,
+    "offPaletteOrWrongHalf": 0,
+    "width": 236
+  },
+  "queueID": "DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+  "sequence": 66,
+  "evidence": "second-display-region-4b61d5b9a99c.png",
+  "sha256": "4b61d5b9a99c4eaeeea4390f26e19e56144c5781695aa98290308711fb94773d",
+  "protectedRegionSaved": true,
+  "topologyAfter": [
+    {
+      "x": 0,
+      "mirrored": false,
+      "id": 1,
+      "main": true,
+      "y": 0,
+      "w": 1470,
+      "h": 956
+    }
+  ],
+  "originalTopologyRestored": true,
+  "verified": true
+}

@@ -1,0 +1,4 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-10 14:17:56.561 E  NearpaneHost[54818:4ed3f] [com.apple.CFBundle:plugin] AddInstanceForFactory: No factory registered for id <CFUUID 0x79a44a7240> F8BB1C28-BAE8-11D6-9C31-00039315CD46
+2026-12-10 14:18:58.458 E  NearpaneHost[54818:3cc4a] [com.apple.HIServices:DragAndDrop] 0 Reentrant message: kDragIPCDropEnded, current message: kDragIPCFlockingPing
+2026-12-10 14:18:58.469 E  NearpaneHost[54818:3cc4a] [com.apple.HIServices:DragAndDrop] a SendDragIPCMessage kDragIPCWithinWindow failed with error -1850

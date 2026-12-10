@@ -1,0 +1,729 @@
+{
+  "version": "0.0.9 (129)",
+  "began": 1796940766.974489,
+  "tag": "Ink96108",
+  "receiptRoot": "/Users/riftqa/soak129-media/runs/Ink96108",
+  "docName": "Diagram-Ink96108.rtfd",
+  "document": "/Users/riftqa/soak129-media/runs/Ink96108/Diagram-Ink96108.rtfd",
+  "marker": "Evidence sketch Ink96108 below.",
+  "attempts": [
+    {
+      "beforeIDs": [
+        "D5B940D6-017C-4C62-9EB1-6DFD42157866",
+        "E3845DC5-5551-43C0-92AD-6DB8EA8DCDE2",
+        "2E4696B9-DE47-466C-82E3-1EACC4095571"
+      ],
+      "background": {
+        "backdrop": 0,
+        "displayHeight": 900,
+        "displayWidth": 1440,
+        "event": "ready",
+        "h": 900,
+        "pid": 67674,
+        "w": 1440,
+        "window": 1539,
+        "x": 0,
+        "y": 0
+      },
+      "markedAreaBefore": "EVIDENCE/screens/1211-061255-rtfd-region-marked-source-c6233d7b95.png",
+      "gesture": [
+        248,
+        394,
+        864,
+        760
+      ],
+      "selectorDismissed": true,
+      "afterAreaGesture": null,
+      "trace": null,
+      "captureError": null,
+      "acceptedAsProductFailure": false,
+      "note": "初次手势后没有新入库记录，未采集到完整访客输入轨迹。"
+    },
+    {
+      "beforeIDs": [
+        "D5B940D6-017C-4C62-9EB1-6DFD42157866",
+        "E3845DC5-5551-43C0-92AD-6DB8EA8DCDE2",
+        "2E4696B9-DE47-466C-82E3-1EACC4095571"
+      ],
+      "background": {
+        "backdrop": 0,
+        "displayHeight": 900,
+        "displayWidth": 1440,
+        "event": "ready",
+        "h": 900,
+        "pid": 68197,
+        "w": 1440,
+        "window": 1543,
+        "x": 0,
+        "y": 0
+      },
+      "markedAreaBefore": "EVIDENCE/screens/1211-061418-rtfd-region-marked-source-c6233d7b95.png",
+      "gesture": [
+        240,
+        390,
+        870,
+        768
+      ],
+      "selectorDismissed": true,
+      "afterAreaGesture": {
+        "screen": "EVIDENCE/screens/1211-061421-rtfd-after-area-gesture-a4f6a4ffa6.png",
+        "lines": [
+          "截图板",
+          "文件板",
+          "♪",
+          "音乐板",
+          "记事本",
+          "Nearpane 129•QA"
+        ],
+        "windows": [
+          {
+            "kCGWindowLayer": 102,
+            "kCGWindowIsOnscreen": true,
+            "kCGWindowNumber": 1542,
+            "kCGWindowBounds": {
+              "X": 0,
+              "Height": 900,
+              "Y": 0,
+              "Width": 1440
+            },
+            "kCGWindowAlpha": 1
+          }
+        ]
+      },
+      "trace": [
+        {
+          "down": false,
+          "dragPasteboardChange": 67,
+          "time": 1796940858.52675,
+          "x": 1313,
+          "y": 192
+        },
+        {
+          "down": false,
+          "dragPasteboardChange": 67,
+          "time": 1796940858.891686,
+          "x": 239,
+          "y": 389
+        }
+      ],
+      "captureError": "AssertionError([])",
+      "acceptedAsProductFailure": false,
+      "note": "访客独立轨迹只记录到起点，无按下或后续移动，输入未到达。"
+    },
+    {
+      "beforeIDs": [
+        "D5B940D6-017C-4C62-9EB1-6DFD42157866",
+        "E3845DC5-5551-43C0-92AD-6DB8EA8DCDE2",
+        "2E4696B9-DE47-466C-82E3-1EACC4095571"
+      ],
+      "background": {
+        "backdrop": 0,
+        "displayHeight": 900,
+        "displayWidth": 1440,
+        "event": "ready",
+        "h": 900,
+        "pid": 68810,
+        "w": 1440,
+        "window": 1548,
+        "x": 0,
+        "y": 0
+      },
+      "markedAreaBefore": "EVIDENCE/screens/1211-061554-rtfd-region-marked-source-c6233d7b95.png",
+      "gesture": [
+        870,
+        768,
+        240,
+        390
+      ],
+      "selectorDismissed": true,
+      "afterAreaGesture": {
+        "screen": "EVIDENCE/screens/1211-061558-rtfd-after-area-gesture-6b396118f7.png",
+        "lines": [],
+        "windows": []
+      },
+      "trace": [
+        {
+          "down": false,
+          "dragPasteboardChange": 67,
+          "time": 1796940954.843406,
+          "x": 1313,
+          "y": 192
+        },
+        {
+          "down": false,
+          "dragPasteboardChange": 67,
+          "time": 1796940955.1939821,
+          "x": 869,
+          "y": 767
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 67,
+          "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+          "time": 1796940956.1082602,
+          "x": 869,
+          "y": 767
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 67,
+          "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+          "time": 1796940956.233931,
+          "x": 843,
+          "y": 752
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 67,
+          "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+          "time": 1796940956.274745,
+          "x": 817,
+          "y": 736
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 67,
+          "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+          "time": 1796940956.316602,
+          "x": 791,
+          "y": 720
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 67,
+          "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+          "time": 1796940956.358207,
+          "x": 738,
+          "y": 689
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 67,
+          "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+          "time": 1796940956.400413,
+          "x": 712,
+          "y": 673
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 67,
+          "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+          "time": 1796940956.441494,
+          "x": 686,
+          "y": 657
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 67,
+          "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+          "time": 1796940956.482975,
+          "x": 659,
+          "y": 641
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 67,
+          "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+          "time": 1796940956.523889,
+          "x": 607,
+          "y": 610
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 67,
+          "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+          "time": 1796940956.564364,
+          "x": 581,
+          "y": 594
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 67,
+          "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+          "time": 1796940956.605001,
+          "x": 528,
+          "y": 563
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 67,
+          "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+          "time": 1796940956.641017,
+          "x": 502,
+          "y": 547
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 67,
+          "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+          "time": 1796940956.681356,
+          "x": 476,
+          "y": 531
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 67,
+          "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+          "time": 1796940956.722687,
+          "x": 449,
+          "y": 515
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 67,
+          "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+          "time": 1796940956.758491,
+          "x": 397,
+          "y": 484
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 67,
+          "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+          "time": 1796940956.80043,
+          "x": 371,
+          "y": 468
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 67,
+          "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+          "time": 1796940956.8411632,
+          "x": 344,
+          "y": 452
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 67,
+          "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+          "time": 1796940956.882752,
+          "x": 318,
+          "y": 437
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 67,
+          "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+          "time": 1796940956.920114,
+          "x": 266,
+          "y": 405
+        },
+        {
+          "down": true,
+          "dragPasteboardChange": 67,
+          "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+          "time": 1796940956.9594998,
+          "x": 239,
+          "y": 389
+        },
+        {
+          "down": false,
+          "dragPasteboardChange": 67,
+          "time": 1796940957.1173348,
+          "x": 239,
+          "y": 389
+        }
+      ],
+      "captureError": "AssertionError([])",
+      "acceptedAsProductFailure": false,
+      "note": "访客看到完整反向手势，时间与临时 QA 校准窗重叠（06:15:54.876–06:16:17.528），作为环境干扰排除。"
+    }
+  ],
+  "pid": 54818,
+  "beforeIDs": [
+    "D5B940D6-017C-4C62-9EB1-6DFD42157866",
+    "E3845DC5-5551-43C0-92AD-6DB8EA8DCDE2",
+    "2E4696B9-DE47-466C-82E3-1EACC4095571"
+  ],
+  "clickSelector": [
+    1314,
+    193
+  ],
+  "background": {
+    "backdrop": 0,
+    "displayHeight": 900,
+    "displayWidth": 1440,
+    "event": "ready",
+    "h": 900,
+    "pid": 69464,
+    "w": 1440,
+    "window": 1560,
+    "x": 0,
+    "y": 0
+  },
+  "markedAreaBefore": "EVIDENCE/screens/1211-061754-rtfd-region-marked-source-c6233d7b95.png",
+  "gesture": [
+    905,
+    688,
+    540,
+    450
+  ],
+  "selectorDismissed": true,
+  "afterAreaGesture": {
+    "screen": "EVIDENCE/screens/1211-061757-rtfd-after-area-gesture-a61d0e8ffd.png",
+    "lines": [
+      "截图板",
+      "日",
+      "记事本",
+      "文件板",
+      "♪",
+      "音乐板",
+      "口",
+      "Nearpane 129•QA"
+    ],
+    "windows": [
+      {
+        "kCGWindowBounds": {
+          "X": 0,
+          "Height": 900,
+          "Y": 0,
+          "Width": 1440
+        },
+        "kCGWindowNumber": 1559,
+        "kCGWindowAlpha": 1,
+        "kCGWindowIsOnscreen": true,
+        "kCGWindowLayer": 102
+      }
+    ]
+  },
+  "trace": [
+    {
+      "down": false,
+      "dragPasteboardChange": 67,
+      "time": 1796941074.2664971,
+      "x": 1313,
+      "y": 192
+    },
+    {
+      "down": false,
+      "dragPasteboardChange": 67,
+      "time": 1796941074.6254392,
+      "x": 904,
+      "y": 687
+    },
+    {
+      "down": true,
+      "dragPasteboardChange": 67,
+      "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+      "time": 1796941075.535668,
+      "x": 904,
+      "y": 687
+    },
+    {
+      "down": true,
+      "dragPasteboardChange": 67,
+      "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+      "time": 1796941075.6668139,
+      "x": 889,
+      "y": 678
+    },
+    {
+      "down": true,
+      "dragPasteboardChange": 67,
+      "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+      "time": 1796941075.707253,
+      "x": 874,
+      "y": 668
+    },
+    {
+      "down": true,
+      "dragPasteboardChange": 67,
+      "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+      "time": 1796941075.7493382,
+      "x": 859,
+      "y": 658
+    },
+    {
+      "down": true,
+      "dragPasteboardChange": 67,
+      "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+      "time": 1796941075.789891,
+      "x": 828,
+      "y": 638
+    },
+    {
+      "down": true,
+      "dragPasteboardChange": 67,
+      "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+      "time": 1796941075.832314,
+      "x": 813,
+      "y": 628
+    },
+    {
+      "down": true,
+      "dragPasteboardChange": 67,
+      "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+      "time": 1796941075.873805,
+      "x": 798,
+      "y": 618
+    },
+    {
+      "down": true,
+      "dragPasteboardChange": 67,
+      "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+      "time": 1796941075.910744,
+      "x": 783,
+      "y": 608
+    },
+    {
+      "down": true,
+      "dragPasteboardChange": 67,
+      "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+      "time": 1796941075.951915,
+      "x": 752,
+      "y": 588
+    },
+    {
+      "down": true,
+      "dragPasteboardChange": 67,
+      "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+      "time": 1796941075.992635,
+      "x": 737,
+      "y": 578
+    },
+    {
+      "down": true,
+      "dragPasteboardChange": 67,
+      "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+      "time": 1796941076.0350451,
+      "x": 722,
+      "y": 568
+    },
+    {
+      "down": true,
+      "dragPasteboardChange": 67,
+      "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+      "time": 1796941076.077083,
+      "x": 707,
+      "y": 559
+    },
+    {
+      "down": true,
+      "dragPasteboardChange": 67,
+      "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+      "time": 1796941076.119045,
+      "x": 676,
+      "y": 539
+    },
+    {
+      "down": true,
+      "dragPasteboardChange": 67,
+      "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+      "time": 1796941076.160444,
+      "x": 661,
+      "y": 529
+    },
+    {
+      "down": true,
+      "dragPasteboardChange": 67,
+      "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+      "time": 1796941076.201803,
+      "x": 631,
+      "y": 509
+    },
+    {
+      "down": true,
+      "dragPasteboardChange": 67,
+      "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+      "time": 1796941076.242773,
+      "x": 615,
+      "y": 499
+    },
+    {
+      "down": true,
+      "dragPasteboardChange": 67,
+      "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+      "time": 1796941076.283958,
+      "x": 585,
+      "y": 479
+    },
+    {
+      "down": true,
+      "dragPasteboardChange": 67,
+      "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+      "time": 1796941076.324851,
+      "x": 570,
+      "y": 469
+    },
+    {
+      "down": true,
+      "dragPasteboardChange": 67,
+      "offeredFile": "NP129-d4bab6817490-草稿 1.csv",
+      "time": 1796941076.365751,
+      "x": 539,
+      "y": 449
+    },
+    {
+      "down": false,
+      "dragPasteboardChange": 67,
+      "time": 1796941076.527441,
+      "x": 539,
+      "y": 449
+    }
+  ],
+  "atDragStart": "904 687 1440 900",
+  "waitDiagnostics": [
+    {
+      "time": 1796941078.2815402,
+      "apps": "348     1 /System/Library/CoreServices/WindowManager.app/Contents/MacOS/WindowManager\n  591     1 /System/Library/CoreServices/UserNotificationCenter.app/Contents/MacOS/UserNotificationCenter",
+      "onScreen": [
+        {
+          "layer": 2147483630,
+          "number": 1562,
+          "pid": 165,
+          "bounds": {
+            "X": 1418,
+            "Height": 28,
+            "Y": -6,
+            "Width": 28
+          }
+        },
+        {
+          "bounds": {
+            "X": 1418,
+            "Height": 28,
+            "Y": -6,
+            "Width": 28
+          },
+          "layer": 2147483630,
+          "pid": 165,
+          "number": 1561
+        },
+        {
+          "pid": 54818,
+          "bounds": {
+            "X": 1194,
+            "Height": 256,
+            "Y": 34,
+            "Width": 240
+          },
+          "number": 1189,
+          "layer": 103
+        },
+        {
+          "bounds": {
+            "X": 0,
+            "Height": 900,
+            "Y": 0,
+            "Width": 1440
+          },
+          "layer": 102,
+          "number": 1559,
+          "pid": 54818
+        },
+        {
+          "layer": 100,
+          "pid": 69464,
+          "number": 1560,
+          "bounds": {
+            "X": 0,
+            "Height": 900,
+            "Y": 0,
+            "Width": 1440
+          }
+        },
+        {
+          "bounds": {
+            "X": 0,
+            "Height": 30,
+            "Y": 0,
+            "Width": 1440
+          },
+          "pid": 165,
+          "number": 6,
+          "layer": 24
+        }
+      ],
+      "activeSelector": true
+    }
+  ],
+  "newScreenshot": {
+    "sequence": 4,
+    "id": "4DB82D9B-DA1D-478F-AB54-D7DB579842E7",
+    "file_name": "4db82d9b-da1d-478f-ab54-d7db579842e7.png"
+  },
+  "archivePath": "/Users/riftqa/Library/Application Support/Nearpane Alpha Profiles/generations/9bbf6ee4-df7a-43ce-81f1-08323e99bfce/Riftlet/media/4db82d9b-da1d-478f-ab54-d7db579842e7.png",
+  "markerPixels": {
+    "height": 239,
+    "matchesFixture": false,
+    "orangeFraction": 0.540283203125,
+    "orangeRelativeX": -0.17594169650202182,
+    "tealFraction": 0.451171875,
+    "width": 366
+  },
+  "originalPNG": "EVIDENCE/media/Ink96108-region-source.png",
+  "originalSHA256": "b7281d6363c4fa2be096afdd823ece487b3377a272375c31a3fd97aaa1091ed6",
+  "guestOriginalSHA256": "b7281d6363c4fa2be096afdd823ece487b3377a272375c31a3fd97aaa1091ed6",
+  "dragBefore": "EVIDENCE/screens/1211-061856-rtfd-region-tray-drag-before-8c6d1b54d1.png",
+  "gestureToDocument": [
+    1223,
+    244,
+    1158,
+    472
+  ],
+  "dragAfter": "EVIDENCE/screens/1211-061859-rtfd-region-tray-drag-after-c3e2b978cb.png",
+  "afterDragIDs": [
+    "D5B940D6-017C-4C62-9EB1-6DFD42157866",
+    "E3845DC5-5551-43C0-92AD-6DB8EA8DCDE2",
+    "2E4696B9-DE47-466C-82E3-1EACC4095571",
+    "4DB82D9B-DA1D-478F-AB54-D7DB579842E7"
+  ],
+  "documentSaved": "EVIDENCE/screens/1211-061902-rtfd-region-textedit-edited-80d4b36cf3.png",
+  "savedListing": {
+    "TXT.rtf": "14f4379b13f40c69131f61a13009aca2186be9b638e54ebc76b5c0ed8ca0d6c7",
+    "4db82d9b-da1d-478f-ab54-d7db579842e7.png": "b7281d6363c4fa2be096afdd823ece487b3377a272375c31a3fd97aaa1091ed6"
+  },
+  "closed": true,
+  "reopenedWindow": [
+    1564,
+    1569
+  ],
+  "bodyAfterReopen": "Evidence sketch Ink96108 below.",
+  "reopened": "EVIDENCE/screens/1211-061907-rtfd-region-textedit-reopened-718b5b4f70.png",
+  "reopenedListing": {
+    "TXT.rtf": "14f4379b13f40c69131f61a13009aca2186be9b638e54ebc76b5c0ed8ca0d6c7",
+    "4db82d9b-da1d-478f-ab54-d7db579842e7.png": "b7281d6363c4fa2be096afdd823ece487b3377a272375c31a3fd97aaa1091ed6"
+  },
+  "portableDocument": "EVIDENCE/media/Ink96108-saved-textedit-original.zip",
+  "embeddedFile": "EVIDENCE/media/Ink96108-textedit-embedded.png",
+  "embeddedName": "4db82d9b-da1d-478f-ab54-d7db579842e7.png",
+  "embeddedSHA256": "b7281d6363c4fa2be096afdd823ece487b3377a272375c31a3fd97aaa1091ed6",
+  "sameFileHash": true,
+  "documentMarkerPersisted": true,
+  "embeddedNameInRTF": true,
+  "decodedPixelComparison": {
+    "differingPixels": 0,
+    "embedded": {
+      "decodedSRGBASHA256": "aaa35947d46555d515398781d8f5ced7b7cf1eee114b6b5ab86ad78d46bf9035",
+      "format": "public.png",
+      "height": 239,
+      "width": 366
+    },
+    "equalPixelDimensions": true,
+    "maxChannelDelta": 0,
+    "pixelCount": 87474,
+    "source": {
+      "decodedSRGBASHA256": "aaa35947d46555d515398781d8f5ced7b7cf1eee114b6b5ab86ad78d46bf9035",
+      "format": "public.png",
+      "height": 239,
+      "width": 366
+    }
+  },
+  "verified": true,
+  "end": 1796941147.41737,
+  "postDeliveryQueueRow": {
+    "sequence": 4,
+    "id": "4DB82D9B-DA1D-478F-AB54-D7DB579842E7",
+    "status": "pending",
+    "visibility": "swallowed",
+    "visibility_reason": "traySelection",
+    "visibility_revision": 1,
+    "file_name": "4db82d9b-da1d-478f-ab54-d7db579842e7.png"
+  },
+  "postDeliveryOriginalSHA256": "b7281d6363c4fa2be096afdd823ece487b3377a272375c31a3fd97aaa1091ed6",
+  "hostPIDAfterDelivery": 54818,
+  "pixelMetricScope": "通用 matchesFixture 判据用于整个 QA 桌面。此次有意裁出橙色椭圆右缘与青色背景的小区域，用实际尺寸、两色占比、原始样张和完整 RGBA 对比判定。",
+  "portableDocumentSHA256": "a2631849c944076c22ff35a36c1ee2fe9af37a5a2d9fdce3f4d8354309ed712e",
+  "fileBytes": 5411,
+  "noProductFailureObserved": true
+}
