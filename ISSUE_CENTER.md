@@ -616,6 +616,8 @@
 
 ### NP-WAREHOUSE-SCREENSHOT-006 — Finder 放回已移除的截图后，运行中的仓库仍显示无匹配，重开才恢复
 
+**实际时间与侧栏边界。** 07:37:44 点击 Finder 的 Put Back，4.7 秒后原位置已读到正确原件，125.2 秒后离开仓库、返回并检索仍无匹配，135.0 秒时同一 retired_media 标记仍在。147.95 秒时新的正式 PID 已就绪，再过 11.15 秒第一次查询即显示图 5 及标记。两次侧栏静态画面只见截图模式按钮，恢复后的仓库详情称“在托盘中”。测试坐标到达侧栏，但访客未签收到两个滚轮设备路径的滚动事件，故托盘可滚历史的实际成员身份保持未验证。[最终时序、滚轮回读和范围](docs/verification/stable-0.0.9-soak-20261211/finder-put-back-unique-screenshot.json)。
+
 1. **编号。** NP-WAREHOUSE-SCREENSHOT-006。
 2. **标题。** Finder 已把原图放回原位置，Nearpane 仍将同一条目排除在截图仓库之外。
 3. **模块、分类。** 截图仓库、macOS 废纸篓恢复，数据一致性问题。
@@ -1298,6 +1300,8 @@
 **2026-12-08，不透明背景的配对截图。** 用独立、完全不透明的合成背景覆盖测试窗背后的屏幕，再单独验证窗口模式已激活。5/5 轮中，指针下的辅助功能元素属于测试窗；系统按该窗的已知 ID 截图输出 440×334，青色约 72%、橙色约 7%。同轮正式产品增加一张图像，均为 776×260、两种标记色比例均为零。冻结候选排序首先匹配系统通知中心的高层全屏表面。其中一轮直接观测正式 Host（PID 3953）的系统截图子进程（PID 84870）使用 -l 61。同期系统窗口清单确认 61 属于通知中心，测试窗口为 12014。这一轮确认产品确实将错误的系统窗口传给截图工具；其余四轮只有模式、候选和像素对照。连同初始两次，目标签名不符共 7 次。[逐轮几何、模式和像素对照](docs/verification/stable-0.0.7-patrol/window-capture-opaque-control.json)。
 
 ### NP-FEEDBACK-ACCESSIBILITY-001 — 关于页的反馈折叠控件没有发布可执行的辅助功能操作
+
+**分组设置表单的隔离对照。** 同一台机器、同一检查客户端、相同 SwiftUI DisclosureGroup 和观察模型。将原有 SwiftUI 控件放进 Form、Section、VStack 并应用与正式设置页一致的 grouped、switch、小控件样式后，两次均能读出 AXDisclosureTriangle、收起值为 false，但动作列表为空。直接发送 AXPress 两次都回 0、值仍为 false，应用侧监听也未收到展开事件。同窗原生 AppKit 折叠条两次有默认动作，能展开再收起。普通无该分组外层的 SwiftUI 正向对照同样成功。由此将候选原因收窄到承载设置页的分组视图及修饰组合；尚未逐项分离各修饰符影响。[同系统新对照的公开属性及应用侧回调](docs/verification/stable-0.0.9-soak-20261211/feedback-disclosure-grouped-controls.json) · [分组视图实现](docs/verification/stable-0.0.9-soak-20261211/disclosure_platform_grouped.swift)。
 
 1. **编号。** NP-FEEDBACK-ACCESSIBILITY-001。
 2. **标题。** 设置页“反馈与建议”的折叠三角在系统辅助功能树中可读，但无法通过该控件的按下操作展开或收起。

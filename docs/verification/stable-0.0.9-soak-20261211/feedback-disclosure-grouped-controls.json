@@ -1,0 +1,108 @@
+{
+  "start": 1796946445.969554,
+  "fixture": {
+    "pid": 23926,
+    "window": 34323,
+    "display": 54,
+    "kind": "ready"
+  },
+  "trials": [
+    {
+      "before": 0,
+      "actionsRc": 0,
+      "id": "qa-native-disclosure",
+      "role": "AXDisclosureTriangle",
+      "axPress": 0,
+      "label": "Native group",
+      "after": 1,
+      "actions": [
+        "AXPress"
+      ],
+      "applicationEvents": [
+        {
+          "open": true,
+          "kind": "native"
+        }
+      ]
+    },
+    {
+      "before": false,
+      "actionsRc": 0,
+      "id": "qa-swift-disclosure",
+      "role": "AXDisclosureTriangle",
+      "axPress": 0,
+      "label": "SwiftUI group",
+      "after": false,
+      "actions": [],
+      "applicationEvents": [
+        {
+          "open": true,
+          "kind": "native"
+        }
+      ]
+    },
+    {
+      "before": 1,
+      "actionsRc": 0,
+      "id": "qa-native-disclosure",
+      "role": "AXDisclosureTriangle",
+      "axPress": 0,
+      "label": "Native group",
+      "after": 0,
+      "actions": [
+        "AXPress"
+      ],
+      "applicationEvents": [
+        {
+          "open": true,
+          "kind": "native"
+        },
+        {
+          "kind": "native",
+          "open": false
+        }
+      ]
+    },
+    {
+      "before": false,
+      "actionsRc": 0,
+      "id": "qa-swift-disclosure",
+      "role": "AXDisclosureTriangle",
+      "axPress": 0,
+      "label": "SwiftUI group",
+      "after": false,
+      "actions": [],
+      "applicationEvents": [
+        {
+          "open": true,
+          "kind": "native"
+        },
+        {
+          "kind": "native",
+          "open": false
+        }
+      ]
+    }
+  ],
+  "recordedEvents": [
+    {
+      "pid": 23926,
+      "window": 34323,
+      "display": 54,
+      "kind": "ready"
+    },
+    {
+      "open": true,
+      "kind": "native"
+    },
+    {
+      "kind": "native",
+      "open": false
+    }
+  ],
+  "normalAppKitOpenedAndClosed": true,
+  "origSourceSHA": "24418644ccf31370c1ce7c62ee0c36ace074340b369af624bfd8b2385dd63ba3",
+  "verified": true,
+  "displayRestored": true,
+  "end": 1796946452.877485
+}
