@@ -1,0 +1,295 @@
+{
+  "pid": 35399,
+  "start": 1796941975.942302,
+  "rounds": [
+    {
+      "wheel": {
+        "point": [
+          714,
+          592
+        ],
+        "window": 27151,
+        "delta": 670
+      },
+      "before": {
+        "ids": [
+          "1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+          "60CA5421-405E-4606-9F0E-9876F3784719",
+          "B7166F41-1AC2-4E85-A773-ADD5E711D150",
+          "91241FAA-133D-4751-93B3-980A66CA75D7",
+          "F7453755-CB9E-4D06-8F95-32735933DB7B",
+          "430953E3-ED47-4C08-B681-691B6851F223",
+          "2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+          "68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+          "C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+          "E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+          "5186FABD-C870-4022-AFE4-68466A8AC2AB",
+          "AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+          "F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+          "D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+          "9325E884-DBF4-4D58-91E9-07306F6E722C",
+          "3A42F635-60CA-44A2-95CE-8933310E6AC7",
+          "E9EA081A-A570-40FF-A3A2-76AE760EE409",
+          "31881B31-4797-4215-89AE-B6D18754D30F",
+          "F9886652-2A16-43AC-B3E4-990CA80EA7F0",
+          "2B173502-57C8-4AB2-A4A3-9461AA0701F6",
+          "DE426460-AE0B-4A0D-BD4E-EB655C76500D",
+          "402C0173-E6CD-457C-8594-70AFFC19FC3F",
+          "C0897613-A415-4652-9B3D-EFFD02FA8B86",
+          "AEF34DCE-54E2-43BB-ABCA-DB477B85BD98",
+          "B4A1931F-5427-4198-AE27-5B9A761167AC",
+          "31F9281C-ED3C-428B-B3C8-594B49CF5C59",
+          "F0D81637-0902-495F-B1C6-88178EE0FC0C",
+          "A216659C-0D50-406C-B0F3-493CBA7627C4"
+        ],
+        "geometry": {
+          "y": 313,
+          "w": 156,
+          "x": 332,
+          "h": 142
+        },
+        "targetOnScreen": true,
+        "query": ""
+      },
+      "beforePhoto": {
+        "file": "screenshot-grid-prequery-0.png",
+        "window": 27151,
+        "sha": "fda01d07b608a8c87d8b380a4b7db5408e604db91412956b860435729d1c84a4"
+      },
+      "after": {
+        "ids": [
+          "1B89806B-85EB-4C7C-9C2A-A63CDE780830"
+        ],
+        "geometry": {
+          "y": 313,
+          "w": 156,
+          "x": 332,
+          "h": 142
+        },
+        "targetOnScreen": true,
+        "query": "#61"
+      },
+      "afterPhoto": {
+        "file": "screenshot-grid-result-0.png",
+        "window": 27151,
+        "sha": "f25bd9709567f7c595bef9f18aba2a3b899360690de614bec56df177ecf7bed2"
+      },
+      "verified": true
+    },
+    {
+      "wheel": {
+        "point": [
+          806,
+          647
+        ],
+        "window": 27151,
+        "delta": -670
+      },
+      "before": {
+        "ids": [
+          "A216659C-0D50-406C-B0F3-493CBA7627C4",
+          "612893EA-7D86-4995-AA60-D73D172ADB5A",
+          "95BFACE1-D610-4575-8835-4409B8B9D138",
+          "E2A3D401-4AE5-4F66-A988-48C667A4F3FE",
+          "A951A1A2-2BD1-4BB5-83CB-A69823F1D231",
+          "65400561-F592-4607-A774-17FCCDE6B445",
+          "C3D309D0-8201-45A0-8F22-D87F723C92FD",
+          "CB1798BD-CEDE-4CC3-89A5-9777F2F941D8",
+          "43E25E29-5414-4606-9A09-BD9581EDA430",
+          "965B2586-9A6D-432C-9430-19F3F175CBD2",
+          "A34049E0-6B0E-4179-A171-2A7B34454455",
+          "330D8E7A-4F13-41F2-B9AE-B6AE18837877",
+          "DC647160-E14F-4619-A2CD-FF029602A7B8",
+          "73955EC5-EAA6-4B07-BE54-B5627EA145D9",
+          "D78F5C9F-9B32-4364-BF1A-FC33A41D0867",
+          "500F0D37-E055-4F97-9317-131E22D9DEA1",
+          "3B0C5164-1014-40DE-BF66-16E04AC3D7B0",
+          "F59E0007-677E-422A-8821-099C4E16316A",
+          "F53153A2-31A3-4E8D-8F7C-AFE9FEAF8BEC",
+          "78B1B752-A621-42A6-9092-55B4AD6CAEA2",
+          "BA9D6584-B593-4E3D-9B47-7133242E9A5B",
+          "F46DA9BF-0C67-4E21-A1E6-24C1A3FE1B23",
+          "26321A11-240C-43A7-A0CD-96D72C7678F2",
+          "7C472BBE-25F3-44C9-ACDF-AA1B7EFA4524",
+          "E26E41F1-14AA-4529-9385-49FE8D59D40D",
+          "9C039989-CBF3-402A-B9BA-06BB6296EE07",
+          "2FDF921B-99C1-4E5B-81E2-4889659B8E3F",
+          "CE1E62AB-CE01-4259-A3BB-4FBC490A800E",
+          "A206E775-665A-43C1-8DA0-519E43A012DC",
+          "BD770795-2A19-4BB2-ACAB-153535425579",
+          "BA2A7395-086A-407A-8A49-343F8A0F1756",
+          "2BAE8D47-8742-4AF6-B143-6F3FA41A1A6D"
+        ],
+        "geometry": null,
+        "targetOnScreen": false,
+        "query": ""
+      },
+      "beforePhoto": {
+        "file": "screenshot-grid-prequery-1.png",
+        "window": 27151,
+        "sha": "7a070f42d915de2e0c535455e5ecd72a71605e9087ab0e93130a91663e40849e"
+      },
+      "after": {
+        "ids": [],
+        "geometry": null,
+        "targetOnScreen": false,
+        "query": "#61"
+      },
+      "afterPhoto": {
+        "file": "screenshot-grid-result-1.png",
+        "window": 27151,
+        "sha": "001a93d8883bd8f46ffa2515eaf2e048fd9ff9e678a6c29f06dc33527f5da61d"
+      },
+      "verified": false
+    },
+    {
+      "wheel": {
+        "point": [
+          714,
+          592
+        ],
+        "window": 27151,
+        "delta": 670
+      },
+      "before": {
+        "ids": [
+          "DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+          "1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+          "60CA5421-405E-4606-9F0E-9876F3784719",
+          "B7166F41-1AC2-4E85-A773-ADD5E711D150",
+          "91241FAA-133D-4751-93B3-980A66CA75D7",
+          "F7453755-CB9E-4D06-8F95-32735933DB7B",
+          "430953E3-ED47-4C08-B681-691B6851F223",
+          "2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+          "68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+          "C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+          "E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+          "5186FABD-C870-4022-AFE4-68466A8AC2AB",
+          "AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+          "F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+          "D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+          "9325E884-DBF4-4D58-91E9-07306F6E722C",
+          "3A42F635-60CA-44A2-95CE-8933310E6AC7",
+          "E9EA081A-A570-40FF-A3A2-76AE760EE409",
+          "31881B31-4797-4215-89AE-B6D18754D30F",
+          "F9886652-2A16-43AC-B3E4-990CA80EA7F0",
+          "2B173502-57C8-4AB2-A4A3-9461AA0701F6",
+          "DE426460-AE0B-4A0D-BD4E-EB655C76500D",
+          "402C0173-E6CD-457C-8594-70AFFC19FC3F",
+          "C0897613-A415-4652-9B3D-EFFD02FA8B86",
+          "AEF34DCE-54E2-43BB-ABCA-DB477B85BD98",
+          "B4A1931F-5427-4198-AE27-5B9A761167AC",
+          "31F9281C-ED3C-428B-B3C8-594B49CF5C59",
+          "F0D81637-0902-495F-B1C6-88178EE0FC0C"
+        ],
+        "geometry": {
+          "y": 313,
+          "w": 156,
+          "x": 504,
+          "h": 142
+        },
+        "targetOnScreen": true,
+        "query": ""
+      },
+      "beforePhoto": {
+        "file": "screenshot-grid-prequery-2.png",
+        "window": 27151,
+        "sha": "d4b8401fcd8933ccc3f34d363f1ab523e2bc728a3358c7706e600ad2a0a6c4a6"
+      },
+      "after": {
+        "ids": [
+          "1B89806B-85EB-4C7C-9C2A-A63CDE780830"
+        ],
+        "geometry": {
+          "y": 313,
+          "w": 156,
+          "x": 332,
+          "h": 142
+        },
+        "targetOnScreen": true,
+        "query": "#61"
+      },
+      "afterPhoto": {
+        "file": "screenshot-grid-result-2.png",
+        "window": 27151,
+        "sha": "f25bd9709567f7c595bef9f18aba2a3b899360690de614bec56df177ecf7bed2"
+      },
+      "verified": true
+    },
+    {
+      "wheel": {
+        "point": [
+          806,
+          647
+        ],
+        "window": 27151,
+        "delta": -670
+      },
+      "before": {
+        "ids": [
+          "A216659C-0D50-406C-B0F3-493CBA7627C4",
+          "612893EA-7D86-4995-AA60-D73D172ADB5A",
+          "95BFACE1-D610-4575-8835-4409B8B9D138",
+          "E2A3D401-4AE5-4F66-A988-48C667A4F3FE",
+          "A951A1A2-2BD1-4BB5-83CB-A69823F1D231",
+          "65400561-F592-4607-A774-17FCCDE6B445",
+          "C3D309D0-8201-45A0-8F22-D87F723C92FD",
+          "CB1798BD-CEDE-4CC3-89A5-9777F2F941D8",
+          "43E25E29-5414-4606-9A09-BD9581EDA430",
+          "965B2586-9A6D-432C-9430-19F3F175CBD2",
+          "A34049E0-6B0E-4179-A171-2A7B34454455",
+          "330D8E7A-4F13-41F2-B9AE-B6AE18837877",
+          "DC647160-E14F-4619-A2CD-FF029602A7B8",
+          "73955EC5-EAA6-4B07-BE54-B5627EA145D9",
+          "D78F5C9F-9B32-4364-BF1A-FC33A41D0867",
+          "500F0D37-E055-4F97-9317-131E22D9DEA1",
+          "3B0C5164-1014-40DE-BF66-16E04AC3D7B0",
+          "F59E0007-677E-422A-8821-099C4E16316A",
+          "F53153A2-31A3-4E8D-8F7C-AFE9FEAF8BEC",
+          "78B1B752-A621-42A6-9092-55B4AD6CAEA2",
+          "BA9D6584-B593-4E3D-9B47-7133242E9A5B",
+          "F46DA9BF-0C67-4E21-A1E6-24C1A3FE1B23",
+          "26321A11-240C-43A7-A0CD-96D72C7678F2",
+          "7C472BBE-25F3-44C9-ACDF-AA1B7EFA4524",
+          "E26E41F1-14AA-4529-9385-49FE8D59D40D",
+          "9C039989-CBF3-402A-B9BA-06BB6296EE07",
+          "2FDF921B-99C1-4E5B-81E2-4889659B8E3F",
+          "CE1E62AB-CE01-4259-A3BB-4FBC490A800E",
+          "A206E775-665A-43C1-8DA0-519E43A012DC",
+          "BD770795-2A19-4BB2-ACAB-153535425579",
+          "BA2A7395-086A-407A-8A49-343F8A0F1756",
+          "2BAE8D47-8742-4AF6-B143-6F3FA41A1A6D"
+        ],
+        "geometry": null,
+        "targetOnScreen": false,
+        "query": ""
+      },
+      "beforePhoto": {
+        "file": "screenshot-grid-prequery-3.png",
+        "window": 27151,
+        "sha": "7a070f42d915de2e0c535455e5ecd72a71605e9087ab0e93130a91663e40849e"
+      },
+      "after": {
+        "ids": [],
+        "geometry": null,
+        "targetOnScreen": false,
+        "query": "#61"
+      },
+      "afterPhoto": {
+        "file": "screenshot-grid-result-3.png",
+        "window": 27151,
+        "sha": "9185478d698403b8b79230d66832f5debcf416152a8b735806a129bf5ffd74d5"
+      },
+      "verified": false
+    }
+  ],
+  "target": {
+    "id": "1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+    "seq": 61,
+    "sha": "406cc6ab2e184f3cdc91129f9d35369c5c9a67ce41ece593f1f77c399d66181c"
+  },
+  "profileMediaCount": 61,
+  "changedGrid": true,
+  "verified": false,
+  "end": 1796941995.925652
+}

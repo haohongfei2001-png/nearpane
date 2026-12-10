@@ -554,6 +554,27 @@
 
 宿主把“可见”显示为「在托盘中」并使用 Foundation 本地化日期。固定的检索依赖将同一状态索引为「桌面中」，日期按数字年-月-日和时分匹配。建议用宿主的领域词及本地日期格式解析输入，继续支持已公开的语法。同时回归简中显示状态、所在地区的日期输出、不同日期及历史状态，核对相应 UUID。[宿主状态表](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/ScreenshotArchive.swift#L14-L20) · [查询词与日期](https://github.com/haohongfei2001-png/Riftlet/blob/51a54242c2bd529bf8a1e6c554ff1d6df3ee5a4f/Sources/RiftletCore/HistoryQuery.swift#L29-L96)。
 
+### NP-WAREHOUSE-SCREENSHOT-004 — 截图仓库从网格底部一次输入有效序号可能出现空白
+
+1. **编号。** NP-WAREHOUSE-SCREENSHOT-004。
+2. **标题。** 先滚到截图仓库下部，再一次输入合法序号 `#61`，结果区域显示空白。
+3. **模块与分类。** 截图仓库，已确认功能缺陷。
+4. **版本。** 公开正式 Stable 0.0.9（129），原生 macOS 27.0，独立签名实例 PID 35399、管理窗 27151。
+5. **严重程度。** P2。
+6. **发生场景。** 用户在大量历史截图下部浏览后，输入已知序号找回截图。
+7. **前置条件。** 独立资料 61 个截图原件，目标序 61，UUID `1B89806B-85EB-4C7C-9C2A-A63CDE780830`，青橙双色 PNG 的 SHA-256 为 `406cc6ab2e184f3cdc91129f9d35369c5c9a67ce41ece593f1f77c399d66181c`。查询为空，回到原生仓库网格。
+8. **复现步骤。** ① 无检索时在网格内部用真实滚轮滚到下部。② 在窗内的搜索框一次输入完整 `#61`。③ 等待至少两秒，核对输入框、原生网格可见缩略图和实窗。④ 清空后真实滚向列表上端，再输入同一文本。按上、下、上、下交替进行。
+9. **实际表现。** 下部两轮均显示正确查询 `#61`，整片结果区域空白，原生网格零个缩略图。上部两次均马上显示原 UUID 的青橙原图。
+10. **预期表现。** 相同资料、相同有效序号应始终显示该截图，可直接打开。
+11. **复现性。** 本机该资料、`#61`、一次输入完整查询及指定滚动位置的四轮对照稳定。
+12. **频率与对照。** 下部 2/2 失败，上部 2/2 成功。同机有 16 份原件的文件仓库执行四轮上下交替搜索，4/4 正确。另一个截图目标 `#60` 从下部逐字输入时曾正常显示，其他编号及输入节奏不作推广。
+13. **证据。** [网格滚动、输入、目标及四组截图](docs/verification/stable-0.0.9-soak-20261211/screenshot-archive-filter-after-top-or-bottom.json) · [上部命中](docs/verification/stable-0.0.9-soak-20261211/screenshot-grid-result-0.png) · [下部空白](docs/verification/stable-0.0.9-soak-20261211/screenshot-grid-result-1.png) · [第二次下部空白](docs/verification/stable-0.0.9-soak-20261211/screenshot-grid-result-3.png) · [文件仓库对照](docs/verification/stable-0.0.9-soak-20261211/file-archive-filter-after-top-or-bottom.json)。
+14. **初步技术根因。** 正式宿主用查询启动异步重载。截图网格由 `ScrollViewReader`、`ScrollView` 和 `LazyVGrid` 构成。缩小结果后可能保留上一网格滚动位置或旧行布局；当前没有应用内部读取证据可区分重载与布局竞态。[正式查询与加载](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/ScreenshotArchiveView.swift#L108-L156) · [网格及滚动定位](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/ScreenshotArchiveView.swift#L248-L319)。
+15. **置信程度。** 用户可见漏显与当前对照条件的关联高，内部根因中等。NP-TASK-WAREHOUSE-001 有类似滚动后漏显，需分别验证两处视图机制。NP-WAREHOUSE-SCREENSHOT-003 另涉展示名称与查询别名不匹配；本项的 `#61` 在同一资料有明确成功回执。
+16. **用户影响。** 使用有效序号仍可能看不到已保存原图，用户无法从当时的结果区打开目标。
+17. **解决方向。** 新结果装载后确认可见区域覆盖其中有效项，使首个匹配缩略图可见。保留用户没有改变查询时的正常浏览位置。
+18. **建议回归。** 从网格顶部、中部、底部输入同一已存在序号，逐次核对窗口实际像素、可见缩略图、点击后的 UUID 与原件。加入一次或逐字输入、清空再查、多个有效序号、零结果和重新进页的交叉情形。
+
 ### NP-SIDEBAR-ENTRY-001 — 模块入口随业务状态消失
 
 - **当前状态（2026-12-09）：** 已验证（模块入口与业务内容解耦范围）。0.0.8 的入口、连续展开／关闭和四边全屏恢复原生证据继承；64d8 的无曲目、等待、权限状态和运行失败板面回归通过。acf4177 签名候选的真实 Apple Music 导入与板面入口也可达。仅音乐空闲与每种最小化组合不再成为同一根因的无限验收矩阵。[音乐原包记录](docs/verification/stable-0.0.9-native/music-acf4177.md)。
