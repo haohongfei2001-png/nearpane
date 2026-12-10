@@ -1,0 +1,23 @@
+{
+  "run": "mix17f1febce",
+  "variant": "last",
+  "controlOffer": "{\"backdrop\":0,\"displayHeight\":900,\"displayWidth\":1440,\"event\":\"ready\",\"h\":135,\"pid\":4156,\"w\":220,\"window\":103,\"x\":48,\"y\":621}\n{\"changeCount\":10,\"event\":\"incoming-session\",\"pasteboard\":\"Apple CFPasteboard drag\",\"sequence\":10,\"sourceIsReadableInProcess\":false,\"sourceOperationMask\":1,\"types\":[\"public.file-url\",\"CorePasteboardFlavorType 0x6675726C\",\"dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn\",\"NSFilenamesPboardType\",\"dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu\",\"Apple URL pasteboard type\"]}\n{\"event\":\"drag-entered\",\"fileURL\":true,\"hasPNG\":false}\n{\"count\":3,\"event\":\"sink-offered\",\"names\":[\"Pair-febce.txt\",\"Own-febce.csv\",\"Pair-febce.txt\"],\"types\":[[\"public.file-url\"],[\"public.file-url\"],[\"public.file-url\"]]}",
+  "expected": {
+    "one/Pair-febce.txt": "4335ac580a950aecfa90db0f2d4b2d755a7c8c4cfa88223afc7be2c1797907d4",
+    "Own-febce.csv": "bf90da814170b10f89bf9d2c5f87dc821da66dfe06682a411023f0520959b114",
+    "two/Pair-febce.txt": "656e8a7990a216a0f35f9ec11e3ef709870b8ef9d2d58489c1d7e83c59ce3099",
+    "Deny-febce.txt": "459dea9369373ad2fbbf6a542b65d64495d7ca587ae70d6d1e31076764e1da0d"
+  },
+  "stored": {
+    "Pair-febce.txt": [
+      "4335ac580a950aecfa90db0f2d4b2d755a7c8c4cfa88223afc7be2c1797907d4",
+      "656e8a7990a216a0f35f9ec11e3ef709870b8ef9d2d58489c1d7e83c59ce3099"
+    ],
+    "Deny-febce.txt": [],
+    "Own-febce.csv": [
+      "bf90da814170b10f89bf9d2c5f87dc821da66dfe06682a411023f0520959b114"
+    ]
+  },
+  "dropEvents": "{\"backdrop\":0,\"displayHeight\":900,\"displayWidth\":1440,\"event\":\"ready\",\"h\":135,\"pid\":4145,\"w\":220,\"window\":102,\"x\":1172,\"y\":621}\n{\"event\":\"source-drag\",\"names\":[\"Pair-febce.txt\",\"Own-febce.csv\",\"Pair-febce.txt\",\"Deny-febce.txt\"]}\n{\"changeCount\":10,\"event\":\"incoming-session\",\"pasteboard\":\"Apple CFPasteboard drag\",\"sequence\":10,\"sourceIsReadableInProcess\":true,\"sourceOperationMask\":1,\"types\":[\"public.file-url\",\"CorePasteboardFlavorType 0x6675726C\",\"dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn\",\"NSFilenamesPboardType\",\"dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu\",\"Apple URL pasteboard type\"]}\n{\"event\":\"drag-entered\",\"fileURL\":true,\"hasPNG\":false}\n{\"event\":\"source-end\",\"operation\":1}\n{\"event\":\"source-drag\",\"names\":[\"Pair-febce.txt\",\"Own-febce.csv\",\"Pair-febce.txt\",\"Deny-febce.txt\"]}\n{\"changeCount\":11,\"event\":\"incoming-session\",\"pasteboard\":\"Apple CFPasteboard drag\",\"sequence\":11,\"sourceIsReadableInProcess\":true,\"sourceOperationMask\":1,\"types\":[\"public.file-url\",\"CorePasteboardFlavorType 0x6675726C\",\"dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn\",\"NSFilenamesPboardType\",\"dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu\",\"Apple URL pasteboard type\"]}\n{\"event\":\"drag-entered\",\"fileURL\":true,\"hasPNG\":false}\n{\"event\":\"source-end\",\"operation\":1}",
+  "verified": true
+}

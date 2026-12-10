@@ -1,0 +1,38 @@
+{
+  "run": "mix66311a5d7",
+  "variant": "folder",
+  "controlOffer": "{\"backdrop\":0,\"displayHeight\":900,\"displayWidth\":1440,\"event\":\"ready\",\"h\":135,\"pid\":4564,\"w\":220,\"window\":116,\"x\":48,\"y\":621}\n{\"changeCount\":13,\"event\":\"incoming-session\",\"pasteboard\":\"Apple CFPasteboard drag\",\"sequence\":13,\"sourceIsReadableInProcess\":false,\"sourceOperationMask\":1,\"types\":[\"public.file-url\",\"CorePasteboardFlavorType 0x6675726C\",\"dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn\",\"NSFilenamesPboardType\",\"dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu\",\"Apple URL pasteboard type\"]}\n{\"event\":\"drag-entered\",\"fileURL\":true,\"hasPNG\":false}\n{\"count\":4,\"event\":\"sink-offered\",\"names\":[\"Pair-1a5d7.txt\",\"Own-1a5d7.csv\",\"Pair-1a5d7.txt\",\"Deny-1a5d7.txt\"],\"types\":[[\"public.file-url\"],[\"public.file-url\"],[\"public.file-url\"],[\"public.file-url\"]]}",
+  "expected": {
+    "one/Pair-1a5d7.txt": "dd8d46f32d1bb221876eacb3ebbf876f115b573573e2559f44692b172dadcbf0",
+    "Own-1a5d7.csv": "2b581d453d20d6a998e8274239e7931c8c5a8618d772349edfffb8b033fd27bc",
+    "two/Pair-1a5d7.txt": "eb33f4cfc95f056d8e26481fbc721cb93c6d57b21677dc095b52f7e7c24eca82",
+    "Deny-1a5d7.txt": "c0f2af8356616fb87e7972880d9a19ee87414f85b1203723cd729424a74986e2"
+  },
+  "stored": {
+    "Pair-1a5d7.txt": [
+      "dd8d46f32d1bb221876eacb3ebbf876f115b573573e2559f44692b172dadcbf0",
+      "eb33f4cfc95f056d8e26481fbc721cb93c6d57b21677dc095b52f7e7c24eca82"
+    ],
+    "Deny-1a5d7.txt": [],
+    "Own-1a5d7.csv": [
+      "2b581d453d20d6a998e8274239e7931c8c5a8618d772349edfffb8b033fd27bc"
+    ]
+  },
+  "dropEvents": "{\"backdrop\":0,\"displayHeight\":900,\"displayWidth\":1440,\"event\":\"ready\",\"h\":135,\"pid\":4553,\"w\":220,\"window\":115,\"x\":1172,\"y\":621}\n{\"event\":\"source-drag\",\"names\":[\"Pair-1a5d7.txt\",\"Own-1a5d7.csv\",\"Pair-1a5d7.txt\",\"Deny-1a5d7.txt\"]}\n{\"changeCount\":13,\"event\":\"incoming-session\",\"pasteboard\":\"Apple CFPasteboard drag\",\"sequence\":13,\"sourceIsReadableInProcess\":true,\"sourceOperationMask\":1,\"types\":[\"public.file-url\",\"CorePasteboardFlavorType 0x6675726C\",\"dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn\",\"NSFilenamesPboardType\",\"dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu\",\"Apple URL pasteboard type\"]}\n{\"event\":\"drag-entered\",\"fileURL\":true,\"hasPNG\":false}\n{\"event\":\"source-end\",\"operation\":1}\n{\"event\":\"source-drag\",\"names\":[\"Pair-1a5d7.txt\",\"Own-1a5d7.csv\",\"Pair-1a5d7.txt\",\"Deny-1a5d7.txt\"]}\n{\"changeCount\":14,\"event\":\"incoming-session\",\"pasteboard\":\"Apple CFPasteboard drag\",\"sequence\":14,\"sourceIsReadableInProcess\":true,\"sourceOperationMask\":1,\"types\":[\"public.file-url\",\"CorePasteboardFlavorType 0x6675726C\",\"dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn\",\"NSFilenamesPboardType\",\"dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu\",\"Apple URL pasteboard type\"]}\n{\"event\":\"drag-entered\",\"fileURL\":true,\"hasPNG\":false}\n{\"event\":\"source-end\",\"operation\":1}",
+  "verified": true,
+  "ui": [
+    "Q 00",
+    "Thu Dec 10 11:02AM",
+    "截图板",
+    "文件板",
+    "音乐板",
+    "记事本",
+    "Pair-1a5d7.txt",
+    "Own-1a5d7.csv",
+    "Palr-1a5d7.txt",
+    "Pair-febce.txt",
+    "“Deny-1a5d7.txt“仅支持普通文件，请拖入文件夹",
+    "中的文件。",
+    "Nearpane 129•QA"
+  ]
+}
