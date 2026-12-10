@@ -1931,6 +1931,13 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 <a id="np-010-task-recovery-001"></a>
 ### NP-010-TASK-RECOVERY-001 — 待办删除后没有即时恢复路径
 
+**2026-12-11 正式 Stable 0.0.9（129）双表面复核 · 原 P1 交互逻辑缺陷。** 同一签名宿主进程和独立合成资料下，分别从仓库和侧栏删除一件已完成的测试待办。两次均已核实待办正文和 UUID 落盘。仓库中另外保留一件已完成和一件未完成的对照任务，切到“已完成”只见两个完成项。点击指定行的垃圾桶、切回“全部”，将焦点交给标记过的测试编辑器并实际按 ⌘Z，原任务仍未恢复。经设置返回待办仓库，其 UUID 仍从页面及资料中缺失。其余 18 个原有 UUID 的正文与完成位均保留。[仓库删除、⌘Z 与持久化](docs/verification/stable-0.0.9-soak-20261211/task-delete-recovery-f079eb6.json)。
+
+第二轮在侧栏按加号，通过真实点击定位新行，输入唯一正文。仓库的相同 UUID 完成后，侧栏读到“取消完成”。从侧栏删除，立即读取两处可用按钮，再经设置返回，两处都无用户可见的撤销删除操作，资料持续缺少该 UUID，其他 21 项保持原值。两个不同入口各 1/1；实际键盘撤销仅在第一轮执行。两处均可逐项操作。仓库的“已完成”筛选未提供多选或批量删除，此处仅记录覆盖范围。[侧栏实际输入、两面状态及操作清单](docs/verification/stable-0.0.9-soak-20261211/task-delete-side-return.json)。
+
+预期误删后可取回同一任务的身份、正文和完成状态。正式标签中两处共用行直接调用异步删除，移除原 UUID；根因置信高。建议沿原项回归仓库和侧栏互相删除/撤销、筛选和页面往返，并逐项核对其他记录。后续 130 候选的侧栏撤销已有阳性记录；本段仅补充原正式 129 基线。[正式 129 的行操作](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/TaskBoardCard.swift#L89-L98) · [状态移除](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/QuickNoteRecords.swift#L567-L572) · [130 候选复核范围](docs/research/stable-0.0.11-product-review/content-modules.md)。
+
+
 1. **名称：** 删除任务不能撤销。
 2. **范围：** 侧栏及仓库共用待办行。
 3. **表现：** 点垃圾桶后合成任务消失，实际执行撤销未恢复。

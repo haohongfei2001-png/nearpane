@@ -1,0 +1,170 @@
+{
+  "epoch": 1796934156.8927171,
+  "pid": 35399,
+  "run": "f079eb6",
+  "created": [
+    {
+      "id": "3DD35023-5BBC-4690-8473-498D2495A3C6",
+      "body": "SOAK-TASK-f079eb6-guard"
+    },
+    {
+      "id": "2D0D5C56-5A2A-4562-ADD2-C4BEC2E2E9AF",
+      "body": "SOAK-TASK-f079eb6-one"
+    },
+    {
+      "id": "09411F20-56FE-4008-A2CB-6ECAF094F4C8",
+      "body": "SOAK-TASK-f079eb6-two"
+    }
+  ],
+  "operations": [
+    {
+      "action": "complete",
+      "id": "2D0D5C56-5A2A-4562-ADD2-C4BEC2E2E9AF",
+      "surface": "main"
+    },
+    {
+      "action": "complete",
+      "id": "09411F20-56FE-4008-A2CB-6ECAF094F4C8",
+      "surface": "main"
+    }
+  ],
+  "edits": [
+    {
+      "id": "3DD35023-5BBC-4690-8473-498D2495A3C6",
+      "ui": true,
+      "observed": "SOAK-TASK-f079eb6-guard"
+    },
+    {
+      "id": "2D0D5C56-5A2A-4562-ADD2-C4BEC2E2E9AF",
+      "ui": true,
+      "observed": "SOAK-TASK-f079eb6-one"
+    },
+    {
+      "id": "09411F20-56FE-4008-A2CB-6ECAF094F4C8",
+      "ui": true,
+      "observed": "SOAK-TASK-f079eb6-two"
+    }
+  ],
+  "completedFilter": {
+    "3DD35023-5BBC-4690-8473-498D2495A3C6": {
+      "persisted": true,
+      "completed": false,
+      "mainVisible": false,
+      "sidebarVisible": false
+    },
+    "2D0D5C56-5A2A-4562-ADD2-C4BEC2E2E9AF": {
+      "persisted": true,
+      "completed": true,
+      "mainVisible": true,
+      "sidebarVisible": false
+    },
+    "09411F20-56FE-4008-A2CB-6ECAF094F4C8": {
+      "persisted": true,
+      "completed": true,
+      "mainVisible": true,
+      "sidebarVisible": false
+    }
+  },
+  "availableCompletedCommands": [
+    "仓库",
+    "全部",
+    "删除待办",
+    "取消完成",
+    "已完成",
+    "待办",
+    "截图",
+    "文件",
+    "未完成",
+    "模块",
+    "添加待办",
+    "记事本",
+    "设置"
+  ],
+  "sideCommands": [
+    "删除待办",
+    "取消完成",
+    "完成待办",
+    "待办板",
+    "截图板",
+    "文件板",
+    "更多",
+    "添加待办",
+    "记事本",
+    "音乐板"
+  ],
+  "afterDeletion": {
+    "2D0D5C56-5A2A-4562-ADD2-C4BEC2E2E9AF": {
+      "persisted": false,
+      "completed": null,
+      "mainVisible": false,
+      "sidebarVisible": false
+    },
+    "09411F20-56FE-4008-A2CB-6ECAF094F4C8": {
+      "persisted": true,
+      "completed": true,
+      "mainVisible": true,
+      "sidebarVisible": false
+    }
+  },
+  "visibleAfterDeletion": [
+    "仓库",
+    "全部",
+    "删除待办",
+    "取消完成",
+    "已完成",
+    "待办",
+    "截图",
+    "文件",
+    "未完成",
+    "模块",
+    "添加待办",
+    "记事本",
+    "设置"
+  ],
+  "undoFocus": {
+    "id": "task-board-editor-3DD35023-5BBC-4690-8473-498D2495A3C6",
+    "role": "AXTextArea"
+  },
+  "afterCommandZ": {
+    "3DD35023-5BBC-4690-8473-498D2495A3C6": {
+      "persisted": true,
+      "completed": false,
+      "mainVisible": true,
+      "sidebarVisible": false
+    },
+    "2D0D5C56-5A2A-4562-ADD2-C4BEC2E2E9AF": {
+      "persisted": false,
+      "completed": null,
+      "mainVisible": false,
+      "sidebarVisible": false
+    },
+    "09411F20-56FE-4008-A2CB-6ECAF094F4C8": {
+      "persisted": true,
+      "completed": true,
+      "mainVisible": true,
+      "sidebarVisible": false
+    }
+  },
+  "afterWarehouseReopen": {
+    "3DD35023-5BBC-4690-8473-498D2495A3C6": {
+      "persisted": true,
+      "completed": false,
+      "mainVisible": true,
+      "sidebarVisible": false
+    },
+    "2D0D5C56-5A2A-4562-ADD2-C4BEC2E2E9AF": {
+      "persisted": false,
+      "completed": null,
+      "mainVisible": false,
+      "sidebarVisible": false
+    },
+    "09411F20-56FE-4008-A2CB-6ECAF094F4C8": {
+      "persisted": true,
+      "completed": true,
+      "mainVisible": true,
+      "sidebarVisible": false
+    }
+  },
+  "otherTaskUUIDsAndTextAndCompletionPreserved": true,
+  "previousTaskCount": 18
+}
