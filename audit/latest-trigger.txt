@@ -1,1 +1,1 @@
-After completed native run 48488221400. Re-resolve latest Stable. Compare composition blur in the same TextEdit window, compare undo and redo across both notebook editors, and capture paired WindowServer stacks around formal screenshots.
+After completed native run 48496610450. Re-resolve latest Stable. Verify shared undo after returning to the shelf without typing, and test whether closing Find with the mouse restores editor hit-testing after a permissions-to-notebook return.
