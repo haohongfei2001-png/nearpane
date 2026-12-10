@@ -378,13 +378,18 @@ public final class EdgeWindowController: NSWindowController {
             func expanded(ignoring insets: [DisplayMetric]) -> (frame: SurfaceRect, fits: Bool)? {
                 var open = config
                 for inset in insets { open.measures[inset] = nil }
-                open.measures[.panelWidth] = .init(max(r.width, factory.points(.panelWidth, in: safe.width)))
+                // A manually minimized, already usable side panel has a
+                // chosen width. Moving the same buttons into fewer rows is
+                // not permission to cover more of the user's desktop. Keep
+                // bounded vertical scrolling; true compact fallbacks can grow.
+                let keepWidth = userMinimized && layout.form == .full && !horizontal
+                open.measures[.panelWidth] = .init(keepWidth ? r.width : max(r.width, factory.points(.panelWidth, in: safe.width)))
                 open.measures[.panelHeight] = .init(max(r.height, factory.points(.panelHeight, in: safe.height)))
                 guard var frame = open.panel(on: screen, fallbackEdge: host.configuration.edge, floating: floating) else { return nil }
                 let limit = open.panelExtentRange(for: .panelWidth, on: screen).upperBound
                 var overflow = expandedContentOverflow(frame, settings: open)
                 var probe = frame
-                while overflow > 0 && probe.width < limit {
+                while !keepWidth && overflow > 0 && probe.width < limit {
                     open.measures[.panelWidth] = .init(min(limit, probe.width * 1.5))
                     guard let next = open.panel(on: screen, fallbackEdge: host.configuration.edge, floating: floating),
                           next.width > probe.width else { break }

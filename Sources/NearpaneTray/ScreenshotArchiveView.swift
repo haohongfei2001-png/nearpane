@@ -108,7 +108,7 @@ private typealias ViewState<T> = State<T>
     @ViewState private var restoration: String?
     @ViewState private var confirmingRecovery = false
     @ViewState private var deleting = false
-    @ViewState private var invalidRecord = false
+    @ViewState private var deletionFailures: Set<UUID> = []
     @ViewState private var openingOriginal = false
     @Environment(\.displayScale) private var displayScale
 
@@ -116,22 +116,31 @@ private typealias ViewState<T> = State<T>
         @Bindable var navigation = navigation
         VStack(spacing: 10) {
             HStack(spacing: 10) {
-                if navigation.selecting || !navigation.selection.ids.isEmpty {
+                if navigation.selectedID == nil && (navigation.selecting || !navigation.selection.ids.isEmpty) {
                     Button("全选已载入") { navigation.selection.ids = Set(entries.map(\.id)) }
                         .disabled(entries.isEmpty).accessibilityIdentifier("screenshot-archive-select-all")
                     Button("取消选择") { navigation.selecting = false; navigation.selection = .init() }
                     if !navigation.selection.ids.isEmpty {
                         Text("已选 \(navigation.selection.ids.count) 项").font(.caption).foregroundStyle(.secondary)
                         if !readOnly {
-                            Menu {
-                                Button("移到废纸篓", role: .destructive) { removeSelection(invalidOnly: false) }
-                                Button("移除失效记录", role: .destructive) { removeSelection(invalidOnly: true) }
-                            } label: { Image(systemName: "trash") }
-                            .disabled(deleting).accessibilityIdentifier("screenshot-archive-delete-selected")
+                            Button(role: .destructive) {
+                                delete(entries.filter { navigation.selection.ids.contains($0.id) }.map(\.record))
+                            } label: {
+                                Image(systemName: "trash")
+                                    .frame(width: 28, height: 28).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.borderless)
+                            .disabled(deleting)
+                            .accessibilityLabel(deleting ? "正在删除" : "删除所选截图")
+                            .help("删除所选截图。外部原件和已发送的附件不受影响。")
+                            .accessibilityIdentifier("screenshot-archive-delete-selected")
                         }
                     }
                 } else {
-                    Button("选择") { navigation.selecting = true }.disabled(entries.isEmpty)
+                    Button("选择") {
+                        navigation.selectedID = nil
+                        navigation.selecting = true
+                    }.disabled(entries.isEmpty)
                         .accessibilityIdentifier("screenshot-archive-select")
                 }
                 if hasNewCaptures {
@@ -179,7 +188,13 @@ private typealias ViewState<T> = State<T>
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-            if let copyNotice { Text(copyNotice).font(.caption).foregroundStyle(.secondary) }
+            if !deletionFailures.isEmpty {
+                Text("还有 \(deletionFailures.count) 张截图未能删除。请稍后再点垃圾桶重试。")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("screenshot-archive-deletion-notice")
+            } else if let copyNotice {
+                Text(copyNotice).font(.caption).foregroundStyle(.secondary)
+            }
             if failed && loaded {
                 HStack {
                     Text("暂时无法更新截图，已保留当前浏览位置。").font(.caption).foregroundStyle(.secondary)
@@ -192,7 +207,11 @@ private typealias ViewState<T> = State<T>
         .onChange(of: hasNewCaptures && navigation.followsArrivals) { _, ready in
             if ready { retry += 1 }
         }
+        .onChange(of: navigation.selection.ids) { _, ids in
+            deletionFailures.formIntersection(ids)
+        }
         .onChange(of: navigation.query) { _, _ in
+            deletionFailures = []
             requestedNewest = false
             navigation.atNewest = true
             navigation.throughSequence = nil
@@ -434,21 +453,37 @@ private typealias ViewState<T> = State<T>
         let extending = flags.contains(.shift)
         let toggling = navigation.selecting || flags.contains(.command)
         navigation.selection.select(entry.id, in: entries.map(\.id), extending: extending, toggling: toggling)
-        if !extending && !toggling { navigation.selectedID = entry.id }
+        navigation.selectedID = extending || toggling ? nil : entry.id
     }
 
-    private func removeSelection(invalidOnly: Bool) {
-        let records = entries.filter { navigation.selection.ids.contains($0.id) }.map(\.record)
-        guard !records.isEmpty else { return }
+    /// The displayed selection is a snapshot of the user's intent. Only
+    /// confirmed removals may disappear. A late result cannot overwrite a new
+    /// query, close a different detail or clear an unrelated selection.
+    private func delete(_ records: [AssetRecord]) {
+        guard !readOnly, !deleting, !records.isEmpty, module.archiveSession == session else { return }
+        let requested = Set(records.map(\.id))
+        let query = navigation.query
         deleting = true
-        Task {
-            let removed = await module.deleteArchiveImages(records, session: session, invalidRecordsOnly: invalidOnly)
-            navigation.selection.ids.subtract(removed)
-            if let selected = navigation.selectedID, removed.contains(selected) { navigation.selectedID = nil }
-            copyNotice = removed.count == records.count ? nil : (invalidOnly
-                ? "已移除失效记录；可用或正在使用的截图保持不变。"
-                : "部分截图未能删除。失效截图可用“移除失效记录”清理。")
-            deleting = false
+        copyNotice = nil
+        deletionFailures = []
+        Task { @MainActor in
+            defer { deleting = false }
+            let removed = await module.deleteArchiveImages(records, session: session) { id in
+                guard module.archiveSession == session else { return }
+                // A load that began before this commit may still hold the row.
+                readToken = UUID()
+                entries.removeAll { $0.id == id }
+                navigation.selection.ids.remove(id)
+                if navigation.selection.anchor == id { navigation.selection.anchor = nil }
+                if navigation.selectedID == id { navigation.selectedID = nil }
+                if selectedEntry?.id == id { selectedEntry = nil }
+                if navigation.scrollID == id { navigation.scrollID = nil }
+            }
+            guard module.archiveSession == session, navigation.query == query else { return }
+            var current = navigation.selection.ids
+            if let detail = navigation.selectedID { current.insert(detail) }
+            deletionFailures = requested.subtracting(removed).intersection(current)
+            if current.isEmpty && !removed.isEmpty { navigation.selecting = false }
         }
     }
 
@@ -501,26 +536,12 @@ private typealias ViewState<T> = State<T>
                 .foregroundStyle(.secondary)
             Text([entry.visibility, entry.attachment].compactMap { $0 }.joined(separator: " · "))
             if !readOnly {
-                Button(role: .destructive) {
-                    deleting = true
-                    let presentation = detailPresentation
-                    Task {
-                        let removed = invalidRecord
-                            ? await module.deleteArchiveImages([entry.record], session: session, invalidRecordsOnly: true).contains(entry.id)
-                            : await module.deleteArchiveImage(entry.record, session: session)
-                        if removed {
-                            if navigation.selectedID == entry.id { navigation.selectedID = nil }
-                            navigation.selection.ids.remove(entry.id)
-                        }
-                        deleting = false
-                        if isCurrentDetail(entry.id, presentation: presentation) {
-                            copyNotice = removed ? nil : "暂时无法删除。请稍后重试，或检查原图是否仍可访问。"
-                        }
-                    }
-                } label: { Label(deleting ? "正在删除…" : (invalidRecord ? "移除失效记录" : "移到废纸篓"), systemImage: "trash") }
-                    .disabled(deleting)
-                    .help(invalidRecord ? "只移除失效记录，任何文件都不会被删除。" : "将 Nearpane 保存的原图移到废纸篓；外部原文件和已有附件不受影响。")
-                    .accessibilityIdentifier("screenshot-library-delete")
+                Button(role: .destructive) { delete([entry.record]) } label: {
+                    Label(deleting ? "正在删除…" : "删除截图", systemImage: "trash")
+                }
+                .disabled(deleting)
+                .help("删除这张截图。外部原件和已发送的附件不受影响。")
+                .accessibilityIdentifier("screenshot-library-delete")
             }
             if !readOnly, let restoration {
                 if confirmingRecovery {
@@ -555,14 +576,11 @@ private typealias ViewState<T> = State<T>
         }.font(.callout).frame(maxWidth: .infinity, alignment: .leading)
             .task(id: entry.record.id.uuidString + "-" + String(entry.record.visibilityRevision)) {
                 confirmingRecovery = false
-                invalidRecord = false
                 restoration = nil
                 guard !readOnly else { return }
                 let nextRestoration = await module.archiveRestoration(entry.record, session: session)
-                let nextInvalid = await module.archiveRecordIsInvalid(entry.record.image, session: session)
                 guard !Task.isCancelled, navigation.selectedID == entry.id, module.archiveSession == session else { return }
                 restoration = nextRestoration
-                invalidRecord = nextInvalid
             }
     }
 }

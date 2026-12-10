@@ -32,6 +32,40 @@ enum TrayFeedbackRecovery: Equatable, Sendable {
     }
 }
 
+/// Overlapping batches share the outcome of the same retirement. A durable
+/// marker may still roll back while Trash is pending, so a second caller must
+/// never infer success from the presence of that marker alone.
+@MainActor
+private final class ArchiveDeletion {
+    let image: ImportedAsset
+    private var result: Bool?
+    private var observers: [@MainActor @Sendable (UUID) -> Void] = []
+    private var waiters: [CheckedContinuation<Bool, Never>] = []
+
+    init(_ image: ImportedAsset) { self.image = image }
+
+    func observe(_ observer: (@MainActor @Sendable (UUID) -> Void)?) {
+        guard let observer else { return }
+        if let result {
+            if result { observer(image.id) }
+        } else { observers.append(observer) }
+    }
+
+    func finish(_ succeeded: Bool) {
+        guard result == nil else { return }
+        result = succeeded
+        if succeeded { for notify in observers { notify(image.id) } }
+        observers.removeAll()
+        for waiter in waiters { waiter.resume(returning: succeeded) }
+        waiters.removeAll()
+    }
+
+    func completed() async -> Bool {
+        if let result { return result }
+        return await withCheckedContinuation { waiters.append($0) }
+    }
+}
+
 /// An ephemeral view of Riftlet's durable visibility/operations, not a Host queue.
 @MainActor @Observable
 public final class TrayModule: HostModule {
@@ -56,7 +90,7 @@ public final class TrayModule: HostModule {
     }
     @ObservationIgnored private var dragOriginalUses: [UUID: UUID] = [:]
     @ObservationIgnored private var dragOriginalWaiters: [UUID: [UUID: CheckedContinuation<Void, Never>]] = [:]
-    @ObservationIgnored private var archiveDeletionCounts: [UUID: Int] = [:]
+    @ObservationIgnored private var archiveDeletions: [UUID: ArchiveDeletion] = [:]
     @ObservationIgnored private var acceptedRows: [UUID: Int64] = [:]
     @ObservationIgnored private var settle: Task<Void, Never>?
     @ObservationIgnored private var observe: Task<Void, Never>?
@@ -1160,7 +1194,7 @@ public final class TrayModule: HostModule {
         else if dragPreparationIssue?.assetID == assetID { dragPreparationIssue = nil }
     }
 
-    func archiveDeletionIsPending(_ id: UUID) -> Bool { archiveDeletionCounts[id] != nil }
+    func archiveDeletionIsPending(_ id: UUID) -> Bool { archiveDeletions[id] != nil }
 
     /// Unlike an attachment selection, a drag must not change queue visibility
     /// before the destination accepts it. Protect only the original file here.
@@ -1241,12 +1275,6 @@ public final class TrayModule: HostModule {
         return batch.entries.first { $0.id == id }
     }
 
-    func archiveRecordIsInvalid(_ image: ImportedAsset, session: UUID) async -> Bool {
-        guard session == archiveSession, let owner = owner ?? archiveOwner else { return false }
-        let invalid = await ScreenshotArchiveMedia.shared.recordIsInvalid(image, root: owner.root)
-        return session == archiveSession && invalid
-    }
-
     func archiveImage(_ asset: ImportedAsset, pixels: Int, session: UUID) async -> CGImage? {
         guard session == archiveSession, let owner = owner ?? archiveOwner else { return nil }
         let image = await ScreenshotArchiveMedia.shared.preview(asset, root: owner.root, pixels: pixels)
@@ -1278,82 +1306,103 @@ public final class TrayModule: HostModule {
         return owner.root.appendingPathComponent("media", isDirectory: true).appendingPathComponent(asset.fileName)
     }
 
-    /// Explicit archive deletion moves only verified owned originals to Trash.
-    /// Invalid-record cleanup is separately labelled and never touches a file.
     @discardableResult func deleteArchiveImage(_ record: AssetRecord, session: UUID) async -> Bool {
         await deleteArchiveImages([record], session: session).contains(record.id)
     }
 
     @discardableResult func deleteArchiveImages(_ records: [AssetRecord], session: UUID,
-                                                invalidRecordsOnly: Bool = false) async -> Set<UUID> {
+                                                onRemoved: (@MainActor @Sendable (UUID) -> Void)? = nil) async -> Set<UUID> {
         guard session == archiveSession, let owner = owner ?? archiveOwner else { return [] }
-        // Admission is synchronous with native drag admission on the UI actor.
-        // A pending delete cannot race a new drag during its async file checks.
-        let ids = Set(records.map(\.id))
-        let dragging = Set(dragOriginalUses.values).intersection(ids)
-        for id in ids { archiveDeletionCounts[id, default: 0] += 1 }
-        defer {
-            for id in ids {
-                if archiveDeletionCounts[id] == 1 { archiveDeletionCounts[id] = nil }
-                else { archiveDeletionCounts[id, default: 1] -= 1 }
+        // Reserve every new ID before the first suspension, on the same actor
+        // as native drag admission. Join only identical, already-admitted work.
+        var seen = Set<UUID>()
+        var admitted: [AssetRecord] = []
+        var joined: [ArchiveDeletion] = []
+        for record in records where seen.insert(record.id).inserted {
+            if let pending = archiveDeletions[record.id] {
+                guard pending.image == record.image else { continue }
+                pending.observe(onRemoved)
+                joined.append(pending)
+            } else {
+                let pending = ArchiveDeletion(record.image)
+                pending.observe(onRemoved)
+                archiveDeletions[record.id] = pending
+                admitted.append(record)
             }
         }
-        let move = moveArchiveFileToTrash
-        let batch = UUID()
-        let removed: Set<UUID> = (try? await owner.performWork { () async throws -> Set<UUID> in
-            var removed = Set<UUID>()
-            // Finish unrelated selected records before waiting for a held drag.
-            for original in records.filter({ !dragging.contains($0.id) }) + records.filter({ dragging.contains($0.id) }) {
-                do {
-                    try await awaitDragOriginals(original.id)
-                    let record: AssetRecord
-                    if dragging.contains(original.id) {
-                        // An accepted drag may have just shelved this same image.
-                        // Preserve the explicit delete intent across that revision.
-                        guard let current = try await owner.store.asset(id: original.id), current.image == original.image else {
-                            throw CocoaError(.fileReadCorruptFile)
-                        }
-                        record = current
-                    } else { record = original }
-                    if invalidRecordsOnly {
-                        guard await ScreenshotArchiveMedia.shared.recordIsInvalid(record.image, root: owner.root) else {
-                            throw CocoaError(.fileReadUnknown)
-                        }
-                        try await owner.store.retireUserSelectedMedia(record.id, revision: record.visibilityRevision, batch: batch)
-                    } else {
-                        guard await ScreenshotArchiveMedia.shared.originalBytes(record.image, root: owner.root) != nil else {
-                            throw CocoaError(.fileReadCorruptFile)
-                        }
-                        try await owner.store.retireUserSelectedMedia(record.id, revision: record.visibilityRevision, batch: batch)
-                        do {
-                            try await ScreenshotArchiveMedia.shared.trashOriginal(record.image, root: owner.root, using: move)
-                        } catch {
-                            if await ScreenshotArchiveMedia.shared.originalBytes(record.image, root: owner.root) != nil {
-                                try await owner.store.reinstateMedia(record.id)
-                            }
-                            throw error
-                        }
+
+        var removed = Set<UUID>()
+        if !admitted.isEmpty {
+            let dragging = Set(dragOriginalUses.values)
+            let batch = UUID()
+            let move = moveArchiveFileToTrash
+            // Other selected records finish even while a native drag holds one.
+            let ordered = admitted.filter { !dragging.contains($0.id) } + admitted.filter { dragging.contains($0.id) }
+            try? await owner.performWork {
+                for record in ordered {
+                    do {
+                        try await awaitDragOriginals(record.id)
+                        try await retireArchiveImage(record, afterDrag: dragging.contains(record.id),
+                                                     owner: owner, batch: batch, move: move)
+                        removed.insert(record.id)
+                        archiveDeletions[record.id]?.finish(true)
+                    } catch {
+                        archiveDeletions[record.id]?.finish(false)
                     }
-                    removed.insert(record.id)
-                } catch { /* Other selected records remain independently removable. */ }
+                }
             }
-            return removed
-        }) ?? []
-        owner.thumbnails.clear()
-        if session == archiveSession {
-            archiveRevision &+= 1
-            if active, connected {
-                // This completed deletion is already known even if the next
-                // history read fails. Never offer its cached URL for a new drag.
-                warehouseRows.removeAll { removed.contains($0.id) }
-                exitingRows.removeAll { removed.contains($0.id) }
-                acceptedRows = acceptedRows.filter { !removed.contains($0.key) }
-                recomputeVisibleScreenshots()
-                await refresh()
+            owner.thumbnails.clear()
+            if session == archiveSession {
+                archiveRevision &+= 1
+                if active, connected {
+                    // Do not expose a deleted URL even if the subsequent read fails.
+                    warehouseRows.removeAll { removed.contains($0.id) }
+                    exitingRows.removeAll { removed.contains($0.id) }
+                    acceptedRows = acceptedRows.filter { !removed.contains($0.key) }
+                    recomputeVisibleScreenshots()
+                    await refresh()
+                }
             }
+            // Also resolve joiners if owner shutdown rejected the entire batch.
+            for record in admitted { archiveDeletions.removeValue(forKey: record.id)?.finish(false) }
+        }
+        for pending in joined {
+            if await pending.completed() { removed.insert(pending.image.id) }
         }
         return removed
     }
+
+    private func retireArchiveImage(_ original: AssetRecord, afterDrag: Bool, owner: TrayOwner, batch: UUID,
+                                    move: @Sendable (URL) throws -> Void) async throws {
+        // Do not inspect a former pathname on a repeated delete: a new file
+        // may already occupy that location. A failed database read still throws.
+        guard let current = try await owner.store.asset(id: original.id) else { return }
+        guard current.image == original.image else { throw CocoaError(.fileReadCorruptFile) }
+        if try await owner.store.isRetiredMedia(original.id) {
+            // Historical automatic cleanup can retain a review-only entry.
+            // Dismiss that exception without rewriting any attachment facts.
+            try await owner.store.dismissRetiredMediaFromHistory(original.id, batch: batch)
+            return
+        }
+        // A just-accepted drag can legitimately shelve this same occurrence.
+        // Otherwise keep the selected revision fence, including live inputs.
+        let revision = afterDrag ? current.visibilityRevision : original.visibilityRevision
+        let media = ScreenshotArchiveMedia.shared
+        let identity = try await media.deletionIdentity(current.image, root: owner.root)
+        try Task.checkCancellation()
+        try await owner.store.retireUserSelectedMedia(current.id, revision: revision, batch: batch,
+                                                       indexOnly: identity == nil)
+        guard let identity else { return }
+        // Once retirement commits, finish or roll back even on cancellation.
+        do {
+            let moved = try await media.trashOriginal(current.image, root: owner.root, matching: identity, using: move)
+            if !moved { try await owner.store.markRetiredIndexOnly(current.id, batch: batch) }
+        } catch {
+            try await owner.store.reinstateMedia(current.id)
+            throw error
+        }
+    }
+
     func archiveRestoration(_ record: AssetRecord, session: UUID) async -> String? {
         guard session == archiveSession, let owner = owner ?? archiveOwner else { return nil }
         if (try? await owner.store.canRestoreToQueue(record.id)) == true,

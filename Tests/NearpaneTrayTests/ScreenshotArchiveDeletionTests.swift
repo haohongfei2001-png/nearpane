@@ -16,6 +16,7 @@ struct ScreenshotArchiveDeletionTests {
         let store: QueueStore
         let image: ImportedAsset
         let module: TrayModule
+        var reported: [UUID] = []
 
         init() throws {
             root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-delete-" + UUID().uuidString)
@@ -46,6 +47,15 @@ struct ScreenshotArchiveDeletionTests {
             try module.start(); await module.connect()
             return row
         }
+        func addCapture() async throws -> (row: AssetRecord, url: URL) {
+            let id = UUID()
+            let url = media.deletingLastPathComponent().appendingPathComponent(id.uuidString.lowercased() + ".png")
+            try bytes.write(to: url)
+            let row = try await store.importAsset(ImportedAsset(id: id, sourceKey: "copy-" + id.uuidString,
+                fileName: url.lastPathComponent, sha256: image.sha256, byteCount: image.byteCount,
+                pixelWidth: 40, pixelHeight: 20, mediaType: "image/png", origin: .synthetic))
+            return (row, url)
+        }
         func close() async {
             module.stop(); await module.finishStopping()
             try? FileManager.default.removeItem(at: root)
@@ -69,6 +79,14 @@ struct ScreenshotArchiveDeletionTests {
         // A stale mouse press and an old archive Restore button cannot revive it.
         await #expect(throws: (any Error).self) { try await fixture.store.reserveSelection(row.id) }
         #expect(try await !fixture.store.canRestoreToQueue(row.id))
+        // A stale detail or repeated keyboard action can arrive after a new
+        // file has taken the retired path, even with the same exact bytes.
+        try fixture.bytes.write(to: fixture.media)
+        fixture.module.moveArchiveFileToTrash = { _ in Issue.record("Repeated deletion revisited the old path") }
+        #expect(await fixture.module.deleteArchiveImage(row, session: session))
+        #expect(try Data(contentsOf: fixture.media) == fixture.bytes)
+        #expect(try await fixture.store.isRetiredMedia(row.id))
+        #expect(try await fixture.module.archivePage(offset: 0, session: session).entries.isEmpty)
         await fixture.close()
     }
 
@@ -100,7 +118,9 @@ struct ScreenshotArchiveDeletionTests {
         #expect(fixture.module.beginNativeDrag(row, session: session) == nil)
         let otherUse = try #require(fixture.module.beginNativeDrag(other, session: session))
         fixture.module.releaseDragOriginal(otherUse)
+        let receiver = fixture.root.appendingPathComponent("destination-copy.png")
         if accepted {
+            try FileManager.default.copyItem(at: fixture.media, to: receiver)
             await fixture.module.finishDrag(row, session: session)
             #expect(try await fixture.store.asset(id: row.id)?.visibility == .swallowed)
         }
@@ -110,6 +130,7 @@ struct ScreenshotArchiveDeletionTests {
         #expect(!FileManager.default.fileExists(atPath: fixture.media.path))
         #expect(try Data(contentsOf: fixture.trash.appendingPathComponent(fixture.media.lastPathComponent)) == fixture.bytes)
         #expect(try Data(contentsOf: otherFile) == fixture.bytes)
+        if accepted { #expect(try Data(contentsOf: receiver) == fixture.bytes) }
         #expect(fixture.module.beginNativeDrag(row, session: session) == nil)
         await fixture.close()
     }
@@ -223,6 +244,68 @@ struct ScreenshotArchiveDeletionTests {
         await fixture.close()
     }
 
+    @Test func oneMixedBatchFinishesEveryIndependentItemAndRetriesOnlyTheFailedMove() async throws {
+        let fixture = try Fixture()
+        let blocked = try await fixture.open()
+        let session = try #require(fixture.module.archiveSession)
+        let missing = try await fixture.addCapture()
+        let changed = try await fixture.addCapture()
+        let linked = try await fixture.addCapture()
+        let owned = try await fixture.addCapture()
+        try FileManager.default.removeItem(at: missing.url)
+        let replacement = Data(repeating: 0xff, count: fixture.bytes.count)
+        try replacement.write(to: changed.url)
+        try FileManager.default.removeItem(at: linked.url)
+        try FileManager.default.createSymbolicLink(at: linked.url, withDestinationURL: fixture.external)
+        await fixture.module.refresh()
+        let move = fixture.module.moveArchiveFileToTrash
+        fixture.module.moveArchiveFileToTrash = { source in
+            if source.lastPathComponent == blocked.image.fileName { throw CocoaError(.fileWriteNoPermission) }
+            try move(source)
+        }
+        let batch = [missing.row, blocked, changed.row, linked.row, owned.row, owned.row]
+        let removed = await fixture.module.deleteArchiveImages(batch, session: session) { id in fixture.reported.append(id) }
+        let expected: Set<UUID> = [missing.row.id, changed.row.id, linked.row.id, owned.row.id]
+        #expect(removed == expected)
+        #expect(Set(fixture.reported) == expected && fixture.reported.count == expected.count)
+        #expect(try await fixture.module.archivePage(offset: 0, session: session).entries.map(\.id) == [blocked.id])
+        #expect(fixture.module.visibleIDs == [blocked.id])
+        #expect(try Data(contentsOf: fixture.media) == fixture.bytes)
+        #expect(!FileManager.default.fileExists(atPath: owned.url.path))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.trash.path) == [owned.url.lastPathComponent])
+        #expect(try Data(contentsOf: fixture.trash.appendingPathComponent(owned.url.lastPathComponent)) == fixture.bytes)
+        #expect(try Data(contentsOf: changed.url) == replacement)
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: linked.url.path) == fixture.external.path)
+        #expect(try Data(contentsOf: fixture.external) == fixture.bytes)
+        for id in expected { #expect(try await fixture.store.isRetiredMedia(id)) }
+        let retry = try #require(try await fixture.store.asset(id: blocked.id))
+        #expect(retry.visibility == blocked.visibility && retry.visibilityRevision > blocked.visibilityRevision)
+        fixture.module.moveArchiveFileToTrash = move
+        #expect(await fixture.module.deleteArchiveImages([retry], session: session) == [blocked.id])
+        #expect(try await fixture.module.archivePage(offset: 0, session: session).entries.isEmpty)
+        #expect(try Data(contentsOf: fixture.trash.appendingPathComponent(fixture.media.lastPathComponent)) == fixture.bytes)
+        await fixture.close()
+    }
+
+    @Test func unreadableOwnedFileIsRetryableRatherThanMistakenForMissingMedia() async throws {
+        let fixture = try Fixture()
+        let row = try await fixture.open()
+        let session = try #require(fixture.module.archiveSession)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: fixture.media.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fixture.media.path) }
+        try #require(!FileManager.default.isReadableFile(atPath: fixture.media.path))
+        #expect(await !fixture.module.deleteArchiveImage(row, session: session))
+        #expect(try await !fixture.store.isRetiredMedia(row.id))
+        #expect(try await fixture.module.archivePage(offset: 0, session: session).entries.map(\.id) == [row.id])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.trash.path).isEmpty)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fixture.media.path)
+        #expect(try Data(contentsOf: fixture.media) == fixture.bytes)
+        let retry = try #require(try await fixture.store.asset(id: row.id))
+        #expect(await fixture.module.deleteArchiveImage(retry, session: session))
+        #expect(try Data(contentsOf: fixture.trash.appendingPathComponent(fixture.media.lastPathComponent)) == fixture.bytes)
+        await fixture.close()
+    }
+
     @Test func admittedSelectionAndStaleArchiveSessionCannotDeleteAnImage() async throws {
         let fixture = try Fixture()
         let row = try await fixture.open()
@@ -263,56 +346,130 @@ struct ScreenshotArchiveDeletionTests {
         await fixture.close()
     }
 
-    @Test func changedOrLinkedMediaCannotDeleteAnExternalFile() async throws {
+    @Test func removingAMissingCaptureIsFinalEvenWhenMatchingBytesLaterAppearAtTheOldPath() async throws {
         let fixture = try Fixture()
         let row = try await fixture.open()
         let session = try #require(fixture.module.archiveSession)
-        try Data("different bytes".utf8).write(to: fixture.media)
-        #expect(await !fixture.module.deleteArchiveImage(row, session: session))
         try FileManager.default.removeItem(at: fixture.media)
-        try FileManager.default.createSymbolicLink(at: fixture.media, withDestinationURL: fixture.external)
-        #expect(await !fixture.module.deleteArchiveImage(row, session: session))
+        #expect(await fixture.module.deleteArchiveImage(row, session: session))
+        #expect(try await fixture.store.isRetiredMedia(row.id))
+        fixture.module.stop(); await fixture.module.finishStopping()
+        try fixture.bytes.write(to: fixture.media)
+        let reopened = try QueueStore(databaseURL: fixture.root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let importer = PrivateAssetImporter(privateRoot: fixture.root, store: reopened)
+        try await importer.reconcileInterruptedMoves()
+        #expect(try await reopened.isRetiredMedia(row.id))
+        #expect(try await reopened.assets(includeUsed: true).isEmpty)
+        #expect(try await reopened.historySnapshot().isEmpty)
+        #expect(try Data(contentsOf: fixture.media) == fixture.bytes)
         #expect(try Data(contentsOf: fixture.external) == fixture.bytes)
-        #expect(try await !fixture.store.isRetiredMedia(row.id))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.trash.path).isEmpty)
         await fixture.close()
     }
 
-    @Test(arguments: ["missing", "changed", "linked"])
-    func explicitInvalidRecordCleanupRetiresTheRecordAndNeverTouchesFiles(kind: String) async throws {
+    @Test func replacementDuringTrashMoveLeavesTheNewFileAndDoesNotScheduleRecovery() async throws {
         let fixture = try Fixture()
         let row = try await fixture.open()
         let session = try #require(fixture.module.archiveSession)
-        if kind == "changed" {
-            try Data("changed saved bytes".utf8).write(to: fixture.media)
+        let replacement = Data("replacement during system move".utf8)
+        fixture.module.moveArchiveFileToTrash = { source in
+            try replacement.write(to: source, options: .atomic)
+            throw CocoaError(.fileNoSuchFile)
+        }
+        #expect(await fixture.module.deleteArchiveImage(row, session: session))
+        #expect(try await fixture.store.isRetiredMedia(row.id))
+        #expect(try await fixture.store.retiredMedia().isEmpty)
+        #expect(try await fixture.module.archivePage(offset: 0, session: session).entries.isEmpty)
+        #expect(try Data(contentsOf: fixture.media) == replacement)
+        #expect(try Data(contentsOf: fixture.external) == fixture.bytes)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.trash.path).isEmpty)
+        await fixture.close()
+    }
+
+    @Test func overlappingRequestsRetireOnceAndReturnSuccessToBothCallers() async throws {
+        let fixture = try Fixture()
+        let row = try await fixture.open()
+        let session = try #require(fixture.module.archiveSession)
+        let first = Task { await fixture.module.deleteArchiveImage(row, session: session) }
+        let second = Task { await fixture.module.deleteArchiveImages([row, row], session: session) }
+        #expect(await first.value)
+        #expect(await second.value == [row.id])
+        #expect(!fixture.module.archiveDeletionIsPending(row.id))
+        #expect(try await fixture.store.isRetiredMedia(row.id))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.trash.path) == [fixture.media.lastPathComponent])
+        #expect(try Data(contentsOf: fixture.trash.appendingPathComponent(fixture.media.lastPathComponent)) == fixture.bytes)
+        #expect(!FileManager.default.fileExists(atPath: fixture.media.path))
+        #expect(try Data(contentsOf: fixture.external) == fixture.bytes)
+        await fixture.close()
+    }
+
+    @Test(arguments: ["missing", "changed", "same-size", "new-inode", "symlink", "hardlink"])
+    func ordinaryDeleteRetiresOnlyTheRecordWhenOriginalIsAbsentOrNoLongerOwned(kind: String) async throws {
+        let fixture = try Fixture()
+        let row = try await fixture.open()
+        let session = try #require(fixture.module.archiveSession)
+        let replacement = kind == "same-size" ? Data(repeating: 0x5a, count: fixture.bytes.count) : Data("changed saved bytes".utf8)
+        if kind == "changed" || kind == "same-size" {
+            try replacement.write(to: fixture.media)
         } else {
             try FileManager.default.removeItem(at: fixture.media)
-            if kind == "linked" {
+            if kind == "symlink" {
                 try FileManager.default.createSymbolicLink(at: fixture.media, withDestinationURL: fixture.external)
+            } else if kind == "hardlink" {
+                try FileManager.default.linkItem(at: fixture.external, to: fixture.media)
+            } else if kind == "new-inode" {
+                // Change the file identity without changing its name or SHA.
+                try await Task.sleep(for: .milliseconds(30))
+                try fixture.bytes.write(to: fixture.media)
+                let dates = try fixture.media.resourceValues(forKeys: [.creationDateKey])
+                let created = try #require(dates.creationDate)
+                try #require(created > row.image.importedAt)
             }
         }
-        fixture.module.moveArchiveFileToTrash = { _ in Issue.record("Invalid-record cleanup moved a file") }
-        #expect(await fixture.module.archiveRecordIsInvalid(row.image, session: session))
-        let removed = await fixture.module.deleteArchiveImages([row], session: session, invalidRecordsOnly: true)
-        #expect(removed == [row.id])
+        fixture.module.moveArchiveFileToTrash = { _ in Issue.record("Delete attempted to move unowned media") }
+        #expect(await fixture.module.deleteArchiveImage(row, session: session))
+        #expect(await fixture.module.deleteArchiveImages([row], session: session) == [row.id])
         #expect(try await fixture.store.isRetiredMedia(row.id))
         #expect(try await fixture.module.archivePage(offset: 0, session: session).entries.isEmpty)
+        #expect(fixture.module.visibleIDs.isEmpty && fixture.module.warehouseRows.isEmpty)
         #expect(try Data(contentsOf: fixture.external) == fixture.bytes)
-        if kind == "changed" { #expect(try Data(contentsOf: fixture.media) == Data("changed saved bytes".utf8)) }
-        if kind == "linked" { #expect(try FileManager.default.destinationOfSymbolicLink(atPath: fixture.media.path) == fixture.external.path) }
+        if kind == "missing" { #expect(!FileManager.default.fileExists(atPath: fixture.media.path)) }
+        if kind == "changed" || kind == "same-size" { #expect(try Data(contentsOf: fixture.media) == replacement) }
+        if kind == "symlink" { #expect(try FileManager.default.destinationOfSymbolicLink(atPath: fixture.media.path) == fixture.external.path) }
+        if kind == "hardlink" || kind == "new-inode" { #expect(try Data(contentsOf: fixture.media) == fixture.bytes) }
         await fixture.close()
     }
 
-    @Test func invalidRecordActionDoesNotRemoveAHealthyOrActivelySelectedCapture() async throws {
+    @Test func aMatchingDigestCannotAuthorizeMovingAnUnmanagedName() async throws {
+        let fixture = try Fixture()
+        _ = try await fixture.open()
+        let session = try #require(fixture.module.archiveSession)
+        let linked = fixture.media.deletingLastPathComponent().appendingPathComponent("reference.png")
+        try fixture.bytes.write(to: linked)
+        let reference = ImportedAsset(sourceKey: "unmanaged", fileName: linked.lastPathComponent,
+            sha256: fixture.image.sha256, byteCount: fixture.image.byteCount,
+            pixelWidth: 40, pixelHeight: 17, mediaType: "image/png", origin: .synthetic)
+        let row = try await fixture.store.importAsset(reference)
+        #expect(await fixture.module.deleteArchiveImage(row, session: session))
+        #expect(try await fixture.store.isRetiredMedia(row.id))
+        #expect(try Data(contentsOf: linked) == fixture.bytes)
+        #expect(try Data(contentsOf: fixture.media) == fixture.bytes)
+        await fixture.close()
+    }
+
+    @Test func activeSelectionProtectsEvenAMissingCaptureUntilRelease() async throws {
         let fixture = try Fixture()
         let row = try await fixture.open()
         let session = try #require(fixture.module.archiveSession)
-        #expect(await fixture.module.deleteArchiveImages([row], session: session, invalidRecordsOnly: true).isEmpty)
-        #expect(try await !fixture.store.isRetiredMedia(row.id))
+        let healthy = try await fixture.addCapture()
         try await fixture.store.reserveSelection(row.id, visibilityRevision: row.visibilityRevision)
         try FileManager.default.removeItem(at: fixture.media)
-        #expect(await fixture.module.deleteArchiveImages([row], session: session, invalidRecordsOnly: true).isEmpty)
+        #expect(await fixture.module.deleteArchiveImages([row], session: session).isEmpty)
         #expect(try await !fixture.store.isRetiredMedia(row.id))
         await fixture.store.releaseSelection(row.id)
+        #expect(await fixture.module.deleteArchiveImage(row, session: session))
+        #expect(try await !fixture.store.isRetiredMedia(healthy.row.id))
+        #expect(try Data(contentsOf: healthy.url) == fixture.bytes)
         await fixture.close()
     }
 

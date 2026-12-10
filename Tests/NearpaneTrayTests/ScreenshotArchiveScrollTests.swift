@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import SwiftUI
 import Testing
 import RiftletCore
@@ -6,6 +7,159 @@ import RiftletCore
 
 @MainActor @Suite(.serialized)
 struct ScreenshotArchiveScrollTests {
+    private func capture(_ index: Int, at day: Date, in store: QueueStore, media: URL? = nil) async throws -> AssetRecord {
+        let id = UUID()
+        let name = media == nil ? "arrival-\(index).png" : id.uuidString.lowercased() + ".png"
+        var digest = String(repeating: "a", count: 64)
+        var size: Int64 = 3
+        if let media {
+            let context = try #require(CGContext(data: nil, width: 40, height: 20, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+            context.setFillColor(CGColor(gray: CGFloat(index) / 5, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: 40, height: 20))
+            let bitmap = NSBitmapImageRep(cgImage: try #require(context.makeImage()))
+            let bytes = try #require(bitmap.representation(using: .png, properties: [:]))
+            try bytes.write(to: media.appendingPathComponent(name))
+            digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+            size = Int64(bytes.count)
+        }
+        return try await store.importAsset(.init(id: id, sourceKey: "arrival-\(index)", fileName: name,
+            sha256: digest, byteCount: size, pixelWidth: 40, pixelHeight: 20, mediaType: "image/png",
+            capturedAt: day.addingTimeInterval(Double(index)), origin: .synthetic))
+    }
+
+    enum DeletionPath: CaseIterable, Sendable { case mixed, retry, detail, readOnly }
+
+    @Test(arguments: DeletionPath.allCases)
+    func archiveTrashActsOnTheSelectionInOnePress(path: DeletionPath) async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let media = root.appendingPathComponent("media", isDirectory: true)
+        let trash = root.appendingPathComponent("test-trash", isDirectory: true)
+        for directory in [media, trash] {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let day = Calendar.current.startOfDay(for: Date()).addingTimeInterval(3600)
+        let owned = try await capture(1, at: day, in: store, media: media)
+        let missing = try await capture(2, at: day, in: store, media: media)
+        let replaced = try await capture(3, at: day, in: store, media: media)
+        let last = try await capture(4, at: day, in: store, media: media)
+        let rows = [owned, missing, replaced, last]
+        func original(_ row: AssetRecord) -> URL { media.appendingPathComponent(row.image.fileName) }
+        let replacement = Data("unrelated replacement".utf8)
+        try replacement.write(to: original(replaced))
+        try FileManager.default.removeItem(at: original(missing))
+        let module = TrayModule { changed, report in
+            TrayOwner(store: store, root: root, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
+        }
+        let move: @Sendable (URL) throws -> Void = { source in
+            guard source.deletingLastPathComponent().path == media.path else { throw CocoaError(.fileWriteNoPermission) }
+            try FileManager.default.moveItem(at: source, to: trash.appendingPathComponent(source.lastPathComponent))
+        }
+        let blocked = last.image.fileName
+        module.moveArchiveFileToTrash = { source in
+            if path == .retry && source.lastPathComponent == blocked { throw CocoaError(.fileWriteNoPermission) }
+            try move(source)
+        }
+        let navigation = ScreenshotArchiveNavigationState()
+        if path != .readOnly { try module.start(); await module.connect() }
+        let archive = path == .readOnly ? AnyView(RetainedScreenshotHistory(module: module))
+            : AnyView(ScreenshotArchiveView(module: module, navigation: navigation))
+        let window = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 680, height: 450),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.hidesOnDeactivate = false
+        window.contentView = NSHostingView(rootView: archive.frame(width: 680, height: 450)
+            .environment(\.accessibilityEnabled, true).transaction { $0.disablesAnimations = true })
+        window.center()
+        window.orderFront(nil)
+        defer { window.orderOut(nil); window.close(); module.stop(); module.closeArchive() }
+
+        let batch = "screenshot-archive-delete-selected", detail = "screenshot-library-delete"
+        let notice = "screenshot-archive-deletion-notice"
+        func tile(_ row: AssetRecord) -> String { "archive-capture-" + row.id.uuidString }
+        func present(_ id: String) -> Bool { node(id, in: window) != nil }
+        func diagnostics() -> String {
+            "path=\(path), rows=\(module.warehouseRows.map(\.id)), selected=\(navigation.selection.ids), issue=\(String(describing: module.issue))"
+        }
+        func pressOnce(_ id: String) async throws {
+            try await until(id, diagnostics: diagnostics) { present(id) }
+            let control = try #require(node(id, in: window))
+            if id == batch || id == detail {
+                let role = property(control, "accessibilityRole") as? String ?? legacyProperty(control, "AXRole") as? String
+                try #require(role == NSAccessibility.Role.button.rawValue)
+            }
+            // Only the fixture's accessibility object receives this action.
+            try #require(press(control))
+        }
+        try await until("all four thumbnails", diagnostics: diagnostics) { rows.allSatisfy { present(tile($0)) } }
+        if path == .readOnly || path == .detail {
+            try await pressOnce(tile(path == .readOnly ? owned : missing))
+            try await until("opened detail", diagnostics: diagnostics) { present("screenshot-library-copy") }
+            #expect(!present(batch))
+            if path == .readOnly {
+                #expect(!present(detail))
+                try await pressOnce("screenshot-archive-select")
+                try await pressOnce("screenshot-archive-select-all")
+                #expect(!present(batch) && !present(detail))
+                #expect(!module.active && !module.connected)
+                #expect(try await store.assets(includeUsed: true).count == rows.count)
+            } else {
+                try await pressOnce(detail)
+                try await until("only missing image removed and detail closed", diagnostics: diagnostics) {
+                    navigation.selectedID == nil && !present(detail) && !present(tile(missing)) &&
+                        [owned, replaced, last].allSatisfy { present(tile($0)) }
+                }
+                #expect(try await store.isRetiredMedia(missing.id))
+            }
+            #expect(try FileManager.default.contentsOfDirectory(atPath: trash.path).isEmpty)
+        } else {
+            if path == .mixed {
+                try await pressOnce(tile(owned))
+                try await until("only the detail trash is visible", diagnostics: diagnostics) {
+                    present(detail) && !present(batch)
+                }
+            }
+            try await pressOnce("screenshot-archive-select")
+            if path == .mixed {
+                try await until("entering selection retains the current image", diagnostics: diagnostics) {
+                    navigation.selectedID == nil && navigation.selection.ids == [owned.id] &&
+                        present(batch) && !present(detail)
+                }
+            }
+            try await pressOnce("screenshot-archive-select-all")
+            try #require(navigation.selection.ids == Set(rows.map(\.id)))
+            try await pressOnce(batch)
+            if path == .retry {
+                try await until("only failed row remains selected", diagnostics: diagnostics) {
+                    navigation.selection.ids == [last.id] && present(notice) && present(tile(last)) &&
+                        [owned, missing, replaced].allSatisfy { !present(tile($0)) }
+                }
+                let message = try #require(node(notice, in: window))
+                let text = [property(message, "accessibilityLabel"), property(message, "accessibilityValue"),
+                            legacyProperty(message, "AXValue")].compactMap { $0 as? String }.joined()
+                #expect(text.contains("未能删除") && text.contains("重试") && !text.contains("移除失效记录"))
+                #expect(FileManager.default.fileExists(atPath: original(last).path))
+                module.moveArchiveFileToTrash = move
+                try await pressOnce(batch)
+            }
+            try await until("successful selection gone", diagnostics: diagnostics) {
+                !navigation.selecting && navigation.selection.ids.isEmpty && !present(batch) &&
+                    present("screenshot-archive-select") && rows.allSatisfy { !present(tile($0)) }
+            }
+            #expect(try await store.assets(includeUsed: true).isEmpty)
+            let moved = try FileManager.default.contentsOfDirectory(atPath: trash.path)
+            #expect(Set(moved) == [owned.image.fileName, last.image.fileName])
+        }
+        #expect(!present(notice))
+        #expect(try Data(contentsOf: original(replaced)) == replacement)
+        module.stop()
+        await module.finishStopping()
+    }
+
     @Test func emptyAndNewestViewsFollowCapturesWithoutMovingAnActiveArchive() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -13,9 +167,7 @@ struct ScreenshotArchiveScrollTests {
         let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
         let now = Calendar.current.startOfDay(for: Date()).addingTimeInterval(3600)
         func capture(_ index: Int) async throws -> AssetRecord {
-            try await store.importAsset(.init(sourceKey: "arrival-\(index)", fileName: "arrival-\(index).png",
-                sha256: String(repeating: "a", count: 64), byteCount: 3, pixelWidth: 40, pixelHeight: 20,
-                mediaType: "image/png", capturedAt: now.addingTimeInterval(Double(index)), origin: .synthetic))
+            try await self.capture(index, at: now, in: store)
         }
         let module = TrayModule { changed, report in
             TrayOwner(store: store, root: root, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,

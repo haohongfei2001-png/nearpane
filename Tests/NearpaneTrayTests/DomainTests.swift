@@ -1750,6 +1750,118 @@ private func mutateTrayFixture(_ database: URL, sql: String) throws {
     }
 }
 
+extension ScreenshotArchiveDeletionTests {
+    // Reuse the simulation transport and a real SQLite write fault. Neither
+    // path submits anything to an external application or the user's Trash.
+    @Test(arguments: [ReceiptOutcome.verifiedReady, .uploadStarted], [false, true])
+    func deletingAfterHandoffPreservesTheTargetAndItsReceiptAcrossAFailedCommit(_ outcome: ReceiptOutcome, missing: Bool) async throws {
+        try await verifyHandoffDeletion(outcome, missing: missing, legacyCleanup: false)
+    }
+
+    @Test func explicitDeleteDismissesTheStillVisibleHandoffAfterLegacyCleanup() async throws {
+        try await verifyHandoffDeletion(.uploadStarted, missing: true, legacyCleanup: true)
+    }
+
+    private func verifyHandoffDeletion(_ outcome: ReceiptOutcome, missing: Bool, legacyCleanup: Bool) async throws {
+        let dir = root()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let database = dir.appendingPathComponent("queue.sqlite")
+        let store = try QueueStore(databaseURL: database, mode: .simulation)
+        let id = UUID(), media = dir.appendingPathComponent("media", isDirectory: true)
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        let source = media.appendingPathComponent(id.uuidString.lowercased() + ".png")
+        let destination = dir.appendingPathComponent("draft-attachment.png")
+        let trash = dir.appendingPathComponent("trashed-image.png")
+        try makePNG(source)
+        let bytes = try Data(contentsOf: source)
+        let image = ImportedAsset(id: id, sourceKey: "handoff-" + id.uuidString, fileName: source.lastPathComponent,
+            sha256: SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined(),
+            byteCount: Int64(bytes.count), pixelWidth: 40, pixelHeight: 17, mediaType: "image/png", origin: .synthetic)
+        let row = try await store.importAsset(image)
+        let transport = Transport()
+        await transport.configure(outcome)
+        let tray = TrayModule(productAttachments: true) { changed, report in
+            TrayOwner(store: store, root: dir, adapter: transport, policy: .init(), captureEntry: true,
+                pin: { Task { try await transport.captureTarget() } },
+                permission: { _, _ in .granted }, notify: changed, report: report)
+        }
+        tray.moveArchiveFileToTrash = { file in try FileManager.default.moveItem(at: file, to: trash) }
+        try tray.start(); await tray.connect()
+        let session = try #require(tray.archiveSession)
+        let press = try #require(tray.beginPress(row))
+        await tray.finishPress(press)
+        let deadline = ContinuousClock.now + .seconds(2)
+        while await tray.updateRequiresTrayToFinish(), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        try #require(await transport.appends == 1)
+        let handed = try #require(try await store.asset(id: id))
+        let operationID = try #require(handed.activeOperationID)
+        if outcome == .uploadStarted {
+            try await store.markUnknown(operationID, reason: "Draft received a copy; final outcome unknown")
+        }
+        try FileManager.default.copyItem(at: source, to: destination)
+        let before = try #require(try await store.operation(id: operationID))
+        let receipt = try #require(try await store.receipt(for: operationID))
+        let uploadStart = try await store.uploadStartReceipt(for: operationID)
+        let page = try await tray.archiveBatch(query: .init(), offset: 0, throughSequence: nil, session: session)
+        var current = try #require(page.entries.first?.record)
+        try #require(current.id == id)
+        if outcome == .verifiedReady {
+            #expect(handed.status == .used && receipt.positiveReady)
+        } else {
+            try #require(current.status == .unknown && before.phase == .unknown && uploadStart != nil)
+            let history = try #require(try await store.historySnapshot().first)
+            #expect(history.attachmentState == .handedOff && !history.isHandled)
+        }
+        if legacyCleanup {
+            // Earlier maintenance could have retired the original just before
+            // the draft's outcome became uncertain. Keep that decision visible
+            // until the user explicitly asks to remove this archive item.
+            let earlierTrash = dir.appendingPathComponent("legacy-trash.png")
+            try FileManager.default.moveItem(at: source, to: earlierTrash)
+            let oldBatch = UUID().uuidString
+            try mutateTrayFixture(database, sql: "INSERT INTO retired_media(asset_id,batch) VALUES('\(id.uuidString)','\(oldBatch)')")
+            let historical = try await tray.archiveBatch(query: .init(), offset: 0, throughSequence: page.throughSequence, session: session)
+            try #require(historical.entries.map(\.id) == [id])
+            current = try #require(historical.entries.first?.record)
+            #expect(await tray.deleteArchiveImages([current], session: session) == [id])
+            #expect(try Data(contentsOf: earlierTrash) == bytes)
+        } else {
+            if missing { try FileManager.default.removeItem(at: source) }
+            try mutateTrayFixture(database, sql: """
+                CREATE TRIGGER reject_retirement BEFORE INSERT ON retired_media
+                BEGIN SELECT RAISE(ABORT, 'fixture retirement failed'); END;
+                """)
+            #expect(await !tray.deleteArchiveImage(current, session: session))
+            #expect(try await !store.isRetiredMedia(id))
+            #expect(try await tray.archivePage(offset: 0, session: session).entries.map(\.id) == [id])
+            if !missing { #expect(try Data(contentsOf: source) == bytes) }
+            let failed = try await tray.archiveBatch(query: .init(text: image.fileName), offset: 0,
+                                                    throughSequence: page.throughSequence, session: session)
+            #expect(failed.entries.map(\.id) == [id])
+            #expect(!FileManager.default.fileExists(atPath: trash.path))
+            #expect(try Data(contentsOf: destination) == bytes)
+            try mutateTrayFixture(database, sql: "DROP TRIGGER reject_retirement")
+            #expect(await tray.deleteArchiveImage(current, session: session))
+        }
+        #expect(try await store.isRetiredMedia(id))
+        #expect(try await tray.archivePage(offset: 0, session: session).entries.isEmpty)
+        let visible = try await tray.archiveBatch(query: .init(), offset: 0, throughSequence: page.throughSequence, session: session)
+        #expect(visible.entries.isEmpty)
+        #expect(try await tray.archiveEntry(id: id, session: session) == nil)
+        #expect(!FileManager.default.fileExists(atPath: source.path))
+        if missing { #expect(!FileManager.default.fileExists(atPath: trash.path)) }
+        else { #expect(try Data(contentsOf: trash) == bytes) }
+        #expect(try Data(contentsOf: destination) == bytes)
+        #expect(try await store.operation(id: operationID) == before)
+        #expect(try await store.receipt(for: operationID) == receipt)
+        #expect(try await store.uploadStartReceipt(for: operationID) == uploadStart)
+        #expect(await transport.appends == 1)
+        tray.stop(); await tray.finishStopping()
+    }
+}
+
 extension TrayDomainTests {
     @Test func transientWarehouseReadFailureKeepsImagesAndAnchorAndClearsOnlyItsOwnWarning() async throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }

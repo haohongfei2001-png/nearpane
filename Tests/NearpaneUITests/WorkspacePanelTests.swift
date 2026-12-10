@@ -286,8 +286,8 @@ import Testing
         controller.toggleTemporaryExpansion()
         let opened = try #require(controller.requestedFrame)
         // A 180 pt selector/header and a 44 pt close row exceed this physical
-        // screen. More width cannot reduce their height: retain the sidebar's
-        // normal width and let the bounded content viewport scroll.
+        // screen. Repacking the header into a single row at 308 pt would
+        // cover more desktop. Keep the normal width and scroll vertically.
         #expect(controller.temporarilyExpanded && controller.window === window)
         #expect(opened.width == natural.width)
         #expect(opened.minX >= frame.x && opened.maxX <= frame.x + frame.width)
