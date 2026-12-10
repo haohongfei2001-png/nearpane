@@ -1,0 +1,101 @@
+{
+  "epoch": 1796941677.359421,
+  "pid": 35399,
+  "clicks": [
+    {
+      "control": "settings-nav-fileArchive",
+      "point": [
+        1565,
+        325
+      ],
+      "controlBounds": {
+        "y": 309,
+        "w": 144,
+        "x": 1500,
+        "h": 32
+      },
+      "ownedWindowAtPoint": true,
+      "rc": 0,
+      "beforeExpectedAbsent": true,
+      "resultVisible": true,
+      "stillOnSecondary": true
+    },
+    {
+      "control": "settings-nav-memoArchive",
+      "point": [
+        1565,
+        360
+      ],
+      "controlBounds": {
+        "y": 344,
+        "w": 144,
+        "x": 1500,
+        "h": 32
+      },
+      "ownedWindowAtPoint": true,
+      "rc": 0,
+      "beforeExpectedAbsent": true,
+      "resultVisible": true,
+      "stillOnSecondary": true
+    }
+  ],
+  "beforeDisplays": [
+    {
+      "h": 956,
+      "w": 1470,
+      "id": 1,
+      "mirrored": false,
+      "x": 0,
+      "main": true,
+      "y": 0
+    }
+  ],
+  "prior": {
+    "y": 149,
+    "w": 920,
+    "x": 116,
+    "h": 692
+  },
+  "fixture": {
+    "did": 43,
+    "fixture": 14777,
+    "originalDisplaysUnchanged": true,
+    "wid": 31814,
+    "originalMain": 1
+  },
+  "secondary": {
+    "w": 800,
+    "h": 600,
+    "main": false,
+    "mirrored": false,
+    "y": 0,
+    "id": 43,
+    "x": 1470
+  },
+  "requestedMove": {
+    "rc": 0,
+    "result": "{\"y\":35,\"axerr\":0,\"display\":43,\"x\":1490}\n"
+  },
+  "moved": {
+    "y": 35,
+    "w": 750,
+    "x": 1490,
+    "h": 552
+  },
+  "window": 27151,
+  "originalNoteSHA": "53fef4d11341de590f9fd44402af6a02495418b5f65d8d2623a3ffb001eb9806",
+  "returnedNoteSHA": "53fef4d11341de590f9fd44402af6a02495418b5f65d8d2623a3ffb001eb9806",
+  "windowOnlyEvidence": {
+    "file": "secondary-manager-window-only-43.png",
+    "window": 27151,
+    "sha": "1b8bb28fbeedb0c256bf0fe458e27d68d7ef25f0b59b0fce292a62da8bd94151"
+  },
+  "restoredGeometry": {
+    "y": 149,
+    "w": 920,
+    "x": 116,
+    "h": 692
+  },
+  "originalDisplaysRestored": true,
+  "verified": true
+}
