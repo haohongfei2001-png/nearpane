@@ -45,56 +45,56 @@ jobs:
           name: latest-${{ github.run_number }}-startup
           path: startup
           retention-days: 14
-      - name: Native segment 1 (music)
+      - name: Native segment 1 (file delivery)
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
           BATCH_NUMBER: ${{ github.run_number }}
         run: |
           mkdir -p evidence-1
           cp startup/candidate.json evidence-1/candidate.json
-          python3 audit/hour-latest.py "$APP" evidence-1 "$((4 * BATCH_NUMBER + 1))" --seconds 840
+          python3 audit/hour-latest.py "$APP" evidence-1 "$((4 * BATCH_NUMBER + 0))" --seconds 840
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: ${{ !cancelled() && hashFiles('evidence-1/candidate.json') != '' }}
         with:
           name: latest-${{ github.run_number }}-segment-1
           path: evidence-1
           retention-days: 14
-      - name: Native segment 2 (input method)
+      - name: Native segment 2 (music)
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
           BATCH_NUMBER: ${{ github.run_number }}
         run: |
           mkdir -p evidence-2
           cp startup/candidate.json evidence-2/candidate.json
-          python3 audit/hour-latest.py "$APP" evidence-2 "$((4 * BATCH_NUMBER + 2))" --seconds 840
+          python3 audit/hour-latest.py "$APP" evidence-2 "$((4 * BATCH_NUMBER + 1))" --seconds 840
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: ${{ !cancelled() && hashFiles('evidence-2/candidate.json') != '' }}
         with:
           name: latest-${{ github.run_number }}-segment-2
           path: evidence-2
           retention-days: 14
-      - name: Native segment 3 (workspace)
+      - name: Native segment 3 (input method)
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
           BATCH_NUMBER: ${{ github.run_number }}
         run: |
           mkdir -p evidence-3
           cp startup/candidate.json evidence-3/candidate.json
-          python3 audit/hour-latest.py "$APP" evidence-3 "$((4 * BATCH_NUMBER + 3))" --seconds 840
+          python3 audit/hour-latest.py "$APP" evidence-3 "$((4 * BATCH_NUMBER + 2))" --seconds 840
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: ${{ !cancelled() && hashFiles('evidence-3/candidate.json') != '' }}
         with:
           name: latest-${{ github.run_number }}-segment-3
           path: evidence-3
           retention-days: 14
-      - name: Native segment 4 (file delivery)
+      - name: Native segment 4 (workspace)
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
           BATCH_NUMBER: ${{ github.run_number }}
         run: |
           mkdir -p evidence-4
           cp startup/candidate.json evidence-4/candidate.json
-          python3 audit/hour-latest.py "$APP" evidence-4 "$((4 * BATCH_NUMBER + 0))" --seconds 840
+          python3 audit/hour-latest.py "$APP" evidence-4 "$((4 * BATCH_NUMBER + 3))" --seconds 840
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: ${{ !cancelled() && hashFiles('evidence-4/candidate.json') != '' }}
         with:
