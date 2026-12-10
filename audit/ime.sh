@@ -118,7 +118,12 @@ static BOOL physical(NSString *idn){
 }
 static BOOL keyDownUp(int code){
     if(!front()||![currentIME() isEqual:imeID(chosen)])return NO;
-    for(int i=0;i<2;i++){CGEventRef e=CGEventCreateKeyboardEvent(NULL,code,i==0);if(!e)return NO;CGEventPost(kCGHIDEventTap,e);CFRelease(e);waitMS(50);}
+    CGEventFlags flags=CGEventSourceFlagsState(kCGEventSourceStateCombinedSessionState);
+    if(flags & (kCGEventFlagMaskCommand|kCGEventFlagMaskControl|kCGEventFlagMaskAlternate|kCGEventFlagMaskShift)){
+        logEvent(@"keyBlockedByModifier",@{@"key":@(code),@"sessionFlags":@(flags)});
+        return NO;
+    }
+    for(int i=0;i<2;i++){CGEventRef e=CGEventCreateKeyboardEvent(NULL,code,i==0);if(!e)return NO;CGEventSetFlags(e,0);CGEventPost(kCGHIDEventTap,e);CFRelease(e);waitMS(50);}
     return YES;
 }
 static BOOL focusEditor(void){
