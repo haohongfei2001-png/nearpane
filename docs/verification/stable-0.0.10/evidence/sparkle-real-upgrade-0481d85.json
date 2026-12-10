@@ -1,0 +1,234 @@
+{
+  "status": "PASS_REAL_SPARKLE_PRIVATE_129_TO_130",
+  "productOutcome": "PASS",
+  "sourceRevision": "0481d85844d4f463cc747de7622e0d68703e8582",
+  "sourceBuild": 129,
+  "targetBuild": 130,
+  "checks": {
+    "GatekeeperEnabledOnRunner": "PASS",
+    "actualSparkleDownloadAndPreparedInstallation": "PASS",
+    "bothExactSignedNotarizedAppIdentities": "PASS",
+    "loopbackHTTPSAndSystemTrust": "PASS",
+    "noPriorProductState": "PASS",
+    "oldNormalExitAndWriterRelease": "PASS",
+    "realNotebookEditBeforeUpdate": "PASS",
+    "samePathExactNotarized130ReplacementAndDataPreserved": "PASS",
+    "updatedNormalExitAndWriterRelease": "PASS",
+    "updatedNormalOpenProfileAndNotebookReadback": "PASS",
+    "usableWindowServerSession": "PASS"
+  },
+  "baseline": {
+    "archiveSHA256": "945537c23b0e36e7bace7389e917e7994d7402fb38b953d4b497e2c3942a55d2",
+    "build": 129,
+    "bundleTreeSHA256": "9f60d14de5df34389e4a38d7e0e2cabc9f730e6b4e8dbf345f55f6a45c9f3c60",
+    "cdHash": "a593c760e814899b675ce2a883edc8fee67ddc90",
+    "executableSHA256": "936d65b37c7966d72c776308822a8351d2de3cbe1ac0ea28a30251bbea0090f6",
+    "publicKey": "4Z3wYEF+qLKWJF0QaAefYBWWUys7PaAW2dFANwLcmUI=",
+    "source": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9"
+  },
+  "target": {
+    "archiveSHA256": "2f0aed32a2df556d261057e052d2094f03bdc71cf23106b124edf6c705ffa2a4",
+    "build": 130,
+    "bundleTreeSHA256": "ed867a3af616cf6408f61be890f7f86cb6c980072012ef099347cc8ff98fe85f",
+    "cdHash": "8012d89d39a2a8958711d29d7d9118ea369d5407",
+    "draftReleaseID": 475972127,
+    "executableSHA256": "6991bd0734bd88c21731e049adc0a7391a01e68d3d7601d9ce5461a072d69271",
+    "feedSHA256": "460e34de49577ea01dbbce845578aee69a9bc31a59004723789d17928d34f56d",
+    "publicKey": "4Z3wYEF+qLKWJF0QaAefYBWWUys7PaAW2dFANwLcmUI=",
+    "source": "0481d85844d4f463cc747de7622e0d68703e8582"
+  },
+  "automaticUpdateSettings": [
+    {
+      "AXEnabled": true,
+      "AXFocused": false,
+      "actions": [
+        "AXPress"
+      ],
+      "depth": 4,
+      "frame": [
+        704,
+        244,
+        44,
+        20
+      ],
+      "id": "np.update.daily",
+      "role": "AXCheckBox",
+      "value": 1
+    },
+    {
+      "AXEnabled": true,
+      "AXFocused": false,
+      "actions": [
+        "AXPress"
+      ],
+      "depth": 4,
+      "frame": [
+        704,
+        284,
+        44,
+        20
+      ],
+      "id": "np.update.automatic-download",
+      "role": "AXCheckBox",
+      "value": 1
+    }
+  ],
+  "manualCheckRequested": false,
+  "manualDownloadRequested": false,
+  "installOnQuitChoiceRequested": false,
+  "preparedState": {
+    "installNowVisible": true,
+    "statusNodes": [
+      {
+        "AXEnabled": true,
+        "actions": [],
+        "depth": 4,
+        "frame": [
+          194,
+          380.5,
+          510,
+          15
+        ],
+        "id": "np.update.status",
+        "length": 52,
+        "role": "AXStaticText",
+        "tail": "Nearpane 0.0.10（130） 已准备好，将在正常退出时自动安装。也可选择现在安装并重新打开。",
+        "value": "Nearpane 0.0.10（130） 已准备好，将在正常退出时自动安装。也可选择现在安装并重新打开。"
+      }
+    ],
+    "targetVersion": 130
+  },
+  "nativeActions": [
+    {
+      "exit": 0,
+      "identifier": "main-nav-library",
+      "operation": "AXPress",
+      "receipt": {
+        "axError": 0
+      }
+    },
+    {
+      "exit": 0,
+      "identifier": "main-nav-settings",
+      "operation": "AXPress",
+      "receipt": {
+        "axError": 0
+      }
+    },
+    {
+      "exit": 0,
+      "identifier": "settings-nav-app",
+      "operation": "AXPress",
+      "receipt": {
+        "axError": 0
+      }
+    }
+  ],
+  "notebookFilesBeforeQuit": {
+    "sidebar-notebook.json": "6635c827bfd9435908913d2e8405f92fead031ad67a27670c665c021c42fc401",
+    "sidebar-notebook.recovery.json": "6635c827bfd9435908913d2e8405f92fead031ad67a27670c665c021c42fc401"
+  },
+  "notebookFilesAfterQuitAndReplacement": {
+    "sidebar-notebook.json": "6635c827bfd9435908913d2e8405f92fead031ad67a27670c665c021c42fc401",
+    "sidebar-notebook.recovery.json": "6635c827bfd9435908913d2e8405f92fead031ad67a27670c665c021c42fc401"
+  },
+  "notebookFileObservationBoundary": "Accepted text was present before quit; file hashes observed after old normal exit and again at verified replacement before new launch. The replacement may already have completed at the first post-quit read.",
+  "runtimeCopies": [
+    {
+      "at": "2026-12-10T00:59:10.540986+00:00",
+      "birthMicros": 188905,
+      "birthSeconds": 1796864349,
+      "build": "129",
+      "cdHash": "a593c760e814899b675ce2a883edc8fee67ddc90",
+      "fullResourceSealValidated": true,
+      "hostSHA256": "936d65b37c7966d72c776308822a8351d2de3cbe1ac0ea28a30251bbea0090f6",
+      "installedPath": "/Users/runner/work/_temp/nearpane-install-5571cd282215468a9055c1d29d1bcee2/Applications/Nearpane.app",
+      "pid": 1574,
+      "runtimePath": "/Users/runner/work/_temp/nearpane-install-5571cd282215468a9055c1d29d1bcee2/Applications/Nearpane.app",
+      "sourceRevision": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9",
+      "teamID": "ZB9D4T66QB",
+      "translocated": false,
+      "version": "0.0.9"
+    },
+    {
+      "at": "2026-12-10T00:59:23.565232+00:00",
+      "birthMicros": 138526,
+      "birthSeconds": 1796864362,
+      "build": "130",
+      "cdHash": "8012d89d39a2a8958711d29d7d9118ea369d5407",
+      "fullResourceSealValidated": true,
+      "hostSHA256": "6991bd0734bd88c21731e049adc0a7391a01e68d3d7601d9ce5461a072d69271",
+      "installedPath": "/Users/runner/work/_temp/nearpane-install-5571cd282215468a9055c1d29d1bcee2/Applications/Nearpane.app",
+      "pid": 1731,
+      "runtimePath": "/Users/runner/work/_temp/nearpane-install-5571cd282215468a9055c1d29d1bcee2/Applications/Nearpane.app",
+      "sourceRevision": "0481d85844d4f463cc747de7622e0d68703e8582",
+      "teamID": "ZB9D4T66QB",
+      "translocated": false,
+      "version": "0.0.10"
+    }
+  ],
+  "fixtureCleanup": {
+    "effectiveTrustRevoked": true,
+    "errors": [],
+    "originalHostsRestored": true,
+    "scope": "disposable runner only; no certificate or key in evidence",
+    "status": "PASS",
+    "trustMetadataScope": "Unique CA deleted; effective server trust independently rejected. Administrative trust metadata, if retained, is confined to the discarded runner."
+  },
+  "automaticRelaunchClaimed": false,
+  "activeOwnedProcessAtFinish": null,
+  "forceTerminationUsed": false,
+  "productionFeedChanged": false,
+  "signingPolicyChanged": false,
+  "run": 48444372022,
+  "job": 148804035897,
+  "driverRevision": "fa2d1d2ef8b57c77d992cb2234497ab5473a2c7a",
+  "artifactID": 16354200368,
+  "artifactSHA256": "1eb050e5513a4d934ff6792401f8ee1eea4877f7c8c70d7478579691bcbbf046",
+  "rawReceiptSHA256": "302db76b74cf794736cfc238fa36e4f7705089d448851a6417f01d707ffdbdbe",
+  "kernelExitStatus": {
+    "install-on-normal-exit": {
+      "fflags": 2214592512,
+      "filter": -5,
+      "flags": 32817,
+      "observedAt": "2026-12-10T00:59:19.405620+00:00",
+      "pid": 1574,
+      "waitStatus": 0
+    },
+    "updated-normal-exit": {
+      "fflags": 2214592512,
+      "filter": -5,
+      "flags": 32817,
+      "observedAt": "2026-12-10T00:59:24.794517+00:00",
+      "pid": 1731,
+      "waitStatus": 0
+    }
+  },
+  "httpReadback": [
+    {
+      "at": "2026-12-10T00:59:08.851345+00:00",
+      "byteCount": 1324,
+      "complete": true,
+      "method": "GET",
+      "path": "/updates/nearpane/appcast.xml",
+      "sha256": "460e34de49577ea01dbbce845578aee69a9bc31a59004723789d17928d34f56d"
+    },
+    {
+      "at": "2026-12-10T00:59:11.779543+00:00",
+      "byteCount": 1324,
+      "complete": true,
+      "method": "GET",
+      "path": "/updates/nearpane/appcast.xml",
+      "sha256": "460e34de49577ea01dbbce845578aee69a9bc31a59004723789d17928d34f56d"
+    },
+    {
+      "at": "2026-12-10T00:59:11.985403+00:00",
+      "byteCount": 25311242,
+      "complete": true,
+      "method": "GET",
+      "path": "/updates/nearpane/qualification-0481d85/Nearpane-0.0.10-130-arm64.zip",
+      "sha256": "2f0aed32a2df556d261057e052d2094f03bdc71cf23106b124edf6c705ffa2a4"
+    }
+  ],
+  "scope": "Actual automatic check, download, Ed25519 verification and normal-quit installation of fixed notarized 130 by exact unmodified public 129 on a disposable hosted Mac. Temporary TLS and hosts routing isolated to that runner; real production URL and published feed untouched. Normal user reopen, not automatic relaunch. Synthetic note and profile choices; not entire user library or 130-to-future-version installation."
+}

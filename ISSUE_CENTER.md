@@ -1714,7 +1714,7 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 <a id="np-010-quit-update-block-001"></a>
 ### NP-010-QUIT-UPDATE-BLOCK-001 — 退出被宿主反复取消，已下载更新无法安装
 
-- **优先级：P0（0.0.10 发布阻断）；当前状态：通用生命周期及已复现存储问题修复、相关原生回归已完成；完整应用与真实签名升级验收待完成。**
+- **优先级：P0；当前状态：通用生命周期／存储修复、两系统原生回归及真实签名 129→130 自动下载、正常退出安装、重开资料保持已通过，当前入口升级阻断解除（限定此范围）。历史 127 具体拒绝 guard 及 130 后续版本显式安装／自动重启仍未逐一实测。**
 - **真实复现（2026-12-10，UTC+8）：** 日用 Mac 的正式 Stable 0.0.7（127）运行约31小时，Sparkle Autoupdate/Updater 自 12月9日 22:39 起持续存在约1小时46分钟。正式 0.0.9（129）ZIP 已下载并解压到 Sparkle Installation 暂存区，暂存 App 的 Info.plist 确认为 0.0.9/129、同一 bundle identifier；/Applications 中仍为 127。用户报告状态栏无法退出、无法更新。
 - **直接证据：** macOS AppKit 日志在 00:23:46、00:23:55、00:24:18 多次记录 `applicationShouldTerminate: NSTerminateLater` → `replyToApplicationShouldTerminate:NO` → `App termination canceled`。菜单退出请求已到达宿主，并非单纯鼠标或主线程无响应。更新日志记录已解压 129，存在 stale bookmark 警告但继续，不能将其直接定为根因。
 - **源码定位：** 127 tag `nearpane-modules-0.0.7-127` 的 `Sources/NearpaneHost/NearpaneApp.swift` 中 `applicationShouldTerminate` 有多个主动拒绝退出分支；`ApplicationUpdater.swift` 的 `permitsTermination()`、`terminationWasCancelled()` 与 `installerRequestedTermination`、pending on-quit 安装状态关联；`EmbeddedModules.swift` 的 `updateRelaunchBlock()` 依赖记事本保存、文件/截图/语音忙碌与窗口管理/调度恢复状态。当前 009 完成工作树的更新器文件与 127 tag 无差异。已确认退出拒绝及安装停滞同时发生，尚未确定实际触发的具体 guard；不能直接声称已确认死锁或 129 同样实机复现。
@@ -2165,3 +2165,11 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 - **503 次未满足读回的去重分类：** 203 次为管理窗尺寸组合判定，其中 AX set 返回和最终几何的组合条件不总一致；201 次为搜索 marker 写入后立即读取旧计数，三份后置 AX 快照均显示对应查询及 **1 / 1**；98 次为清除搜索后长列表一次暴露多个既有 UUID、驱动却要求“新增编辑器 delta 恰为 1”，驱动随后中止输入并留下可见空白行，继续按 **NP-TASK-ADD-FOCUS-001** 的压力夹具歧义处理，不把 98 次冒称为 98 个焦点回归；余下 1 次为预期控件瞬时未见，后续同路径继续成功。
 - **输入法与空白系统浮层：** 本批两次 Space、一次 Esc、两次跨产品表面和两次同窗搜索的实际结果及正常退出重开均已追加 **NP-NOTE-IME-COMPOSITION-001**；TextEdit 控制窗口本轮不可用，故不改变既有归因。startup 与第二正式段各一张图再次出现 `SafariPlatformSupportAutoCompleteWindow`／自动填充 0 个结果，下一张均消失；两条链路仍含程序化 Unicode marker 前史，继续标作用户可见但测试输入限定的系统／焦点现象，不新增普通用户缺陷。
 - **资源与接续：** 239 个样本 RSS 约 **119.4–184.2 MiB**、均值约 **168.4 MiB**，首／末 60 样本均值约 **149.4／180.6 MiB**；CPU 均值 34.16%、峰值 91.2%。本批持续扩充合成正文和待办并高频切换，只记录压力趋势，不据此定性日常泄漏或能耗。job 148796792329（rolling-15）已在同一 run 内取得 runner 并进入正式持续输入；未并发启动副本，后续从其新 artifact 接续且不与 rolling-14 重叠计时。
+
+
+### Stable 0.0.10 真实 Sparkle 自动升级通过（2026-12-10，北京时间）
+
+- **NP-010-QUIT-UPDATE-BLOCK-001：实际入口升级验收通过。** [run 48444372022](https://github.com/haohongfei2001-png/nearpane/actions/runs/48444372022) completed/success，终态 `PASS_REAL_SPARKLE_PRIVATE_129_TO_130`，11/11 检查通过。未修改的正式 129（ef3ba873）自动检查并下载冻结公证 130（0481d858）的 25,311,242 字节 ZIP；签名、公证、Gatekeeper、生产公钥及更新策略均保留。两个自动更新开关均为开启，没有手动检查、下载或安装操作。
+- 实际记事本输入、写盘、原生“已准备好”状态、旧宿主一次正常退出、Sparkle 同安装路径替换、完整目标文件树比对、旧笔记和恢复文件 SHA-256 更新前后相同、正常重开取得新 PID 与同 profile／模块选择／正文、再次正常退出均通过；两次 kernel waitStatus=0，writer lease 释放。无强杀、无手动复制，不冒称自动重启。
+- 未公开 draft 的私有签名 feed 仅在一次性 hosted Mac 的临时环回 HTTPS 环境送达；恢复 hosts，删除临时 CA 并独立核实有效系统信任撤销，清理 PASS。前两轮在应用启动前 DNS／信任环境阻断，第三轮产品 11/11 PASS 但信任清理超时，保留原失败。第四轮完整 PASS。[最终回执](docs/verification/stable-0.0.10/evidence/sparkle-real-upgrade-0481d85.json) · [前三轮回执](docs/verification/stable-0.0.10/evidence/private-upgrade-preflight-20261210.json)。
+- 129→130 真实入口升级阻断解除；127 现场具体拒绝 guard 未证实，130→未来版本的显式安装／自动重启及全部业务资料组合仍未逐一实际验证。历史拖拽堆损坏根因仍开放。正式 feed、官网、日用安装及 Beta 未改变，发行仍 HOLD。

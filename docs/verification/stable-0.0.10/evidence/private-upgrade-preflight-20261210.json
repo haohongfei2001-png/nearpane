@@ -103,6 +103,38 @@
       },
       "rawReceiptSHA256": "752206c9d41a4c8d8849af14b73671d748e0b40f219129e7fdb72c4ad940a3f7",
       "actualSparkleDownloadOrInstall": false
+    },
+    {
+      "run": 48444025555,
+      "job": 148802827942,
+      "driverSource": "07bf6e0d3faa6acba2c0070035893b487749b4d9",
+      "status": "FAIL",
+      "reason": "Isolated network fixture cleanup failed: certificate-and-trust: Command '['sudo', '-n', '/usr/bin/security', 'delete-certificate', '-t', '-Z', '9F38A672AC5F20857ADCF73B91B35C5F517F2ACB', '/Library/Keychains/System.keychain']' timed out after 10 seconds",
+      "checks": {
+        "GatekeeperEnabledOnRunner": "PASS",
+        "actualSparkleDownloadAndPreparedInstallation": "PASS",
+        "bothExactSignedNotarizedAppIdentities": "PASS",
+        "loopbackHTTPSAndSystemTrust": "PASS",
+        "noPriorProductState": "PASS",
+        "oldNormalExitAndWriterRelease": "PASS",
+        "realNotebookEditBeforeUpdate": "PASS",
+        "samePathExactNotarized130ReplacementAndDataPreserved": "PASS",
+        "updatedNormalExitAndWriterRelease": "PASS",
+        "updatedNormalOpenProfileAndNotebookReadback": "PASS",
+        "usableWindowServerSession": "PASS"
+      },
+      "fixtureCleanup": {
+        "errors": [
+          "certificate-and-trust: Command '['sudo', '-n', '/usr/bin/security', 'delete-certificate', '-t', '-Z', '9F38A672AC5F20857ADCF73B91B35C5F517F2ACB', '/Library/Keychains/System.keychain']' timed out after 10 seconds"
+        ],
+        "originalHostsRestored": true,
+        "scope": "disposable runner only; no certificate or key in evidence",
+        "status": "FAIL"
+      },
+      "rawReceiptSHA256": "8a2529fd725056f5cbd49d19fab99107bbdcf379665dd53631f0328f33dd20d0",
+      "actualSparkleDownloadOrInstall": true,
+      "productPath": "all 11 checks PASS; runner certificate trust metadata command timed out, unique certificate removed by fallback; no full-run pass claimed"
     }
-  ]
+  ],
+  "finalRun": 48444372022
 }
