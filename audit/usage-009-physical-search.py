@@ -115,6 +115,8 @@ int main(int argc, const char **v) { @autoreleasepool {
         if(!rc && text && CFGetTypeID(text)==CFStringGetTypeID()) fputs([(__bridge NSString*)text UTF8String],stdout);
         if(text)CFRelease(text);if(focus)CFRelease(focus);CFRelease(app);return rc==0?0:4;
     }
+    CGEventFlags before=CGEventSourceFlagsState(kCGEventSourceStateCombinedSessionState);
+    if(before & (kCGEventFlagMaskCommand|kCGEventFlagMaskControl|kCGEventFlagMaskAlternate|kCGEventFlagMaskShift))return 8;
     CGKeyCode code;
     if([action isEqual:@"select-all"])code=0;else if([action isEqual:@"end"])code=125;else if([action isEqual:@"undo"])code=6;else if([action isEqual:@"quit"])code=12;else return 2;
     for(int i=0;i<2;i++){
@@ -122,12 +124,26 @@ int main(int argc, const char **v) { @autoreleasepool {
         CGEventSetFlags(e,kCGEventFlagMaskCommand);CGEventPost(kCGHIDEventTap,e);CFRelease(e);
         [NSThread sleepForTimeInterval:.06];
     }
-    return 0;
+    CGEventFlags after=CGEventSourceFlagsState(kCGEventSourceStateCombinedSessionState);
+    if(after & kCGEventFlagMaskCommand){
+        CGEventRef up=CGEventCreateKeyboardEvent(NULL,55,false);
+        if(!up)return 9;
+        CGEventSetFlags(up,after & ~kCGEventFlagMaskCommand);
+        CGEventPost(kCGHIDEventTap,up);CFRelease(up);
+        [NSThread sleepForTimeInterval:.08];
+    }
+    CGEventFlags final=CGEventSourceFlagsState(kCGEventSourceStateCombinedSessionState);
+    printf("{\"before\":%llu,\"afterChord\":%llu,\"afterRelease\":%llu}",(unsigned long long)before,(unsigned long long)after,(unsigned long long)final);
+    return (final & kCGEventFlagMaskCommand)?10:0;
 }}
 ''')
 subprocess.run(["xcrun","clang","-fobjc-arc","-framework","AppKit","-framework","ApplicationServices",str(source),"-o",str(native)],check=True)
 def cmdkey(key):
-    return subprocess.check_output([str(native),str(pid),key],text=True,timeout=5)
+    result=subprocess.run([str(native),str(pid),key],text=True,timeout=5,capture_output=True)
+    if key in ("quit","end","select-all","undo"):
+        event("shortcut-modifiers",key=key,exit=result.returncode,flags=result.stdout.strip())
+    result.check_returncode()
+    return result.stdout
 
 main_editor="notebook-editor-document"
 shelf="quick-notes-editor"
