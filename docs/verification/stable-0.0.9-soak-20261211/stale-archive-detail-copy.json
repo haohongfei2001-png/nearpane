@@ -902,6 +902,42 @@
           "ison @",
           "Nearpane 129•QA"
         ]
+      },
+      "independentAfterQueryReadback": {
+        "fieldText": "#3",
+        "center": [
+          857,
+          146
+        ],
+        "crops": [
+          [
+            [
+              837,
+              134,
+              58,
+              24
+            ],
+            "#З"
+          ],
+          [
+            [
+              843,
+              136,
+              38,
+              20
+            ],
+            ""
+          ],
+          [
+            [
+              832,
+              131,
+              70,
+              30
+            ],
+            ""
+          ]
+        ]
       }
     },
     {
@@ -1172,6 +1208,42 @@
           "son",
           "ison @",
           "Nearpane 129•QA"
+        ]
+      },
+      "independentAfterQueryReadback": {
+        "fieldText": "（#3",
+        "center": [
+          857,
+          144
+        ],
+        "crops": [
+          [
+            [
+              837,
+              132,
+              58,
+              24
+            ],
+            "#3"
+          ],
+          [
+            [
+              843,
+              134,
+              38,
+              20
+            ],
+            "#3"
+          ],
+          [
+            [
+              832,
+              129,
+              70,
+              30
+            ],
+            "#3"
+          ]
         ]
       }
     },
@@ -1635,6 +1707,42 @@
           "ison @",
           "Nearpane 129•QA"
         ]
+      },
+      "independentAfterQueryReadback": {
+        "fieldText": "（#3",
+        "center": [
+          857,
+          144
+        ],
+        "crops": [
+          [
+            [
+              837,
+              132,
+              58,
+              24
+            ],
+            "#3"
+          ],
+          [
+            [
+              843,
+              134,
+              38,
+              20
+            ],
+            "#3"
+          ],
+          [
+            [
+              832,
+              129,
+              70,
+              30
+            ],
+            "#3"
+          ]
+        ]
       }
     }
   ],
@@ -1677,5 +1785,49 @@
       "height": 379,
       "width": 631
     }
+  },
+  "verifiedTrials": [
+    {
+      "newSearch": "#3",
+      "detailSequence": 3,
+      "timing": {
+        "lastKeyMs": 70.94820833299309,
+        "downAfterKeysMs": 505.02837501699105,
+        "completeMs": 624.6023750281893
+      },
+      "screen": "EVIDENCE/screens/1211-071110-stale-copy-result-500-63f8496c3f.png",
+      "copied": false
+    },
+    {
+      "newSearch": "#3",
+      "detailSequence": 4,
+      "timing": {
+        "lastKeyMs": 69.44054167252034,
+        "downAfterKeysMs": 12.515833310317248,
+        "completeMs": 122.32408334966749
+      },
+      "screen": "EVIDENCE/screens/1211-071151-stale-copy-result-10-b66339f4ba.png",
+      "copied": false
+    },
+    {
+      "newSearch": "#3",
+      "detailSequence": 4,
+      "timing": {
+        "lastKeyMs": 51.21362500358373,
+        "downAfterKeysMs": 12.517374998424202,
+        "completeMs": 106.42737499438226
+      },
+      "screen": "EVIDENCE/screens/1211-071237-stale-copy-result-10-893ff4b708.png",
+      "copied": true
+    }
+  ],
+  "sourceFilesPreserved": true,
+  "decision": {
+    "issue": "NP-WAREHOUSE-SCREENSHOT-005",
+    "normalControl": "1/1 opened the new matching original.",
+    "fastGesture": "2/2 retained the prior detail after the search field visibly contained the new sequence.",
+    "copy": "1 explicitly mismatched detail copied through its ordinary button. Public TIFF decoded pixel-for-pixel to screenshot 4 and did not match screenshot 3.",
+    "excluded": "Input-guard refusals and initial search OCR misses do not count as trials. The field was verified by the original frames and a second human visual review.",
+    "clipboardIsolation": "Guest only, under Tart --no-clipboard. The host clipboard was never read."
   }
 }
