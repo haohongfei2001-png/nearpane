@@ -1,0 +1,52 @@
+name: Isolated native drag diagnosis
+on:
+  push:
+    branches: ['audit/held-drag-presession-131']
+permissions:
+  contents: read
+jobs:
+  observe:
+    runs-on: macos-26
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            .build/cache
+            .build/domain-cache-v1
+            .build/window-engine
+          key: held-source-${{ github.sha }}
+          restore-keys: |
+            stable006-${{ runner.os }}-${{ runner.arch }}-
+            workbench-v1-${{ runner.os }}-${{ runner.arch }}-
+      - name: Build the production tray and capture the saved text and PDF
+        run: |
+          set -euo pipefail
+          mkdir -p audit/evidence
+          git rev-parse HEAD:Sources HEAD:Tests | tee audit/evidence/source-trees.txt
+          NEARPANE_VISUAL_V2_SAMPLE_DIR="$PWD/audit/evidence" bash scripts/test-native-appkit.sh --no-parallel --filter 'FileQuickLookTests|interruptedThumbnailCannotBorrow' 2>&1 | tee audit/evidence/tests.log
+      - name: Exercise deliveries and cancellation under Guard Malloc
+        if: always()
+        run: |
+          export E="$PWD/audit"
+          set -eu
+          S=scripts/acceptance/stable-maturity
+          D=.build/native/debug
+          mkdir -p "$E/HeldDragRefresh.app/Contents/MacOS"
+          xcrun clang -fobjc-arc -framework Cocoa -framework ApplicationServices -framework Carbon -I"$S" "$E/held-drag-control.m" -o "$E/control"
+          xcrun swiftc -swift-version 6 -parse-as-library -target arm64-apple-macosx26.0 -I "$D/Modules" -I "$(dirname $(find .build/domain-cache-v1 -path '*/Sources/CSQLite/module.modulemap' | head -1))" -I Engine/nearpane-window-engine/include "$E/held-drag-refresh.swift" "$D"/{NearpaneCore,NearpaneTray,RiftletCore,RiftletCapture,RiftletAdapters,RiftletUI,WindowGeometryCore}.build/*.swift.o -lsqlite3 -o "$E/HeldDragRefresh.app/Contents/MacOS/held"
+          bash "$S/build-drop-fixture.sh" "$E/NearpaneDropFixture.app"
+          sed -e 's/drop-fixture/held/g' -e 's/NearpaneDropFixture/HeldDragRefresh/g' -e 's/Nearpane Drop Fixture/Held Drag Refresh/g' "$E/NearpaneDropFixture.app/Contents/Info.plist" > "$E/HeldDragRefresh.app/Contents/Info.plist"
+          codesign --force --sign - "$E/HeldDragRefresh.app"
+          echo ready
+          python3 audit/observe.py
+      - name: Preserve evidence and any failure
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: held-native-evidence
+          path: audit/evidence
+          retention-days: 14
