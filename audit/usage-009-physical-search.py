@@ -154,6 +154,45 @@ def current(stage):
     values={"body":node(editor).get("value"),"query":node(search).get("value"),"focus":json.loads(cmdkey("focus"))}
     event("evidence",stage=stage,**values);subprocess.run(["screencapture","-x",str(out/(stage+".png"))],check=True)
     return values
+# Compare returns to the same accumulated note before replacing the disposable test text.
+import hashlib
+def body_hash():
+    value=node(editor).get("value")
+    return hashlib.sha256(value.encode()).hexdigest() if isinstance(value,str) else None
+def return_trial(index, show_search):
+    if node(search).get("frame"):
+        click("notebook-close-search")
+    if show_search:
+        click("notebook-show-search")
+        click(search)
+        cmdkey("type-probe")
+        time.sleep(.35)
+    query=node(search)
+    initial=body_hash()
+    if initial is None or bool(query.get("frame"))!=show_search or (show_search and query.get("value")!="probe"):
+        event("return-control-blocked",index=index,opened=show_search,field=query)
+        return
+    click("settings-nav-tasksArchive")
+    if not node("tasks-add").get("frame"):
+        event("return-control-blocked",index=index,reason="task destination unconfirmed")
+        return
+    click("settings-nav-memoArchive")
+    zero=time.monotonic()
+    previous=None
+    for step,delay in enumerate((0,.4,1,2,4,7)):
+        time.sleep(max(0,zero+delay-time.monotonic()))
+        stack=ctl("windows",pid)
+        ids=[w["number"] for w in stack if w["layer"]==101 and w["alpha"]>0]
+        label="return-%d-%s-%d"%(index,"open" if show_search else "closed",step)
+        event("return-sample",stage=label,elapsed=time.monotonic()-zero,windows=stack)
+        if previous!=ids or step==5:
+            subprocess.run(["screencapture","-x",str(out/(label+".png"))],check=True)
+            event("return-frame",stage=label,windowsAfter=ctl("windows",pid),focus=json.loads(cmdkey("focus")))
+        previous=ids
+    event("return-readback",index=index,requestedOpen=show_search,query=node(search),
+          beforeHash=initial,afterHash=body_hash())
+for index,opened in enumerate((False,True,True,False),1):
+    return_trial(index,opened)
 marker="findme"
 baseline="freshbaseanchor"
 for label in ("caret","partial","all"):
