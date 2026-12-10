@@ -108,6 +108,7 @@ int main(int argc, const char **argv) { @autoreleasepool {
         if (front.processIdentifier!=intended) { output(@{@"posted":@NO,@"foreground":@(front.processIdentifier)});return 0; }
         NSString *action=@(argv[3]);CGKeyCode code;CGEventFlags flags=0;
         if([action isEqual:@"folder"]) {code=5; flags=kCGEventFlagMaskCommand|kCGEventFlagMaskShift;}
+        else if([action isEqual:@"fullscreen"]){code=3;flags=kCGEventFlagMaskControl|kCGEventFlagMaskCommand;}
         else if([action isEqual:@"return"])code=36;
         else if([action isEqual:@"escape"])code=53;
         else if([action isEqual:@"text"] && argc==5)code=0;
