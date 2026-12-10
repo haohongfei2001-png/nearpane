@@ -1,0 +1,103 @@
+{
+  "timestamp": "2026-12-11T05:30:01.088081+08:00",
+  "case": "c90b0c8d9f11",
+  "issueCenter": "NP-FILE-DRAG-001",
+  "classification": "Finder 收件失败，错误 -43；与旧批次误收分别统计，根因待验证。",
+  "expected": {
+    "name": "NP129-c90b0c8d9f11-草稿 1.csv",
+    "sha256": "6a9f8222338b9ba77f8f1af5763d83dde58a4eaafede7d6c29c1f9d4fbe66eb2"
+  },
+  "input": {
+    "sourcePoint": [
+      1254,
+      204
+    ],
+    "sourceWindow": 1189,
+    "destinationWindow": 1218,
+    "destinationPoint": [
+      1139,
+      348
+    ],
+    "mouseReleased": {
+      "down": false,
+      "dragPasteboardChange": 59,
+      "time": 1796937688.3441238,
+      "x": 1138,
+      "y": 347
+    },
+    "sourceCaption": {
+      "text": "NP129-c9...-## 1.csv",
+      "tileLeft": 1196,
+      "tileLabelY": 224,
+      "expectedName": "NP129-c90b0c8d9f11-草稿 1.csv"
+    },
+    "activeDragChange": 59,
+    "heldSamplesOnCurrentDrag": 19,
+    "allCurrentDragFileNames": [
+      "NP129-c90b0c8d9f11-草稿 1.csv"
+    ]
+  },
+  "sourceObjects": {
+    "renamedInput": {
+      "stat_fields": "path|size|mode|uid|gid|birth|ctime|mtime|inode",
+      "stat": "/Users/riftqa/soak129-media/runs/c90b0c8d9f11/Moved-NP129-c90b0c8d9f11-草稿 1.csv|245|-rw-------|501|20|1796937675|1796937681|1796937675|158951",
+      "sha256": "6a9f8222338b9ba77f8f1af5763d83dde58a4eaafede7d6c29c1f9d4fbe66eb2"
+    },
+    "savedCopy": {
+      "stat_fields": "path|size|mode|uid|gid|birth|ctime|mtime|inode",
+      "stat": "/Users/riftqa/Library/Application Support/Nearpane Alpha Profiles/generations/9bbf6ee4-df7a-43ce-81f1-08323e99bfce/Riftlet/files/27E6F25B-539E-46B2-B169-3951ED8DAB2F/NP129-c90b0c8d9f11-草稿 1.csv|245|-rw-------|501|20|1796937675|1796937679|1796937675|158992",
+      "sha256": "6a9f8222338b9ba77f8f1af5763d83dde58a4eaafede7d6c29c1f9d4fbe66eb2"
+    },
+    "swiftUIDragCache": {
+      "stat_fields": "path|size|mode|uid|gid|birth|ctime|mtime|inode",
+      "stat": "/Users/riftqa/Library/Caches/com.apple.SwiftUI.Drag-73790350-6C5C-4BB7-A23C-E775489ED2C3/NP129-c90b0c8d9f11-草稿 1.csv|245|-rw-------|501|20|1796937675|1796937687|1796937675|159048",
+      "sha256": "6a9f8222338b9ba77f8f1af5763d83dde58a4eaafede7d6c29c1f9d4fbe66eb2"
+    }
+  },
+  "pasteboardReadback": {
+    "readOnlyNativeAPI": "NSPasteboard.pasteboardWithName(NSPasteboardNameDrag).stringForType(public.file-url)",
+    "observedChange": 59,
+    "escapedURL": "file:///Users/riftqa/Library/Caches/com.apple.SwiftUI.Drag-73790350-6C5C-4BB7-A23C-E775489ED2C3/NP129-c90b0c8d9f11-%E8%8D%89%E7%A8%BF%201.csv",
+    "subsequentChange": 60
+  },
+  "finder": {
+    "directoryStat": "/Users/riftqa/soak129-media/runs/c90b0c8d9f11/Finder-Receipt-c90b0c8d9f11|64|drwxr-xr-x|501|20|1796937682|1796937682|1796937682|159002",
+    "allReceived": [],
+    "dialog": "The operation can’t be completed because one or more required items can’t be found. (Error code -43)",
+    "messageRows": 2,
+    "newCasesCounted": 1
+  },
+  "relatedEarlierReceipt": {
+    "run": "1297c2b12acc",
+    "screen": "EVIDENCE/screens/1211-034259-file-external-after-a8071be87b.png",
+    "dialog": "Finder -43",
+    "allReceived": [],
+    "gestureInstrumented": false
+  },
+  "twoFileFinderCasesWithFinalReceipt": [
+    {
+      "run": "6b9ba588a24a",
+      "success": true
+    },
+    {
+      "run": "1297c2b12acc",
+      "success": false,
+      "error": -43
+    },
+    {
+      "run": "ed57f59f3548",
+      "success": true
+    },
+    {
+      "run": "c90b0c8d9f11",
+      "success": false,
+      "error": -43
+    }
+  ],
+  "screens": [
+    "EVIDENCE/screens/1211-052125-file-external-before-579fc639e0.png",
+    "EVIDENCE/screens/1211-052130-file-external-after-29710f267f.png"
+  ],
+  "trace": "EVIDENCE/media/c90b0c8d9f11-drag-origins.jsonl",
+  "timingLimit": "缓存项的文件系统时间与拖放发生在同一秒。事后实际可读并与 SHA 匹配，无法据此确定 Finder 在放下当时获得的读取能力或所有拖放表示。"
+}

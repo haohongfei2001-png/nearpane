@@ -1,0 +1,199 @@
+{
+  "epoch": 1796938249.554168,
+  "pid": 35399,
+  "trials": [
+    {
+      "mode": "existing-selection",
+      "route": "native-accessibility-action",
+      "pointerAttempts": [
+        [
+          [
+            993,
+            257
+          ],
+          7
+        ],
+        [
+          [
+            991,
+            259
+          ],
+          7
+        ],
+        [
+          [
+            995,
+            255
+          ],
+          7
+        ],
+        [
+          [
+            993,
+            257
+          ],
+          7
+        ]
+      ],
+      "dispatch": {
+        "axerr": 0
+      },
+      "selectionLength": 7,
+      "buttonBounds": {
+        "y": 250.5,
+        "w": 12.5,
+        "x": 987,
+        "h": 13
+      },
+      "click": [
+        993,
+        257
+      ],
+      "window": 27151,
+      "focusAfterActualClick": {
+        "id": "notebook-search",
+        "role": "AXTextField"
+      },
+      "keys": [
+        {
+          "key": "N",
+          "value": "N",
+          "documentSHA": "0b5c9efaaf22a71df90edca6924d13f093391416de68903aaef11bc004170d4f"
+        },
+        {
+          "key": "Q",
+          "value": "NQ",
+          "documentSHA": "0b5c9efaaf22a71df90edca6924d13f093391416de68903aaef11bc004170d4f"
+        },
+        {
+          "key": "A",
+          "value": "NQA",
+          "documentSHA": "0b5c9efaaf22a71df90edca6924d13f093391416de68903aaef11bc004170d4f"
+        },
+        {
+          "key": "S",
+          "value": "NQAS",
+          "documentSHA": "0b5c9efaaf22a71df90edca6924d13f093391416de68903aaef11bc004170d4f"
+        },
+        {
+          "key": "A",
+          "value": "NQASA",
+          "documentSHA": "0b5c9efaaf22a71df90edca6924d13f093391416de68903aaef11bc004170d4f"
+        },
+        {
+          "key": "F",
+          "value": "NQASAF",
+          "documentSHA": "0b5c9efaaf22a71df90edca6924d13f093391416de68903aaef11bc004170d4f"
+        },
+        {
+          "key": "E",
+          "value": "NQASAFE",
+          "documentSHA": "0b5c9efaaf22a71df90edca6924d13f093391416de68903aaef11bc004170d4f"
+        }
+      ],
+      "preBodySHA": "0b5c9efaaf22a71df90edca6924d13f093391416de68903aaef11bc004170d4f",
+      "query": "NQASAFE",
+      "visibleMatches": "1 / 3",
+      "sidebarMatch": true,
+      "recordHashesMatch": true,
+      "verified": true
+    },
+    {
+      "mode": "caret-after-selection",
+      "route": "native-accessibility-action",
+      "pointerAttempts": [
+        [
+          [
+            993,
+            257
+          ],
+          7
+        ],
+        [
+          [
+            991,
+            259
+          ],
+          7
+        ],
+        [
+          [
+            995,
+            255
+          ],
+          7
+        ],
+        [
+          [
+            993,
+            257
+          ],
+          7
+        ]
+      ],
+      "dispatch": {
+        "axerr": 0
+      },
+      "selectionLength": 0,
+      "buttonBounds": {
+        "y": 250.5,
+        "w": 12.5,
+        "x": 987,
+        "h": 13
+      },
+      "click": [
+        993,
+        257
+      ],
+      "window": 27151,
+      "focusAfterActualClick": {
+        "id": "notebook-search",
+        "role": "AXTextField"
+      },
+      "keys": [
+        {
+          "key": "N",
+          "value": "N",
+          "documentSHA": "0b5c9efaaf22a71df90edca6924d13f093391416de68903aaef11bc004170d4f"
+        },
+        {
+          "key": "Q",
+          "value": "NQ",
+          "documentSHA": "0b5c9efaaf22a71df90edca6924d13f093391416de68903aaef11bc004170d4f"
+        },
+        {
+          "key": "A",
+          "value": "NQA",
+          "documentSHA": "0b5c9efaaf22a71df90edca6924d13f093391416de68903aaef11bc004170d4f"
+        },
+        {
+          "key": "S",
+          "value": "NQAS",
+          "documentSHA": "0b5c9efaaf22a71df90edca6924d13f093391416de68903aaef11bc004170d4f"
+        },
+        {
+          "key": "A",
+          "value": "NQASA",
+          "documentSHA": "0b5c9efaaf22a71df90edca6924d13f093391416de68903aaef11bc004170d4f"
+        },
+        {
+          "key": "F",
+          "value": "NQASAF",
+          "documentSHA": "0b5c9efaaf22a71df90edca6924d13f093391416de68903aaef11bc004170d4f"
+        },
+        {
+          "key": "E",
+          "value": "NQASAFE",
+          "documentSHA": "0b5c9efaaf22a71df90edca6924d13f093391416de68903aaef11bc004170d4f"
+        }
+      ],
+      "preBodySHA": "0b5c9efaaf22a71df90edca6924d13f093391416de68903aaef11bc004170d4f",
+      "query": "NQASAFE",
+      "visibleMatches": "1 / 3",
+      "sidebarMatch": true,
+      "recordHashesMatch": true,
+      "verified": true
+    }
+  ],
+  "verified": true
+}
