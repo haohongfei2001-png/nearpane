@@ -15,5 +15,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/check-runs/149480341120" --jq '{status,conclusion,output}'
-          gh api "repos/$GITHUB_REPOSITORY/check-runs/149480341120/annotations" --jq '.[] | {annotation_level,title,message}'
+          gh api "repos/$GITHUB_REPOSITORY/check-runs/149523938716" --jq '{status,conclusion,output}'
+          gh api "repos/$GITHUB_REPOSITORY/check-runs/149523938716/annotations" --jq '.[] | {annotation_level,title,message}'
