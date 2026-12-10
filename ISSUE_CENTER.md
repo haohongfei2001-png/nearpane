@@ -583,6 +583,8 @@
 
 ### NP-WAREHOUSE-SCREENSHOT-005 — 截图仓库更换查询后快速点击，网格与操作详情仍可能指向不同图片
 
+**全窗视觉复读。** 约 545 毫秒点击时，左侧 60 的缩略图有蓝色选框且工具栏显示已选 1 项，右侧为“截图 60 / 736 × 366 px”。约 52–55 毫秒点击时，左侧相同 60 缩略图无选框、工具栏回到“选择”，右侧为“截图 61 / 726 × 364 px”，仍可复制和移到废纸篓。与原始四帧及各自 UUID 一致。
+
 1. **编号。** NP-WAREHOUSE-SCREENSHOT-005。
 2. **标题。** 将 `#61` 改为 `#60` 后立即点原首格，稳定后的网格只有 60，右侧仍显示可操作的 61。
 3. **模块与分类。** 截图仓库的检索与详情，已确认交互逻辑缺陷。
@@ -1322,6 +1324,8 @@
 - **修复与回归。** 让正文右键能直接到达逐句播放，并保留复制和选择。分别右键实词、空白行内区域、已有选区，核对未选中过的五个不同时间点。再用 Apple Music 自身的位置验证跳转，并覆盖已校准歌词、无法跳转的曲目、纯文本歌词与无障碍键盘路径。
 
 ### NP-FILE-DRAG-001 — 文件仓库中同一结果连续拖出，首次送达后再次拖动不能启动传输
+
+**2026-12-11 同名不同内容的原生 Finder 收件。** 从 East 和 West 两个受控目录分别收录名为 `Twin57DA.txt`、各 28 字节的不同文件。两次命中独立卡片的完整拖放，两个空 Finder 目的目录各实际收到一份同名文件，SHA-256 分别对应 `739a8a07…1162ca` 与 `35558469…7716ca`。两次因命中守卫提前停止的输入不计入已投递。最后一次收件完成后约 11.6 秒，独立访客采样在两个不同 SwiftUI 拖放缓存目录发现同名文件，两个 inode 不同，事后两份缓存摘要与两种源件一一对应。正式实现两处以归档 `file.url` 创建 `NSItemProvider`，归档目录使用该次导入的 UUID；系统拖板上实际交付的缓存位置需现场独立读取。本次只证明投递后的状态，没有观测缓存初次出现或 Finder 读取瞬间。该 2/2 成功组不并入另四个双件批次的 −43 分母。[同名卡、UUID 与 Finder 实收](docs/verification/stable-0.0.9-soak-20261211/distinct-originals-same-name.json) · [事后缓存与两份 SHA-256](docs/verification/stable-0.0.9-soak-20261211/same-name-caches-post-receipt.json) · [归档副本创建](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/TrayFiles.swift#L123-L155) · [托盘拖出](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/FileTrayModule.swift#L540-L550)。
 
 **2026-12-11 正式 129 离线来源卷与第二个原生收件方。** 访客用 Finder 拖一份 241 字节测试 ZIP 到 TextEdit 富文本，再把同一来源收录到 Nearpane。正常弹出专用卷 disk6，确认原路径消失，再实拖 Nearpane 卡片到第二份 TextEdit 富文本。两份均保存、关闭、重开，内部同名附件的 SHA-256 均为 `0f1eb59dbbca22ea5fe1808c00f5dee95a04527c6cef54fd10ff652a1e35fc4f`，原正文标记与附件引用都保留。这是同一离线来源向 TextEdit 独立收件成功的对照，单独统计。前述 4 批 Finder 的分母与一次旧件观察保持原口径。[源卷、应用及 RTFD 独立读回](docs/verification/stable-0.0.9-soak-20261211/offline-volume-textedit-receipt.json) · [两份保存后重开的文稿](docs/verification/stable-0.0.9-soak-20261211/offline-volume-textedit-original-documents.zip)。
 

@@ -1,0 +1,726 @@
+{
+  "started": 1796943489.105015,
+  "version": "0.0.9 (129)",
+  "name": "Twin57DA.txt",
+  "tag": "57DA",
+  "directory": "/Users/riftqa/soak129-media/runs/twin-57DA",
+  "samples": {
+    "East": {
+      "source": "/Users/riftqa/soak129-media/runs/twin-57DA/East/Twin57DA.txt",
+      "receiver": "/Users/riftqa/soak129-media/runs/twin-57DA/Inbox-East-57DA",
+      "receiverName": "Inbox-East-57DA",
+      "sourceBytes": 28,
+      "marker": "Nearpane QA 57DA East copy.",
+      "sourceSHA": "739a8a07b3e453d0ebad95ed6b94a147d94c75a27050cd9af5b34c7c071162ca",
+      "data": {
+        "uuid": "C7FCDCDD-3F11-4E62-B18B-684C4811089B",
+        "sha": "739a8a07b3e453d0ebad95ed6b94a147d94c75a27050cd9af5b34c7c071162ca",
+        "path": "/Users/riftqa/Library/Application Support/Nearpane Alpha Profiles/generations/9bbf6ee4-df7a-43ce-81f1-08323e99bfce/Riftlet/files/C7FCDCDD-3F11-4E62-B18B-684C4811089B/Twin57DA.txt",
+        "record": {
+          "name": "Twin57DA.txt",
+          "importedFrom": "file:///Users/riftqa/soak129-media/runs/twin-57DA/East/Twin57DA.txt",
+          "savedAt": 818636298.892546
+        }
+      },
+      "storeCountAfter": 1,
+      "intakeScreen": "EVIDENCE/screens/1211-065820-twins-east-collected-222d6c326e.png",
+      "before": "EVIDENCE/screens/1211-065816-twins-east-before-7cd4e8363e.png",
+      "sourceEventLog": [
+        "{\"backdrop\":0,\"displayHeight\":900,\"displayWidth\":1440,\"event\":\"ready\",\"h\":135,\"pid\":79242,\"w\":220,\"window\":1657,\"x\":1172,\"y\":621}",
+        "{\"event\":\"source-drag\",\"names\":[\"Twin57DA.txt\"]}",
+        "{\"changeCount\":78,\"event\":\"incoming-session\",\"pasteboard\":\"Apple CFPasteboard drag\",\"sequence\":20,\"sourceIsReadableInProcess\":true,\"sourceOperationMask\":1,\"types\":[\"public.file-url\",\"CorePasteboardFlavorType 0x6675726C\",\"dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn\",\"NSFilenamesPboardType\",\"dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu\",\"Apple URL pasteboard type\"]}",
+        "{\"event\":\"drag-entered\",\"fileURL\":true,\"hasPNG\":false}",
+        "{\"event\":\"source-end\",\"operation\":1}"
+      ],
+      "cardCellReadback": {
+        "x": 1374,
+        "rows": [
+          {
+            "y": 215,
+            "text": "Twin57DA.txt"
+          },
+          {
+            "y": 233,
+            "text": "East"
+          }
+        ]
+      },
+      "cardHoverBeforeExport": "EVIDENCE/screens/1211-065842-twins-East-before-export-0281e95f80.png",
+      "sourceCell": [
+        1374,
+        195
+      ],
+      "receiverWindow": 1669,
+      "filesReceived": [
+        "739a8a07b3e453d0ebad95ed6b94a147d94c75a27050cd9af5b34c7c071162ca  /Users/riftqa/soak129-media/runs/twin-57DA/Inbox-East-57DA/Twin57DA.txt"
+      ],
+      "receiverSHA": "739a8a07b3e453d0ebad95ed6b94a147d94c75a27050cd9af5b34c7c071162ca",
+      "receiverMarker": "Nearpane QA 57DA East copy.",
+      "receiverFile": "/Users/riftqa/soak129-media/runs/twin-57DA/Inbox-East-57DA/Twin57DA.txt",
+      "verified": true,
+      "sourceSHAAfter": "739a8a07b3e453d0ebad95ed6b94a147d94c75a27050cd9af5b34c7c071162ca"
+    },
+    "West": {
+      "source": "/Users/riftqa/soak129-media/runs/twin-57DA/West/Twin57DA.txt",
+      "receiver": "/Users/riftqa/soak129-media/runs/twin-57DA/Inbox-West-57DA",
+      "receiverName": "Inbox-West-57DA",
+      "sourceBytes": 28,
+      "marker": "Nearpane QA 57DA West copy.",
+      "sourceSHA": "3555846958cb2f62329cb0b56b69cbae62f71b8368dfdf3e7c10f6aac77716ca",
+      "data": {
+        "uuid": "22EA31DE-B177-4B7F-A8DE-09138ED50A5E",
+        "sha": "3555846958cb2f62329cb0b56b69cbae62f71b8368dfdf3e7c10f6aac77716ca",
+        "path": "/Users/riftqa/Library/Application Support/Nearpane Alpha Profiles/generations/9bbf6ee4-df7a-43ce-81f1-08323e99bfce/Riftlet/files/22EA31DE-B177-4B7F-A8DE-09138ED50A5E/Twin57DA.txt",
+        "record": {
+          "importedFrom": "file:///Users/riftqa/soak129-media/runs/twin-57DA/West/Twin57DA.txt",
+          "savedAt": 818636305.389357,
+          "name": "Twin57DA.txt"
+        }
+      },
+      "storeCountAfter": 2,
+      "intakeScreen": "EVIDENCE/screens/1211-065827-twins-west-collected-d5703199a3.png",
+      "before": "EVIDENCE/screens/1211-065823-twins-west-before-32112b79bf.png",
+      "sourceEventLog": [
+        "{\"backdrop\":0,\"displayHeight\":900,\"displayWidth\":1440,\"event\":\"ready\",\"h\":135,\"pid\":79315,\"w\":220,\"window\":1661,\"x\":1172,\"y\":621}",
+        "{\"event\":\"source-drag\",\"names\":[\"Twin57DA.txt\"]}",
+        "{\"changeCount\":79,\"event\":\"incoming-session\",\"pasteboard\":\"Apple CFPasteboard drag\",\"sequence\":21,\"sourceIsReadableInProcess\":true,\"sourceOperationMask\":1,\"types\":[\"public.file-url\",\"CorePasteboardFlavorType 0x6675726C\",\"dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn\",\"NSFilenamesPboardType\",\"dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu\",\"Apple URL pasteboard type\"]}",
+        "{\"event\":\"drag-entered\",\"fileURL\":true,\"hasPNG\":false}",
+        "{\"event\":\"source-end\",\"operation\":1}"
+      ],
+      "cardCellReadback": {
+        "x": 1254,
+        "rows": [
+          {
+            "y": 215,
+            "text": "Twin57DA.txt"
+          },
+          {
+            "y": 233,
+            "text": "West"
+          }
+        ]
+      },
+      "cardHoverBeforeExport": "EVIDENCE/screens/1211-065834-twins-West-before-export-72886b3628.png",
+      "sourceCell": [
+        1254,
+        195
+      ],
+      "receiverWindow": 1665,
+      "filesReceived": [
+        "3555846958cb2f62329cb0b56b69cbae62f71b8368dfdf3e7c10f6aac77716ca  /Users/riftqa/soak129-media/runs/twin-57DA/Inbox-West-57DA/Twin57DA.txt"
+      ],
+      "receiverSHA": "3555846958cb2f62329cb0b56b69cbae62f71b8368dfdf3e7c10f6aac77716ca",
+      "receiverMarker": "Nearpane QA 57DA West copy.",
+      "receiverFile": "/Users/riftqa/soak129-media/runs/twin-57DA/Inbox-West-57DA/Twin57DA.txt",
+      "verified": true,
+      "sourceSHAAfter": "3555846958cb2f62329cb0b56b69cbae62f71b8368dfdf3e7c10f6aac77716ca"
+    }
+  },
+  "trials": [
+    {
+      "label": "West",
+      "requested": [
+        1254,
+        195,
+        1139,
+        348
+      ],
+      "started": 1796943514.629622,
+      "before": "EVIDENCE/screens/1211-065834-twins-West-before-export-72886b3628.png",
+      "received": "3555846958cb2f62329cb0b56b69cbae62f71b8368dfdf3e7c10f6aac77716ca  /Users/riftqa/soak129-media/runs/twin-57DA/Inbox-West-57DA/Twin57DA.txt",
+      "screen": "EVIDENCE/screens/1211-065838-twins-West-after-export-7bdd6586ad.png",
+      "visible": [
+        "Finder",
+        "File",
+        "Edit",
+        "View",
+        "Go",
+        "Window",
+        "Help",
+        "） Nearpane",
+        "Nearpane",
+        "记事本",
+        "品 模块",
+        "仓库",
+        "或设置",
+        "截图",
+        "文件",
+        "记事本",
+        "317 交接记录：先核对文件，再恢复音乐。白•图•且•cafe",
+        "318交接训",
+        "319交接",
+        "先核对文",
+        "＜＞",
+        "Inbox-West-57DA",
+        "320 交接",
+        "321交接",
+        "Recents",
+        "322交接",
+        "323交接",
+        "Shared",
+        "324交接",
+        "先核对文",
+        "Favorites",
+        "325交接",
+        "Applications",
+        "326 交接",
+        "Desktop",
+        "327交接",
+        "328交接",
+        "Documents",
+        "329交接",
+        "Downloads",
+        "qa2bb3b",
+        "68bfaad（",
+        "qa96964",
+        "Locations",
+        "S iCloud Drive",
+        "先核对文",
+        "330 交接",
+        "riftqa",
+        "331交接",
+        "Macintosh HD",
+        "332交接",
+        "333交接",
+        "AirDrop",
+        "334交接记录：先核灯又件，再饭复首尔。e•國•盘•cate",
+        "335交接记录：qaaqa589c31a4b",
+        "qae80d39707",
+        "88ee8328",
+        "先核对文件，再恢复音乐。白、幽、且，cafe",
+        "336交接记录：先核对文件，再恢复音乐。白•圖、食•cafe",
+        "10",
+        "Q■最新",
+        "00",
+        "品",
+        "Downloads",
+        "nearpane-owned-draft-receipt-1796939501910.j",
+        "94 bytes",
+        "int_17060261n7052.",
+        "Twin57DA.txt",
+        "Q 00",
+        "Thu Dec 10 2:58 PM",
+        "截图板",
+        "文件板",
+        "音乐板",
+        "记事本",
+        "Twin57DA.txt",
+        "West",
+        "Twin57DA.txt",
+        "East",
+        "NP129-04..草稿 5.bin NP129-04..草稿 4.CSV",
+        "*NP129-1af35209225a-草稿 O.txt”请打开要接收",
+        "文件的 Chrome 或 Microsoft Edge 草稿，再点.",
+        "son",
+        "Json",
+        "son",
+        "ison Q",
+        "tV",
+        "口"
+      ]
+    },
+    {
+      "label": "East",
+      "requested": [
+        1374,
+        195,
+        1139,
+        377
+      ],
+      "started": 1796943522.386394,
+      "before": "EVIDENCE/screens/1211-065842-twins-East-before-export-0281e95f80.png",
+      "inputDiagnostic": "Command '['/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/vm/ui', 'drag', '1374', '195', '1139', '377']' returned non-zero exit status 1.",
+      "received": "",
+      "screen": "EVIDENCE/screens/1211-065845-twins-East-after-export-0281e95f80.png",
+      "visible": [
+        "Finder",
+        "File",
+        "Edit",
+        "View",
+        "Go",
+        "Window",
+        "Help",
+        "Nearpane",
+        "Nearpane",
+        "记事本",
+        "品 模块",
+        "仓库",
+        "常设置",
+        "截图",
+        "文件",
+        "记事本",
+        "Q■ 最新",
+        "Downloads",
+        "nearpane-owned-draft-receipt-1796939501910.j",
+        "94 bytes",
+        "1-17O609610705）",
+        "317 交接记录：先核对文件，再恢复音乐。白•图•且•cafe",
+        "318 交接训",
+        "319交接",
+        "rLIns",
+        "先核对文",
+        "Inhox-Wast.57DA",
+        "320 交接",
+        "321交接",
+        "＜＞",
+        "Inbox-East-57DA",
+        "322交接",
+        "323交接",
+        "Recents",
+        "324交接",
+        "Shared",
+        "先核对文",
+        "325 交接",
+        "326交接",
+        "Favorites",
+        "A Applications",
+        "327交接",
+        "328交接",
+        "Desktop",
+        "329 交接",
+        "Documents",
+        "qa2bb3b",
+        "68bfaad（",
+        "Downloads",
+        "qa96964",
+        "先核对文",
+        "330 交接",
+        "Locations",
+        "iCloud Drive",
+        "331交接",
+        "riftqa",
+        "332交接",
+        "333交接",
+        "Macintosh HD",
+        "334 交接",
+        "335交接ルべ",
+        "AirDrop",
+        "YMMYM",
+        "qae80d39707",
+        "88ee8328",
+        "先核对文件，再恢复音乐。e·盛·1",
+        "•cafe",
+        "336交接记录：先核对文件，再恢复音乐。白•圖、食•cafe",
+        "山",
+        "门",
+        "Q 00",
+        "Thu Dec 10 2:58PM",
+        "截图板",
+        "文件板",
+        "音乐板",
+        "记事本",
+        "Twin57DA.txt",
+        "West",
+        "Twin57DA.txt",
+        "East",
+        "NP129-04..草稿 5.bin NP129-04..草稿 4.CSV",
+        "*NP129-1af35209225a-草稿 O.txt”请打开要接收",
+        "文件的 Chrome 或 Microsoft Edge 草稿，再点.",
+        "Son",
+        "Json",
+        "son",
+        "ison Q",
+        "10",
+        "stv",
+        "A",
+        "口"
+      ]
+    },
+    {
+      "label": "East",
+      "requested": [
+        1374,
+        195,
+        1093,
+        473
+      ],
+      "started": 1796943525.124152,
+      "before": "EVIDENCE/screens/1211-065842-twins-East-before-export-0281e95f80.png",
+      "inputDiagnostic": "Command '['/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/vm/ui', 'drag', '1374', '195', '1093', '473']' returned non-zero exit status 1.",
+      "received": "",
+      "screen": "EVIDENCE/screens/1211-065848-twins-East-after-export-ab46b104ff.png",
+      "visible": [
+        "Finder",
+        "File",
+        "Edit",
+        "View",
+        "Go",
+        "Window",
+        "Help",
+        "） Nearpane",
+        "Nearpane",
+        "记事本",
+        "品 模块",
+        "仓库",
+        "常设置",
+        "截图",
+        "文件",
+        "记事本",
+        "Q■ 最新",
+        "Downloads",
+        "nearpane-owned-draft-receipt-1796939501910.j",
+        "94 bytes",
+        "4-17O609610705）",
+        "317 交接记录：先核对文件，再恢复音乐。白•图•且•cafe",
+        "318 交接训",
+        "319交接",
+        "rLIns",
+        "先核对文",
+        "Inhox-Wast.57DA",
+        "320 交接",
+        "321交接",
+        "＜＞",
+        "Inbox-East-57DA",
+        "322交接",
+        "323交接",
+        "Recents",
+        "324交接",
+        "Shared",
+        "先核对文",
+        "325 交接",
+        "326交接",
+        "Favorites",
+        "A Applications",
+        "327交接",
+        "328 交接",
+        "Desktop",
+        "329 交接",
+        "Documents",
+        "qa2bb3b",
+        "68bfaad（",
+        "Downloads",
+        "qa96964",
+        "先核对文",
+        "330 交接",
+        "Locations",
+        "iCloud Drive",
+        "331交接",
+        "riftqa",
+        "332交接",
+        "333交接",
+        "Macintosh HD",
+        "334 交接",
+        "335交接ルべ",
+        "AirDrop",
+        "YMMYM",
+        "qae80d39707",
+        "88ee8328",
+        "先核对文件，再恢复音乐。e·盛·1",
+        "•cafe",
+        "336交接记录：先核对文件，再恢复音乐。白•圖、食•cafe",
+        "山",
+        "门",
+        "Q 00",
+        "Thu Dec 10 2:58PM",
+        "截图板",
+        "文件板",
+        "音乐板",
+        "记事本",
+        "Twin57DA.txt",
+        "West",
+        "Twin57DA.txt",
+        "East",
+        "NP129-04..草稿 5.bin NP129-04..草稿 4.CSV",
+        "*NP129-1af35209225a-草稿 O.txt”请打开要接收",
+        "文件的 Chrome 或 Microsoft Edge 草稿，再点.",
+        "Son",
+        "Json",
+        "son",
+        "ison Q",
+        "10",
+        "stv",
+        "A",
+        "口"
+      ]
+    },
+    {
+      "label": "East",
+      "requested": [
+        1374,
+        195,
+        1148,
+        547
+      ],
+      "started": 1796943528.8629491,
+      "before": "EVIDENCE/screens/1211-065842-twins-East-before-export-0281e95f80.png",
+      "received": "739a8a07b3e453d0ebad95ed6b94a147d94c75a27050cd9af5b34c7c071162ca  /Users/riftqa/soak129-media/runs/twin-57DA/Inbox-East-57DA/Twin57DA.txt",
+      "screen": "EVIDENCE/screens/1211-065852-twins-East-after-export-d83e3170da.png",
+      "visible": [
+        "Finder",
+        "File",
+        "Edit",
+        "View",
+        "Go",
+        "Window",
+        "Help",
+        "） Nearpane",
+        "Nearpane",
+        "记事本",
+        "品 模块",
+        "仓库",
+        "常设置",
+        "截图",
+        "文件",
+        "记事本",
+        "Q■ 最新",
+        "Downloads",
+        "nearpane-owned-draft-receipt-1796939501910.j",
+        "94 bytes",
+        "4-17O609610705）",
+        "317 交接记录：先核对文件，再恢复音乐。白•图•且•cafe",
+        "318 交接训",
+        "319交接",
+        "rLIns",
+        "先核对文",
+        "Inhox-Wast.57DA",
+        "320 交接",
+        "321交接",
+        "＜＞",
+        "Inbox-East-57DA",
+        "322交接",
+        "323交接",
+        "Recents",
+        "324交接",
+        "Shared",
+        "先核对文",
+        "325 交接",
+        "326交接",
+        "Favorites",
+        "A Applications",
+        "327交接",
+        "328 交接",
+        "Desktop",
+        "329 交接",
+        "Documents",
+        "qa2bb3b",
+        "68bfaad（",
+        "Downloads",
+        "qa96964",
+        "先核对文",
+        "330 交接",
+        "Locations",
+        "iCloud Drive",
+        "331交接",
+        "riftqa",
+        "332交接",
+        "333交接",
+        "Macintosh HD",
+        "334 交接",
+        "335交接ルべ",
+        "AirDrop",
+        "YMMYM",
+        "qae80d39707",
+        "88ee8328",
+        "先核对文件，再恢复音乐。e·盛·1",
+        "•cafe",
+        "336交接记录：先核对文件，再恢复音乐。白•圖、食•cafe",
+        "山",
+        "门",
+        "Q 00",
+        "Thu Dec 10 2:58PM",
+        "截图板",
+        "文件板",
+        "音乐板",
+        "记事本",
+        "Twin57DA.txt",
+        "West",
+        "Twin57DA.txt",
+        "East",
+        "NP129-04..草稿 5.bin NP129-04..草稿 4.CSV",
+        "*NP129-1af35209225a-草稿 O.txt”请打开要接收",
+        "文件的 Chrome 或 Microsoft Edge 草稿，再点.",
+        "Son",
+        "Json",
+        "son",
+        "ison Q",
+        "Twin57DA.txt/",
+        "10",
+        "stv",
+        "A"
+      ]
+    }
+  ],
+  "previousEvidence": [
+    "EVIDENCE/media/mix17f1febce.json",
+    "EVIDENCE/media/mix66311a5d7.json"
+  ],
+  "priorScope": "Previous split-source same-name captures compared the stored hashes in a mixed batch. They did not verify per-card exports in two independent destinations.",
+  "pid": 54818,
+  "afterBoth": [
+    {
+      "uuid": "22EA31DE-B177-4B7F-A8DE-09138ED50A5E",
+      "sha": "3555846958cb2f62329cb0b56b69cbae62f71b8368dfdf3e7c10f6aac77716ca",
+      "path": "/Users/riftqa/Library/Application Support/Nearpane Alpha Profiles/generations/9bbf6ee4-df7a-43ce-81f1-08323e99bfce/Riftlet/files/22EA31DE-B177-4B7F-A8DE-09138ED50A5E/Twin57DA.txt",
+      "record": {
+        "importedFrom": "file:///Users/riftqa/soak129-media/runs/twin-57DA/West/Twin57DA.txt",
+        "savedAt": 818636305.389357,
+        "name": "Twin57DA.txt"
+      }
+    },
+    {
+      "uuid": "C7FCDCDD-3F11-4E62-B18B-684C4811089B",
+      "sha": "739a8a07b3e453d0ebad95ed6b94a147d94c75a27050cd9af5b34c7c071162ca",
+      "path": "/Users/riftqa/Library/Application Support/Nearpane Alpha Profiles/generations/9bbf6ee4-df7a-43ce-81f1-08323e99bfce/Riftlet/files/C7FCDCDD-3F11-4E62-B18B-684C4811089B/Twin57DA.txt",
+      "record": {
+        "name": "Twin57DA.txt",
+        "importedFrom": "file:///Users/riftqa/soak129-media/runs/twin-57DA/East/Twin57DA.txt",
+        "savedAt": 818636298.892546
+      }
+    }
+  ],
+  "afterBothScreen": "EVIDENCE/screens/1211-065829-twins-visible-after-two-imports-4d9cccfb3c.png",
+  "readableCardCells": [
+    {
+      "x": 1254,
+      "rows": [
+        {
+          "y": 215,
+          "text": "Twin57DA.txt"
+        },
+        {
+          "y": 233,
+          "text": "West"
+        }
+      ]
+    },
+    {
+      "x": 1374,
+      "rows": [
+        {
+          "y": 215,
+          "text": "Twin57DA.txt"
+        },
+        {
+          "y": 233,
+          "text": "East"
+        }
+      ]
+    }
+  ],
+  "finalRecords": [
+    {
+      "uuid": "22EA31DE-B177-4B7F-A8DE-09138ED50A5E",
+      "sha": "3555846958cb2f62329cb0b56b69cbae62f71b8368dfdf3e7c10f6aac77716ca",
+      "path": "/Users/riftqa/Library/Application Support/Nearpane Alpha Profiles/generations/9bbf6ee4-df7a-43ce-81f1-08323e99bfce/Riftlet/files/22EA31DE-B177-4B7F-A8DE-09138ED50A5E/Twin57DA.txt",
+      "record": {
+        "importedFrom": "file:///Users/riftqa/soak129-media/runs/twin-57DA/West/Twin57DA.txt",
+        "savedAt": 818636305.389357,
+        "name": "Twin57DA.txt"
+      }
+    },
+    {
+      "uuid": "C7FCDCDD-3F11-4E62-B18B-684C4811089B",
+      "sha": "739a8a07b3e453d0ebad95ed6b94a147d94c75a27050cd9af5b34c7c071162ca",
+      "path": "/Users/riftqa/Library/Application Support/Nearpane Alpha Profiles/generations/9bbf6ee4-df7a-43ce-81f1-08323e99bfce/Riftlet/files/C7FCDCDD-3F11-4E62-B18B-684C4811089B/Twin57DA.txt",
+      "record": {
+        "name": "Twin57DA.txt",
+        "importedFrom": "file:///Users/riftqa/soak129-media/runs/twin-57DA/East/Twin57DA.txt",
+        "savedAt": 818636298.892546
+      }
+    }
+  ],
+  "end": 1796943534.258595,
+  "verified": true,
+  "portableFinderReceipts": "EVIDENCE/media/Twin57DA-independent-finder-receipts.zip",
+  "portableFinderReceiptsSHA256": "599dd11f8f42d25dc6690e18158dd5a939202ba9e4691962ebb81c7694a5bda5",
+  "readabilityVerdict": "两个物理卡片显示相同文件名，第二行分别标记 West 与 East，和收录记录中的两个源父目录一致。",
+  "rejectionsExcluded": [
+    {
+      "label": "East",
+      "requested": [
+        1374,
+        195,
+        1139,
+        377
+      ],
+      "why": "VM input guard did not verify delivery; the initially empty Finder receiver was still empty."
+    },
+    {
+      "label": "East",
+      "requested": [
+        1374,
+        195,
+        1093,
+        473
+      ],
+      "why": "VM input guard did not verify delivery; the initially empty Finder receiver was still empty."
+    }
+  ],
+  "resolution": "两次独立单件导入，唯一 UUID 各一条；各自原件、保存副本与独立 Finder 收件正文/哈希相同，不同来源的 SHA 不同。",
+  "guestInputDelivery": [
+    {
+      "label": "West",
+      "requested": [
+        1254,
+        195,
+        1139,
+        348
+      ],
+      "start": 1796943515.167425,
+      "guardVerified": true,
+      "down": [
+        {
+          "x": 1253,
+          "y": 194,
+          "down": true,
+          "epoch": 1796943515.478253
+        }
+      ],
+      "release": [
+        {
+          "down": false,
+          "y": 347,
+          "x": 1138,
+          "epoch": 1796943516.523965
+        }
+      ]
+    },
+    {
+      "label": "East",
+      "requested": [
+        1374,
+        195,
+        1093,
+        473
+      ],
+      "start": 1796943525.659242,
+      "guardVerified": false,
+      "down": [],
+      "release": [
+        {
+          "y": 347,
+          "x": 1138,
+          "down": false,
+          "epoch": 1796943525.8685122
+        }
+      ]
+    },
+    {
+      "label": "East",
+      "requested": [
+        1374,
+        195,
+        1148,
+        547
+      ],
+      "start": 1796943529.390295,
+      "guardVerified": true,
+      "down": [
+        {
+          "down": true,
+          "epoch": 1796943529.7038841,
+          "x": 1373,
+          "y": 194
+        }
+      ],
+      "release": [
+        {
+          "y": 546,
+          "x": 1147,
+          "epoch": 1796943530.674679,
+          "down": false
+        }
+      ]
+    }
+  ]
+}

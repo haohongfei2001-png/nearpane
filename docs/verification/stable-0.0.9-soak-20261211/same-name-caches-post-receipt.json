@@ -1,0 +1,38 @@
+{
+  "input": "distinct-originals-same-name.json",
+  "finishedReceipt": 1796943534.258595,
+  "observerStarted": 1796943545.858651,
+  "afterBothSeconds": 11.600056,
+  "matchingName": "Twin57DA.txt",
+  "scope": "两次实收结束后开始，无法据此判断松手瞬间。仅读已知访客样本的两个特定 SwiftUI 缓存路径。",
+  "observations": [
+    {
+      "firstRead": {
+        "event": "cacheStat",
+        "epoch": 1796943545.868941,
+        "directory": "C7A09933-ED25-41BF-A6ED-B7B6FD0838C5",
+        "present": true,
+        "inode": 175752,
+        "bytes": 28,
+        "mode": 33188
+      },
+      "statAfterCopy": "28|175752|1796943489|1796943530|1796943489",
+      "source": "East",
+      "sha": "739a8a07b3e453d0ebad95ed6b94a147d94c75a27050cd9af5b34c7c071162ca"
+    },
+    {
+      "firstRead": {
+        "event": "cacheStat",
+        "epoch": 1796943545.873131,
+        "directory": "B5E3AD0F-C551-42B2-9837-1C175F531D53",
+        "present": true,
+        "inode": 175727,
+        "bytes": 28,
+        "mode": 33188
+      },
+      "statAfterCopy": "28|175727|1796943489|1796943516|1796943489",
+      "source": "West",
+      "sha": "3555846958cb2f62329cb0b56b69cbae62f71b8368dfdf3e7c10f6aac77716ca"
+    }
+  ]
+}
