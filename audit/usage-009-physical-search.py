@@ -219,6 +219,14 @@ int main(int argc, const char **v) { @autoreleasepool {
     }
     CGEventFlags before=CGEventSourceFlagsState(kCGEventSourceStateCombinedSessionState);
     if(before & (kCGEventFlagMaskCommand|kCGEventFlagMaskControl|kCGEventFlagMaskAlternate|kCGEventFlagMaskShift))return 8;
+    if([action isEqual:@"backspace"]){
+        for(int i=0;i<2;i++){
+            CGEventRef e=CGEventCreateKeyboardEvent(NULL,51,i==0);
+            CGEventSetFlags(e,0);CGEventPost(kCGHIDEventTap,e);CFRelease(e);
+            [NSThread sleepForTimeInterval:.06];
+        }
+        return 0;
+    }
     CGKeyCode code;
     if([action isEqual:@"select-all"])code=0;else if([action isEqual:@"end"])code=125;else if([action isEqual:@"undo"])code=6;else if([action isEqual:@"quit"])code=12;else return 2;
     for(int i=0;i<2;i++){
@@ -246,6 +254,122 @@ def cmdkey(key):
         event("shortcut-modifiers",key=key,exit=result.returncode,flags=result.stdout.strip())
     result.check_returncode()
     return result.stdout
+
+
+if os.environ.get("NP_TASK_RECOVERY") == "1":
+    import uuid
+    tag = "recovery" + "".join(chr(ord("a") + n % 26) for n in uuid.uuid4().bytes[:6])
+    editor_prefix = "task-board-editor-"
+    def photo(label):
+        subprocess.run(["screencapture", "-x", str(out / (label + ".png"))], check=True)
+
+    def visible_tasks():
+        rows = ctl("subtree", pid, "nearpane-main-window")
+        return {r["identifier"]: r["value"] for r in rows if r["identifier"].startswith(editor_prefix)}
+
+    def filter_tasks(word):
+        click("tasks-search")
+        if json.loads(cmdkey("focus")).get("AXIdentifier") != "tasks-search":
+            raise RuntimeError("Task filter did not receive focus")
+        if node("tasks-search").get("value"):
+            cmdkey("select-all")
+            cmdkey("backspace")
+        if word:
+            cmdkey("type-" + word)
+        time.sleep(.4)
+        if (node("tasks-search").get("value") or "") != word:
+            raise RuntimeError("Task filter value mismatch")
+
+    def main_click(control):
+        frame = node(control).get("frame")
+        if not frame:
+            raise RuntimeError("No visible " + control)
+        x, y, w, h = frame
+        point = [x + w / 2, y + h / 2]
+        hit = ctl("rowhit", *point, control)
+        chain = [a.get("id") for a in hit.get("ancestors", [])]
+        matched = control in chain and "nearpane-main-window" in chain and hit.get("pid") == pid
+        event("warehouse-hit", control=control, point=point, pid=hit.get("pid"), chain=chain, matched=matched)
+        if not matched or not ctl("click", *point).get("posted"):
+            raise RuntimeError("Warehouse control did not receive the mouse click: " + control)
+        time.sleep(.3)
+
+    def read_group(stage):
+        rows = visible_tasks()
+        event("task-group", stage=stage, rows=rows, search=node("tasks-search").get("value"), pid=pid)
+        photo(stage)
+        return rows
+
+    try:
+        click("main-nav-modules")
+        module = "module-enabled-com.holdsnow.nearpane.tasks"
+        if node(module).get("value") in ("0", "false"):
+            click(module)
+        click("main-nav-library")
+        click("settings-nav-tasksArchive", optional=True)
+        filter_tasks("")
+        expected = {}
+        for suffix in ("keep", "remove"):
+            before = visible_tasks()
+            click("tasks-add")
+            focused = json.loads(cmdkey("focus")).get("AXIdentifier", "")
+            if not focused.startswith(editor_prefix) or focused in before or focused not in visible_tasks():
+                raise RuntimeError("New warehouse row identity or input focus ambiguous")
+            word = tag + suffix
+            cmdkey("type-" + word)
+            time.sleep(.35)
+            if visible_tasks().get(focused) != word:
+                raise RuntimeError("New task content mismatch")
+            expected[focused] = word
+            event("created-task", editor=focused, word=word)
+        filter_tasks(tag)
+        if read_group("01-filtered-pair") != expected:
+            raise RuntimeError("Could not isolate the two synthetic rows")
+        target = next(k for k, v in expected.items() if v == tag + "remove")
+        main_click(target.replace(editor_prefix, "task-board-delete-", 1))
+        keep = {k:v for k,v in expected.items() if k != target}
+        if read_group("02-one-removed") != keep:
+            raise RuntimeError("Deletion did not leave the expected sibling")
+        # Observe the inline undo affordance after its transient notice has had time to expire.
+        time.sleep(5)
+        read_group("03-after-notice")
+        main_click("tasks-undo-delete")
+        if read_group("04-undo") != expected:
+            raise RuntimeError("Undo did not restore both row identities and text")
+        previous = pid
+        cmdkey("quit")
+        def matching_hosts():
+            return [h["pid"] for h in ctl("apps", info["CFBundleIdentifier"])
+                    if Path(h["path"]).resolve() == app]
+        limit = time.monotonic() + 12
+        while previous in matching_hosts() and time.monotonic() < limit:
+            time.sleep(.25)
+        if previous in matching_hosts():
+            raise RuntimeError("Normal quit not observed")
+        subprocess.run(["open", str(app)], check=True)
+        limit = time.monotonic() + 12
+        hosts = matching_hosts()
+        while len(hosts) != 1 and time.monotonic() < limit:
+            time.sleep(.25)
+            hosts = matching_hosts()
+        if len(hosts) != 1 or hosts[0] == previous:
+            raise RuntimeError("Fresh candidate PID unavailable")
+        pid = hosts[0]
+        event("relaunch", old=previous, new=pid)
+        time.sleep(1)
+        subprocess.run(["open", str(app)], check=True)
+        time.sleep(.7)
+        click("product-permission-guidance-close", optional=True)
+        click("main-nav-library")
+        click("settings-nav-tasksArchive", optional=True)
+        filter_tasks(tag)
+        if read_group("05-reopened-pair") != expected:
+            raise RuntimeError("Reopened synthetic group differs")
+    except (RuntimeError, subprocess.SubprocessError) as exc:
+        event("partial", reason=str(exc))
+        photo("partial")
+        raise
+    raise SystemExit(0)
 
 main_editor="notebook-editor-document"
 shelf="quick-notes-editor"
