@@ -1046,6 +1046,78 @@ fn retained_release_returns_home_while_the_system_changes_current_spaces_or_orde
     }
 }
 #[test]
+fn retained_release_retries_only_a_transient_pre_move_ax_miss() {
+    let (mut state, authority) = setup();
+    assert_eq!(state.run(&request(1, TRIAL, 1), &authority).status, PASS);
+    assert_eq!(state.run(&request(1, HIDE, 2), &authority).status, PASS);
+    assert_eq!(state.run(&request(2, HIDE, 3), &authority).status, PASS);
+    let writes = state.sys.moved.len();
+    state.sys.cannot_complete_minimized_reads.set(1);
+    state.sys.cannot_complete_read_cost = Duration::from_millis(230);
+    let result = state.run(&launch_request(RELEASE_SPACES), &authority);
+    assert_eq!((result.status, result.owned), (PASS, 0));
+    assert!(state.owned.is_empty() && state.slots.is_empty());
+    assert_eq!(state.sys.moved.len(), writes + 2);
+    for number in [1, 2] {
+        assert_eq!(state.sys.windows[&number].1, 10);
+        assert_eq!(state.sys.moved[writes..].iter()
+            .filter(|(_, n, destination, _)| *n == number && *destination == 10).count(), 1);
+    }
+}
+#[test]
+fn retained_release_does_not_write_after_persistent_late_or_changed_pre_move_ax_read() {
+    for change in ["persistent", "late", "changed-home"] {
+        let (mut state, authority) = setup();
+        assert_eq!(state.run(&request(1, TRIAL, 1), &authority).status, PASS);
+        assert_eq!(state.run(&request(1, HIDE, 2), &authority).status, PASS);
+        let original = state.sys.windows[&1].0;
+        let lease = state.owned[&original].lease;
+        let parking = state.slots[&lease.slot].id;
+        let writes = state.sys.moved.len();
+        let destroyed = state.sys.destroyed.len();
+        state.sys.minimized_observations.set(0);
+        state.sys.cannot_complete_minimized_reads.set(if change == "persistent" { 2 } else { 1 });
+        state.sys.cannot_complete_read_cost = if change == "late" {
+            AX_OBSERVATION_BUDGET
+        } else { Duration::from_millis(230) };
+        if change == "changed-home" {
+            let home = state.sys.desktops(1).unwrap()[0];
+            let replaced = Desktop { uuid: [9; 16], ..home };
+            *state.sys.desktop_snapshots.borrow_mut() =
+                VecDeque::from([vec![home], vec![replaced]]);
+        }
+        let result = state.run(&launch_request(RELEASE_SPACES), &authority);
+        assert_eq!(result.status, UNKNOWN, "{change}");
+        assert_eq!(result.owned, 1, "{change}");
+        if change != "changed-home" {
+            assert_eq!(result.detail, Why::AXCannotComplete as u32, "{change}");
+        }
+        assert_eq!(state.sys.minimized_observations.get(), if change == "persistent" { 2 } else { 1 }, "{change}");
+        assert!(state.owned.contains_key(&original) && state.slots.contains_key(&lease.slot));
+        assert_eq!(state.sys.windows[&1].1, parking);
+        assert_eq!(state.sys.moved.len(), writes, "{change}");
+        assert_eq!(state.sys.destroyed.len(), destroyed, "{change}");
+    }
+}
+#[test]
+fn ordinary_show_does_not_inherit_the_release_only_ax_retry() {
+    let (mut state, authority) = setup();
+    assert_eq!(state.run(&request(1, TRIAL, 1), &authority).status, PASS);
+    assert_eq!(state.run(&request(1, HIDE, 2), &authority).status, PASS);
+    let original = state.sys.windows[&1].0;
+    let lease = state.owned[&original].lease;
+    let top = state.sys.desktops(1).unwrap();
+    let route = state.route.unwrap();
+    let writes = state.sys.moved.len();
+    state.sys.minimized_observations.set(0);
+    state.sys.cannot_complete_minimized_reads.set(1);
+    let result = state.restore_member(1, lease, route, WindowScope::Transaction(&top), &authority, false);
+    assert!(matches!(result, Err(Fault(UNKNOWN, Why::AXCannotComplete))));
+    assert_eq!(state.sys.minimized_observations.get(), 1);
+    assert_eq!(state.sys.moved.len(), writes);
+    assert!(state.owned.contains_key(&original));
+}
+#[test]
 fn retained_release_rejects_a_lost_home_replaced_receiver_or_managed_parking() {
     for change in ["home-removed", "home-replaced", "receiver", "parking-managed"] {
         let (mut state, authority) = setup();

@@ -1227,7 +1227,33 @@ impl<P: Platform> State<P> {
         if saved.lease != lease {
             return Err(fail(Why::Identity));
         }
-        if self.sys.minimized(&saved.witness).inspect_err(|&fault| trace_fault("restore-minimized-read", lease, sid, fault))? {
+        // AppKit may briefly stop answering AX during a native picker transition.
+        // Only the original retained release (not a new SHOW) can re-read this
+        // pre-write classification. Never repeat a move or extend the request.
+        let began = self.sys.now();
+        let first = self.sys.minimized(&saved.witness)
+            .inspect_err(|&fault| trace_fault("restore-minimized-read", lease, sid, fault));
+        let minimized = match first {
+            Err(fault @ Fault(UNKNOWN, Why::AXCannotComplete)) if scope.returning() => {
+                let deadline = began + AX_OBSERVATION_BUDGET;
+                if self.sys.now() >= deadline { return Err(fault); }
+                self.window_scope(c, lease.slot.home, scope, a)?;
+                if self.sys.now() >= deadline { return Err(fault); }
+                let observed = self.sys.minimized(&saved.witness)
+                    .inspect_err(|&error| trace_fault("restore-minimized-read-retry", lease, sid, error))?;
+                self.window_scope(c, lease.slot.home, scope, a)?;
+                if self.sys.now() >= deadline { return Err(fault); }
+                // A newly observed minimization still needs the exact original
+                // window and its parking membership before the minimized route.
+                if observed {
+                    self.minimized_view(c, lease, &saved.witness, sid)?;
+                    if self.sys.now() >= deadline { return Err(fault); }
+                }
+                observed
+            }
+            other => other?,
+        };
+        if minimized {
             // An interrupted mini adoption still belongs to this lease. Return its
             // real Space membership while preserving its existing Dock minimization.
             self.window_scope(c, lease.slot.home, scope, a)?;
