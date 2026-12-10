@@ -16,7 +16,7 @@ extension TrayModule {
         let provider = NSItemProvider()
         provider.suggestedName = URL(fileURLWithPath: asset.fileName).lastPathComponent
         let type = UTType(mimeType: asset.mediaType) ?? .image
-        let payload = prepareArchiveDragData(asset, session: session)
+        let payload = prepareArchiveDragData([asset], session: session).first
         provider.registerDataRepresentation(forTypeIdentifier: type.identifier, visibility: .all) { completion in
             Task { @MainActor in
                 guard let data = await payload?.value else {

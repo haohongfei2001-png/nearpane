@@ -944,8 +944,31 @@ enum UnifiedWorkbenchAcceptance {
         if object is NSApplication { return false }
         if let owner = object as? NSWindow { return owner === window }
         if let view = object as? NSView { return view.window === window }
+        // AXWindow can name the document window for a sheet descendant. A
+        // button cell belongs to the actual control, not to the document.
+        if let cell = object as? NSButtonCell, let button = cell.controlView as? NSButton,
+           button.cell === cell {
+            return button.window === window
+        }
         if let owner = objectValue(object, "accessibilityWindow") {
-            return (owner as AnyObject) === window
+            if (owner as AnyObject) === window { return true }
+            guard let document = window.sheetParent, document.attachedSheet === window,
+                  (owner as AnyObject) === document else { return false }
+            // Accept a semantic child only with an unbroken, sheet-specific
+            // ownership path. A matching frame or document alone is insufficient.
+            if let top = objectValue(object, "accessibilityTopLevelUIElement"), (top as AnyObject) === window {
+                return true
+            }
+            var cursor = object
+            var seen = Set<ObjectIdentifier>()
+            while seen.insert(ObjectIdentifier(cursor)).inserted, seen.count < 64,
+                  let parent = objectValue(cursor, "accessibilityParent") {
+                if let view = parent as? NSView { return view.window === window }
+                if let owner = parent as? NSWindow { return owner === window }
+                if parent is NSApplication { return false }
+                cursor = parent as AnyObject
+            }
+            return false
         }
         // Some semantic nodes omit accessibilityWindow. They are accepted only
         // when reached from the already bounded target tree or its native hit test.

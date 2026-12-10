@@ -116,7 +116,7 @@ import RiftletCore
                 byteCount: Int64(bytes.count), pixelWidth: width, pixelHeight: 17, mediaType: "image/png", origin: .synthetic))
         }
         #expect(Set(expected).count == 3)
-        let exports = images.compactMap { ArchiveImageExport($0, module: fixture.module, session: session) }
+        let exports = ArchiveImageExport.group(images, module: fixture.module, session: session)
         #expect(exports.map(\.id) == images.map(\.id))
         fixture.module.closeArchive()
         await fixture.module.finishStopping()
@@ -132,6 +132,6 @@ import RiftletCore
             let repeated = await receive(provider)
             #expect(repeated.0 == expected[index] && !repeated.1)
         }
-        #expect(ArchiveImageExport(fixture.image, module: fixture.module, session: session) == nil)
+        #expect(ArchiveImageExport.group(images, module: fixture.module, session: session).isEmpty)
     }
 }

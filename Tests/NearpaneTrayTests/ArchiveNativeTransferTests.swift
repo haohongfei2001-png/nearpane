@@ -106,7 +106,10 @@ struct ArchiveNativeTransferTests {
                 .insetBy(dx: 16, dy: 16).intersection(screen.visibleFrame)
         }
         let rect = CGRect(x: screen.visibleFrame.minX + 12, y: screen.visibleFrame.midY - 190, width: 560, height: 380)
-        try #require(screen.visibleFrame.contains(rect))
+        let receiverFrame = try #require(details["windowAppKit"] as? [String: NSNumber])
+        let receiverLeft = try #require(receiverFrame["x"]).doubleValue
+        try #require(screen.visibleFrame.contains(rect) && rect.maxX < receiverLeft,
+                     "Independent receiver must not cover any source row")
         let policy = NSApp.activationPolicy()
         if policy == .prohibited { NSApp.setActivationPolicy(.accessory) }
         defer { if policy == .prohibited { NSApp.setActivationPolicy(policy) } }

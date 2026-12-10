@@ -116,6 +116,14 @@ struct ScreenshotArchiveDeletionTests {
         #expect(try Data(contentsOf: fixture.media) == fixture.bytes)
         #expect(try await !fixture.store.isRetiredMedia(row.id))
         #expect(fixture.module.beginNativeDrag(row, session: session) == nil)
+        // Synchronous observation on the main actor. If a rejected group
+        // started any payload Task it could not have released its pin yet.
+        for group in [[other.image, row.image], [row.image, other.image]] {
+            let rejected = ArchiveImageExport.group(group, module: fixture.module, session: session)
+            #expect(rejected.isEmpty)
+            #expect(!fixture.module.dragOriginalInUse(other.id))
+            #expect(fixture.module.dragOriginalInUse(row.id))
+        }
         let otherUse = try #require(fixture.module.beginNativeDrag(other, session: session))
         fixture.module.releaseDragOriginal(otherUse)
         let receiver = fixture.root.appendingPathComponent("destination-copy.png")

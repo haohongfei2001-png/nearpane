@@ -1210,15 +1210,17 @@ public final class TrayModule: HostModule {
         return use
     }
 
+    func dragOriginalInUse(_ id: UUID) -> Bool { dragOriginalUses.values.contains(id) }
+
     func releaseDragOriginal(_ use: UUID) {
-        guard let id = dragOriginalUses.removeValue(forKey: use), !dragOriginalUses.values.contains(id) else { return }
+        guard let id = dragOriginalUses.removeValue(forKey: use), !dragOriginalInUse(id) else { return }
         let waiters = dragOriginalWaiters.removeValue(forKey: id) ?? [:]
         for waiter in waiters.values { waiter.resume() }
     }
 
     private func awaitDragOriginals(_ id: UUID) async throws {
         try Task.checkCancellation()
-        guard dragOriginalUses.values.contains(id) else { return }
+        guard dragOriginalInUse(id) else { return }
         let waiting = UUID()
         await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
@@ -1290,13 +1292,17 @@ public final class TrayModule: HostModule {
     /// The user has already begun this drag. Its recipient may request bytes
     /// after the archive closes or the module stops, independently of UI reads.
     /// One verified payload belongs to this provider, never to the whole archive.
-    func prepareArchiveDragData(_ asset: ImportedAsset, session: UUID) -> Task<Data?, Never>? {
-        guard session == archiveSession, !archiveDeletionIsPending(asset.id),
-              let root = (owner ?? archiveOwner)?.root else { return nil }
-        let use = retainDragOriginal(asset.id)
-        return Task {
-            defer { releaseDragOriginal(use) }
-            return await ScreenshotArchiveMedia.shared.originalBytes(asset, root: root)
+    func prepareArchiveDragData(_ assets: [ImportedAsset], session: UUID) -> [Task<Data?, Never>] {
+        // Check the whole gesture on the same actor as deletion. Creating a
+        // Task already pins an original, even if SwiftUI never asks for data.
+        guard session == archiveSession, let root = (owner ?? archiveOwner)?.root,
+              assets.allSatisfy({ !archiveDeletionIsPending($0.id) }) else { return [] }
+        return assets.map { asset in
+            let use = retainDragOriginal(asset.id)
+            return Task {
+                defer { releaseDragOriginal(use) }
+                return await ScreenshotArchiveMedia.shared.originalBytes(asset, root: root)
+            }
         }
     }
 

@@ -258,12 +258,16 @@ enum SettingsModuleLifecycleAcceptance {
             guard let history = window.attachedSheet else { throw Failure("No history sheet for " + id) }
             let readable = await waitUntil { historyContainsFixture(id, in: history) }
             try await image("lifecycle-" + page + "-read-only", target: history)
+            let historyNodes = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: history)
+            try JSONSerialization.data(withJSONObject: historyNodes, options: [.prettyPrinted, .sortedKeys])
+                .write(to: output.appendingPathComponent("lifecycle-" + page + "-read-only-accessibility.json"), options: .atomic)
             try require("disabled-history-has-real-content-" + id, readable && !enabled(id)
                 && !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("screenshot-library-delete", in: history)
                 && !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("tasks-add", in: history))
             let closed = try await UnifiedWorkbenchAcceptance.press("module-history-close", in: history, diagnostics: output)
             let dismissed = await waitUntil { window.attachedSheet == nil }
-            try require("history-dismissed-without-reactivation-" + id, closed && dismissed && !enabled(id))
+            try require("history-dismissed-without-reactivation-" + id, closed && dismissed && !enabled(id),
+                ["accepted": closed, "sheetDismissed": dismissed, "moduleEnabled": enabled(id)])
             try require("history-browsing-did-not-write-" + id, try userPayloads(in: session.support, files: files) == payloads)
             try await action("module-enabled-" + id, "native-reenable-" + id) {
                 enabled(id) && host.registry.states[id] == .resident

@@ -41,8 +41,13 @@ struct ArchiveImageExport: Identifiable, Transferable {
     private let type: UTType
     private let payload: Task<Data?, Never>
 
-    @MainActor init?(_ image: ImportedAsset, module: TrayModule, session: UUID) {
-        guard let payload = module.prepareArchiveDragData(image, session: session) else { return nil }
+    @MainActor static func group(_ images: [ImportedAsset], module: TrayModule, session: UUID) -> [Self] {
+        let payloads = module.prepareArchiveDragData(images, session: session)
+        guard payloads.count == images.count else { return [] }
+        return zip(images, payloads).map { Self($0.0, payload: $0.1) }
+    }
+
+    private init(_ image: ImportedAsset, payload: Task<Data?, Never>) {
         self.id = image.id
         self.name = URL(fileURLWithPath: image.fileName).lastPathComponent
         self.type = UTType(mimeType: image.mediaType) ?? .image

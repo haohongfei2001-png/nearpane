@@ -365,11 +365,7 @@ private typealias ViewState<T> = State<T>
                 }.scrollTargetLayout()
                 .dragContainer(for: ArchiveImageExport.self) { ids in
                     let selected = ArchiveSelection.dragItems(ids, in: entries)
-                    let payload = selected.compactMap {
-                        ArchiveImageExport($0.record.image, module: module, session: session)
-                    }
-                    // Don't start a partially admitted group during deletion.
-                    return payload.count == selected.count ? payload : []
+                    return ArchiveImageExport.group(selected.map(\.record.image), module: module, session: session)
                 }
                 .dragContainerSelection(navigation.selection.dragIDs(in: entries.map(\.id)))
                 .onDragSessionUpdated { drag in

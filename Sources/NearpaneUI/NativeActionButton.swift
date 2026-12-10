@@ -37,6 +37,10 @@ struct NativeActionButton: NSViewRepresentable {
         button.isEnabled = context.environment.isEnabled
         button.title = title
         button.isBordered = cancelAction
+        if cancelAction {
+            button.setAccessibilityElement(true)
+            button.setAccessibilityRole(.button)
+        }
         button.keyEquivalent = cancelAction ? "\u{1b}" : ""
         button.keyEquivalentModifierMask = []
         button.image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }?
