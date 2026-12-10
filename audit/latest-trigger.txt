@@ -1,1 +1,1 @@
-Batch 20 follows completed run 48620685146. Resolve the current Stable package; time PDF body recovery with the replaced-source control and verify filtered task deletion, visible undo, sibling preservation and persistence after reopen.
+Batch 21 follows completed run 48632794821. Resolve the newest runnable Stable package. Repeat archived PDF page switch, external Preview and timed body sampling; test cancelling and confirming export to a fresh folder, immediately quitting normally and reopening the same note.
