@@ -166,19 +166,30 @@ class PrivateHTTPS:
                          "-sha256", "-extfile", config, "-extensions", "leaf", "-out", w/"leaf.pem")
             for file in ("root.key", "leaf.key"): (w/file).chmod(0o600)
             self.root_hash = hashlib.sha1(ssl.PEM_cert_to_DER_cert((w/"root.pem").read_text())).hexdigest().upper()
-            self.command("trust_ephemeral_CA", "sudo", "-n", "/usr/bin/security", "add-trusted-cert", "-d", "-r", "trustRoot",
-                         "-k", SYSTEM_KEYCHAIN, w/"root.pem")
-            self.trusted = True
+            # Verify the ephemeral network boundary before adding any trust.
             route = w / "hosts.fixture"
             route.write_bytes(self.replacement)
             require(HOSTS.read_bytes() == self.original, "Hosts changed before isolated route setup")
             self.command("set_runner_only_route", "sudo", "-n", "/bin/cp", route, HOSTS)
             self.routed = True
+            require(HOSTS.read_bytes()==self.replacement,"Runner hosts write did not take effect")
             self.command("flush_runner_DNS", "sudo", "-n", "/usr/bin/dscacheutil", "-flushcache")
-            addresses={row[4][0] for row in socket.getaddrinfo(HOSTNAME,443,type=socket.SOCK_STREAM)}
-            self.smoke.write("fixture-DNS.json",{"addresses":sorted(addresses)})
-            require(addresses and addresses <= {"127.0.0.1","::1"},
-                    "Runner hostname does not resolve exclusively to loopback: "+repr(addresses))
+            # macOS's DNS daemon retains a separate hosts/address cache. HUP
+            # only the disposable runner's mDNSResponder; never the user's Mac.
+            self.command("reload_runner_mDNS", "sudo", "-n", "/usr/bin/killall", "-HUP", "mDNSResponder")
+            attempts=[]
+            def loopback():
+                try:
+                    addresses={row[4][0] for row in socket.getaddrinfo(HOSTNAME,443,type=socket.SOCK_STREAM)}
+                except socket.gaierror as err:
+                    attempts.append({"resolverError":str(err)});return False
+                attempts.append({"addresses":sorted(addresses)})
+                self.smoke.write("fixture-DNS.json",{"attempts":attempts})
+                return addresses and addresses <= {"127.0.0.1","::1"}
+            until(loopback,15,"Runner hostname did not resolve exclusively to loopback after hosts and mDNS reload")
+            self.command("trust_ephemeral_CA", "sudo", "-n", "/usr/bin/security", "add-trusted-cert", "-d", "-r", "trustRoot",
+                         "-k", SYSTEM_KEYCHAIN, w/"root.pem")
+            self.trusted = True
             self.command("verify_ephemeral_system_trust","/usr/bin/security","verify-cert","-c",w/"leaf.pem","-p","ssl","-s",HOSTNAME)
             env = {k:v for k,v in os.environ.items() if k not in ("GH_TOKEN","GITHUB_TOKEN")}
             with (w/"listener.log").open("w") as log:
@@ -225,15 +236,17 @@ class PrivateHTTPS:
                 backup.write_bytes(self.original)
                 self.command("restore_runner_hosts", "sudo", "-n", "/bin/cp", backup, HOSTS)
                 self.command("flush_restored_DNS", "sudo", "-n", "/usr/bin/dscacheutil", "-flushcache")
+                self.command("reload_restored_mDNS", "sudo", "-n", "/usr/bin/killall", "-HUP", "mDNSResponder")
                 require(HOSTS.read_bytes() == self.original, "Runner hosts restoration failed")
         except Exception as e: errors.append("routing: "+str(e))
         if self.trusted:
             try:
-                self.command("remove_runner_CA_trust","sudo","-n","/usr/bin/security","remove-trusted-cert","-d",self.work/"root.pem",timeout=8)
-            except Exception as e: errors.append("trust-settings: "+str(e))
-            try:
-                self.command("remove_runner_CA_cert","sudo","-n","/usr/bin/security","delete-certificate","-Z",self.root_hash,SYSTEM_KEYCHAIN,timeout=8)
-            except Exception as e: errors.append("certificate: "+str(e))
+                self.command("remove_runner_CA_cert_and_trust","sudo","-n","/usr/bin/security","delete-certificate","-t","-Z",self.root_hash,SYSTEM_KEYCHAIN,timeout=10)
+            except Exception as e:
+                errors.append("certificate-and-trust: "+str(e))
+                try:
+                    self.command("remove_runner_CA_cert","sudo","-n","/usr/bin/security","delete-certificate","-Z",self.root_hash,SYSTEM_KEYCHAIN,timeout=10)
+                except Exception as fallback:errors.append("certificate: "+str(fallback))
         self.smoke.receipt["fixtureCleanup"] = {"status":"PASS" if not errors else "FAIL","errors":errors,
                 "originalHostsRestored": HOSTS.read_bytes()==self.original,
                 "scope":"disposable runner only; no certificate or key in evidence"}
