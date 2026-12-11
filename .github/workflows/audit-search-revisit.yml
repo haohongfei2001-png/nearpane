@@ -1,4 +1,4 @@
-name: Isolated Stable notebook search index and document ranges
+name: Isolated Stable notebook search empty matches and prior selection
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -34,7 +34,7 @@ jobs:
           from pathlib import Path
           p=Path("audit/usage-009-physical-search.py")
           s=p.read_text()
-          p.write_text(s[:s.index("def current(stage):")]+"time.sleep(.45)\nclick(\"notebook-close-search\",optional=True)\nclick(editor)\ncmdkey(\"select-all\")\nbaseline=\"红石 红桃 红梅 蓝天 蓝海 蓝莓 绿树 绿叶\"\ntype_text(baseline)\ndef shot(stage):\n    time.sleep(.48)\n    state=snap(stage)\n    event(\"selection\",stage=stage,document=node(editor),focus=json.loads(cmdkey(\"focus\")))\n    if state[editor]!=baseline:raise RuntimeError(\"Unexpected note mutation\")\ndef fresh(query,stage):\n    click(\"notebook-show-search\")\n    type_text(query)\n    shot(stage)\ndef close(stage):\n    click(\"notebook-close-search\")\n    time.sleep(.48)\n    if node(search).get(\"frame\"):raise RuntimeError(\"Still searching\")\n    shot(stage)\ndef advance(stage):\n    click(\"notebook-search-next\")\n    shot(stage)\nshot(\"00-body\")\nfresh(\"红\",\"01-red\")\nadvance(\"02-next\")\nadvance(\"03-third\")\nclose(\"04-close\")\nfresh(\"蓝\",\"05-blue\")\nclick(\"notebook-search-previous\")\nshot(\"06-previous\")\nclose(\"07-close\")\nfresh(\"绿\",\"08-green\")\nadvance(\"09-next\")\nclick(search)\ncmdkey(\"select-all\")\ntype_text(\"紫\")\nshot(\"10-zero\")\nclick(search)\ncmdkey(\"select-all\")\ntype_text(\"蓝\")\nshot(\"11-direct\")\nadvance(\"12-next\")\nclick(\"main-nav-modules\")\ntime.sleep(.65)\nclick(\"main-nav-library\")\ntime.sleep(.55)\nclick(\"settings-nav-memoArchive\",optional=True)\nshot(\"13-return\")\nif click(\"notebook-resume-search\",optional=True):shot(\"14-resume\")\n")
+          p.write_text(s[:s.index("def current(stage):")]+"time.sleep(.45)\nclick(\"notebook-close-search\",optional=True)\nclick(editor)\ncmdkey(\"select-all\")\nbaseline=\"红石 红桃 红梅 蓝天 蓝海 蓝莓 绿树 绿叶\"\ntype_text(baseline)\ndef shot(stage):\n    time.sleep(.48)\n    state=snap(stage)\n    event(\"selection\",stage=stage,document=node(editor),focus=json.loads(cmdkey(\"focus\")))\n    if state[editor]!=baseline:raise RuntimeError(\"Unexpected note mutation\")\ndef fresh(query,stage):\n    click(\"notebook-show-search\")\n    type_text(query)\n    shot(stage)\ndef close(stage):\n    click(\"notebook-close-search\")\n    time.sleep(.48)\n    if node(search).get(\"frame\"):raise RuntimeError(\"Still searching\")\n    shot(stage)\ndef advance(stage):\n    click(\"notebook-search-next\")\n    shot(stage)\nshot(\"00-body\")\nfresh(\"绿\",\"01-green\")\nadvance(\"02-second\")\ntype_text(\"紫\")\nshot(\"03-no-result\")\ntime.sleep(2.3)\nshot(\"04-settled\")\nevent(\"return\",result=ctl(\"keyboard\",pid,\"return\"))\nshot(\"05-return-key\")\ncmdkey(\"backspace\")\nshot(\"06-recover\")\nclick(search)\ncmdkey(\"select-all\")\ntype_text(\"蓝\")\nshot(\"07-blue\")\nadvance(\"08-next\")\nclick(search)\ncmdkey(\"select-all\")\ntype_text(\"紫\")\nshot(\"09-no-result\")\nclick(\"main-nav-modules\")\ntime.sleep(.45)\nclick(\"main-nav-library\")\ntime.sleep(.45)\nclick(\"settings-nav-memoArchive\",optional=True)\nshot(\"10-back\")\nif click(\"notebook-resume-search\",optional=True):shot(\"11-resume\")\nclose(\"12-close\")\nclick(editor)\ncmdkey(\"end\")\nshot(\"13-explicit-caret\")\nfresh(\"紫\",\"14-unmatched\")\nclick(search)\ncmdkey(\"select-all\")\ntype_text(\"红\")\nshot(\"15-found\")\nclick(search)\ncmdkey(\"select-all\")\ncmdkey(\"backspace\")\nshot(\"16-clear\")\ntype_text(\"绿\")\nshot(\"17-new\")\n")
           PY
           open "$APP"
           sleep 3
@@ -44,6 +44,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: searchindex132-${{ github.run_id }}
+          name: searchmiss132-${{ github.run_id }}
           path: startup
           retention-days: 14
