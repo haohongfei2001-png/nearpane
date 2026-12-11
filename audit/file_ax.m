@@ -45,6 +45,15 @@ static NSDictionary *probe(AXUIElementRef app, NSString *mode, NSString *needle,
             CGRect r=CGRectZero;
             NSMutableDictionary *row=[@{@"id":ident,@"role":role,@"title":t,@"description":d,@"value":v} mutableCopy];
             if (rect(e,&r)) row[@"frame"]=@[@(r.origin.x),@(r.origin.y),@(r.size.width),@(r.size.height)];
+            if (!press && [role isEqual:@"AXTextArea"] && [mode isEqual:@"id"]) {
+                id rangeValue = get(e, @"AXSelectedTextRange");
+                CFRange range;
+                if (rangeValue && CFGetTypeID((__bridge CFTypeRef)rangeValue) == AXValueGetTypeID()
+                    && AXValueGetValue((__bridge AXValueRef)rangeValue, kAXValueCFRangeType, &range)) {
+                    row[@"selectionRange"] = @[@(range.location), @(range.length)];
+                    row[@"selectionText"] = str(get(e, @"AXSelectedText"));
+                }
+            }
             if (press) row[@"press"]=@(AXUIElementPerformAction(e,kAXPressAction));
             if (press || row[@"frame"]) return row;
         }
