@@ -94,14 +94,24 @@ struct PublicBoundaryPolicyTests {
         #expect(try PublicBoundaryPolicy.legacyEnabled(from: Data(#"{"mode":"active","pendingStop":"disable"}"#.utf8)) == false)
     }
 
-    @Test func emptyContentAndHiddenSidebarKeepTheSameReservation() throws {
+    @Test func visibleEmptySidebarKeepsItsReservationButExplicitWithdrawalReleasesIt() throws {
         var configuration = HostConfiguration()
+        configuration.edge = .right
         let ordinary = try #require(try PublicBoundaryPolicy.reservation(configuration: configuration, screens: [screen]))
-        configuration.surfaceHidden = true
         configuration.modules = []
-        let hidden = try #require(try PublicBoundaryPolicy.reservation(configuration: configuration, screens: [screen]))
-        #expect(ordinary == hidden)
+        #expect(try PublicBoundaryPolicy.reservation(configuration: configuration, screens: [screen]) == ordinary)
         #expect(ordinary.ordinary.width < ordinary.usable.width)
+
+        // A frame may still be cached for one layout pass after withdrawal.
+        let cached = [screen.id: SurfaceRect(x: 1200, y: 480, width: 240, height: 300)]
+        configuration.surfaceHidden = true
+        #expect(try PublicBoundaryPolicy.reservation(configuration: configuration, screens: [screen]) == nil)
+        #expect(try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [screen],
+            presentationFrames: cached).isEmpty)
+        configuration.surfaceHidden = false
+        let restored = try #require(try PublicBoundaryPolicy.reservations(configuration: configuration,
+            screens: [screen], presentationFrames: cached).first)
+        #expect(restored.ordinary.width == 1200)
     }
 
     @Test func allFourEdgesUseCommittedThicknessWithoutTilingSiblings() throws {
