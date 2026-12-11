@@ -1,1 +1,1 @@
-Batch 27 follows completed 48717827674. Resolve latest verified Stable. Verify multi-item archive delivery, notebook writing across software display removal and page return, SCIM with TextEdit, and undo across navigation.
+Batch 28 follows completed 48725617512. Resolve latest verified Stable package for archive delivery, TextEdit native full screen with notebook return, input method, permissions and external UI.
