@@ -147,6 +147,7 @@ struct ArchiveNativeTransferTests {
         try await wait("control active") { window.isKeyWindow }
         var round = 0
         @MainActor func trial(_ label: String, from point: CGPoint, expected: [String],
+            verifySource: (@MainActor () -> Bool)? = nil,
             beforeThreshold: (@MainActor @Sendable () async throws -> Void)? = nil) async throws {
             try await Task.sleep(for: .milliseconds(160))
             // state.json establishes geometry, not z-order. The positive
@@ -193,11 +194,13 @@ struct ArchiveNativeTransferTests {
             try #require(NSEvent.pressedMouseButtons == 0)
             try #require(NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) == window.windowNumber)
             try #require(NSWindow.windowNumber(at: target, belowWindowWithWindowNumber: 0) == number)
+            let sourceIsCurrent = verifySource?() ?? true
+            try #require(sourceIsCurrent, "The original thumbnail must still be under the pointer")
             let top = screen.frame.maxY
-            try await Task.detached {
-                try await Self.drag(from: CGPoint(x: point.x, y: top - point.y),
-                    to: CGPoint(x: target.x, y: top - target.y), beforeThreshold: beforeThreshold)
-            }.value
+            // Keep the testing task's issue recorder across the actor hop.
+            // The nonisolated sender runs outside AppKit's tracking loop.
+            try await Self.drag(from: CGPoint(x: point.x, y: top - point.y),
+                to: CGPoint(x: target.x, y: top - target.y), beforeThreshold: beforeThreshold)
             round += 1
             let receipt = output.appendingPathComponent(String(format: "drop-%@-%04d.json", run, round))
             try await wait("receiver round \(round) \(label) from \(point) to \(target)") {
@@ -297,25 +300,39 @@ struct ArchiveNativeTransferTests {
         // Return only coordinates, so the test itself never keeps a recycled
         // NSView alive across a refresh or a native dragging session.
         @MainActor func visiblePoint(_ id: UUID, in view: NSView?) -> CGPoint? {
-            guard let view, !view.isHidden else { return nil }
+            guard let view, !view.isHiddenOrHasHiddenAncestor else { return nil }
             if let hit = view as? ThumbnailHit.HitView, hit.row?.id == id,
-               hit.window === window, !hit.visibleRect.isEmpty {
-                let frame = window.convertToScreen(hit.convert(hit.visibleRect, to: nil))
-                return CGPoint(x: frame.midX, y: frame.midY)
+               hit.window === window, hit.visibleRect.width > 32, hit.visibleRect.height > 32,
+               let content = window.contentView {
+                // During first layout every native host can briefly occupy
+                // the collection's center. A nonempty frame alone is not a
+                // hit on this image. Check the exact dispatch target.
+                let local = NSPoint(x: hit.visibleRect.midX, y: hit.visibleRect.midY)
+                let point = hit.convert(local, to: nil)
+                let parentPoint = content.superview?.convert(point, from: nil) ?? point
+                guard content.hitTest(parentPoint) === hit else { return nil }
+                return window.convertPoint(toScreen: point)
             }
             for child in view.subviews {
                 if let point = visiblePoint(id, in: child) { return point }
             }
             return nil
         }
-        try await wait("fifth screenshot mounted") { visiblePoint(held.id, in: window.contentView) != nil }
+        try await wait("fifth screenshot mounted in its own column") {
+            window.contentView?.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+            guard let point = visiblePoint(held.id, in: window.contentView) else { return false }
+            return abs(point.x - window.frame.midX) > 32
+        }
         let point = try #require(visiblePoint(held.id, in: window.contentView))
         let original = media.appendingPathComponent(held.image.fileName)
         let bytes = try Data(contentsOf: original)
-        try await trial("sidebar-held-refresh", from: point, expected: [held.image.sha256]) {
-            try await self.wait("held original verified before refresh") {
-                tray.pressedThumbnail?.row?.id == held.id && tray.pressedThumbnail?.dragURL != nil
-            }
+        try await trial("sidebar-held-refresh", from: point, expected: [held.image.sha256],
+                        verifySource: { visiblePoint(held.id, in: window.contentView) == point },
+                        beforeThreshold: {
+            print("SIDEBAR_PRESS expected=\(held.sequence) observed=\(tray.pressedThumbnail?.row?.sequence.description ?? "none") mouse=\(NSEvent.pressedMouseButtons) ready=\(tray.pressedThumbnail?.dragURL != nil)")
+            try await self.wait("fifth screenshot owns the held press") { tray.pressedThumbnail?.row?.id == held.id }
+            try await self.wait("held original verified before refresh") { tray.pressedThumbnail?.dragURL != nil }
             let source = try #require(tray.pressedThumbnail.map { ObjectIdentifier($0) })
             // Restore the same bytes with a new inode. The cached descriptor
             // stamp must be revalidated as the held gesture crosses 4 pt.
@@ -329,7 +346,7 @@ struct ArchiveNativeTransferTests {
             try #require(tray.pressedThumbnail.map { ObjectIdentifier($0) } == source)
             try #require(tray.pressedThumbnail?.row?.id == held.id && tray.pressedThumbnail?.downPoint != nil)
             try #require(tray.pressedThumbnail?.activeDrag == nil && !tray.dragOriginalInUse(held.id))
-        }
+        })
         try await wait("accepted sidebar copy released") {
             !tray.dragOriginalInUse(held.id) && tray.warehouseRows.first { $0.id == held.id }?.visibility == .swallowed
         }
