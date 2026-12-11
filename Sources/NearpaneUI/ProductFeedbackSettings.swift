@@ -270,20 +270,8 @@ public struct ProductFeedbackSettings: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Button { controller.expanded.toggle() } label: {
-                HStack(spacing: 7) {
-                    Image(systemName: controller.expanded ? "chevron.down" : "chevron.right")
-                        .font(.caption.weight(.semibold)).frame(width: 13)
-                        .foregroundStyle(.secondary).accessibilityHidden(true)
-                    Text("反馈与建议")
-                }
-                .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("反馈与建议")
-            .accessibilityValue(controller.expanded ? "已展开" : "已收起")
-            .accessibilityIdentifier("np.feedback.open")
+            FeedbackDisclosure(expanded: $controller.expanded)
+                .frame(maxWidth: .infinity, alignment: .leading)
             if controller.expanded {
                 feedbackContent
                     .task { await controller.start() }
@@ -390,26 +378,83 @@ public struct ProductFeedbackSettings: View {
 
     private func previewContent(_ preview: ProductFeedbackPreview) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("发送预览").font(.headline)
+            // Keep confirmation and the beginning of the frozen text together.
+            // Trailing alignment also keeps a second click at the preview
+            // button's original location away from the send action.
+            HStack {
+                Text("发送预览").font(.headline)
+                Spacer()
+                Button(controller.busy ? "正在处理…" : "确认发送反馈") { Task { await controller.sendPreview() } }
+                    .buttonStyle(.bordered)
+                    .disabled(!controller.networkAllowed).accessibilityIdentifier("np.feedback.send")
+            }
             draftWarning
-            Text("Nearpane \(preview.appVersion) · \(preview.kind.label) · \(preview.area.label)")
-                .font(.caption).foregroundStyle(.secondary)
-            Text(preview.systemVersion.map { "附上 macOS " + $0 } ?? "不附上 macOS 版本")
-                .font(.caption).foregroundStyle(.secondary)
-            Text(verbatim: preview.text)
-                .font(.callout).fixedSize(horizontal: false, vertical: true)
+            Text("Nearpane \(preview.appVersion) · \(preview.kind.label) · \(preview.area.label) · \(preview.systemVersion.map { "附上 macOS " + $0 } ?? "不附上 macOS 版本")")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Button(showingRawBody ? "返回发送预览" : "查看发送原文") { showingRawBody.toggle() }
+                .buttonStyle(.link).accessibilityIdentifier("np.feedback.raw")
+            Text(verbatim: showingRawBody ? preview.body : preview.text)
+                .font(showingRawBody ? .caption.monospaced() : .callout)
+                .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
                 .accessibilityIdentifier("np.feedback.preview-text")
-            Button(showingRawBody ? "收起发送原文" : "查看发送原文") { showingRawBody.toggle() }
-                .buttonStyle(.link).accessibilityIdentifier("np.feedback.raw")
-            if showingRawBody {
-                Text(verbatim: preview.body).font(.caption.monospaced())
-                    .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-            }
-            Button(controller.busy ? "正在处理…" : "确认发送反馈") { Task { await controller.sendPreview() } }
-                .disabled(!controller.networkAllowed).accessibilityIdentifier("np.feedback.send")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A native, full-width button gives the chevron, title and remaining space
+/// the same mouse, keyboard and accessibility action inside a grouped Form.
+private struct FeedbackDisclosure: NSViewRepresentable {
+    @Binding var expanded: Bool
+
+    func makeNSView(context: Context) -> Control {
+        let button = Control(frame: .zero)
+        button.setButtonType(.momentaryChange)
+        button.title = "反馈与建议"
+        button.font = .systemFont(ofSize: NSFont.systemFontSize)
+        button.isBordered = false
+        button.imagePosition = .imageLeft
+        button.alignment = .left
+        button.setAccessibilityIdentifier("np.feedback.open")
+        button.setAccessibilityLabel(button.title)
+        button.target = button
+        button.action = #selector(Control.toggle)
+        return button
+    }
+
+    func updateNSView(_ button: Control, context: Context) {
+        button.isEnabled = context.environment.isEnabled
+        button.expansion = $expanded
+        button.image = NSImage(systemSymbolName: expanded ? "chevron.down" : "chevron.right", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 11, weight: .semibold))
+        button.setAccessibilityValue(expanded ? "已展开" : "已收起")
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: Control, context: Context) -> CGSize? {
+        let size = nsView.intrinsicContentSize
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? size.width
+        return CGSize(width: max(size.width, width), height: max(32, size.height))
+    }
+
+    final class Control: NSButton {
+        var expansion: Binding<Bool> = .constant(false)
+        @objc func toggle() { expansion.wrappedValue.toggle() }
+
+        override func keyDown(with event: NSEvent) {
+            guard isEnabled, event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty else {
+                super.keyDown(with: event)
+                return
+            }
+            // Scoped to this responder. Never install a window-wide shortcut
+            // that could intercept a Return or space in the feedback editor.
+            switch event.keyCode {
+            case 36, 49, 76: if !event.isARepeat { performClick(nil) }
+            case 123: expansion.wrappedValue = false
+            case 124: expansion.wrappedValue = true
+            default: super.keyDown(with: event)
+            }
+        }
     }
 }
 
@@ -439,10 +484,13 @@ struct FeedbackPreviewReveal: NSViewRepresentable {
             queued = true
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
+                // The grouped form can publish a row before assigning its
+                // final document height. Resolve that layout before scrolling.
+                window?.contentView?.layoutSubtreeIfNeeded()
                 queued = false
                 guard request != 0, request != revealed, window != nil, bounds.height > 0,
                       let clip = enclosingScrollView?.contentView, clip.bounds.height > 0 else { return }
-                let height = min(bounds.height, max(1, clip.bounds.height - 24), 260)
+                let height = min(bounds.height, max(1, clip.documentVisibleRect.height - 24))
                 let top = isFlipped ? bounds.minY : bounds.maxY - height
                 revealed = request
                 _ = scrollToVisible(NSRect(x: bounds.midX, y: top - 8, width: 1, height: height + 16))
