@@ -2209,6 +2209,8 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 <a id="np-010-note-undo-001"></a>
 ### NP-010-NOTE-UNDO-001 — 同一记事本跨表面编辑后撤销失效
 
+**12 月 12 日 01:06，第 36 批 P1 回归信号，双面正文分歧已观察，持久化与输入法归因待验证。** [16547611727，notebook-undo/events.jsonl 及 22 图](https://github.com/haohongfei2001-png/nearpane/actions/runs/48814093254/artifacts/16547611727)。隔离 macOS 26.7.2 arm64，0.0.12（132）`42b9fc0e3e1465b60cf03d28f7218c2585de863e`，ad hoc 工程 ZIP 67949d40a9bf29aad00ad841b5e45e2c47e04d882fe958eabbb5b1845bb8cbde。长时编辑、拼音、退出重开后 PID 54047，查找框先有焦点。依次点仓库正文、侧栏、再点仓库，确认各自焦点后逐键输入 alpha、bravo、delta，每次执行一次撤销和重做。预期已提交正文同步，撤销回到本次输入前，重做恢复输入。实际三次撤销均仍显示刚输入的词，重做前后无可见恢复；主窗 1777→1782、侧栏却从 1777 开始，最终主窗 1787 有 alpha 和 delta 无 bravo，侧栏 1782 仅含 bravo 这一新增词。TextEdit 同机 PRE→PREcontrol→PRE→PREcontrol，回主窗全选读到同一 1787 字符。用户可能难以判断哪份内容已保存。优先排查有查找状态时的共享历史、输入法组合和提交同步，需以清空查找、明确提交、重开后落盘为对照。未据此认定永久丢失，不能外推到 fdc471f 或公证包。
+
 **第 27 批 · 跨桌面拖入后从另一处撤销。** [16494838401，22 图、双窗见证和四次逐键读回](https://github.com/haohongfei2001-png/nearpane/actions/runs/48731890746/artifacts/16494838401)。macOS 26.7.2 arm64，0.0.11（131）10881c6 私有公证 ZIP 863198557。桌面 B 侧栏逐键写 space，再从 TextEdit 2556 实拖 xOnlyTextEdit 到侧栏 2044，三次读回两段连续。切回 A，鼠标命中主窗 notebook-editor-document (262,204)，两次撤销再两次重做。每键前核对系统焦点，主窗与侧栏同步依次为 space、空、space、spacexOnlyTextEdit。各键前 TextEdit 源文不变。此场景未复现，限定为同进程、普通 Space 的输入与拖入组合，不推断跨进程撤销。并行不加时。
 
 已有 NP-NOTE-UNDO-INPUT-001 解决的是同一表面新输入的命令落到错误撤销管理器；该范围仍保持已验证。本条新增的是另一表面实际编辑后返回时，外部同步清空旧表面的历史，不能混为同一根因或笼统重开旧问题。
