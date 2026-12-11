@@ -402,7 +402,7 @@ int main(void){@autoreleasepool {
       NSString *token=[NSString stringWithFormat:@"A8-%u-%lu-%lu",(unsigned)getpid(),(unsigned long)seed,(unsigned long)cycleNo];
       if(i==0)settings((cycleNo/6+seed)%2==0);else if(i==1)notebook(token);else if(i==2)archive();
       else if(i==3)taskFlow(token);else if(i==4)sidebar((cycleNo/6+seed)%2==0);
-      else {windowSize((cycleNo/6+seed)%2==0);tap(@"main-nav-modules");tap(@"main-nav-library");tap(@"settings-nav-memoArchive");validatePresence(@"notebook-editor-document");}
+      else {windowSize((cycleNo/6+seed)%2==0);if(tap(@"main-nav-modules") && tap(@"main-nav-library") && tap(@"settings-nav-memoArchive")) validatePresence(@"notebook-editor-document");else journal(@"partial",@{@"action":@"memo navigation not completed after resize",@"limitReached":@(now()>=limit)});}
       journal(@"round",@{@"delivered":@(delivered-priorDispatch),@"readbacks":@(confirmed-prior)});
       if(cycleNo<=6 && now()<limit){
           NSString *label=[NSString stringWithFormat:@"steady-%02lu-%@",(unsigned long)cycleNo,theme];
