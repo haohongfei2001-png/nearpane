@@ -28,6 +28,84 @@ struct ScreenshotArchiveScrollTests {
             capturedAt: day.addingTimeInterval(Double(index)), origin: .synthetic))
     }
 
+    @Test func changingQueryRetiresOldSelectionAndOperationsBeforeNewResultsArrive() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let media = root.appendingPathComponent("media", isDirectory: true)
+        let trash = root.appendingPathComponent("test-trash", isDirectory: true)
+        for directory in [media, trash] {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let day = Date()
+        let first = try await capture(1, at: day, in: store, media: media)
+        let second = try await capture(2, at: day, in: store, media: media)
+        let module = TrayModule { changed, report in
+            TrayOwner(store: store, root: root, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
+        }
+        module.moveArchiveFileToTrash = { source in
+            try FileManager.default.moveItem(at: source, to: trash.appendingPathComponent(source.lastPathComponent))
+        }
+        try module.start()
+        await module.connect()
+        let navigation = ScreenshotArchiveNavigationState()
+        let window = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 680, height: 450),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.hidesOnDeactivate = false
+        window.contentView = NSHostingView(rootView: ScreenshotArchiveView(module: module, navigation: navigation)
+            .frame(width: 680, height: 450).environment(\.accessibilityEnabled, true)
+            .transaction { $0.disablesAnimations = true })
+        window.center()
+        window.orderFront(nil)
+        defer { window.orderOut(nil); window.close(); module.stop(); module.closeArchive() }
+        func tile(_ row: AssetRecord) -> String { "archive-capture-" + row.id.uuidString }
+        func present(_ id: String) -> Bool { node(id, in: window) != nil }
+        let all = "screenshot-archive-select-all"
+        let delete = "screenshot-archive-delete-selected"
+        func diagnostics() -> String { "query=\(navigation.query), selected=\(navigation.selection.ids)" }
+        try await until("initial two rows", diagnostics: diagnostics) { present(tile(first)) && present(tile(second)) }
+        try #require(press(try #require(node("screenshot-archive-select", in: window))))
+        try await until("select all visible", diagnostics: diagnostics) { present(all) }
+        try #require(press(try #require(node(all, in: window))))
+        try await until("initial selection", diagnostics: diagnostics) { navigation.selection.ids == [first.id, second.id] && present(delete) }
+        let obsoleteAll = try #require(node(all, in: window))
+        let obsoleteDelete = try #require(node(delete, in: window))
+
+        // Change query before any new database response, and try the obsolete
+        // actions even if SwiftUI has not yet removed their native controls.
+        let originalGeneration = navigation.queryGeneration
+        navigation.query = second.id.uuidString
+        #expect(navigation.queryGeneration != originalGeneration)
+        #expect(navigation.selection.ids.isEmpty)
+        _ = press(obsoleteAll)
+        _ = press(obsoleteDelete)
+        #expect(navigation.selection.ids.isEmpty)
+        #expect(try await store.assets(includeUsed: true).count == 2)
+
+        // Returning rapidly to a previous text must not revive its old
+        // generation or let any earlier response publish a mismatched set.
+        let secondGeneration = navigation.queryGeneration
+        navigation.query = first.id.uuidString
+        navigation.query = second.id.uuidString
+        #expect(navigation.queryGeneration != secondGeneration)
+        try await until("only the current query is actionable", diagnostics: diagnostics) {
+            !present(tile(first)) && present(tile(second)) && present(all)
+        }
+        try #require(press(try #require(node(all, in: window))))
+        try await until("only current match selected", diagnostics: diagnostics) {
+            navigation.selection.ids == [second.id] && present(delete)
+        }
+        try #require(press(try #require(node(delete, in: window))))
+        try await until("selected match removed", diagnostics: diagnostics) { !present(tile(second)) && navigation.selection.ids.isEmpty }
+        #expect(FileManager.default.fileExists(atPath: media.appendingPathComponent(first.image.fileName).path))
+        #expect(!FileManager.default.fileExists(atPath: media.appendingPathComponent(second.image.fileName).path))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: trash.path) == [second.image.fileName])
+        #expect(try await store.asset(id: first.id) != nil)
+    }
+
     enum DeletionPath: CaseIterable, Sendable { case mixed, retry, detail, detailRetry, readOnly }
 
     @Test(arguments: DeletionPath.allCases)
