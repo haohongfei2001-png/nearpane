@@ -1,1 +1,1 @@
-Batch 36 follows completed 48802493215. Resolve latest Stable, verify delivery and screen wake, editor restart and undo.
+Batch 37 follows completed 48814093254. Resolve newest Stable and verify cross-surface undo, task focus, permission return and persistence.
