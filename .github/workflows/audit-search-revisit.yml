@@ -1,4 +1,4 @@
-name: Isolated Stable lyric selection controls
+name: Isolated Stable multi-file browser delivery
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -25,19 +25,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Compare clipboard with exact local cues and check stale selection after click
+      - name: Check three files then filter and navigate back in local Chrome draft
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
-          NP_TEST_LYRIC_RANGE: '1'
+          NP_BROWSER_GROUP: '1'
         run: |
           open "$APP"
           sleep 3
           open "$APP"
           sleep 1
-          python3 audit/music_use.py "$APP" "$PWD/startup/music" --expected-source "$USAGE_SOURCE" --version "$USAGE_VERSION" --build "$USAGE_BUILD" --lyrics
+          OUT="$PWD/startup/group" python3 audit/usage-009-files-filter.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: range-text-${{ github.run_id }}
+          name: group-draft-${{ github.run_id }}
           path: startup
           retention-days: 14
