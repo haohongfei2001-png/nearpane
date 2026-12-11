@@ -1,0 +1,465 @@
+{
+  "pid": 35399,
+  "start": 1796947132.356113,
+  "trials": [
+    {
+      "index": 1,
+      "delay": 420,
+      "window": 27151,
+      "targetBounds": {
+        "y": 127,
+        "w": 89,
+        "x": 1682,
+        "h": 24
+      },
+      "point": [
+        1726,
+        139
+      ],
+      "code": 0,
+      "input": {
+        "downMs": 466.6853750240989,
+        "queryAtClick": "#60",
+        "upMs": 498.97741666063666,
+        "windowObservations": [
+          {
+            "grid": [
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719"
+            ],
+            "ms": 513.0118333618157,
+            "selected": []
+          },
+          {
+            "grid": [
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719"
+            ],
+            "ms": 550.080708344467,
+            "selected": [
+              "已选 1 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719"
+            ],
+            "ms": 582.764208316803,
+            "selected": [
+              "已选 1 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719"
+            ],
+            "ms": 619.5597916375846,
+            "selected": [
+              "已选 1 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719"
+            ],
+            "ms": 654.3906250153668,
+            "selected": [
+              "已选 1 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719"
+            ],
+            "ms": 690.1643333258107,
+            "selected": [
+              "已选 1 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719"
+            ],
+            "ms": 723.0861666612327,
+            "selected": [
+              "已选 1 项"
+            ]
+          }
+        ]
+      },
+      "settled": {
+        "query": "#60",
+        "grid": [
+          "60CA5421-405E-4606-9F0E-9876F3784719"
+        ],
+        "counts": [
+          "已选 1 项"
+        ],
+        "selectAll": true,
+        "batchMenu": true,
+        "detail": false
+      },
+      "photo": {
+        "file": "archive-query-select-all-0.png",
+        "window": 27151,
+        "sha": "14752944386b5a60857623d97cc18a1075193f4e0474817aa0e88c5479c710be"
+      },
+      "intendedItemSelected": true,
+      "originalsIntact": true
+    },
+    {
+      "index": 2,
+      "delay": 0,
+      "window": 27151,
+      "targetBounds": {
+        "y": 127,
+        "w": 89,
+        "x": 1682,
+        "h": 24
+      },
+      "point": [
+        1726,
+        139
+      ],
+      "code": 0,
+      "input": {
+        "downMs": 42.627791641280055,
+        "queryAtClick": "#60",
+        "upMs": 79.65808332664892,
+        "windowObservations": [
+          {
+            "grid": [
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830"
+            ],
+            "ms": 95.28408333426341,
+            "selected": []
+          },
+          {
+            "grid": [
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830"
+            ],
+            "ms": 130.78000000678003,
+            "selected": [
+              "已选 1 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830"
+            ],
+            "ms": 168.94299996783957,
+            "selected": [
+              "已选 1 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719"
+            ],
+            "ms": 208.81666662171483,
+            "selected": []
+          },
+          {
+            "grid": [
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719"
+            ],
+            "ms": 244.12720830878243,
+            "selected": []
+          },
+          {
+            "grid": [
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719"
+            ],
+            "ms": 277.86562498658895,
+            "selected": []
+          },
+          {
+            "grid": [
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719"
+            ],
+            "ms": 314.75049996515736,
+            "selected": []
+          }
+        ]
+      },
+      "settled": {
+        "query": "#60",
+        "grid": [
+          "60CA5421-405E-4606-9F0E-9876F3784719"
+        ],
+        "counts": [],
+        "selectAll": true,
+        "batchMenu": false,
+        "detail": false
+      },
+      "photo": {
+        "file": "archive-query-select-all-1.png",
+        "window": 27151,
+        "sha": "4dab0a4b03e141b2f14bde0824739ccb47f26a5b826a817b756b3880cf05939a"
+      },
+      "intendedItemSelected": false,
+      "repeatPress": {
+        "axerr": 0
+      },
+      "afterRepeating": {
+        "query": "#60",
+        "grid": [
+          "60CA5421-405E-4606-9F0E-9876F3784719"
+        ],
+        "counts": [
+          "已选 1 项"
+        ],
+        "selectAll": true,
+        "batchMenu": true,
+        "detail": false
+      },
+      "originalsIntact": true
+    },
+    {
+      "index": 3,
+      "delay": 420,
+      "window": 27151,
+      "targetBounds": {
+        "y": 127,
+        "w": 89,
+        "x": 1682,
+        "h": 24
+      },
+      "point": [
+        1726,
+        139
+      ],
+      "code": 0,
+      "input": {
+        "downMs": 471.15574998315424,
+        "queryAtClick": "#60",
+        "upMs": 507.74795829784125,
+        "windowObservations": [
+          {
+            "grid": [
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719"
+            ],
+            "ms": 522.4781249999069,
+            "selected": []
+          },
+          {
+            "grid": [
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719"
+            ],
+            "ms": 560.2175833191723,
+            "selected": [
+              "已选 1 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719"
+            ],
+            "ms": 597.5388749502599,
+            "selected": [
+              "已选 1 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719"
+            ],
+            "ms": 635.0866666180082,
+            "selected": [
+              "已选 1 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719"
+            ],
+            "ms": 669.5585832931101,
+            "selected": [
+              "已选 1 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719"
+            ],
+            "ms": 703.2861666521057,
+            "selected": [
+              "已选 1 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719"
+            ],
+            "ms": 740.5932499677874,
+            "selected": [
+              "已选 1 项"
+            ]
+          }
+        ]
+      },
+      "settled": {
+        "query": "#60",
+        "grid": [
+          "60CA5421-405E-4606-9F0E-9876F3784719"
+        ],
+        "counts": [
+          "已选 1 项"
+        ],
+        "selectAll": true,
+        "batchMenu": true,
+        "detail": false
+      },
+      "photo": {
+        "file": "archive-query-select-all-2.png",
+        "window": 27151,
+        "sha": "14752944386b5a60857623d97cc18a1075193f4e0474817aa0e88c5479c710be"
+      },
+      "intendedItemSelected": true,
+      "originalsIntact": true
+    },
+    {
+      "index": 4,
+      "delay": 0,
+      "window": 27151,
+      "targetBounds": {
+        "y": 127,
+        "w": 89,
+        "x": 1682,
+        "h": 24
+      },
+      "point": [
+        1726,
+        139
+      ],
+      "code": 0,
+      "input": {
+        "downMs": 48.76591666834429,
+        "queryAtClick": "#60",
+        "upMs": 83.37441668845713,
+        "windowObservations": [
+          {
+            "grid": [
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830"
+            ],
+            "ms": 102.41104167653248,
+            "selected": [
+              "已选 1 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830"
+            ],
+            "ms": 141.98887499514967,
+            "selected": [
+              "已选 1 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719"
+            ],
+            "ms": 197.8299166657962,
+            "selected": []
+          },
+          {
+            "grid": [
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719"
+            ],
+            "ms": 249.58962498931214,
+            "selected": []
+          },
+          {
+            "grid": [
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719"
+            ],
+            "ms": 287.5484999967739,
+            "selected": []
+          },
+          {
+            "grid": [
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719"
+            ],
+            "ms": 323.8019166747108,
+            "selected": []
+          },
+          {
+            "grid": [
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719"
+            ],
+            "ms": 362.5048749963753,
+            "selected": []
+          }
+        ]
+      },
+      "settled": {
+        "query": "#60",
+        "grid": [
+          "60CA5421-405E-4606-9F0E-9876F3784719"
+        ],
+        "counts": [],
+        "selectAll": true,
+        "batchMenu": false,
+        "detail": false
+      },
+      "photo": {
+        "file": "archive-query-select-all-3.png",
+        "window": 27151,
+        "sha": "84c77642561292aff615ac8719b4477d914a9924958b77120c601724f555136c"
+      },
+      "intendedItemSelected": false,
+      "repeatPress": {
+        "axerr": 0
+      },
+      "afterRepeating": {
+        "query": "#60",
+        "grid": [
+          "60CA5421-405E-4606-9F0E-9876F3784719"
+        ],
+        "counts": [
+          "已选 1 项"
+        ],
+        "selectAll": true,
+        "batchMenu": true,
+        "detail": false
+      },
+      "originalsIntact": true
+    }
+  ],
+  "priorWindow": {
+    "y": 149,
+    "w": 920,
+    "x": 92,
+    "h": 692
+  },
+  "displayFixture": {
+    "did": 59,
+    "fixture": 39961,
+    "originalDisplaysUnchanged": true,
+    "wid": 35109,
+    "originalMain": 1
+  },
+  "moved": {
+    "y": 35,
+    "w": 750,
+    "x": 1490,
+    "h": 552
+  },
+  "queryBefore": "",
+  "old": {
+    "id": "1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+    "seq": 61,
+    "sha": "406cc6ab2e184f3cdc91129f9d35369c5c9a67ce41ece593f1f77c399d66181c"
+  },
+  "new": {
+    "id": "60CA5421-405E-4606-9F0E-9876F3784719",
+    "seq": 60,
+    "sha": "d55538327200f5221da0922105369bf63df55156a034049fc75a38052c083141"
+  },
+  "countOriginals": 61,
+  "verified": true,
+  "originalsRestored": true,
+  "queryRestored": true,
+  "restoredWindow": true,
+  "restoredDisplayTopology": true,
+  "end": 1796947155.143179
+}

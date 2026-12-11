@@ -583,6 +583,8 @@
 
 ### NP-WAREHOUSE-SCREENSHOT-005 — 截图仓库更换查询后快速点击，网格与操作详情仍可能指向不同图片
 
+**已载入项目的全选动作与查询刷新。** 进入选择模式，将唯一查询 #61 替换成 #60，不打开详情，真实点击“全选已载入”。约 80／83 毫秒松手的两轮各短暂显示已选 1 项；真正的 #60 网格就绪时选中计数消失，批量操作入口随之收起。再点一次才能选中 60。约 499／508 毫秒松手的两轮直接选中 60。61 份原图 SHA 全部保持。“全选已载入”在刷新期间可能作用于旧的已载入项；此场景没有执行批量移除，不能据此认定批删错图。与上面的旧详情动作分别计数。[真实点击、网格 UUID、计数和批量操作状态序列](docs/verification/stable-0.0.9-soak-20261211/screenshot-select-all-during-query-change.json) · [较快回合的终态](docs/verification/stable-0.0.9-soak-20261211/archive-query-select-all-1.png)。
+
 **错配能跨窗口操作保留。** 宿主五轮均从相同 #60 查询、图 60 唯一结果、图 61 旧详情开始。在详情内点“返回”后，查询保持且详情关闭。从错配切到记事本仓库、切到设置再回来，则两次都仍显示旧详情，复制和移除入口仍在。另两轮分别按管理窗的最小化与关闭，先核实该窗口已离开屏幕，再用状态栏重开。两次均为原窗口 27151，旧详情仍在。五条路径中重新选择当前唯一格均可看到图 60 的详情，所有 61 份原件哈希都保持。[页内与跨页三轮](docs/verification/stable-0.0.9-soak-20261211/stale-detail-back-and-navigation.json) · [原生窗口离屏和状态栏恢复两轮](docs/verification/stable-0.0.9-soak-20261211/stale-detail-window-lifecycle.json)。
 
 **文件仓库的同类对照。** 同一 PID 35399、独立副屏上的正式管理窗，以唯一 TXT 换查唯一 CSV。选择模式下对同一行位置真实按下四次，实测相对查询输入的时刻依次为 503.61、65.98、502.08、55.24 毫秒。四次原窗均仅显示当前 CSV、对应 UUID 52A9E385-31E0-4E84-AFA5-2025B2F6BC3A，“已选 1 项”。另四轮在原生辅助功能树中直接读取当时可操作的行，最早 71.67 毫秒时旧 TXT 已消失，当前 CSV 是唯一目标。16 份原件摘要前后一致，恢复原窗位及显示拓扑。文件仓库没有截图仓库的独立右侧详情；此处只确认所测输入速度和选择路径。[四次真实点击与签名进程窗口](docs/verification/stable-0.0.9-soak-20261211/file-archive-query-physical-click-on-secondary.json) · [可操作行身份及时间](docs/verification/stable-0.0.9-soak-20261211/file-archive-query-immediate-row-selection.json)。
