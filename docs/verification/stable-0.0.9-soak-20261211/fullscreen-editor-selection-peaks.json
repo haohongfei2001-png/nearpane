@@ -1,0 +1,331 @@
+{
+  "version": "0.0.9 (129)",
+  "macOS": "27.0 (26A428)",
+  "pid": 35399,
+  "cdhash": "a593c760e814899b675ce2a883edc8fee67ddc90",
+  "units": "MiB",
+  "method": "One signed QA process and nonactivating full-screen panel, equal 5-unit selection lengths on different documents. Median footprint within 300 ms before issuing AXSelectedTextRange, compared with maximum in the following 800 ms. Baseline may include a prior peak. All valid trials retained. Elapsed time includes AX dispatch and checks. No keyboard or pointer input. A transient rise does not establish a leak.",
+  "batches": [
+    {
+      "board": "tasks",
+      "round": 1,
+      "originalBoard": "memo",
+      "start": "2026-12-11T21:51:09.750+08:00",
+      "end": "2026-12-11T21:51:15.654+08:00",
+      "chars": 27,
+      "n": 104,
+      "intervalMs": 58.409,
+      "maxIntervalMs": 60.047,
+      "originalSelectionRestored": true,
+      "sameBodyAndCompletion": true,
+      "sourceSHA256": "b244b7e04ea007317e4c3dd75b6bd485925cdc6047452516f657ef7a4b86a67c",
+      "trials": [
+        {
+          "range": [
+            4,
+            5
+          ],
+          "changed": true,
+          "baselineMiB": 224.017,
+          "peakMiB": 224.08,
+          "deltaMiB": 0.062,
+          "preSpreadMiB": 0.0,
+          "msToPeak": 313.988,
+          "preN": 5,
+          "afterN": 14
+        },
+        {
+          "range": [
+            4,
+            5
+          ],
+          "changed": false,
+          "baselineMiB": 224.08,
+          "peakMiB": 224.08,
+          "deltaMiB": 0.0,
+          "preSpreadMiB": 0.0,
+          "msToPeak": 40.273,
+          "preN": 6,
+          "afterN": 14
+        },
+        {
+          "range": [
+            14,
+            5
+          ],
+          "changed": true,
+          "baselineMiB": 224.08,
+          "peakMiB": 224.08,
+          "deltaMiB": 0.0,
+          "preSpreadMiB": 0.0,
+          "msToPeak": 0.659,
+          "preN": 5,
+          "afterN": 15
+        }
+      ]
+    },
+    {
+      "board": "memo",
+      "round": 1,
+      "originalBoard": "memo",
+      "start": "2026-12-11T21:51:22.471+08:00",
+      "end": "2026-12-11T21:51:27.284+08:00",
+      "chars": 3268,
+      "n": 86,
+      "intervalMs": 57.47,
+      "maxIntervalMs": 61.599,
+      "originalSelectionRestored": true,
+      "sameBodyAndCompletion": true,
+      "sourceSHA256": "13fe957632634561406eef6f120416f4a518874a078004a4aa9a40217fa4b78e",
+      "trials": [
+        {
+          "range": [
+            4,
+            5
+          ],
+          "changed": true,
+          "baselineMiB": 226.345,
+          "peakMiB": 267.752,
+          "deltaMiB": 41.406,
+          "preSpreadMiB": 0.0,
+          "msToPeak": 97.393,
+          "preN": 6,
+          "afterN": 14
+        },
+        {
+          "range": [
+            4,
+            5
+          ],
+          "changed": false,
+          "baselineMiB": 267.752,
+          "peakMiB": 267.752,
+          "deltaMiB": 0.0,
+          "preSpreadMiB": 0.0,
+          "msToPeak": 5.587,
+          "preN": 5,
+          "afterN": 15
+        },
+        {
+          "range": [
+            14,
+            5
+          ],
+          "changed": true,
+          "baselineMiB": 227.267,
+          "peakMiB": 269.72,
+          "deltaMiB": 42.453,
+          "preSpreadMiB": 0.0,
+          "msToPeak": 60.839,
+          "preN": 5,
+          "afterN": 15
+        }
+      ]
+    },
+    {
+      "board": "memo",
+      "round": 2,
+      "originalBoard": "tasks",
+      "start": "2026-12-11T21:51:36.261+08:00",
+      "end": "2026-12-11T21:51:42.194+08:00",
+      "chars": 3268,
+      "n": 104,
+      "intervalMs": 57.528,
+      "maxIntervalMs": 60.054,
+      "originalSelectionRestored": true,
+      "sameBodyAndCompletion": true,
+      "sourceSHA256": "a21e5e98f83c0e059d411e098063d7b73252b6cec9bfb4055adae2e2bd9a1f78",
+      "trials": [
+        {
+          "range": [
+            16,
+            5
+          ],
+          "changed": true,
+          "baselineMiB": 267.142,
+          "peakMiB": 270.064,
+          "deltaMiB": 2.922,
+          "preSpreadMiB": 0.0,
+          "msToPeak": 69.65,
+          "preN": 5,
+          "afterN": 14
+        },
+        {
+          "range": [
+            6,
+            5
+          ],
+          "changed": true,
+          "baselineMiB": 270.064,
+          "peakMiB": 270.08,
+          "deltaMiB": 0.016,
+          "preSpreadMiB": 0.0,
+          "msToPeak": 111.023,
+          "preN": 6,
+          "afterN": 14
+        },
+        {
+          "range": [
+            6,
+            5
+          ],
+          "changed": false,
+          "baselineMiB": 270.08,
+          "peakMiB": 270.08,
+          "deltaMiB": 0.0,
+          "preSpreadMiB": 0.0,
+          "msToPeak": 17.67,
+          "preN": 5,
+          "afterN": 14
+        }
+      ]
+    },
+    {
+      "board": "tasks",
+      "round": 2,
+      "originalBoard": "tasks",
+      "start": "2026-12-11T21:51:51.703+08:00",
+      "end": "2026-12-11T21:51:56.655+08:00",
+      "chars": 27,
+      "n": 87,
+      "intervalMs": 58.396,
+      "maxIntervalMs": 60.061,
+      "originalSelectionRestored": true,
+      "sameBodyAndCompletion": true,
+      "sourceSHA256": "e4d66d21380ee8d7235ef46a11f0293675592d007f77515ff5a586e820a065f7",
+      "trials": [
+        {
+          "range": [
+            16,
+            5
+          ],
+          "changed": true,
+          "baselineMiB": 224.08,
+          "peakMiB": 224.08,
+          "deltaMiB": 0.0,
+          "preSpreadMiB": 0.0,
+          "msToPeak": 27.23,
+          "preN": 5,
+          "afterN": 14
+        },
+        {
+          "range": [
+            6,
+            5
+          ],
+          "changed": true,
+          "baselineMiB": 224.08,
+          "peakMiB": 224.08,
+          "deltaMiB": 0.0,
+          "preSpreadMiB": 0.0,
+          "msToPeak": 29.404,
+          "preN": 5,
+          "afterN": 14
+        },
+        {
+          "range": [
+            6,
+            5
+          ],
+          "changed": false,
+          "baselineMiB": 224.08,
+          "peakMiB": 224.08,
+          "deltaMiB": 0.0,
+          "preSpreadMiB": 0.0,
+          "msToPeak": 0.374,
+          "preN": 5,
+          "afterN": 14
+        }
+      ]
+    },
+    {
+      "board": "memo",
+      "round": 3,
+      "originalBoard": "riftlet",
+      "start": "2026-12-11T21:54:17.960+08:00",
+      "end": "2026-12-11T21:54:25.044+08:00",
+      "chars": 3268,
+      "n": 132,
+      "intervalMs": 54.771,
+      "maxIntervalMs": 55.059,
+      "originalSelectionRestored": true,
+      "sameBodyAndCompletion": true,
+      "sourceSHA256": "09fb3691097b1946a8f7777f62d0d1ad1c5faff4ccf0f139b6216550a732e4e7",
+      "trials": [
+        {
+          "range": [
+            8,
+            5
+          ],
+          "changed": true,
+          "baselineMiB": 226.423,
+          "peakMiB": 269.83,
+          "deltaMiB": 43.406,
+          "preSpreadMiB": 0.0,
+          "msToPeak": 100.194,
+          "preN": 6,
+          "afterN": 15
+        },
+        {
+          "range": [
+            8,
+            5
+          ],
+          "changed": false,
+          "baselineMiB": 226.439,
+          "peakMiB": 226.439,
+          "deltaMiB": 0.0,
+          "preSpreadMiB": 0.0,
+          "msToPeak": 7.432,
+          "preN": 5,
+          "afterN": 15
+        }
+      ]
+    },
+    {
+      "board": "tasks",
+      "round": 3,
+      "originalBoard": "lyrictile",
+      "start": "2026-12-11T21:54:36.146+08:00",
+      "end": "2026-12-11T21:54:43.559+08:00",
+      "chars": 27,
+      "n": 138,
+      "intervalMs": 55.013,
+      "maxIntervalMs": 55.107,
+      "originalSelectionRestored": true,
+      "sameBodyAndCompletion": true,
+      "sourceSHA256": "e191f132741484c0650193cd5747fbea57cb74f275fc842788c26ff8aa59a10f",
+      "trials": [
+        {
+          "range": [
+            8,
+            5
+          ],
+          "changed": true,
+          "baselineMiB": 224.158,
+          "peakMiB": 224.158,
+          "deltaMiB": 0.0,
+          "preSpreadMiB": 0.0,
+          "msToPeak": 29.526,
+          "preN": 6,
+          "afterN": 15
+        },
+        {
+          "range": [
+            8,
+            5
+          ],
+          "changed": false,
+          "baselineMiB": 224.158,
+          "peakMiB": 224.158,
+          "deltaMiB": 0.0,
+          "preSpreadMiB": 0.0,
+          "msToPeak": 9.614,
+          "preN": 5,
+          "afterN": 15
+        }
+      ]
+    }
+  ],
+  "totalSamples": 651
+}
