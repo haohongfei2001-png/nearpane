@@ -1795,6 +1795,10 @@
 
 两个目录的 CSV 原为相同的 245 字节。只用 TextEdit 修改第二份并保存，关闭重开读到 286 字节，第一份、移动的来源和旧归档不变。图标视图中系统选中的是 CSV，画面在该处只见 TXT。改为列表确认两行与所选路径后再拖回文件板，得到不同 UUID 的修订副本，新旧内容均匹配。图标差异留作 Finder 对照，尚无证据指向 Nearpane。[六次轨迹、变化号、归档与回流字节](docs/verification/stable-0.0.9-soak-20261211/finder-shift-receipt-proof.json)。
 
+**2026-12-11 19:23–19:26，正式 129，Finder 图标遮挡与文件身份。** 在访客的同尺寸、同位置 Finder 窗口里，先拖 CSV 再拖 TXT。两次均在同一点松手时，在 Finder 定位 CSV 并复制，实际所选 URL 指向 CSV，画面上却只能读出 TXT 文件名。换为独立 AppKit 拖动源，使用同一对文件和落点，出现相同现象。在另一目录从 Nearpane 分别拖出这两件，两个松手位置在访客屏幕上水平相距 248 像素，两个名称均可见。三组分别定位两件共 6/6 次，选中 URL 都正确。切换成列表后每组均能看到两件，六份收件与源件和归档逐字节相符。
+
+Finder 记录的图标位置在两组同点放置时横向分别只差 2、0，纵向差均为 0。错开组横向差 240。此前 18:57 的两个目录中，记录位置各自在横向 2、纵向 3 的范围内。对同点放置导致 Finder 图标互相遮挡的判断置信度高。正式[文件卡片](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/FileTrayModule.swift#L550)向系统提供文件 URL。后续回归应交叉核对目录清单、所选 URL 和实收摘要，避免仅看图标判定错件。这一对照不能解释曾收到旧批次字节或 −43 空目录的现象，原待核状态保留。[同点拖出](docs/verification/stable-0.0.9-soak-20261211/finder-locations-board.png) · [原生对照](docs/verification/stable-0.0.9-soak-20261211/finder-locations-native.png) · [错开放置](docs/verification/stable-0.0.9-soak-20261211/finder-locations-apart.png) · [指针、收件和图标位置](docs/verification/stable-0.0.9-soak-20261211/finder-location-comparison.json)。
+
 **0.0.9 修复与验证收敛（2026-12-09）：** 移除已实机确认连续拖出失败的 SwiftUI List 承载，改用保持滚动、检索和身份选择的 LazyVStack；每次返回新的系统文件提供者。未修改的签名 `f33ff0a` 在隔离合成资料中，对同一文件连续三次真实拖出均由独立接收端完整读取 5312 字节；接收端拒收后重拖仍成功，各次 SHA-256 均为 `4cec32548aeafd3a9f1c242a5b9ff36541bbe55bdc2c2c7b459e9f1862ad06f9`，原件保留。[真实输入、拒收与完整接收回执](docs/verification/stable-0.0.9-native/2026-12-08-real-delivery.json) · [PR #64](https://github.com/haohongfei2001-png/nearpane/pull/64)。
 
 - **当前状态：** 已验证（同一仓库文件重复拖出及拒收后重试的原问题范围）。0.0.8 的独立阳性及无效样本继续保留，不与 0.0.9 合并计数；不将拖出成功代替 NP-FILE-CLICK-ATTACH-001 的点击附加验证。
