@@ -1,0 +1,1129 @@
+{
+  "pid": 35399,
+  "start": 1796947286.856496,
+  "trials": [
+    {
+      "index": 1,
+      "delay": 420,
+      "window": 27151,
+      "targetBounds": {
+        "y": 127,
+        "w": 89,
+        "x": 1682,
+        "h": 24
+      },
+      "point": [
+        1726,
+        139
+      ],
+      "code": 0,
+      "input": {
+        "downMs": 467.7919166861102,
+        "queryAtClick": "",
+        "upMs": 504.8342500231229,
+        "windowObservations": [
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 530.8795833261684,
+            "selected": []
+          },
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 573.8712917082012,
+            "selected": [
+              "已选 60 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 617.7770416834392,
+            "selected": [
+              "已选 60 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 656.7512083565816,
+            "selected": [
+              "已选 60 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 695.6347083323635,
+            "selected": [
+              "已选 60 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 738.0036250106059,
+            "selected": [
+              "已选 60 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 779.4420417048968,
+            "selected": [
+              "已选 60 项"
+            ]
+          }
+        ]
+      },
+      "settled": {
+        "query": "",
+        "grid": [
+          "DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+          "1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+          "60CA5421-405E-4606-9F0E-9876F3784719",
+          "B7166F41-1AC2-4E85-A773-ADD5E711D150",
+          "91241FAA-133D-4751-93B3-980A66CA75D7",
+          "F7453755-CB9E-4D06-8F95-32735933DB7B",
+          "430953E3-ED47-4C08-B681-691B6851F223",
+          "2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+          "68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+          "C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+          "E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+          "5186FABD-C870-4022-AFE4-68466A8AC2AB",
+          "AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+          "F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+          "D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+          "9325E884-DBF4-4D58-91E9-07306F6E722C",
+          "3A42F635-60CA-44A2-95CE-8933310E6AC7",
+          "E9EA081A-A570-40FF-A3A2-76AE760EE409"
+        ],
+        "counts": [
+          "已选 60 项"
+        ],
+        "selectAll": true,
+        "batchMenu": true,
+        "detail": false
+      },
+      "photo": {
+        "file": "archive-broadening-select-all-0.png",
+        "window": 27151,
+        "sha": "f3f263b232ba38a5be5f79be9a6b01f2e726f2b253e69abd4adb8b50afce67ef"
+      },
+      "repeatPress": {
+        "axerr": 0
+      },
+      "afterRepeating": {
+        "query": "",
+        "grid": [
+          "DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+          "1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+          "60CA5421-405E-4606-9F0E-9876F3784719",
+          "B7166F41-1AC2-4E85-A773-ADD5E711D150",
+          "91241FAA-133D-4751-93B3-980A66CA75D7",
+          "F7453755-CB9E-4D06-8F95-32735933DB7B",
+          "430953E3-ED47-4C08-B681-691B6851F223",
+          "2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+          "68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+          "C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+          "E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+          "5186FABD-C870-4022-AFE4-68466A8AC2AB",
+          "AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+          "F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+          "D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+          "9325E884-DBF4-4D58-91E9-07306F6E722C",
+          "3A42F635-60CA-44A2-95CE-8933310E6AC7",
+          "E9EA081A-A570-40FF-A3A2-76AE760EE409"
+        ],
+        "counts": [
+          "已选 60 项"
+        ],
+        "selectAll": true,
+        "batchMenu": true,
+        "detail": false
+      },
+      "intendedItemSelected": true,
+      "originalsIntact": true
+    },
+    {
+      "index": 2,
+      "delay": 0,
+      "window": 27151,
+      "targetBounds": {
+        "y": 127,
+        "w": 89,
+        "x": 1682,
+        "h": 24
+      },
+      "point": [
+        1726,
+        139
+      ],
+      "code": 0,
+      "input": {
+        "downMs": 47.20108333276585,
+        "queryAtClick": "",
+        "upMs": 82.32075005071238,
+        "windowObservations": [
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 109.66862505301833,
+            "selected": []
+          },
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 152.7614166843705,
+            "selected": [
+              "已选 60 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 192.35525000840425,
+            "selected": [
+              "已选 60 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 234.4673333573155,
+            "selected": [
+              "已选 60 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 277.11537503637373,
+            "selected": [
+              "已选 60 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 319.5532083627768,
+            "selected": [
+              "已选 60 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 360.69358338136226,
+            "selected": [
+              "已选 60 项"
+            ]
+          }
+        ]
+      },
+      "settled": {
+        "query": "",
+        "grid": [
+          "DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+          "1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+          "60CA5421-405E-4606-9F0E-9876F3784719",
+          "B7166F41-1AC2-4E85-A773-ADD5E711D150",
+          "91241FAA-133D-4751-93B3-980A66CA75D7",
+          "F7453755-CB9E-4D06-8F95-32735933DB7B",
+          "430953E3-ED47-4C08-B681-691B6851F223",
+          "2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+          "68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+          "C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+          "E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+          "5186FABD-C870-4022-AFE4-68466A8AC2AB",
+          "AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+          "F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+          "D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+          "9325E884-DBF4-4D58-91E9-07306F6E722C",
+          "3A42F635-60CA-44A2-95CE-8933310E6AC7",
+          "E9EA081A-A570-40FF-A3A2-76AE760EE409"
+        ],
+        "counts": [
+          "已选 60 项"
+        ],
+        "selectAll": true,
+        "batchMenu": true,
+        "detail": false
+      },
+      "photo": {
+        "file": "archive-broadening-select-all-1.png",
+        "window": 27151,
+        "sha": "f3f263b232ba38a5be5f79be9a6b01f2e726f2b253e69abd4adb8b50afce67ef"
+      },
+      "repeatPress": {
+        "axerr": 0
+      },
+      "afterRepeating": {
+        "query": "",
+        "grid": [
+          "DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+          "1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+          "60CA5421-405E-4606-9F0E-9876F3784719",
+          "B7166F41-1AC2-4E85-A773-ADD5E711D150",
+          "91241FAA-133D-4751-93B3-980A66CA75D7",
+          "F7453755-CB9E-4D06-8F95-32735933DB7B",
+          "430953E3-ED47-4C08-B681-691B6851F223",
+          "2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+          "68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+          "C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+          "E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+          "5186FABD-C870-4022-AFE4-68466A8AC2AB",
+          "AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+          "F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+          "D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+          "9325E884-DBF4-4D58-91E9-07306F6E722C",
+          "3A42F635-60CA-44A2-95CE-8933310E6AC7",
+          "E9EA081A-A570-40FF-A3A2-76AE760EE409"
+        ],
+        "counts": [
+          "已选 60 项"
+        ],
+        "selectAll": true,
+        "batchMenu": true,
+        "detail": false
+      },
+      "intendedItemSelected": true,
+      "originalsIntact": true
+    },
+    {
+      "index": 3,
+      "delay": 420,
+      "window": 27151,
+      "targetBounds": {
+        "y": 127,
+        "w": 89,
+        "x": 1682,
+        "h": 24
+      },
+      "point": [
+        1726,
+        139
+      ],
+      "code": 0,
+      "input": {
+        "downMs": 463.9155833283439,
+        "queryAtClick": "",
+        "upMs": 500.9514999692328,
+        "windowObservations": [
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 530.929708329495,
+            "selected": []
+          },
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 571.952375001274,
+            "selected": [
+              "已选 60 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 612.7204583026469,
+            "selected": [
+              "已选 60 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 651.2819583294913,
+            "selected": [
+              "已选 60 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 692.458874953445,
+            "selected": [
+              "已选 60 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 736.1319999909028,
+            "selected": [
+              "已选 60 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 783.5458333138376,
+            "selected": [
+              "已选 60 项"
+            ]
+          }
+        ]
+      },
+      "settled": {
+        "query": "",
+        "grid": [
+          "DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+          "1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+          "60CA5421-405E-4606-9F0E-9876F3784719",
+          "B7166F41-1AC2-4E85-A773-ADD5E711D150",
+          "91241FAA-133D-4751-93B3-980A66CA75D7",
+          "F7453755-CB9E-4D06-8F95-32735933DB7B",
+          "430953E3-ED47-4C08-B681-691B6851F223",
+          "2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+          "68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+          "C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+          "E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+          "5186FABD-C870-4022-AFE4-68466A8AC2AB",
+          "AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+          "F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+          "D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+          "9325E884-DBF4-4D58-91E9-07306F6E722C",
+          "3A42F635-60CA-44A2-95CE-8933310E6AC7",
+          "E9EA081A-A570-40FF-A3A2-76AE760EE409"
+        ],
+        "counts": [
+          "已选 60 项"
+        ],
+        "selectAll": true,
+        "batchMenu": true,
+        "detail": false
+      },
+      "photo": {
+        "file": "archive-broadening-select-all-2.png",
+        "window": 27151,
+        "sha": "f3f263b232ba38a5be5f79be9a6b01f2e726f2b253e69abd4adb8b50afce67ef"
+      },
+      "repeatPress": {
+        "axerr": 0
+      },
+      "afterRepeating": {
+        "query": "",
+        "grid": [
+          "DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+          "1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+          "60CA5421-405E-4606-9F0E-9876F3784719",
+          "B7166F41-1AC2-4E85-A773-ADD5E711D150",
+          "91241FAA-133D-4751-93B3-980A66CA75D7",
+          "F7453755-CB9E-4D06-8F95-32735933DB7B",
+          "430953E3-ED47-4C08-B681-691B6851F223",
+          "2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+          "68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+          "C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+          "E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+          "5186FABD-C870-4022-AFE4-68466A8AC2AB",
+          "AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+          "F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+          "D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+          "9325E884-DBF4-4D58-91E9-07306F6E722C",
+          "3A42F635-60CA-44A2-95CE-8933310E6AC7",
+          "E9EA081A-A570-40FF-A3A2-76AE760EE409"
+        ],
+        "counts": [
+          "已选 60 项"
+        ],
+        "selectAll": true,
+        "batchMenu": true,
+        "detail": false
+      },
+      "intendedItemSelected": true,
+      "originalsIntact": true
+    },
+    {
+      "index": 4,
+      "delay": 0,
+      "window": 27151,
+      "targetBounds": {
+        "y": 127,
+        "w": 89,
+        "x": 1682,
+        "h": 24
+      },
+      "point": [
+        1726,
+        139
+      ],
+      "code": 0,
+      "input": {
+        "downMs": 54.6169166918844,
+        "queryAtClick": "",
+        "upMs": 91.66204166831449,
+        "windowObservations": [
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 122.86000000312924,
+            "selected": [
+              "已选 60 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 163.47529168706387,
+            "selected": [
+              "已选 60 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 208.06995837483555,
+            "selected": [
+              "已选 60 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 250.7733750389889,
+            "selected": [
+              "已选 60 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 295.2310416731052,
+            "selected": [
+              "已选 60 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 339.21454165829346,
+            "selected": [
+              "已选 60 项"
+            ]
+          },
+          {
+            "grid": [
+              "archive-capture-DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+              "archive-capture-1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+              "archive-capture-60CA5421-405E-4606-9F0E-9876F3784719",
+              "archive-capture-B7166F41-1AC2-4E85-A773-ADD5E711D150",
+              "archive-capture-91241FAA-133D-4751-93B3-980A66CA75D7",
+              "archive-capture-F7453755-CB9E-4D06-8F95-32735933DB7B",
+              "archive-capture-430953E3-ED47-4C08-B681-691B6851F223",
+              "archive-capture-2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+              "archive-capture-68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+              "archive-capture-C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+              "archive-capture-E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+              "archive-capture-5186FABD-C870-4022-AFE4-68466A8AC2AB",
+              "archive-capture-AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+              "archive-capture-F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+              "archive-capture-D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+              "archive-capture-9325E884-DBF4-4D58-91E9-07306F6E722C",
+              "archive-capture-3A42F635-60CA-44A2-95CE-8933310E6AC7",
+              "archive-capture-E9EA081A-A570-40FF-A3A2-76AE760EE409"
+            ],
+            "ms": 382.1707916795276,
+            "selected": [
+              "已选 60 项"
+            ]
+          }
+        ]
+      },
+      "settled": {
+        "query": "",
+        "grid": [
+          "DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+          "1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+          "60CA5421-405E-4606-9F0E-9876F3784719",
+          "B7166F41-1AC2-4E85-A773-ADD5E711D150",
+          "91241FAA-133D-4751-93B3-980A66CA75D7",
+          "F7453755-CB9E-4D06-8F95-32735933DB7B",
+          "430953E3-ED47-4C08-B681-691B6851F223",
+          "2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+          "68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+          "C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+          "E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+          "5186FABD-C870-4022-AFE4-68466A8AC2AB",
+          "AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+          "F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+          "D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+          "9325E884-DBF4-4D58-91E9-07306F6E722C",
+          "3A42F635-60CA-44A2-95CE-8933310E6AC7",
+          "E9EA081A-A570-40FF-A3A2-76AE760EE409"
+        ],
+        "counts": [
+          "已选 60 项"
+        ],
+        "selectAll": true,
+        "batchMenu": true,
+        "detail": false
+      },
+      "photo": {
+        "file": "archive-broadening-select-all-3.png",
+        "window": 27151,
+        "sha": "f3f263b232ba38a5be5f79be9a6b01f2e726f2b253e69abd4adb8b50afce67ef"
+      },
+      "repeatPress": {
+        "axerr": 0
+      },
+      "afterRepeating": {
+        "query": "",
+        "grid": [
+          "DE8F4B5A-6808-4F88-A45F-95AB07E199C7",
+          "1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+          "60CA5421-405E-4606-9F0E-9876F3784719",
+          "B7166F41-1AC2-4E85-A773-ADD5E711D150",
+          "91241FAA-133D-4751-93B3-980A66CA75D7",
+          "F7453755-CB9E-4D06-8F95-32735933DB7B",
+          "430953E3-ED47-4C08-B681-691B6851F223",
+          "2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+          "68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+          "C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+          "E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+          "5186FABD-C870-4022-AFE4-68466A8AC2AB",
+          "AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+          "F7FF0983-5BA8-42BD-AFC3-2FB96F10E069",
+          "D0412B6A-6F81-4E72-8DB1-1F9C3C42DD57",
+          "9325E884-DBF4-4D58-91E9-07306F6E722C",
+          "3A42F635-60CA-44A2-95CE-8933310E6AC7",
+          "E9EA081A-A570-40FF-A3A2-76AE760EE409"
+        ],
+        "counts": [
+          "已选 60 项"
+        ],
+        "selectAll": true,
+        "batchMenu": true,
+        "detail": false
+      },
+      "intendedItemSelected": true,
+      "originalsIntact": true
+    }
+  ],
+  "priorWindow": {
+    "y": 149,
+    "w": 920,
+    "x": 79,
+    "h": 692
+  },
+  "displayFixture": {
+    "did": 61,
+    "fixture": 43687,
+    "originalDisplaysUnchanged": true,
+    "wid": 35399,
+    "originalMain": 1
+  },
+  "moved": {
+    "y": 35,
+    "w": 750,
+    "x": 1490,
+    "h": 552
+  },
+  "queryBefore": "",
+  "old": {
+    "id": "1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+    "seq": 61,
+    "sha": "406cc6ab2e184f3cdc91129f9d35369c5c9a67ce41ece593f1f77c399d66181c"
+  },
+  "new": {
+    "id": "60CA5421-405E-4606-9F0E-9876F3784719",
+    "seq": 60,
+    "sha": "d55538327200f5221da0922105369bf63df55156a034049fc75a38052c083141"
+  },
+  "countOriginals": 61,
+  "verified": true,
+  "originalsRestored": true,
+  "queryRestored": true,
+  "restoredWindow": true,
+  "restoredDisplayTopology": true,
+  "end": 1796947310.7946188
+}

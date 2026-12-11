@@ -1,0 +1,201 @@
+{
+  "epoch": 1796934989.5564759,
+  "pid": 35399,
+  "rounds": [
+    {
+      "trial": "all-valid-A",
+      "prior": {
+        "selected": [
+          "已选 2 项"
+        ],
+        "notices": [],
+        "items": [
+          "C450B1B4-28D0-44FC-BBD0-12E84E0AEC06",
+          "07D33FD6-FB9E-453A-A77E-7D3CFBFE217F",
+          "1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+          "60CA5421-405E-4606-9F0E-9876F3784719",
+          "B7166F41-1AC2-4E85-A773-ADD5E711D150",
+          "91241FAA-133D-4751-93B3-980A66CA75D7",
+          "F7453755-CB9E-4D06-8F95-32735933DB7B",
+          "430953E3-ED47-4C08-B681-691B6851F223",
+          "2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+          "68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+          "C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+          "E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+          "5186FABD-C870-4022-AFE4-68466A8AC2AB",
+          "AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73"
+        ]
+      },
+      "after": {
+        "selected": [
+          "已选 2 项"
+        ],
+        "notices": [
+          "已移除失效记录；可用或正在使用的截图保持不变。"
+        ],
+        "items": [
+          "C450B1B4-28D0-44FC-BBD0-12E84E0AEC06",
+          "07D33FD6-FB9E-453A-A77E-7D3CFBFE217F",
+          "1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+          "60CA5421-405E-4606-9F0E-9876F3784719",
+          "B7166F41-1AC2-4E85-A773-ADD5E711D150",
+          "91241FAA-133D-4751-93B3-980A66CA75D7",
+          "F7453755-CB9E-4D06-8F95-32735933DB7B",
+          "430953E3-ED47-4C08-B681-691B6851F223",
+          "2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+          "68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+          "C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+          "E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+          "5186FABD-C870-4022-AFE4-68466A8AC2AB",
+          "AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73"
+        ]
+      },
+      "selected": [
+        "07D33FD6-FB9E-453A-A77E-7D3CFBFE217F",
+        "1B89806B-85EB-4C7C-9C2A-A63CDE780830"
+      ],
+      "expectedRemoved": [],
+      "removed": [],
+      "removedFilesFromInspector": [],
+      "priorFileCount": 61,
+      "actualFileCount": 61,
+      "allNonMissingFilesMatch": true,
+      "selectedHashes": {
+        "07D33FD6-FB9E-453A-A77E-7D3CFBFE217F": "832992be46b5b7f0a71b1988373758271bdba9e00cfc6f66a98224243149d78b",
+        "1B89806B-85EB-4C7C-9C2A-A63CDE780830": "406cc6ab2e184f3cdc91129f9d35369c5c9a67ce41ece593f1f77c399d66181c"
+      },
+      "verified": true
+    },
+    {
+      "trial": "one-missing",
+      "prior": {
+        "selected": [
+          "已选 2 项"
+        ],
+        "notices": [],
+        "items": [
+          "C450B1B4-28D0-44FC-BBD0-12E84E0AEC06",
+          "07D33FD6-FB9E-453A-A77E-7D3CFBFE217F",
+          "1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+          "60CA5421-405E-4606-9F0E-9876F3784719",
+          "B7166F41-1AC2-4E85-A773-ADD5E711D150",
+          "91241FAA-133D-4751-93B3-980A66CA75D7",
+          "F7453755-CB9E-4D06-8F95-32735933DB7B",
+          "430953E3-ED47-4C08-B681-691B6851F223",
+          "2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+          "68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+          "C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+          "E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+          "5186FABD-C870-4022-AFE4-68466A8AC2AB",
+          "AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73"
+        ]
+      },
+      "after": {
+        "selected": [
+          "已选 1 项"
+        ],
+        "notices": [
+          "已移除失效记录；可用或正在使用的截图保持不变。"
+        ],
+        "items": [
+          "07D33FD6-FB9E-453A-A77E-7D3CFBFE217F",
+          "1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+          "60CA5421-405E-4606-9F0E-9876F3784719",
+          "B7166F41-1AC2-4E85-A773-ADD5E711D150",
+          "91241FAA-133D-4751-93B3-980A66CA75D7",
+          "F7453755-CB9E-4D06-8F95-32735933DB7B",
+          "430953E3-ED47-4C08-B681-691B6851F223",
+          "2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+          "68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+          "C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+          "E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+          "5186FABD-C870-4022-AFE4-68466A8AC2AB",
+          "AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+          "F7FF0983-5BA8-42BD-AFC3-2FB96F10E069"
+        ]
+      },
+      "selected": [
+        "C450B1B4-28D0-44FC-BBD0-12E84E0AEC06",
+        "60CA5421-405E-4606-9F0E-9876F3784719"
+      ],
+      "expectedRemoved": [
+        "C450B1B4-28D0-44FC-BBD0-12E84E0AEC06"
+      ],
+      "removed": [],
+      "removedFilesFromInspector": [],
+      "priorFileCount": 61,
+      "actualFileCount": 60,
+      "allNonMissingFilesMatch": true,
+      "selectedHashes": {
+        "C450B1B4-28D0-44FC-BBD0-12E84E0AEC06": "c2bf76ce4f6d84c1129c294189933dbc1cf465dbdfeb7d4b05caa08e42c7625d",
+        "60CA5421-405E-4606-9F0E-9876F3784719": "d55538327200f5221da0922105369bf63df55156a034049fc75a38052c083141"
+      },
+      "protectedOriginalHash": "c2bf76ce4f6d84c1129c294189933dbc1cf465dbdfeb7d4b05caa08e42c7625d",
+      "verified": false
+    },
+    {
+      "trial": "all-valid-B",
+      "prior": {
+        "selected": [
+          "已选 2 项"
+        ],
+        "notices": [],
+        "items": [
+          "07D33FD6-FB9E-453A-A77E-7D3CFBFE217F",
+          "1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+          "60CA5421-405E-4606-9F0E-9876F3784719",
+          "B7166F41-1AC2-4E85-A773-ADD5E711D150",
+          "91241FAA-133D-4751-93B3-980A66CA75D7",
+          "F7453755-CB9E-4D06-8F95-32735933DB7B",
+          "430953E3-ED47-4C08-B681-691B6851F223",
+          "2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+          "68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+          "C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+          "E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+          "5186FABD-C870-4022-AFE4-68466A8AC2AB",
+          "AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+          "F7FF0983-5BA8-42BD-AFC3-2FB96F10E069"
+        ]
+      },
+      "after": {
+        "selected": [
+          "已选 2 项"
+        ],
+        "notices": [
+          "已移除失效记录；可用或正在使用的截图保持不变。"
+        ],
+        "items": [
+          "07D33FD6-FB9E-453A-A77E-7D3CFBFE217F",
+          "1B89806B-85EB-4C7C-9C2A-A63CDE780830",
+          "60CA5421-405E-4606-9F0E-9876F3784719",
+          "B7166F41-1AC2-4E85-A773-ADD5E711D150",
+          "91241FAA-133D-4751-93B3-980A66CA75D7",
+          "F7453755-CB9E-4D06-8F95-32735933DB7B",
+          "430953E3-ED47-4C08-B681-691B6851F223",
+          "2EDCD9B2-6832-4FA8-9AF1-661A8AAC160A",
+          "68661EBC-7D9D-4C1D-86F9-C1424C5F5FB0",
+          "C28C7B52-7C1F-44A2-AF17-C1F97FD197D9",
+          "E7B5C015-F9E9-4CFE-8D5E-16E306625089",
+          "5186FABD-C870-4022-AFE4-68466A8AC2AB",
+          "AD15C50C-A5CA-4B49-8010-0EEFC6C2CB73",
+          "F7FF0983-5BA8-42BD-AFC3-2FB96F10E069"
+        ]
+      },
+      "selected": [
+        "60CA5421-405E-4606-9F0E-9876F3784719",
+        "F7453755-CB9E-4D06-8F95-32735933DB7B"
+      ],
+      "expectedRemoved": [],
+      "removed": [],
+      "removedFilesFromInspector": [],
+      "priorFileCount": 61,
+      "actualFileCount": 61,
+      "allNonMissingFilesMatch": true,
+      "selectedHashes": {
+        "60CA5421-405E-4606-9F0E-9876F3784719": "d55538327200f5221da0922105369bf63df55156a034049fc75a38052c083141",
+        "F7453755-CB9E-4D06-8F95-32735933DB7B": "23fc0dbf7aa53d17ca4f7a49dcfec25770161dea83b0d5d46320f331604f091a"
+      },
+      "verified": true
+    }
+  ]
+}

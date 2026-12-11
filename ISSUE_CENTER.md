@@ -583,6 +583,8 @@
 
 ### NP-WAREHOUSE-SCREENSHOT-005 — 截图仓库更换查询后快速点击，网格与操作详情仍可能指向不同图片
 
+**把查询清空后的实际全选。** 同一选择模式中，用退格键把 #61 清空，再真实点击“全选已载入”。松手相隔约 82、92、501、505 毫秒，4/4 当次直接选中全部 60 个可选项目，再按仍为 60 项。此前 66 个历史 UUID 中 6 个已退役，磁盘 61 份原图保持。此范围与从一个非空准确查询直接换成另一非空查询时的短暂失选分别计数。[真实按键、按钮和计数](docs/verification/stable-0.0.9-soak-20261211/screenshot-select-all-broadening-filter.json)。
+
 **已载入项目的全选动作与查询刷新。** 进入选择模式，将唯一查询 #61 替换成 #60，不打开详情，真实点击“全选已载入”。约 80／83 毫秒松手的两轮各短暂显示已选 1 项；真正的 #60 网格就绪时选中计数消失，批量操作入口随之收起。再点一次才能选中 60。约 499／508 毫秒松手的两轮直接选中 60。61 份原图 SHA 全部保持。“全选已载入”在刷新期间可能作用于旧的已载入项；此场景没有执行批量移除，不能据此认定批删错图。与上面的旧详情动作分别计数。[真实点击、网格 UUID、计数和批量操作状态序列](docs/verification/stable-0.0.9-soak-20261211/screenshot-select-all-during-query-change.json) · [较快回合的终态](docs/verification/stable-0.0.9-soak-20261211/archive-query-select-all-1.png)。
 
 **错配能跨窗口操作保留。** 宿主五轮均从相同 #60 查询、图 60 唯一结果、图 61 旧详情开始。在详情内点“返回”后，查询保持且详情关闭。从错配切到记事本仓库、切到设置再回来，则两次都仍显示旧详情，复制和移除入口仍在。另两轮分别按管理窗的最小化与关闭，先核实该窗口已离开屏幕，再用状态栏重开。两次均为原窗口 27151，旧详情仍在。五条路径中重新选择当前唯一格均可看到图 60 的详情，所有 61 份原件哈希都保持。[页内与跨页三轮](docs/verification/stable-0.0.9-soak-20261211/stale-detail-back-and-navigation.json) · [原生窗口离屏和状态栏恢复两轮](docs/verification/stable-0.0.9-soak-20261211/stale-detail-window-lifecycle.json)。
@@ -617,6 +619,8 @@
 18. **建议回归。** 两个相邻唯一序号互相切换，分别在真实呈现变化前、临界点、结果稳定后点击同一位置。检查当前查询、缩略图、标题、导出原件标记或字节对应，并核对操作按钮的无障碍标签。需要验证删除时只用单独构造的牺牲资料。
 
 ### NP-WAREHOUSE-SCREENSHOT-006 — Finder 放回已移除的截图后，运行中的仓库仍显示无匹配，重开才恢复
+
+**同一进程停启截图模块的恢复对照。** 宿主这组先移走自建 #63、通过“移除失效记录”退役记录，然后把合成原件返还原路径。源件为 86,550 字节，SHA-256 与原记录相同。运行中的正式 129（PID 35399）查询 #61 命中，#63 显示无匹配。实际通过设置停用再启用截图模块，保留同一 PID，随后连续两次搜索 #63 均得到正确 UUID；66 条历史记录里的退役标记从 6 项降至 5 项，61 份磁盘原件的 SHA 全部保持。#61 前后都能找到，最后还原偏好与原查询。该操作给出一条有条件的同进程恢复方式（1/1）。访客原路径使用 Finder「放回」后通过完全重开才恢复，尚未在该 Finder 路径上单独复测模块停启。04:36 早期脚本曾用整个 assets 表判断删除，误作未删；04:38 的判据检查实际退役标记和原件，两组材料均保留。[本轮恢复与数据核验](docs/verification/stable-0.0.9-soak-20261211/restored-retired-original-module-reconnect.json) · [停用前](docs/verification/stable-0.0.9-soak-20261211/returned-original-before-module-toggle.png) · [重新启用后](docs/verification/stable-0.0.9-soak-20261211/returned-original-after-module-toggle.png) · [早期保存记录](docs/verification/stable-0.0.9-soak-20261211/archive-invalid-first-preserved-records.json) · [退役反馈的校正](docs/verification/stable-0.0.9-soak-20261211/archive-invalid-removal-feedback.json)。
 
 **实际时间与侧栏边界。** 07:37:44 点击 Finder 的 Put Back，4.7 秒后原位置已读到正确原件，125.2 秒后离开仓库、返回并检索仍无匹配，135.0 秒时同一 retired_media 标记仍在。147.95 秒时新的正式 PID 已就绪，再过 11.15 秒第一次查询即显示图 5 及标记。两次侧栏静态画面只见截图模式按钮，恢复后的仓库详情称“在托盘中”。测试坐标到达侧栏，但访客未签收到两个滚轮设备路径的滚动事件，故托盘可滚历史的实际成员身份保持未验证。[最终时序、滚轮回读和范围](docs/verification/stable-0.0.9-soak-20261211/finder-put-back-unique-screenshot.json)。
 
