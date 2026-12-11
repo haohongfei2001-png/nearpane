@@ -109,6 +109,10 @@ try:
                  {"NP_TEST_LYRIC_RANGE": "1"}, budget=330)
     elif theme == 2:
         scenario("ime", ["bash", tools/"ime.sh"], {"APP":str(args.app), "OUT":str(out/"ime")}, budget=330)
+    elif theme == 3 and args.sequence // 4 % 8 == 2 and args.sequence // 4 >= 42:
+        scenario("screenshot-module-install", ["bash", tools/"steady-use.sh"],
+                 {"APP": str(args.app), "OUT": str(out/"screenshot-module-install"),
+                  "NP_MODULE_VISIT": "1", "STEADY_SECONDS": "65"}, budget=110)
     elif theme == 3 and args.sequence // 4 == 23:
         scenario("notebook-export-replacement", ["python3", tools/"usage-009-physical-search.py"],
                  {"APP": str(args.app), "OUT": str(out/"note-export"), "NP_NOTE_EXPORT": "1",
