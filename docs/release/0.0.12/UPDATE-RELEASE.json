@@ -91,5 +91,24 @@
   "fullBusinessGateClaimed": false,
   "remainingIssues": "Retained in ISSUE_CENTER; deferred to 0.0.13",
   "productionFeedPublished": false,
-  "websitePublication": "production appcast and exact public download manifest committed; deployment/readback to verify separately"
+  "websitePublication": "initial Pages deployment artifact visibility failure; rerun exposed duplicate same-name artifacts; per-attempt unique name and artifact index check applied, product unchanged",
+  "exactCurrentOnQuitUpgrade": {
+    "result": "PASS",
+    "runID": 48848399900,
+    "artifactID": 16558428052,
+    "receiptSHA256": "18c9106b292c0d8f678ffbc7b35f004f6e56f33c100e5dbf914bec133e6281a4",
+    "checks": {
+      "GatekeeperEnabledOnRunner": "PASS",
+      "actualSparkleDownloadAndPreparedInstallation": "PASS",
+      "bothExactSignedNotarizedAppIdentities": "PASS",
+      "loopbackHTTPSAndSystemTrust": "PASS",
+      "noPriorProductState": "PASS",
+      "oldNormalExitAndWriterRelease": "PASS",
+      "realNotebookEditBeforeUpdate": "PASS",
+      "samePathExactNotarized132ReplacementAndDataPreserved": "PASS",
+      "updatedNormalExitAndWriterRelease": "PASS",
+      "updatedNormalOpenProfileAndNotebookReadback": "PASS",
+      "usableWindowServerSession": "PASS"
+    }
+  }
 }
