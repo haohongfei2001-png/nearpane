@@ -1,0 +1,946 @@
+{
+  "start": 1796967476.2339761,
+  "tag": "DeskQA83RH",
+  "text": "PRIVATE QA MEMO DeskQA83RH | desk note for copies",
+  "path": "/Users/riftqa/soak129-media/runs/DeskQA83RH.txt",
+  "screens": [
+    {
+      "label": "new-textedit",
+      "at": 1796967479.3049119,
+      "ref": "EVIDENCE/screens/1211-133759-two-copy-targets-DeskQA83RH-new-textedit-1ccba311dd.png",
+      "menu": [
+        [
+          "TextEdit File Edit",
+          125,
+          15
+        ],
+        [
+          "Format",
+          229,
+          15
+        ],
+        [
+          "View",
+          283,
+          15
+        ],
+        [
+          "Window",
+          343,
+          15
+        ],
+        [
+          "Help",
+          404,
+          15
+        ]
+      ]
+    },
+    {
+      "label": "textedit-selection",
+      "at": 1796967482.677773,
+      "ref": "EVIDENCE/screens/1211-133802-two-copy-targets-DeskQA83RH-textedit-selection-ca6ea9e11f.png",
+      "menu": [
+        [
+          "TextEdit File Edit",
+          125,
+          15
+        ],
+        [
+          "Format View",
+          251,
+          15
+        ],
+        [
+          "Window",
+          343,
+          15
+        ],
+        [
+          "Help",
+          403,
+          16
+        ]
+      ]
+    },
+    {
+      "label": "selected-notebook",
+      "at": 1796967494.719667,
+      "ref": "EVIDENCE/screens/1211-133814-two-copy-targets-DeskQA83RH-selected-notebook-5da6e55d47.png",
+      "menu": [
+        [
+          "TextEdit",
+          82,
+          15
+        ],
+        [
+          "File",
+          138,
+          15
+        ],
+        [
+          "Edit",
+          180,
+          15
+        ],
+        [
+          "Format",
+          233,
+          15
+        ],
+        [
+          "View",
+          289,
+          15
+        ],
+        [
+          "Window",
+          347,
+          15
+        ],
+        [
+          "Help",
+          404,
+          17
+        ]
+      ]
+    },
+    {
+      "label": "context-menu",
+      "at": 1796967498.8940191,
+      "ref": "EVIDENCE/screens/1211-133818-two-copy-targets-DeskQA83RH-context-menu-b1ef0c416a.png",
+      "menu": [
+        [
+          "TextEdit",
+          82,
+          15
+        ],
+        [
+          "File",
+          138,
+          15
+        ],
+        [
+          "Edit",
+          180,
+          15
+        ],
+        [
+          "Format",
+          233,
+          15
+        ],
+        [
+          "View",
+          289,
+          15
+        ],
+        [
+          "Window",
+          347,
+          15
+        ],
+        [
+          "Help",
+          404,
+          17
+        ]
+      ]
+    },
+    {
+      "label": "same-textedit",
+      "at": 1796967545.846476,
+      "ref": "EVIDENCE/screens/1211-133905-two-copy-targets-DeskQA83RH-same-textedit-5da2c4fd82.png",
+      "menu": [
+        [
+          "TextEdit File Edit",
+          125,
+          15
+        ],
+        [
+          "Format View",
+          250,
+          15
+        ],
+        [
+          "Window",
+          343,
+          15
+        ],
+        [
+          "Help",
+          403,
+          15
+        ]
+      ]
+    },
+    {
+      "label": "selected-notebook",
+      "at": 1796967559.6889222,
+      "ref": "EVIDENCE/screens/1211-133919-two-copy-targets-DeskQA83RH-selected-notebook-4a9d6a4c17.png",
+      "menu": [
+        [
+          "TextEdit",
+          82,
+          15
+        ],
+        [
+          "File",
+          138,
+          15
+        ],
+        [
+          "Edit",
+          180,
+          15
+        ],
+        [
+          "Format",
+          233,
+          15
+        ],
+        [
+          "View",
+          289,
+          15
+        ],
+        [
+          "Window",
+          347,
+          15
+        ],
+        [
+          "Help",
+          404,
+          17
+        ]
+      ]
+    },
+    {
+      "label": "context-menu",
+      "at": 1796967563.823008,
+      "ref": "EVIDENCE/screens/1211-133923-two-copy-targets-DeskQA83RH-context-menu-35a3361aeb.png",
+      "menu": [
+        [
+          "TextEdit",
+          82,
+          15
+        ],
+        [
+          "File",
+          138,
+          15
+        ],
+        [
+          "Edit",
+          180,
+          15
+        ],
+        [
+          "Format",
+          233,
+          15
+        ],
+        [
+          "View",
+          289,
+          15
+        ],
+        [
+          "Window",
+          347,
+          15
+        ],
+        [
+          "Help",
+          404,
+          17
+        ]
+      ]
+    },
+    {
+      "label": "after-context-copy",
+      "at": 1796967566.19907,
+      "ref": "EVIDENCE/screens/1211-133926-two-copy-targets-DeskQA83RH-after-context-copy-441ebb385c.png",
+      "menu": [
+        [
+          "TextEdit",
+          82,
+          15
+        ],
+        [
+          "File",
+          138,
+          15
+        ],
+        [
+          "Edit",
+          180,
+          15
+        ],
+        [
+          "Format",
+          233,
+          15
+        ],
+        [
+          "View",
+          289,
+          15
+        ],
+        [
+          "Window",
+          347,
+          15
+        ],
+        [
+          "Help",
+          404,
+          17
+        ]
+      ]
+    },
+    {
+      "label": "open-edit",
+      "at": 1796967568.459705,
+      "ref": "EVIDENCE/screens/1211-133928-two-copy-targets-DeskQA83RH-open-edit-cd483d517d.png",
+      "menu": [
+        [
+          "TextEdit",
+          80,
+          15
+        ],
+        [
+          "File",
+          136,
+          15
+        ],
+        [
+          "Edit",
+          181,
+          15
+        ],
+        [
+          "Format",
+          234,
+          15
+        ],
+        [
+          "View",
+          287,
+          15
+        ],
+        [
+          "Window",
+          346,
+          15
+        ],
+        [
+          "Help",
+          405,
+          15
+        ]
+      ]
+    },
+    {
+      "label": "copied",
+      "at": 1796967570.7339149,
+      "ref": "EVIDENCE/screens/1211-133930-two-copy-targets-DeskQA83RH-copied-b7202eeecf.png",
+      "menu": [
+        [
+          "TextEdit File Edit Format View",
+          179,
+          15
+        ],
+        [
+          "Window",
+          343,
+          15
+        ],
+        [
+          "Help",
+          403,
+          15
+        ]
+      ]
+    },
+    {
+      "label": "preclose-owned-text",
+      "at": 1796967572.95434,
+      "ref": "EVIDENCE/screens/1211-133932-two-copy-targets-DeskQA83RH-preclose-owned-text-b7202eeecf.png",
+      "menu": [
+        [
+          "TextEdit File Edit Format View",
+          179,
+          15
+        ],
+        [
+          "Window",
+          343,
+          15
+        ],
+        [
+          "Help",
+          403,
+          15
+        ]
+      ]
+    }
+  ],
+  "errors": [
+    [
+      1796967499.070436,
+      "第一次只打开右键菜单，识别器未包含“拷贝”而停止，未点菜单项。更新识别词后重新选择同一测试文稿并核对实际复制内容。"
+    ]
+  ],
+  "pid": 98911,
+  "version": "0.0.9 (129)",
+  "identity": {
+    "pid": 98911,
+    "executable": "/Users/riftqa/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+    "version": "0.0.9",
+    "build": "129",
+    "cdhash": "a593c760e814899b675ce2a883edc8fee67ddc90"
+  },
+  "storageBefore": "261f3fcfd6ad3b64ed1c78da8e58ab19125568cf3bbd311b89687a46e630333f",
+  "noteTail": "Handoff check 20261210 indigo",
+  "textPid": 3336,
+  "textWindow": 3061,
+  "textEditKeyboard": {
+    "epoch": 1796967548.053463,
+    "front": "TextEdit",
+    "length": 49,
+    "digest": "ba6aad78c2ae90d792e1d89d4b2ffd6b7fc60e539a7bd1d9dfa2c36d197ba060",
+    "matched": true
+  },
+  "nearWindow": 1833,
+  "nearKeyboard": {
+    "epoch": 1796967558.720046,
+    "front": "Nearpane",
+    "length": 29,
+    "digest": "3d141c55206c0f10c45d5e76ab5d3dfaffb83dcba22436247208d012330ee54a",
+    "matched": true
+  },
+  "evidenceBefore": {
+    "frontApp": "Nearpane",
+    "menuHit": {
+      "bounds": {
+        "X": 0,
+        "Height": 30,
+        "Y": 0,
+        "Width": 1440
+      },
+      "pid": 165,
+      "number": 6,
+      "layer": 24
+    },
+    "menuText": "Edit",
+    "x": 180,
+    "y": 15,
+    "notebookVisible": true,
+    "unchanged": true
+  },
+  "initialContext": {
+    "target": [
+      567,
+      786
+    ],
+    "hit": {
+      "bounds": {
+        "X": 246,
+        "Height": 779,
+        "Y": 41,
+        "Width": 869
+      },
+      "layer": 0,
+      "number": 1833,
+      "pid": 98911
+    },
+    "choices": [
+      [
+        "26ae9267qa64fc61716",
+        537,
+        198
+      ],
+      [
+        "核对文件，再恢qaa5a2956e6",
+        559,
+        306
+      ],
+      [
+        "乐。白・盛•鱼・cafe",
+        533,
+        345
+      ],
+      [
+        "346交接记录：先核对文件，再恢复音乐。e•",
+        611,
+        367
+      ],
+      [
+        "•cafe",
+        837,
+        365
+      ],
+      [
+        "347交接记录：先核对文件，再恢复音乐。白•關•盘•cafe",
+        658,
+        388
+      ],
+      [
+        "查询\"Handoff check 20261210 indigo\"",
+        724,
+        422
+      ],
+      [
+        "T 翻译\"Handoff check 20261210 indigo\"",
+        713,
+        445
+      ],
+      [
+        "Q 用\"Google\"搜索",
+        646,
+        480
+      ],
+      [
+        "剪切",
+        595,
+        516
+      ],
+      [
+        "拷贝",
+        594,
+        540
+      ],
+      [
+        "粘贴",
+        594,
+        564
+      ],
+      [
+        "山共享.",
+        616,
+        598
+      ],
+      [
+        "格式 字体",
+        608,
+        633
+      ],
+      [
+        "拼写和语法",
+        614,
+        670
+      ],
+      [
+        "替換",
+        595,
+        693
+      ],
+      [
+        "转换",
+        594,
+        717
+      ],
+      [
+        "语音",
+        595,
+        741
+      ],
+      [
+        "• 自动填充",
+        623,
+        775
+      ],
+      [
+        "Oe 服务",
+        609,
+        799
+      ],
+      [
+        "10",
+        583,
+        863
+      ],
+      [
+        "0.",
+        647,
+        861
+      ],
+      [
+        "MtV",
+        808,
+        860
+      ],
+      [
+        "＞",
+        865,
+        774
+      ]
+    ]
+  },
+  "beforeReEntry": {
+    "oldDigest": "261f3fcfd6ad3b64ed1c78da8e58ab19125568cf3bbd311b89687a46e630333f",
+    "oldKeyboard": {
+      "epoch": 1796967493.7334442,
+      "front": "Nearpane",
+      "length": 29,
+      "digest": "3d141c55206c0f10c45d5e76ab5d3dfaffb83dcba22436247208d012330ee54a",
+      "matched": true
+    }
+  },
+  "context": {
+    "target": [
+      567,
+      786
+    ],
+    "hit": {
+      "bounds": {
+        "X": 246,
+        "Height": 779,
+        "Y": 41,
+        "Width": 869
+      },
+      "number": 1833,
+      "pid": 98911,
+      "layer": 0
+    },
+    "choices": [
+      [
+        "26ae9267qa64fc61716",
+        537,
+        198
+      ],
+      [
+        "核对文件，再恢qaa5a2956e6",
+        559,
+        306
+      ],
+      [
+        "乐。白・盛•鱼・cafe",
+        533,
+        345
+      ],
+      [
+        "346交接记录：先核对文件，再恢复音乐。e•",
+        611,
+        367
+      ],
+      [
+        "•cafe",
+        837,
+        365
+      ],
+      [
+        "347交接记录：先核对文件，再恢复音乐。白•關•盘•cafe",
+        658,
+        388
+      ],
+      [
+        "查询\"Handoff check 20261210 indigo\"",
+        724,
+        422
+      ],
+      [
+        "T 翻译\"Handoff check 20261210 indigo\"",
+        713,
+        445
+      ],
+      [
+        "Q 用\"Google\"搜索",
+        646,
+        480
+      ],
+      [
+        "剪切",
+        595,
+        516
+      ],
+      [
+        "拷贝",
+        594,
+        540
+      ],
+      [
+        "粘贴",
+        594,
+        564
+      ],
+      [
+        "山共享.",
+        616,
+        598
+      ],
+      [
+        "格式 字体",
+        608,
+        633
+      ],
+      [
+        "拼写和语法",
+        614,
+        670
+      ],
+      [
+        "替換",
+        595,
+        693
+      ],
+      [
+        "转换",
+        594,
+        717
+      ],
+      [
+        "语音",
+        595,
+        741
+      ],
+      [
+        "• 自动填充",
+        623,
+        775
+      ],
+      [
+        "Oe 服务",
+        609,
+        799
+      ],
+      [
+        "10",
+        583,
+        863
+      ],
+      [
+        "0.",
+        647,
+        861
+      ],
+      [
+        "MtV",
+        808,
+        860
+      ],
+      [
+        "＞",
+        865,
+        774
+      ]
+    ],
+    "menu": {
+      "layer": 101,
+      "pid": 98911,
+      "number": 3074,
+      "bounds": {
+        "X": 492,
+        "Height": 562,
+        "Y": 328,
+        "Width": 471
+      }
+    },
+    "copy": [
+      "拷贝",
+      594,
+      540
+    ],
+    "front": "Nearpane",
+    "copyAt": 1796967565.235939,
+    "result": "3d141c55206c0f10c45d5e76ab5d3dfaffb83dcba22436247208d012330ee54a",
+    "matchesNotebook": true,
+    "matchesOther": false,
+    "frontAfter": "Nearpane"
+  },
+  "menuItems": [
+    [
+      "Undo",
+      185,
+      48
+    ],
+    [
+      "Redo",
+      184,
+      73
+    ],
+    [
+      "Cut",
+      179,
+      108
+    ],
+    [
+      "Copy",
+      184,
+      132
+    ],
+    [
+      "Paste",
+      185,
+      155
+    ],
+    [
+      "Paste and Match Style",
+      235,
+      180
+    ],
+    [
+      "Delete",
+      188,
+      203
+    ],
+    [
+      "Complete",
+      198,
+      228
+    ],
+    [
+      "Select All",
+      198,
+      251
+    ],
+    [
+      "Insert",
+      185,
+      287
+    ],
+    [
+      "Attach Files...",
+      208,
+      310
+    ],
+    [
+      "Add Link...",
+      199,
+      335
+    ],
+    [
+      "Q Find",
+      195,
+      368
+    ],
+    [
+      "Spelling and Grammar",
+      237,
+      405
+    ],
+    [
+      "Substitutions",
+      209,
+      429
+    ],
+    [
+      "Transformations",
+      218,
+      452
+    ],
+    [
+      "Speech",
+      192,
+      477
+    ],
+    [
+      "圓 AutoFill",
+      203,
+      513
+    ],
+    [
+      "k Start Dictation...",
+      232,
+      536
+    ],
+    [
+      "Emoji & Symbols",
+      244,
+      561
+    ],
+    [
+      "g8Z",
+      383,
+      49
+    ],
+    [
+      "合88Z",
+      378,
+      73
+    ],
+    [
+      "88X",
+      383,
+      109
+    ],
+    [
+      "おV",
+      384,
+      156
+    ],
+    [
+      "T合gV",
+      370,
+      179
+    ],
+    [
+      "tO",
+      384,
+      228
+    ],
+    [
+      "记事本",
+      486,
+      109
+    ],
+    [
+      "RH.txt",
+      437,
+      138
+    ],
+    [
+      "RH | desk note for copies",
+      498,
+      160
+    ],
+    [
+      "ひ8A",
+      377,
+      310
+    ],
+    [
+      "J8K",
+      385,
+      334
+    ]
+  ],
+  "menuOwner": "TextEdit",
+  "copyHit": {
+    "layer": 101,
+    "number": 3078,
+    "pid": 3336,
+    "bounds": {
+      "X": 77,
+      "Height": 695,
+      "Y": -44,
+      "Width": 412
+    }
+  },
+  "copyResult": {
+    "frontAfter": "TextEdit",
+    "count": 49,
+    "sha256": "ba6aad78c2ae90d792e1d89d4b2ffd6b7fc60e539a7bd1d9dfa2c36d197ba060",
+    "matchesNote": false,
+    "matchesOtherDocument": true,
+    "noChange": false,
+    "at": 1796967570.046587
+  },
+  "after": {
+    "noteUnchanged": true,
+    "textUnchanged": true
+  },
+  "textEditFinal": {
+    "epoch": 1796967575.169915,
+    "front": "TextEdit",
+    "length": 49,
+    "digest": "ba6aad78c2ae90d792e1d89d4b2ffd6b7fc60e539a7bd1d9dfa2c36d197ba060",
+    "matched": true
+  },
+  "closed": true,
+  "end": 1796967577.498261,
+  "finalNotebookUnchanged": true,
+  "endPID": 98911
+}

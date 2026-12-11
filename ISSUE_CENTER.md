@@ -3053,6 +3053,15 @@ NP-NOTE-IME-COMPOSITION-001 取得同机阳性对照。记事本输入苹果简�
 
 
 
+### NP-NOTE-MENU-TARGET-001 — 记事本中已有选区，顶部“编辑”菜单却会切回另一文稿
+
+- **范围和状态**　P3 产品设计优化机会。2026-12-11，正式 Stable 0.0.9（129），隔离 macOS 27.2（26B123），仓库记事本与系统菜单。已实测复制对象切换。菜单栏明确标着 TextEdit，打开菜单时该窗口也回到前面。未发现 Nearpane 把自己的复制命令发给其他应用。
+- **场景与步骤**　在 TextEdit 新建并打开只含合成内容的文件，选中 49 个字符。保持选区并打开 Nearpane 管理窗，在仓库记事本选中末行的 29 个字符。先按 ⌘C 核对剪贴板，再保持该行蓝色选中，改点屏幕顶端 Edit → Copy。每次复制前使用独立的剪贴板标记排除残留。
+- **实际与频率**　快捷键复制到记事本末行。点菜单前前台进程为 Nearpane，打开 Edit 后切到 TextEdit，Copy 所属菜单窗也在 TextEdit 进程。剪贴板随之变成另一文稿的 49 个字符，摘要与该文件原选区一致。两份内容不同的测试文稿中各重现一次，合计 2/2。第二份还有正文右键对照。点“拷贝”后保持在 Nearpane，所得 29 字符与快捷键相同，随后点顶部 Edit → Copy 才得到 TextEdit 原选区。首次右键仅打开菜单，识别工具未包含“拷贝”一词，在点菜单项前停止，未计入复制次数。[正文菜单](docs/verification/stable-0.0.9-soak-20261211/note-copy-context.png) · [第二份文稿和右键对照](docs/verification/stable-0.0.9-soak-20261211/note-copy-target-DeskQA83RH.json)。两份正文均未改变，无外发。
+- **预期和影响**　习惯从屏幕顶部选取复制命令的用户，可能在切到下一款应用后才注意到复制错了文稿。希望鼠标用户能在当前选区旁辨认可作用于记事本的命令。此项关注操作对象的辨认，不要求接管另一应用的菜单或改变常驻模式。
+- **初步归因**　对两次复制的来源有高置信度。正式宿主使用 [accessory 激活策略](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneHost/NearpaneApp.swift#L378) 并注册[应用自身的编辑命令](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/NativeEditingMenu.swift#L15-L34)。本例顶部仍显示上一普通应用的菜单，符合该运行方式。对此机制的置信度中等，未更改激活策略作因果试验。
+- **建议和回归**　可直接用 ⌘C 或在蓝色选区右键点“拷贝”。如用户仍易误选，可提高现有右键操作的可发现性。对照上一应用有选区、无选区、无活动文稿，分别检查键盘、正文右键和系统顶部菜单的前台归属、写入内容和两份原文。[记事本蓝色选区](docs/verification/stable-0.0.9-soak-20261211/note-copy-selected.png) · [点开 Edit 后的前台](docs/verification/stable-0.0.9-soak-20261211/note-copy-menu.png) · [窗口、进程和剪贴板摘要](docs/verification/stable-0.0.9-soak-20261211/note-copy-target-DeskQA61MV.json)。
+
 ### NP-MUSIC-ARTIST-HELP-001 — 光标已移到播放键，演唱者提示仍遮住播放和下一首
 
 - **范围与状态**　P3，UI/UX，2026-12-11 13:09 确认间歇性遮挡。正式 0.0.9（129），隔离 macOS 27.2（26B123），1440 × 900，左侧工作板从精简竖条展开，音乐板宽 240 点。
