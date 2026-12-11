@@ -5,7 +5,7 @@ import Foundation
 import ImageIO
 import RiftletCore
 
-struct ScreenshotArchiveEntry: Identifiable {
+struct ScreenshotArchiveEntry: Identifiable, Equatable {
     let record: AssetRecord
     let attachment: String?
     var id: UUID { record.id }

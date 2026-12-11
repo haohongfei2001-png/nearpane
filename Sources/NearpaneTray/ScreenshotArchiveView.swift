@@ -301,6 +301,21 @@ private typealias ViewState<T> = State<T>
                 retry += 1
                 return
             }
+            // A pinned archive can receive a new-captures notice while the
+            // reader has scrolled away from the selected image. Publishing
+            // an identical grid and detail again can bring that image back
+            // into view. Compare the complete rows, including attachment
+            // status. A detail outside this page still needs a fresh read.
+            if currentSnapshot, !explicit, !refreshed.isEmpty, refreshed == entries,
+               selectedEntry?.id == navigation.selectedID,
+               selectedEntry.map({ refreshed.contains($0) }) ?? true {
+                if navigation.throughSequence != ceiling { navigation.throughSequence = ceiling }
+                if let last {
+                    if hasOlder != last.hasOlder { hasOlder = last.hasOlder }
+                    if hasNewCaptures != last.hasNewCaptures { hasNewCaptures = last.hasNewCaptures }
+                }
+                return
+            }
             if explicit || (!pinned && entries.first?.id != refreshed.first?.id) {
                 navigation.scrollID = nil
                 navigation.atNewest = true
