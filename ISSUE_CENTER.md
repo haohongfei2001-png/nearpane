@@ -3019,3 +3019,11 @@ NP-010-NOTE-UNDO-001 补证，侧栏输入后两处正文 51→64 字符，1、2
 **第 30 批第1段。** [16503944284](https://github.com/haohongfei2001-png/nearpane/actions/runs/48751887982/artifacts/16503944284)，序列 120，与启动相同的 0.0.11（131）10881c6 私有公证 ZIP。27 图，三选向 Finder 连续交付见 NP-011-SELECTION-TRANSFER-001。multi-delivery/events.jsonl 从 0 起，3–4、5–6、7–8、9–11、13–15、19–23、25–27、33–35 共 29.912 秒，取首次收件，排除后续稳定性复读。另行从侧栏交付新文件，程序化移走原件后从未勾选的新行名称、图标各拖两次，原路径放入不同内容再各拖两次。仓库实际前台 Nearpane 2 次、Chrome 6 次，含侧栏共 9 次起点均命中 1283。Chrome 本地草稿九次各收原 50 字节（178a1fab…），未收到同名替代件 bf328c79… 或其余三份已选资料。file/receipt.json 按每次首个 trusted dragenter 到实际文件读回计 17.704 秒。
 
 持续段 1238 次 CG 命中、740 次肯定读回，35 组记事本与 34 组待办，17 次 AX 实改尺寸，剔除 51 次尺寸未变、34 次无截图入口等后 564.199 秒。该段合计 **611.815 秒**，还差 **1788.185 秒**，并行 Chrome 定向未加时。
+
+### NP-011-FEEDBACK-ENTRY-001 — 点「反馈与建议」文字无法展开，只有左边的小箭头有效
+
+**P2 · 已确认命中差异，建议扩大入口。** 12 月 11 日，Stable 0.0.11（131）`10881c657995782997c350181551a5cf0bfa1a27`，私有公证 ZIP 863198557，SHA-256 `63483e378f48d68f44ce7416a5f3cfdc5bdb8fc4a9eab69c3330bfd8e3ba3080`，Developer ID ZB9D4T66QB，隔离 macOS 26.7.2、26.7.3 arm64。旧版仅在 0.0.8 第四小时检查点观察过，本次用新版单独编号。
+
+- **操作及预期。** 点设置 → 关于与更新 → 卡片上的「反馈与建议」，预期点标题和箭头都能展开编辑器，再点可收起。
+- **实际及影响。** [16508110331](https://github.com/haohongfei2001-png/nearpane/actions/runs/48755949107/artifacts/16508110331) 点标题 (216.25,481)，系统命中 PID 1280 的 np.feedback.open，三张图一直折叠，试跑因此中断。[16508041589](https://github.com/haohongfei2001-png/nearpane/actions/runs/48756448045/artifacts/16508041589) 在第二台桌面点 (232,481)、(250,481) 仍为 0，点 (198,481) 箭头立即变 1，编辑器出现并可输入。三次均实发合成鼠标事件、查点命中 PID 1266 同一 AXDisclosureTriangle。用户容易误以为入口失效。没有提交反馈。
+- **初查与验收。** [ProductFeedbackSettings.swift 第 266 行](https://github.com/haohongfei2001-png/nearpane/blob/10881c657995782997c350181551a5cf0bfa1a27/Sources/NearpaneUI/ProductFeedbackSettings.swift#L266) 使用系统 DisclosureGroup，标题没有独立响应。建议统一整行开合，检查窄窗和常规窗的标题左右端、箭头、留白及键盘，每次只切一次，收起重开保留正文。
