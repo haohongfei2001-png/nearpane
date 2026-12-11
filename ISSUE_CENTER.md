@@ -63,6 +63,8 @@
 
 ### NP-011-FILE-RESTORE-IDENTITY-001 — 同目录其他文件接管已删除副本的身份
 
+**P1 补证 · 还原后查找与对外交付。** [独立复现 16489574434](https://github.com/haohongfei2001-png/nearpane/actions/runs/48720714600/artifacts/16489574434)，同一私有公证包 131 / 10881c6，macOS 26.7.2 arm64。再次用不同名、不同内容的同目录备份构造前提。Finder 放回后两个原路径哈希均正确。退出重开（3648→5388），搜 Alpha 显示「没有匹配的文件」，清空后原 UUID D2DBFC8C… 显示 Backup-ed1d60.txt。分别从两行拖进两个空 Finder 窗口，起点命中 Nearpane 5388，终点命中 Finder 321。各一次拖放、各四次收件读回。对照 Beta 始终为 dcdc5aad…，原 Alpha 行交付的是 Backup（d234a5c3…），与已放回的 Alpha（805b8576…）不同。行名已显示 Backup，未观察到显示 Alpha 却静默发错内容。修复验收须覆盖原名检索、预览及接收端摘要一致。见 revisit 原图 14–21、delivery-* 和 events.jsonl。与第 26 批并行，不另计时。
+
 **P1 · 已确认，真实废纸篓放回后仍预览到备份。** 2026-12-11 13:24 北京时间，隔离 macOS 26.7.2 arm64，Stable 0.0.11（131）私有公证候选 `10881c657995782997c350181551a5cf0bfa1a27`，Developer ID ZB9D4T66QB，ZIP 863198557，SHA-256 `63483e378f48d68f44ce7416a5f3cfdc5bdb8fc4a9eab69c3330bfd8e3ba3080`。从 Finder 拖入三份样本，仓库筛选删除 Beta 作无备份对照。工具在 Alpha 的保存目录旁置另一份不同内容的 Backup-83d587.txt，未改记录文件。实点仅选 Alpha 并删除，原 UUID C2D02CC6… 立即转而列出 Backup，记录名改为 Backup、来源仍是 Alpha。
 
 Finder PID 337 的 Trash 窗口逐一右击 Alpha 和 Beta，两次系统命中对应文件和 Put Back 菜单项并点下，两个原路径的 SHA-256 均与各自源文件完全一致。期望两份都按原名、原身份恢复。实际返回仓库及正常退出重开（1293→2588）后，Beta 按原 UUID 正常恢复，Keep 未变；Alpha 仍不在列表。点原 UUID 行再点预览，标题为 Backup-83d587.txt，正文为「Independent backup 83d587 only.」。用户在仓库找不到已经放回的文件，可能误取备份。磁盘 Alpha 仍完整，未证实文件损毁。建议已删除记录等待原目标恢复，避免用目录中唯一普通文件替代，验收覆盖同机无备份对照、重启、预览及实际交付哈希。[原图 12–18、命中及记录读回 16490046709](https://github.com/haohongfei2001-png/nearpane/actions/runs/48720291055/artifacts/16490046709)。[前次 16488989271](https://github.com/haohongfei2001-png/nearpane/actions/runs/48720044200/artifacts/16488989271) 因未启用待办停在跨页步骤，已移除补测对该入口的依赖。并行时段不重复计。
