@@ -115,6 +115,50 @@ def run():
             for k in ("product-permission-guidance-close","main-nav-settings","settings-nav-displays"):
                 probe("press",k);time.sleep(.3)
 
+        track_note = os.environ.get("NP_SCREEN_NOTE") == "1"
+        editor_id = "notebook-editor-document"
+        marker = "OnSecond" + uuid.uuid4().hex[:8]
+        original_text = None
+        def record_note(stage, **fields):
+            with (out/"note-events.jsonl").open("a") as stream:
+                print(json.dumps(dict(stage=stage, uptime=time.monotonic(), **fields), ensure_ascii=False),file=stream)
+
+        def pointer(*args):
+            return json.loads(call(work/"pointer", *args))
+
+        def read_note(stage):
+            node = pointer("find", host, "id", editor_id)
+            body = node.get("value")
+            if not isinstance(body, str):
+                raise RuntimeError("Cannot read editor at " + stage)
+            record_note(stage, sha=hashlib.sha256(body.encode()).hexdigest(), size=len(body),
+                        count=body.count(marker), suffixCount=body.count("Back" + marker[8:]),
+                        frame=node.get("frame"), front=pointer("front"))
+            return body
+
+        def press_visible(key, bounds):
+            item = pointer("find",host,"id",key)
+            if not item.get("frame"):
+                raise RuntimeError("No frame for " + key)
+            x,y,w,h = item["frame"]
+            px,py = round(x+w/2),round(y+h/2)
+            dx,dy,dw,dh = bounds
+            hit = pointer("rowhit",px,py,key)
+            ok = (dx <= px < dx+dw and dy <= py < dy+dh and hit.get("pid")==host and
+                  any(a.get("id")==key for a in hit.get("ancestors",[])))
+            record_note("hit", key=key, pointer=[px,py], bounds=bounds, hit=hit, matched=ok)
+            if not ok:
+                raise RuntimeError("Wrong display or covered control " + key)
+            call(work/"pointer","click",px,py)
+            time.sleep(.35)
+
+        def enter_note(token):
+            posted = pointer("keyboard",host,"text",token)
+            record_note("input",token=token,result=posted)
+            if not posted.get("posted"):
+                raise RuntimeError("Wrong frontmost app")
+            time.sleep(.45)
+
         def seed(index=1):
             nonce=str(uuid.uuid4());temp=work/"new-command"
             temp.write_text(json.dumps({"nonce":nonce,"index":index,"op":"seed"}));temp.replace(work/"A.command")
@@ -227,9 +271,25 @@ def run():
             settings();summary["moveManagement"]=probe("move","nearpane-main-window",vx+5,vy+35);time.sleep(.6)
             beforeChoice=snap("06-management-on-virtual")
             summary["selectVirtualInNativeSettings"]=probe("select-virtual");time.sleep(1.5)
+            if track_note:
+                try:
+                    host=summary["launch"]["pid"]
+                    call("xcrun","clang","-O1","-fobjc-arc","-framework","AppKit","-framework",
+                         "ApplicationServices",HERE/"file_ax.m","-o",work/"pointer",timeout=50)
+                    for key in ("main-nav-library","settings-nav-memoArchive",editor_id):
+                        press_visible(key,v["bounds"])
+                    baseline=read_note("before-input")
+                    enter_note(marker)
+                    typed=read_note("secondary-edited")
+                    shot("06-secondary-typed",2)
+                    if typed.count(marker)!=1 or typed.replace(marker,"")!=baseline:
+                        raise RuntimeError("Secondary input did not insert at a caret")
+                    original_text=typed
+                except Exception as e:
+                    record_note("partial-before",reason=str(e))
             beforeRemove=snap("07-before-unplug");shot("07-unplug-before-main");shot("07-unplug-before-secondary",2)
             summary["beforeRemovePanelOnVirtual"]=is_on(panel(beforeRemove),v["bounds"])
-            summary["beforeRemoveManagerOnVirtual"]=any(w["layer"]==0 and is_on(w,v["bounds"]) for w in beforeChoice["hostCG"])
+            summary["beforeRemoveManagerOnVirtual"]=any(w["layer"]==0 and is_on(w,v["bounds"]) for w in beforeRemove["hostCG"])
             (work/"display-stop").touch();holder.wait(timeout=5);holder=None
             for _ in range(35):
                 if vid not in screens(probe("snapshot")):break
@@ -239,6 +299,26 @@ def run():
             final_main=screens(after).get(main_id)
             summary["panelRecoveredWithoutReopening"]=bool(final_main and summary["beforeRemovePanelOnVirtual"] and is_on(panel(after),final_main["bounds"]))
             summary["managerReturnedWithoutReopening"]=bool(final_main and summary["beforeRemoveManagerOnVirtual"] and any(w["layer"]==0 and is_on(w,final_main["bounds"]) for w in after["hostCG"]))
+            if track_note and original_text is not None:
+                try:
+                    if after.get("candidatePID")!=host or not summary["virtualRemoved"]:
+                        raise RuntimeError("Original PID or unplug not verified")
+                    returned=read_note("unplug-no-reactivation")
+                    summary["sameTextOnReturn"]=returned==original_text
+                    if returned!=original_text:
+                        raise RuntimeError("Changed body after unplug")
+                    press_visible(editor_id, final_main["bounds"])
+                    enter_note("Back"+marker[8:])
+                    edited=read_note("primary-edited")
+                    shot("09-primary-typed")
+                    for key in ("main-nav-modules","main-nav-library","settings-nav-memoArchive"):
+                        press_visible(key,final_main["bounds"])
+                    revisited=read_note("page-return")
+                    shot("10-primary-revisited")
+                    summary["sameTextAfterNavigation"]=(edited==revisited and
+                        edited.count("Back"+marker[8:])==1 and edited.replace("Back"+marker[8:],"")==original_text)
+                except Exception as e:
+                    record_note("partial-after",reason=str(e))
             summary["status"]="OBSERVED"
         except Exception as e:
             summary["status"]="PARTIAL";summary["reason"]=str(e)
