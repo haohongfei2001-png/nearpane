@@ -708,6 +708,18 @@
 18. **建议回归。** 在有多处匹配的长笔记中，对输入查询和点击“最新”的间隔取 0–600 毫秒，核实首个和最后选区、搜索计数以及全文摘要。再覆盖显式上一项、下一项、日期、清除查询和跨页恢复。
 
 
+### NP-NOTE-DATE-EDIT-001 — 关闭记事本搜索后定位空日期，下一次键入会覆盖先前日期的匹配词
+
+- **模块、分类与等级**　仓库记事本的搜索选区、日期定位和键盘焦点。P1 交互逻辑缺陷，会造成持久化的非预期历史正文修改。
+- **测试版本与前置条件**　正式签名 Stable 0.0.9（129），宿主 macOS 27.0（26A428）。在独立资料中准备七个日期的笔记。12 月 5 日和 8 日均含 `weekly record`，12 月 3 日为空。
+- **场景与复现步骤**　① 打开仓库记事本，搜索 `weekly record`，等匹配出现。可停在第一个结果或点击下一处。② 点击关闭搜索。③ 点击日历，在原生日期控件选择没有记录的 12 月 3 日，等日历收起、界面显示“这一天没有记录”。④ 不点正文，直接按无修饰数字键 7。⑤ 正常退出再打开，核对两个历史日期。
+- **实际表现与频率**　选择空日期时，先前日期的 13 个字符仍有可见蓝色选区，编辑器已获得键盘焦点。按键后，12 月 5 日的 `Beta weekly record` 变为 `Beta 7`，选择第二个结果时 12 月 8 日的 `Echo weekly record` 变为 `Echo 7`。两次各自只有该历史记录改变，UUID 和日期保留，正常重开仍是修改后的正文。另一个独立资料第三次复现后，立即用系统撤销恢复，重开与原来七条记录一致。共 3/3 触发，两种匹配位置。
+- **预期表现与用户影响**　空日期没有可定位记录时，不应让此前的搜索匹配继续作为下一次键入的替换目标。用户只是结束查找、尝试定位一天并开始打字，就可能改写几天前已经保存的笔记；当场察觉后可以撤销。界面本来就是连续文档，此项不要求为所选日期建立单独的编辑页。
+- **对照与去重**　搜索框保持打开时，选空日期或另一有记录日期后键入，数字只进入搜索框，原正文保持。没有先搜索时，选同一空日期再键入，在当日新增一条 `7`，旧记录保持，重开一致。NP-NOTE-DATE-FEEDBACK-001 讨论提示中缺少日期；NP-NOTE-SEARCH-002 讨论较早的异步结果覆盖“最新”。本项在匹配已稳定、搜索已关闭后发生。
+- **初步技术根因与置信度**　关闭搜索会清空查询并收起搜索框。选择空日期会更新导航请求，目标范围返回 nil；原生编辑器只在存在目标范围时才设置选区。实际焦点回到正文时旧选区仍有效。选区、焦点、原生键入和磁盘结果均有直接读回，置信高。系统如何在日期弹框关闭后选定第一响应者仍未对签名进程插桩。[日期与导航范围](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/NotebookLibraryView.swift#L114-L158) · [空日期范围](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/NotebookLibraryView.swift#L196-L212) · [原生选区更新](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/NotebookTextEditor.swift#L224-L236)。
+- **建议方向与回归**　空日期定位结束时明确键盘目标，并解除来自检索的可替换选区。覆盖首末匹配、开关搜索框、有记录及空日期，分别使用字符、退格、中文输入和撤销。逐一核对焦点、全文、各日期的记录 UUID、修改范围及重启恢复。
+- **现场证据**　[六组输入、焦点、日期、存储与重开对照](docs/verification/stable-0.0.9-soak-20261211/empty-date-previous-selection-replacement.json) · [空日期提示和可见旧选区](docs/verification/stable-0.0.9-soak-20261211/date-type-empty-closed-search-just-after-calendar.png) · [同一原窗按键后](docs/verification/stable-0.0.9-soak-20261211/date-type-empty-closed-search-after-native-digit.png) · [另一日期独立重开](docs/verification/stable-0.0.9-soak-20261211/date-type-empty-closed-second-after-normal-reopen.png)。
+
 ### NP-NOTE-MULTIRANGE-001 — 已撤销确认：记事本的无修饰删除键可正确处理两个不相邻选区
 
 **同一访客的签名程序与 ABC 输入。** macOS 27.2 的正式 129 仓库和 TextEdit 使用相同两行测试文案、真实双范围和同一 ABC 输入源。签名程序收到了键码 7、零修饰的 x，保存结果为第一行“Keep x at the start.”、第二行“Leave Saffron at the end.”。一次撤销恢复 Cobalt，一次重做再次写为 x，与系统 TextEdit 的已保存文稿完全一致。测试结束时原测试块的 UUID 和完整正文均已恢复。[正式包的输入源、手势与磁盘回读](docs/verification/stable-0.0.9-soak-20261211/signed-129-abc-multiple-ranges.json) · [真正的 TextEdit 文稿](docs/verification/stable-0.0.9-soak-20261211/guest-textedit-multirange-receipts.json)。
