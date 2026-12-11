@@ -1,0 +1,306 @@
+{
+  "version": "0.0.9 (129)",
+  "track": "46df3c7257f25113f15286a268b1314d627c9c9aa11463b4c5d395c9e8cfbf09",
+  "testRecording": "175s synthetic Auld Lang Syne / Traditional. QA129-Trad-64E7. No lyric field. Not the audio of either online release.",
+  "originalID": "38309614",
+  "originalHash": "6c8c6f834f76bdef5a33f908a42f8f26c3a5a3f54c1ce53a6ccab3c0908045d9",
+  "originalCueCount": 16,
+  "alternate": {
+    "id": "32789932",
+    "hash": "8214f667400f2d1bb17d7ce3c0dec1b02ee1999e3a4e161ec61c0c2cc96e8a5a",
+    "cueCount": 16,
+    "matched": {
+      "durationMS": 171000,
+      "artists": [
+        "[traditional]"
+      ],
+      "album": "Moonlight Serenade",
+      "fingerprint": "lrclib:32789932",
+      "title": "Auld Lang Syne",
+      "platformIDs": [
+        {
+          "namespace": "lrclib",
+          "value": "32789932"
+        }
+      ],
+      "versionTags": []
+    },
+    "cueTimes": [
+      5210,
+      10490,
+      21260,
+      33270,
+      37040,
+      44920,
+      61670,
+      68210,
+      74220,
+      111140,
+      116850,
+      122810,
+      165750,
+      170590,
+      177130,
+      183060
+    ],
+    "file": "7b3e83ec8da155c65c5597ae56b79031d2d0bfd51903f4e36e897a6c324ce32e.json",
+    "rawBytes": 2044
+  },
+  "originalBindingsPreserved": true,
+  "replay": true,
+  "timeline": [
+    {
+      "at": 1796969039.296299,
+      "stage": "first",
+      "playing": true,
+      "automatic": 1,
+      "bound": 3,
+      "rejected": [],
+      "image": "1211-140357-traditional-first-bd35354e1e.png"
+    },
+    {
+      "at": 1796969043.360424,
+      "stage": "chosen-hover",
+      "playing": true,
+      "automatic": 1,
+      "bound": 3,
+      "rejected": [],
+      "image": "1211-140401-traditional-chosen-hover-d69c13ad89.png"
+    },
+    {
+      "at": 1796969130.426133,
+      "stage": "action-hover",
+      "playing": true,
+      "automatic": 1,
+      "bound": 3,
+      "rejected": [],
+      "image": "1211-140529-traditional-action-hover-9e74df951b.png"
+    },
+    {
+      "at": 1796969137.955363,
+      "stage": "after-source",
+      "playing": true,
+      "automatic": 1,
+      "bound": 3,
+      "rejected": [],
+      "image": "1211-140536-traditional-after-source-8b80f1f253.png"
+    },
+    {
+      "at": 1796969141.713835,
+      "stage": "loaded-source",
+      "playing": true,
+      "automatic": 1,
+      "bound": 3,
+      "rejected": [],
+      "image": "1211-140540-traditional-loaded-source-1a2af75e0e.png"
+    },
+    {
+      "at": 1796969156.523839,
+      "stage": "action-hover",
+      "playing": true,
+      "automatic": 1,
+      "bound": 3,
+      "rejected": [],
+      "image": "1211-140555-traditional-action-hover-4e80114b63.png"
+    },
+    {
+      "at": 1796969167.257605,
+      "stage": "after-reject",
+      "playing": true,
+      "automatic": 0,
+      "bound": 3,
+      "rejected": [
+        "38309614"
+      ],
+      "image": "1211-140606-traditional-after-reject-3c5eaf1cd1.png"
+    },
+    {
+      "at": 1796969175.043477,
+      "stage": "action-hover",
+      "playing": true,
+      "automatic": 0,
+      "bound": 3,
+      "rejected": [
+        "38309614"
+      ],
+      "image": "1211-140614-traditional-action-hover-9bc1788fcf.png"
+    },
+    {
+      "at": 1796969182.109653,
+      "stage": "after-retry",
+      "playing": true,
+      "automatic": 0,
+      "bound": 3,
+      "rejected": [
+        "38309614"
+      ],
+      "image": "1211-140621-traditional-after-retry-b3a9c37df8.png"
+    },
+    {
+      "at": 1796969186.9890292,
+      "stage": "retry-settled",
+      "playing": true,
+      "automatic": 0,
+      "bound": 3,
+      "rejected": [
+        "38309614"
+      ],
+      "image": "1211-140625-traditional-retry-settled-cfe828489f.png"
+    },
+    {
+      "at": 1796969200.476151,
+      "stage": "pause-after-rejection",
+      "playing": false,
+      "automatic": 0,
+      "bound": 3,
+      "rejected": [
+        "38309614"
+      ],
+      "image": "1211-140639-traditional-pause-after-rejection-ae1af76740.png"
+    },
+    {
+      "at": 1796969207.8312068,
+      "stage": "action-hover",
+      "playing": false,
+      "automatic": 0,
+      "bound": 3,
+      "rejected": [
+        "38309614"
+      ],
+      "image": "1211-140646-traditional-action-hover-f65bf1de1c.png"
+    },
+    {
+      "at": 1796969214.970407,
+      "stage": "after-versions",
+      "playing": false,
+      "automatic": 0,
+      "bound": 3,
+      "rejected": [
+        "38309614"
+      ],
+      "image": "1211-140653-traditional-after-versions-36deb3810c.png"
+    },
+    {
+      "at": 1796969218.413103,
+      "stage": "loaded-versions",
+      "playing": false,
+      "automatic": 0,
+      "bound": 3,
+      "rejected": [
+        "38309614"
+      ],
+      "image": "1211-140657-traditional-loaded-versions-5687643c4b.png"
+    },
+    {
+      "at": 1796969268.655324,
+      "stage": "action-hover",
+      "playing": false,
+      "automatic": 0,
+      "bound": 3,
+      "rejected": [
+        "38309614"
+      ],
+      "image": "1211-140747-traditional-action-hover-22bbad9fb8.png"
+    },
+    {
+      "at": 1796969275.794451,
+      "stage": "after-versions",
+      "playing": false,
+      "automatic": 0,
+      "bound": 3,
+      "rejected": [
+        "38309614"
+      ],
+      "image": "1211-140754-traditional-after-versions-c71aa81891.png"
+    },
+    {
+      "at": 1796969279.287101,
+      "stage": "loaded-versions",
+      "playing": false,
+      "automatic": 0,
+      "bound": 3,
+      "rejected": [
+        "38309614"
+      ],
+      "image": "1211-140758-traditional-loaded-versions-8e1fc73fee.png"
+    },
+    {
+      "at": 1796969316.8451421,
+      "stage": "action-hover",
+      "playing": false,
+      "automatic": 0,
+      "bound": 3,
+      "rejected": [
+        "38309614"
+      ],
+      "image": "1211-140835-traditional-action-hover-fe4e266c3b.png"
+    },
+    {
+      "at": 1796969324.075969,
+      "stage": "after-versions",
+      "playing": false,
+      "automatic": 0,
+      "bound": 3,
+      "rejected": [
+        "38309614"
+      ],
+      "image": "1211-140843-traditional-after-versions-91e8cfa2e9.png"
+    },
+    {
+      "at": 1796969327.5383282,
+      "stage": "loaded-versions",
+      "playing": false,
+      "automatic": 0,
+      "bound": 3,
+      "rejected": [
+        "38309614"
+      ],
+      "image": "1211-140846-traditional-loaded-versions-f54f8f9db8.png"
+    },
+    {
+      "at": 1796969333.2558599,
+      "stage": "alternate-selected",
+      "playing": false,
+      "automatic": 1,
+      "bound": 4,
+      "rejected": [
+        "38309614"
+      ],
+      "image": "1211-140851-traditional-alternate-selected-e68e32c6b2.png"
+    },
+    {
+      "at": 1796969336.7808902,
+      "stage": "alternate-stable",
+      "playing": false,
+      "automatic": 1,
+      "bound": 4,
+      "rejected": [
+        "38309614"
+      ],
+      "image": "1211-140855-traditional-alternate-stable-7510b1a066.png"
+    },
+    {
+      "at": 1796969355.956193,
+      "stage": "action-hover",
+      "playing": true,
+      "automatic": 1,
+      "bound": 4,
+      "rejected": [
+        "38309614"
+      ],
+      "image": "1211-140914-traditional-action-hover-18f796b874.png"
+    },
+    {
+      "at": 1796969360.504647,
+      "stage": "replayed-alternate",
+      "playing": true,
+      "automatic": 1,
+      "bound": 4,
+      "rejected": [
+        "38309614"
+      ],
+      "image": "1211-140919-traditional-replayed-alternate-190e7de7ff.png"
+    }
+  ],
+  "uncertainty": "Two cue starts are beyond the duration of the deliberately different recording. No claim about a player defect."
+}
