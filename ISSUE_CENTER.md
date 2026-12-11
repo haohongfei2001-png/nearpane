@@ -3167,3 +3167,7 @@ NP-010-NOTE-UNDO-001 补证，侧栏输入后两处正文 51→64 字符，1、2
 - [16515692552](https://github.com/haohongfei2001-png/nearpane/actions/runs/48761758959/artifacts/16515692552) 序列 127，31 图。查找关、开、开、关四轮进入设置权限页再返回，四次正文哈希均未变，两次点恢复 probe 后焦点均在 notebook-search。permission-return/events.jsonl 1–10、21–28、38–39、41–49、59–60、62–68 计 28.629 秒。未改变系统权限。另四次定向 Unicode 输入有回执，未另计。持续段 1327 命中、790 肯定读回 584.983 秒。合计 **613.612 秒**。
 
 四段 process.csv 单调采样窗 238–1102、1113–1976、1989–2850、2864–3725 秒，串行去重共 **2452.289 秒（40 分 52.289 秒）**，差额 0，距整小时差 1147.711 秒，无需补时。排除试跑 48.870 秒、失败查点、超 2.5 秒持续段断点、216 次尺寸未变、141 次截图入口不可用及一次仓库入口不可用。未覆盖真实截图交付、权限拒绝恢复、授权全屏、多屏、Space 或睡眠唤醒。
+
+**第 32 批 · 切至 Stable 0.0.12（132），2026-12-11 北京时间 19:23:51 启动正式段。** [48772312069](https://github.com/haohongfei2001-png/nearpane/actions/runs/48772312069) · [启动 16515918455](https://github.com/haohongfei2001-png/nearpane/actions/runs/48772312069/artifacts/16515918455)。公开仍是 0.0.9。#70 当时头 9cf3e1c，实际使用相差 2 提交的 `472b379aa2d93024dcf030b840c3bb68bee2d15f`，包内源码与[产出 16516947217](https://github.com/haohongfei2001-png/nearpane/actions/runs/48768665125/artifacts/16516947217) 同 SHA。上游整体 cancelled，组装与归档步骤成功，实际已打开。外层 SHA-256 9929c03a0630cfcd6661013e5d79eebb7d7ef26eb138dc2851628456403e730d，内层开发 ZIP e61c52358f2bbaae8c4d09f17fcfb0b86102c468065621463d35ce7ff2cde488，ad hoc 无 Team ID，未作发行验证。
+
+隔离 macOS 26.7.3 arm64，PID 1272。27 图，20 次系统查点匹配，正文和查找均读到 probe。试跑 101 次 CG 命中、54 次肯定读回，48.225 秒单列。三次音乐工作板未出现，setup/modules 显示随附模块未通过官方签名验证，domain-lyrictile 有未安装及重装指引，按工程包限制登记。截图板待下载。正式段尚待 latest-32-segment-1，当前核实 0 秒，待核 2400 秒。
