@@ -237,6 +237,49 @@ static void verifyReopen(NSString *expected,NSString *path){
  logEvent(@"reopenedComposition",@{@"previousPID":@(old),@"newPID":@(app.processIdentifier),@"wholeTextEqualsBeforeQuit":@(liveEditor && [atExit isEqual:nowText]),@"wholeTextEqualsLastTrial":@([expected isEqual:nowText]),@"beforeLength":@(atExit.length),@"afterLength":@(nowText.length),@"afterTail":tail(nowText)});
  diskIME(@"afterReopen");shot(@"08-fresh-candidate-notebook");
 }
+static BOOL toggleViaMenu(NSString *name) {
+    pid_t old=app.processIdentifier;BOOL dispatched=NO;
+    for(NSString *attribute in @[@"AXExtrasMenuBar",@"AXMenuBar"]){
+        id bar=attr(root,attribute);if(!bar)continue;id owner=nil;
+        for(id b in quitChildren(bar,1)){AXUIElementRef x=(__bridge AXUIElementRef)b;
+          if([scalar(attr(x,@"AXTitle")) isEqual:@"Nearpane"]||[scalar(attr(x,@"AXDescription")) isEqual:@"Nearpane"]){owner=b;break;}}
+        if(!owner)continue;AXUIElementRef item=(__bridge AXUIElementRef)owner;
+        BOOL buttonMouse=physicalMenuAction(item,@"Nearpane",@"");
+        AXError opening=buttonMouse?kAXErrorSuccess:kAXErrorFailure;waitMS(360);
+        NSMutableArray *candidates=[NSMutableArray new];id found=nil;
+        for(id b in quitChildren(owner,4)){AXUIElementRef x=(__bridge AXUIElementRef)b;
+          NSString *idn=scalar(attr(x,@"AXIdentifier")),*title=scalar(attr(x,@"AXTitle"));
+          if([scalar(attr(x,@"AXRole")) isEqual:@"AXMenuItem"]){[candidates addObject:@[idn,title]];
+              if([title isEqual:@"侧栏最小化"]&&[idn isEqual:@"toggleSurface"]){found=b;break;}}}
+        logEvent(@"toggleMenu",@{@"origin":attribute,@"openViaMouse":@(buttonMouse),@"openStatus":@(opening),@"items":candidates,@"identified":@(found!=nil)});
+        if(!found)continue;
+        run(@"/usr/sbin/screencapture",@[@"-x",@"-t",@"png",[out stringByAppendingPathComponent:[name stringByAppendingString:@"-menu.png"]]]);
+        AXUIElementRef quitItem=(__bridge AXUIElementRef)found;NSString *idn=scalar(attr(quitItem,@"AXIdentifier"));
+        BOOL mouse=physicalMenuAction(quitItem,@"侧栏最小化",idn);AXError sent=mouse?kAXErrorSuccess:kAXErrorFailure;
+        dispatched=mouse||sent==kAXErrorSuccess||sent==kAXErrorFailure||sent==kAXErrorCannotComplete;
+        logEvent(@"toggleInvoked",@{@"origin":attribute,@"mouse":@(mouse),@"status":@(sent),@"oldPID":@(old)});
+        return mouse;
+    }
+    return NO;
+}
+static BOOL expandTiny(void) {
+    for(NSDictionary *w in winList()){
+        NSDictionary *b=w[@"bounds"];CGFloat width=[b[@"Width"] doubleValue],height=[b[@"Height"] doubleValue];
+        if(width<4||width>90||height<15||height>330||[w[@"layer"] intValue]<1)continue;
+        CGPoint p=CGPointMake([b[@"X"] doubleValue]+width/2,[b[@"Y"] doubleValue]+height/2);
+        AXUIElementRef sys=AXUIElementCreateSystemWide(),hit=NULL;
+        AXError err=AXUIElementCopyElementAtPosition(sys,p.x,p.y,&hit);CFRelease(sys);
+        if(err||!hit)continue;
+        pid_t owner=0;AXUIElementGetPid(hit,&owner);
+        logEvent(@"tiny-hit",@{@"window":w,@"point":@[@(p.x),@(p.y)],@"owner":@(owner),@"pid":@(app.processIdentifier),@"id":scalar(attr(hit,@"AXIdentifier")),@"role":scalar(attr(hit,@"AXRole"))});CFRelease(hit);
+        if(owner!=app.processIdentifier)continue;
+        CGEventType seq[]={kCGEventMouseMoved,kCGEventLeftMouseDown,kCGEventLeftMouseUp};
+        for(int j=0;j<3;++j){CGEventRef ev=CGEventCreateMouseEvent(NULL,seq[j],p,kCGMouseButtonLeft);if(!ev)return NO;
+            if(j)CGEventSetIntegerValueField(ev,kCGMouseEventClickState,1);
+            CGEventPost(kCGHIDEventTap,ev);CFRelease(ev);waitMS(65);}
+        return YES;
+    }return NO;
+}
 int main(void){@autoreleasepool{
  out=NSProcessInfo.processInfo.environment[@"OUT"];NSString *path=NSProcessInfo.processInfo.environment[@"APP"];NSString *lp=[out stringByAppendingPathComponent:@"ime-events.jsonl"];
  [NSFileManager.defaultManager createFileAtPath:lp contents:nil attributes:nil];logFile=[NSFileHandle fileHandleForWritingAtPath:lp];
@@ -247,6 +290,20 @@ int main(void){@autoreleasepool{
  NSString *tasksID=@"module-enabled-com.holdsnow.nearpane.tasks";inventory();AXUIElementRef sw=(__bridge AXUIElementRef)elements[tasksID];
  if(sw&&[scalar(attr(sw,@"AXValue")) isEqual:@"0"])go(tasksID);
  go(@"main-nav-library");go(@"settings-nav-memoArchive");
+ if(getenv("NP_MENU_MINI")){
+    if(![NSProcessInfo.processInfo.environment[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"])return 77;
+    physical(@"nearpane-domain-com.holdsnow.nearpane.memo");waitMS(650);
+    snap(@"01-start",YES);
+    for(int i=0;i<2;i++){
+        NSString *tag=[NSString stringWithFormat:@"%d",i+2];
+        if(!toggleViaMenu(tag)){snap(@"blocked-menu",YES);return 78;}
+        waitMS(520);snap([tag stringByAppendingString:@"-folded"],YES);
+        waitMS(1300);snap([tag stringByAppendingString:@"-still"],YES);
+        if(!expandTiny()){snap(@"blocked-strip",YES);return 79;}
+        waitMS(900);snap([tag stringByAppendingString:@"-expanded"],YES);
+    }
+    return 0;
+ }
  TISInputSourceRef original=TISCopyCurrentKeyboardInputSource();
  NSArray *sources=CFBridgingRelease(TISCreateInputSourceList(NULL,true));NSMutableArray *choices=[NSMutableArray new];
  for(id b in sources){TISInputSourceRef source=(__bridge TISInputSourceRef)b;NSString *ident=imeID(source);
