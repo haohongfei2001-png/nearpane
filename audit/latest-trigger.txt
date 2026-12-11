@@ -1,1 +1,1 @@
-Batch 22 follows completed run 48672329871. Resolve the newest runnable Stable artifact, then test a changed source and real receiver, cross-surface undo, visible notebook edits across measured display sleep and wake, and permission-settings return. Track only observed native intervals.
+Batch 23 follows completed run 48681746200. Resolve the latest runnable Stable package. Check cancellation and confirmation of notebook export over a disposable existing file, verify the original on cancel and read the new file in TextEdit. Exercise filtered file deletion and recovery.
