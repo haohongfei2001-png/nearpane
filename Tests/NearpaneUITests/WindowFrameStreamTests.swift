@@ -11,16 +11,17 @@ import Testing
 
 @MainActor struct WindowFrameStreamTests {
     // Synthetic pixels exercise the native sample handoff without enumerating or capturing the user's windows.
-    private func sample(_ blue: UInt8, green: UInt8 = 0, red: UInt8 = 0, colorSpace: CGColorSpace? = nil) throws -> CMSampleBuffer {
+    private func sample(_ blue: UInt8, green: UInt8 = 0, red: UInt8 = 0, colorSpace: CGColorSpace? = nil,
+                        width: Int = 4, format: OSType = kCVPixelFormatType_32BGRA) throws -> CMSampleBuffer {
         var storage: CVPixelBuffer?
-        #expect(CVPixelBufferCreate(nil, 4, 4, kCVPixelFormatType_32BGRA,
+        #expect(CVPixelBufferCreate(nil, width, 4, format,
             [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &storage) == kCVReturnSuccess)
         let pixel = try #require(storage)
         CVPixelBufferLockBaseAddress(pixel, [])
         let base = try #require(CVPixelBufferGetBaseAddress(pixel))
         for y in 0..<4 {
             let row = base.advanced(by: y * CVPixelBufferGetBytesPerRow(pixel)).assumingMemoryBound(to: UInt8.self)
-            for x in 0..<4 {
+            for x in 0..<width {
                 row[x * 4] = blue; row[x * 4 + 1] = green; row[x * 4 + 2] = red; row[x * 4 + 3] = 255
             }
         }
@@ -170,6 +171,24 @@ import Testing
         guard case let .frame(resumed)? = await next.next() else { Issue.record("Resume needs a new baseline"); return }
         #expect(resumed.epoch != last.epoch)
         #expect(resumed.repeats(decoded))
+    }
+
+    @Test func anEmptyDamageListCannotHideAChangedPixelFormatOrWrongSize() async throws {
+        let (updates, events) = AsyncStream<WindowFrameStream.Update>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        defer { events.finish() }
+        let output = WindowFrameStream.Output(events, width: 4, height: 4)
+        var next = updates.makeAsyncIterator()
+        output.receive(try sample(10), status: .started, now: 1)
+        guard case let .frame(first)? = await next.next() else { Issue.record("Missing first frame"); return }
+        output.published(first)
+        output.receive(try sample(10, format: kCVPixelFormatType_32ARGB), status: .complete, now: 5, hasDamage: false)
+        guard case let .frame(changed)? = await next.next() else { Issue.record("Reused the wrong format"); return }
+        output.published(changed)
+        output.receive(try sample(10, width: 8), status: .complete, now: 10, hasDamage: false)
+        guard case .unavailable? = await next.next() else { Issue.record("Reused stale geometry"); return }
+        output.receive(try sample(10), status: .complete, now: 11, hasDamage: false)
+        guard case let .frame(fresh)? = await next.next() else { Issue.record("Missing recovery frame"); return }
+        #expect(fresh.epoch != first.epoch && fresh.sequence == 1)
     }
 
     @Test func budgetHandoffsServeNewCardsWithoutRepeatedlyPreemptingTheViewport() {
