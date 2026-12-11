@@ -1,4 +1,4 @@
-name: Isolated Stable direct quit during filtered draft
+name: Isolated Stable erase filtered draft and leave
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -25,7 +25,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Check immediate typing and quit with an empty draft still focused
+      - name: Type with filter active then erase all, switch to notes and return
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
@@ -45,6 +45,14 @@ jobs:
           end=s.index('snap(@"03-before-restart"',start)
           s=s[:start]+'''NSArray *created=diff(after,prior);if(created.count!=1)return block(@"cannot find one new draft");
           NSString *blankID=created[0];controlEditorID=editor;
+          if(!owned())return block(@"left candidate");
+          for(NSNumber *code in @[@15,@14,@9,@34,@1,@14]){keyCode(code.intValue,0);waitMS(130);}
+          waitMS(650);snap(@"02-typed",YES);
+          logEvent(@"filteredTyping",@{@"original":fieldVal(editor),@"new":fieldVal(blankID),@"query":fieldVal(@"tasks-search")});
+          if(![fieldVal(blankID) isEqual:@"revise"]||!owned())return block(@"typing did not reach draft");
+          keyCode(0,kCGEventFlagMaskCommand);waitMS(150);keyCode(51,0);waitMS(700);snap(@"02-erased",YES);
+          nav(@"settings-nav-memoArchive");waitMS(850);nav(@"settings-nav-tasksArchive");waitMS(850);clearQuery();
+          logEvent(@"afterReturn",@{@"rows":ids()});
           logEvent(@"quitWithDraft",@{@"editor":editor,@"draft":blankID,@"body":fieldVal(blankID),@"query":fieldVal(@"tasks-search")});
           '''+s[end:]
           p.write_text(s)
@@ -55,6 +63,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: draftquit132-${{ github.run_id }}
+          name: erase132-${{ github.run_id }}
           path: startup
           retention-days: 14
