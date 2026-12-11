@@ -408,7 +408,25 @@ func runScenario() {
         click(pt); nap(1.25)
         return true
     }
+    var tePID:pid_t = -1
+    var external:AXUIElement?
+    func textEditor()->String { external.flatMap{ value($0,kAXValueAttribute) as? String } ?? "<absent>" }
     if writeOnB {
+        let file=fm.temporaryDirectory.appendingPathComponent("Bridge-"+UUID().uuidString+".txt")
+        do { try "OnlyTextEdit".write(to:file,atomically:true,encoding:.utf8) } catch {return}
+        _=systemCall("/usr/bin/open",["-a","TextEdit",file.path])
+        guard waitFor(12,{
+            guard let app=NSWorkspace.shared.frontmostApplication,app.bundleIdentifier=="com.apple.TextEdit" else {return false}
+            tePID=app.processIdentifier
+            let wins=value(AXUIElementCreateApplication(tePID),kAXWindowsAttribute) as? [AXUIElement] ?? []
+            external=walk(wins,match:{_,e in value(e,kAXRoleAttribute) as? String=="AXTextArea" && value(e,kAXValueAttribute) as? String=="OnlyTextEdit"}).first
+            return external != nil && pair(true)
+        }) else {record("TextEdit-unavailable");snap("03-blocked");return}
+        nap(0.5);key(7);nap(0.6)
+        let original=textEditor()
+        record("TextEdit-B",["pid":tePID,"content":original,"pair":pair(true)])
+        observeEdit("03-TextEdit")
+        guard pair(true), original.count==13,original.contains("x") else {return}
         if let rail=b.first(where:{$0.0=="nearpane-open-panel" || $0.0.hasPrefix("np.sidebar.open.")}) {
             if pressOnB(rail.0,rail.1) { observeEdit("03a-expanded") }
         }
@@ -421,7 +439,7 @@ func runScenario() {
                    (value(side,kAXValueAttribute) as? String)=="" {
                     for k:CGKeyCode in [1,35,0,8,14] {
                         let front=NSWorkspace.shared.frontmostApplication
-                        guard pair(true),front?.processIdentifier==pid || front?.bundleIdentifier=="com.apple.finder",
+                        guard pair(true),front?.processIdentifier==pid || front?.processIdentifier==tePID,
                              let current=value(client,kAXFocusedUIElementAttribute), CFGetTypeID(current)==AXUIElementGetTypeID(),
                              value(current as! AXUIElement,kAXIdentifierAttribute) as? String=="quick-notes-editor" else {
                              record("key-not-sent",["front":front?.bundleIdentifier ?? ""]);break
@@ -429,6 +447,17 @@ func runScenario() {
                         key(k);nap(0.24);record("key-on-B",["key":Int(k),"front":front?.bundleIdentifier ?? "", "side":value(side,kAXValueAttribute) as? String ?? ""])
                     }
                     nap(0.45);observeEdit("03d-typed")
+                    func focused()->Bool {
+                        guard pair(true),let f=NSWorkspace.shared.frontmostApplication,[tePID,pid].contains(f.processIdentifier),
+                              let cur=value(client,kAXFocusedUIElementAttribute), CFGetTypeID(cur)==AXUIElementGetTypeID() else {return false}
+                        return value(cur as! AXUIElement,kAXIdentifierAttribute) as? String=="quick-notes-editor"
+                    }
+                    for (step,code,flags) in [("undo",6,CGEventFlags.maskCommand),("redo",6,CGEventFlags([.maskCommand,.maskShift])),("select",0,CGEventFlags.maskCommand),("copy",8,CGEventFlags.maskCommand)] {
+                        guard focused(), textEditor()==original else {record("blocked-shortcut",["step":step,"other":textEditor()]);break}
+                        key(CGKeyCode(code),flags:flags);nap(0.75)
+                        record("shortcut",["step":step,"other":textEditor(),"side":value(side,kAXValueAttribute) as? String ?? "","selected":value(side,kAXSelectedTextAttribute) as? String ?? "","otherSelected":external.flatMap{value($0,kAXSelectedTextAttribute) as? String} ?? "","clipMatches":NSPasteboard.general.string(forType:.string)=="space","focus":focused()])
+                        observeEdit("03d-"+step)
+                    }
                 }
             }
         }
