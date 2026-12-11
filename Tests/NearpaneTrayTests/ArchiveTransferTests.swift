@@ -43,8 +43,10 @@ import UniformTypeIdentifiers
         }
         await #expect(throws: TrayFileSourceChanged.self) { try await store.rename(item, to: "wrong.txt") }
         #expect(try Data(contentsOf: metadata) == before)
+        let independent = try await store.saveDroppedCopy(item.url)
+        #expect(independent != nil && independent?.id != item.id)
         let inventory = try await store.inventory()
-        let current = try #require(inventory.files.first)
+        let current = try #require(inventory.files.first { $0.id == item.id })
         #expect(current.id == item.id && current.url == renamed)
         #expect(await receive(ArchiveFileExport(file: current, root: store.root)) == renamed)
         #expect(await receive(drag) == nil)
@@ -72,6 +74,10 @@ import UniformTypeIdentifiers
         #expect(fresh.id == saved.id && fresh.identity != saved.identity)
         #expect(await receive(old) == nil)
         #expect(await receive(ArchiveFileExport(file: fresh, root: store.root)) == saved.url)
+        // The live preview already saw the new inode. Its own drag must not
+        // duplicate the saved copy while the sidecar still describes the old one.
+        let returned = try await store.saveDroppedCopy(fresh.url)
+        #expect(returned == nil)
         let inventory = try await store.inventory()
         #expect(inventory.files == [fresh] && !inventory.incomplete)
         #expect(try Data(contentsOf: saved.url) == Data("later".utf8))

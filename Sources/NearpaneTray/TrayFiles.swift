@@ -39,12 +39,18 @@ struct SavedTrayFile: Identifiable, Equatable, Sendable {
             // An open preview observes atomic editor saves. A surviving copy
             // under another name means Finder moved it, not an editor save.
             // Never relax identity for a queued mutation or a delayed transfer.
-            guard livePreview else { throw TrayFileSourceChanged() }
-            let siblings = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-            guard !siblings.contains(where: { (try? TrayFileFingerprint.read($0).identity) == identity })
+            guard livePreview, try Self.isAtomicReplacement(of: identity, in: directory)
             else { throw TrayFileSourceChanged() }
         }
         return snapshot
+    }
+
+    /// The active record's name may be reused by an editor doing an atomic
+    /// save. Apply the inventory's same-name rule before the next full scan.
+    /// An unrelated sibling must remain a legitimate independent import.
+    fileprivate static func isAtomicReplacement(of identity: TrayFileFingerprint.Identity, in directory: URL) throws -> Bool {
+        let children = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        return !children.contains { (try? TrayFileFingerprint.read($0).identity) == identity }
     }
 
     var originDescription: String? {
@@ -200,7 +206,11 @@ actor TrayFileStore: TrayFileStorage {
         if let data = try? Data(contentsOf: metadata),
            let record = try? JSONDecoder().decode(RecordMetadata.self, from: data) {
             if record.trashed == true && record.name != source.lastPathComponent { return false }
-            if let expected = record.identity { return expected == identity }
+            if let expected = record.identity {
+                if expected == identity { return true }
+                guard record.trashed != true, record.name == source.lastPathComponent else { return false }
+                return try SavedTrayFile.isAtomicReplacement(of: expected, in: directory)
+            }
             return record.name == source.lastPathComponent
         }
         let candidates = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
