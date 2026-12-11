@@ -122,8 +122,10 @@ static BOOL auditEnterText(NSString *ident, NSString *text) {
         CGEventKeyboardSetUnicodeString(ev,len,chars); CGEventPostToPid(app.processIdentifier,ev); CFRelease(ev);
     }
     waitMS(430);
-    NSString *readback=scalar(attr(field,@"AXValue")); BOOL seen=[readback containsString:text];
-    logEvent(@"textInput",@{@"id":ident,@"readback":readback,@"markerObserved":@(seen),@"method":@"targeted Unicode keyboard event (not IME)"});
+    id rawObservation=attr(field,@"AXValue");
+    NSString *fullObservation=[rawObservation isKindOfClass:NSString.class]?rawObservation:@"";
+    NSString *readback=scalar(rawObservation); BOOL seen=[fullObservation containsString:text];
+    logEvent(@"textInput",@{@"id":ident,@"readback":readback,@"fullLength":@(fullObservation.length),@"markerObserved":@(seen),@"method":@"targeted Unicode keyboard event (not IME)"});
     return seen;
 }
 static void scenarioTask(void) {
