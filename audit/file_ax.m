@@ -289,13 +289,15 @@ int main(int argc, const char **argv) { @autoreleasepool {
         }
         output(@{@"posted":@YES});return 0;
     }
-    if(([op isEqual:@"click"] && argc==4)||([op isEqual:@"drag"] && argc==6)) {
+    if(([op isEqual:@"click"] && argc==4)||(([op isEqual:@"drag"] || [op isEqual:@"draghold"]) && argc==6)) {
         if (!CGPreflightPostEventAccess()) return 4;
         CGPoint a=CGPointMake(atof(argv[2]),atof(argv[3])),b=a;
-        BOOL drag=[op isEqual:@"drag"];
+        BOOL hold=[op isEqual:@"draghold"];
+        BOOL drag=[op isEqual:@"drag"] || hold;
         if(drag) b=CGPointMake(atof(argv[4]),atof(argv[5]));
         post(kCGEventMouseMoved,a); usleep(110000);post(kCGEventLeftMouseDown,a);usleep(125000);
         if(drag) for(int j=1;j<=48;j++) { CGFloat f=j/48.; post(kCGEventLeftMouseDragged,CGPointMake(a.x+(b.x-a.x)*f,a.y+(b.y-a.y)*f));usleep(18000); }
+        if(hold) for(int j=0;j<45;j++){post(kCGEventLeftMouseDragged,b);usleep(65000);}
         usleep(150000);post(kCGEventLeftMouseUp,b); output(@{@"posted":@YES});return 0;
     }
     return 2;
