@@ -1,0 +1,48 @@
+name: Signed 131 retained screenshot module upgrade
+on:
+  push:
+    branches: [audit/signed-131-qualification]
+    paths:
+      - '.github/workflows/audit-131-retained-module.yml'
+      - 'scripts/acceptance/private-upgrade-smoke.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  retained-module:
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        state: [enabled, disabled, removed]
+    runs-on: macos-26
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Confirm current screenshot download is not published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 'https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.11-131/Nearpane-0.0.11-131-riftlet.zip')"
+          test "$code" = 404
+      - name: Upgrade actual published 129 with the selected old module state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODULE_STATE: ${{ matrix.state }}
+        run: |
+          python3 scripts/acceptance/private-upgrade-smoke.py \
+            --release-id 477553242 --zip-asset-id 863198557 \
+            --zip-sha256 63483e378f48d68f44ce7416a5f3cfdc5bdb8fc4a9eab69c3330bfd8e3ba3080 \
+            --feed-asset-id 863198701 --feed-sha256 46775f2e6cad732a06bb7a91657d19350c34464b261e0e040ca6a5423c86c796 \
+            --expected-source 10881c657995782997c350181551a5cf0bfa1a27 \
+            --module-state "$MODULE_STATE" --output "build/retained-$MODULE_STATE"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: signed-131-retained-${{ matrix.state }}-${{ github.run_id }}
+          path: build/retained-${{ matrix.state }}
+          if-no-files-found: warn

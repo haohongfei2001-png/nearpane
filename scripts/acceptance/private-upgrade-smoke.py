@@ -308,6 +308,7 @@ class Upgrade(install.Smoke):
         self.controller=self.work/"native-control"
         self.updated=False
         self.baseline_profile=None
+        self.retained_screenshot=None
         self.save()
 
     def save(self):
@@ -513,6 +514,93 @@ class Upgrade(install.Smoke):
         require(modules==self.baseline_profile["moduleChoices"],"Module choices changed across update")
         return {"root":str(root),"active":index["active"],"moduleChoices":modules}
 
+    def screenshot_installation(self):
+        return (Path(self.baseline_profile["root"])/"generations"/self.baseline_profile["active"]/
+                "Nearpane/Modules/Installed"/install.RIFTLET)
+
+    def current_module_choices(self):
+        cfg=Path(self.baseline_profile["root"])/"generations"/self.baseline_profile["active"]/"Nearpane/host-configuration.json"
+        return sorted(self.read_json(cfg)["modules"],key=lambda x:x["id"])
+
+    def screenshot_enabled(self):
+        return (self.node("module-enabled-"+install.RIFTLET) or {}).get("value") in (1,"1",True)
+
+    def observe_screenshot_module(self):
+        path=self.screenshot_installation()
+        item=next(x for x in self.catalog["modules"] if x["id"]==install.RIFTLET)
+        receipt=self.read_json(path/"install-receipt.json")
+        require(receipt["id"]==item["id"] and receipt["archiveSHA256"]==item["sha256"]
+                and receipt["version"]==item["version"],"Retained screenshot receipt differs from original signed catalog")
+        bundle=path/item["bundleName"]
+        self.signature(bundle,item["bundleIdentifier"])
+        return {"receiptSHA256":digest(path/"install-receipt.json"),"bundleTreeSHA256":inventory(bundle),
+                "archiveSHA256":receipt["archiveSHA256"],"version":receipt["version"]}
+
+    def prepare_screenshot_state(self):
+        mode=self.args.module_state
+        if mode=="absent":return
+        ident=install.RIFTLET
+        self.press("main-nav-modules")
+        path=self.screenshot_installation()
+        require(not path.exists(),"Unexpected initial screenshot installation")
+        self.press("module-download-"+ident)
+        until(lambda:self.node("module-enabled-"+ident) and (path/"install-receipt.json").is_file(),
+              60,"Public 129 screenshot module did not install")
+        original=self.observe_screenshot_module()
+        if not self.screenshot_enabled():
+            self.press("module-enabled-"+ident)
+        until(self.screenshot_enabled,12,"Public 129 screenshot module did not enable")
+        if mode in ("disabled","removed"):
+            self.press("module-enabled-"+ident)
+            until(lambda:not self.screenshot_enabled(),12,"Screenshot module did not disable")
+        if mode=="removed":
+            anchor=until(lambda:self.node("module-actions-"+ident),8,"Module menu unavailable")
+            code,data=self.control("click",identifier="module-actions-"+ident)
+            require(code==0,"Physical module menu click failed")
+            time.sleep(.4)
+            code,data=self.control("ownedMenuChoice",anchor=anchor["frame"],title="卸载模块")
+            require(code==0,"Actual uninstall menu item unavailable")
+            def confirmation():
+                rows=self.tree()
+                matches=[n for n in rows if n.get("role")=="AXButton" and "frame" in n and
+                         n.get("AXEnabled",True) and (n.get("AXTitle")=="卸载模块" or n.get("AXDescription")=="卸载模块")]
+                return matches[0] if len(matches)==1 else None
+            until(confirmation,12,"Actual uninstall confirmation unavailable")
+            code,data=self.control("click",identifier="卸载模块")
+            require(code==0,"Uninstall confirmation click failed")
+            until(lambda:not path.exists() and self.node("module-download-"+ident),25,"Old module not uninstalled")
+        self.baseline_profile["moduleChoices"]=until(
+            lambda:(lambda rows:rows if next(x["enabled"] for x in rows if x["id"]==ident)==(mode=="enabled") else None)(
+                self.current_module_choices()),12,"Module preference did not persist")
+        self.retained_screenshot=original if mode!="removed" else None
+        self.receipt["screenshotBeforeUpgrade"]={"state":mode,"original":original,"current":self.retained_screenshot}
+        self.receipt["checks"]["oldPublicModuleStatePrepared"]="PASS"
+        self.save()
+
+    def verify_screenshot_state(self):
+        mode=self.args.module_state
+        if mode=="absent":return
+        ident=install.RIFTLET
+        path=self.screenshot_installation()
+        self.press("main-nav-modules")
+        if mode=="removed":
+            until(lambda:self.node("module-download-"+ident),12,"Explicitly removed module did not remain downloadable")
+            require(not path.exists() and not self.node("module-enabled-"+ident),"Removed module resurrected across upgrade")
+        else:
+            until(lambda:self.node("module-enabled-"+ident),12,"Verified old module no longer appears installed")
+            require(self.screenshot_enabled()==(mode=="enabled"),"Screenshot enabled choice changed across upgrade")
+            require(self.observe_screenshot_module()==self.retained_screenshot,"Old signed screenshot module or receipt changed")
+        self.press("main-nav-library")
+        if mode=="enabled":
+            until(lambda:self.node("settings-nav-screenshotArchive"),12,"Enabled retained screenshot archive is unavailable")
+            self.press("settings-nav-screenshotArchive")
+        else:
+            require(not self.node("settings-nav-screenshotArchive"),"Inactive screenshot module occupies the normal library")
+        self.receipt["checks"]["signedUpgradeRetainedScreenshotState"]="PASS"
+        self.receipt["screenshotAfterUpgrade"]={"state":mode,"current":self.retained_screenshot,
+            "newModuleDownloaded":False,"scope":"Old verified bytes and actual module UI; no new module tag published at test start"}
+        self.save()
+
     def execute(self):
         self.preflight()
         require(self.console_ready,"No usable fresh runner console")
@@ -523,6 +611,7 @@ class Upgrade(install.Smoke):
             self.baseline_profile=self.launch("first-launch",require_window=True)
             require(self.runtime_app==self.app,"Predecessor is translocated, cannot qualify in-place update")
             old=self.active_identity
+            self.prepare_screenshot_state()
             self.write_note()
             self.stage_update(server)
             self.receipt["notebookFilesBeforeQuit"]=until(lambda:self.notebook_files_if_saved(),10,
@@ -559,6 +648,7 @@ class Upgrade(install.Smoke):
             self.notebook()
             require(MARKER in self.node("notebook-editor-document").get("value",""),"Updated app did not reopen the existing synthetic note")
             self.receipt["checks"]["updatedNormalOpenProfileAndNotebookReadback"]="PASS"
+            self.verify_screenshot_state()
             self.terminate("updated-normal-exit")
             self.receipt["checks"]["updatedNormalExitAndWriterRelease"]="PASS"
             self.receipt["status"]="PASS_REAL_SPARKLE_PRIVATE_129_TO_131"
@@ -579,6 +669,7 @@ def main():
     parser.add_argument("--feed-sha256",required=True)
     parser.add_argument("--expected-source",required=True)
     parser.add_argument("--output",type=Path,required=True)
+    parser.add_argument("--module-state",choices=("absent","enabled","disabled","removed"),default="absent")
     args=parser.parse_args()
     require(args.expected_source==TARGET_SOURCE and args.release_id==477553242 and
             args.zip_asset_id==863198557 and args.feed_asset_id==863198701 and
