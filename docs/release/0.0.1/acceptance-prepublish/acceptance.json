@@ -10,31 +10,31 @@
       "qualificationState": "ROOT_REVIEWED_SCOPED_PASS",
       "evidence": [
         {
-          "path": "evidence/inherited/release_identity_101/public-release-and-install-51e81b8-verified.json",
+          "path": "../acceptance/evidence/inherited/release_identity_101/public-release-and-install-51e81b8-verified.json",
           "sha256": "d24920551f0ae8183411a26bef142dd889f035fbe8740cbdad756a9c2fa373a1"
         },
         {
-          "path": "evidence/current/signed_candidate/package-verification.json",
+          "path": "../acceptance/evidence/current/signed_candidate/package-verification.json",
           "sha256": "1b5f1ed2d4a830f941ea7eb681333c97413f409f29c2be61c151255d7051e4e9"
         },
         {
-          "path": "evidence/current/signed_candidate/00-final-package-verification.json",
+          "path": "../acceptance/evidence/current/signed_candidate/00-final-package-verification.json",
           "sha256": "1b5f1ed2d4a830f941ea7eb681333c97413f409f29c2be61c151255d7051e4e9"
         },
         {
-          "path": "evidence/current/signed_candidate/01-engineering-archive.json",
+          "path": "../acceptance/evidence/current/signed_candidate/01-engineering-archive.json",
           "sha256": "f068527e62f505628539931b7fafdfbc8f717441f1d1580c43964569310c3ede"
         },
         {
-          "path": "evidence/current/installation/00-clean-install-ci.json",
+          "path": "../acceptance/evidence/current/installation/00-clean-install-ci.json",
           "sha256": "370bb5dba46f1cf9068733cf7f1b696fca6474049d3ff6a8902df497b669c00c"
         },
         {
-          "path": "evidence/current/installation/01-installation-smoke.json",
+          "path": "../acceptance/evidence/current/installation/01-installation-smoke.json",
           "sha256": "d51a2ea0f09536ace9780686cc6859ccf2fff91f0dbcbd14ba347a7b32ef07e8"
         },
         {
-          "path": "root-qualification-decisions.json",
+          "path": "../acceptance/root-qualification-decisions.json",
           "sha256": "d989b10c4eb94590e6f25b1cc772e71a438da6538cd45ef644ec1696cb9ed132"
         }
       ],
@@ -55,39 +55,39 @@
       "qualificationState": "ROOT_REVIEWED_SCOPED_PASS",
       "evidence": [
         {
-          "path": "evidence/inherited/preparation_101/release-preparation-51e81b8-summary.json",
+          "path": "../acceptance/evidence/inherited/preparation_101/release-preparation-51e81b8-summary.json",
           "sha256": "21803487013054da4b8274601b24934bbdfaf277505bc8964d1a970254bf3055"
         },
         {
-          "path": "evidence/current/signed_candidate/package-verification.json",
+          "path": "../acceptance/evidence/current/signed_candidate/package-verification.json",
           "sha256": "1b5f1ed2d4a830f941ea7eb681333c97413f409f29c2be61c151255d7051e4e9"
         },
         {
-          "path": "evidence/current/signed_candidate/00-final-package-verification.json",
+          "path": "../acceptance/evidence/current/signed_candidate/00-final-package-verification.json",
           "sha256": "1b5f1ed2d4a830f941ea7eb681333c97413f409f29c2be61c151255d7051e4e9"
         },
         {
-          "path": "evidence/current/signed_candidate/01-engineering-archive.json",
+          "path": "../acceptance/evidence/current/signed_candidate/01-engineering-archive.json",
           "sha256": "f068527e62f505628539931b7fafdfbc8f717441f1d1580c43964569310c3ede"
         },
         {
-          "path": "evidence/current/installation/00-clean-install-ci.json",
+          "path": "../acceptance/evidence/current/installation/00-clean-install-ci.json",
           "sha256": "370bb5dba46f1cf9068733cf7f1b696fca6474049d3ff6a8902df497b669c00c"
         },
         {
-          "path": "evidence/current/installation/01-installation-smoke.json",
+          "path": "../acceptance/evidence/current/installation/01-installation-smoke.json",
           "sha256": "d51a2ea0f09536ace9780686cc6859ccf2fff91f0dbcbd14ba347a7b32ef07e8"
         },
         {
-          "path": "evidence/current/bounded_health/00-final-session-summary.json",
+          "path": "../acceptance/evidence/current/bounded_health/00-final-session-summary.json",
           "sha256": "cb20365dca64bd70ff54f9c261f7e90d29a6eb9b7c323d193ff7279768edad5d"
         },
         {
-          "path": "evidence/current/bounded_health/01-final-session-evidence-manifest.json",
+          "path": "../acceptance/evidence/current/bounded_health/01-final-session-evidence-manifest.json",
           "sha256": "cc7d59859278b7f043f550c46e7dab47eac2b472d06655b6018d8c1dfd57c383"
         },
         {
-          "path": "root-qualification-decisions.json",
+          "path": "../acceptance/root-qualification-decisions.json",
           "sha256": "d989b10c4eb94590e6f25b1cc772e71a438da6538cd45ef644ec1696cb9ed132"
         }
       ],
@@ -111,19 +111,19 @@
       "qualificationState": "ROOT_REVIEWED_SCOPED_PASS",
       "evidence": [
         {
-          "path": "evidence/inherited/preparation_101/release-preparation-51e81b8-summary.json",
+          "path": "../acceptance/evidence/inherited/preparation_101/release-preparation-51e81b8-summary.json",
           "sha256": "21803487013054da4b8274601b24934bbdfaf277505bc8964d1a970254bf3055"
         },
         {
-          "path": "evidence/current/music_session/00-music-summary.json",
+          "path": "../acceptance/evidence/current/music_session/00-music-summary.json",
           "sha256": "3fbcbe98b424ac441752d60a0dd5da32c671d9df3469133f462b411e1b3d40d2"
         },
         {
-          "path": "evidence/current/music_session/01-music-evidence-manifest.json",
+          "path": "../acceptance/evidence/current/music_session/01-music-evidence-manifest.json",
           "sha256": "91c5083217c7a5430c34698bd1b79d139ef4b22f80b0a52bae7c389151e3a56f"
         },
         {
-          "path": "root-qualification-decisions.json",
+          "path": "../acceptance/root-qualification-decisions.json",
           "sha256": "d989b10c4eb94590e6f25b1cc772e71a438da6538cd45ef644ec1696cb9ed132"
         }
       ],
@@ -143,23 +143,23 @@
       "qualificationState": "ROOT_REVIEWED_SCOPED_PASS",
       "evidence": [
         {
-          "path": "evidence/inherited/preparation_101/release-preparation-51e81b8-summary.json",
+          "path": "../acceptance/evidence/inherited/preparation_101/release-preparation-51e81b8-summary.json",
           "sha256": "21803487013054da4b8274601b24934bbdfaf277505bc8964d1a970254bf3055"
         },
         {
-          "path": "evidence/current/music_session/00-music-summary.json",
+          "path": "../acceptance/evidence/current/music_session/00-music-summary.json",
           "sha256": "3fbcbe98b424ac441752d60a0dd5da32c671d9df3469133f462b411e1b3d40d2"
         },
         {
-          "path": "evidence/current/music_session/01-music-evidence-manifest.json",
+          "path": "../acceptance/evidence/current/music_session/01-music-evidence-manifest.json",
           "sha256": "91c5083217c7a5430c34698bd1b79d139ef4b22f80b0a52bae7c389151e3a56f"
         },
         {
-          "path": "evidence/current/incremental_qualification/00-incremental-qualification.json",
+          "path": "../acceptance/evidence/current/incremental_qualification/00-incremental-qualification.json",
           "sha256": "eb2207ae5400706086ce99adecfec2d6be9cf8e659a4e4526c50101b807f71db"
         },
         {
-          "path": "root-qualification-decisions.json",
+          "path": "../acceptance/root-qualification-decisions.json",
           "sha256": "d989b10c4eb94590e6f25b1cc772e71a438da6538cd45ef644ec1696cb9ed132"
         }
       ],
@@ -180,19 +180,19 @@
       "qualificationState": "ROOT_REVIEWED_SCOPED_PASS",
       "evidence": [
         {
-          "path": "evidence/inherited/music_local_101/music-artwork-lyrics-51e81b8-verified.json",
+          "path": "../acceptance/evidence/inherited/music_local_101/music-artwork-lyrics-51e81b8-verified.json",
           "sha256": "8e36bfbbe6c6cb08e552b5e22ff6622ce4d665d6405ff38766f5e1e2ca357d2e"
         },
         {
-          "path": "evidence/current/music_session/00-music-summary.json",
+          "path": "../acceptance/evidence/current/music_session/00-music-summary.json",
           "sha256": "3fbcbe98b424ac441752d60a0dd5da32c671d9df3469133f462b411e1b3d40d2"
         },
         {
-          "path": "evidence/current/music_session/01-music-evidence-manifest.json",
+          "path": "../acceptance/evidence/current/music_session/01-music-evidence-manifest.json",
           "sha256": "91c5083217c7a5430c34698bd1b79d139ef4b22f80b0a52bae7c389151e3a56f"
         },
         {
-          "path": "root-qualification-decisions.json",
+          "path": "../acceptance/root-qualification-decisions.json",
           "sha256": "d989b10c4eb94590e6f25b1cc772e71a438da6538cd45ef644ec1696cb9ed132"
         }
       ],
@@ -214,27 +214,27 @@
       "qualificationState": "ROOT_REVIEWED_SCOPED_PASS",
       "evidence": [
         {
-          "path": "evidence/inherited/browser_resource_index_101/riftlet-install-51e81b8-raw-sha-index.json",
+          "path": "../acceptance/evidence/inherited/browser_resource_index_101/riftlet-install-51e81b8-raw-sha-index.json",
           "sha256": "0a03260a818711307548a4cad7f4091a10a2140eb8dcbe2f13445b0b921370ea"
         },
         {
-          "path": "evidence/current/resource_readback/00-final-resource-readback.json",
+          "path": "../acceptance/evidence/current/resource_readback/00-final-resource-readback.json",
           "sha256": "19bc3e78e47a3baaae1de0fdbc7c94ed58961878e70826d53cdc43da2b1b7126"
         },
         {
-          "path": "evidence/current/resource_readback/01-module-release-readback.json",
+          "path": "../acceptance/evidence/current/resource_readback/01-module-release-readback.json",
           "sha256": "115a0e3486ada949d3c435a6ce3b6e93e6bdc4b96c520f21a60b98ce26eb7fd6"
         },
         {
-          "path": "evidence/current/module_session/00-module-and-tray-summary.json",
+          "path": "../acceptance/evidence/current/module_session/00-module-and-tray-summary.json",
           "sha256": "b0e0a9538a5ed7c9785024ee07d4e55600fbdc938ecb458dc173003454c0e0d2"
         },
         {
-          "path": "evidence/current/module_session/01-module-and-tray-evidence-manifest.json",
+          "path": "../acceptance/evidence/current/module_session/01-module-and-tray-evidence-manifest.json",
           "sha256": "338518a52c31e7150ec6113bc5217b59e0fc53d975dfb19ed79d813ef40c0a67"
         },
         {
-          "path": "root-qualification-decisions.json",
+          "path": "../acceptance/root-qualification-decisions.json",
           "sha256": "d989b10c4eb94590e6f25b1cc772e71a438da6538cd45ef644ec1696cb9ed132"
         }
       ],
@@ -255,71 +255,71 @@
       "qualificationState": "ROOT_REVIEWED_SCOPED_PASS",
       "evidence": [
         {
-          "path": "evidence/inherited/watcher_101/real-module-lifecycle-7f1a316.json",
+          "path": "../acceptance/evidence/inherited/watcher_101/real-module-lifecycle-7f1a316.json",
           "sha256": "be86780251375bf81ad95265cca2615bf9b0eeffda5013a9c713d6100dcd4fab"
         },
         {
-          "path": "evidence/current/ci_native/00-full-ci.json",
+          "path": "../acceptance/evidence/current/ci_native/00-full-ci.json",
           "sha256": "a10cd1ce5801805dfe81e7f4ef90d95bf66bf3e813bece34ad25b12ffae0dc49"
         },
         {
-          "path": "evidence/current/ci_native/01-ci-native-input.json",
+          "path": "../acceptance/evidence/current/ci_native/01-ci-native-input.json",
           "sha256": "9d0bb49a9df363672c63a1cc715c5c0a2c9e0410d8e540b6b234d88652ab6bc0"
         },
         {
-          "path": "evidence/current/ci_native/02-focused-ci.json",
+          "path": "../acceptance/evidence/current/ci_native/02-focused-ci.json",
           "sha256": "32311bccc547645040c97568d6fa2cbbeecad9080457e36775bbc156c95a8ca5"
         },
         {
-          "path": "evidence/current/ci_native/03-receipt.json",
+          "path": "../acceptance/evidence/current/ci_native/03-receipt.json",
           "sha256": "a8bec244689676d6a71330e0ccf4e5c95d4f20d6997439f5a4cba99802a40d66"
         },
         {
-          "path": "evidence/current/ci_native/04-visual-receipt.json",
+          "path": "../acceptance/evidence/current/ci_native/04-visual-receipt.json",
           "sha256": "73dd4702bbd940088980614179acfdfc4aef90f9615c3976ed9ba812fe71d9cd"
         },
         {
-          "path": "evidence/current/ci_native/05-mac-core-receipt.json",
+          "path": "../acceptance/evidence/current/ci_native/05-mac-core-receipt.json",
           "sha256": "97e53130eac8014e03f7d2d4b21c1ab004578b79c158abc1843b8ef7706d2491"
         },
         {
-          "path": "evidence/current/ci_native/06-mac-core-runner.json",
+          "path": "../acceptance/evidence/current/ci_native/06-mac-core-runner.json",
           "sha256": "2584c50af8da5060c1baa8ce9af6824c780581c3e0a9ed748eebcd591edef89f"
         },
         {
-          "path": "evidence/current/ci_native/07-mac-native-manifest.json",
+          "path": "../acceptance/evidence/current/ci_native/07-mac-native-manifest.json",
           "sha256": "a4320aeee148144330559f8dde5ae083615b6c5ffff9826243a523f9fff63513"
         },
         {
-          "path": "evidence/current/ci_native/08-mac-visual-receipt.json",
+          "path": "../acceptance/evidence/current/ci_native/08-mac-visual-receipt.json",
           "sha256": "fefc0d81dbfa2047d76a743eef14706aded01eb1dac9ca68e67cf62885a5b924"
         },
         {
-          "path": "evidence/current/ci_native/09-02-feedback-default-window-cancel.png",
+          "path": "../acceptance/evidence/current/ci_native/09-02-feedback-default-window-cancel.png",
           "sha256": "b58ca535ce8f90738a71b549cdd707e3fa1bfd5a9f8e9d4003a035531a0cc0d1"
         },
         {
-          "path": "evidence/current/ci_native/10-02-empty-feedback-separated.png",
+          "path": "../acceptance/evidence/current/ci_native/10-02-empty-feedback-separated.png",
           "sha256": "a87a1659becd6014354eb3ea4e04d3ca852af5a8ea5287fea6bad64846228077"
         },
         {
-          "path": "evidence/current/ci_native/11-09-history-feedback-separated.png",
+          "path": "../acceptance/evidence/current/ci_native/11-09-history-feedback-separated.png",
           "sha256": "1bf1a2eb354fdad2d24089f3a21b5588b909b1de3acd1541dab9a93b4e839d5d"
         },
         {
-          "path": "evidence/current/resource_readback/00-final-resource-readback.json",
+          "path": "../acceptance/evidence/current/resource_readback/00-final-resource-readback.json",
           "sha256": "19bc3e78e47a3baaae1de0fdbc7c94ed58961878e70826d53cdc43da2b1b7126"
         },
         {
-          "path": "evidence/current/resource_readback/01-module-release-readback.json",
+          "path": "../acceptance/evidence/current/resource_readback/01-module-release-readback.json",
           "sha256": "115a0e3486ada949d3c435a6ce3b6e93e6bdc4b96c520f21a60b98ce26eb7fd6"
         },
         {
-          "path": "evidence/current/incremental_qualification/00-incremental-qualification.json",
+          "path": "../acceptance/evidence/current/incremental_qualification/00-incremental-qualification.json",
           "sha256": "eb2207ae5400706086ce99adecfec2d6be9cf8e659a4e4526c50101b807f71db"
         },
         {
-          "path": "root-qualification-decisions.json",
+          "path": "../acceptance/root-qualification-decisions.json",
           "sha256": "d989b10c4eb94590e6f25b1cc772e71a438da6538cd45ef644ec1696cb9ed132"
         }
       ],
@@ -343,39 +343,39 @@
       "qualificationState": "ROOT_REVIEWED_SCOPED_PASS",
       "evidence": [
         {
-          "path": "evidence/inherited/browser_click_101/browser-click-51e81b8-verified.json",
+          "path": "../acceptance/evidence/inherited/browser_click_101/browser-click-51e81b8-verified.json",
           "sha256": "38448a7036de27d1c815afd92744476ea0846b31bc60799904eaa9633183d8a3"
         },
         {
-          "path": "evidence/inherited/browser_resource_index_101/riftlet-install-51e81b8-raw-sha-index.json",
+          "path": "../acceptance/evidence/inherited/browser_resource_index_101/riftlet-install-51e81b8-raw-sha-index.json",
           "sha256": "0a03260a818711307548a4cad7f4091a10a2140eb8dcbe2f13445b0b921370ea"
         },
         {
-          "path": "evidence/inherited/inheritance_104/104-incremental-inheritance.md",
+          "path": "../acceptance/evidence/inherited/inheritance_104/104-incremental-inheritance.md",
           "sha256": "9ac98cde6ec94ed26a596f0f91756b9443a1a6ab3b9330135053aaebd2fa743b"
         },
         {
-          "path": "evidence/current/resource_readback/00-final-resource-readback.json",
+          "path": "../acceptance/evidence/current/resource_readback/00-final-resource-readback.json",
           "sha256": "19bc3e78e47a3baaae1de0fdbc7c94ed58961878e70826d53cdc43da2b1b7126"
         },
         {
-          "path": "evidence/current/resource_readback/01-module-release-readback.json",
+          "path": "../acceptance/evidence/current/resource_readback/01-module-release-readback.json",
           "sha256": "115a0e3486ada949d3c435a6ce3b6e93e6bdc4b96c520f21a60b98ce26eb7fd6"
         },
         {
-          "path": "evidence/current/tray_session/00-module-and-tray-summary.json",
+          "path": "../acceptance/evidence/current/tray_session/00-module-and-tray-summary.json",
           "sha256": "b0e0a9538a5ed7c9785024ee07d4e55600fbdc938ecb458dc173003454c0e0d2"
         },
         {
-          "path": "evidence/current/tray_session/01-module-and-tray-evidence-manifest.json",
+          "path": "../acceptance/evidence/current/tray_session/01-module-and-tray-evidence-manifest.json",
           "sha256": "338518a52c31e7150ec6113bc5217b59e0fc53d975dfb19ed79d813ef40c0a67"
         },
         {
-          "path": "evidence/current/incremental_qualification/00-incremental-qualification.json",
+          "path": "../acceptance/evidence/current/incremental_qualification/00-incremental-qualification.json",
           "sha256": "eb2207ae5400706086ce99adecfec2d6be9cf8e659a4e4526c50101b807f71db"
         },
         {
-          "path": "root-qualification-decisions.json",
+          "path": "../acceptance/root-qualification-decisions.json",
           "sha256": "d989b10c4eb94590e6f25b1cc772e71a438da6538cd45ef644ec1696cb9ed132"
         }
       ],
@@ -401,39 +401,39 @@
       "qualificationState": "ROOT_REVIEWED_SCOPED_PASS",
       "evidence": [
         {
-          "path": "evidence/inherited/browser_click_101/browser-click-51e81b8-verified.json",
+          "path": "../acceptance/evidence/inherited/browser_click_101/browser-click-51e81b8-verified.json",
           "sha256": "38448a7036de27d1c815afd92744476ea0846b31bc60799904eaa9633183d8a3"
         },
         {
-          "path": "evidence/inherited/browser_drag_101/browser-drag-51e81b8-verified.json",
+          "path": "../acceptance/evidence/inherited/browser_drag_101/browser-drag-51e81b8-verified.json",
           "sha256": "3d04bcde43520cc3880cc312de58b79a5717c212b3cff238168aa42c8ca28c52"
         },
         {
-          "path": "evidence/inherited/owned_tray_104/README.md",
+          "path": "../acceptance/evidence/inherited/owned_tray_104/README.md",
           "sha256": "6883fd39e3f452d64468f8375202122dba68e3c69728b31e4574d87f17580403"
         },
         {
-          "path": "evidence/current/resource_readback/00-final-resource-readback.json",
+          "path": "../acceptance/evidence/current/resource_readback/00-final-resource-readback.json",
           "sha256": "19bc3e78e47a3baaae1de0fdbc7c94ed58961878e70826d53cdc43da2b1b7126"
         },
         {
-          "path": "evidence/current/resource_readback/01-module-release-readback.json",
+          "path": "../acceptance/evidence/current/resource_readback/01-module-release-readback.json",
           "sha256": "115a0e3486ada949d3c435a6ce3b6e93e6bdc4b96c520f21a60b98ce26eb7fd6"
         },
         {
-          "path": "evidence/current/tray_session/00-module-and-tray-summary.json",
+          "path": "../acceptance/evidence/current/tray_session/00-module-and-tray-summary.json",
           "sha256": "b0e0a9538a5ed7c9785024ee07d4e55600fbdc938ecb458dc173003454c0e0d2"
         },
         {
-          "path": "evidence/current/tray_session/01-module-and-tray-evidence-manifest.json",
+          "path": "../acceptance/evidence/current/tray_session/01-module-and-tray-evidence-manifest.json",
           "sha256": "338518a52c31e7150ec6113bc5217b59e0fc53d975dfb19ed79d813ef40c0a67"
         },
         {
-          "path": "evidence/current/incremental_qualification/00-incremental-qualification.json",
+          "path": "../acceptance/evidence/current/incremental_qualification/00-incremental-qualification.json",
           "sha256": "eb2207ae5400706086ce99adecfec2d6be9cf8e659a4e4526c50101b807f71db"
         },
         {
-          "path": "root-qualification-decisions.json",
+          "path": "../acceptance/root-qualification-decisions.json",
           "sha256": "d989b10c4eb94590e6f25b1cc772e71a438da6538cd45ef644ec1696cb9ed132"
         }
       ],
@@ -459,35 +459,35 @@
       "qualificationState": "ROOT_REVIEWED_SCOPED_PASS",
       "evidence": [
         {
-          "path": "evidence/inherited/music_permission_101/permission-recovery-51e81b8-verified.json",
+          "path": "../acceptance/evidence/inherited/music_permission_101/permission-recovery-51e81b8-verified.json",
           "sha256": "6f85832532a770ab851dd3f72f5a3473074ff5c5820929adf6d15a8dbbd931ce"
         },
         {
-          "path": "evidence/current/signed_candidate/package-verification.json",
+          "path": "../acceptance/evidence/current/signed_candidate/package-verification.json",
           "sha256": "1b5f1ed2d4a830f941ea7eb681333c97413f409f29c2be61c151255d7051e4e9"
         },
         {
-          "path": "evidence/current/signed_candidate/00-final-package-verification.json",
+          "path": "../acceptance/evidence/current/signed_candidate/00-final-package-verification.json",
           "sha256": "1b5f1ed2d4a830f941ea7eb681333c97413f409f29c2be61c151255d7051e4e9"
         },
         {
-          "path": "evidence/current/signed_candidate/01-engineering-archive.json",
+          "path": "../acceptance/evidence/current/signed_candidate/01-engineering-archive.json",
           "sha256": "f068527e62f505628539931b7fafdfbc8f717441f1d1580c43964569310c3ede"
         },
         {
-          "path": "evidence/current/tray_session/00-module-and-tray-summary.json",
+          "path": "../acceptance/evidence/current/tray_session/00-module-and-tray-summary.json",
           "sha256": "b0e0a9538a5ed7c9785024ee07d4e55600fbdc938ecb458dc173003454c0e0d2"
         },
         {
-          "path": "evidence/current/tray_session/01-module-and-tray-evidence-manifest.json",
+          "path": "../acceptance/evidence/current/tray_session/01-module-and-tray-evidence-manifest.json",
           "sha256": "338518a52c31e7150ec6113bc5217b59e0fc53d975dfb19ed79d813ef40c0a67"
         },
         {
-          "path": "evidence/current/incremental_qualification/00-incremental-qualification.json",
+          "path": "../acceptance/evidence/current/incremental_qualification/00-incremental-qualification.json",
           "sha256": "eb2207ae5400706086ce99adecfec2d6be9cf8e659a4e4526c50101b807f71db"
         },
         {
-          "path": "root-qualification-decisions.json",
+          "path": "../acceptance/root-qualification-decisions.json",
           "sha256": "d989b10c4eb94590e6f25b1cc772e71a438da6538cd45ef644ec1696cb9ed132"
         }
       ],
@@ -511,35 +511,35 @@
       "qualificationState": "ROOT_REVIEWED_SCOPED_PASS",
       "evidence": [
         {
-          "path": "evidence/inherited/preparation_101/release-preparation-51e81b8-summary.json",
+          "path": "../acceptance/evidence/inherited/preparation_101/release-preparation-51e81b8-summary.json",
           "sha256": "21803487013054da4b8274601b24934bbdfaf277505bc8964d1a970254bf3055"
         },
         {
-          "path": "evidence/current/module_session/00-module-and-tray-summary.json",
+          "path": "../acceptance/evidence/current/module_session/00-module-and-tray-summary.json",
           "sha256": "b0e0a9538a5ed7c9785024ee07d4e55600fbdc938ecb458dc173003454c0e0d2"
         },
         {
-          "path": "evidence/current/module_session/01-module-and-tray-evidence-manifest.json",
+          "path": "../acceptance/evidence/current/module_session/01-module-and-tray-evidence-manifest.json",
           "sha256": "338518a52c31e7150ec6113bc5217b59e0fc53d975dfb19ed79d813ef40c0a67"
         },
         {
-          "path": "evidence/current/data_and_restart/00-final-session-summary.json",
+          "path": "../acceptance/evidence/current/data_and_restart/00-final-session-summary.json",
           "sha256": "cb20365dca64bd70ff54f9c261f7e90d29a6eb9b7c323d193ff7279768edad5d"
         },
         {
-          "path": "evidence/current/data_and_restart/01-final-session-evidence-manifest.json",
+          "path": "../acceptance/evidence/current/data_and_restart/01-final-session-evidence-manifest.json",
           "sha256": "cc7d59859278b7f043f550c46e7dab47eac2b472d06655b6018d8c1dfd57c383"
         },
         {
-          "path": "evidence/current/data_and_restart/02-private-upgrade-summary.json",
+          "path": "../acceptance/evidence/current/data_and_restart/02-private-upgrade-summary.json",
           "sha256": "862c83e94112729743423c0e54c32ef77d8c76cb8a17b7168bf2248c1f500548"
         },
         {
-          "path": "evidence/current/incremental_qualification/00-incremental-qualification.json",
+          "path": "../acceptance/evidence/current/incremental_qualification/00-incremental-qualification.json",
           "sha256": "eb2207ae5400706086ce99adecfec2d6be9cf8e659a4e4526c50101b807f71db"
         },
         {
-          "path": "root-qualification-decisions.json",
+          "path": "../acceptance/root-qualification-decisions.json",
           "sha256": "d989b10c4eb94590e6f25b1cc772e71a438da6538cd45ef644ec1696cb9ed132"
         }
       ],
@@ -561,75 +561,75 @@
       "qualificationState": "ROOT_REVIEWED_SCOPED_PASS",
       "evidence": [
         {
-          "path": "evidence/inherited/owned_tray_104/README.md",
+          "path": "../acceptance/evidence/inherited/owned_tray_104/README.md",
           "sha256": "6883fd39e3f452d64468f8375202122dba68e3c69728b31e4574d87f17580403"
         },
         {
-          "path": "evidence/current/music_session/00-music-summary.json",
+          "path": "../acceptance/evidence/current/music_session/00-music-summary.json",
           "sha256": "3fbcbe98b424ac441752d60a0dd5da32c671d9df3469133f462b411e1b3d40d2"
         },
         {
-          "path": "evidence/current/music_session/01-music-evidence-manifest.json",
+          "path": "../acceptance/evidence/current/music_session/01-music-evidence-manifest.json",
           "sha256": "91c5083217c7a5430c34698bd1b79d139ef4b22f80b0a52bae7c389151e3a56f"
         },
         {
-          "path": "evidence/current/tray_session/00-module-and-tray-summary.json",
+          "path": "../acceptance/evidence/current/tray_session/00-module-and-tray-summary.json",
           "sha256": "b0e0a9538a5ed7c9785024ee07d4e55600fbdc938ecb458dc173003454c0e0d2"
         },
         {
-          "path": "evidence/current/tray_session/01-module-and-tray-evidence-manifest.json",
+          "path": "../acceptance/evidence/current/tray_session/01-module-and-tray-evidence-manifest.json",
           "sha256": "338518a52c31e7150ec6113bc5217b59e0fc53d975dfb19ed79d813ef40c0a67"
         },
         {
-          "path": "evidence/current/ci_native/00-full-ci.json",
+          "path": "../acceptance/evidence/current/ci_native/00-full-ci.json",
           "sha256": "a10cd1ce5801805dfe81e7f4ef90d95bf66bf3e813bece34ad25b12ffae0dc49"
         },
         {
-          "path": "evidence/current/ci_native/01-ci-native-input.json",
+          "path": "../acceptance/evidence/current/ci_native/01-ci-native-input.json",
           "sha256": "9d0bb49a9df363672c63a1cc715c5c0a2c9e0410d8e540b6b234d88652ab6bc0"
         },
         {
-          "path": "evidence/current/ci_native/02-focused-ci.json",
+          "path": "../acceptance/evidence/current/ci_native/02-focused-ci.json",
           "sha256": "32311bccc547645040c97568d6fa2cbbeecad9080457e36775bbc156c95a8ca5"
         },
         {
-          "path": "evidence/current/ci_native/03-receipt.json",
+          "path": "../acceptance/evidence/current/ci_native/03-receipt.json",
           "sha256": "a8bec244689676d6a71330e0ccf4e5c95d4f20d6997439f5a4cba99802a40d66"
         },
         {
-          "path": "evidence/current/ci_native/04-visual-receipt.json",
+          "path": "../acceptance/evidence/current/ci_native/04-visual-receipt.json",
           "sha256": "73dd4702bbd940088980614179acfdfc4aef90f9615c3976ed9ba812fe71d9cd"
         },
         {
-          "path": "evidence/current/ci_native/05-mac-core-receipt.json",
+          "path": "../acceptance/evidence/current/ci_native/05-mac-core-receipt.json",
           "sha256": "97e53130eac8014e03f7d2d4b21c1ab004578b79c158abc1843b8ef7706d2491"
         },
         {
-          "path": "evidence/current/ci_native/06-mac-core-runner.json",
+          "path": "../acceptance/evidence/current/ci_native/06-mac-core-runner.json",
           "sha256": "2584c50af8da5060c1baa8ce9af6824c780581c3e0a9ed748eebcd591edef89f"
         },
         {
-          "path": "evidence/current/ci_native/07-mac-native-manifest.json",
+          "path": "../acceptance/evidence/current/ci_native/07-mac-native-manifest.json",
           "sha256": "a4320aeee148144330559f8dde5ae083615b6c5ffff9826243a523f9fff63513"
         },
         {
-          "path": "evidence/current/ci_native/08-mac-visual-receipt.json",
+          "path": "../acceptance/evidence/current/ci_native/08-mac-visual-receipt.json",
           "sha256": "fefc0d81dbfa2047d76a743eef14706aded01eb1dac9ca68e67cf62885a5b924"
         },
         {
-          "path": "evidence/current/ci_native/09-02-feedback-default-window-cancel.png",
+          "path": "../acceptance/evidence/current/ci_native/09-02-feedback-default-window-cancel.png",
           "sha256": "b58ca535ce8f90738a71b549cdd707e3fa1bfd5a9f8e9d4003a035531a0cc0d1"
         },
         {
-          "path": "evidence/current/ci_native/10-02-empty-feedback-separated.png",
+          "path": "../acceptance/evidence/current/ci_native/10-02-empty-feedback-separated.png",
           "sha256": "a87a1659becd6014354eb3ea4e04d3ca852af5a8ea5287fea6bad64846228077"
         },
         {
-          "path": "evidence/current/ci_native/11-09-history-feedback-separated.png",
+          "path": "../acceptance/evidence/current/ci_native/11-09-history-feedback-separated.png",
           "sha256": "1bf1a2eb354fdad2d24089f3a21b5588b909b1de3acd1541dab9a93b4e839d5d"
         },
         {
-          "path": "root-qualification-decisions.json",
+          "path": "../acceptance/root-qualification-decisions.json",
           "sha256": "d989b10c4eb94590e6f25b1cc772e71a438da6538cd45ef644ec1696cb9ed132"
         }
       ],
@@ -651,59 +651,59 @@
       "qualificationState": "ROOT_REVIEWED_SCOPED_PASS",
       "evidence": [
         {
-          "path": "evidence/inherited/inheritance_c519/c5190db-inheritance.md",
+          "path": "../acceptance/evidence/inherited/inheritance_c519/c5190db-inheritance.md",
           "sha256": "e6eb02403ef7a1650f0c4651c392d75ae4ae344490eb5a53698066e2bdb6a500"
         },
         {
-          "path": "evidence/current/ci_native/00-full-ci.json",
+          "path": "../acceptance/evidence/current/ci_native/00-full-ci.json",
           "sha256": "a10cd1ce5801805dfe81e7f4ef90d95bf66bf3e813bece34ad25b12ffae0dc49"
         },
         {
-          "path": "evidence/current/ci_native/01-ci-native-input.json",
+          "path": "../acceptance/evidence/current/ci_native/01-ci-native-input.json",
           "sha256": "9d0bb49a9df363672c63a1cc715c5c0a2c9e0410d8e540b6b234d88652ab6bc0"
         },
         {
-          "path": "evidence/current/ci_native/02-focused-ci.json",
+          "path": "../acceptance/evidence/current/ci_native/02-focused-ci.json",
           "sha256": "32311bccc547645040c97568d6fa2cbbeecad9080457e36775bbc156c95a8ca5"
         },
         {
-          "path": "evidence/current/ci_native/03-receipt.json",
+          "path": "../acceptance/evidence/current/ci_native/03-receipt.json",
           "sha256": "a8bec244689676d6a71330e0ccf4e5c95d4f20d6997439f5a4cba99802a40d66"
         },
         {
-          "path": "evidence/current/ci_native/04-visual-receipt.json",
+          "path": "../acceptance/evidence/current/ci_native/04-visual-receipt.json",
           "sha256": "73dd4702bbd940088980614179acfdfc4aef90f9615c3976ed9ba812fe71d9cd"
         },
         {
-          "path": "evidence/current/ci_native/05-mac-core-receipt.json",
+          "path": "../acceptance/evidence/current/ci_native/05-mac-core-receipt.json",
           "sha256": "97e53130eac8014e03f7d2d4b21c1ab004578b79c158abc1843b8ef7706d2491"
         },
         {
-          "path": "evidence/current/ci_native/06-mac-core-runner.json",
+          "path": "../acceptance/evidence/current/ci_native/06-mac-core-runner.json",
           "sha256": "2584c50af8da5060c1baa8ce9af6824c780581c3e0a9ed748eebcd591edef89f"
         },
         {
-          "path": "evidence/current/ci_native/07-mac-native-manifest.json",
+          "path": "../acceptance/evidence/current/ci_native/07-mac-native-manifest.json",
           "sha256": "a4320aeee148144330559f8dde5ae083615b6c5ffff9826243a523f9fff63513"
         },
         {
-          "path": "evidence/current/ci_native/08-mac-visual-receipt.json",
+          "path": "../acceptance/evidence/current/ci_native/08-mac-visual-receipt.json",
           "sha256": "fefc0d81dbfa2047d76a743eef14706aded01eb1dac9ca68e67cf62885a5b924"
         },
         {
-          "path": "evidence/current/ci_native/09-02-feedback-default-window-cancel.png",
+          "path": "../acceptance/evidence/current/ci_native/09-02-feedback-default-window-cancel.png",
           "sha256": "b58ca535ce8f90738a71b549cdd707e3fa1bfd5a9f8e9d4003a035531a0cc0d1"
         },
         {
-          "path": "evidence/current/ci_native/10-02-empty-feedback-separated.png",
+          "path": "../acceptance/evidence/current/ci_native/10-02-empty-feedback-separated.png",
           "sha256": "a87a1659becd6014354eb3ea4e04d3ca852af5a8ea5287fea6bad64846228077"
         },
         {
-          "path": "evidence/current/ci_native/11-09-history-feedback-separated.png",
+          "path": "../acceptance/evidence/current/ci_native/11-09-history-feedback-separated.png",
           "sha256": "1bf1a2eb354fdad2d24089f3a21b5588b909b1de3acd1541dab9a93b4e839d5d"
         },
         {
-          "path": "root-qualification-decisions.json",
+          "path": "../acceptance/root-qualification-decisions.json",
           "sha256": "d989b10c4eb94590e6f25b1cc772e71a438da6538cd45ef644ec1696cb9ed132"
         }
       ],
@@ -725,43 +725,43 @@
       "qualificationState": "ROOT_REVIEWED_SCOPED_PASS",
       "evidence": [
         {
-          "path": "evidence/inherited/preparation_101/release-preparation-51e81b8-summary.json",
+          "path": "../acceptance/evidence/inherited/preparation_101/release-preparation-51e81b8-summary.json",
           "sha256": "21803487013054da4b8274601b24934bbdfaf277505bc8964d1a970254bf3055"
         },
         {
-          "path": "evidence/current/installation/00-clean-install-ci.json",
+          "path": "../acceptance/evidence/current/installation/00-clean-install-ci.json",
           "sha256": "370bb5dba46f1cf9068733cf7f1b696fca6474049d3ff6a8902df497b669c00c"
         },
         {
-          "path": "evidence/current/installation/01-installation-smoke.json",
+          "path": "../acceptance/evidence/current/installation/01-installation-smoke.json",
           "sha256": "d51a2ea0f09536ace9780686cc6859ccf2fff91f0dbcbd14ba347a7b32ef07e8"
         },
         {
-          "path": "evidence/current/data_and_restart/00-final-session-summary.json",
+          "path": "../acceptance/evidence/current/data_and_restart/00-final-session-summary.json",
           "sha256": "cb20365dca64bd70ff54f9c261f7e90d29a6eb9b7c323d193ff7279768edad5d"
         },
         {
-          "path": "evidence/current/data_and_restart/01-final-session-evidence-manifest.json",
+          "path": "../acceptance/evidence/current/data_and_restart/01-final-session-evidence-manifest.json",
           "sha256": "cc7d59859278b7f043f550c46e7dab47eac2b472d06655b6018d8c1dfd57c383"
         },
         {
-          "path": "evidence/current/data_and_restart/02-private-upgrade-summary.json",
+          "path": "../acceptance/evidence/current/data_and_restart/02-private-upgrade-summary.json",
           "sha256": "862c83e94112729743423c0e54c32ef77d8c76cb8a17b7168bf2248c1f500548"
         },
         {
-          "path": "evidence/current/private_upgrade/00-private-upgrade-summary.json",
+          "path": "../acceptance/evidence/current/private_upgrade/00-private-upgrade-summary.json",
           "sha256": "862c83e94112729743423c0e54c32ef77d8c76cb8a17b7168bf2248c1f500548"
         },
         {
-          "path": "evidence/current/private_upgrade/01-evidence-manifest.json",
+          "path": "../acceptance/evidence/current/private_upgrade/01-evidence-manifest.json",
           "sha256": "6fc2f3b923d405ce4ebecd4f15a9f1a47af797e44c1d6f3e4760d83c30b115f6"
         },
         {
-          "path": "evidence/current/private_upgrade/02-prepared-before-normal-exit.png",
+          "path": "../acceptance/evidence/current/private_upgrade/02-prepared-before-normal-exit.png",
           "sha256": "aab48b81cdd9f146d59495e1704859bce4e252dd48fcba119e547eaa822baad6"
         },
         {
-          "path": "root-qualification-decisions.json",
+          "path": "../acceptance/root-qualification-decisions.json",
           "sha256": "d989b10c4eb94590e6f25b1cc772e71a438da6538cd45ef644ec1696cb9ed132"
         }
       ],
@@ -783,67 +783,67 @@
       "qualificationState": "ROOT_REVIEWED_SCOPED_PASS",
       "evidence": [
         {
-          "path": "evidence/inherited/avoidance_101/real-host-boundary-exit-increment-7f1a316.json",
+          "path": "../acceptance/evidence/inherited/avoidance_101/real-host-boundary-exit-increment-7f1a316.json",
           "sha256": "6510682baab254d77c94922c71d900f3e8075899e0baebf43817f258a1abb2df"
         },
         {
-          "path": "evidence/inherited/inheritance_c519/c5190db-inheritance.md",
+          "path": "../acceptance/evidence/inherited/inheritance_c519/c5190db-inheritance.md",
           "sha256": "e6eb02403ef7a1650f0c4651c392d75ae4ae344490eb5a53698066e2bdb6a500"
         },
         {
-          "path": "evidence/current/ci_native/00-full-ci.json",
+          "path": "../acceptance/evidence/current/ci_native/00-full-ci.json",
           "sha256": "a10cd1ce5801805dfe81e7f4ef90d95bf66bf3e813bece34ad25b12ffae0dc49"
         },
         {
-          "path": "evidence/current/ci_native/01-ci-native-input.json",
+          "path": "../acceptance/evidence/current/ci_native/01-ci-native-input.json",
           "sha256": "9d0bb49a9df363672c63a1cc715c5c0a2c9e0410d8e540b6b234d88652ab6bc0"
         },
         {
-          "path": "evidence/current/ci_native/02-focused-ci.json",
+          "path": "../acceptance/evidence/current/ci_native/02-focused-ci.json",
           "sha256": "32311bccc547645040c97568d6fa2cbbeecad9080457e36775bbc156c95a8ca5"
         },
         {
-          "path": "evidence/current/ci_native/03-receipt.json",
+          "path": "../acceptance/evidence/current/ci_native/03-receipt.json",
           "sha256": "a8bec244689676d6a71330e0ccf4e5c95d4f20d6997439f5a4cba99802a40d66"
         },
         {
-          "path": "evidence/current/ci_native/04-visual-receipt.json",
+          "path": "../acceptance/evidence/current/ci_native/04-visual-receipt.json",
           "sha256": "73dd4702bbd940088980614179acfdfc4aef90f9615c3976ed9ba812fe71d9cd"
         },
         {
-          "path": "evidence/current/ci_native/05-mac-core-receipt.json",
+          "path": "../acceptance/evidence/current/ci_native/05-mac-core-receipt.json",
           "sha256": "97e53130eac8014e03f7d2d4b21c1ab004578b79c158abc1843b8ef7706d2491"
         },
         {
-          "path": "evidence/current/ci_native/06-mac-core-runner.json",
+          "path": "../acceptance/evidence/current/ci_native/06-mac-core-runner.json",
           "sha256": "2584c50af8da5060c1baa8ce9af6824c780581c3e0a9ed748eebcd591edef89f"
         },
         {
-          "path": "evidence/current/ci_native/07-mac-native-manifest.json",
+          "path": "../acceptance/evidence/current/ci_native/07-mac-native-manifest.json",
           "sha256": "a4320aeee148144330559f8dde5ae083615b6c5ffff9826243a523f9fff63513"
         },
         {
-          "path": "evidence/current/ci_native/08-mac-visual-receipt.json",
+          "path": "../acceptance/evidence/current/ci_native/08-mac-visual-receipt.json",
           "sha256": "fefc0d81dbfa2047d76a743eef14706aded01eb1dac9ca68e67cf62885a5b924"
         },
         {
-          "path": "evidence/current/ci_native/09-02-feedback-default-window-cancel.png",
+          "path": "../acceptance/evidence/current/ci_native/09-02-feedback-default-window-cancel.png",
           "sha256": "b58ca535ce8f90738a71b549cdd707e3fa1bfd5a9f8e9d4003a035531a0cc0d1"
         },
         {
-          "path": "evidence/current/ci_native/10-02-empty-feedback-separated.png",
+          "path": "../acceptance/evidence/current/ci_native/10-02-empty-feedback-separated.png",
           "sha256": "a87a1659becd6014354eb3ea4e04d3ca852af5a8ea5287fea6bad64846228077"
         },
         {
-          "path": "evidence/current/ci_native/11-09-history-feedback-separated.png",
+          "path": "../acceptance/evidence/current/ci_native/11-09-history-feedback-separated.png",
           "sha256": "1bf1a2eb354fdad2d24089f3a21b5588b909b1de3acd1541dab9a93b4e839d5d"
         },
         {
-          "path": "evidence/current/incremental_qualification/00-incremental-qualification.json",
+          "path": "../acceptance/evidence/current/incremental_qualification/00-incremental-qualification.json",
           "sha256": "eb2207ae5400706086ce99adecfec2d6be9cf8e659a4e4526c50101b807f71db"
         },
         {
-          "path": "root-qualification-decisions.json",
+          "path": "../acceptance/root-qualification-decisions.json",
           "sha256": "d989b10c4eb94590e6f25b1cc772e71a438da6538cd45ef644ec1696cb9ed132"
         }
       ],
@@ -867,31 +867,31 @@
       "qualificationState": "ROOT_REVIEWED_SCOPED_PASS",
       "evidence": [
         {
-          "path": "evidence/inherited/preparation_101/release-preparation-51e81b8-summary.json",
+          "path": "../acceptance/evidence/inherited/preparation_101/release-preparation-51e81b8-summary.json",
           "sha256": "21803487013054da4b8274601b24934bbdfaf277505bc8964d1a970254bf3055"
         },
         {
-          "path": "evidence/current/signed_candidate/package-verification.json",
+          "path": "../acceptance/evidence/current/signed_candidate/package-verification.json",
           "sha256": "1b5f1ed2d4a830f941ea7eb681333c97413f409f29c2be61c151255d7051e4e9"
         },
         {
-          "path": "evidence/current/signed_candidate/00-final-package-verification.json",
+          "path": "../acceptance/evidence/current/signed_candidate/00-final-package-verification.json",
           "sha256": "1b5f1ed2d4a830f941ea7eb681333c97413f409f29c2be61c151255d7051e4e9"
         },
         {
-          "path": "evidence/current/signed_candidate/01-engineering-archive.json",
+          "path": "../acceptance/evidence/current/signed_candidate/01-engineering-archive.json",
           "sha256": "f068527e62f505628539931b7fafdfbc8f717441f1d1580c43964569310c3ede"
         },
         {
-          "path": "evidence/current/bounded_health/00-final-session-summary.json",
+          "path": "../acceptance/evidence/current/bounded_health/00-final-session-summary.json",
           "sha256": "cb20365dca64bd70ff54f9c261f7e90d29a6eb9b7c323d193ff7279768edad5d"
         },
         {
-          "path": "evidence/current/bounded_health/01-final-session-evidence-manifest.json",
+          "path": "../acceptance/evidence/current/bounded_health/01-final-session-evidence-manifest.json",
           "sha256": "cc7d59859278b7f043f550c46e7dab47eac2b472d06655b6018d8c1dfd57c383"
         },
         {
-          "path": "root-qualification-decisions.json",
+          "path": "../acceptance/root-qualification-decisions.json",
           "sha256": "d989b10c4eb94590e6f25b1cc772e71a438da6538cd45ef644ec1696cb9ed132"
         }
       ],
@@ -928,39 +928,39 @@
       "qualificationState": "ROOT_REVIEWED_SCOPED_PASS",
       "evidence": [
         {
-          "path": "evidence/inherited/preparation_101/release-preparation-51e81b8-summary.json",
+          "path": "../acceptance/evidence/inherited/preparation_101/release-preparation-51e81b8-summary.json",
           "sha256": "21803487013054da4b8274601b24934bbdfaf277505bc8964d1a970254bf3055"
         },
         {
-          "path": "evidence/current/private_upgrade/00-private-upgrade-summary.json",
+          "path": "../acceptance/evidence/current/private_upgrade/00-private-upgrade-summary.json",
           "sha256": "862c83e94112729743423c0e54c32ef77d8c76cb8a17b7168bf2248c1f500548"
         },
         {
-          "path": "evidence/current/private_upgrade/01-evidence-manifest.json",
+          "path": "../acceptance/evidence/current/private_upgrade/01-evidence-manifest.json",
           "sha256": "6fc2f3b923d405ce4ebecd4f15a9f1a47af797e44c1d6f3e4760d83c30b115f6"
         },
         {
-          "path": "evidence/current/private_upgrade/02-prepared-before-normal-exit.png",
+          "path": "../acceptance/evidence/current/private_upgrade/02-prepared-before-normal-exit.png",
           "sha256": "aab48b81cdd9f146d59495e1704859bce4e252dd48fcba119e547eaa822baad6"
         },
         {
-          "path": "evidence/current/data_and_restart/00-final-session-summary.json",
+          "path": "../acceptance/evidence/current/data_and_restart/00-final-session-summary.json",
           "sha256": "cb20365dca64bd70ff54f9c261f7e90d29a6eb9b7c323d193ff7279768edad5d"
         },
         {
-          "path": "evidence/current/data_and_restart/01-final-session-evidence-manifest.json",
+          "path": "../acceptance/evidence/current/data_and_restart/01-final-session-evidence-manifest.json",
           "sha256": "cc7d59859278b7f043f550c46e7dab47eac2b472d06655b6018d8c1dfd57c383"
         },
         {
-          "path": "evidence/current/data_and_restart/02-private-upgrade-summary.json",
+          "path": "../acceptance/evidence/current/data_and_restart/02-private-upgrade-summary.json",
           "sha256": "862c83e94112729743423c0e54c32ef77d8c76cb8a17b7168bf2248c1f500548"
         },
         {
-          "path": "evidence/current/incremental_qualification/00-incremental-qualification.json",
+          "path": "../acceptance/evidence/current/incremental_qualification/00-incremental-qualification.json",
           "sha256": "eb2207ae5400706086ce99adecfec2d6be9cf8e659a4e4526c50101b807f71db"
         },
         {
-          "path": "root-qualification-decisions.json",
+          "path": "../acceptance/root-qualification-decisions.json",
           "sha256": "d989b10c4eb94590e6f25b1cc772e71a438da6538cd45ef644ec1696cb9ed132"
         }
       ],
