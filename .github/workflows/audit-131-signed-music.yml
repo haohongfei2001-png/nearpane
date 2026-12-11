@@ -1,0 +1,34 @@
+name: Signed Stable 131 real Music
+on:
+  push:
+    branches: [audit/signed-131-qualification]
+    paths: ['.github/workflows/audit-131-signed-music.yml', 'scripts/acceptance/signed-131-music.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  music:
+    runs-on: macos-26
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 46abd330577d4419d9e6ac33303a854033854fac
+          path: audit-media
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Exercise original signed 131 with actual local Apple Music playback
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/acceptance/signed-131-music.py --audit "$PWD/audit-media/audit" --output "$PWD/build/signed-131-music"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: signed-131-music-${{ github.run_id }}
+          path: build/signed-131-music
+          if-no-files-found: warn
