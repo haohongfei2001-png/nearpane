@@ -25,7 +25,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Read each key in the focused nonactivating editor on a clean desktop with Finder
+      - name: Check sidebar editing and Undo targeting with TextEdit active on desktop B
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
