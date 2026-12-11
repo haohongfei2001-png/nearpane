@@ -4,6 +4,8 @@ import NearpaneCore
 import NearpaneTray
 #endif
 
+private typealias BoardState<Value> = SwiftUI.State<Value>
+
 /// One compact selector and its same-window overflow use the same button geometry.
 struct DomainButtonBoard: View {
     let host: HostSession
@@ -51,7 +53,7 @@ private struct DomainButtons: View {
     let modules: EmbeddedModules?
     let captureSessionActive: Bool
     let overflow: Bool
-    @SwiftUI.State private var recoveryID: String?
+    @BoardState private var recoveryID: String?
     let openManagement: ((String, String?) -> Void)?
 
     private var directEntries: [ModulePreference] { DualSurfacePolicy.favorites(preferences) }
@@ -76,11 +78,28 @@ private struct DomainButtons: View {
         let count = manifests.count + (showsCancel ? 1 : 0) + (overflow || hasOverflow ? 1 : 0)
         let columns = DualSurfacePolicy.buttonBoardColumns(count: count, horizontal: edge.isHorizontal,
                                                            thickness: thickness)
-        LazyVGrid(columns: Array(repeating: GridItem(.fixed(56), spacing: 4), count: columns), spacing: 4) {
+        let vertical = !edge.isHorizontal && thickness == WorkbenchViewport.columnWidth
+        let grid = LazyVGrid(columns: Array(repeating: GridItem(.fixed(56), spacing: 4), count: columns), spacing: 4) {
             cells
         }
         .fixedSize()
         .padding(6)
+        Group {
+            if vertical {
+                ScrollViewReader { proxy in
+                    ScrollView(.vertical) {
+                        grid.id("selector-start")
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .scrollIndicators(.never)
+                    .onChange(of: showsCancel) { _, shown in
+                        if shown { proxy.scrollTo("selector-start", anchor: .top) }
+                    }
+                }
+            } else {
+                grid
+            }
+        }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { SurfaceGlass(radius: 16, settings: settings.glass) }
         .accessibilityElement(children: .contain)
