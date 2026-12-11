@@ -60,7 +60,7 @@ try:
                 and args.sequence // 4 not in (18, 21) and ((args.sequence // 4) % 3 == 0 or args.sequence // 4 in (13, 14))):
             scenario("archive-multi-delivery", ["python3", tools/"usage-009-files-filter.py"],
                      {"APP":str(args.app), "OUT":str(out/"multi-delivery"),
-                      "NP_MULTI_DELIVERY":"1"}, budget=135)
+                      "NP_MULTI_DELIVERY":"1", "NP_THREE_SELECTED":"1" if args.sequence // 4 == 30 else "0"}, budget=135)
         elif args.sequence // 4 in (19, 20, 21):
             scenario("pdf-preview-delivery", ["python3", tools/"usage-009-files-filter.py"],
                      {"APP": str(args.app), "OUT": str(out/"pdf-delivery"),
