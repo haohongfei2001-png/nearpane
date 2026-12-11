@@ -10,6 +10,11 @@ permissions:
   contents: read
 jobs:
   search:
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        relocate: ['0', '1']
     runs-on: macos-26
     timeout-minutes: 8
     permissions:
@@ -29,7 +34,8 @@ jobs:
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
           NP_SEARCH_REVISIT: '1'
-          NP_CONTEXT_COPY: '1'
+          NP_CONTEXT_CUT: '1'
+          NP_RELOCATE: ${{ matrix.relocate }}
         run: |
           open "$APP"
           sleep 3
@@ -39,6 +45,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: search-revisit-${{ github.run_id }}
+          name: search-cut-${{ github.run_id }}-${{ matrix.relocate }}
           path: startup
           retention-days: 14
