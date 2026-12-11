@@ -69,7 +69,7 @@
 
 | 对象 | 处理 |
 | --- | --- |
-| PR #60 / `design/warehouse-workspace-007` | 旧 0.0.7 设计提案已被现行产品宪章和 V2.8 设计权威取代；关闭 PR，保留 PR 历史。分支删除需确认无其他引用后执行。 |
+| PR #60 / `design/warehouse-workspace-007` | 已于 2026-12-12 关闭（未合并），因为旧 0.0.7 设计提案已被现行产品宪章和 V2.8 设计权威取代；PR 讨论与提交历史保留。分支删除仍需确认无其他引用后执行。 |
 | PR #69 / `fix/011-module-uninstall-target` | PR 已合并到 `feature/continuous-workbench`，且 0.0.12 已继承；分支可删除。原自动清理工作流运行 `48765276431` 为 `startup_failure`，未执行删除，需单独重试/清理。 |
 | PR #66 / `feature/stable-010-experience` | 0.0.12 已继承其提交；等 PR #70 合并后再关闭旧 PR 并清理分支。 |
 | PR #68 / `feature/continuous-workbench` | 0.0.12 已继承其提交；等 PR #70 合并后再关闭旧 PR 并清理分支。 |
