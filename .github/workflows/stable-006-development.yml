@@ -86,7 +86,7 @@ jobs:
         run: |
           mkdir -p build/stable-development
           set -o pipefail
-          if [[ "${{ github.ref_name }}" == "feature/continuous-workbench" || "${{ github.ref_name }}" == "feature/stable-012-continuity" ]]; then
+          if [[ "${{ github.ref_name }}" == "feature/continuous-workbench" || "${{ github.ref_name }}" == "feature/stable-012-continuity" || "${{ github.ref_name }}" == "feature/stable-013-adaptive" ]]; then
             xcrun swiftc -parse-as-library -swift-version 6 scripts/acceptance/stable-maturity/drop-fixture.swift -o build/stable-development/archive-drop-fixture
             export NEARPANE_ARCHIVE_DRAG_FIXTURE="$PWD/build/stable-development/archive-drop-fixture"
           fi
