@@ -249,7 +249,20 @@ static void taskFlow(NSString *token){
     if(!clearTaskFilter()){journal(@"unavailable",@{@"action":@"create unfiltered task",@"reason":@"could not clear current search by keyboard"});return;}
     NSArray *before=keys(@"task-board-editor-");if(!tap(@"tasks-add"))return;
     NSMutableArray *delta=[keys(@"task-board-editor-") mutableCopy];[delta removeObjectsInArray:before];
-    checkResult(@"new task editor",delta.count==1,@"one new UUID",@(delta.count));if(delta.count!=1)return;
+    checkResult(@"new task editor",delta.count==1,@"one new UUID",@(delta.count));if(delta.count!=1){
+        // Keep the original miss. Re-observe without adding another task or sending any keys.
+        for(int probe=0;probe<2;probe++){
+            if(probe)waitMS(720);
+            inventory();
+            NSArray *visible=keys(@"task-board-editor-");
+            id focus=attr(root,@"AXFocusedUIElement");
+            NSString *fid=focus?scalar(attr((__bridge AXUIElementRef)focus,@"AXIdentifier")):@"";
+            journal(@"task editor recheck",@{@"probe":@(probe),@"before":before,@"visible":visible,@"focus":fid?:@"",
+                @"query":valueOf(@"tasks-search")?:@"",@"frontPID":@(NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier)});
+            snap([NSString stringWithFormat:@"add-recheck-%lu-%d",(unsigned long)cycleNo,probe],YES);
+        }
+        return;
+    }
     NSString *idn=delta[0];if(!enterMarker(idn,token,NO))return;
     NSString *toggle=[idn stringByReplacingOccurrencesOfString:@"editor-" withString:@"toggle-"];
     inventory();AXUIElementRef control=(__bridge AXUIElementRef)elements[toggle];NSString *beforeLabel=control ? scalar(attr(control,@"AXDescription")) : @"";
