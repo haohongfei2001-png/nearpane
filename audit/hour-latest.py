@@ -104,6 +104,10 @@ try:
         scenario("music", ["python3", media/"music_use.py", args.app, out/"music", *identity, "--lyrics"], budget=330)
     elif theme == 2:
         scenario("ime", ["bash", tools/"ime.sh"], {"APP":str(args.app), "OUT":str(out/"ime")}, budget=330)
+    elif theme == 3 and args.sequence // 4 == 23:
+        scenario("notebook-export-replacement", ["python3", tools/"usage-009-physical-search.py"],
+                 {"APP": str(args.app), "OUT": str(out/"note-export"), "NP_NOTE_EXPORT": "1",
+                  "NP_EXPORT_COLLISION": "1"}, budget=150)
     elif theme == 3 and args.sequence // 4 == 21:
         scenario("notebook-export", ["python3", tools/"usage-009-physical-search.py"],
                  {"APP": str(args.app), "OUT": str(out/"note-export"),
