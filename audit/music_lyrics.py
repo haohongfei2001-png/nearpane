@@ -181,6 +181,13 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
         }
         result["lineSeek"]={"status":"BLOCKED","reason":"No separately timed visible lyric and native menu action were reached."}
         # Right-click the rendered, named body text only when both live AX and OCR identify it.
+        def cue_hit(hit, cue):
+            # OCR supplies the visible cue position. The continuous reader exposes one text area.
+            return hit.get("pid") == host and any(
+                row.get("id") == "lyrics-full-text" or cue in
+                (row.get("value"), row.get("title"), row.get("description"))
+                for row in hit.get("ancestors", [])
+            )
         paragraphs="lyrics-after-wheel-return" if (out/"lyrics-after-wheel-return-screen-text.json").exists() else "lyrics-after-return"
         file=out/(paragraphs+"-screen-text.json")
         if file.exists() and bounds:
@@ -194,7 +201,7 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
                 px=round(word["cx"]*display["width"]);py=round(word["cy"]*display["height"])
                 if "PATROL LINE" not in text.upper() or not(x+.15*w<px<x+.70*w and y+.29*h<py<y+.78*h):continue
                 hit=ctl("rowhit",px,py,text)
-                if hit.get("pid")!=host or not any(text in (r.get("value"),r.get("title"),r.get("description")) for r in hit.get("ancestors",[])):continue
+                if not cue_hit(hit, text):continue
                 if not ctl("contextclick",px,py).get("posted"):continue
                 time.sleep(.45)
                 im=out/"lyrics-contextmenu.png";command(["/usr/sbin/screencapture","-x",im])
@@ -225,7 +232,7 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
         result["checks"]["seekPreservesPause"]=result["lineSeek"]["status"]=="OBSERVED" and paused_at(result["musicAfter"],result["lineSeek"]["targetSeconds"])
         # Compare the real selection with the pasteboard, including where two lines meet.
         # All text here comes from this runner's synthetic local track. Never export other clipboard contents.
-        if result["checks"]["seekPreservesPause"] and bounds:
+        if bounds and ctl("front").get("pid")==host:
             try:
                 evidence("lyrics-copy-before")
                 display=ctl("display")
@@ -237,7 +244,7 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
                     pt=[round(word["cx"]*display["width"]),round(word["cy"]*display["height"])]
                     if not (x+.15*w<pt[0]<x+.70*w and y+.29*h<pt[1]<y+.78*h):continue
                     hit=ctl("rowhit",*pt,text)
-                    if hit.get("pid")==host and any(text in (r.get("value"),r.get("title"),r.get("description")) for r in hit.get("ancestors",[])):
+                    if cue_hit(hit, text):
                         rows.append((int(m[1]),pt,hit))
                 rows.sort(key=lambda r:r[1][1])
                 pair=next(((a,b) for a,b in zip(rows,rows[1:]) if b[0]==a[0]+1),None)
@@ -260,7 +267,7 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
                     "music":read("after-lyric-multiline-copy")}
                 emit("lyrics-copy-result",**result["copyAcrossRows"])
                 fresh=ctl("rowhit",*a[1],"PATROL LINE %02d"%a[0])
-                if fresh.get("pid")==host and any("PATROL LINE %02d"%a[0] in (r.get("value"),r.get("title"),r.get("description")) for r in fresh.get("ancestors",[])):
+                if cue_hit(fresh, "PATROL LINE %02d"%a[0]):
                     ctl("click",*a[1])
                     time.sleep(.5)
                     emit("lyrics-copy-clear",hit=fresh,music=read("after-deselect"))
@@ -270,7 +277,7 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
                         pt=[cue[1][0]+offset,cue[1][1]]
                         ctl("hover",*pt)
                         hit=ctl("rowhit",*pt,name)
-                        matched=hit.get("pid")==host and any(name in (r.get("value"),r.get("title"),r.get("description")) for r in hit.get("ancestors",[]))
+                        matched=cue_hit(hit, name)
                         emit("range-point",name=name,point=pt,matched=matched,hit=hit)
                         require(matched,"Cannot verify synthetic lyric at endpoint")
                         return pt
