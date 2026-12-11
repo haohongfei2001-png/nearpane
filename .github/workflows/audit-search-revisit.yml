@@ -1,4 +1,4 @@
-name: Isolated Stable multi-file browser delivery
+name: Isolated Stable feedback draft and restart
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -25,19 +25,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Drag from Alpha, exclude Beta, cancel the selection and reselect under a filter
+      - name: Verify local preview and unsent draft across normal quit
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
-          NP_BROWSER_GROUP: '1'
+          NP_FEEDBACK_DRAFT: '1'
         run: |
           open "$APP"
           sleep 3
           open "$APP"
           sleep 1
-          OUT="$PWD/startup/group" python3 audit/usage-009-files-filter.py
+          OUT="$PWD/startup/draft" python3 audit/usage-009-physical-search.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: group-cancel-${{ github.run_id }}
+          name: local-feedback-${{ github.run_id }}
           path: startup
           retention-days: 14
