@@ -8,6 +8,36 @@ import Testing
 /// expected search field. The window stays outside the visible desktop.
 @MainActor @Suite(.serialized)
 struct NotebookSearchFocusTests {
+    @Test func pendingSearchWaitsForItsOwnKeyWindowAndNeverReclaimsACompletedRequest() async throws {
+        _ = NSApplication.shared
+        let window = makeWindow()
+        let other = makeWindow()
+        defer { window.close(); other.close() }
+        let host = try #require(window.contentView)
+        let paper = NSTextView(frame: .init(x: 10, y: 10, width: 300, height: 180))
+        paper.string = "不可被首键覆盖"
+        host.addSubview(paper)
+        try #require(window.makeFirstResponder(paper))
+        paper.selectAll(nil)
+        let field = NativeSearchField.Field(frame: .init(x: 10, y: 220, width: 180, height: 28))
+        field.requestFocusWhenAttached()
+        host.addSubview(field)
+        other.makeKeyAndOrderFront(nil)
+        await nextMainTurn()
+        #expect(field.currentEditor() == nil)
+        window.makeKeyAndOrderFront(nil)
+        await nextMainTurn()
+        let receiver = try #require(window.firstResponder as? NSTextView)
+        try #require(receiver === field.currentEditor())
+        receiver.insertText("查", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(field.stringValue == "查" && paper.string == "不可被首键覆盖")
+        try #require(window.makeFirstResponder(paper))
+        other.makeKeyAndOrderFront(nil)
+        window.makeKeyAndOrderFront(nil)
+        await nextMainTurn()
+        #expect(window.firstResponder === paper)
+    }
+
     @Test func closingSearchResetsTheNextQueryToItsFirstRealMatch() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

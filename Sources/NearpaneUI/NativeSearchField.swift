@@ -72,22 +72,43 @@ struct NativeSearchField: NSViewRepresentable {
             scheduleFocus()
         }
 
-        func cancelPendingFocus() { pendingFocus = false }
+        func cancelPendingFocus() {
+            pendingFocus = false
+            NotificationCenter.default.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: nil)
+        }
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            let center = NotificationCenter.default
+            center.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: nil)
+            guard pendingFocus, let window else { return }
+            center.addObserver(self, selector: #selector(windowReady(_:)), name: NSWindow.didBecomeKeyNotification,
+                               object: window)
             scheduleFocus()
         }
 
+        @objc private func windowReady(_ notification: Notification) { scheduleFocus() }
+
+        private func transferFocus() {
+            guard pendingFocus, isEnabled, let window, window.isKeyWindow, window.attachedSheet == nil else { return }
+            // The field being visible or accepting makeFirstResponder does
+            // not establish where the first keystroke will go. AppKit edits
+            // an NSTextField through the window's shared field editor.
+            if currentEditor() == nil { _ = window.makeFirstResponder(self) }
+            guard let editor = currentEditor(), window.firstResponder === editor else { return }
+            cancelPendingFocus()
+        }
+
         private func scheduleFocus() {
-            guard pendingFocus, window != nil, !focusScheduled else { return }
+            // Avoid leaving a live document selection exposed for a run-loop
+            // turn. Only defer if attachment is still in progress.
+            transferFocus()
+            guard pendingFocus, window?.isKeyWindow == true, !focusScheduled else { return }
             focusScheduled = true
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.focusScheduled = false
-                guard self.pendingFocus, self.isEnabled, let window = self.window,
-                      window.isKeyWindow, window.makeFirstResponder(self) else { return }
-                self.pendingFocus = false
+                self.transferFocus()
             }
         }
     }
