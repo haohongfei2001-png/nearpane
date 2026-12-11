@@ -254,7 +254,7 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
                 subprocess.run(["osascript","-e",'tell application "System Events" to keystroke "c" using command down'],check=True,timeout=6)
                 time.sleep(.4)
                 clip=subprocess.check_output(["pbpaste"],timeout=5).decode("utf-8","replace")
-                owned=bool(re.fullmatch(r"[PATROLIN0-9\s]{1,90}",clip)) and ("%02d"%a[0]) in clip
+                owned=bool(re.fullmatch(r"[PATROLINE0-9\s]{1,90}",clip)) and clip in ("PATROL LINE %02d\nPATROL LINE %02d"%(a[0],b[0]))
                 result["copyAcrossRows"]={"cues":[a[0],b[0]],"copied":clip if owned else None,
                     "unchanged":clip=="np-lyric-copy-control","length":len(clip),
                     "music":read("after-lyric-multiline-copy")}
@@ -291,11 +291,14 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
                         time.sleep(.45)
                         clip=subprocess.check_output(["pbpaste"],timeout=5).decode("utf-8","replace")
                         emit("range-result",trial=label,start=start,stop=stop,posted=posted,
-                             copied=clip if re.fullmatch(r"[PATROLIN0-9\s]{1,90}",clip) else None,
+                             copied=clip if clip and clip in ("PATROL LINE %02d\nPATROL LINE %02d"%(a[0],b[0])) else None,
                              unchanged=clip=="np-lyric-copy-control",length=len(clip),music=read(label))
-                    for label,first,last in [("single-a",a,a),("single-b",b,b),("forward",a,b),("backward",b,a),("forward-repeat",a,b)]:
+                    for label,first,last in [("single-a",a,a),("single-b",b,b),("forward",a,b),("backward",b,a),("forward-repeat",a,b),("last-line-reselect",b,b)]:
                         try:copy_range(label,first,last)
                         except Exception as exc:emit("range-partial",trial=label,why=str(exc)[:150])
+                    ctl("click",*verified_point(b,0))
+                    time.sleep(.5)
+                    command(["/usr/sbin/screencapture","-x",out/"after-final-click.png"])
             except Exception as exc:
                 emit("lyrics-copy-partial",reason=str(exc)[:200])
         # One distinct full-window case: close the real sidebar content, then
