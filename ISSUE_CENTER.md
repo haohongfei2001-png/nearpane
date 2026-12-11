@@ -63,6 +63,10 @@
 
 ### NP-011-FILE-RESTORE-IDENTITY-001 — 同目录其他文件接管已删除副本的身份
 
+**P1 · 已确认，真实废纸篓放回后仍预览到备份。** 2026-12-11 13:24 北京时间，隔离 macOS 26.7.2 arm64，Stable 0.0.11（131）私有公证候选 `10881c657995782997c350181551a5cf0bfa1a27`，Developer ID ZB9D4T66QB，ZIP 863198557，SHA-256 `63483e378f48d68f44ce7416a5f3cfdc5bdb8fc4a9eab69c3330bfd8e3ba3080`。从 Finder 拖入三份样本，仓库筛选删除 Beta 作无备份对照。工具在 Alpha 的保存目录旁置另一份不同内容的 Backup-83d587.txt，未改记录文件。实点仅选 Alpha 并删除，原 UUID C2D02CC6… 立即转而列出 Backup，记录名改为 Backup、来源仍是 Alpha。
+
+Finder PID 337 的 Trash 窗口逐一右击 Alpha 和 Beta，两次系统命中对应文件和 Put Back 菜单项并点下，两个原路径的 SHA-256 均与各自源文件完全一致。期望两份都按原名、原身份恢复。实际返回仓库及正常退出重开（1293→2588）后，Beta 按原 UUID 正常恢复，Keep 未变；Alpha 仍不在列表。点原 UUID 行再点预览，标题为 Backup-83d587.txt，正文为「Independent backup 83d587 only.」。用户在仓库找不到已经放回的文件，可能误取备份。磁盘 Alpha 仍完整，未证实文件损毁。建议已删除记录等待原目标恢复，避免用目录中唯一普通文件替代，验收覆盖同机无备份对照、重启、预览及实际交付哈希。[原图 12–18、命中及记录读回 16490046709](https://github.com/haohongfei2001-png/nearpane/actions/runs/48720291055/artifacts/16490046709)。[前次 16488989271](https://github.com/haohongfei2001-png/nearpane/actions/runs/48720044200/artifacts/16488989271) 因未启用待办停在跨页步骤，已移除补测对该入口的依赖。并行时段不重复计。
+
 **P1 · 当前状态为待开发。** 文件仓库保存 A 后，在 Finder 显示其保存副本，旁边另存 B 或留下编辑器备份。仓库删除 A 时，B 会继承 A 的记录和来源，真正放回 A 后仍可能只找到 B。区别于 NP-FILE-WAREHOUSE-002 已验过的目录元数据问题。
 
 - **读回。** 实际调用 `TrayFileStore.save`、`saveDroppedCopy`、`trash` 和 `inventory`。用临时移动代替系统废纸篓，文件 A.txt 和 B.bak 内容分别为 AAA、BBB。删除前主动拖入 B 被当成自己的副本跳过。移走 A 后扫描返回 B，UUID 与 A 一致，来源仍为 A.txt。按原路径放回 A、重建存储实例，仓库只枚举 B（BBB），磁盘 A 仍为 AAA。空目录和仅有 .DS_Store 两组均能正常恢复 A。
