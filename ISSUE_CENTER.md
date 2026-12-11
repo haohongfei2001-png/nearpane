@@ -61,6 +61,14 @@
 - **读回。** 向隔离的同一生产写入方法提供不同数量的有效记录，释放写入者后由新实例读取。512 条、100268 字节正常。513 条、100464 字节写入成功，重开得到 Cocoa 259，连续两次 `finish` 均为 `recoveryBlocked=true`。两组都远低于 512 KiB。这里直接构造记录集合，未实测日常使用达到 513 项的频率。
 - **路径与验收。** `NearpaneUI/PublicBoundaryAvoidance.swift:435–456,493–505,556–564,733–758,790–808` 的写入与读回边界不一致。应在稳定运行中回收确定失效的身份，保证已成功写出的有效集合可恢复，兼容已有超限记录。回归 512/513、字节边界、非正常中止后重开，最小化、其他桌面及身份未知窗口不能被当成已关闭或直接截断。
 
+### NP-011-TASK-EMPTY-DRAFT-001 — 放弃新增后，空白待办会累积并在重启后保留
+
+**P2 · 现象已确认，草稿处理规则待定。** 2026-12-11，隔离 macOS 26.7.2 arm64，PR #68 Stable 0.0.11（131）私有公证候选 `10881c657995782997c350181551a5cf0bfa1a27`，Developer ID ZB9D4T66QB，Gatekeeper 接受，ZIP 863198557，SHA-256 `63483e378f48d68f44ce7416a5f3cfdc5bdb8fc4a9eab69c3330bfd8e3ba3080`。[18 张原图与逐步 UUID、焦点和鼠标命中 16491799557](https://github.com/haohongfei2001-png/nearpane/actions/runs/48726455332/artifacts/16491799557)。
+
+- **操作与实际。** 首启开启待办，从空仓库录入一项并搜索。点「＋」不写内容，按 Esc，去模块再回。再点「＋」直接去设置再回。第三次点「＋」输入 revise，全选退格，切到记事本再回。正常退出重开（1287 → 1873）。三次均命中新编辑器焦点，搜索已清空。13-reopened.png 和任务读回显示末尾为 49FBB、1B990、96931 的三个空 UUID 仍各占一行，均带完成圈和删除钮，原有任务 98BFC 保持原文。逐一实点对应删除钮才回到一项。共 24 次系统查点均匹配进程及目标。与 NP-TASK-ADD-FOCUS-001 分开，未见首键写错行。
+- **期望与影响。** 用户误点或中途放弃新增，不应让无内容的任务长期挤占列表。前两行从未输入文字，第三行由用户清空，恢复策略可分别处理。
+- **初步定位与验收建议。** [仓库新增](https://github.com/haohongfei2001-png/nearpane/blob/10881c657995782997c350181551a5cf0bfa1a27/Sources/NearpaneUI/NotebookLibraryView.swift#L297) 直接调用 [appendTaskBlock](https://github.com/haohongfei2001-png/nearpane/blob/10881c657995782997c350181551a5cf0bfa1a27/Sources/NearpaneUI/QuickNoteRecords.swift#L469) 将空正文作为记录保存。建议首个有效输入前只保留临时编辑行，Esc 或离开时取消未写草稿。对写过后清空的任务保留撤销能力。验收覆盖以上三路、拼音组字未提交、退出再开及侧栏同步，确保不会误删已有内容。定向补测与第 27 批并行，不另计时。
+
 ### NP-011-FILE-RESTORE-IDENTITY-001 — 同目录其他文件接管已删除副本的身份
 
 **P1 补证 · 还原后查找与对外交付。** [独立复现 16489574434](https://github.com/haohongfei2001-png/nearpane/actions/runs/48720714600/artifacts/16489574434)，同一私有公证包 131 / 10881c6，macOS 26.7.2 arm64。再次用不同名、不同内容的同目录备份构造前提。Finder 放回后两个原路径哈希均正确。退出重开（3648→5388），搜 Alpha 显示「没有匹配的文件」，清空后原 UUID D2DBFC8C… 显示 Backup-ed1d60.txt。分别从两行拖进两个空 Finder 窗口，起点命中 Nearpane 5388，终点命中 Finder 321。各一次拖放、各四次收件读回。对照 Beta 始终为 dcdc5aad…，原 Alpha 行交付的是 Backup（d234a5c3…），与已放回的 Alpha（805b8576…）不同。行名已显示 Backup，未观察到显示 Alpha 却静默发错内容。修复验收须覆盖原名检索、预览及接收端摘要一致。见 revisit 原图 14–21、delivery-* 和 events.jsonl。与第 26 批并行，不另计时。
