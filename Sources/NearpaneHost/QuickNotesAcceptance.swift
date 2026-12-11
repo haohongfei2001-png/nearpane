@@ -31,6 +31,25 @@ import NearpaneUI
 
         func state() -> QuickNotesVerificationState { modules.quickNotesVerificationState }
 
+        // Blank additions exist only as editable drafts. Identify the new row
+        // through its actual input focus, then require that same ID to be
+        // committed by the first native edit and survive readback.
+        func focusedDraftID(in main: NSWindow, checkName: String) async throws -> UUID {
+            let prefix = "task-board-editor-"
+            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+            repeat {
+                if let editor = main.firstResponder as? NSTextView, editor.isEditable,
+                   editor.accessibilityIdentifier().hasPrefix(prefix),
+                   let id = UUID(uuidString: String(editor.accessibilityIdentifier().dropFirst(prefix.count))) {
+                    try check(checkName, editor.string.isEmpty && !state().records.contains { $0.id == id },
+                        "The new task owns input focus and has no committed empty record.", evidence: "AppKit-NSTextView-input")
+                    return id
+                }
+                try await Task.sleep(for: .milliseconds(20))
+            } while ContinuousClock.now < deadline
+            throw Failure("Adding a task did not focus a native task editor.")
+        }
+
         func enableTaskRepository() async throws {
             let result = await host.handle(.setEnabled(BuiltinCatalog.tasks, true))
             guard result == .accepted,
@@ -123,9 +142,7 @@ import NearpaneUI
             try await Task.sleep(for: .milliseconds(150))
             let addTask = try await UnifiedWorkbenchAcceptance.press("tasks-add", in: main, diagnostics: output)
             try check("task-insertion-control", addTask, "The independent task repository creates a task without changing notebook paragraphs.", evidence: "native-accessibility-press")
-            guard addTask, let taskID = state().records.last(where: { $0.kind == "task" })?.id else {
-                throw Failure("The task action did not insert a task block.")
-            }
+            let taskID = try await focusedDraftID(in: main, checkName: "new-task-focus")
 
             let taskText = "Nearpane 原生待办验收"
             let typedTask = try await UnifiedWorkbenchAcceptance.replaceText(taskText,
@@ -210,7 +227,7 @@ import NearpaneUI
             try await Task.sleep(for: .milliseconds(150))
             let added = try await UnifiedWorkbenchAcceptance.press("tasks-add", in: main, diagnostics: output)
             try check("crash-add-task", added, "The independent task repository created the task.", evidence: "native-accessibility-press")
-            let taskID = try require(state().records.last(where: { $0.kind == "task" })?.id, "Crash fixture task unavailable.")
+            let taskID = try await focusedDraftID(in: main, checkName: "crash-new-task-focus")
             let taskText = "SIGKILL 后仍保留的待办"
             let taskTyped = try await UnifiedWorkbenchAcceptance.replaceText(taskText, identifier: "task-board-editor-" + taskID.uuidString, in: main, diagnostics: output)
             try check("crash-task-input", taskTyped && state().records.first(where: { $0.id == taskID })?.body == taskText,

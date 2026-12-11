@@ -288,7 +288,8 @@ enum SettingsExperienceAcceptance {
         case "sidebar-position": return (["停靠位置"], ["AXRadioGroup"])
         case "sidebar-width": return (["侧栏宽度", "宽度"], ["AXSlider"])
         case "np.fullscreen.enabled": return (["显示小竖栏"], toggle)
-        case "settings-tray-duration", "settings-file-duration": return (["自动收起"], ["AXPopUpButton"])
+        case "settings-tray-duration": return (["截图在侧栏的显示时长"], ["AXPopUpButton"])
+        case "settings-file-duration": return (["文件在侧栏的显示时长"], ["AXPopUpButton"])
         case "nearpane-lyrics-translation": return (["显示翻译"], toggle)
         default: return nil
         }

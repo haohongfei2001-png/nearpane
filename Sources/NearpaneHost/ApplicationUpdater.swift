@@ -62,7 +62,15 @@ final class ApplicationUpdater: NSObject, ObservableObject {
             // even if its activity check is still suspended. Do not start it
             // until the user presses the driver's button. A result must stay
             // actionable until its acknowledgement finishes the Sparkle cycle.
-            if phase != .installing {
+            if phase == .idle {
+                // Dismissing the installer also expires a retry already handed
+                // to the Host. A quit that actually began still belongs to its
+                // caller until AppKit replies or Sparkle ends the cycle.
+                if pendingInstallation != nil {
+                    discardPendingInstallation()
+                    status = "本次安装已暂缓。你可以重新检查更新。"
+                }
+            } else if phase != .installing {
                 invalidateInstallationActions()
             } else {
                 // The on-quit block belongs to the earlier staging phase. A
@@ -189,6 +197,10 @@ final class ApplicationUpdater: NSObject, ObservableObject {
     @discardableResult
     func registerInstallationOnQuit(version: String, install: @escaping () -> Void) -> Bool {
         guard !stopped else { return false }
+        #if canImport(Sparkle)
+        // A newly staged update supersedes any previous driver's retry.
+        if userDriver.terminationRetry != nil { userDriver.dismissUpdateInstallation() }
+        #endif
         discardPendingInstallation()
         installerRequestedTermination = false
         installOnQuitHandler = install
@@ -232,6 +244,10 @@ final class ApplicationUpdater: NSObject, ObservableObject {
         // already owns a pending handler. The newest explicit request replaces
         // it and gets a fresh check; it must not consume a click and do nothing.
         installationGeneration &+= 1
+        // Sparkle can call willInstall before asking us to postpone, including
+        // synchronously inside its immediate handler. Until the postponed
+        // handler is admitted, a user Quit is still an ordinary Host drain.
+        installerRequestedTermination = false
         checkingRelaunch = false
         pendingInstallation = install
         installationDeferred = true

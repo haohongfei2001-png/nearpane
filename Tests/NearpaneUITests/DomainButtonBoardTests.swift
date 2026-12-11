@@ -180,14 +180,21 @@ struct DomainButtonBoardTests {
         // not a duplicate accessibility marker or the domain selector alone.
         let viewport = try await requireNode("nearpane-lyrics-card", in: panel)
         #expect(Self.value(viewport, "accessibilityRole") as? String == "AXScrollArea")
-        _ = try await requireNode("nearpane-lyrics-idle-status", in: panel)
+        let status = try await requireNode("nearpane-lyrics-idle-status", in: panel)
+        let statusLabel = try #require(status as? NSTextField)
+        #expect(!statusLabel.stringValue.isEmpty && !statusLabel.visibleRect.isEmpty)
+        #expect(statusLabel.accessibilityValue() as? String == statusLabel.stringValue)
         let playerNode = try await requireNode("nearpane-lyrics-idle-player", in: panel)
-        #expect(Self.value(playerNode, "accessibilityRole") as? String == "AXPopUpButton")
-        #expect(Self.value(playerNode, "accessibilityLabel") as? String == "跟随播放器")
         // AppKit may expose the popup's cell as its accessibility object.
         // Exercise the live control, independent of the AX wrapper class.
         let popup = try #require(Self.nativeViews(workspace).compactMap { $0 as? NSPopUpButton }
             .first { $0.accessibilityIdentifier() == "nearpane-lyrics-idle-player" })
+        let cell = try #require(popup.cell as? NSPopUpButtonCell)
+        #expect(playerNode === popup || playerNode === cell)
+        #expect(cell.controlView === popup)
+        let actionNode: NSObject = popup.accessibilityRole() == .popUpButton ? popup : cell
+        #expect(Self.value(actionNode, "accessibilityRole") as? String == "AXPopUpButton")
+        #expect(Self.value(actionNode, "accessibilityLabel") as? String == "跟随播放器")
         #expect(popup.isEnabled && popup.numberOfItems > 1)
         let previous = popup.indexOfSelectedItem
         let next = previous == 1 ? 2 : 1

@@ -230,9 +230,11 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
         reportOffer?(nil)
     }
     func dismissUpdateInstallation() {
+        let hadRetry = terminationRetry != nil
         terminationRetry = nil
         clearActions(); phase = .idle; progress = nil; releaseNotes = nil; informationURL = nil
         userInitiatedSession = false
+        if hadRetry { installationPresentationChanged?(.idle) }
     }
     func showUpdateInFocus() { if !stopped { requestManagement?() } }
 }

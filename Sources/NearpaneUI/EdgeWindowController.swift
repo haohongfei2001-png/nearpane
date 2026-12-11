@@ -327,7 +327,13 @@ public final class EdgeWindowController: NSWindowController {
             let contentHeight = frame.height - closeHeight
             let selectedEdge = settings.edge ?? host.configuration.edge
             let thickness = selectedEdge.isHorizontal ? contentHeight : frame.width
-            guard frame.geometry.isValid, safe.geometry.intersection(frame.geometry) == frame.geometry,
+            // Lengths round-trip through a fraction of the display. A 412 pt
+            // workspace on 1428 pt of usable width, for example, comes back
+            // one ulp short. Neither clipping nor recomposition should turn
+            // that rounding error into a full-width fallback.
+            let tolerance = 0.000001
+            guard let visible = safe.geometry.intersection(frame.geometry),
+                  visible.componentError(from: frame.geometry) <= tolerance,
                   contentHeight > 0 else { return .infinity }
             let composition = DualSurfaceLayout(width: frame.width, height: contentHeight,
                 settings: settings, content: content, enabledModuleIDs: preferences.map(\.id),
@@ -344,9 +350,10 @@ public final class EdgeWindowController: NSWindowController {
                 voiceMinimumHeight: modules?.voiceMinimumHeight ?? 80,
                 edge: selectedEdge, spaceCount: display.spaceCount,
                 displayAspectRatio: display.displayAspectRatio)
-            return max(0, 128 - thickness) +
+            let overflow = max(0, 128 - thickness) +
                 max(0, composition.content.contentWidth - frame.width) +
                 max(0, composition.content.contentHeight - contentHeight)
+            return overflow <= tolerance ? 0 : overflow
         }
         func expandedContentFits(_ frame: SurfaceRect, settings: DisplaySettings) -> Bool {
             expandedContentOverflow(frame, settings: settings) <= 0

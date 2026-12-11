@@ -39,6 +39,15 @@ struct NotebookSearchFocusTests {
         try await settle(host) { nativeSearch(in: host) == nil }
         try await find("蓝")
         try await settle(host) { paper.selectedRange() == NSRange(location: 6, length: 1) }
+        try press("notebook-search-next")
+        try await settle(host) { paper.selectedRange() == NSRange(location: 8, length: 1) }
+        let field = try #require(nativeSearch(in: host)?.currentEditor() as? NSTextView)
+        field.insertText("紫", replacementRange: NSRange(location: 1, length: 0))
+        try await settle(host) { accessibilityNode(host, identifier: "notebook-search-no-match") != nil }
+        #expect(paper.selectedRange() == NSRange(location: 9, length: 0))
+        #expect(window.firstResponder === field)
+        field.deleteBackward(nil)
+        try await settle(host) { paper.selectedRange() == NSRange(location: 6, length: 1) }
         #expect(notebook.continuousText == "红 红 红 蓝 蓝")
     }
 
@@ -74,6 +83,8 @@ struct NotebookSearchFocusTests {
         let search = try #require(accessibilityNode(host, identifier: "notebook-search"))
         #expect((objectValue(search, "accessibilityValue") as? String ?? legacyValue(search, "AXValue") as? String) == "findme")
         #expect(window.firstResponder !== paper)
+        try await settle(host) { accessibilityNode(host, identifier: "notebook-search-no-match") != nil }
+        #expect(paper.selectedRange() == ranges[selection], "No match must preserve a manually chosen range or insertion point.")
         #expect(paper.string == original && notebook.continuousText == original)
         #expect(await notebook.finishSaving())
         #expect(SidebarNotebook(directory: directory).continuousText == original)

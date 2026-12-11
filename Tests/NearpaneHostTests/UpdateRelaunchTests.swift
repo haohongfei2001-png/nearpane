@@ -111,6 +111,30 @@ import Testing
         updater.stop()
     }
 
+    @Test func postponedRelaunchDoesNotTakeOwnershipOfAnOrdinaryQuit() async throws {
+        let activity = Activity()
+        var checks = 0
+        var installs = 0
+        let updater = ApplicationUpdater(allowNetwork: false, activityBlock: {
+            checks += 1
+            return activity.busy ? "正在收尾" : nil
+        })
+        updater.willRequestInstallation()
+        updater.deferInstallation { installs += 1 }
+        #expect(updater.terminationGeneration == nil)
+        for _ in 0..<100 where updater.status != "正在收尾" { await Task.yield() }
+        #expect(updater.installationDeferred && updater.status == "正在收尾")
+        #expect(await updater.permitsTermination())
+        #expect(checks == 1 && installs == 0)
+        activity.busy = false
+        let retry = try #require(updater.installationRetry())
+        #expect(retry())
+        for _ in 0..<100 where installs == 0 { await Task.yield() }
+        #expect(checks == 2 && installs == 1 && updater.terminationGeneration != nil)
+        #expect(!retry())
+        updater.stop()
+    }
+
     @Test func stoppingDiscardsTheAutomaticInstallHandlerWithoutInvokingIt() {
         var installs = 0
         let updater = ApplicationUpdater(allowNetwork: false)
@@ -252,6 +276,42 @@ import Testing
     }
 
     #if canImport(Sparkle)
+    @Test func dismissedInstallerCannotRunItsRetryAfterAnOutstandingSave() async throws {
+        var check: CheckedContinuation<String?, Never>?
+        var retries = 0
+        let updater = ApplicationUpdater(allowNetwork: false, activityBlock: {
+            if check != nil { return nil }
+            return await withCheckedContinuation { check = $0 }
+        })
+        updater.userDriver.showInstallingUpdate(withApplicationTerminated: false) { retries += 1 }
+        updater.userDriver.performPrimary()
+        for _ in 0..<100 where check == nil { await Task.yield() }
+        let finish = try #require(check)
+        #expect(updater.installationDeferred)
+        updater.userDriver.dismissUpdateInstallation()
+        #expect(!updater.installationDeferred && updater.installationRetry() == nil)
+        finish.resume(returning: nil)
+        for _ in 0..<10 { await Task.yield() }
+        #expect(retries == 0 && updater.terminationGeneration == nil)
+        #expect(await updater.permitsTermination())
+        updater.stop()
+    }
+
+    @Test func newlyStagedInstallationReplacesAnEarlierDriverRetry() async {
+        var obsolete = 0
+        var installs = 0
+        let updater = ApplicationUpdater(allowNetwork: false)
+        updater.userDriver.showInstallingUpdate(withApplicationTerminated: false) { obsolete += 1 }
+        #expect(updater.registerInstallationOnQuit(version: "B", install: { installs += 1 }))
+        #expect(updater.canInstallPreparedUpdate && updater.userDriver.primaryTitle == nil)
+        updater.userDriver.performPrimary()
+        #expect(obsolete == 0 && installs == 0)
+        updater.installPreparedUpdate()
+        for _ in 0..<100 where installs == 0 { await Task.yield() }
+        #expect(obsolete == 0 && installs == 1)
+        updater.stop()
+    }
+
     @Test func aNewOfferOrReadyPromptSupersedesTheDeferredInstallation() {
         for ready in [false, true] {
             var obsolete = 0

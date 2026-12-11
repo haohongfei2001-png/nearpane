@@ -83,6 +83,14 @@ struct NotebookTextEditor: NSViewRepresentable {
             return editor.selectedRange()
         }
 
+        func clearSearchSelection() {
+            guard let editor = scroll?.documentView as? NSTextView, !editor.hasMarkedText(),
+                  let coordinator = editorCoordinator, let match = coordinator.searchSelection else { return }
+            coordinator.searchSelection = nil
+            guard editor.selectedRanges.count == 1, editor.selectedRange() == match else { return }
+            editor.setSelectedRange(NSRange(location: NSMaxRange(match), length: 0))
+        }
+
         fileprivate func coordinator(for parent: NotebookTextEditor) -> Coordinator {
             if let editorCoordinator {
                 editorCoordinator.parent = parent.coordinatorParent
@@ -803,6 +811,9 @@ struct NotebookTextEditor: NSViewRepresentable {
         var parent: NotebookTextEditor
         var lastFocusRequest = 0
         var lastScrollRequest: UInt64 = 0
+        // Only the native selection installed by a successful find belongs
+        // to search. A retained paper can outlive its library page.
+        fileprivate var searchSelection: NSRange?
         var recordIdentifier = ""
         var displayedRevision: UInt64?
         var pendingUndoRestore: (@MainActor @Sendable (String) -> Void)?
@@ -854,6 +865,7 @@ struct NotebookTextEditor: NSViewRepresentable {
                 let start = min(max(0, target.location), count)
                 let range = NSRange(location: start, length: min(max(0, target.length), count - start))
                 editor.setSelectedRange(range)
+                self.searchSelection = range.length > 0 ? range : nil
                 editor.scrollRangeToVisible(range)
             }
         }
@@ -892,6 +904,7 @@ struct NotebookTextEditor: NSViewRepresentable {
             let old = editor.string
             let changed = !old.utf16.elementsEqual(value.utf16)
             let original = editor.selectedRange()
+            let movingSearchMatch = searchSelection == original
             let selection: NSRange
             if let pending, pending.original == original, pending.revision == revision {
                 selection = NotebookTextProjection.selection(original, from: old, to: value, tracked: pending.mapped)
@@ -906,6 +919,7 @@ struct NotebookTextEditor: NSViewRepresentable {
             let count = (value as NSString).length
             let start = min(selection.location, count)
             editor.setSelectedRange(NSRange(location: start, length: min(selection.length, count - start)))
+            searchSelection = movingSearchMatch && editor.selectedRange().length > 0 ? editor.selectedRange() : nil
             displayedRevision = revision
             guard changed else { return false }
             // These are native view-local ranges, including provisional input.
@@ -1093,8 +1107,11 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
 
         func textViewDidChangeSelection(_ notification: Notification) {
-            guard !reconcilingStorage, let editor = notification.object as? NSTextView,
-                  editor.window?.firstResponder === editor,
+            guard !reconcilingStorage, let editor = notification.object as? NSTextView else { return }
+            if editor.selectedRange() != searchSelection || editor.selectedRanges.count != 1 {
+                searchSelection = nil
+            }
+            guard editor.window?.firstResponder === editor,
                   editor.window?.isKeyWindow == true else { return }
             if let native = editor as? TextView, !native.isProcessingNativeInput {
                 parent.documentHistory?.endTyping(in: native.undoSource)

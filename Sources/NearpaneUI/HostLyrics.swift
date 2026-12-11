@@ -222,12 +222,7 @@ private struct HostLyricsIdleCard: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Text(model.actionMessage ?? lyrics.status)
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .lineLimit(3)
-                .accessibilityIdentifier("nearpane-lyrics-idle-status")
+            IdlePlayerStatus(message: model.actionMessage ?? lyrics.status)
             if model.snapshot.requiresAuthorization, let player = model.snapshot.player,
                player == .appleMusic || player == .spotify {
                 Button(model.requestingPlayerAuthorization ? "正在连接…" : "允许访问") {
@@ -247,6 +242,36 @@ private struct HostLyricsIdleCard: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Keep the visible status and its spoken value on the same native element.
+/// SwiftUI can omit static text inside the two nested music scroll areas.
+private struct IdlePlayerStatus: NSViewRepresentable {
+    let message: String
+
+    func makeNSView(context: Context) -> NSTextField {
+        let label = NSTextField(wrappingLabelWithString: message)
+        label.font = .systemFont(ofSize: 12)
+        label.textColor = .secondaryLabelColor
+        label.alignment = .center
+        label.maximumNumberOfLines = 3
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        label.setAccessibilityElement(true)
+        label.setAccessibilityRole(.staticText)
+        label.setAccessibilityIdentifier("nearpane-lyrics-idle-status")
+        return label
+    }
+
+    func updateNSView(_ label: NSTextField, context: Context) {
+        if label.stringValue != message { label.stringValue = message }
+        label.setAccessibilityValue(message)
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextField, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite, width > 0, let cell = nsView.cell else { return nil }
+        let bounds = CGRect(x: 0, y: 0, width: width, height: CGFloat.greatestFiniteMagnitude)
+        return CGSize(width: width, height: ceil(cell.cellSize(forBounds: bounds).height))
     }
 }
 
@@ -271,6 +296,9 @@ private struct IdlePlayerPicker: NSViewRepresentable {
         popup.action = #selector(Coordinator.choose(_:))
         popup.setAccessibilityLabel("跟随播放器")
         popup.setAccessibilityIdentifier("nearpane-lyrics-idle-player")
+        // AppKit can publish the menu action on the cell instead of the view.
+        // Give that existing action the same accessible name.
+        (popup.cell as? NSPopUpButtonCell)?.setAccessibilityLabel("跟随播放器")
         popup.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return popup
     }

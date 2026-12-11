@@ -34,6 +34,10 @@ struct NotebookLibraryView: View {
     @ViewState private var editingTaskID: UUID?
     @ViewState private var localEditorSession = NotebookTextEditor.Session()
 
+    private var editorSession: NotebookTextEditor.Session {
+        navigation?.notebookEditorSession ?? localEditorSession
+    }
+
     private enum TaskFilter: String, CaseIterable {
         case all, unfinished, completed
         var title: String {
@@ -118,6 +122,7 @@ struct NotebookLibraryView: View {
                         }
                         NativeActionButton(symbol: "xmark.circle.fill", label: "关闭搜索",
                                            identifier: "notebook-close-search", symbolSize: 13) {
+                            editorSession.clearSearchSelection()
                             query = ""
                             selectedMatchIndex = 0
                             searchedQuery = ""
@@ -187,7 +192,7 @@ struct NotebookLibraryView: View {
                 fontSize: 15, lineSpacing: 3, foreground: SidebarTextColor.primary,
                 startsAtEnd: true, revision: notebook.textRevision,
                 dateMarkers: notebook.documentDateMarkers, position: notebook.editingPosition,
-                session: navigation?.notebookEditorSession ?? localEditorSession,
+                session: editorSession,
                 documentHistory: notebook.documentHistory,
                 scrollRequest: focusRevision, scrollRange: documentNavigationRange,
                 onTextEdit: { [notebook] in notebook.acceptContinuousEdit($0, text: $1) })
@@ -208,6 +213,7 @@ struct NotebookLibraryView: View {
             } else if matchingRanges.isEmpty {
                 Text("没有找到匹配内容")
                     .font(.caption).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("notebook-search-no-match")
             } else {
                 HStack(spacing: 12) {
                     Text("\(selectedMatchIndex + 1) / \(matchingRanges.count)")
@@ -251,6 +257,7 @@ struct NotebookLibraryView: View {
     private func updateSearch() async {
         let request = searchRequest
         guard !request.query.isEmpty else {
+            if openingSearch { editorSession.clearSearchSelection() }
             matchingRanges = []; searchedQuery = ""; searchedRevision = request.revision
             if openingSearch || query.isEmpty { selectedMatchIndex = 0 }
             searchNavigationActive = false
@@ -269,8 +276,7 @@ struct NotebookLibraryView: View {
         if queryChanged && openingSearch {
             selectedMatchIndex = 0
         } else if !queryChanged, searchNavigationActive,
-                  let selection = (navigation?.notebookEditorSession ?? localEditorSession)
-                    .selectedRange(at: request.revision),
+                  let selection = editorSession.selectedRange(at: request.revision),
                   let index = result.firstIndex(of: selection) {
             // Keep the count aligned with the same selected occurrence when
             // an earlier match was inserted or removed on the other surface.
@@ -280,7 +286,9 @@ struct NotebookLibraryView: View {
         selectedMatchIndex = min(selectedMatchIndex, max(0, result.count - 1))
         searchedQuery = request.query
         searchedRevision = request.revision
-        if openingSearch, queryChanged, !result.isEmpty {
+        if result.isEmpty {
+            editorSession.clearSearchSelection()
+        } else if openingSearch, queryChanged {
             selectedDate = nil; targetBlockID = nil
             searchNavigationActive = true
             focusRevision &+= 1

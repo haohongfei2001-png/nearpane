@@ -198,9 +198,19 @@ import Testing
             #expect(controller.requestedFrame == rail)
             controller.toggleTemporaryExpansion()
             let opened = try #require(controller.requestedFrame)
-            #expect(abs(opened.minX - buttons.minX) < 0.01 && opened.width > buttons.width)
+            #expect(abs(opened.minX - buttons.minX) < 0.01)
+            #expect(opened.width > buttons.width)
+            controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+            #expect(controller.requestedFrame == opened)
             controller.toggleTemporaryExpansion()
             #expect(controller.requestedFrame == rail)
+            // Restoring a folded panel must match opening the same selected
+            // domain normally, including when extent / available rounds down.
+            #expect(await host.setSurfaceMinimized(false))
+            controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+            let natural = try #require(controller.requestedFrame)
+            #expect(opened.minX == natural.minX && opened.width == natural.width)
+            #expect(abs(opened.height - natural.height - CGFloat(FullscreenRailMetrics.thickness)) < 0.01)
         }
     }
 
