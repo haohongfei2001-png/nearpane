@@ -419,7 +419,9 @@ if os.environ.get("NP_FINDER_RECEIVER_CONTROL") == "1":
     ctl("windowplace", finder, folder.name, 0, 38, 630, 325)
     time.sleep(.45)
 
-    def finder_drop(label, source, owner, name, identifier=None):
+    def finder_drop(label, source, owner, name, identifier=None, items=None):
+        expected = {key: inventory[key] for key in (items or [name])}
+        baseline = {p.name for p in target.iterdir() if not p.name.startswith(".")}
         source_hit = ctl("rowhit", *source, identifier or name)
         matched = any(n.get("id") == identifier if identifier else
                       name in (n.get("title"), n.get("value"), n.get("description"))
@@ -436,8 +438,8 @@ if os.environ.get("NP_FINDER_RECEIVER_CONTROL") == "1":
             photo(label + "-covered")
             raise RuntimeError("Finder receiving area is not exposed")
         event("receiver-endpoints", stage=label, source=source, sourceHit=source_hit,
-              destination=end, destinationHit=hit, expected=inventory[name])
-        if source_hit.get("pid") != owner or not matched or (target/name).exists():
+              destination=end, destinationHit=hit, expected=expected)
+        if source_hit.get("pid") != owner or not matched or baseline.intersection(expected):
             raise RuntimeError("Source or empty destination not verified")
         photo(label + "-before")
         posted = ctl("drag", *source, *end)
@@ -446,10 +448,11 @@ if os.environ.get("NP_FINDER_RECEIVER_CONTROL") == "1":
         received = False
         for delay in (.25, 1.0, 3.0, 5.0):
             time.sleep(max(0, started + delay - time.monotonic()))
-            got = digest(target / name)
-            received = got == inventory[name]
-            event("receiver-readback", stage=label, name=name, sha256=got,
-                  expected=inventory[name], received=received)
+            got = {p.name: digest(p) for p in target.iterdir() if p.is_file() and
+                   not p.name.startswith(".") and p.name not in baseline}
+            received = got == expected
+            event("receiver-readback", stage=label, name=name, actual=got,
+                  expected=expected, received=received)
             if received: break
         photo(label + "-after")
         return received
@@ -472,6 +475,29 @@ if os.environ.get("NP_FINDER_RECEIVER_CONTROL") == "1":
         results[area] = finder_drop("archive-" + area, point, pid, item.name, identifier)
         ctl("activate",pid)
         time.sleep(.4)
+    pair_root = target / "Group"
+    pair_root.mkdir()
+    subprocess.run(["open", str(pair_root)], check=True)
+    time.sleep(.8)
+    target = pair_root
+    bounds = ctl("windowplace", finder, target.name, 430, 320, 550, 370).get("frame")
+    if not bounds:
+        raise RuntimeError("Group receiving window unavailable")
+    ctl("activate", pid)
+    time.sleep(.6)
+    if node("file-archive-select").get("frame"):
+        click("file-archive-select")
+    click("file-archive-select-all")
+    time.sleep(.45)
+    labels = {str(n.get(k, "")).replace(" ", "") for n in nodes()
+              for k in ("description", "title", "value")}
+    event("selection-count", labels=sorted(v for v in labels if "已选" in v))
+    if "已选3项" in labels:
+        photo("group-selection")
+        origin = paths[2].name
+        rid = rows[origin]
+        results["three"] = finder_drop("archive-three", mid(node(rid)), pid, origin, rid,
+                                       items=[p.name for p in paths])
     event("comparison", finderControl=positive, archive=results,
           originals={p.name: digest(p) == inventory[p.name] for p in paths})
     raise SystemExit(0)
