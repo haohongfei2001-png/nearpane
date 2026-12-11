@@ -542,6 +542,8 @@ Finder PID 337 的 Trash 窗口逐一右击 Alpha 和 Beta，两次系统命中�
 
 ### NP-SIDEBAR-MINIMIZE-001 — 侧栏最小化必须转换为可见小竖条，不得隐藏消失
 
+**第 30 批 · 普通桌面右侧小条与下层窗口点击。** 12 月 11 日，macOS 26.7.3 arm64，Stable 0.0.11（131）10881c6 私有公证 ZIP 863198557。[16505839165，9 图](https://github.com/haohongfei2001-png/nearpane/actions/runs/48758370700/artifacts/16505839165) 两次点菜单栏 Nearpane 和「侧栏最小化」，均命中 1279。窗口 30 两次变为 44×82 可见小条，两次点击 (996,76) 命中 nearpane-open-panel 后仍为原窗口，记事本重新出现。主窗 33 保留。恢复后窗口几何高度从 189 到 233，画面底边仍约 y=223。[独立对照 16506444119，12 图、mini/ime-events.jsonl 及 mouse.txt](https://github.com/haohongfei2001-png/nearpane/actions/runs/48758776870/artifacts/16506444119) 将另一普通 AppKit 窗口放在下方。收起前及两次恢复后，在 x=904、y=308/243/250/308 分别实点，12 次系统均命中接收进程 1314，12 次均有对应 mouseDown 回执，未观察到透明区域截走点击。系统合成鼠标，仅此单屏及坐标，不作已授权原生全屏结论。并行补证不加时。
+
 **第 27 批补证 · 在桌面 B 直接展开并输入。** 同一 0.0.11（131）10881c6 公证候选 ZIP 863198557。[首次 16494386034](https://github.com/haohongfei2001-png/nearpane/actions/runs/48728755034/artifacts/16494386034) 在 macOS 26.7.2 命中桌面 B 的小条、记事本按钮和编辑器。工具要求宿主同时居前，实际未派发任何字母。图名 typed 不代表已输入。
 
 [补测 16493247581](https://github.com/haohongfei2001-png/nearpane/actions/runs/48729027820/artifacts/16493247581) 在 macOS 26.7.3 arm64，双标记窗和 WindowServer 验证 A→B→A。B 上依次实点 (996,76)、(928,69)、(898,167)，系统查点匹配 PID 1284 及对应三控件。Finder 在前，每键前均确认仍位于 B 且 Nearpane 的焦点是 quick-notes-editor。系统合成按键后逐次读出 s、sp、spa、spac、space。返回 A，仓库与侧栏均显示 space。与上次仅在 A 展开互补，普通桌面这一路未复现消失或丢字。未据此前推全屏行为，定向并行不计时。
