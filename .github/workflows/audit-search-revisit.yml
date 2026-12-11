@@ -1,4 +1,4 @@
-name: Isolated Stable display wake and notebook return
+name: Isolated Stable undo after long note and search
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -46,16 +46,15 @@ jobs:
           p.write_text(s)
           PY
           python3 audit/resolve-latest-hour.py
-      - name: Observe wake, click visible paper, edit and return
+      - name: Compare both views after undo, closing Find and reopening
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
           test "$RUNNER_ENVIRONMENT" = github-hosted
           python3 - <<'PY'
           from pathlib import Path
-          p=Path("audit/usage-009-physical-search.py")
-          s=p.read_text()
-          s=s.replace('        snap("wake-pre-click")\n','        snap("wake-pre-click")\n'+"        if ctl(\"front\").get(\"pid\")!=pid:\n            x,y,w,h=node(editor)[\"frame\"]\n            for px,py in [(x+w*.20,y+h*.86),(x+18,y+h-26),(x+w*.8,y+h*.72)]:\n                htest=ctl(\"rowhit\",px,py,editor)\n                ok=htest.get(\"pid\")==pid and any(a.get(\"id\")==editor for a in htest.get(\"ancestors\",[]))\n                event(\"uncovered\",point=[px,py],matched=ok,pid=htest.get(\"pid\"))\n                if ok:\n                    ctl(\"click\",px,py)\n                    time.sleep(.65)\n                    break\n            if ctl(\"front\").get(\"pid\")!=pid:\n                event(\"programmatic-return\",front=ctl(\"front\"))\n                subprocess.run([\"open\",str(app)],check=True)\n                time.sleep(1)\n        snap(\"before-center-retry\")\n")
+          p=Path("audit/usage-009-native-undo.py")
+          s=p.read_text().split("# Test the same keystro")[0]+"time.sleep(2)\nrecord(\"04-settled\")\nif node(\"notebook-search\").get(\"frame\"):\n    click(\"notebook-close-search\")\n    time.sleep(.8)\n    record(\"05-search-closed\")\nprevious=pid\nsubprocess.run([\"osascript\",\"-e\",'tell application \"System Events\" to keystroke \"q\" using command down'],check=True,timeout=10)\nfor _ in range(40):\n    if not any(x[\"pid\"]==pid for x in ctl(\"apps\",info[\"CFBundleIdentifier\"])):break\n    time.sleep(.25)\nelse: raise RuntimeError(\"Quit blocked\")\nsubprocess.run([\"open\",str(app)],check=True)\ntime.sleep(3)\nsubprocess.run([\"open\",str(app)],check=True)\ntime.sleep(1)\npid,=[x[\"pid\"] for x in ctl(\"apps\",info[\"CFBundleIdentifier\"]) if Path(x[\"path\"]).resolve()==app and x[\"pid\"]!=previous]\nevent(\"relaunch\",previous=previous,pid=pid)\nclick(\"main-nav-library\");click(\"settings-nav-memoArchive\",optional=True)\nshelf_open()\nrecord(\"06-reopened\")\n"
           compile(s,str(p),'exec')
           p.write_text(s)
           PY
@@ -63,10 +62,10 @@ jobs:
           sleep 3
           open "$APP"
           sleep 1
-          NP_WAKE_NOTE=1 OUT="$PWD/startup/awake" python3 audit/usage-009-physical-search.py
+          NP_LONG_REVISIT=1 OUT="$PWD/startup/long" python3 audit/usage-009-native-undo.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: wakeafter132-${{ github.run_id }}
+          name: longundo132-${{ github.run_id }}
           path: startup
           retention-days: 14
