@@ -22,7 +22,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 6f4d129117f2112ec04b0796178148f94b686ea3
+          ref: ec453d2bc42792c3340d72718e3bb6261ce98efd
           path: qa-reader
           sparse-checkout: audit
           persist-credentials: false
