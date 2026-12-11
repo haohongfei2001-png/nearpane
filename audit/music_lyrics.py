@@ -46,6 +46,12 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
         x,y,w,h=control["frame"]
         point=[round(x+w/2),round(y+h/2)]
         hit=ctl("rowhit",*point,identifier)
+        for attempt in range(4):
+            if hit.get("rc")==0 or hit.get("pid",-1)>0:break
+            emit("lyrics-unresolved-point",target=identifier,attempt=attempt,point=point,hit=hit)
+            ctl("hover",*point)
+            time.sleep(.25)
+            hit=ctl("rowhit",*point,identifier)
         matched=hit.get("pid")==host and any(row.get("id")==identifier for row in hit.get("ancestors",[]))
         posted=matched and ctl("click",*point).get("posted") is True
         emit("lyrics-mouse-hit",target=identifier,point=point,hit=hit,posted=posted)
