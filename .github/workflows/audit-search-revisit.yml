@@ -1,4 +1,4 @@
-name: Isolated Stable search revisit
+name: Isolated Stable desktop transition
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -25,21 +25,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Check recovery after quit with a fresh edit as positive control
+      - name: Verify expanded controls across two ordinary desktops with independent Space witnesses
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
-          NP_SEARCH_REVISIT: '1'
-          NP_CONTEXT_CUT: '1'
-          NP_POSTQUIT_UNDO: '1'
         run: |
           open "$APP"
-          sleep 3
+          xcrun swiftc audit/spaces.swift -o "$RUNNER_TEMP/space-probe"
           open "$APP"
           sleep 1
-          OUT="$PWD/startup/revisit" python3 audit/usage-009-native-undo.py
+          sed '/^import uuid$/,$d' audit/usage-009-native-fullscreen.py > audit/prepare-desktop.py
+          OUT="$PWD/startup/prepare" python3 audit/prepare-desktop.py
+          "$RUNNER_TEMP/space-probe" "$APP" "$PWD/startup/desktop" 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: search-revisit-${{ github.run_id }}
+          name: desktop-return-${{ github.run_id }}
           path: startup
           retention-days: 14
