@@ -1,0 +1,178 @@
+{
+  "start": 1796949863.1349828,
+  "first": {
+    "pid": 15874,
+    "app": "/private/tmp/nearpane-timer-129-r445gam_/Nearpane.app",
+    "home": "/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/timer-129/profile",
+    "start": 1796949863.357358
+  },
+  "sourceName": "qa129x-same-path-2981e666.txt",
+  "chosen": "4525E42E-01D6-4A7C-8D6C-47CC4688C652",
+  "beforeMeta": {
+    "savedAt": 818640031.452859,
+    "importedFrom": "file:///Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/native-file-batches/same-path-2981e666/qa129x-same-path-2981e666.txt",
+    "name": "qa129x-same-path-2981e666.txt"
+  },
+  "archiveBefore": {
+    "333B253C-0D9A-45FC-BD8B-B6570CA9E398": {
+      "name": "qa129x-same-path-2981e666.txt",
+      "bytes": 39,
+      "sha": "360726a74a943624b647c8db1b20c15a4fa01b9c00750f6a9e244eec27d21ecc"
+    },
+    "4525E42E-01D6-4A7C-8D6C-47CC4688C652": {
+      "name": "qa129x-same-path-2981e666.txt",
+      "bytes": 39,
+      "sha": "839b4d8082333a8d780e4b2a07d6a7e91681eb6dd6e1b5dd80f56bdec4a75807"
+    },
+    "5D3AA2EF-503E-4132-98AC-B0B9222A8A52": {
+      "name": "qa129x-same-path-2981e666.txt",
+      "bytes": 39,
+      "sha": "360726a74a943624b647c8db1b20c15a4fa01b9c00750f6a9e244eec27d21ecc"
+    }
+  },
+  "ageAtStart": 2632.5236971378326,
+  "enabledBefore": false,
+  "initialPolicy": "从不",
+  "never": {
+    "old": "从不",
+    "new": "从不"
+  },
+  "neverCards": {
+    "actual": {
+      "333B253C-0D9A-45FC-BD8B-B6570CA9E398": "qa129x-same-path-2981e666.txt、same-path-2981e666",
+      "5D3AA2EF-503E-4132-98AC-B0B9222A8A52": "qa129x-same-path-2981e666.txt、same-path-2981e666",
+      "4525E42E-01D6-4A7C-8D6C-47CC4688C652": "qa129x-same-path-2981e666.txt、same-path-2981e666"
+    },
+    "expected": [
+      "333B253C-0D9A-45FC-BD8B-B6570CA9E398",
+      "4525E42E-01D6-4A7C-8D6C-47CC4688C652",
+      "5D3AA2EF-503E-4132-98AC-B0B9222A8A52"
+    ],
+    "matched": true,
+    "at": 1796949866.091539
+  },
+  "oneMinute": {
+    "old": "从不",
+    "new": "1 分钟后"
+  },
+  "expiredBeforeRename": {
+    "actual": {},
+    "expected": [],
+    "matched": true,
+    "at": 1796949867.61357
+  },
+  "warehouseOriginal": {
+    "at": 1796949868.262759,
+    "visible": true,
+    "title": "qa129x-same-path-2981e666.txt",
+    "value": "收录来源：/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/native-file-batches/same-path-2981e666/qa129x-same-path-2981e666.txt"
+  },
+  "externalRenameAt": 1796949868.2629251,
+  "unchangedSHAImmediately": true,
+  "currentPageWithoutLeaving": [
+    {
+      "at": 1796949868.734997,
+      "visible": true,
+      "title": "qa129x-same-path-2981e666.txt",
+      "value": "收录来源：/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/native-file-batches/same-path-2981e666/qa129x-same-path-2981e666.txt"
+    },
+    {
+      "at": 1796949869.920182,
+      "visible": true,
+      "title": "qa129x-same-path-2981e666.txt",
+      "value": "收录来源：/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/native-file-batches/same-path-2981e666/qa129x-same-path-2981e666.txt"
+    },
+    {
+      "at": 1796949872.11142,
+      "visible": true,
+      "title": "qa129x-same-path-2981e666.txt",
+      "value": "收录来源：/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/native-file-batches/same-path-2981e666/qa129x-same-path-2981e666.txt"
+    }
+  ],
+  "sameBoardAfterRename": {
+    "actual": {},
+    "expected": [],
+    "matched": true,
+    "at": 1796949872.273974
+  },
+  "refreshedLabel": true,
+  "warehouseRenamed": {
+    "at": 1796949873.052172,
+    "visible": true,
+    "title": "QA-Revised-qa129x-same-path-2981e666.txt",
+    "value": ""
+  },
+  "metaAfterRename": {
+    "savedAt": 818640031.452859,
+    "importedFrom": "file:///Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/native-file-batches/same-path-2981e666/qa129x-same-path-2981e666.txt",
+    "name": "qa129x-same-path-2981e666.txt"
+  },
+  "sameBoardAfterWarehouseRefresh": {
+    "actual": {},
+    "expected": [],
+    "matched": true,
+    "at": 1796949873.215209
+  },
+  "allSavedHashesAfter": {
+    "333B253C-0D9A-45FC-BD8B-B6570CA9E398": "360726a74a943624b647c8db1b20c15a4fa01b9c00750f6a9e244eec27d21ecc",
+    "4525E42E-01D6-4A7C-8D6C-47CC4688C652": "839b4d8082333a8d780e4b2a07d6a7e91681eb6dd6e1b5dd80f56bdec4a75807",
+    "5D3AA2EF-503E-4132-98AC-B0B9222A8A52": "360726a74a943624b647c8db1b20c15a4fa01b9c00750f6a9e244eec27d21ecc"
+  },
+  "sourceOriginalSHAStill": true,
+  "firstClosed": true,
+  "second": {
+    "pid": 16359,
+    "app": "/private/tmp/nearpane-timer-129-r445gam_/Nearpane.app",
+    "home": "/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/timer-129/profile",
+    "start": 1796949873.478344
+  },
+  "policyAfterReopen": "1 分钟后",
+  "emptyAfterReopen": {
+    "actual": {},
+    "expected": [],
+    "matched": true,
+    "at": 1796949875.018858
+  },
+  "warehouseAfterReopen": {
+    "at": 1796949875.63136,
+    "visible": true,
+    "title": "QA-Revised-qa129x-same-path-2981e666.txt",
+    "value": ""
+  },
+  "metaAfterReopen": {
+    "savedAt": 818640031.452859,
+    "importedFrom": "file:///Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/native-file-batches/same-path-2981e666/qa129x-same-path-2981e666.txt",
+    "name": "qa129x-same-path-2981e666.txt"
+  },
+  "neverAgain": {
+    "actual": {
+      "333B253C-0D9A-45FC-BD8B-B6570CA9E398": "qa129x-same-path-2981e666.txt、same-path-2981e666",
+      "5D3AA2EF-503E-4132-98AC-B0B9222A8A52": "qa129x-same-path-2981e666.txt、same-path-2981e666",
+      "4525E42E-01D6-4A7C-8D6C-47CC4688C652": "QA-Revised-qa129x-same-path-2981e666.txt"
+    },
+    "expected": [
+      "333B253C-0D9A-45FC-BD8B-B6570CA9E398",
+      "4525E42E-01D6-4A7C-8D6C-47CC4688C652",
+      "5D3AA2EF-503E-4132-98AC-B0B9222A8A52"
+    ],
+    "matched": true,
+    "at": 1796949877.1538439
+  },
+  "renamedOneAppearsOnNever": "QA-Revised-qa129x-same-path-2981e666.txt",
+  "nameRestoredInApp": true,
+  "finalMeta": {
+    "savedAt": 818640031.452859,
+    "importedFrom": "file:///Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/native-file-batches/same-path-2981e666/qa129x-same-path-2981e666.txt",
+    "name": "qa129x-same-path-2981e666.txt"
+  },
+  "archiveRestored": true,
+  "sourceUnchangedAtEnd": true,
+  "finalPolicy": {
+    "old": "从不",
+    "new": "从不"
+  },
+  "enabledRestored": true,
+  "verified": true,
+  "secondClosed": true,
+  "end": 1796949879.405683
+}

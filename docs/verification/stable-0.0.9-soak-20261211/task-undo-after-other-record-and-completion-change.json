@@ -1,0 +1,408 @@
+{
+  "start": 1796949837.267203,
+  "kind": "two-records",
+  "edits": [
+    {
+      "scope": "main",
+      "gesture": {
+        "scope": "main",
+        "original": "7800",
+        "entered": "1",
+        "windowID": "nearpane-main-window",
+        "events": [
+          {
+            "flags": 0,
+            "down": 1,
+            "code": 18
+          },
+          {
+            "flags": 0,
+            "down": 0,
+            "code": 18
+          }
+        ]
+      },
+      "after": {
+        "B5EA5858-90A9-4AF3-99FF-8CBF56BFBE3E": {
+          "record": [
+            "78100",
+            false
+          ],
+          "count": 2,
+          "main": "78100",
+          "sidebar": "78100"
+        },
+        "39670BF0-3DFC-4303-B65A-9835A1A17EBE": {
+          "record": [
+            "7899",
+            false
+          ],
+          "count": 2,
+          "main": "7899",
+          "sidebar": "7899"
+        }
+      }
+    },
+    {
+      "scope": "sidebar",
+      "gesture": {
+        "scope": "sidebar",
+        "original": "7899",
+        "entered": "2",
+        "windowID": "",
+        "events": [
+          {
+            "flags": 0,
+            "down": 1,
+            "code": 19
+          },
+          {
+            "flags": 0,
+            "down": 0,
+            "code": 19
+          }
+        ]
+      },
+      "after": {
+        "B5EA5858-90A9-4AF3-99FF-8CBF56BFBE3E": {
+          "record": [
+            "78100",
+            false
+          ],
+          "count": 2,
+          "main": "78100",
+          "sidebar": "78100"
+        },
+        "39670BF0-3DFC-4303-B65A-9835A1A17EBE": {
+          "record": [
+            "78992",
+            false
+          ],
+          "count": 2,
+          "main": "78992",
+          "sidebar": "78992"
+        }
+      }
+    }
+  ],
+  "profile": "/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/task-undo-distinct-1796949773483468000/profile",
+  "baseline": "0.0.9 (129)",
+  "instance": {
+    "pid": 14570,
+    "app": "/private/tmp/nearpane-timer-129-r445gam_/Nearpane.app",
+    "home": "/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/task-undo-distinct-1796949773483468000/profile",
+    "start": 1796949837.4249222
+  },
+  "displays": [
+    {
+      "id": 100,
+      "original": {
+        "y": 149,
+        "w": 856,
+        "x": 307,
+        "h": 692
+      },
+      "moved": {
+        "y": 35,
+        "w": 750,
+        "x": 1490,
+        "h": 525
+      },
+      "restoredWindow": true,
+      "restoredTopology": true
+    }
+  ],
+  "ids": [
+    "B5EA5858-90A9-4AF3-99FF-8CBF56BFBE3E",
+    "39670BF0-3DFC-4303-B65A-9835A1A17EBE"
+  ],
+  "checks": [
+    {
+      "name": "other-record-body-edit/surface-undo",
+      "menu": {
+        "openResult": 0,
+        "closeResult": 0,
+        "hasApplicationMenuBar": 1,
+        "focusedUUIDControl": "task-board-editor-B5EA5858-90A9-4AF3-99FF-8CBF56BFBE3E",
+        "scope": "main",
+        "foundEdit": 1,
+        "undoRedoItems": [
+          {
+            "title": "撤销",
+            "key": "Z",
+            "enabled": true,
+            "modifiers": 0
+          },
+          {
+            "title": "重做",
+            "key": "Z",
+            "enabled": false,
+            "modifiers": 1
+          }
+        ]
+      },
+      "keys": {
+        "flags": [
+          1048576,
+          1048576
+        ],
+        "scope": "main",
+        "delivery": "foreground guarded HID",
+        "keyCode": 6,
+        "before": "78100"
+      },
+      "after": {
+        "B5EA5858-90A9-4AF3-99FF-8CBF56BFBE3E": {
+          "record": [
+            "7800",
+            false
+          ],
+          "count": 2,
+          "main": "7800",
+          "sidebar": "7800"
+        },
+        "39670BF0-3DFC-4303-B65A-9835A1A17EBE": {
+          "record": [
+            "78992",
+            false
+          ],
+          "count": 2,
+          "main": "78992",
+          "sidebar": "78992"
+        }
+      },
+      "resultMatches": true
+    },
+    {
+      "name": "other-record-body-edit/surface-redo",
+      "menu": {
+        "openResult": 0,
+        "closeResult": 0,
+        "hasApplicationMenuBar": 1,
+        "focusedUUIDControl": "task-board-editor-B5EA5858-90A9-4AF3-99FF-8CBF56BFBE3E",
+        "scope": "main",
+        "foundEdit": 1,
+        "undoRedoItems": [
+          {
+            "title": "撤销",
+            "key": "Z",
+            "enabled": false,
+            "modifiers": 0
+          },
+          {
+            "title": "重做",
+            "key": "Z",
+            "enabled": true,
+            "modifiers": 1
+          }
+        ]
+      },
+      "keys": {
+        "flags": [
+          1179648,
+          1179648
+        ],
+        "scope": "main",
+        "delivery": "foreground guarded HID",
+        "keyCode": 6,
+        "before": "7800"
+      },
+      "after": {
+        "B5EA5858-90A9-4AF3-99FF-8CBF56BFBE3E": {
+          "record": [
+            "78100",
+            false
+          ],
+          "count": 2,
+          "main": "78100",
+          "sidebar": "78100"
+        },
+        "39670BF0-3DFC-4303-B65A-9835A1A17EBE": {
+          "record": [
+            "78992",
+            false
+          ],
+          "count": 2,
+          "main": "78992",
+          "sidebar": "78992"
+        }
+      },
+      "resultMatches": true
+    },
+    {
+      "name": "same-record-completion-changed-elsewhere/surface-undo",
+      "menu": {
+        "openResult": 0,
+        "closeResult": 0,
+        "hasApplicationMenuBar": 1,
+        "focusedUUIDControl": "task-board-editor-B5EA5858-90A9-4AF3-99FF-8CBF56BFBE3E",
+        "scope": "main",
+        "foundEdit": 1,
+        "undoRedoItems": [
+          {
+            "title": "撤销",
+            "key": "Z",
+            "enabled": true,
+            "modifiers": 0
+          },
+          {
+            "title": "重做",
+            "key": "Z",
+            "enabled": false,
+            "modifiers": 1
+          }
+        ]
+      },
+      "keys": {
+        "flags": [
+          1048576,
+          1048576
+        ],
+        "scope": "main",
+        "delivery": "foreground guarded HID",
+        "keyCode": 6,
+        "before": "78100"
+      },
+      "after": {
+        "B5EA5858-90A9-4AF3-99FF-8CBF56BFBE3E": {
+          "record": [
+            "7800",
+            true
+          ],
+          "count": 2,
+          "main": "7800",
+          "sidebar": "7800"
+        },
+        "39670BF0-3DFC-4303-B65A-9835A1A17EBE": {
+          "record": [
+            "78992",
+            false
+          ],
+          "count": 2,
+          "main": "78992",
+          "sidebar": "78992"
+        }
+      },
+      "resultMatches": true
+    },
+    {
+      "name": "same-record-completion-changed-elsewhere/surface-redo",
+      "menu": {
+        "openResult": 0,
+        "closeResult": 0,
+        "hasApplicationMenuBar": 1,
+        "focusedUUIDControl": "task-board-editor-B5EA5858-90A9-4AF3-99FF-8CBF56BFBE3E",
+        "scope": "main",
+        "foundEdit": 1,
+        "undoRedoItems": [
+          {
+            "title": "撤销",
+            "key": "Z",
+            "enabled": false,
+            "modifiers": 0
+          },
+          {
+            "title": "重做",
+            "key": "Z",
+            "enabled": true,
+            "modifiers": 1
+          }
+        ]
+      },
+      "keys": {
+        "flags": [
+          1179648,
+          1179648
+        ],
+        "scope": "main",
+        "delivery": "foreground guarded HID",
+        "keyCode": 6,
+        "before": "7800"
+      },
+      "after": {
+        "B5EA5858-90A9-4AF3-99FF-8CBF56BFBE3E": {
+          "record": [
+            "78100",
+            true
+          ],
+          "count": 2,
+          "main": "78100",
+          "sidebar": "78100"
+        },
+        "39670BF0-3DFC-4303-B65A-9835A1A17EBE": {
+          "record": [
+            "78992",
+            false
+          ],
+          "count": 2,
+          "main": "78992",
+          "sidebar": "78992"
+        }
+      },
+      "resultMatches": true
+    }
+  ],
+  "initial": {
+    "B5EA5858-90A9-4AF3-99FF-8CBF56BFBE3E": {
+      "record": [
+        "7800",
+        false
+      ],
+      "count": 2,
+      "main": "7800",
+      "sidebar": "7800"
+    },
+    "39670BF0-3DFC-4303-B65A-9835A1A17EBE": {
+      "record": [
+        "7899",
+        false
+      ],
+      "count": 2,
+      "main": "7899",
+      "sidebar": "7899"
+    }
+  },
+  "other-record-body-edit-screenshot": {
+    "window": 40190,
+    "file": "task-undo-control-other-record-body-edit.png",
+    "sha": "25dbe42cb30b420e14dbed3ea26045033277570387da0e9de85be0301902200a"
+  },
+  "toggle": {
+    "axerr": 0
+  },
+  "same-record-completion-changed-elsewhere-screenshot": {
+    "window": 40190,
+    "file": "task-undo-control-same-record-completion-changed-elsewhere.png",
+    "sha": "f41093ee7ed8d2089e4d382be1accf50522876e1fcb50c4e2306bde18f83c70a"
+  },
+  "completed": true,
+  "closed": true,
+  "reopened": {
+    "pid": 15561,
+    "app": "/private/tmp/nearpane-timer-129-r445gam_/Nearpane.app",
+    "home": "/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/task-undo-distinct-1796949773483468000/profile",
+    "start": 1796949856.7033448
+  },
+  "afterRestart": {
+    "B5EA5858-90A9-4AF3-99FF-8CBF56BFBE3E": {
+      "record": [
+        "78100",
+        true
+      ],
+      "count": 2,
+      "main": "78100",
+      "sidebar": "78100"
+    },
+    "39670BF0-3DFC-4303-B65A-9835A1A17EBE": {
+      "record": [
+        "78992",
+        false
+      ],
+      "count": 2,
+      "main": "78992",
+      "sidebar": "78992"
+    }
+  },
+  "closedAgain": true,
+  "end": 1796949859.6038668
+}

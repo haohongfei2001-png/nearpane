@@ -973,6 +973,8 @@
 
 ### NP-FILE-DISPLAY-TIME-001 — 外部改名会重置保存时间，已到期文件重新出现在文件板
 
+**2026-12-11 正式 0.0.9（129）已到期文件的产品内回归。** 在隔离资料里把同一路径三次拖入的三个同名文件先设为“从不”隐藏，侧栏实际显示三个 UUID。测试开始时最旧副本已经自然保存 2,632.5 秒。改为“1 分钟后”，三个条目均隐藏。从正式仓库读到原标题后，在独立保存目录外部改名其中最旧的副本，再离开并重进仓库。仓库同一 UUID 显示新名称，侧栏始终为空。正常退出并重新启动，设置仍为 1 分钟、侧栏为空，仓库名称正确。改回“从不”后三个 UUID 都重新可见。最初收录时刻在外部改名、重开、改回原名后逐次相同，三个副本与来源的内容摘要保持。原名、模块启用状态及显示期限已复原。三条对照中一条实际改名。原问题在本次正式版实测未复现。[自然时间、UUID、设置和两个进程的读回](docs/verification/stable-0.0.9-soak-20261211/aged-file-renamed-while-hidden.json)。
+
 - **当前状态（2026-12-09）：** 已验证（不可变导入时间范围）。64d8 的真实文件重命名／重启、Finder 元数据、旧 UUID 目录及同名独立副本回归通过，renameKeepsImportDateAndIdentityAcrossRestartWithoutChangingTheSource 验证日期与身份保持；不再按目录修改时间给旧文件新期限。[本轮原生结果](https://github.com/haohongfei2001-png/nearpane/actions/runs/48232589297)。
 
 **0.0.9 开发进展（2026-12-08）：** 继承 PR #63 的稳定导入时间清单，保存副本改名保持原时间与身份，不让旧文件重新获得可见期限。相关源码套件已通过；仓库新重命名入口待本批原生验证。 统一跟踪于 [PR #64](https://github.com/haohongfei2001-png/nearpane/pull/64)。
@@ -2252,6 +2254,8 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 
 <a id="np-010-note-undo-001"></a>
 ### NP-010-NOTE-UNDO-001 — 同一记事本跨表面编辑后撤销失效
+
+**正式 129 待办撤销的两个对照。** 先在仓库编辑 A，再从侧栏编辑另一个 UUID 的正文 B。回仓库 A，“编辑”菜单仍可撤销，实际 ⌘Z 后 A 为 7800，⇧⌘Z 后 A 为 78100，B 全程为 78992。另从侧栏只勾选 A 的完成状态，仓库内 A 的正文也仍可撤销、重做，勾选保持。两个记录经正常重开与落盘一致。结合双向实测，失去早期窗口撤销历史的条件目前仅在另一窗口实际改动同一 UUID 的正文时成立。[菜单、按键、两件正文和重开读回](docs/verification/stable-0.0.9-soak-20261211/task-undo-after-other-record-and-completion-change.json) · [不同待办](docs/verification/stable-0.0.9-soak-20261211/task-undo-control-other-record-body-edit.png) · [仅改完成状态](docs/verification/stable-0.0.9-soak-20261211/task-undo-control-same-record-completion-changed-elsewhere.png)。
 
 **正式 129 待办编辑器的跨表面范围。** 在独立资料中新建单个待办，由侧栏与仓库两处先后编辑同一 UUID。先在侧栏输入 1，再在仓库追加 2；两面和磁盘均为 781002。重新把实际焦点放回早先编辑的侧栏，应用“编辑”菜单中的撤销与重做皆禁用，真实 ⌘Z、⇧⌘Z 后内容与磁盘均保持。重新聚焦最新编辑的仓库，菜单中撤销启用，按 ⌘Z 两面与保存记录变为 78100；之后重做启用，按 ⇧⌘Z 两面及磁盘都回到 781002。正常退出再开同一 UUID 和 781002 保持。反向在另一份资料中先编辑仓库、后编辑侧栏，聚焦早期仓库时同样不能撤销或重做。第三份资料同一窗口连续编辑的正向对照可撤销、重做。每一种路径各 1 次。用户换回早期编辑位置后无法继续原有撤销历史，返回最新编辑位置可撤销最后一笔；没有观察到正文丢失。正式 TaskBoardCard 每行实际持有 NotebookTextEditor.Session 并使用同一编辑器，外部正文同步时会重新设置字符串并清空该表面的 undoManager；与焦点、菜单和三处内容的回读吻合。精确的现场方法调用时机未采集。沿用原 P1 范围，不重复登记为新 P1。[侧栏先编辑及两个菜单状态](docs/verification/stable-0.0.9-soak-20261211/task-undo-from-sidebar-after-two-window-edits-hid.json) · [仓库先编辑](docs/verification/stable-0.0.9-soak-20261211/task-undo-from-main-after-two-window-edits-hid.json) · [同一窗口对照](docs/verification/stable-0.0.9-soak-20261211/task-undo-from-same-window-after-two-window-edits-hid.json) · [早期侧栏操作的窗口](docs/verification/stable-0.0.9-soak-20261211/two-window-sidebar-surface-undo-hid.png) · [早期仓库操作的窗口](docs/verification/stable-0.0.9-soak-20261211/two-window-main-surface-undo-hid.png) · [正式待办行编辑会话](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/TaskBoardCard.swift#L66-L90) · [外部文本同步清除表面历史](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/NotebookTextEditor.swift#L637-L650)。
 
