@@ -1,27 +1,26 @@
 {
   "schemaVersion": 1,
   "product": "Nearpane",
-  "version": "0.0.9",
-  "build": 129,
+  "version": "0.0.12",
+  "build": 132,
   "status": "GO",
-  "publishedAt": "2026-12-09T11:24:45Z",
-  "sourceCommit": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9",
+  "publishedAt": "2026-12-11T18:49:19Z",
+  "sourceCommit": "8d66e76e8fd306e0ab379a396dff234b88815670",
   "minimumMacOS": "26.0",
   "architecture": "arm64",
-  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.9",
+  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.12",
   "download": {
-    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.9/Nearpane-0.0.9-129-arm64.dmg",
-    "bytes": 29121603,
-    "sha256": "fcad923afea2d5c1d9007da645391674324b0111e8aa8ed7aa385b9d71d96259"
+    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.12/Nearpane-0.0.12-132-arm64.dmg",
+    "bytes": 29869016,
+    "sha256": "1875bb12a9f29a76b0e69ba5f664cd54c311518fb159a50cb872b3ff5fe5adba"
   },
   "verification": {
     "signed": true,
     "notarized": true,
     "gatekeeper": true,
     "cleanInstall": true,
-    "realMusicPlayback": true,
-    "realScreenshotAttachment": true,
-    "continuousNotebook": true
+    "automaticUpdate": true,
+    "updateDataPreservation": true
   },
   "compatibility": {
     "players": [
@@ -36,7 +35,7 @@
     ]
   },
   "acceptanceScope": {
-    "result": "GO",
-    "limitation": "Final 129 source ef3ba passed Developer ID/notarization/Gatekeeper and exact fresh macOS 26.7.2 install, normal exit and restart. Complete source/native CI f953 succeeded; its 6 explicit opt-in skips and Stage Manager NOT_RUN remain stated. c909 real signed search focus, original task preservation, confirmed Chinese and restart results inherit unchanged Release runtime source; real Chrome draft attachment and music paths retain their exact earlier 129 evidence scopes. Final public module bytes and default production network installation passed. Production-key Host archive and feed signatures passed; canonical public website, complete DMG and production-signed feed byte readbacks passed; the unchanged final release gate returned GO. Physical trackpad feel, every multi-display case and a new complete 127-to-129 automatic-install cycle are not asserted. Historical NP-TRAY-DRAG-CRASH-001 first allocator corruption remains OPEN; Beta R4 is separate."
+    "result": "GO_UPDATE_QUALIFIED",
+    "limitation": "Owner directed 0.0.12 to release on installation/update scope and defer remaining business checks. Exact 8d66e76 signed clean installation and normal restart passed; previous c53f2dd signed 129→132 both real Sparkle cycles and notebook/profile readback passed, update implementation unchanged. Exact 8d66e76 immediate repeat initially blocked by runner DNS before app launch; retries not yet claimed as PASS. All four published package bytes and original-key production appcast/archive signatures verified. Remaining issues stay open for 0.0.13; not full business acceptance. Compatibility list is prior released evidence."
   }
 }

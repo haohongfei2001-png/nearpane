@@ -1,0 +1,95 @@
+{
+  "version": "0.0.12",
+  "build": 132,
+  "sourceRevision": "8d66e76e8fd306e0ab379a396dff234b88815670",
+  "decision": "GO_UPDATE_QUALIFIED",
+  "ownerDirective": "2026-12-12: freeze product; defer other issues to 0.0.13; release with verified update and installation scope",
+  "signing": "DEVELOPER_ID",
+  "notarization": "ACCEPTED_APP_MODULE_AND_DMG",
+  "gatekeeper": "PASS",
+  "exactCleanInstall": "PASS",
+  "updateImplementationEvidence": {
+    "sourceRevision": "c53f2ddff116e2a627b7f507744a5fa3411d6da8",
+    "immediateInstall": "PASS",
+    "onQuitInstall": "PASS",
+    "newSourceChanges": [
+      "Sources/NearpaneUI/SettingsView.swift"
+    ],
+    "exactCurrentCandidateRepeat": "pending; first immediate attempt blocked before launch by runner DNS, not product failure"
+  },
+  "productionFeedPreparation": {
+    "scope": "owner-directed update-only release preparation; no publication",
+    "sourceRevision": "8d66e76e8fd306e0ab379a396dff234b88815670",
+    "build": 132,
+    "version": "0.0.12",
+    "previousFeedSHA256": "04909b36bd1f725b451bb71f731c8bb23d7af6bae1a560bd7e70145bbbe32a07",
+    "feedSHA256": "ce558170c2e68820a825ae212874385308090f7ebca8589266456dda20d1eaaa",
+    "feedByteCount": 1346,
+    "signatureVerification": "PASS",
+    "archiveSignatureVerification": "PASS",
+    "archive": {
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.12/Nearpane-0.0.12-132-arm64.zip",
+      "byteCount": 25826626,
+      "sha256": "c6d1c5f3509644c4a7caef9b19e240f987320b4be0b17fb88843560f4e19682c"
+    },
+    "productionPublicKeyMatched": true,
+    "productionFeedChanged": false,
+    "fullBusinessGateClaimed": false
+  },
+  "publicReleases": [
+    {
+      "id": 478680250,
+      "tag": "nearpane-modules-0.0.12-132",
+      "publishedAt": "2026-12-11T18:49:07Z",
+      "assets": {
+        "Nearpane-0.0.12-132-lyrics.zip": {
+          "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.12-132/Nearpane-0.0.12-132-lyrics.zip",
+          "sha256": "d22a88865806bdb35af149452d3555b83244037ffcc94847bf3e170675d1fc1e",
+          "byteCount": 66058,
+          "assetID": 866728340,
+          "anonymousReadback": "PASS"
+        },
+        "Nearpane-0.0.12-132-riftlet.zip": {
+          "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.12-132/Nearpane-0.0.12-132-riftlet.zip",
+          "sha256": "8fa6e43931b4d9adc4cb2c35a9cf89b6b08577d2c8158a91907bb03095ffb93f",
+          "byteCount": 284766,
+          "assetID": 866728367,
+          "anonymousReadback": "PASS"
+        }
+      }
+    },
+    {
+      "id": 478680354,
+      "tag": "nearpane-v0.0.12",
+      "publishedAt": "2026-12-11T18:49:19Z",
+      "assets": {
+        "Nearpane-0.0.12-132-arm64.dmg": {
+          "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.12/Nearpane-0.0.12-132-arm64.dmg",
+          "sha256": "1875bb12a9f29a76b0e69ba5f664cd54c311518fb159a50cb872b3ff5fe5adba",
+          "byteCount": 29869016,
+          "assetID": 866728694,
+          "anonymousReadback": "PASS"
+        },
+        "Nearpane-0.0.12-132-arm64.zip": {
+          "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.12/Nearpane-0.0.12-132-arm64.zip",
+          "sha256": "c6d1c5f3509644c4a7caef9b19e240f987320b4be0b17fb88843560f4e19682c",
+          "byteCount": 25826626,
+          "assetID": 866728695,
+          "anonymousReadback": "PASS"
+        }
+      }
+    }
+  ],
+  "publicHostReadback": {
+    "releaseID": 478680354,
+    "assetID": 866728695,
+    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.12/Nearpane-0.0.12-132-arm64.zip",
+    "sha256": "c6d1c5f3509644c4a7caef9b19e240f987320b4be0b17fb88843560f4e19682c",
+    "byteCount": 25826626,
+    "anonymousReadback": "PASS"
+  },
+  "fullBusinessGateClaimed": false,
+  "remainingIssues": "Retained in ISSUE_CENTER; deferred to 0.0.13",
+  "productionFeedPublished": false,
+  "websitePublication": "production appcast and exact public download manifest committed; deployment/readback to verify separately"
+}
