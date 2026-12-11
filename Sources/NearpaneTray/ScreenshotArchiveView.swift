@@ -115,7 +115,6 @@ private typealias ViewState<T> = State<T>
     @ViewState private var hasOlder = false
     @ViewState private var hasNewCaptures = false
     @ViewState private var requestedNewest = false
-    @ViewState private var revealNewest = 0
     @ViewState private var gridPosition = ScrollPosition(idType: UUID.self)
     @ViewState private var loadedGeneration: UUID?
     @ViewState private var loadingMore = false
@@ -321,10 +320,10 @@ private typealias ViewState<T> = State<T>
             if explicit || (!pinned && entries.first?.id != refreshed.first?.id) {
                 navigation.scrollID = nil
                 navigation.atNewest = true
-                // A reader already at the top has no move to make. A queued
-                // scroll-to-top can otherwise outlive this refresh and undo
-                // the first scroll gesture after a burst of arrivals.
-                if explicit { revealNewest += 1 }
+                // Replace the old row anchor in the same transaction as
+                // the new first page. A delayed scroll can undo the first
+                // gesture after a burst of arrivals.
+                gridPosition.scrollTo(edge: .top)
             }
             requestedNewest = false
             if refreshed.isEmpty {
@@ -452,9 +451,6 @@ private typealias ViewState<T> = State<T>
             geometry.contentOffset.y <= geometry.contentInsets.top + 1
         } action: { _, atNewest in
             if layout.showsLibrary { navigation.atNewest = atNewest }
-        }
-        .onChange(of: revealNewest) { _, _ in
-            gridPosition.scrollTo(edge: .top)
         }
         .accessibilityIdentifier("screenshot-archive-grid")
         .onChange(of: presentation, initial: true) { previous, current in
