@@ -1,4 +1,4 @@
-name: Isolated Stable full screen resume
+name: Isolated Stable module download and return
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -25,19 +25,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Fullscreen use restored notebook button and hand off from sidebar to warehouse by mouse
+      - name: Fresh capture module download and retry across settings navigation
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
-          NP_FS_RESUME: '1'
+          NP_MODULE_VISIT: '1'
         run: |
           open "$APP"
           sleep 3
           open "$APP"
           sleep 1
-          OUT="$PWD/startup/revisit" python3 audit/fullscreen-resume.py
+          OUT="$PWD/startup/revisit" STEADY_SECONDS=75 bash audit/steady-use.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: fs-resume-${{ github.run_id }}
+          name: module-retry-${{ github.run_id }}
           path: startup
           retention-days: 14
