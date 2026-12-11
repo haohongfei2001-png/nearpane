@@ -2986,6 +2986,8 @@ NP-010-NOTE-UNDO-001 补证，侧栏输入后两处正文 51→64 字符，1、2
 
 ### NP-011-LYRICS-RANGE-001 — 完整歌词拖选到下一行，复制只得到一个字符
 
+**P2 · 已确认实际复制内容及残留选色。** [16501602874，30 图及 receipt.json](https://github.com/haohongfei2001-png/nearpane/actions/runs/48748421640/artifacts/16501602874)。同版同包，macOS 26.7.3，第三台隔离桌面，19 次查点匹配 PID 1287 及对应行。仅记录可在自制两行中逐字匹配的剪贴板内容。NP-B-e7a5ba 一直暂停于 45.0 秒。两行中心跨行拖选只复制了一个空格。行内两组对照均复制「TROL LINE 」含尾空格。从 45 行左部拖到 46 行右部两次均仅复制「TROL LINE 45」，反向仅「PATROL LINE 」含尾空格，均无换行。重新选第 46 行再单击该行，第 45 行上次选的片段仍呈灰色（after-final-click.png）。建议使用统一选区，并验收单击任一行后旧选区完全清除。两次定向取证与正式段重叠不另计时。
+
 **P2 · 已确认跨行选取被限于起始行。** [独立桌面 16501601946，single-a、single-b、forward、backward、forward-repeat](https://github.com/haohongfei2001-png/nearpane/actions/runs/48747525322/artifacts/16501601946)，同一 131 私有公证 ZIP，macOS 26.7.3，Music 暂停在 45.0 秒。15 次端点及清选查点均命中 PID 1276 与对应歌词。两行各自在行内拖选复制均得 10 字符。第 45 行 (208,247) 拖至 46 行 (302,287)，反向，再正向，三次读回均只有 12 个字符。正向图中蓝色止于 45 行末，46 行还留有上轮灰色选区，两行看似均有选色。另从两行中心拖动仍只得 1 字符。工具脱敏白名单漏掉 E，故本次只用画面、长度和哨兵变化，确切复制片段另验。
 
 **P2 · 潜在体验缺口，已观察到截短，待同一行对照。** 2026-12-11，隔离 macOS 26.7.3 arm64，Stable 0.0.11（131）私有公证 ZIP 863198557，`10881c657995782997c350181551a5cf0bfa1a27`，SHA-256 `63483e378f48d68f44ce7416a5f3cfdc5bdb8fc4a9eab69c3330bfd8e3ba3080`，Developer ID ZB9D4T66QB。真实 Apple Music 本地合成曲 NP-B-297ef2，空态导入 LRC，滚动返回，右键跳到第 46 行并保持暂停。系统查点命中宿主 2618 的第 46、47 行，从 (256,228) 连续拖至 (254,268)，用系统合成 ⌘C。选色仅占第 46 行单个空隙，剪贴板哨兵改变，读回长度 1，未留存该字符。用户想连续摘取两句时需要逐行复制。建议将完整歌词视作连续可选文本，选区覆盖首句后半、换行及次句前半，保留每行右键定位能力。初查 `Products/LyricTile/Sources/LyricUI/LyricSelectableLine.swift` 每行单独建立 NSTextView。验收比较同排、跨排、反向、滚动后复制及暂停状态。[原图 lyrics-copy-before、lyrics-copy-selection、receipt.json 第 46–51 号事件（从 0 起）](https://github.com/haohongfei2001-png/nearpane/actions/runs/48742572822/artifacts/16502225416)。
