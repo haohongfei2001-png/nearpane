@@ -383,6 +383,52 @@ func runScenario() {
             }
         }
     }
+    let writeOnB = env["NP_SPACE_NOTE"]=="1"
+    let client=AXUIElementCreateApplication(pid)
+    func editor(_ identifier:String) -> AXUIElement? {
+        let roots=value(client,kAXWindowsAttribute) as? [AXUIElement] ?? []
+        return walk(roots,match: { id,_ in id==identifier }).first
+    }
+    func observeEdit(_ label:String) {
+        let main=editor("notebook-editor-document")
+        let side=editor("quick-notes-editor")
+        record(label,["onB":pair(true),"onA":pair(false),"A":witness(marker),"B":witness(markerB),
+          "main":main.flatMap{value($0,kAXValueAttribute) as? String} ?? "<not mounted>",
+          "side":side.flatMap{value($0,kAXValueAttribute) as? String} ?? "<not mounted>",
+          "front":NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1])
+        snap(label)
+    }
+    func pressOnB(_ id:String,_ frame:CGRect)->Bool {
+        let pt=CGPoint(x:frame.midX,y:frame.midY)
+        var hit:AXUIElement?; var owner:pid_t = -1
+        guard pair(true),AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(),Float(pt.x),Float(pt.y),&hit) == .success, let hit, AXUIElementGetPid(hit,&owner) == .success else {return false}
+        let actual=value(hit,kAXIdentifierAttribute) as? String ?? ""
+        record("B-click-check",["id":id,"hit":actual,"pid":owner,"point":NSStringFromPoint(pt)])
+        guard owner==pid,actual==id else {return false}
+        click(pt); nap(1.25)
+        return true
+    }
+    if writeOnB {
+        if let rail=b.first(where:{$0.0=="nearpane-open-panel" || $0.0.hasPrefix("np.sidebar.open.")}) {
+            if pressOnB(rail.0,rail.1) { observeEdit("03a-expanded") }
+        }
+        if let note=visibleHostControls(pid).first(where:{$0.0.hasSuffix(".memo")}), pressOnB(note.0,note.1) {
+            observeEdit("03b-note")
+            if let side=editor("quick-notes-editor"),let box=axRect(side),pressOnB("quick-notes-editor",box) {
+                observeEdit("03c-focus")
+                if pair(true),let focus=value(client,kAXFocusedUIElementAttribute),CFGetTypeID(focus)==AXUIElementGetTypeID(),
+                   value(focus as! AXUIElement,kAXIdentifierAttribute) as? String == "quick-notes-editor",
+                   (value(side,kAXValueAttribute) as? String)=="" {
+                    for k:CGKeyCode in [1,35,0,8,14] {
+                        guard pair(true),NSWorkspace.shared.frontmostApplication?.processIdentifier==pid else {break}
+                        key(k);record("key-on-B",["key":Int(k)]);nap(0.14)
+                    }
+                    nap(0.45);observeEdit("03d-typed")
+                }
+            }
+        }
+        observeEdit("03e-settled")
+    }
     report["workspaceNotificationsOnB"]=changes.count
     // Return through the system tile, not only through a shortcut. Re-check
     // that A is visible and B is not, both windows retain their original IDs,
@@ -396,6 +442,7 @@ func runScenario() {
     report["workspaceNotificationsOnReturn"]=changes.count
     let back = take("ordinaryAAfterReturn",marker:marker); snap("04-desktop-A-return")
     report["controlsAfterReturn"]=back.map{$0.0}
+    if writeOnB { observeEdit("04a-body-return"); return }
     let restore=back.first(where:{$0.0=="nearpane-open-panel" || $0.0.hasPrefix("np.sidebar.open.")})
     var chosen=restore ?? back.first(where:{$0.0.hasPrefix("nearpane-domain-com.")})
     if railMode {
