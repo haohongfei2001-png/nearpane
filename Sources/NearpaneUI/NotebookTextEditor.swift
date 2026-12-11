@@ -180,6 +180,7 @@ struct NotebookTextEditor: NSViewRepresentable {
             editor.attachCoordinator(context.coordinator)
             editor.contextMenuOwner = context.coordinator
             scroll.restoredOrigin = session.scrollOrigin
+            if isSidebarEditor, let notebook = documentHistory?.notebook { scroll.attachWritingPage(notebook) }
             scroll.needsLayout = true
             return scroll
         }
@@ -222,7 +223,11 @@ struct NotebookTextEditor: NSViewRepresentable {
             let start = min(max(0, saved.location), count)
             let selected = NSRange(location: start, length: min(max(0, saved.length), count - start))
             editor.setSelectedRange(selected)
-            DispatchQueue.main.async { [weak editor] in editor?.scrollRangeToVisible(selected) }
+            if isSidebarEditor, let notebook = documentHistory?.notebook {
+                scroll.attachWritingPage(notebook)
+            } else {
+                DispatchQueue.main.async { [weak editor] in editor?.scrollRangeToVisible(selected) }
+            }
         }
         return scroll
     }
@@ -242,6 +247,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         context.coordinator.applyTypographyIfNeeded(to: editor, force: replacedText)
         context.coordinator.recordIdentifier = identifier
         if let native = editor as? TextView, !editor.hasMarkedText() { native.dateMarkers = dateMarkers }
+        (scroll as? PaperScrollView)?.writingPage?.documentUpdated()
         context.coordinator.scheduleDocumentNavigation(in: editor)
         if focusRequest != context.coordinator.lastFocusRequest {
             context.coordinator.lastFocusRequest = focusRequest
@@ -264,6 +270,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
         if editor.window?.firstResponder === editor { editor.window?.makeFirstResponder(nil) }
         (editor as? TextView)?.editingSession?.scrollOrigin = scroll.contentView.bounds.origin
+        (scroll as? PaperScrollView)?.writingPage?.detach()
         if let native = editor as? TextView { native.detachCoordinator(coordinator) }
         else { editor.delegate = nil }
         (editor as? TextView)?.contextMenuOwner = nil
@@ -273,10 +280,25 @@ struct NotebookTextEditor: NSViewRepresentable {
     /// the native minimum size leaves text, marked text and selection untouched.
     @MainActor final class PaperScrollView: NSScrollView {
         var restoredOrigin: CGPoint?
+        private(set) var writingPage: NotebookDayViewport?
+
+        func attachWritingPage(_ notebook: SidebarNotebook) {
+            let page = writingPage ?? NotebookDayViewport()
+            writingPage = page
+            page.attach(to: self, notebook: notebook)
+        }
+
+        override func scrollWheel(with event: NSEvent) {
+            super.scrollWheel(with: event)
+            if event.scrollingDeltaY < 0 { writingPage?.returnedToEnd(in: self) }
+        }
+
         override func layout() {
             super.layout()
             guard let editor = documentView as? NSTextView, contentSize.height > 0 else { return }
-            if editor.minSize.height != contentSize.height {
+            if let writingPage, let native = editor as? TextView {
+                writingPage.layout(in: self, editor: native)
+            } else if editor.minSize.height != contentSize.height {
                 editor.minSize = NSSize(width: 0, height: contentSize.height)
                 editor.sizeToFit()
             }
@@ -363,7 +385,7 @@ struct NotebookTextEditor: NSViewRepresentable {
 
         private var detachedCompositionCoordinator: Coordinator?
         private var nativeInputDepth = 0
-        fileprivate var isProcessingNativeInput: Bool { nativeInputDepth > 0 }
+        var isProcessingNativeInput: Bool { nativeInputDepth > 0 }
         private var pendingFocusRequest = false
         private var ownsTaskFocus = false
         fileprivate var isDismantling = false
@@ -451,6 +473,7 @@ struct NotebookTextEditor: NSViewRepresentable {
                 ownsTaskFocus = false
                 if let owner = delegate as? Coordinator { endTaskEditing(owner) }
             }
+            writingPage?.documentUpdated()
             guard let coordinator = detachedCompositionCoordinator else { return }
             endTaskEditing(coordinator)
             // Synchronization may remount the retained editor. That new mounted
@@ -545,21 +568,89 @@ struct NotebookTextEditor: NSViewRepresentable {
                 }
                 guard resolved != layoutDateMarkers else { return }
                 layoutDateMarkers = resolved
-                guard let layoutManager else { return }
-                let typesetter: NotebookDateTypesetter
-                if let existing = layoutManager.typesetter as? NotebookDateTypesetter { typesetter = existing }
-                else {
-                    typesetter = NotebookDateTypesetter()
-                    layoutManager.typesetter = typesetter
-                }
-                typesetter.offsets = resolved.map(\.offset)
-                // Moving a boundary can join or split a native ligature. Both
-                // its glyphs and its line layout must be regenerated together.
-                let range = NSRange(location: 0, length: text.length)
-                layoutManager.invalidateGlyphs(forCharacterRange: range, changeInLength: 0, actualCharacterRange: nil)
-                layoutManager.invalidateLayout(forCharacterRange: range, actualCharacterRange: nil)
+                applyLineBreaks(resolved.map(\.offset))
                 needsDisplay = true
             }
+        }
+
+        // Reuse the repository's native typesetter for line starts only. The
+        // sidebar never receives marker titles, header space or divider rules.
+        func applyLineBreaks(_ offsets: [Int]) {
+            guard let layoutManager else { return }
+            let typesetter: NotebookDateTypesetter
+            if let existing = layoutManager.typesetter as? NotebookDateTypesetter {
+                guard existing.offsets != offsets else { return }
+                typesetter = existing
+            } else {
+                guard !offsets.isEmpty else { return }
+                typesetter = NotebookDateTypesetter()
+                layoutManager.typesetter = typesetter
+            }
+            typesetter.offsets = offsets
+            // Moving a boundary can join or split a native ligature.
+            let range = NSRange(location: 0, length: textStorage?.length ?? 0)
+            layoutManager.invalidateGlyphs(forCharacterRange: range, changeInLength: 0, actualCharacterRange: nil)
+            layoutManager.invalidateLayout(forCharacterRange: range, actualCharacterRange: nil)
+            needsDisplay = true
+        }
+
+        private var writingPage: NotebookDayViewport? { (enclosingScrollView as? PaperScrollView)?.writingPage }
+        var blankInsertion: (offset: Int, top: CGFloat)? {
+            didSet { updateBlankCursor() }
+        }
+        private var blankCursor: NSTextInsertionIndicator?
+        private var blankRect: NSRect? {
+            guard let blankInsertion, blankInsertion.offset == textStorage?.length, !hasMarkedText() else { return nil }
+            return NSRect(x: textContainerOrigin.x, y: blankInsertion.top, width: 2,
+                          height: ceil(layoutManager?.defaultLineHeight(for: font ?? .systemFont(ofSize: 15)) ?? 18))
+        }
+
+        // An unterminated paragraph has no native extra-line fragment. Give
+        // its end position a cursor on the new paper without inserting a
+        // newline into the user's selection, undo stack or input method.
+        override var shouldDrawInsertionPoint: Bool { blankCaret == nil && super.shouldDrawInsertionPoint }
+        private var blankCaret: NSRect? {
+            guard let blankInsertion, selectedRange() == NSRange(location: blankInsertion.offset, length: 0) else { return nil }
+            return blankRect
+        }
+        fileprivate func updateBlankCursor() {
+            guard let rect = blankCaret, window?.firstResponder === self else {
+                blankCursor?.displayMode = .hidden
+                return
+            }
+            let cursor = blankCursor ?? NSTextInsertionIndicator(frame: rect)
+            if blankCursor == nil {
+                blankCursor = cursor
+                addSubview(cursor)
+            }
+            cursor.frame = rect
+            cursor.color = insertionPointColor
+            cursor.displayMode = .automatic
+        }
+
+        override func firstRect(forCharacterRange range: NSRange, actualRange: NSRangePointer?) -> NSRect {
+            if let blankInsertion, range == NSRange(location: blankInsertion.offset, length: 0),
+               let rect = blankRect, let window {
+                actualRange?.pointee = range
+                return window.convertToScreen(convert(rect, to: nil))
+            }
+            return super.firstRect(forCharacterRange: range, actualRange: actualRange)
+        }
+
+        override func scrollRangeToVisible(_ range: NSRange) {
+            if let blankInsertion, range == NSRange(location: blankInsertion.offset, length: 0),
+               let rect = blankRect {
+                scrollToVisible(rect)
+                return
+            }
+            super.scrollRangeToVisible(range)
+        }
+
+        override func deleteBackward(_ sender: Any?) {
+            // Backspace on untouched blank paper must not silently erase the
+            // last character of a previous day outside the visible viewport.
+            if let rect = blankCaret, visibleRect.minY >= rect.minY - 1 { return }
+            super.deleteBackward(sender)
         }
 
         private static func isLineSeparator(_ character: unichar) -> Bool {
@@ -686,6 +777,7 @@ struct NotebookTextEditor: NSViewRepresentable {
                 ownsTaskFocus = (delegate as? Coordinator)?.parent.onEndTaskEditing != nil
                 if window?.isKeyWindow == true { documentHistory?.endTyping() }
                 synchronizeBeforeInput()
+                updateBlankCursor()
                 observeUndoManager()
             }
             return accepted
@@ -708,6 +800,7 @@ struct NotebookTextEditor: NSViewRepresentable {
                 owner.synchronizeCommittedText(in: self)
             }
             if accepted {
+                blankCursor?.displayMode = .hidden
                 documentHistory?.endTyping(in: undoSource)
                 if !hasMarkedText(), ownsTaskFocus, let owner {
                     ownsTaskFocus = false
@@ -1114,6 +1207,7 @@ struct NotebookTextEditor: NSViewRepresentable {
 
         func textViewDidChangeSelection(_ notification: Notification) {
             guard !reconcilingStorage, let editor = notification.object as? NSTextView else { return }
+            (editor as? TextView)?.updateBlankCursor()
             if editor.selectedRange() != searchSelection || editor.selectedRanges.count != 1 {
                 searchSelection = nil
             }
