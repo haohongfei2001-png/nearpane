@@ -1,1 +1,1 @@
-Batch 35 follows completed 48791795049. Resolve newest Stable package, check filtered deletion, virtual display disconnect, composition and notebook return.
+Batch 36 follows completed 48802493215. Resolve latest Stable, verify delivery and screen wake, editor restart and undo.
