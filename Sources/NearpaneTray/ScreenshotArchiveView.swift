@@ -115,7 +115,7 @@ private typealias ViewState<T> = State<T>
     @ViewState private var hasOlder = false
     @ViewState private var hasNewCaptures = false
     @ViewState private var requestedNewest = false
-    @ViewState private var gridPosition = ScrollPosition(idType: UUID.self)
+    @ViewState private var gridPosition = ScrollPosition()
     @ViewState private var loadedGeneration: UUID?
     @ViewState private var loadingMore = false
     @ViewState private var failedGeneration: UUID?
@@ -323,7 +323,7 @@ private typealias ViewState<T> = State<T>
                 // Replace the old row anchor in the same transaction as
                 // the new first page. A delayed scroll can undo the first
                 // gesture after a burst of arrivals.
-                gridPosition.scrollTo(edge: .top)
+                gridPosition.scrollTo(y: 0)
             }
             requestedNewest = false
             if refreshed.isEmpty {
