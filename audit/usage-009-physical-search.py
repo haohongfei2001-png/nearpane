@@ -256,6 +256,97 @@ def cmdkey(key):
     return result.stdout
 
 
+if os.environ.get("NP_FEEDBACK_DRAFT") == "1":
+    import uuid
+    token=uuid.uuid4().hex[:8]
+    area="np.feedback.text"
+    opener="np.feedback.open"
+    preview="np.feedback.preview"
+    def read_draft(stage):
+        tree=ctl("dump",pid)
+        (out/(stage+".json")).write_text(json.dumps(tree,ensure_ascii=False))
+        draft=node(area)
+        value=draft.get("value")
+        event("feedback-state",stage=stage,pid=pid,editor=draft,expanded=node(opener),preview=node(preview),
+              send=node("np.feedback.send"),tokenCount=str(tree).count(token))
+        subprocess.run(["screencapture","-x",str(out/(stage+".png"))],check=True)
+        return value
+    def reach(k):
+        if k not in [opener,area,preview]:raise RuntimeError("Unsupported action")
+        for count in range(6):
+            if click(k,optional=True):return
+            r=node(k).get("frame")
+            if not r:raise RuntimeError("Missing "+k)
+            w=node("nearpane-main-window").get("frame") or [0,34,730,535]
+            x=round(w[0]+w[2]*.82);y=round(w[1]+w[3]*.39)
+            hit=ctl("point",x,y)
+            if hit.get("pid")!=pid:raise RuntimeError("Covered scroll surface")
+            delta=-4 if r[1]+r[3]/2>y else 4
+            event("wheel",at=[x,y],target=k,frame=r,hit=hit,posted=ctl("wheel",x,y,delta))
+            time.sleep(.5)
+        raise RuntimeError("Unreachable "+k)
+    def enter(label):
+        click("main-nav-settings")
+        click("settings-nav-app")
+        time.sleep(.45)
+        read_draft(label+"-about")
+        if not node(area).get("frame"):
+            reach(opener)
+            time.sleep(.85)
+        read_draft(label+"-opened")
+    def prepare():
+        ctl("activate",pid)
+        time.sleep(.45)
+        click("product-permission-guidance-close",optional=True)
+        event("placed",layout=ctl("place",pid,"nearpane-main-window",0,34,740,630))
+        time.sleep(.35)
+    try:
+        prepare()
+        enter("01")
+        reach(area)
+        marker="巡检草稿 "+token+" 拖放资料后返回仓库，想继续编辑。"
+        type_text(marker)
+        first=read_draft("02-edited")
+        if token not in str(first):raise RuntimeError("Draft input unconfirmed")
+        reach(preview)
+        time.sleep(.55)
+        read_draft("03-preview")
+        reach(area)
+        cmdkey("end")
+        type_text(" 第二段仅留在本机。")
+        updated=read_draft("04-revised")
+        click("settings-nav-permissions")
+        time.sleep(.4)
+        read_draft("05-permission")
+        enter("06")
+        returned=read_draft("07-back")
+        previous=pid
+        cmdkey("quit")
+        for i in range(25):
+            time.sleep(.2)
+            if not any(a["pid"]==pid for a in ctl("apps",info["CFBundleIdentifier"])):break
+        else:raise RuntimeError("Normal quit not observed")
+        event("verified-exit",oldPID=pid)
+        subprocess.run(["open",str(app)],check=True)
+        time.sleep(2.4)
+        subprocess.run(["open",str(app)],check=True)
+        time.sleep(.75)
+        nxt=[a for a in ctl("apps",info["CFBundleIdentifier"]) if Path(a["path"]).resolve()==app]
+        if len(nxt)!=1 or nxt[0]["pid"]==previous:raise RuntimeError("Fresh host missing")
+        pid=nxt[0]["pid"]
+        prepare()
+        enter("08")
+        reloaded=read_draft("09-reloaded")
+        reach(preview)
+        time.sleep(.55)
+        read_draft("10-fresh-preview")
+        event("result",newPID=pid,revisionVerified=updated==first+" 第二段仅留在本机。",returnedEqual=returned==updated,reopenedEqual=reloaded==updated)
+    except Exception as e:
+        event("partial",reason=str(e))
+        read_draft("blocked")
+        raise
+    raise SystemExit(0)
+
 if os.environ.get("NP_WAKE_NOTE") == "1":
     import hashlib
     import uuid
