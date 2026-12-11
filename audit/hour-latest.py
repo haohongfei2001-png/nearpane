@@ -71,7 +71,8 @@ try:
                       "NP_SAVED_PREVIEW":"1"}, budget=140)
         elif (args.sequence // 4) % 3 == 2:
             scenario("filtered-deletion", ["python3", tools/"usage-009-files-filter.py"],
-                     {"APP":str(args.app), "OUT":str(out/"filtered-deletion")}, budget=135)
+                     {"APP":str(args.app), "OUT":str(out/"filtered-deletion"),
+                      "NP_SIBLING_RESTORE":"1" if args.sequence // 4 == 26 else "0"}, budget=180)
         file_options = ["--warehouse"]
         if (args.sequence // 4) % 2 == 0:
             file_options.append("--changed-source")
@@ -80,7 +81,7 @@ try:
             scenario("cross-surface-undo", ["python3", tools/"usage-009-native-undo.py"],
                      {"APP":str(args.app), "OUT":str(out/"cross-surface-undo"),
                       "NP_CROSS_ONLY":"1"}, budget=100)
-    elif theme == 1 and args.sequence // 4 == 22:
+    elif theme == 1 and args.sequence // 4 in (22, 26):
         scenario("display-wake-notebook", ["python3", tools/"usage-009-physical-search.py"],
                  {"APP": str(args.app), "OUT": str(out/"wake-notebook"), "NP_WAKE_NOTE": "1"},
                  budget=150)
