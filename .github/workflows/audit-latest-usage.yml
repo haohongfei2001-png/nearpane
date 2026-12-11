@@ -13,7 +13,58 @@ permissions:
   actions: read
   contents: read
 jobs:
+  makeup23:
+    if: github.run_number == 24
+    runs-on: macos-26
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Recover batch 23 on its exact package and a fresh desktop
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          USAGE_SOURCE: 10881c657995782997c350181551a5cf0bfa1a27
+          USAGE_VERSION: 0.0.11
+          USAGE_BUILD: '131'
+        shell: bash
+        run: |
+          set -eu
+          mkdir makeup23
+          gh api repos/haohongfei2001-png/nearpane/actions/artifacts/16468585263/zip > "$RUNNER_TEMP/outer.zip"
+          cd "$RUNNER_TEMP"
+          echo "334ff940ae6d8daf9384f35242e2dc1b91dfd4269814276c91d3bbe6f20c6519  outer.zip" | shasum -a 256 -c -
+          unzip -p outer.zip stable-development/Nearpane-Stable-development-only.zip > candidate.zip
+          echo "9cf8e76494813bbd5e666a6dc1f871dbcd7b3e929ec033c9d6326fa53aa7ff83  candidate.zip" | shasum -a 256 -c -
+          ditto -x -k candidate.zip recovered
+          APP="$(find "$RUNNER_TEMP/recovered" -type d -name Nearpane.app | head -1)"
+          export APP
+          cd "$GITHUB_WORKSPACE"
+          codesign --verify --deep --strict "$APP"
+          codesign -dv --verbose=4 "$APP" 2> makeup23/signature.txt
+          sw_vers > makeup23/system.txt
+          open "$APP"
+          sleep 2
+          open "$APP"
+          export OUT="$PWD/makeup23/note-export" NP_NOTE_EXPORT=1 NP_EXPORT_COLLISION=1
+          if ! python3 audit/usage-009-physical-search.py > makeup23/overwrite.log 2>&1; then
+            /usr/bin/osascript -e 'tell application "System Events" to key code 53'
+            sleep .5
+            /usr/bin/osascript -e 'tell application "System Events" to key code 53'
+          fi
+          open "$APP"
+          OUT="$PWD/makeup23/interactions-1" STEADY_SECONDS=900 STEADY_SEED=4230 bash audit/steady-use.sh > makeup23/steady.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: latest-23-overwrite-makeup
+          path: makeup23
+          retention-days: 14
   use:
+    needs: makeup23
+    if: ${{ !cancelled() }}
     runs-on: macos-26
     timeout-minutes: 78
     steps:
