@@ -163,6 +163,41 @@ def snapshot(stage):
     subprocess.run(["screencapture","-x",str(out/(stage+".png"))],check=True)
     return reachable
 snapshot("01-normal")
+# Check the interior five-point handle on the ordinary right-edge panel before entering a Space.
+if os.environ.get("NP_RIGHT_GRIP") == "1":
+    memo="nearpane-domain-com.holdsnow.nearpane.memo"
+    def panel_window():
+        frame=node(memo).get("frame")
+        if not frame: return None
+        mx,my,mw,mh=frame
+        for win in ctl("windows",pid):
+            rect=win["bounds"]
+            x,y,w,h=(rect[k] for k in ("X","Y","Width","Height"))
+            if win["layer"]>0 and w>=50 and h>=36 and x<=mx+mw/2<x+w and y<=my+mh/2<y+h:
+                return win
+        return None
+    display=ctl("display")
+    for attempt,distance in enumerate((2,4,2),1):
+        win=panel_window()
+        if not win or abs(win["bounds"]["X"]+win["bounds"]["Width"]-display["width"])>15:
+            event("grip-partial",attempt=attempt,window=win,reason="Cannot identify the ordinary right-edge button panel");break
+        r=win["bounds"];x=r["X"]+distance;y=r["Y"]+r["Height"]/2
+        hit=ctl("rowhit",x,y,memo)
+        event("grip-preflight",attempt=attempt,point=[x,y],window=win,hit=hit)
+        if hit.get("pid")!=pid:
+            continue
+        result=ctl("drag",x,y,x-32,y)
+        time.sleep(.5)
+        after=panel_window()
+        event("grip-result",attempt=attempt,posted=result,old=win,new=after)
+        subprocess.run(["screencapture","-x",str(out/("ordinary-grip-"+str(attempt)+".png"))],check=True)
+        if after and after["bounds"]["Width"]>r["Width"]+3:
+            nr=after["bounds"];rx=nr["X"]+distance;ry=nr["Y"]+nr["Height"]/2
+            backhit=ctl("rowhit",rx,ry,memo)
+            if backhit.get("pid")==pid:
+                ctl("drag",rx,ry,rx+nr["Width"]-r["Width"],ry)
+                time.sleep(.5);event("grip-restored",attempt=attempt,window=panel_window(),original=win)
+            break
 def toggle(expect):
     ctl("activate",te);time.sleep(.45)
     if fs()==expect:return True
