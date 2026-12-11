@@ -11,6 +11,13 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
     report["fullLyrics"]=result
     def require(ok,why):
         if not ok:raise RuntimeError(why)
+    def paused_at(state, seconds):
+        try:
+            return (state.get("exit") == 0 and state.get("state") == "paused"
+                    and state.get("title") == title
+                    and abs(float(state["seconds"]) - seconds) < 1)
+        except (KeyError, TypeError, ValueError):
+            return False
     def wait(fn,limit=5):
         end=time.monotonic()+limit
         while time.monotonic()<end:
@@ -209,6 +216,115 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
                 break
         result["musicAfter"]=read("after-long-lyrics")
         result["checks"]["nativeLyricLineSeek"]=result["lineSeek"]["status"]=="OBSERVED"
+        result["checks"]["seekPreservesPause"]=result["lineSeek"]["status"]=="OBSERVED" and paused_at(result["musicAfter"],result["lineSeek"]["targetSeconds"])
+        # One distinct full-window case: close the real sidebar content, then
+        # allow the real player to advance beyond the initial reader viewport.
+        # Music.play is an independent stimulus, never credited as host control.
+        full={"status":"BLOCKED","scope":"Real playback while only the full-lyrics management page is visible."}
+        result["fullWindowPlayback"]=full
+        result["checks"]["fullWindowPlaybackWithoutSidebar"]=False
+        domain="nearpane-domain-com.holdsnow.nearpane.lyrictile"
+        def sidebar_state():
+            button=node(host,"id",domain)
+            state={"button":button,"card":node(host,"id","nearpane-lyrics-card")}
+            if button.get("frame"):
+                x,y,w,h=button["frame"];point=[round(x+w/2),round(y+h/2)]
+                hit=ctl("rowhit",*point,"音乐板");state.update(point=point,hit=hit)
+                owned=[r for r in hit.get("axOwnerWindowsAtPoint",[]) if r.get("pid")==host and r.get("frame")]
+                if owned:
+                    state["window"]=min(owned,key=lambda r:r["frame"][2]*r["frame"][3])
+                    wx,wy,ww,wh=state["window"]["frame"]
+                    controls=[]
+                    identifiers={r.get("identifier","") for r in ctl("dump",host)
+                                 if r.get("role")=="AXButton" and r.get("identifier","").startswith("nearpane-domain-")}
+                    for identifier in identifiers:
+                        control=node(host,"id",identifier)
+                        if not control.get("frame"):continue
+                        cx,cy,cw,ch=control["frame"]
+                        if wx<=cx+cw/2<=wx+ww and wy<=cy+ch/2<=wy+wh:controls.append(control)
+                    if controls:
+                        top=min(c["frame"][1] for c in controls)
+                        bottom=max(c["frame"][1]+c["frame"][3] for c in controls)
+                        state.update(domainButtons=controls,buttonContentHeight=bottom-top)
+            return state
+        def only_button_board(state):
+            return (bool(state.get("window")) and not state["card"]
+                    and state["button"].get("role")=="AXButton"
+                    and state.get("buttonContentHeight",0)>0
+                    and state["window"]["frame"][3]<=state["buttonContentHeight"]+24)
+        def collapsed_sidebar():
+            state=sidebar_state()
+            return state if only_button_board(state) else None
+        def cue_numbers(rows):
+            return [int(m[1]) for row in rows if (m:=re.fullmatch(r"PATROL\s+LINE\s+(\d{2})",row.strip(),re.I))]
+        try:
+            rc,_,err=script('tell application id "com.apple.Music"\npause\nset player position to 45.0\nend tell')
+            require(rc==0,"Could not establish the full-window playback start: "+err[:160])
+            require(paused_at(read("full-window-start"),45.0),"Wrong full-window start position or song.")
+            full["returnMouseClick"]=click_control("lyrics-current-line")
+            time.sleep(.4)
+            before=sidebar_state();full["sidebarBefore"]=before
+            require(before["card"] and before["button"].get("role")=="AXButton" and before.get("window"),
+                    "The real sidebar music content or its window was not identified.")
+            # SwiftUI's inverse AX hit can name the enclosing scroll area even
+            # at the live semantic button centre. The owning WindowServer
+            # window and post-click unmount are independently required.
+            require(before["hit"].get("pid")==host,
+                    "The sidebar close point was not owned by this candidate.")
+            command(["/usr/sbin/screencapture","-x",out/"lyrics-full-window-sidebar-before.png"])
+            require(ctl("click",*before["point"]).get("posted"),"The sidebar close input was not posted.")
+            require(wait(lambda:not node(host,"id","nearpane-lyrics-card")),"The sidebar music content remained mounted.")
+            after=wait(collapsed_sidebar)
+            full["sidebarAfterClose"]=after or sidebar_state()
+            require(after and before["window"]["frame"][3]>after["window"]["frame"][3]+40,
+                    "The window geometry did not confirm only the compact button board remained.")
+            require(current_button().get("role")=="AXButton","The full-lyrics page was no longer present.")
+            full["initialRows"]=evidence("lyrics-full-window-before-play")
+            initial_numbers=cue_numbers(full["initialRows"])
+            require(45 in initial_numbers,"The full-window reader did not return to the paused starting line.")
+            rc,_,err=script('tell application id "com.apple.Music" to play')
+            full["playStimulus"]={"channel":"Apple Music scripting command; not a host-transport assertion","exit":rc}
+            require(rc==0,"The actual Music playback stimulus failed: "+err[:160])
+            full["musicStart"]=read("full-window-playing-start")
+            require(full["musicStart"].get("state")=="playing" and full["musicStart"].get("title")==title,
+                    "The intended original track did not start playing.")
+            for sample in range(4):
+                time.sleep(4)
+                full.setdefault("progress",[]).append(read("sidebar-closed-playing-"+str(sample)))
+            full["musicBeforeLiveCapture"]=read("full-window-playing-before-capture")
+            live=full["musicBeforeLiveCapture"]
+            require(live.get("state")=="playing" and live.get("title")==title and float(live["seconds"])>=59,
+                    "The real player did not advance beyond the starting viewport.")
+            # Capture before pausing: a pause publication cannot rescue a stale
+            # reader and turn a missing live timer into a false pass.
+            full["liveRows"]=evidence("lyrics-full-window-playing")
+            live_numbers=cue_numbers(full["liveRows"])
+            full["sidebarDuringPlayback"]=sidebar_state()
+            full["musicAfterLiveCapture"]=read("full-window-playing-after-capture")
+            full["checks"]={
+                "sidebarContentUnmounted":not full["sidebarDuringPlayback"]["card"],
+                "buttonBoardRetained":only_button_board(full["sidebarDuringPlayback"]),
+                "liveViewportAdvanced":bool(live_numbers) and min(live_numbers)>max(initial_numbers),
+                "currentPlayingLineVisible":bool(live_numbers)
+                    and any(abs(n-int(float(live["seconds"])))<=1 for n in live_numbers),
+                "sameTrackStillPlaying":full["musicAfterLiveCapture"].get("state")=="playing"
+                    and full["musicAfterLiveCapture"].get("title")==title,
+            }
+            full["status"]="OBSERVED" if all(full["checks"].values()) else "INCONCLUSIVE"
+            result["checks"]["fullWindowPlaybackWithoutSidebar"]=full["status"]=="OBSERVED"
+        finally:
+            script('tell application id "com.apple.Music" to pause')
+            full["musicAfterCleanup"]=read("full-window-paused-cleanup")
+            # Restore the same domain for the already-existing next/previous case.
+            if not node(host,"id","nearpane-lyrics-card") and node(host,"id",domain):
+                full["restoreDomainAXSuccess"]=press(host,"id",domain)
+                full["sidebarRestored"]=bool(wait(lambda:node(host,"id","nearpane-lyrics-card")))
+        cleanup=full["musicAfterCleanup"]
+        if full["status"] in ("OBSERVED","INCONCLUSIVE"):
+            full["checks"]["cleanupReturnedPaused"]=(cleanup.get("exit")==0
+                and cleanup.get("state")=="paused" and cleanup.get("title")==title)
+            full["status"]="OBSERVED" if all(full["checks"].values()) else "INCONCLUSIVE"
+        result["checks"]["fullWindowPlaybackWithoutSidebar"]=full["status"]=="OBSERVED"
         result["status"]="OBSERVED" if all(result["checks"].values()) else "INCONCLUSIVE"
     except (OSError,TypeError,KeyError,RuntimeError,ValueError,TimeoutError,subprocess.SubprocessError) as e:
         result["reason"]=str(e)
