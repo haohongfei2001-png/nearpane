@@ -200,6 +200,39 @@ def main():
                     if find("nearpane-domain-"+mod):break
             press("nearpane-domain-"+mod)
         pause(lambda:find("tray-capture-mode-window"),"Camera window-mode control not exposed after enabling/opening screenshot domain")
+        if os.environ.get("NP_CAPTURE_DEFER")=="1":
+            guide="product-permission-guidance-close"
+            def see(label):
+                ctl("hover",745,35)
+                time.sleep(.55)
+                run(["/usr/sbin/screencapture","-x",out/(label+".png")],timeout=5)
+                item={"at":time.monotonic(),"guide":find(guide),"feedback":find("tray-feedback"),
+                      "cancel":find("tray-capture-cancel"),"buttons":[e for e in ctl("dump",host) if e.get("description") in ["稍后","允许…","窗口截图","区域截图","全屏截图"]]}
+                report.setdefault("defer",{})[label]=item
+                save()
+                return item
+            def safe(label,target):
+                hit=physical_press(target)
+                report["scenarios"][label]=hit
+                return see(label)
+            see("01-ready")
+            for trial,modeName in enumerate(["window","region","fullScreen"],2):
+                label=str(trial)+"-"+modeName
+                state=safe(label,"tray-capture-mode-"+modeName)
+                if state["cancel"]:
+                    safe(label+"-cancel","tray-capture-cancel")
+                    continue
+                if not state["guide"]:state=see(label+"-delayed")
+                if state["guide"]:
+                    state=safe(label+"-later",guide)
+                    if not state["guide"] and state["feedback"]:
+                        state=safe(label+"-message","tray-feedback")
+                        if state["guide"]:safe(label+"-defer",guide)
+            safe("05-library","main-nav-library")
+            safe("06-notebook","settings-nav-memoArchive")
+            safe("07-retry","tray-capture-mode-window")
+            if find(guide):safe("08-dismiss",guide)
+            return
         def queue():
             # If a profile index exists, its active generation must win over any older generation.
             if bundle=="com.holdsnow.nearpane.alpha":
