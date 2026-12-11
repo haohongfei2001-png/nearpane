@@ -1,7 +1,7 @@
 # Nearpane 当前问题中心
 
 **职责：** 本文件是唯一的当前状态、优先级和下一步工作入口；不再重复存放长篇巡检日志。
-**状态基准：** 2026-12-12；Stable 0.0.12（132）开发线；PR #70，分支 feature/stable-012-continuity，本次整理前 HEAD 4393f15d8767b1ec41f0d9a3ab55b7fea9707353。
+**状态基准：** 2026-12-12；Stable 0.0.12（132）开发线；PR #70，分支 feature/stable-012-continuity，本次整理基线 HEAD 4393f15d8767b1ec41f0d9a3ab55b7fea9707353；整理提交 5f69027e579fc0297e7722e818435265ca045575。
 **版本边界：** 0.0.12 仍是开发候选，PR #70 尚未合并；当前公开正式版仍为 0.0.9，生产更新源未改变。签名 132 候选的构建提交为 fdc471f；PR HEAD、签名候选和巡检 ad-hoc 构建是不同身份，不得混用。
 **完整证据：** [ISSUE_HISTORY.md](ISSUE_HISTORY.md) 保存原始 3,554 行问题中心、完整历史记录和原始证据链接。本次没有删除任何问题记录或证据。
 
@@ -59,12 +59,12 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 5. 当前候选、发行和巡检基线
 
-- **Stable 开发 PR：** [PR #70](https://github.com/haohongfei2001-png/nearpane/pull/70)，本次整理前 HEAD 4393f15d8767b1ec41f0d9a3ab55b7fea9707353，仍为开放 Draft。
+- **Stable 开发 PR：** [PR #70](https://github.com/haohongfei2001-png/nearpane/pull/70)，仍为开放 Draft；本次整理提交 5f69027e579fc0297e7722e818435265ca045575（基于 4393f15d8767b1ec41f0d9a3ab55b7fea9707353）。
 - **签名候选：** 0.0.12（132），产品源码提交 [fdc471f](https://github.com/haohongfei2001-png/nearpane/commit/fdc471f33cbab820242b787a5016f707f38182c8)。应用、音乐模块和 DMG 已公证；129→132 隔离升级与独立新装通过。未发布，生产更新源未改变。
 - **公开发行边界：** 当前公开正式版仍为 0.0.9。不得将 132 签名候选、PR #70 HEAD 和巡检 ad-hoc 构建混为一谈。
 - **第 36 批持续使用巡检：** [原作业](https://github.com/haohongfei2001-png/nearpane/actions/runs/48814093254)使用 0.0.12（132）ad-hoc 候选 42b9fc0。四段累计 2,496.557 秒，达到该批 2,400 秒门槛；文件交付、显示器休眠/唤醒、输入法和退出、记事本操作均有分段证据。显示器休眠不等于整机睡眠；本批未完成授权全屏、实体多屏、整机睡眠、截图交付和歌词交付验收。
-- **下一批巡检：** [第 37 批](https://github.com/haohongfei2001-png/nearpane/actions/runs/48832862843)已排队，运行分支 audit/stable-latest-usage-20261210，候选头 8f9239b。该运行与 PR #70 的 HEAD 不同。
-- **Beta R4：** 保持 [PR #16](https://github.com/haohongfei-png/nearpane/pull/16) 独立开发。
+- **下一批巡检：** [第 37 批](https://github.com/haohongfei2001-png/nearpane/actions/runs/48832862843)已开始（最后核验状态为 in_progress），运行分支 audit/stable-latest-usage-20261210，候选头 8f9239b。该运行与 PR #70 的 HEAD 不同。
+- **Beta R4：** 保持 [PR #16](https://github.com/haohongfei2001-png/nearpane/pull/16) 独立开发。
 
 ## 6. 维护规则
 
@@ -432,9 +432,6 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 <a id="stable-011-131-audit"></a>
 - [旧章节锚点 stable-011-131-audit](ISSUE_HISTORY.md#stable-011-131-audit)
 
-<a id="np-011-archive-query-target-001"></a>
-- [旧章节锚点 np-011-archive-query-target-001](ISSUE_HISTORY.md#np-011-archive-query-target-001)
-
 <a id="stable-011-131-followup"></a>
 - [旧章节锚点 stable-011-131-followup](ISSUE_HISTORY.md#stable-011-131-followup)
 
@@ -447,53 +444,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 <a id="stable-009-usage"></a>
 - [旧章节锚点 stable-009-usage](ISSUE_HISTORY.md#stable-009-usage)
 
-<a id="np-note-search-focus-001"></a>
-- [旧章节锚点 np-note-search-focus-001](ISSUE_HISTORY.md#np-note-search-focus-001)
-
-<a id="np-010-quit-update-block-001"></a>
-- [旧章节锚点 np-010-quit-update-block-001](ISSUE_HISTORY.md#np-010-quit-update-block-001)
-
 <a id="stable-010-product-review"></a>
 - [旧章节锚点 stable-010-product-review](ISSUE_HISTORY.md#stable-010-product-review)
-
-<a id="np-010-domain-entry-001"></a>
-- [旧章节锚点 np-010-domain-entry-001](ISSUE_HISTORY.md#np-010-domain-entry-001)
-
-<a id="np-010-main-window-ia-001"></a>
-- [旧章节锚点 np-010-main-window-ia-001](ISSUE_HISTORY.md#np-010-main-window-ia-001)
-
-<a id="np-010-library-availability-001"></a>
-- [旧章节锚点 np-010-library-availability-001](ISSUE_HISTORY.md#np-010-library-availability-001)
-
-<a id="np-010-note-undo-001"></a>
-- [旧章节锚点 np-010-note-undo-001](ISSUE_HISTORY.md#np-010-note-undo-001)
-
-<a id="np-010-task-recovery-001"></a>
-- [旧章节锚点 np-010-task-recovery-001](ISSUE_HISTORY.md#np-010-task-recovery-001)
-
-<a id="np-010-library-context-001"></a>
-- [旧章节锚点 np-010-library-context-001](ISSUE_HISTORY.md#np-010-library-context-001)
-
-<a id="np-010-task-presentation-001"></a>
-- [旧章节锚点 np-010-task-presentation-001](ISSUE_HISTORY.md#np-010-task-presentation-001)
-
-<a id="np-010-tray-hit-001"></a>
-- [旧章节锚点 np-010-tray-hit-001](ISSUE_HISTORY.md#np-010-tray-hit-001)
-
-<a id="np-010-tray-feedback-001"></a>
-- [旧章节锚点 np-010-tray-feedback-001](ISSUE_HISTORY.md#np-010-tray-feedback-001)
-
-<a id="np-010-capture-entry-001"></a>
-- [旧章节锚点 np-010-capture-entry-001](ISSUE_HISTORY.md#np-010-capture-entry-001)
-
-<a id="np-010-file-inspection-001"></a>
-- [旧章节锚点 np-010-file-inspection-001](ISSUE_HISTORY.md#np-010-file-inspection-001)
-
-<a id="np-010-note-export-001"></a>
-- [旧章节锚点 np-010-note-export-001](ISSUE_HISTORY.md#np-010-note-export-001)
-
-<a id="np-010-auto-presentation-001"></a>
-- [旧章节锚点 np-010-auto-presentation-001](ISSUE_HISTORY.md#np-010-auto-presentation-001)
 
 <a id="stable-latest-usage"></a>
 - [旧章节锚点 stable-latest-usage](ISSUE_HISTORY.md#stable-latest-usage)
