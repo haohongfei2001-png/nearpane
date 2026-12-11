@@ -3027,3 +3027,12 @@ NP-010-NOTE-UNDO-001 补证，侧栏输入后两处正文 51→64 字符，1、2
 - **操作及预期。** 点设置 → 关于与更新 → 卡片上的「反馈与建议」，预期点标题和箭头都能展开编辑器，再点可收起。
 - **实际及影响。** [16508110331](https://github.com/haohongfei2001-png/nearpane/actions/runs/48755949107/artifacts/16508110331) 点标题 (216.25,481)，系统命中 PID 1280 的 np.feedback.open，三张图一直折叠，试跑因此中断。[16508041589](https://github.com/haohongfei2001-png/nearpane/actions/runs/48756448045/artifacts/16508041589) 在第二台桌面点 (232,481)、(250,481) 仍为 0，点 (198,481) 箭头立即变 1，编辑器出现并可输入。三次均实发合成鼠标事件、查点命中 PID 1266 同一 AXDisclosureTriangle。用户容易误以为入口失效。没有提交反馈。
 - **初查与验收。** [ProductFeedbackSettings.swift 第 266 行](https://github.com/haohongfei2001-png/nearpane/blob/10881c657995782997c350181551a5cf0bfa1a27/Sources/NearpaneUI/ProductFeedbackSettings.swift#L266) 使用系统 DisclosureGroup，标题没有独立响应。建议统一整行开合，检查窄窗和常规窗的标题左右端、箭头、留白及键盘，每次只切一次，收起重开保留正文。
+
+### NP-011-FEEDBACK-PREVIEW-001 — 点预览后，反馈正文和下一步都出现在窗口下方
+
+**P2 · 已确认可见性问题。** 12 月 11 日，隔离 macOS 26.7.3 arm64，1024×768，窗口 740×630，Stable 0.0.11（131）`10881c657995782997c350181551a5cf0bfa1a27`，私有公证 ZIP 863198557，SHA-256 `63483e378f48d68f44ce7416a5f3cfdc5bdb8fc4a9eab69c3330bfd8e3ba3080`，Developer ID ZB9D4T66QB。[16507856565，23 图及 draft/events.jsonl](https://github.com/haohongfei2001-png/nearpane/actions/runs/48756806168/artifacts/16507856565)。
+
+- **复现。** 在关于与更新用箭头展开反馈，输入短句，向下滚到刚能看到「预览将发送的内容」后点击。预期能直接看见待核对的文字或前往结果的明确提示。
+- **实际与影响。** 首次实点 (248,639) 命中 PID 1234，03-preview 和 2.85 秒后的 03-still 仅露出预览首行顶端，正文不可见，确认按钮 y=767，窗口下缘 y=664。重开 PID 1939 后再点 (248,642)，10-fresh-preview 和 2.57 秒后的 10-still 仍看不到正文，确认按钮 y=770。两次继续滚动后按钮到 y=614，正文出现。用户可能以为点击没有生效。未点发送。滚动后还能看到 `product=Nearpane`、`component=general`、`macOS=not-included`，建议同时提供用户可读的中文说明，保留核对原始发送内容的能力。
+- **定位及验收。** [ProductFeedbackSettings.swift 第 325–331 行](https://github.com/haohongfei2001-png/nearpane/blob/10881c657995782997c350181551a5cf0bfa1a27/Sources/NearpaneUI/ProductFeedbackSettings.swift#L325) 在按钮下方插入预览，当前滚动位置未跟随。建议把预览开头滚入可视区，避免自动聚焦或触发发送。验收在窄窗、常规窗、长短正文下从可视区底部点击，修改后旧预览失效，再预览呈现最新正文。
+- **恢复边界。** 再编辑后旧确认按钮消失，访问权限页返回及正常退出重开后均逐字保留修订稿。前次 [16508041589](https://github.com/haohongfei2001-png/nearpane/actions/runs/48756448045/artifacts/16508041589) 重开点关于后仍见通用页，工具缺 frame 中断，无法据此判为丢稿。新回执两次展开也复现 NP-011-FEEDBACK-ENTRY-001 的标题点击无响应。未在存储故障下验证 NP-FEEDBACK-DRAFT-001。
