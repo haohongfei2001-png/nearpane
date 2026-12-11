@@ -1,4 +1,4 @@
-name: Isolated Stable notebook search selection reset versus manual drag
+name: Isolated Stable rapid filtered add and immediate typing
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -25,25 +25,46 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Use Find twice and compare navigation, close and return
+      - name: Repeated add, immediate keys, clear and reopen
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
           test "$RUNNER_ENVIRONMENT" = github-hosted
           python3 - <<'PY'
           from pathlib import Path
-          p=Path("audit/usage-009-physical-search.py")
-          s=p.read_text()
-          p.write_text(s[:s.index("def current(stage):")]+"time.sleep(.45)\nclick(\"notebook-close-search\",optional=True)\nclick(editor)\ncmdkey(\"select-all\")\nbaseline=\"红石 红桃 红梅 蓝天 蓝海 蓝莓 绿树 绿叶\"\ntype_text(baseline)\ndef shot(stage):\n    time.sleep(.48)\n    state=snap(stage)\n    event(\"selection\",stage=stage,document=node(editor),focus=json.loads(cmdkey(\"focus\")))\n    if state[editor]!=baseline:raise RuntimeError(\"Unexpected note mutation\")\ndef fresh(query,stage):\n    click(\"notebook-show-search\")\n    type_text(query)\n    shot(stage)\ndef close(stage):\n    click(\"notebook-close-search\")\n    time.sleep(.48)\n    if node(search).get(\"frame\"):raise RuntimeError(\"Still searching\")\n    shot(stage)\ndef advance(stage):\n    click(\"notebook-search-next\")\n    shot(stage)\nshot(\"00-body\")\nfresh(\"绿\",\"01-green\")\nadvance(\"02-second\")\ntype_text(\"紫\")\nshot(\"03-no-result\")\ntime.sleep(2.3)\nshot(\"04-settled\")\nevent(\"return\",result=ctl(\"keyboard\",pid,\"return\"))\nshot(\"05-return-key\")\ncmdkey(\"backspace\")\nshot(\"06-recover\")\nclick(search)\ncmdkey(\"select-all\")\ntype_text(\"蓝\")\nshot(\"07-blue\")\nadvance(\"08-next\")\nclick(search)\ncmdkey(\"select-all\")\ntype_text(\"紫\")\nshot(\"09-no-result\")\nclick(\"main-nav-modules\")\ntime.sleep(.45)\nclick(\"main-nav-library\")\ntime.sleep(.45)\nclick(\"settings-nav-memoArchive\",optional=True)\nshot(\"10-back\")\nif click(\"notebook-resume-search\",optional=True):shot(\"11-resume\")\nclose(\"12-close\")\nclick(editor)\ncmdkey(\"end\")\nshot(\"13-explicit-caret\")\nfresh(\"紫\",\"14-unmatched\")\nclick(search)\ncmdkey(\"select-all\")\ntype_text(\"红\")\nshot(\"15-found\")\nclick(search)\ncmdkey(\"select-all\")\ncmdkey(\"backspace\")\nshot(\"16-clear\")\ntype_text(\"绿\")\nshot(\"17-new\")\ndef select_at_match(stage,extent):\n    doc=node(editor)\n    x,y,w,h=doc[\"selectionBox\"]\n    def check(pt):\n        hit=ctl(\"rowhit\",*pt,editor)\n        ok=hit.get(\"pid\")==pid and any(a.get(\"id\")==editor for a in hit.get(\"ancestors\",[]))\n        event(\"pointer\",point=pt,matched=ok,pid=hit.get(\"pid\"),role=hit.get(\"role\"))\n        if not ok:raise RuntimeError(\"Not on paper\")\n    start=(x+1,y+h/2)\n    end=(x+w*extent-1,y+h/2)\n    other=(x+w*3,y+h/2)\n    check(other)\n    ctl(\"click\",*other)\n    time.sleep(.35)\n    event(\"caret\",doc=node(editor))\n    check(start)\n    check(end)\n    ctl(\"drag\",*start,*end)\n    shot(stage)\nselect_at_match(\"18-manual-two\",2)\nclick(search)\ncmdkey(\"select-all\")\ntype_text(\"紫\")\nshot(\"19-manual-miss\")\nclose(\"20-manual-close\")\nfresh(\"蓝\",\"21-blue\")\nselect_at_match(\"22-manual-same\",1)\nclick(search)\ncmdkey(\"select-all\")\ntype_text(\"紫\")\nshot(\"23-manual-same-miss\")\nclose(\"24-manual-same-close\")\nfresh(\"红\",\"25-red\")\nclose(\"26-search-close\")\n")
+          p=Path("audit/task-filter.sh")
+          s=p.read_text().replace("static BOOL pointerAdd(void){","static BOOL rapid=NO;static BOOL pointerAdd(void){")
+          s=s.replace('waitMS(50);}waitMS(480);return YES;', 'waitMS(rapid?23:50);}waitMS(rapid?45:480);return YES;')
+          a=s.index('if(!focusField(editor))return block')
+          b=s.index('snap(@"03-before-restart"',a)
+          s=s[:a]+'''if(!owned())return block(@"focus lost");
+          for(NSNumber *key in @[@6,@14,@2]){keyCode(key.intValue,0);waitMS(135);}waitMS(270);marker=@"zed";
+          if(![fieldVal(editor) isEqual:marker])return block(@"control typing missed");
+          if(!focusField(@"tasks-search"))return block(@"cannot focus query");
+          input(marker);waitMS(400);if(![fieldVal(@"tasks-search") isEqual:marker])return block(@"cannot set filter");
+          NSArray *prior=ids();snap(@"01-filter",YES);
+          rapid=YES;
+          for(int k=0;k<3;k++)if(!pointerAdd())return block(@"cannot hit plus again");
+          if(!owned())return block(@"loss of active window");
+          for(NSNumber *key in @[@15,@14,@9,@34,@1,@14]){keyCode(key.intValue,0);waitMS(65);}
+          waitMS(450);snap(@"02-typed",YES);
+          NSArray *after=ids(),*created=diff(after,prior);
+          NSMutableDictionary *values=[NSMutableDictionary dictionary];for(NSString *row in after)values[row]=fieldVal(row);
+          logEvent(@"typedAfterThreeAdds",@{@"before":prior,@"after":after,@"new":created,@"values":values,@"query":fieldVal(@"tasks-search")});
+          if(!clearQuery())return block(@"query did not clear");
+          waitMS(500);NSArray *all=ids();NSArray *added=diff(all,prior);
+          if(!added.count)return block(@"cannot locate typed row");
+          NSString *blankID=added[0];controlEditorID=blankID;
+          logEvent(@"afterClear",@{@"all":all,@"body":fieldVal(editor),@"second":fieldVal(blankID)});
+          '''+s[b:]
+          p.write_text(s)
           PY
           open "$APP"
           sleep 3
-          open "$APP"
-          sleep 1
-          OUT="$PWD/startup/revisit" python3 audit/usage-009-physical-search.py
+          OUT="$PWD/startup/tasks" bash audit/task-filter.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: selectionowner132-${{ github.run_id }}
+          name: rapidadd132-${{ github.run_id }}
           path: startup
           retention-days: 14
