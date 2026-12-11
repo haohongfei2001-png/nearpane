@@ -59,15 +59,15 @@ jobs:
           active=$(plutil -extract active raw "$profiles/profile-index.json")
           test -d "$profiles/generations/$active/Nearpane"
           "$RUNNER_TEMP/install-local" "$APP" "$RUNNER_TEMP" "$profiles/generations/$active/Nearpane/Modules" > ../startup/install.json
-      - name: Mouse camera and known local windows
+      - name: Verify each screen permission deferral and retry by mouse
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
           CAPTURE_REPO: ${{ github.workspace }}/source
         run: |
-          OUT="$PWD/startup" python3 audit/capture_131.py
+          NP_CAPTURE_DEFER=1 OUT="$PWD/startup" python3 audit/capture_131.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: signed-capture-${{ github.run_id }}
+          name: defer-camera-${{ github.run_id }}
           path: startup
           retention-days: 14
