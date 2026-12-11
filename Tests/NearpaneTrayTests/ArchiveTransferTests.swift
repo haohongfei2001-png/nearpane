@@ -15,6 +15,68 @@ import UniformTypeIdentifiers
         }
     }
 
+    @Test func finderRenameAndSameNameReplacementCannotRedirectAnExistingRow() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        let source = root.appendingPathComponent("report.txt")
+        try Data("first".utf8).write(to: source)
+        let store = TrayFileStore(root: root.appendingPathComponent("saved"))
+        let item = try await store.save(source)
+        let metadata = store.root.appendingPathComponent(".nearpane-record-" + item.id.uuidString + ".json")
+        let before = try Data(contentsOf: metadata)
+        let session = FileQuickLookSession(file: item, root: store.root)
+        session.start()
+        defer { session.stop() }
+        let drag = ArchiveFileExport(file: item, root: store.root)
+        let renamed = item.url.deletingLastPathComponent().appendingPathComponent("moved.txt")
+        try fm.moveItem(at: item.url, to: renamed)
+        try Data("other".utf8).write(to: item.url)
+        #expect(session.currentURL() == nil)
+        #expect(await receive(drag) == nil)
+        #expect(throws: TrayFileSourceChanged.self) {
+            _ = try SavedFileAttachmentReader(file: item, root: store.root)
+        }
+        await #expect(throws: TrayFileSourceChanged.self) {
+            try await store.trash(item) { _ in Issue.record("The wrong file reached the Trash operation") }
+        }
+        await #expect(throws: TrayFileSourceChanged.self) { try await store.rename(item, to: "wrong.txt") }
+        #expect(try Data(contentsOf: metadata) == before)
+        let inventory = try await store.inventory()
+        let current = try #require(inventory.files.first)
+        #expect(current.id == item.id && current.url == renamed)
+        #expect(await receive(ArchiveFileExport(file: current, root: store.root)) == renamed)
+        #expect(await receive(drag) == nil)
+        #expect(try Data(contentsOf: item.url) == Data("other".utf8))
+        #expect(try Data(contentsOf: renamed) == Data("first".utf8))
+        #expect(try Data(contentsOf: source) == Data("first".utf8))
+    }
+
+    @Test func atomicSaveRefreshesTheLivePreviewButCannotChangeAnAlreadyPromisedFile() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        let source = root.appendingPathComponent("edited.txt")
+        try Data("first".utf8).write(to: source)
+        let store = TrayFileStore(root: root.appendingPathComponent("saved"))
+        let saved = try await store.save(source)
+        let old = ArchiveFileExport(file: saved, root: store.root)
+        let preview = FileQuickLookSession(file: saved, root: store.root)
+        preview.start()
+        defer { preview.stop() }
+        try Data("later".utf8).write(to: saved.url, options: .atomic)
+        preview.refresh()
+        let fresh = try #require(preview.previewedCopy)
+        #expect(fresh.id == saved.id && fresh.identity != saved.identity)
+        #expect(await receive(old) == nil)
+        #expect(await receive(ArchiveFileExport(file: fresh, root: store.root)) == saved.url)
+        let inventory = try await store.inventory()
+        #expect(inventory.files == [fresh] && !inventory.incomplete)
+        #expect(try Data(contentsOf: saved.url) == Data("later".utf8))
+    }
+
     @Test func archiveSelfDropIgnoresOnlyThisStoresCopiesInMixedBatches() async throws {
         let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
             .appendingPathComponent("Nearpane-returned-files-" + UUID().uuidString)

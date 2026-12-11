@@ -247,7 +247,8 @@ public final class FileTrayModule: HostModule {
         case SavedFileAttachmentError.fileTooLarge:
             notice = "当前草稿每个文件最多支持 512 MB，文件已保留。"
         case is TrayFileSourceChanged:
-            notice = "文件仍在变化，请等保存完成后再点击。"
+            notice = "保存副本已变化，请核对文件后再点击。"
+            Task { await refresh() }
         case is CancellationError:
             notice = "此次附加已取消，文件已保留。"
         default:
@@ -442,8 +443,15 @@ public final class FileTrayModule: HostModule {
         defer { finishImport(request) }
         var imported: [UUID] = []
         var failures: [(Int, String)] = []
-        for (index, url) in urls.enumerated() {
-            if let failure = await save(url, admittedAt: .now, request: request, acceptedGeneration: token, imported: &imported) {
+        let batch = await DroppedFileURLs.snapshots(urls)
+        for (index, reply) in batch.enumerated() {
+            switch reply.delivery {
+            case .file(let url):
+                if let failure = await save(url, admittedAt: .now, request: request, acceptedGeneration: token,
+                                            expected: reply.fingerprint, imported: &imported) {
+                    failures.append((index, failure))
+                }
+            case .failed(let failure):
                 failures.append((index, failure))
             }
         }
@@ -566,11 +574,8 @@ public final class FileTrayModule: HostModule {
     }
 
     func dragProvider(for file: SavedTrayFile) -> NSItemProvider {
-        let provider = NSItemProvider()
-        guard usableCopy(file) != nil else { return provider }
-        let export = ArchiveFileExport(file: file, root: savedFilesDirectory)
-        provider.register(export)
-        return provider
+        guard usableCopy(file) != nil else { return NSItemProvider() }
+        return ArchiveFileExport(file: file, root: savedFilesDirectory).provider()
     }
 
     func recoverMovedCopies() async {

@@ -52,6 +52,32 @@ private actor PausedInitialFileRead: TrayFileStorage {
 }
 
 struct FileTrayTests {
+    @Test @MainActor func queuedDirectImportsCannotAdoptAReplacementWhileSavingTheFirstItem() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: root) }
+        let first = root.appendingPathComponent("first.txt"), queued = root.appendingPathComponent("queued.txt")
+        try Data("first".utf8).write(to: first)
+        try Data("alpha".utf8).write(to: queued)
+        let signal = AsyncStream<Void>.makeStream()
+        let store = PausedFileStore(root: root.appendingPathComponent("files"), entered: signal.continuation)
+        let module = FileTrayModule(store: store)
+        try module.start()
+        defer { module.stop() }
+        let importing = Task { await module.importFiles([first, queued]) }
+        var entered = signal.stream.makeAsyncIterator()
+        _ = await entered.next()
+        try Data("bravo".utf8).write(to: queued, options: .atomic)
+        await store.release()
+        await importing.value
+        #expect(module.archivedFiles.map { $0.url.lastPathComponent } == ["first.txt"])
+        #expect(module.importIssue?.contains("queued.txt") == true)
+        #expect(try Data(contentsOf: queued) == Data("bravo".utf8))
+        await module.importFiles([queued])
+        #expect(module.archivedFiles.count == 2 && module.importIssue == nil)
+    }
+
     @Test @MainActor func fileAndScreenshotBoardsHaveIndependentLifecyclesAndSlots() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)

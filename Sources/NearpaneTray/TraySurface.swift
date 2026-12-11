@@ -116,7 +116,13 @@ public struct TraySurface: View {
                                     Text(file.url.lastPathComponent).font(.caption2).lineLimit(1).truncationMode(.middle)
                                 }
                                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    .onDrag { onContentUse(); return NSItemProvider(object: file.url as NSURL) }
+                                    .onDrag {
+                                        onContentUse()
+                                        guard let root = module.savedFilesDirectory,
+                                              (try? FileQuickLookSession.ownedURL(file, root: root)) != nil
+                                        else { return NSItemProvider() }
+                                        return ArchiveFileExport(file: file, root: root).provider()
+                                    }
                                     .help(file.url.lastPathComponent).accessibilityLabel(file.url.lastPathComponent)
                                     .accessibilityIdentifier("tray-saved-file-" + id.uuidString)
                             }

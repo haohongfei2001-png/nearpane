@@ -186,7 +186,8 @@ public final class TrayModule: HostModule {
         let generation = fileGeneration
         fileImports += 1
         defer { finishFileImport() }
-        await saveFiles(urls, to: fileStore, generation: generation)
+        let batch = await DroppedFileURLs.snapshots(urls)
+        await saveFiles(batch, to: fileStore, generation: generation)
     }
 
     /// Accept the complete drop before its providers resolve. A slow Finder
@@ -201,15 +202,9 @@ public final class TrayModule: HostModule {
         let drop = DroppedFileURLs(candidates)
         Task {
             defer { finishFileImport() }
-            var urls: [URL] = []
-            await drop.receive { delivery in
-                switch delivery {
-                case .file(let url): urls.append(url)
-                case .failed(let message):
-                    if active, generation == fileGeneration { generalIssue = message }
-                }
-            }
-            await saveFiles(urls, to: fileStore, generation: generation)
+            var replies = [DroppedFileURLs.Reply?](repeating: nil, count: candidates.count)
+            await drop.receiveIndexed { index, reply in replies[index] = reply }
+            await saveFiles(replies.compactMap { $0 }, to: fileStore, generation: generation)
         }
         return true
     }
@@ -223,10 +218,19 @@ public final class TrayModule: HostModule {
         }
     }
 
-    private func saveFiles(_ urls: [URL], to fileStore: any TrayFileStorage, generation: UInt64) async {
-        for url in urls where url.isFileURL {
-            do { _ = try await fileStore.saveDroppedCopy(url) }
-            catch { if active, generation == fileGeneration { generalIssue = "文件未保存：" + error.localizedDescription } }
+    private func saveFiles(_ batch: [DroppedFileURLs.Reply], to fileStore: any TrayFileStorage, generation: UInt64) async {
+        for reply in batch {
+            switch reply.delivery {
+            case .file(let url):
+                do { _ = try await fileStore.saveDroppedCopy(url, matching: reply.fingerprint) }
+                catch {
+                    if active, generation == fileGeneration {
+                        generalIssue = FileTrayModule.importMessage(error, name: url.lastPathComponent)
+                    }
+                }
+            case .failed(let message):
+                if active, generation == fileGeneration { generalIssue = message }
+            }
         }
         if active, generation == fileGeneration { await refreshFiles() }
     }

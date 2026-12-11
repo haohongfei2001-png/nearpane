@@ -10,9 +10,41 @@ struct SavedTrayFile: Identifiable, Equatable, Sendable {
     /// deleting the saved copy. Older records have no recoverable origin.
     let importedFrom: URL?
 
-    init(id: UUID, url: URL, savedAt: Date, importedFrom: URL? = nil) {
+    /// A visible row and its delayed operations belong to this particular copy.
+    /// The UUID survives a rename, but a new occupant of the path is not the
+    /// item the user selected. Use the existing sidecar identity, never a hash
+    /// of the original import or a second persistent index.
+    let identity: TrayFileFingerprint.Identity?
+
+    init(id: UUID, url: URL, savedAt: Date, importedFrom: URL? = nil,
+         identity: TrayFileFingerprint.Identity? = nil) {
         self.id = id; self.url = url; self.savedAt = savedAt
         self.importedFrom = importedFrom
+        self.identity = identity
+    }
+
+    func ownedFingerprint(in root: URL, livePreview: Bool = false) throws -> TrayFileFingerprint {
+        let directory = root.appendingPathComponent(id.uuidString, isDirectory: true)
+        guard root.isFileURL, url.isFileURL, !url.lastPathComponent.isEmpty,
+              url.deletingLastPathComponent().resolvingSymlinksInPath() == directory.resolvingSymlinksInPath()
+        else { throw CocoaError(.fileReadNoPermission) }
+        for location in [root, directory] {
+            var info = stat()
+            guard lstat(location.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else {
+                throw CocoaError(.fileReadNoSuchFile)
+            }
+        }
+        let snapshot = try TrayFileFingerprint.read(url)
+        if let identity, identity != snapshot.identity {
+            // An open preview observes atomic editor saves. A surviving copy
+            // under another name means Finder moved it, not an editor save.
+            // Never relax identity for a queued mutation or a delayed transfer.
+            guard livePreview else { throw TrayFileSourceChanged() }
+            let siblings = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            guard !siblings.contains(where: { (try? TrayFileFingerprint.read($0).identity) == identity })
+            else { throw TrayFileSourceChanged() }
+        }
+        return snapshot
     }
 
     var originDescription: String? {
@@ -104,8 +136,9 @@ extension TrayFileStorage {
                 }
             }
             if resolvedRecord, resolved.deletingLastPathComponent().path == archive {
-                let identity = try TrayFileFingerprint.read(source).identity
-                if try TrayFileStore.isStoredCopy(source, identity: identity, directory: resolved) { return nil }
+                let actual = try TrayFileFingerprint.read(source)
+                guard expected == nil || expected == actual else { throw TrayFileSourceChanged() }
+                if try TrayFileStore.isStoredCopy(source, identity: actual.identity, directory: resolved) { return nil }
             }
         }
         return try await save(source, admittedAt: admittedAt, matching: expected)
@@ -224,53 +257,37 @@ actor TrayFileStore: TrayFileStorage {
         try fm.setAttributes([.modificationDate: now], ofItemAtPath: stage.path)
         let metadata = metadataURL(id)
         let importedFrom = source.standardizedFileURL
+        let identity = try TrayFileFingerprint.read(payload).identity
         try JSONEncoder().encode(RecordMetadata(name: source.lastPathComponent, savedAt: now, importedFrom: importedFrom,
-            identity: TrayFileFingerprint.read(payload).identity))
+            identity: identity))
             .write(to: metadata, options: .atomic)
         // The visible UUID directory is the commit point. A failed move
         // cleans only this import's metadata; a crash beforehand leaves an
         // ignored sidecar, never an apparent completed import.
         do { try fm.moveItem(at: stage, to: final) }
         catch { try? fm.removeItem(at: metadata); throw error }
-        return .init(id: id, url: final.appendingPathComponent(source.lastPathComponent), savedAt: now, importedFrom: importedFrom)
+        return .init(id: id, url: final.appendingPathComponent(source.lastPathComponent), savedAt: now,
+                     importedFrom: importedFrom, identity: identity)
     }
 
     func recent(now: Date = .now) async throws -> [SavedTrayFile] {
         try await inventory(now: now).files
     }
 
-    /// User actions operate only on this record's owned directory. Never use a
-    /// source path remembered by an importer, and never follow a replaced link.
-    private func ownedDirectory(for file: SavedTrayFile) throws -> URL {
-        let directory = root.appendingPathComponent(file.id.uuidString, isDirectory: true)
-        guard file.url.isFileURL,
-              file.url.deletingLastPathComponent().resolvingSymlinksInPath() == directory.resolvingSymlinksInPath(),
-              !file.url.lastPathComponent.isEmpty else { throw CocoaError(.fileReadNoPermission) }
-        for location in [root, directory] {
-            // URL resource values can retain the pre-replacement type. Mutation
-            // admission must inspect the current directory without following a
-            // link, not reuse the inventory's cached Foundation attributes.
-            var current = stat()
-            guard lstat(location.path, &current) == 0 else {
-                throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
-            }
-            guard current.st_mode & S_IFMT == S_IFDIR else { throw CocoaError(.fileReadNoPermission) }
-        }
-        _ = try TrayFileFingerprint.read(file.url)
-        return directory
-    }
-
     func trash(_ file: SavedTrayFile, using move: @Sendable (URL) throws -> Void) async throws {
-        _ = try ownedDirectory(for: file)
+        let identity = try file.ownedFingerprint(in: root).identity
         let metadata = metadataURL(file.id)
         let previous = try? Data(contentsOf: metadata)
         // Finder must show the actual file name and retain its original path
         // for Put Back. Keep the owned parent and identity/date metadata; an
         // intentionally empty container is dormant until that file returns.
         try JSONEncoder().encode(RecordMetadata(name: file.url.lastPathComponent,
-            savedAt: file.savedAt, importedFrom: file.importedFrom, identity: TrayFileFingerprint.read(file.url).identity, trashed: true))
+            savedAt: file.savedAt, importedFrom: file.importedFrom, identity: identity, trashed: true))
             .write(to: metadata, options: .atomic)
-        do { try move(file.url) }
+        do {
+            guard try file.ownedFingerprint(in: root).identity == identity else { throw TrayFileSourceChanged() }
+            try move(file.url)
+        }
         catch {
             if let previous { try? previous.write(to: metadata, options: .atomic) }
             else { try? FileManager.default.removeItem(at: metadata) }
@@ -282,22 +299,26 @@ actor TrayFileStore: TrayFileStorage {
         let name = proposedName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name != ".", name != "..", !name.contains("/"),
               !name.contains(":"), !name.utf8.contains(0) else { throw CocoaError(.fileWriteInvalidFileName) }
-        let directory = try ownedDirectory(for: file)
+        let identity = try file.ownedFingerprint(in: root).identity
+        let directory = root.appendingPathComponent(file.id.uuidString, isDirectory: true)
         let target = directory.appendingPathComponent(name)
         guard target != file.url else { return file }
         let fm = FileManager.default
         try fm.moveItem(at: file.url, to: target)
+        guard try TrayFileFingerprint.read(target).identity == identity else { throw TrayFileSourceChanged() }
         do {
             try JSONEncoder().encode(RecordMetadata(name: name, savedAt: file.savedAt, importedFrom: file.importedFrom,
-                identity: TrayFileFingerprint.read(target).identity))
+                identity: identity))
                 .write(to: metadataURL(file.id), options: .atomic)
         } catch {
             // A failed metadata write must not report a successful rename. The
             // inventory also recognizes a sole renamed payload after a crash.
-            try? fm.moveItem(at: target, to: file.url)
+            if (try? TrayFileFingerprint.read(target).identity) == identity {
+                try? fm.moveItem(at: target, to: file.url)
+            }
             throw error
         }
-        return .init(id: file.id, url: target, savedAt: file.savedAt, importedFrom: file.importedFrom)
+        return .init(id: file.id, url: target, savedAt: file.savedAt, importedFrom: file.importedFrom, identity: identity)
     }
 
     func inventory(now: Date = .now) async throws -> TrayFileInventory {
@@ -390,11 +411,11 @@ actor TrayFileStore: TrayFileStorage {
                 guard let payload, let date = record?.savedAt ?? attrs.creationDate ?? attrs.contentModificationDate else {
                     incomplete = true; continue
                 }
+                let identity = try TrayFileFingerprint.read(payload).identity
                 if repairRestoredFiles, let record {
                     // Upgrade named legacy copies while they still have an
                     // authoritative name. Stopped history reads never write.
                     do {
-                        let identity = try TrayFileFingerprint.read(payload).identity
                         if record.trashed == true || record.name != payload.lastPathComponent || record.identity != identity {
                             try JSONEncoder().encode(RecordMetadata(name: payload.lastPathComponent,
                                 savedAt: date, importedFrom: record.importedFrom, identity: identity))
@@ -410,7 +431,7 @@ actor TrayFileStore: TrayFileStorage {
                 // a passive refresh cannot invalidate a visible file's identity.
                 let location = root.appendingPathComponent(dir.lastPathComponent, isDirectory: true)
                     .appendingPathComponent(payload.lastPathComponent, isDirectory: false)
-                result.append(.init(id: id, url: location, savedAt: date, importedFrom: origin))
+                result.append(.init(id: id, url: location, savedAt: date, importedFrom: origin, identity: identity))
             } catch {
                 // One inaccessible, missing or malformed UUID directory must
                 // never erase otherwise healthy records from the warehouse.
