@@ -1,4 +1,4 @@
-name: Isolated Stable notebook date recovery
+name: Isolated Stable filtered draft persistence and restart
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -25,20 +25,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Date recovery test whole first day selection deletion and Undo with four exports
+      - name: Track filtered abandoned draft before clearing, after typing and on restart
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
-          NP_DATE_REVISIT: '1'
         run: |
-          sed -i '' -e 's/key code 124/key code 124 using shift down/g' -e 's/assert value==""/assert value==("甲","甲乙")[step]/' -e 's/"甲丙丁"/"丙丁"/' audit/date-boundary.py
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("audit/task-filter.sh")
+          s=p.read_text().replace('NSArray *created=diff(all,[initial arrayByAddingObject:editor]);','NSArray *created=diff(after,prior);')
+          p.write_text(s)
+          PY
           open "$APP"
           sleep 3
-          open "$APP"
-          sleep 1
-          OUT="$PWD/startup/revisit" python3 audit/date-boundary.py
+          OUT="$PWD/startup/tasks" bash audit/task-filter.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: day132-${{ github.run_id }}
+          name: draft132-${{ github.run_id }}
           path: startup
           retention-days: 14
