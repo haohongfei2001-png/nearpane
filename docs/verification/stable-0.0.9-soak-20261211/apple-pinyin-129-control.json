@@ -1,0 +1,251 @@
+{
+  "generated": 1796947504.5093708,
+  "vm": "qa-upgrade-127-129",
+  "user": "riftqa",
+  "model": "VirtualMac2,1",
+  "macOS": "27.2",
+  "release": "0.0.9 (129)",
+  "CDHash": "a593c760e814899b675ce2a883edc8fee67ddc90",
+  "systemSource": "com.apple.inputmethod.SCIM.ITABC",
+  "activeBefore": "com.apple.keylayout.ABC",
+  "activeAfter": "com.apple.keylayout.ABC",
+  "enabledBefore": [
+    "com.apple.keylayout.ABC",
+    "com.apple.inputmethod.AinuIM.Ainu",
+    "com.apple.inputmethod.Kotoeri.KanaTyping.Japanese",
+    "com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese"
+  ],
+  "enabledAfter": [
+    "com.apple.keylayout.ABC",
+    "com.apple.inputmethod.AinuIM.Ainu",
+    "com.apple.inputmethod.Kotoeri.KanaTyping.Japanese",
+    "com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese"
+  ],
+  "readOnlySourceCount": 324,
+  "checks": {
+    "compositionNeverPersistedBeforeResolution": true,
+    "rawCompositionCommittedOnceAfterRefocusSpace": true,
+    "explicitChineseCandidateCommittedOnce": true,
+    "escapeKeptBodyAndEditCount": true,
+    "undoRestoredBaseline": true,
+    "redoContainedNativeMarkedRepresentation": true,
+    "nativeTextEditRedoSavedSameRepresentation": true,
+    "nativeTextEditSwitchRefocusSpaceSavedRaw": true,
+    "normalRelaunchPreservedExactBody": true,
+    "fullRegistryRestored": true
+  },
+  "stages": {
+    "pre-setup": {
+      "file": "pre-setup.json",
+      "epoch": 1796946218.887664,
+      "text": "vqa127upgradekd9z0",
+      "sha256": "832e03d8c8709021c93a01dbdda3b4e1bfc476c460318101e4673f25ff591874",
+      "countChina": 0,
+      "activeSource": "com.apple.keylayout.ABC",
+      "block": "3C6F5B0A-BBBB-45D0-B1BE-655E45F7BD01",
+      "journalLength": 0,
+      "lastReplacement": null
+    },
+    "input-selected": {
+      "file": "input-selected.json",
+      "epoch": 1796946489.087144,
+      "text": "vqa127upgradekd9z0\nime  ",
+      "sha256": "d6cd3da8c518011187a996bd6e32321a727506a20730d9ed9b31d96560762ca7",
+      "countChina": 0,
+      "activeSource": "com.apple.inputmethod.SCIM.ITABC",
+      "block": "3C6F5B0A-BBBB-45D0-B1BE-655E45F7BD01",
+      "journalLength": 6,
+      "lastReplacement": " "
+    },
+    "nihao-marked": {
+      "file": "nihao-marked.json",
+      "epoch": 1796946508.458286,
+      "text": "vqa127upgradekd9z0\nime  ",
+      "sha256": "d6cd3da8c518011187a996bd6e32321a727506a20730d9ed9b31d96560762ca7",
+      "countChina": 0,
+      "activeSource": "com.apple.inputmethod.SCIM.ITABC",
+      "block": "3C6F5B0A-BBBB-45D0-B1BE-655E45F7BD01",
+      "journalLength": 6,
+      "lastReplacement": " "
+    },
+    "module-away": {
+      "file": "module-away.json",
+      "epoch": 1796946517.783285,
+      "text": "vqa127upgradekd9z0\nime  ",
+      "sha256": "d6cd3da8c518011187a996bd6e32321a727506a20730d9ed9b31d96560762ca7",
+      "countChina": 0,
+      "activeSource": "com.apple.inputmethod.SCIM.ITABC",
+      "block": "3C6F5B0A-BBBB-45D0-B1BE-655E45F7BD01",
+      "journalLength": 6,
+      "lastReplacement": " "
+    },
+    "notebook-return": {
+      "file": "notebook-return.json",
+      "epoch": 1796946520.745434,
+      "text": "vqa127upgradekd9z0\nime  ",
+      "sha256": "d6cd3da8c518011187a996bd6e32321a727506a20730d9ed9b31d96560762ca7",
+      "countChina": 0,
+      "activeSource": "com.apple.inputmethod.SCIM.ITABC",
+      "block": "3C6F5B0A-BBBB-45D0-B1BE-655E45F7BD01",
+      "journalLength": 6,
+      "lastReplacement": " "
+    },
+    "refocus-marked": {
+      "file": "refocus-marked.json",
+      "epoch": 1796946547.019794,
+      "text": "vqa127upgradekd9z0\nime  ",
+      "sha256": "d6cd3da8c518011187a996bd6e32321a727506a20730d9ed9b31d96560762ca7",
+      "countChina": 0,
+      "activeSource": "com.apple.inputmethod.SCIM.ITABC",
+      "block": "3C6F5B0A-BBBB-45D0-B1BE-655E45F7BD01",
+      "journalLength": 6,
+      "lastReplacement": " "
+    },
+    "commit-after-switch": {
+      "file": "commit-after-switch.json",
+      "epoch": 1796946558.2486742,
+      "text": "vqa127upgradekd9z0\nime  nihao",
+      "sha256": "b7f1321d647d722c66c4575fceea98047dda15ba43ac3f2fbf2ad44701612078",
+      "countChina": 0,
+      "activeSource": "com.apple.inputmethod.SCIM.ITABC",
+      "block": "3C6F5B0A-BBBB-45D0-B1BE-655E45F7BD01",
+      "journalLength": 7,
+      "lastReplacement": "nihao"
+    },
+    "zhongguo-marked": {
+      "file": "zhongguo-marked.json",
+      "epoch": 1796946600.0496268,
+      "text": "vqa127upgradekd9z0\nime  nihao",
+      "sha256": "b7f1321d647d722c66c4575fceea98047dda15ba43ac3f2fbf2ad44701612078",
+      "countChina": 0,
+      "activeSource": "com.apple.inputmethod.SCIM.ITABC",
+      "block": "3C6F5B0A-BBBB-45D0-B1BE-655E45F7BD01",
+      "journalLength": 7,
+      "lastReplacement": "nihao"
+    },
+    "zhongguo-commit": {
+      "file": "zhongguo-commit.json",
+      "epoch": 1796946621.546627,
+      "text": "vqa127upgradekd9z0\nime  nihao中国",
+      "sha256": "f0186beee9f4306af89567aec88079cd155c0e0eb58b67cc11ddcfddd8a7284c",
+      "countChina": 1,
+      "activeSource": "com.apple.inputmethod.SCIM.ITABC",
+      "block": "3C6F5B0A-BBBB-45D0-B1BE-655E45F7BD01",
+      "journalLength": 8,
+      "lastReplacement": "中国"
+    },
+    "escape-cancel": {
+      "file": "escape-cancel.json",
+      "epoch": 1796946701.684416,
+      "text": "vqa127upgradekd9z0\nime  nihao中国",
+      "sha256": "f0186beee9f4306af89567aec88079cd155c0e0eb58b67cc11ddcfddd8a7284c",
+      "countChina": 1,
+      "activeSource": "com.apple.inputmethod.SCIM.ITABC",
+      "block": "3C6F5B0A-BBBB-45D0-B1BE-655E45F7BD01",
+      "journalLength": 8,
+      "lastReplacement": "中国"
+    },
+    "native-undo-before": {
+      "file": "native-undo-before.json",
+      "epoch": 1796946705.6037388,
+      "text": "vqa127upgradekd9z0\nime  nihao中国",
+      "sha256": "f0186beee9f4306af89567aec88079cd155c0e0eb58b67cc11ddcfddd8a7284c",
+      "countChina": 1,
+      "activeSource": "com.apple.inputmethod.SCIM.ITABC",
+      "block": "3C6F5B0A-BBBB-45D0-B1BE-655E45F7BD01",
+      "journalLength": 8,
+      "lastReplacement": "中国"
+    },
+    "native-undo-after": {
+      "file": "native-undo-after.json",
+      "epoch": 1796946709.333819,
+      "text": "vqa127upgradekd9z0",
+      "sha256": "832e03d8c8709021c93a01dbdda3b4e1bfc476c460318101e4673f25ff591874",
+      "countChina": 0,
+      "activeSource": "com.apple.inputmethod.SCIM.ITABC",
+      "block": "3C6F5B0A-BBBB-45D0-B1BE-655E45F7BD01",
+      "journalLength": 9,
+      "lastReplacement": ""
+    },
+    "native-redo-after": {
+      "file": "native-redo-after.json",
+      "epoch": 1796946737.447171,
+      "text": "vqa127upgradekd9z0\nime  nihao中国ni hao",
+      "sha256": "b0a563902c2b860e5076ffe41cbc275e375645c803fc52293cd0f8592abd71db",
+      "countChina": 1,
+      "activeSource": "com.apple.inputmethod.SCIM.ITABC",
+      "block": "3C6F5B0A-BBBB-45D0-B1BE-655E45F7BD01",
+      "journalLength": 10,
+      "lastReplacement": "\nime  nihao中国ni hao"
+    },
+    "after-normal-relaunch": {
+      "file": "after-normal-relaunch.json",
+      "epoch": 1796946896.668812,
+      "text": "vqa127upgradekd9z0\nime  nihao中国ni hao",
+      "sha256": "b0a563902c2b860e5076ffe41cbc275e375645c803fc52293cd0f8592abd71db",
+      "countChina": 1,
+      "activeSource": "com.apple.inputmethod.SCIM.ITABC",
+      "block": "3C6F5B0A-BBBB-45D0-B1BE-655E45F7BD01",
+      "journalLength": 0,
+      "lastReplacement": null
+    },
+    "after-restore": {
+      "file": "after-restore.json",
+      "epoch": 1796947477.362058,
+      "text": "vqa127upgradekd9z0\nime  nihao中国ni hao",
+      "sha256": "b0a563902c2b860e5076ffe41cbc275e375645c803fc52293cd0f8592abd71db",
+      "countChina": 1,
+      "activeSource": "com.apple.keylayout.ABC",
+      "block": "3C6F5B0A-BBBB-45D0-B1BE-655E45F7BD01",
+      "journalLength": 0,
+      "lastReplacement": null
+    }
+  },
+  "nativeControlFiles": [
+    {
+      "epoch": 1796946827.524322,
+      "action": "textedit-file-after-undo-redo-save",
+      "contents": "IMECTRLA中国ni hao"
+    },
+    {
+      "epoch": 1796946898.829963,
+      "action": "textedit-switch-exact-bytes",
+      "utf8Hex": "494d454354524c41e4b8ade59bbd6e692068616f6e6968616f",
+      "utf8Body": "IMECTRLA中国ni haonihao"
+    }
+  ],
+  "relaunch": {
+    "epoch": 1796946896.66946,
+    "action": "nearpane-normal-relaunch-verified",
+    "old": 1030,
+    "new": 1917,
+    "sameBody": true
+  },
+  "imeImages": {
+    "keyboard-list": "074437-keyboard-list.png",
+    "pinyin-enabled": "074608-pinyin-enabled.png",
+    "input-menu": "074725-input-menu.png",
+    "nihao-marked": "074826-nihao-marked.png",
+    "module-away": "074836-module-away.png",
+    "notebook-return": "074839-notebook-return.png",
+    "commit-after-switch": "074916-commit-after-switch.png",
+    "zhongguo-marked": "074958-zhongguo-marked.png",
+    "zhongguo-commit": "075019-zhongguo-commit.png",
+    "escape-cancel": "075140-escape-cancel.png",
+    "native-undo-before": "075143-native-undo-before.png",
+    "native-undo-after": "075147-native-undo-after.png",
+    "native-redo-after": "075215-native-redo-after.png",
+    "textedit-redo": "075345-textedit-redo.png",
+    "textedit-switch-marked": "075434-textedit-switch-marked.png",
+    "textedit-switch-return": "075437-textedit-switch-return.png",
+    "textedit-switch-space": "075441-textedit-switch-space.png",
+    "relaunch-library": "075455-relaunch-library.png",
+    "final-keyboard-settings": "075851-final-keyboard-settings.png"
+  },
+  "excludedAttempts": [
+    "An unverified modifier sent through a basic virtual-key helper entered z into the actual candidate. Escape canceled it; held-command evidence and a distinct controlled attempt were used for Undo."
+  ],
+  "primarySoakSecondsAdded": 0,
+  "relatedIssue": "NP-NOTE-IME-COMPOSITION-001",
+  "newFindingCount": 0
+}
