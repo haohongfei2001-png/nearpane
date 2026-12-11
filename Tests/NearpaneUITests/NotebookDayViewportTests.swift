@@ -26,6 +26,12 @@ struct NotebookDayViewportTests {
             window.orderFront(nil)
         }
 
+        func resize(width: CGFloat, height: CGFloat) {
+            hosting.rootView = AnyView(QuickNotesCard(notebook: notebook, editorSession: session)
+                .frame(width: width, height: height))
+            window.setContentSize(NSSize(width: width, height: height))
+        }
+
         func close() {
             window.close()
             _ = notebook.finishSavingSynchronously()
@@ -133,6 +139,33 @@ struct NotebookDayViewportTests {
         scroll.reflectScrolledClipView(scroll.contentView)
         page.returnedToEnd(in: scroll)
         #expect(paper.selectedRange() == NSRange(location: history.utf16.count, length: 0))
+    }
+
+    @Test func reflowKeepsTheWritingEndAndTheVisibleHistoryLineInTheSameEditor() async throws {
+        let history = String(repeating: "跨屏调整宽度时应保留当前段落的位置。", count: 40)
+        let fixture = try Fixture(history, at: Date().addingTimeInterval(-36 * 3_600))
+        defer { fixture.close() }
+        let (paper, scroll) = try await fixture.editor()
+        let page = try #require(scroll.writingPage)
+        try await fixture.settle { page.paperTop > 0 && abs(scroll.contentView.bounds.minY - page.paperTop) <= 1 }
+        try #require(fixture.window.makeFirstResponder(paper))
+        fixture.resize(width: 360, height: 252)
+        try await fixture.settle { scroll.contentSize.width > 300 && scroll.contentSize.height > 200 }
+        #expect(abs(paper.visibleRect.minY - page.paperTop) <= 1)
+        #expect(paper.selectedRange() == NSRange(location: history.utf16.count, length: 0))
+        let manager = try #require(paper.layoutManager)
+        let glyph = manager.glyphIndexForCharacter(at: history.utf16.count / 2)
+        let rect = manager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: rect.minY + paper.textContainerOrigin.y))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        let selected = NSRange(location: history.utf16.count / 2, length: 3)
+        paper.setSelectedRange(selected)
+        fixture.resize(width: 208, height: 158)
+        try await fixture.settle { scroll.contentSize.width < 200 && scroll.contentSize.height < 160 }
+        let updated = manager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+        #expect(paper.visibleRect.intersects(updated.offsetBy(dx: 0, dy: paper.textContainerOrigin.y)))
+        #expect(paper.selectedRange() == selected && fixture.window.firstResponder === paper)
+        #expect(fixture.notebook.continuousText == history && fixture.notebook.days.count == 1)
     }
 
     @Test func mountedPaperRefreshesAtThePersistedDeadlineWithoutTypingOrReopening() async throws {

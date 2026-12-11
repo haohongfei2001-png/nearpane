@@ -288,6 +288,11 @@ struct NotebookTextEditor: NSViewRepresentable {
             page.attach(to: self, notebook: notebook)
         }
 
+        override func setFrameSize(_ newSize: NSSize) {
+            if newSize != frame.size { writingPage?.willResize(in: self) }
+            super.setFrameSize(newSize)
+        }
+
         override func scrollWheel(with event: NSEvent) {
             super.scrollWheel(with: event)
             if event.scrollingDeltaY < 0 { writingPage?.returnedToEnd(in: self) }

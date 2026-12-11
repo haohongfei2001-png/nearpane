@@ -12,8 +12,7 @@ import AppKit
     private var followEnd = false
     private var pendingComposition = false
     private var opening = false
-    private var lastSize: NSSize = .zero
-    private var lastBottom: CGFloat = 0
+    private var resizeAnchor: (character: Int, offset: CGFloat, revision: UInt64?)?
     private(set) var paperTop: CGFloat = 0
 
     func attach(to scroll: NotebookTextEditor.PaperScrollView, notebook: SidebarNotebook) {
@@ -22,9 +21,9 @@ import AppKit
         let center = NotificationCenter.default
         for name in [Notification.Name.NSCalendarDayChanged, .NSSystemTimeZoneDidChange, .NSSystemClockDidChange,
                      NSApplication.didBecomeActiveNotification, NSApplication.didChangeScreenParametersNotification] {
-            center.addObserver(self, selector: #selector(clockChanged), name: name, object: nil)
+            center.addObserver(self, selector: #selector(clockChanged(_:)), name: name, object: nil)
         }
-        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(clockChanged),
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(clockChanged(_:)),
             name: NSWorkspace.didWakeNotification, object: nil)
         opening = true
         refresh()
@@ -35,11 +34,13 @@ import AppKit
         deadline = nil
         NotificationCenter.default.removeObserver(self)
         NSWorkspace.shared.notificationCenter.removeObserver(self)
+        resizeAnchor = nil
+        followEnd = false
         notebook = nil
         scroll = nil
     }
 
-    @objc private nonisolated func clockChanged() {
+    @objc private nonisolated func clockChanged(_ notification: Notification) {
         DispatchQueue.main.async { [weak self] in self?.refresh() }
     }
 
@@ -51,7 +52,10 @@ import AppKit
     // Schedule the single actual boundary, not a poll. A keystroke close to or
     // after midnight can extend it without establishing a new writing session.
     private func schedule(_ date: Date?) {
-        if let deadline, deadline.isValid, deadline.fireDate == date { return }
+        if let date, let deadline, deadline.isValid {
+            if deadline.fireDate != date { deadline.fireDate = date }
+            return
+        }
         deadline?.invalidate()
         deadline = nil
         guard let date else { return }
@@ -101,14 +105,37 @@ import AppKit
         scroll.needsLayout = true
     }
 
+    // A pixel offset cannot identify the same line after rewrapping. Remember
+    // one visible character before AppKit changes the text container width.
+    func willResize(in scroll: NotebookTextEditor.PaperScrollView) {
+        guard resizeAnchor == nil, !followEnd, scroll.restoredOrigin == nil, scroll.window != nil,
+              let editor = scroll.documentView as? NotebookTextEditor.TextView, !editor.hasMarkedText(),
+              let manager = editor.layoutManager, let container = editor.textContainer,
+              let count = editor.textStorage?.length, count > 0 else { return }
+        let visible = scroll.contentView.bounds
+        if visible.maxY >= editor.bounds.maxY - 1, editor.selectedRange() == NSRange(location: count, length: 0) {
+            followEnd = true
+            return
+        }
+        let origin = editor.textContainerOrigin.y
+        let point = NSPoint(x: 0, y: max(0, visible.minY - origin + 1))
+        var glyph = manager.glyphIndex(for: point, in: container)
+        let selection = editor.selectedRange()
+        if selection.location < count {
+            let caret = manager.glyphIndexForCharacter(at: selection.location)
+            let line = manager.lineFragmentRect(forGlyphAt: caret, effectiveRange: nil)
+            if line.offsetBy(dx: 0, dy: origin).intersects(visible) { glyph = caret }
+        }
+        guard glyph < manager.numberOfGlyphs else { return }
+        let line = manager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+        resizeAnchor = (manager.characterIndexForGlyph(at: glyph), line.minY + origin - visible.minY, revision)
+    }
+
     func layout(in scroll: NotebookTextEditor.PaperScrollView, editor: NotebookTextEditor.TextView) {
         guard let page, let manager = editor.layoutManager, let container = editor.textContainer,
               let storage = editor.textStorage, !editor.hasMarkedText(),
               page.start <= storage.length, scroll.contentSize.width > 0 else { return }
         let size = scroll.contentSize
-        let resizedAtBottom = lastSize != .zero && lastSize != size &&
-            abs(scroll.contentView.bounds.minY - lastBottom) <= 1
-        lastSize = size
         if page.start > 0 {
             // The last glyph of history exists even when today's first glyph
             // does not. It also handles a trailing newline and an empty day.
@@ -130,13 +157,19 @@ import AppKit
         if editor.frame.origin != .zero { editor.setFrameOrigin(.zero) }
         editor.blankInsertion = page.isBlank && page.start > 0 ? (page.start, paperTop) : nil
         let latest = editor.selectedRange() == NSRange(location: storage.length, length: 0)
-        if (followEnd || resizedAtBottom), latest, scroll.window != nil {
+        guard scroll.window != nil else { return }
+        defer { followEnd = false; resizeAnchor = nil }
+        let top: CGFloat
+        if followEnd, latest {
             manager.ensureLayout(for: container)
-            scroll.contentView.scroll(to: NSPoint(x: 0, y: max(paperTop, editor.bounds.height - size.height)))
-            scroll.reflectScrolledClipView(scroll.contentView)
-        }
-        if scroll.window != nil { followEnd = false }
-        lastBottom = max(0, editor.bounds.height - size.height)
+            top = max(paperTop, editor.bounds.height - size.height)
+        } else if let anchor = resizeAnchor, anchor.revision == revision, anchor.character < storage.length {
+            let glyph = manager.glyphIndexForCharacter(at: anchor.character)
+            let line = manager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+            top = line.minY + editor.textContainerOrigin.y - anchor.offset
+        } else { return }
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: top))
+        scroll.reflectScrolledClipView(scroll.contentView)
     }
 
     func returnedToEnd(in scroll: NSScrollView) {
