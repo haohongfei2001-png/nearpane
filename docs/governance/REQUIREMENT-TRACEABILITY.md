@@ -18,6 +18,8 @@
 
 [macOS 27 原生回归](../../ISSUE_HISTORY.md#stable-013-native) 记录了受控时钟、标记文本、待办连续性、布局切换和系统缩略图只读采样。[macOS 26 隔离桌面](../../ISSUE_HISTORY.md#stable-013-desktop) 按需求编号区分控制逻辑、实包操作和仍未执行的系统及交付验证。
 
+[资料保护、首次布局和拖动复验](../../ISSUE_HISTORY.md#stable-013-recovery-edges) 覆盖 013-NOTE-001、013-LAYOUT-001、013-AVOID-001、013-EDGE-001 和 013-FULLSCREEN-001，保留原始失败与分项结论。
+
 ## 关闭条件
 
 - 每项需求的源码路径和测试入口必须能对应到同一条产品要求；测试名称存在不等于测试已经通过。
