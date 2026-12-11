@@ -3,6 +3,18 @@ import Testing
 @testable import NearpaneTray
 
 struct FileOriginTests {
+    @Test func removingOnePrefixCollisionDoesNotRelabelOtherVersions() {
+        let url = URL(fileURLWithPath: "/work/季度报告.txt")
+        let files = ["11111AAA-0000-0000-0000-000000000001", "11111BBB-0000-0000-0000-000000000002",
+                     "22222CCC-0000-0000-0000-000000000003"].map {
+            SavedTrayFile(id: UUID(uuidString: $0)!, url: url, savedAt: .distantPast, importedFrom: url)
+        }
+        let before = SavedTrayFile.originHints(in: files)
+        let after = SavedTrayFile.originHints(in: Array(files.dropFirst()))
+        #expect(Set(before.values).count == 3 && Set(after.values).count == 2)
+        for item in files.dropFirst() { #expect(after[item.id] == before[item.id]) }
+    }
+
     @Test func samePathAndTimestampHaveStableDistinctVersionHintsEvenWithAPrefixCollision() async throws {
         let source = URL(fileURLWithPath: "/work/季度报告.txt")
         let records = ["11111111-0000-0000-0000-000000000001", "11111111-0000-0000-0000-000000000002"]

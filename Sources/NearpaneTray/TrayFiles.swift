@@ -81,15 +81,18 @@ struct SavedTrayFile: Identifiable, Equatable, Sendable {
             // Lead with a short, stable record code when the directory hint
             // alone would still produce indistinguishable rows or tiles.
             for collision in Dictionary(grouping: group, by: { hints[$0.id] }).values where collision.count > 1 {
-                var start = 0
-                func code(_ file: Self) -> String {
-                    String(file.id.uuidString.dropFirst(start).prefix(5))
+                // Changing one colliding prefix used to renumber every
+                // unrelated row. Derive a short code independently and only
+                // disambiguate the exact records whose codes still collide.
+                let codes = Dictionary(grouping: collision) { file in
+                    let key = file.id.uuidString
+                    return String(key.prefix(3)) + String(key.suffix(3))
                 }
-                while start < 31 && Set(collision.map(code)).count < collision.count { start += 1 }
-                let unique = Set(collision.map(code)).count == collision.count
-                for file in collision {
-                    let tag = unique ? code(file) : file.id.uuidString
-                    hints[file.id] = "#" + tag + " · " + (hints[file.id] ?? "")
+                for (code, sameCode) in codes {
+                    for file in sameCode {
+                        let tag = sameCode.count == 1 ? code : file.id.uuidString
+                        hints[file.id] = "#" + tag + " · " + (hints[file.id] ?? "")
+                    }
                 }
             }
         }
@@ -221,10 +224,11 @@ actor TrayFileStore: TrayFileStorage {
     }
 
     func saveDownload(_ source: URL, matching expected: TrayFileFingerprint) async throws -> SavedTrayFile {
-        try save(source, expected: expected)
+        try save(source, expected: expected, automatic: true)
     }
 
-    private func save(_ source: URL, expected: TrayFileFingerprint?, admittedAt: Date? = nil) throws -> SavedTrayFile {
+    private func save(_ source: URL, expected: TrayFileFingerprint?, admittedAt: Date? = nil,
+                      automatic: Bool = false) throws -> SavedTrayFile {
         guard source.isFileURL else { throw CocoaError(.fileReadUnsupportedScheme) }
         let access = source.startAccessingSecurityScopedResource()
         defer { if access { source.stopAccessingSecurityScopedResource() } }
@@ -252,6 +256,12 @@ actor TrayFileStore: TrayFileStorage {
         if let failure { throw failure }
         guard let copied else { throw CocoaError(.fileReadUnknown) }
         try copied.get()
+        // A writer can reopen the destination while another ready download
+        // is being saved, without changing any timestamps until its next
+        // write. Withhold this automatic snapshot and let the watcher retry.
+        if automatic, DownloadFileCollection.hasOpenWriter(.init(url: source, fingerprint: before)) {
+            throw TrayFileSourceChanged()
+        }
         guard try TrayFileFingerprint.read(source) == before else { throw TrayFileSourceChanged() }
         let now = admittedAt ?? Date()
         try fm.setAttributes([.modificationDate: now], ofItemAtPath: stage.path)
