@@ -81,6 +81,10 @@ try:
             scenario("cross-surface-undo", ["python3", tools/"usage-009-native-undo.py"],
                      {"APP":str(args.app), "OUT":str(out/"cross-surface-undo"),
                       "NP_CROSS_ONLY":"1"}, budget=100)
+    elif theme == 1 and args.sequence // 4 == 22:
+        scenario("display-wake-notebook", ["python3", tools/"usage-009-physical-search.py"],
+                 {"APP": str(args.app), "OUT": str(out/"wake-notebook"), "NP_WAKE_NOTE": "1"},
+                 budget=150)
     elif theme == 1 and args.sequence // 4 == 18:
         scenario("music", ["python3", media/"music_use.py", args.app, out/"music", *identity, "--lyrics"], budget=330)
     elif theme == 1 and args.sequence // 4 in (15, 16, 17):
