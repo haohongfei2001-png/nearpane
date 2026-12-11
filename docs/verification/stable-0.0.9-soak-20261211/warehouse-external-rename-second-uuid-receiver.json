@@ -1,0 +1,436 @@
+{
+  "start": 1796950368.5817358,
+  "uid": "5D3AA2EF-503E-4132-98AC-B0B9222A8A52",
+  "original": {
+    "name": "qa129x-same-path-2981e666.txt",
+    "bytes": 39,
+    "sha": "360726a74a943624b647c8db1b20c15a4fa01b9c00750f6a9e244eec27d21ecc"
+  },
+  "renamed": "qa129x-renamed-b95fb265.txt",
+  "sourceSHA": "360726a74a943624b647c8db1b20c15a4fa01b9c00750f6a9e244eec27d21ecc",
+  "instance": {
+    "pid": 31850,
+    "app": "/private/tmp/nearpane-timer-129-r445gam_/Nearpane.app",
+    "home": "/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/timer-129/profile",
+    "start": 1796950368.806466
+  },
+  "enabledBefore": false,
+  "displays": [
+    {
+      "id": 107,
+      "original": {
+        "y": 149,
+        "w": 856,
+        "x": 307,
+        "h": 692
+      },
+      "moved": {
+        "y": 35,
+        "w": 750,
+        "x": 1490,
+        "h": 525
+      },
+      "restoredWindow": true,
+      "restoredTopology": true
+    }
+  ],
+  "baselineExport": {
+    "name": "pre-rename",
+    "row": {
+      "at": 1796950375.416296,
+      "visible": true,
+      "title": "qa129x-same-path-2981e666.txt",
+      "value": "收录来源：/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/native-file-batches/same-path-2981e666/qa129x-same-path-2981e666.txt"
+    },
+    "start": 1796950375.416299,
+    "geometry": {
+      "y": 231,
+      "w": 494,
+      "x": 1700,
+      "h": 48
+    },
+    "gesture": {
+      "sourcePID": 31850,
+      "sourceWindow": 41050,
+      "source": [
+        1898,
+        255
+      ],
+      "destinationPID": 32051,
+      "destinationWindow": 41141,
+      "destination": [
+        2095,
+        481
+      ],
+      "result": 0
+    },
+    "end": 1796950376.739543,
+    "actualReceiverEvents": [
+      {
+        "offeredType": [
+          "public.file-url",
+          "CorePasteboardFlavorType 0x6675726C",
+          "dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn",
+          "NSFilenamesPboardType",
+          "dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu",
+          "Apple URL pasteboard type",
+          "public.url",
+          "CorePasteboardFlavorType 0x75726C20"
+        ],
+        "event": "accepted",
+        "offeredCount": 1,
+        "files": [
+          {
+            "sha256": "360726a74a943624b647c8db1b20c15a4fa01b9c00750f6a9e244eec27d21ecc",
+            "size": 39,
+            "name": "qa129x-same-path-2981e666.txt"
+          }
+        ],
+        "offeredWithinTestScope": [
+          {
+            "basename": "qa129x-same-path-2981e666.txt",
+            "isPrivateSavedPath": true,
+            "readableAtDrop": true,
+            "existsAtDrop": true,
+            "fileSize": 39
+          }
+        ]
+      }
+    ]
+  },
+  "renamedEpoch": 1796950376.739817,
+  "rowAfterRename": [
+    {
+      "at": 1796950377.2618601,
+      "visible": true,
+      "title": "qa129x-same-path-2981e666.txt",
+      "value": "收录来源：/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/native-file-batches/same-path-2981e666/qa129x-same-path-2981e666.txt"
+    },
+    {
+      "at": 1796950379.84263,
+      "visible": true,
+      "title": "qa129x-same-path-2981e666.txt",
+      "value": "收录来源：/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/native-file-batches/same-path-2981e666/qa129x-same-path-2981e666.txt"
+    },
+    {
+      "at": 1796950394.9343019,
+      "visible": true,
+      "title": "qa129x-same-path-2981e666.txt",
+      "value": "收录来源：/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/native-file-batches/same-path-2981e666/qa129x-same-path-2981e666.txt"
+    }
+  ],
+  "atFirstDrag": {
+    "window": 41050,
+    "file": "file-renamed-second-uuid-before-refresh.png",
+    "sha": "1916f86ecaaad1fefe3867b9c79cc34bff0ee08650d17101cc1aa6e64b1eb2c5"
+  },
+  "firstExport": {
+    "name": "drag-with-warehouse-open",
+    "row": {
+      "at": 1796950395.2430248,
+      "visible": true,
+      "title": "qa129x-same-path-2981e666.txt",
+      "value": "收录来源：/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/native-file-batches/same-path-2981e666/qa129x-same-path-2981e666.txt"
+    },
+    "start": 1796950395.243027,
+    "geometry": {
+      "y": 231,
+      "w": 494,
+      "x": 1700,
+      "h": 48
+    },
+    "gesture": {
+      "sourcePID": 31850,
+      "sourceWindow": 41050,
+      "source": [
+        1898,
+        255
+      ],
+      "destinationPID": 32051,
+      "destinationWindow": 41141,
+      "destination": [
+        2095,
+        481
+      ],
+      "result": 0
+    },
+    "end": 1796950396.582322,
+    "actualReceiverEvents": [
+      {
+        "offeredCount": 0,
+        "event": "accepted",
+        "offeredType": [
+          "public.file-url",
+          "CorePasteboardFlavorType 0x6675726C",
+          "dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn",
+          "NSFilenamesPboardType",
+          "dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu",
+          "Apple URL pasteboard type",
+          "public.url",
+          "CorePasteboardFlavorType 0x75726C20"
+        ],
+        "offeredWithinTestScope": [],
+        "files": []
+      }
+    ]
+  },
+  "otherUUIDExport": {
+    "name": "unaffected-row",
+    "row": {
+      "at": 1796950396.741548,
+      "visible": true,
+      "title": "qa129x-same-path-2981e666.txt",
+      "value": "收录来源：/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/native-file-batches/same-path-2981e666/qa129x-same-path-2981e666.txt"
+    },
+    "start": 1796950396.741549,
+    "geometry": {
+      "y": 181,
+      "w": 494,
+      "x": 1700,
+      "h": 48
+    },
+    "gesture": {
+      "sourcePID": 31850,
+      "sourceWindow": 41050,
+      "source": [
+        2070,
+        205
+      ],
+      "destinationPID": 32051,
+      "destinationWindow": 41141,
+      "destination": [
+        2095,
+        481
+      ],
+      "result": 0
+    },
+    "end": 1796950398.365876,
+    "actualReceiverEvents": [
+      {
+        "offeredType": [
+          "public.file-url",
+          "CorePasteboardFlavorType 0x6675726C",
+          "dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn",
+          "NSFilenamesPboardType",
+          "dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu",
+          "Apple URL pasteboard type",
+          "public.url",
+          "CorePasteboardFlavorType 0x75726C20"
+        ],
+        "event": "accepted",
+        "offeredCount": 1,
+        "files": [
+          {
+            "sha256": "360726a74a943624b647c8db1b20c15a4fa01b9c00750f6a9e244eec27d21ecc",
+            "name": "qa129x-same-path-2981e666.txt",
+            "size": 39
+          }
+        ],
+        "offeredWithinTestScope": [
+          {
+            "basename": "qa129x-same-path-2981e666.txt",
+            "isPrivateSavedPath": true,
+            "readableAtDrop": true,
+            "existsAtDrop": true,
+            "fileSize": 39
+          }
+        ]
+      }
+    ]
+  },
+  "afterOtherExport": {
+    "at": 1796950398.439622,
+    "visible": true,
+    "title": "qa129x-same-path-2981e666.txt",
+    "value": "收录来源：/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/native-file-batches/same-path-2981e666/qa129x-same-path-2981e666.txt"
+  },
+  "afterReentry": {
+    "window": 41050,
+    "file": "file-renamed-second-uuid-after-refresh.png",
+    "sha": "6902f6230fd037cb48282afe71ab48aba5e91d4171aadf19f25b8a5839668062"
+  },
+  "secondExport": {
+    "name": "after-warehouse-reentry",
+    "row": {
+      "at": 1796950399.491424,
+      "visible": true,
+      "title": "qa129x-renamed-b95fb265.txt",
+      "value": ""
+    },
+    "start": 1796950399.491426,
+    "geometry": {
+      "y": 231,
+      "w": 494,
+      "x": 1700,
+      "h": 40
+    },
+    "gesture": {
+      "sourcePID": 31850,
+      "sourceWindow": 41050,
+      "source": [
+        1898,
+        251
+      ],
+      "destinationPID": 32051,
+      "destinationWindow": 41141,
+      "destination": [
+        2095,
+        481
+      ],
+      "result": 0
+    },
+    "end": 1796950400.799115,
+    "actualReceiverEvents": [
+      {
+        "offeredType": [
+          "public.file-url",
+          "CorePasteboardFlavorType 0x6675726C",
+          "dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn",
+          "NSFilenamesPboardType",
+          "dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu",
+          "Apple URL pasteboard type",
+          "public.url",
+          "CorePasteboardFlavorType 0x75726C20"
+        ],
+        "event": "accepted",
+        "offeredCount": 1,
+        "files": [
+          {
+            "sha256": "360726a74a943624b647c8db1b20c15a4fa01b9c00750f6a9e244eec27d21ecc",
+            "name": "qa129x-renamed-b95fb265.txt",
+            "size": 39
+          }
+        ],
+        "offeredWithinTestScope": [
+          {
+            "basename": "qa129x-renamed-b95fb265.txt",
+            "isPrivateSavedPath": true,
+            "readableAtDrop": true,
+            "existsAtDrop": true,
+            "fileSize": 39
+          }
+        ]
+      }
+    ]
+  },
+  "sourceStillMatching": true,
+  "originalStillMatching": true,
+  "receiverWholeRun": [
+    {
+      "x": 2095,
+      "wid": 41141,
+      "event": "ready",
+      "y": 481
+    },
+    {
+      "offeredType": [
+        "public.file-url",
+        "CorePasteboardFlavorType 0x6675726C",
+        "dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn",
+        "NSFilenamesPboardType",
+        "dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu",
+        "Apple URL pasteboard type",
+        "public.url",
+        "CorePasteboardFlavorType 0x75726C20"
+      ],
+      "event": "accepted",
+      "offeredCount": 1,
+      "files": [
+        {
+          "sha256": "360726a74a943624b647c8db1b20c15a4fa01b9c00750f6a9e244eec27d21ecc",
+          "size": 39,
+          "name": "qa129x-same-path-2981e666.txt"
+        }
+      ],
+      "offeredWithinTestScope": [
+        {
+          "basename": "qa129x-same-path-2981e666.txt",
+          "isPrivateSavedPath": true,
+          "readableAtDrop": true,
+          "existsAtDrop": true,
+          "fileSize": 39
+        }
+      ]
+    },
+    {
+      "offeredCount": 0,
+      "event": "accepted",
+      "offeredType": [
+        "public.file-url",
+        "CorePasteboardFlavorType 0x6675726C",
+        "dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn",
+        "NSFilenamesPboardType",
+        "dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu",
+        "Apple URL pasteboard type",
+        "public.url",
+        "CorePasteboardFlavorType 0x75726C20"
+      ],
+      "offeredWithinTestScope": [],
+      "files": []
+    },
+    {
+      "offeredType": [
+        "public.file-url",
+        "CorePasteboardFlavorType 0x6675726C",
+        "dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn",
+        "NSFilenamesPboardType",
+        "dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu",
+        "Apple URL pasteboard type",
+        "public.url",
+        "CorePasteboardFlavorType 0x75726C20"
+      ],
+      "event": "accepted",
+      "offeredCount": 1,
+      "files": [
+        {
+          "sha256": "360726a74a943624b647c8db1b20c15a4fa01b9c00750f6a9e244eec27d21ecc",
+          "name": "qa129x-same-path-2981e666.txt",
+          "size": 39
+        }
+      ],
+      "offeredWithinTestScope": [
+        {
+          "basename": "qa129x-same-path-2981e666.txt",
+          "isPrivateSavedPath": true,
+          "readableAtDrop": true,
+          "existsAtDrop": true,
+          "fileSize": 39
+        }
+      ]
+    },
+    {
+      "offeredType": [
+        "public.file-url",
+        "CorePasteboardFlavorType 0x6675726C",
+        "dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn",
+        "NSFilenamesPboardType",
+        "dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu",
+        "Apple URL pasteboard type",
+        "public.url",
+        "CorePasteboardFlavorType 0x75726C20"
+      ],
+      "event": "accepted",
+      "offeredCount": 1,
+      "files": [
+        {
+          "sha256": "360726a74a943624b647c8db1b20c15a4fa01b9c00750f6a9e244eec27d21ecc",
+          "name": "qa129x-renamed-b95fb265.txt",
+          "size": 39
+        }
+      ],
+      "offeredWithinTestScope": [
+        {
+          "basename": "qa129x-renamed-b95fb265.txt",
+          "isPrivateSavedPath": true,
+          "readableAtDrop": true,
+          "existsAtDrop": true,
+          "fileSize": 39
+        }
+      ]
+    }
+  ],
+  "originalNameRestored": true,
+  "finalArchiveVerified": true,
+  "closed": true,
+  "end": 1796950402.1527941
+}

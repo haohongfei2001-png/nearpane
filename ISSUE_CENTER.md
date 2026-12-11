@@ -985,6 +985,27 @@
 - **源码**　导入时将收录时刻写入目录修改日期，枚举时把当前目录修改日期当作保存时间并排序。文件板以该值计算可见期限。目录条目正常改名即可改变修改日期。[TrayFiles.swift L42–62](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/TrayFiles.swift#L42-L62)、[FileTrayModule.swift L85–99](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/FileTrayModule.swift#L85-L99)。
 - **临时处理、修复与回归**　再次经过显示期限后旧文件可自动收起。为保存记录持久化不可变的导入时间，保留已有资料；覆盖改名往返、Finder 元数据变更、重启、同名批量导入、到期和无期限两种设置。
 
+### NP-FILE-WAREHOUSE-004 — 在仓库持续打开时外部改名保存副本，原行仍用旧名称且拖出无文件
+
+1. **编号。** NP-FILE-WAREHOUSE-004。
+2. **标题。** 已开仓库中的保存副本被外部改名，拖出仍按失效的旧记录交付。
+3. **模块与类别。** 文件仓库。数据一致性问题，影响文件拖出。
+4. **版本。** 正式 Stable 0.0.9（129），发行标签 nearpane-v0.0.9，macOS 27.0（26A428），隔离签名应用 PID 29275。
+5. **严重度与状态。** P2，已确认。保存的文件仍可恢复使用。
+6. **使用场景。** 仓库已打开，同时在外部整理 Nearpane 的保存副本，随后回到原有仓库行把资料交给另一个应用。
+7. **前提。** 三份同名的自建文件分别对应独立 UUID，第一份正文与其余两份不同。原始来源保持完整。接收方是实际运行的独立 AppKit 窗口，逐件打开真实拖板文件并计算摘要。
+8. **复现步骤。** 打开文件仓库，将选定 UUID 拖到接收窗，确认对照文件。保持仓库一直打开，在该 UUID 自己的保存目录里仅改副本文件名，保留字节。等待至少五秒，从仍显示旧名称的同一行实际拖出。再从同窗拖另一件以作对照。切到模块页、返回文件仓库，从原 UUID 的现行行再次拖出。
+9. **实际表现。** 改名前成功收到旧名称的 39 字节文件。改名后当前行仍显示旧名称，外部窗口实际收到放下回调，但可读文件为零。同窗另一行随后正常送达。离开、重进仓库后，同一 UUID 显示新名称，再拖出收到该新名称和原 SHA-256。原件与来源均仍完整。
+10. **预期。** 持续打开的仓库能发现受管副本名称变化，或在用户拖出前按 UUID 重新解析现存文件，交付真实可读的保存副本。
+11. **复现程度。** 两个独立启动的签名进程分别选择了不同 UUID、不同正文，均复现。第二次外部改名满 18.194 秒时原行仍显示旧名。
+12. **频率。** 改名后 2/2 次实际放下没有可读文件。两个 UUID 改名前和重进页面后分别为 2/2 次成功，同窗未改名的对照记录 2/2 次成功。第二次实际放下时拖板声明 public.file-url，但独立 AppKit 用只读文件 URL 选项枚举得到 0 个；三个阳性手势各从同一接收方法读得 1 个实际存在的文件。这些手势均在测试专属窗口间完成。
+13. **证据。** [目标身份、逐次文件名、独立放下回执与摘要](docs/verification/stable-0.0.9-soak-20261211/warehouse-live-external-rename-and-row-drag.json) · [改名后仍打开的原仓库](docs/verification/stable-0.0.9-soak-20261211/file-row-on-external-rename-before-drag.png) · [重新进入的同一仓库](docs/verification/stable-0.0.9-soak-20261211/file-row-after-external-rename-and-reentry.png) · [第二个记录、拖板提供类型与回调中取得的 URL 数](docs/verification/stable-0.0.9-soak-20261211/warehouse-external-rename-second-uuid-receiver.json) · [第二个 UUID 改名后](docs/verification/stable-0.0.9-soak-20261211/file-renamed-second-uuid-before-refresh.png) · [返回后的新名称](docs/verification/stable-0.0.9-soak-20261211/file-renamed-second-uuid-after-refresh.png)。
+14. **初步根因。** 仓库行的标签与拖出 provider 均使用所载的 SavedTrayFile.url。进入仓库会调用模块刷新，过滤查询则在内存清单上建立快照。观察到的旧名称与重进恢复，均与行持有旧 URL 相符。[仓库刷新与筛选](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/FileTrayModule.swift#L673-L683) · [行标签及拖出 provider](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/FileTrayModule.swift#L707-L742)。
+15. **置信程度。** 已验证名称、文件可读性与重进结果。内部清单没有及时反映受管目录变动的判断为中高置信。第二个接收窗仍读不到任何文件 URL 对象，因而交付失败前内部具体使用的 URL 字符串仍由源码推断。
+16. **用户影响。** 文件明明存在，仍可能从当前可见行向外部拖出空结果。要离开并重新进入仓库，才能用新名交付文件。
+17. **可能改进。** 观察当前可见受管目录的变化，或在开始导出前按记录 UUID 核实载荷路径。发现改名时保持选择与搜索，并让下一次交付使用现存副本。
+18. **回归建议。** 用两个同名不同内容的导入记录，分别只改来源、只改保存副本，交错测试改名前、仓库保持打开、切页返回、重新启动。分别验证展示名、UUID、收录时间和接收端实际名称、字节与 SHA。另测旧位置确实删除时的反馈。
+
 ### NP-FILE-WAREHOUSE-003 — 单个保存目录不可读会阻断其他文件，恢复后仍提示读取失败
 
 - **当前状态（2026-12-09）：** 已验证（单记录故障隔离和对应恢复提示范围）。64d8 真实不可读单目录不阻塞健康文件，oneMalformedRecordDoesNotEraseHealthyRecordsAndRecoveryClearsOnlyReadIssue 及 partialBulkFailureKeepsTheFailedCopyAndHealthyRowsStayUsable 均通过；读取、导入与管理错误保持独立。[本轮原生结果](https://github.com/haohongfei2001-png/nearpane/actions/runs/48232589297)。
