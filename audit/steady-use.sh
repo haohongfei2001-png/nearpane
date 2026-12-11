@@ -301,12 +301,22 @@ static void settings(BOOL compact){
     for(NSString *part in ids){if(tap([@"settings-nav-" stringByAppendingString:part]))validatePresence(expected[part]);}
 }
 static void archive(void){
-    if(tap(@"main-nav-modules"))ensureEnabled(@"files");
+    if(tap(@"main-nav-modules")){
+        ensureEnabled(@"files");
+        ensureEnabled(@"riftlet");
+    }
     if(!tap(@"main-nav-library"))return;
     if(tap(@"settings-nav-fileArchive") && tap(@"archive-file-settings")){
         if(tap(@"main-go-back"))validatePresence(@"archive-file-settings");
     }
-    if(tap(@"settings-nav-screenshotArchive") && tap(@"archive-tray-settings"))tap(@"main-go-back");
+    if(!tap(@"main-nav-library"))return;
+    if(!tap(@"settings-nav-screenshotArchive")){
+        if(!tap(@"main-nav-modules") || !tap(@"module-open-com.holdsnow.nearpane.riftlet"))return;
+    }
+    if(tap(@"archive-tray-settings")){
+        validatePresence(@"settings-tray-default-capture");
+        if(tap(@"main-go-back"))validatePresence(@"archive-tray-settings");
+    }
 }
 static void sidebar(BOOL inverse){
     NSArray *seq=inverse?@[@"memo",@"lyrictile",@"memo"]:@[@"lyrictile",@"memo",@"files"];
