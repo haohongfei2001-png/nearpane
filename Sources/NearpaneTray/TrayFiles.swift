@@ -403,11 +403,10 @@ actor TrayFileStore: TrayFileStorage {
                         let actual = try TrayFileFingerprint.read(named).identity
                         guard record.identity == nil || record.identity == actual else { continue }
                         payload = named
-                    } else if let named {
+                    } else if let named, (try? isPayload(named)) == true {
                         // Editors may save the active document atomically.
                         // Prefer the original if Finder renamed it and another
                         // item has since occupied its former name.
-                        guard try isPayload(named) else { incomplete = true; continue }
                         if let identity = record.identity, children.count > 1,
                            try TrayFileFingerprint.read(named).identity != identity {
                             payload = children.first { (try? TrayFileFingerprint.read($0).identity) == identity } ?? named
@@ -415,6 +414,8 @@ actor TrayFileStore: TrayFileStorage {
                             payload = named
                         }
                     } else if let identity = record.identity {
+                        // Finder may reuse the old name for a folder or link.
+                        // Match only the surviving regular file by identity.
                         payload = children.first { (try? TrayFileFingerprint.read($0).identity) == identity }
                     } else {
                         // A pre-upgrade name alone cannot prove an external rename.

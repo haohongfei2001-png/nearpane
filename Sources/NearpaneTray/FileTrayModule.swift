@@ -587,14 +587,23 @@ public final class FileTrayModule: HostModule {
     }
 
     @discardableResult func removeFiles(_ ids: Set<UUID>) async -> Set<UUID> {
-        let selected = archivedFiles.filter { ids.contains($0.id) }
+        await removeFiles(ids, from: archivedFiles)
+    }
+
+    /// A displayed row can lag the inventory while the archive is re-indexed.
+    /// Keep its physical identity through the task hop and the entire batch.
+    /// The store rechecks each copy immediately before moving it.
+    @discardableResult func removeFiles(_ ids: Set<UUID>, from displayed: [SavedTrayFile]) async -> Set<UUID> {
+        let selected = displayed.filter { ids.contains($0.id) }
         guard !selected.isEmpty else { return [] }
         let request = beginMutation()
         defer { mutations -= 1; resumeWaiters() }
         let move = moveSavedFileToTrash
         var removed = Set<UUID>()
+        var replaced = false
         for file in selected {
             do { try await store.trash(file, using: move); removed.insert(file.id) }
+            catch is TrayFileSourceChanged { replaced = true }
             catch { /* Keep this item selected and retryable; continue healthy files. */ }
         }
         readRevision &+= 1
@@ -607,7 +616,9 @@ public final class FileTrayModule: HostModule {
         if request == mutationRevision, let failed = selected.first(where: { !removed.contains($0.id) }) {
             let count = selected.count - removed.count
             let label = "“\(failed.url.lastPathComponent)”" + (count > 1 ? "等 \(count) 项" : "")
-            mutationIssue = label + "未能移到废纸篓，请重试。外部原文件不受影响。"
+            mutationIssue = label + (replaced
+                ? "未移到废纸篓。文件已发生变化，请核对后重新选择。"
+                : "未能移到废纸篓，请重试。外部原文件不受影响。")
         }
         await refresh()
         return removed
@@ -790,6 +801,25 @@ public struct FileTraySurface: View {
         return selection.ids.contains(id) ? selection.ids.intersection(order) : [id]
     }
 
+    /// A saved copy can be renamed without losing its selection. Replacing
+    /// the file at its old path must not inherit that selection or range anchor.
+    func retainSelection(from previous: [SavedTrayFile], in current: [SavedTrayFile]) {
+        let ids = selection.ids, anchor = selection.anchor
+        guard !ids.isEmpty || anchor != nil else { return }
+        var selected: [UUID: SavedTrayFile] = [:]
+        for file in previous where ids.contains(file.id) || file.id == anchor {
+            selected[file.id] = file
+        }
+        var surviving = Set<UUID>()
+        for file in current {
+            guard let old = selected[file.id] else { continue }
+            if old == file || (old.identity != nil && old.identity == file.identity) {
+                surviving.insert(file.id)
+            }
+        }
+        selection.retain(surviving)
+    }
+
     func selectAll(in order: [UUID]) {
         selection.ids = Set(order)
         selection.anchor = order.first
@@ -847,7 +877,7 @@ fileprivate struct FileArchiveLoadedContent {
                     Button("取消选择") { state.selection = .init(); state.selecting = false }
                     if !state.selection.ids.isEmpty {
                         Text("已选 \(state.selection.ids.count) 项").font(.caption).foregroundStyle(.secondary)
-                        Button(role: .destructive) { remove(state.selection.ids) } label: {
+                        Button(role: .destructive) { remove(state.selection.ids, from: files) } label: {
                             Image(systemName: "trash").frame(width: 28, height: 28).contentShape(Rectangle())
                         }.buttonStyle(.borderless).accessibilityLabel("将所选保存副本移到废纸篓")
                             .help("将所选保存副本移到废纸篓")
@@ -883,7 +913,7 @@ fileprivate struct FileArchiveLoadedContent {
                     ScrollView {
                         LazyVStack(spacing: 2) {
                             ForEach(files) { file in
-                                row(file, order: order, originHint: originHints[file.id]).id(file.id)
+                                row(file, in: files, order: order, originHint: originHints[file.id]).id(file.id)
                             }
                         }
                         .scrollTargetLayout()
@@ -950,8 +980,8 @@ fileprivate struct FileArchiveLoadedContent {
                     let oldIndex = state.content?.snapshot.order.firstIndex(of: anchor) ?? 0
                     state.scrollID = result.order.isEmpty ? nil : result.order[min(oldIndex, result.order.count - 1)]
                 }
+                state.retainSelection(from: state.content?.snapshot.files ?? [], in: result.files)
                 state.content = FileArchiveLoadedContent(request: request, snapshot: result)
-                state.selection.retain(Set(result.order))
             } catch is CancellationError {
                 // A newer inventory/search, or leaving this page, owns the UI.
             } catch {
@@ -972,13 +1002,13 @@ fileprivate struct FileArchiveLoadedContent {
     }
     // Separate the visual, input, menu and accessibility type-checking
     // boundaries. Keep the same row identity and native gestures on older SDKs.
-    private func row(_ file: SavedTrayFile, order: [UUID], originHint: String?) -> some View {
+    private func row(_ file: SavedTrayFile, in displayed: [SavedTrayFile], order: [UUID], originHint: String?) -> some View {
         let selected = state.selection.ids.contains(file.id)
         let source = originHint.map { file.accessibleOrigin($0) } ?? ""
         let help = "双击打开保存副本；可拖到其他应用。" + (source.isEmpty ? "" : "\n" + source)
         let traits: AccessibilityTraits = selected ? [.isSelected] : []
         return interactiveRow(file, order: order, originHint: originHint, selected: selected)
-            .contextMenu { rowMenu(file, order: order) }
+            .contextMenu { rowMenu(file, in: displayed, order: order) }
             .accessibilityElement(children: .combine)
             .accessibilityAction(.default) { select(file, order: order, flags: []) }
             .accessibilityLabel(file.url.lastPathComponent)
@@ -1025,7 +1055,7 @@ fileprivate struct FileArchiveLoadedContent {
                     in: RoundedRectangle(cornerRadius: 7))
     }
 
-    @ViewBuilder private func rowMenu(_ file: SavedTrayFile, order: [UUID]) -> some View {
+    @ViewBuilder private func rowMenu(_ file: SavedTrayFile, in displayed: [SavedTrayFile], order: [UUID]) -> some View {
         let targets = state.removalTargets(for: file.id, in: order)
         Button("快速查看此文件") { previewFile = file }
         Button("将此文件附加到草稿") { module.attach(file) }.disabled(!module.active)
@@ -1038,7 +1068,7 @@ fileprivate struct FileArchiveLoadedContent {
         Button("重命名此副本…") { renaming = file; proposedName = file.url.lastPathComponent; showRename = true }
         Divider()
         let title = targets.count > 1 ? "将所选 \(targets.count) 项移到废纸篓" : "将此副本移到废纸篓"
-        Button(title, role: .destructive) { remove(targets) }
+        Button(title, role: .destructive) { remove(targets, from: displayed) }
             .disabled(module.mutations > 0 || targets.isEmpty)
     }
 
@@ -1047,11 +1077,11 @@ fileprivate struct FileArchiveLoadedContent {
             toggling: state.selecting || flags.contains(.command))
     }
 
-    private func remove(_ ids: Set<UUID>) {
+    private func remove(_ ids: Set<UUID>, from displayed: [SavedTrayFile]) {
         let ids = ids.intersection(currentContent?.order ?? [])
         guard !ids.isEmpty else { return }
         Task {
-            let removed = await module.removeFiles(ids)
+            let removed = await module.removeFiles(ids, from: displayed)
             state.selection.ids.subtract(removed)
         }
     }

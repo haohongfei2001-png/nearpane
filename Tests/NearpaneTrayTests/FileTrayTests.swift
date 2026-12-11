@@ -52,6 +52,86 @@ private actor PausedInitialFileRead: TrayFileStorage {
 }
 
 struct FileTrayTests {
+    @Test @MainActor func archiveDeletionUsesTheDisplayedCopiesEvenIfRefreshWinsTheTaskHop() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: root) }
+        let first = root.appendingPathComponent("first.txt")
+        let second = root.appendingPathComponent("second.txt")
+        let destination = root.appendingPathComponent("trash", isDirectory: true)
+        try fm.createDirectory(at: destination, withIntermediateDirectories: false)
+        try Data("first".utf8).write(to: first)
+        try Data("other".utf8).write(to: second)
+        let store = TrayFileStore(root: root.appendingPathComponent("files"))
+        let module = FileTrayModule(store: store)
+        module.moveSavedFileToTrash = { url in
+            try FileManager.default.moveItem(at: url, to: destination.appendingPathComponent(url.lastPathComponent))
+        }
+        let saved = try await store.save(first)
+        let other = try await store.save(second)
+        await module.refresh()
+        let displayed = try await module.archiveSnapshot(matching: "")
+        let state = FileArchiveNavigationState()
+        state.selectAll(in: displayed.order)
+        state.selection.anchor = saved.id
+
+        // An atomic editor save keeps the UUID and name, but creates a new
+        // file. The old rows remain interactive until the next index arrives.
+        try Data("newer".utf8).write(to: saved.url, options: .atomic)
+        await module.refresh()
+        let replacement = try #require(module.archivedFiles.first { $0.id == saved.id })
+        #expect(replacement.identity != saved.identity)
+        let removed = await module.removeFiles(state.selection.ids, from: displayed.files)
+        #expect(removed == [other.id])
+        #expect(module.mutationIssue?.contains("first.txt") == true)
+        #expect(module.mutationIssue?.contains("重新选择") == true)
+        #expect(try Data(contentsOf: saved.url) == Data("newer".utf8))
+        #expect(try Data(contentsOf: destination.appendingPathComponent("second.txt")) == Data("other".utf8))
+        #expect(try Data(contentsOf: first) == Data("first".utf8))
+        #expect(try Data(contentsOf: second) == Data("other".utf8))
+
+        // Publishing the replacement cannot arm a later delete or range drag.
+        state.retainSelection(from: displayed.files, in: module.archivedFiles)
+        #expect(state.selection.ids.isEmpty && state.selection.anchor == nil)
+        #expect(module.archivedFiles == [replacement])
+        let retried = await module.removeFiles([replacement.id], from: module.archivedFiles)
+        #expect(retried == [replacement.id] && module.mutationIssue == nil)
+        #expect(try Data(contentsOf: destination.appendingPathComponent("first.txt")) == Data("newer".utf8))
+    }
+
+    @Test(arguments: [true, false])
+    @MainActor func renamedCopySurvivesWhenItsOldNameBecomesAFolderOrLink(link: Bool) async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: root) }
+        let source = root.appendingPathComponent("report.txt")
+        try Data("payload".utf8).write(to: source)
+        let store = TrayFileStore(root: root.appendingPathComponent("files"))
+        let saved = try await store.save(source)
+        let moved = saved.url.deletingLastPathComponent().appendingPathComponent("renamed.txt")
+        try fm.moveItem(at: saved.url, to: moved)
+        if link {
+            try fm.createSymbolicLink(at: saved.url, withDestinationURL: source)
+        } else {
+            try fm.createDirectory(at: saved.url, withIntermediateDirectories: false)
+        }
+        let stopped = try await store.retainedInventory()
+        let live = try await store.inventory()
+        let reopened = try await TrayFileStore(root: store.root).inventory()
+        #expect(!stopped.incomplete && !live.incomplete && !reopened.incomplete)
+        #expect(stopped.files == live.files && live.files == reopened.files)
+        let current = try #require(reopened.files.first)
+        #expect(reopened.files.count == 1 && current.id == saved.id && current.identity == saved.identity)
+        #expect(current.url == moved && current.savedAt == saved.savedAt)
+        let state = FileArchiveNavigationState()
+        state.selectAll(in: [saved.id])
+        state.retainSelection(from: [saved], in: reopened.files)
+        #expect(state.selection.ids == [saved.id] && state.selection.anchor == saved.id)
+        #expect(try Data(contentsOf: moved) == Data("payload".utf8))
+    }
+
     @Test @MainActor func queuedDirectImportsCannotAdoptAReplacementWhileSavingTheFirstItem() async throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
