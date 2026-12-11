@@ -1,5 +1,7 @@
 # Nearpane Continuous Notebook — 2026-12-06 owner revision
 
+**2026-12-12 新方向（0.0.13 起）：** [连续记录与自适应桌面工作台规范 §1–2](ADAPTIVE-WORKBENCH-013.md) 保留本文件连续文档、约 30 分钟实际编辑闲置与日期归属原则，新增跨日后侧栏主动呈现今日空白、向下滚动连续访问旧笔记；待办不按天分隔。0.0.13 起以新规范为准，不复用冲突的旧侧栏视口、仅输入后换日或历史顺序测试。以下旧版细则仍适用于 0.0.12 及此前范围；本次不改源码。
+
 ## Product contract
 
 Nearpane contains one continuous notebook, not a collection of independently managed notes. The notebook and the to-do board are two separate, equal product modules. They have independent module identity, sidebar board, enable/disable state, ordering and repository content. The notebook does not contain checklist items, a checklist button, a task list, or a task management surface. Shared infrastructure is not shared product identity. The owner's latest ruling supersedes the previous inline-task design and conflicting code, fixtures and tests.
