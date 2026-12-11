@@ -447,6 +447,78 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
+    @Test func boardStartsSavedDefaultCancelsCountdownAndIgnoresStaleCallbacks() async throws {
+        let f = try CaptureFixture()
+        try f.module.start()
+        await f.module.connect()
+        f.module.startBoardCapture()
+        #expect(f.module.captureSelection == .region && f.controller.isActive)
+        let previousCancel = try #require(f.controller.onCancel)
+        let previousState = try #require(f.controller.onStateChange)
+        let previousError = try #require(f.controller.onError)
+        f.controller.updateOptions(.init(delay: 20))
+        f.controller.submitSelection(f.target)
+        try await until { if case .countdown = f.controller.state { true } else { false } }
+        f.module.pressBoardMode(.window)
+        previousCancel()
+        previousState(f.controller.state)
+        previousError(.screenRecordingPermissionRequired)
+        #expect(f.module.captureSelection == .window && f.controller.currentMode == .window)
+        #expect(f.output.requests.isEmpty && f.module.issue == nil)
+        #expect(f.module.defaultCapture == .region)
+        f.module.pressBoardMode(.window)
+        #expect(!f.controller.isActive && !f.module.captureSessionActive && !f.module.expanded)
+        f.module.startBoardCapture()
+        #expect(f.module.captureSelection == .region)
+        f.module.endBoardCapture()
+        f.module.pressBoardMode(.fullScreen)
+        #expect(!f.controller.isActive && f.output.requests.isEmpty)
+        await f.close()
+    }
+
+    @Test(arguments: [true, false])
+    func firstCameraClickJoinsOpeningLibraryAndCanBeRetiredBeforeItOpens(cancel: Bool) async throws {
+        let gate = AsyncStream<Void>.makeStream()
+        let f = try CaptureFixture(defaultMode: .window, beforeOpen: {
+            var signal = gate.stream.makeAsyncIterator()
+            _ = await signal.next()
+        })
+        try f.module.start()
+        f.module.startBoardCapture()
+        try await until { f.module.connecting }
+        if cancel { f.module.endBoardCapture() }
+        gate.continuation.yield()
+        try await until { f.module.connected && !f.module.connecting }
+        if !cancel { try await until { f.module.captureSelection == .window } }
+        #expect(f.controller.isActive == !cancel)
+        #expect(f.module.captureSessionActive == !cancel)
+        await f.close()
+    }
+
+    @Test func boardCaptureStaysContinuousAndImageClickAlsoRunsTheOriginalAction() async throws {
+        let f = try CaptureFixture()
+        try f.module.start()
+        await f.module.connect()
+        f.module.startBoardCapture()
+        let session = try #require(f.controller.activeSessionID)
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
+        try await until { f.module.rows.count == 1 }
+        #expect(f.module.captureSelection == .region && f.controller.activeSessionID == session)
+        let original = try #require(f.module.rows.first)
+        let thumbnail = ThumbnailHit.HitView()
+        thumbnail.configure(row: original, module: f.module)
+        // With no attachment grant the same click must still request the
+        // original permission guidance and preserve the already admitted file.
+        #expect(!thumbnail.accessibilityPerformPress())
+        #expect(!f.controller.isActive && f.module.captureSelection == nil)
+        #expect(f.module.issue != nil && !f.module.mayAttach)
+        let assets = try await f.store.assets()
+        #expect(assets.count == 1 && assets.first?.image.sha256 == original.image.sha256)
+        await f.close()
+    }
+
     @Test func selectingScreenshotDomainWaitsForTheExistingConnectionWithoutStartingCapture() async throws {
         let gate = AsyncStream<Void>.makeStream()
         let entered = AsyncStream<Void>.makeStream()
