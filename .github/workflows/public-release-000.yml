@@ -100,6 +100,7 @@ jobs:
           python3 scripts/test-public-release.py
           python3 scripts/test-public-install-smoke.py
           python3 scripts/test-update-appcast.py
+          python3 scripts/test-private-upgrade.py
       - name: Verify optimized application compilation before the full suite
         run: |
           mkdir -p build/public-000-evidence

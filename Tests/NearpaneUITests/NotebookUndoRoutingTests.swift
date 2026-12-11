@@ -102,6 +102,50 @@ struct NotebookUndoRoutingTests {
         }
     }
 
+    @Test(arguments: [false, true], [false, true])
+    func replayKeepsTheSelectedOccurrenceAcrossIdenticalDays(originalWriterIsMain: Bool,
+                                                             deleteFirstDay: Bool) async throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        let first = SidebarNotebook.Record(body: "甲", localDayKey: "2026-12-07", joinsPrevious: true)
+        let second = SidebarNotebook.Record(body: "甲", localDayKey: "2026-12-08", joinsPrevious: true)
+        try #require(fixture.notebook.edit { $0.records = [first, second] })
+        let peer = fixture.detachSidebar()
+        defer { peer.close() }
+        let main = try await fixture.editor(in: fixture.main)
+        let sidebar = try await fixture.editor(in: fixture.sidebar)
+        try await fixture.settle { main.string == "甲甲" && sidebar.string == main.string }
+        try #require(fixture.window.makeFirstResponder(main))
+        let writer = originalWriterIsMain ? main : sidebar
+        if !originalWriterIsMain { try #require(peer.makeFirstResponder(sidebar)) }
+        writer.setSelectedRange(NSRange(location: deleteFirstDay ? 1 : 0, length: 0))
+        if deleteFirstDay {
+            writer.deleteBackward(nil)
+        } else {
+            writer.insertText("甲", replacementRange: NSRange(location: NSNotFound, length: 0))
+        }
+        let edited = deleteFirstDay ? "甲" : "甲甲甲"
+        try await fixture.settle { main.string == edited && sidebar.string == edited }
+        try #require(fixture.notebook.notebookRecords.map(\.body) == [deleteFirstDay ? "" : "甲甲", "甲"])
+        peer.makeKeyAndOrderFront(nil)
+        try #require(peer.isKeyWindow && peer.makeFirstResponder(sidebar))
+        // The inactive window still has a first responder. Its selection
+        // belongs to the original remaining text, not the command caret.
+        try #require(!fixture.window.isKeyWindow && fixture.window.firstResponder === main)
+        let selected = NSRange(location: deleteFirstDay ? 0 : 1, length: 1)
+        main.setSelectedRange(selected)
+        try #require(sidebar.tryToPerform(Selector(("undo:")), with: nil))
+        #expect(main.string == "甲甲" && sidebar.string == main.string)
+        #expect(main.selectedRange() == NSRange(location: deleteFirstDay ? 1 : 0, length: 1))
+        #expect(sidebar.selectedRange() == NSRange(location: deleteFirstDay ? 1 : 0, length: 0))
+        #expect(fixture.notebook.notebookRecords.map(\.id) == [first.id, second.id])
+        try #require(sidebar.tryToPerform(Selector(("redo:")), with: nil))
+        #expect(main.string == edited && sidebar.string == main.string)
+        #expect(main.selectedRange() == selected)
+        #expect(sidebar.selectedRange() == NSRange(location: selected.location, length: 0))
+        #expect(await fixture.notebook.finishSaving())
+    }
+
     @Test(arguments: [false, true])
     func inactiveWarehousePaintsTheBodyAfterSidebarTyping(dark: Bool) async throws {
         let fixture = try Fixture()

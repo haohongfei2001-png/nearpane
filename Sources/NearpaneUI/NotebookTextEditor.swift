@@ -316,17 +316,23 @@ struct NotebookTextEditor: NSViewRepresentable {
             history?.attach(self)
         }
 
-        func trackPeerEdit(_ change: NotebookTextChange, source: UUID, from: UInt64, to: UInt64) {
+        func trackPeerEdit(_ change: NotebookTextChange, source: UUID?, from: UInt64, to: UInt64) {
             guard source != undoSource,
                   let owner = (delegate as? Coordinator) ?? editingSession?.editorCoordinator else { return }
             owner.trackPeerEdit(change, selection: selectedRange(), from: from, to: to)
         }
 
-        func synchronizeDocumentHistory(_ history: NotebookDocumentHistory, selection: NSRange) {
-            guard documentHistory === history, !hasMarkedText(), let owner = delegate as? Coordinator else { return }
+        func synchronizeDocumentHistory(_ history: NotebookDocumentHistory, change: NotebookTextChange,
+                                        from: UInt64, to: UInt64, selection: NSRange) {
+            guard documentHistory === history else { return }
+            // Replay changes the model first. Even the original writer has
+            // not applied this inverse yet. Track its exact span once, also
+            // for detached editors and compositions that cannot redraw now.
+            trackPeerEdit(change, source: nil, from: from, to: to)
+            guard !hasMarkedText(), let owner = delegate as? Coordinator else { return }
             let replaced = owner.synchronizeModelText(in: self)
             owner.applyTypographyIfNeeded(to: self, force: replaced)
-            if window?.firstResponder === self {
+            if window?.isKeyWindow == true, window?.firstResponder === self {
                 let count = (string as NSString).length
                 let start = min(selection.location, count)
                 setSelectedRange(NSRange(location: start, length: min(selection.length, count - start)))

@@ -152,6 +152,7 @@ import AppKit
         typing = nil
         guard let notebook else { return }
         let current = notebook.continuousText
+        let beforeRevision = notebook.textRevision
         let old = undo ? edit.inserted : edit.removed
         let replacement = undo ? edit.removed : edit.inserted
         let change = NotebookTextChange(range: NSRange(location: edit.location, length: undo ? edit.insertedLength : edit.removedLength),
@@ -170,6 +171,10 @@ import AppKit
         let next = (current as NSString).replacingCharacters(in: change.range, with: replacement)
         if let structure = edit.structure {
             if undo { structure.undo(next) } else { structure.redo(next) }
+            guard notebook.continuousText.utf16.elementsEqual(next.utf16) else {
+                discardHistory()
+                return
+            }
         } else {
             guard notebook.acceptContinuousEdit(change, text: next) != nil else { return }
         }
@@ -179,7 +184,8 @@ import AppKit
         let selection = NSRange(location: edit.location + (undo ? edit.removedLength : edit.insertedLength), length: 0)
         notebook.editingPosition.selection = selection
         for editor in editors.allObjects {
-            editor.synchronizeDocumentHistory(self, selection: selection)
+            editor.synchronizeDocumentHistory(self, change: change, from: beforeRevision,
+                                              to: notebook.textRevision, selection: selection)
         }
     }
 }
