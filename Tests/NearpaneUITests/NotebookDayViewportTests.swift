@@ -64,6 +64,7 @@ struct NotebookDayViewportTests {
         let page = try #require(scroll.writingPage)
         let end = NSRange(location: history.utf16.count, length: 0)
         try await fixture.settle { page.paperTop > 0 && abs(scroll.contentView.bounds.minY - page.paperTop) <= 1 }
+        #expect(paper.frame.origin == .zero)
         #expect(paper.selectedRange() == end && paper.string == history)
         #expect(paper.dateMarkers.isEmpty && notebook.days.count == 1)
         #expect(notebook.continuousText == history && notebook.documentDateMarkers.count == 1)

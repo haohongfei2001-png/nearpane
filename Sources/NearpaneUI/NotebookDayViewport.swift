@@ -123,6 +123,11 @@ import AppKit
             editor.minSize = NSSize(width: 0, height: minimum)
             editor.sizeToFit()
         }
+        // AppKit can grow NSTextView.minSize toward negative Y, retaining
+        // the old lower edge. The clip view already owns the entire scroll
+        // offset. Applying both translations hides the first lines of history
+        // and puts today's caret above the visible paper.
+        if editor.frame.origin != .zero { editor.setFrameOrigin(.zero) }
         editor.blankInsertion = page.isBlank && page.start > 0 ? (page.start, paperTop) : nil
         let latest = editor.selectedRange() == NSRange(location: storage.length, length: 0)
         if (followEnd || resizedAtBottom), latest, scroll.window != nil {
