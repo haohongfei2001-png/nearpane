@@ -1,1 +1,1 @@
-Batch 26 follows completed run 48710171758. Resolve the latest verifiable Stable package. Check filtered deletion, a sibling file after real trash, exact-path reconstitution and relaunch, changed-source delivery, and notebook edits across display sleep and wake.
+Batch 27 follows completed 48717827674. Resolve latest verified Stable. Verify multi-item archive delivery, notebook writing across software display removal and page return, SCIM with TextEdit, and undo across navigation.
