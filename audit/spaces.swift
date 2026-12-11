@@ -491,12 +491,31 @@ func runScenario() {
                             observeEdit(label+"-drop")
                         }
                         let target=CGPoint(x:area.minX+116,y:area.minY+12)
-                        transfer("03f-out",side,target,pid,tePID)
+                        // Isolate a single incoming drag and the first keystroke after it.
                         if checkedPoint(target,tePID) {
                             click(target);nap(0.55)
                             if NSWorkspace.shared.frontmostApplication?.processIdentifier==tePID && pair(true) {
                                 key(0,flags:.maskCommand);nap(0.56);observeEdit("03g-selected")
                                 transfer("03h-in",other,CGPoint(x:box.midX,y:box.midY),tePID,pid)
+                                func checkOwner(_ label:String){
+                                    var owner:pid_t = -1
+                                    var ident=""
+                                    if let cur=value(AXUIElementCreateSystemWide(),kAXFocusedUIElementAttribute),CFGetTypeID(cur)==AXUIElementGetTypeID() {
+                                        let item=cur as! AXUIElement
+                                        _=AXUIElementGetPid(item,&owner)
+                                        ident=value(item,kAXIdentifierAttribute) as? String ?? ""
+                                    }
+                                    record("key-target",["stage":label,"system":owner,"identifier":ident,"te":tePID,"sidePID":pid,"appFocus":focused(),"front":NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1,"other":textEditor(),"selectedSide":value(side,kAXSelectedTextAttribute) as? String ?? "","selectedOther":value(other,kAXSelectedTextAttribute) as? String ?? "","side":value(side,kAXValueAttribute) as? String ?? ""])
+                                    observeEdit(label)
+                                }
+                                checkOwner("03i-before")
+                                if pair(true),textEditor()==original,(value(side,kAXValueAttribute) as? String)=="space"+original,
+                                 let front=NSWorkspace.shared.frontmostApplication,[pid,tePID].contains(front.processIdentifier) {
+                                    key(51);nap(0.7);checkOwner("03j-backspace")
+                                    if pair(true),NSWorkspace.shared.frontmostApplication?.processIdentifier==front.processIdentifier {
+                                        key(6,flags:.maskCommand);nap(0.8);checkOwner("03k-recover")
+                                    }
+                                }
                             }
                         }
                     }
