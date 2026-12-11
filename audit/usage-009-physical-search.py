@@ -318,6 +318,12 @@ if os.environ.get("NP_NOTE_EXPORT") == "1":
     marker = "ExportProof" + uuid.uuid4().hex[:8]
     editor = "notebook-editor-document"
 
+    replace_existing = os.environ.get("NP_EXPORT_COLLISION") == "1"
+    saved = target / "Nearpane 记事本.txt"
+    original = b"Original destination document retained on cancel.\n"
+    if replace_existing:
+        saved.write_bytes(original)
+
     def panel_button(labels):
         deadline = time.monotonic() + 6
         while time.monotonic() < deadline:
@@ -367,6 +373,23 @@ if os.environ.get("NP_NOTE_EXPORT") == "1":
         time.sleep(.6)
         snap("export-chosen-folder")
         panel_button(("导出",))
+        if replace_existing:
+            snap("replacement-question")
+            panel_button(("取消", "Cancel"))
+            preserved = saved.read_bytes() == original
+            event("replacement-declined", originalUnchanged=preserved)
+            if not preserved:
+                raise RuntimeError("Cancelling replacement changed the original file")
+            if not node("导出", "text").get("frame"):
+                click("notebook-export")
+                subprocess.run(["osascript", "-e", 'tell application "System Events" to keystroke "g" using {command down, shift down}'], check=True)
+                time.sleep(.6)
+                type_text(str(target))
+                subprocess.run(["osascript", "-e", 'tell application "System Events" to key code 36'], check=True)
+                time.sleep(.6)
+            panel_button(("导出",))
+            snap("replacement-confirmation")
+            panel_button(("替换", "Replace", "取代"))
         # Quit as the export sheet closes, before inspecting the output. This
         # follows the user's accepted export through normal app termination.
         confirmed_at = time.monotonic()
@@ -406,6 +429,23 @@ if os.environ.get("NP_NOTE_EXPORT") == "1":
               sha256=hashlib.sha256(data).hexdigest(), markerCount=exported.count(marker),
               bodyUnchanged=unchanged)
         (out / "exported.txt").write_bytes(data)
+        if replace_existing:
+            subprocess.run(["open", "-a", "TextEdit", str(saved)], check=True)
+            deadline = time.monotonic() + 8
+            while time.monotonic() < deadline:
+                read = subprocess.run(["osascript", "-e", 'tell application "TextEdit" to get text of front document'],
+                                      capture_output=True, text=True)
+                if read.returncode == 0 and read.stdout.removesuffix("\n") == exported:
+                    break
+                time.sleep(.25)
+            else:
+                raise RuntimeError("TextEdit did not display the exported contents verbatim")
+            event("textedit-replacement", matchesExport=True, includesFullNotebook=body in exported,
+                  originalGone=original not in data)
+            subprocess.run(["screencapture", "-x", str(out/"replacement-in-textedit.png")], check=True)
+            if body not in exported or original in data:
+                raise RuntimeError("Final replacement does not match notebook")
+            ctl("activate", pid)
         snap("export-returned")
         if exported.count(marker) != 1 or not unchanged:
             raise RuntimeError("Output marker or source-body check failed")
