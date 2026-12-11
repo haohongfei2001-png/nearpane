@@ -2253,6 +2253,8 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 <a id="np-010-note-undo-001"></a>
 ### NP-010-NOTE-UNDO-001 — 同一记事本跨表面编辑后撤销失效
 
+**正式 129 待办编辑器的跨表面范围。** 在独立资料中新建单个待办，由侧栏与仓库两处先后编辑同一 UUID。先在侧栏输入 1，再在仓库追加 2；两面和磁盘均为 781002。重新把实际焦点放回早先编辑的侧栏，应用“编辑”菜单中的撤销与重做皆禁用，真实 ⌘Z、⇧⌘Z 后内容与磁盘均保持。重新聚焦最新编辑的仓库，菜单中撤销启用，按 ⌘Z 两面与保存记录变为 78100；之后重做启用，按 ⇧⌘Z 两面及磁盘都回到 781002。正常退出再开同一 UUID 和 781002 保持。反向在另一份资料中先编辑仓库、后编辑侧栏，聚焦早期仓库时同样不能撤销或重做。第三份资料同一窗口连续编辑的正向对照可撤销、重做。每一种路径各 1 次。用户换回早期编辑位置后无法继续原有撤销历史，返回最新编辑位置可撤销最后一笔；没有观察到正文丢失。正式 TaskBoardCard 每行实际持有 NotebookTextEditor.Session 并使用同一编辑器，外部正文同步时会重新设置字符串并清空该表面的 undoManager；与焦点、菜单和三处内容的回读吻合。精确的现场方法调用时机未采集。沿用原 P1 范围，不重复登记为新 P1。[侧栏先编辑及两个菜单状态](docs/verification/stable-0.0.9-soak-20261211/task-undo-from-sidebar-after-two-window-edits-hid.json) · [仓库先编辑](docs/verification/stable-0.0.9-soak-20261211/task-undo-from-main-after-two-window-edits-hid.json) · [同一窗口对照](docs/verification/stable-0.0.9-soak-20261211/task-undo-from-same-window-after-two-window-edits-hid.json) · [早期侧栏操作的窗口](docs/verification/stable-0.0.9-soak-20261211/two-window-sidebar-surface-undo-hid.png) · [早期仓库操作的窗口](docs/verification/stable-0.0.9-soak-20261211/two-window-main-surface-undo-hid.png) · [正式待办行编辑会话](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/TaskBoardCard.swift#L66-L90) · [外部文本同步清除表面历史](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/NotebookTextEditor.swift#L637-L650)。
+
 已有 NP-NOTE-UNDO-INPUT-001 解决的是同一表面新输入的命令落到错误撤销管理器；该范围仍保持已验证。本条新增的是另一表面实际编辑后返回时，外部同步清空旧表面的历史，不能混为同一根因或笼统重开旧问题。
 
 1. **名称：** 跨表面撤销不连续。

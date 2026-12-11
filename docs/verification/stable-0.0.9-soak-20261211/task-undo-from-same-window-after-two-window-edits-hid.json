@@ -1,0 +1,289 @@
+{
+  "start": 1796949298.9578161,
+  "kind": "same-window",
+  "edits": [
+    {
+      "scope": "main",
+      "gesture": {
+        "scope": "main",
+        "original": "7800",
+        "entered": "1",
+        "windowID": "nearpane-main-window",
+        "events": [
+          {
+            "flags": 0,
+            "down": 1,
+            "code": 18
+          },
+          {
+            "flags": 0,
+            "down": 0,
+            "code": 18
+          }
+        ]
+      },
+      "after": {
+        "record": [
+          "78100",
+          false
+        ],
+        "count": 1,
+        "main": "78100",
+        "sidebar": "78100"
+      }
+    },
+    {
+      "scope": "main",
+      "gesture": {
+        "scope": "main",
+        "original": "78100",
+        "entered": "2",
+        "windowID": "nearpane-main-window",
+        "events": [
+          {
+            "flags": 0,
+            "down": 1,
+            "code": 19
+          },
+          {
+            "flags": 0,
+            "down": 0,
+            "code": 19
+          }
+        ]
+      },
+      "after": {
+        "record": [
+          "781002",
+          false
+        ],
+        "count": 1,
+        "main": "781002",
+        "sidebar": "781002"
+      }
+    }
+  ],
+  "profile": "/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/task-undo-scope-same-window-1796949297797543000/profile",
+  "baseline": "0.0.9 (129)",
+  "instance": {
+    "pid": 98848,
+    "app": "/private/tmp/nearpane-timer-129-r445gam_/Nearpane.app",
+    "home": "/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/task-undo-scope-same-window-1796949297797543000/profile",
+    "start": 1796949299.107071
+  },
+  "displays": [
+    {
+      "id": 96,
+      "original": {
+        "y": 149,
+        "w": 856,
+        "x": 307,
+        "h": 692
+      },
+      "moved": {
+        "y": 35,
+        "w": 750,
+        "x": 1490,
+        "h": 525
+      },
+      "restoredWindow": false,
+      "restoredTopology": true
+    }
+  ],
+  "uid": "A7054777-90D3-4163-ADD5-74331989EA68",
+  "surface-undo": {
+    "gesture": {
+      "flags": [
+        1048576,
+        1048576
+      ],
+      "scope": "main",
+      "delivery": "foreground guarded HID",
+      "keyCode": 6,
+      "before": "781002"
+    },
+    "samples": [
+      {
+        "elapsed": 0.121,
+        "state": {
+          "record": [
+            "78100",
+            false
+          ],
+          "count": 1,
+          "main": "78100",
+          "sidebar": "78100"
+        }
+      },
+      {
+        "elapsed": 0.5189,
+        "state": {
+          "record": [
+            "78100",
+            false
+          ],
+          "count": 1,
+          "main": "78100",
+          "sidebar": "78100"
+        }
+      },
+      {
+        "elapsed": 0.9269,
+        "state": {
+          "record": [
+            "78100",
+            false
+          ],
+          "count": 1,
+          "main": "78100",
+          "sidebar": "78100"
+        }
+      },
+      {
+        "elapsed": 1.3266,
+        "state": {
+          "record": [
+            "78100",
+            false
+          ],
+          "count": 1,
+          "main": "78100",
+          "sidebar": "78100"
+        }
+      },
+      {
+        "elapsed": 1.7542,
+        "state": {
+          "record": [
+            "78100",
+            false
+          ],
+          "count": 1,
+          "main": "78100",
+          "sidebar": "78100"
+        }
+      }
+    ],
+    "final": {
+      "record": [
+        "78100",
+        false
+      ],
+      "count": 1,
+      "main": "78100",
+      "sidebar": "78100"
+    },
+    "screen": {
+      "window": 39658,
+      "file": "two-window-same-window-surface-undo-hid.png",
+      "sha": "54741ef74df8110570104958e337227da6cd0ca31d308ff7f56f4a62670f0fb5"
+    }
+  },
+  "surface-redo": {
+    "gesture": {
+      "flags": [
+        1179648,
+        1179648
+      ],
+      "scope": "main",
+      "delivery": "foreground guarded HID",
+      "keyCode": 6,
+      "before": "78100"
+    },
+    "samples": [
+      {
+        "elapsed": 0.125,
+        "state": {
+          "record": [
+            "781002",
+            false
+          ],
+          "count": 1,
+          "main": "781002",
+          "sidebar": "781002"
+        }
+      },
+      {
+        "elapsed": 0.5244,
+        "state": {
+          "record": [
+            "781002",
+            false
+          ],
+          "count": 1,
+          "main": "781002",
+          "sidebar": "781002"
+        }
+      },
+      {
+        "elapsed": 0.916,
+        "state": {
+          "record": [
+            "781002",
+            false
+          ],
+          "count": 1,
+          "main": "781002",
+          "sidebar": "781002"
+        }
+      },
+      {
+        "elapsed": 1.3337,
+        "state": {
+          "record": [
+            "781002",
+            false
+          ],
+          "count": 1,
+          "main": "781002",
+          "sidebar": "781002"
+        }
+      },
+      {
+        "elapsed": 1.7358,
+        "state": {
+          "record": [
+            "781002",
+            false
+          ],
+          "count": 1,
+          "main": "781002",
+          "sidebar": "781002"
+        }
+      }
+    ],
+    "final": {
+      "record": [
+        "781002",
+        false
+      ],
+      "count": 1,
+      "main": "781002",
+      "sidebar": "781002"
+    },
+    "screen": {
+      "window": 39658,
+      "file": "two-window-same-window-surface-redo-hid.png",
+      "sha": "737e5889367db7694f8d01f3be88363e10de8b13a32546173ef324eed207dace"
+    }
+  },
+  "completed": true,
+  "closed": true,
+  "reopened": {
+    "pid": 99697,
+    "app": "/private/tmp/nearpane-timer-129-r445gam_/Nearpane.app",
+    "home": "/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/task-undo-scope-same-window-1796949297797543000/profile",
+    "start": 1796949316.950612
+  },
+  "afterRestart": {
+    "record": [
+      "781002",
+      false
+    ],
+    "count": 1,
+    "main": "781002",
+    "sidebar": "781002"
+  },
+  "closedAgain": true,
+  "end": 1796949319.692567
+}
