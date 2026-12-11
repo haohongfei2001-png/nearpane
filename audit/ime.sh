@@ -183,6 +183,16 @@ static void trial(NSString *route,NSUInteger index){
        inventory();
        NSString *entry=elements[@"notebook-search"]?@"notebook-search":(elements[@"notebook-resume-search"]?@"notebook-resume-search":@"notebook-show-search");
        BOOL clicked=physical(entry);inventory();
+       for(int sample=0;sample<5;sample++){
+           if(sample)waitMS(350);inventory();
+           id focus=attr(root,@"AXFocusedUIElement");NSString *owner=focus?scalar(attr((__bridge AXUIElementRef)focus,@"AXIdentifier")):@"";
+           logEvent(@"resumeObservation",@{@"index":@(index),@"sample":@(sample),@"entry":entry,@"focus":owner,@"front":@(front()),@"editable":@(elements[@"notebook-search"]!=nil),@"resume":@(elements[@"notebook-resume-search"]!=nil),@"suffix":suffixFrom(before,fullText())});
+       }
+       shot([tag stringByAppendingString:@"-first-click"]);
+       if(!elements[@"notebook-search"] && elements[@"notebook-resume-search"]){
+           BOOL retried=physical(@"notebook-resume-search");waitMS(500);inventory();
+           logEvent(@"resumeRetry",@{@"sent":@(retried),@"editable":@(elements[@"notebook-search"]!=nil)});
+       }
        if(clicked && ![entry isEqual:@"notebook-search"] && elements[@"notebook-search"]){
            clicked=physical(@"notebook-search");inventory();
        }
