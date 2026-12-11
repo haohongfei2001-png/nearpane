@@ -3218,6 +3218,12 @@ NP-NOTE-IME-COMPOSITION-001 取得同机阳性对照。记事本输入苹果简�
 - **初步归因**　对两次复制的来源有高置信度。正式宿主使用 [accessory 激活策略](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneHost/NearpaneApp.swift#L378) 并注册[应用自身的编辑命令](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/NativeEditingMenu.swift#L15-L34)。本例顶部仍显示上一普通应用的菜单，符合该运行方式。对此机制的置信度中等，未更改激活策略作因果试验。
 - **建议和回归**　可直接用 ⌘C 或在蓝色选区右键点“拷贝”。如用户仍易误选，可提高现有右键操作的可发现性。对照上一应用有选区、无选区、无活动文稿，分别检查键盘、正文右键和系统顶部菜单的前台归属、写入内容和两份原文。[记事本蓝色选区](docs/verification/stable-0.0.9-soak-20261211/note-copy-selected.png) · [点开 Edit 后的前台](docs/verification/stable-0.0.9-soak-20261211/note-copy-menu.png) · [窗口、进程和剪贴板摘要](docs/verification/stable-0.0.9-soak-20261211/note-copy-target-DeskQA61MV.json)。
 
+**12 月 11 日 18:27–18:28，音乐列表与跨日听记。** 在相同的隔离访客与正式 129 上，先单击 Music 专属歌单中 Ember Field 的测试录音，再打开 Nearpane 仓库记事本并全选。第二轮清除曲目选择后再做一遍。每次复制前都向访客剪贴板写入不同标记。两轮按 ⌘C 都复制出 48,032 字节的 UTF-8 正文，和两天存储块按实际连接方式拼出的全文摘要一致。两轮点顶部 Edit 后，前台都从 Nearpane 切回 Music，菜单窗口属于 Music。记事本内容和写作时段均未改变。
+
+- 曲目已选时，点 Copy 得到 55 字节曲目信息，剪贴板同时声明了文件 URL 类型。文本摘要与类型列表和在 Music 里直接按 ⌘C 的结果相同，1/1。只核对类型，未向接收程序粘贴或发送文件。
+- 曲目未选时，正文仍有蓝色选区，点开顶部菜单后 Copy 显灰。点击该位置，剪贴板序号仍是 392，标记保留，1/1。Music 自身快捷键也未改动剪贴板。
+- 由此可见，顶部命令的可用性和内容都随上一普通应用的选择变化。用户可能意外得到文件引用，或不理解为何有选区却无法复制。保留原 P3 设计机会与归因。回归应同时检查跨应用的前台归属、文本和文件类型，并保留选区内的复制入口。[笔记选区](docs/verification/stable-0.0.9-soak-20261211/duet-selected-note-selection.png) · [曲目选中](docs/verification/stable-0.0.9-soak-20261211/duet-selected-system-edit.png) · [无曲目选中](docs/verification/stable-0.0.9-soak-20261211/duet-cleared-system-edit.png) · [六次复制对照](docs/verification/stable-0.0.9-soak-20261211/duet-edit-copy-ownership.json)
+
 ### NP-MUSIC-STOPPED-PLAY-001 — 曲目自然结束后，音乐板仍显示可用的播放键，点击后没有开始播放或给出可见说明
 
 **17:23–17:25，播放器自身的对照与归因更新。** 在上一首 Teal 结束后，Apple Music 仍在运行但媒体状态没有曲名。打开播放器，同屏可见 Nearpane 在展示 Teal。指针落在 Apple Music 底栏灰色播放三角，系统记录 (569, 637) 处按下、抬起。约 3.8、8.8 和 13.0 秒时仍无当前曲目且未播放。保持同一窗口，点测试歌单 PausedSwitch-129 标题旁的黑色“Play”，Kestrel61F 随即播放。Nearpane 显示其测试歌词，悬停后曲名、歌手 Copper Day 与播放器一致。两次均只用本地合成录音。

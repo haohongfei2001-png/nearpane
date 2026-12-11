@@ -1,0 +1,225 @@
+{
+  "stable": "0.0.9 (129)",
+  "environment": "isolated macOS guest 27.2 (26B123), local QA playlist DuetC3E6, shared clipboard disabled",
+  "action": "Only selection and Copy commands, no paste or submission. Clipboard reseeded before each reading.",
+  "cases": [
+    {
+      "mode": "selected",
+      "pid": 98911,
+      "musicPID": 358,
+      "rowPoint": [
+        592,
+        562
+      ],
+      "frontBeforeEdit": "Nearpane",
+      "menuFront": "Music",
+      "menuWindow": {
+        "number": 4229,
+        "pid": 358,
+        "layer": 101,
+        "bounds": {
+          "X": 62,
+          "Height": 398,
+          "Y": -44,
+          "Width": 365
+        }
+      },
+      "copyPoint": [
+        170,
+        133
+      ],
+      "musicKeyboard": {
+        "at": 1796984851.437835,
+        "changeBefore": 383,
+        "changeCount": 384,
+        "types": [
+          "public.utf16-plain-text",
+          "CorePasteboardFlavorType 0x75747874",
+          "public.utf8-plain-text",
+          "NSStringPboardType",
+          "com.apple.traditional-mac-plain-text",
+          "CorePasteboardFlavorType 0x54455854",
+          "com.apple.Music.Dsid",
+          "com.apple.Music.Oidl",
+          "com.apple.tv.metadata",
+          "CorePasteboardFlavorType 0x6974756E",
+          "public.file-url",
+          "CorePasteboardFlavorType 0x6675726C",
+          "dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn",
+          "NSFilenamesPboardType",
+          "dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu",
+          "Apple URL pasteboard type"
+        ],
+        "changed": true,
+        "guardHeld": false,
+        "textBytes": 55,
+        "textSHA": "c66f47df81b4243704a39baa0778e214ecc436957f0b44ec4a24a8f264e4e5dc",
+        "hasFixtureTitle": true,
+        "hasChosenArtist": true,
+        "hasNotebookMarker": false,
+        "fullNote": false,
+        "front": "Music"
+      },
+      "noteKeyboard": {
+        "at": 1796984860.940295,
+        "changeBefore": 385,
+        "changeCount": 386,
+        "types": [
+          "public.utf8-plain-text",
+          "NSStringPboardType"
+        ],
+        "changed": true,
+        "guardHeld": false,
+        "textBytes": 48032,
+        "textSHA": "61209d737881aceba1b368a2fa0723af0eee435dd8203cbbd3d7881daa1d6bba",
+        "hasFixtureTitle": false,
+        "hasChosenArtist": true,
+        "hasNotebookMarker": true,
+        "fullNote": true,
+        "front": "Nearpane"
+      },
+      "systemCopy": {
+        "at": 1796984867.346716,
+        "changeBefore": 387,
+        "changeCount": 388,
+        "types": [
+          "public.utf16-plain-text",
+          "CorePasteboardFlavorType 0x75747874",
+          "public.utf8-plain-text",
+          "NSStringPboardType",
+          "com.apple.traditional-mac-plain-text",
+          "CorePasteboardFlavorType 0x54455854",
+          "com.apple.Music.Dsid",
+          "com.apple.Music.Oidl",
+          "com.apple.tv.metadata",
+          "CorePasteboardFlavorType 0x6974756E",
+          "public.file-url",
+          "CorePasteboardFlavorType 0x6675726C",
+          "dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn",
+          "NSFilenamesPboardType",
+          "dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu",
+          "Apple URL pasteboard type"
+        ],
+        "changed": true,
+        "guardHeld": false,
+        "textBytes": 55,
+        "textSHA": "c66f47df81b4243704a39baa0778e214ecc436957f0b44ec4a24a8f264e4e5dc",
+        "hasFixtureTitle": true,
+        "hasChosenArtist": true,
+        "hasNotebookMarker": false,
+        "fullNote": false,
+        "front": "Music"
+      },
+      "sameRepresentation": true,
+      "unchanged": true,
+      "start": "2026-12-11T18:27:21.291+08:00",
+      "end": "2026-12-11T18:27:49.547+08:00",
+      "screens": {
+        "duet-selected-note-selection.png": {
+          "time": "2026-12-11T18:27:42.621+08:00",
+          "sha256": "46a186d5c3262d31eeebb2ee99b62d2bb330462d90bd01d8d5a01620c91b75f9"
+        },
+        "duet-selected-system-edit.png": {
+          "time": "2026-12-11T18:27:45.648+08:00",
+          "sha256": "474a4e78295b81cd9edda42288cf90553e9db6a8b78e1a15c682d5f5e51f3b7f"
+        }
+      },
+      "noteSHA256": "61209d737881aceba1b368a2fa0723af0eee435dd8203cbbd3d7881daa1d6bba"
+    },
+    {
+      "mode": "cleared",
+      "pid": 98911,
+      "musicPID": 358,
+      "rowPoint": [
+        592,
+        601
+      ],
+      "frontBeforeEdit": "Nearpane",
+      "menuFront": "Music",
+      "menuWindow": {
+        "layer": 101,
+        "bounds": {
+          "X": 62,
+          "Height": 398,
+          "Y": -44,
+          "Width": 365
+        },
+        "number": 4235,
+        "pid": 358
+      },
+      "copyPoint": [
+        170,
+        133
+      ],
+      "musicKeyboard": {
+        "at": 1796984897.988105,
+        "changeBefore": 389,
+        "changeCount": 389,
+        "types": [
+          "public.utf8-plain-text",
+          "NSStringPboardType"
+        ],
+        "changed": false,
+        "guardHeld": true,
+        "textBytes": 18,
+        "textSHA": null,
+        "hasFixtureTitle": false,
+        "hasChosenArtist": false,
+        "hasNotebookMarker": false,
+        "fullNote": false,
+        "front": "Music"
+      },
+      "noteKeyboard": {
+        "at": 1796984907.575011,
+        "changeBefore": 390,
+        "changeCount": 391,
+        "types": [
+          "public.utf8-plain-text",
+          "NSStringPboardType"
+        ],
+        "changed": true,
+        "guardHeld": false,
+        "textBytes": 48032,
+        "textSHA": "61209d737881aceba1b368a2fa0723af0eee435dd8203cbbd3d7881daa1d6bba",
+        "hasFixtureTitle": false,
+        "hasChosenArtist": true,
+        "hasNotebookMarker": true,
+        "fullNote": true,
+        "front": "Nearpane"
+      },
+      "systemCopy": {
+        "at": 1796984913.931411,
+        "changeBefore": 392,
+        "changeCount": 392,
+        "types": [
+          "public.utf8-plain-text",
+          "NSStringPboardType"
+        ],
+        "changed": false,
+        "guardHeld": true,
+        "textBytes": 18,
+        "textSHA": null,
+        "hasFixtureTitle": false,
+        "hasChosenArtist": false,
+        "hasNotebookMarker": false,
+        "fullNote": false,
+        "front": "Music"
+      },
+      "sameRepresentation": true,
+      "unchanged": true,
+      "start": "2026-12-11T18:28:07.612+08:00",
+      "end": "2026-12-11T18:28:36.608+08:00",
+      "screens": {
+        "duet-cleared-note-selection.png": {
+          "time": "2026-12-11T18:28:29.213+08:00",
+          "sha256": "b322027e423af8555ae189c17c751969b338c494c7ad8586cbbef56b80ddac76"
+        },
+        "duet-cleared-system-edit.png": {
+          "time": "2026-12-11T18:28:32.220+08:00",
+          "sha256": "4b192d024268869c754c131d7518c7211f9c53603f48840ed289f269889a2103"
+        }
+      },
+      "noteSHA256": "61209d737881aceba1b368a2fa0723af0eee435dd8203cbbd3d7881daa1d6bba"
+    }
+  ]
+}
