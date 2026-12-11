@@ -1,0 +1,178 @@
+{
+  "issue": "NP-FILE-IMPORT-003",
+  "version": "0.0.9 (129)",
+  "applicationPID": 98911,
+  "environment": "Isolated macOS guest, Safari on loopback, two different local drafts. UTC timestamps.",
+  "singleClick": {
+    "draft": "Meeting notes for the QA draft.",
+    "attachments": [],
+    "at": "2026-12-11T03:28:32Z"
+  },
+  "clickedCard": [
+    66,
+    272
+  ],
+  "clickReachedProductWindow": true,
+  "dragToOtherDraft": {
+    "at": "2026-12-11T03:29:26Z",
+    "draft": "Meeting notes for the QA draft.",
+    "attachments": [
+      {
+        "name": "NP129-91b2d4f0d5f2-草稿 0.txt",
+        "size": 245,
+        "sha256": "6b1d535f203b8046d651f06d51e39dc00d1d544da7827de5a5aeec9e1839221e"
+      }
+    ],
+    "browserDownloadVerified": true,
+    "visibleDOM": "Nearpane QA Draft\nDraft text\nAttachments\nDrop files here or \nNP129-91b2d4f0d5f2-草稿 0.txt · 245 bytes · 6b1d535f203b\nSave local receipt"
+  },
+  "downloadedReceipt": {
+    "draft": "Meeting notes for the QA draft.",
+    "attachments": [
+      {
+        "name": "NP129-91b2d4f0d5f2-草稿 0.txt",
+        "size": 245,
+        "sha256": "6b1d535f203b8046d651f06d51e39dc00d1d544da7827de5a5aeec9e1839221e"
+      }
+    ],
+    "when": "2026-12-11T03:29:26.321Z"
+  },
+  "storedBeforeSequence": [
+    {
+      "uuid": "17947353-EA99-48F4-9535-81EEB00C16C6",
+      "sha": "6b1d535f203b8046d651f06d51e39dc00d1d544da7827de5a5aeec9e1839221e",
+      "name": "NP129-91b2d4f0d5f2-草稿 0.txt"
+    }
+  ],
+  "storedAfterSequence": [
+    {
+      "uuid": "17947353-EA99-48F4-9535-81EEB00C16C6",
+      "sha": "6b1d535f203b8046d651f06d51e39dc00d1d544da7827de5a5aeec9e1839221e",
+      "name": "NP129-91b2d4f0d5f2-草稿 0.txt"
+    }
+  ],
+  "observations": [
+    {
+      "at": "2026-12-11T03:32:21.753+00:00",
+      "step": "before-switch",
+      "bounds": {
+        "X": 6,
+        "Height": 320,
+        "Y": 34,
+        "Width": 240
+      },
+      "savedSurfaceMinimized": false,
+      "browserNotice": true,
+      "oldNamePrefix": true,
+      "localScreenshot": "1211-113222-status-life-before-switch-2323edc3b9.png",
+      "screenshotSHA256": "2323edc3b9148f6ccf88fa89e771c598d8f0593b7070cfb1a300d1c61a934a46"
+    },
+    {
+      "at": "2026-12-11T03:32:24.803+00:00",
+      "step": "in-notes",
+      "bounds": {
+        "X": 6,
+        "Height": 416,
+        "Y": 34,
+        "Width": 240
+      },
+      "savedSurfaceMinimized": false,
+      "browserNotice": false,
+      "oldNamePrefix": false,
+      "localScreenshot": "1211-113225-status-life-in-notes-383b673688.png",
+      "screenshotSHA256": "383b6736889d8d841a5a239dac802de9e929d177622e8e95e38d8da87d3eca35"
+    },
+    {
+      "at": "2026-12-11T03:32:27.883+00:00",
+      "step": "after-notes",
+      "bounds": {
+        "X": 6,
+        "Height": 320,
+        "Y": 34,
+        "Width": 240
+      },
+      "savedSurfaceMinimized": false,
+      "browserNotice": true,
+      "oldNamePrefix": true,
+      "localScreenshot": "1211-113228-status-life-after-notes-87f896ed95.png",
+      "screenshotSHA256": "87f896ed954235a36d48e8a3a03ac77e4403b6c9a59342469118bffbdac31b66"
+    },
+    {
+      "at": "2026-12-11T03:32:34.566+00:00",
+      "step": "manager-minimized",
+      "bounds": {
+        "X": 6,
+        "Height": 320,
+        "Y": 34,
+        "Width": 240
+      },
+      "savedSurfaceMinimized": false,
+      "browserNotice": true,
+      "oldNamePrefix": true,
+      "localScreenshot": "1211-113235-status-life-manager-minimized-c15c0ac082.png",
+      "screenshotSHA256": "c15c0ac08278cea9583125c60a6e494633885b62195e7a4bd8b42d34cb80badb"
+    },
+    {
+      "at": "2026-12-11T03:32:40.622+00:00",
+      "step": "after-manager",
+      "bounds": {
+        "X": 6,
+        "Height": 320,
+        "Y": 34,
+        "Width": 240
+      },
+      "savedSurfaceMinimized": false,
+      "browserNotice": true,
+      "oldNamePrefix": true,
+      "localScreenshot": "1211-113241-status-life-after-manager-b235529f97.png",
+      "screenshotSHA256": "b235529f97e22fd93356741a8c06bb9ebbef232dbaf1c464fe91207cd6e19247"
+    },
+    {
+      "at": "2026-12-11T03:32:50.138+00:00",
+      "step": "slim",
+      "bounds": {
+        "X": 6,
+        "Height": 82,
+        "Y": 34,
+        "Width": 44
+      },
+      "savedSurfaceMinimized": true,
+      "browserNotice": false,
+      "oldNamePrefix": false,
+      "localScreenshot": "1211-113250-status-life-slim-065c250647.png",
+      "screenshotSHA256": "065c2506474410a2343b30e34f77eae8750aff94998158952dc97f905e964c55"
+    },
+    {
+      "at": "2026-12-11T03:32:53.400+00:00",
+      "step": "immediate-strip-restore",
+      "bounds": {
+        "X": 6,
+        "Height": 364,
+        "Y": 34,
+        "Width": 240
+      },
+      "savedSurfaceMinimized": true,
+      "browserNotice": true,
+      "oldNamePrefix": true,
+      "localScreenshot": "1211-113254-status-life-immediate-strip-restore-ba066f77c5.png",
+      "screenshotSHA256": "ba066f77c56b4b7776ca449059d4c06b99d5db48f4c5441f132d864b141fe7d7"
+    },
+    {
+      "at": "2026-12-11T03:36:11.868+00:00",
+      "step": "after-strip",
+      "bounds": {
+        "X": 6,
+        "Height": 320,
+        "Y": 34,
+        "Width": 240
+      },
+      "savedSurfaceMinimized": false,
+      "browserNotice": true,
+      "oldNamePrefix": true,
+      "localScreenshot": "1211-113612-status-life-after-strip-7fecbbeb86.png",
+      "screenshotSHA256": "7fecbbeb86b7c3ea0b80cd11900608f570c21c9fe5536880481ee1d8b9c8824c"
+    }
+  ],
+  "publishedFinalScreen": "attachment-notice-lifetime.png",
+  "limits": "One supplementary sequence. Checks lifetime of previous click feedback. Does not assert drag confirmation support in the product, successful click attachment, or a delivery failure. Selection of the status item to restore the rail followed a temporary expansion. Two driver interruptions (assumption about stored state and missed OCR) were excluded from time accounting. The routine guest worker used the board between observations."
+}
