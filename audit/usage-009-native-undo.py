@@ -474,6 +474,30 @@ def search_revisit():
             click("main-nav-library")
             click("settings-nav-memoArchive",optional=True)
             inspect("19-after-relaunch")
+            if os.environ.get("NP_POSTQUIT_UNDO")=="1":
+                focus_editor(main_editor)
+                current=node(main_editor).get("value")
+                if current not in (("序"+body).replace("甲乙","",1),("序"+body).replace("乙丙","",1)):
+                    raise RuntimeError("Unexpected post-quit content")
+                shortcut()
+                inspect("20-reopened-undo")
+                check=node(main_editor).get("value")
+                event("post-quit-undo",restored=check=="序"+body,unchanged=check==current,
+                      clipboard=subprocess.check_output(["pbpaste"],text=True))
+                if check not in (current,"序"+body):
+                    raise RuntimeError("Unexpected undo text")
+                cmdkey("home")
+                type_text("再试")
+                inspect("21-control-input")
+                if node(main_editor).get("value")!="再试"+check:
+                    raise RuntimeError("Positive control did not insert at beginning")
+                shortcut()
+                inspect("22-control-undo")
+                event("control-undo",restored=node(main_editor).get("value")==check)
+                shortcut()
+                inspect("23-repeat-undo")
+                event("repeat-undo",restored=node(main_editor).get("value")=="序"+body,
+                      clipboard=subprocess.check_output(["pbpaste"],text=True))
             return
     click("notebook-search-next")
     inspect("17-navigate-again")
