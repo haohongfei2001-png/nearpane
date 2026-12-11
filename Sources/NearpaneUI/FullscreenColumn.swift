@@ -71,11 +71,10 @@ struct FullscreenColumn {
 
 /// Only the screen-facing padding is draggable. The button rectangles and
 /// inner vertical scrolling remain untouched, including in a short viewport.
-@MainActor final class ColumnDragMargin: NSView {
+@MainActor final class ColumnDragMargin: PanelDragMargin {
     var changed: ((CGFloat, Bool) -> Void)?
     private var origin: (top: CGFloat, pointer: CGFloat)?
     private var moved = false
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
     override func mouseDown(with event: NSEvent) {
         guard let window else { return }

@@ -761,18 +761,29 @@ import RiftletCapture
                 mouseCursorPosition: quartz, mouseButton: .left) else { throw Failure("Mouse event unavailable") }
             event.post(tap: .cghidEventTap)
         }
-        var released = false
+        var pressed = false, released = false
+        var lastPosted = start
         let hit = NSWindow.windowNumber(at: start, belowWindowWithWindowNumber: 0)
         let startFrame = window.frame
         func diagnostic() -> String {
             "expected=\(expectedNumber) hit=\(hit) from=\(start) to=\(end) initial=\(startFrame) final=\(window.frame) events=\(received)"
         }
         defer {
-            if !released { try? post(.leftMouseUp, at: end) }
+            if pressed && !released { try? post(.leftMouseUp, at: lastPosted) }
             if let observer { NSEvent.removeMonitor(observer) }
             if trackingPanel { print("Native panel drag " + diagnostic()) }
         }
+        // Never turn a failed panel hit into a resize of the adjacent app.
+        // Keep the original point and fail before dispatching anything.
+        if trackingPanel && hit != expectedNumber {
+            let samples = (-6...6).map { offset in
+                NSWindow.windowNumber(at: NSPoint(x: start.x + CGFloat(offset), y: start.y),
+                                      belowWindowWithWindowNumber: 0)
+            }
+            throw Failure("Panel margin not exposed: " + diagnostic() + " x[-6...6]=\(samples)")
+        }
         try post(.leftMouseDown, at: start)
+        pressed = true
         // Posting is asynchronous. Wait for delivery to the original window
         // before moving the pointer. Never repeat or retarget a missed press.
         let downDeadline = ContinuousClock.now.advanced(by: .seconds(2))
@@ -783,6 +794,7 @@ import RiftletCapture
         try await betweenButtons?()
         for point in points.dropFirst() {
             try post(.leftMouseDragged, at: point)
+            lastPosted = point
             try await Task.sleep(for: .milliseconds(30))
         }
         try await beforeRelease?()

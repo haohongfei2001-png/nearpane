@@ -27,9 +27,23 @@ final class PanelResizePointer: @unchecked Sendable {
     }
 }
 
-/// A thin, transparent hit band inside the window. Use global pointer deltas:
+/// The panel is borderless with a clear background. A hitTest in its NSView
+/// tree alone can't retain a down over a transparent pixel or a gap between
+/// cards. Give only the narrow drag margin a nonzero backing, including when
+/// the SwiftUI material behind it is being replaced during a layout change.
+@MainActor class PanelDragMargin: NSView {
+    override var acceptsFirstResponder: Bool { false }
+    override var needsPanelToBecomeKey: Bool { false }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor(white: 0.5, alpha: 0.012).setFill()
+        dirtyRect.fill()
+    }
+}
+
+/// A thin hit band inside the window. Use global pointer deltas:
 /// the window origin itself follows the pointer on the right and top edges.
-@MainActor final class PanelResizeGrip: NSView {
+@MainActor final class PanelResizeGrip: PanelDragMargin {
     var changed: ((CGFloat, Bool) -> Void)?
     private var edge = SurfaceEdge.right
     private var range: ClosedRange<Double> = 0...0
@@ -55,8 +69,6 @@ final class PanelResizePointer: @unchecked Sendable {
         }
     }
 
-    override var acceptsFirstResponder: Bool { false }
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func resetCursorRects() {
         addCursorRect(bounds, cursor: edge.isHorizontal ? .resizeUpDown : .resizeLeftRight)
     }
