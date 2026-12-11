@@ -1,0 +1,375 @@
+{
+  "id": "NP-FILE-RENAME-001",
+  "app": {
+    "version": "0.0.9",
+    "build": "129",
+    "cdhash": "a593c760e814899b675ce2a883edc8fee67ddc90"
+  },
+  "started": "2026-12-11T15:19:49.770+08:00",
+  "finished": "2026-12-11T15:24:17.906+08:00",
+  "environment": "Isolated macOS 27.2 (26B123), Pacific local time. All timestamps below in +08 or Unix epoch. Only generated QA files.",
+  "before": {
+    "Dune": {
+      "name": "Map0B4D-Dune.txt",
+      "sha": "4b1d5bdf36869cbf7311bd3046878d4079fa83d7c3abf9c970ef4f372253612a",
+      "savedAt": 818666406.092448,
+      "uuid": "D7726607-8823-4001-93F3-05D96B856241",
+      "originalIntact": true
+    },
+    "Lake": {
+      "name": "Map0B4D-Lake.txt",
+      "sha": "712ab22afb7eaaf4cfa9fe9d8ef9aedb95d7709de262fa8981a28e2fc8478d80",
+      "savedAt": 818666422.816483,
+      "uuid": "3BF8F2AD-55FF-432D-B4C5-A32AC0FD25E0",
+      "originalIntact": true
+    }
+  },
+  "after": {
+    "Dune": {
+      "name": "Map0B4D-Dune.txt",
+      "sha": "4b1d5bdf36869cbf7311bd3046878d4079fa83d7c3abf9c970ef4f372253612a",
+      "savedAt": 818666406.092448,
+      "uuid": "D7726607-8823-4001-93F3-05D96B856241",
+      "originalIntact": true
+    },
+    "Lake": {
+      "name": "Map0B4D-Lake.txt",
+      "sha": "712ab22afb7eaaf4cfa9fe9d8ef9aedb95d7709de262fa8981a28e2fc8478d80",
+      "savedAt": 818666422.816483,
+      "uuid": "3BF8F2AD-55FF-432D-B4C5-A32AC0FD25E0",
+      "originalIntact": true
+    }
+  },
+  "drags": {
+    "Dune": [
+      {
+        "event": "ready",
+        "x": 1172,
+        "y": 621,
+        "w": 220,
+        "h": 135,
+        "displayWidth": 1440,
+        "displayHeight": 900
+      },
+      {
+        "event": "source-drag",
+        "names": [
+          "Map0B4D-Dune.txt"
+        ]
+      },
+      {
+        "event": "source-end",
+        "operation": 1
+      }
+    ],
+    "Lake": [
+      {
+        "event": "ready",
+        "x": 1172,
+        "y": 621,
+        "w": 220,
+        "h": 135,
+        "displayWidth": 1440,
+        "displayHeight": 900
+      },
+      {
+        "event": "source-drag",
+        "names": [
+          "Map0B4D-Lake.txt"
+        ]
+      },
+      {
+        "event": "source-end",
+        "operation": 1
+      }
+    ]
+  },
+  "queryReadback": [
+    {
+      "at": 1796973638.634279,
+      "search": "Map0B4D",
+      "readback": "Map0B4D"
+    },
+    {
+      "at": 1796973669.465142,
+      "search": "Map0B4D",
+      "readback": "Map0B4D"
+    },
+    {
+      "at": 1796973743.461838,
+      "search": "Map0B4D",
+      "readback": "Map0B4D"
+    },
+    {
+      "at": 1796973806.828213,
+      "search": "Map0B4D",
+      "readback": "Map0B4D"
+    }
+  ],
+  "probes": [
+    {
+      "when": "first-A",
+      "at": 1796973675.97858,
+      "counter": [
+        302,
+        303
+      ],
+      "value": "Map0B4D-Dune.txt",
+      "valueChanged": true,
+      "requested": "Map0B4D-Dune.txt",
+      "point": [
+        559,
+        250
+      ],
+      "placeholderOCR": false,
+      "placeholderReviewed": false,
+      "frame": "1211-152113-unique-rename-first-A-before-f392adc549.png"
+    },
+    {
+      "when": "untouched-A",
+      "at": 1796973685.479719,
+      "counter": [
+        304,
+        304
+      ],
+      "value": null,
+      "valueChanged": false,
+      "requested": "Map0B4D-Dune.txt",
+      "point": [
+        559,
+        250
+      ],
+      "manualReview": "frame 9d5f9416e9 shows 名称, full-frame OCR returned 格称, actual copy counter did not advance",
+      "placeholderOCR": false,
+      "placeholderReviewed": true,
+      "frame": "1211-152123-unique-rename-untouched-A-before-9d5f9416e9.png"
+    },
+    {
+      "when": "continue-A",
+      "at": 1796973750.041057,
+      "counter": [
+        307,
+        308
+      ],
+      "value": "Map0B4D-Dune.txt",
+      "valueChanged": true,
+      "requested": "Map0B4D-Dune.txt",
+      "point": [
+        559,
+        250
+      ],
+      "placeholderOCR": false,
+      "placeholderReviewed": false,
+      "frame": "1211-152227-unique-rename-continue-A-before-193063b515.png"
+    },
+    {
+      "when": "repeat-after-navigation-A",
+      "at": 1796973759.163063,
+      "counter": [
+        309,
+        309
+      ],
+      "value": null,
+      "valueChanged": false,
+      "requested": "Map0B4D-Dune.txt",
+      "point": [
+        559,
+        250
+      ],
+      "placeholderOCR": true,
+      "placeholderReviewed": true,
+      "frame": "1211-152236-unique-rename-repeat-after-navigation-A-before-3ff1090225.png"
+    },
+    {
+      "when": "switch-B",
+      "at": 1796973771.1592069,
+      "counter": [
+        310,
+        311
+      ],
+      "value": "Map0B4D-Lake.txt",
+      "valueChanged": true,
+      "requested": "Map0B4D-Lake.txt",
+      "point": [
+        557,
+        208
+      ],
+      "placeholderOCR": false,
+      "placeholderReviewed": false,
+      "frame": "1211-152248-unique-rename-switch-B-before-1a02b9c6b2.png"
+    },
+    {
+      "when": "switch-back-A",
+      "at": 1796973780.2811809,
+      "counter": [
+        312,
+        313
+      ],
+      "value": "Map0B4D-Dune.txt",
+      "valueChanged": true,
+      "requested": "Map0B4D-Dune.txt",
+      "point": [
+        559,
+        250
+      ],
+      "placeholderOCR": false,
+      "placeholderReviewed": false,
+      "frame": "1211-152257-unique-rename-switch-back-A-before-193063b515.png"
+    },
+    {
+      "when": "before-navigation-B",
+      "at": 1796973813.798843,
+      "counter": [
+        316,
+        317
+      ],
+      "value": "Map0B4D-Lake.txt",
+      "valueChanged": true,
+      "requested": "Map0B4D-Lake.txt",
+      "point": [
+        557,
+        208
+      ],
+      "placeholderOCR": false,
+      "placeholderReviewed": false,
+      "frame": "1211-152330-unique-rename-before-navigation-B-before-6bdf2bfa1d.png"
+    },
+    {
+      "when": "after-navigation-B",
+      "at": 1796973827.833896,
+      "counter": [
+        318,
+        319
+      ],
+      "value": "Map0B4D-Lake.txt",
+      "valueChanged": true,
+      "requested": "Map0B4D-Lake.txt",
+      "point": [
+        557,
+        208
+      ],
+      "placeholderOCR": false,
+      "placeholderReviewed": false,
+      "frame": "1211-152345-unique-rename-after-navigation-B-before-6bdf2bfa1d.png"
+    },
+    {
+      "when": "manual-clear",
+      "at": 1796973831.791728,
+      "counter": [
+        320,
+        320
+      ],
+      "value": null,
+      "valueChanged": false,
+      "placeholderOCR": true,
+      "placeholderReviewed": true,
+      "frame": "1211-152349-unique-rename-manual-clear-before-3907e8654d.png"
+    },
+    {
+      "when": "after-manual-clear-B",
+      "at": 1796973845.3811462,
+      "counter": [
+        321,
+        322
+      ],
+      "value": "Map0B4D-Lake.txt",
+      "valueChanged": true,
+      "requested": "Map0B4D-Lake.txt",
+      "point": [
+        557,
+        208
+      ],
+      "placeholderOCR": false,
+      "placeholderReviewed": false,
+      "frame": "1211-152402-unique-rename-after-manual-clear-B-before-564b7963b6.png"
+    },
+    {
+      "when": "verify-original-for-save",
+      "at": 1796973848.1692019,
+      "counter": [
+        323,
+        324
+      ],
+      "value": "Map0B4D-Lake.txt",
+      "valueChanged": true,
+      "placeholderOCR": false,
+      "placeholderReviewed": false,
+      "frame": "1211-152406-unique-rename-verify-original-for-save-before-765cbd922e.png"
+    }
+  ],
+  "method": "Click field, Select All, Copy into a sentinel clipboard and check its change count. Nine distinct openings. manual-clear and verify-original-for-save are in-place controls. No typing before the implicit submission. A = Dune, B = Lake.",
+  "pageRoundTrip": {
+    "at": 1796973821.1459682,
+    "visiblePair": true
+  },
+  "saves": {
+    "implicit": {
+      "at": 1796973762.6744478,
+      "request": 1796973759.876837,
+      "screenshot": "1211-152242-unique-rename-implicit-submitted-a1242c07c8.png",
+      "originalAndArchiveIntact": true,
+      "dialogVisibleByImage": false,
+      "renameErrorByImage": null
+    },
+    "explicit": {
+      "at": 1796973835.467586,
+      "request": 1796973832.496278,
+      "screenshot": "1211-152355-unique-rename-explicit-submitted-0ad9e950ef.png",
+      "originalAndArchiveIntact": true,
+      "dialogVisibleByImage": false,
+      "renameErrorByImage": "未能重命名保存副本，请检查名称后重试。"
+    },
+    "no-change": {
+      "at": 1796973851.3377762,
+      "screenshot": "1211-152411-unique-rename-same-name-no-change-6459424d52.png",
+      "originalAndArchiveIntact": true,
+      "dialogVisibleByImage": false,
+      "renameErrorByImage": null
+    }
+  },
+  "reviewNote": "The explicit result frame shows the list and a bottom error only. Text matching on 重命名保存副本 also matched the error line and falsely suggested an open dialog. The older attachment message appears before and after.",
+  "stops": [
+    {
+      "time": "2026-12-11T15:20:39.276+08:00",
+      "reason": "OCR read zero as O in the Lake row",
+      "guestCreditedAtStop": false
+    },
+    {
+      "time": "2026-12-11T15:21:28.820+08:00",
+      "reason": "OCR read 名称 as 格称 in the dialog",
+      "guestCreditedAtStop": false
+    }
+  ],
+  "images": {
+    "untouched-A-before": {
+      "file": "1211-152123-unique-rename-untouched-A-before-9d5f9416e9.png",
+      "sha256": "9d5f9416e987d1570f4137a7d134b155dc37b73f5b7a5d931985b9105a262e5f",
+      "time": "2026-12-11T15:21:23.007+08:00"
+    },
+    "implicit-before-save": {
+      "file": "1211-152240-unique-rename-implicit-before-save-bfa3f5135d.png",
+      "sha256": "bfa3f5135dca881df8a76b0c9b77b1412497fef09d012707f4b3197d1acdf57e",
+      "time": "2026-12-11T15:22:40.527+08:00"
+    },
+    "implicit-submitted": {
+      "file": "1211-152242-unique-rename-implicit-submitted-a1242c07c8.png",
+      "sha256": "a1242c07c8c33da271628b15ec17d8df77162bb853f5d011ae75706dc9aa50b2",
+      "time": "2026-12-11T15:22:42.672+08:00"
+    },
+    "explicit-before-save": {
+      "file": "1211-152353-unique-rename-explicit-before-save-6a0d12705d.png",
+      "sha256": "6a0d12705df3281ab6a180d4f38579526484fd97e870261fe4ea00adf7c1474b",
+      "time": "2026-12-11T15:23:53.242+08:00"
+    },
+    "explicit-submitted": {
+      "file": "1211-152355-unique-rename-explicit-submitted-0ad9e950ef.png",
+      "sha256": "0ad9e950efe020852460477ca1a734a722aa5200e47514630db413d945a1b1c8",
+      "time": "2026-12-11T15:23:55.463+08:00"
+    },
+    "same-name-no-change": {
+      "file": "1211-152411-unique-rename-same-name-no-change-6459424d52.png",
+      "sha256": "6459424d52542d8094f4202f5ea979e60fd2246b3b7cb89bcdca77414cd8beb7",
+      "time": "2026-12-11T15:24:11.334+08:00"
+    }
+  }
+}
