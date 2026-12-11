@@ -1,1 +1,1 @@
-Batch 40 follows completed 48858109446. Resolve latest runnable Stable, inspect native transfer, workspace and writing journeys.
+Batch 41 follows completed 48868954809. Resolve newest Stable package. Public nearpane-v0.0.12; Stable PR 75 at 93d3bacad63237cce54c4f5edcc62baed3162e21. Exercise selection/restore, attachment delivery, media and input.
