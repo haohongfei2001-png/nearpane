@@ -126,12 +126,39 @@ struct PanelResizeGripTests {
         await Task.yield()
         #expect(await host.finishConfigurationSaving())
         let metric: DisplayMetric = edge.isHorizontal ? .panelHeight : .panelWidth
-        #expect(store.value.displays[main.id]?.measures[metric] == Measure(thickness + 32))
+        #expect(store.value.displays[main.id]?.measures[metric] == Measure(Double(thickness) + 32))
         #expect(store.value.displays[main.id]?.measures[edge.isHorizontal ? .panelWidth : .panelHeight] == nil)
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
         #expect(window.firstResponder === editor && editor.selectedRange() == NSRange(location: 2, length: 3))
         #expect(editor.string == "原位保留当前选区")
         #expect(!window.isVisible && !window.isKeyWindow)
+    }
+
+    @Test func crossingAButtonRowThresholdKeepsTheGrabbedEdgeUnderThePointerUntilRelease() async throws {
+        let (host, store, controller) = await fixture(.right)
+        defer { controller.removePlacement(); controller.close(); host.stop() }
+        let window = try #require(controller.window)
+        // Four buttons need two rows at 240 pt. In this band only the
+        // one-row, wider layout has enough room for the writing viewport.
+        let short = ScreenGeometry(id: main.id, frame: main.frame,
+            visibleFrame: .init(x: 0, y: 620, width: 1440, height: 250), backingScale: main.backingScale)
+        let normalWidth = window.frame.width
+        controller.place(on: short, primary: short.id, content: .toolsOnly)
+        let column = window.frame
+        try #require(column.width == normalWidth + CGFloat(WorkbenchViewport.columnInset))
+        let drag = try gesture(window, .right)
+        try drag(.leftMouseDown, 0)
+        for distance: CGFloat in [2, 10, 4, 60] {
+            try drag(.leftMouseDragged, distance)
+            #expect(window.frame.minX == column.minX - distance && window.frame.maxX == column.maxX)
+            #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
+        }
+        try drag(.leftMouseUp, 60)
+        await Task.yield()
+        #expect(await host.finishConfigurationSaving())
+        #expect(window.frame.width == normalWidth + 60 && window.frame.maxX == column.maxX)
+        #expect(store.value.displays[main.id]?.measures[.panelWidth] == Measure(Double(normalWidth) + 60))
+        #expect(!store.value.surfaceMinimized && !window.isVisible)
     }
 
     @Test func changingDisplaysCancelsAnOldDragAndTheMinimizedRailKeepsTheExpandedWidth() async throws {
@@ -151,7 +178,7 @@ struct PanelResizeGripTests {
         #expect(await host.setSurfaceMinimized(true))
         controller.place(on: other, primary: other.id, content: .toolsOnly)
         let rail = window.frame
-        #expect(rail.width == WorkbenchViewport.columnWidth)
+        #expect(rail.width == CGFloat(WorkbenchViewport.columnWidth))
         #expect(!(window.contentView?.hitTest(innerPoint(window, .left)) is PanelResizeGrip))
         try checkBoundary(window, other, host)
         controller.domainSelection.toggle(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
@@ -163,8 +190,8 @@ struct PanelResizeGripTests {
         try drag(.leftMouseUp, 52)
         await Task.yield()
         #expect(await host.finishConfigurationSaving())
-        let width = open.width - WorkbenchViewport.columnInset + 52
-        #expect(store.value.displays[other.id]?.measures[.panelWidth] == Measure(width))
+        let width = open.width - CGFloat(WorkbenchViewport.columnInset) + 52
+        #expect(store.value.displays[other.id]?.measures[.panelWidth] == Measure(Double(width)))
         #expect(store.value.displays[main.id]?.measures[.panelWidth] == nil)
         #expect(window.frame.minX == rail.minX && window.frame.width == open.width + 52)
         try checkBoundary(window, other, host)

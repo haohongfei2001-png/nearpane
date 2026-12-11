@@ -168,7 +168,46 @@ struct NotebookDayViewportTests {
         #expect(fixture.notebook.continuousText == history && fixture.notebook.days.count == 1)
     }
 
-    @Test func mountedPaperRefreshesAtThePersistedDeadlineWithoutTypingOrReopening() async throws {
+    @Test func nativeDownwardGestureRevealsHistoryAndItsCaretSurvivesRollover() async throws {
+        let history = String(repeating: "旧段落🧪\n", count: 60)
+        let fixture = try Fixture(history, at: Date())
+        defer { fixture.close() }
+        let (paper, scroll) = try await fixture.editor()
+        let page = try #require(scroll.writingPage)
+        try #require(fixture.window.makeFirstResponder(paper))
+        try await fixture.settle { paper.visibleRect.minY > 300 }
+        func wheel(_ delta: Int32) throws {
+            // Feed a precise wheel event to this editor only. Nothing is
+            // posted to the user's desktop or to any other application.
+            let cg = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1,
+                wheel1: delta, wheel2: 0, wheel3: 0))
+            cg.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+            let event = try #require(NSEvent(cgEvent: cg))
+            try #require(event.hasPreciseScrollingDeltas)
+            paper.scrollWheel(with: event)
+        }
+
+        let start = paper.visibleRect.minY
+        try wheel(112)
+        try await fixture.settle { paper.visibleRect.minY < start - 40 }
+        let caret = paper.characterIndexForInsertion(at: CGPoint(x: 10, y: paper.visibleRect.midY))
+        try #require(caret < history.utf16.count)
+        paper.setSelectedRange(NSRange(location: caret, length: 0))
+        let position = paper.visibleRect.minY
+        page.refresh(at: Date().addingTimeInterval(36 * 3_600))
+        try await fixture.settle { paper.blankInsertion != nil }
+        #expect(abs(paper.visibleRect.minY - position) <= 1)
+        #expect(paper.selectedRange() == NSRange(location: caret, length: 0))
+        for _ in 0..<6 {
+            try wheel(-92)
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        try await fixture.settle { abs(paper.visibleRect.minY - page.paperTop) <= 1 }
+        #expect(paper.selectedRange() == NSRange(location: history.utf16.count, length: 0))
+        #expect(fixture.notebook.continuousText == history && fixture.window.firstResponder === paper)
+    }
+
+    private func beforeDeadline() throws -> (Fixture, Date) {
         // Capture a session in a zone with a different local day, then let
         // the real run-loop timer reach 30 minutes of inactivity on this Mac.
         let now = Date()
@@ -176,7 +215,32 @@ struct NotebookDayViewportTests {
         let today = SidebarNotebook.localDayKey(for: now)
         let zone = try #require([14, -10].compactMap { TimeZone(secondsFromGMT: $0 * 3_600) }
             .first { SidebarNotebook.localDayKey(for: start, timeZone: $0) != today })
-        let fixture = try Fixture("跨日", at: start, timeZone: zone)
+        return (try Fixture("跨日", at: start, timeZone: zone),
+                start.addingTimeInterval(SidebarNotebook.WritingSession.idleInterval))
+    }
+
+    @Test func liveCompositionDefersRolloverUntilTheNativeClientCancelsIt() async throws {
+        let (fixture, due) = try beforeDeadline()
+        defer { fixture.close() }
+        let (paper, scroll) = try await fixture.editor()
+        try #require(fixture.window.makeFirstResponder(paper))
+        let old = fixture.notebook.contents
+        let end = NSRange(location: 2, length: 0)
+        paper.setMarkedText("hao", selectedRange: NSRange(location: 3, length: 0), replacementRange: end)
+        try #require(paper.hasMarkedText() && paper.blankInsertion == nil && Date() < due)
+        let origin = scroll.contentView.bounds.origin
+        try await fixture.settle { Date() >= due.addingTimeInterval(0.15) }
+        #expect(paper.hasMarkedText() && paper.markedRange() == NSRange(location: 2, length: 3))
+        #expect(fixture.notebook.contents == old && paper.blankInsertion == nil)
+        #expect(scroll.contentView.bounds.origin == origin && fixture.window.firstResponder === paper)
+        paper.setMarkedText("", selectedRange: .init(location: 0, length: 0), replacementRange: paper.markedRange())
+        try await fixture.settle { !paper.hasMarkedText() && paper.blankInsertion != nil && scroll.contentView.bounds.minY > 0 }
+        #expect(paper.string == "跨日" && paper.selectedRange() == end)
+        #expect(fixture.notebook.contents == old && !fixture.notebook.documentHistory.manager.canUndo)
+    }
+
+    @Test func mountedPaperRefreshesAtThePersistedDeadlineWithoutTypingOrReopening() async throws {
+        let (fixture, _) = try beforeDeadline()
         defer { fixture.close() }
         let (paper, scroll) = try await fixture.editor()
         let old = fixture.notebook.contents

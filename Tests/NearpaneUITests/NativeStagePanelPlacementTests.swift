@@ -40,7 +40,7 @@ struct NativeStagePanelPlacementTests {
         } else {
             #expect(adjustedRequest.maxY == originalRequest.maxY)
             #expect(adjustedRequest.height < originalRequest.height && adjustedRequest.height >= 68)
-            #expect(adjustedRequest.width == originalRequest.width + WorkbenchViewport.columnInset)
+            #expect(Double(adjustedRequest.width) == Double(originalRequest.width) + WorkbenchViewport.columnInset)
             #expect(edge == .left ? adjustedFrame.minX == originalFrame.minX : adjustedFrame.maxX == originalFrame.maxX)
         }
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
