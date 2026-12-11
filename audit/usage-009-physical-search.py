@@ -291,8 +291,18 @@ if os.environ.get("NP_FEEDBACK_DRAFT") == "1":
         time.sleep(.45)
         read_draft(label+"-about")
         if not node(area).get("frame"):
-            reach(opener)
-            time.sleep(.85)
+            for dx in (60,78,26):
+                d=node(opener)
+                if d.get("value")=="1":break
+                x,y,w,h=d["frame"]
+                pt=(round(x+dx),round(y+h/2))
+                check=ctl("rowhit",*pt,opener)
+                if check.get("pid")!=pid or not any(a.get("id")==opener for a in check["ancestors"]):raise RuntimeError("Label hit changed")
+                posted=ctl("click",*pt)
+                event("feedback-hit",point=pt,hit=check,posted=posted,before=d)
+                time.sleep(.8)
+                read_draft(label+"-offset-"+str(dx))
+            time.sleep(.5)
         read_draft(label+"-opened")
     def prepare():
         ctl("activate",pid)
