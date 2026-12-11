@@ -240,30 +240,100 @@ def search_revisit():
     inspect("01-initial")
     if node(main_editor).get("value") != body or node(shelf).get("value") != body:
         raise RuntimeError("Initial text mismatch")
-    query("红")
-    inspect("02-red")
-    click("notebook-search-next")
-    click("notebook-search-next")
-    inspect("03-red-third")
-    click("notebook-close-search")
-    inspect("04-closed")
-    query("蓝")
-    inspect("05-blue-reopened")
-    query("红")
-    inspect("06-red-direct")
-    click("notebook-search-previous")
-    inspect("07-red-wrap")
-    query("蓝")
-    inspect("08-blue-direct")
-    click("notebook-search-previous")
-    inspect("09-blue-wrap")
-    click("notebook-close-search")
-    inspect("10-closed")
-    query("绿")
-    inspect("11-green-reopened")
-    query("紫")
-    inspect("12-no-match")
-    query("乙丙")
+    def contextual_copy(label):
+        current = node(main_editor)
+        if not current.get("selectionBox"):
+            raise RuntimeError("No selected range geometry")
+        x,y,w,h = current["selectionBox"]
+        point = [x+w*.5, y+h*.5]
+        hit = ctl("rowhit",*point,main_editor)
+        event("selection-hit", stage=label, point=point, hit=hit)
+        if hit.get("pid") != pid or not any(a.get("id")==main_editor for a in hit.get("ancestors",[])):
+            raise RuntimeError("Right-click point outside main editor")
+        subprocess.run(["pbcopy"],input=b"NP-CONTROL",check=True)
+        if not ctl("contextclick",*point).get("posted"):
+            raise RuntimeError("Context click not posted")
+        inspect(label+"-menu")
+        titles = ("拷贝","复制","Copy")
+        def copy_item(row):
+            return row.get("role") == "AXMenuItem" and any(
+                row.get(k) in titles for k in ("title","description","value"))
+        candidates = [node(name,"text") for name in titles]
+        points = []
+        for item in candidates:
+            if copy_item(item) and item.get("frame"):
+                left,top,width,height = item["frame"]
+                points.append((left+width/2,top+height/2))
+        points.extend((point[0]+51, point[1]+delta) for delta in range(10,418,10))
+        for where in points:
+            target = ctl("point", *where)
+            if target.get("pid")==pid and copy_item(target):
+                result=ctl("click",*where)
+                event("menu-click",stage=label,point=where,target=target,result=result)
+                break
+        else:
+            ctl("keyboard",pid,"escape")
+            raise RuntimeError("No verified Copy menu item")
+        time.sleep(.45)
+        copied = subprocess.check_output(["pbpaste"],text=True)
+        event("clipboard", stage=label, text=copied, selection=current)
+        if copied not in ("甲乙","乙丙"):
+            raise RuntimeError("Copy did not return a known selection")
+        receiver = Path(tempfile.mkdtemp())/(label+".txt")
+        receiver.write_text("PASTE HERE")
+        subprocess.run(["open","-a","TextEdit",str(receiver)],check=True)
+        for _ in range(32):
+            time.sleep(.25)
+            front=ctl("front")
+            te=front.get("pid")
+            if not any(a.get("pid")==te for a in ctl("apps","com.apple.TextEdit")):
+                continue
+            field=ctl("find",te,"text","PASTE HERE")
+            if field.get("role")=="AXTextArea" and field.get("frame"):
+                break
+        else:
+            raise RuntimeError("TextEdit did not expose receiver")
+        command='tell application "System Events" to keystroke "{}" using command down'
+        for key in ("a","v"):
+            if ctl("front").get("pid")!=te:
+                raise RuntimeError("TextEdit lost focus")
+            subprocess.run(["osascript","-e",command.format(key)],check=True,timeout=10)
+            time.sleep(.4)
+        pasted = ctl("find",te,"text",copied)
+        event("paste",stage=label,receiver=te,field=pasted)
+        subprocess.run(["screencapture","-x",str(out/(label+"-paste.png"))],check=True)
+        if pasted.get("role")!="AXTextArea":
+            raise RuntimeError("Paste did not reach the real document")
+        ctl("activate",pid)
+        time.sleep(.55)
+
+    if os.environ.get("NP_CONTEXT_COPY") == "1":
+        query("乙丙")
+    else:
+        query("红")
+        inspect("02-red")
+        click("notebook-search-next")
+        click("notebook-search-next")
+        inspect("03-red-third")
+        click("notebook-close-search")
+        inspect("04-closed")
+        query("蓝")
+        inspect("05-blue-reopened")
+        query("红")
+        inspect("06-red-direct")
+        click("notebook-search-previous")
+        inspect("07-red-wrap")
+        query("蓝")
+        inspect("08-blue-direct")
+        click("notebook-search-previous")
+        inspect("09-blue-wrap")
+        click("notebook-close-search")
+        inspect("10-closed")
+        query("绿")
+        inspect("11-green-reopened")
+        query("紫")
+        inspect("12-no-match")
+        query("乙丙")
     inspect("13-before-prefix")
     focus_editor(shelf)
     cmdkey("home")
@@ -274,8 +344,12 @@ def search_revisit():
     inspect("15-after-prefix")
     time.sleep(1)
     inspect("16-settled")
+    if os.environ.get("NP_CONTEXT_COPY") == "1":
+        contextual_copy("drift")
     click("notebook-search-next")
     inspect("17-navigate-again")
+    if os.environ.get("NP_CONTEXT_COPY") == "1":
+        contextual_copy("relocated")
     if node(main_editor).get("value") != "序"+body:
         raise RuntimeError("Unexpected stored text")
 
