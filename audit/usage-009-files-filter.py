@@ -404,6 +404,78 @@ if os.environ.get("NP_BROWSER_GROUP") == "1":
     event("done",originals={p.name:digest(p) for p in paths})
     raise SystemExit(0)
 
+if os.environ.get("NP_FINDER_RECEIVER_CONTROL") == "1":
+    target = Path(tempfile.mkdtemp(prefix="NP-Receiving-"))
+    reference = folder / ("Finder-control-" + unique + ".txt")
+    reference.write_text("Native Finder destination calibration " + unique)
+    inventory = {p.name: digest(p) for p in [reference, *paths]}
+    subprocess.run(["open", str(target)], check=True)
+    time.sleep(.8)
+    bounds = ctl("windowplace", finder, target.name, 430, 320, 550, 370).get("frame")
+    if not bounds:
+        raise RuntimeError("Missing independent receiving window")
+    subprocess.run(["open", "-R", str(reference)], check=True)
+    time.sleep(.8)
+    ctl("windowplace", finder, folder.name, 0, 38, 630, 325)
+    time.sleep(.45)
+
+    def finder_drop(label, source, owner, name, identifier=None):
+        source_hit = ctl("rowhit", *source, identifier or name)
+        matched = any(n.get("id") == identifier if identifier else
+                      name in (n.get("title"), n.get("value"), n.get("description"))
+                      for n in source_hit.get("ancestors", []))
+        x, y, w, h = bounds
+        for fx, fy in ((.74,.70), (.65,.79), (.85,.65), (.57,.86)):
+            end = [round(x + w*fx), round(y + h*fy)]
+            hit = ctl("rowhit", *end, target.name)
+            chain = hit.get("ancestors", [])
+            if (hit.get("pid") == finder and hit.get("role") in ("AXList","AXScrollArea") and
+                    any(n.get("role") == "AXWindow" and n.get("title") == target.name for n in chain)):
+                break
+        else:
+            photo(label + "-covered")
+            raise RuntimeError("Finder receiving area is not exposed")
+        event("receiver-endpoints", stage=label, source=source, sourceHit=source_hit,
+              destination=end, destinationHit=hit, expected=inventory[name])
+        if source_hit.get("pid") != owner or not matched or (target/name).exists():
+            raise RuntimeError("Source or empty destination not verified")
+        photo(label + "-before")
+        posted = ctl("drag", *source, *end)
+        event("receiver-release", stage=label, posted=posted)
+        started = time.monotonic()
+        received = False
+        for delay in (.25, 1.0, 3.0, 5.0):
+            time.sleep(max(0, started + delay - time.monotonic()))
+            got = digest(target / name)
+            received = got == inventory[name]
+            event("receiver-readback", stage=label, name=name, sha256=got,
+                  expected=inventory[name], received=received)
+            if received: break
+        photo(label + "-after")
+        return received
+
+    source = ctl("find", finder, "text", reference.name)
+    if not source.get("frame"):
+        raise RuntimeError("Finder reference unavailable")
+    positive = finder_drop("finder-origin", mid(source), finder, reference.name)
+    subprocess.run(["open", str(app)], check=True)
+    ctl("activate", pid)
+    ctl("place", pid, "nearpane-main-window", 0, 34, 735, 525)
+    time.sleep(.65)
+    results = {}
+    for index, area in enumerate(("icon","label")):
+        item = paths[index]
+        identifier = rows[item.name]
+        frame = node(identifier)["frame"]
+        x,y,w,h = frame
+        point = [round(x + (22 if area == "icon" else w/2)), round(y + h/2)]
+        results[area] = finder_drop("archive-" + area, point, pid, item.name, identifier)
+        ctl("activate",pid)
+        time.sleep(.4)
+    event("comparison", finderControl=positive, archive=results,
+          originals={p.name: digest(p) == inventory[p.name] for p in paths})
+    raise SystemExit(0)
+
 if os.environ.get("NP_MULTI_DELIVERY") == "1":
     # Compare a single archived file and a selected pair in separate empty Finder folders.
     # Verify the actual receiving directory, item count, names and bytes after each release.
