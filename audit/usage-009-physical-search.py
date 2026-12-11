@@ -305,14 +305,34 @@ if os.environ.get("NP_WAKE_NOTE") == "1":
         edited = record_body("after-edit")
         if edited != before + after_marker:
             raise RuntimeError("First post-wake edit differs from the expected append")
-        if not click("settings-nav-tasksArchive", optional=True):
-            click("settings-nav-fileArchive")
+        click("main-nav-modules")
         snap("wake-other-page")
+        click("main-nav-library")
         click("settings-nav-memoArchive")
         returned = record_body("after-page-return")
         snap("wake-note-returned")
         if edited != returned:
             raise RuntimeError("Post-wake edit changed on return")
+        cmdkey("quit")
+        deadline=time.monotonic()+15
+        while time.monotonic()<deadline and any(a["pid"]==pid for a in ctl("apps",info["CFBundleIdentifier"])): time.sleep(.25)
+        if any(a["pid"]==pid for a in ctl("apps",info["CFBundleIdentifier"])):raise RuntimeError("Normal quit not confirmed")
+        subprocess.run(["open",str(app)],check=True)
+        next_hosts=[]
+        deadline=time.monotonic()+15
+        while time.monotonic()<deadline:
+            next_hosts=[a for a in ctl("apps",info["CFBundleIdentifier"]) if Path(a["path"]).resolve()==app and a["pid"]!=pid]
+            if len(next_hosts)==1:break
+            time.sleep(.25)
+        if len(next_hosts)!=1:raise RuntimeError("Missing fresh process after open")
+        previous=pid;pid=next_hosts[0]["pid"];event("relaunched",previous=previous,current=pid)
+        time.sleep(1);subprocess.run(["open",str(app)],check=True);time.sleep(.7)
+        click("product-permission-guidance-close",optional=True)
+        click("main-nav-library");click("settings-nav-memoArchive",optional=True)
+        reopened=record_body("after-restart")
+        snap("wake-note-reopened")
+        if edited != reopened:
+            raise RuntimeError("Restored text changed after quit")
     except Exception as exc:
         event("partial", reason=str(exc))
         subprocess.run(["screencapture", "-x", str(out / "wake-note-blocked.png")])
