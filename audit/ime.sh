@@ -280,6 +280,27 @@ static BOOL expandTiny(void) {
         return YES;
     }return NO;
 }
+static void testBelow(NSString *tag){
+    if(!getenv("HIT_LOG"))return;
+    waitMS(750);snap([tag stringByAppendingString:@"-below"],YES);
+    for(NSNumber *num in @[@308,@243,@250,@308]){
+        CGPoint p=CGPointMake(CGDisplayPixelsWide(CGMainDisplayID())-120,num.doubleValue);
+        if(CGDisplayPixelsWide(CGMainDisplayID())!=1024)break;
+        AXUIElementRef sys=AXUIElementCreateSystemWide(),hit=NULL;
+        AXUIElementCopyElementAtPosition(sys,p.x,p.y,&hit);CFRelease(sys);
+        if(!hit)continue;
+        pid_t owner=0;AXUIElementGetPid(hit,&owner);
+        NSString *ident=scalar(attr(hit,@"AXIdentifier")),*role=scalar(attr(hit,@"AXRole"));CFRelease(hit);
+        BOOL ok=owner==app.processIdentifier || owner==atoi(getenv("HIT_PID"));
+        logEvent(@"below-hit",@{@"tag":tag,@"point":@[@(p.x),@(p.y)],@"owner":@(owner),@"host":@(app.processIdentifier),@"target":@(atoi(getenv("HIT_PID"))),@"id":ident,@"role":role,@"posting":@(ok),@"wins":winList()});
+        if(!ok)continue;
+        CGEventType seq[]={kCGEventMouseMoved,kCGEventLeftMouseDown,kCGEventLeftMouseUp};
+        for(int j=0;j<3;++j){CGEventRef ev=CGEventCreateMouseEvent(NULL,seq[j],p,kCGMouseButtonLeft);if(!ev)break;
+            if(j)CGEventSetIntegerValueField(ev,kCGMouseEventClickState,1);
+            CGEventPost(kCGHIDEventTap,ev);CFRelease(ev);waitMS(60);}
+        waitMS(220);
+    }
+}
 int main(void){@autoreleasepool{
  out=NSProcessInfo.processInfo.environment[@"OUT"];NSString *path=NSProcessInfo.processInfo.environment[@"APP"];NSString *lp=[out stringByAppendingPathComponent:@"ime-events.jsonl"];
  [NSFileManager.defaultManager createFileAtPath:lp contents:nil attributes:nil];logFile=[NSFileHandle fileHandleForWritingAtPath:lp];
@@ -293,14 +314,14 @@ int main(void){@autoreleasepool{
  if(getenv("NP_MENU_MINI")){
     if(![NSProcessInfo.processInfo.environment[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"])return 77;
     physical(@"nearpane-domain-com.holdsnow.nearpane.memo");waitMS(650);
-    snap(@"01-start",YES);
+    snap(@"01-start",YES);testBelow(@"01");
     for(int i=0;i<2;i++){
         NSString *tag=[NSString stringWithFormat:@"%d",i+2];
         if(!toggleViaMenu(tag)){snap(@"blocked-menu",YES);return 78;}
         waitMS(520);snap([tag stringByAppendingString:@"-folded"],YES);
         waitMS(1300);snap([tag stringByAppendingString:@"-still"],YES);
         if(!expandTiny()){snap(@"blocked-strip",YES);return 79;}
-        waitMS(900);snap([tag stringByAppendingString:@"-expanded"],YES);
+        waitMS(900);snap([tag stringByAppendingString:@"-expanded"],YES);testBelow(tag);
     }
     return 0;
  }
@@ -349,4 +370,35 @@ int main(void){@autoreleasepool{
 }}
 OBJC
 /usr/bin/xcrun clang -O1 -fobjc-arc -framework Carbon -framework AppKit -framework ApplicationServices "$temp/ime.m" -o "$temp/ime"
+if [[ "${NP_BELOW:-}" == 1 ]]; then
+cat > "$temp/probe.m" <<'OBJC'
+#import <AppKit/AppKit.h>
+@interface DropTarget : NSView
+@end
+@implementation DropTarget
+- (BOOL)acceptsFirstMouse:(NSEvent*)event {return YES;}
+- (void)drawRect:(NSRect)rect {[[NSColor colorWithCalibratedRed:0.4 green:0.8 blue:0.75 alpha:1]setFill];NSRectFill(rect);
+ [@"Click target" drawAtPoint:NSMakePoint(15,24) withAttributes:nil];}
+- (void)mouseDown:(NSEvent*)event {
+ FILE *f=fopen(getenv("HIT_LOG"),"a");if(!f)return;
+ CGPoint q=NSEvent.mouseLocation;
+ fprintf(f,"%.6f %.0f %.0f\n", NSProcessInfo.processInfo.systemUptime,q.x,NSMaxY(NSScreen.screens[0].frame)-q.y);
+ fclose(f);
+}
+@end
+int main(){@autoreleasepool{
+ [NSApplication sharedApplication];[NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+ NSRect screen=NSScreen.screens[0].frame;
+ NSWindow *win=[[NSWindow alloc]initWithContentRect:NSMakeRect(NSMaxX(screen)-232,NSMaxY(screen)-356,214,170) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
+ win.contentView=[[DropTarget alloc]initWithFrame:NSMakeRect(0,0,214,170)];
+ [win orderFrontRegardless];[NSApp run];return 0;
+}}
+
+OBJC
+/usr/bin/xcrun clang -O1 -fobjc-arc -framework AppKit "$temp/probe.m" -o "$temp/probe"
+export HIT_LOG="$OUT/mouse.txt"; touch "$HIT_LOG"
+"$temp/probe" &
+export HIT_PID=$!
+trap 'kill "$HIT_PID" || true; rm -rf "$temp"' EXIT
+fi
 "$temp/ime"
