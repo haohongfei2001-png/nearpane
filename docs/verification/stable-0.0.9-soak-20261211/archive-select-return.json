@@ -1,0 +1,1041 @@
+{
+  "started": 1796976429.175296,
+  "finished": 1796976453.1499772,
+  "version": "0.0.9",
+  "build": 129,
+  "pid": 35399,
+  "startSample": {
+    "epoch": 1796976429.2935135,
+    "pid": 35399,
+    "process_start": 6383249798223,
+    "rss_kib": 134864,
+    "footprint": 242206328,
+    "open_fds": 22,
+    "threads": 8,
+    "cpu_pct": 1.4,
+    "bytes_read": 598794240,
+    "bytes_written": 64860160
+  },
+  "endSample": {
+    "epoch": 1796976453.0968425,
+    "pid": 35399,
+    "process_start": 6383249798223,
+    "rss_kib": 138768,
+    "footprint": 231442040,
+    "open_fds": 22,
+    "threads": 8,
+    "cpu_pct": 8,
+    "bytes_read": 598810624,
+    "bytes_written": 64860160
+  },
+  "comparisons": [
+    {
+      "case": "read-A",
+      "openedOrSelected": 72,
+      "thenPressed": 71,
+      "beforeCount": 67,
+      "afterCount": 1,
+      "detailAfter": 71,
+      "checkedAt": 1796976434.965169
+    },
+    {
+      "case": "choose-A",
+      "openedOrSelected": 72,
+      "thenPressed": 71,
+      "beforeCount": 67,
+      "afterCount": 66,
+      "detailAfter": null,
+      "checkedAt": 1796976440.644118
+    },
+    {
+      "case": "choose-B",
+      "openedOrSelected": 70,
+      "thenPressed": 69,
+      "beforeCount": 67,
+      "afterCount": 66,
+      "detailAfter": null,
+      "checkedAt": 1796976445.922751
+    },
+    {
+      "case": "read-B",
+      "openedOrSelected": 70,
+      "thenPressed": 69,
+      "beforeCount": 67,
+      "afterCount": 1,
+      "detailAfter": 69,
+      "checkedAt": 1796976451.2461061
+    }
+  ],
+  "presses": [
+    {
+      "epoch": 1796976430.773726,
+      "thumbnail": 72,
+      "id": "archive-capture-03FB467E-18C6-43FD-A7B2-DAD1A6794EC8",
+      "grid": {
+        "y": 275,
+        "w": 616,
+        "x": 392,
+        "h": 554
+      },
+      "frame": {
+        "y": 313,
+        "w": 140,
+        "x": 396,
+        "h": 142
+      },
+      "modifiers": 0,
+      "action": "AXPress"
+    },
+    {
+      "epoch": 1796976433.989793,
+      "thumbnail": 71,
+      "id": "archive-capture-BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+      "grid": {
+        "y": 275,
+        "w": 616,
+        "x": 392,
+        "h": 554
+      },
+      "frame": {
+        "y": 313,
+        "w": 140,
+        "x": 552,
+        "h": 142
+      },
+      "modifiers": 0,
+      "action": "AXPress"
+    },
+    {
+      "epoch": 1796976437.534505,
+      "thumbnail": 72,
+      "id": "archive-capture-03FB467E-18C6-43FD-A7B2-DAD1A6794EC8",
+      "grid": {
+        "y": 275,
+        "w": 616,
+        "x": 392,
+        "h": 554
+      },
+      "frame": {
+        "y": 313,
+        "w": 140,
+        "x": 396,
+        "h": 142
+      },
+      "modifiers": 0,
+      "action": "AXPress"
+    },
+    {
+      "epoch": 1796976439.707606,
+      "thumbnail": 71,
+      "id": "archive-capture-BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+      "grid": {
+        "y": 275,
+        "w": 616,
+        "x": 392,
+        "h": 554
+      },
+      "frame": {
+        "y": 313,
+        "w": 140,
+        "x": 552,
+        "h": 142
+      },
+      "modifiers": 0,
+      "action": "AXPress"
+    },
+    {
+      "epoch": 1796976442.788071,
+      "thumbnail": 70,
+      "id": "archive-capture-F0CFD748-6F7C-4B7A-8A7D-DFB01E1FD647",
+      "grid": {
+        "y": 275,
+        "w": 616,
+        "x": 392,
+        "h": 554
+      },
+      "frame": {
+        "y": 313,
+        "w": 140,
+        "x": 708,
+        "h": 142
+      },
+      "modifiers": 0,
+      "action": "AXPress"
+    },
+    {
+      "epoch": 1796976444.969912,
+      "thumbnail": 69,
+      "id": "archive-capture-ED32E6B9-E916-43A6-992D-7EC51E5A6DD3",
+      "grid": {
+        "y": 275,
+        "w": 616,
+        "x": 392,
+        "h": 554
+      },
+      "frame": {
+        "y": 313,
+        "w": 140,
+        "x": 864,
+        "h": 142
+      },
+      "modifiers": 0,
+      "action": "AXPress"
+    },
+    {
+      "epoch": 1796976447.120852,
+      "thumbnail": 70,
+      "id": "archive-capture-F0CFD748-6F7C-4B7A-8A7D-DFB01E1FD647",
+      "grid": {
+        "y": 275,
+        "w": 616,
+        "x": 392,
+        "h": 554
+      },
+      "frame": {
+        "y": 313,
+        "w": 140,
+        "x": 708,
+        "h": 142
+      },
+      "modifiers": 0,
+      "action": "AXPress"
+    },
+    {
+      "epoch": 1796976450.292767,
+      "thumbnail": 69,
+      "id": "archive-capture-ED32E6B9-E916-43A6-992D-7EC51E5A6DD3",
+      "grid": {
+        "y": 275,
+        "w": 616,
+        "x": 392,
+        "h": 554
+      },
+      "frame": {
+        "y": 313,
+        "w": 140,
+        "x": 864,
+        "h": 142
+      },
+      "modifiers": 0,
+      "action": "AXPress"
+    }
+  ],
+  "originalsUnchanged": true,
+  "sourceSHA256": "5e2cae3500d5de4cfe7b3f4214be216cff922858f66a0659a914fcc9e124bb99",
+  "unchangedOriginalsCount": 67,
+  "unchangedSHA256BySequence": {
+    "2": "f8d98fdc07d32b5aa7b307c8829b1a63d5c85cf4ed692b5f664ebd464a125f6c",
+    "3": "4ab107482d74e932d752128ee0eaae44db6e3c690a8aa3d2518b6045cd202493",
+    "4": "f8d98fdc07d32b5aa7b307c8829b1a63d5c85cf4ed692b5f664ebd464a125f6c",
+    "6": "5e2a9cf701a4251438ff5cecabd7ae075f09e577a7af15a261022c89c775d105",
+    "7": "9224ad8b132cffd74662500fa951eaf8da37c0b1456f07f21e87adca60e10b67",
+    "8": "5e2a9cf701a4251438ff5cecabd7ae075f09e577a7af15a261022c89c775d105",
+    "9": "22c204374605f74688bd59556739055c919bddb1f4cf7c48281e0ee33ffe7731",
+    "10": "9e0260973bf8523c78881aae5273965c72640fc67d868da86b8871c910c8627e",
+    "11": "8ca3b2672fa94057ecc000b8f3b232435e3de65a6865a013997b3a32aa0fc160",
+    "12": "88f0f2f5602f3bc55a6a3bce85ebe0d9cb438ba8165d8c0c929906cb8ed0b520",
+    "13": "b3e73627832f66d463e967709b7fd53f673e6fbb78bb8452404a18e68d180555",
+    "14": "22c204374605f74688bd59556739055c919bddb1f4cf7c48281e0ee33ffe7731",
+    "15": "9e0260973bf8523c78881aae5273965c72640fc67d868da86b8871c910c8627e",
+    "16": "8ca3b2672fa94057ecc000b8f3b232435e3de65a6865a013997b3a32aa0fc160",
+    "17": "88f0f2f5602f3bc55a6a3bce85ebe0d9cb438ba8165d8c0c929906cb8ed0b520",
+    "18": "b3e73627832f66d463e967709b7fd53f673e6fbb78bb8452404a18e68d180555",
+    "19": "d23afab895db8205b59338235be284d2df9e8dba0a07c64624a3df03197b5367",
+    "20": "6728309b6351d28f3f36994b81e6ef9530389f885c0457872e012598b55b3c7b",
+    "21": "62bde9a51c7d7617e3a08033972ca9cacb1c32255b692d85c190860033ececbc",
+    "22": "7b6e348a21fa5fa83158922960301115236c8ff3ac0c59945d12e5e9bb0bb325",
+    "23": "d23afab895db8205b59338235be284d2df9e8dba0a07c64624a3df03197b5367",
+    "24": "6728309b6351d28f3f36994b81e6ef9530389f885c0457872e012598b55b3c7b",
+    "25": "62bde9a51c7d7617e3a08033972ca9cacb1c32255b692d85c190860033ececbc",
+    "26": "7b6e348a21fa5fa83158922960301115236c8ff3ac0c59945d12e5e9bb0bb325",
+    "27": "f8d98fdc07d32b5aa7b307c8829b1a63d5c85cf4ed692b5f664ebd464a125f6c",
+    "28": "f8d98fdc07d32b5aa7b307c8829b1a63d5c85cf4ed692b5f664ebd464a125f6c",
+    "29": "f8d98fdc07d32b5aa7b307c8829b1a63d5c85cf4ed692b5f664ebd464a125f6c",
+    "30": "22c204374605f74688bd59556739055c919bddb1f4cf7c48281e0ee33ffe7731",
+    "31": "9e0260973bf8523c78881aae5273965c72640fc67d868da86b8871c910c8627e",
+    "32": "8ca3b2672fa94057ecc000b8f3b232435e3de65a6865a013997b3a32aa0fc160",
+    "33": "88f0f2f5602f3bc55a6a3bce85ebe0d9cb438ba8165d8c0c929906cb8ed0b520",
+    "34": "b3e73627832f66d463e967709b7fd53f673e6fbb78bb8452404a18e68d180555",
+    "35": "22c204374605f74688bd59556739055c919bddb1f4cf7c48281e0ee33ffe7731",
+    "36": "9e0260973bf8523c78881aae5273965c72640fc67d868da86b8871c910c8627e",
+    "37": "8ca3b2672fa94057ecc000b8f3b232435e3de65a6865a013997b3a32aa0fc160",
+    "38": "88f0f2f5602f3bc55a6a3bce85ebe0d9cb438ba8165d8c0c929906cb8ed0b520",
+    "39": "b3e73627832f66d463e967709b7fd53f673e6fbb78bb8452404a18e68d180555",
+    "40": "22c204374605f74688bd59556739055c919bddb1f4cf7c48281e0ee33ffe7731",
+    "41": "9e0260973bf8523c78881aae5273965c72640fc67d868da86b8871c910c8627e",
+    "42": "8ca3b2672fa94057ecc000b8f3b232435e3de65a6865a013997b3a32aa0fc160",
+    "43": "88f0f2f5602f3bc55a6a3bce85ebe0d9cb438ba8165d8c0c929906cb8ed0b520",
+    "44": "b3e73627832f66d463e967709b7fd53f673e6fbb78bb8452404a18e68d180555",
+    "45": "22c204374605f74688bd59556739055c919bddb1f4cf7c48281e0ee33ffe7731",
+    "46": "9e0260973bf8523c78881aae5273965c72640fc67d868da86b8871c910c8627e",
+    "47": "8ca3b2672fa94057ecc000b8f3b232435e3de65a6865a013997b3a32aa0fc160",
+    "48": "88f0f2f5602f3bc55a6a3bce85ebe0d9cb438ba8165d8c0c929906cb8ed0b520",
+    "49": "b3e73627832f66d463e967709b7fd53f673e6fbb78bb8452404a18e68d180555",
+    "50": "d55538327200f5221da0922105369bf63df55156a034049fc75a38052c083141",
+    "51": "406cc6ab2e184f3cdc91129f9d35369c5c9a67ce41ece593f1f77c399d66181c",
+    "52": "d55538327200f5221da0922105369bf63df55156a034049fc75a38052c083141",
+    "53": "406cc6ab2e184f3cdc91129f9d35369c5c9a67ce41ece593f1f77c399d66181c",
+    "54": "d55538327200f5221da0922105369bf63df55156a034049fc75a38052c083141",
+    "55": "406cc6ab2e184f3cdc91129f9d35369c5c9a67ce41ece593f1f77c399d66181c",
+    "56": "0a09d5fa34052b8e98834b2d0512530659f5d2a9a15fdef1ff9072c6f3a1581f",
+    "57": "23fc0dbf7aa53d17ca4f7a49dcfec25770161dea83b0d5d46320f331604f091a",
+    "58": "f2b2377ac9c933b8b59c36324b27d9f7a7d97a9f706ceaf82ed209519a1acaf1",
+    "59": "751709bace8f7c999d599b9f376f531a223a05c38cc8137fd64fe2a8dc7ab25a",
+    "60": "d55538327200f5221da0922105369bf63df55156a034049fc75a38052c083141",
+    "61": "406cc6ab2e184f3cdc91129f9d35369c5c9a67ce41ece593f1f77c399d66181c",
+    "63": "c2bf76ce4f6d84c1129c294189933dbc1cf465dbdfeb7d4b05caa08e42c7625d",
+    "66": "4b61d5b9a99c4eaeeea4390f26e19e56144c5781695aa98290308711fb94773d",
+    "67": "a5a5de3ebb427c31b4c1d0a4a86245240690e18270a51e8adaacaf3bdf31117a",
+    "68": "6e70781262dbd3cff01bfff1d9c8e8719ffda89bb62d37f245a09701ae596aca",
+    "69": "4c5500b12b4f2eaa8f3a57d5c64d59f2f494789070edf5a545d0255991f3fdf3",
+    "70": "749eac39f224befdeb96f0e6d3f80c044707438c8d6a7c323241a873bf766a33",
+    "71": "9ccffbf3e2015a2299f5852e01b557329ff3093c0a7cff2b713397b786980b4a",
+    "72": "0d8e329f9ed662d0eeedcd648f134faaad131698c12debf5ee1526ff5fd852de"
+  },
+  "records": [
+    {
+      "epoch": 1796976431.7598379,
+      "label": "read-A-open",
+      "selected": 1,
+      "detail": 72,
+      "toolbar": {
+        "screenshot-archive-select": false,
+        "screenshot-archive-select-all": true,
+        "取消选择": true,
+        "screenshot-archive-delete-selected": true,
+        "screenshot-library-back": true
+      },
+      "visibleInTree": 7,
+      "buttons": {
+        "72": {
+          "id": "archive-capture-03FB467E-18C6-43FD-A7B2-DAD1A6794EC8",
+          "AXDescription": "截图 72，2026/12/11 15:40，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        },
+        "71": {
+          "id": "archive-capture-BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+          "AXDescription": "截图 71，2026/12/11 13:53，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        }
+      },
+      "frameSHA256": "af7b1bd12f2a08c04c4aa53401df2458aaf786d6490d7deb9d698bb7c3666257",
+      "window": 27151
+    },
+    {
+      "epoch": 1796976432.76793,
+      "label": "read-A-back",
+      "selected": 1,
+      "detail": null,
+      "toolbar": {
+        "screenshot-archive-select": false,
+        "screenshot-archive-select-all": true,
+        "取消选择": true,
+        "screenshot-archive-delete-selected": true,
+        "screenshot-library-back": false
+      },
+      "visibleInTree": 28,
+      "buttons": {
+        "72": {
+          "id": "archive-capture-03FB467E-18C6-43FD-A7B2-DAD1A6794EC8",
+          "AXDescription": "截图 72，2026/12/11 15:40，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        },
+        "71": {
+          "id": "archive-capture-BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+          "AXDescription": "截图 71，2026/12/11 13:53，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        }
+      },
+      "frameSHA256": "805eec0af14b32fa625a9cc69942a190afb6e5c59ec03335da52304306a5f782",
+      "window": 27151,
+      "publishedImage": "archive-select-returned.png"
+    },
+    {
+      "epoch": 1796976433.750819,
+      "label": "read-A-all",
+      "selected": 67,
+      "detail": null,
+      "toolbar": {
+        "screenshot-archive-select": false,
+        "screenshot-archive-select-all": true,
+        "取消选择": true,
+        "screenshot-archive-delete-selected": true,
+        "screenshot-library-back": false
+      },
+      "visibleInTree": 28,
+      "buttons": {
+        "72": {
+          "id": "archive-capture-03FB467E-18C6-43FD-A7B2-DAD1A6794EC8",
+          "AXDescription": "截图 72，2026/12/11 15:40，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        },
+        "71": {
+          "id": "archive-capture-BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+          "AXDescription": "截图 71，2026/12/11 13:53，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        }
+      },
+      "frameSHA256": "31d307c46bb109e324b1b8dfdfa191c52e0b2e7c85b04745c5eb811a69106765",
+      "window": 27151,
+      "publishedImage": "archive-select-returned-all.png"
+    },
+    {
+      "epoch": 1796976434.965169,
+      "label": "read-A-adjust",
+      "selected": 1,
+      "detail": 71,
+      "toolbar": {
+        "screenshot-archive-select": false,
+        "screenshot-archive-select-all": true,
+        "取消选择": true,
+        "screenshot-archive-delete-selected": true,
+        "screenshot-library-back": true
+      },
+      "visibleInTree": 7,
+      "buttons": {
+        "72": {
+          "id": "archive-capture-03FB467E-18C6-43FD-A7B2-DAD1A6794EC8",
+          "AXDescription": "截图 72，2026/12/11 15:40，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        },
+        "71": {
+          "id": "archive-capture-BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+          "AXDescription": "截图 71，2026/12/11 13:53，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        }
+      },
+      "frameSHA256": "40cecadeba2576770e0c22a0d505b9fbc9369df2a36288f6b433478b96c70893",
+      "window": 27151,
+      "publishedImage": "archive-select-returned-tap.png"
+    },
+    {
+      "epoch": 1796976437.2962198,
+      "label": "choose-A-start-select",
+      "selected": 0,
+      "detail": null,
+      "toolbar": {
+        "screenshot-archive-select": false,
+        "screenshot-archive-select-all": true,
+        "取消选择": true,
+        "screenshot-archive-delete-selected": false,
+        "screenshot-library-back": false
+      },
+      "visibleInTree": 28,
+      "buttons": {
+        "72": {
+          "id": "archive-capture-03FB467E-18C6-43FD-A7B2-DAD1A6794EC8",
+          "AXDescription": "截图 72，2026/12/11 15:40，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        },
+        "71": {
+          "id": "archive-capture-BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+          "AXDescription": "截图 71，2026/12/11 13:53，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        }
+      },
+      "frameSHA256": "9efb9127ebc08c205cd7d1727f723c3d8c5b530eb4505e3fea54c128fea52092",
+      "window": 27151
+    },
+    {
+      "epoch": 1796976438.497015,
+      "label": "choose-A-first-selected",
+      "selected": 1,
+      "detail": null,
+      "toolbar": {
+        "screenshot-archive-select": false,
+        "screenshot-archive-select-all": true,
+        "取消选择": true,
+        "screenshot-archive-delete-selected": true,
+        "screenshot-library-back": false
+      },
+      "visibleInTree": 28,
+      "buttons": {
+        "72": {
+          "id": "archive-capture-03FB467E-18C6-43FD-A7B2-DAD1A6794EC8",
+          "AXDescription": "截图 72，2026/12/11 15:40，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": true,
+          "hasAXSelected": true,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        },
+        "71": {
+          "id": "archive-capture-BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+          "AXDescription": "截图 71，2026/12/11 13:53，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        }
+      },
+      "frameSHA256": "32fd5e4b05cd030e251ed80e453ca0bcccd29ea08ff451d3c1fcb8b99f5b90aa",
+      "window": 27151
+    },
+    {
+      "epoch": 1796976439.4657202,
+      "label": "choose-A-all",
+      "selected": 67,
+      "detail": null,
+      "toolbar": {
+        "screenshot-archive-select": false,
+        "screenshot-archive-select-all": true,
+        "取消选择": true,
+        "screenshot-archive-delete-selected": true,
+        "screenshot-library-back": false
+      },
+      "visibleInTree": 28,
+      "buttons": {
+        "72": {
+          "id": "archive-capture-03FB467E-18C6-43FD-A7B2-DAD1A6794EC8",
+          "AXDescription": "截图 72，2026/12/11 15:40，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": true,
+          "hasAXSelected": true,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        },
+        "71": {
+          "id": "archive-capture-BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+          "AXDescription": "截图 71，2026/12/11 13:53，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": true,
+          "hasAXSelected": true,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        }
+      },
+      "frameSHA256": "e95b2027f78b409cc513aa109c3eaf448a76df8eb7b9b0d387e4d94aef54c401",
+      "window": 27151,
+      "publishedImage": "archive-select-mode-all.png"
+    },
+    {
+      "epoch": 1796976440.644118,
+      "label": "choose-A-adjust",
+      "selected": 66,
+      "detail": null,
+      "toolbar": {
+        "screenshot-archive-select": false,
+        "screenshot-archive-select-all": true,
+        "取消选择": true,
+        "screenshot-archive-delete-selected": true,
+        "screenshot-library-back": false
+      },
+      "visibleInTree": 28,
+      "buttons": {
+        "72": {
+          "id": "archive-capture-03FB467E-18C6-43FD-A7B2-DAD1A6794EC8",
+          "AXDescription": "截图 72，2026/12/11 15:40，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": true,
+          "hasAXSelected": true,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        },
+        "71": {
+          "id": "archive-capture-BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+          "AXDescription": "截图 71，2026/12/11 13:53，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        }
+      },
+      "frameSHA256": "2f7da08361c45f42b40f86730706f0a599b2142103527c2582f76d65b95091ab",
+      "window": 27151,
+      "publishedImage": "archive-select-mode-tap.png"
+    },
+    {
+      "epoch": 1796976442.541152,
+      "label": "choose-B-start-select",
+      "selected": 0,
+      "detail": null,
+      "toolbar": {
+        "screenshot-archive-select": false,
+        "screenshot-archive-select-all": true,
+        "取消选择": true,
+        "screenshot-archive-delete-selected": false,
+        "screenshot-library-back": false
+      },
+      "visibleInTree": 28,
+      "buttons": {
+        "70": {
+          "id": "archive-capture-F0CFD748-6F7C-4B7A-8A7D-DFB01E1FD647",
+          "AXDescription": "截图 70，2026/12/11 12:08，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        },
+        "69": {
+          "id": "archive-capture-ED32E6B9-E916-43A6-992D-7EC51E5A6DD3",
+          "AXDescription": "截图 69，2026/12/11 12:08，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        }
+      },
+      "frameSHA256": "9efb9127ebc08c205cd7d1727f723c3d8c5b530eb4505e3fea54c128fea52092",
+      "window": 27151
+    },
+    {
+      "epoch": 1796976443.75399,
+      "label": "choose-B-first-selected",
+      "selected": 1,
+      "detail": null,
+      "toolbar": {
+        "screenshot-archive-select": false,
+        "screenshot-archive-select-all": true,
+        "取消选择": true,
+        "screenshot-archive-delete-selected": true,
+        "screenshot-library-back": false
+      },
+      "visibleInTree": 28,
+      "buttons": {
+        "70": {
+          "id": "archive-capture-F0CFD748-6F7C-4B7A-8A7D-DFB01E1FD647",
+          "AXDescription": "截图 70，2026/12/11 12:08，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": true,
+          "hasAXSelected": true,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        },
+        "69": {
+          "id": "archive-capture-ED32E6B9-E916-43A6-992D-7EC51E5A6DD3",
+          "AXDescription": "截图 69，2026/12/11 12:08，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        }
+      },
+      "frameSHA256": "6daf10dd621f704b7728e83d78f41611da2cc59685a5b97465ca4b0f3708808b",
+      "window": 27151
+    },
+    {
+      "epoch": 1796976444.730282,
+      "label": "choose-B-all",
+      "selected": 67,
+      "detail": null,
+      "toolbar": {
+        "screenshot-archive-select": false,
+        "screenshot-archive-select-all": true,
+        "取消选择": true,
+        "screenshot-archive-delete-selected": true,
+        "screenshot-library-back": false
+      },
+      "visibleInTree": 28,
+      "buttons": {
+        "70": {
+          "id": "archive-capture-F0CFD748-6F7C-4B7A-8A7D-DFB01E1FD647",
+          "AXDescription": "截图 70，2026/12/11 12:08，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": true,
+          "hasAXSelected": true,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        },
+        "69": {
+          "id": "archive-capture-ED32E6B9-E916-43A6-992D-7EC51E5A6DD3",
+          "AXDescription": "截图 69，2026/12/11 12:08，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": true,
+          "hasAXSelected": true,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        }
+      },
+      "frameSHA256": "e95b2027f78b409cc513aa109c3eaf448a76df8eb7b9b0d387e4d94aef54c401",
+      "window": 27151
+    },
+    {
+      "epoch": 1796976445.922751,
+      "label": "choose-B-adjust",
+      "selected": 66,
+      "detail": null,
+      "toolbar": {
+        "screenshot-archive-select": false,
+        "screenshot-archive-select-all": true,
+        "取消选择": true,
+        "screenshot-archive-delete-selected": true,
+        "screenshot-library-back": false
+      },
+      "visibleInTree": 28,
+      "buttons": {
+        "70": {
+          "id": "archive-capture-F0CFD748-6F7C-4B7A-8A7D-DFB01E1FD647",
+          "AXDescription": "截图 70，2026/12/11 12:08，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": true,
+          "hasAXSelected": true,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        },
+        "69": {
+          "id": "archive-capture-ED32E6B9-E916-43A6-992D-7EC51E5A6DD3",
+          "AXDescription": "截图 69，2026/12/11 12:08，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        }
+      },
+      "frameSHA256": "d2800e90c9a78cea42dda9c4fc975790ac9d94c6c5afcf70c3a4d78f6275d202",
+      "window": 27151
+    },
+    {
+      "epoch": 1796976448.0910301,
+      "label": "read-B-open",
+      "selected": 1,
+      "detail": 70,
+      "toolbar": {
+        "screenshot-archive-select": false,
+        "screenshot-archive-select-all": true,
+        "取消选择": true,
+        "screenshot-archive-delete-selected": true,
+        "screenshot-library-back": true
+      },
+      "visibleInTree": 7,
+      "buttons": {
+        "70": {
+          "id": "archive-capture-F0CFD748-6F7C-4B7A-8A7D-DFB01E1FD647",
+          "AXDescription": "截图 70，2026/12/11 12:08，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        },
+        "69": {
+          "id": "archive-capture-ED32E6B9-E916-43A6-992D-7EC51E5A6DD3",
+          "AXDescription": "截图 69，2026/12/11 12:08，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        }
+      },
+      "frameSHA256": "3d5b06f2dcd3e0d81750bd4a5f3c695bef3f4adad7ff9df6a27df46a82a76dfc",
+      "window": 27151
+    },
+    {
+      "epoch": 1796976449.086495,
+      "label": "read-B-back",
+      "selected": 1,
+      "detail": null,
+      "toolbar": {
+        "screenshot-archive-select": false,
+        "screenshot-archive-select-all": true,
+        "取消选择": true,
+        "screenshot-archive-delete-selected": true,
+        "screenshot-library-back": false
+      },
+      "visibleInTree": 28,
+      "buttons": {
+        "70": {
+          "id": "archive-capture-F0CFD748-6F7C-4B7A-8A7D-DFB01E1FD647",
+          "AXDescription": "截图 70，2026/12/11 12:08，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        },
+        "69": {
+          "id": "archive-capture-ED32E6B9-E916-43A6-992D-7EC51E5A6DD3",
+          "AXDescription": "截图 69，2026/12/11 12:08，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        }
+      },
+      "frameSHA256": "d4940f5768d9ec85b7940f93e5d674b9b3e5a40412848e6632a4ef4f194aa2b9",
+      "window": 27151
+    },
+    {
+      "epoch": 1796976450.052185,
+      "label": "read-B-all",
+      "selected": 67,
+      "detail": null,
+      "toolbar": {
+        "screenshot-archive-select": false,
+        "screenshot-archive-select-all": true,
+        "取消选择": true,
+        "screenshot-archive-delete-selected": true,
+        "screenshot-library-back": false
+      },
+      "visibleInTree": 28,
+      "buttons": {
+        "70": {
+          "id": "archive-capture-F0CFD748-6F7C-4B7A-8A7D-DFB01E1FD647",
+          "AXDescription": "截图 70，2026/12/11 12:08，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        },
+        "69": {
+          "id": "archive-capture-ED32E6B9-E916-43A6-992D-7EC51E5A6DD3",
+          "AXDescription": "截图 69，2026/12/11 12:08，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        }
+      },
+      "frameSHA256": "31d307c46bb109e324b1b8dfdfa191c52e0b2e7c85b04745c5eb811a69106765",
+      "window": 27151
+    },
+    {
+      "epoch": 1796976451.2461061,
+      "label": "read-B-adjust",
+      "selected": 1,
+      "detail": 69,
+      "toolbar": {
+        "screenshot-archive-select": false,
+        "screenshot-archive-select-all": true,
+        "取消选择": true,
+        "screenshot-archive-delete-selected": true,
+        "screenshot-library-back": true
+      },
+      "visibleInTree": 8,
+      "buttons": {
+        "70": {
+          "id": "archive-capture-F0CFD748-6F7C-4B7A-8A7D-DFB01E1FD647",
+          "AXDescription": "截图 70，2026/12/11 12:08，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        },
+        "69": {
+          "id": "archive-capture-ED32E6B9-E916-43A6-992D-7EC51E5A6DD3",
+          "AXDescription": "截图 69，2026/12/11 12:08，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        }
+      },
+      "frameSHA256": "0f9448dd63774503907206dbf237eaa9d54dfb153c0f68a853556a627473a9c7",
+      "window": 27151
+    },
+    {
+      "epoch": 1796976453.02788,
+      "label": "clean",
+      "selected": 0,
+      "detail": null,
+      "toolbar": {
+        "screenshot-archive-select": true,
+        "screenshot-archive-select-all": false,
+        "取消选择": false,
+        "screenshot-archive-delete-selected": false,
+        "screenshot-library-back": false
+      },
+      "visibleInTree": 32,
+      "buttons": {
+        "72": {
+          "id": "archive-capture-03FB467E-18C6-43FD-A7B2-DAD1A6794EC8",
+          "AXDescription": "截图 72，2026/12/11 15:40，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        },
+        "71": {
+          "id": "archive-capture-BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+          "AXDescription": "截图 71，2026/12/11 13:53，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        },
+        "70": {
+          "id": "archive-capture-F0CFD748-6F7C-4B7A-8A7D-DFB01E1FD647",
+          "AXDescription": "截图 70，2026/12/11 12:08，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        },
+        "69": {
+          "id": "archive-capture-ED32E6B9-E916-43A6-992D-7EC51E5A6DD3",
+          "AXDescription": "截图 69，2026/12/11 12:08，在托盘中",
+          "AXRole": "AXButton",
+          "AXSelected": null,
+          "hasAXSelected": false,
+          "modifierKeys": 0,
+          "actions": [
+            "AXScrollToVisible",
+            "AXPress"
+          ]
+        }
+      },
+      "frameSHA256": "bcf9ec144a8158737305cf51c7315b902673a286a971df9e5cff20b178537b7c",
+      "window": 27151
+    }
+  ],
+  "nullMeaning": "AXSelected null 表示该按钮没有公开这个属性。未实测 VoiceOver 播报。visibleInTree 仅表示当前辅助功能树中的卡片数。"
+}

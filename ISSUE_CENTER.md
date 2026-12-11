@@ -671,6 +671,17 @@
 17. **可能改进。** 在外部文件放回、回到仓库或手动刷新时，将受管文件的 UUID、内容身份与待恢复标记重新核对，避免为解决索引状态而要求退出。
 18. **建议回归。** 使用不同 UUID 的两张合成图，在同一进程里交叉移除和 Finder 放回，比较每次放回前后当前页、切页后、按编号检索和重开后的原图、身份与摘要。再以其他图片及不同内容的同名文件为对照，避免恢复错误对象。
 
+### NP-WAREHOUSE-SCREENSHOT-007 — 从详情返回再全选，点一张会丢掉其余选择并打开详情
+
+- **模块和状态**　截图仓库，P2 交互逻辑缺陷。2026-12-11 16:07 在公开签名 Stable 0.0.9（129）、macOS 27.0（26A428）确认，待处理。
+- **场景和前置条件**　看完原图后准备批量整理，想保留其中一张。独立资料有 67 份有效合成截图，无搜索词，无修饰键，开始时已退出选择。两条路径都用原生按钮的 AXPress 动作，未执行删除。
+- **复现**　① 在网格打开截图 72，点「返回」。② 点「全选已载入」，核对「已选 67 项」。③ 点截图 71，记录数量和详情。④ 取消选择，从网格先点「选择」，勾选 72，再点同一个全选按钮，点同一张 71。另一组改用 70、69，先做第④步，再做①至③。
+- **实际和频率**　两次从详情返回都留下「已选 1 项」。全选后有蓝框，没有右上角勾号，抽查四个卡片按钮都未公开 AXSelected。再点一张，2/2 次只剩该张并打开详情。先点「选择」的两次全选则都有蓝框和勾号，抽查四个按钮均读到 AXSelected=true。再点同一张，2/2 次留在网格，选中数变成 66，刚点的一张已取消。两条路径的全选和取消按钮、计数及批量菜单相同。未实测 VoiceOver 语音。
+- **预期和影响**　主动点「全选已载入」之后，在两条路径下都能逐项取消选择，并获得一致的可访问性状态。现在从预览返回的用户会丢掉已选范围，须退出重选。此次 67 份原图摘要均未变，未观察到文件丢失。
+- **现场**　[从详情返回](docs/verification/stable-0.0.9-soak-20261211/archive-select-returned.png) · [全选后无勾号](docs/verification/stable-0.0.9-soak-20261211/archive-select-returned-all.png) · [点击后仅剩 71](docs/verification/stable-0.0.9-soak-20261211/archive-select-returned-tap.png) · [先进入选择再全选](docs/verification/stable-0.0.9-soak-20261211/archive-select-mode-all.png) · [取消 71 后剩 66 项](docs/verification/stable-0.0.9-soak-20261211/archive-select-mode-tap.png) · [两组相反顺序的操作、按钮状态及原件哈希](docs/verification/stable-0.0.9-soak-20261211/archive-select-return.json)。
+- **初步根因与置信度**　高。[返回](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/ScreenshotArchiveView.swift#L342-L347)仅清除详情 ID。[工具栏](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/ScreenshotArchiveView.swift#L84-L99)在选择集合非空时就显示全选，但全选只替换集合，未同步 selecting。[卡片按钮](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/ScreenshotArchiveView.swift#L258-L286)依赖 selecting 决定普通点击会切换单项还是打开详情，勾号也受该标志控制。本轮没有改查询或外拖，区别于 NP-WAREHOUSE-SCREENSHOT-005 的刷新时序和 NP-011-SELECTION-TRANSFER-001 的外部交付。
+- **建议和回归**　让显式全选统一进入可逐项调整的状态，保持计数、卡片勾号和辅助功能状态一致。按上述两条顺序覆盖返回、取消、重复全选、切页后重入、键盘修饰选择，核对具体 UUID、目标项和保留项。另以普通单图浏览为对照，确保仍可正常打开详情。
+
 ### NP-SIDEBAR-ENTRY-001 — 模块入口随业务状态消失
 
 - **当前状态（2026-12-09）：** 已验证（模块入口与业务内容解耦范围）。0.0.8 的入口、连续展开／关闭和四边全屏恢复原生证据继承；64d8 的无曲目、等待、权限状态和运行失败板面回归通过。acf4177 签名候选的真实 Apple Music 导入与板面入口也可达。仅音乐空闲与每种最小化组合不再成为同一根因的无限验收矩阵。[音乐原包记录](docs/verification/stable-0.0.9-native/music-acf4177.md)。
