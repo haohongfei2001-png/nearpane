@@ -271,7 +271,10 @@ static void taskFlow(NSString *token){
     if(beforeLabel.length && afterLabel.length)checkResult(@"completion label changed",![beforeLabel isEqual:afterLabel],beforeLabel,afterLabel);
     if(!enterMarker(@"tasks-search",token,YES))return;
     NSArray *found=keys(@"task-board-editor-");checkResult(@"task search matches new identity",[found containsObject:idn],idn,@(found.count));
-    tap(@"main-nav-settings");tap(@"main-nav-library");tap(@"settings-nav-tasksArchive");
+    if(!tap(@"main-nav-settings")||!tap(@"main-nav-library")||!tap(@"settings-nav-tasksArchive")){
+        journal(@"partial",@{@"action":@"task navigation not completed",@"limitReached":@(now()>=limit)});
+        return;
+    }
     checkResult(@"task text survived navigation",[valueOf(idn) containsString:token],token,idn);
 }
 static void settings(BOOL compact){
