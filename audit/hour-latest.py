@@ -105,7 +105,8 @@ try:
         scenario("physical-find", ["python3", tools/"usage-009-physical-search.py"],
                  {"APP": str(args.app), "OUT": str(out/"physical-find")}, budget=190)
     elif theme == 1:
-        scenario("music", ["python3", tools/"music_use.py", args.app, out/"music", *identity, "--lyrics"], budget=330)
+        scenario("music", ["python3", tools/"music_use.py", args.app, out/"music", *identity, "--lyrics"],
+                 {"NP_TEST_LYRIC_RANGE": "1"}, budget=330)
     elif theme == 2:
         scenario("ime", ["bash", tools/"ime.sh"], {"APP":str(args.app), "OUT":str(out/"ime")}, budget=330)
     elif theme == 3 and args.sequence // 4 == 23:
