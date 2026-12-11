@@ -372,7 +372,17 @@ func runScenario() {
     report["spaceStatus"]="VERIFIED_BY_TWO_MARKERS_AND_CLOSED_OVERVIEW"
     let b = take("ordinaryB",marker:marker); snap("03-desktop-B")
     report["controlsOnA"]=a.map{$0.0};report["controlsOnB"]=b.map{$0.0}
-    if railMode {report["railWindowIDsOnB"]=railSnapshot(pid)}
+    if railMode {
+        report["railWindowIDsOnB"]=railSnapshot(pid)
+        for (expected,frame,window) in visibleHostControls(pid) {
+            var hit:AXUIElement?
+            var owner:pid_t = -1
+            if AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(),Float(frame.midX),Float(frame.midY),&hit) == .success, let hit {
+                _=AXUIElementGetPid(hit,&owner)
+                record("pointOnB",["owner":owner,"expected":expected,"actual":value(hit,kAXIdentifierAttribute) as? String ?? "","window":window])
+            }
+        }
+    }
     report["workspaceNotificationsOnB"]=changes.count
     // Return through the system tile, not only through a shortcut. Re-check
     // that A is visible and B is not, both windows retain their original IDs,
