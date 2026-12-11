@@ -256,6 +256,60 @@ def cmdkey(key):
     return result.stdout
 
 
+if os.environ.get("NP_WAKE_NOTE") == "1":
+    import hashlib
+    import uuid
+
+    editor = "notebook-editor-document"
+    token = uuid.uuid4().hex[:8]
+    before_marker = "BeforeSleep" + token
+    after_marker = "AfterWake" + token
+
+    def record_body(stage):
+        body = node(editor).get("value")
+        if not isinstance(body, str):
+            raise RuntimeError("Notebook body unavailable at " + stage)
+        event("wake-notebook", stage=stage, sha256=hashlib.sha256(body.encode()).hexdigest(),
+              characters=len(body), beforeCount=body.count(before_marker), afterCount=body.count(after_marker),
+              focus=json.loads(cmdkey("focus")))
+        return body
+
+    try:
+        click("main-nav-library")
+        click("settings-nav-memoArchive")
+        click(editor)
+        cmdkey("end")
+        type_text(before_marker)
+        before = record_body("before-sleep")
+        if before.count(before_marker) != 1:
+            raise RuntimeError("Pre-sleep marker was not visible")
+        power = out / "power"
+        subprocess.run(["xcrun", "swift", str(Path(__file__).with_name("display-power.swift")),
+                        str(app), str(power)], check=True, timeout=90)
+        result = json.loads((power / "result.json").read_text())
+        if result["status"] != "DISPLAY_TRANSITION_OBSERVED" or not result["sameProcess"]:
+            raise RuntimeError("Display sleep, wake and original host were not all observed")
+        after = record_body("after-wake")
+        if after != before:
+            raise RuntimeError("Post-wake text differs before further input")
+        click(editor)
+        cmdkey("end")
+        type_text(after_marker)
+        edited = record_body("after-edit")
+        if edited != before + after_marker:
+            raise RuntimeError("First post-wake edit differs from the expected append")
+        click("settings-nav-tasksArchive")
+        click("settings-nav-memoArchive")
+        returned = record_body("after-page-return")
+        snap("wake-note-returned")
+        if edited != returned:
+            raise RuntimeError("Post-wake edit changed on return")
+    except Exception as exc:
+        event("partial", reason=str(exc))
+        subprocess.run(["screencapture", "-x", str(out / "wake-note-blocked.png")])
+        raise
+    raise SystemExit(0)
+
 if os.environ.get("NP_NOTE_EXPORT") == "1":
     import hashlib
     import uuid
