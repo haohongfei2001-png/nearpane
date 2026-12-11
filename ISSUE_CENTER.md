@@ -45,14 +45,16 @@
 <a id="stable-012-progress"></a>
 ## 0.0.12（132）开发与核验
 
-[PR #70](https://github.com/haohongfei2001-png/nearpane/pull/70) 继承 #66、#68、#69，包含截至 main 84337547 的续查及并行修复。以下对应 132 的进度，旧条目保留各自版本的复现和验收结论。未发布，生产更新源未改。
+[PR #70](https://github.com/haohongfei2001-png/nearpane/pull/70) 继承 #66、#68、#69，包含截至 main 7e6ae19e 的续查及并行修复。以下对应 132 的进度，旧条目保留各自版本的复现和验收结论。未发布，生产更新源未改。
 
 **12 月 12 日 · 132 签名候选**　产品源码固定在 [fdc471f](https://github.com/haohongfei2001-png/nearpane/commit/fdc471f33cbab820242b787a5016f707f38182c8)。授权 Mac 用 macOS 26.5 SDK 从干净提交构建 arm64。应用、音乐模块和 DMG 均获 Apple 公证，签名、装订、Gatekeeper 以及隔离清单与更新 ZIP 的签名均通过。工程草稿 478468886 未发布。以下两份回执读回同一可执行文件，SHA-256 为 `c0ec951b607f136ded8fe5697682e11ebf96e73ea676287ff9fb8e69718e67fa`。
 
 - [实际升级](https://github.com/haohongfei2001-png/nearpane/actions/runs/48821527434/artifacts/16544310807)从正式 129 启动并写入合成笔记。Sparkle 在隔离 HTTPS 下自动下载和准备，未手动检查或下载。正常退出后同路径替换为签名 132，包内容与冻结 ZIP 相符。脚本重新打开后读回原文，132 正常退出并释放写入权。未验证自动重启、132 主动安装后续版或公网分发。ZIP SHA-256 为 `8a417402e46e396be8c9a86554679166e20535a76110584121bee97acbd4b35a`。
 - [独立新装](https://github.com/haohongfei2001-png/nearpane/actions/runs/48821517279/artifacts/16543798111)原生首次启动、音乐模块安装、正常退出、重开后资料及模块持久化通过。DMG SHA-256 为 `fbfedff386814b4772aaacf4423398edc0f4b40657be932a21023dafe35ffff1`。
 - [候选构建](https://github.com/haohongfei2001-png/nearpane/actions/runs/48814902607)通过 47 项打包与更新检查。完整 Swift 测试报告 1,754 项通过，含跨窗口同字异日选区在撤销／重做时按真实编辑范围移动的四种组合。[工作台和记事本](https://github.com/haohongfei2001-png/nearpane/actions/runs/48814902379)覆盖 85 项工作台原生检查、输入、迁移及异常退出恢复。
-- 独立接收端拖放在上面的完整测试中按条件跳过。[独立运行](https://github.com/haohongfei2001-png/nearpane/actions/runs/48814891287/artifacts/16542631187)报告第五张截图定位超时。用同一提交的原生组件离屏复现，111×63 单元返回 240×296 的 visibleRect。测试现以单元 bounds 与可见区域交集取点，两种窗口尺寸下均按中序号 2，取得原图后插入第七张仍保持同一源。此项仅修测试取点，真实交付按独立接收端回执判断，历史堆损坏仍开放。
+- 独立接收端拖放在上面的完整测试中按条件跳过。[独立运行](https://github.com/haohongfei2001-png/nearpane/actions/runs/48814891287/artifacts/16542631187)报告第五张截图定位超时。用同一提交的原生组件离屏复现，111×63 单元返回 240×296 的 visibleRect。测试现以单元 bounds 与可见区域交集取点，两种窗口尺寸下均按中序号 2，取得原图后插入第七张仍保持同一源。此项仅修测试取点，历史堆损坏仍开放。
+- [独立接收端复跑](https://github.com/haohongfei2001-png/nearpane/actions/runs/48823343522/artifacts/16545091806)在 `a3a170d5`，与签名源码相比只改测试和问题中心。按中第五张（序号 2），原件已就绪。跨过起拖阈值前原件同内容原子替换并新增第七张，独立进程只收一份文件，原图与收件 SHA-256 均为 `48e36da9f01ed4ecf228da70f51401168defcf64cb67870760baac4a5951ff63`。原件、收起状态和释放检查通过。该组 775 项全部通过，不与完整套件相加。
+- [原生场景回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/48814891287/artifacts/16542033082)来自 `fdc471f3`，该运行整体因上述取点错误失败，单独核验全屏 124、浏览器全屏 19、普通窗口 10、设置 148、模块生命周期 101 项通过。台前调度开关仍为关，未完成缩略图避让对照。
 
 **12 月 11 日续修**　[7f5c8be](https://github.com/haohongfei2001-png/nearpane/commit/7f5c8be60c116d85460938a6a0f36d911e1dc2eb) 区分已暂缓的安装和普通退出。安装界面撤销或新安装接管后，保存检查迟到不得再执行旧重试。横向展开不因浮点舍入退化为全屏宽。查找无结果时撤销查找生成的旧选区，保留手选和插点。音乐板原位切换播放器。按真实整条恢复区域、两项各自的显示时长标题、空待办实际编辑焦点更新原生验收。
 
@@ -63,13 +65,13 @@
 | 问题范围 | 现有实现和回归目标 | 状态 |
 | --- | --- | --- |
 | NP-010-QUIT-UPDATE-BLOCK-001、NP-011-AVOIDANCE-JOURNAL-001 | 按进程启动身份及确定退出证据清理旧记录，禁止因看不见窗口丢弃义务。干净空记录免写，失败提交保留重试，兼容原来超过 512 条和 512 KiB 的日志。普通退出、安装重试和已失效更新分开。 | 129→132 退出安装及 132 正常退出已验证，自动重启未测 |
-| NP-011-ARCHIVE-QUERY-TARGET-001、COPY-ORDER、DRAG-READS、SELECTION-TRANSFER | 用查询代次约束展示和操作，最后复制意图与剪贴板变更计数共同决定写入。拖出按需读原图并保留已接受的传输。 | 待验证 |
-| NP-FILE-IMPORT-001、AUTO-IMPORT、NP-011-FILE-RESTORE-IDENTITY、DROP-IDENTITY、STALE-URL、VERSION-LABEL | 原件、保存副本和操作回执按身份区分。下载暂停、改名重扫、同路径改写、迟到结果、外移、同名版本、菜单作用域以及用户主动收起分别回归。 | 待验证 |
-| NP-011-NOTE-DATE-UNDO、SELECTION-DRIFT、SEARCH-INDEX、NOTE-TASK-SEARCH、TASK-EMPTY-DRAFT、NP-010-TASK-PRESENTATION | 日期结构随撤销还原，跨表面选区按实际编辑迁移，正文查找与待办分开。未确认的新待办仅在编辑器中暂存。 | 待验证 |
-| NP-011-MODULE-ENABLE-SAVE、NP-MODULE-REMOVE、NP-010-LIBRARY-AVAILABILITY | 校验中的开关不落盘。卸载标记生效后可重试清理。停用、卸载及探测失败保留只读历史路径，空仓库留在仓库。 | 待验证 |
-| NP-011-HORIZONTAL-ANCHOR、NP-AVOIDANCE-CROSS-DISPLAY、工具栏与最小化 | 固定常驻按钮位置，跨屏窗口优先最小平移，恢复竖条使用完整可点面积。逐屏观测不确定时仅在 AppKit 肯定当前屏全屏时补充工具呈现。 | 真实多屏和授权对照待验证 |
-| NP-011-LYRICS-RANGE、TITLE、VERSION、CACHE-READ、INDEX-LIMIT、TIMING、OFFLINE-MENU、NP-LYRICS-PERSISTENCE | 连续文本选取复制；保留词序和重复次数，统一版本信息；缓存访问记录与正文分离，读写容量一致。纯文本和离线菜单按能力呈现。 | 待验证 |
-| NP-011-FEEDBACK-ENTRY、PREVIEW、权限与显示期限 | 展开行、预览焦点和草稿提示，未运行的目标应用不显示无效设置动作。 | 待验证，未发送用户反馈 |
+| NP-011-ARCHIVE-QUERY-TARGET-001、COPY-ORDER、DRAG-READS、SELECTION-TRANSFER | 用查询代次约束展示和操作，最后复制意图与剪贴板变更计数共同决定写入。拖出按需读原图并保留已接受的传输。 | 换词与拖出回归通过，历史堆损坏未销项 |
+| NP-FILE-IMPORT-001、AUTO-IMPORT、NP-011-FILE-RESTORE-IDENTITY、DROP-IDENTITY、STALE-URL、VERSION-LABEL | 原件、保存副本和操作回执按身份区分。下载暂停、改名重扫、同路径改写、迟到结果、外移、同名版本、菜单作用域以及用户主动收起分别回归。 | 收录、迟到回执及原生副本预览通过。第 36 批 Finder 与 Chrome 验收见下 |
+| NP-011-NOTE-DATE-UNDO、SELECTION-DRIFT、SEARCH-INDEX、NOTE-TASK-SEARCH、TASK-EMPTY-DRAFT、NP-010-TASK-PRESENTATION | 日期结构随撤销还原，跨表面选区按实际编辑迁移，正文查找与待办分开。未确认的新待办仅在编辑器中暂存。 | 日期撤销、双窗手选、空待办、异常退出恢复及跨页搜索对照已通过 |
+| NP-011-MODULE-ENABLE-SAVE、NP-MODULE-REMOVE、NP-010-LIBRARY-AVAILABILITY | 校验中的开关不落盘。卸载标记生效后可重试清理。停用、卸载及探测失败保留只读历史路径，空仓库留在仓库。 | 模块生命周期及仓库恢复通过。真实故障条件按各原条目追踪 |
+| NP-011-HORIZONTAL-ANCHOR、NP-AVOIDANCE-CROSS-DISPLAY、工具栏与最小化 | 固定常驻按钮位置，跨屏窗口优先最小平移，恢复竖条使用完整可点面积。逐屏观测不确定时仅在 AppKit 肯定当前屏全屏时补充工具呈现。 | 单屏布局、全屏及真实 Chrome 对照通过，实体跨屏与台前调度待核验 |
+| NP-011-LYRICS-RANGE、TITLE、VERSION、CACHE-READ、INDEX-LIMIT、TIMING、OFFLINE-MENU、NP-LYRICS-PERSISTENCE | 连续文本选取复制；保留词序和重复次数，统一版本信息；缓存访问记录与正文分离，读写容量一致。纯文本和离线菜单按能力呈现。 | 源码回归通过，签名实包在线歌词和缓存长期读回待核验 |
+| NP-011-FEEDBACK-ENTRY、PREVIEW、权限与显示期限 | 展开行、预览焦点和草稿提示，未运行的目标应用不显示无效设置动作。 | 原生设置与权限检查通过，未发送用户反馈 |
 
 **未销项**　NP-TRAY-DRAG-CRASH-001 的历史堆损坏没有首次破坏点证据。修正持有原图、手势身份和刷新回调不能单独证明该崩溃已根治。NP-010-NOTE-BODY-VISIBILITY-001 的历史单帧还需配对原图与窗口栈。另保留原有反馈服务端验收边界，Beta R4 在独立开发线核查。旧版 129 升至 131 的记录不能作为 132 的签名升级证明。
 
@@ -217,6 +219,8 @@ Finder PID 337 的 Trash 窗口逐一右击 Alpha 和 Beta，两次系统命中�
 - **验收。** 零项也应留在可解释的仓库空态，能直接前往已有只读资料或管理模块。覆盖零项、仅一项、多项、重新启用和后退，不暗中启动模块，不覆盖原浏览位置。
 
 ### NP-011-NOTE-SEARCH-INDEX-001 — 关闭查找后，新词沿用上个词的命中序号
+
+**12 月 12 日 00:29，跨模块返回保留手选。** [16544338828，29 图、117 条事件](https://github.com/haohongfei2001-png/nearpane/actions/runs/48824258043/artifacts/16544338828)。macOS 26.7.3 arm64，0.0.12（132）`fdc471f33cbab820242b787a5016f707f38182c8`，工程 ZIP 16543598224，SHA-256 `57558212c1ccdca14612850cc31e3fca507dc6ed78b057a9f27faccffe43b10d`，ad hoc 无 Team ID。先点别处再拖选与首个「蓝」命中相同的 [9,1]，改查「紫」无结果，转模块再回仓库、恢复查找、关闭查找，23 至 24 图均保留手选。对照自动蓝 2/3 改紫后 [12,1] 收为 [13,0]，返回未残留。29 次 CG 命中及 6 个拖选相关查点均为 PID 1274，29 份正文相同。仅覆盖工程包，runner 列表未见私有草稿 478468886，PR 已至 ba9e5e4。首次 [脚本缩进失败](https://github.com/haohongfei2001-png/nearpane/actions/runs/48823613762) 已修正，两次均未叠加正式时长。
 
 **132 新候选 42b9fc0，零结果残留回归未复现，手选内容得到保留。** 12 月 11 日，隔离 macOS 26.7.2 arm64。0.0.12（132）`42b9fc0e3e1465b60cf03d28f7218c2585de863e`，public candidate 工程包 16535304977，ZIP SHA-256 `67949d40a9bf29aad00ad841b5e45e2c47e04d882fe958eabbb5b1845bb8cbde`，ad hoc、无 Team ID。[27 图和 109 条事件](https://github.com/haohongfei2001-png/nearpane/actions/runs/48814116700/artifacts/16538260728)。CG 操作，25 次目标命中及 6 次拖选相关查点全部匹配宿主。绿 2/2 改搜「绿紫」后选区 [21,1] 收为 [22,0]，等待及回车均未恢复旧高亮，退格回 1/2。蓝 2/3 改紫后 [12,1] 收为 [13,0]，跨页返回及恢复保持。清空或关闭查找均撤去搜索产生的红字选区。对照先点别处再拖选「绿树」[18,2] 或亲手重新拖选与命中完全同范围的「蓝」[9,1]，改查紫、关闭后两处手选均保留，27 帧正文一致。符合本提交 clearSearchSelection 的选区归属区分。取包时 PR 已至 fdc471f，尚无该头可用同源包，结论限 42b9fc0，定向专项不加时。
 
@@ -2281,7 +2285,9 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 <a id="np-010-quit-update-block-001"></a>
 ### NP-010-QUIT-UPDATE-BLOCK-001 — 退出被宿主反复取消，已下载更新无法安装
 
-- **优先级：P0；当前状态：通用生命周期／存储修复、两系统原生回归及真实签名 129→130 自动下载、正常退出安装、重开资料保持已通过，当前入口升级阻断解除（限定此范围）。历史 127 具体拒绝 guard 及 130 后续版本显式安装／自动重启仍未逐一实测。**
+**12 月 12 日签名实包补证，正常退出升级路径有正向证据，原长期阻塞仍待专项复验。** 独立复核 [129→132 实装 16544310807](https://github.com/haohongfei2001-png/nearpane/actions/runs/48821527434/artifacts/16544310807) 和 [清洁安装 16543798111](https://github.com/haohongfei2001-png/nearpane/actions/runs/48821517279/artifacts/16543798111)。隔离 macOS 26.7.3 arm64，0.0.9（129）正式 ef3ba87 → 0.0.12（132）`fdc471f33cbab820242b787a5016f707f38182c8`，Developer ID 公证私有候选 478468886，ZIP SHA-256 `8a417402e46e396be8c9a86554679166e20535a76110584121bee97acbd4b35a`，DMG `fbfedff386814b4772aaacf4423398edc0f4b40657be932a21023dafe35ffff1`。隔离 HTTPS 下 Sparkle 下载后设置页读到已准备、退出时自动安装。程序请求正常退出，内核 PID 1394 waitStatus 0，同路径替换后脚本重开 1531 并读回合成笔记，正文与恢复文件替换前后 SHA-256 均为 5aed8608…，132 再退出 waitStatus 0。DMG 三张图及 AX 回执显示首次打开曾等待系统确认，AX 确认后启动、退出、重开和模块保留。两包 CDHash 同为 25abf8072270f754601192db6d8b94226d92f74e。均非菜单鼠标实点，未测公网、立即安装自动重启、132 升下一版或长期残留避让记录，未作发行判断，不重复计时。
+
+- **优先级 P0。** 通用生命周期、存储修复和原生回归已通过。签名 129→130、129→132 已验证自动下载、正常退出安装和重开资料保持。历史 127 具体拒绝条件、长期窗口恢复记录、立即安装与自动重启仍单独追踪。
 - **真实复现（2026-12-10，UTC+8）：** 日用 Mac 的正式 Stable 0.0.7（127）运行约31小时，Sparkle Autoupdate/Updater 自 12月9日 22:39 起持续存在约1小时46分钟。正式 0.0.9（129）ZIP 已下载并解压到 Sparkle Installation 暂存区，暂存 App 的 Info.plist 确认为 0.0.9/129、同一 bundle identifier；/Applications 中仍为 127。用户报告状态栏无法退出、无法更新。
 - **直接证据：** macOS AppKit 日志在 00:23:46、00:23:55、00:24:18 多次记录 `applicationShouldTerminate: NSTerminateLater` → `replyToApplicationShouldTerminate:NO` → `App termination canceled`。菜单退出请求已到达宿主，并非单纯鼠标或主线程无响应。更新日志记录已解压 129，存在 stale bookmark 警告但继续，不能将其直接定为根因。
 - **源码定位：** 127 tag `nearpane-modules-0.0.7-127` 的 `Sources/NearpaneHost/NearpaneApp.swift` 中 `applicationShouldTerminate` 有多个主动拒绝退出分支；`ApplicationUpdater.swift` 的 `permitsTermination()`、`terminationWasCancelled()` 与 `installerRequestedTermination`、pending on-quit 安装状态关联；`EmbeddedModules.swift` 的 `updateRelaunchBlock()` 依赖记事本保存、文件/截图/语音忙碌与窗口管理/调度恢复状态。当前 009 完成工作树的更新器文件与 127 tag 无差异。已确认退出拒绝及安装停滞同时发生，尚未确定实际触发的具体 guard；不能直接声称已确认死锁或 129 同样实机复现。
@@ -3529,3 +3535,5 @@ NP-010-NOTE-UNDO-001 补证，侧栏输入后两处正文 51→64 字符，1、2
 **第 36 批原作业恢复，12 月 12 日 00:10 北京时间。** [第二次 150099074360](https://github.com/haohongfei2001-png/nearpane/actions/runs/48814093254/job/150099074360) 12 月 11 日 23:50:12 至次日 00:05:13 排队 901 秒后再次取消，未分配 runner，0 步、0 产物、有效 0 秒，仍缺 2400 秒。确认终止和无重复后仅重试原 job。[第三次 150109735856](https://github.com/haohongfei2001-png/nearpane/actions/runs/48814093254/job/150109735856) 00:06:03 获得执行器。[启动回执 16544250751](https://github.com/haohongfei2001-png/nearpane/actions/runs/48814093254/artifacts/16544250751) 固定 macOS 26.7.2 (25G332) arm64、0.0.12（132）工程候选 ZIP、源码 `42b9fc0e3e1465b60cf03d28f7218c2585de863e`、包 SHA-256 `67949d40a9bf29aad00ad841b5e45e2c47e04d882fe958eabbb5b1845bb8cbde`、ad hoc 无 Team ID。[来源 16535304977](https://github.com/haohongfei2001-png/nearpane/actions/runs/48809978003/artifacts/16535304977) 构建成功，外层摘要相符。最新正式 Release 仍为 0.0.9。PR #70 头 `fdc471f` 领先两次提交，选包时尚无该头成功包，后续另批核验。
 
 核对 27 图、103 条启动事件及 18 轮试跑。驱动具 AX、截屏、投递权限，20 次坐标命中匹配，记事本正文与查找框均读回 `probe`。筛选新增后可见两行，返回清空筛选后仅原行可见，未据此判断持久化。另有 3 次定向 Unicode 输入，未计作输入法。试跑 109 次命中、58 次结果满足、2 次实改尺寸，4 次尺寸未变和 3 次截图仓库入口未取得均不算成功。**试跑 48.345 秒单列，正式累计暂核 0 秒，待核 2400 秒**。00:08:14 进入文件交付段，接续同一 run 的 `latest-36-segment-1` 至 `-4`，勿重启。
+
+**第 36 批第 1 段 · 文件交付，00:22 北京时间收件。** [16544650285，27 图及事件](https://github.com/haohongfei2001-png/nearpane/actions/runs/48814093254/artifacts/16544650285) 与启动回执一致，0.0.12（132）工程 ZIP 42b9fc0，PID 1286。三件拖入，Finder 单件接收后两次接收 Alpha、Beta 组合，12 次检查名称和摘要相符，原件保留。程序移走原件、再放同名替代件，前后台从仓库文字和图标起拖，连同侧栏对照共 9 次 Chrome 本地草稿受信任 drop，均与原摘要一致且草稿未变。仅计三次入库与三次拖出至首次收到 23.860 秒、浏览器进入至收件 19.214 秒。200 轮持续操作含 1264 次 CG 命中、682 次符合预期读回、17 次 AX 实改尺寸，共 564.004 秒。50 次尺寸不变、33 次截图入口不可用、33 次音乐工作板未读到均剔除。**累计 607.078 秒，尚缺 1792.922 秒**。第 2 段音乐已开始。
