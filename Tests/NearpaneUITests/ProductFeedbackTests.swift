@@ -164,6 +164,14 @@ struct FeedbackFormTests {
             #expect(visible.maxY >= text.maxY - 1 && visible.intersection(text).height >= min(text.height, 16),
                     "First preview line \(text) in \(visible)")
             if body.count > 100 { #expect(text.height > visible.height) }
+            let edit = try form.frame("np.feedback.edit")
+            try #require(visible.contains(edit) && !edit.intersects(send))
+            try form.click(.init(x: edit.midX, y: edit.midY))
+            try await form.settle()
+            let editor = try form.editor()
+            #expect(controller.preview == nil && controller.content.text == body)
+            #expect(editor.string == body && form.window.firstResponder === editor)
+            #expect(!editor.visibleRect.isEmpty && visible.intersects(editor.convert(editor.visibleRect, to: nil)))
             #expect(controller.records.isEmpty && !controller.busy)
             #expect(await form.transport.requests.isEmpty)
         }

@@ -123,6 +123,11 @@ public final class ProductFeedbackController: ObservableObject {
         catch { notice = "内容过长，请缩短后再预览。" }
     }
 
+    func returnToDraft() {
+        guard !busy, !stopping else { return }
+        preview = nil
+    }
+
     public func sendPreview() async {
         guard ready, networkAllowed, !busy, !stopping, let engine, let preview else { return }
         do {
@@ -264,6 +269,8 @@ public struct ProductFeedbackSettings: View {
     @ObservedObject private var controller: ProductFeedbackController
     @ViewState private var deletionID: String?
     @ViewState private var revealPreview: UInt64 = 0
+    @ViewState private var revealDraft: UInt64 = 0
+    @FocusState private var editingDraft: Bool
     @ViewState private var showingRawBody = false
 
     public init(controller: ProductFeedbackController) { self.controller = controller }
@@ -321,9 +328,11 @@ public struct ProductFeedbackSettings: View {
                 }
             }
             TextEditor(text: Binding(get: { controller.content.text }, set: { value in controller.edit { $0.text = value } }))
+                .focused($editingDraft)
                 .frame(minHeight: 90, maxHeight: 140)
                 .accessibilityLabel("反馈内容").accessibilityIdentifier("np.feedback.text")
                 .overlay(RoundedRectangle(cornerRadius: 5).stroke(.separator))
+                .background(FeedbackPreviewReveal(request: revealDraft))
             Toggle("附上 macOS 版本", isOn: Binding(get: { controller.content.includeSystemVersion }, set: { value in controller.edit { $0.includeSystemVersion = value } }))
             Text("只发送预览中的文字、Nearpane 版本及反馈编号。请避免填写私人内容。截图、录音、文档、路径和日志不会自动附上。")
                 .font(.caption).foregroundStyle(.secondary)
@@ -384,6 +393,12 @@ public struct ProductFeedbackSettings: View {
             HStack {
                 Text("发送预览").font(.headline)
                 Spacer()
+                FeedbackAction(title: "继续编辑", identifier: "np.feedback.edit") {
+                    controller.returnToDraft()
+                    showingRawBody = false
+                    revealDraft &+= 1
+                    editingDraft = true
+                }
                 FeedbackAction(title: controller.busy ? "正在处理…" : "确认发送反馈", identifier: "np.feedback.send") {
                     Task { await controller.sendPreview() }
                 }.disabled(!controller.networkAllowed)
