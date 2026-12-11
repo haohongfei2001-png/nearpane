@@ -208,6 +208,11 @@ static void trial(NSString *route,NSUInteger index){
 static void collectIMEText(id value,NSMutableArray *items){
  if([value isKindOfClass:NSArray.class]){for(id v in value)collectIMEText(v,items);return;}
  if(![value isKindOfClass:NSDictionary.class])return;
+ // Preserve synthetic task identity even when an abandoned draft has no searchable text.
+ if([value[@"kind"] isEqual:@"task"] && [value[@"id"] isKindOfClass:NSString.class]){
+    id body=value[@"body"];
+    [items addObject:@{@"field":@"taskInventory",@"id":value[@"id"],@"bodyLength":@([body isKindOfClass:NSString.class]?(NSInteger)[body length]:-1)}];
+ }
  for(NSString *k in @[@"body",@"replacement"]){id txt=value[k];if([txt isKindOfClass:NSString.class]&&([txt containsString:@"A8-"]||[txt containsString:@"ni hao"]||[txt containsString:@"你好"]))
      [items addObject:@{@"field":k,@"text":tail(txt),@"id":scalar(value[@"id"] ?: value[@"blockID"])}];}
  for(id v in [value allValues])if([v isKindOfClass:NSDictionary.class]||[v isKindOfClass:NSArray.class])collectIMEText(v,items);
