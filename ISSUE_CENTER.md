@@ -63,6 +63,8 @@
 
 ### NP-011-TASK-EMPTY-DRAFT-001 — 放弃新增后，空白待办会累积并在重启后保留
 
+**第 29 批补充跨时段证据。** 同一 0.0.11（131）10881c6 私有公证包，macOS 26.7.3。启动阶段筛选「巡检-A8-2802」后 AXPress 新增，未输入，离开并返回。[启动回执 16498559907](https://github.com/haohongfei2001-png/nearpane/actions/runs/48742572822/artifacts/16498559907) 的 tasks-add-under-filter、tasks-returned 显示空行 `32230D71-96C4-4CAF-A584-A0CEC465F636`。经数十次新建、检索和[第 3 段菜单退出重开 2618 → 54781](https://github.com/haohongfei2001-png/nearpane/actions/runs/48742572822/artifacts/16503011513)，[第 4 段 16503701088](https://github.com/haohongfei2001-png/nearpane/actions/runs/48742572822/artifacts/16503701088) 再次新增前的 domain-tasks-ax 已可查到原空行、完成及删除控件。再按一次新增，restored.png 两行空白，restored-ax 从上到下为新行 6B93BEE7、旧行 32230D71、已完成的 A8-54812-354-208。筛选清空使旧条目重新可见，不能将可见 ID 增量全部认作本次新增。此处为程序化操作与画面、身份读回，未重复计时。
+
 **P2 · 现象已确认，草稿处理规则待定。** 2026-12-11，隔离 macOS 26.7.2 arm64，PR #68 Stable 0.0.11（131）私有公证候选 `10881c657995782997c350181551a5cf0bfa1a27`，Developer ID ZB9D4T66QB，Gatekeeper 接受，ZIP 863198557，SHA-256 `63483e378f48d68f44ce7416a5f3cfdc5bdb8fc4a9eab69c3330bfd8e3ba3080`。[18 张原图与逐步 UUID、焦点和鼠标命中 16491799557](https://github.com/haohongfei2001-png/nearpane/actions/runs/48726455332/artifacts/16491799557)。
 
 - **操作与实际。** 首启开启待办，从空仓库录入一项并搜索。点「＋」不写内容，按 Esc，去模块再回。再点「＋」直接去设置再回。第三次点「＋」输入 revise，全选退格，切到记事本再回。正常退出重开（1287 → 1873）。三次均命中新编辑器焦点，搜索已清空。13-reopened.png 和任务读回显示末尾为 49FBB、1B990、96931 的三个空 UUID 仍各占一行，均带完成圈和删除钮，原有任务 98BFC 保持原文。逐一实点对应删除钮才回到一项。共 24 次系统查点均匹配进程及目标。与 NP-TASK-ADD-FOCUS-001 分开，未见首键写错行。
