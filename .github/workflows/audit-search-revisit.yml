@@ -1,4 +1,4 @@
-name: Isolated Stable file history across four screen edges
+name: Check 132 real strip reopening and pointer passthrough
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -21,22 +21,24 @@ jobs:
         with:
           sparse-checkout: audit
           persist-credentials: false
-      - name: Resolve verified Stable package
+      - name: Resolve latest verified Stable build
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Scroll to fifth and deliver to separate Finder windows
+      - name: Verify clicks below visible surface before and after restoring
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          NP_MENU_MINI: '1'
+          NP_BELOW: '1'
         run: |
           open "$APP"
           sleep 3
           open "$APP"
           sleep 1
-          OUT="$PWD/startup/history" python3 audit/file-history.py
+          OUT="$PWD/startup/mini" bash audit/ime.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: history-edges-${{ github.run_id }}
+          name: rail132-${{ github.run_id }}
           path: startup
           retention-days: 14
