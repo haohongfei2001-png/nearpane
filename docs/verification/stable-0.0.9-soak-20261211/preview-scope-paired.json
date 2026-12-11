@@ -1,0 +1,2000 @@
+{
+  "version": "0.0.9",
+  "build": 129,
+  "started": 1796977300.754143,
+  "finished": 1796977329.886685,
+  "pid": 35399,
+  "done": [
+    "forward",
+    "reverse"
+  ],
+  "sampleBefore": {
+    "epoch": 1796977300.8721135,
+    "pid": 35399,
+    "process_start": 6383249798223,
+    "rss_kib": 144016,
+    "footprint": 248120952,
+    "open_fds": 22,
+    "threads": 7,
+    "cpu_pct": 0.5,
+    "bytes_read": 599486464,
+    "bytes_written": 65220608
+  },
+  "sampleAfter": {
+    "epoch": 1796977329.8337128,
+    "pid": 35399,
+    "process_start": 6383249798223,
+    "rss_kib": 140416,
+    "footprint": 237979256,
+    "open_fds": 22,
+    "threads": 9,
+    "cpu_pct": 9.7,
+    "bytes_read": 599560192,
+    "bytes_written": 65220608
+  },
+  "windowRestored": true,
+  "originalWindow": {
+    "y": 149,
+    "w": 856,
+    "x": 180,
+    "h": 692
+  },
+  "clicks": [
+    {
+      "epoch": 1796977302.46978,
+      "number": 72,
+      "grid": {
+        "y": 275,
+        "w": 616,
+        "x": 392,
+        "h": 554
+      },
+      "button": {
+        "y": 313,
+        "w": 140,
+        "x": 396,
+        "h": 142
+      },
+      "id": "archive-capture-03FB467E-18C6-43FD-A7B2-DAD1A6794EC8",
+      "modifiers": 0
+    },
+    {
+      "epoch": 1796977307.423923,
+      "number": 71,
+      "grid": {
+        "y": 275,
+        "w": 197,
+        "x": 392,
+        "h": 554
+      },
+      "button": {
+        "y": 469,
+        "w": 189,
+        "x": 396,
+        "h": 142
+      },
+      "id": "archive-capture-BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+      "modifiers": 0
+    },
+    {
+      "epoch": 1796977315.710631,
+      "number": 71,
+      "grid": {
+        "y": 275,
+        "w": 616,
+        "x": 392,
+        "h": 554
+      },
+      "button": {
+        "y": 313,
+        "w": 140,
+        "x": 552,
+        "h": 142
+      },
+      "id": "archive-capture-BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+      "modifiers": 0
+    },
+    {
+      "epoch": 1796977320.701211,
+      "number": 72,
+      "grid": {
+        "y": 275,
+        "w": 197,
+        "x": 392,
+        "h": 554
+      },
+      "button": {
+        "y": 313,
+        "w": 189,
+        "x": 396,
+        "h": 142
+      },
+      "id": "archive-capture-03FB467E-18C6-43FD-A7B2-DAD1A6794EC8",
+      "modifiers": 0
+    }
+  ],
+  "hashesMatch": true,
+  "originalCount": 67,
+  "ids": {
+    "71": "BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+    "72": "03FB467E-18C6-43FD-A7B2-DAD1A6794EC8"
+  },
+  "frames": [
+    {
+      "epoch": 1796977304.1447449,
+      "label": "forward-open",
+      "window": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      },
+      "visibleCount": 7,
+      "AXSelected": [],
+      "detail": 72,
+      "count": 1,
+      "controls": {
+        "screenshot-archive-select-all": {
+          "enabled": true,
+          "title": "",
+          "description": "全选已载入",
+          "frame": {
+            "y": 241,
+            "w": 88.5,
+            "x": 392,
+            "h": 24
+          }
+        },
+        "取消选择": {
+          "enabled": true,
+          "title": "",
+          "description": "取消选择",
+          "frame": {
+            "y": 241,
+            "w": 76,
+            "x": 490.5,
+            "h": 24
+          }
+        },
+        "screenshot-archive-delete-selected": {
+          "enabled": true,
+          "title": "删除",
+          "description": "",
+          "frame": {
+            "y": 241,
+            "w": 62,
+            "x": 627,
+            "h": 24
+          }
+        },
+        "screenshot-library-back": {
+          "enabled": true,
+          "title": "",
+          "description": "返回截图仓库",
+          "frame": {
+            "y": 276,
+            "w": 68,
+            "x": 614,
+            "h": 24
+          }
+        },
+        "screenshot-library-copy": {
+          "enabled": true,
+          "title": "",
+          "description": "复制",
+          "frame": {
+            "y": 275,
+            "w": 74,
+            "x": 934,
+            "h": 26
+          }
+        },
+        "screenshot-library-delete": {
+          "enabled": true,
+          "title": "",
+          "description": "移到废纸篓",
+          "frame": {
+            "y": 804.5,
+            "w": 111,
+            "x": 614,
+            "h": 24.5
+          }
+        },
+        "screenshot-library-open-original": {
+          "enabled": true,
+          "title": "",
+          "description": "查看原图",
+          "frame": {
+            "y": 276,
+            "w": 99,
+            "x": 827,
+            "h": 24
+          }
+        },
+        "screenshot-archive-grid": {
+          "enabled": null,
+          "title": "",
+          "description": "",
+          "frame": {
+            "y": 275,
+            "w": 197,
+            "x": 392,
+            "h": 554
+          }
+        }
+      },
+      "frameSHA256": "af7b1bd12f2a08c04c4aa53401df2458aaf786d6490d7deb9d698bb7c3666257",
+      "windowNumber": 27151,
+      "cards": [
+        {
+          "id": "03FB467E-18C6-43FD-A7B2-DAD1A6794EC8",
+          "selected": null,
+          "name": "截图 72，2026/12/11 15:40，在托盘中"
+        },
+        {
+          "id": "BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+          "selected": null,
+          "name": "截图 71，2026/12/11 13:53，在托盘中"
+        }
+      ]
+    },
+    {
+      "epoch": 1796977305.651631,
+      "label": "forward-cancel-with-preview",
+      "window": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      },
+      "visibleCount": 7,
+      "AXSelected": [],
+      "detail": 72,
+      "count": 0,
+      "controls": {
+        "screenshot-archive-select": {
+          "enabled": true,
+          "title": "",
+          "description": "选择",
+          "frame": {
+            "y": 241,
+            "w": 50,
+            "x": 392,
+            "h": 24
+          }
+        },
+        "screenshot-library-back": {
+          "enabled": true,
+          "title": "",
+          "description": "返回截图仓库",
+          "frame": {
+            "y": 276,
+            "w": 68,
+            "x": 614,
+            "h": 24
+          }
+        },
+        "screenshot-library-copy": {
+          "enabled": true,
+          "title": "",
+          "description": "复制",
+          "frame": {
+            "y": 275,
+            "w": 74,
+            "x": 934,
+            "h": 26
+          }
+        },
+        "screenshot-library-delete": {
+          "enabled": true,
+          "title": "",
+          "description": "移到废纸篓",
+          "frame": {
+            "y": 804.5,
+            "w": 111,
+            "x": 614,
+            "h": 24.5
+          }
+        },
+        "screenshot-library-open-original": {
+          "enabled": true,
+          "title": "",
+          "description": "查看原图",
+          "frame": {
+            "y": 276,
+            "w": 99,
+            "x": 827,
+            "h": 24
+          }
+        },
+        "screenshot-archive-grid": {
+          "enabled": null,
+          "title": "",
+          "description": "",
+          "frame": {
+            "y": 275,
+            "w": 197,
+            "x": 392,
+            "h": 554
+          }
+        }
+      },
+      "frameSHA256": "2c85ef741f576b402bb5ff899e955ee6e94569ea0d14e3b5e6fb211678a80abe",
+      "windowNumber": 27151,
+      "cards": [
+        {
+          "id": "03FB467E-18C6-43FD-A7B2-DAD1A6794EC8",
+          "selected": null,
+          "name": "截图 72，2026/12/11 15:40，在托盘中"
+        },
+        {
+          "id": "BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+          "selected": null,
+          "name": "截图 71，2026/12/11 13:53，在托盘中"
+        }
+      ]
+    },
+    {
+      "epoch": 1796977307.189693,
+      "label": "forward-choose",
+      "window": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      },
+      "visibleCount": 7,
+      "AXSelected": [],
+      "detail": 72,
+      "count": 0,
+      "controls": {
+        "screenshot-archive-select-all": {
+          "enabled": true,
+          "title": "",
+          "description": "全选已载入",
+          "frame": {
+            "y": 241,
+            "w": 88.5,
+            "x": 392,
+            "h": 24
+          }
+        },
+        "取消选择": {
+          "enabled": true,
+          "title": "",
+          "description": "取消选择",
+          "frame": {
+            "y": 241,
+            "w": 76,
+            "x": 490.5,
+            "h": 24
+          }
+        },
+        "screenshot-library-back": {
+          "enabled": true,
+          "title": "",
+          "description": "返回截图仓库",
+          "frame": {
+            "y": 276,
+            "w": 68,
+            "x": 614,
+            "h": 24
+          }
+        },
+        "screenshot-library-copy": {
+          "enabled": true,
+          "title": "",
+          "description": "复制",
+          "frame": {
+            "y": 275,
+            "w": 74,
+            "x": 934,
+            "h": 26
+          }
+        },
+        "screenshot-library-delete": {
+          "enabled": true,
+          "title": "",
+          "description": "移到废纸篓",
+          "frame": {
+            "y": 804.5,
+            "w": 111,
+            "x": 614,
+            "h": 24.5
+          }
+        },
+        "screenshot-library-open-original": {
+          "enabled": true,
+          "title": "",
+          "description": "查看原图",
+          "frame": {
+            "y": 276,
+            "w": 99,
+            "x": 827,
+            "h": 24
+          }
+        },
+        "screenshot-archive-grid": {
+          "enabled": null,
+          "title": "",
+          "description": "",
+          "frame": {
+            "y": 275,
+            "w": 197,
+            "x": 392,
+            "h": 554
+          }
+        }
+      },
+      "frameSHA256": "80c7bfe04bc589773d78620604724ce7ecde87c945757d7dc5b306ce86832ae2",
+      "windowNumber": 27151,
+      "cards": [
+        {
+          "id": "03FB467E-18C6-43FD-A7B2-DAD1A6794EC8",
+          "selected": null,
+          "name": "截图 72，2026/12/11 15:40，在托盘中"
+        },
+        {
+          "id": "BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+          "selected": null,
+          "name": "截图 71，2026/12/11 13:53，在托盘中"
+        }
+      ]
+    },
+    {
+      "epoch": 1796977309.066257,
+      "label": "forward-other-card",
+      "window": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      },
+      "visibleCount": 7,
+      "AXSelected": [
+        71
+      ],
+      "detail": 72,
+      "count": 1,
+      "controls": {
+        "screenshot-archive-select-all": {
+          "enabled": true,
+          "title": "",
+          "description": "全选已载入",
+          "frame": {
+            "y": 241,
+            "w": 88.5,
+            "x": 392,
+            "h": 24
+          }
+        },
+        "取消选择": {
+          "enabled": true,
+          "title": "",
+          "description": "取消选择",
+          "frame": {
+            "y": 241,
+            "w": 76,
+            "x": 490.5,
+            "h": 24
+          }
+        },
+        "screenshot-archive-delete-selected": {
+          "enabled": true,
+          "title": "删除",
+          "description": "",
+          "frame": {
+            "y": 241,
+            "w": 62,
+            "x": 627,
+            "h": 24
+          }
+        },
+        "screenshot-library-back": {
+          "enabled": true,
+          "title": "",
+          "description": "返回截图仓库",
+          "frame": {
+            "y": 276,
+            "w": 68,
+            "x": 614,
+            "h": 24
+          }
+        },
+        "screenshot-library-copy": {
+          "enabled": true,
+          "title": "",
+          "description": "复制",
+          "frame": {
+            "y": 275,
+            "w": 74,
+            "x": 934,
+            "h": 26
+          }
+        },
+        "screenshot-library-delete": {
+          "enabled": true,
+          "title": "",
+          "description": "移到废纸篓",
+          "frame": {
+            "y": 804.5,
+            "w": 111,
+            "x": 614,
+            "h": 24.5
+          }
+        },
+        "screenshot-library-open-original": {
+          "enabled": true,
+          "title": "",
+          "description": "查看原图",
+          "frame": {
+            "y": 276,
+            "w": 99,
+            "x": 827,
+            "h": 24
+          }
+        },
+        "screenshot-archive-grid": {
+          "enabled": null,
+          "title": "",
+          "description": "",
+          "frame": {
+            "y": 275,
+            "w": 197,
+            "x": 392,
+            "h": 554
+          }
+        }
+      },
+      "frameSHA256": "4a2d82a2c5c353e569234b99cd8032a7c5ed08148ef244e68001a77dc3a85aaf",
+      "windowNumber": 27151,
+      "cards": [
+        {
+          "id": "03FB467E-18C6-43FD-A7B2-DAD1A6794EC8",
+          "selected": null,
+          "name": "截图 72，2026/12/11 15:40，在托盘中"
+        },
+        {
+          "id": "BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+          "selected": true,
+          "name": "截图 71，2026/12/11 13:53，在托盘中"
+        }
+      ],
+      "image": "preview-scope-forward-other-card.png"
+    },
+    {
+      "epoch": 1796977310.945025,
+      "label": "forward-narrow",
+      "window": {
+        "y": 149,
+        "w": 680,
+        "x": 180,
+        "h": 560
+      },
+      "visibleCount": 0,
+      "AXSelected": [],
+      "detail": 72,
+      "count": 1,
+      "controls": {
+        "screenshot-archive-select-all": {
+          "enabled": true,
+          "title": "",
+          "description": "全选已载入",
+          "frame": {
+            "y": 241,
+            "w": 88.5,
+            "x": 372,
+            "h": 24
+          }
+        },
+        "取消选择": {
+          "enabled": true,
+          "title": "",
+          "description": "取消选择",
+          "frame": {
+            "y": 241,
+            "w": 76,
+            "x": 470.5,
+            "h": 24
+          }
+        },
+        "screenshot-archive-delete-selected": {
+          "enabled": true,
+          "title": "删除",
+          "description": "",
+          "frame": {
+            "y": 241,
+            "w": 62,
+            "x": 607,
+            "h": 24
+          }
+        },
+        "screenshot-library-back": {
+          "enabled": true,
+          "title": "",
+          "description": "返回截图仓库",
+          "frame": {
+            "y": 276,
+            "w": 68,
+            "x": 372,
+            "h": 24
+          }
+        },
+        "screenshot-library-copy": {
+          "enabled": true,
+          "title": "",
+          "description": "复制",
+          "frame": {
+            "y": 275,
+            "w": 74,
+            "x": 758,
+            "h": 26
+          }
+        },
+        "screenshot-library-delete": {
+          "enabled": true,
+          "title": "",
+          "description": "移到废纸篓",
+          "frame": {
+            "y": 672.5,
+            "w": 111,
+            "x": 372,
+            "h": 24.5
+          }
+        },
+        "screenshot-library-open-original": {
+          "enabled": true,
+          "title": "",
+          "description": "查看原图",
+          "frame": {
+            "y": 276,
+            "w": 99,
+            "x": 651,
+            "h": 24
+          }
+        }
+      },
+      "frameSHA256": "b85d5e519cf21a7a00e71757b4f88c0363f42108c85216e7ff0e1774f065e026",
+      "windowNumber": 27151,
+      "cards": [],
+      "image": "preview-scope-forward-narrow.png"
+    },
+    {
+      "epoch": 1796977313.116498,
+      "label": "forward-restore",
+      "window": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      },
+      "visibleCount": 7,
+      "AXSelected": [
+        71
+      ],
+      "detail": 72,
+      "count": 1,
+      "controls": {
+        "screenshot-archive-select-all": {
+          "enabled": true,
+          "title": "",
+          "description": "全选已载入",
+          "frame": {
+            "y": 241,
+            "w": 88.5,
+            "x": 392,
+            "h": 24
+          }
+        },
+        "取消选择": {
+          "enabled": true,
+          "title": "",
+          "description": "取消选择",
+          "frame": {
+            "y": 241,
+            "w": 76,
+            "x": 490.5,
+            "h": 24
+          }
+        },
+        "screenshot-archive-delete-selected": {
+          "enabled": true,
+          "title": "删除",
+          "description": "",
+          "frame": {
+            "y": 241,
+            "w": 62,
+            "x": 627,
+            "h": 24
+          }
+        },
+        "screenshot-library-back": {
+          "enabled": true,
+          "title": "",
+          "description": "返回截图仓库",
+          "frame": {
+            "y": 276,
+            "w": 68,
+            "x": 614,
+            "h": 24
+          }
+        },
+        "screenshot-library-copy": {
+          "enabled": true,
+          "title": "",
+          "description": "复制",
+          "frame": {
+            "y": 275,
+            "w": 74,
+            "x": 934,
+            "h": 26
+          }
+        },
+        "screenshot-library-delete": {
+          "enabled": true,
+          "title": "",
+          "description": "移到废纸篓",
+          "frame": {
+            "y": 804.5,
+            "w": 111,
+            "x": 614,
+            "h": 24.5
+          }
+        },
+        "screenshot-library-open-original": {
+          "enabled": true,
+          "title": "",
+          "description": "查看原图",
+          "frame": {
+            "y": 276,
+            "w": 99,
+            "x": 827,
+            "h": 24
+          }
+        },
+        "screenshot-archive-grid": {
+          "enabled": null,
+          "title": "",
+          "description": "",
+          "frame": {
+            "y": 275,
+            "w": 197,
+            "x": 392,
+            "h": 554
+          }
+        }
+      },
+      "frameSHA256": "4a2d82a2c5c353e569234b99cd8032a7c5ed08148ef244e68001a77dc3a85aaf",
+      "windowNumber": 27151,
+      "cards": [
+        {
+          "id": "03FB467E-18C6-43FD-A7B2-DAD1A6794EC8",
+          "selected": null,
+          "name": "截图 72，2026/12/11 15:40，在托盘中"
+        },
+        {
+          "id": "BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+          "selected": true,
+          "name": "截图 71，2026/12/11 13:53，在托盘中"
+        }
+      ]
+    },
+    {
+      "epoch": 1796977314.566625,
+      "label": "forward-gallery",
+      "window": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      },
+      "visibleCount": 28,
+      "AXSelected": [
+        71
+      ],
+      "detail": null,
+      "count": 1,
+      "controls": {
+        "screenshot-archive-select-all": {
+          "enabled": true,
+          "title": "",
+          "description": "全选已载入",
+          "frame": {
+            "y": 241,
+            "w": 88.5,
+            "x": 392,
+            "h": 24
+          }
+        },
+        "取消选择": {
+          "enabled": true,
+          "title": "",
+          "description": "取消选择",
+          "frame": {
+            "y": 241,
+            "w": 76,
+            "x": 490.5,
+            "h": 24
+          }
+        },
+        "screenshot-archive-delete-selected": {
+          "enabled": true,
+          "title": "删除",
+          "description": "",
+          "frame": {
+            "y": 241,
+            "w": 62,
+            "x": 627,
+            "h": 24
+          }
+        },
+        "screenshot-archive-grid": {
+          "enabled": null,
+          "title": "",
+          "description": "",
+          "frame": {
+            "y": 275,
+            "w": 616,
+            "x": 392,
+            "h": 554
+          }
+        }
+      },
+      "frameSHA256": "89a166fc55a18bbdd0a36f54c628288986b97d1d68cc0c830d686872419bae4b",
+      "windowNumber": 27151,
+      "cards": [
+        {
+          "id": "03FB467E-18C6-43FD-A7B2-DAD1A6794EC8",
+          "selected": null,
+          "name": "截图 72，2026/12/11 15:40，在托盘中"
+        },
+        {
+          "id": "BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+          "selected": true,
+          "name": "截图 71，2026/12/11 13:53，在托盘中"
+        }
+      ]
+    },
+    {
+      "epoch": 1796977317.362771,
+      "label": "reverse-open",
+      "window": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      },
+      "visibleCount": 7,
+      "AXSelected": [],
+      "detail": 71,
+      "count": 1,
+      "controls": {
+        "screenshot-archive-select-all": {
+          "enabled": true,
+          "title": "",
+          "description": "全选已载入",
+          "frame": {
+            "y": 241,
+            "w": 88.5,
+            "x": 392,
+            "h": 24
+          }
+        },
+        "取消选择": {
+          "enabled": true,
+          "title": "",
+          "description": "取消选择",
+          "frame": {
+            "y": 241,
+            "w": 76,
+            "x": 490.5,
+            "h": 24
+          }
+        },
+        "screenshot-archive-delete-selected": {
+          "enabled": true,
+          "title": "删除",
+          "description": "",
+          "frame": {
+            "y": 241,
+            "w": 62,
+            "x": 627,
+            "h": 24
+          }
+        },
+        "screenshot-library-back": {
+          "enabled": true,
+          "title": "",
+          "description": "返回截图仓库",
+          "frame": {
+            "y": 276,
+            "w": 68,
+            "x": 614,
+            "h": 24
+          }
+        },
+        "screenshot-library-copy": {
+          "enabled": true,
+          "title": "",
+          "description": "复制",
+          "frame": {
+            "y": 275,
+            "w": 74,
+            "x": 934,
+            "h": 26
+          }
+        },
+        "screenshot-library-delete": {
+          "enabled": true,
+          "title": "",
+          "description": "移到废纸篓",
+          "frame": {
+            "y": 804.5,
+            "w": 111,
+            "x": 614,
+            "h": 24.5
+          }
+        },
+        "screenshot-library-open-original": {
+          "enabled": true,
+          "title": "",
+          "description": "查看原图",
+          "frame": {
+            "y": 276,
+            "w": 99,
+            "x": 827,
+            "h": 24
+          }
+        },
+        "screenshot-archive-grid": {
+          "enabled": null,
+          "title": "",
+          "description": "",
+          "frame": {
+            "y": 275,
+            "w": 197,
+            "x": 392,
+            "h": 554
+          }
+        }
+      },
+      "frameSHA256": "40cecadeba2576770e0c22a0d505b9fbc9369df2a36288f6b433478b96c70893",
+      "windowNumber": 27151,
+      "cards": [
+        {
+          "id": "03FB467E-18C6-43FD-A7B2-DAD1A6794EC8",
+          "selected": null,
+          "name": "截图 72，2026/12/11 15:40，在托盘中"
+        },
+        {
+          "id": "BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+          "selected": null,
+          "name": "截图 71，2026/12/11 13:53，在托盘中"
+        }
+      ]
+    },
+    {
+      "epoch": 1796977318.88343,
+      "label": "reverse-cancel-with-preview",
+      "window": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      },
+      "visibleCount": 7,
+      "AXSelected": [],
+      "detail": 71,
+      "count": 0,
+      "controls": {
+        "screenshot-archive-select": {
+          "enabled": true,
+          "title": "",
+          "description": "选择",
+          "frame": {
+            "y": 241,
+            "w": 50,
+            "x": 392,
+            "h": 24
+          }
+        },
+        "screenshot-library-back": {
+          "enabled": true,
+          "title": "",
+          "description": "返回截图仓库",
+          "frame": {
+            "y": 276,
+            "w": 68,
+            "x": 614,
+            "h": 24
+          }
+        },
+        "screenshot-library-copy": {
+          "enabled": true,
+          "title": "",
+          "description": "复制",
+          "frame": {
+            "y": 275,
+            "w": 74,
+            "x": 934,
+            "h": 26
+          }
+        },
+        "screenshot-library-delete": {
+          "enabled": true,
+          "title": "",
+          "description": "移到废纸篓",
+          "frame": {
+            "y": 804.5,
+            "w": 111,
+            "x": 614,
+            "h": 24.5
+          }
+        },
+        "screenshot-library-open-original": {
+          "enabled": true,
+          "title": "",
+          "description": "查看原图",
+          "frame": {
+            "y": 276,
+            "w": 99,
+            "x": 827,
+            "h": 24
+          }
+        },
+        "screenshot-archive-grid": {
+          "enabled": null,
+          "title": "",
+          "description": "",
+          "frame": {
+            "y": 275,
+            "w": 197,
+            "x": 392,
+            "h": 554
+          }
+        }
+      },
+      "frameSHA256": "aa4dcf8464e8e9a29c8ffb64ecadd0b7f420d0ed2ebaf1843bec442fc54ad8bd",
+      "windowNumber": 27151,
+      "cards": [
+        {
+          "id": "03FB467E-18C6-43FD-A7B2-DAD1A6794EC8",
+          "selected": null,
+          "name": "截图 72，2026/12/11 15:40，在托盘中"
+        },
+        {
+          "id": "BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+          "selected": null,
+          "name": "截图 71，2026/12/11 13:53，在托盘中"
+        }
+      ]
+    },
+    {
+      "epoch": 1796977320.466764,
+      "label": "reverse-choose",
+      "window": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      },
+      "visibleCount": 7,
+      "AXSelected": [],
+      "detail": 71,
+      "count": 0,
+      "controls": {
+        "screenshot-archive-select-all": {
+          "enabled": true,
+          "title": "",
+          "description": "全选已载入",
+          "frame": {
+            "y": 241,
+            "w": 88.5,
+            "x": 392,
+            "h": 24
+          }
+        },
+        "取消选择": {
+          "enabled": true,
+          "title": "",
+          "description": "取消选择",
+          "frame": {
+            "y": 241,
+            "w": 76,
+            "x": 490.5,
+            "h": 24
+          }
+        },
+        "screenshot-library-back": {
+          "enabled": true,
+          "title": "",
+          "description": "返回截图仓库",
+          "frame": {
+            "y": 276,
+            "w": 68,
+            "x": 614,
+            "h": 24
+          }
+        },
+        "screenshot-library-copy": {
+          "enabled": true,
+          "title": "",
+          "description": "复制",
+          "frame": {
+            "y": 275,
+            "w": 74,
+            "x": 934,
+            "h": 26
+          }
+        },
+        "screenshot-library-delete": {
+          "enabled": true,
+          "title": "",
+          "description": "移到废纸篓",
+          "frame": {
+            "y": 804.5,
+            "w": 111,
+            "x": 614,
+            "h": 24.5
+          }
+        },
+        "screenshot-library-open-original": {
+          "enabled": true,
+          "title": "",
+          "description": "查看原图",
+          "frame": {
+            "y": 276,
+            "w": 99,
+            "x": 827,
+            "h": 24
+          }
+        },
+        "screenshot-archive-grid": {
+          "enabled": null,
+          "title": "",
+          "description": "",
+          "frame": {
+            "y": 275,
+            "w": 197,
+            "x": 392,
+            "h": 554
+          }
+        }
+      },
+      "frameSHA256": "8894ce246b58728b3d3b34d0d51587b7c0096adc8b8ae0c37c62b83c7a7b307c",
+      "windowNumber": 27151,
+      "cards": [
+        {
+          "id": "03FB467E-18C6-43FD-A7B2-DAD1A6794EC8",
+          "selected": null,
+          "name": "截图 72，2026/12/11 15:40，在托盘中"
+        },
+        {
+          "id": "BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+          "selected": null,
+          "name": "截图 71，2026/12/11 13:53，在托盘中"
+        }
+      ]
+    },
+    {
+      "epoch": 1796977322.366594,
+      "label": "reverse-other-card",
+      "window": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      },
+      "visibleCount": 7,
+      "AXSelected": [
+        72
+      ],
+      "detail": 71,
+      "count": 1,
+      "controls": {
+        "screenshot-archive-select-all": {
+          "enabled": true,
+          "title": "",
+          "description": "全选已载入",
+          "frame": {
+            "y": 241,
+            "w": 88.5,
+            "x": 392,
+            "h": 24
+          }
+        },
+        "取消选择": {
+          "enabled": true,
+          "title": "",
+          "description": "取消选择",
+          "frame": {
+            "y": 241,
+            "w": 76,
+            "x": 490.5,
+            "h": 24
+          }
+        },
+        "screenshot-archive-delete-selected": {
+          "enabled": true,
+          "title": "删除",
+          "description": "",
+          "frame": {
+            "y": 241,
+            "w": 62,
+            "x": 627,
+            "h": 24
+          }
+        },
+        "screenshot-library-back": {
+          "enabled": true,
+          "title": "",
+          "description": "返回截图仓库",
+          "frame": {
+            "y": 276,
+            "w": 68,
+            "x": 614,
+            "h": 24
+          }
+        },
+        "screenshot-library-copy": {
+          "enabled": true,
+          "title": "",
+          "description": "复制",
+          "frame": {
+            "y": 275,
+            "w": 74,
+            "x": 934,
+            "h": 26
+          }
+        },
+        "screenshot-library-delete": {
+          "enabled": true,
+          "title": "",
+          "description": "移到废纸篓",
+          "frame": {
+            "y": 804.5,
+            "w": 111,
+            "x": 614,
+            "h": 24.5
+          }
+        },
+        "screenshot-library-open-original": {
+          "enabled": true,
+          "title": "",
+          "description": "查看原图",
+          "frame": {
+            "y": 276,
+            "w": 99,
+            "x": 827,
+            "h": 24
+          }
+        },
+        "screenshot-archive-grid": {
+          "enabled": null,
+          "title": "",
+          "description": "",
+          "frame": {
+            "y": 275,
+            "w": 197,
+            "x": 392,
+            "h": 554
+          }
+        }
+      },
+      "frameSHA256": "5c3b1a819e8ffad8c5c7a0890b47baf7ab60168c3c87c765b6f497b5378525f7",
+      "windowNumber": 27151,
+      "cards": [
+        {
+          "id": "03FB467E-18C6-43FD-A7B2-DAD1A6794EC8",
+          "selected": true,
+          "name": "截图 72，2026/12/11 15:40，在托盘中"
+        },
+        {
+          "id": "BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+          "selected": null,
+          "name": "截图 71，2026/12/11 13:53，在托盘中"
+        }
+      ],
+      "image": "preview-scope-reverse-other-card.png"
+    },
+    {
+      "epoch": 1796977324.2135448,
+      "label": "reverse-narrow",
+      "window": {
+        "y": 149,
+        "w": 680,
+        "x": 180,
+        "h": 560
+      },
+      "visibleCount": 0,
+      "AXSelected": [],
+      "detail": 71,
+      "count": 1,
+      "controls": {
+        "screenshot-archive-select-all": {
+          "enabled": true,
+          "title": "",
+          "description": "全选已载入",
+          "frame": {
+            "y": 241,
+            "w": 88.5,
+            "x": 372,
+            "h": 24
+          }
+        },
+        "取消选择": {
+          "enabled": true,
+          "title": "",
+          "description": "取消选择",
+          "frame": {
+            "y": 241,
+            "w": 76,
+            "x": 470.5,
+            "h": 24
+          }
+        },
+        "screenshot-archive-delete-selected": {
+          "enabled": true,
+          "title": "删除",
+          "description": "",
+          "frame": {
+            "y": 241,
+            "w": 62,
+            "x": 607,
+            "h": 24
+          }
+        },
+        "screenshot-library-back": {
+          "enabled": true,
+          "title": "",
+          "description": "返回截图仓库",
+          "frame": {
+            "y": 276,
+            "w": 68,
+            "x": 372,
+            "h": 24
+          }
+        },
+        "screenshot-library-copy": {
+          "enabled": true,
+          "title": "",
+          "description": "复制",
+          "frame": {
+            "y": 275,
+            "w": 74,
+            "x": 758,
+            "h": 26
+          }
+        },
+        "screenshot-library-delete": {
+          "enabled": true,
+          "title": "",
+          "description": "移到废纸篓",
+          "frame": {
+            "y": 672.5,
+            "w": 111,
+            "x": 372,
+            "h": 24.5
+          }
+        },
+        "screenshot-library-open-original": {
+          "enabled": true,
+          "title": "",
+          "description": "查看原图",
+          "frame": {
+            "y": 276,
+            "w": 99,
+            "x": 651,
+            "h": 24
+          }
+        }
+      },
+      "frameSHA256": "be798d9bb7869c233c400a874cc93792e7e6b08dd48b9f534c53539fba2c49da",
+      "windowNumber": 27151,
+      "cards": [],
+      "image": "preview-scope-reverse-narrow.png"
+    },
+    {
+      "epoch": 1796977326.46803,
+      "label": "reverse-restore",
+      "window": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      },
+      "visibleCount": 7,
+      "AXSelected": [
+        72
+      ],
+      "detail": 71,
+      "count": 1,
+      "controls": {
+        "screenshot-archive-select-all": {
+          "enabled": true,
+          "title": "",
+          "description": "全选已载入",
+          "frame": {
+            "y": 241,
+            "w": 88.5,
+            "x": 392,
+            "h": 24
+          }
+        },
+        "取消选择": {
+          "enabled": true,
+          "title": "",
+          "description": "取消选择",
+          "frame": {
+            "y": 241,
+            "w": 76,
+            "x": 490.5,
+            "h": 24
+          }
+        },
+        "screenshot-archive-delete-selected": {
+          "enabled": true,
+          "title": "删除",
+          "description": "",
+          "frame": {
+            "y": 241,
+            "w": 62,
+            "x": 627,
+            "h": 24
+          }
+        },
+        "screenshot-library-back": {
+          "enabled": true,
+          "title": "",
+          "description": "返回截图仓库",
+          "frame": {
+            "y": 276,
+            "w": 68,
+            "x": 614,
+            "h": 24
+          }
+        },
+        "screenshot-library-copy": {
+          "enabled": true,
+          "title": "",
+          "description": "复制",
+          "frame": {
+            "y": 275,
+            "w": 74,
+            "x": 934,
+            "h": 26
+          }
+        },
+        "screenshot-library-delete": {
+          "enabled": true,
+          "title": "",
+          "description": "移到废纸篓",
+          "frame": {
+            "y": 804.5,
+            "w": 111,
+            "x": 614,
+            "h": 24.5
+          }
+        },
+        "screenshot-library-open-original": {
+          "enabled": true,
+          "title": "",
+          "description": "查看原图",
+          "frame": {
+            "y": 276,
+            "w": 99,
+            "x": 827,
+            "h": 24
+          }
+        },
+        "screenshot-archive-grid": {
+          "enabled": null,
+          "title": "",
+          "description": "",
+          "frame": {
+            "y": 275,
+            "w": 197,
+            "x": 392,
+            "h": 554
+          }
+        }
+      },
+      "frameSHA256": "5c3b1a819e8ffad8c5c7a0890b47baf7ab60168c3c87c765b6f497b5378525f7",
+      "windowNumber": 27151,
+      "cards": [
+        {
+          "id": "03FB467E-18C6-43FD-A7B2-DAD1A6794EC8",
+          "selected": true,
+          "name": "截图 72，2026/12/11 15:40，在托盘中"
+        },
+        {
+          "id": "BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+          "selected": null,
+          "name": "截图 71，2026/12/11 13:53，在托盘中"
+        }
+      ]
+    },
+    {
+      "epoch": 1796977327.90695,
+      "label": "reverse-gallery",
+      "window": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      },
+      "visibleCount": 28,
+      "AXSelected": [
+        72
+      ],
+      "detail": null,
+      "count": 1,
+      "controls": {
+        "screenshot-archive-select-all": {
+          "enabled": true,
+          "title": "",
+          "description": "全选已载入",
+          "frame": {
+            "y": 241,
+            "w": 88.5,
+            "x": 392,
+            "h": 24
+          }
+        },
+        "取消选择": {
+          "enabled": true,
+          "title": "",
+          "description": "取消选择",
+          "frame": {
+            "y": 241,
+            "w": 76,
+            "x": 490.5,
+            "h": 24
+          }
+        },
+        "screenshot-archive-delete-selected": {
+          "enabled": true,
+          "title": "删除",
+          "description": "",
+          "frame": {
+            "y": 241,
+            "w": 62,
+            "x": 627,
+            "h": 24
+          }
+        },
+        "screenshot-archive-grid": {
+          "enabled": null,
+          "title": "",
+          "description": "",
+          "frame": {
+            "y": 275,
+            "w": 616,
+            "x": 392,
+            "h": 554
+          }
+        }
+      },
+      "frameSHA256": "32fd5e4b05cd030e251ed80e453ca0bcccd29ea08ff451d3c1fcb8b99f5b90aa",
+      "windowNumber": 27151,
+      "cards": [
+        {
+          "id": "03FB467E-18C6-43FD-A7B2-DAD1A6794EC8",
+          "selected": true,
+          "name": "截图 72，2026/12/11 15:40，在托盘中"
+        },
+        {
+          "id": "BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+          "selected": null,
+          "name": "截图 71，2026/12/11 13:53，在托盘中"
+        }
+      ]
+    },
+    {
+      "epoch": 1796977329.680282,
+      "label": "reset",
+      "window": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      },
+      "visibleCount": 28,
+      "AXSelected": [],
+      "detail": null,
+      "count": 0,
+      "controls": {
+        "screenshot-archive-select": {
+          "enabled": true,
+          "title": "",
+          "description": "选择",
+          "frame": {
+            "y": 241,
+            "w": 50,
+            "x": 392,
+            "h": 24
+          }
+        },
+        "screenshot-archive-grid": {
+          "enabled": null,
+          "title": "",
+          "description": "",
+          "frame": {
+            "y": 275,
+            "w": 616,
+            "x": 392,
+            "h": 554
+          }
+        }
+      },
+      "frameSHA256": "d4208e08751389d2888d9ae19a4dfc67b8369bb9f435f4b805973d33182de421",
+      "windowNumber": 27151,
+      "cards": [
+        {
+          "id": "03FB467E-18C6-43FD-A7B2-DAD1A6794EC8",
+          "selected": null,
+          "name": "截图 72，2026/12/11 15:40，在托盘中"
+        },
+        {
+          "id": "BCF6CE8A-210A-47D2-9E38-C48F8A4CD556",
+          "selected": null,
+          "name": "截图 71，2026/12/11 13:53，在托盘中"
+        }
+      ]
+    }
+  ],
+  "scope": "主资料只复核显示、选择以及两处入口是否启用。实际移除在两个独立的合成资料副本内分别进行。",
+  "disposableComparisons": {
+    "detail": {
+      "version": "0.0.9",
+      "build": 129,
+      "started": 1796977595.933666,
+      "case": "detail",
+      "stops": [],
+      "frames": [
+        {
+          "stage": "wide",
+          "epoch": 1796977601.750897,
+          "file": "disposable-detail-wide.png",
+          "sha": "10bac74f8a13ef2cff3932638160a92e52d19000fe9a13fdd6fd654b7f284acc",
+          "size": [
+            856,
+            692
+          ],
+          "window": 53877,
+          "cards": 7,
+          "selected": [
+            "DC43DD7D-FA81-439F-821B-274B23E3C552"
+          ],
+          "titles": [
+            "截图 213"
+          ],
+          "counts": [
+            "已选 1 项"
+          ],
+          "active": {
+            "screenshot-library-delete": true,
+            "screenshot-archive-delete-selected": true,
+            "screenshot-library-back": true
+          },
+          "query": ""
+        },
+        {
+          "stage": "narrow",
+          "epoch": 1796977603.1771798,
+          "file": "disposable-detail-narrow.png",
+          "sha": "a1f3b57eaac122be62f2dd4b8a447b6954d72c413489d59b0523a9f976cb6c43",
+          "size": [
+            680,
+            560
+          ],
+          "window": 53877,
+          "cards": 0,
+          "selected": [],
+          "titles": [
+            "截图 213"
+          ],
+          "counts": [
+            "已选 1 项"
+          ],
+          "active": {
+            "screenshot-library-delete": true,
+            "screenshot-archive-delete-selected": true,
+            "screenshot-library-back": true
+          },
+          "query": ""
+        },
+        {
+          "stage": "after",
+          "epoch": 1796977604.294674,
+          "file": "disposable-detail-after.png",
+          "sha": "4602e8746dc72fffa2293cf0d8ce59945158ce9bca15797c6d220b57e034a034",
+          "size": [
+            680,
+            560
+          ],
+          "window": 53877,
+          "cards": 18,
+          "selected": [
+            "DC43DD7D-FA81-439F-821B-274B23E3C552"
+          ],
+          "titles": [],
+          "counts": [
+            "已选 1 项"
+          ],
+          "active": {
+            "screenshot-library-delete": false,
+            "screenshot-archive-delete-selected": true,
+            "screenshot-library-back": false
+          },
+          "query": ""
+        }
+      ],
+      "sourceCount": 214,
+      "independentInodes": true,
+      "unmodifiedSignature": true,
+      "targets": [
+        {
+          "bytes": 27461,
+          "id": "2F8859E9-131C-4BC0-959D-6ABAD6935192",
+          "label": "PAGE 213",
+          "name": "2f8859e9-131c-4bc0-959d-6abad6935192.png",
+          "pixels": [
+            360,
+            200
+          ],
+          "seq": 213,
+          "sha256": "4bbab6953698b0067f3caa4bab7ac37b6bf61d1b8a1fa15338a027d5e7a0f16e",
+          "time": 1796946629.233488
+        },
+        {
+          "bytes": 27293,
+          "id": "DC43DD7D-FA81-439F-821B-274B23E3C552",
+          "label": "PAGE 212",
+          "name": "dc43dd7d-fa81-439f-821b-274b23e3c552.png",
+          "pixels": [
+            360,
+            200
+          ],
+          "seq": 212,
+          "sha256": "76ed8ae0e0a58efda7de94be8ef6d48c3da7da0882c43f4cf9411fd8cde90d4b",
+          "time": 1796945729.233488
+        }
+      ],
+      "pid": 86916,
+      "dispatched": 1796977603.289526,
+      "detailAction": {
+        "axerr": 0
+      },
+      "removed": [
+        "2F8859E9-131C-4BC0-959D-6ABAD6935192"
+      ],
+      "originalQAArchiveUnchanged": true,
+      "remainingExact": true,
+      "remaining": 213,
+      "retired": [
+        "2F8859E9-131C-4BC0-959D-6ABAD6935192"
+      ],
+      "after": {
+        "stage": "after",
+        "epoch": 1796977604.294674,
+        "file": "disposable-detail-after.png",
+        "sha": "4602e8746dc72fffa2293cf0d8ce59945158ce9bca15797c6d220b57e034a034",
+        "size": [
+          680,
+          560
+        ],
+        "window": 53877,
+        "cards": 18,
+        "selected": [
+          "DC43DD7D-FA81-439F-821B-274B23E3C552"
+        ],
+        "titles": [],
+        "counts": [
+          "已选 1 项"
+        ],
+        "active": {
+          "screenshot-library-delete": false,
+          "screenshot-archive-delete-selected": true,
+          "screenshot-library-back": false
+        },
+        "query": ""
+      },
+      "confirmed": true,
+      "normalExit": true,
+      "ended": 1796977604.571959,
+      "postExitReadOnlyCheck": {
+        "at": 1796977690.885602,
+        "retired": [
+          "2F8859E9-131C-4BC0-959D-6ABAD6935192"
+        ],
+        "remainingCount": 213,
+        "other213DigestsMatchSource": true,
+        "removedSequence": 213,
+        "baseArchiveCount": 214
+      }
+    },
+    "bulk": {
+      "version": "0.0.9",
+      "build": 129,
+      "started": 1796977611.923339,
+      "case": "bulk",
+      "stops": [],
+      "frames": [
+        {
+          "stage": "wide",
+          "epoch": 1796977617.6455538,
+          "file": "disposable-bulk-wide.png",
+          "sha": "87834ecc5fa92b7243aae3a959eea3b3034ebf60226f70cc3c7ba78162053f8c",
+          "size": [
+            856,
+            692
+          ],
+          "window": 53884,
+          "cards": 7,
+          "selected": [
+            "DC43DD7D-FA81-439F-821B-274B23E3C552"
+          ],
+          "titles": [
+            "截图 213"
+          ],
+          "counts": [
+            "已选 1 项"
+          ],
+          "active": {
+            "screenshot-library-delete": true,
+            "screenshot-archive-delete-selected": true,
+            "screenshot-library-back": true
+          },
+          "query": ""
+        },
+        {
+          "stage": "narrow",
+          "epoch": 1796977619.041878,
+          "file": "disposable-bulk-narrow.png",
+          "sha": "c702fb42b89d0c3bc93690262682d4f9ce2c2676ee9e86695577a510f4fa2821",
+          "size": [
+            680,
+            560
+          ],
+          "window": 53884,
+          "cards": 0,
+          "selected": [],
+          "titles": [
+            "截图 213"
+          ],
+          "counts": [
+            "已选 1 项"
+          ],
+          "active": {
+            "screenshot-library-delete": true,
+            "screenshot-archive-delete-selected": true,
+            "screenshot-library-back": true
+          },
+          "query": ""
+        },
+        {
+          "stage": "after",
+          "epoch": 1796977621.260181,
+          "file": "disposable-bulk-after.png",
+          "sha": "7390dc13829604cc78100b6ead01971a14c6be875fa3c7797b6547d8e7acfece",
+          "size": [
+            680,
+            560
+          ],
+          "window": 53884,
+          "cards": 0,
+          "selected": [],
+          "titles": [
+            "截图 213"
+          ],
+          "counts": [],
+          "active": {
+            "screenshot-library-delete": true,
+            "screenshot-archive-delete-selected": false,
+            "screenshot-library-back": true
+          },
+          "query": ""
+        }
+      ],
+      "sourceCount": 214,
+      "independentInodes": true,
+      "unmodifiedSignature": true,
+      "targets": [
+        {
+          "bytes": 27461,
+          "id": "2F8859E9-131C-4BC0-959D-6ABAD6935192",
+          "label": "PAGE 213",
+          "name": "2f8859e9-131c-4bc0-959d-6abad6935192.png",
+          "pixels": [
+            360,
+            200
+          ],
+          "seq": 213,
+          "sha256": "4bbab6953698b0067f3caa4bab7ac37b6bf61d1b8a1fa15338a027d5e7a0f16e",
+          "time": 1796946629.233488
+        },
+        {
+          "bytes": 27293,
+          "id": "DC43DD7D-FA81-439F-821B-274B23E3C552",
+          "label": "PAGE 212",
+          "name": "dc43dd7d-fa81-439f-821b-274b23e3c552.png",
+          "pixels": [
+            360,
+            200
+          ],
+          "seq": 212,
+          "sha256": "76ed8ae0e0a58efda7de94be8ef6d48c3da7da0882c43f4cf9411fd8cde90d4b",
+          "time": 1796945729.233488
+        }
+      ],
+      "pid": 87517,
+      "menuAction": {
+        "axerr": 0
+      },
+      "typedMenuItem": {
+        "window": "nearpane-main-window",
+        "depth": 4,
+        "enabled": true,
+        "id": "menuAction:",
+        "role": "AXMenuItem",
+        "title": "移到废纸篓",
+        "desc": "",
+        "actions": [
+          "AXCancel",
+          "AXPress",
+          "AXPick"
+        ]
+      },
+      "dispatched": 1796977619.585723,
+      "dispatchRC": 0,
+      "reply": "{\"axerr\":0}\n",
+      "removed": [
+        "DC43DD7D-FA81-439F-821B-274B23E3C552"
+      ],
+      "originalQAArchiveUnchanged": true,
+      "remainingExact": true,
+      "remaining": 213,
+      "retired": [
+        "DC43DD7D-FA81-439F-821B-274B23E3C552"
+      ],
+      "after": {
+        "stage": "after",
+        "epoch": 1796977621.260181,
+        "file": "disposable-bulk-after.png",
+        "sha": "7390dc13829604cc78100b6ead01971a14c6be875fa3c7797b6547d8e7acfece",
+        "size": [
+          680,
+          560
+        ],
+        "window": 53884,
+        "cards": 0,
+        "selected": [],
+        "titles": [
+          "截图 213"
+        ],
+        "counts": [],
+        "active": {
+          "screenshot-library-delete": true,
+          "screenshot-archive-delete-selected": false,
+          "screenshot-library-back": true
+        },
+        "query": ""
+      },
+      "confirmed": true,
+      "normalExit": true,
+      "ended": 1796977621.631823,
+      "postExitReadOnlyCheck": {
+        "at": 1796977690.8941739,
+        "retired": [
+          "DC43DD7D-FA81-439F-821B-274B23E3C552"
+        ],
+        "remainingCount": 213,
+        "other213DigestsMatchSource": true,
+        "removedSequence": 212,
+        "baseArchiveCount": 214
+      }
+    }
+  },
+  "directDeletionInLongRunningProfile": false
+}
