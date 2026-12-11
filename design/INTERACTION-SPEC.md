@@ -97,6 +97,8 @@ Nearpane 的状态至少分为四个相互独立的维度，不应把每种组�
 
 Stable 正式版不包含 Nearpane 自有 Spaces/R4，应允许 macOS 原生 Stage Manager 与 Nearpane 共存。Nearpane 产品不得遮挡或覆盖系统缩略栏；当产品占据同侧上方区域且下方有空间时，期望原生缩略栏以产品下边缘为上边界向下展开。Nearpane 不能直接指定 Apple 系统缩略栏坐标，必须通过公开 AppKit 窗口协作属性实测实现，不使用私有 API。当前 .canJoinAllApplications 会使窗口不参与 Stage Manager 布局；优先验证 .auxiliary + .fullScreenNone，详见[视觉权威第 6.6 节](NEARPANE-VISUAL-AUTHORITY.md)。Beta R4 使用 Nearpane 自有 Spaces 时继续不与 Apple 原生缩略栏同时呈现。
 
+**版本范围：** 以下固定 44×82 pt 恢复竖条及“点击竖条后恢复完整侧栏”的具体呈现适用于 0.0.12 及以前。0.0.13 起最小化即纵向按钮板，点击功能按钮直接向内展开呈现板；全屏按钮板可沿边缘上下移动，按 [ADAPTIVE-WORKBENCH-013 §5](ADAPTIVE-WORKBENCH-013.md) 执行。
+
 ## 侧栏最小化与全屏呈现
 
 **Nearpane 侧栏最小化不等于隐藏或消失。** 用户执行侧栏自身的最小化/收起操作时，完整侧栏变为贴边、可见、可点击的小型纵向竖条；点击竖条原位展开同一侧栏，再次收起返回竖条。它不关闭窗口、不隐藏整个应用、不停止模块或当前业务会话，也不清除资料。该语义不改变用户通过 macOS Dock 对统一管理主窗口执行的原生最小化行为。
