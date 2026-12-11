@@ -84,7 +84,7 @@ import Testing
         }
     }
 
-    @Test func statusMenuTogglesThePresentedRailWithoutChangingTheSavedDesktopChoice() async throws {
+    @Test func explicitMinimizeDuringAutomaticCompactSurvivesUntilTheUserRestores() async throws {
         _ = NSApplication.shared
         let store = MemoryConfigurationStore(), host = HostSession(store: store)
         await host.start()
@@ -109,6 +109,12 @@ import Testing
         let column = try #require(controller.requestedFrame)
         #expect(panels.isSidebarMinimized && column.width == 68 && column.maxX == compact.maxX)
         #expect(controller.domainSelection.activeModuleID == nil)
+        #expect(host.configuration.surfaceMinimized && store.value.surfaceMinimized)
+        controller.place(on: roomy, primary: roomy.id, content: .full)
+        #expect(controller.requestedFrame?.width == 68 && panels.isSidebarMinimized)
+        #expect(controller.domainSelection.activeModuleID == nil && host.configuration.surfaceMinimized)
+        controller.place(on: short, primary: short.id, content: .full)
+        #expect(controller.requestedFrame == column)
         await panels.toggleSidebarMinimization()
         controller.place(on: short, primary: short.id, content: .full)
         #expect(!panels.isSidebarMinimized && controller.window === window)

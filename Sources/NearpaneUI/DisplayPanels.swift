@@ -46,13 +46,16 @@ import NearpaneCore
             await host.setSurfaceHidden(false)
         } else if fullscreen.isVisible {
             _ = fullscreen.toggleMinimization()
-        } else if host.configuration.surfaceMinimized && !primary.temporarilyExpanded {
-            _ = await host.toggleSurfaceMinimized()
-        } else if primary.temporaryRailMinimized != nil {
-            // The menu must operate on the surface the user actually sees.
-            // Toggling the stored preference cannot unfold a constrained panel.
+        } else if host.configuration.surfaceMinimized && primary.temporarilyExpanded {
+            // Closing a tool on a deliberately minimized board keeps it minimized.
+            primary.toggleTemporaryExpansion()
+        } else if !host.configuration.surfaceMinimized && primary.temporaryRailMinimized == true {
+            // Restore a temporarily constrained, closed selector without
+            // changing the user's normal desktop preference.
             primary.toggleTemporaryExpansion()
         } else {
+            // An explicit Minimize also persists when the screen happened to
+            // be short at click time. Removing the obstacle must not undo it.
             _ = await host.toggleSurfaceMinimized()
         }
         refresh?()

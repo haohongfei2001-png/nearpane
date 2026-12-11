@@ -47,6 +47,10 @@ struct PublicBoundaryRecoveryTests {
         #expect(compact.first?.ordinary.width == 1372)
         presentation.commit([:], screens: [screen], configuration: configuration, fullscreenDisplays: [])
         #expect(try presentation.reservations(configuration: configuration, screens: [screen]) == compact)
+        configuration.surfaceHidden = true
+        #expect(try presentation.reservations(configuration: configuration, screens: [screen]).isEmpty)
+        configuration.surfaceHidden = false
+        #expect(try presentation.reservations(configuration: configuration, screens: [screen]) == compact)
         presentation.commit([screen.id: panel], screens: [screen], configuration: configuration, fullscreenDisplays: [screen.id])
         #expect(try presentation.reservations(configuration: configuration, screens: [screen]).isEmpty)
         presentation.commit([:], screens: [screen], configuration: configuration, fullscreenDisplays: [])

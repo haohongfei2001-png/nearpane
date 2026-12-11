@@ -56,7 +56,9 @@ public enum PublicBoundaryPolicy {
     public static func reservations(configuration: HostConfiguration, screens: [ScreenGeometry],
                                     presentationFrames: [String: SurfaceRect]? = nil,
                                     fullscreenDisplays: Set<String> = []) throws -> [PublicBoundaryReservation] {
-        guard let first = screens.first else { return [] }
+        // Explicit withdrawal is different from a missing transient frame
+        // during a capture or Space transition.
+        guard !configuration.surfaceHidden, let first = screens.first else { return [] }
         let primaryID = screens.first(where: { $0.id == configuration.preferredDisplayID })?.id ?? first.id
         func quartz(_ rect: SurfaceRect) -> SurfaceRect {
             .init(x: rect.x, y: first.frame.y + first.frame.height - rect.y - rect.height,
