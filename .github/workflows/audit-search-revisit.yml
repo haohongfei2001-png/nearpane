@@ -1,4 +1,4 @@
-name: Isolated Stable status menu minimize and click to reopen
+name: Isolated Stable file history wheel and fifth attachment
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -21,24 +21,22 @@ jobs:
         with:
           sparse-checkout: audit
           persist-credentials: false
-      - name: Read and verify signed original
+      - name: Resolve verified Stable package
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Verify clicks below visible surface before and after restoring
+      - name: Scroll to fifth and deliver to separate Finder windows
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
-          NP_MENU_MINI: '1'
-          NP_BELOW: '1'
         run: |
           open "$APP"
           sleep 3
           open "$APP"
           sleep 1
-          OUT="$PWD/startup/mini" bash audit/ime.sh
+          OUT="$PWD/startup/history" python3 audit/file-history.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: mini-below-${{ github.run_id }}
+          name: history-five-${{ github.run_id }}
           path: startup
           retention-days: 14
