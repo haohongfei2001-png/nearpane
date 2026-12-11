@@ -1,5 +1,6 @@
 """A real linked-package Music diagnostic. Only called after normal transport and current track are verified."""
 import json
+import re
 import subprocess
 from pathlib import Path
 import time
@@ -39,6 +40,16 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
         foreground=ctl("front")
         require(foreground.get("pid")==host or "openandsave" in str(foreground.get("bundle","")).lower(),"The file panel is not the foreground input recipient.")
         require(ctl("keyboard",foreground["pid"],kind,*args).get("posted"),"Keyboard event did not reach the expected foreground application.")
+    def click_control(identifier):
+        control=node(host,"id",identifier)
+        if not control.get("frame"):return False
+        x,y,w,h=control["frame"]
+        point=[round(x+w/2),round(y+h/2)]
+        hit=ctl("rowhit",*point,identifier)
+        matched=hit.get("pid")==host and any(row.get("id")==identifier for row in hit.get("ancestors",[]))
+        posted=matched and ctl("click",*point).get("posted") is True
+        emit("lyrics-mouse-hit",target=identifier,point=point,hit=hit,posted=posted)
+        return posted
     created_lyrics=None
     try:
         rc,_,err=script('tell application id "com.apple.Music" to pause')
@@ -59,25 +70,21 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
             require(press(host,"id",guide) and wait(lambda:not node(host,"id",guide),3),"The first-use permission guide still covers the management page.")
         press(host,"id","main-nav-modules")
         press(host,"id","module-open-com.holdsnow.nearpane.lyrictile")
-        triggered=press(host,"id","nearpane-lyrics-import")
-        # On macOS 26 the native chooser can move immediately into the independent
-        # openAndSavePanelService process. AXPress may report actionUnsupported even
-        # though the real panel is already visible, so observe both owners before
-        # classifying the product route as unreachable.
-        def panel_hosts():
-            return [host]+[p["pid"] for p in ctl("apps","com.apple.appkit.xpc.openAndSavePanelService")]
-        def panel_visible():
-            return any(node(pid,"role","AXSheet") or node(pid,"text","Import lyrics")
-                       or node(pid,"text","导入歌词") or node(pid,"text","Cancel")
-                       or node(pid,"text","取消") for pid in panel_hosts())
-        require(triggered or wait(panel_visible,3),"Cannot reach the live song's import action.")
+        wait(lambda:node(host,"id","lyrics-empty-import") or node(host,"id","archive-lyrics-settings") or node(host,"id","nearpane-lyrics-import"),5)
+        if node(host,"id","lyrics-empty-import"):
+            require(click_control("lyrics-empty-import"),"Empty reader import was not hit by the mouse.")
+        else:
+            if not node(host,"id","nearpane-lyrics-import"):
+                require(click_control("archive-lyrics-settings"),"Cannot hit the reader's settings entry.")
+                require(wait(lambda:node(host,"id","nearpane-lyrics-import"),5),"Import did not appear in settings.")
+            require(click_control("nearpane-lyrics-import"),"The import button was not hit by the mouse.")
         time.sleep(.8)
         command(["/usr/sbin/screencapture","-x",out/"long-lyrics-open-panel.png"])
         # Only interact with the foreground native open chooser; both representations occur on macOS.
-        hosts=panel_hosts()
+        hosts=[host]+[p["pid"] for p in ctl("apps","com.apple.appkit.xpc.openAndSavePanelService")]
         def chooser():
             return any(node(pid,"text","Import lyrics") or node(pid,"text","导入歌词") or node(pid,"role","AXSheet") or node(pid,"text","Cancel") or node(pid,"text","取消") for pid in hosts)
-        require(chooser(),"The expected native file picker was not visible.")
+        require(wait(chooser,4),"The expected native file picker was not visible.")
         def panel_processes():
             return [host]+[p["pid"] for p in ctl("apps","com.apple.appkit.xpc.openAndSavePanelService")]
         def live_control(captions,acceptable=None):
@@ -115,17 +122,19 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
             keyboard("return");time.sleep(.7)
             submit=live_control(("Import lyrics","导入歌词","Open","打开"),("AXButton",))
             if submit:ctl("click",*submit[2]);time.sleep(.5)
-            elif chooser() and not node(host,"id","nearpane-lyrics-full"):keyboard("return");time.sleep(.55)
+            elif chooser() and not node(host,"id","lyrics-current-line"):keyboard("return");time.sleep(.55)
         command(["/usr/sbin/screencapture","-x",out/"long-lyrics-after-submit.png"])
-        require(wait(lambda:node(host,"id","nearpane-lyrics-full"),7),"The long local lyric did not produce an enabled management route.")
-        require(press(host,"id","nearpane-lyrics-full"),"Cannot open complete lyrics through the host.")
+        require(wait(lambda:node(host,"id","lyrics-current-line") or node(host,"id","nearpane-lyrics-full"),7),"No reader or full-lyrics route after submitting the file panel.")
+        if not node(host,"id","lyrics-current-line"):
+            require(click_control("nearpane-lyrics-full"),"The full-lyrics entry was not hit by the mouse.")
+        require(wait(lambda:node(host,"id","lyrics-current-line"),5),"Timed lyrics were not present in the reader.")
         time.sleep(.45); first=evidence("lyrics-first-paused")
         def current_button():
             return node(host,"text","回到当前句") or node(host,"text","Current line")
         button=wait(current_button)
         require(button and button.get("role")=="AXButton","The current-line button was not found.")
         name="回到当前句" if node(host,"text","回到当前句") else "Current line"
-        press(host,"text",name);time.sleep(.4); after=evidence("lyrics-after-return")
+        require(click_control("lyrics-current-line"),"Current-line button was not hit.");time.sleep(.4); after=evidence("lyrics-after-return")
         # A genuine scroll followed by the same button action provides a separate control.
         bounds=node(host,"id","nearpane-main-window").get("frame")
         if bounds:
@@ -134,8 +143,20 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
             if hit.get("pid")==host:
                 ctl("wheel",px,py,-6);time.sleep(.4)
                 evidence("lyrics-after-wheel")
-                press(host,"text",name);time.sleep(.4);result["controlRows"]=evidence("lyrics-after-wheel-return")
+                require(click_control("lyrics-current-line"),"Current-line button was not hit.");time.sleep(.4);result["controlRows"]=evidence("lyrics-after-wheel-return")
         result["firstRows"],result["afterReturnRows"]=first,after
+        result["musicAfterNavigation"]=read("after-paused-lyrics-navigation")
+        def has_current(rows):
+            return any(re.search(r"\bPATROL\s+LINE\s+50\b", row, re.I) for row in rows)
+        result["checks"]={
+            "pausedCurrentLineOnOpen":has_current(first),
+            "pausedCurrentLineAfterReturn":has_current(after),
+            "pausedCurrentLineAfterScrollReturn":has_current(result.get("controlRows",[])),
+            "navigationPreservesPausedPosition":result["musicAfterNavigation"].get("state")=="paused"
+                and result["musicAfterNavigation"].get("title")==title
+                and abs(float(result["musicAfterNavigation"].get("seconds") or -1)-50.6)<1,
+        }
+        result["lineSeek"]={"status":"BLOCKED","reason":"No separately timed visible lyric and native menu action were reached."}
         # Right-click the rendered, named body text only when both live AX and OCR identify it.
         paragraphs="lyrics-after-wheel-return" if (out/"lyrics-after-wheel-return-screen-text.json").exists() else "lyrics-after-return"
         file=out/(paragraphs+"-screen-text.json")
@@ -143,6 +164,10 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
             display=ctl("display");x,y,w,h=bounds
             for word in json.loads(file.read_text()):
                 text=word.get("text","")
+                match=re.fullmatch(r"PATROL\s+LINE\s+(\d{2})",text.strip(),re.I)
+                # Seeking a different timestamp excludes an unchanged player position as a false positive.
+                if not match or abs(int(match[1])-50)<2:continue
+                target_seconds=int(match[1])
                 px=round(word["cx"]*display["width"]);py=round(word["cy"]*display["height"])
                 if "PATROL LINE" not in text.upper() or not(x+.15*w<px<x+.70*w and y+.29*h<py<y+.78*h):continue
                 hit=ctl("rowhit",px,py,text)
@@ -154,10 +179,27 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
                 if menu.returncode==0:(out/"lyrics-contextmenu-screen-text.json").write_bytes(menu.stdout)
                 (out/"lyrics-contextmenu-ax.json").write_text(json.dumps(ctl("dump",host),ensure_ascii=False))
                 result["contextMenu"]={"target":text,"point":[px,py],"sourceHit":hit}
+                item=node(host,"id","lyrics-play-from-line") or node(host,"text","从这一句播放") or node(host,"text","Play from this line")
+                seek={"status":"BLOCKED","targetSeconds":target_seconds,"menu":item,"dispatched":False}
+                result["lineSeek"]=seek
+                if item.get("role")=="AXMenuItem" and item.get("frame"):
+                    mx,my,mw,mh=item["frame"];point=[round(mx+mw*.5),round(my+mh*.5)]
+                    menu_hit=ctl("point",*point);seek["hit"]=menu_hit
+                    if menu_hit.get("pid")==host and any(menu_hit.get(k) in ("从这一句播放","Play from this line") for k in ("title","description","value")):
+                        seek["dispatched"]=ctl("click",*point).get("posted") is True
+                        if seek["dispatched"]:
+                            for attempt in range(5):
+                                time.sleep(.2)
+                                actual=read("after-lyric-line-seek")
+                                seek["musicReadback"]=actual
+                                if actual.get("title")==title and abs(float(actual.get("seconds") or -1)-target_seconds)<1:
+                                    seek["status"]="OBSERVED";break
+                            if seek["status"]!="OBSERVED":seek["status"]="INCONCLUSIVE"
                 if ctl("front").get("pid")==host:ctl("keyboard",host,"escape")
                 break
         result["musicAfter"]=read("after-long-lyrics")
-        result["status"]="OBSERVED" if first and after else "INCONCLUSIVE"
+        result["checks"]["nativeLyricLineSeek"]=result["lineSeek"]["status"]=="OBSERVED"
+        result["status"]="OBSERVED" if all(result["checks"].values()) else "INCONCLUSIVE"
     except (OSError,TypeError,KeyError,RuntimeError,ValueError,TimeoutError,subprocess.SubprocessError) as e:
         result["reason"]=str(e)
         command(["/usr/sbin/screencapture","-x",out/"long-lyrics-blocked.png"])
@@ -169,8 +211,8 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
 
 def exercise_queue(*, titles, host, ctl, node, press, script, read, emit, shot, report):
     """A real Apple Music playlist with only the two just-created tracks, then actual Nearpane transport buttons."""
-    key=titles[0].removeprefix("NP008-A-")
-    playlist="NP008 local playlist "+key
+    key=titles[0].removeprefix("NP-A-")
+    playlist="NP local playlist "+key
     result={"status":"BLOCKED","playlist":playlist}
     report["hostQueueTransport"]=result
     # Both filenames are generated from a UUID and both were already opened by Music on this disposable runner.
