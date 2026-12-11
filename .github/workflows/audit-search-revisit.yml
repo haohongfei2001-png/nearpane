@@ -31,15 +31,15 @@ jobs:
           s=p.read_text()
           i=s.index('        fetch_bytes(f"actions/artifacts/')
           s=s[:i]+'''        if sha=="fdc471f33cbab820242b787a5016f707f38182c8":
-              signed=next((r for r in releases if r["id"]==478468886 and r["target_commitish"]==sha and r["draft"]),None)
-              asset=next((a for a in (signed or {}).get("assets",[]) if a["id"]==866135050 and a["digest"]=="sha256:8a417402e46e396be8c9a86554679166e20535a76110584121bee97acbd4b35a"),None)
-              if asset:
-                  fetch_bytes("releases/assets/866135050",inner)
-                  verify_hash(inner,asset["digest"])
-                  source=sha
-                  receipt.update(packageType="notarized private candidate", pr=pr["number"], prHead=pr["head"]["sha"],releaseId=478468886, assetId=asset["id"],assetName=asset["name"],assetDigest=asset["digest"])
-                  break
-              receipt["privateDraftVisible"]=bool(signed)
+                      signed=next((r for r in releases if r["id"]==478468886 and r["target_commitish"]==sha and r["draft"]),None)
+                      asset=next((a for a in (signed or {}).get("assets",[]) if a["id"]==866135050 and a["digest"]=="sha256:8a417402e46e396be8c9a86554679166e20535a76110584121bee97acbd4b35a"),None)
+                      if asset:
+                          fetch_bytes("releases/assets/866135050",inner)
+                          verify_hash(inner,asset["digest"])
+                          source=sha
+                          receipt.update(packageType="notarized private candidate", pr=pr["number"], prHead=pr["head"]["sha"],releaseId=478468886, assetId=asset["id"],assetName=asset["name"],assetDigest=asset["digest"])
+                          break
+                      receipt["privateDraftVisible"]=bool(signed)
           '''+s[i:]
           p.write_text(s)
           PY
