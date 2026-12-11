@@ -48,7 +48,8 @@ struct ArchiveNativeTransferTests {
 
     // NSDraggingSession runs its own event tracking loop. Post the entire
     // gesture from outside that loop, including mouse-up on cancellation.
-    private nonisolated static func drag(from start: CGPoint, to target: CGPoint) {
+    private nonisolated static func drag(from start: CGPoint, to target: CGPoint,
+        beforeThreshold: (@MainActor @Sendable () async throws -> Void)?) async throws {
         let source = CGEventSource(stateID: .hidSystemState)
         func post(_ type: CGEventType, _ point: CGPoint) {
             let event = CGEvent(mouseEventSource: source, mouseType: type,
@@ -57,25 +58,33 @@ struct ArchiveNativeTransferTests {
             event?.post(tap: .cghidEventTap)
         }
         post(.mouseMoved, start)
-        usleep(80_000)
+        try await Task.sleep(for: .milliseconds(80))
         post(.leftMouseDown, start)
-        defer { post(.leftMouseUp, target) }
-        usleep(120_000)
+        var release = start
+        defer { post(.leftMouseUp, release) }
+        try await Task.sleep(for: .milliseconds(120))
+        if let beforeThreshold {
+            // Keep this one press below the 4 pt drag threshold until the
+            // real collection shows the inserted image, before CoreDrag starts.
+            release.x += 2
+            post(.leftMouseDragged, release)
+            try await beforeThreshold()
+        }
         for index in 1...30 {
             let t = CGFloat(index) / 30
-            post(.leftMouseDragged, CGPoint(x: start.x + t * (target.x - start.x), y: start.y + t * (target.y - start.y)))
-            usleep(23_000)
+            release = CGPoint(x: start.x + t * (target.x - start.x), y: start.y + t * (target.y - start.y))
+            post(.leftMouseDragged, release)
+            try await Task.sleep(for: .milliseconds(23))
         }
-        usleep(170_000)
+        release = target
+        try await Task.sleep(for: .milliseconds(170))
     }
 
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_ARCHIVE_DRAG_FIXTURE"] != nil))
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_ARCHIVE_DRAG_FIXTURE"] != nil &&
+                   CGPreflightPostEventAccess(), "Requires the isolated AppKit drag fixture and event posting access"))
     func realArchiveDragsToIndependentAppKitReceiver() async throws {
         let environment = ProcessInfo.processInfo.environment
-        guard CGPreflightPostEventAccess(), let screen = NSScreen.screens.first else {
-            print("ARCHIVE_NATIVE_DRAG NOT_RUN no authorized event posting or desktop")
-            return
-        }
+        let screen = try #require(NSScreen.screens.first, "Archive drag fixture needs a desktop")
         let fixture = try #require(environment["NEARPANE_ARCHIVE_DRAG_FIXTURE"])
         let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
             .appendingPathComponent("Nearpane-archive-desktop-" + UUID().uuidString)
@@ -137,7 +146,8 @@ struct ArchiveNativeTransferTests {
         NSApp.activate(ignoringOtherApps: true)
         try await wait("control active") { window.isKeyWindow }
         var round = 0
-        @MainActor func trial(_ label: String, from point: CGPoint, expected: [String]) async throws {
+        @MainActor func trial(_ label: String, from point: CGPoint, expected: [String],
+            beforeThreshold: (@MainActor @Sendable () async throws -> Void)? = nil) async throws {
             try await Task.sleep(for: .milliseconds(160))
             // state.json establishes geometry, not z-order. The positive
             // control and every following round need both endpoints exposed
@@ -184,8 +194,9 @@ struct ArchiveNativeTransferTests {
             try #require(NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) == window.windowNumber)
             try #require(NSWindow.windowNumber(at: target, belowWindowWithWindowNumber: 0) == number)
             let top = screen.frame.maxY
-            await Task.detached {
-                Self.drag(from: CGPoint(x: point.x, y: top - point.y), to: CGPoint(x: target.x, y: top - target.y))
+            try await Task.detached {
+                try await Self.drag(from: CGPoint(x: point.x, y: top - point.y),
+                    to: CGPoint(x: target.x, y: top - target.y), beforeThreshold: beforeThreshold)
             }.value
             round += 1
             let receipt = output.appendingPathComponent(String(format: "drop-%@-%04d.json", run, round))
@@ -237,7 +248,7 @@ struct ArchiveNativeTransferTests {
         let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
         var images: [AssetRecord] = []
         let day = Calendar.current.startOfDay(for: .now).addingTimeInterval(3600)
-        for index in 1...3 {
+        @MainActor func importImage(_ index: Int) async throws -> AssetRecord {
             let name = "synthetic-\(index).png"
             let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 480 + index, pixelsHigh: 300,
                 bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
@@ -249,8 +260,9 @@ struct ArchiveNativeTransferTests {
             let image = ImportedAsset(sourceKey: name, fileName: name, sha256: hash(bytes), byteCount: Int64(bytes.count),
                 pixelWidth: bitmap.pixelsWide, pixelHeight: bitmap.pixelsHigh, mediaType: "image/png",
                 capturedAt: day.addingTimeInterval(Double(index)), origin: .synthetic)
-            images.insert(try await store.importAsset(image), at: 0)
+            return try await store.importAsset(image)
         }
+        for index in 1...3 { images.insert(try await importImage(index), at: 0) }
         let tray = TrayModule { changed, report in
             TrayOwner(store: store, root: root, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
                 pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
@@ -272,5 +284,58 @@ struct ArchiveNativeTransferTests {
         }
         try await wait("image drag released") { !navigation.dragging }
         #expect(navigation.selection.ids == Set(ids))
+
+        // Repeat the original-file handoff through the sidebar's AppKit
+        // source, not the archive's SwiftUI Transferable. Reuse both windows.
+        for index in 4...6 { _ = try await importImage(index) }
+        await tray.refresh()
+        let held = images[1]
+        try #require(tray.warehouseRows.count == 6 && tray.warehouseRows[4].id == held.id)
+        tray.recordScrollOffset(1, browsing: true)
+        show(TraySurface(tray, left: true, settings: .init(), showsCaptureControls: true)
+            .frame(width: 240, height: 340))
+        // Return only coordinates, so the test itself never keeps a recycled
+        // NSView alive across a refresh or a native dragging session.
+        @MainActor func visiblePoint(_ id: UUID, in view: NSView?) -> CGPoint? {
+            guard let view, !view.isHidden else { return nil }
+            if let hit = view as? ThumbnailHit.HitView, hit.row?.id == id,
+               hit.window === window, !hit.visibleRect.isEmpty {
+                let frame = window.convertToScreen(hit.convert(hit.visibleRect, to: nil))
+                return CGPoint(x: frame.midX, y: frame.midY)
+            }
+            for child in view.subviews {
+                if let point = visiblePoint(id, in: child) { return point }
+            }
+            return nil
+        }
+        try await wait("fifth screenshot mounted") { visiblePoint(held.id, in: window.contentView) != nil }
+        let point = try #require(visiblePoint(held.id, in: window.contentView))
+        let original = media.appendingPathComponent(held.image.fileName)
+        let bytes = try Data(contentsOf: original)
+        try await trial("sidebar-held-refresh", from: point, expected: [held.image.sha256]) {
+            try await self.wait("held original verified before refresh") {
+                tray.pressedThumbnail?.row?.id == held.id && tray.pressedThumbnail?.dragURL != nil
+            }
+            let source = try #require(tray.pressedThumbnail.map { ObjectIdentifier($0) })
+            // Restore the same bytes with a new inode. The cached descriptor
+            // stamp must be revalidated as the held gesture crosses 4 pt.
+            try bytes.write(to: original, options: .atomic)
+            let added = try await importImage(7)
+            await tray.refresh()
+            try await self.wait("new native cell before drag starts") {
+                visiblePoint(added.id, in: window.contentView) != nil
+            }
+            try #require(NSEvent.pressedMouseButtons & 1 != 0)
+            try #require(tray.pressedThumbnail.map { ObjectIdentifier($0) } == source)
+            try #require(tray.pressedThumbnail?.row?.id == held.id && tray.pressedThumbnail?.downPoint != nil)
+            try #require(tray.pressedThumbnail?.activeDrag == nil && !tray.dragOriginalInUse(held.id))
+        }
+        try await wait("accepted sidebar copy released") {
+            !tray.dragOriginalInUse(held.id) && tray.warehouseRows.first { $0.id == held.id }?.visibility == .swallowed
+        }
+        let retained = try #require(try await store.asset(id: held.id))
+        #expect(retained.visibilityReason == .traySelection && retained.activeOperationID == nil)
+        #expect(try Data(contentsOf: original) == bytes)
+        #expect(await !tray.updateRequiresTrayToFinish())
     }
 }

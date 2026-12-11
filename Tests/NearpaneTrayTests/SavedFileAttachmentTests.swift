@@ -190,6 +190,47 @@ import Testing
         #expect(module.feedback?.contains("已交给草稿") == true)
     }
 
+    @Test(arguments: [false, true])
+    func aLateFailureBelongsToItsFileUnlessThatFileWasRetried(retrySameFile: Bool) async throws {
+        let root = try root()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let sources = ["A.txt", "B.txt"].map { root.appendingPathComponent($0) }
+        for source in sources { try Data(source.lastPathComponent.utf8).write(to: source) }
+        let service = FileActionService()
+        let gate = AsyncStream<Void>.makeStream()
+        service.pending = Task {
+            for await _ in gate.stream { break }
+            throw SavedFileAttachmentError.permissionDenied
+        }
+        let module = FileTrayModule(store: TrayFileStore(root: root.appendingPathComponent("saved")), attachmentService: service)
+        try module.start()
+        defer { module.stop() }
+        await module.importFiles(sources)
+        let first = try #require(module.archivedFiles.first { $0.url.lastPathComponent == "A.txt" })
+        let other = try #require(module.archivedFiles.first { $0.url.lastPathComponent == "B.txt" })
+        var prompts = 0
+        module.attachmentPermissionRequired = { prompts += 1 }
+        module.attach(first)
+        service.pending = nil
+        let latest = retrySameFile ? first : other
+        module.attach(latest)
+        for _ in 0..<500 where module.attachments == 2 { await Task.yield() }
+        #expect(module.attachments == 1)
+        gate.continuation.finish()
+        await module.finishStopping()
+        #expect(module.feedback?.contains(latest.url.lastPathComponent) == true)
+        #expect(module.feedback?.contains("已交给草稿") == true)
+        #expect(prompts == 0 && module.attachmentIssues[other.id] == nil)
+        if retrySameFile {
+            #expect(module.attachmentIssues.isEmpty)
+        } else {
+            #expect(module.attachmentIssues[first.id]?.contains("自动化") == true)
+            module.attach(first)
+            await module.finishStopping()
+            #expect(module.attachmentIssues.isEmpty)
+        }
+    }
+
     @Test func fileBoardPrimaryActionIsIndependentAndDoesNotConsumeTheSavedCopy() async throws {
         let root = try root()
         defer { try? FileManager.default.removeItem(at: root) }

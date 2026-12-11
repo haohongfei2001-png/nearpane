@@ -29,6 +29,8 @@ public final class FileTrayModule: HostModule {
     @ObservationIgnored private var attachmentTasks: [UUID: (file: UUID, task: Task<SavedFileAttachmentOutcome, Error>)] = [:]
     @ObservationIgnored public var attachmentPermissionRequired: (() -> Void)?
     @ObservationIgnored private var latestAttachment: UUID?
+    @ObservationIgnored private var attachmentRequests: [UUID: UUID] = [:]
+    private(set) var attachmentIssues: [UUID: String] = [:]
     private(set) var attachingFileIDs = Set<UUID>()
     private(set) var attachmentFeedback: String?
     private(set) var attachments = 0
@@ -166,6 +168,8 @@ public final class FileTrayModule: HostModule {
         stopDownloads()
         for entry in attachmentTasks.values { entry.task.cancel() }
         beginAction()
+        attachmentRequests.removeAll()
+        attachmentIssues.removeAll()
         importRevision = actionRevision
         mutationRevision = actionRevision
         pendingImport = nil
@@ -187,6 +191,8 @@ public final class FileTrayModule: HostModule {
         let request = UUID(), token = generation
         beginAction()
         latestAttachment = request
+        attachmentRequests[file.id] = request
+        attachmentIssues[file.id] = nil
         attachmentFeedback = "正在附加“\(file.url.lastPathComponent)”…"
         do {
             guard let attachmentService else { throw WebAdapterError.programUnavailable }
@@ -204,24 +210,34 @@ public final class FileTrayModule: HostModule {
                 }
                 do {
                     let outcome = try await operation.value
-                    if active, generation == token, latestAttachment == request {
-                        attachmentFeedback = "“\(file.url.lastPathComponent)”" + outcome.message
-                    }
+                    guard active, token == generation else { return }
+                    finishAttachment(request, file: file, message: outcome.message, needsAttention: outcome != .submitted)
                 } catch {
-                    if active, generation == token, latestAttachment == request {
-                        reportAttachmentError(error, file: file)
-                    }
+                    guard active, token == generation else { return }
+                    reportAttachmentError(error, file: file, request: request)
                 }
             }
-        } catch { reportAttachmentError(error, file: file) }
+        } catch { reportAttachmentError(error, file: file, request: request) }
     }
 
-    private func reportAttachmentError(_ error: Error, file: SavedTrayFile) {
+    // The shared notice belongs to the latest user action. An earlier failure
+    // still belongs to its own copy, unless that copy was retried or removed.
+    private func finishAttachment(_ request: UUID, file: SavedTrayFile, message: String, needsAttention: Bool) {
+        guard attachmentRequests[file.id] == request else { return }
+        attachmentRequests[file.id] = nil
+        attachmentIssues[file.id] = needsAttention ? message : nil
+        if latestAttachment == request {
+            attachmentFeedback = "“\(file.url.lastPathComponent)”" + message
+        }
+    }
+
+    private func reportAttachmentError(_ error: Error, file: SavedTrayFile, request: UUID) {
+        guard attachmentRequests[file.id] == request else { return }
         let notice: String
         switch error {
         case SavedFileAttachmentError.permissionDenied, WebAdapterError.nativeEventFailed(-1743):
             notice = "请在系统设置「隐私与安全性 → 自动化」中允许 Nearpane 控制当前浏览器。"
-            attachmentPermissionRequired?()
+            if latestAttachment == request { attachmentPermissionRequired?() }
         case WebAdapterError.nativeEventFailed(12):
             notice = "请在浏览器「查看 → 开发者」中允许 Apple 事件中的 JavaScript，再点击文件。"
         case WebAdapterError.browserNotFrontmost:
@@ -237,7 +253,7 @@ public final class FileTrayModule: HostModule {
         default:
             notice = "这次未能附加，文件已保留，可直接重试。"
         }
-        attachmentFeedback = "“\(file.url.lastPathComponent)”" + notice
+        finishAttachment(request, file: file, message: notice, needsAttention: true)
     }
 
     public func setCollectDownloads(_ enabled: Bool) {
@@ -369,6 +385,11 @@ public final class FileTrayModule: HostModule {
             let inventory = try await store.inventory(now: .now)
             guard request == readRevision else { return }
             archivedFiles = inventory.files
+            if !inventory.incomplete && (!attachmentIssues.isEmpty || !attachmentRequests.isEmpty) {
+                let retained = Set(inventory.files.map(\.id))
+                attachmentIssues = attachmentIssues.filter { retained.contains($0.key) }
+                attachmentRequests = attachmentRequests.filter { retained.contains($0.key) }
+            }
             if generation == token {
                 readIssue = inventory.incomplete ? "部分文件暂时无法读取，已保留保存的文件。" : nil
             }
@@ -420,9 +441,13 @@ public final class FileTrayModule: HostModule {
         let request = beginImport(), token = generation
         defer { finishImport(request) }
         var imported: [UUID] = []
-        for url in urls {
-            await save(url, admittedAt: .now, request: request, acceptedGeneration: token, imported: &imported)
+        var failures: [(Int, String)] = []
+        for (index, url) in urls.enumerated() {
+            if let failure = await save(url, admittedAt: .now, request: request, acceptedGeneration: token, imported: &imported) {
+                failures.append((index, failure))
+            }
         }
+        reportImport(request, saved: imported.count, failures: failures)
         await refresh()
     }
     @discardableResult public func importDroppedFiles(_ providers: [NSItemProvider], alreadyPresented: Bool = false) -> Bool {
@@ -435,31 +460,46 @@ public final class FileTrayModule: HostModule {
         Task {
             defer { finishImport(request) }
             var imported: [UUID] = []
+            var failures: [(Int, String)] = []
             await drop.receiveIndexed { index, reply in
                 switch reply.delivery {
                 case .file(let url):
                     // Preserve the batch's drag order even if URL providers
                     // answer in reverse order. Never delay an available copy.
                     let date = admitted.addingTimeInterval(Double(index - providers.count) / 1_000_000)
-                    await save(url, admittedAt: date, request: request, acceptedGeneration: token,
-                               expected: reply.fingerprint, announce: !alreadyPresented, imported: &imported)
+                    if let failure = await save(url, admittedAt: date, request: request, acceptedGeneration: token,
+                               expected: reply.fingerprint, announce: !alreadyPresented, imported: &imported) {
+                        failures.append((index, failure))
+                    }
                 case .failed(let message):
-                    if importRevision == request { importIssue = message }
+                    failures.append((index, message))
                 }
             }
+            reportImport(request, saved: imported.count, failures: failures)
             await refresh()
         }
         return true
     }
+    private func reportImport(_ request: UInt64, saved: Int, failures: [(Int, String)]) {
+        guard request == importRevision, !failures.isEmpty else { return }
+        if saved == 0, failures.count == 1 {
+            importIssue = failures[0].1
+            return
+        }
+        let details = failures.sorted { $0.0 < $1.0 }.map { "第 \($0.0 + 1) 项  \($0.1)" }
+        importIssue = "已收录 \(saved) 份，\(failures.count) 份未收录。\n" + details.joined(separator: "\n")
+    }
+
     private func save(_ url: URL, admittedAt: Date, request: UInt64,
                       acceptedGeneration: UInt64, expected: TrayFileFingerprint? = nil,
-                      announce: Bool = true, imported: inout [UUID]) async {
+                      announce: Bool = true, imported: inout [UUID]) async -> String? {
         do {
-            guard let saved = try await store.saveDroppedCopy(url, admittedAt: admittedAt, matching: expected) else { return }
+            guard let saved = try await store.saveDroppedCopy(url, admittedAt: admittedAt, matching: expected) else { return nil }
             publishImported(saved, acceptedGeneration: acceptedGeneration, imported: &imported,
                             announce: announce && importRevision == request)
+            return nil
         } catch {
-            if importRevision == request { importIssue = Self.importMessage(error, name: url.lastPathComponent) }
+            return Self.importMessage(error, name: url.lastPathComponent)
         }
     }
 
@@ -554,6 +594,10 @@ public final class FileTrayModule: HostModule {
         }
         readRevision &+= 1
         archivedFiles.removeAll { removed.contains($0.id) }
+        for id in removed {
+            attachmentRequests[id] = nil
+            attachmentIssues[id] = nil
+        }
         if active { publishVisibleFiles() }
         if request == mutationRevision, let failed = selected.first(where: { !removed.contains($0.id) }) {
             let count = selected.count - removed.count
@@ -684,7 +728,8 @@ public struct FileTraySurface: View {
     }
     private var helpText: String {
         let title = "点击附加到草稿；也可拖出使用。\n" + file.url.lastPathComponent
-        return originHint == nil ? title : title + "\n" + originLabel
+        let description = originHint == nil ? title : title + "\n" + originLabel
+        return module.attachmentIssues[file.id].map { $0 + "\n" + description } ?? description
     }
 
     var body: some View {
@@ -693,6 +738,12 @@ public struct FileTraySurface: View {
                 SavedFileIcon(url: file.url, size: 28)
                     .overlay {
                         if module.attachingFileIDs.contains(file.id) { ProgressView().controlSize(.small) }
+                    }
+                    .overlay(alignment: .bottomTrailing) {
+                        if module.attachmentIssues[file.id] != nil {
+                            Image(systemName: "exclamationmark.circle.fill").symbolRenderingMode(.palette)
+                                .foregroundStyle(.white, .orange).accessibilityHidden(true)
+                        }
                     }
                 Text(file.url.lastPathComponent).font(.caption2).lineLimit(1).truncationMode(.middle)
                 if let originHint {
@@ -706,7 +757,7 @@ public struct FileTraySurface: View {
         .buttonStyle(.plain)
         .onDrag { onContentUse(); return module.dragProvider(for: file) }
         .help(helpText)
-        .accessibilityValue(originLabel)
+        .accessibilityValue([originLabel, module.attachmentIssues[file.id] ?? ""].filter { !$0.isEmpty }.joined(separator: "，"))
         .accessibilityIdentifier("file-board-item-" + file.id.uuidString)
     }
 }
@@ -867,7 +918,7 @@ fileprivate struct FileArchiveLoadedContent {
             }
             if let issue = module.issue {
                 HStack(alignment: .top) {
-                    Text(issue).font(.caption).foregroundStyle(.secondary)
+                    Text(issue).font(.caption).foregroundStyle(.secondary).lineLimit(3).help(issue)
                     Spacer()
                     if module.readIssue != nil || module.needsFileRefresh {
                         Button("重新读取") { Task { await module.recoverMovedCopies() } }
@@ -948,6 +999,11 @@ fileprivate struct FileArchiveLoadedContent {
                     .accessibilityHidden(true)
             }
             SavedFileIcon(url: file.url, size: 24)
+                .overlay(alignment: .bottomTrailing) {
+                    if let issue = module.attachmentIssues[file.id] {
+                        Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange).help(issue)
+                    }
+                }
             VStack(alignment: .leading, spacing: 3) {
                 Text(file.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
                 if let originHint {

@@ -542,6 +542,33 @@ struct FileTrayTests {
         module.stop()
     }
 
+    @Test @MainActor func partialDropDescribesEveryFailedSourceInOriginalOrder() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let urls = ["a.txt", "missing-b.txt", "c.txt", "missing-d.txt", "e.txt"].map { root.appendingPathComponent($0) }
+        for index in [0, 2, 4] { try Data([UInt8(index)]).write(to: urls[index]) }
+        let module = FileTrayModule(existingRoot: root.appendingPathComponent("saved"))
+        try module.start()
+        defer { module.stop() }
+        #expect(module.importDroppedFiles(urls.map { NSItemProvider(object: $0 as NSURL) }))
+        await module.finishStopping()
+        let report = try #require(module.feedback)
+        #expect(report.hasPrefix("已收录 3 份，2 份未收录。"))
+        let b = try #require(report.range(of: "missing-b.txt"))
+        let d = try #require(report.range(of: "missing-d.txt"))
+        #expect(b.lowerBound < d.lowerBound)
+        #expect(module.archivedFiles.map(\.url.lastPathComponent) == ["e.txt", "c.txt", "a.txt"])
+        for file in module.archivedFiles {
+            let original = root.appendingPathComponent(file.url.lastPathComponent)
+            #expect(try Data(contentsOf: file.url) == Data(contentsOf: original))
+        }
+        await module.importFiles([urls[1], urls[3]])
+        #expect(module.feedback?.contains("2 份未收录") == true)
+        await module.importFiles([urls[0]])
+        #expect(module.importIssue == nil)
+    }
+
     @Test @MainActor func missingDropCallbacksShareOneDeadlineAndLateURLsCannotSaveTwice() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
