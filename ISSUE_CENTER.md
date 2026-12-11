@@ -2618,3 +2618,12 @@ GitHub 的两条检查注解确认 macOS arm64 容量受限，多次尝试后仍
 第一段 **603.993 秒**（持续操作 585.005 秒及真实接收端的传输窗口 18.988 秒）。移走原文件、同名替换后分别从仓库图标和文件名起拖，前后台 Chrome 四组接收检查及同机阳性对照通过。记事本在侧栏、仓库交替输入，撤销后两处恢复第一段文字，重做后两处恢复第二段；三组独立撤销均恢复各自基线。跨面板专项仅作结果核验，未另计时。[浏览器收件及跨面板撤销 · 16473588730](https://github.com/haohongfei2001-png/nearpane/actions/runs/48681746200/artifacts/16473588730)
 
 **第 22 批第三段 · 拼音与长正文重开。** 普通宿主中两次空格均提交「你好」，一次 Escape 清空候选，两次切页后得到 `ni hao`，两次同窗点击查找后得到 `nihao`。同机 TextEdit 的空格、切窗和查找对照分别得到相同结果。进程 1437 正常退出，新进程 54930 重开，1247 字符全文与退出前完全一致。持续操作 602.576 秒，七段候选画面至操作结果共 14.274 秒，合计 **616.850 秒**。前三段去重累计 **1876.077 秒**；尚缺 523.923 秒，第四段在途。[拼音候选、前后画面与重开回执 · 16476327328](https://github.com/haohongfei2001-png/nearpane/actions/runs/48681746200/artifacts/16476327328)
+
+### 131 签名成品与真实更新复验（2026-12-11）
+
+本次固定源码 `10881c657995782997c350181551a5cf0bfa1a27`，复用已通过优化构建和 1688 项全量测试的原始云端输入（[16465122737](https://github.com/haohongfei2001-png/nearpane/actions/runs/48663550982/artifacts/16465122737)），在授权 Mac 的独立目录完成 Developer ID 签名、公证及 Gatekeeper 校验。音乐模块、宿主和 DMG 的 Apple 公证均 Accepted。私有工程候选 Release 477553242（draft，HOLD），宿主 ZIP 863198557 / SHA-256 `63483e378f48d68f44ce7416a5f3cfdc5bdb8fc4a9eab69c3330bfd8e3ba3080`，DMG 863198552 / SHA-256 `b2bb2fb42c0ab037cff1eb2a2fd2891cb0bca9b8ed01ae626ac01cea07f82878`。公开正式版、模块发行标签、官网及正式 appcast 均未改动。
+
+- [干净安装 16477971002](https://github.com/haohongfei2001-png/nearpane/actions/runs/48692013911/artifacts/16477971002)：固定签名 DMG、首次正常启动、随附音乐模块实际安装、正常退出并释放写入锁、重开及配置保留全部通过。未声称验证真实播放。
+- **NP-010-QUIT-UPDATE-BLOCK-001**：[实际 129→131 自动更新 16476896772](https://github.com/haohongfei2001-png/nearpane/actions/runs/48692046246/artifacts/16476896772)：公开 129 通过真实 Sparkle 读取独立 runner 的签名 HTTPS 更新清单、下载固定 ZIP，正常退出后由 Sparkle 原位替换为公证 131。前后笔记文件摘要一致，新进程正常打开并读回正文、配置和模块选择，之后正常退出释放写入锁。临时 HTTPS 路由和信任均恢复。没有手动替换、强制终止或假称验证自动重新启动。该 129→131 真实更新路径通过；不抹去历史 127 具体退出 guard 的未知证据。
+- **NP-011-OFFLINE-MODULE-001**：在独立 QA 分支 [7a902d2b](https://github.com/haohongfei2001-png/nearpane/commit/7a902d2b0f4906bc025f0d178d8758081b34c0e9) 启动 [三种既有截图模块状态的成品升级](https://github.com/haohongfei2001-png/nearpane/actions/runs/48692329044)，区分启用、停用和主动卸载。实际旧模块正常下载安装，复验 131 新模块下载地址不可用时的原模块及回执保留，尚待本次作业实际结果。仅验证模块资源下载不可用，不冒称整机断网。QA 分支不改变固定签名宿主的 Sources。
+
