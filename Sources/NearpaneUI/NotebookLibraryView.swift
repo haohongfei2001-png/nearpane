@@ -351,26 +351,20 @@ struct NotebookLibraryView: View {
                                 (taskFilter.includes($0) && (query.isEmpty || $0.body.localizedStandardContains(query)))
                         }
                         LazyVStack(alignment: .leading, spacing: 14) {
-                            ForEach(Array(visible.enumerated()), id: \.element.id) { index, task in
-                                VStack(alignment: .leading, spacing: 4) {
-                                    if index == 0 || visible[index - 1].localDayKey != task.localDayKey {
-                                        Text(task.localDayKey ?? "日期不详").font(.caption).foregroundStyle(.secondary)
-                                            .accessibilityIdentifier("task-day-" + task.id.uuidString)
-                                    }
-                                    TaskBoardRow(notebook: notebook, task: task, width: min(760, geometry.size.width),
-                                        isSidebar: false, completedOnly: taskFilter == .completed,
-                                        focusRequest: addedTaskID == task.id ? 1 : 0,
-                                        onFocusAcquired: { if addedTaskID == task.id { addedTaskID = nil } },
-                                        onFocusChanged: { editing in
-                                            // A search result remains an editor until its native
-                                            // session ends, even if the replacement no longer matches.
-                                            if editing { editingTaskID = task.id }
-                                            else {
-                                                if editingTaskID == task.id { editingTaskID = nil }
-                                                if addedTaskID == task.id { addedTaskID = nil }
-                                            }
-                                        })
-                                }
+                            ForEach(visible) { task in
+                                TaskBoardRow(notebook: notebook, task: task, width: min(760, geometry.size.width),
+                                    isSidebar: false, completedOnly: taskFilter == .completed,
+                                    focusRequest: addedTaskID == task.id ? 1 : 0,
+                                    onFocusAcquired: { if addedTaskID == task.id { addedTaskID = nil } },
+                                    onFocusChanged: { editing in
+                                        // A search result remains an editor until its native
+                                        // session ends, even if the replacement no longer matches.
+                                        if editing { editingTaskID = task.id }
+                                        else {
+                                            if editingTaskID == task.id { editingTaskID = nil }
+                                            if addedTaskID == task.id { addedTaskID = nil }
+                                        }
+                                    })
                                 .id(task.id)
                             }
                         }
