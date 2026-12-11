@@ -1,0 +1,119 @@
+{
+  "start": 1796952211.4382138,
+  "version": "0.0.9 (129)",
+  "foundationDownloadsInsideDedicatedHome": true,
+  "name": "qa129x-revision-a5e74db2.txt",
+  "HTTPReceipts": [
+    {
+      "revision": "A",
+      "length": 54,
+      "sha": "5fce1f389250dc6232cc2e4076e5aaf48c1baa7d78109122d74d6c27f72bca65",
+      "time": 1796952328.7788632
+    },
+    {
+      "revision": "C",
+      "length": 54,
+      "sha": "76f93cacb36a0b79c303722f8c3c5eb9dc36b5ee97346cd62036ebd8a08b9ec2",
+      "time": 1796952334.707204
+    }
+  ],
+  "instance": {
+    "pid": 82833,
+    "app": "/private/tmp/nearpane-timer-129-r445gam_/Nearpane.app",
+    "home": "/Users/Shared/nearpane-download-case-i2802f7f/profile",
+    "start": 1796952325.38176
+  },
+  "oldEnabled": false,
+  "oldWatcher": false,
+  "watchIssue": null,
+  "observedControlBeforeArrival": true,
+  "firstTransfer": {
+    "name": "qa129x-revision-a5e74db2.txt",
+    "inode": 322359233,
+    "size": 54,
+    "sha": "5fce1f389250dc6232cc2e4076e5aaf48c1baa7d78109122d74d6c27f72bca65"
+  },
+  "firstCommitted": {
+    "4D6FC920-2957-4755-92F8-98E39B26D72F": {
+      "name": "qa129x-revision-a5e74db2.txt",
+      "bytes": 54,
+      "sha": "5fce1f389250dc6232cc2e4076e5aaf48c1baa7d78109122d74d6c27f72bca65"
+    }
+  },
+  "editInPlace": {
+    "inode": 322359233,
+    "sha": "64d2ccf23f3e29e30199d7b89df6b8dc518e94d1f02a76f2e698d96074112539",
+    "at": 1796952331.1009579
+  },
+  "afterInPlaceEdit": {
+    "4D6FC920-2957-4755-92F8-98E39B26D72F": {
+      "name": "qa129x-revision-a5e74db2.txt",
+      "bytes": 54,
+      "sha": "5fce1f389250dc6232cc2e4076e5aaf48c1baa7d78109122d74d6c27f72bca65"
+    }
+  },
+  "nextTransferWhilePartial": {
+    "name": "qa129x-revision-a5e74db2.txt.crdownload",
+    "inode": 322359330,
+    "size": 54,
+    "sha": "76f93cacb36a0b79c303722f8c3c5eb9dc36b5ee97346cd62036ebd8a08b9ec2"
+  },
+  "beforeReplacingPath": {
+    "4D6FC920-2957-4755-92F8-98E39B26D72F": {
+      "name": "qa129x-revision-a5e74db2.txt",
+      "bytes": 54,
+      "sha": "5fce1f389250dc6232cc2e4076e5aaf48c1baa7d78109122d74d6c27f72bca65"
+    }
+  },
+  "replacement": {
+    "inode": 322359330,
+    "sha": "76f93cacb36a0b79c303722f8c3c5eb9dc36b5ee97346cd62036ebd8a08b9ec2",
+    "at": 1796952337.309794
+  },
+  "secondCommitted": {
+    "4D6FC920-2957-4755-92F8-98E39B26D72F": {
+      "name": "qa129x-revision-a5e74db2.txt",
+      "bytes": 54,
+      "sha": "5fce1f389250dc6232cc2e4076e5aaf48c1baa7d78109122d74d6c27f72bca65"
+    },
+    "F2773F0F-C0D9-4ACE-8DD6-8340E6601EA9": {
+      "name": "qa129x-revision-a5e74db2.txt",
+      "bytes": 54,
+      "sha": "76f93cacb36a0b79c303722f8c3c5eb9dc36b5ee97346cd62036ebd8a08b9ec2"
+    }
+  },
+  "visibleRecords": [
+    {
+      "uuid": "F2773F0F-C0D9-4ACE-8DD6-8340E6601EA9",
+      "name": "qa129x-revision-a5e74db2.txt"
+    },
+    {
+      "uuid": "4D6FC920-2957-4755-92F8-98E39B26D72F",
+      "name": "qa129x-revision-a5e74db2.txt"
+    }
+  ],
+  "beforeClose": {
+    "window": 44092,
+    "file": "downloads-same-name-distinct-archive-copies.png",
+    "sha": "d7dfa698dd6fd4d9fc8b808c1d95f86c972589fe46a985ba23079e956b05d19f"
+  },
+  "normalQuit": true,
+  "newPID": 83442,
+  "afterOrdinaryReopen": {
+    "4D6FC920-2957-4755-92F8-98E39B26D72F": {
+      "name": "qa129x-revision-a5e74db2.txt",
+      "bytes": 54,
+      "sha": "5fce1f389250dc6232cc2e4076e5aaf48c1baa7d78109122d74d6c27f72bca65"
+    },
+    "F2773F0F-C0D9-4ACE-8DD6-8340E6601EA9": {
+      "name": "qa129x-revision-a5e74db2.txt",
+      "bytes": 54,
+      "sha": "76f93cacb36a0b79c303722f8c3c5eb9dc36b5ee97346cd62036ebd8a08b9ec2"
+    }
+  },
+  "originalThreeIntact": true,
+  "newAndOldBothPreserved": true,
+  "verified": true,
+  "closed": true,
+  "end": 1796952345.2760801
+}

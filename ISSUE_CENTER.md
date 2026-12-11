@@ -1332,6 +1332,8 @@
 
 ### NP-FILE-AUTO-IMPORT-001 — 按本轮授权补齐下载文件自动收录
 
+**正式 129 在同一下载路径遇到原位编辑和新下载替换时的回读。** 从独立资料确认系统返回该专属 Downloads，实际开启文件模块和“自动收录下载文件”。本地 HTTP 请求取得 54 字节 A，仓库收录一份。把该下载文件原位改成等长的 B，文件身份不变，3.6 秒后仓库仍只有 A 的原摘要。从同一测试服务再下载等长的 C，先留在 .crdownload 2.6 秒，仍未入库。按下载完成的常规方式用新文件原子替换相同路径，C 收录为另一个 UUID。两份同名记录在仓库可见。关闭收录、还原原模块设置并正常重开，仍只有 A 与 C，逐件名称、54 字节及 SHA-256 相同，先前其他三份记录保留。这组检验系统下载目录的正式监听和真实 HTTP 字节，浏览器点击下载已另有实测。[文件身份、HTTP、原位编辑、替换及重开](docs/verification/stable-0.0.9-soak-20261211/automatic-download-same-name-and-in-place-edit.json) · [两份同名的仓库原窗](docs/verification/stable-0.0.9-soak-20261211/downloads-same-name-distinct-archive-copies.png)。
+
 - **当前状态（2026-12-09）：** 已验证（用户开启／关闭、真实 Chrome 新下载、应用副本与仓库范围）。acf4177 开发包与同提交优化包独立完成默认关闭→开启→关闭→再开启，四轮真实下载对应仓库数量 0→1→1→2，仅开启期间两份被收录；两副本与下载原件逐一 SHA-256 一致，四原件均保留。DownloadFileCollection 与 FileTrayModule 从 acf 到 e118 未变，可继承该实际来源链路；目录稳定／替换／停用等原生回归继续通过。两机均未出现 Files & Folders 授权弹窗，拒绝后的恢复属于未覆盖边界，不再将整个功能记为未测。[开发包原件](https://github.com/haohongfei2001-png/nearpane/actions/runs/48230312774/artifacts/16250206019) · [优化包独立复跑](https://github.com/haohongfei2001-png/nearpane/actions/runs/48230499928/artifacts/16248798310) · [逐步回执](https://github.com/haohongfei2001-png/nearpane/blob/7fb32370d58a55cd535d460e9df5b11a4610836c/evidence/0.0.9-129-acf4177/warehouse-usage-receipts.json)。
 
 - **新增签名安装回执（2026-12-09，并行 run 48262762273）：** 在独立 Apple Silicon macOS runner 正常安装并启动未经修改的签名 Stable 0.0.9（129）候选 `acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8`；从实际设置开启自动收录，通过真实 Chrome 158 向本机合成 HTTP 附件源发出下载请求，文件进入系统 Downloads 后，在当前活动 profile 的 `Riftlet/files` 中确认唯一 UUID 保存副本，69 bytes，SHA-256 `688059273b72ca292daeb17aa9522a07573a7af10dff0272cd11bd20bf9a4443` 与原下载完全一致，实际文件仓库显示对应项目。开启前已有合成文件未被收录；关闭开关后第二次真实 Chrome 下载成功，未产生副本；三份源文件均保留且字节未变，Host 正常退出返回 0。此前 64d8 的真实目录事件、源变化及停用回归继续有效，当前开发源码未改变此收录实现。[run 48262762273](https://github.com/haohongfei2001-png/nearpane/actions/runs/48262762273) / [原生回执 16264745379](https://github.com/haohongfei2001-png/nearpane/actions/runs/48262762273/artifacts/16264745379)，artifact digest `sha256:da350c2f5119471b97678aef6341384cdb0605809c8431b82dade9913c1f9c3d`；[验收源码 32e5e14d](https://github.com/haohongfei2001-png/nearpane/commit/32e5e14d3aa6331d60ae7d5dd5bbc48d2aa549dd)。首轮 `48262493206` 在获取未公开签名候选时 HTTP 403、尚未启动产品，保留失败边界。权限撤销及重新授予的真实系统提示不在本次阳性覆盖范围内。
@@ -2998,7 +3000,7 @@ NP-NOTE-IME-COMPOSITION-001 取得同机阳性对照。记事本输入苹果简�
 15. **置信程度。** 三次原生窗口几何及系统前台读回支持初始位置结论。特定显示器排列、其他 macOS 版本的 AppKit 选择策略尚未覆盖。
 16. **影响。** 多显示器用户需要转移视线和指针才能继续。手动把选择器移到副屏后，再断开该副屏，管理窗和同一选择器能回到主屏。最早 0.548 秒的读回已能在主屏找到两窗，正常取消后仍可继续使用。
 17. **可能方向。** 通过发起操作的管理窗呈现为附着式表单，或显式沿该窗口所在显示器选择初始位置，保持现有取消和撤屏恢复能力。
-18. **回归建议。** 在主屏与副屏分别用真实鼠标、键盘及辅助功能进入，记录面板初始位置；交换主屏、按不同屏序排列，另分别验证选中、取消、面板打开中断开副屏及后续仓库导航。
+18. **回归建议。** 在主屏与副屏分别用真实鼠标、键盘及辅助功能进入，记录面板初始位置；另在有测试曲目的资料中验证从副屏进入歌词导入（当前尚未实测）。交换主屏、按不同屏序排列，另分别验证选中、取消、面板打开中断开副屏及后续仓库导航。
 
 ### NP-LYRICS-IMPORT-PICKER-001 — 重新激活管理窗后，再次为同一曲目导入会替换原选择器并清除未确认的文件选择
 
