@@ -242,6 +242,8 @@ Finder PID 337 的 Trash 窗口逐一右击 Alpha 和 Beta，两次系统命中�
 
 ### NP-011-SELECTION-TRANSFER-001 — 仓库多选与拖出目标不一致
 
+**第 30 批补齐三种起点，文件仓库 P1 在此签名候选的实测路径未再复现。** [16507200103，12 图与逐次收件](https://github.com/haohongfei2001-png/nearpane/actions/runs/48755204721/artifacts/16507200103)。同一 0.0.11（131）10881c6 私有公证 ZIP 863198557，隔离 macOS 26.7.2。全选后从 Alpha 拖出，Chrome 收 Keep、Beta、Alpha。取消勾选 Beta 后拖 Beta 只收 Beta，再拖 Alpha 收 Keep 和 Alpha。实点「取消选择」(306,157) 后拖 Alpha 仅收 Alpha。筛 Keep 后全选仅收 Keep。五次起终点分别命中 Nearpane 1271 与 Chrome 1805，五次可信 drop，八份文件逐一比对 SHA-256，原草稿及原件不变。结合前两组，三种起点的批量交付均已有字节证据。保留旧版复现史，截图多选、接收端中途取消及线上发送不在本结论内。并行补证不另加时。
+
 **第 30 批 · 两个接收端均可连续收到三件，缩小筛选后没有夹带旧选择。** 同下 0.0.11（131）10881c6 公证包。[Finder 16503944284](https://github.com/haohongfei2001-png/nearpane/actions/runs/48751887982/artifacts/16503944284)，macOS 26.7.3，宿主 1283、Finder 356。单件 Keep 对照，随后三选从 Keep、Beta 拖至两个不同空目录。第 23 号初读仍为两项，紧随其后的 delivery-pair-selection 图及起拖前二次读取均为三项。三次收件各核对四次，实收 1、3、3，名称、字节摘要与源逐一相符。脚本文件名 pair 沿用旧名，multi-result.groupSize=3。
 
 [Chrome 补测 16506045681](https://github.com/haohongfei2001-png/nearpane/actions/runs/48753708779/artifacts/16506045681)，macOS 26.7.2，13 图。先在前台校准悬停，再返回 Nearpane 1268 核验两端。实拖 Alpha 单件、三选从 Beta 和 Keep 连续拖两次，输入 Beta 只余一行，拖一次，转模块再回，词及 UUID 0897CA13… 保留，再拖。Chrome 1879 五次可信 drop，文件数 1、3、3、1、1，九份内容摘要均正确，草稿原文、外部原件未变。未覆盖截图、线上提交，未直接测试从第三个选中起点 Alpha 批量拖动。
