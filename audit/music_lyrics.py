@@ -223,6 +223,49 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
         result["musicAfter"]=read("after-long-lyrics")
         result["checks"]["nativeLyricLineSeek"]=result["lineSeek"]["status"]=="OBSERVED"
         result["checks"]["seekPreservesPause"]=result["lineSeek"]["status"]=="OBSERVED" and paused_at(result["musicAfter"],result["lineSeek"]["targetSeconds"])
+        # Compare the real selection with the pasteboard, including where two lines meet.
+        # All text here comes from this runner's synthetic local track. Never export other clipboard contents.
+        if result["checks"]["seekPreservesPause"] and bounds:
+            try:
+                evidence("lyrics-copy-before")
+                display=ctl("display")
+                rows=[]
+                for word in json.loads((out/"lyrics-copy-before-screen-text.json").read_text()):
+                    text=word["text"].strip()
+                    m=re.fullmatch(r"PATROL\s+LINE\s+(\d{2})",text,re.I)
+                    if not m:continue
+                    pt=[round(word["cx"]*display["width"]),round(word["cy"]*display["height"])]
+                    if not (x+.15*w<pt[0]<x+.70*w and y+.29*h<pt[1]<y+.78*h):continue
+                    hit=ctl("rowhit",*pt,text)
+                    if hit.get("pid")==host and any(text in (r.get("value"),r.get("title"),r.get("description")) for r in hit.get("ancestors",[])):
+                        rows.append((int(m[1]),pt,hit))
+                rows.sort(key=lambda r:r[1][1])
+                pair=next(((a,b) for a,b in zip(rows,rows[1:]) if b[0]==a[0]+1),None)
+                if not pair:raise RuntimeError("Two adjacent cues with OCR and system hits unavailable")
+                a,b=pair
+                emit("lyrics-copy-points",first=a,last=b)
+                require(ctl("front").get("pid")==host,"No foreground reader")
+                subprocess.run(["pbcopy"],input=b"np-lyric-copy-control",check=True)
+                posted=ctl("drag",*a[1],*b[1]).get("posted")
+                emit("lyrics-copy-drag",posted=posted)
+                time.sleep(.5)
+                command(["/usr/sbin/screencapture","-x",out/"lyrics-copy-selection.png"])
+                require(posted and ctl("front").get("pid")==host,"Selection unavailable")
+                subprocess.run(["osascript","-e",'tell application "System Events" to keystroke "c" using command down'],check=True,timeout=6)
+                time.sleep(.4)
+                clip=subprocess.check_output(["pbpaste"],timeout=5).decode("utf-8","replace")
+                owned=bool(re.fullmatch(r"[PATROLIN0-9\s]{1,90}",clip)) and ("%02d"%a[0]) in clip
+                result["copyAcrossRows"]={"cues":[a[0],b[0]],"copied":clip if owned else None,
+                    "unchanged":clip=="np-lyric-copy-control","length":len(clip),
+                    "music":read("after-lyric-multiline-copy")}
+                emit("lyrics-copy-result",**result["copyAcrossRows"])
+                fresh=ctl("rowhit",*a[1],"PATROL LINE %02d"%a[0])
+                if fresh.get("pid")==host and any("PATROL LINE %02d"%a[0] in (r.get("value"),r.get("title"),r.get("description")) for r in fresh.get("ancestors",[])):
+                    ctl("click",*a[1])
+                    time.sleep(.5)
+                    emit("lyrics-copy-clear",hit=fresh,music=read("after-deselect"))
+            except Exception as exc:
+                emit("lyrics-copy-partial",reason=str(exc)[:200])
         # One distinct full-window case: close the real sidebar content, then
         # allow the real player to advance beyond the initial reader viewport.
         # Music.play is an independent stimulus, never credited as host control.
