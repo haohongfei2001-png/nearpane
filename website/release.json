@@ -36,6 +36,6 @@
   },
   "acceptanceScope": {
     "result": "GO_UPDATE_QUALIFIED",
-    "limitation": "Owner directed 0.0.12 to release on installation/update scope and defer remaining business checks. Exact 8d66e76 signed clean installation and normal restart passed; previous c53f2dd signed 129→132 both real Sparkle cycles and notebook/profile readback passed, update implementation unchanged. Exact 8d66e76 immediate repeat initially blocked by runner DNS before app launch; retries not yet claimed as PASS. All four published package bytes and original-key production appcast/archive signatures verified. Remaining issues stay open for 0.0.13; not full business acceptance. Compatibility list is prior released evidence."
+    "limitation": "Owner directed 0.0.12 to release on installation/update scope and defer remaining business checks. Exact 8d66e76 signed clean installation and normal restart passed; previous c53f2dd signed 129→132 both real Sparkle cycles and notebook/profile readback passed, update implementation unchanged. Exact 8d66e76 immediate repeat initially blocked by runner DNS before app launch; retries not yet claimed as PASS. All four published package bytes and original-key production appcast/archive signatures verified. Remaining issues stay open for 0.0.13; not full business acceptance. Compatibility list is prior released evidence. Exact current 8d66e76 signed on-quit upgrade has since passed (run 48848399900, artifact 16558428052), including same-path replacement, notebook/profile readback and clean exit."
   }
 }
