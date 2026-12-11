@@ -46,7 +46,11 @@ jobs:
           old_reader = "        require(press(host,\"id\",\"nearpane-lyrics-full\"),\"Cannot open complete lyrics through the host.\")"
           new_reader = "        # A SwiftUI navigation action may destroy its AX element before AXPress\n        # returns. The destination, not the obsolete element, establishes success.\n        dispatched=press(host,\"id\",\"nearpane-lyrics-full\")\n        def reader_open():\n            reader=node(host,\"id\",\"lyrics-current-line\")\n            settings=node(host,\"id\",\"archive-lyrics-settings\")\n            return bool(reader and reader.get(\"role\")==\"AXButton\" and settings and settings.get(\"role\")==\"AXButton\")\n        opened=wait(reader_open,5)\n        result[\"readerNavigation\"]={\"axPressAccepted\":bool(dispatched),\"readerObserved\":bool(opened)}\n        require(opened,\"Cannot open complete lyrics through the host.\")"
           assert s.count(old_reader) == 1
-          p.write_text(s.replace(old_reader,new_reader,1))
+          s = s.replace(old_reader,new_reader,1)
+          old_menu = "(\"从这一句播放\",\"Play from this line\")"
+          new_menu = "(\"跳到这一句\",\"从这一句播放\",\"Play from this line\")"
+          assert s.count(old_menu) == 1
+          p.write_text(s.replace(old_menu,new_menu,1))
           compile(p.read_text(), str(p), "exec")
           PY
       - name: Exercise original signed 131 with actual local Apple Music playback
