@@ -1,4 +1,4 @@
-name: Revisit six files on four edges after file identity changes
+name: Isolated Stable notebook date recovery
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -25,18 +25,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Scroll to fifth and deliver to separate Finder windows
+      - name: Date recovery check a single Backspace with no selection before the day separator
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          NP_DATE_REVISIT: '1'
         run: |
           open "$APP"
           sleep 3
           open "$APP"
           sleep 1
-          OUT="$PWD/startup/history" python3 audit/file-history.py
+          OUT="$PWD/startup/revisit" python3 audit/date-boundary.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: history-file-identity-${{ github.run_id }}
+          name: dates132-${{ github.run_id }}
           path: startup
           retention-days: 14
