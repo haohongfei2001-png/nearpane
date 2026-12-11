@@ -1,4 +1,4 @@
-name: Isolated Stable undo after long note and search
+name: Isolated Stable empty library and retained history
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -46,15 +46,15 @@ jobs:
           p.write_text(s)
           PY
           python3 audit/resolve-latest-hour.py
-      - name: Compare both views after undo, closing Find and reopening
+      - name: Check library navigation with no modules, one module and retained notes
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
           test "$RUNNER_ENVIRONMENT" = github-hosted
           python3 - <<'PY'
           from pathlib import Path
-          p=Path("audit/usage-009-native-undo.py")
-          s=p.read_text().split("# Test the same keystro")[0]+"time.sleep(2)\nrecord(\"04-settled\")\nif node(\"notebook-search\").get(\"frame\"):\n    click(\"notebook-close-search\")\n    time.sleep(.8)\n    record(\"05-search-closed\")\nprevious=pid\nsubprocess.run([\"osascript\",\"-e\",'tell application \"System Events\" to keystroke \"q\" using command down'],check=True,timeout=10)\nfor _ in range(40):\n    if not any(x[\"pid\"]==pid for x in ctl(\"apps\",info[\"CFBundleIdentifier\"])):break\n    time.sleep(.25)\nelse: raise RuntimeError(\"Quit blocked\")\nsubprocess.run([\"open\",str(app)],check=True)\ntime.sleep(3)\nsubprocess.run([\"open\",str(app)],check=True)\ntime.sleep(1)\npid,=[x[\"pid\"] for x in ctl(\"apps\",info[\"CFBundleIdentifier\"]) if Path(x[\"path\"]).resolve()==app and x[\"pid\"]!=previous]\nevent(\"relaunch\",previous=previous,pid=pid)\nclick(\"main-nav-library\");click(\"settings-nav-memoArchive\",optional=True)\nshelf_open()\nrecord(\"06-reopened\")\n"
+          p=Path("audit/usage-009-physical-search.py")
+          s=p.read_text().replace('        click(history)\n',"        def view(label):\n            time.sleep(.68)\n            tree=ctl(\"dump\",pid)\n            event(\"route\",label=label,tree=tree,front=ctl(\"front\"))\n            photo(label)\n        view(\"01b-disabled\")\n        for n in range(2):\n            if click(\"main-nav-library\", optional=True):\n                view(\"01c-zero-\"+str(n))\n            else:\n                view(\"01c-unavailable-\"+str(n))\n            click(\"main-nav-modules\", optional=True)\n            view(\"01d-back-\"+str(n))\n        fileToggle=\"module-enabled-com.holdsnow.nearpane.files\"\n        if str(node(fileToggle).get(\"value\"))==\"0\":\n            click(fileToggle)\n            view(\"01e-files-only\")\n            click(\"main-nav-library\")\n            view(\"01f-files-library\")\n            click(\"main-nav-modules\",optional=True)\n            time.sleep(.5)\n            if str(node(fileToggle).get(\"value\"))==\"1\":click(fileToggle)\n            view(\"01g-zero-again\")\n        click(\"main-nav-library\",optional=True)\n        view(\"01h-after-removing-last\")\n        click(\"main-nav-modules\",optional=True)\n        time.sleep(.6)\n"+'        click(history)\n',1)
           compile(s,str(p),'exec')
           p.write_text(s)
           PY
@@ -62,10 +62,10 @@ jobs:
           sleep 3
           open "$APP"
           sleep 1
-          NP_LONG_REVISIT=1 OUT="$PWD/startup/long" python3 audit/usage-009-native-undo.py
+          NP_RETAINED_HISTORY=1 OUT="$PWD/startup/zero" python3 audit/usage-009-physical-search.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: longundo132-${{ github.run_id }}
+          name: zerolibrary132-${{ github.run_id }}
           path: startup
           retention-days: 14
