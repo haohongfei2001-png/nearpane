@@ -862,6 +862,17 @@
 - **用户影响与方向**　从桌面整理多件材料时必须逐件发现、重新拖入，可能遗漏附件。本组没有原件丢失。保留防止并发修改和替换的校验，遇到瞬时变化时可短暂等待，重新获取全新快照并进行一次有界的完整校验和复制，持续不稳定则明确失败。
 - **建议回归**　覆盖 Finder 桌面与普通目录、首次和重复投放、混合批次、同名不同内容、持续写入及真正替换。核对每个成功项的内容、数量和顺序，失败项不可留下半成品，也不能放松真实变化时的保护。
 
+### NP-FILE-IMPORT-003 — 先前的浏览器附加提示挡住之后的文件导入失败，仓库却能看到新错误
+
+- **模块、状态和优先级**　文件板、文件仓库与单击附加。P2 交互逻辑缺陷，正式 Stable 0.0.9（129）已复现。独立于 NP-FILE-IMPORT-001 的多项失败合并问题，单拖一个文件或文件夹也会发生。
+- **前提和场景**　隔离 macOS 27.2（26B123），同一签名进程。Safari 本地测试页在前台，点击一张已收录的文件卡片，文件板显示打开 Chrome 或 Edge 的提示。此处仅使用这条可见提示建立前提，未把该次浏览器操作计为收件。
+- **复现步骤**　① 保留这条附加提示，切换至 Finder。② 向展开的文件板拖入一个空文件夹，等待结束。③ 检查侧栏提示，保持侧栏打开并进入管理窗的仓库 → 文件。④ 换成一份新的桌面文本，若触发 NP-FILE-IMPORT-002，再比较两处状态。
+- **实际结果**　11:17–11:23，文件板持续要求为旧的 `NP129-9d360ad106ab-草稿 0.txt` 打开浏览器。仓库同步显示了当前 `CedarDECE` 仅支持普通文件的提示，或 `Spruce0CA8.txt` 仍在变化的提示。失败件均无新增副本。两次操作之间即便成功收录了另一份文件，旧提示仍在。
+- **预期与影响**　侧栏应优先反馈刚完成的收录结果，明确要处理的文件。用户从 Finder 投放后只看到浏览器指引，可能误以为已收录或回到不相关的浏览器操作。原件仍在，进入仓库可查到本次错误。
+- **复现频率与证据**　一次前置附加提示持续期间，四次拖放均只见旧提示，含两个多选批次和两个单项。三次在同一画面同时读到仓库新错误与侧栏旧消息，首个多选批次没有配对仓库图。[单独普通文件](docs/verification/stable-0.0.9-soak-20261211/attachment-masks-filealone.png) · [单独文件夹](docs/verification/stable-0.0.9-soak-20261211/attachment-masks-folderalone.png) · [混合批次](docs/verification/stable-0.0.9-soak-20261211/attachment-masks-before-worker.png) · [拖放系统列表、原件与存储核对](docs/verification/stable-0.0.9-soak-20261211/attachment-masks-import.json)。
+- **初步根因及置信度**　高。[文件板](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/FileTrayModule.swift#L492-L504) 空闲时优先取 `attachmentFeedback ?? module.issue`。[新投放](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/FileTrayModule.swift#L346-L369) 仅清除导入错误，不清除先前附加状态。[仓库](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/FileTrayModule.swift#L649-L665) 分开呈现两条信息。旧提示在视觉上优先于更新的错误。
+- **修复方向和回归**　按用户最近一次操作选择侧栏反馈，分别保留尚在进行的附加与导入任务，避免较早异步任务完成时重新盖住当前结果。测试附加失败、成功或尚在进行时分别拖入目录、普通文件和混合批次，交叉检查侧栏、仓库与落盘结果，并测试重试后旧提示能否消退。
+
 ### NP-TASK-WAREHOUSE-001 — 待办缺失基本管理且检索状态下新增不可达
 
 **2026-12-11 辅助键盘投递对照，独立于下方正式的检索复现。** 北京时间 06:20:53 和 06:22:45，独立宿主进程中的 AX 焦点均为指定待办编辑器，但系统前台应用两次在投递前后均为其他进程。目标正文及存储摘要保持原值。已将巡检驱动改为前台身份成立才投递正文；后台只操作该 PID 的原生完成按钮并核对原 UUID 的已存状态。两例均不计为产品丢字，亦不计入检索结果分母。[后台身份、目标行与落盘摘要](docs/verification/stable-0.0.9-soak-20261211/unconfirmed-task-key-delivery.jsonl)。
