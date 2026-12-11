@@ -1,0 +1,751 @@
+{
+  "build": "0.0.9 (129)",
+  "guest": "macOS 27.2 (26B123)",
+  "pid": 98911,
+  "start": "2026-12-11T17:43:49.340+08:00",
+  "end": "2026-12-11T17:49:59.758+08:00",
+  "batchCount": [
+    4,
+    1
+  ],
+  "relativeDisplayOrder": "row-major, top left first",
+  "fiveStoredBeforeAndAfterSourceMoves": {
+    "first": {
+      "Pine3ed8.txt": [
+        "12fa6e25681dd24c37f5bbe3afeb026d5180432757bd972279ce6a84d3300816"
+      ],
+      "Mica3ed8.csv": [
+        "8fb3d7eade483ca6578190e1b0f153e1582a54414f94b23863fefe5f899ad71e"
+      ],
+      "Lark3ed8.bin": [
+        "920bef522524322d20a6fe230e73605d830defedbaa0a7b7ff5397d7db9eeb25"
+      ],
+      "Reed3ed8.txt": [
+        "708f3d05822119c2005e563916d81f00c3711747612e8ab3baf4ee6de182f2da"
+      ]
+    },
+    "next": {
+      "Pinec793.txt": [
+        "832b6902de36a1f7c8ec130450f7571ab7d1c1a3bc038cac89664d5f43f39e57"
+      ]
+    }
+  },
+  "draftBodySHA256": "8bb93e2775ccf153004d5e09bb59468e2343c682d5b1dfc95960c02cc69fc482",
+  "everyDraftBodyMatched": true,
+  "flow": [
+    {
+      "kind": "edited",
+      "at": 1796982253743,
+      "bodyKept": true,
+      "files": []
+    },
+    {
+      "kind": "received",
+      "at": 1796982292923,
+      "bodyKept": true,
+      "files": [
+        {
+          "id": "54b37044-a750-4bf7-aebd-2de9ca502369",
+          "name": "Pine3ed8.txt",
+          "size": 245,
+          "sha256": "12fa6e25681dd24c37f5bbe3afeb026d5180432757bd972279ce6a84d3300816",
+          "route": "trusted-drop"
+        }
+      ]
+    },
+    {
+      "kind": "received",
+      "at": 1796982327749,
+      "bodyKept": true,
+      "files": [
+        {
+          "id": "54b37044-a750-4bf7-aebd-2de9ca502369",
+          "name": "Pine3ed8.txt",
+          "size": 245,
+          "sha256": "12fa6e25681dd24c37f5bbe3afeb026d5180432757bd972279ce6a84d3300816",
+          "route": "trusted-drop"
+        },
+        {
+          "id": "1d6a0688-795c-4d41-b811-4833a9838833",
+          "name": "Mica3ed8.csv",
+          "size": 245,
+          "sha256": "8fb3d7eade483ca6578190e1b0f153e1582a54414f94b23863fefe5f899ad71e",
+          "route": "trusted-drop"
+        }
+      ]
+    },
+    {
+      "kind": "received",
+      "at": 1796982346232,
+      "bodyKept": true,
+      "files": [
+        {
+          "id": "54b37044-a750-4bf7-aebd-2de9ca502369",
+          "name": "Pine3ed8.txt",
+          "size": 245,
+          "sha256": "12fa6e25681dd24c37f5bbe3afeb026d5180432757bd972279ce6a84d3300816",
+          "route": "trusted-drop"
+        },
+        {
+          "id": "1d6a0688-795c-4d41-b811-4833a9838833",
+          "name": "Mica3ed8.csv",
+          "size": 245,
+          "sha256": "8fb3d7eade483ca6578190e1b0f153e1582a54414f94b23863fefe5f899ad71e",
+          "route": "trusted-drop"
+        },
+        {
+          "id": "8512c9ef-8683-43d8-872b-a423e806707c",
+          "name": "Pinec793.txt",
+          "size": 245,
+          "sha256": "832b6902de36a1f7c8ec130450f7571ab7d1c1a3bc038cac89664d5f43f39e57",
+          "route": "trusted-drop"
+        }
+      ]
+    },
+    {
+      "kind": "saved-local-receipt",
+      "at": 1796982368446,
+      "bodyKept": true,
+      "files": [
+        {
+          "id": "54b37044-a750-4bf7-aebd-2de9ca502369",
+          "name": "Pine3ed8.txt",
+          "size": 245,
+          "sha256": "12fa6e25681dd24c37f5bbe3afeb026d5180432757bd972279ce6a84d3300816",
+          "route": "trusted-drop"
+        },
+        {
+          "id": "1d6a0688-795c-4d41-b811-4833a9838833",
+          "name": "Mica3ed8.csv",
+          "size": 245,
+          "sha256": "8fb3d7eade483ca6578190e1b0f153e1582a54414f94b23863fefe5f899ad71e",
+          "route": "trusted-drop"
+        },
+        {
+          "id": "8512c9ef-8683-43d8-872b-a423e806707c",
+          "name": "Pinec793.txt",
+          "size": 245,
+          "sha256": "832b6902de36a1f7c8ec130450f7571ab7d1c1a3bc038cac89664d5f43f39e57",
+          "route": "trusted-drop"
+        }
+      ]
+    }
+  ],
+  "externalSubmissions": 0,
+  "tabAndLocalServerClosed": "2026-12-11T17:46:22.883+08:00",
+  "steps": [
+    {
+      "slot": 4,
+      "labels": [
+        "Reed3ed8.txt",
+        "Lark3ed8.bin",
+        "Mica3ed8.csv",
+        "Pine3ed8.txt"
+      ],
+      "at": "2026-12-11T17:44:48.301+08:00",
+      "frameSHA256": "033c9bf516545401d51c5a80329e67d6c532aa4cd37638914c547e55eb8e5dbf",
+      "witness": {
+        "start": 1796982291.4271119,
+        "requested": [
+          186,
+          272,
+          827,
+          457
+        ],
+        "verified": true,
+        "guestTrace": [
+          {
+            "epoch": 1796982291.641062,
+            "down": false,
+            "x": 719,
+            "y": 522
+          },
+          {
+            "down": false,
+            "x": 185,
+            "epoch": 1796982291.742103,
+            "y": 271
+          },
+          {
+            "down": true,
+            "epoch": 1796982291.780014,
+            "y": 271,
+            "x": 185
+          },
+          {
+            "y": 279,
+            "down": true,
+            "x": 212,
+            "epoch": 1796982291.958171
+          },
+          {
+            "x": 239,
+            "down": true,
+            "epoch": 1796982291.9769979,
+            "y": 287
+          },
+          {
+            "down": true,
+            "y": 295,
+            "x": 266,
+            "epoch": 1796982292.0153608
+          },
+          {
+            "down": true,
+            "y": 302,
+            "x": 292,
+            "epoch": 1796982292.035163
+          },
+          {
+            "y": 310,
+            "down": true,
+            "epoch": 1796982292.0746598,
+            "x": 319
+          },
+          {
+            "x": 346,
+            "epoch": 1796982292.112299,
+            "down": true,
+            "y": 318
+          },
+          {
+            "x": 372,
+            "epoch": 1796982292.1469111,
+            "down": true,
+            "y": 325
+          },
+          {
+            "x": 399,
+            "epoch": 1796982292.185283,
+            "down": true,
+            "y": 333
+          },
+          {
+            "x": 426,
+            "epoch": 1796982292.22476,
+            "down": true,
+            "y": 341
+          },
+          {
+            "x": 452,
+            "epoch": 1796982292.24068,
+            "down": true,
+            "y": 349
+          },
+          {
+            "x": 479,
+            "epoch": 1796982292.278572,
+            "down": true,
+            "y": 356
+          },
+          {
+            "x": 506,
+            "epoch": 1796982292.31699,
+            "down": true,
+            "y": 364
+          },
+          {
+            "x": 533,
+            "epoch": 1796982292.355925,
+            "down": true,
+            "y": 372
+          },
+          {
+            "x": 559,
+            "epoch": 1796982292.374954,
+            "down": true,
+            "y": 379
+          },
+          {
+            "x": 586,
+            "epoch": 1796982292.412452,
+            "down": true,
+            "y": 387
+          },
+          {
+            "x": 613,
+            "epoch": 1796982292.448163,
+            "down": true,
+            "y": 395
+          },
+          {
+            "x": 639,
+            "epoch": 1796982292.485215,
+            "down": true,
+            "y": 402
+          },
+          {
+            "x": 666,
+            "epoch": 1796982292.5245,
+            "down": true,
+            "y": 410
+          },
+          {
+            "x": 693,
+            "epoch": 1796982292.540689,
+            "down": true,
+            "y": 418
+          },
+          {
+            "x": 720,
+            "epoch": 1796982292.5775251,
+            "down": true,
+            "y": 426
+          },
+          {
+            "x": 746,
+            "epoch": 1796982292.6103702,
+            "down": true,
+            "y": 433
+          },
+          {
+            "x": 773,
+            "epoch": 1796982292.643594,
+            "down": true,
+            "y": 441
+          },
+          {
+            "x": 800,
+            "epoch": 1796982292.678708,
+            "down": true,
+            "y": 449
+          },
+          {
+            "x": 826,
+            "epoch": 1796982292.712023,
+            "down": true,
+            "y": 456
+          },
+          {
+            "x": 826,
+            "epoch": 1796982292.8426862,
+            "down": false,
+            "y": 456
+          }
+        ],
+        "targetExit": 0,
+        "end": 1796982292.883957
+      },
+      "receivedName": "Pine3ed8.txt",
+      "receivedId": "54b37044-a750-4bf7-aebd-2de9ca502369",
+      "receivedSHA256": "12fa6e25681dd24c37f5bbe3afeb026d5180432757bd972279ce6a84d3300816",
+      "bytes": 245,
+      "archiveQuery": "Pine3ed8.txt",
+      "finderSelectedUUID": "E49F8492-230C-49BD-84D3-2364BD7F9508",
+      "finderAt": "2026-12-11T17:48:27.848+08:00",
+      "finderToBrowserBytesIdentical": true
+    },
+    {
+      "slot": 4,
+      "labels": [
+        "Pinec793.txt",
+        "Reed3ed8.txt",
+        "Lark3ed8.bin",
+        "Mica3ed8.csv"
+      ],
+      "at": "2026-12-11T17:45:23.260+08:00",
+      "frameSHA256": "a1f7396acdac0eb9766fb947259f6815c011fa71dea3a64efe98fa047063f733",
+      "witness": {
+        "start": 1796982326.351121,
+        "requested": [
+          186,
+          272,
+          827,
+          457
+        ],
+        "verified": true,
+        "guestTrace": [
+          {
+            "down": false,
+            "epoch": 1796982326.543226,
+            "y": 522,
+            "x": 719
+          },
+          {
+            "y": 271,
+            "epoch": 1796982326.642778,
+            "down": false,
+            "x": 185
+          },
+          {
+            "down": true,
+            "x": 185,
+            "y": 271,
+            "epoch": 1796982326.678989
+          },
+          {
+            "y": 279,
+            "x": 212,
+            "down": true,
+            "epoch": 1796982326.842541
+          },
+          {
+            "down": true,
+            "y": 287,
+            "x": 239,
+            "epoch": 1796982326.88118
+          },
+          {
+            "y": 295,
+            "down": true,
+            "epoch": 1796982326.900127,
+            "x": 266
+          },
+          {
+            "y": 302,
+            "down": true,
+            "epoch": 1796982326.940393,
+            "x": 292
+          },
+          {
+            "y": 310,
+            "down": true,
+            "x": 319,
+            "epoch": 1796982326.9754581
+          },
+          {
+            "down": true,
+            "epoch": 1796982327.0139542,
+            "y": 318,
+            "x": 346
+          },
+          {
+            "down": true,
+            "epoch": 1796982327.032946,
+            "y": 325,
+            "x": 372
+          },
+          {
+            "down": true,
+            "epoch": 1796982327.073071,
+            "y": 333,
+            "x": 399
+          },
+          {
+            "down": true,
+            "epoch": 1796982327.10922,
+            "y": 341,
+            "x": 426
+          },
+          {
+            "down": true,
+            "epoch": 1796982327.14254,
+            "y": 349,
+            "x": 452
+          },
+          {
+            "down": true,
+            "epoch": 1796982327.1792998,
+            "y": 356,
+            "x": 479
+          },
+          {
+            "down": true,
+            "epoch": 1796982327.216501,
+            "y": 364,
+            "x": 506
+          },
+          {
+            "down": true,
+            "epoch": 1796982327.256829,
+            "y": 372,
+            "x": 533
+          },
+          {
+            "down": true,
+            "epoch": 1796982327.275708,
+            "y": 379,
+            "x": 559
+          },
+          {
+            "down": true,
+            "epoch": 1796982327.294713,
+            "y": 387,
+            "x": 586
+          },
+          {
+            "down": true,
+            "epoch": 1796982327.3485498,
+            "y": 395,
+            "x": 613
+          },
+          {
+            "down": true,
+            "epoch": 1796982327.3679361,
+            "y": 402,
+            "x": 639
+          },
+          {
+            "down": true,
+            "epoch": 1796982327.4228501,
+            "y": 410,
+            "x": 666
+          },
+          {
+            "down": true,
+            "epoch": 1796982327.4396029,
+            "y": 418,
+            "x": 693
+          },
+          {
+            "down": true,
+            "epoch": 1796982327.458571,
+            "y": 426,
+            "x": 720
+          },
+          {
+            "down": true,
+            "epoch": 1796982327.4928808,
+            "y": 433,
+            "x": 746
+          },
+          {
+            "down": true,
+            "epoch": 1796982327.531671,
+            "y": 441,
+            "x": 773
+          },
+          {
+            "down": true,
+            "epoch": 1796982327.570267,
+            "y": 449,
+            "x": 800
+          },
+          {
+            "down": true,
+            "epoch": 1796982327.590929,
+            "y": 456,
+            "x": 826
+          },
+          {
+            "down": false,
+            "epoch": 1796982327.71417,
+            "y": 456,
+            "x": 826
+          }
+        ],
+        "targetExit": 0,
+        "end": 1796982327.738365
+      },
+      "receivedName": "Mica3ed8.csv",
+      "receivedId": "1d6a0688-795c-4d41-b811-4833a9838833",
+      "receivedSHA256": "8fb3d7eade483ca6578190e1b0f153e1582a54414f94b23863fefe5f899ad71e",
+      "bytes": 245,
+      "archiveQuery": "Mica3ed8.csv",
+      "finderSelectedUUID": "BDF04BEF-C11E-4552-9E07-B757DE379905",
+      "finderAt": "2026-12-11T17:49:30.159+08:00",
+      "finderToBrowserBytesIdentical": true
+    },
+    {
+      "slot": 1,
+      "labels": [
+        "Pinec793.txt",
+        "Reed3ed8.txt",
+        "Lark3ed8.bin",
+        "Mica3ed8.csv"
+      ],
+      "at": "2026-12-11T17:45:41.678+08:00",
+      "frameSHA256": "a8515b26500051f9dbf00ec65d99d518a87ec3c2af5c2179d9725311fd98e173",
+      "witness": {
+        "start": 1796982344.8079731,
+        "requested": [
+          66,
+          203,
+          827,
+          457
+        ],
+        "verified": true,
+        "guestTrace": [
+          {
+            "x": 719,
+            "y": 522,
+            "epoch": 1796982345.0196671,
+            "down": false
+          },
+          {
+            "down": false,
+            "y": 202,
+            "epoch": 1796982345.1202211,
+            "x": 65
+          },
+          {
+            "down": true,
+            "epoch": 1796982345.159215,
+            "y": 202,
+            "x": 65
+          },
+          {
+            "down": true,
+            "epoch": 1796982345.329248,
+            "y": 213,
+            "x": 97
+          },
+          {
+            "x": 129,
+            "epoch": 1796982345.34761,
+            "y": 224,
+            "down": true
+          },
+          {
+            "down": true,
+            "x": 161,
+            "y": 234,
+            "epoch": 1796982345.403586
+          },
+          {
+            "down": true,
+            "x": 192,
+            "y": 245,
+            "epoch": 1796982345.4243588
+          },
+          {
+            "epoch": 1796982345.4626498,
+            "down": true,
+            "x": 224,
+            "y": 255
+          },
+          {
+            "x": 256,
+            "y": 266,
+            "epoch": 1796982345.4814959,
+            "down": true
+          },
+          {
+            "x": 287,
+            "y": 277,
+            "epoch": 1796982345.517091,
+            "down": true
+          },
+          {
+            "x": 319,
+            "y": 287,
+            "epoch": 1796982345.557219,
+            "down": true
+          },
+          {
+            "x": 351,
+            "y": 298,
+            "epoch": 1796982345.592519,
+            "down": true
+          },
+          {
+            "x": 383,
+            "y": 308,
+            "epoch": 1796982345.6251678,
+            "down": true
+          },
+          {
+            "x": 414,
+            "y": 319,
+            "epoch": 1796982345.6596541,
+            "down": true
+          },
+          {
+            "x": 446,
+            "y": 329,
+            "epoch": 1796982345.692517,
+            "down": true
+          },
+          {
+            "x": 478,
+            "y": 340,
+            "epoch": 1796982345.7290921,
+            "down": true
+          },
+          {
+            "x": 509,
+            "y": 351,
+            "epoch": 1796982345.748071,
+            "down": true
+          },
+          {
+            "x": 541,
+            "y": 361,
+            "epoch": 1796982345.7968268,
+            "down": true
+          },
+          {
+            "x": 573,
+            "y": 372,
+            "epoch": 1796982345.833685,
+            "down": true
+          },
+          {
+            "x": 604,
+            "y": 382,
+            "epoch": 1796982345.8691468,
+            "down": true
+          },
+          {
+            "x": 636,
+            "y": 393,
+            "epoch": 1796982345.8896441,
+            "down": true
+          },
+          {
+            "x": 668,
+            "y": 404,
+            "epoch": 1796982345.926035,
+            "down": true
+          },
+          {
+            "x": 700,
+            "y": 414,
+            "epoch": 1796982345.961314,
+            "down": true
+          },
+          {
+            "x": 731,
+            "y": 425,
+            "epoch": 1796982345.980854,
+            "down": true
+          },
+          {
+            "x": 763,
+            "y": 435,
+            "epoch": 1796982346.0409288,
+            "down": true
+          },
+          {
+            "x": 795,
+            "y": 446,
+            "epoch": 1796982346.05917,
+            "down": true
+          },
+          {
+            "x": 826,
+            "y": 456,
+            "epoch": 1796982346.092938,
+            "down": true
+          },
+          {
+            "x": 826,
+            "y": 456,
+            "epoch": 1796982346.2255778,
+            "down": false
+          }
+        ],
+        "targetExit": 0,
+        "end": 1796982346.254314
+      },
+      "receivedName": "Pinec793.txt",
+      "receivedId": "8512c9ef-8683-43d8-872b-a423e806707c",
+      "receivedSHA256": "832b6902de36a1f7c8ec130450f7571ab7d1c1a3bc038cac89664d5f43f39e57",
+      "bytes": 245,
+      "archiveQuery": "Pinec793.txt",
+      "finderSelectedUUID": "FD6D711E-DD58-49DB-93A9-CBAA438B3A2E",
+      "finderAt": "2026-12-11T17:49:50.346+08:00",
+      "finderToBrowserBytesIdentical": true
+    }
+  ],
+  "recovery": {
+    "at": "2026-12-11T17:48:43.461+08:00",
+    "reason": "secondary click guard returned 19; query and first lookup preserved. The remaining items were matched after verifying the window again.",
+    "excludedGuestInterval": [
+      "2026-12-11T17:48:27.849+08:00",
+      "2026-12-11T17:48:54.276+08:00"
+    ],
+    "excludedGuestSeconds": 26.428
+  },
+  "scope": "独立访客 Safari 的本机回环草稿。收件据浏览器可信拖放与逐字节回执。虚拟机截图中网页正文区留白，未验证网页布局、真实外站或单击附加。Finder 在此处用于定位仓库保存副本，未充当外拖目的地。"
+}
