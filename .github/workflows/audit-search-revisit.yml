@@ -25,10 +25,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Read notebook search state while editing a separate sidebar task
+      - name: Check Undo, Redo, Undo and normal relaunch after contextual Cut
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
-          NP_TASK_DURING_SEARCH: '1'
+          NP_SEARCH_REVISIT: '1'
+          NP_CONTEXT_CUT: '1'
+          NP_CUT_RECOVERY: '1'
         run: |
           open "$APP"
           sleep 3
