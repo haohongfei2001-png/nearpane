@@ -2117,6 +2117,10 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 <a id="np-010-quit-update-block-001"></a>
 ### NP-010-QUIT-UPDATE-BLOCK-001 — 退出被宿主反复取消，已下载更新无法安装
 
+**12 月 12 日 02:17 · P0 更新补证，首次核到本次候选的「立即安装」自动重启。** [隔离升级 16555656487](https://github.com/haohongfei2001-png/nearpane/actions/runs/48845451527/artifacts/16555656487) 和 [干净安装 16555721601](https://github.com/haohongfei2001-png/nearpane/actions/runs/48845463485/artifacts/16555721601)。macOS 26.7.3，公证签名基线 0.0.9（129）`ef3ba8739587fe2cc17217132878a9bd9b20d6f9`，ZIP SHA-256 `945537c23b0e36e7bace7389e917e7994d7402fb38b953d4b497e2c3942a55d2`。目标 0.0.12（132）`c53f2ddff116e2a627b7f507744a5fa3411d6da8`，Developer ID 公证私有草稿 478651752，ZIP 866625294 SHA-256 `0200a0f16e05b99e422ebe9608ad5c0ae4f591b60e8f0dd53e7cc9e630ccb76d`，DMG 866625259 SHA-256 `843c46871fa2b651b13c1da6cd60a6f2140c95b0855cff79f336823708250c84`。
+
+复核 upgrade-smoke.json、安装与退出内核回执。先在 129 编辑笔记，经本机隔离 HTTPS 更新源实际下载，AXPress 经设置触发 np.update.install-now。旧 PID 1601 正常退出，Sparkle 原位替换后自行拉起 132，未额外 open，笔记标记读回，PID 1680 正常退出，两份 waitStatus 均为 0。另核 DMG 首开确认三图、Bundled Music 安装与重启保持。此处是程序化触发的真实安装结果，不计第 38 批时长。未覆盖正式更新源、长期运行后退出、残留避让记录与撤权场景，保留原项。
+
 **12 月 12 日签名实包补证，正常退出升级路径有正向证据，原长期阻塞仍待专项复验。** 独立复核 [129→132 实装 16544310807](https://github.com/haohongfei2001-png/nearpane/actions/runs/48821527434/artifacts/16544310807) 和 [清洁安装 16543798111](https://github.com/haohongfei2001-png/nearpane/actions/runs/48821517279/artifacts/16543798111)。隔离 macOS 26.7.3 arm64，0.0.9（129）正式 ef3ba87 → 0.0.12（132）`fdc471f33cbab820242b787a5016f707f38182c8`，Developer ID 公证私有候选 478468886，ZIP SHA-256 `8a417402e46e396be8c9a86554679166e20535a76110584121bee97acbd4b35a`，DMG `fbfedff386814b4772aaacf4423398edc0f4b40657be932a21023dafe35ffff1`。隔离 HTTPS 下 Sparkle 下载后设置页读到已准备、退出时自动安装。程序请求正常退出，内核 PID 1394 waitStatus 0，同路径替换后脚本重开 1531 并读回合成笔记，正文与恢复文件替换前后 SHA-256 均为 5aed8608…，132 再退出 waitStatus 0。DMG 三张图及 AX 回执显示首次打开曾等待系统确认，AX 确认后启动、退出、重开和模块保留。两包 CDHash 同为 25abf8072270f754601192db6d8b94226d92f74e。均非菜单鼠标实点，未测公网、立即安装自动重启、132 升下一版或长期残留避让记录，未作发行判断，不重复计时。
 
 - **优先级：P0（0.0.10 发布阻断）；当前状态：待开发。**
