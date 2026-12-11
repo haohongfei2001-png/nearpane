@@ -1,4 +1,4 @@
-name: Isolated Stable erase filtered draft and leave
+name: Isolated Stable notebook search index and bookmark
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -15,7 +15,7 @@ jobs:
     permissions:
       actions: read
       pull-requests: read
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -25,44 +25,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Type with filter active then erase all, switch to notes and return
+      - name: Use Find twice and compare navigation, close and return
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
           test "$RUNNER_ENVIRONMENT" = github-hosted
           python3 - <<'PY'
           from pathlib import Path
-          p=Path("audit/task-filter.sh")
+          p=Path("audit/usage-009-physical-search.py")
           s=p.read_text()
-          start=s.index('if(!focusField(editor))return block')
-          end=s.index('if(![fieldVal(editor)',start)
-          s=s[:start]+'''if(!owned())return block(@"host not active");
-          for(NSNumber *code in @[@6,@14,@2]){keyCode(code.intValue,0);waitMS(135);}
-          logEvent(@"typedWithoutRefocus",@{@"body":fieldVal(editor),@"query":fieldVal(@"tasks-search")});
-          snap(@"00-typing",YES);
-          marker=@"zed";'''+s[end:]
-          start=s.index('if(!clearQuery())return block(@"cannot clear task query")')
-          end=s.index('snap(@"03-before-restart"',start)
-          s=s[:start]+'''NSArray *created=diff(after,prior);if(created.count!=1)return block(@"cannot find one new draft");
-          NSString *blankID=created[0];controlEditorID=editor;
-          if(!owned())return block(@"left candidate");
-          for(NSNumber *code in @[@15,@14,@9,@34,@1,@14]){keyCode(code.intValue,0);waitMS(130);}
-          waitMS(650);snap(@"02-typed",YES);
-          logEvent(@"filteredTyping",@{@"original":fieldVal(editor),@"new":fieldVal(blankID),@"query":fieldVal(@"tasks-search")});
-          if(![fieldVal(blankID) isEqual:@"revise"]||!owned())return block(@"typing did not reach draft");
-          keyCode(0,kCGEventFlagMaskCommand);waitMS(150);keyCode(51,0);waitMS(700);snap(@"02-erased",YES);
-          nav(@"settings-nav-memoArchive");waitMS(850);nav(@"settings-nav-tasksArchive");waitMS(850);clearQuery();
-          logEvent(@"afterReturn",@{@"rows":ids()});
-          logEvent(@"quitWithDraft",@{@"editor":editor,@"draft":blankID,@"body":fieldVal(blankID),@"query":fieldVal(@"tasks-search")});
-          '''+s[end:]
-          p.write_text(s)
+          p.write_text(s[:s.index("def current(stage):")]+"time.sleep(.45)\nclick(\"notebook-close-search\",optional=True)\nclick(editor)\ncmdkey(\"select-all\")\nbaseline=\"红石 红桃 红梅 蓝天 蓝海 蓝莓 绿树 绿叶\"\ntype_text(baseline)\ndef shot(stage):\n    time.sleep(.48)\n    state=snap(stage)\n    event(\"selection\",stage=stage,selected=cmdkey(\"selected\"),focus=json.loads(cmdkey(\"focus\")))\n    if state[editor]!=baseline:raise RuntimeError(\"Unexpected note mutation\")\ndef fresh(query,stage):\n    click(\"notebook-show-search\")\n    type_text(query)\n    shot(stage)\ndef close(stage):\n    click(\"notebook-close-search\")\n    time.sleep(.48)\n    if node(search).get(\"frame\"):raise RuntimeError(\"Still searching\")\n    shot(stage)\ndef advance(stage):\n    click(\"notebook-search-next\")\n    shot(stage)\nshot(\"00-body\")\nfresh(\"红\",\"01-red\")\nadvance(\"02-next\")\nadvance(\"03-third\")\nclose(\"04-close\")\nfresh(\"蓝\",\"05-blue\")\nclick(\"notebook-search-previous\")\nshot(\"06-previous\")\nclose(\"07-close\")\nfresh(\"绿\",\"08-green\")\nadvance(\"09-next\")\nclick(search)\ncmdkey(\"select-all\")\ntype_text(\"紫\")\nshot(\"10-zero\")\nclick(search)\ncmdkey(\"select-all\")\ntype_text(\"蓝\")\nshot(\"11-direct\")\nadvance(\"12-next\")\nclick(\"main-nav-modules\")\ntime.sleep(.65)\nclick(\"main-nav-library\")\ntime.sleep(.55)\nclick(\"settings-nav-memoArchive\",optional=True)\nshot(\"13-return\")\nif click(\"notebook-resume-search\",optional=True):shot(\"14-resume\")\n")
           PY
           open "$APP"
           sleep 3
-          OUT="$PWD/startup/tasks" bash audit/task-filter.sh
+          open "$APP"
+          sleep 1
+          OUT="$PWD/startup/revisit" python3 audit/usage-009-physical-search.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: erase132-${{ github.run_id }}
+          name: searchindex132-${{ github.run_id }}
           path: startup
           retention-days: 14
