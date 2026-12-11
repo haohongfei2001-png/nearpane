@@ -697,6 +697,28 @@
 17. **可能改进。** 为页面内的显式导航保留请求代次；异步查找可以更新匹配数，但只有最后一次导航仍是本次查找时才主动定位正文。
 18. **建议回归。** 在有多处匹配的长笔记中，对输入查询和点击“最新”的间隔取 0–600 毫秒，核实首个和最后选区、搜索计数以及全文摘要。再覆盖显式上一项、下一项、日期、清除查询和跨页恢复。
 
+
+### NP-NOTE-MULTIRANGE-001 — 记事本同时选中两处不相邻的文字，按删除键只删除前一处
+
+1. **编号。** NP-NOTE-MULTIRANGE-001。
+2. **标题。** 记事本同时选中两处不相邻的文字，按删除键只删除前一处。
+3. **模块与分类。** 仓库记事本编辑器，确认的功能缺陷。
+4. **版本。** 正式 Stable 0.0.9（129），标签 nearpane-v0.0.9，macOS 27.0（26A428）Apple 芯片。两份独立合成资料及不同签名进程。
+5. **严重性。** P2。
+6. **场景。** 在编辑会议记录时，同时选中两行中需要去掉的词，各行其他内容需要保留。
+7. **前置。** 打开包含两个不同行词 Cobalt、Saffron 的自建笔记。管理窗在非镜像测试显示器，验证两个拖动端点都落在该管理窗。
+8. **复现。** 从左到右拖选一个词；按住 Command 再拖选另一行的另一个词；观察两处均被选择，同时回读系统的两个选区。只按一次普通删除键；等待内容写入，再检查全文。第二份资料先选后文再选前文，并在删除后实际按 ⌘Z 和 ⇧⌘Z。
+9. **实际。** 两份资料均只删除靠前的 Cobalt，后方 Saffron 仍在，系统选区已收成前方插入点。界面正文与落盘文本相同。逆序选取的一轮，撤销恰好恢复 Cobalt；重做仍仅删除 Cobalt。
+10. **预期。** 一次删除同时移除两个已确认的选区，其余文字不变；一次撤销恢复这次操作涉及的文字。
+11. **可复现性。** 两份独立资料均出现，操作顺序相反，选区分别为 [45,6] 与 [99,7]、[65,6] 与 [130,7]。
+12. **频率及对照。** 正式包 2/2。裸 AppKit NSTextView 的相同鼠标、修饰键和删除键两种选词顺序 2/2 均移除两处；另装入只返回允许的单选区 NSTextViewDelegate 回调后，两种顺序仍 2/2 移除两处。第二份资料额外一轮准备操作在再次拖选之前中断，排除在分母外。
+13. **证据。** [首份资料的手势、双选区与写入](docs/verification/stable-0.0.9-soak-20261211/notebook-two-disjoint-native-selections.json) · [独立新资料的反向选择及撤销重做](docs/verification/stable-0.0.9-soak-20261211/notebook-multirange-second-clean-profile.json) · [两个选区原图](docs/verification/stable-0.0.9-soak-20261211/multirange-clean-Saffron-selected.png) · [单次删除后的同窗](docs/verification/stable-0.0.9-soak-20261211/multirange-clean-Saffron-deleted.png) · [裸 AppKit 对照](docs/verification/stable-0.0.9-soak-20261211/notebook-two-disjoint-selections-appkit-control.json) · [单选区代理对照](docs/verification/stable-0.0.9-soak-20261211/notebook-multi-single-range-delegate.json)。
+14. **初步技术根因。** 裸编辑器在一次多选区删除中依次发送两份 textDidChange，先移除后文，再移除前文。正式实现把编集中间状态同步到文档并支持模型反向刷新；其同步模型路径保存并还原单个 selectedRange。需查清复合编辑过程中哪一次回写首先分离了原生正文和模型。正式二进制没有事件回调的内部追踪。[正式源码中的模型同步](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/NotebookTextEditor.swift#L637-L650) · [原生编辑的回写](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/NotebookTextEditor.swift#L706-L763)。
+15. **根因置信度。** 界面和磁盘结果高；差异涉及产品对原生编辑的处理，中等；具体回写顺序待定位。单独实现单范围许可回调不足以重现。
+16. **用户影响。** 选择了数段准备清理的文字，但只完成首段，其他需手工查找和再次删除。
+17. **解决方向。** 使文档投影完整接受一次原生多选区编辑的全部变化，核对完成前的重新渲染是否重置选区或覆盖中间正文；完整休止后保留同一撤销组。
+18. **回归建议。** 不同顺序选两个或三个不连续的词，分别删除、替换和撤销重做；核对真实选区、界面、持久化全文以及正常重开后的正文，再复核单一跨行选区和中文组合输入。
+
 ### NP-STABLE-BACKGROUND-COST-001 — 常驻桌面观察的重复轮询和完整校验
 
 - **当前状态（2026-12-09）：** 已修复并验证已确认的重复完整摘要问题；双周期观察的“整条无消费重复”前提经源码核对不成立。64d8 DesktopReaderIntegrityTests 实测未变 helper 只摘要一次、替换及同长度变化重新验证，真实身份检查保留。最终未插桩签名 c909 在主窗关闭、截图／文件／记事本／待办启用、Spaces 与歌词关闭的 75.014216 秒静置中，Host 自身 0.680373 CPU 秒，内核累计已回收后代 0.710826 秒，家族合计 1.391199 秒＝平均单核 1.8546%；短命子进程成本已计入。350 ms 系统所有权观察实际服务 Mission Control、WorkRect 和 Stage Manager 避让，约 5 s 每屏桌面／全屏采样服务普通侧栏的呈现与恢复，Spaces 关闭仍有消费者。部分底层读取合并、条件裁剪和频率优化是尚未证明收益的机会，不再把不同职责的两个周期本身列为已确认缺陷；本轮不声称频率最优、跨版本节省、整机功耗或长时泄漏已验证。[家族计量与完整边界](docs/verification/stable-0.0.9-native/family-idle-c909f825.md) · [两条观察链的实际消费方](docs/verification/stable-0.0.9-native/background-observer-consumers.md)。

@@ -1,0 +1,265 @@
+{
+  "start": 1796947796.5026639,
+  "display": {
+    "did": 64,
+    "fixture": 55006,
+    "originalDisplaysUnchanged": true,
+    "wid": 35865,
+    "originalMain": 1
+  },
+  "trials": [
+    {
+      "trial": 1,
+      "pid": 55077,
+      "first": {
+        "rc": 0,
+        "receipt": {
+          "word": "Cobalt",
+          "right": [
+            1713.3453125,
+            138
+          ],
+          "before": [
+            {
+              "length": 0,
+              "text": "",
+              "offset": 118
+            }
+          ],
+          "after": [
+            {
+              "length": 6,
+              "text": "Cobalt",
+              "offset": 45
+            }
+          ],
+          "command": false,
+          "left": [
+            1665.9984375,
+            138
+          ]
+        }
+      },
+      "next": {
+        "rc": 0,
+        "receipt": {
+          "word": "Saffron",
+          "right": [
+            1724.4390625,
+            174
+          ],
+          "before": [
+            {
+              "length": 6,
+              "text": "Cobalt",
+              "offset": 45
+            }
+          ],
+          "after": [
+            {
+              "length": 6,
+              "text": "Cobalt",
+              "offset": 45
+            },
+            {
+              "length": 7,
+              "text": "Saffron",
+              "offset": 99
+            }
+          ],
+          "command": true,
+          "left": [
+            1671.5765625,
+            174
+          ]
+        }
+      },
+      "both": {
+        "rc": 0,
+        "receipt": [
+          {
+            "length": 6,
+            "text": "Cobalt",
+            "offset": 45
+          },
+          {
+            "length": 7,
+            "text": "Saffron",
+            "offset": 99
+          }
+        ]
+      },
+      "delete": {
+        "rc": 0,
+        "receipt": {
+          "after": [
+            {
+              "length": 0,
+              "text": "",
+              "offset": 93
+            }
+          ],
+          "delivered": true,
+          "before": [
+            {
+              "length": 6,
+              "text": "Cobalt",
+              "offset": 45
+            },
+            {
+              "length": 7,
+              "text": "Saffron",
+              "offset": 99
+            }
+          ]
+        }
+      },
+      "events": [
+        {
+          "pid": 55077,
+          "original": "NQA-DISPOSABLE-129. NQASAFE multiselect\nKeep Cobalt at the start.\nA separate unchanged line.\nLeave Saffron at the end.",
+          "window": 35866,
+          "event": "ready"
+        },
+        {
+          "event": "changed",
+          "text": "NQA-DISPOSABLE-129. NQASAFE multiselect\nKeep Cobalt at the start.\nA separate unchanged line.\nLeave  at the end."
+        },
+        {
+          "event": "changed",
+          "text": "NQA-DISPOSABLE-129. NQASAFE multiselect\nKeep  at the start.\nA separate unchanged line.\nLeave  at the end."
+        }
+      ],
+      "actual": "NQA-DISPOSABLE-129. NQASAFE multiselect\nKeep  at the start.\nA separate unchanged line.\nLeave  at the end.",
+      "removedBoth": true
+    },
+    {
+      "trial": 2,
+      "pid": 55125,
+      "first": {
+        "rc": 0,
+        "receipt": {
+          "word": "Saffron",
+          "right": [
+            1724.4390625,
+            174
+          ],
+          "before": [
+            {
+              "length": 0,
+              "text": "",
+              "offset": 118
+            }
+          ],
+          "after": [
+            {
+              "length": 7,
+              "text": "Saffron",
+              "offset": 99
+            }
+          ],
+          "command": false,
+          "left": [
+            1671.5765625,
+            174
+          ]
+        }
+      },
+      "next": {
+        "rc": 0,
+        "receipt": {
+          "word": "Cobalt",
+          "right": [
+            1713.3453125,
+            138
+          ],
+          "before": [
+            {
+              "length": 7,
+              "text": "Saffron",
+              "offset": 99
+            }
+          ],
+          "after": [
+            {
+              "length": 6,
+              "text": "Cobalt",
+              "offset": 45
+            },
+            {
+              "length": 7,
+              "text": "Saffron",
+              "offset": 99
+            }
+          ],
+          "command": true,
+          "left": [
+            1665.9984375,
+            138
+          ]
+        }
+      },
+      "both": {
+        "rc": 0,
+        "receipt": [
+          {
+            "length": 6,
+            "text": "Cobalt",
+            "offset": 45
+          },
+          {
+            "length": 7,
+            "text": "Saffron",
+            "offset": 99
+          }
+        ]
+      },
+      "delete": {
+        "rc": 0,
+        "receipt": {
+          "after": [
+            {
+              "length": 0,
+              "text": "",
+              "offset": 93
+            }
+          ],
+          "delivered": true,
+          "before": [
+            {
+              "length": 6,
+              "text": "Cobalt",
+              "offset": 45
+            },
+            {
+              "length": 7,
+              "text": "Saffron",
+              "offset": 99
+            }
+          ]
+        }
+      },
+      "events": [
+        {
+          "pid": 55125,
+          "original": "NQA-DISPOSABLE-129. NQASAFE multiselect\nKeep Cobalt at the start.\nA separate unchanged line.\nLeave Saffron at the end.",
+          "window": 35878,
+          "event": "ready"
+        },
+        {
+          "text": "NQA-DISPOSABLE-129. NQASAFE multiselect\nKeep Cobalt at the start.\nA separate unchanged line.\nLeave  at the end.",
+          "event": "changed"
+        },
+        {
+          "text": "NQA-DISPOSABLE-129. NQASAFE multiselect\nKeep  at the start.\nA separate unchanged line.\nLeave  at the end.",
+          "event": "changed"
+        }
+      ],
+      "actual": "NQA-DISPOSABLE-129. NQASAFE multiselect\nKeep  at the start.\nA separate unchanged line.\nLeave  at the end.",
+      "removedBoth": true
+    }
+  ],
+  "completed": true,
+  "displayRestored": true,
+  "end": 1796947805.480321
+}
