@@ -40,6 +40,36 @@ struct NotebookTextProjection {
         return next
     }
 
+    /// Preserve a selection's text when another surface edits before/after it.
+    /// An overlapping change invalidates the old selection; collapse it instead
+    /// of silently selecting different characters for the next copy/cut.
+    static func selection(_ range: NSRange, from oldText: String, to newText: String) -> NSRange {
+        let old = oldText as NSString, new = newText as NSString
+        guard range.location != NSNotFound, range.location <= old.length,
+              range.length <= old.length - range.location else {
+            return NSRange(location: new.length, length: 0)
+        }
+        let edit = difference(from: oldText, to: newText)
+        let replacementLength = (edit.replacement as NSString).length
+        let delta = replacementLength - edit.range.length
+        let collapsed = NSRange(location: min(edit.range.location + replacementLength, new.length), length: 0)
+        var mapped = range
+        if NSMaxRange(edit.range) <= range.location {
+            mapped.location += delta
+        } else if NSMaxRange(range) > edit.range.location {
+            return collapsed
+        }
+        guard mapped.location >= 0, mapped.location <= new.length,
+              mapped.length <= new.length - mapped.location else { return collapsed }
+        // Repeated text may make an edit span ambiguous. Never preserve an
+        // actionable selection whose actual UTF-16 content has changed.
+        if range.length > 0 &&
+            !old.substring(with: range).utf16.elementsEqual(new.substring(with: mapped).utf16) {
+            return collapsed
+        }
+        return mapped
+    }
+
     /// Find the smallest changed span without cutting a surrogate pair. This
     /// also covers native undo, paste and committed Chinese input as one edit.
     func difference(from next: String) -> NotebookTextChange {
