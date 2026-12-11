@@ -61,6 +61,90 @@ fileprivate enum PendingReadCase: String, CaseIterable, Sendable {
 }
 
 @MainActor struct StageHostAfterActionReadTests {
+    @Test(.timeLimit(.minutes(1)), arguments: ["afterInput", "processingDelay", "beforeInput", "wallClockOnly", "uptimeOnly",
+        "expired", "superseded", "initialComplete", "feedEpoch"])
+    func onlyTheSameInitialInputCanJoinItsAlreadyStartedNativeSample(_ change: String) async throws {
+        let reader = AfterActionReader(), fixture = StageHostGroupProjectionTests()
+        let navigation = NativeSidebarNavigation(beginUserActivity: { {} })
+        let feed = CurrentDesktopWindows(read: { try await reader.read($0) },
+            sessionAvailable: { reader.sessionAvailable }, fingerprint: { nil }, navigation: navigation)
+        feed.didBeginAfterActionRead = { date, uptime in
+            reader.events.continuation.yield(.entered(.init(date: date, uptime: uptime)))
+        }
+        var enter: CheckedContinuation<Void, Never>?
+        var accepted: NativeSidebarNavigation.R4InitialReadBoundary?
+        defer {
+            navigation.setDispatchAvailable(false)
+            enter?.resume()
+            feed.observeManagement(false)
+            reader.close()
+        }
+        var events = reader.events.stream.makeAsyncIterator()
+        feed.observeManagement(true)
+        guard case .requested(let pending) = try #require(await events.next()) else {
+            Issue.record("The original observer must own a pending producer."); return
+        }
+        let earlier = fixture.snapshot([fixture.window(17)], request: pending.request)
+        let job = try #require(navigation.submit(stage: true, needsInitialObservation: true,
+            holdsObserverAdmissionUntilCompletion: true) { token in
+                guard let boundary = navigation.initialR4ReadBoundary(for: token) else {
+                    Issue.record("The actual initial job must supply its immutable input boundary."); return
+                }
+                accepted = boundary
+                await withCheckedContinuation { enter = $0 }
+                let result = await feed.readAfterAction(afterSelection: boundary)
+                reader.events.continuation.yield(.returned(result))
+            })
+        while enter == nil { await Task.yield() }
+        let input = try #require(accepted)
+        var sample = change == "beforeInput" ? earlier : fixture.snapshot([fixture.window(17)], request: pending.request)
+        if change == "wallClockOnly", let native = sample.native {
+            sample.native = .init(population: native.population, accessibility: native.accessibility, spaces: native.spaces,
+                rows: native.rows, windowLimitReached: native.windowLimitReached,
+                beganUptime: input.uptime - 0.001, endedUptime: native.endedUptime,
+                stageManagerEnabled: native.stageManagerEnabled, catalogComplete: native.catalogComplete)
+        }
+        if change == "uptimeOnly" { sample.sampledFrom = input.date.addingTimeInterval(-0.001) }
+        let finished = try #require(sample.native).endedUptime
+        feed.directoryBoundaryClock = { finished + 0.001 }
+        let gate = enter; enter = nil; gate?.resume()
+        guard case .entered(let boundary) = try #require(await events.next()) else {
+            Issue.record("The joining action must use the original accepted-input boundary."); return
+        }
+        #expect(boundary.date == input.afterDate && boundary.uptime == input.afterUptime)
+        switch change {
+        case "processingDelay":
+            feed.directoryBoundaryClock = { finished + 0.25 }
+        case "expired":
+            feed.directoryBoundaryClock = { finished + 12.001 }
+        case "superseded": navigation.submit(stage: true) { _ in }
+        case "initialComplete": #expect(navigation.completeInitialObservation(for: job, in: input.stamp.epoch))
+        case "feedEpoch": feed.invalidate(reason: "initial-input-read-test")
+        default: break
+        }
+        pending.reply.yield(sample)
+        pending.reply.finish()
+        var result: DesktopSnapshot?, returned = false
+        while let event = await events.next() {
+            switch event {
+            case .requested(let next):
+                next.reply.yield(fixture.snapshot([fixture.window(17)], request: next.request))
+                next.reply.finish()
+            case .returned(let value): result = value; returned = true
+            case .entered: Issue.record("The input must not open a second action.")
+            }
+            if returned { break }
+        }
+        #expect(returned)
+        if ["superseded", "initialComplete", "feedEpoch"].contains(change) {
+            #expect(result == nil)
+        } else if change == "afterInput" || change == "processingDelay" {
+            #expect(result == sample && result?.revision == pending.request.revision)
+        } else {
+            #expect(try #require(result).revision > pending.request.revision)
+        }
+    }
+
     @Test(.timeLimit(.minutes(1)), arguments: PendingReadCase.allCases)
     fileprivate func onlyAnActualSampleAfterBothEntryClocksCanReplaceTheFreshRead(mode: PendingReadCase) async throws {
         let reader = AfterActionReader(), fixture = StageHostGroupProjectionTests()

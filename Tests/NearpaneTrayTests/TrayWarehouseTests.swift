@@ -112,8 +112,10 @@ struct TrayWarehouseTests {
         let collection = NSCollectionView()
         let layout = NSCollectionViewFlowLayout()
         let window: NSWindow
-        init(_ tray: TrayModule, imagesOnly: Bool = false, thumbnailInteractions: Bool = false) {
-            self.tray = tray; self.imagesOnly = imagesOnly; self.thumbnailInteractions = thumbnailInteractions
+        let columns: Int
+        init(_ tray: TrayModule, columns: Int = 2, imagesOnly: Bool = false, thumbnailInteractions: Bool = false) {
+            self.tray = tray; self.columns = columns
+            self.imagesOnly = imagesOnly; self.thumbnailInteractions = thumbnailInteractions
             scroll.drawsBackground = false; scroll.borderType = .noBorder
             scroll.hasVerticalScroller = true; scroll.hasHorizontalScroller = false
             scroll.autohidesScrollers = true; scroll.scrollerStyle = .overlay
@@ -145,11 +147,12 @@ struct TrayWarehouseTests {
             TrayWarehouseScroll.dismantleNSView(scroll, coordinator: coordinator)
             window.close()
         }
-        func update(height: CGFloat? = nil, captureActive: Bool? = nil, columns: Int = 2) {
+        func update(height: CGFloat? = nil, captureActive: Bool? = nil, columns: Int? = nil) {
+            let columns = columns ?? self.columns
             let tray = self.tray, thumbnailInteractions = self.thumbnailInteractions
-            let rows = imagesOnly ? tray.imageRowCount : tray.rowCount
+            let rows = imagesOnly ? (tray.imageViewportCount + columns - 1) / columns : tray.visibleRowCount(columns: columns)
             let height = height ?? (imagesOnly ? (rows == 0 ? 0 : rows == 1 ? 76 : 144)
-                : (rows == 0 ? 52 : rows == 1 ? 75 : 144))
+                : (rows == 0 ? 52 : min(columns == 1 ? 192 : 144, CGFloat(rows) * 69 + 6)))
             coordinator.update(TrayWarehouseScroll(module: tray, slots: imagesOnly ? tray.imageSlots : tray.slots,
                 viewport: NSSize(width: columns == 1 ? 126 : 240, height: height),
                 cell: NSSize(width: columns == 1 ? 114 : 111, height: 63),
@@ -353,19 +356,20 @@ struct TrayWarehouseTests {
         #expect(geometry.anchor(at: 0)?.offsetWithinRow == -6)
     }
 
-    @Test func pixelAnchorSurvivesArrivalsAtEitherEndOfTheSameSequence() throws {
+    @Test(arguments: [1, 2])
+    func pixelAnchorSurvivesArrivalsAtEitherEndOfTheSameSequence(columns: Int) throws {
         let ids = (0..<30).map { _ in UUID() }
         let original = TrayWarehouseScrollGeometry(slots: ids.map(TrayContentSlot.shot) + [.camera],
-            cell: .init(width: 111, height: 63), gap: 6, padding: 6)
+            cell: .init(width: columns == 1 ? 99 : 111, height: 63), gap: 6, padding: 6, columns: columns)
         let anchor = try #require(original.anchor(at: 314.25))
         for sequence in [[UUID()] + ids, ids + [UUID()], [UUID()] + ids + [UUID()]] {
             let updated = TrayWarehouseScrollGeometry(slots: sequence.map(TrayContentSlot.shot) + [.camera],
-                cell: original.cell, gap: 6, padding: 6)
+                cell: original.cell, gap: 6, padding: 6, columns: columns)
             let offset = try #require(updated.offset(for: anchor))
             // An item may move to column two. Compare its actual row position,
             // not the arbitrary first-column identity at that same pixel.
             let index = try #require(updated.slots.firstIndex(of: anchor.slot))
-            #expect(abs(offset - updated.rowTop(index / 2) - anchor.offsetWithinRow) < 0.001)
+            #expect(abs(offset - updated.rowTop(index / columns) - anchor.offsetWithinRow) < 0.001)
             #expect(updated.slots.last == .camera)
         }
         #expect(original.anchor(at: 8.25) != original.anchor(at: 16.5))
@@ -398,10 +402,13 @@ struct TrayWarehouseTests {
         try native.wheel(-2, momentum: 1)
         native.sample(native.latestOffset)
         #expect(tray.browsingWarehouse)
+        serviceNativeScroll(for: 0.3)
+        #expect(tray.browsingWarehouse && native.scroll.contentView.bounds.height == 144)
+        // A native momentum pause must not look like a finished wheel burst.
         try native.wheel(-1, momentum: 2)
         native.sample(native.latestOffset)
-        serviceNativeScroll(for: 0.3) // A quiet gap during inertia is not the end phase.
-        #expect(tray.browsingWarehouse)
+        serviceNativeScroll(for: 0.3)
+        #expect(tray.browsingWarehouse && tray.warehouseScrollAnchor != nil)
         try native.wheel(0, momentum: 3)
         #expect(serviceNativeScroll(until: {
             !tray.browsingWarehouse && tray.warehouseScrollAnchor == nil
@@ -439,6 +446,10 @@ struct TrayWarehouseTests {
         let empty = TrayWarehouseScrollGeometry(slots: [.camera], cell: geometry.cell,
             gap: 6, padding: 6, compactEntryHeight: 40)
         #expect(empty.documentHeight(viewport: 52, hasOverflow: false) == 52)
+        let board = TrayBoardViewport(size: .init(width: 240, height: 76), naturalRows: 1,
+            horizontal: false, settings: .init())
+        #expect(board.cell == geometry.cell && board.naturalSize.height >= geometry.contentHeight)
+        #expect(!board.overflows && board.visibleRows == 1)
     }
 
     @Test(arguments: [false, true])
@@ -586,16 +597,81 @@ struct TrayWarehouseTests {
         #expect(tray.visibleIDs.isEmpty && tray.browsingWarehouse && tray.rowCount == 2)
         #expect(abs(try native.relativeY(ids[4]) - before) <= 0.5)
         #expect(tray.slots.last == .camera)
-        try native.wheel(-3, touch: 2); native.sample(native.latestOffset)
-        try native.wheel(0, touch: 4)
-        // Native scroll completion can schedule another settle timer; observe
-        // the same bounded completion condition as the single-image case.
+        // Use the same native mouse-wheel return as the gesture test. This
+        // sequence covers arrivals, expiry and resizing, not trackpad phases.
+        let returnStart = native.scroll.contentView.bounds.minY, cameraEnd = native.latestOffset
+        try native.wheel(-Int32(ceil(cameraEnd + 1)))
         #expect(serviceNativeScroll(until: {
             !tray.browsingWarehouse && tray.warehouseScrollAnchor == nil
-        }))
+        }), "Camera return from \(returnStart) to \(cameraEnd): clip=\(native.scroll.contentView.bounds.minY), latest=\(native.latestOffset), document=\(native.collection.frame.height), viewport=\(native.scroll.contentView.bounds.height)")
         native.update()
         #expect(!tray.browsingWarehouse && tray.warehouseScrollAnchor == nil)
-        #expect(native.visibleItems() == ["camera"])
+        #expect(native.scroll.contentView.bounds.minY == native.latestOffset && native.visibleItems() == ["camera"])
+        tray.stop(); await tray.finishStopping()
+    }
+
+    @Test func horizontalPressureKeepsCancelVisibleAndRestoresBothHistoryAxes() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-horizontal-history-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let now = Date()
+        for index in 0..<15 { _ = try await store.importAsset(image(index, at: now.addingTimeInterval(Double(index) - 30))) }
+        let tray = module(root, store: store)
+        tray.visibilityNow = { now }
+        try tray.start(); await tray.connect()
+        let coordinator = TrayWarehouseScroll.Coordinator()
+        let scroll = TrayWarehouseScroll.CaptureAwareScrollView(frame: NSRect(x: 0, y: 0, width: 120, height: 144))
+        scroll.borderType = .noBorder; scroll.scrollerStyle = .overlay
+        scroll.contentView = TrayWarehouseScroll.CaptureAwareClipView()
+        let collection = NSCollectionView(), layout = NSCollectionViewFlowLayout()
+        collection.collectionViewLayout = layout
+        collection.register(TrayWarehouseScroll.WarehouseItem.self, forItemWithIdentifier: TrayWarehouseScroll.WarehouseItem.identifier)
+        collection.dataSource = coordinator; collection.delegate = coordinator
+        scroll.documentView = collection; coordinator.scroll = scroll
+        defer { TrayWarehouseScroll.dismantleNSView(scroll, coordinator: coordinator); tray.stop() }
+        let slots = tray.slots
+        #expect(slots.count == 16 && slots.last == .camera && slots.filter { $0 == .camera }.count == 1)
+        func update(captureActive: Bool, width: CGFloat = 120) {
+            coordinator.update(TrayWarehouseScroll(module: tray, slots: slots, viewport: NSSize(width: width, height: 144),
+                cell: NSSize(width: 111, height: 63), columnGap: 6, rowGap: 6, padding: 6,
+                compactEntryHeight: nil, hasOverflow: tray.hasScrollableOverflow,
+                captureActive: captureActive) { _, _ in AnyView(EmptyView()) }, in: scroll)
+        }
+        update(captureActive: false)
+        #expect(collection.frame.width == 240 && scroll.hasHorizontalScroller)
+        #expect(coordinator.collectionView(collection, numberOfItemsInSection: 0) == tray.latestSlots.count)
+        coordinator.startedLiveScroll(); update(captureActive: false)
+        #expect(collection.collectionViewLayout is TrayWarehouseScroll.NaturalColumnsLayout)
+        #expect(coordinator.collectionView(collection, numberOfItemsInSection: 0) == slots.count)
+        let fullCamera = try #require(collection.collectionViewLayout?.layoutAttributesForItem(
+            at: IndexPath(item: slots.count - 1, section: 0))).frame
+        #expect(fullCamera == NSRect(x: 123, y: 489, width: 111, height: 63))
+        scroll.contentView.scroll(to: NSPoint(x: 50, y: 160)); coordinator.userScrolled(in: scroll)
+        let anchor = try #require(tray.warehouseScrollAnchor)
+        update(captureActive: true)
+        #expect(coordinator.collectionView(collection, numberOfItemsInSection: 0) == tray.latestSlots.count)
+        // Four default images precede the legacy camera in this compatibility surface.
+        #expect(tray.latestSlots.count == 5 && tray.latestSlots.last == .camera)
+        let camera = try #require(collection.collectionViewLayout?.layoutAttributesForItem(
+            at: IndexPath(item: tray.latestSlots.count - 1, section: 0))).frame
+        #expect(camera == NSRect(x: 6, y: 144, width: 111, height: 63))
+        #expect(scroll.contentView.bounds.contains(camera))
+        #expect(!scroll.hasHorizontalScroller)
+        let pinned = scroll.contentView.bounds.origin
+        update(captureActive: true) // An unchanged control redraw must keep both capture axes pinned.
+        #expect(scroll.contentView.constrainBoundsRect(NSRect(x: 0, y: 600, width: 120, height: 144)).origin == pinned)
+        update(captureActive: false)
+        #expect(scroll.contentView.bounds.minX == 50 && scroll.contentView.bounds.minY == 160)
+        #expect(tray.warehouseScrollAnchor == anchor && scroll.hasHorizontalScroller)
+        scroll.contentView.scroll(to: NSPoint(x: 60, y: 160)); coordinator.userScrolled(in: scroll)
+        update(captureActive: false)
+        #expect(scroll.contentView.bounds.minX == 60) // A redraw must not rewind native horizontal input.
+        update(captureActive: false, width: 240)
+        let expandedCamera = try #require(collection.collectionViewLayout?.layoutAttributesForItem(
+            at: IndexPath(item: slots.count - 1, section: 0))).frame
+        #expect(expandedCamera == fullCamera) // Returning to full width preserves both columns and the final camera.
+        #expect(collection.collectionViewLayout is NSCollectionViewFlowLayout)
+        #expect(scroll.contentView.bounds.minY == 160 && !scroll.hasHorizontalScroller)
         tray.stop(); await tray.finishStopping()
     }
 
@@ -724,7 +800,8 @@ struct TrayWarehouseTests {
         clip.captureOffset = nil
     }
 
-    @Test func remountAndCaptureCancellationRestoreTheSameHistoryImageAndOffset() async throws {
+    @Test(arguments: [1, 2])
+    func remountAndCaptureCancellationRestoreTheSameHistoryImageAndOffset(columns: Int) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-remount-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
@@ -733,13 +810,23 @@ struct TrayWarehouseTests {
         let tray = module(root, store: store)
         tray.visibilityNow = { now }
         try tray.start(); await tray.connect()
-        let first = NativeWarehouse(tray)
+        let first = NativeWarehouse(tray, columns: columns)
         first.update(); first.coordinator.startedLiveScroll(); first.update(); first.sample(161.5)
         let saved = try #require(tray.warehouseScrollAnchor)
         let offset = first.scroll.contentView.bounds.minY
         first.close()
-        let second = NativeWarehouse(tray)
+        let second = NativeWarehouse(tray, columns: columns)
         second.update(height: 120)
+        #expect(!second.scroll.hasVerticalScroller)
+        let frames = try (0..<tray.slots.count).map {
+            try #require(second.layout.layoutAttributesForItem(at: IndexPath(item: $0, section: 0))).frame
+        }
+        // The one-column fixture uses a 126 pt viewport with 6 pt padding on each side.
+        #expect(frames.allSatisfy { $0.width == (columns == 1 ? 114 : 111) && $0.height == 63 })
+        if columns == 1 {
+            #expect(frames.allSatisfy { $0.minX == frames[0].minX })
+            #expect(zip(frames, frames.dropFirst()).allSatisfy { pair in pair.0.maxY < pair.1.minY })
+        }
         #expect(abs(second.scroll.contentView.bounds.minY - offset) <= 0.5 && tray.warehouseScrollAnchor == saved)
         second.update(height: 76, captureActive: true)
         #expect(!tray.browsingWarehouse)
@@ -760,7 +847,7 @@ struct TrayWarehouseTests {
         }))
         #expect(!tray.browsingWarehouse && tray.warehouseScrollAnchor == nil)
         second.close()
-        let third = NativeWarehouse(tray)
+        let third = NativeWarehouse(tray, columns: columns)
         third.update()
         #expect(third.coordinator.collectionView(third.collection, numberOfItemsInSection: 0) == tray.latestSlots.count)
         #expect(third.visibleItems().contains("camera"))

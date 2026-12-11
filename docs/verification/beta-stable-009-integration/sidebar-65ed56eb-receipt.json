@@ -1,0 +1,327 @@
+{
+  "schema": 1,
+  "status": "PASS",
+  "sourceCommit": "65ed56eb8e058b20d19aec70b9976d86d0fb2150",
+  "repository": "haohongfei2001-png/nearpane",
+  "workflow": {
+    "file": ".github/workflows/independent-stage.yml",
+    "runID": 48338599217,
+    "jobID": 148426435500,
+    "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48338599217/job/148426435500"
+  },
+  "artifact": {
+    "id": 16304553186,
+    "name": "nearpane-sidebar-differences-65ed56eb8e058b20d19aec70b9976d86d0fb2150",
+    "zipSHA256": "dd0c49c884b917150627fb9ef6791c9ddafa6450b747702a26ed12311f133330",
+    "sizeBytes": 111233007,
+    "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48338599217/artifacts/16304553186"
+  },
+  "debugBuild": {
+    "status": "PASS",
+    "step": "Build the complete Debug Host",
+    "evidence": "sidebar-integration/build.log"
+  },
+  "regressions": {
+    "status": "PASS",
+    "tests": 31,
+    "suites": [
+      "CurrentDesktopReadContinuityTests",
+      "DesktopPreviewContinuityTests",
+      "DesktopPreviewOwnerTests",
+      "HiddenWindowTests",
+      "WindowFrameStreamTests"
+    ],
+    "durationSeconds": 1.419,
+    "evidence": "sidebar-integration/preview-tests.log"
+  },
+  "runs": [
+    {
+      "run": 1,
+      "status": "PASS",
+      "sceneCount": 37,
+      "exitCode": 0,
+      "sourceCommit": "65ed56eb8e058b20d19aec70b9976d86d0fb2150",
+      "exactSourceMatched": true,
+      "environmentValid": true,
+      "environmentRestored": true,
+      "environmentStatus": "PASS",
+      "documentsChild": {
+        "pid": 34348,
+        "exitCode": -15,
+        "reaped": true
+      },
+      "nativeError": null,
+      "environmentError": null,
+      "nativeReceipt": "sidebar-integration/run-1/native/native-desktop-visual-receipt.json",
+      "environmentReceipt": "sidebar-integration/run-1/environment.json",
+      "runnerReceipt": "sidebar-integration/run-1/runner-receipt.json",
+      "scene28": {
+        "name": "28-dynamic-eight-groups",
+        "observedWindowCount": 8,
+        "liveStreams": 8,
+        "renderedImages": 8,
+        "ownerPID": 34348,
+        "ownerBirth": 1796832364632460,
+        "windowNumbers": [
+          34,
+          156,
+          157,
+          158,
+          159,
+          170,
+          171,
+          172
+        ],
+        "sameOwnerAcrossLyricsDomain": true,
+        "sameWindowsAndGeometryAcrossLyricsDomain": true,
+        "sameNativePanel": true,
+        "domainGeometryRestored": true,
+        "panelFitPassed": true,
+        "groupCardSizePassed": true,
+        "initialReadinessSeconds": 3.611841041666594,
+        "lyrics": {
+          "passed": true,
+          "contentHeight": 192,
+          "viewportHeight": 192,
+          "nativeWheelRequired": false,
+          "matureContentSizeUnchanged": true,
+          "panelFrameUnchanged": true,
+          "beforeOrigin": "{0, 0}",
+          "bottomOrigin": "{0, 0}",
+          "restoredOrigin": "{0, 0}",
+          "directScrollOffsetWrite": false,
+          "realPlayerSessionOwned": false,
+          "playbackCommandInvoked": false,
+          "nativeWheelDispatchCount": 0,
+          "fixtureControlsPresent": [
+            {
+              "role": "AXButton",
+              "identifier": "lyric-playback-toggle",
+              "enabled": false
+            },
+            {
+              "role": "AXSlider",
+              "identifier": "",
+              "enabled": false
+            }
+          ]
+        },
+        "spacesGroupWheel": {
+          "passed": true,
+          "dispatchCount": 4,
+          "deltaY": [
+            -160,
+            -160,
+            -160,
+            -160
+          ],
+          "beforeOrigin": "{0, 0}",
+          "afterOrigin": "{0, 366}",
+          "fixedCardSizes": true,
+          "panelFrameUnchanged": true,
+          "systemHIDInjection": false
+        }
+      },
+      "scene31": {
+        "name": "31-horizontal-minimum-lyrics",
+        "lyrics": {
+          "passed": true,
+          "contentHeight": 192,
+          "viewportHeight": 160,
+          "nativeWheelRequired": true,
+          "matureContentSizeUnchanged": true,
+          "panelFrameUnchanged": true,
+          "beforeOrigin": "{0, 0}",
+          "bottomOrigin": "{0, 32}",
+          "restoredOrigin": "{0, 0}",
+          "directScrollOffsetWrite": false,
+          "realPlayerSessionOwned": false,
+          "playbackCommandInvoked": false,
+          "nativeWheelDispatchCount": 4,
+          "wheelDirections": [
+            "bottom",
+            "bottom",
+            "top",
+            "top"
+          ],
+          "wheelDeltaY": [
+            -96,
+            -96,
+            96,
+            96
+          ]
+        }
+      },
+      "maxRecordedPublicationAgeLowerBoundSeconds": 10.031989833333455
+    },
+    {
+      "run": 2,
+      "status": "PASS",
+      "sceneCount": 37,
+      "exitCode": 0,
+      "sourceCommit": "65ed56eb8e058b20d19aec70b9976d86d0fb2150",
+      "exactSourceMatched": true,
+      "environmentValid": true,
+      "environmentRestored": true,
+      "environmentStatus": "PASS",
+      "documentsChild": {
+        "pid": 39881,
+        "exitCode": -15,
+        "reaped": true
+      },
+      "nativeError": null,
+      "environmentError": null,
+      "nativeReceipt": "sidebar-integration/run-2/native/native-desktop-visual-receipt.json",
+      "environmentReceipt": "sidebar-integration/run-2/environment.json",
+      "runnerReceipt": "sidebar-integration/run-2/runner-receipt.json",
+      "scene28": {
+        "name": "28-dynamic-eight-groups",
+        "observedWindowCount": 8,
+        "liveStreams": 8,
+        "renderedImages": 8,
+        "ownerPID": 39881,
+        "ownerBirth": 1796832510684150,
+        "windowNumbers": [
+          259,
+          385,
+          386,
+          387,
+          388,
+          399,
+          400,
+          401
+        ],
+        "sameOwnerAcrossLyricsDomain": true,
+        "sameWindowsAndGeometryAcrossLyricsDomain": true,
+        "sameNativePanel": true,
+        "domainGeometryRestored": true,
+        "panelFitPassed": true,
+        "groupCardSizePassed": true,
+        "initialReadinessSeconds": 3.338604041666713,
+        "lyrics": {
+          "passed": true,
+          "contentHeight": 192,
+          "viewportHeight": 192,
+          "nativeWheelRequired": false,
+          "matureContentSizeUnchanged": true,
+          "panelFrameUnchanged": true,
+          "beforeOrigin": "{0, 0}",
+          "bottomOrigin": "{0, 0}",
+          "restoredOrigin": "{0, 0}",
+          "directScrollOffsetWrite": false,
+          "realPlayerSessionOwned": false,
+          "playbackCommandInvoked": false,
+          "nativeWheelDispatchCount": 0,
+          "fixtureControlsPresent": [
+            {
+              "role": "AXButton",
+              "identifier": "lyric-playback-toggle",
+              "enabled": false
+            },
+            {
+              "role": "AXSlider",
+              "identifier": "",
+              "enabled": false
+            }
+          ]
+        },
+        "spacesGroupWheel": {
+          "passed": true,
+          "dispatchCount": 4,
+          "deltaY": [
+            -160,
+            -160,
+            -160,
+            -160
+          ],
+          "beforeOrigin": "{0, 0}",
+          "afterOrigin": "{0, 366}",
+          "fixedCardSizes": true,
+          "panelFrameUnchanged": true,
+          "systemHIDInjection": false
+        }
+      },
+      "scene31": {
+        "name": "31-horizontal-minimum-lyrics",
+        "lyrics": {
+          "passed": true,
+          "contentHeight": 192,
+          "viewportHeight": 160,
+          "nativeWheelRequired": true,
+          "matureContentSizeUnchanged": true,
+          "panelFrameUnchanged": true,
+          "beforeOrigin": "{0, 0}",
+          "bottomOrigin": "{0, 32}",
+          "restoredOrigin": "{0, 0}",
+          "directScrollOffsetWrite": false,
+          "realPlayerSessionOwned": false,
+          "playbackCommandInvoked": false,
+          "nativeWheelDispatchCount": 4,
+          "wheelDirections": [
+            "bottom",
+            "bottom",
+            "top",
+            "top"
+          ],
+          "wheelDeltaY": [
+            -96,
+            -96,
+            96,
+            96
+          ]
+        }
+      },
+      "maxRecordedPublicationAgeLowerBoundSeconds": 2.6731523749999724
+    }
+  ],
+  "staticFrameOver12Seconds": {
+    "nativeRecordedSamples": [],
+    "nativeOver12SecondsProvenByRecordedTimes": false,
+    "unitRegression": {
+      "name": "aStaticNativePictureNeedsItsContinuousPublishedStreamRatherThanPeriodicHeartbeats",
+      "status": "PASS",
+      "nativeReceivedUptime": 10,
+      "storedPublishedUptime": 11,
+      "lookupUptime": 100,
+      "originalTimestampsUnchanged": true,
+      "scope": "Synthetic native sample through actual WindowFrameStream.Output and Gallery.Still matching; continuous published epoch remains usable, unbound/read-gap paths stay bounded, suspension and a new epoch invalidate the old frame."
+    },
+    "nativeMeasurement": "snapshotBeganUptime minus original frame publishedUptime, over all recorded current-frame receipts; no observed sample in these two runs proves a >12-second age. Original timestamps were not relabeled. This limitation does not erase the separate 32b failure or replace the new unit regression."
+  },
+  "inheritance": {
+    "checkedAgainstCommit": "d6e1463f52085f6711ce849685aedc5a203f5501",
+    "runExecutedCheckedAgainstCommit": false,
+    "scope": "Inherited only for unchanged preview, stream, and visual-fixture paths. This run directly executed sourceCommit only. Later native R4 cold-entry/retained-window return and ordinary temporary expansion geometry require their own current-source validation; they are not claimed by this old run.",
+    "unchangedFileBlobs": [
+      "Sources/NearpaneUI/DesktopWindowGallery.swift",
+      "Sources/NearpaneUI/WindowFrameStream.swift",
+      "Sources/NearpaneUI/SidebarDesktopVerification.swift",
+      "Sources/NearpaneUI/WindowContentPreview.swift",
+      "Sources/NearpaneUI/HostLyrics.swift",
+      "Sources/NearpaneHost/SidebarDesktopAcceptance.swift",
+      "Tests/NearpaneUITests/WindowFrameStreamTests.swift"
+    ],
+    "changedPathsBetweenCommits": [
+      "Engine/nearpane-window-engine/src/spaces/launch.rs",
+      "Engine/nearpane-window-engine/src/spaces/mod.rs",
+      "Engine/nearpane-window-engine/src/spaces/platform.h",
+      "Engine/nearpane-window-engine/src/spaces/platform.m",
+      "Engine/nearpane-window-engine/src/spaces/system.rs",
+      "Engine/nearpane-window-engine/src/spaces/tests.rs",
+      "Sources/NearpaneUI/CurrentDesktopWindows.swift",
+      "Sources/NearpaneUI/EdgeWindowController.swift",
+      "Sources/NearpaneUI/IndependentStageAcceptance.swift",
+      "Sources/NearpaneUI/StageWindowEngineHost.swift",
+      "Tests/NearpaneUITests/StageHostScopedRosterTests.swift"
+    ],
+    "previouslyCheckedAgainstCommit": "0aaf2439d938ec12c64dca9c9a06b3781af46177"
+  },
+  "scope": {
+    "environment": "Cloud macOS 26 native AppKit/ScreenCaptureKit and separately signed document fixture",
+    "sceneGrouping": "DEBUG visual workgroup mapping; this sidebar replay does not qualify real hidden-Space dispatch or membership.",
+    "nativeInput": "Public AppKit wheel dispatch to hit-tested production scrollers; no system HID injection or physical trackpad measurement.",
+    "realPlayerSessionOwned": false,
+    "playbackCommandInvoked": false,
+    "releasePublished": false
+  }
+}

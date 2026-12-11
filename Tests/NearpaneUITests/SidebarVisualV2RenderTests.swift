@@ -131,6 +131,254 @@ struct SidebarVisualV2RenderTests {
             green: Double(channels[start + 1]) / maximum, blue: Double(channels[start + 2]) / maximum, alpha: alpha)
     }
 
+    @Test(arguments: [SurfaceEdge.left, .right, .top, .bottom])
+    func ordinaryMinimizationKeepsTheActualWindowAndNotebook(edge: SurfaceEdge) async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("visible-rail-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let modules = EmbeddedModules(support: root, testSession: root)
+        var config = HostConfiguration()
+        config.edge = edge
+        config.modules = BuiltinCatalog.manifests.map { .init(id: $0.id, enabled: $0.id == BuiltinCatalog.memo) }
+        var prefs = DisplaySettings()
+        prefs.fullscreenTools.enabled = false
+        config.displays["rail"] = prefs
+        let host = modules.makeHost(store: MemoryConfigurationStore(config))
+        await host.start()
+        let notebook = modules.notebook
+        #expect(notebook.updateContinuousText("最小化期间保留的正文"))
+        let controller = EdgeWindowController(host: host, modules: modules)
+        let panels = DisplayPanels(host: host, primary: controller, domains: modules, present: { _ in })
+        defer { panels.stop(); controller.close(); host.stop() }
+        let desktop = NSScreen.screens.map(\.frame).reduce(CGRect.null) { $0.union($1) }
+        let area = SurfaceRect(x: desktop.isNull ? 10_000 : desktop.maxX + 2_048,
+            y: desktop.isNull ? 10_000 : desktop.maxY + 2_048, width: 1440, height: 900)
+        let screen = ScreenGeometry(id: "rail", frame: area, visibleFrame: area)
+        host.presentationChanged = { controller.place(on: screen, primary: screen.id, content: .toolsOnly) }
+        // The primary panel binds this shared owner during its first placement.
+        modules.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        #expect(controller.domainSelection === modules.domainSelection)
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
+        let panel = try #require(controller.window as? NSPanel)
+        let mountedContent = try #require(panel.contentView).subviews
+        panel.orderFront(nil)
+        let originalSize = panel.frame.size
+        await panels.toggleSidebarMinimization()
+        panel.contentView?.layoutSubtreeIfNeeded()
+        #expect(panel.isVisible && controller.window === panel)
+        #expect(panel.frame.width == 44 && panel.frame.height == 82)
+        switch edge {
+        case .left: #expect(abs(Double(panel.frame.minX) - (area.x + 6)) < 0.000001)
+        case .right: #expect(abs(Double(panel.frame.maxX) - (area.x + area.width - 6)) < 0.000001)
+        case .top: #expect(abs(Double(panel.frame.maxY) - (area.y + area.height - 6)) < 0.000001)
+        case .bottom: #expect(abs(Double(panel.frame.minY) - (area.y + 6)) < 0.000001)
+        }
+        #expect(!host.configuration.surfaceHidden && host.configuration.surfaceMinimized)
+        #expect(host.configuration.displays[screen.id]?.fullscreenTools.enabled == false)
+        #expect(mountedContent.allSatisfy { $0.superview === panel.contentView })
+        #expect(modules.notebook === notebook && notebook.continuousText == "最小化期间保留的正文")
+        let content = try #require(panel.contentView)
+        let rail = try #require(nativeViews(in: content).compactMap { $0 as? NSHostingView<FoldedSurfaceButton> }.first)
+        #expect(!rail.isHidden && rail.window === panel && rail.bounds.size == CGSize(width: 44, height: 82))
+        // Mount the same production root in this suite's local assistive
+        // environment. Its original open closure still restores the existing
+        // controller and business instances; this tests the native AX action.
+        let (semanticPanel, _) = try await mounted(rail.rootView, size: rail.bounds.size, publishAccessibility: true)
+        defer { semanticPanel.close() }
+        let identifier = "nearpane-open-panel"
+        let nodes = try await accessibility(in: semanticPanel, requiring: [identifier])
+        let restore = try #require(nodes.first { $0.accessibilityIdentifier() == identifier })
+        #expect(restore.accessibilityFrame().size == CGSize(width: 32, height: 32))
+        // Physical pointer behavior belongs to the native UI acceptance, not
+        // a nested NSApplication event loop inside the Swift Testing process.
+        #expect(restore.accessibilityPerformPress())
+        await Task.yield()
+        semanticPanel.close()
+        #expect(host.configuration.surfaceMinimized && controller.temporarilyExpanded && panel.isVisible && controller.window === panel)
+        #expect(panel.frame.width == originalSize.width)
+        #expect(abs(panel.frame.height - originalSize.height - CGFloat(FullscreenRailMetrics.thickness)) <= 1)
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
+        #expect(mountedContent.allSatisfy { $0.superview === panel.contentView })
+        #expect(modules.notebook === notebook && notebook.continuousText == "最小化期间保留的正文")
+        controller.toggleTemporaryExpansion()
+        #expect(host.configuration.surfaceMinimized && !controller.temporarilyExpanded)
+        #expect(panel.frame.width == 44 && panel.frame.height == 82 && panel.isVisible)
+    }
+
+    @Test func nativeTaskCompletionDoesNotStartPersistentEditingSession() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("task-toggle-usage-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let modules = EmbeddedModules(support: root, testSession: root)
+        let notebook = modules.notebook
+        let task = try #require(notebook.appendTaskBlock(body: "处理待办"))
+        let identifier = "task-board-toggle-" + task.uuidString
+        let (panel, _) = try await mounted(TaskBoardCard(notebook: notebook),
+            size: CGSize(width: 240, height: 88), publishAccessibility: true)
+        defer { panel.close() }
+        let nodes = try await accessibility(in: panel, requiring: [identifier])
+        // The current task control is an AppKit button whose native AX action
+        // reports operation acceptance; use that actual control directly.
+        let toggle = try #require(nodes.compactMap { $0.object as? NativeActionButton.Button }
+            .first { $0.accessibilityIdentifier() == identifier })
+        notebook.markBoardInUse()
+        #expect(toggle.isEnabled)
+        #expect(toggle.accessibilityPerformPress())
+        #expect(notebook.record(task)?.isCompleted == true)
+        #expect(!notebook.isUsingTasksBoard && notebook.isUsingBoard)
+        #expect(!modules.sidebarUsage.activeTools.contains(BuiltinCatalog.tasks))
+        #expect(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: root).record(task)?.isCompleted == true)
+    }
+
+    @Test(arguments: ["tiled", "overlapping", "fillsContent", "unplacedMember"])
+    func liveGroupMemberAXHitsPrecedeTheGroupBackground(layout: String) async throws {
+        let displayID = UUID().uuidString, space = UUID()
+        let screen = SurfaceRect(width: 1024, height: 768)
+        let display = DisplayObservation(id: displayID, frame: screen, rotationDegrees: 0, backingScale: 1, usable: screen)
+        let frames: [SurfaceRect]
+        switch layout {
+        case "overlapping":
+            frames = [.init(x: 0, y: 31, width: 778, height: 678), .init(x: 194.5, y: 200.5, width: 389, height: 339)]
+        case "fillsContent", "unplacedMember":
+            frames = [.init(x: 0, y: 31, width: 384, height: 576), .init(x: 384, y: 31, width: 384, height: 576)] +
+                (layout == "unplacedMember" ? [.init(x: 100, y: 100, width: 320, height: 180)] : [])
+        default:
+            // The actual e292 full-run failure: these two fitted member centers
+            // were inside their pixels, but AX returned stage-group-select.
+            frames = [.init(x: 0, y: 31, width: 389, height: 678), .init(x: 389, y: 31, width: 389, height: 678)]
+        }
+        func observedWindows(unplaced: Bool) -> [WindowObservation] {
+            frames.enumerated().map { index, frame in
+                WindowObservation(id: "member-\(index)", displayID: displayID, bounds: frame,
+                    membership: .known(recordIDs: ["4"]), confidence: .unknown,
+                    metadata: .init(number: UInt32(52 + index), pid: 610 + Int32(index), launchMicroseconds: 100,
+                        element: nil, globalFrame: frame, frontToBack: frames.count - index - 1, minimized: false, fullScreen: false,
+                        isOnscreen: true, onActiveDesktop: true, overviewSpaceID: "4", hasCatalogGeometry: !(unplaced && index == 2),
+                        overviewOrdinaryRole: true))
+            }
+        }
+        let enrolledWindows = observedWindows(unplaced: false)
+        let feed = CurrentDesktopWindows(read: { request in
+            let now = Date(), uptime = ProcessInfo.processInfo.systemUptime
+            return .observed(request, from: now, to: now, build: "fixture", topology: "fixture", consistent: true,
+                separateSpaces: true, displays: [display],
+                scopes: [.init(id: "scope", displayID: displayID, records: [.init(id: "4", isCurrent: true, ordinaryUUID: space)])],
+                windows: enrolledWindows, evidence: .init(population: .workWindows, accessibility: .partial, spaces: .observed,
+                    rows: [], windowLimitReached: false, beganUptime: uptime, endedUptime: uptime,
+                    stageManagerEnabled: false, catalogComplete: true))
+        }, sessionAvailable: { true }, fingerprint: { 0 })
+        feed.observe(true)
+        defer { feed.observe(false) }
+        let snapshot = try #require(await feed.readNow())
+        let source = NativeSidebarDestination(session: snapshot.sessionID, topology: snapshot.topologyFingerprint,
+                                             display: displayID, space: "4", uuid: space)
+        let choices = StageGroupMemberChoice.rows(enrolledWindows, source: source, lifetime: feed.lifetime(of:), name: { _ in "窗口" })
+        try #require(choices.count == frames.count)
+        try feed.join(choices[0].member, choices[1].member, in: snapshot)
+        if layout == "unplacedMember" { try feed.join(choices[2].member, choices[0].member, in: snapshot) }
+        let scope = StageGroupScope(display: try #require(UUID(uuidString: displayID)), nativeSpace: space)
+        let group = try #require(feed.groups.groups(in: scope).first { $0.members.count == choices.count })
+        let groupID = "stage-group-select:" + group.id.uuidString
+        let memberIDs = choices.prefix(2).map { "native-space-window:\(displayID):4:\($0.member.key.pid):\($0.member.key.number)" }
+        let windows = layout == "unplacedMember" ? observedWindows(unplaced: true) : enrolledWindows
+        #expect(StageGroupMemberChoice.rows(windows, source: source, lifetime: feed.lifetime(of:), name: { _ in "窗口" }).count == choices.count)
+        #expect(windows.filter { SpacePreviewGeometry.frame(of: $0, on: display) == nil }.count == (layout == "unplacedMember" ? 1 : 0))
+        var selected = [UInt32](), groupSelections = 0, placements = 0
+        let card = NativeWindowGroupCard(destination: source, display: display, feed: feed, badges: [:], gallery: nil,
+            permitted: false, workArea: screen, select: { member, _ in selected.append(member.key.number) },
+            selectGroup: { groupSelections += 1 }, id: group.id, name: nil, windows: windows, snapshot: snapshot,
+            place: { _ in placements += 1 }, remove: { _ in }, rename: {}, dissolve: {}, previewSize: CGSize(width: 240, height: 184))
+        let (panel, hosting) = try await mounted(card, size: CGSize(width: 240, height: 184), publishAccessibility: true)
+        defer { panel.close() }
+        let nodes = try await accessibility(in: panel, requiring: Set(memberIDs + [groupID]))
+        let menuControls = nativeViews(in: hosting).compactMap { $0 as? NSControl }.filter { control in
+            let role = control.accessibilityRole()
+            return control is NSPopUpButton || role == .popUpButton || role == .menuButton
+        }
+        let nativeMenus = menuControls.map { control in
+            let role = control.accessibilityRole()
+            return "\(type(of: control)) id=\(control.accessibilityIdentifier() ?? "none") role=\(role?.rawValue ?? "none") frame=\(control.accessibilityFrame()) hidden=\(control.isHiddenOrHasHiddenAncestor) originalWindow=\(control.window === panel)"
+        }
+        func node(_ identifier: String) throws -> V2AccessibilityNode {
+            try #require(nodes.first { $0.accessibilityIdentifier() == identifier },
+                "Missing \(identifier); discovered IDs: \(nodes.compactMap { $0.accessibilityIdentifier() }.sorted()); native menus: \(nativeMenus)")
+        }
+        func hit(_ point: CGPoint) throws -> V2AccessibilityNode {
+            var cursor = hosting.accessibilityHitTest(point) as AnyObject?
+            for _ in 0..<12 {
+                let object = try #require(cursor)
+                let node = V2AccessibilityNode(object: object)
+                if node.accessibilityIdentifier() != nil { return node }
+                cursor = V2AccessibilityNode.objectValue(object, "accessibilityParent") as AnyObject?
+            }
+            throw CocoaError(.coderInvalidValue)
+        }
+        for (index, identifier) in memberIDs.enumerated() {
+            let frame = try node(identifier).accessibilityFrame()
+            if layout == "tiled" {
+                #expect(abs(frame.width - 389 * 168.0 / 678) <= 1 && abs(frame.height - 168) <= 1)
+            }
+            let target = try hit(CGPoint(x: frame.midX, y: frame.midY))
+            let expected = layout == "overlapping" ? memberIDs[1] : identifier
+            #expect(target.accessibilityIdentifier() == expected)
+            #expect(target.accessibilityPerformPress())
+            #expect(selected.last == (layout == "overlapping" ? choices[1] : choices[index]).member.key.number)
+            #expect(groupSelections == 0)
+        }
+        // The same group's outer glass remains selectable even when its
+        // members fill the whole inner canvas; no zero-size AX fallback exists.
+        let background = try hit(CGPoint(x: panel.frame.minX + 4, y: panel.frame.midY))
+        #expect(background.accessibilityIdentifier() == groupID)
+        #expect(background.accessibilityPerformPress())
+        #expect(groupSelections == 1 && selected.count == 2)
+        let groupFrame = try node(groupID).accessibilityFrame()
+        #expect(abs(groupFrame.width - 240) <= 1 && abs(groupFrame.height - 184) <= 1)
+        if layout == "unplacedMember" {
+            // SwiftUI need not forward its identifier through a native Menu's
+            // AX wrapper. The pointer router preserves the real NSControl, so
+            // require that exact visible control to receive the physical point.
+            let menu = try #require(menuControls.first { control in
+                let frame = control.accessibilityFrame()
+                return control.window === panel && !control.isHiddenOrHasHiddenAncestor &&
+                    frame.width > 0 && frame.height > 0 && panel.frame.contains(frame)
+            }, "Native menus: \(nativeMenus)")
+            let menuFrame = menu.accessibilityFrame()
+            let menuCenter = CGPoint(x: menuFrame.midX, y: menuFrame.midY)
+            let windowPoint = panel.convertPoint(fromScreen: menuCenter)
+            let localPoint = hosting.superview?.convert(windowPoint, from: nil) ?? windowPoint
+            var receiver = hosting.hitTest(localPoint)
+            var originalMenuHit = false
+            while let view = receiver {
+                if view === menu { originalMenuHit = true; break }
+                if view === hosting { break }
+                receiver = view.superview
+            }
+            #expect(originalMenuHit)
+            // Use the actual native areas and Menu rendered by the production
+            // card, without a menu tracking loop or a synthetic global event.
+            let pointer = SidebarPanelPointer()
+            let areas = nativeViews(in: hosting).compactMap { $0 as? SidebarCardPointer.CardArea }
+            try #require(areas.count == 2)
+            for area in areas { pointer.register(area) }
+            func route(_ type: NSEvent.EventType, _ screenPoint: CGPoint) throws -> Bool {
+                let event = try #require(NSEvent.mouseEvent(with: type, location: panel.convertPoint(fromScreen: screenPoint),
+                    modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+                    context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1))
+                return pointer.receive(event, in: panel)
+            }
+            #expect(try !route(.leftMouseDown, menuCenter))
+            #expect(try !route(.leftMouseUp, menuCenter))
+            #expect(selected.count == 2 && groupSelections == 1)
+            let memberFrame = try node(memberIDs[1]).accessibilityFrame()
+            let memberCenter = CGPoint(x: memberFrame.midX, y: memberFrame.midY)
+            #expect(try route(.leftMouseDown, memberCenter) && route(.leftMouseUp, memberCenter))
+            #expect(selected.last == choices[1].member.key.number && selected.count == 3)
+            #expect(try route(.leftMouseDown, memberCenter) && route(.leftMouseDragged, menuCenter) && route(.leftMouseUp, menuCenter))
+            #expect(selected.count == 3 && placements == 0 && groupSelections == 1)
+        }
+    }
+
     @Test func voiceTargetsStayAlignedAndUnclippedWhenStowedOrExpanded() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("nearpane-v2-voice-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -275,7 +523,7 @@ struct SidebarVisualV2RenderTests {
                     // This is a rendering-policy fixture, not a system-setting test.
                     content = AnyView(StageGroupHistoryPicture(departure: departure, images: images, displayFrame: display)
                         .frame(width: size.width - 16, height: size.height - 16)
-                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .clipped()
                         .padding(8)
                         .background {
                             SurfaceGlassRendering(radius: 12, settings: .init(), role: .space,
@@ -296,7 +544,7 @@ struct SidebarVisualV2RenderTests {
                     let expected = dark ? 36.0 / 255 : 1.0
                     #expect(abs(Double(empty.redComponent) - expected) < 0.035)
                 }
-                contentSamples.append(try color(rep, at: CGPoint(x: 64, y: 71), logicalSize: size))
+                contentSamples.append(try color(rep, at: CGPoint(x: 120, y: 71), logicalSize: size))
             }
             // Changing glass is forbidden from dimming or recoloring actual window pixels.
             #expect(abs(contentSamples[0].redComponent - contentSamples[1].redComponent) < 0.025)
@@ -328,7 +576,7 @@ struct SidebarVisualV2RenderTests {
                     if count >= 5 {
                         #expect(layout.collapsedTools.isEmpty)
                         #expect(layout.voice.height >= 80 && layout.screenshots.height >= 76)
-                        #expect(layout.frame(for: BuiltinCatalog.lyrics)?.height == 160)
+                        #expect(layout.frame(for: BuiltinCatalog.lyrics)?.height == 192)
                     }
                 }
                 let display = SurfaceRect(width: 1080 * ratio, height: 1080)

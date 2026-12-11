@@ -1,0 +1,1020 @@
+{
+  "schema": 1,
+  "revision": "cd6da821c9adb91b38a131f7ec3e7d5f23d8f74f",
+  "qualificationGranted": false,
+  "hostTraceFile": "full-product.stderr.log.gz",
+  "workerTraceFile": "full-worker-2.jsonl.gz",
+  "directTrace": [
+    {
+      "line": 921,
+      "record": {
+        "appearancePresent": false,
+        "event": "independentStageProduct",
+        "feedPresent": true,
+        "memberCount": 0,
+        "memberPresent": true,
+        "navigationPresented": true,
+        "phase": "current-card-press",
+        "pid": 37982,
+        "routesGroupChoice": true,
+        "uptime": 1114.4618070833335,
+        "visibleGroup": "none",
+        "window": 57
+      }
+    },
+    {
+      "line": 922,
+      "record": {
+        "canNavigate": true,
+        "event": "independentStageProduct",
+        "group": "E178BB23-08E1-49CF-A505-EA5403D98E36",
+        "lifetimePresent": false,
+        "phase": "choose-group",
+        "pid": 37982,
+        "routesGroupChoice": true,
+        "stillGrouped": false,
+        "uptime": 1114.4623274166668,
+        "window": 57
+      }
+    },
+    {
+      "line": 923,
+      "record": {
+        "event": "independentStageProduct",
+        "group": "E178BB23-08E1-49CF-A505-EA5403D98E36",
+        "hostRevision": 1,
+        "member": "AF978FA0-CE84-4D7E-BFBC-51B834318E6B",
+        "phase": "owned-member-selection-queued",
+        "uptime": 1114.4625230416668,
+        "window": 57
+      }
+    },
+    {
+      "line": 925,
+      "record": {
+        "event": "independentStageProduct",
+        "job": "8DC1B0BB-1309-4C4A-8E6C-4F1F22333D16",
+        "phase": "navigation-user-activity-begin",
+        "uptime": 1114.462732875
+      }
+    },
+    {
+      "line": 974,
+      "record": {
+        "completed": false,
+        "event": "spacesHostLifecycle",
+        "lastPhase": "activate",
+        "permittedRejection": {
+          "expectedHostRevision": 1,
+          "phase": "activate",
+          "reason": "current",
+          "snapshotRevision": 43,
+          "snapshotSession": "9758EA31-C881-4826-B0C1-1F02039D536B",
+          "window": 56
+        },
+        "phase": "group-choice-exit",
+        "uptime": 1114.71660075
+      }
+    },
+    {
+      "line": 975,
+      "record": {
+        "event": "independentStageProduct",
+        "phase": "navigation-job-superseded",
+        "reason": "已收到新的工作集合选择。",
+        "uptime": 1114.7168559583333
+      }
+    },
+    {
+      "line": 976,
+      "record": {
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "54C5E298-E5B7-4F2E-A5C2-A1DF8A64E1E4",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1114.7169592916666
+      }
+    },
+    {
+      "line": 977,
+      "record": {
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "C7CB5D09-DF9C-4358-B68D-D28F6CEAF154",
+        "event": "independentStageProduct",
+        "job": "8DC1B0BB-1309-4C4A-8E6C-4F1F22333D16",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1114.717046125,
+        "userActivity": true
+      }
+    },
+    {
+      "line": 981,
+      "record": {
+        "event": "independentStageProduct",
+        "group": "E178BB23-08E1-49CF-A505-EA5403D98E36",
+        "hostRevision": 1,
+        "member": "AF978FA0-CE84-4D7E-BFBC-51B834318E6B",
+        "phase": "owned-member-selection-enter",
+        "uptime": 1114.7757495833334,
+        "window": 57
+      }
+    },
+    {
+      "line": 1099,
+      "record": {
+        "epoch": 1,
+        "event": "spacesHostLifecycle",
+        "intent": "8FDCC37E-1172-4158-93B9-B93B93279C67",
+        "operation": 4,
+        "phase": "worker-request-enter",
+        "requestedPriority": 25,
+        "requestStartUptime": 1115.3591163333333,
+        "timeoutMilliseconds": 2000,
+        "uptime": 1115.3592973333334
+      }
+    },
+    {
+      "line": 1108,
+      "record": {
+        "cancelled": false,
+        "completedPollCount": 62,
+        "detail": 214,
+        "durationMS": 751.7775833334781,
+        "epoch": 1,
+        "event": "spacesHostLifecycle",
+        "flags": 128,
+        "intent": "8FDCC37E-1172-4158-93B9-B93B93279C67",
+        "maxPollQueueMS": 0.05633333330479218,
+        "operation": 4,
+        "owned": 2,
+        "phase": "worker-request-exit",
+        "pollCount": 62,
+        "pollPriorities": [
+          25
+        ],
+        "requestedPriority": 25,
+        "requestStartUptime": 1115.3591163333333,
+        "returnPriority": 25,
+        "status": 4,
+        "step": "complete",
+        "terminalReceipt": true,
+        "uptime": 1116.1110067916668,
+        "waitPriorities": [
+          25
+        ]
+      }
+    },
+    {
+      "line": 1110,
+      "record": {
+        "completed": false,
+        "event": "independentStageProduct",
+        "member": "AF978FA0-CE84-4D7E-BFBC-51B834318E6B",
+        "phase": "owned-member-selection-exit",
+        "uptime": 1116.1126329166668,
+        "window": 57
+      }
+    },
+    {
+      "line": 1111,
+      "record": {
+        "event": "independentStageProduct",
+        "phase": "navigation-job-failed",
+        "reason": "尚未核对完整的窗口组状态。",
+        "uptime": 1116.1127555
+      }
+    },
+    {
+      "line": 1113,
+      "record": {
+        "epoch": 2,
+        "event": "spacesHostLifecycle",
+        "intent": "4D38DD47-0D11-43A1-B73E-07B9CD1EA64F",
+        "operation": 13,
+        "phase": "worker-request-enter",
+        "requestedPriority": 25,
+        "requestStartUptime": 1116.1512847083334,
+        "timeoutMilliseconds": 9000,
+        "uptime": 1116.1515140000001
+      }
+    },
+    {
+      "line": 1119,
+      "record": {
+        "cancelled": false,
+        "completedPollCount": 12,
+        "detail": 225,
+        "durationMS": 115.67595833344058,
+        "epoch": 2,
+        "event": "spacesHostLifecycle",
+        "flags": 32,
+        "intent": "4D38DD47-0D11-43A1-B73E-07B9CD1EA64F",
+        "maxPollQueueMS": 0.03166666670040286,
+        "operation": 13,
+        "owned": 0,
+        "phase": "worker-request-exit",
+        "pollCount": 12,
+        "pollPriorities": [
+          25
+        ],
+        "requestedPriority": 25,
+        "requestStartUptime": 1116.1512847083334,
+        "returnPriority": 25,
+        "status": 0,
+        "step": "complete",
+        "terminalReceipt": true,
+        "uptime": 1116.2670683333333,
+        "waitPriorities": [
+          25
+        ]
+      }
+    },
+    {
+      "line": 1120,
+      "record": {
+        "completionHolds": 1,
+        "event": "independentStageProduct",
+        "job": "8DC1B0BB-1309-4C4A-8E6C-4F1F22333D16",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1116.3267595
+      }
+    },
+    {
+      "line": 1164,
+      "record": {
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "C7CB5D09-DF9C-4358-B68D-D28F6CEAF154",
+        "event": "independentStageProduct",
+        "job": "BCBC0D94-DF72-495D-ADB8-5CFBC134044C",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": false,
+        "taskPriority": 25,
+        "uptime": 1117.0044162083334,
+        "userActivity": false
+      }
+    },
+    {
+      "line": 1181,
+      "record": {
+        "candidate": true,
+        "event": "spacesHostLifecycle",
+        "hasController": true,
+        "phase": "group-choice-entry",
+        "releasing": false,
+        "routes": true,
+        "terminating": false,
+        "unreadableLedger": false,
+        "uptime": 1117.1813340416668,
+        "wallpaperPaused": false
+      }
+    },
+    {
+      "line": 1469,
+      "record": {
+        "completed": true,
+        "event": "spacesHostLifecycle",
+        "lastPhase": "activate",
+        "phase": "group-choice-exit",
+        "uptime": 1119.5097227916667
+      }
+    }
+  ],
+  "nativeMoveEvidence": [
+    {
+      "line": 462,
+      "record": {
+        "event": "spacesBindingTiming",
+        "window": 57,
+        "pid": 37982,
+        "completed": true,
+        "phase": 6,
+        "beganUptime": 1115.360681,
+        "endedUptime": 1115.361343167,
+        "durationMS": 0.662,
+        "preconditionMS": 0.004,
+        "windowListMS": 0.542,
+        "identityScanMS": 0.062,
+        "minimizedBeforeMS": 0.0,
+        "attributeBatchMS": 0.053,
+        "minimizedAfterMS": 0.0,
+        "returnIdentityMS": 0.002
+      }
+    },
+    {
+      "line": 463,
+      "record": {
+        "event": "spacesNativeReadTiming",
+        "operation": "see",
+        "window": 57,
+        "pid": 37982,
+        "completed": true,
+        "finalStage": "fixture-identity",
+        "durationMS": 0.93,
+        "stages": [
+          {
+            "stage": "cg-window",
+            "durationMS": 0.247
+          },
+          {
+            "stage": "ax-binding",
+            "durationMS": 0.683
+          },
+          {
+            "stage": "fixture-identity",
+            "durationMS": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "line": 464,
+      "record": {
+        "event": "spacesNativeReadTiming",
+        "operation": "view",
+        "window": 57,
+        "pid": 37982,
+        "completed": false,
+        "finalStage": "forward-and-target-membership",
+        "durationMS": 1.052,
+        "stages": [
+          {
+            "stage": "minimized",
+            "durationMS": 0.024
+          },
+          {
+            "stage": "first-see",
+            "durationMS": 0.981
+          },
+          {
+            "stage": "forward-and-target-membership",
+            "durationMS": 0.047
+          }
+        ]
+      }
+    },
+    {
+      "line": 465,
+      "record": {
+        "event": "spacesBindingTiming",
+        "window": 57,
+        "pid": 37982,
+        "completed": true,
+        "phase": 6,
+        "beganUptime": 1115.361883542,
+        "endedUptime": 1115.363541125,
+        "durationMS": 1.658,
+        "preconditionMS": 0.003,
+        "windowListMS": 0.599,
+        "identityScanMS": 0.948,
+        "minimizedBeforeMS": 0.0,
+        "attributeBatchMS": 0.104,
+        "minimizedAfterMS": 0.0,
+        "returnIdentityMS": 0.004
+      }
+    },
+    {
+      "line": 466,
+      "record": {
+        "event": "spacesNativeReadTiming",
+        "operation": "see",
+        "window": 57,
+        "pid": 37982,
+        "completed": true,
+        "finalStage": "fixture-identity",
+        "durationMS": 1.987,
+        "stages": [
+          {
+            "stage": "cg-window",
+            "durationMS": 0.309
+          },
+          {
+            "stage": "ax-binding",
+            "durationMS": 1.678
+          },
+          {
+            "stage": "fixture-identity",
+            "durationMS": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "line": 467,
+      "record": {
+        "event": "spacesBindingTiming",
+        "window": 57,
+        "pid": 37982,
+        "completed": true,
+        "phase": 6,
+        "beganUptime": 1115.3643305,
+        "endedUptime": 1115.365032667,
+        "durationMS": 0.702,
+        "preconditionMS": 0.005,
+        "windowListMS": 0.547,
+        "identityScanMS": 0.068,
+        "minimizedBeforeMS": 0.0,
+        "attributeBatchMS": 0.08,
+        "minimizedAfterMS": 0.0,
+        "returnIdentityMS": 0.002
+      }
+    },
+    {
+      "line": 468,
+      "record": {
+        "event": "spacesNativeReadTiming",
+        "operation": "see",
+        "window": 57,
+        "pid": 37982,
+        "completed": true,
+        "finalStage": "fixture-identity",
+        "durationMS": 1.21,
+        "stages": [
+          {
+            "stage": "cg-window",
+            "durationMS": 0.49
+          },
+          {
+            "stage": "ax-binding",
+            "durationMS": 0.72
+          },
+          {
+            "stage": "fixture-identity",
+            "durationMS": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "line": 469,
+      "record": {
+        "event": "spacesNativeReadTiming",
+        "operation": "view",
+        "window": 57,
+        "pid": 37982,
+        "completed": true,
+        "finalStage": "geometry-and-visibility",
+        "durationMS": 3.685,
+        "stages": [
+          {
+            "stage": "minimized",
+            "durationMS": 0.035
+          },
+          {
+            "stage": "first-see",
+            "durationMS": 2.046
+          },
+          {
+            "stage": "forward-and-target-membership",
+            "durationMS": 0.147
+          },
+          {
+            "stage": "other-membership",
+            "durationMS": 0.071
+          },
+          {
+            "stage": "second-see",
+            "durationMS": 1.255
+          },
+          {
+            "stage": "managed-desktops",
+            "durationMS": 0.131
+          },
+          {
+            "stage": "geometry-and-visibility",
+            "durationMS": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "line": 470,
+      "record": {
+        "event": "spacesBindingTiming",
+        "window": 57,
+        "pid": 37982,
+        "completed": true,
+        "phase": 6,
+        "beganUptime": 1115.365779083,
+        "endedUptime": 1115.366418208,
+        "durationMS": 0.639,
+        "preconditionMS": 0.004,
+        "windowListMS": 0.501,
+        "identityScanMS": 0.074,
+        "minimizedBeforeMS": 0.0,
+        "attributeBatchMS": 0.058,
+        "minimizedAfterMS": 0.0,
+        "returnIdentityMS": 0.002
+      }
+    },
+    {
+      "line": 471,
+      "record": {
+        "event": "spacesNativeReadTiming",
+        "operation": "see",
+        "window": 57,
+        "pid": 37982,
+        "completed": true,
+        "finalStage": "fixture-identity",
+        "durationMS": 1.042,
+        "stages": [
+          {
+            "stage": "cg-window",
+            "durationMS": 0.383
+          },
+          {
+            "stage": "ax-binding",
+            "durationMS": 0.659
+          },
+          {
+            "stage": "fixture-identity",
+            "durationMS": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "line": 472,
+      "record": {
+        "event": "spacesBindingTiming",
+        "window": 57,
+        "pid": 37982,
+        "completed": true,
+        "phase": 6,
+        "beganUptime": 1115.395701167,
+        "endedUptime": 1115.397628458,
+        "durationMS": 1.927,
+        "preconditionMS": 0.004,
+        "windowListMS": 1.793,
+        "identityScanMS": 0.072,
+        "minimizedBeforeMS": 0.0,
+        "attributeBatchMS": 0.055,
+        "minimizedAfterMS": 0.0,
+        "returnIdentityMS": 0.003
+      }
+    },
+    {
+      "line": 473,
+      "record": {
+        "event": "spacesNativeReadTiming",
+        "operation": "see",
+        "window": 57,
+        "pid": 37982,
+        "completed": true,
+        "finalStage": "fixture-identity",
+        "durationMS": 2.716,
+        "stages": [
+          {
+            "stage": "cg-window",
+            "durationMS": 0.739
+          },
+          {
+            "stage": "ax-binding",
+            "durationMS": 1.976
+          },
+          {
+            "stage": "fixture-identity",
+            "durationMS": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "line": 474,
+      "record": {
+        "event": "spacesBindingTiming",
+        "window": 57,
+        "pid": 37982,
+        "completed": true,
+        "phase": 6,
+        "beganUptime": 1115.398248458,
+        "endedUptime": 1115.398949542,
+        "durationMS": 0.701,
+        "preconditionMS": 0.004,
+        "windowListMS": 0.55,
+        "identityScanMS": 0.083,
+        "minimizedBeforeMS": 0.0,
+        "attributeBatchMS": 0.062,
+        "minimizedAfterMS": 0.0,
+        "returnIdentityMS": 0.002
+      }
+    },
+    {
+      "line": 475,
+      "record": {
+        "event": "spacesNativeReadTiming",
+        "operation": "see",
+        "window": 57,
+        "pid": 37982,
+        "completed": true,
+        "finalStage": "fixture-identity",
+        "durationMS": 1.112,
+        "stages": [
+          {
+            "stage": "cg-window",
+            "durationMS": 0.381
+          },
+          {
+            "stage": "ax-binding",
+            "durationMS": 0.73
+          },
+          {
+            "stage": "fixture-identity",
+            "durationMS": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "line": 476,
+      "record": {
+        "event": "spacesNativeReadTiming",
+        "operation": "view",
+        "window": 57,
+        "pid": 37982,
+        "completed": true,
+        "finalStage": "geometry-and-visibility",
+        "durationMS": 4.588,
+        "stages": [
+          {
+            "stage": "minimized",
+            "durationMS": 0.4
+          },
+          {
+            "stage": "first-see",
+            "durationMS": 2.793
+          },
+          {
+            "stage": "forward-and-target-membership",
+            "durationMS": 0.088
+          },
+          {
+            "stage": "other-membership",
+            "durationMS": 0.025
+          },
+          {
+            "stage": "second-see",
+            "durationMS": 1.17
+          },
+          {
+            "stage": "managed-desktops",
+            "durationMS": 0.112
+          },
+          {
+            "stage": "geometry-and-visibility",
+            "durationMS": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "line": 477,
+      "record": {
+        "event": "spacesBindingTiming",
+        "window": 57,
+        "pid": 37982,
+        "completed": true,
+        "phase": 6,
+        "beganUptime": 1116.080983917,
+        "endedUptime": 1116.092329625,
+        "durationMS": 11.346,
+        "preconditionMS": 0.007,
+        "windowListMS": 11.176,
+        "identityScanMS": 0.063,
+        "minimizedBeforeMS": 0.0,
+        "attributeBatchMS": 0.096,
+        "minimizedAfterMS": 0.0,
+        "returnIdentityMS": 0.004
+      }
+    },
+    {
+      "line": 478,
+      "record": {
+        "event": "spacesNativeReadTiming",
+        "operation": "see",
+        "window": 57,
+        "pid": 37982,
+        "completed": true,
+        "finalStage": "fixture-identity",
+        "durationMS": 624.239,
+        "stages": [
+          {
+            "stage": "cg-window",
+            "durationMS": 612.859
+          },
+          {
+            "stage": "ax-binding",
+            "durationMS": 11.376
+          },
+          {
+            "stage": "fixture-identity",
+            "durationMS": 0.005
+          }
+        ]
+      }
+    },
+    {
+      "line": 479,
+      "record": {
+        "event": "spacesBindingTiming",
+        "window": 57,
+        "pid": 37982,
+        "completed": true,
+        "phase": 6,
+        "beganUptime": 1116.09293325,
+        "endedUptime": 1116.093717625,
+        "durationMS": 0.784,
+        "preconditionMS": 0.007,
+        "windowListMS": 0.606,
+        "identityScanMS": 0.067,
+        "minimizedBeforeMS": 0.0,
+        "attributeBatchMS": 0.1,
+        "minimizedAfterMS": 0.0,
+        "returnIdentityMS": 0.005
+      }
+    },
+    {
+      "line": 480,
+      "record": {
+        "event": "spacesNativeReadTiming",
+        "operation": "see",
+        "window": 57,
+        "pid": 37982,
+        "completed": true,
+        "finalStage": "fixture-identity",
+        "durationMS": 1.164,
+        "stages": [
+          {
+            "stage": "cg-window",
+            "durationMS": 0.356
+          },
+          {
+            "stage": "ax-binding",
+            "durationMS": 0.807
+          },
+          {
+            "stage": "fixture-identity",
+            "durationMS": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "line": 481,
+      "record": {
+        "event": "spacesNativeReadTiming",
+        "operation": "view",
+        "window": 57,
+        "pid": 37982,
+        "completed": true,
+        "finalStage": "geometry-and-visibility",
+        "durationMS": 626.722,
+        "stages": [
+          {
+            "stage": "minimized",
+            "durationMS": 0.898
+          },
+          {
+            "stage": "first-see",
+            "durationMS": 624.333
+          },
+          {
+            "stage": "forward-and-target-membership",
+            "durationMS": 0.089
+          },
+          {
+            "stage": "other-membership",
+            "durationMS": 0.029
+          },
+          {
+            "stage": "second-see",
+            "durationMS": 1.233
+          },
+          {
+            "stage": "managed-desktops",
+            "durationMS": 0.14
+          },
+          {
+            "stage": "geometry-and-visibility",
+            "durationMS": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "line": 482,
+      "record": {
+        "event": "spacesMoveConfirmation",
+        "window": 57,
+        "pid": 37982,
+        "target": 12,
+        "completed": false,
+        "finalStage": "full-confirmation",
+        "acknowledgementMS": 27.738,
+        "acknowledgementBudgetMS": 120.0,
+        "confirmationBudgetMS": 650.0,
+        "fullViewAttempts": 2,
+        "positiveFullViews": 2,
+        "durationMS": 727.428
+      }
+    }
+  ],
+  "originalStatus": "FAIL",
+  "originalReason": "R4SwitchReadbackFailed",
+  "originalSwitchLatencyMS": {
+    "max": 2096.2864166667714,
+    "measurement": "R4 press to two matching physical readbacks",
+    "p50": 1510.6255833334217,
+    "p95": 2096.2864166667714,
+    "samples": 2
+  },
+  "actualR4Inputs": 3,
+  "physicalConfirmationCount": 2,
+  "originalLastSwitchReadback": {
+    "focus": {
+      "expectedPID": 37982,
+      "expectedWindow": 57,
+      "focusedElementTypeConfirmed": true,
+      "focusedTimeoutSetError": 0,
+      "focusedWindow": 57,
+      "focusedWindowRead": 0,
+      "frontPID": 37979,
+      "frontPIDBefore": 37979,
+      "frontUnchanged": true,
+      "required": true,
+      "rootTimeoutSetError": 0,
+      "verified": false
+    },
+    "readEnd": 1122.3768019166666,
+    "readStart": 1122.3703862500001,
+    "received": 1122.3768731666667,
+    "uptime": 1122.3768731666667,
+    "verified": false,
+    "windows": [
+      {
+        "framePreserved": true,
+        "frameRequired": true,
+        "home": 12,
+        "homeRequired": false,
+        "number": 54,
+        "onScreen": false,
+        "pid": 37979,
+        "space": 40,
+        "visibilityMatched": true
+      },
+      {
+        "framePreserved": true,
+        "frameRequired": true,
+        "home": 12,
+        "homeRequired": false,
+        "number": 56,
+        "onScreen": true,
+        "pid": 37979,
+        "space": 12,
+        "visibilityMatched": false
+      },
+      {
+        "framePreserved": true,
+        "frameRequired": true,
+        "home": 12,
+        "homeRequired": true,
+        "number": 57,
+        "onScreen": false,
+        "pid": 37982,
+        "space": 41,
+        "visibilityMatched": false
+      }
+    ]
+  },
+  "cleanup": true,
+  "originalShutdownEvents": [
+    {
+      "phase": "stageWindowShutdownEnter",
+      "targets": 3,
+      "uptime": 1122.5265966250001
+    },
+    {
+      "end": 1122.8650085833333,
+      "milliseconds": 338.41420833323355,
+      "phase": "stageWindowShutdownExit",
+      "released": true,
+      "start": 1122.526594375,
+      "uptime": 1122.8650165000001
+    },
+    {
+      "confirmed": true,
+      "observations": [
+        {
+          "readEnd": 1122.8773015000002,
+          "readStart": 1122.8670599583334,
+          "received": 1122.8804869583334,
+          "uptime": 1122.8804869583334,
+          "windows": [
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 54,
+              "onScreen": true,
+              "pid": 37979,
+              "space": 12,
+              "visibilityMatched": true
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 56,
+              "onScreen": true,
+              "pid": 37979,
+              "space": 12,
+              "visibilityMatched": true
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 57,
+              "onScreen": true,
+              "pid": 37982,
+              "space": 12,
+              "visibilityMatched": true
+            }
+          ]
+        },
+        {
+          "readEnd": 1122.9836814166667,
+          "readStart": 1122.9820872916666,
+          "received": 1123.0127427083335,
+          "uptime": 1123.0127427083335,
+          "windows": [
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 54,
+              "onScreen": true,
+              "pid": 37979,
+              "space": 12,
+              "visibilityMatched": true
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 56,
+              "onScreen": true,
+              "pid": 37979,
+              "space": 12,
+              "visibilityMatched": true
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 57,
+              "onScreen": true,
+              "pid": 37982,
+              "space": 12,
+              "visibilityMatched": true
+            }
+          ]
+        }
+      ],
+      "phase": "stageWindowReturnedHome",
+      "uptime": 1123.0127965833335
+    }
+  ],
+  "sourceInterpretation": {
+    "status4": "TIMEOUT",
+    "detail214": "Why::Uncertain",
+    "flags128": "OWNED; ownership remains, not proof of verified visible state",
+    "timeoutCause": "moved() checks the same 650 ms deadline again after the second positive complete view. The original trace reports two positive full views, but the second returns after the deadline.",
+    "moveWrite": "MoveConfirmationTiming starts only after move_window returns. An acknowledgement and both positive complete views establish that this restore request was sent; it did not receive a timely successful SHOW receipt.",
+    "focusBoundary": "Failed SHOW returns before the later focus-write stage for this incoming member. A per-app focused element alone does not prove global foreground focus.",
+    "cgTimingBoundary": "cg-window includes exact-one CG description, process birth checks and on-screen list. The retained trace does not subdivide the 612.859 ms between those calls."
+  },
+  "limits": [
+    "Automatic subsequent activation is not a third successful user input.",
+    "Final empty ledger does not encode prior WAL state; no historical sealed prefix is inferred from the empty ledger.",
+    "Explicit-nonordinary exclusions are counted per roster call, not unique windows.",
+    "No controlled speed comparison with prior hosts or runs.",
+    "The management snapshot handoff fix being prepared separately cannot be credited with resolving this native read timeout."
+  ],
+  "originalWorkerTraceFile": "spaces-worker-7e0351f3-3111-443f-8b02-3461eb7b0f6c.jsonl"
+}

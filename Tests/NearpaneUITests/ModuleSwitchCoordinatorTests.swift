@@ -106,6 +106,24 @@ struct ModuleSwitchCoordinatorTests {
         #expect(enabled(host))
     }
 
+    @Test func removingAnAlreadyDisabledModuleStillRequiresOriginalReturn() async {
+        let host = await host()
+        defer { host.stop() }
+        _ = await host.handle(.setEnabled(BuiltinCatalog.desktop, false))
+        var ready = false, checks = 0, removals = 0
+        let switches = ModuleSwitchCoordinator(navigation: lane()) { current in
+            checks += 1
+            guard ready, current() else { throw StageSwitchError.recoveryRequired }
+        }
+        switches.stopSpaces(host: host, modules: nil) { removals += 1 }
+        #expect(await wait { !switches.changing.contains(BuiltinCatalog.desktop) })
+        #expect(!enabled(host) && checks == 1 && removals == 0)
+        ready = true
+        switches.stopSpaces(host: host, modules: nil) { removals += 1 }
+        #expect(await wait { !switches.changing.contains(BuiltinCatalog.desktop) })
+        #expect(!enabled(host) && checks == 2 && removals == 1)
+    }
+
     @Test func otherToolsDoNotWaitForSpacesLane() async {
         let host = await host()
         defer { host.stop() }

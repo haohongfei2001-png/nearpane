@@ -4,6 +4,98 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor struct NotebookTextEditorTests {
+    private func nativeEditors(in view: NSView) -> [NSTextView] {
+        (view as? NSTextView).map { [$0] } ?? view.subviews.flatMap { nativeEditors(in: $0) }
+    }
+
+    @Test func warehouseDatesUseOneNativeBodyAndCrossDateUndoRestoresOriginalMetadata() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("notebook-warehouse-" + UUID().uuidString)
+        let notebook = SidebarNotebook(directory: root)
+        let first = SidebarNotebook.Record(body: "甲🧪乙", createdAt: Date().addingTimeInterval(-172_800))
+        let second = SidebarNotebook.Record(body: "丙丁", createdAt: Date().addingTimeInterval(-86_400), joinsPrevious: true)
+        #expect(notebook.edit { $0.records = [first, second] })
+        let originalRecords = notebook.notebookRecords
+        let original = notebook.continuousText
+        let content = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .notes))
+        content.frame = NSRect(x: 0, y: 0, width: 900, height: 620)
+        let window = NSWindow(contentRect: content.frame, styleMask: .titled, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer {
+            window.close()
+            _ = notebook.finishSavingSynchronously()
+            try? FileManager.default.removeItem(at: root)
+        }
+        window.contentView = content
+        window.orderFront(nil)
+        content.layoutSubtreeIfNeeded()
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while nativeEditors(in: content).allSatisfy({ $0.accessibilityIdentifier() != "notebook-editor-document" }) &&
+                ContinuousClock.now < deadline {
+            content.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let documents = nativeEditors(in: content).filter { $0.accessibilityIdentifier() == "notebook-editor-document" }
+        try #require(documents.count == 1)
+        let editor = try #require(documents[0] as? NotebookTextEditor.TextView)
+        #expect(editor.string == original)
+        #expect(editor.enclosingScrollView?.hasVerticalScroller == false)
+        let layout = try #require(editor.layoutManager)
+        let container = try #require(editor.textContainer)
+        layout.ensureLayout(for: container)
+        try #require(editor.dateMarkers.count == 2)
+        let left = layout.lineFragmentUsedRect(forGlyphAt: layout.glyphIndexForCharacter(at: 0), effectiveRange: nil)
+        let right = layout.lineFragmentUsedRect(forGlyphAt: layout.glyphIndexForCharacter(at: 4), effectiveRange: nil)
+        #expect(right.minY >= left.maxY + NotebookTextEditor.TextView.dateMarkerHeight - 0.5)
+        #expect(editor.string == "甲🧪乙丙丁") // Layout has not inserted date or newline characters.
+
+        try #require(window.makeFirstResponder(editor))
+        let history = try #require(editor.undoManager)
+        #expect(history !== window.undoManager)
+        history.removeAllActions()
+        history.groupsByEvent = false
+        let crossDate = NSRange(location: 1, length: 4)
+        editor.setSelectedRange(crossDate)
+        #expect((editor.string as NSString).substring(with: editor.selectedRange()) == "🧪乙丙")
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        #expect(editor.writeSelection(to: pasteboard, types: editor.writablePasteboardTypes))
+        #expect(pasteboard.string(forType: .string) == "🧪乙丙")
+        history.beginUndoGrouping()
+        editor.insertText("新", replacementRange: crossDate)
+        history.endUndoGrouping()
+        #expect(editor.string == "甲新丁" && notebook.continuousText == editor.string)
+        history.undo()
+        #expect(editor.string == original && notebook.continuousText == original)
+        #expect(notebook.notebookRecords == originalRecords)
+        history.redo()
+        #expect(editor.string == "甲新丁" && notebook.continuousText == editor.string)
+        history.undo()
+        #expect(notebook.notebookRecords == originalRecords)
+        history.beginUndoGrouping()
+        editor.setMarkedText("拼音", selectedRange: NSRange(location: 2, length: 0),
+                             replacementRange: NSRange(location: 4, length: 0))
+        let marked = editor.markedRange(), selection = editor.selectedRange(), provisional = editor.string
+        try #require(editor.hasMarkedText())
+        layout.ensureLayout(for: container)
+        #expect(editor.markedRange() == marked && editor.selectedRange() == selection && editor.string == provisional)
+        editor.insertText("中文", replacementRange: marked)
+        history.endUndoGrouping()
+        #expect(!editor.hasMarkedText() && notebook.continuousText == editor.string)
+        #expect(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: root).continuousText == editor.string)
+        let firstID = try #require(notebook.notebookRecords.first?.id)
+        #expect(notebook.updateRecord(firstID, body: "另一处刚改过的正文"))
+        let refreshDeadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while editor.string != notebook.continuousText && ContinuousClock.now < refreshDeadline {
+            content.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(editor.string == notebook.continuousText && !history.canUndo)
+    }
+
+
     /// A standalone native editor needs a known undo owner, as a product window
     /// supplies in ordinary use. Its text and input handling remain NSTextView's.
     final class Editor: NSTextView {

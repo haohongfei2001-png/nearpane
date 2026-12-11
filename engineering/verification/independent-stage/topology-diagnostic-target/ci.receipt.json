@@ -1,0 +1,33 @@
+{
+  "base": "c94419df3f8e770ff4def17d8251bd6fc64dcc0b",
+  "command": [
+    "bash",
+    "scripts/test.sh",
+    "--jobs",
+    "4",
+    "--filter",
+    "IndependentStage|StageGroup|StageWindow|StageHost|EngineABI|NativeMinimize|AppleStageMinimize|OrdinaryDesktopMembership|StageCreationFocus|StagePhysicalReadBatch|SpaceInventory|OverviewWindowOrderTests|SpacesWorkerLifecycleTests|NativeSidebarNavigationTests|DesktopPreviewContinuityTests|DesktopReaderFrameTests|DesktopOverviewReaderTests|MissionControlReaderSchedulingTests|SystemWindowDispatchTests",
+    "--xunit-output",
+    "/tmp/nearpane-pr16-topology-diagnostic-ci.xml"
+  ],
+  "exitCode": 0,
+  "elapsedSeconds": 135.55019187927246,
+  "files": [
+    {
+      "path": "Sources/NearpaneUI/IndependentStageMinimizeObserver.swift",
+      "sha256": "f0c03842ccb229d608a5dde2aa44a7e7c91af8796e72b35052b87f7794740961",
+      "afterSHA256": "f0c03842ccb229d608a5dde2aa44a7e7c91af8796e72b35052b87f7794740961"
+    },
+    {
+      "path": "Sources/NearpaneUI/StageWindowEngineHost.swift",
+      "sha256": "b0aa6f882209a6db1279ad788773b46a8dea025992cf2eedd9aca1e1714c4393",
+      "afterSHA256": "b0aa6f882209a6db1279ad788773b46a8dea025992cf2eedd9aca1e1714c4393"
+    }
+  ],
+  "counts": {
+    "tests": 429,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  }
+}

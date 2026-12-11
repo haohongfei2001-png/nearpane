@@ -10,6 +10,11 @@ public final class EdgePanel: NSPanel {
     public override var canBecomeMain: Bool { false }
 
     let cardPointer = SidebarPanelPointer()
+    #if DEBUG
+    /// Installed only by the hosted wheel acceptance. Observe the actual
+    /// receiving window after the application has routed the event to it.
+    public var observeVerificationWheel: ((NSEvent) -> Void)?
+    #endif
     var floatBounds: NSRect? { didSet { if floatBounds != oldValue { floatDrag = nil } } }
     var floatMoved: ((NSPoint) -> Void)?
     fileprivate var draggingFloating: Bool { floatDrag != nil }
@@ -38,6 +43,9 @@ public final class EdgePanel: NSPanel {
             makeKey()
             makeFirstResponder(text)
         }
+        #if DEBUG
+        if event.type == .scrollWheel { observeVerificationWheel?(event) }
+        #endif
         super.sendEvent(event)
     }
 }
@@ -56,6 +64,19 @@ public final class EdgeWindowController: NSWindowController {
     private let host: HostSession
     private let modules: EmbeddedModules?
     private let display = SurfaceDisplay()
+    #if DEBUG
+    /// Forward the production SwiftUI layout after it reaches the native panel.
+    /// The acceptance reader cannot set geometry or supply a group count here.
+    func observeRenderedLayout(_ read: @escaping (SurfaceLayout) -> Void) {
+        let original = display.updateMaterial
+        display.updateMaterial = { layout, notesHeight in
+            original?(layout, notesHeight)
+            read(layout)
+        }
+    }
+
+    var renderedGroupCount: Int? { display.spaceCountResolved ? display.spaceCount : nil }
+    #endif
     private let independentSelection = DualSurfaceSelection()
     var domainSelection: DualSurfaceSelection { display.domainSelection }
     private var presentationAllowed = true
@@ -314,11 +335,17 @@ public final class EdgeWindowController: NSWindowController {
         var usesDefaultExpandedRim = false
         let closeHeight = FullscreenRailMetrics.thickness
         func expandedContentOverflow(_ frame: SurfaceRect, settings: DisplaySettings) -> Double {
-            let safe = screen.visibleFrame
+            let safe = screen.visibleFrame.geometry
+            let geometry = frame.geometry
             let contentHeight = frame.height - closeHeight
             let selectedEdge = settings.edge ?? host.configuration.edge
             let thickness = selectedEdge.isHorizontal ? contentHeight : frame.width
-            guard frame.geometry.isValid, safe.geometry.intersection(frame.geometry) == frame.geometry,
+            // Reconstructing intersection extents can lose floating-point bits
+            // and reject a fully contained natural panel. Compare its bounds
+            // directly before considering the larger temporary fallback.
+            guard geometry.isValid, safe.isValid,
+                  geometry.x >= safe.x, geometry.y >= safe.y,
+                  geometry.maxX <= safe.maxX, geometry.maxY <= safe.maxY,
                   contentHeight > 0 else { return .infinity }
             let composition = DualSurfaceLayout(width: frame.width, height: contentHeight,
                 settings: settings, content: content, enabledModuleIDs: preferences.map(\.id),

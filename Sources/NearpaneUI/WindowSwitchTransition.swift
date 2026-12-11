@@ -144,10 +144,13 @@ import QuartzCore
             if let live = gallery.switchCaptureSource(donor, display: scene.displayID) {
                 source = live
             } else {
+                let gate = StagePreviewCaptureGate.shared
+                guard let ticket = gate.begin() else { return }
                 guard let shareable = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true),
                       let window = shareable.windows.first(where: { $0.windowID == donor.key.number }),
                       let display = shareable.displays.first(where: { $0.displayID == scene.displayID }),
-                      original() else { return }
+                      original(), gate.current(ticket) else { gate.finish(ticket); return }
+                gate.finish(ticket)
                 source = (window, display)
             }
             guard let image = try? await scene.capture(window: source.0, on: source.1), original() else { return }

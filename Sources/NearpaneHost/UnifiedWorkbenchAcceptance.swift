@@ -961,6 +961,79 @@ enum UnifiedWorkbenchAcceptance {
         accessibilityNodes(in: window, includeHitTests: true).contains { $0.identifier == identifier }
     }
 
+    struct SidebarClip {
+        let scroll: NSScrollView
+        let frame: NSRect
+        let anchors: Set<String>
+    }
+
+    struct SidebarReading {
+        let frames: [String: NSRect]
+        let tray, spaces: SidebarClip?
+        let predicates: [String: String]
+    }
+
+    static func sidebarReading(in window: NSWindow, files: Set<String>, cards: Set<String>) -> SidebarReading {
+        let nodes = accessibilityNodes(in: window, includeHitTests: true)
+        let controls: Set<String> = ["voice-copy", "voice-capture-toggle",
+                                     "quick-notes-start", "quick-notes-new", "quick-notes-toggle-tasks"]
+        var frames: [String: NSRect] = [:]
+        for node in nodes {
+            let id = node.identifier
+            guard (controls.contains(id) && node.role == "AXButton" && node.enabled) ||
+                    (id == "quick-notes-editor" && node.role == "AXTextArea") ||
+                    files.contains(id) || id.hasPrefix("current-desktop-window:")
+                    || id.hasPrefix("native-held-group:"),
+                  let f = accessibilityFrame(node.object), f.origin.x.isFinite, f.origin.y.isFinite,
+                  f.width.isFinite, f.height.isFinite, !f.isEmpty else { continue }
+            frames[id] = f
+        }
+        let idleNotebook = nodes.contains { node in
+            guard node.identifier == "quick-notes-editor", node.role == "AXTextArea",
+                  let text = node.object as? NSTextView else { return false }
+            return text.window === window && !text.isHiddenOrHasHiddenAncestor && !text.visibleRect.isEmpty
+                && text.isEditable && text.isSelectable && text.string.isEmpty
+        }
+
+        // A semantic file or card may be vended by SwiftUI's lazy provider. Its
+        // nearest native scroll ancestor owns the clip. The outer sidebar scroll
+        // can also contain the anchor's center and cannot identify the module.
+        func viewport(for ids: Set<String>) -> (SidebarClip?, String) {
+            var bound: NSScrollView?, anchors = Set<String>()
+            for node in nodes where ids.contains(node.identifier) && frames[node.identifier] != nil {
+                var parent = node.parent, seen = Set<Int>(), nearest: NSScrollView?
+                while let index = parent, seen.insert(index).inserted {
+                    let ancestor = nodes[index]
+                    if ancestor.role == "AXScrollArea" {
+                        nearest = ancestor.object as? NSScrollView
+                        break
+                    }
+                    parent = ancestor.parent
+                }
+                guard let nearest, nearest.window === window else { return (nil, "anchorHasNoPanelScroll") }
+                guard let outer = nearest.superview?.enclosingScrollView,
+                      outer !== nearest, outer.window === window, nearest.isDescendant(of: outer)
+                else { return (nil, "anchorReachedOnlyOuterScroll") }
+                if let bound, bound !== nearest { return (nil, "anchorsBelongToDifferentScrollViews") }
+                bound = nearest
+                anchors.insert(node.identifier)
+            }
+            guard let bound else { return (nil, "noBoundAnchor") }
+            let clip = bound.contentView
+            let visible = clip.bounds.intersection(clip.visibleRect)
+            guard clip.window === window, !clip.isHiddenOrHasHiddenAncestor, !visible.isEmpty,
+                  !visible.isInfinite else { return (nil, "nativeClipIsNotVisible") }
+            let frame = window.convertToScreen(clip.convert(visible, to: nil))
+            guard window.frame.insetBy(dx: -1, dy: -1).contains(frame) else { return (nil, "clipOutsidePanel") }
+            return (SidebarClip(scroll: bound, frame: frame, anchors: anchors), "boundInnerNativeClip")
+        }
+
+        let tray = viewport(for: files), spaces = viewport(for: cards)
+        return .init(frames: frames, tray: tray.0, spaces: spaces.0,
+                     predicates: ["tray": tray.1, "spaces": spaces.1,
+                                  "notebook": idleNotebook ? "emptyEditableOriginal" : "unconfirmed"])
+    }
+
     /// Form's in-process tree can put a title in a section but its AppKit control
     /// directly in the scroll area. The last route requires the exact visible
     /// title, its semantic section, and one role-matching control in the same

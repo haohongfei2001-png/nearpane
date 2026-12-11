@@ -45,8 +45,11 @@ public struct HostConfiguration: Codable, Equatable, Sendable {
 
     public init() {}
 
+    private enum LegacySidebarKeys: String, CodingKey { case sidebarMinimized }
+
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        let legacySidebar = try decoder.container(keyedBy: LegacySidebarKeys.self)
         version = try c.decode(Int.self, forKey: .version)
         edge = try c.decode(SurfaceEdge.self, forKey: .edge)
         preferredDisplayID = try c.decodeIfPresent(String.self, forKey: .preferredDisplayID)
@@ -54,8 +57,12 @@ public struct HostConfiguration: Codable, Equatable, Sendable {
         let legacyHidden = try c.decodeIfPresent(Bool.self, forKey: .surfaceHidden) ?? false
         // Before the rail state existed, the status-menu "minimize" action wrote
         // surfaceHidden. Migrate that persisted user intent to the visible rail.
-        surfaceMinimized = try c.decodeIfPresent(Bool.self, forKey: .surfaceMinimized) ?? legacyHidden
-        surfaceHidden = c.contains(.surfaceMinimized) ? legacyHidden : false
+        // Earlier Beta builds used a different key for the same persistent rail
+        // choice. Normalize both channels to one state while preserving a real
+        // transient withdrawal when the profile already distinguished it.
+        let betaMinimized = try legacySidebar.decodeIfPresent(Bool.self, forKey: .sidebarMinimized)
+        surfaceMinimized = try c.decodeIfPresent(Bool.self, forKey: .surfaceMinimized) ?? betaMinimized ?? legacyHidden
+        surfaceHidden = (c.contains(.surfaceMinimized) || betaMinimized != nil) ? legacyHidden : false
         showsMenuBarIcon = try c.decodeIfPresent(Bool.self, forKey: .showsMenuBarIcon) ?? true
         overviewShortcut = try c.decodeIfPresent(OverviewShortcutChoice.self, forKey: .overviewShortcut) ?? .nearpane
         showsWindowThumbnails = try c.decodeIfPresent(Bool.self, forKey: .showsWindowThumbnails) ?? true
@@ -75,6 +82,9 @@ public struct HostConfiguration: Codable, Equatable, Sendable {
             values.allSatisfy { metric, measure in
                 metric == .panelWidth || metric == .panelHeight ? measure.validPanelExtent : measure.valid
             }
+        }
+        guard workspaces.applicationLayouts?.keys.allSatisfy({ !$0.isEmpty && $0.count <= 255 }) != false else {
+            throw ConfigurationError.invalid
         }
         guard workspaces.excludedApps.allSatisfy({ !$0.isEmpty && $0.count <= 255 }), displays.count <= 64, displays.allSatisfy({ key, value in
             !key.isEmpty && key.count <= 120 && (0...WorkbenchVisualPolicy.revision).contains(value.visualStyleRevision)

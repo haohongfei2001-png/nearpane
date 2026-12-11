@@ -1,0 +1,175 @@
+{
+  "schema": 1,
+  "qualificationGranted": false,
+  "sourceTrace": "fast-product.stderr.log.gz",
+  "phaseCounts": {
+    "observer-navigation-wait-enter": 1,
+    "cold-opening-directory-staged": 1,
+    "desktop-foreground-published": 2,
+    "navigation-initial-observation-complete": 1,
+    "observer-navigation-wait-exit": 1
+  },
+  "initialCompletionsWithObserverAdmissionBlockedTrue": 1,
+  "creatorKindCounts": {
+    "observer": 10,
+    "direct": 2,
+    "metadata-owner": 1
+  },
+  "foregroundSnapshotKinds": {
+    "complete": 2
+  },
+  "protectedR4IntervalCount": 1,
+  "observerProducersInsideProtectedR4Intervals": 0,
+  "jobIntervals": [
+    {
+      "dequeue": {
+        "originalLine": 63,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "1BC3B84C-DC26-4112-B52E-5DDE63AEC4E9",
+        "event": "independentStageProduct",
+        "job": "C8DB01B3-8507-472D-B7D3-E7D7D2F7BF64",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": false,
+        "taskPriority": 25,
+        "uptime": 587.029011875,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 180,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "C8DB01B3-8507-472D-B7D3-E7D7D2F7BF64",
+        "phase": "navigation-user-activity-end",
+        "uptime": 592.231034625
+      },
+      "terminalOutcome": {
+        "originalLine": 179,
+        "event": "independentStageProduct",
+        "phase": "navigation-job-failed",
+        "reason": "尚未核对完整的窗口组状态。",
+        "uptime": 592.2304202916667
+      },
+      "exclusiveBoundaryLine": 180,
+      "protectedR4Observed": true,
+      "initialObservationCompletions": [
+        {
+          "originalLine": 86,
+          "epoch": "1BC3B84C-DC26-4112-B52E-5DDE63AEC4E9",
+          "event": "independentStageProduct",
+          "job": "C8DB01B3-8507-472D-B7D3-E7D7D2F7BF64",
+          "observerAdmissionBlocked": true,
+          "phase": "navigation-initial-observation-complete",
+          "uptime": 588.0560355
+        }
+      ],
+      "foregroundPublications": [
+        {
+          "originalLine": 81,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "C8DB01B3-8507-472D-B7D3-E7D7D2F7BF64",
+          "navigationEpoch": "1BC3B84C-DC26-4112-B52E-5DDE63AEC4E9",
+          "phase": "desktop-foreground-published",
+          "producer": "9192A1FB-483F-4078-A5C8-F5E0D2852E61",
+          "readRevision": 5,
+          "snapshotPresent": true,
+          "uptime": 587.8509317916667
+        },
+        {
+          "originalLine": 164,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "C8DB01B3-8507-472D-B7D3-E7D7D2F7BF64",
+          "navigationEpoch": "1BC3B84C-DC26-4112-B52E-5DDE63AEC4E9",
+          "phase": "desktop-foreground-published",
+          "producer": "1509A070-3B74-4ED0-9B87-C919D99FCA2A",
+          "readRevision": 6,
+          "snapshotPresent": true,
+          "uptime": 591.659792375
+        }
+      ],
+      "observerProducersDuringInterval": [],
+      "observerProducersAfterInitialCompletion": [],
+      "systemOwnershipChangesDuringInterval": []
+    }
+  ],
+  "events": [
+    {
+      "originalLine": 69,
+      "epoch": "2CFFA7C8-FB87-4668-B751-B40196A8A088",
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-enter",
+      "revision": 4,
+      "uptime": 587.2586406666667,
+      "waiter": "8ADDD6EB-C58F-4DBA-B76D-2211DB637AFC"
+    },
+    {
+      "originalLine": 73,
+      "boundaryRevision": 3,
+      "event": "independentStageProduct",
+      "phase": "cold-opening-directory-staged",
+      "revision": 4,
+      "token": "E66F25E8-2DC2-4430-8C0E-00840253C013",
+      "uptime": 587.30387525
+    },
+    {
+      "originalLine": 81,
+      "catalogComplete": true,
+      "event": "independentStageProduct",
+      "job": "C8DB01B3-8507-472D-B7D3-E7D7D2F7BF64",
+      "navigationEpoch": "1BC3B84C-DC26-4112-B52E-5DDE63AEC4E9",
+      "phase": "desktop-foreground-published",
+      "producer": "9192A1FB-483F-4078-A5C8-F5E0D2852E61",
+      "readRevision": 5,
+      "snapshotPresent": true,
+      "uptime": 587.8509317916667
+    },
+    {
+      "originalLine": 86,
+      "epoch": "1BC3B84C-DC26-4112-B52E-5DDE63AEC4E9",
+      "event": "independentStageProduct",
+      "job": "C8DB01B3-8507-472D-B7D3-E7D7D2F7BF64",
+      "observerAdmissionBlocked": true,
+      "phase": "navigation-initial-observation-complete",
+      "uptime": 588.0560355
+    },
+    {
+      "originalLine": 164,
+      "catalogComplete": true,
+      "event": "independentStageProduct",
+      "job": "C8DB01B3-8507-472D-B7D3-E7D7D2F7BF64",
+      "navigationEpoch": "1BC3B84C-DC26-4112-B52E-5DDE63AEC4E9",
+      "phase": "desktop-foreground-published",
+      "producer": "1509A070-3B74-4ED0-9B87-C919D99FCA2A",
+      "readRevision": 6,
+      "snapshotPresent": true,
+      "uptime": 591.659792375
+    },
+    {
+      "originalLine": 181,
+      "blocked": false,
+      "cancelled": false,
+      "dispatching": false,
+      "durationMS": 5063.469708333287,
+      "epochMatches": true,
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-exit",
+      "ready": true,
+      "uptime": 592.3218495416667,
+      "waiter": "8ADDD6EB-C58F-4DBA-B76D-2211DB637AFC"
+    }
+  ],
+  "limits": [
+    "Intervals end at the earliest next dequeue, matching activity end or terminal job outcome; retained activity may outlive a finished job.",
+    "An observer recorded within an interval requires inspection of prior admission and system revocation; it is not automatically a gate violation.",
+    "Only new producer creation is counted; already-admitted read completion or publication is different.",
+    "Foreground publication and blocked admission are scheduling/display facts, never window authority or physical success.",
+    "No absence in this run proves permanent absence or fixes an unrelated metadata-owner failure."
+  ],
+  "hostTraceFile": "fast-product.stderr.log.gz",
+  "revision": "8ce0cf24cffe4ad0d962b497f1aaf2849450eebb"
+}

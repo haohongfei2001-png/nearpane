@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "apps": {
+    "FixtureA": {
+      "bundle": "com.holdsnow.stage-engine-fixture-a",
+      "app": "/Users/runner/work/_temp/yellow-focus/responder/runtime/kit/FixtureA.app",
+      "executable": "/Users/runner/work/_temp/yellow-focus/responder/runtime/kit/FixtureA.app/Contents/MacOS/FixtureA",
+      "sha256": "02c7a43362ee91dea124ec4ff78a6150d87576669a15862b31bd476cf259c12f"
+    },
+    "FixtureB": {
+      "bundle": "com.holdsnow.stage-engine-fixture-b",
+      "app": "/Users/runner/work/_temp/yellow-focus/responder/runtime/kit/FixtureB.app",
+      "executable": "/Users/runner/work/_temp/yellow-focus/responder/runtime/kit/FixtureB.app/Contents/MacOS/FixtureB",
+      "sha256": "887612f332b6ca95fb545febb13c2deb369b05451943be03cd35ad7471cd8a50"
+    },
+    "Controller": {
+      "bundle": "com.holdsnow.nearpane.independent-stage-controller",
+      "app": "/Users/runner/work/_temp/yellow-focus/responder/runtime/kit/Controller.app",
+      "executable": "/Users/runner/work/_temp/yellow-focus/responder/runtime/kit/Controller.app/Contents/MacOS/Controller",
+      "sha256": "9786b67ce3c5c18408dee6714aaceb5b6a59746037c1f4911e187d83af00146e"
+    },
+    "SplitViewHelper": {
+      "bundle": "com.holdsnow.nearpane.independent-stage-split-helper",
+      "executable": "/Users/runner/work/_temp/yellow-focus/responder/runtime/kit/SplitViewHelper",
+      "sha256": "3f7c1540efa65c78ebbf170e39789ecd06135c8c0d607660c8ae2fbdd68a2cae"
+    },
+    "CIWorkspace": {
+      "bundle": "com.holdsnow.nearpane.independent-stage-ci-workspace",
+      "executable": "/Users/runner/work/_temp/yellow-focus/responder/runtime/kit/CIWorkspace",
+      "sha256": "f91a8178cf62da264b30a2207acbb35361d9bbcb683d286bdaa1a5d522a5b3da"
+    }
+  },
+  "archiveSHA256": "565bd1a3302ea0cf872bb62413f053ffbc2b6d9c4b927534ddcc9c2c73ba925a"
+}

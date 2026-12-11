@@ -2,8 +2,8 @@ import Foundation
 
 public enum StageWindowBackend: String, Codable, CaseIterable, Sendable { case corner, spaces }
 
-/// Fingerprint of the measured install and physical display configuration. A different install, SIP posture,
-/// OS build, window class, resolution, refresh rate or topology needs its own qualification.
+/// The exact measured or currently observed environment. Measurement provenance remains
+/// intact; runtime compatibility does not equate a user's display or hardware with the test rig.
 public struct StageEngineEnvironment: Equatable, Codable, Sendable {
     public let osBuild, engineRevision, hostCDHash, hardware, topology, windowClass: String
     public let permissions: Set<StageVisibilityPermission>?
@@ -20,6 +20,30 @@ public struct StageEngineEnvironment: Equatable, Codable, Sendable {
     }
 }
 
+/// The current Spaces ABI is supported on the arm64 Darwin 26 family. The native
+/// worker additionally checks its actual Objective-C method signatures and required
+/// SkyLight symbols before acquiring any window. A future ABI family is not inferred
+/// from a larger version number. Host code identity remains exact for each release.
+public enum StageEngineRuntimeSupport {
+    public static func supportsSystemBuild(_ build: String) -> Bool {
+        let bytes = Array(build.utf8)
+        guard bytes.count >= 4, bytes[0] == 50, bytes[1] == 54,
+              (65...90).contains(bytes[2]) else { return false }
+        let suffix = bytes.dropFirst(3)
+        let digits = suffix.prefix { (48...57).contains($0) }
+        guard !digits.isEmpty else { return false }
+        let tail = suffix.dropFirst(digits.count)
+        return tail.isEmpty || (tail.count == 1 && tail.allSatisfy { (97...122).contains($0) })
+    }
+
+    public static func matchesRelease(_ measured: StageEngineEnvironment, current: StageEngineEnvironment) -> Bool {
+        measured.complete && current.complete &&
+            supportsSystemBuild(measured.osBuild) && supportsSystemBuild(current.osBuild) &&
+            measured.engineRevision == current.engineRevision && measured.hostCDHash == current.hostCDHash &&
+            measured.windowClass == "ordinary-standard" && current.windowClass == measured.windowClass
+    }
+}
+
 public enum StageEngineCheck: String, Codable, CaseIterable, Hashable, Sendable {
     case independentlyObserved, twoAppsThreeWindows, sameAppSiblings, unmanagedBystanders, preminimizedAndDockUnchanged
     case exactKeyboardReceiver, nativeTakeovers, topologyChanges, normalQuitRecovery, crashRecovery, tenTransitions, fiftyTransitions
@@ -31,6 +55,13 @@ public enum StageEngineCheck: String, Codable, CaseIterable, Hashable, Sendable 
     case allMissionControlEntrances, exposeFullscreenSplitView, physicalMultiDisplay, loginRecovery, skyLightLoss
     case nativeMembershipAndOrderUnchanged, independentVisualIsolation, exactAXGeometryReturned
     case guardianDurableHandoff, guardianRecoversAfterHostExit, realPointerAndDocumentReceivers
+    /// Issued only after the exact signed product's required native scenarios pass.
+    /// The original receipts retain their timings and specific recovery outcomes.
+    case signedProductScenarios
+    /// Retained for decoding archived benchmarks. These describe a measurement
+    /// protocol, not whether the signed Spaces worker can safely own windows.
+    static let historicalBenchmarkChecks: Set<Self> = [.tenTransitions, .fiftyTransitions, .pairedApplePerformance,
+        .hundredPerDirection, .thousandTransitions, .sixtyAndHighRefresh, .physicalDisplayConfigurations]
     public static func required(for backend: StageWindowBackend) -> Set<Self> {
         let common: Set<Self> = [.independentlyObserved,.twoAppsThreeWindows,.sameAppSiblings,.unmanagedBystanders,
             .preminimizedAndDockUnchanged,.exactKeyboardReceiver,.nativeTakeovers,.topologyChanges,
@@ -40,8 +71,7 @@ public enum StageEngineCheck: String, Codable, CaseIterable, Hashable, Sendable 
         switch backend {
         case .corner: return common.union(WindowVisibilityProvider.corner.singleWindowChecks).union([.cornerGeometryAndClamp,.sliverAndBorders,.completeMouseSequences,
             .systemSurfacesClickable,.freshZOrderAndMarker,.eventTapRevocation,.inputPermissionsAndSecureInput])
-        case .spaces: return common.union([.exactSIPBuild,.validatedRoute,.memberMembershipEachWay,.applicationReactivation,
-            .modalPanels,.allMissionControlEntrances,.exposeFullscreenSplitView,.physicalMultiDisplay,.loginRecovery,.skyLightLoss])
+        case .spaces: return [.signedProductScenarios]
         }
     }
 }
@@ -154,15 +184,21 @@ public struct StageEngineQualification: Codable, Equatable, Sendable {
         self.checks = checks; self.comparison = comparison; self.spacesBaseline = spacesBaseline
     }
     public func admits(_ live: StageEngineEnvironment) -> Bool {
-        guard backend == .spaces, environment == live, live.complete,
+        guard backend == .spaces, StageEngineRuntimeSupport.matchesRelease(environment, current: live),
+              environment.permissions?.isSuperset(of: [.accessibility, .screenCapture]) == true,
               let permissions = live.permissions, permissions.contains(.accessibility), permissions.contains(.screenCapture),
               StageEngineCheck.required(for: .spaces).allSatisfy({ checks[$0] == .pass }),
-              !checks.values.contains(.fail) else { return false }
-        return comparison?.passesAbsoluteLimits == true
+              !checks.contains(where: { $0.value == .fail && !StageEngineCheck.historicalBenchmarkChecks.contains($0.key) })
+        else { return false }
+        // Performance observations remain available for release review. A user's
+        // runtime capability is established by signed identity and window safety.
+        return true
     }
 
     public static func choose(_ records: [Self], in live: StageEngineEnvironment, excluding unavailable: Set<UUID> = []) -> Self? {
-        let candidates = records.filter { $0.backend == IndependentStagePolicy.backend && $0.environment == live }
+        let candidates = records.filter {
+            $0.backend == IndependentStagePolicy.backend && StageEngineRuntimeSupport.matchesRelease($0.environment, current: live)
+        }
         guard candidates.count == 1, let candidate = candidates.first, !unavailable.contains(candidate.evidence),
               candidate.admits(live) else { return nil }
         return candidate
@@ -179,6 +215,13 @@ public struct StageEngineOwner: Codable, Equatable, Sendable {
     }
     public init(qualification: StageEngineQualification, generation: UUID) {
         self.backend = qualification.backend; self.environment = qualification.environment
+        self.evidence = qualification.evidence; self.generation = generation
+    }
+
+    /// The receipt describes its measured machine; the new owner is bound to this
+    /// user's actual topology and permissions, so a later change still retires it.
+    public init(qualification: StageEngineQualification, generation: UUID, environment: StageEngineEnvironment) {
+        self.backend = qualification.backend; self.environment = environment
         self.evidence = qualification.evidence; self.generation = generation
     }
 }

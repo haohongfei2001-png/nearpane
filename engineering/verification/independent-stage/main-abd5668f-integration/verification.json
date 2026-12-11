@@ -1,0 +1,42 @@
+{
+  "source": "5e1b59cc3a5c97427b8c85835a3d2de039819572",
+  "configuration": "fullHostDebug",
+  "attempts": [
+    {
+      "run": "integration-5e1b59cc",
+      "tests": 136,
+      "failed": [
+        {
+          "suite": "NearpaneTrayTests.FileTrayTests",
+          "test": "expiryRemovesOnlyTheTileAndSameNamedImportsKeepTheirOwnBytes()"
+        },
+        {
+          "suite": "NearpaneTrayTests.FileTrayTests",
+          "test": "shutdownWaitsForWholeAdmittedFileDropAndReopenReadsItsOriginalContents()"
+        },
+        {
+          "suite": "NearpaneTrayTests.TrayCaptureSessionTests",
+          "test": "passiveDismissalAndHistoryNavigationKeepTheActiveCancelTarget()"
+        },
+        {
+          "suite": "NearpaneTrayTests.TrayCaptureSessionTests",
+          "test": "activeCoverFollowsNextModeWithoutChangingPendingShotOrFixedSlots()"
+        }
+      ],
+      "xunitSHA256": "f2c1d102dfec5e58f7d604639219908aad4263e579e802849ee36ea3df8ce3af",
+      "logSHA256": "8c9cd9bdd67c622cb8a4b8bb25619cbabae71da011042ab5d4383d7c1ee212a8"
+    },
+    {
+      "run": "integration-5e1b59cc-recheck",
+      "tests": 47,
+      "failed": [],
+      "xunitSHA256": "302d2c10e25c2f67518767a107442a4b8ec69b0f231c3694a38cc2cdb22b6c99",
+      "logSHA256": "71489aff8601a74c8df60e7ff854a59a48f02966395da516f337c83aeaa88f6b"
+    }
+  ],
+  "uniqueTests": 175,
+  "uniqueSuites": 21,
+  "resolvedPassed": 175,
+  "scope": "Targeted merging regressions; the 4 initially failed tests passed on same binary under normal macOS permissions.",
+  "productQualification": false
+}

@@ -112,8 +112,8 @@ class PublicReleaseGates(unittest.TestCase):
         self.assertEqual(release.VERSION, release.RELEASE_IDENTITY["CFBundleShortVersionString"])
         self.assertEqual(str(release.BUILD), release.RELEASE_IDENTITY["CFBundleVersion"])
         preset = (Path(__file__).resolve().parents[1] / "Sources/NearpaneCore/PublicReleasePreset.swift").read_text()
-        self.assertEqual(re.search(r'public static let version = "([^"]+)"', preset).group(1), release.VERSION)
-        self.assertEqual(int(re.search(r'public static let build = ([0-9]+)', preset).group(1)), release.BUILD)
+        self.assertEqual(re.search(r'static let currentVersion = "([^"]+)"', preset).group(1), release.VERSION)
+        self.assertEqual(int(re.search(r'static let currentBuild = ([0-9]+)', preset).group(1)), release.BUILD)
         self.assertEqual(release.MODULE_TAG, f"nearpane-modules-{release.VERSION}-{release.BUILD}")
         self.assertEqual(release.PUBLISHED_RIFTLET_BY_TAG[release.PUBLISHED_RIFTLET["moduleTag"]],
                          release.PUBLISHED_RIFTLET)

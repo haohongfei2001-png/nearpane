@@ -1,0 +1,63 @@
+{
+  "run": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46861487370",
+  "artifactID": 15595965254,
+  "artifactBytes": 11394,
+  "artifactSHA256": "d0373f29311bf5f185bca5c86bfbc2f737e07ed15fed33c1683233250afa46a6",
+  "driverRevision": "adf053e37530ac814d40f838eb6e9ce0edbc6838",
+  "source": "90e5166c344625d0afe19972a2f578e208b3c422",
+  "actualSignedApp": {
+    "build": 108,
+    "cdhash": "41d9e87791d3b50584c05e3891bb169c68d6f213",
+    "feed": "https://nearpane.com/updates/nearpane/appcast.xml",
+    "host": "54a5fe5386155467e1a6164a0d2b9d20d76d75b8a7c36ba2586e5f58d97a15ae",
+    "id": "com.holdsnow.nearpane.alpha",
+    "publicKey": "4Z3wYEF+qLKWJF0QaAefYBWWUys7PaAW2dFANwLcmUI=",
+    "source": "90e5166c344625d0afe19972a2f578e208b3c422",
+    "team": "ZB9D4T66QB",
+    "tree": "8d0fb35c2ae81544b212c192cf8cad78ea80b3a8e9dc6c134aa91be5e67d0656",
+    "version": "0.1.0"
+  },
+  "originalExit": {
+    "birthMicros": 621678,
+    "birthSeconds": 1796208335,
+    "kernelWaitStatus": 0,
+    "normalRequestAccepted": true,
+    "pid": 8402
+  },
+  "installedExits": [
+    {
+      "birthMicros": 560290,
+      "birthSeconds": 1796208371,
+      "kernelWaitStatus": 0,
+      "normalRequestAccepted": true,
+      "pid": 9497
+    },
+    {
+      "birthMicros": 119697,
+      "birthSeconds": 1796208373,
+      "kernelWaitStatus": 0,
+      "normalRequestAccepted": true,
+      "pid": 9561
+    }
+  ],
+  "endpoint": "signedEngineeringHTTPS",
+  "readyWindow": 35,
+  "readyVersion": "0.1.0",
+  "readyBuild": 108,
+  "feedSHA256": "d55e5704f84c109804d963cdb8412bf157ab46b96192098e6f9b347fea556ac9",
+  "archiveSHA256": "92f2b6df5c14b4e6ce0531cdb3a900f1a7cd3d7f0a9aac8e5c1ee48b3942727d",
+  "feedSignatureVerified": true,
+  "zipSignatureVerified": true,
+  "originalProfile": {
+    "count": 4,
+    "digest": "d7b0b9cc9a4df343e50b3281c64d0fc390a75983b49c065172a63e225fc4df66",
+    "personalFiles": 0
+  },
+  "finalProfile": {
+    "count": 4,
+    "digest": "d7b0b9cc9a4df343e50b3281c64d0fc390a75983b49c065172a63e225fc4df66",
+    "personalFiles": 0
+  },
+  "result": "PASS_PRIVATE_SIGNED_SPARKLE",
+  "publicRelease": "HOLD"
+}

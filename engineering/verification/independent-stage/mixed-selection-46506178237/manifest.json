@@ -1,0 +1,168 @@
+{
+  "run": 46506178237,
+  "source": "13c6672ee6e601718069be8088fcdf77df056041",
+  "hosted": true,
+  "qualificationGranted": false,
+  "status": "MIXED_SELECTION_COMPLETE",
+  "cleanup": true,
+  "metrics": {
+    "singleton": {
+      "completePhysicalConfirmation": {
+        "samples": 3,
+        "medianMS": 1327.3829166666928
+      },
+      "feedbackPresented": {
+        "samples": 0,
+        "medianMS": null
+      },
+      "firstWindowChangeObserved": {
+        "samples": 3,
+        "medianMS": 420.6376250000403
+      },
+      "inputQueueWait": {
+        "samples": 3,
+        "medianMS": 9.397458333296527
+      },
+      "jobFinishedMS": {
+        "samples": 3,
+        "medianMS": 1516.708041666675
+      },
+      "retainedWorkFinishedMS": {
+        "samples": 3,
+        "medianMS": 1516.6187916667013
+      },
+      "targetGroupUsableObserved": {
+        "samples": 3,
+        "medianMS": 1212.3708750000333
+      }
+    },
+    "pair": {
+      "completePhysicalConfirmation": {
+        "samples": 3,
+        "medianMS": 1129.692916666727
+      },
+      "feedbackPresented": {
+        "samples": 0,
+        "medianMS": null
+      },
+      "firstWindowChangeObserved": {
+        "samples": 3,
+        "medianMS": 330.0080416667015
+      },
+      "inputQueueWait": {
+        "samples": 3,
+        "medianMS": 6.578541666726778
+      },
+      "jobFinishedMS": {
+        "samples": 3,
+        "medianMS": 1254.0728750000198
+      },
+      "retainedWorkFinishedMS": {
+        "samples": 3,
+        "medianMS": 1253.963375000012
+      },
+      "targetGroupUsableObserved": {
+        "samples": 3,
+        "medianMS": 1047.854083333391
+      }
+    },
+    "member": {
+      "completePhysicalConfirmation": {
+        "samples": 6,
+        "medianMS": 560.6997708333665
+      },
+      "feedbackPresented": {
+        "samples": 0,
+        "medianMS": null
+      },
+      "firstWindowChangeObserved": {
+        "samples": 0,
+        "medianMS": null
+      },
+      "inputQueueWait": {
+        "samples": 6,
+        "medianMS": 6.835145833349543
+      },
+      "jobFinishedMS": {
+        "samples": 6,
+        "medianMS": 841.6475624999862
+      },
+      "retainedWorkFinishedMS": {
+        "samples": 6,
+        "medianMS": 841.511437500003
+      },
+      "targetGroupUsableObserved": {
+        "samples": 6,
+        "medianMS": 451.2471041666686
+      }
+    }
+  },
+  "frameObserver": {
+    "outsideHeightLimits": 0,
+    "blockers": {
+      "Dock-layer20-full": 96
+    },
+    "reason": "enrolledPanelHasNoVerifiedCaptureStrip",
+    "missingPanelBounds": 0,
+    "laterGroupInputWindows": 3,
+    "status": "UNAVAILABLE",
+    "coveredOrGeometryChanged": 96,
+    "attempts": 32
+  },
+  "files": [
+    {
+      "source": "engine-result.json",
+      "file": "engine-result.json",
+      "sha256": "169ea534958e83546a0fe4cefa8f54305d69b586f1939de55c2cc1f4b3f316f2",
+      "bytes": 3505
+    },
+    {
+      "source": "fixture-cleanup.json",
+      "file": "fixture-cleanup.json",
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198",
+      "bytes": 117
+    },
+    {
+      "source": "ci-workspace-prepare-receipt.json",
+      "file": "ci-workspace-prepare-receipt.json",
+      "sha256": "92e4eef6f6545397b7533d20a5a2f38a78983fb37b9c9fc22d03bf9eeb64be76",
+      "bytes": 591
+    },
+    {
+      "source": "ci-workspace-cleanup-receipt.json",
+      "file": "ci-workspace-cleanup-receipt.json",
+      "sha256": "d131b9b06066864bb4b9f7bebc8de3cf838c6665cc7f5e10cf8b09a7c490ea32",
+      "bytes": 579
+    },
+    {
+      "source": "mixed-selection-timing.json",
+      "file": "mixed-selection-timing.json.gz",
+      "sha256": "cef2a89006a9b471503e7cc6b8576780a4344b0e7ad00476622b1536f4af2b57",
+      "bytes": 36821
+    },
+    {
+      "source": "product/product-result.json",
+      "file": "product-product-result.json.gz",
+      "sha256": "f73b80c44c63c57b44a975fc5565ebd248068ad2059193c74bd6e833eb823c99",
+      "bytes": 420754
+    },
+    {
+      "source": "product/selection-timing.json",
+      "file": "product-selection-timing.json.gz",
+      "sha256": "b6958217095e4e18ef12061bf1192e7b595661e747d620d626019a58ffa625d8",
+      "bytes": 34898
+    },
+    {
+      "source": "product/feedback-frames.jsonl",
+      "file": "product-feedback-frames.jsonl",
+      "sha256": "71f55c87e8054763f2bfe8698116ce3eeed67ede7f8f920f098cb3c4a4c1d2be",
+      "bytes": 266
+    },
+    {
+      "source": "product.stderr.log",
+      "file": "product.stderr.log.gz",
+      "sha256": "524e87d14ac91f13e459207db1bb4479e00549089f5fe0df7eece908482dc59e",
+      "bytes": 3487529
+    }
+  ]
+}

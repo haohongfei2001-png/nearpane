@@ -272,7 +272,7 @@ final class ApplicationUpdater: NSObject, ObservableObject {
 extension ApplicationUpdater: SPUUpdaterDelegate {
     func feedURLString(for updater: SPUUpdater) -> String? {
         // Historical SUFeedURL defaults must not override the signed product channel.
-        ApplicationUpdatePolicy.feedURL
+        ApplicationUpdatePolicy.feedURL(for: bundle.infoDictionary ?? [:])
     }
 
     func updater(_ updater: SPUUpdater, mayPerform updateCheck: SPUUpdateCheck) throws {

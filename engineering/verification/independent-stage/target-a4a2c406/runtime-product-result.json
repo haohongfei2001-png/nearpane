@@ -1,0 +1,328 @@
+{
+  "actualR4Inputs" : 0,
+  "appExpose" : "NOT_RUN",
+  "applicationExitLifecycle" : "NOT_RUN",
+  "cleanup" : true,
+  "coldHiddenPreview" : "NOT_RUN",
+  "desktopGestures" : "NOT_RUN",
+  "dispatchAttempted" : false,
+  "events" : [
+    {
+      "phase" : "stageWindowShutdownEnter",
+      "targets" : 3,
+      "uptime" : 901533.55656279169
+    },
+    {
+      "end" : 901533.55827591673,
+      "milliseconds" : 1.7158333212137222,
+      "phase" : "stageWindowShutdownExit",
+      "released" : true,
+      "start" : 901533.55656008341,
+      "uptime" : 901533.55828758341
+    },
+    {
+      "confirmed" : true,
+      "observations" : [
+        {
+          "readEnd" : 901533.56483591674,
+          "readStart" : 901533.55960833339,
+          "received" : 901533.56487529178,
+          "uptime" : 901533.56487529178,
+          "windows" : [
+            {
+              "framePreserved" : true,
+              "frameRequired" : true,
+              "home" : 4,
+              "homeRequired" : true,
+              "number" : 123030,
+              "onScreen" : true,
+              "pid" : 39281,
+              "space" : 4,
+              "visibilityMatched" : true
+            },
+            {
+              "framePreserved" : true,
+              "frameRequired" : true,
+              "home" : 4,
+              "homeRequired" : true,
+              "number" : 123032,
+              "onScreen" : true,
+              "pid" : 39281,
+              "space" : 4,
+              "visibilityMatched" : true
+            },
+            {
+              "framePreserved" : true,
+              "frameRequired" : true,
+              "home" : 4,
+              "homeRequired" : true,
+              "number" : 123036,
+              "onScreen" : true,
+              "pid" : 39286,
+              "space" : 4,
+              "visibilityMatched" : true
+            }
+          ]
+        },
+        {
+          "readEnd" : 901533.66187512502,
+          "readStart" : 901533.65381662501,
+          "received" : 901533.66193266667,
+          "uptime" : 901533.66193266667,
+          "windows" : [
+            {
+              "framePreserved" : true,
+              "frameRequired" : true,
+              "home" : 4,
+              "homeRequired" : true,
+              "number" : 123030,
+              "onScreen" : true,
+              "pid" : 39281,
+              "space" : 4,
+              "visibilityMatched" : true
+            },
+            {
+              "framePreserved" : true,
+              "frameRequired" : true,
+              "home" : 4,
+              "homeRequired" : true,
+              "number" : 123032,
+              "onScreen" : true,
+              "pid" : 39281,
+              "space" : 4,
+              "visibilityMatched" : true
+            },
+            {
+              "framePreserved" : true,
+              "frameRequired" : true,
+              "home" : 4,
+              "homeRequired" : true,
+              "number" : 123036,
+              "onScreen" : true,
+              "pid" : 39286,
+              "space" : 4,
+              "visibilityMatched" : true
+            }
+          ]
+        }
+      ],
+      "phase" : "stageWindowReturnedHome",
+      "uptime" : 901533.66206804174
+    }
+  ],
+  "foreignWindowReadback" : false,
+  "fullScreenSplitView" : "NOT_RUN",
+  "groupMergeSplit" : "NOT_RUN",
+  "lastReadiness" : {
+    "accessibilityTrusted" : true,
+    "distinctFixtureGroupCount" : 0,
+    "fixtureGroupCount" : 0,
+    "missionControlEvidence" : "signedDockAXListWithoutMC",
+    "missionControlState" : "ordinary",
+    "observedCapability" : "unavailable",
+    "panelVisible" : false,
+    "previewVisibleDisplays" : [
+
+    ],
+    "r4OpenRequested" : false,
+    "snapshotAvailable" : false,
+    "windowDispatchEligible" : false
+  },
+  "lastShutdownReturnReadback" : {
+    "focus" : {
+      "required" : false
+    },
+    "readEnd" : 901533.66187512502,
+    "readStart" : 901533.65381662501,
+    "received" : 901533.66193266667,
+    "uptime" : 901533.66193266667,
+    "verified" : true,
+    "windows" : [
+      {
+        "framePreserved" : true,
+        "frameRequired" : true,
+        "home" : 4,
+        "homeRequired" : true,
+        "number" : 123030,
+        "onScreen" : true,
+        "pid" : 39281,
+        "space" : 4,
+        "visibilityMatched" : true
+      },
+      {
+        "framePreserved" : true,
+        "frameRequired" : true,
+        "home" : 4,
+        "homeRequired" : true,
+        "number" : 123032,
+        "onScreen" : true,
+        "pid" : 39281,
+        "space" : 4,
+        "visibilityMatched" : true
+      },
+      {
+        "framePreserved" : true,
+        "frameRequired" : true,
+        "home" : 4,
+        "homeRequired" : true,
+        "number" : 123036,
+        "onScreen" : true,
+        "pid" : 39286,
+        "space" : 4,
+        "visibilityMatched" : true
+      }
+    ]
+  },
+  "missionControl" : "NOT_RUN",
+  "nativeDesktopReveal" : "NOT_RUN",
+  "nativeDesktopSwitch" : "NOT_RUN",
+  "nativeFullScreen" : "NOT_RUN",
+  "newWindowLifecycle" : "NOT_RUN",
+  "nonce" : "2f1aab74-6460-483d-8dff-1607d91e592f",
+  "purpose" : "product",
+  "qualificationGranted" : false,
+  "r4DispatchStateAtFailure" : {
+    "consentRequestPresent" : false,
+    "groupIssue" : "none",
+    "groupLoadIssue" : "none",
+    "holdsDispatch" : false,
+    "navigationDispatchAvailable" : false,
+    "navigationIssue" : "none",
+    "routesGroupChoice" : true,
+    "snapshotAvailable" : false,
+    "targets" : [
+      {
+        "groupLifetime" : "none",
+        "number" : 123030,
+        "ordinaryLifetime" : "none",
+        "pid" : 39281,
+        "visibleGroupBound" : false
+      },
+      {
+        "groupLifetime" : "none",
+        "number" : 123032,
+        "ordinaryLifetime" : "none",
+        "pid" : 39281,
+        "visibleGroupBound" : false
+      },
+      {
+        "groupLifetime" : "none",
+        "number" : 123036,
+        "ordinaryLifetime" : "none",
+        "pid" : 39286,
+        "visibleGroupBound" : false
+      }
+    ]
+  },
+  "reason" : "fixtureGroupsNotReady",
+  "reasonBeforeCleanup" : "fixtureGroupsNotReady",
+  "schema" : 1,
+  "shutdownReturnReadback" : {
+    "confirmed" : true,
+    "observations" : [
+      {
+        "readEnd" : 901533.56483591674,
+        "readStart" : 901533.55960833339,
+        "received" : 901533.56487529178,
+        "uptime" : 901533.56487529178,
+        "windows" : [
+          {
+            "framePreserved" : true,
+            "frameRequired" : true,
+            "home" : 4,
+            "homeRequired" : true,
+            "number" : 123030,
+            "onScreen" : true,
+            "pid" : 39281,
+            "space" : 4,
+            "visibilityMatched" : true
+          },
+          {
+            "framePreserved" : true,
+            "frameRequired" : true,
+            "home" : 4,
+            "homeRequired" : true,
+            "number" : 123032,
+            "onScreen" : true,
+            "pid" : 39281,
+            "space" : 4,
+            "visibilityMatched" : true
+          },
+          {
+            "framePreserved" : true,
+            "frameRequired" : true,
+            "home" : 4,
+            "homeRequired" : true,
+            "number" : 123036,
+            "onScreen" : true,
+            "pid" : 39286,
+            "space" : 4,
+            "visibilityMatched" : true
+          }
+        ]
+      },
+      {
+        "readEnd" : 901533.66187512502,
+        "readStart" : 901533.65381662501,
+        "received" : 901533.66193266667,
+        "uptime" : 901533.66193266667,
+        "windows" : [
+          {
+            "framePreserved" : true,
+            "frameRequired" : true,
+            "home" : 4,
+            "homeRequired" : true,
+            "number" : 123030,
+            "onScreen" : true,
+            "pid" : 39281,
+            "space" : 4,
+            "visibilityMatched" : true
+          },
+          {
+            "framePreserved" : true,
+            "frameRequired" : true,
+            "home" : 4,
+            "homeRequired" : true,
+            "number" : 123032,
+            "onScreen" : true,
+            "pid" : 39281,
+            "space" : 4,
+            "visibilityMatched" : true
+          },
+          {
+            "framePreserved" : true,
+            "frameRequired" : true,
+            "home" : 4,
+            "homeRequired" : true,
+            "number" : 123036,
+            "onScreen" : true,
+            "pid" : 39286,
+            "space" : 4,
+            "visibilityMatched" : true
+          }
+        ]
+      }
+    ]
+  },
+  "stageWindowShutdown" : {
+    "end" : 901533.55827591673,
+    "milliseconds" : 1.7158333212137222,
+    "released" : true,
+    "start" : 901533.55656008341
+  },
+  "status" : "BLOCKED",
+  "statusBeforeCleanup" : "BLOCKED",
+  "windowCloseLifecycle" : "NOT_RUN",
+  "windowPreviewMetrics" : {
+    "activeStreams" : 0,
+    "cacheEntries" : 0,
+    "captureRequests" : 0,
+    "capturesInFlight" : 0,
+    "chargedPixelBytes" : 0,
+    "deliveredFrames" : 0,
+    "gallerySessions" : 0,
+    "visibleDisplays" : 0,
+    "windowManagementBusy" : false
+  },
+  "yellowButtonRouting" : "NOT_RUN"
+}

@@ -137,7 +137,8 @@ public enum LayoutComposer {
                                captureControlsHeight: Double = 0, trayImageCount: Int? = nil,
                                toolOrder: [String] = [BuiltinCatalog.voice, BuiltinCatalog.screenshots],
                                edge: SurfaceEdge? = nil, spaceCount: Int = 1,
-                               displayAspectRatio: Double = 16.0 / 9.0) -> SurfaceLayout {
+                               displayAspectRatio: Double = 16.0 / 9.0,
+                               usage: SidebarUsageState = .init()) -> SurfaceLayout {
         let w = width.isFinite ? max(0, width) : 0
         let h = height.isFinite ? max(0, height) : 0
         let selectedEdge = edge ?? settings.edge ?? .right
@@ -180,7 +181,7 @@ public enum LayoutComposer {
             case sampleOnlyID: length = railLength
             case BuiltinCatalog.voice where hasTools && voiceEnabled && content != .trayOnly:
                 length = horizontal
-                    ? (voiceCompact ? WorkbenchVisualPolicy.horizontalPausedVoiceWidth : WorkbenchVisualPolicy.horizontalVoiceWidth)
+                    ? (voiceCompact && !usage.voiceInUse ? WorkbenchVisualPolicy.horizontalPausedVoiceWidth : WorkbenchVisualPolicy.horizontalVoiceWidth)
                     : 144
             case BuiltinCatalog.screenshots where hasTools && trayEnabled && content != .voiceOnly:
                 length = horizontal ? WorkbenchVisualPolicy.horizontalScreenshotWidth : trayHeight
@@ -206,40 +207,52 @@ public enum LayoutComposer {
         }
         let gaps = zip(ids, ids.dropFirst()).reduce(0.0) { $0 + gap($1.0, $1.1) }
         func total() -> Double { lengths.values.reduce(0, +) + gaps }
-        func reduce(_ id: String, to minimum: Double) {
-            guard let old = lengths[id], old > minimum, total() > available else { return }
-            lengths[id] = max(minimum, old - (total() - available))
+        func collapse(_ id: String, to minimum: Double) {
+            // Capacity priorities apply to boards sharing the same surface.
+            // One selected domain keeps its natural content extent; the outer
+            // viewport can scroll without compacting that sole working board.
+            guard ids.count > 1, let old = lengths[id], old > minimum, total() > available else { return }
+            // Compact states are discrete. Never shave arbitrary points from a
+            // line, button or content cell merely to make the arithmetic fit.
+            lengths[id] = minimum
         }
-        if horizontal && !hasWindows && total() > available {
-            // A few excess points must not clip the final tool when the text
-            // panels can comfortably yield them. Without Spaces, preserve all
-            // full controls; scroll the natural content only after these reading
-            // widths are exhausted, instead of stowing otherwise usable tools.
-            reduce(BuiltinCatalog.voice, to: WorkbenchVisualPolicy.horizontalPausedVoiceWidth)
-            reduce(BuiltinCatalog.memo, to: 160)
-            reduce(BuiltinCatalog.tasks, to: 160)
-        }
-        if hasWindows && total() > available {
-            // Yield reading space within the actual boards. The minimum retains
-            // direct input and the existing controls; it is never a preview entry
-            // that opens another surface. The lyric board may also yield its
-            // visible reading height; HostLyricsCard keeps the mature 192pt
-            // content at its original scale inside the scrollable viewport.
-            reduce(BuiltinCatalog.voice, to: horizontal ? WorkbenchVisualPolicy.horizontalPausedVoiceWidth : voiceMinimum)
-            reduce(BuiltinCatalog.memo, to: horizontal ? 160 : notesMinimum)
-            reduce(BuiltinCatalog.tasks, to: horizontal ? 160 : 88)
-            reduce(BuiltinCatalog.files, to: horizontal ? 160 : min(fileHeight, 76))
-            if !horizontal {
-                let minimumScreenshot = captureControls + (trayRows > 0 ? 76 : emptyTrayHeight) + feedbackHeight
-                reduce(BuiltinCatalog.screenshots, to: min(trayHeight, minimumScreenshot))
+        let compactTray = horizontal ? WorkbenchVisualPolicy.horizontalScreenshotWidth
+            : min(trayHeight, captureControls + (trayRows > 0 ? 76 : emptyTrayHeight) + feedbackHeight)
+        func compactLength(_ id: String) -> Double? {
+            switch id {
+            case BuiltinCatalog.voice: horizontal ? WorkbenchVisualPolicy.horizontalPausedVoiceWidth : voiceMinimum
+            case BuiltinCatalog.memo: horizontal ? 160 : notesMinimum
+            case BuiltinCatalog.screenshots: compactTray
+            case BuiltinCatalog.files: horizontal ? 160 : min(fileHeight, 76)
+            case BuiltinCatalog.tasks: horizontal ? 160 : 88
+            // Mature lyrics and clock have no smaller state that retains all
+            // controls and complete lines. Outer scrolling preserves them.
+            default: nil
             }
-            if !horizontal { reduce(BuiltinCatalog.lyrics, to: 160) }
+        }
+        let compactable = [BuiltinCatalog.voice, BuiltinCatalog.memo, BuiltinCatalog.tasks,
+                           BuiltinCatalog.files, BuiltinCatalog.screenshots]
+        // Allocation priority never changes the user's chosen display order.
+        for id in compactable where usage.priority(of: id) == 5 {
+            if let minimum = compactLength(id) { collapse(id, to: minimum) }
+        }
+        func fitSpacesViewport() {
+            guard hasWindows, total() > available else { return }
             let tools = lengths.filter { $0.key != BuiltinCatalog.desktop }.values.reduce(0, +)
-            // On normal displays only Spaces scrolls. A physically tiny viewport
-            // may require outer scrolling, but a thumbnail is never shrunk.
             let viewport = max(min(cardLength, available), available - tools - gaps - railLength)
             lengths[BuiltinCatalog.desktop] = min(desiredSpaces, viewport) + railLength
         }
+        fitSpacesViewport()
+        // Only after idle boards and the Spaces viewport yield do current
+        // tools close optional content; a populated tray yields after those.
+        for priority in [3, 2] {
+            for id in compactable where usage.priority(of: id) == priority {
+                if let minimum = compactLength(id) { collapse(id, to: minimum) }
+            }
+        }
+        // An active voice board is never compacted. If the smallest usable
+        // states still exceed the physical screen, the existing outer scroll
+        // keeps every control accessible at its normal size.
         var position = 0.0
         var frames: [String: SurfaceRect] = [:]
         for (index, id) in ids.enumerated() {

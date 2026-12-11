@@ -15,6 +15,9 @@ pub(super) enum PanelOp {
     Open = 1,
     Read = 2,
     Close = 3,
+    // The retained AppKit panel's identity is independent of external focus.
+    // This stays on the same main queue, including after an uncertain write.
+    Identity = 4,
 }
 #[derive(Copy, Clone, Default)]
 #[repr(C)]
@@ -28,6 +31,7 @@ pub(super) struct Panel {
     pub focus_same: u32,
     pub close_issued: u32,
     pub focus_read_error: i32,
+    pub frontmost_gap_window: u32,
 }
 impl Panel {
     fn focus_confirmed(self) -> bool {
@@ -77,6 +81,7 @@ impl<P: Platform> State<P> {
         let deadline = started + HOME_DISCOVERY_BUDGET;
         let mut previous = None;
         let mut observed_home = None;
+        let mut recovered_window = None;
         let mut iteration = 0u32;
         let mut waited = Duration::ZERO;
         loop {
@@ -88,13 +93,17 @@ impl<P: Platform> State<P> {
             let panel_began = self.sys.now();
             let panel = self.sys.canary(PanelOp::Read, a)?;
             let panel_read = self.sys.now();
-            // Only the platform's retained Finder desktop role-read gap can
-            // wait. A changed object/owner or contradictory Boolean/error pair
-            // is a refusal, including when another field is unavailable.
-            let missing_role = panel.focus_same == 0 && panel.focus_read_error == -25204 &&
+            // Only a retained Finder desktop role gap or a separately proven
+            // ordinary receiver's AXFrontmost gap may wait for fresh evidence.
+            // Neither is itself a positive focus observation.
+            let retained_gap = panel.focus_same == 0 && panel.focus_read_error == -25204 &&
                 panel.opened == 1 && panel.absent == 0;
+            let missing_role = retained_gap && panel.frontmost_gap_window == 0;
+            let missing_frontmost = retained_gap && panel.frontmost_gap_window != 0;
             if panel.window() != Some(window) || panel.registered != 1 ||
-                (!panel.focus_confirmed() && !missing_role) {
+                (!panel.focus_confirmed() && !retained_gap) ||
+                (panel.frontmost_gap_window != 0 && !missing_frontmost) ||
+                (recovered_window.is_some() && !panel.focus_confirmed()) {
                 return Err(unknown(Why::ProbeFocus));
             }
             if panel_read >= deadline {
@@ -144,17 +153,36 @@ impl<P: Platform> State<P> {
             // Even a complete membership read cannot fill a missing focus
             // observation. Keep checking positive topology/identity conflicts
             // above, then require two new complete samples after this gap.
-            if missing_role { confirmed = None; }
+            if missing_frontmost {
+                if previous.is_none() || confirmed != previous || panel.frontmost_gap_window == window.number {
+                    return Err(unknown(Why::ProbeFocus));
+                }
+                recovered_window = Some(panel.frontmost_gap_window);
+            }
+            if let Some(receiver) = recovered_window {
+                a.active()?;
+                let home = confirmed.ok_or(unknown(Why::Membership))?;
+                let memberships = self.sys.spaces(c, receiver)?;
+                if memberships.len() != 1 || !memberships.contains(&home.id) ||
+                    !self.sys.members(c, home.id)?.contains(&u64::from(receiver)) {
+                    return Err(unknown(Why::Membership));
+                }
+                a.active()?;
+                if self.sys.connection()? != c || !fixed(&baseline.topology, &self.sys.desktops(c)?) {
+                    return Err(unknown(Why::Topology));
+                }
+            }
+            if missing_role || missing_frontmost { confirmed = None; }
             let now = self.sys.now();
             let expired = now >= deadline;
             if std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some() {
-                eprintln!("{{\"event\":\"spacesLaunchHome\",\"phase\":\"sample\",\"window\":{},\"confirmedHome\":{},\"previousHome\":{},\"deadlineReached\":{},\"twoMatchingHomes\":{},\"iteration\":{},\"elapsedMS\":{},\"budgetMS\":{},\"waitMS\":{},\"panelReadMS\":{},\"systemReadMS\":{},\"reverseContains\":{},\"focusSame\":{},\"focusReadError\":{}}}",
+                eprintln!("{{\"event\":\"spacesLaunchHome\",\"phase\":\"sample\",\"window\":{},\"confirmedHome\":{},\"previousHome\":{},\"deadlineReached\":{},\"twoMatchingHomes\":{},\"iteration\":{},\"elapsedMS\":{},\"budgetMS\":{},\"waitMS\":{},\"panelReadMS\":{},\"systemReadMS\":{},\"reverseContains\":{},\"focusSame\":{},\"focusReadError\":{},\"frontmostGapWindow\":{}}}",
                     window.number,confirmed.map_or(0,|h|h.id),previous.map_or(0,|h:Home|h.id),expired,
                     confirmed.is_some() && confirmed==previous,iteration,now.saturating_duration_since(started).as_millis(),
                     HOME_DISCOVERY_BUDGET.as_millis(),waited.as_millis(),panel_read.saturating_duration_since(panel_began).as_millis(),
                     now.saturating_duration_since(panel_read).as_millis(),
                     reverse_contains.map_or("null".to_owned(),|value|value.to_string()),
-                    panel.focus_same,panel.focus_read_error);
+                    panel.focus_same,panel.focus_read_error,panel.frontmost_gap_window);
             }
             if expired {
                 return Err(unknown(Why::Membership));
@@ -240,7 +268,7 @@ impl<P: Platform> State<P> {
                 return Err(fail(Why::TrialOwnWindow));
             }
             phase = "initial-visible-view";
-            let original = self.view(c, lease, &w, 0, false)?;
+            let original = self.view(c, lease, &w, 0, false, None)?;
             self.launch.as_mut().unwrap().frame = Some(original.rect);
             phase = "hide";
             let hidden = self.hide(c, lease, original.rect, route, a);
@@ -249,7 +277,7 @@ impl<P: Platform> State<P> {
             hidden?;
             let sid = sid.ok_or(unknown(Why::Unowned))?;
             phase = "hidden-view";
-            let read = self.view(c, lease, &w, sid, true)?;
+            let read = self.view(c, lease, &w, sid, true, None)?;
             if read.rect != original.rect {
                 return Err(unknown(Why::Identity));
             }
@@ -278,9 +306,8 @@ impl<P: Platform> State<P> {
             let before = self.sys.all(c)?;
             let top = self.sys.desktops(c)?;
             let panel = self.sys.canary(PanelOp::Prepare, a)?;
-            let after = self.sys.canary(PanelOp::Read, a)?;
+            let after = self.sys.canary(if require_focus { PanelOp::Read } else { PanelOp::Identity }, a)?;
             if before.is_empty()
-                || self.sys.all(c)? != before
                 || !fixed(&top, &self.sys.desktops(c)?)
                 || [panel, after]
                     .iter()
@@ -312,7 +339,7 @@ impl<P: Platform> State<P> {
         }
         let (lease, frame) = (run.lease, run.frame);
         if !run.restored {
-            let p = self.sys.canary(PanelOp::Read, a)?;
+            let p = self.sys.canary(if require_focus { PanelOp::Read } else { PanelOp::Identity }, a)?;
             if require_focus && !p.focus_confirmed() {
                 return Err(unknown(Why::ProbeFocus));
             }
@@ -326,7 +353,7 @@ impl<P: Platform> State<P> {
                 }
                 if self.owned.contains_key(&lease.window) || self.slots.contains_key(&lease.slot) {
                     let top = self.topology(c, lease.slot.home)?;
-                    let result = self.restore_member(c, lease, route, &top, a);
+                    let result = self.restore_member(c, lease, route, WindowScope::Transaction(&top), a, false).map(|_| ());
                     trace_result("restore-member", &result, self.launch.as_ref());
                     result?;
                 }
@@ -335,7 +362,7 @@ impl<P: Platform> State<P> {
                     return Err(fail(Why::TrialOwnWindow));
                 }
                 for _ in 0..2 {
-                    let seen = self.view(c, lease, &w, 0, false).inspect_err(|&fault| trace_fault("canary-returned-view", lease, 0, fault))?;
+                    let seen = self.view(c, lease, &w, 0, false, None).inspect_err(|&fault| trace_fault("canary-returned-view", lease, 0, fault))?;
                     if frame.is_some_and(|original| seen.rect != original) {
                         trace_geometry("canary-returned-frame", lease, Seen { rect: frame.unwrap(), ..seen }, seen);
                         return Err(unknown(Why::Identity));
@@ -347,7 +374,7 @@ impl<P: Platform> State<P> {
             self.launch.as_mut().unwrap().restored = true;
         }
         let pending = self.launch.as_ref().unwrap();
-        let before_close = self.sys.canary(PanelOp::Read, a)?;
+        let before_close = self.sys.canary(PanelOp::Identity, a)?;
         // A serialized main-thread read can prove an earlier queued callback expired
         // before it called close. An issued close is only observed, never resent.
         if before_close.absent != 1 && (!pending.close_sent || before_close.close_issued == 0) {
@@ -355,15 +382,15 @@ impl<P: Platform> State<P> {
             self.launch.as_mut().unwrap().close_sent = true;
             self.sys.canary(PanelOp::Close, a)?;
         }
-        // A close is never reissued. Recheck the original Space set and independently
-        // prove the exact AppKit window and its CG number both disappeared.
+        // A close is never reissued. Prove the exact AppKit window, its CG number
+        // and our parking Space disappeared; unrelated raw Spaces are not ours.
         let end = self.sys.now() + DEADLINE;
         let mut streak = 0;
         let mut last_absence_fault = None;
         loop {
             a.observation()?;
             let run = self.launch.as_ref().unwrap();
-            let p = self.sys.canary(PanelOp::Read, a)?;
+            let p = self.sys.canary(if require_focus { PanelOp::Read } else { PanelOp::Identity }, a)?;
             let number = lease.map_or(p.number, |l| l.window.number);
             if require_focus && !p.focus_confirmed() {
                 return Err(unknown(Why::ProbeFocus));
@@ -399,10 +426,14 @@ impl<P: Platform> State<P> {
                 // acknowledge the close. A pending close retains the slot for recovery.
                 if let Some(l) = lease.filter(|l| self.slots.contains_key(&l.slot)) {
                     let top = self.topology(c, l.slot.home)?;
-                    self.cleanup(c, l.slot, &top, a)?;
+                    self.cleanup(c, l.slot, WindowScope::Transaction(&top), a)?;
                 }
                 let run = self.launch.as_ref().unwrap();
-                if self.sys.all(c)? == run.initial && self.slots.is_empty() && self.owned.is_empty()
+                let parking_absent = match run.parking {
+                    Some(sid) => !self.sys.all(c)?.contains(&sid),
+                    None => true,
+                };
+                if parking_absent && self.slots.is_empty() && self.owned.is_empty()
                 {
                     streak += 1;
                     if streak == 2 {

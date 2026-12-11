@@ -1,0 +1,5 @@
+host	Run complete product test suite	2026-12-03T13:14:25.3641270Z ◇ Test allocationNeverReordersUserModulesOrChangesTheirSharedThickness() started.
+host	Run complete product test suite	2026-12-03T13:14:25.3642680Z ✘ Test allocationNeverReordersUserModulesOrChangesTheirSharedThickness() recorded an issue at SidebarUsageAllocationTests.swift:80:13: Expectation failed: frames.allSatisfy { edge.isHorizontal ? $0.height == 192 : $0.width == 240 }
+host	Run complete product test suite	2026-12-03T13:14:25.3644760Z ✘ Test allocationNeverReordersUserModulesOrChangesTheirSharedThickness() recorded an issue at SidebarUsageAllocationTests.swift:80:13: Expectation failed: frames.allSatisfy { edge.isHorizontal ? $0.height == 192 : $0.width == 240 }
+host	Run complete product test suite	2026-12-03T13:14:25.3646220Z ✘ Test allocationNeverReordersUserModulesOrChangesTheirSharedThickness() failed after 0.001 seconds with 2 issues.
+host	Run complete product test suite	2026-12-03T13:15:40.0734590Z ✘ Test run with 1521 tests in 227 suites failed after 77.226 seconds with 2 issues.

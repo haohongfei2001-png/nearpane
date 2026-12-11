@@ -1,0 +1,178 @@
+{
+  "schema": 1,
+  "qualificationGranted": false,
+  "sourceTrace": "fast-product.stderr.log.gz",
+  "phaseCounts": {
+    "observer-navigation-wait-enter": 1,
+    "cold-opening-directory-staged": 1,
+    "desktop-foreground-published": 7,
+    "navigation-initial-observation-complete": 1,
+    "observer-navigation-wait-exit": 1
+  },
+  "initialCompletionsWithObserverAdmissionBlockedTrue": 1,
+  "creatorKindCounts": {
+    "observer": 10,
+    "direct": 2,
+    "metadata-owner": 6
+  },
+  "foregroundSnapshotKinds": {
+    "complete": 6,
+    "incomplete-or-unknown": 1
+  },
+  "protectedR4IntervalCount": 1,
+  "observerProducersInsideProtectedR4Intervals": 0,
+  "jobIntervals": [
+    {
+      "dequeue": {
+        "originalLine": 67,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "FF4E6C16-2326-419D-8717-30C29D83E59E",
+        "event": "independentStageProduct",
+        "job": "2DD9CAEA-80A5-4746-8E76-A55596896F2A",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": false,
+        "taskPriority": 25,
+        "uptime": 710.6244872083333,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 275,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "2DD9CAEA-80A5-4746-8E76-A55596896F2A",
+        "phase": "navigation-user-activity-end",
+        "uptime": 715.1385194166667
+      },
+      "terminalOutcome": {
+        "originalLine": 274,
+        "event": "independentStageProduct",
+        "phase": "navigation-job-failed",
+        "reason": "窗口或焦点已变化，本次切换已停止。",
+        "uptime": 715.1382940416667
+      },
+      "exclusiveBoundaryLine": 275,
+      "protectedR4Observed": true,
+      "initialObservationCompletions": [
+        {
+          "originalLine": 98,
+          "epoch": "FF4E6C16-2326-419D-8717-30C29D83E59E",
+          "event": "independentStageProduct",
+          "job": "2DD9CAEA-80A5-4746-8E76-A55596896F2A",
+          "observerAdmissionBlocked": true,
+          "phase": "navigation-initial-observation-complete",
+          "uptime": 712.1052995
+        }
+      ],
+      "observerProducersDuringInterval": [],
+      "observerProducersAfterInitialCompletion": [],
+      "systemOwnershipChangesDuringInterval": [],
+      "foregroundPublicationCount": 7,
+      "foregroundPublicationSamples": [
+        {
+          "originalLine": 94,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "2DD9CAEA-80A5-4746-8E76-A55596896F2A",
+          "navigationEpoch": "FF4E6C16-2326-419D-8717-30C29D83E59E",
+          "phase": "desktop-foreground-published",
+          "producer": "9E1944C1-54F9-4CDB-A6A9-4DD983837481",
+          "readRevision": 6,
+          "snapshotPresent": true,
+          "uptime": 712.04351125
+        },
+        {
+          "originalLine": 140,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "2DD9CAEA-80A5-4746-8E76-A55596896F2A",
+          "navigationEpoch": "FF4E6C16-2326-419D-8717-30C29D83E59E",
+          "phase": "desktop-foreground-published",
+          "producer": "39F5F8E5-39DF-4C5D-88AB-6C530F37B8EB",
+          "readRevision": 7,
+          "snapshotPresent": true,
+          "uptime": 712.4510561666667
+        },
+        {
+          "originalLine": 252,
+          "catalogComplete": true,
+          "event": "independentStageProduct",
+          "job": "2DD9CAEA-80A5-4746-8E76-A55596896F2A",
+          "navigationEpoch": "FF4E6C16-2326-419D-8717-30C29D83E59E",
+          "phase": "desktop-foreground-published",
+          "producer": "B1968465-D69A-4079-8986-F3445B477D45",
+          "readRevision": 11,
+          "snapshotPresent": true,
+          "uptime": 714.9451787500001
+        },
+        {
+          "originalLine": 266,
+          "catalogComplete": false,
+          "event": "independentStageProduct",
+          "job": "2DD9CAEA-80A5-4746-8E76-A55596896F2A",
+          "navigationEpoch": "FF4E6C16-2326-419D-8717-30C29D83E59E",
+          "phase": "desktop-foreground-published",
+          "producer": "0D81D547-EBD2-4889-B377-3CA3EDEE3D5A",
+          "readRevision": 12,
+          "snapshotPresent": true,
+          "uptime": 715.1285085833334
+        }
+      ]
+    }
+  ],
+  "events": [
+    {
+      "originalLine": 76,
+      "epoch": "93868163-3683-4F26-9B14-01EECF0BD40C",
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-enter",
+      "revision": 5,
+      "uptime": 710.6470359583334,
+      "waiter": "B25CDD7B-B9F0-4A08-BF0B-5509F7AF0436"
+    },
+    {
+      "originalLine": 84,
+      "boundaryRevision": 4,
+      "event": "independentStageProduct",
+      "phase": "cold-opening-directory-staged",
+      "revision": 5,
+      "token": "A3DAC14E-E7CC-42CC-89AF-060AC242E986",
+      "uptime": 711.6426384583334
+    },
+    {
+      "originalLine": 98,
+      "epoch": "FF4E6C16-2326-419D-8717-30C29D83E59E",
+      "event": "independentStageProduct",
+      "job": "2DD9CAEA-80A5-4746-8E76-A55596896F2A",
+      "observerAdmissionBlocked": true,
+      "phase": "navigation-initial-observation-complete",
+      "uptime": 712.1052995
+    },
+    {
+      "originalLine": 278,
+      "blocked": false,
+      "cancelled": false,
+      "dispatching": false,
+      "durationMS": 4557.893333333254,
+      "epochMatches": true,
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-exit",
+      "ready": true,
+      "uptime": 715.2049347083333,
+      "waiter": "B25CDD7B-B9F0-4A08-BF0B-5509F7AF0436"
+    }
+  ],
+  "limits": [
+    "Intervals end at the earliest next dequeue, matching activity end or terminal job outcome; retained activity may outlive a finished job.",
+    "An observer recorded within an interval requires inspection of prior admission and system revocation; it is not automatically a gate violation.",
+    "Only new producer creation is counted; already-admitted read completion or publication is different.",
+    "Foreground publication and blocked admission are scheduling/display facts, never window authority or physical success.",
+    "No absence in this run proves permanent absence or fixes an unrelated metadata-owner failure.",
+    "Foreground records are sampled first/last per job to keep the package compact; total counts are independently recomputed from the full original stderr."
+  ],
+  "hostTraceFile": "fast-product.stderr.log.gz",
+  "revision": "78bf65d7a958cbcde63122bc2111c18464eb0262"
+}

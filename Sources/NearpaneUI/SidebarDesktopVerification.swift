@@ -71,6 +71,28 @@ import NearpaneCore
         private(set) var documentHandshake: [String: Any] = [:]
         private(set) var requestedCommand: Documents.Command?
 
+        var pressureReader: [String: Any] = [:]
+        func observedPressureRead(_ snapshot: DesktopSnapshot) {
+            let current = snapshot.scopes.filter { $0.displayID == screen.id }.flatMap(\.records).filter(\.isCurrent)
+            pressureReader = ["reply": true, "revision": snapshot.revision, "screenPresent": snapshot.displays.contains { $0.id == screen.id },
+                "currentRecords": current.count, "currentOrdinaryUUIDs": current.compactMap(\.ordinaryUUID).map(\.uuidString),
+                "windowCount": snapshot.windows.count, "originalOwnerWindowCount": snapshot.windows.filter { $0.metadata?.pid == pid }.count]
+            if let native = snapshot.native {
+                pressureReader["population"] = native.population.rawValue
+                pressureReader["accessibility"] = native.accessibility.rawValue
+                pressureReader["spaces"] = native.spaces.rawValue
+                pressureReader["beganUptime"] = native.beganUptime
+                pressureReader["endedUptime"] = native.endedUptime
+                pressureReader["windowLimitReached"] = native.windowLimitReached
+                pressureReader["catalogComplete"] = native.catalogComplete.map { $0 as Any } ?? NSNull()
+                pressureReader["catalogIssueCount"] = native.catalogIssues?.count ?? 0
+                pressureReader["stageManagerEnabled"] = native.stageManagerEnabled.map { $0 as Any } ?? NSNull()
+            }
+        }
+        func failedPressureRead(_ error: Error) {
+            pressureReader = ["reply": false, "domain": (error as NSError).domain, "code": (error as NSError).code]
+        }
+
         init(url: URL, screen: ScreenGeometry) throws {
             self.url = url; self.screen = screen
             let documents = try JSONDecoder().decode(Documents.self, from: Data(contentsOf: url))
@@ -190,8 +212,12 @@ import NearpaneCore
                 throw NSError(domain: "Nearpane.DesktopVisual", code: 6, userInfo: [NSLocalizedDescriptionKey:
                     "The final physical cohort no longer matches its ready command, attributed owner or window appearance."])
             }
-            let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
-            let publicIDs = Set(NSWindow.windowNumbers(options: .allApplications)?.map(\.uint32Value) ?? [])
+            guard let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]],
+                  let publicWindows = NSWindow.windowNumbers(options: .allApplications) else { throw CocoaError(.fileReadUnknown) }
+            if documents.windows.isEmpty, rows.contains(where: {
+                $0[kCGWindowOwnerPID as String] as? Int32 == pid && $0[kCGWindowLayer as String] as? Int == 0
+            }) { throw CocoaError(.fileReadCorruptFile) }
+            let publicIDs = Set(publicWindows.map(\.uint32Value))
             var actual: [PhysicalWindow] = []
             for document in documents.windows {
                 let matches = rows.filter { ($0[kCGWindowNumber as String] as? UInt32) == document.number }
@@ -278,6 +304,9 @@ import NearpaneCore
         }
     }
 
+    private var pressureFeedReadback: [String: Any] = [:]
+    public private(set) var pressureWindowReadback: [String: Any] = [:]
+    public private(set) var pressureLayout: SurfaceLayout?
     public let controller: EdgeWindowController
     private let source: Source
     private let pointer = WorkspacePointerRegistry()
@@ -307,14 +336,103 @@ import NearpaneCore
         self.host = host; self.modules = modules; self.screen = screen
         let source = try Source(url: cohort, screen: screen)
         self.source = source
-        previews = WindowContentPreview(readOverview: { request in try await source.read(request) },
+        let read: NativeDesktopProvider.Read
+        if ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_PRESSURE"] == ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_DESKTOP_VISUAL"] {
+            guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true",
+                  let packaged = NativeDesktopProvider.packagedReader(overview: true) else { throw CocoaError(.featureUnsupported) }
+            read = { request in
+                do {
+                    let snapshot = try await packaged(request)
+                    await source.observedPressureRead(snapshot)
+                    return snapshot
+                } catch {
+                    await source.failedPressureRead(error)
+                    throw error
+                }
+            }
+        } else { read = { request in try await source.read(request) } }
+        previews = WindowContentPreview(readOverview: read,
             stageGroupProfile: support, permitsGalleryWindow: { key in key.pid == source.pid && key.birth == source.birth })
         controller = EdgeWindowController(host: host, modules: modules)
         pointer.windowPreviews = previews
         controller.usePointer(pointer)
         // Visual inspection cannot issue a fixture or foreign window action.
         controller.window?.ignoresMouseEvents = true
+        if ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_PRESSURE"] != nil {
+            controller.observeRenderedLayout { [weak self] layout in self?.pressureLayout = layout }
+        }
     }
+
+    /// The independent document app changes its own windows. Each group below
+    /// comes from the ordinary product observation and persisted group directory.
+    public func presentPressure(edge: SurfaceEdge, count: Int) async throws -> [UInt32: UUID] {
+        let command = Documents.Command(layout: "natural", edge: edge.rawValue, dark: false, count: count, groupSizes: nil)
+        try JSONEncoder().encode(command).write(to: source.url.deletingLastPathComponent().appendingPathComponent("command.json"), options: .atomic)
+        _ = try await source.waitForDocuments(command)
+        guard previews.desktopVisualGroups == nil, let feed = previews.currentDesktop else { throw CocoaError(.coderInvalidValue) }
+        var settings = DisplaySettings()
+        settings.edge = edge
+        settings.measures[.panelWidth] = .init(360, .points)
+        await host.setDisplaySettings(settings, id: screen.id)
+        await host.setWindowThumbnails(true)
+        modules.domainSelection.selectManually(BuiltinCatalog.desktop,
+            favoriteIDs: Set(DualSurfacePolicy.favorites(host.registry.preferences).map(\.id)))
+        modules.domainSelection.collapseOverflow()
+        previews.setVisible(true, on: screen.id)
+        controller.place(on: screen, primary: screen.id, content: .full)
+        controller.presentIfNeeded()
+        let start = ProcessInfo.processInfo.systemUptime, deadline = ContinuousClock.now.advanced(by: .seconds(12))
+        var last = "no newly published ordinary desktop"
+        // The panel consumes the observer's publication. A competing management
+        // read can advance its revision before that observer publishes the UI.
+        feed.changed()
+        repeat {
+            let next = feed.snapshot
+            pressureFeedReadback = ["observer": feed.verificationObserverState,
+                "panelVisible": controller.window?.isVisible == true, "displaySnapshotPresent": next != nil,
+                "displayRevision": next.map { $0.revision as Any } ?? NSNull(),
+                "displayFresh": next?.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime) ?? false,
+                "minimumBeganUptime": start,
+                "panelGroupCount": controller.renderedGroupCount.map { $0 as Any } ?? NSNull(),
+                "renderedLayout": pressureLayout != nil, "heldGroups": feed.stageEngine.heldGroups.count,
+                "departure": feed.departingPictures != nil, "requestedCount": count]
+            if let snapshot = next, let native = snapshot.native,
+               native.beganUptime >= start, snapshot.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime),
+               native.accessibility == .available, native.spaces == .observed, native.catalogComplete == true,
+               native.catalogIssues?.isEmpty != false, !native.windowLimitReached,
+               native.stageManagerEnabled == false, let display = snapshot.displays.first(where: { $0.id == screen.id }),
+               snapshot.scopes.filter({ $0.displayID == screen.id }).flatMap(\.records).filter({ $0.isCurrent && $0.ordinaryUUID != nil }).count == 1 {
+                let exact = try source.physicalCohort()
+                let groups = feed.visibleGroups(in: snapshot, on: display)
+                let own = groups.filter { $0.key.pid == source.pid && $0.key.birth == source.birth }
+                let numbers = Set(exact.windows.map(\.number))
+                pressureFeedReadback["groupMembers"] = groups.count
+                pressureFeedReadback["originalOwnerGroupMembers"] = own.count
+                pressureFeedReadback["originalWindowCount"] = numbers.count
+                last = "observed \(groups.count) group members, owned \(own.count), rendered \(controller.renderedGroupCount.map(String.init) ?? "unknown"), requested \(count)"
+                if controller.renderedGroupCount == count, pressureLayout?.isHorizontal == edge.isHorizontal,
+                   own.count == count, groups.count == own.count, Set(own.keys.map(\.number)) == numbers,
+                   Set(own.values.map(\.id)).count == count, own.values.allSatisfy({ $0.members.count == 1 }),
+                   feed.stageEngine.heldGroups.isEmpty, feed.departingPictures == nil,
+                   Set(snapshot.activeSpaceWindows(on: screen.id, now: .now, uptime: ProcessInfo.processInfo.systemUptime).compactMap { $0.metadata?.number }) == numbers {
+                    pressureWindowReadback = ["pid": source.pid, "birth": source.birth,
+                        "snapshotRevision": snapshot.revision, "sampledUptime": native.endedUptime,
+                        "screenWidth": screen.frame.width, "screenHeight": screen.frame.height,
+                        "windowServerFrontToBack": exact.frontToBack, "windows": exact.windows.map { window in
+                            ["number": window.number, "frame": ["x": window.frame.x, "y": window.frame.y,
+                                "width": window.frame.width, "height": window.frame.height]] as [String: Any]
+                        }]
+                    return Dictionary(uniqueKeysWithValues: own.map { ($0.key.number, $0.value.id) })
+                }
+            }
+            try await Task.sleep(for: .milliseconds(100))
+        } while ContinuousClock.now < deadline
+        throw NSError(domain: "Nearpane.SidebarPressure", code: 1, userInfo: [NSLocalizedDescriptionKey: last])
+    }
+
+    public var pressureReaderEvidence: [String: Any] { ["packagedReader": source.pressureReader, "sidebarFeed": pressureFeedReadback] }
+    public var pressureFixturePID: Int32 { source.pid }
+    public var pressureNotesIdle: Bool { !modules.notebook.isUsingBoard && !modules.notebook.hasUnsavedChanges }
 
     @discardableResult public func seedNotes(includingTasks: Bool = false) -> Bool {
         guard NativeVerificationAccessibility.isEnabled else { return false }
@@ -334,18 +452,27 @@ import NearpaneCore
 
     public func present(edge: SurfaceEdge, spaceCount: Int, dark: Bool, documentLayout: String = "natural",
                         groupMemberCounts: [Int]? = nil, documentCount: Int? = nil,
-                        commandUptime: TimeInterval) async throws {
+                        commandUptime: TimeInterval, horizontalHeight: Double? = nil,
+                        activeModuleID: String? = nil, documentGroupMemberCounts: [Int]? = nil) async throws {
         sceneRequestUptime = commandUptime
         acceptedCaptureState = nil
         renderReadiness = [:]
         packagedReaderOrder = [:]
         let windowCount = groupMemberCounts?.reduce(0, +) ?? spaceCount
-        let expectedDocumentCount = groupMemberCounts.map { max(1, $0.reduce(0, +)) } ?? documentCount ?? max(3, spaceCount)
+        // Selecting another domain can leave the same real document cohort in
+        // place. Its physical grouping is independent of the visible cards.
+        let documentGroups = groupMemberCounts ?? documentGroupMemberCounts
+        let expectedDocumentCount = documentGroups.map { max(1, $0.reduce(0, +)) } ?? documentCount ?? max(3, spaceCount)
         if let counts = groupMemberCounts {
             guard counts.count == spaceCount, counts.allSatisfy({ $0 > 0 }) else { throw CocoaError(.coderInvalidValue) }
         }
+        if let counts = documentGroupMemberCounts {
+            // The zero-group tool scenes retain their original one-window
+            // document cohort and its explicit empty grouping command.
+            guard counts.allSatisfy({ $0 > 0 }) else { throw CocoaError(.coderInvalidValue) }
+        }
         let command = Documents.Command(layout: documentLayout, edge: edge.rawValue,
-            dark: dark, count: expectedDocumentCount, groupSizes: groupMemberCounts)
+            dark: dark, count: expectedDocumentCount, groupSizes: documentGroups)
         documentCommandUnchanged = acceptedDocumentCommand == command
         // Record full-command transitions separately from per-window pixels.
         // A group-count change can retain an unchanged first document; only a
@@ -374,29 +501,51 @@ import NearpaneCore
         } else { previews.desktopVisualGroups = nil }
         var settings = DisplaySettings()
         settings.edge = edge
+        if let horizontalHeight {
+            guard edge.isHorizontal, (160...280).contains(horizontalHeight) else { throw CocoaError(.coderInvalidValue) }
+            settings.measures[.panelHeight] = .init(horizontalHeight, .points)
+        }
         await host.setDisplaySettings(settings, id: screen.id)
         await host.setWindowThumbnails(true)
+        let active = activeModuleID ?? (spaceCount > 0 ? BuiltinCatalog.desktop : BuiltinCatalog.lyrics)
+        let preferences = DualSurfacePolicy.enabled(host.registry.preferences, content: .full)
+            .filter { preference in host.registry.manifests.contains { $0.id == preference.id } }
+        let favorites = DualSurfacePolicy.favorites(preferences)
+        guard preferences.contains(where: { $0.id == active }), spaceCount == 0 || active == BuiltinCatalog.desktop else {
+            throw CocoaError(.coderInvalidValue)
+        }
+        modules.domainSelection.selectManually(active, favoriteIDs: Set(favorites.map(\.id)))
+        modules.domainSelection.collapseOverflow()
         previews.setVisible(spaceCount > 0, on: screen.id)
         previews.currentDesktop?.changed()
-        controller.place(on: screen, primary: screen.id, content: spaceCount > 0 ? .full : .toolsOnly)
+        controller.place(on: screen, primary: screen.id, content: .full)
         controller.window?.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         controller.presentIfNeeded()
         // Source publication, native layout and capture delivery are independent.
         // The final barrier below checks all three against this command before
         // admitting a screenshot; a same-count prior snapshot cannot pass it.
-        let enabled = Set(host.registry.preferences.filter(\.enabled).map(\.id))
         let resolved = host.panelPresentationSettings(on: screen.id)
         let notesWidth = edge.isHorizontal ? 240 : (resolved.panel(on: screen, fallbackEdge: edge)?.width ?? 240)
+        #if canImport(NearpaneTray)
+        let captureActive = modules.tray.captureSessionActive
+        #else
+        let captureActive = false
+        #endif
         guard let expected = PanelSizeLayout(settings: resolved, screen: screen, edge: edge,
-            content: spaceCount > 0 ? .full : .toolsOnly,
-            voice: enabled.contains(BuiltinCatalog.voice), tray: enabled.contains(BuiltinCatalog.screenshots), floating: false,
-            toolOrder: host.registry.preferences.filter(\.enabled).map(\.id), voiceCompact: modules.voiceCompact,
+            content: .full,
+            voice: active == BuiltinCatalog.voice, tray: active == BuiltinCatalog.screenshots, floating: false,
+            toolOrder: preferences.map(\.id), voiceCompact: modules.voiceCompact,
             trayRows: modules.trayRowCount, trayFeedbackHeight: modules.trayFeedbackHeight,
             fileRows: modules.fileRows, fileFeedbackHeight: modules.fileFeedbackHeight, lyricsHeight: modules.lyricsHeight,
             notesHeight: modules.notebook.sidebarHeight(width: notesWidth),
-            notesMinimumHeight: modules.notebook.sidebarMinimumHeight, voiceMinimumHeight: modules.voiceMinimumHeight, pinnedCount: host.registry.pinnedModules.count,
-            expanded: host.registry.expandedID != nil, spaceCount: spaceCount,
-            displayAspectRatio: screen.frame.width / max(1, screen.frame.height)) else {
+            notesMinimumHeight: modules.notebook.sidebarMinimumHeight, voiceMinimumHeight: modules.voiceMinimumHeight,
+            spaceCount: spaceCount,
+            displayAspectRatio: screen.frame.width / max(1, screen.frame.height), activeModuleID: active,
+            trayImageCount: active == BuiltinCatalog.screenshots ? modules.trayImageCount : 0,
+            favoriteButtonCount: favorites.count, enabledButtonCount: preferences.count,
+            showsActiveOverflowButton: DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: active) != nil,
+            buttonBoardExpanded: false, captureSessionActive: captureActive,
+            usesDualSurface: true) else {
             throw CocoaError(.coderInvalidValue)
         }
         expectedPanelFrame = NSRect(x: expected.frame.x, y: expected.frame.y,
@@ -527,9 +676,29 @@ import NearpaneCore
 
     private func waitForCaptureReadiness() async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(12))
+        let began = ProcessInfo.processInfo.systemUptime
+        var observations: [[String: Any]] = []
+        func recordObservation(_ iterationBegan: TimeInterval) {
+            let now = ProcessInfo.processInfo.systemUptime
+            let diagnostic = renderReadiness["frameDiagnostic"] as? [String: Any]
+            observations.append(["uptime": now, "elapsedSeconds": now - began,
+                "iterationSeconds": now - iterationBegan,
+                "passed": renderReadiness["passed"] as? Bool ?? false,
+                "window": renderReadiness["window"] ?? NSNull(),
+                "reason": diagnostic?["rejection"] ?? renderReadiness["error"] ?? "ready",
+                "activeStreams": previews.gallery.activeStreamCount,
+                "stream": diagnostic?["stream"] ?? NSNull(),
+                "captureGate": StagePreviewCaptureGate.shared.desktopVisualState])
+            if observations.count > 64 { observations.removeFirst() }
+            renderReadiness["waitStartedUptime"] = began
+            renderReadiness["waitElapsedSeconds"] = now - began
+            renderReadiness["waitDeadlineSeconds"] = 12
+            renderReadiness["waitSamples"] = observations
+        }
         var stable = 0
         var previous: CaptureState?
         repeat {
+            let iterationBegan = ProcessInfo.processInfo.systemUptime
             previews.currentDesktop?.changed()
             controller.window?.contentView?.layoutSubtreeIfNeeded()
             controller.window?.displayIfNeeded()
@@ -539,6 +708,7 @@ import NearpaneCore
                 previous = state
                 renderReadiness = facts
                 renderReadiness["stableSamples"] = stable
+                recordObservation(iterationBegan)
                 if stable >= 3 {
                     acceptedCaptureState = state
                     return
@@ -551,9 +721,11 @@ import NearpaneCore
                     "documentCommandUnchanged": documentCommandUnchanged]
                 renderReadiness["error"] = error.localizedDescription
                 renderReadiness["stableSamples"] = 0
+                recordObservation(iterationBegan)
             }
             try await Task.sleep(for: .milliseconds(150))
         } while ContinuousClock.now < deadline
+        renderReadiness["waitEndedUptime"] = ProcessInfo.processInfo.systemUptime
         throw NSError(domain: "Nearpane.DesktopVisual", code: 7, userInfo: [NSLocalizedDescriptionKey:
             "Native screenshot readiness timed out: \(renderReadiness)."])
     }
@@ -686,6 +858,41 @@ import NearpaneCore
         }
     }
 
+    private var nativeGroupScrollMetrics: [String: Any] {
+        guard let fixture = previews.desktopVisualGroups, let first = fixture.groups.first,
+              let probe = fixture.view(for: first.id), let panel = controller.window else { return [:] }
+        var ancestor = probe.superview
+        while let view = ancestor, !(view is NSScrollView) { ancestor = view.superview }
+        guard let scroll = ancestor as? NSScrollView, scroll.window === panel,
+              let document = scroll.documentView else { return [:] }
+        let clip = scroll.contentView, bounds = clip.bounds, extent = clip.documentRect
+        func rect(_ value: NSRect) -> [String: Double] {
+            ["x": Double(value.minX), "y": Double(value.minY), "width": Double(value.width), "height": Double(value.height)]
+        }
+        let maximum = NSPoint(x: max(extent.minX, extent.maxX - bounds.width),
+                              y: max(extent.minY, extent.maxY - bounds.height))
+        var cards = [String: [String: Double]](), visibility = [[String: Any]]()
+        for group in fixture.groups {
+            guard let view = fixture.view(for: group.id), view.window === panel else { continue }
+            cards[group.id] = rect(view.convert(view.bounds, to: document))
+            let frame = view.convert(view.bounds, to: clip), visible = frame.intersection(bounds)
+            let fraction = visible.isEmpty || visible.isNull ? 0 : min(1, max(0,
+                visible.width * visible.height / max(1, frame.width * frame.height)))
+            visibility.append(["id": group.id, "selectedForPresentation": group.selected,
+                "visibleFraction": Double(fraction), "frameInViewportCoordinates": rect(frame)])
+        }
+        return ["viewportBounds": rect(bounds), "viewportFrameInWindow": rect(clip.convert(bounds, to: nil)),
+            "documentBounds": rect(document.bounds), "documentRect": rect(extent),
+            "documentIsFlipped": document.isFlipped,
+            "origin": ["x": Double(bounds.minX), "y": Double(bounds.minY)],
+            "originRange": ["minX": Double(extent.minX), "minY": Double(extent.minY),
+                            "maxX": Double(maximum.x), "maxY": Double(maximum.y)],
+            "originInBounds": bounds.minX >= extent.minX && bounds.minY >= extent.minY &&
+                bounds.minX <= maximum.x && bounds.minY <= maximum.y,
+            "cardFramesInDocument": cards, "groupVisibility": visibility,
+            "selectedGroups": fixture.groups.filter(\.selected).map(\.id), "directScrollOffsetWrite": false]
+    }
+
     public var layoutMetrics: [String: Any] {
         func values(_ rect: NSRect?) -> Any {
             guard let rect else { return NSNull() }
@@ -695,6 +902,7 @@ import NearpaneCore
                 "requestedPanelFrame": values(controller.requestedFrame), "panelFitPassed": panelFitsExpectedFrame,
                 "groupCardSizePassed": groupCardsFitExpectedSize,
                 "expectedCardSize": expectedCardSize.map { ["width": $0.width, "height": $0.height] } ?? [:],
+                "nativeGroupScroll": nativeGroupScrollMetrics,
                 "nativeGroupCardFrames": previews.desktopVisualGroups?.frames.mapValues {
                     ["x": Double($0.minX), "y": Double($0.minY), "width": Double($0.width), "height": Double($0.height)]
                 } ?? [:]]
@@ -748,6 +956,7 @@ import NearpaneCore
         let clip = scroll.contentView
         let visible = clip.bounds
         let beforeOrigin = clip.bounds.origin, beforePanel = panel.frame, beforeCards = fixture.frames
+        let beforeScroll = nativeGroupScrollMetrics
         var hit: NSView?
         var point = NSPoint.zero
         // Search real points in this retained viewport, requiring the nearest
@@ -787,6 +996,7 @@ import NearpaneCore
         return ["passed": true, "beforeOrigin": NSStringFromPoint(beforeOrigin),
             "afterOrigin": NSStringFromPoint(clip.bounds.origin), "windowFrame": NSStringFromRect(panel.frame),
             "fixedCardSizes": sameSizes, "panelFrameUnchanged": panel.frame == beforePanel,
+            "nativeBefore": beforeScroll, "nativeAfter": nativeGroupScrollMetrics,
             "nativeWheelDispatches": dispatched, "systemHIDInjection": false, "directScrollOffsetWrite": false,
             "selectedState": "First visual group is selected explicitly by fixture, not by a native engine observation",
             "scope": "In-process public AppKit wheel dispatch at the hit-tested production group scroller"]

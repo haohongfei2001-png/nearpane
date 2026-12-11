@@ -14,19 +14,28 @@ import SwiftUI
     var independentStageSnapshot: (@MainActor () -> DesktopSnapshot?)?
     func permitsStageEngine(on display: String,
                             onRejection: (@MainActor (String, [String: Any]) -> Void)? = nil) -> Bool {
+        var managementFacts = [String: Any]()
         func checked(_ value: Bool, _ reason: String) -> Bool {
-            if !value { onRejection?(reason, [:]) }
+            if !value { onRejection?(reason, managementFacts) }
             return value
         }
-        if IndependentStagePolicy.candidateRequested {
-            guard checked(IndependentStagePolicy.candidateHasScope, "candidate-scope"),
+        if IndependentStagePolicy.candidateRequested || PublicReleasePreset.isR4 {
+            let hasScope = PublicReleasePreset.isR4
+                ? stageEngine?.holdsDispatch == true || stageEngine?.officialModuleActive == true
+                : IndependentStagePolicy.candidateHasScope
+            guard checked(hasScope, PublicReleasePreset.isR4 ? "module-scope" : "candidate-scope"),
                   checked(AXIsProcessTrusted(), "accessibility"), checked(!suspended, "suspended"),
                   checked(mode == "off", "mode"), checked(count == 0, "managed-count"),
                   checked(!ordinary.blocksUpdateRelaunch, "ordinary-relaunch"),
                   checked(desktopTiling.scope == nil, "tiling-scope"),
                   checked(!desktopTiling.starting, "tiling-starting") else { return false }
             guard let snapshot = independentStageSnapshot?() else {
-                onRejection?("snapshot-missing", [:]); return false
+                onRejection?("snapshot-missing", ["managementSnapshotPresent": false]); return false
+            }
+            if onRejection != nil {
+                managementFacts = ["managementSnapshotRevision": snapshot.revision,
+                    "managementSnapshotSession": snapshot.sessionID.uuidString,
+                    "managementCatalogComplete": (snapshot.native?.catalogComplete).map { $0 as Any } ?? NSNull()]
             }
             guard checked(snapshot.topologyConsistent, "snapshot-topology") else { return false }
             let now = Date.now, uptime = ProcessInfo.processInfo.systemUptime
@@ -34,11 +43,12 @@ import SwiftUI
                 // Record the inputs to this actual check; do not repeat a native
                 // read or use diagnostic state to grant a later permission.
                 if let onRejection {
-                    var facts: [String: Any] = ["snapshotRevision": snapshot.revision,
+                    var facts: [String: Any] = managementFacts
+                    facts.merge(["snapshotRevision": snapshot.revision,
                         "snapshotSession": snapshot.sessionID.uuidString, "checkedUptime": uptime,
                         "checkedWallTime": now.timeIntervalSince1970,
                         "sampledFrom": snapshot.sampledFrom.timeIntervalSince1970,
-                        "sampledTo": snapshot.sampledTo.timeIntervalSince1970]
+                        "sampledTo": snapshot.sampledTo.timeIntervalSince1970]) { _, value in value }
                     if let native = snapshot.native {
                         facts["nativeBeganUptime"] = native.beganUptime
                         facts["nativeEndedUptime"] = native.endedUptime
@@ -48,9 +58,11 @@ import SwiftUI
                 return false
             }
             guard checked(snapshot.native?.stageManagerEnabled == false, "native-stage-manager"),
-                  checked(snapshot.native?.catalogComplete == true, "native-catalog") else { return false }
+                  checked(snapshot.native?.catalogComplete == true ||
+                    stageEngine?.permitsOwnedWindowObservation(in: snapshot, on: display) == true,
+                    "native-catalog") else { return false }
             guard let scope = snapshot.scopes.first(where: { $0.displayID == display }) else {
-                onRejection?("display-scope", [:]); return false
+                onRejection?("display-scope", managementFacts); return false
             }
             guard checked(scope.records.filter(\.isCurrent).count == 1, "current-record-count"),
                   checked(scope.records.first(where: \.isCurrent)?.ordinaryUUID != nil, "ordinary-record") else { return false }
@@ -84,6 +96,29 @@ import SwiftUI
         return result
     }
     private weak var host: HostSession?
+    var stageWindowPreferences: WorkspacePreferences? {
+        // A failed save keeps the draft in settings; dispatch continues to use
+        // the last saved rules, including application exclusions.
+        host?.configuration.workspaces
+    }
+
+    func stageLayoutArea(on display: String, currentWorkArea: SurfaceRect,
+                         screens suppliedScreens: [ScreenGeometry]? = nil) -> SurfaceRect? {
+        // An unsaved settings draft does not suspend the last saved layout rules.
+        guard let host, !suspended else { return nil }
+        let screens = suppliedScreens ?? SystemScreens.geometry()
+        guard let first = screens.first, let target = Self.selectedDisplay(display, on: screens, restrictedTo: scopedDisplay) else { return nil }
+        func quartz(_ frame: SurfaceRect) -> SurfaceRect {
+            .init(x: frame.x, y: first.frame.y + first.frame.height - frame.y - frame.height,
+                  width: frame.width, height: frame.height)
+        }
+        let usable = quartz(target.visibleFrame)
+        guard usable == currentWorkArea else { return nil }
+        let config = host.configuration
+        let primary = config.preferredDisplayID.flatMap { id in screens.first { $0.id == id }?.id } ?? first.id
+        return try? DesktopWorkArea(display: display, screen: quartz(target.frame), usable: usable,
+            primary: primary == display, settings: config.displays[display] ?? .init(), fallbackEdge: config.edge).ordinary.integralInterior
+    }
     public internal(set) var scopedDisplay: String?
     public func restrictOrdinaryAcceptance(to display: String) { scopedDisplay = display }
     fileprivate private(set) var supervisorReady = false
@@ -180,7 +215,7 @@ import SwiftUI
     private(set) var blocked = false
     private(set) var trusted = false
     var updateRequiresManagementToFinish: Bool {
-        let independentWithoutSupervisor = IndependentStagePolicy.candidateHasScope &&
+        let independentWithoutSupervisor = (IndependentStagePolicy.candidateHasScope || PublicReleasePreset.isR4) &&
             independentStageSnapshot != nil && process == nil
         return (!supervisorReady && !independentWithoutSupervisor) || mode != "off" || count != 0 || blocked ||
             ordinary.blocksUpdateRelaunch || desktopTiling.scope != nil || desktopTiling.starting
@@ -190,7 +225,7 @@ import SwiftUI
         self.support = support
         ordinary = OrdinaryWindowManager(support: support)
         desktopTiling = DesktopAutomaticTiling(manager: ordinary)
-        ordinary.stageEngineOwnsWindows = { [weak self] in self?.stageEngine?.holdsDispatch == true }
+        ordinary.stageEngineOwnsWindows = { [weak self] in self?.stageEngine?.blocksWindowDispatch == true }
         ordinary.presentationHeld = { [weak self] display in
             guard let self else { return true }
             return suspended || !permitsOrdinaryPresentation(on: display, uptime: ProcessInfo.processInfo.systemUptime)
@@ -204,7 +239,7 @@ import SwiftUI
         } catch { ordinary.report(error) }
     }
     public func start() {
-        guard process == nil else { return }
+        guard process == nil, !PublicReleasePreset.isR4 else { return }
         supervisorReady = false
         let child = Process(), commands = Pipe(), replies = Pipe()
         do { child.executableURL = try BundledAutomation.executable() }
@@ -233,7 +268,7 @@ import SwiftUI
         }
     }
     public func send(_ command: String) {
-        guard command == "quit" || stageEngine?.holdsDispatch != true else { return }
+        guard command == "quit" || stageEngine?.blocksWindowDispatch != true else { return }
         if process == nil { start() }
         guard let input else { return }
         do { try input.write(contentsOf: Data((command + "\n").utf8)) }

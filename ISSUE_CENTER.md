@@ -1,5 +1,7 @@
 # Nearpane 内部问题中心
 
+> **Beta R4 接续开发（2026-12-10 北京时间）：** 原 PR #16 与 0.1.0（130）工程候选保留。当前源码 `0bcc8ec4` 已修正慢正证的错误超时；macOS Rust 254 项、Swift 773 项（另 1 跳过）、完整 Release 和真实 R4 全流程通过。24 次主调度、全屏、Split View、组拆合及系统共存通过；另有 Host crash 自行归还、重启后 9 次生命周期调度通过。完整 public push 集成 2241 条回归（2235 执行通过、6 跳过）与 Beta 工程应用构建通过；首次调度长尾保持 OPEN。跨 650 ms 与短暂 AX 分类异常分支由回归覆盖，本轮现场未自然触发。正式版及用户安装保持隔离。
+
 **用途：** 产品所有者与 Nearpane 开发过程使用的唯一内部问题台账。  
 **性质：** 开发文档，不是 Nearpane 面向用户的产品功能，不进入应用界面，不替代用户反馈中心。  
 **最近更新：** 2026-12-11（Stable 0.0.11 开发及持续使用巡检）
@@ -485,20 +487,61 @@ Finder PID 337 的 Trash 窗口逐一右击 Alpha 和 Beta，两次系统命中�
 
 - **产品线归属：** Beta R4 的多窗口工作组实时缩略图采集；不是 Stable 0.0.7 正式版验收或发行阻断项。
 - **优先级：** P1（Beta）
-- **状态：** 待验证（8 窗口原生桌面验收在 run 476733 中通过；此前 run 476705 曾出现 7/8 活动流和首帧缺失，已增加失败诊断及未启动流资源清理，需重复 8 窗口压力验收确认是否为瞬态）
+- **状态：** 已验证（`65ed56eb`，2026-12-10 北京时间）：完整 Debug、31 项预览回归与连续两轮各 37 个原生场景通过；第 28 场景两轮均为 8 个真实窗口、8 条流、8 张实际图像。每轮精确源码、环境恢复和子进程清理均通过。`d6e1463f` 未改变该预览实现，按相同范围继承，不冒称重新运行；原 `32b2773f` 第二轮 FAIL 保留在下方历史。
 - **问题：** 8 个真实 AppKit 文档窗口同时可见时，生产预览管线只有 7 条活动 SCStream；第 8 个窗口反复请求但没有当前帧、没有可用存储帧，最终以 `no-live-stream` / `storedFramePresent` 拒绝。run 47670592006 中窗口 243 的 captureRequests=61、activeStreamCount=7、deliveredFrameCount=828，native-settings-readback 因真实截图就绪条件不满足而退出 3。
-- **要求：** 从共享窗口预览/SCStream 生命周期解决并发容量、启动失败、重试与公平调度；每个可见窗口必须有符合当前窗口身份和尺寸的有效预览，不能显示旧帧、空白或用缩小验收样本规避问题。必须记录并区分 SCStream 构建失败、startCapture 失败、无帧超时和目标身份变化。
+- **要求：** 从共享窗口预览/SCStream 生命周期解决并发容量、启动失败、重试与公平调度；每个可见窗口必须有符合当前窗口身份和尺寸的有效预览，不得用其他窗口、尺寸不符或已失去有效采集状态的历史图像填补，也不能用空白或缩小验收样本规避问题。静止窗口的连续有效活流保留最后真实图像，不凭纯时钟制造失效或伪造新接收时间。必须记录并区分 SCStream 构建失败、startCapture 失败、无帧超时和目标身份变化。
 - **验证：** 保留 8 个真实窗口原生验收，检查所有窗口的实际帧、身份、尺寸、流生命周期和后续变化；不得仅降低 WindowFrameStream.limit 或减少窗口数来制造 PASS。
 - `ca1ba1c2`：原生失败诊断现在区分 SCStream 构建/输出安装失败、startCapture 失败及首帧超时，记录仅含固定原因和系统错误 domain/code，不记录用户内容。
 - `ba2146a2`：修复共享生命周期清理缺陷：即使 SCStream 尚未成功启动或在首帧前被取消，也始终执行 stopCapture/removeStreamOutput 清理。旧实现仅在 start 成功后 stop，可能让失败重试遗留 ScreenCaptureKit 原生资源并挤占后续窗口的流配额。此为根因修复候选，需 8 窗口原生验收证明，不提前标记完成。
+- **2026-12-09 集成：** 保留原生首帧实际到达判定及删除每帧全应用重复枚举的修正；新增同一持续可见会话下缺读不重建 lifetime/流、保留真实待发布末帧及原生空闲帧时间。真实身份/会话变化仍退休旧流；主动切换到其他领域允许停止预览，返回时要求原真实窗口和新的有效图像。当前结果及前序 FAIL 均见[集成记录](docs/verification/beta-stable-009-integration/README.md)。
+- **静态图像修正 `65ed56eb`：** 不再要求连续有效原 SCStream 定期提供新帧或 idle 心跳；同原流、同 incarnation、同已发表 epoch 且非未知缺读时，保留原 receive/publish 时间的最后真实图像。当前图像、离场记忆和诊断采用一致规则；未知读缺口及暂停缓存仍有原 12 秒界限，首帧仍为 5 秒。未加入周期重启，原生状态撤销与物理身份核验保留。
 
 ### NP-R4-LYRIC-VIEWPORT-001 — 八 R4 工作组压力下音乐板原生滚动尺寸回归
 
 - **范围：** Beta R4 六工具＋八工作组混合压力场景；相关共享音乐板布局若可在 Stable 受支持场景复现，按实际影响独立处理。
 - **优先级：** P1（Beta）
-- **状态：** 待定位，不将实际失败改写为 PASS。
+- **状态：** 已验证（`65ed56eb`，2026-12-10 北京时间）：两轮各 37 原生场景通过。第 28 场景在现行单领域布局中以正常 192 pt 高度完整呈现歌词，控件可达、宽高不变，未发生滚动；第 31 场景在真实溢出视口中各完成 4 次 AppKit wheel 输入、到底与回顶且内容尺寸保持不变。返回 Spaces 后八原窗的身份、几何与实际预览通过。`d6e1463f` 未改变上述音乐布局和预览；另改普通竖条临时展开的边界判断，由当前四边回归单独验证，继承相同范围；不代表真实播放器输入或物理触控板全覆盖。
 - **证据：** [47819266891](https://github.com/haohongfei2001-png/nearpane/actions/runs/47819266891)，artifact 16060416631，`sidebar-desktop-evidence/native/28-dynamic-eight-groups-lyrics-viewport.json`。两次 -96 px 原生滚轮到达底部，clip y=32、高 160，document 240×192，播放与进度控件矩形在 viewport 内，panelFrameUnchanged=true；matureContentSizeUnchanged=false，故验收失败。原始精确 contentSize 未记录，尚不能区分真实几何变化与浮点/夹具观察差异。此次不是八窗首帧缺失；不得用弱化有效断言或删除压力场景消除失败。
 - **要求：** 复现并记录前后精确 content bounds、实际控件与组布局；若为共享生产布局问题则修复共同根因，若为夹具测量问题则基于证据纠正测量。保持完整 R4 压力回归独立于 Stable 开发完成裁决。
+- **2026-12-09 集成：** 已确认旧实现首次滚轮时原生内容宽度由 207 变为 224 pt，而视口一直为 224×160 pt；内容宽度现绑定既有板宽，正常内容高度仍为 192 pt。当前双板场景保留八个真实窗口，在音乐板实际滚动后回到 Spaces，继续核验原窗身份、几何及新鲜预览。3→8→3 的正常原生滚动夹紧与完全移除/重建的绝对几何分别检查，不通过强制回顶改变产品行为。依据及验证范围见[前序检查点](docs/verification/pr16-sidebar-20261209/README.md)与[本轮集成记录](docs/verification/beta-stable-009-integration/README.md)。
+
+### NP-R4-BINDING-001 — 目录 AX 属性暂缺阻断已选原窗口的按需解析
+
+- **产品线 / 优先级 / 状态：** Beta R4，P1，`7b72120f` 已修正；`0aaf2439` 的六参数生产 helper/resolver 回归全部通过，原生长链按实际结果记录。
+- **实际证据：** `32b2773f` 的 [Independent 48329910045](https://github.com/haohongfei2001-png/nearpane/actions/runs/48329910045) 完整 Release 构建通过；首次外部 AXPress 发到正确原窗口卡片。之后的目录行仍有匹配的 PID、进程出生时间、窗口号、显示器、当前桌面成员和物理可见性，但 AX ordinary-role 等属性暂缺。`member.resolve` 经 NativeSpaceCatalog 的展示过滤后找不到原行，在真正绑定原 AX 句柄前拒绝，首因 `R4SwitchReadbackFailed`。三个原窗始终在 home，失败后独立归还与清理读回通过；待办输入及后续生命周期未运行。
+- **修复方向：** 已绑定的原选择及 lifetime 在当前 home、原身份仍明确且没有相反证据时，可以进入现有精确原窗口解析，由实际 worker 核验角色、可见性和成员关系。目录展示资格不能重复阻断本已可执行的按需解析；不把 unknown 改为 true，不将其他窗口加入原选择，不删除实际绑定及归还校验。
+- **已实现：** 仅原冷启动路径在发布级目标缺失时，复用既有 `canRequestCurrentDesktopFocus` 取得已绑定原 group/lifetime 的候选；未知新窗不能通过此入口。下游 raw scoped roster 仍只包含原授权/保留/认领的精确 keys，并由原 AX 解析确认角色。回归涵盖 unknown 可进入两原窗 resolver，以及明确其他角色、owner、进程出生时间、home、lifetime 矛盾的拒绝。没有预览或外观改动。
+- **验证边界：** 六参数回归已覆盖原目录字段未知时进入现有 resolver 与明确矛盾拒绝；`7b72120f` 原生首次选择到达精确 worker 并完成可见性/焦点双读，但该次实际绑定目录行的 AX 字段未存档，不能宣称自然复现了缺字段分支。完整调度当时仍因 8 秒冷启动长尾失败，另列 NP-R4-COLD-LATENCY-001。连续选择与原窗归还按后续真实结果记录，不将源级分支回归冒充全部场景完成。详见[集成记录](docs/verification/beta-stable-009-integration/README.md)。
+
+### NP-R4-SYSTEM-RETURN-001 — 原生全屏切换时原窗口归还被整份桌面拓扑变化阻断
+
+- **产品线 / 优先级 / 状态：** Beta R4，P1，已验证：`0aaf2439` 修正，`d6e1463f` attempt 2 已完成原生全屏保持期间的原 home 归还、双物理读及清理；`0bcc8ec4` 同范围原生回归亦通过（2026-12-10 北京时间）。
+- **实际证据：** `65ed56eb` 的 [Independent 48338599217](https://github.com/haohongfei2001-png/nearpane/actions/runs/48338599217)，artifact `16304123040`。真实进入原生全屏后，原 window 56 的系统归还 op 13 返回 `status=2 / detail=205 / owned=1`，全屏期间一个原窗口未回到 home；退出全屏后再次归还才成功。该项 `nativeFullScreen=FAIL`，不能被同轮 22 次已确认调度、Split View PASS 或最终成功清理覆盖。
+- **定位：** 原 lease 的归还复用了新调度的全局拓扑冻结链，包括整份 managed-desktop scope 与 native current/direct 前后读一致性；当前桌面切为原生全屏、增加系统桌面或列表次序变化会阻断这种归还，虽然它只需要原接收 home 与窗口身份仍有效。实际日志已证明原身份/AX 双读后、show 写入前发生 Topology 拒绝，但未记录足够明细区分最先失败的 Rust/native 子检查。修正覆盖同一归还链，收敛到实际原目标；新 hide/show 调度的事务边界保持。
+- **目标：** 系统全屏期间将仍承担责任的原普通窗口归还到身份未变的原 home；不改变用户已进入全屏的窗口，不要求先退出全屏才释放责任。原 owner/进程/窗口、原 home 双向成员读回及最后空 parking 清理保持有效。
+- **验收：** 当前桌面/无关原生桌面/managed 顺序变化时，原 home 有效则可归还；原 home 消失或替换、原窗口身份变化必须拒绝错误目的地。真实全屏保持期间原窗需两次实际读回到 home，最后退出与清理继续验证。
+- **修复后现场：** [d6e1463f attempt 2](https://github.com/haohongfei2001-png/nearpane/actions/runs/48360973068/attempts/2)，artifact `16330069338`。window 53 原生全屏仍保持时，55/56 两次物理读均返回原 home 12；原 worker 各取得两份完整正证，销毁 parking 60/59，最后 closed/owned=0。该次主 R4 24 次真实 AXPress 与确认通过；Split 配对/双方归还通过，但 Split 原生自动聚焦为 NOT_PROVEN，显式 owner focus 后才恢复组。另有独立生命周期及 Host crash 后原 worker 自行归还证据。物理手势 NOT_RUN、overall INCOMPLETE，限此问题范围关闭，保留早期失败。[精简原件](docs/verification/beta-stable-009-integration/r4-d6e1463f-attempt2.json)。
+- **独立夹具修正：** 同轮 Split View 已归还原窗，但下一次外部按压抢在原面板的 navigation job 完成前触发 `parentPanelIdentityUnavailable`。复用既有全屏返回的原面板/原 home/on-screen/fresh-feed 观察，共享从原物理归还起算的 8 秒预算，再执行原真实 AXPress；该修正不替代上述实际归还缺陷的修复。
+
+### NP-R4-COLD-LATENCY-001 — 首次调度长尾接近观察期限
+
+- **产品线 / 优先级 / 状态：** Beta R4，P1，开发中、性能尚未收敛；保留单次实际长尾，不以其他批次较快样本关闭。
+- **实际证据：** `7b72120f` 的 [Independent 48342076134](https://github.com/haohongfei2001-png/nearpane/actions/runs/48342076134)，artifact `16306284729`。首次真实按压后的可见性/焦点双读为 4497.8 ms；job 在原 8 秒截止前 64.6 ms 完成，但验收观察器在截止后 139.7 ms 恢复，首因 `R4SelectionNotSettled`。完整布局双读与后续场景未运行，维持 FAIL。最后原三个窗口归还与清理通过。
+- **定位边界：** 该次最后 witness 的目录读取和 projection 耗时明显，原生目录读取约 1226 ms；job 完成后另有多个预览等待者恢复。这只是一台云端 Mac 的一次冷启动诊断，尚未证明可归因于哪项共享机制，不等于普遍性能数值、首像素时延或系统不可降低的下限。
+- **后续定位：** 同原件 requestRevision=13 的原生总耗时 1226.90 ms，其中 first-boundary 为 1095.84 ms、last-boundary 63.73 ms、current-window-roles 仅 0.006 ms；不能归咎为该次原生角色解析慢。Host 随后 await 展示用 groupProjection 312.30 ms 才返回 raw witness。受控显示的 store.observe(preserving:) 不消费该屏的新增/移动投影，但 UI、归还 lifetime 与其他屏仍有消费者；下一步可窄化该 witness 的关键依赖，不可全局移除投影。原生边界未细分 inventory 与各窗口 membership 调用，完成后的主线程延迟也无堆栈归因；本次只读分析未新增源码改动。
+- **2026-12-10 源码优化：** `8a46d828` 在单次 SpaceBoundary 内只解析一次隐藏空间正向成员表，保留逐窗 managed/inclusive 查询与独立边界；不跨边界缓存。`5053d406` 完整 2241 项 public 回归通过，未据合成解析数据宣称原生切换加速。
+- **最新实际首拒：** `5053d406` [原生 run 48443232508](https://github.com/haohongfei2001-png/nearpane/actions/runs/48443232508)，artifact `16355651683`。自有 launch canary window 87 归还到 home 12，ACK 65.458 ms；第一完整 view 正证耗时 1368.439 ms，closing scope/Authority 均通过，随后仅因内部 650 ms 完成界限返回 TIMEOUT/Uncertain。原 9 秒 ticket 未到期，operation 实际 2530.596 ms、未取消；第二完整 view 未执行，因此历史结果仍为 FAIL。业务原窗尚未切换，Split View 新复读路径未触发。清理时原三个窗口的 home/身份/几何有两次读回，fixture 与临时桌面清理通过。
+- **本轮修复：** `0bcc8ec4` 中 ACK 与首次完整 view 入场仍使用原 650 ms；已开始的无异常完整正证不因耗时跨过该窗口被改成未知，仍须在原 ticket 的 deadline/cancel/epoch 权限内完成两份独立全量读回。真正的 membership/AX/readback 异常继续原 120 ms 恢复期限，身份/几何/scope 矛盾立即拒绝，不重发 move。portable Rust 212 项通过，同一慢正证用例在旧 `5053d406` 两个生产文件下确定失败；云端 Rust 254 项、Swift 773 项（另 1 跳过）及实际完整 R4 流程通过。14 份 worker 日志的 127 次确认均完成两份正证，最大 41.478 ms；本轮没有自然跨 650 ms，慢正证边界由回归覆盖。原生切换耗时仍作为体验问题继续优化，当前改动不等于达到性能目标。
+- **最新性能样本：** `0bcc8ec4` [原生 run 48452778397](https://github.com/haohongfei2001-png/nearpane/actions/runs/48452778397) 的 24 次主 R4 输入，可见/焦点双读 p50 440.681 ms、p95 1220.373 ms、冷首 1674.631 ms；完整布局及双读 p50 614.839 ms、p95 1680.611 ms、冷首 2308.237 ms。含冷首、R-7 分位数；是单环境观察到的确认耗时，不是首像素或因果加速证明。[精简原件](docs/verification/beta-stable-009-integration/r4-0bcc8ec4-terminal.json)。
+- **目标：** 收敛首次实际调度及主线程响应的长尾；保留准确原目标、真实写入与必要完成读回。不得通过增大验收预算、使用更早后台时间冒充用户可操作、减少原窗数量或反复重跑挑选 PASS 消除该记录。当前归还修复候选在真实流程中继续观察，另行优化必须依据具体耗时来源。
+
+### NP-SIDEBAR-EXPAND-SIZE-002 — 横向竖条临时展开被浮点包含误判拉满宽度
+
+- **关联 / 归属 / 优先级 / 状态：** 关联 NP-SIDEBAR-MINIMIZE-001；Beta 集成实际复现，共享源码问题；P1，已验证。`d6e1463f` 修正后，`5053d406` 的 [Public PR 48443240741](https://github.com/haohongfei2001-png/nearpane/actions/runs/48443240741) 完整 2241 tests / 296 suites 通过（2235 执行、6 跳过、0 失败），包含原四边真实 NSPanel/AX 展开回归。
+- **实际证据：** `0aaf2439` 的 [Public 48350686257](https://github.com/haohongfei2001-png/nearpane/actions/runs/48350686257)，2240 tests / 296 suites 中 4 issues，全部来自普通最小化恢复测试的 top/bottom 两种方向。实际宽度从约 253 pt 变成 1428 pt，高度也进入 280 pt 的回退；同一窗口、领域选择与记事本正文保持断言已通过。不是 R4 缩略图或全屏归还失败。
+- **根因：** 自然宽 252 经比例计算得到 `252.00000000000003`，交集重算为 `252.0`。局部 `intersection == original` 精确相等把完全在屏内的矩形误判为越界，触发扩大回退。应保持原自然宽度，192 pt 内容加 44 pt 收起行，原四边尺寸断言有效。
+- **修复：** `EdgeWindowController.expandedContentOverflow` 改为合法矩形的 min/max 直接包含比较；不增加公差、不改变全局几何或 AX 判断。保留原四边实际 NSPanel/AX 操作、尺寸、选中领域、实例及正文断言。
+- **边界：** 该段生产逻辑与已导入 main 相同，但正式 Stable 安装未在本轮操作或现场复验。本次只提交原 Beta 分支；现行正常预览继承原范围，该项原生回归已由 `5053d406` 的实际 public 通过覆盖；此前 `d6e1463f` attempt 1 的 INFRA 原件继续保留，不改写历史。详见[集成记录](docs/verification/beta-stable-009-integration/README.md)。
 
 ## 4. 下一步开发队列
 

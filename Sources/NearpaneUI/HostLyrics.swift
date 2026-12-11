@@ -184,13 +184,15 @@ struct HostLyricsCard: View {
                     if lyrics.hasRenderableTrack {
                         lyrics.module.view
                     } else {
-                        // The user explicitly opened this workspace. Normal idle,
-                        // a pending session and missing Automation permission
-                        // must be usable states rather than an empty card.
+                        // Explicitly opening the domain must also provide a
+                        // usable idle, pending-session or permission state.
                         HostLyricsIdleCard(lyrics: lyrics, model: lyrics.module.model)
                     }
                 }
-                    .frame(height: max(geometry.size.height, CGFloat(lyrics.height)))
+                    // Native scrollbars must not change the mature content's
+                    // width when the first wheel event relays out the board.
+                    .frame(width: geometry.size.width,
+                           height: max(geometry.size.height, CGFloat(lyrics.height)))
                     .background {
                         HostLyricsScrollSemantics()
                             .allowsHitTesting(false)

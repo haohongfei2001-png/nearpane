@@ -302,6 +302,24 @@ struct DualSurfaceTests {
         #expect(small.buttonBoard?.height == 68)
     }
 
+    @Test(arguments: SurfaceEdge.allCases)
+    func selectedDomainKeepsItsNaturalContentWhenTheOuterSurfaceMustScroll(edge: SurfaceEdge) throws {
+        for moduleID in [BuiltinCatalog.memo, BuiltinCatalog.voice, BuiltinCatalog.tasks, BuiltinCatalog.screenshots] {
+            func make(available: Double) -> DualSurfaceLayout {
+                DualSurfaceLayout(width: edge.isHorizontal ? available : 240,
+                    height: edge.isHorizontal ? 192 : available,
+                    enabledModuleIDs: [moduleID], favoriteButtonCount: 1, activeModuleID: moduleID,
+                    trayRows: 2, trayImageCount: 4, notesHeight: 200, edge: edge)
+            }
+            let roomy = make(available: 800), small = make(available: 100)
+            let natural = try #require(roomy.content.frame(for: moduleID))
+            #expect(small.content.frame(for: moduleID) == natural)
+            #expect(small.buttonBoard == roomy.buttonBoard)
+            #expect(edge.isHorizontal ? small.width == 100 : small.height == 100)
+            #expect(edge.isHorizontal ? small.content.contentWidth > 100 : small.content.contentHeight > 100)
+        }
+    }
+
     @Test func expiredScreenshotHistoryStillHasAUsableViewportAndFixedCaptureHeader() throws {
         for edge in SurfaceEdge.allCases {
             let layout = DualSurfaceLayout(width: edge.isHorizontal ? 1200 : 240,

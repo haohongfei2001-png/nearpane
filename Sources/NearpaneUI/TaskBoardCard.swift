@@ -49,6 +49,7 @@ struct TaskBoardCard: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("task-board")
         .onAppear { _ = notebook.activate(asynchronously: true) }
@@ -81,6 +82,11 @@ struct TaskBoardRow: View {
                 onFocusChanged: { [onFocusAcquired, onFocusChanged] editing in
                     if editing { onFocusAcquired() }
                     onFocusChanged(editing)
+                },
+                onEditorFocusChanged: { [notebook, isSidebar] editing, editor in
+                    guard isSidebar else { return }
+                    if editing { notebook.markTasksBoardInUse(editor) }
+                    else { notebook.finishTasksBoardUse(editor) }
                 },
                 revision: notebook.textRevision, session: editorSession,
                 onTextEdit: { [notebook, id = task.id] in notebook.acceptRecordEdit(id, change: $0, body: $1) })

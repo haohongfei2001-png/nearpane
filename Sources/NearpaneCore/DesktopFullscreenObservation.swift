@@ -9,6 +9,18 @@ public enum DesktopFullscreenObservation: Equatable, Sendable {
 }
 
 extension DesktopSnapshot {
+    // Suppress the ordinary panel as soon as the reader identifies the
+    // display's current native fullscreen Space. Showing a fullscreen tool
+    // still needs its own live, frontmost AX window and geometry below.
+    func hasCurrentFullscreenSpace(on display: String) -> Bool {
+        guard separateSpaces == true, native?.population == .workWindows,
+              native?.spaces == .observed else { return false }
+        let matching = scopes.filter { $0.displayID == display }
+        guard matching.count == 1, let scope = matching.first else { return false }
+        let current = scope.records.filter(\.isCurrent)
+        return current.count == 1 && current.first?.nativeKind == .fullscreen
+    }
+
     public func fullscreenObservation(for displayID: String, now: Date, uptime: Double) -> DesktopFullscreenObservation {
         guard isStructurallyValid, nativeIsFresh(now: now, uptime: uptime), let native,
               native.accessibility != .denied,
@@ -45,6 +57,7 @@ extension DesktopSnapshot {
             return .native(window: window)
         }
 
+        guard !hasCurrentFullscreenSpace(on: displayID) else { return .unknown }
         // A missing/filtered work-window list cannot prove an empty desktop.
         // This separate reader receipt covers the original, unfiltered CG lists;
         // it resumes presentation only and deliberately has no Space identity.

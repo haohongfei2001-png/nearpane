@@ -10,6 +10,48 @@ on:
         description: 'Explicitly repeat the already rejected native renderer settings after confirmed cleanup'
         type: boolean
         default: false
+      sample_fast_host:
+        description: 'Collect external Host stacks in r4-fast for diagnosis; sampling can perturb dispatch timing'
+        type: boolean
+        default: false
+      performance_baseline:
+        description: 'Optional exact 40-character baseline SHA for same-runner Release ABBA comparison'
+        type: string
+        default: ''
+      instrumentation_comparison:
+        description: 'Measure opt-in trace overhead with one identical Release donor (diagnostic/production/production/diagnostic)'
+        type: boolean
+        default: false
+      comparison_only:
+        description: 'Run only the requested controlled comparison; do not repeat unrelated qualification lanes'
+        type: boolean
+        default: false
+      capture_space_reads:
+        description: 'On mixed-selection only, read the complete Space inventory at ScreenCaptureKit boundaries'
+        type: boolean
+        default: false
+      mixed_trace_policy:
+        description: 'Mixed-selection tracing: production timings or native failure diagnosis'
+        type: choice
+        options: [production, diagnostic]
+        default: production
+      mixed_donor:
+        description: 'Optional Release donor for mixed/rapid selection, exact rapid takeover, native split or lifecycle replay: runID@40-character SHA'
+        type: string
+        default: ''
+      rapid_first_window_change:
+        description: 'On rapid-selection only, observe the first real fixture window change before issuing the next two inputs'
+        type: boolean
+        default: false
+      sidebar_source:
+        description: 'Optional exact source of the sealed candidate for the hosted sidebar measurement'
+        type: string
+        default: ''
+      native_lane:
+        description: 'Limit manual qualification to the affected native lane'
+        type: choice
+        options: [all, full, native-split-host, native-split-cancel, product-lifecycle, canary-frontmost, r4-fast, diagnostics, yellow-focus, yellow-visible, yellow-owner-visibility, yellow-home-hide, yellow-original-raise, yellow-parked-owner, yellow-native-actions, yellow-dock-identity, yellow-dock-and-owner, yellow-application-hide, yellow-external-hide, yellow-external-held, yellow-owner-census, yellow-owner-surfaces, yellow-document-control, yellow-responder, yellow-fresh-responder, yellow-owner-and-responder, natural-sibling, last-visible-yellow, rapid-selection, rapid-takeover, rapid-native-fullscreen, native-split-control, native-split-series, mixed-selection, mixed-selection-timing, capture-sample-control, capture-cursor-control, sidebar-differences, sidebar-scroll-remainder, source-compatibility]
+        default: all
   push:
     branches: ['pro/independent-stage-engine-20261126']
     # Policy and evidence narratives do not change the native candidate. Keep
@@ -25,13 +67,656 @@ on:
       - 'engineering/**/*.md'
 permissions:
   contents: read
+env:
+  NEARPANE_PUBLIC_PRESET: spaces-r4
 jobs:
+  yellow-focus:
+    name: Guarded native yellow fixture
+    if: ${{ (github.event_name == 'workflow_dispatch' && (inputs.native_lane == 'yellow-focus' || inputs.native_lane == 'yellow-visible' || inputs.native_lane == 'yellow-owner-visibility' || inputs.native_lane == 'yellow-home-hide' || inputs.native_lane == 'yellow-original-raise' || inputs.native_lane == 'yellow-parked-owner' || inputs.native_lane == 'yellow-native-actions' || inputs.native_lane == 'yellow-dock-identity' || inputs.native_lane == 'yellow-dock-and-owner' || inputs.native_lane == 'yellow-application-hide' || inputs.native_lane == 'yellow-external-hide' || inputs.native_lane == 'yellow-external-held' || (inputs.native_lane == 'yellow-owner-census' || inputs.native_lane == 'yellow-owner-surfaces' || inputs.native_lane == 'yellow-document-control' || (inputs.native_lane == 'yellow-responder' || inputs.native_lane == 'yellow-fresh-responder' || inputs.native_lane == 'yellow-owner-and-responder')))) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[yellow-focus]') || contains(github.event.head_commit.message, '[yellow-visible]') || contains(github.event.head_commit.message, '[yellow-owner-visibility]') || contains(github.event.head_commit.message, '[yellow-home-hide]') || contains(github.event.head_commit.message, '[yellow-original-raise]') || contains(github.event.head_commit.message, '[yellow-parked-owner]') || contains(github.event.head_commit.message, '[yellow-native-actions]') || contains(github.event.head_commit.message, '[yellow-dock-identity]') || contains(github.event.head_commit.message, '[yellow-dock-and-owner]') || contains(github.event.head_commit.message, '[yellow-application-hide]') || contains(github.event.head_commit.message, '[yellow-external-hide]') || contains(github.event.head_commit.message, '[yellow-external-held]') || contains(github.event.head_commit.message, '[yellow-owner-census]'))) }}
+    runs-on: xcode-27
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Observe the disposable fixture inside its original ticket and return it
+        env:
+          RETAINED_RESPONDER: ${{ (inputs.native_lane == 'yellow-responder' || inputs.native_lane == 'yellow-fresh-responder' || inputs.native_lane == 'yellow-owner-and-responder') }}
+          RESPONDER_SOURCE: ${{ inputs.native_lane == 'yellow-fresh-responder' && 'freshVisibleKeyNoYellow' || 'originalMinimizedHome' }}
+          PAIRED_OWNER_RESPONDER: ${{ inputs.native_lane == 'yellow-owner-and-responder' }}
+          DOCUMENT_CONTROL: ${{ inputs.native_lane == 'yellow-document-control' }}
+          OWNER_SURFACES: ${{ inputs.native_lane == 'yellow-owner-surfaces' }}
+          OWNER_CENSUS: ${{ inputs.native_lane == 'yellow-owner-census' || contains(github.event.head_commit.message, '[yellow-owner-census]') }}
+          EXTERNAL_HELD: ${{ inputs.native_lane == 'yellow-external-held' || contains(github.event.head_commit.message, '[yellow-external-held]') }}
+          EXTERNAL_APPLICATION_HIDE: ${{ inputs.native_lane == 'yellow-external-hide' || inputs.native_lane == 'yellow-external-held' || contains(github.event.head_commit.message, '[yellow-external-hide]') || contains(github.event.head_commit.message, '[yellow-external-held]') }}
+          APPLICATION_HIDE: ${{ inputs.native_lane == 'yellow-application-hide' || inputs.native_lane == 'yellow-external-hide' || inputs.native_lane == 'yellow-external-held' || contains(github.event.head_commit.message, '[yellow-application-hide]') || contains(github.event.head_commit.message, '[yellow-external-hide]') || contains(github.event.head_commit.message, '[yellow-external-held]') }}
+          VISIBLE_RECEIVER: ${{ inputs.native_lane == 'yellow-visible' || contains(github.event.head_commit.message, '[yellow-visible]') }}
+          OWNER_VISIBILITY: ${{ inputs.native_lane == 'yellow-owner-visibility' || contains(github.event.head_commit.message, '[yellow-owner-visibility]') }}
+          DOCK_AND_OWNER: ${{ inputs.native_lane == 'yellow-dock-and-owner' || contains(github.event.head_commit.message, '[yellow-dock-and-owner]') }}
+          ORIGINAL_DOCK: ${{ inputs.native_lane == 'yellow-dock-identity' || contains(github.event.head_commit.message, '[yellow-dock-identity]') }}
+          PAIRED_ACTIONS: ${{ inputs.native_lane == 'yellow-native-actions' || contains(github.event.head_commit.message, '[yellow-native-actions]') }}
+          PARKED_OWNER: ${{ inputs.native_lane == 'yellow-parked-owner' || contains(github.event.head_commit.message, '[yellow-parked-owner]') }}
+          ORIGINAL_RAISE: ${{ inputs.native_lane == 'yellow-original-raise' || contains(github.event.head_commit.message, '[yellow-original-raise]') }}
+          HOME_THEN_HIDE: ${{ inputs.native_lane == 'yellow-home-hide' || contains(github.event.head_commit.message, '[yellow-home-hide]') }}
+        run: |
+          args=(--scope runtime --yellow-focus)
+          if [[ "$PAIRED_OWNER_RESPONDER" == true ]]; then
+            root="$RUNNER_TEMP/yellow-focus"
+            first=0
+            NEARPANE_YELLOW_OWNER_SURFACES=1 NEARPANE_YELLOW_DOCUMENT_CONTROL=1 python3 -B scripts/acceptance/independent-stage/run.py "$root/document" "${args[@]}" --owner-census || first=$?
+            python3 -c 'import json,sys; sys.exit(json.load(open(sys.argv[1]))["runtime"].get("diagnosticCleanupConfirmed") is not True)' "$root/document/summary.json"
+            archive=$(tail -n 1 "$root/document/build-engine.log")
+            test -f "$archive"
+            NEARPANE_YELLOW_RETAINED_RESPONDER=1 NEARPANE_YELLOW_RESPONDER_SOURCE=freshVisibleKeyNoYellow python3 -B scripts/acceptance/independent-stage/run.py "$root/responder" "${args[@]}" --home-then-hide --archive "$archive"
+            exit "$first"
+          fi
+          if [[ "$RETAINED_RESPONDER" == true ]]; then
+            NEARPANE_YELLOW_RETAINED_RESPONDER=1 NEARPANE_YELLOW_RESPONDER_SOURCE="$RESPONDER_SOURCE" python3 -B scripts/acceptance/independent-stage/run.py "$RUNNER_TEMP/yellow-focus" "${args[@]}" --home-then-hide
+            exit
+          fi
+          if [[ "$DOCUMENT_CONTROL" == true ]]; then
+            NEARPANE_YELLOW_OWNER_SURFACES=1 NEARPANE_YELLOW_DOCUMENT_CONTROL=1 python3 -B scripts/acceptance/independent-stage/run.py "$RUNNER_TEMP/yellow-focus" "${args[@]}" --owner-census
+            exit
+          fi
+          if [[ "$OWNER_SURFACES" == true ]]; then
+            NEARPANE_YELLOW_OWNER_SURFACES=1 python3 -B scripts/acceptance/independent-stage/run.py "$RUNNER_TEMP/yellow-focus" "${args[@]}" --application-hide --external-application-hide --application-hide-visible
+            exit
+          fi
+          if [[ "$OWNER_CENSUS" == true ]]; then
+            python3 -B scripts/acceptance/independent-stage/run.py "$RUNNER_TEMP/yellow-focus" "${args[@]}" --owner-census
+            exit
+          fi
+          if [[ "$PAIRED_ACTIONS" == true || "$DOCK_AND_OWNER" == true ]]; then
+            # Share the exact Rust archive. The first OBSERVED exit includes
+            # all-window, fixture-process and desktop cleanup before a new nonce.
+            root="$RUNNER_TEMP/yellow-focus"
+            mkdir -p "$root"
+            first=raise
+            first_flag=--original-raise
+            second_flag=--parked-owner
+            if [[ "$DOCK_AND_OWNER" == true ]]; then
+              first=dock
+              first_flag=--original-dock
+              second_flag=--fresh-parked-owner
+            fi
+            first_exit=0
+            python3 -B scripts/acceptance/independent-stage/run.py "$root/$first" "${args[@]}" "$first_flag" || first_exit=$?
+            if [[ "$first_exit" != 0 ]]; then
+              if [[ "$DOCK_AND_OWNER" != true ]]; then exit "$first_exit"; fi
+              # The Dock outcome stays incomplete. Only independently confirmed
+              # original-window, child-process and CI-desktop cleanup allows reuse.
+              python3 -c 'import json,sys; sys.exit(json.load(open(sys.argv[1]))["runtime"].get("diagnosticCleanupConfirmed") is not True)' "$root/$first/summary.json"
+            fi
+            archive=$(tail -n 1 "$root/$first/build-engine.log")
+            test -f "$archive"
+            python3 -B scripts/acceptance/independent-stage/run.py "$root/parked" "${args[@]}" "$second_flag" --archive "$archive"
+            exit "$first_exit"
+          fi
+          if [[ "$EXTERNAL_HELD" == true ]]; then
+            python3 -B scripts/acceptance/independent-stage/run.py "$RUNNER_TEMP/yellow-focus" "${args[@]}" --application-hide --external-application-hide --application-hide-held-peer
+            exit $?
+          fi
+          if [[ "$APPLICATION_HIDE" == true ]]; then
+            if [[ "$EXTERNAL_APPLICATION_HIDE" == true ]]; then args+=(--external-application-hide); fi
+            root="$RUNNER_TEMP/yellow-focus"
+            mkdir -p "$root"
+            first_exit=0
+            python3 -B scripts/acceptance/independent-stage/run.py "$root/only" "${args[@]}" --application-hide || first_exit=$?
+            python3 -c 'import json,sys; sys.exit(json.load(open(sys.argv[1]))["runtime"].get("diagnosticCleanupConfirmed") is not True)' "$root/only/summary.json"
+            archive=$(tail -n 1 "$root/only/build-engine.log")
+            test -f "$archive"
+            python3 -B scripts/acceptance/independent-stage/run.py "$root/visible" "${args[@]}" --application-hide --application-hide-visible --archive "$archive"
+            exit "$first_exit"
+          fi
+          if [[ "$VISIBLE_RECEIVER" == true ]]; then args+=(--visible-receiver); fi
+          if [[ "$OWNER_VISIBILITY" == true ]]; then args+=(--owner-visibility); fi
+          if [[ "$PARKED_OWNER" == true ]]; then args+=(--parked-owner); fi
+          if [[ "$ORIGINAL_DOCK" == true ]]; then args+=(--original-dock); fi
+          if [[ "$ORIGINAL_RAISE" == true ]]; then args+=(--original-raise); fi
+          if [[ "$HOME_THEN_HIDE" == true ]]; then args+=(--home-then-hide); fi
+          python3 -B scripts/acceptance/independent-stage/run.py "$RUNNER_TEMP/yellow-focus" "${args[@]}"
+      - name: Preserve focus observations and cleanup receipts
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nearpane-yellow-focus-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/yellow-focus/**/*.json
+            ${{ runner.temp }}/yellow-focus/**/*.jsonl
+            ${{ runner.temp }}/yellow-focus/**/*.log
+          if-no-files-found: error
+          retention-days: 30
+  source-compatibility:
+    name: R4 identity, layout and configuration regressions on macOS 26
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.native_lane == 'source-compatibility' }}
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Exercise the complete Host configuration with the release toolchain
+        run: |
+          bash scripts/test.sh -c release --no-parallel --filter 'PublicReleasePresetTests|StageR4CohortAdmissionTests|StageWindowMinimizationTransitionTests|StageGroupHistoryPictureTests|WorkbenchLayoutTests|IndependentStageConfigurationTests' --xunit-output "$RUNNER_TEMP/r4-source.xml"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ always() }}
+        with:
+          name: r4-source-regressions-${{ github.sha }}
+          path: ${{ runner.temp }}/r4-source.xml
+          if-no-files-found: warn
+  sidebar-differences:
+    name: Packaged sidebar controls and group pressure
+    if: ${{ (github.event_name == 'workflow_dispatch' && (inputs.native_lane == 'sidebar-differences' || inputs.native_lane == 'sidebar-scroll-remainder')) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[sidebar-integration]')) }}
+    runs-on: ${{ github.event_name == 'push' && 'macos-26' || 'xcode-27' }}
+    timeout-minutes: 45
+    env:
+      SIDEBAR_INTEGRATION: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[sidebar-integration]') }}
+    steps:
+      - name: Resolve the requested original sidebar source
+        if: ${{ inputs.sidebar_source != '' }}
+        env:
+          REQUESTED_SOURCE: ${{ inputs.sidebar_source }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$REQUESTED_SOURCE" =~ ^[0-9a-f]{40}$ ]]
+          base=$(gh api "repos/$GITHUB_REPOSITORY/compare/$REQUESTED_SOURCE...$GITHUB_SHA?per_page=1" --jq .merge_base_commit.sha)
+          [[ "$base" == "$REQUESTED_SOURCE" ]]
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.sidebar_source || github.sha }}
+          persist-credentials: false
+      - name: Record the actual clean checkout
+        env:
+          MEASURED_SOURCE: ${{ inputs.sidebar_source || github.sha }}
+        run: |
+          python3 - <<'PYTHON'
+          import json, os, pathlib, subprocess
+          actual = subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+          if actual != os.environ["MEASURED_SOURCE"] or subprocess.check_output(["git","status","--porcelain"]):
+              raise SystemExit("original clean source unavailable")
+          out = pathlib.Path("build/sidebar-pressure-provenance.json")
+          out.parent.mkdir(exist_ok=True)
+          out.write_text(json.dumps({"workflowSource":os.environ["GITHUB_SHA"],"checkout":actual})+"\n")
+          PYTHON
+      - name: Build the complete Debug Host
+        run: |
+          mkdir -p build/sidebar-integration
+          set -o pipefail
+          bash scripts/build-app.sh debug 2>&1 | tee build/sidebar-integration/build.log
+      - name: Verify exact Beta source and preview regressions
+        if: ${{ env.SIDEBAR_INTEGRATION == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PYTHON'
+          import hashlib, json, os, pathlib, plistlib, subprocess
+          root = pathlib.Path('build/sidebar-integration')
+          app = pathlib.Path('build/debug/Nearpane.app')
+          info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
+          actual = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+          assert actual == os.environ['GITHUB_SHA'] == info['NearpaneStageEngineSourceRevision']
+          assert info['NearpaneStageEngineSourceState'] == 'clean'
+          proof = {'sourceCommit': actual, 'workflowCommit': os.environ['GITHUB_SHA'],
+              'preset': os.environ['NEARPANE_PUBLIC_PRESET'], 'sourceState': info['NearpaneStageEngineSourceState'],
+              'hostSHA256': hashlib.sha256((app / 'Contents/MacOS/NearpaneHost').read_bytes()).hexdigest(),
+              'swift': subprocess.check_output(['xcrun', 'swift', '--version'], text=True),
+              'macOS': subprocess.check_output(['sw_vers'], text=True)}
+          (root / 'source-proof.json').write_text(json.dumps(proof, indent=2) + '\n')
+          PYTHON
+          developer_dir="$(xcode-select -p)"
+          toolchain_bin="$(dirname "$(xcrun --find swiftc)")"
+          testing_frameworks="$developer_dir/Library/Developer/Frameworks"
+          testing_flags=(--disable-xctest --enable-swift-testing)
+          if [ -d "$testing_frameworks/Testing.framework" ]; then
+            testing_flags+=(-Xswiftc -F -Xswiftc "$testing_frameworks"
+              -Xlinker -F -Xlinker "$testing_frameworks"
+              -Xlinker -rpath -Xlinker "$testing_frameworks"
+              -Xswiftc -external-plugin-path
+              -Xswiftc "$toolchain_bin/../lib/swift/host/plugins/testing#$toolchain_bin/swift-plugin-server")
+          fi
+          swift test --build-system native --manifest-cache none --disable-build-manifest-caching --disable-sandbox \
+            --scratch-path .build/app-native --cache-path .build/cache --config-path .build/config --security-path .build/security \
+            "${testing_flags[@]}" --no-parallel \
+            --filter 'CurrentDesktopReadContinuityTests|DesktopPreviewOwnerTests|DesktopPreviewContinuityTests|WindowFrameStreamTests|HiddenWindowTests' \
+            2>&1 | tee build/sidebar-integration/preview-tests.log
+          for suite in CurrentDesktopReadContinuityTests DesktopPreviewOwnerTests DesktopPreviewContinuityTests WindowFrameStreamTests HiddenWindowTests; do
+            grep -F "Suite $suite passed" build/sidebar-integration/preview-tests.log
+          done
+      - name: Replay all native sidebar scenes twice after verified cleanup
+        if: ${{ env.SIDEBAR_INTEGRATION == 'true' }}
+        env:
+          NEARPANE_VISUAL_CANDIDATE_SOURCE: ${{ github.sha }}
+          NP_SPACES_LAUNCH_TRACE: '1'
+        run: |
+          python3 - <<'PYTHON'
+          import json, os, pathlib, shutil, subprocess, sys
+          root = pathlib.Path('build/sidebar-integration')
+          raw = pathlib.Path('build/sidebar-desktop-evidence')
+          expected = os.environ['NEARPANE_VISUAL_CANDIDATE_SOURCE']
+          summary = {'schema': 1, 'status': 'RUNNING', 'sourceCommit': expected, 'plannedRuns': 2, 'runs': []}
+          def read(path):
+              try:
+                  return json.loads(path.read_text())
+              except (ValueError, OSError):
+                  return {}
+          def save():
+              (root / 'repeat-summary.json').write_text(json.dumps(summary, indent=2) + '\n')
+          save()
+          for index in (1, 2):
+              assert not raw.exists(), 'Previous native evidence must be preserved separately'
+              with (root / f'run-{index}.log').open('w') as log:
+                  result = subprocess.run([sys.executable, '-B', 'scripts/acceptance/sidebar-desktop/environment.py',
+                      'build/debug/Nearpane.app'], stdout=log, stderr=subprocess.STDOUT)
+              output = root / f'run-{index}'
+              if raw.exists():
+                  shutil.move(str(raw), str(output))
+              environment = read(output / 'environment.json')
+              runner = read(output / 'runner-receipt.json')
+              native = read(output / 'native/native-desktop-visual-receipt.json')
+              active = environment.get('active', {})
+              selected = environment.get('selectedWallpaper', {})
+              mode_ok = all(active.get(key, {}).get('width') == 1920 and active.get(key, {}).get('height') == 1080
+                  for key in ('currentMode', 'displayBounds', 'screenFrame'))
+              environment_ok = (mode_ok and active.get('reduceTransparency') is False and bool(selected.get('path'))
+                  and active.get('wallpaper', {}).get('path') == selected['path']
+                  and native.get('reducesTransparency') is False
+                  and native.get('display', {}).get('width') == 1920 and native.get('display', {}).get('height') == 1080)
+              restored = bool(environment.get('restored')) and not environment.get('restoreErrors')
+              reaped = runner.get('documentsChild', {}).get('reaped') is True
+              source_ok = runner.get('sourceCommit') == expected and runner.get('captureCheckout') == expected and native.get('sourceCommit') == expected
+              passed = (result.returncode == 0 and environment_ok and restored and reaped and source_ok
+                  and runner.get('sceneCount') == 37 and len(native.get('screenshots', [])) == 37
+                  and all(item.get('status') == 'PASS' for item in (environment, runner, native)))
+              summary['runs'].append({'run': index, 'status': 'PASS' if passed else 'FAIL', 'exitCode': result.returncode,
+                  'directory': output.name, 'sceneCount': runner.get('sceneCount'), 'environmentValid': environment_ok,
+                  'environmentRestored': restored, 'documentsChildReaped': reaped, 'exactSourceMatched': source_ok,
+                  'nativeError': native.get('error'), 'environmentError': environment.get('error')})
+              save()
+              if not (environment_ok and restored and reaped and source_ok):
+                  summary['stoppedReason'] = 'Source, native environment or owned-child cleanup did not validate'
+                  break
+          summary['status'] = 'PASS' if len(summary['runs']) == 2 and all(run['status'] == 'PASS' for run in summary['runs']) else 'FAIL'
+          save()
+          print(json.dumps(summary, indent=2))
+          raise SystemExit(0 if summary['status'] == 'PASS' else 1)
+          PYTHON
+      - name: Verify native note completion and disclosure
+        if: ${{ env.SIDEBAR_INTEGRATION != 'true' && inputs.native_lane != 'sidebar-scroll-remainder' }}
+        run: python3 -B scripts/acceptance/quick-notes/run.py build/debug/Nearpane.app --usage-only
+      - name: Verify group pressure and persistent content at four edges
+        if: ${{ env.SIDEBAR_INTEGRATION != 'true' && !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        env:
+          NEARPANE_SIDEBAR_SCROLL_REMAINDER: ${{ inputs.native_lane == 'sidebar-scroll-remainder' }}
+        run: python3 -B scripts/acceptance/sidebar-desktop/run.py build/debug/Nearpane.app --pressure-only
+      - name: Preserve actual observations and recovery results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nearpane-sidebar-differences-${{ github.sha }}
+          path: |
+            build/quick-notes-usage-evidence
+            build/sidebar-pressure-evidence
+            build/sidebar-pressure-provenance.json
+            build/sidebar-integration
+            build/sidebar-desktop-evidence
+          if-no-files-found: warn
+          retention-days: 30
+  rapid-selection:
+    permissions:
+      contents: read
+      actions: read
+    name: Three overlapping Release sidebar selections
+    if: ${{ (github.event_name == 'workflow_dispatch' && (inputs.native_lane == 'rapid-selection' || inputs.native_lane == 'rapid-takeover' || inputs.native_lane == 'rapid-native-fullscreen')) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[rapid-selection]')) }}
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      NEARPANE_RUN_ID: rapid-${{ github.run_id }}-${{ github.run_attempt }}
+      RAPID_SCENARIO: ${{ inputs.native_lane == 'rapid-takeover' && 'rapidTakeover' || 'rapidSelection' }}
+      NEARPANE_R4_RAPID_FIRST_WINDOW_CHANGE: ${{ inputs.native_lane == 'rapid-selection' && inputs.rapid_first_window_change && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build the complete Release with its worker and embedded modules
+        if: ${{ inputs.native_lane != 'rapid-native-fullscreen' && !((inputs.native_lane == 'rapid-selection' || inputs.native_lane == 'rapid-takeover') && inputs.mixed_donor) }}
+        run: bash scripts/build-app.sh release
+      - name: Verify three rapid inputs using the exact completed Release donor
+        if: ${{ inputs.native_lane == 'rapid-selection' && inputs.mixed_donor }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RAPID_DONOR: ${{ inputs.mixed_donor }}
+        run: python3 -B scripts/acceptance/independent-stage/mixed_donor.py "$RUNNER_TEMP/rapid-selection" "$RAPID_DONOR" --rapid-selection
+      - name: Observe one A/B/C and system return on the original 108 engineering Release
+        if: ${{ inputs.native_lane == 'rapid-takeover' && inputs.mixed_donor }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RAPID_DONOR: ${{ inputs.mixed_donor }}
+        run: python3 -B scripts/acceptance/independent-stage/lifecycle_donor.py "$RUNNER_TEMP/rapid-selection" "$RAPID_DONOR" --rapid-takeover
+      - name: Observe one native fullscreen window without a product Host
+        if: ${{ inputs.native_lane == 'rapid-native-fullscreen' }}
+        run: |
+          python3 -B scripts/acceptance/independent-stage/run.py "$RUNNER_TEMP/rapid-selection" --scope runtime \
+            --product-scenario nativeFullscreenControl --iterations 1
+      - name: Verify final focus and return after three real inputs
+        if: ${{ inputs.native_lane != 'rapid-native-fullscreen' && !((inputs.native_lane == 'rapid-selection' || inputs.native_lane == 'rapid-takeover') && inputs.mixed_donor) }}
+        run: |
+          python3 -B scripts/acceptance/independent-stage/run.py "$RUNNER_TEMP/rapid-selection" --scope runtime \
+            --product-host "$PWD/build/standalone.$NEARPANE_RUN_ID/products/release/Nearpane.app" \
+            --product-scenario "$RAPID_SCENARIO" --iterations 1 --no-host-sampling
+      - name: Preserve selection, return and original failure evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nearpane-rapid-selection-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/rapid-selection/**/*.json
+            ${{ runner.temp }}/rapid-selection/**/*.jsonl
+            ${{ runner.temp }}/rapid-selection/**/*.log
+            !${{ runner.temp }}/rapid-selection/**/*.app/**
+          if-no-files-found: warn
+          retention-days: 30
+  native-split-control:
+    name: Native split menu, original fixture pair and home return
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.native_lane == 'native-split-control' || inputs.native_lane == 'native-split-series') }}
+    runs-on: xcode-27
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Observe the original windows through the system picker
+        env:
+          SPLIT_SCENARIO: ${{ inputs.native_lane == 'native-split-series' && 'nativeSplitSeries' || 'nativeSplitControl' }}
+        run: python3 -B scripts/acceptance/independent-stage/run.py "$RUNNER_TEMP/native-split-control" --scope runtime --product-scenario "$SPLIT_SCENARIO" --iterations 1
+      - name: Preserve split menu, picker, original window and cleanup evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nearpane-native-split-control-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/native-split-control/**/*.json
+            ${{ runner.temp }}/native-split-control/**/*.jsonl
+            ${{ runner.temp }}/native-split-control/**/*.log
+            !${{ runner.temp }}/native-split-control/**/*.app/**
+          if-no-files-found: warn
+          retention-days: 30
+  natural-sibling:
+    name: Native yellow handoff on the Release Host
+    if: ${{ (github.event_name == 'workflow_dispatch' && (inputs.native_lane == 'natural-sibling' || inputs.native_lane == 'last-visible-yellow')) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[natural-sibling]')) }}
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      YELLOW_LANE: ${{ inputs.native_lane == 'last-visible-yellow' && 'last-visible-yellow' || 'natural-sibling' }}
+      SCENARIO: ${{ inputs.native_lane == 'last-visible-yellow' && 'lastVisibleYellow' || 'naturalSibling' }}
+      NEARPANE_R4_FEEDBACK_FRAMES: "0"
+      NEARPANE_RUN_ID: natural-sibling-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build the complete Release with its worker and embedded modules
+        run: bash scripts/build-app.sh release
+      - name: Observe native yellow handoff and restore the retired member through R4
+        run: |
+          python3 -B scripts/acceptance/independent-stage/run.py "$RUNNER_TEMP/$YELLOW_LANE" --scope runtime \
+            --product-host "$PWD/build/standalone.$NEARPANE_RUN_ID/products/release/Nearpane.app" \
+            --product-scenario "$SCENARIO" --iterations 1 --no-host-sampling
+      - name: Preserve selection, return and original failure evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nearpane-${{ env.YELLOW_LANE }}-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/${{ env.YELLOW_LANE }}/**/*.json
+            ${{ runner.temp }}/${{ env.YELLOW_LANE }}/**/*.jsonl
+            ${{ runner.temp }}/${{ env.YELLOW_LANE }}/**/*.log
+            !${{ runner.temp }}/${{ env.YELLOW_LANE }}/**/*.app/**
+          if-no-files-found: warn
+          retention-days: 30
+  canary-frontmost:
+    name: Retained foreground receiver during launch canary
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.native_lane == 'canary-frontmost' }}
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate original receiver, repeated errors, membership changes and deadline refusals
+        run: cargo test --locked --offline --lib --manifest-path Engine/nearpane-window-engine/Cargo.toml --features spaces,isolated-fixtures -- canary_frontmost
+      - name: Run one normal canary, then one real delayed fixture AX response after verified return
+        run: |
+          root="$RUNNER_TEMP/canary-frontmost"
+          mkdir -m 700 "$root"
+          python3 -B scripts/acceptance/independent-stage/run.py "$root/normal" --scope runtime --canary-focus normal
+          archive=$(tail -n 1 "$root/normal/build-engine.log")
+          python3 -B scripts/acceptance/independent-stage/run.py "$root/delayed" --scope runtime --canary-focus receiver-delay --archive "$archive"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ always() }}
+        with:
+          name: nearpane-canary-frontmost-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/canary-frontmost/**/*.json
+            ${{ runner.temp }}/canary-frontmost/**/*.log
+            !${{ runner.temp }}/canary-frontmost/**/*.app/**
+  capture-sample-control:
+    name: Disposable same-tick display sample control
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.native_lane == 'capture-sample-control' || inputs.native_lane == 'capture-cursor-control') }}
+    runs-on: xcode-27
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Compile the read-only sample probe
+        run: |
+          out="$RUNNER_TEMP/capture-control"
+          mkdir -m 700 "$out"
+          xcrun clang -c Sources/CReadOnlySpaces/ReadOnlySpaces.c -I Sources/CReadOnlySpaces/include -o "$out/reader.o"
+          xcrun swiftc -O -parse-as-library -import-objc-header Sources/CReadOnlySpaces/include/ReadOnlySpaces.h \
+            scripts/acceptance/independent-stage/feedback-sample-control.swift "$out/reader.o" -o "$out/control"
+      - name: Sample eight pairs on one disposable panel
+        env:
+          CAPTURE_CONTROL: ${{ inputs.native_lane }}
+        timeout-minutes: 2
+        run: |
+          out="$RUNNER_TEMP/capture-control"
+          "$out/control" --inventory > "$out/opening.jsonl"
+          args=()
+          if [[ "$CAPTURE_CONTROL" == "capture-cursor-control" ]]; then args+=(--stream-with-cursor); fi
+          "$out/control" "${args[@]}" > "$out/pairs.jsonl"
+      - name: Independently compare the returned Space inventory and frame metadata
+        if: ${{ always() }}
+        run: |
+          out="$RUNNER_TEMP/capture-control"
+          "$out/control" --inventory > "$out/closing.jsonl"
+          python3 -B scripts/acceptance/independent-stage/feedback_sample_control.py "$out"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ always() }}
+        with:
+          name: nearpane-capture-sample-control-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/capture-control/*.jsonl
+            ${{ runner.temp }}/capture-control/summary.json
+  mixed-selection:
+    name: Mixed singleton and two-window Release timings
+    permissions:
+      contents: read
+      actions: read
+    if: ${{ (github.event_name == 'workflow_dispatch' && (inputs.native_lane == 'mixed-selection' || inputs.native_lane == 'mixed-selection-timing')) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[mixed-selection]')) }}
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      NEARPANE_R4_FEEDBACK_FRAMES: ${{ inputs.native_lane == 'mixed-selection-timing' && '0' || '1' }}
+      NEARPANE_R4_FEEDBACK_SPACE_DIAGNOSTICS: ${{ inputs.capture_space_reads && '1' || '0' }}
+      NEARPANE_RUN_ID: mixed-${{ github.run_id }}-${{ github.run_attempt }}
+      MIXED_TRACE_POLICY: ${{ inputs.mixed_trace_policy || 'production' }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build the complete Release with its worker and embedded modules
+        if: ${{ !inputs.mixed_donor }}
+        run: bash scripts/build-app.sh release
+      - name: Measure three cycles with the verified complete donor Release
+        if: ${{ inputs.mixed_donor != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIXED_DONOR: ${{ inputs.mixed_donor }}
+        run: python3 -B scripts/acceptance/independent-stage/mixed_donor.py "$RUNNER_TEMP/mixed-selection" "$MIXED_DONOR" --trace-policy "$MIXED_TRACE_POLICY"
+      - name: Measure the real merged group and its two members
+        if: ${{ !inputs.mixed_donor }}
+        run: |
+          python3 -B scripts/acceptance/independent-stage/run.py "$RUNNER_TEMP/mixed-selection" --scope runtime \
+            --product-host "$PWD/build/standalone.$NEARPANE_RUN_ID/products/release/Nearpane.app" \
+            --product-scenario mixedSelection --iterations 3 --no-host-sampling --trace-policy "$MIXED_TRACE_POLICY"
+      - name: Preserve selection, return and original failure evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nearpane-mixed-selection-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/mixed-selection/**/*.json
+            ${{ runner.temp }}/mixed-selection/**/*.jsonl
+            ${{ runner.temp }}/mixed-selection/**/*.log
+            !${{ runner.temp }}/mixed-selection/**/*.app/**
+          if-no-files-found: warn
+          retention-days: 30
+  performance-comparison:
+    name: Controlled R4 latency (ABBA)
+    # An explicit development commit marker starts the same reproducible job
+    # when the caller has git-data access but no workflow-dispatch API.
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.performance_baseline != '') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[native-compare]')) }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    concurrency:
+      group: independent-stage-comparison-${{ github.ref }}-${{ github.run_id }}
+      cancel-in-progress: false
+    env:
+      BASELINE_SHA: ${{ inputs.performance_baseline || 'd9031822c6917081fd38daa5edf19cff8a5cc936' }}
+      NEARPANE_RUN_ID: comparison-candidate-${{ github.run_id }}
+      NEARPANE_HOSTED_PLATFORM_ONLY: '0'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: candidate
+          persist-credentials: false
+      - name: Validate exact comparison revisions
+        working-directory: candidate
+        run: |
+          [[ "$BASELINE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$BASELINE_SHA" != "$GITHUB_SHA" ]]
+          git fetch --no-tags --depth=1 origin "$BASELINE_SHA"
+          test "$(git rev-parse "$BASELINE_SHA")" = "$BASELINE_SHA"
+          python3 -B scripts/acceptance/independent-stage/test_compare.py
+          python3 -B scripts/acceptance/independent-stage/test_selection_timing.py
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: baseline
+          ref: ${{ env.BASELINE_SHA }}
+          persist-credentials: false
+      - name: Build baseline and candidate with the same Release toolchain
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/independent-comparison-build"
+          (
+            cd baseline
+            test "$(git rev-parse HEAD)" = "$BASELINE_SHA"
+            NEARPANE_RUN_ID="comparison-baseline-$GITHUB_RUN_ID" bash scripts/build-app.sh release
+          ) > "$RUNNER_TEMP/independent-comparison-build/baseline.log" 2>&1
+          (
+            cd candidate
+            test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+            bash scripts/build-app.sh release
+          ) > "$RUNNER_TEMP/independent-comparison-build/candidate.log" 2>&1
+      - name: Compare real R4 physical confirmations with strict cleanup between runs
+        working-directory: candidate
+        run: |
+          native_archive="$(bash scripts/build-window-engine.sh)"
+          python3 -B scripts/acceptance/independent-stage/compare.py "$RUNNER_TEMP/independent-comparison" \
+            --baseline-app "$GITHUB_WORKSPACE/baseline/build/standalone.comparison-baseline-$GITHUB_RUN_ID/products/release/Nearpane.app" \
+            --baseline-revision "$BASELINE_SHA" \
+            --candidate-app "$PWD/build/standalone.$NEARPANE_RUN_ID/products/release/Nearpane.app" \
+            --candidate-revision "$GITHUB_SHA" --archive "$native_archive" --order ABBA --iterations 3 \
+            --product-scenario switching
+      - name: Preserve comparison receipts and original failures
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nearpane-independent-comparison-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/independent-comparison/**/*.json
+            ${{ runner.temp }}/independent-comparison/**/*.jsonl
+            ${{ runner.temp }}/independent-comparison/**/*.log
+            ${{ runner.temp }}/independent-comparison/**/*.xml
+            !${{ runner.temp }}/independent-comparison/**/*.app/**
+            ${{ runner.temp }}/independent-comparison-build/
+          if-no-files-found: warn
+          retention-days: 30
+  instrumentation-comparison:
+    name: Same-code trace overhead (ABBA)
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.instrumentation_comparison == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[native-instrumentation]')) }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    concurrency:
+      group: independent-stage-instrumentation-${{ github.ref }}-${{ github.run_id }}
+      cancel-in-progress: false
+    env:
+      NEARPANE_RUN_ID: instrumentation-${{ github.run_id }}
+      NEARPANE_HOSTED_PLATFORM_ONLY: '0'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate comparison and cleanup contracts
+        run: |
+          python3 -B scripts/acceptance/independent-stage/test_compare.py
+          python3 -B scripts/acceptance/independent-stage/test_selection_timing.py
+          python3 -B scripts/acceptance/independent-stage/test_lifecycle_runner.py
+      - name: Build one complete Release donor
+        run: |
+          mkdir -p "$RUNNER_TEMP/independent-instrumentation-build"
+          bash scripts/build-app.sh release > "$RUNNER_TEMP/independent-instrumentation-build/release.log" 2>&1
+      - name: Measure diagnostic and production trace policies with the same sealed app
+        run: |
+          release_app="$PWD/build/standalone.$NEARPANE_RUN_ID/products/release/Nearpane.app"
+          native_archive="$(bash scripts/build-window-engine.sh)"
+          python3 -B scripts/acceptance/independent-stage/compare.py "$RUNNER_TEMP/independent-instrumentation" \
+            --baseline-app "$release_app" --baseline-revision "$GITHUB_SHA" \
+            --candidate-app "$release_app" --candidate-revision "$GITHUB_SHA" \
+            --archive "$native_archive" --comparison-kind instrumentation \
+            --order ABBA --iterations 3 --product-scenario switching
+      - name: Preserve trace-overhead receipts and original failures
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nearpane-independent-instrumentation-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/independent-instrumentation/**/*.json
+            ${{ runner.temp }}/independent-instrumentation/**/*.jsonl
+            ${{ runner.temp }}/independent-instrumentation/**/*.log
+            ${{ runner.temp }}/independent-instrumentation/**/*.xml
+            !${{ runner.temp }}/independent-instrumentation/**/*.app/**
+            ${{ runner.temp }}/independent-instrumentation-build/
+          if-no-files-found: warn
+          retention-days: 30
   implementation:
+    permissions:
+      contents: read
+      actions: read
     name: Independent Stage (${{ matrix.lane }})
+    # An explicit instrumentation-only request measures identical code. The
+    # preceding product commit has its own unchanged FAST/FULL qualification run.
+    if: ${{ !((github.event_name == 'workflow_dispatch' && (inputs.instrumentation_comparison == true || inputs.comparison_only == true || (inputs.native_lane == 'yellow-focus' || inputs.native_lane == 'yellow-visible' || inputs.native_lane == 'yellow-owner-visibility' || inputs.native_lane == 'yellow-home-hide' || inputs.native_lane == 'yellow-original-raise' || inputs.native_lane == 'yellow-parked-owner' || inputs.native_lane == 'yellow-native-actions' || inputs.native_lane == 'yellow-dock-identity' || inputs.native_lane == 'yellow-dock-and-owner' || inputs.native_lane == 'yellow-application-hide' || inputs.native_lane == 'yellow-external-hide' || inputs.native_lane == 'yellow-external-held' || (inputs.native_lane == 'yellow-owner-census' || inputs.native_lane == 'yellow-owner-surfaces' || inputs.native_lane == 'yellow-document-control' || (inputs.native_lane == 'yellow-responder' || inputs.native_lane == 'yellow-fresh-responder' || inputs.native_lane == 'yellow-owner-and-responder')) || (inputs.native_lane == 'natural-sibling' || inputs.native_lane == 'last-visible-yellow') || (inputs.native_lane == 'rapid-selection' || inputs.native_lane == 'rapid-takeover' || inputs.native_lane == 'rapid-native-fullscreen' || inputs.native_lane == 'native-split-control' || inputs.native_lane == 'native-split-series') || inputs.native_lane == 'mixed-selection' || inputs.native_lane == 'mixed-selection-timing' || inputs.native_lane == 'capture-sample-control' || inputs.native_lane == 'capture-cursor-control' || inputs.native_lane == 'sidebar-differences' || inputs.native_lane == 'sidebar-scroll-remainder' || (inputs.native_lane == 'source-compatibility' || inputs.native_lane == 'canary-frontmost')))) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[native-instrumentation]') || contains(github.event.head_commit.message, '[yellow-focus]') || contains(github.event.head_commit.message, '[yellow-visible]') || contains(github.event.head_commit.message, '[yellow-owner-visibility]') || contains(github.event.head_commit.message, '[yellow-home-hide]') || contains(github.event.head_commit.message, '[yellow-original-raise]') || contains(github.event.head_commit.message, '[yellow-parked-owner]') || contains(github.event.head_commit.message, '[yellow-native-actions]') || contains(github.event.head_commit.message, '[yellow-dock-identity]') || contains(github.event.head_commit.message, '[yellow-dock-and-owner]') || contains(github.event.head_commit.message, '[yellow-application-hide]') || contains(github.event.head_commit.message, '[yellow-external-hide]') || contains(github.event.head_commit.message, '[yellow-external-held]') || contains(github.event.head_commit.message, '[yellow-owner-census]') || contains(github.event.head_commit.message, '[mixed-selection]') || contains(github.event.head_commit.message, '[natural-sibling]') || contains(github.event.head_commit.message, '[rapid-selection]')))) }}
     strategy:
       fail-fast: false
+      # Routine changes validate source and the complete Release Host. The
+      # foundation debug Host and WindowServer diagnostics remain available
+      # for focused investigation without duplicating each release build.
       matrix:
-        lane: ${{ inputs.diagnostics_only == true && fromJSON('["diagnostics"]') || fromJSON('["full", "r4-fast", "diagnostics"]') }}
+        lane: ${{ (github.event_name == 'workflow_dispatch' && inputs.native_lane == 'product-lifecycle' && fromJSON('["product-lifecycle"]')) || inputs.diagnostics_only == true && fromJSON('["diagnostics"]') || (github.event_name == 'workflow_dispatch' && inputs.native_lane != 'all' && inputs.native_lane != '' && fromJSON(format('["{0}"]', inputs.native_lane))) || (github.event_name == 'push' && fromJSON('["full"]')) || fromJSON('["full", "r4-fast", "diagnostics"]') }}
     concurrency:
       group: independent-stage-${{ github.ref }}-${{ github.event_name }}-${{ matrix.lane }}-${{ matrix.lane != 'diagnostics' && github.run_id || 'sequential' }}
       cancel-in-progress: false
@@ -73,7 +758,9 @@ jobs:
           retention-days: 30
       - name: Build complete candidate with embedded tools
         id: candidate
-        if: ${{ !cancelled() && matrix.lane == 'full' }}
+        if: ${{ !cancelled() && (matrix.lane == 'full' || ((matrix.lane == 'native-split-host' || matrix.lane == 'native-split-cancel' || matrix.lane == 'product-lifecycle') && !inputs.mixed_donor)) }}
+        env:
+          NATIVE_LANE: ${{ matrix.lane }}
         run: |
           bash scripts/build-app.sh release
           app="$PWD/build/standalone.$NEARPANE_RUN_ID/products/release/Nearpane.app"
@@ -89,9 +776,12 @@ jobs:
           from pathlib import Path
           root = Path(os.environ['RUNNER_TEMP'])
           source_path = root / 'independent-source/summary.json'
-          source = json.loads(source_path.read_text()).get('source') if source_path.exists() else None
+          source_checks = 'NOT_RUN'
+          if os.environ['NATIVE_LANE'] == 'full':
+              source = json.loads(source_path.read_text()).get('source') if source_path.exists() else None
+              source_checks = source.get('status', 'UNKNOWN') if isinstance(source, dict) else 'UNKNOWN'
           receipt = {'schema': 1, 'revision': os.environ['GITHUB_SHA'],
-                     'sourceChecks': source.get('status', 'UNKNOWN') if isinstance(source, dict) else 'UNKNOWN',
+                     'sourceChecks': source_checks,
                      'fullBuild': 'PASS', 'bundleSignature': 'PASS', 'qualificationGranted': False}
           (root / 'Nearpane-independent-candidate.json').write_text(json.dumps(receipt, indent=2) + '\n')
           PY
@@ -106,20 +796,95 @@ jobs:
           NEARPANE_FOUNDATION_ONLY=1 bash scripts/build-app.sh debug
           app="$PWD/build/standalone.$NEARPANE_RUN_ID/products/foundation/debug/Nearpane.app"
           printf 'app=%s\n' "$app" >> "$GITHUB_OUTPUT"
-      - name: Foreign-window Spaces and production R4 receipts
-        if: ${{ !cancelled() }}
+      - name: Replay the pinned engineering Host with the current external fixture kit
+        if: ${{ success() && matrix.lane == 'product-lifecycle' && inputs.mixed_donor != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DONOR: ${{ inputs.mixed_donor }}
         run: |
-          arguments=("$RUNNER_TEMP/independent-runtime" --scope runtime --iterations 3)
+          python3 -B scripts/acceptance/independent-stage/lifecycle_donor.py "$RUNNER_TEMP/independent-runtime" "$DONOR"
+      - name: Replay the exact Release for a single native split fixture
+        if: ${{ success() && (matrix.lane == 'native-split-host' || matrix.lane == 'native-split-cancel') && inputs.mixed_donor != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DONOR: ${{ inputs.mixed_donor }}
+          SPLIT_LANE: ${{ matrix.lane }}
+        run: python3 -B scripts/acceptance/independent-stage/mixed_donor.py "$RUNNER_TEMP/independent-runtime" "$DONOR" --split-lane "$SPLIT_LANE"
+      - name: Foreign-window Spaces and production R4 receipts
+        id: product_runtime
+        if: ${{ !cancelled() && ((matrix.lane != 'product-lifecycle' && matrix.lane != 'native-split-host' && matrix.lane != 'native-split-cancel') || steps.candidate.outcome == 'success') }}
+        run: |
+          # Keep FULL's complete repeated series. FAST reaches the still-open
+          # minimize boundary sooner while retaining all three singleton routes
+          # and the unchanged merge/split, physical checks and return sequence.
+          iterations=3
+          if [[ '${{ matrix.lane }}' == 'r4-fast' || '${{ matrix.lane }}' == native-split-* ]]; then iterations=1; fi
+          arguments=("$RUNNER_TEMP/independent-runtime" --scope runtime --iterations "$iterations")
+          if [[ '${{ matrix.lane }}' == 'product-lifecycle' ]]; then arguments+=(--product-lifecycle-baseline); fi
           if [[ '${{ steps.candidate.outcome }}' == success ]]; then
-            arguments+=(--product-host '${{ steps.candidate.outputs.app }}')
+            app='${{ steps.candidate.outputs.app }}'
+            test -n "$app"
+            test -x "$app/Contents/MacOS/NearpaneHost"
+            scenario=full
+            if [[ '${{ matrix.lane }}' == 'native-split-host' ]]; then scenario=nativeSplitHost; fi
+            if [[ '${{ matrix.lane }}' == 'native-split-cancel' ]]; then scenario=nativeSplitCancel; fi
+            arguments+=(--product-host "$app" --product-scenario "$scenario")
             # Formal release acceptance runs without external stack sampling.
-            # The fast lane keeps bounded diagnostics for outstanding latency;
-            # debug/release results are not a same-build causal comparison.
+            # Native phase traces remain available without suspending the Host.
             arguments+=(--no-host-sampling)
           elif [[ '${{ steps.fast_candidate.outcome }}' == success ]]; then
             arguments+=(--product-host '${{ steps.fast_candidate.outputs.app }}')
+            # External sampling overlaps multi-second callback/queue delays in
+            # the fast lane. Keep it an explicit diagnostic request, so ordinary
+            # feedback measures the same R4 path without that extra variable.
+            if [[ '${{ inputs.sample_fast_host }}' != true ]]; then
+              arguments+=(--no-host-sampling)
+            fi
           fi
-          python3 -B scripts/acceptance/independent-stage/run.py "${arguments[@]}"
+          result=0
+          python3 -B scripts/acceptance/independent-stage/run.py "${arguments[@]}" || result=$?
+          if [[ "$result" == 1 ]]; then
+            echo 'completed_with_failure=true' >> "$GITHUB_OUTPUT"
+          fi
+          exit "$result"
+      - name: Confirm original worker return, same-profile restart and window lifecycle
+        id: lifecycle_check
+        if: ${{ !cancelled() && matrix.lane == 'product-lifecycle' && (success() || (!inputs.mixed_donor && steps.candidate.outcome == 'success' && steps.product_runtime.outcome == 'failure' && steps.product_runtime.outputs.completed_with_failure == 'true')) }}
+        env:
+          LOCAL_CANDIDATE: ${{ steps.candidate.outputs.app }}
+          RUNTIME_OUTCOME: ${{ steps.product_runtime.outcome }}
+        working-directory: scripts/acceptance/independent-stage
+        run: |
+          python3 -B lifecycle_measurement.py "$RUNNER_TEMP/independent-runtime/summary.json"
+      - name: Confirm native return before independent mixed selections
+        id: native_cleanup
+        if: ${{ !cancelled() && (matrix.lane == 'product-lifecycle' || (matrix.lane == 'full' && github.event_name == 'push' && contains(github.event.head_commit.message, '[measure-production]'))) && !inputs.mixed_donor && steps.candidate.outcome == 'success' && (steps.product_runtime.outcome == 'success' || (steps.product_runtime.outcome == 'failure' && steps.product_runtime.outputs.completed_with_failure == 'true')) }}
+        working-directory: scripts/acceptance/independent-stage
+        run: |
+          python3 -B - <<'PY'
+          import json, os
+          from pathlib import Path
+          from compare import cleanup_gate
+          raw = Path(os.environ['RUNNER_TEMP']) / 'independent-runtime/runtime'
+          cleanup = cleanup_gate(json.loads((raw / 'summary.json').read_text()), raw)
+          print(json.dumps({'confirmed': cleanup['confirmed'], 'failures': cleanup['failures'],
+                            'workers': len(cleanup['workers'])}))
+          if cleanup['confirmed'] is not True:
+              raise SystemExit('Original windows, workers or desktop were not positively returned')
+          PY
+      - name: Measure mixed selections on the same Release after verified native cleanup
+        if: ${{ !cancelled() && (matrix.lane == 'product-lifecycle' || (matrix.lane == 'full' && github.event_name == 'push' && contains(github.event.head_commit.message, '[measure-production]'))) && !inputs.mixed_donor && steps.candidate.outcome == 'success' && steps.native_cleanup.outcome == 'success' }}
+        # Supplemental failures stay visible; the original product receipts are
+        # retained separately and are never replaced by this measurement.
+        env:
+          NEARPANE_R4_FEEDBACK_FRAMES: ${{ matrix.lane == 'full' && '0' || '1' }}
+          NEARPANE_R4_FEEDBACK_SPACE_DIAGNOSTICS: "0"
+          NEARPANE_R4_OBSERVED_IDLE: ${{ matrix.lane == 'full' && '1' || '0' }}
+          MEASURED_APP: ${{ steps.candidate.outputs.app }}
+        run: |
+          python3 -B scripts/acceptance/independent-stage/run.py "$RUNNER_TEMP/lifecycle-mixed" --scope runtime \
+            --product-host "$MEASURED_APP" --product-scenario mixedSelection --iterations 3 --no-host-sampling \
+            --trace-policy production
       - name: Compile native rendering-decoupling diagnostic
         if: ${{ !cancelled() && matrix.lane == 'diagnostics' }}
         run: |
@@ -206,6 +971,10 @@ jobs:
           path: |
             ${{ runner.temp }}/independent-source/
             ${{ runner.temp }}/independent-runtime/
+            ${{ runner.temp }}/lifecycle-mixed/**/*.json
+            ${{ runner.temp }}/lifecycle-mixed/**/*.jsonl
+            ${{ runner.temp }}/lifecycle-mixed/**/*.log
+            !${{ runner.temp }}/lifecycle-mixed/**/*.app/**
             ${{ runner.temp }}/native-stage-cloud/
             ${{ runner.temp }}/Nearpane-independent-candidate.zip
             ${{ runner.temp }}/Nearpane-independent-candidate.sha256

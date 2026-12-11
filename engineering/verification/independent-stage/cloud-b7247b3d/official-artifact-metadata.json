@@ -1,0 +1,27 @@
+{
+  "artifact": {
+    "id": 15319466197,
+    "name": "nearpane-independent-stage-b7247b3dca880e2f04c7a18747a611d9cf01993a-r4-fast",
+    "size_in_bytes": 27817109,
+    "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15319466197",
+    "archive_download_url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15319466197/zip",
+    "expired": false,
+    "created_at": "2026-11-29T16:24:36Z",
+    "expires_at": "2026-12-29T16:24:32Z",
+    "updated_at": "2026-11-29T16:24:36Z",
+    "digest": "sha256:ad088d468285b2330027ee7f761fe7db374cd6401f22cb8be8332c00c1856a04",
+    "workflow_run": {
+      "id": 46283226319,
+      "repository_id": 1450283942,
+      "head_repository_id": 1450283942,
+      "head_branch": "pro/independent-stage-engine-20261126",
+      "head_sha": "b7247b3dca880e2f04c7a18747a611d9cf01993a"
+    }
+  },
+  "query": {
+    "repository": "haohongfei2001-png/nearpane",
+    "run": 46283226319,
+    "attempt": 1
+  },
+  "scope": "FAST artifact metadata only; FULL metadata is stored separately."
+}

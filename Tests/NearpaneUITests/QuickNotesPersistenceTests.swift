@@ -351,7 +351,7 @@ import Testing
         #expect(notebook.updateSidebarBody(old.id, body: "原时区的正文，新时区继续写"))
         #expect(notebook.record(old.id)?.body == "原时区的正文，新时区继续写")
         let today = notebook.days.filter { $0.dateKey == key }
-        #expect(today.count == 1)
+        #expect(today.count == 1 && notebook.documentDateMarkers.count == 1)
         #expect(today[0].timeZoneIdentifier == alternateZone)
         #expect(notebook.contents.writingSession?.timeZoneIdentifier == TimeZone.current.identifier)
     }

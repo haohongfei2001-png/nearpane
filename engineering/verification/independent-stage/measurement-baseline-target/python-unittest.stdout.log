@@ -1,0 +1,18 @@
+comparison 1/4 A aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+comparison 2/4 B bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+comparison 3/4 B bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+comparison 4/4 A aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+comparison 1/4 A aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+comparison 2/4 B bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+comparison 3/4 B bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+comparison 4/4 A aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+comparison 1/4 A aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+product PASS
+lifecycle-owner-exit PASS
+sampled-host PASS
+sampled-host PASS
+sampled-host PASS
+sampled-host PASS
+sampled-host PASS
+sampled-host PASS
+sampled-host FAIL

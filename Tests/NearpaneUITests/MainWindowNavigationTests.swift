@@ -1,9 +1,72 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 import NearpaneCore
 @testable import NearpaneUI
 
 @MainActor struct MainWindowNavigationTests {
+    @Test func disabledRepositoryClosesWithoutDiscardingItsBrowsingBookmark() async throws {
+        _ = NSApplication.shared
+        let navigation = SettingsNavigation()
+        let record = UUID()
+        let selection = NSRange(location: 4, length: 3)
+        let date = Date(timeIntervalSince1970: 0)
+        let session = navigation.notebookEditorSession
+        @MainActor func surface() -> AnyView {
+            AnyView(NotebookTextEditor(text: .constant("0123456789\n正文"),
+                identifier: "navigation-retained-editor", session: navigation.notebookEditorSession)
+                .frame(width: 260, height: 120))
+        }
+        let hosting = NSHostingView(rootView: surface())
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 260, height: 120),
+            styleMask: .titled, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = hosting
+        window.orderFront(nil)
+        @MainActor func editor(in view: NSView) -> NSTextView? {
+            if let text = view as? NSTextView,
+               text.accessibilityIdentifier() == "navigation-retained-editor" { return text }
+            return view.subviews.lazy.compactMap { editor(in: $0) }.first
+        }
+        @MainActor func settle(_ condition: @MainActor () -> Bool) async throws {
+            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+            while !condition(), ContinuousClock.now < deadline {
+                hosting.layoutSubtreeIfNeeded(); window.displayIfNeeded()
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            try #require(condition())
+        }
+        try await settle { editor(in: hosting) != nil }
+        let paper = try #require(editor(in: hosting))
+        paper.setSelectedRange(selection)
+
+        navigation.recoverUnavailableDestination(availablePages: [.modules, .memoArchive, .tasksArchive, .general])
+        navigation.showNotebookLibrary("notes")
+        navigation.rememberNotebookBookmark(.init(query: "正文", selectedDate: date,
+            targetBlockID: record, handledLinkRevision: 1, searchMatchIndex: 2), for: .memoArchive)
+        navigation.recoverUnavailableDestination(availablePages: [.modules, .tasksArchive, .general])
+        #expect(navigation.page == .tasksArchive)
+        #expect(navigation.notebookBookmark(for: .memoArchive)?.targetBlockID == record)
+        hosting.rootView = AnyView(EmptyView())
+        try await settle { editor(in: hosting) == nil }
+        navigation.recoverUnavailableDestination(availablePages: [.modules, .memoArchive, .tasksArchive, .general])
+        #expect(navigation.page == .tasksArchive)
+        navigation.showLibrary()
+        #expect(navigation.page == .memoArchive)
+        #expect(navigation.notebookBookmark(for: .memoArchive)?.query == "正文")
+        #expect(navigation.notebookBookmark(for: .memoArchive)?.selectedDate == date)
+        #expect(navigation.notebookBookmark(for: .memoArchive)?.handledLinkRevision == 1)
+        #expect(navigation.notebookBookmark(for: .memoArchive)?.searchMatchIndex == 2)
+        #expect(navigation.notebookEditorSession === session)
+        // Selection belongs to the retained native editor, not the search bookmark.
+        hosting.rootView = surface()
+        try await settle { editor(in: hosting) != nil }
+        #expect(editor(in: hosting) === paper)
+        #expect(paper.selectedRange() == selection)
+    }
+
     @Test func visualControlsHaveOneOwnerAndExposeOnlyWidthAndBoundedTypography() {
         let global = Set(DisplaySettingsScope.global.metrics)
         let voice = Set(DisplaySettingsScope.voice.metrics)

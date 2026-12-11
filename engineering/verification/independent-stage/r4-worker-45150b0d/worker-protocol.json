@@ -1,0 +1,47 @@
+{
+  "source": "45150b0db0bc265fc2b48a6f926e82e2456ce51b",
+  "sourceState": "clean",
+  "configuration": "Release",
+  "stageEngineABI": 1,
+  "workerSHA256": "773d5cb04fb51c178046c2ff12832b2de73dfda158350813a9130d16a2b86672",
+  "launch": "worker --protocol-selftest <Host version> <Host build>",
+  "liveInstalledHostSession": "NOT_RUN",
+  "qualificationGranted": false,
+  "tests": [
+    {
+      "version": "0.1.0",
+      "build": "104",
+      "exit": 0,
+      "stdout": "Spaces worker protocol: PASS (sizes, correlation, installed profile and Spaces-only boundary)\nRelease host: 0.1.0 (104)\n",
+      "stderr": ""
+    },
+    {
+      "version": "0.1.0",
+      "build": "101",
+      "exit": 13,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "version": "0.1.0",
+      "build": "102",
+      "exit": 13,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "version": "0.1.0",
+      "build": "103",
+      "exit": 13,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "version": "0.0.1",
+      "build": "104",
+      "exit": 13,
+      "stdout": "",
+      "stderr": ""
+    }
+  ]
+}

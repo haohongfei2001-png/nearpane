@@ -51,7 +51,13 @@ public final class EmbeddedModules {
         0
         #endif
     }
-    lazy var notebook = SidebarNotebook(directory: supportDirectory, migrateOnLoad: false)
+    private var openedNotebook: SidebarNotebook?
+    var notebook: SidebarNotebook {
+        if let openedNotebook { return openedNotebook }
+        let notebook = SidebarNotebook(directory: supportDirectory, migrateOnLoad: false)
+        openedNotebook = notebook
+        return notebook
+    }
     private weak var translation: SelectionTranslation?
     public func bindSelectionService(_ service: SelectionTranslation, generation: UUID) {
         translation = service
@@ -71,7 +77,8 @@ public final class EmbeddedModules {
         false
         #endif
     }
-    var trayRowCount: Int {
+    var trayRowCount: Int { trayRowCount(horizontal: false) }
+    func trayRowCount(horizontal: Bool) -> Int {
         #if canImport(NearpaneTray)
         tray.imageRowCount
         #else
@@ -85,6 +92,27 @@ public final class EmbeddedModules {
         0
         #endif
     }
+    var sidebarUsage: SidebarUsageState {
+        var state = SidebarUsageState()
+        #if canImport(NearpaneVoice)
+        state.voiceInUse = voice.sidebarInUse
+        #endif
+        #if canImport(NearpaneTray)
+        state.trayHasContent = tray.sidebarHasContent
+        state.trayInUse = tray.sidebarInUse
+        state.fileHasContent = fileTray.sidebarHasContent
+        state.fileInUse = fileTray.sidebarInUse
+        #endif
+        if let notebook = openedNotebook {
+            if notebook.isUsingBoard { state.activeTools.insert(BuiltinCatalog.memo) }
+            if notebook.isUsingTasksBoard { state.activeTools.insert(BuiltinCatalog.tasks) }
+        }
+        // A visible paused track is still a current playback session. It must
+        // retain its mature controls without requiring hover to count as use.
+        if lyricsHeight > 0 { state.activeTools.insert(BuiltinCatalog.lyrics) }
+        return state
+    }
+
     var trayFeedbackHeight: Double {
         #if canImport(NearpaneTray)
         tray.feedbackHeight
@@ -108,8 +136,8 @@ public final class EmbeddedModules {
     }
     let windowPreviews: WindowContentPreview
     public func connectIndependentStageObservation() {
-        guard IndependentStagePolicy.candidateHasScope else { return }
-        workRect?.independentStageSnapshot = { [weak self] in self?.windowPreviews.currentDesktop?.snapshot }
+        guard IndependentStagePolicy.candidateHasScope || PublicReleasePreset.isR4 else { return }
+        workRect?.independentStageSnapshot = { [weak self] in self?.windowPreviews.currentDesktop?.managementSnapshot }
     }
     public func stopWindowContentPreview(spaceChanged: Bool = false, reason: String = "lifecycle") {
         windowPreviews.invalidate(keepingDisplayedFrames: spaceChanged, reason: reason)
@@ -230,6 +258,7 @@ public final class EmbeddedModules {
     /// A healthy notebook needs no extra work or confirmation. A failed automatic
     /// save must succeed before its in-memory draft can be released by the Host.
     @discardableResult public func prepareNotebookShutdown() -> Bool {
+        guard let notebook = openedNotebook else { return true }
         NotebookTextEditor.finishMarkedText()
         return notebook.finishSavingSynchronously()
     }
@@ -259,8 +288,13 @@ public final class EmbeddedModules {
 
     public let workRect: CandidateWorkRect?
     public let candidate: Bool
-    public init(support: URL, testSession: URL? = nil, candidate: Bool = false, boundDraft: Bool = false,
-                installation: OfficialModuleStore? = nil) {
+    public convenience init(support: URL, testSession: URL? = nil, candidate: Bool = false, boundDraft: Bool = false,
+                            installation: OfficialModuleStore? = nil) {
+        self.init(support: support, testSession: testSession, candidate: candidate, boundDraft: boundDraft, installation: installation, cohort: nil)
+    }
+
+    init(support: URL, testSession: URL? = nil, candidate: Bool = false, boundDraft: Bool = false,
+         installation: OfficialModuleStore?, cohort: SignedStageProductCohort?) {
         self.installation = installation
         boundary = installation == nil ? nil : PublicBoundaryAvoidance(support: support)
         self.supportDirectory = support
@@ -273,10 +307,25 @@ public final class EmbeddedModules {
                             helperDirectory: installation?.resources(for: BuiltinCatalog.lyrics)?.appendingPathComponent("MediaRemote")) : nil
         #endif
         #endif
-        windowPreviews = WindowContentPreview(readOverview: testSession == nil && installation == nil ? NativeDesktopProvider.packagedReader(overview: true) : nil,
-            stageGroupProfile: installation == nil ? support : nil, permitsGalleryWindow: { _ in testSession == nil && installation == nil })
+        let hasStageRuntime = installation == nil || PublicReleasePreset.isR4
+        var overview: NativeDesktopProvider.Read?
+        if testSession == nil && hasStageRuntime {
+            overview = NativeDesktopProvider.packagedReader(overview: true)
+            // The existing ledger still owns recovery if a damaged package
+            // cannot read the desktop. Keep the controller and fail each read.
+            if PublicReleasePreset.isR4 && overview == nil { overview = { _ in throw StageSwitchError.unavailable } }
+        }
+        windowPreviews = WindowContentPreview(readOverview: overview,
+            stageGroupProfile: hasStageRuntime ? support : nil,
+            permitsGalleryWindow: { [weak installation] window in
+                if let cohort {
+                    return cohort.grant.permits(window: .init(pid: window.pid, birth: window.birth, number: window.number),
+                                                in: cohort.grant.request.scope)
+                }
+                return testSession == nil && (installation?.isInstalled(BuiltinCatalog.desktop) ?? !PublicReleasePreset.isActive)
+            })
         self.candidate = candidate
-        workRect = candidate && installation == nil ? CandidateWorkRect(support: support.deletingLastPathComponent()) : nil
+        workRect = candidate && hasStageRuntime ? CandidateWorkRect(support: support.deletingLastPathComponent()) : nil
         #if canImport(NearpaneVoice)
         voicePasteboard = testSession.map { NSPasteboard(name: .init("com.holdsnow.nearpane.acceptance." + $0.lastPathComponent)) } ?? .general
         fileTray = FileTrayModule(existingRoot: testSession == nil
@@ -308,9 +357,12 @@ public final class EmbeddedModules {
 
     public var factories: [String: @MainActor () -> any HostModule] {
         var result: [String: @MainActor () -> any HostModule] = [
-            BuiltinCatalog.memo: { NotebookModule() },
-            BuiltinCatalog.tasks: { NotebookModule() }
+            BuiltinCatalog.memo: { [weak self] in NotebookModule { [weak self] in self?.openedNotebook?.finishBoardUse() } },
+            BuiltinCatalog.tasks: { [weak self] in NotebookModule { [weak self] in self?.openedNotebook?.finishTasksBoardUse() } }
         ]
+        if PublicReleasePreset.isR4, let stage = windowPreviews.currentDesktop?.stageEngine {
+            result[BuiltinCatalog.desktop] = { stage }
+        }
         #if canImport(NearpaneVoice)
         result[BuiltinCatalog.screenshots] = { [tray] in tray }
         result[BuiltinCatalog.files] = { [fileTray] in fileTray }
@@ -323,12 +375,21 @@ public final class EmbeddedModules {
     }
 
     public func makeHost(store: any ConfigurationStore, provider: any DesktopObservationProvider = UnavailableDesktopProvider()) -> HostSession {
+        makeHost(store: store, provider: provider, cohort: nil)
+    }
+
+    func makeHost(store: any ConfigurationStore, provider: any DesktopObservationProvider, cohort: SignedStageProductCohort?) -> HostSession {
+        windowPreviews.currentDesktop?.stageEngine.productCohort = cohort
         // Every assembled app uses the current product catalog, including local
         // debug/release packages. Lifecycle samples belong to explicit core-test
         // sessions, never to a different bundle identity's sidebar.
         let host = HostSession(store: store, provider: provider, includeSampleModules: false, coreFactories: factories,
                                publicRelease: installation != nil,
+                               independentWorkspace: installation == nil && IndependentStagePolicy.workspaceRequested,
                                moduleMayStart: { [weak installation] id in
+                                   if let cohort {
+                                       return id == BuiltinCatalog.desktop && (try? cohort.installation.enrolledCohortWorker(cohort.grant)) != nil
+                                   }
                                    if let installation { return await installation.permitsStart(id) }
                                    return !PublicReleasePreset.isActive
                                },
@@ -336,6 +397,11 @@ public final class EmbeddedModules {
         workRect?.connect(to: host)
         if let feed = windowPreviews.currentDesktop {
             workRect?.desktopTiling.connect(feed)
+            feed.stageEngine.installation = installation
+            feed.stageEngine.boundary = boundary
+            if PublicReleasePreset.isR4 {
+                boundary?.stageOwnsWindows = { [weak stage = feed.stageEngine] in stage?.blocksWindowDispatch ?? true }
+            }
             feed.stageEngine.management = workRect
             workRect?.stageEngine = feed.stageEngine
         }
@@ -386,9 +452,8 @@ public final class EmbeddedModules {
     }
 
     @discardableResult public func prepareStageWindowShutdown() async -> Bool {
-        if let boundary, !(await boundary.finish()) { return false }
-        guard let engine = windowPreviews.currentDesktop?.stageEngine else { return true }
-        return await engine.prepareForShutdown()
+        if let engine = windowPreviews.currentDesktop?.stageEngine, !(await engine.prepareForShutdown()) { return false }
+        return await boundary?.finish() ?? true
     }
 
     public func finishStopping() async {

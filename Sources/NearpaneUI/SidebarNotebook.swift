@@ -4,8 +4,10 @@ import SwiftUI
 
 /// The registry controls visibility. Private text stays inside the profile and never enters the Host bus.
 @MainActor final class NotebookModule: HostModule {
+    private let finished: () -> Void
+    init(finished: @escaping () -> Void = {}) { self.finished = finished }
     func start() throws {}
-    func stop() {}
+    func stop() { finished() }
     func suspend() {}
     func resume() throws {}
     func perform(_ action: ModuleAction) throws {}
@@ -71,6 +73,30 @@ import SwiftUI
     private(set) var readable = true
     private(set) var hasUnsavedChanges = false
     private(set) var recoveryAvailable = false
+    // Actual interaction starts the current board session. Merely loading the
+    // continuous notebook, its always-present writing block, hover or focus
+    // does not. Presentation changes do not terminate an ongoing read/edit.
+    private(set) var isUsingBoard = false
+    func markBoardInUse() {
+        guard readable else { return }
+        isUsingBoard = true
+    }
+    func finishBoardUse() { isUsingBoard = false }
+    // A task's live native editor owns this short interaction. Completing a
+    // checkbox is not an editing session, and an old editor cannot end a new one.
+    private var taskEditorID: ObjectIdentifier?
+    var isUsingTasksBoard: Bool { taskEditorID != nil }
+    func markTasksBoardInUse(_ editor: NSTextView) {
+        guard readable, let window = editor.window, window.isKeyWindow,
+              window.firstResponder === editor else { return }
+        let identity = ObjectIdentifier(editor)
+        if taskEditorID != identity { taskEditorID = identity }
+    }
+    func finishTasksBoardUse(_ editor: NSTextView) {
+        guard taskEditorID == ObjectIdentifier(editor) else { return }
+        taskEditorID = nil
+    }
+    func finishTasksBoardUse() { taskEditorID = nil }
     init(directory: URL, migrateOnLoad: Bool = true) {
         self.migrateOnLoad = migrateOnLoad
         persistence = NotebookPersistence(directory: directory)

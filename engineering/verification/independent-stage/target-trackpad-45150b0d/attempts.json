@@ -1,0 +1,152 @@
+{
+  "source": "45150b0db0bc265fc2b48a6f926e82e2456ce51b",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "INCOMPLETE",
+      "reason": "originalWindowsNotAllAtHome",
+      "platform": {
+        "model": "Mac17,3",
+        "os": "27.0",
+        "build": "26A428",
+        "SIP": "System Integrity Protection status: enabled."
+      },
+      "host": {
+        "bundle": "com.holdsnow.nearpane.independent-stage-candidate",
+        "version": "0.0.0",
+        "build": "101",
+        "sha256": "3b6d36b429c13e4ec6e19f175d5852e0074a4dee2a480e3e18126410f33e55f7",
+        "cdhash": "6f4f88e000c9b1a65fd96326a40f837a11d2c7e5",
+        "team": "not set",
+        "source": "45150b0db0bc265fc2b48a6f926e82e2456ce51b"
+      },
+      "reportedOperatorSettings": {
+        "desktopSwitch": "three",
+        "missionControl": "three",
+        "appExpose": "three"
+      },
+      "detectedTrackpad": null,
+      "syntheticInputs": 0,
+      "systemPreferenceWrites": 0,
+      "qualificationGranted": false,
+      "cases": {},
+      "rawRecordCount": 1,
+      "windowObservations": 1,
+      "originalWindowCount": 3,
+      "originalThreeAtHomeWithFrameAndMinState": 1,
+      "originCounts": {
+        "unknown": 1
+      },
+      "initialOnlyEnrolledOrdinaryVisible": false,
+      "generationUnchanged": null,
+      "preferencesUnchanged": null,
+      "originalFixtureProcessesGone": true,
+      "finalRecovery": {
+        "topologyRestored": true,
+        "focusRestored": true,
+        "originalCurrent": 4,
+        "cleanupCurrent": 4,
+        "originalOrderRestored": true,
+        "preservedLatestOrder": true,
+        "retainedUserSelectedSpace": false,
+        "created": 2,
+        "removed": 2,
+        "outstanding": [],
+        "errors": []
+      },
+      "protectedLocalEvidence": "NearpaneR4Trackpad-8v6zcjiu",
+      "rawSHA256": {
+        "physical-gestures/samples.jsonl": "26e5b42077001a62ea708cc74a6395fecd83e3c7c34320beb48708543d4eaa4b",
+        "physical-gestures/result.json": "601b3e878fd5853ad6a3acc8e7b9d55c261165c0dcee83bbb09403f92c83a0f5",
+        "execution.json": "bde0ed3da73e8514e8b5834f3f84defaea60d79960f012a4fd7e6095b2d8c3fc",
+        "after-preflight-return.json": "32681b40e37b7850e80b056aec658d6bbf5eead5b92b66425f736c9bc8d102bb",
+        "recovery-result.json": "e300065656c2f8074dc15fd33cf46a17fe8e630856545a3f98e1b1b16ad68062",
+        "recovery.jsonl": "80e518f8942bbd2afb510fd34e16204e6040137493d29f7137d7d98ced3998a7"
+      }
+    },
+    {
+      "attempt": 2,
+      "status": "INCOMPLETE",
+      "reason": "returnOrPhysicalObservationUnconfirmed",
+      "platform": {
+        "model": "Mac17,3",
+        "os": "27.0",
+        "build": "26A428",
+        "SIP": "System Integrity Protection status: enabled."
+      },
+      "host": {
+        "bundle": "com.holdsnow.nearpane.independent-stage-candidate",
+        "version": "0.0.0",
+        "build": "101",
+        "sha256": "3b6d36b429c13e4ec6e19f175d5852e0074a4dee2a480e3e18126410f33e55f7",
+        "cdhash": "6f4f88e000c9b1a65fd96326a40f837a11d2c7e5",
+        "team": "not set",
+        "source": "45150b0db0bc265fc2b48a6f926e82e2456ce51b"
+      },
+      "reportedOperatorSettings": {
+        "desktopSwitch": "three",
+        "missionControl": "three",
+        "appExpose": "three"
+      },
+      "detectedTrackpad": "bluetooth",
+      "syntheticInputs": 0,
+      "systemPreferenceWrites": 0,
+      "qualificationGranted": false,
+      "cases": {
+        "desktop/desktopSwitch": {
+          "status": "UNCONFIRMED",
+          "witness": {},
+          "lastStage": "initial"
+        },
+        "desktop/missionControl": {
+          "status": "NOT_RUN"
+        },
+        "desktop/appExpose": {
+          "status": "NOT_RUN"
+        },
+        "sidebar/desktopSwitch": {
+          "status": "NOT_RUN"
+        },
+        "sidebar/missionControl": {
+          "status": "NOT_RUN"
+        },
+        "sidebar/appExpose": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rawRecordCount": 694,
+      "windowObservations": 692,
+      "originalWindowCount": 3,
+      "originalThreeAtHomeWithFrameAndMinState": 692,
+      "originCounts": {
+        "unknown": 692
+      },
+      "initialOnlyEnrolledOrdinaryVisible": true,
+      "generationUnchanged": true,
+      "preferencesUnchanged": true,
+      "originalFixtureProcessesGone": true,
+      "finalRecovery": {
+        "topologyRestored": true,
+        "focusRestored": true,
+        "originalCurrent": 4,
+        "cleanupCurrent": 4,
+        "originalOrderRestored": true,
+        "preservedLatestOrder": true,
+        "retainedUserSelectedSpace": false,
+        "created": 2,
+        "removed": 2,
+        "outstanding": [],
+        "errors": []
+      },
+      "protectedLocalEvidence": "NearpaneR4Trackpad-j0veflpg",
+      "rawSHA256": {
+        "physical-gestures/samples.jsonl": "a39a8f14127f092e5a863b9baacb7dbd654d735fc7a4bf18bd84e9407f0104eb",
+        "physical-gestures/result.json": "4abc22fccf87ac694a519e967bc1fb0087fba6605a1944945339d169dbbd5193",
+        "execution.json": "0a2ce0a034408f7d61b6aed3af5263efb6fdb0a7b2bf6c8926ca3307b0ccf982",
+        "after-preflight-return.json": "08c9c4cb7977bca6d6bf68b2b9034d12e8f8547440794bf97385d65a4461e9d8",
+        "recovery-result.json": "e300065656c2f8074dc15fd33cf46a17fe8e630856545a3f98e1b1b16ad68062",
+        "recovery.jsonl": "f52c405ee3277429caffb09fb08d47337ffbb13ebdeba169c0e057c02c2f558f"
+      }
+    }
+  ]
+}

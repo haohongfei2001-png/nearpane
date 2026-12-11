@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "apps": {
+    "FixtureA": {
+      "bundle": "com.holdsnow.stage-engine-fixture-a",
+      "app": "/private/tmp/nearpane-r4-final-signing-108-dec02/build/r4-measurement-kit-90e5166c/FixtureA.app",
+      "executable": "/private/tmp/nearpane-r4-final-signing-108-dec02/build/r4-measurement-kit-90e5166c/FixtureA.app/Contents/MacOS/FixtureA",
+      "sha256": "9b5afc8193d35c094224f26ce7ec49a59361156b2253969530fa614c66e490a1"
+    },
+    "FixtureB": {
+      "bundle": "com.holdsnow.stage-engine-fixture-b",
+      "app": "/private/tmp/nearpane-r4-final-signing-108-dec02/build/r4-measurement-kit-90e5166c/FixtureB.app",
+      "executable": "/private/tmp/nearpane-r4-final-signing-108-dec02/build/r4-measurement-kit-90e5166c/FixtureB.app/Contents/MacOS/FixtureB",
+      "sha256": "f2ec9938d00922b77cc56a54f98d8149c68046e4d9c430e0974a3c1b08d4c77a"
+    },
+    "Controller": {
+      "bundle": "com.holdsnow.nearpane.independent-stage-controller",
+      "app": "/private/tmp/nearpane-r4-final-signing-108-dec02/build/r4-measurement-kit-90e5166c/Controller.app",
+      "executable": "/private/tmp/nearpane-r4-final-signing-108-dec02/build/r4-measurement-kit-90e5166c/Controller.app/Contents/MacOS/Controller",
+      "sha256": "55f020dca22a6b6fe9a3f8a16e49f977d6ea9e3b3bf5368ed866a881564b11af"
+    },
+    "SplitViewHelper": {
+      "bundle": "com.holdsnow.nearpane.independent-stage-split-helper",
+      "executable": "/private/tmp/nearpane-r4-final-signing-108-dec02/build/r4-measurement-kit-90e5166c/SplitViewHelper",
+      "sha256": "0f7d88c28a55ecac80ec0614a6c9cd3142440e44dff487cf8d8a9b0f1055b9d1"
+    },
+    "CIWorkspace": {
+      "bundle": "com.holdsnow.nearpane.independent-stage-ci-workspace",
+      "executable": "/private/tmp/nearpane-r4-final-signing-108-dec02/build/r4-measurement-kit-90e5166c/CIWorkspace",
+      "sha256": "bf5af3efc7d70d68dd899b61b8d9887f20397d62c9593cae8338f9420bf0272a"
+    },
+    "FeedbackFrames": {
+      "bundle": "com.holdsnow.nearpane.independent-stage-feedback",
+      "executable": "/private/tmp/nearpane-r4-final-signing-108-dec02/build/r4-measurement-kit-90e5166c/FeedbackFrames",
+      "sha256": "91db3d6cff52c13e4de7fc8e7ee74dfb8eb5822ec52e2afd5c0eba45f3524375"
+    }
+  },
+  "sourceRevision": "90e5166c344625d0afe19972a2f578e208b3c422",
+  "sourceState": "clean",
+  "archiveSHA256": "277b79df3e40224716f046f20c0ad474e13d8d24b77f089a6c89d80bd9820c51"
+}

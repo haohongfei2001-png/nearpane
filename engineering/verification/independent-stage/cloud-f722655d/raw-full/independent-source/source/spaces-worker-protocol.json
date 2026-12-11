@@ -1,0 +1,6 @@
+{
+  "exit": 0,
+  "log": "spaces-worker-protocol.log",
+  "status": "PASS",
+  "stderr": "spaces-worker-protocol.stderr.log"
+}

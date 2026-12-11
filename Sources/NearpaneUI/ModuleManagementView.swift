@@ -142,6 +142,14 @@ private struct ModuleManagementRow: View {
             }
             if let installation = modules?.installation, PublicReleasePreset.moduleIDs.contains(manifest.id) {
                 OfficialModuleControls(host: host, modules: modules, switches: switches, installation: installation, id: manifest.id)
+                if case .installed = installation.state(manifest.id) {
+                    Divider().frame(height: 28).padding(.horizontal, 12)
+                    Button("删除模块") { switches.remove(manifest.id, host: host, modules: modules) }
+                        .buttonStyle(.borderless).font(.callout)
+                        .help("只删除功能包，保留已有资料和设置。")
+                        .disabled(switches.changing.contains(manifest.id))
+                        .accessibilityIdentifier("module-delete-" + manifest.id)
+                }
             } else {
             Toggle("启用" + ModulePresentation.title(manifest), isOn: Binding(get: {
                 host.registry.preferences.first(where: { $0.id == manifest.id })?.enabled == true

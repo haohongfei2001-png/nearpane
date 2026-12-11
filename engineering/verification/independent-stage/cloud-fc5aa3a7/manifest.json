@@ -1,0 +1,213 @@
+{
+  "revision": "fc5aa3a7c0a78acf77aecca764f25e459802d8d0",
+  "run": 46295116983,
+  "files": [
+    {
+      "file": "fast-outer-summary.json.gz",
+      "sourceArtifactID": 15324500485,
+      "sourceArtifactPath": "independent-runtime/summary.json",
+      "rawBytes": 61448,
+      "rawSHA256": "ec67f5803d0288a77e9bebad0ffee0b0b7792348dd409d17551b2f975e6b9145",
+      "storedBytes": 7506,
+      "storedSHA256": "ab99813ceeeac06074ecb85e2b137115d1359837cfe31d12b73a8c3ed308d549"
+    },
+    {
+      "file": "fast-runtime-summary.json.gz",
+      "sourceArtifactID": 15324500485,
+      "sourceArtifactPath": "independent-runtime/runtime/summary.json",
+      "rawBytes": 57165,
+      "rawSHA256": "8125ca17d3dc63eefa94ebb212206e5d99c7ef8d37208a1e90d11f499ab28a7d",
+      "storedBytes": 7202,
+      "storedSHA256": "22bb7ef0982ff88f73b59a7fc917d3899801d6d28e672db5522e6b1c7f06a2ac"
+    },
+    {
+      "file": "fast-product-result.json.gz",
+      "sourceArtifactID": 15324500485,
+      "sourceArtifactPath": "independent-runtime/runtime/product/product-result.json",
+      "rawBytes": 48247,
+      "rawSHA256": "4a0ce4c5883628bf4ccd576193e1c1ed5a471e8e641df851715d4e853bcbdb12",
+      "storedBytes": 5217,
+      "storedSHA256": "19b13ff4572ea138879aa719f09a6218d5f9c07fa2f0243754cc97c857163227"
+    },
+    {
+      "file": "fast-visibility-wal.json.gz",
+      "sourceArtifactID": 15324500485,
+      "sourceArtifactPath": "independent-runtime/runtime/product/profile/Nearpane/stage-visibility-v1.json",
+      "rawBytes": 8627,
+      "rawSHA256": "ac9bcbdae2bfd5020022f6995d6e118a32336e047cf8ad8b8da66991e86e06f1",
+      "storedBytes": 1413,
+      "storedSHA256": "3933aa14e211b4aa45a0aa5c5d99be22c197bc6bf28770dc8ccb897d87176a47"
+    },
+    {
+      "file": "full-outer-summary.json.gz",
+      "sourceArtifactID": 15324541971,
+      "sourceArtifactPath": "independent-runtime/summary.json",
+      "rawBytes": 52561,
+      "rawSHA256": "f32778d98aecb3b8f926d15dfc12d344ee58b8f2bf16b6adbd4c0e42c080e7c8",
+      "storedBytes": 6697,
+      "storedSHA256": "869496843349f2a83ddc9a3936a214a000114badec1efa9092e24356b310ff51"
+    },
+    {
+      "file": "full-runtime-summary.json.gz",
+      "sourceArtifactID": 15324541971,
+      "sourceArtifactPath": "independent-runtime/runtime/summary.json",
+      "rawBytes": 48775,
+      "rawSHA256": "cac741b2cbbb6ab08e7d8d69452f1a77e79af19a2af772ae968bc04dc043ddb0",
+      "storedBytes": 6419,
+      "storedSHA256": "af4c12a135fe94be8f573ae17c4fa4c8f62dfed0052336d0e4b91dc748b01e47"
+    },
+    {
+      "file": "full-product-result.json.gz",
+      "sourceArtifactID": 15324541971,
+      "sourceArtifactPath": "independent-runtime/runtime/product/product-result.json",
+      "rawBytes": 40001,
+      "rawSHA256": "94f67133490e6b356ada3f1947d25decfa5d8c2ac0810203b6f36eb7f86c6864",
+      "storedBytes": 4501,
+      "storedSHA256": "b26aea2e602a4b0869a9fb8f34d591c46e2c30799ba98bbcd84ad1ad6a7f5c85"
+    },
+    {
+      "file": "full-visibility-wal.json.gz",
+      "sourceArtifactID": 15324541971,
+      "sourceArtifactPath": "independent-runtime/runtime/product/profile/Nearpane/stage-visibility-v1.json",
+      "rawBytes": 24,
+      "rawSHA256": "1849ad4d95f16317a2d717332e125b5a763e6bb5d554ae270d965198183b5acf",
+      "storedBytes": 44,
+      "storedSHA256": "a7ba20ca3352bc7dbc670d98dc188c8a0ba256a8b5458f69d02bdbeb3795c700"
+    },
+    {
+      "file": "fast-host-health-failure-and-later-topology.jsonl.gz",
+      "sourceArtifactID": 15324500485,
+      "sourceArtifactPath": "independent-runtime/runtime/product.stderr.log",
+      "originalLineRanges": [
+        [
+          4380,
+          4472
+        ]
+      ],
+      "sourceRawBytes": 2919472,
+      "sourceRawSHA256": "8e35b00670dd68a9decf72c8ac9620efc2b90cfdf7c5b67ab980d7e3e9d3d4a4",
+      "fullLog": false,
+      "rawBytes": 54617,
+      "rawSHA256": "44afd0dc0446022eaf2c433bd8b92324c88fe17a7822b9a8050f6182dbb88e5b",
+      "storedBytes": 10721,
+      "storedSHA256": "55e2fa8a1227476ab1d4e8663a203db6b5d0512a6d6cc4684ea5ae14c9c0725c"
+    },
+    {
+      "file": "fast-worker-health-ax-unavailable.jsonl.gz",
+      "sourceArtifactID": 15324500485,
+      "sourceArtifactPath": "independent-runtime/runtime/product/profile/Nearpane/spaces-worker-d5efd945-d3cc-42d5-a5b1-bd7a06fbafa7.jsonl",
+      "originalLineRanges": [
+        [
+          710,
+          730
+        ]
+      ],
+      "sourceRawBytes": 252302,
+      "sourceRawSHA256": "5a77cde0e3542c524aa7bc31b023971ef420a5eb8522f0c00350e7a62a4c067d",
+      "fullLog": false,
+      "rawBytes": 5165,
+      "rawSHA256": "b2f21af056729d38f5855424c5865e8b8c3aed0dfe114cbef3203cce9bfe9c32",
+      "storedBytes": 1192,
+      "storedSHA256": "6fe4eb372c0bc9a2a0d6b8afc372f40908dd9a8e533ffad38d0ecaa3bfb1f74b"
+    },
+    {
+      "file": "full-host-owner-lookup-failure.jsonl.gz",
+      "sourceArtifactID": 15324541971,
+      "sourceArtifactPath": "independent-runtime/runtime/product.stderr.log",
+      "originalLineRanges": [
+        [
+          2278,
+          2316
+        ]
+      ],
+      "sourceRawBytes": 1662164,
+      "sourceRawSHA256": "3323a1c3369de259b766e98ab3d7433f6111ac3fbff5b2d86bb82ec4f6c16fc5",
+      "fullLog": false,
+      "rawBytes": 17869,
+      "rawSHA256": "0d3fb3d02197171803af6ac29154dd5353b45b7c7fd222a62f34b4d561f92e74",
+      "storedBytes": 4708,
+      "storedSHA256": "e56d28fa9a4fa0ebf3033ab205ee106e4f9b7007c5c9781768db9831cae74386"
+    },
+    {
+      "file": "full-source-summary.json.gz",
+      "sourceArtifactID": 15324541971,
+      "sourceArtifactPath": "independent-source/source/summary.json",
+      "rawBytes": 2597,
+      "rawSHA256": "2034226c27bb39f5ca2fee1f350523b85c14fe4c61c70bcd3cda839e9101ec78",
+      "storedBytes": 480,
+      "storedSHA256": "5fab1aac743884b18198aab63436ce1668961429c8470e120d553834e1223bd1"
+    },
+    {
+      "file": "full-swift.xml.gz",
+      "sourceArtifactID": 15324541971,
+      "sourceArtifactPath": "independent-source/source/swift.xml",
+      "rawBytes": 73932,
+      "rawSHA256": "4e8ed37ecde6686cf8441a3c9c02fe7ce9a90bb753b9d534c66f998d6c59c6f5",
+      "storedBytes": 16502,
+      "storedSHA256": "5d8d6245119a40c20a4ab500d8d88b90f8514cfa1739db2e9d6ee72fc30a1e5d"
+    },
+    {
+      "file": "full-candidate.json.gz",
+      "sourceArtifactID": 15324541971,
+      "sourceArtifactPath": "Nearpane-independent-candidate.json",
+      "rawBytes": 187,
+      "rawSHA256": "807ea407a63cf6125d44dca6b169b925e0db8f63fc0312c9ff5dabca5a3d7b52",
+      "storedBytes": 157,
+      "storedSHA256": "ea52b1bcf3720dbba84fd8e16c1de50735e00fc388b3290bb6bd1936a8373037"
+    },
+    {
+      "file": "abba-comparison.json.gz",
+      "sourceArtifactID": 15324565867,
+      "sourceArtifactPath": "independent-comparison/comparison.json",
+      "rawBytes": 20466,
+      "rawSHA256": "e35c9bb66fd3facd58ae88781761c158545a023d0e94106f0a4314da0a910df5",
+      "storedBytes": 4105,
+      "storedSHA256": "fb0cf08171d2b66c299e17c1456993e395b0bf719fe4333ab95879cbfe74cfe4"
+    },
+    {
+      "file": "01-A-3d615ea0-product.json.gz",
+      "sourceArtifactID": 15324565867,
+      "sourceArtifactPath": "independent-comparison/01-A-3d615ea0/product/product-result.json",
+      "rawBytes": 40447,
+      "rawSHA256": "97f190ba895133af6f7fc71b7d70cb80958f252841e4157b7531f241e0e1d4c7",
+      "storedBytes": 4727,
+      "storedSHA256": "2a9c2337ba87606d10fa01b9004d811c549f652b55792b9ea5325a65972cd617"
+    },
+    {
+      "file": "02-B-fc5aa3a7-product.json.gz",
+      "sourceArtifactID": 15324565867,
+      "sourceArtifactPath": "independent-comparison/02-B-fc5aa3a7/product/product-result.json",
+      "rawBytes": 51482,
+      "rawSHA256": "51b14f9ffc11880b5b0a14b86776275338253de5e8f66b917f7c3ad53cc9b262",
+      "storedBytes": 5074,
+      "storedSHA256": "e9b65aac2f9dffa044948688dcc2c704e0602c5c1b73d0a5c4fdaa874be64bb7"
+    },
+    {
+      "file": "03-B-fc5aa3a7-product.json.gz",
+      "sourceArtifactID": 15324565867,
+      "sourceArtifactPath": "independent-comparison/03-B-fc5aa3a7/product/product-result.json",
+      "rawBytes": 51479,
+      "rawSHA256": "7b3455f200de3b60282a6a32792656e1b53f8b182cf0e955557003559578194d",
+      "storedBytes": 5064,
+      "storedSHA256": "54f269e4f7275f9fac1ddee0f084e90bf337116c7ede7d8d9cc21b982771d002"
+    },
+    {
+      "file": "04-A-3d615ea0-product.json.gz",
+      "sourceArtifactID": 15324565867,
+      "sourceArtifactPath": "independent-comparison/04-A-3d615ea0/product/product-result.json",
+      "rawBytes": 51659,
+      "rawSHA256": "97e896b3a40b59da905f1da8f95fd7adc4dd79d743c6328a6baa9c9e8403ffc9",
+      "storedBytes": 5088,
+      "storedSHA256": "7b31a25ecdf08b16680803e60f001f70b782bd513552c69b610f7ac02e27c172"
+    },
+    {
+      "file": "derived-abba-per-click.json.gz",
+      "kind": "derived-indexed-phase-analysis",
+      "sourceArtifactID": 15324565867,
+      "rawBytes": 489674,
+      "rawSHA256": "ffc03e1f6e763d6b91f7a363784cb22a02fc76b2633916153af5f6aacfaa556e",
+      "storedBytes": 76486,
+      "storedSHA256": "2439c2c0b0e79f2cf4a3b9a2cf115211c57400b3c45b55c7eb9924614f7fbccc"
+    }
+  ]
+}

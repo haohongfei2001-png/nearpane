@@ -1,0 +1,12 @@
+{
+  "observedUTC": "2026-11-30T10:25:22.974776+00:00",
+  "command": [
+    "csrutil",
+    "status"
+  ],
+  "exitCode": 0,
+  "stdout": "System Integrity Protection status: enabled.\n",
+  "stderr": "",
+  "sourceContextSHA256": "36fceb3728203817ae97eb74fcf33c7b88c20673de31dc7841f8dc37a94e6e4e",
+  "scope": "Read-only target context; AX and screen recording authorization were not checked; no Host or fixture was launched."
+}

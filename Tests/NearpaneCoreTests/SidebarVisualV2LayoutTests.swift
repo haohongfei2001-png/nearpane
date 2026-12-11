@@ -21,31 +21,29 @@ struct SidebarVisualV2LayoutTests {
         #expect(full.windowArea.y == 508)
     }
 
-    @Test func moreSpacesTightenDirectBoardsBeforeScrollingStableCards() {
+    @Test func moreSpacesCloseIdleContentRowsThenScrollStableCards() {
         let four = layout(4), five = layout(5), eight = layout(8)
         for value in [four, five, eight] {
             #expect(value.voice.height == 80 && value.screenshots.height == 76)
             #expect(value.collapsedTools.isEmpty)
             #expect(value.contentHeight == 958)
         }
-        // Yield only the missing ten points before making four normal cards
-        // scroll. With more groups, stop at the direct lyric viewport minimum.
-        #expect(four.additionalTools[BuiltinCatalog.lyrics]?.height == 182)
-        #expect(four.windowArea.height == 592)
-        for value in [five, eight] {
-            #expect(value.additionalTools[BuiltinCatalog.lyrics]?.height == 160)
-            #expect(value.windowArea.height == 614)
+        // Pressure closes defined idle content states; the mature lyric board
+        // keeps its complete lines and controls instead of losing arbitrary points.
+        for value in [four, five, eight] {
+            #expect(value.additionalTools[BuiltinCatalog.lyrics]?.height == 192)
+            #expect(value.windowArea.height == 582)
         }
         for value in [layout(1), layout(3), four, five, eight] {
             #expect(value.spaceCardSize == .init(width: 240, height: 142))
         }
-        // Four whole cards plus a glimpse of the next one, without scaling. The
+        // Three whole cards plus a glimpse of the next one, without scaling. The
         // actual controls stay directly available instead of becoming launchers.
-        #expect(eight.windowArea.height > 4 * 142 + 3 * 8)
-        #expect(eight.windowArea.height < 5 * 142 + 4 * 8)
+        #expect(eight.windowArea.height > 3 * 142 + 2 * 8)
+        #expect(eight.windowArea.height < 4 * 142 + 3 * 8)
     }
 
-    @Test func fullBoardsYieldOnlyTheMissingLyricReadingHeightBeforeSpacesScroll() {
+    @Test func fullBoardsKeepCompleteLyricControlsAndOneNormalSpaceCard() {
         let order = tools + [BuiltinCatalog.memo, BuiltinCatalog.clock, BuiltinCatalog.desktop]
         func compose(_ count: Int, height: Double = 940, lyrics: Double = 192) -> SurfaceLayout {
             LayoutComposer.compose(width: 240, height: height, pinnedCount: 0, expanded: false,
@@ -53,11 +51,11 @@ struct SidebarVisualV2LayoutTests {
                 toolOrder: order, edge: .right, spaceCount: count)
         }
         let noSpaces = compose(0), three = compose(3), eight = compose(8)
-        #expect(three.additionalTools[BuiltinCatalog.lyrics]?.height == 186)
-        #expect(three.windowArea.height == 442 && three.windowArea.y == 498)
+        #expect(three.additionalTools[BuiltinCatalog.lyrics]?.height == 192)
+        #expect(three.windowArea.height == 436 && three.windowArea.y == 504)
         #expect(three.contentHeight == 940)
-        #expect(eight.additionalTools[BuiltinCatalog.lyrics]?.height == 160)
-        #expect(eight.windowArea.height == 468 && eight.contentHeight == 940)
+        #expect(eight.additionalTools[BuiltinCatalog.lyrics]?.height == 192)
+        #expect(eight.windowArea.height == 436 && eight.contentHeight == 940)
         #expect(noSpaces.additionalTools[BuiltinCatalog.lyrics]?.height == 192)
         #expect(noSpaces.voice.height == 144 && noSpaces.screenshots.height == 144)
         for value in [three, eight, compose(3, height: 914), compose(3, height: 913), compose(3, height: 500)] {
@@ -67,14 +65,12 @@ struct SidebarVisualV2LayoutTests {
             #expect(value.frame(for: BuiltinCatalog.clock)?.height == 32)
             #expect(value.collapsedTools.isEmpty)
         }
-        // The real lower bound, not a special case for three groups: at 914pt
-        // all three fit; one point below that, keep 160pt and scroll the cards.
-        let exact = compose(3, height: 914), below = compose(3, height: 913)
-        #expect(exact.frame(for: BuiltinCatalog.lyrics)?.height == 160 && exact.windowArea.height == 442)
-        #expect(below.frame(for: BuiltinCatalog.lyrics)?.height == 160 && below.windowArea.height == 441)
+        let exact = compose(3, height: 946), below = compose(3, height: 945)
+        #expect(exact.frame(for: BuiltinCatalog.lyrics)?.height == 192 && exact.windowArea.height == 442)
+        #expect(below.frame(for: BuiltinCatalog.lyrics)?.height == 192 && below.windowArea.height == 441)
         let tiny = compose(3, height: 500)
-        #expect(tiny.frame(for: BuiltinCatalog.lyrics)?.height == 160)
-        #expect(tiny.windowArea.height == 142 && tiny.contentHeight == 614)
+        #expect(tiny.frame(for: BuiltinCatalog.lyrics)?.height == 192)
+        #expect(tiny.windowArea.height == 142 && tiny.contentHeight == 646)
         // Existing compact/no-lyrics content is never expanded to this minimum.
         #expect(compose(8, lyrics: 104).frame(for: BuiltinCatalog.lyrics)?.height == 104)
         let noSong = compose(8, lyrics: 0)
@@ -135,7 +131,7 @@ struct SidebarVisualV2LayoutTests {
         }
     }
 
-    @Test func horizontalToolsKeepNormalScreenshotWidthWhileReadingBoardsYield() throws {
+    @Test func horizontalPressureUsesDiscreteContentStatesWithoutScalingControls() throws {
         let order = tools + [BuiltinCatalog.memo, BuiltinCatalog.clock]
         // Current paper Notes with a short draft and one unfinished task.
         func compose(_ width: Double) -> SurfaceLayout {
@@ -145,10 +141,10 @@ struct SidebarVisualV2LayoutTests {
         }
         let natural = compose(1888), fitted = compose(902), overflowing = compose(790)
         #expect(natural.contentWidth == 910 && natural.voice.width == 240)
-        #expect(fitted.contentWidth == 902 && fitted.voice.width == 232)
+        #expect(fitted.contentWidth == 862 && fitted.voice.width == 192)
         #expect(fitted.frame(for: BuiltinCatalog.memo)?.width == 208)
         let clock = try #require(fitted.frame(for: BuiltinCatalog.clock))
-        #expect(clock.x + clock.width == 902)
+        #expect(clock.x + clock.width == 862)
         #expect(overflowing.voice.width == 192)
         #expect(overflowing.frame(for: BuiltinCatalog.memo)?.width == 160)
         #expect(overflowing.contentWidth == 814)
@@ -167,7 +163,8 @@ struct SidebarVisualV2LayoutTests {
         for count in [1, 2, 3, 5, 8] {
             let value = LayoutComposer.compose(width: 1888, height: 192, pinnedCount: 0, expanded: false,
                 voiceCompact: true, trayRows: 2, lyricsHeight: 192, notesHeight: 108,
-                toolOrder: order, edge: .bottom, spaceCount: count)
+                toolOrder: order, edge: .bottom, spaceCount: count,
+                usage: .init(trayHasContent: true, activeTools: [BuiltinCatalog.lyrics]))
             if let card { #expect(value.spaceCardSize == card) }
             card = value.spaceCardSize
             if count <= 3 {
@@ -186,6 +183,21 @@ struct SidebarVisualV2LayoutTests {
                 #expect(value.contentWidth == 1888)
                 #expect(value.collapsedTools.isEmpty)
             }
+        }
+    }
+
+    @Test(arguments: [SurfaceEdge.top, .bottom])
+    func horizontalScreenshotColumnOpensInwardAtItsNormalCellWidth(edge: SurfaceEdge) {
+        for rows in 0...4 {
+            let value = LayoutComposer.compose(width: 900, height: 192, pinnedCount: 0, expanded: false,
+                content: .trayOnly, voiceEnabled: false, trayRows: rows,
+                toolOrder: [BuiltinCatalog.screenshots], edge: edge, spaceCount: 0)
+            // A standalone row contains two images; the 192pt column shows two
+            // complete 63pt images, with the remaining sequence reachable by scroll.
+            let height = rows == 0 ? 52.0 : 144.0
+            #expect(value.screenshots == .init(x: 0, y: edge == .bottom ? 192 - height : 0,
+                width: 126, height: height))
+            #expect(value.contentWidth == 126 && value.collapsedTools.isEmpty)
         }
     }
 

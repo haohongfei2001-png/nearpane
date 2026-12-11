@@ -1,0 +1,15 @@
+{
+  "revision": "e2faba34f41b2968602ae622706f3ea4f570121c",
+  "buildRunID": "independent-46279858415-1-full",
+  "candidate": {
+    "completeApp": "/Users/runner/work/nearpane/nearpane/build/standalone.independent-46279858415-1-full/products/release/Nearpane.app",
+    "status": "SUPPLIED"
+  },
+  "hostSampling": "disabledByRequest",
+  "source": "NOT_RUN",
+  "toolchain": {
+    "cargo": "/opt/homebrew/opt/rustup/bin/cargo",
+    "source": "PATH",
+    "status": "AVAILABLE"
+  }
+}

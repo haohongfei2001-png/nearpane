@@ -1,0 +1,1225 @@
+{
+  "run": 46867444484,
+  "job": 143412454951,
+  "artifact": 15595664928,
+  "artifactSHA256": "1fc2fb47c62433614ea56623e9b6d8405bdc9e923c2e777eabac2142f6e9ab7c",
+  "revision": "0fac1e7e409a533f47f898c386add44fb553afa0",
+  "overall": "INCOMPLETE",
+  "actualR4Inputs": 22,
+  "doubleConfirmedSteps": [
+    {
+      "step": "singletonCycle/0",
+      "number": 53
+    },
+    {
+      "step": "singletonCycle/1",
+      "number": 55
+    },
+    {
+      "step": "singletonCycle/2",
+      "number": 56
+    },
+    {
+      "step": "singletonCycle/3",
+      "number": 53
+    },
+    {
+      "step": "singletonCycle/4",
+      "number": 55
+    },
+    {
+      "step": "singletonCycle/5",
+      "number": 56
+    },
+    {
+      "step": "singletonCycle/6",
+      "number": 53
+    },
+    {
+      "step": "singletonCycle/7",
+      "number": 55
+    },
+    {
+      "step": "singletonCycle/8",
+      "number": 56
+    },
+    {
+      "step": "singletonCycle/9",
+      "number": 53
+    },
+    {
+      "step": "leaveCombinedGroup",
+      "number": 55
+    },
+    {
+      "step": "restoreCombinedGroup",
+      "number": 53
+    },
+    {
+      "step": "exactMemberWithinCombinedGroup",
+      "number": 56
+    },
+    {
+      "step": "holdCombinedForSplit",
+      "number": 55
+    },
+    {
+      "step": "returnAfterSplit",
+      "number": 53
+    },
+    {
+      "step": "yellowButtonRestore",
+      "number": 53
+    },
+    {
+      "step": "beforeDesktopReveal",
+      "number": 53
+    },
+    {
+      "step": "afterDesktopRevealHeldCard",
+      "number": 55
+    },
+    {
+      "step": "returnAfterDesktopReveal",
+      "number": 53
+    },
+    {
+      "step": "beforeMissionControl",
+      "number": 53
+    },
+    {
+      "step": "beforeFullScreen",
+      "number": 53
+    },
+    {
+      "step": "beforeNativeSplitView",
+      "number": 53
+    }
+  ],
+  "groupMergeSplit": "PASS",
+  "yellowButtonRouting": "PASS",
+  "firstFailure": "realExternalR4ButtonNotAccepted",
+  "wallpaper": {
+    "entryDelivered": true,
+    "entryInput": {
+      "afterClick": [
+        {
+          "axHitError": -25212,
+          "began": 1049.3332412500001,
+          "ended": 1049.4329940416667,
+          "physicalWindow": {
+            "layer": -2147483603,
+            "onscreen": true,
+            "owner": "com.apple.finder",
+            "read": true
+          },
+          "pointerAtPoint": true,
+          "verifiedBlank": false
+        },
+        {
+          "axHitError": -25212,
+          "began": 1049.5395629583334,
+          "ended": 1049.54236525,
+          "physicalWindow": {
+            "layer": 1500,
+            "onscreen": true,
+            "owner": "com.apple.WindowManager",
+            "read": true
+          },
+          "pointerAtPoint": true,
+          "verifiedBlank": false
+        },
+        {
+          "axHitError": 0,
+          "axOwner": "com.apple.finder",
+          "axRole": "AXGroup",
+          "axRoleError": 0,
+          "began": 1049.8066214166668,
+          "ended": 1049.8100810416668,
+          "physicalWindow": {
+            "layer": -2147483603,
+            "onscreen": true,
+            "owner": "com.apple.finder",
+            "read": true
+          },
+          "pointerAtPoint": true,
+          "verifiedBlank": true
+        }
+      ],
+      "beforeClick": [
+        {
+          "axHitError": 0,
+          "axOwner": "com.apple.finder",
+          "axRole": "AXGroup",
+          "axRoleError": 0,
+          "began": 1049.0479047083334,
+          "ended": 1049.0523054166667,
+          "physicalWindow": {
+            "layer": -2147483603,
+            "onscreen": true,
+            "owner": "com.apple.finder",
+            "read": true
+          },
+          "pointerAtPoint": true,
+          "verifiedBlank": true
+        },
+        {
+          "axHitError": 0,
+          "axOwner": "com.apple.finder",
+          "axRole": "AXGroup",
+          "axRoleError": 0,
+          "began": 1049.135163875,
+          "ended": 1049.1383122500001,
+          "physicalWindow": {
+            "layer": -2147483603,
+            "onscreen": true,
+            "owner": "com.apple.finder",
+            "read": true
+          },
+          "pointerAtPoint": true,
+          "verifiedBlank": true
+        }
+      ],
+      "began": 1049.1572029166666,
+      "ended": 1049.1573183750002,
+      "independentMarkedEvent": {
+        "eventReported": {
+          "layer": -2147483603,
+          "onscreen": true,
+          "owner": "com.apple.finder",
+          "read": true
+        },
+        "eventUnderPointer": {
+          "layer": -2147483603,
+          "onscreen": true,
+          "owner": "com.apple.finder",
+          "read": true
+        },
+        "eventUptime": 1049.15737,
+        "marker": 1481894809074810907,
+        "physical": {
+          "axHitError": -25212,
+          "began": 1049.4631895416667,
+          "ended": 1049.4657143333334,
+          "physicalWindow": {
+            "layer": 1500,
+            "onscreen": true,
+            "owner": "com.apple.WindowManager",
+            "read": true
+          },
+          "pointerAtPoint": true,
+          "verifiedBlank": false
+        },
+        "pointMatchesRequest": true,
+        "received": 1049.4497852083334,
+        "reportedMatchesPhysical": false,
+        "senderPID": 35857,
+        "underPointerMatchesPhysical": false
+      },
+      "issued": true,
+      "marker": 1481894809074810907,
+      "operation": "wallpaperEnter",
+      "physicalGestureClaimed": false,
+      "qualificationGranted": false,
+      "schema": 1,
+      "senderPID": 35857,
+      "status": "ISSUED"
+    },
+    "entryMonitor": {
+      "eventReportedWindow": true,
+      "eventWindowsAgree": true,
+      "heldAfterEvent": true,
+      "marker": 1481894809074810907,
+      "observedBlankAtEventPoint": false,
+      "originalFinderHit": {
+        "appTimeout": 0,
+        "finderHitError": 0,
+        "reason": "originalFinderDesktopGroup",
+        "roleRead": 0
+      },
+      "plainClick": true,
+      "reportedMatchesObservedWindow": false,
+      "result": "verifiedBlankDesktop",
+      "senderPID": 35857,
+      "singleClick": true,
+      "uptime": 1049.4627122916668
+    },
+    "hostPauseObserved": true,
+    "input": "external synthetic click on AX/WindowServer-confirmed blank desktop",
+    "inputIssued": true,
+    "inputMayHaveBeenIssued": true,
+    "membershipSamples": 10,
+    "nativeRevealObserved": true,
+    "ordinaryGroupReturned": true,
+    "originalHiddenSpacesPreserved": true,
+    "phase": "nativeDesktopReveal",
+    "physicalDesktopMoved": true,
+    "physicalTrackpadGestureClaimed": false,
+    "reason": "nativeDesktopRevealMeasured",
+    "returnClickIssued": true,
+    "returnDelivered": true,
+    "returnInput": {
+      "afterClick": [
+        {
+          "axHitError": 0,
+          "axOwner": "com.apple.finder",
+          "axRole": "AXGroup",
+          "axRoleError": 0,
+          "began": 1051.2825036250001,
+          "ended": 1051.289978875,
+          "physicalWindow": {
+            "layer": -2147483603,
+            "onscreen": true,
+            "owner": "com.apple.finder",
+            "read": true
+          },
+          "pointerAtPoint": true,
+          "verifiedBlank": true
+        },
+        {
+          "axHitError": -25212,
+          "began": 1051.392385375,
+          "ended": 1051.3948505,
+          "physicalWindow": {
+            "layer": 1500,
+            "onscreen": true,
+            "owner": "com.apple.WindowManager",
+            "read": true
+          },
+          "pointerAtPoint": true,
+          "verifiedBlank": false
+        },
+        {
+          "axHitError": -25212,
+          "began": 1051.6506097916667,
+          "ended": 1051.6582515833334,
+          "physicalWindow": {
+            "layer": 1500,
+            "onscreen": true,
+            "owner": "com.apple.WindowManager",
+            "read": true
+          },
+          "pointerAtPoint": true,
+          "verifiedBlank": false
+        }
+      ],
+      "beforeClick": [
+        {
+          "axHitError": 0,
+          "axOwner": "com.apple.finder",
+          "axRole": "AXGroup",
+          "axRoleError": 0,
+          "began": 1051.176173375,
+          "ended": 1051.180408875,
+          "physicalWindow": {
+            "layer": -2147483603,
+            "onscreen": true,
+            "owner": "com.apple.finder",
+            "read": true
+          },
+          "pointerAtPoint": true,
+          "verifiedBlank": true
+        },
+        {
+          "axHitError": 0,
+          "axOwner": "com.apple.finder",
+          "axRole": "AXGroup",
+          "axRoleError": 0,
+          "began": 1051.2521610833335,
+          "ended": 1051.2552505833335,
+          "physicalWindow": {
+            "layer": -2147483603,
+            "onscreen": true,
+            "owner": "com.apple.finder",
+            "read": true
+          },
+          "pointerAtPoint": true,
+          "verifiedBlank": true
+        }
+      ],
+      "began": 1051.2786199166667,
+      "ended": 1051.2786551250001,
+      "independentMarkedEvent": {
+        "eventReported": {
+          "layer": -2147483603,
+          "onscreen": true,
+          "owner": "com.apple.finder",
+          "read": true
+        },
+        "eventUnderPointer": {
+          "layer": -2147483603,
+          "onscreen": true,
+          "owner": "com.apple.finder",
+          "read": true
+        },
+        "eventUptime": 1051.278694291,
+        "marker": 1982926943275075962,
+        "physical": {
+          "axHitError": -25212,
+          "began": 1051.3511865,
+          "ended": 1051.3655039583334,
+          "physicalWindow": {
+            "layer": -2147483603,
+            "onscreen": true,
+            "owner": "com.apple.finder",
+            "read": true
+          },
+          "pointerAtPoint": true,
+          "verifiedBlank": false
+        },
+        "pointMatchesRequest": true,
+        "received": 1051.3460567500001,
+        "reportedMatchesPhysical": true,
+        "senderPID": 35861,
+        "underPointerMatchesPhysical": true
+      },
+      "issued": true,
+      "marker": 1982926943275075962,
+      "operation": "wallpaperReturn",
+      "physicalGestureClaimed": false,
+      "qualificationGranted": false,
+      "schema": 1,
+      "senderPID": 35861,
+      "status": "ISSUED"
+    },
+    "returnMonitor": {
+      "eventReportedWindow": true,
+      "eventWindowsAgree": true,
+      "heldAfterEvent": true,
+      "marker": 1982926943275075962,
+      "observedBlankAtEventPoint": true,
+      "originalFinderHit": {
+        "appTimeout": 0,
+        "finderHitError": 0,
+        "reason": "originalFinderDesktopGroup",
+        "roleRead": 0
+      },
+      "plainClick": true,
+      "reportedMatchesObservedWindow": true,
+      "result": "verifiedBlankDesktop",
+      "senderPID": 35861,
+      "singleClick": true,
+      "uptime": 1051.3446396666668
+    },
+    "revealedBeforeReturnRequest": true,
+    "status": "PASS",
+    "uptime": 1053.1642711666668
+  },
+  "physicalRevealSamples": 3,
+  "hostShutdown": {
+    "end": 1088.5310426666667,
+    "milliseconds": 36.60824999997203,
+    "released": true,
+    "start": 1088.4944344166668
+  },
+  "hostCleanup": false,
+  "allOriginalsAfterShutdown": {
+    "confirmed": false,
+    "observations": []
+  },
+  "workerTerminals": [
+    {
+      "event": "spacesWorker",
+      "phase": "closed",
+      "pid": 34739,
+      "parentPID": 34216,
+      "birth": 1796210420408686,
+      "parentBirth": 1796210397922853,
+      "lifecycleNonce": "146dc18b-e0a1-4cd9-a3f3-4278a69c76af",
+      "engineDestroyed": true,
+      "pendingDrained": true,
+      "transport": 0,
+      "status": 0,
+      "detail": 0,
+      "flags": 0,
+      "owned": 0
+    },
+    {
+      "event": "spacesWorker",
+      "phase": "closed",
+      "pid": 36270,
+      "parentPID": 34216,
+      "birth": 1796210455394501,
+      "parentBirth": 1796210397922853,
+      "lifecycleNonce": "63f30d94-c6b0-4ab6-b42d-197c35e2129f",
+      "engineDestroyed": true,
+      "pendingDrained": true,
+      "transport": 0,
+      "status": 0,
+      "detail": 0,
+      "flags": 0,
+      "owned": 0
+    },
+    {
+      "event": "spacesWorker",
+      "phase": "closed",
+      "pid": 34306,
+      "parentPID": 34216,
+      "birth": 1796210399278910,
+      "parentBirth": 1796210397922853,
+      "lifecycleNonce": "7837cc52-6a93-4448-af6c-eabf7747307a",
+      "engineDestroyed": true,
+      "pendingDrained": true,
+      "transport": 0,
+      "status": 0,
+      "detail": 0,
+      "flags": 0,
+      "owned": 0
+    },
+    {
+      "event": "spacesWorker",
+      "phase": "closed",
+      "pid": 36261,
+      "parentPID": 34216,
+      "birth": 1796210450914361,
+      "parentBirth": 1796210397922853,
+      "lifecycleNonce": "b5e2011f-2316-43c5-a745-f1c1790c05a2",
+      "engineDestroyed": true,
+      "pendingDrained": true,
+      "transport": 0,
+      "status": 0,
+      "detail": 0,
+      "flags": 0,
+      "owned": 0
+    },
+    {
+      "event": "spacesWorker",
+      "phase": "closed",
+      "pid": 35352,
+      "parentPID": 34216,
+      "birth": 1796210431378280,
+      "parentBirth": 1796210397922853,
+      "lifecycleNonce": "d7608dcc-5d7c-40ff-aafd-5733643b4dd1",
+      "engineDestroyed": true,
+      "pendingDrained": true,
+      "transport": 0,
+      "status": 0,
+      "detail": 0,
+      "flags": 0,
+      "owned": 0
+    }
+  ],
+  "fixtureCleanup": [
+    {
+      "command": "ownedWindowQuit",
+      "exit": 0
+    },
+    {
+      "command": "ownedWindowQuit",
+      "exit": 0
+    }
+  ],
+  "ciWorkspaceCleanup": {
+    "cleanup": false,
+    "created": {
+      "id": 12,
+      "type": 0,
+      "uuid": "382E7616-F428-FE88-3C86-1F6758A325BE"
+    },
+    "current": 12,
+    "currentHasSystemUUID": true,
+    "directWindowOperations": 0,
+    "lastRecordedStep": "issued:openMissionControl",
+    "originalCurrent": 1,
+    "phase": "readyCreated",
+    "physicalGestureClaimed": false,
+    "process": {
+      "exit": 0,
+      "log": "ci-workspace-cleanup.log",
+      "status": "PASS",
+      "stderr": "ci-workspace-cleanup.stderr.log"
+    },
+    "qualificationGranted": false,
+    "readOnlyDiagnostics": {
+      "AXTrusted": true,
+      "boundedNodes": 23,
+      "current": 12,
+      "identifierCounts": {
+        "other": 23
+      },
+      "records": [
+        {
+          "id": 1,
+          "type": 0,
+          "uuid": ""
+        },
+        {
+          "id": 12,
+          "type": 0,
+          "uuid": "382E7616-F428-FE88-3C86-1F6758A325BE"
+        }
+      ],
+      "roleCounts": {
+        "AXDockItem": 22,
+        "AXList": 1
+      },
+      "rootChildCount": 1,
+      "rootChildrenAXError": 0,
+      "screens": 1,
+      "signedDockBirth": 1796209410520612,
+      "signedDockPID": 408
+    },
+    "reason": "systemObservationTimedOut",
+    "schema": 1,
+    "status": "FAIL",
+    "systemInputs": 7
+  },
+  "dependentScenarios": {
+    "hostCrashRecovery": "NOT_RUN",
+    "newWindowLifecycle": "NOT_RUN",
+    "windowCloseLifecycle": "NOT_RUN",
+    "applicationExitLifecycle": "NOT_RUN"
+  },
+  "filesSHA256": {
+    "independent-runtime/build-engine.json": "fcd2dd9d5a8ee718e93e1c550110d84fe1480bd726a5d07699222ae36a232d84",
+    "independent-runtime/build-engine.log": "323d7ba35a100f924432fff57ae3c3b60f1085681b8468aeec7fc41fda68d58c",
+    "independent-runtime/build-engine.stderr.log": "f7b4fe2eda4dd0fd3fc07da152256ff8bff0bd8e64dac72d21897c42af701d6a",
+    "independent-runtime/runtime/FixtureA/command.json": "91be0c5064af0f737bd316202d3e65f496dbf404e3aadcc1a5b20e2ba600d8d7",
+    "independent-runtime/runtime/FixtureA/state.json": "b6d1a2f7b1ebb63216512dd1c8621ae2ea8cde6c688564d8b7ca36d054fa4a0c",
+    "independent-runtime/runtime/FixtureA/stderr.log": "43a0b7d7d452aebc5cb7930fd16b55aac11cdb725caf9d1dbce6cef5e23736db",
+    "independent-runtime/runtime/FixtureA/stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/FixtureB/command.json": "19bd1a5fe4a9e0aae76a20fe3e18a5da72e7d87084e5f66d0c0ee9c7be1e34be",
+    "independent-runtime/runtime/FixtureB/state.json": "cee78f1d3a7e44fecb2aa23f18c0c278436a61b1fe59f7e1ec940bc4a0c8995f",
+    "independent-runtime/runtime/FixtureB/stderr.log": "89b79fa85ae6408f25334f03bcbec165b02c82f7b1b346e6f886416387d781de",
+    "independent-runtime/runtime/FixtureB/stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/ci-workspace-cleanup-receipt.json": "144afe81309ae6bf38a92a56dc5e1d7dd7289191d64774b4f2f8975d195a1804",
+    "independent-runtime/runtime/ci-workspace-cleanup.json": "afae4b604b5e75376d0e72f7db1fcf5996868dfd81d12950f9a491e704338b07",
+    "independent-runtime/runtime/ci-workspace-cleanup.log": "c3e335fd231eb373f2aafb045c41f20a18c80407f87d90c35890a7f382065607",
+    "independent-runtime/runtime/ci-workspace-cleanup.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/ci-workspace-prepare-receipt.json": "700827fc4834fbb903911db5c3e0878f76b124ed9504cc89e085a9ab6acdba66",
+    "independent-runtime/runtime/ci-workspace-prepare.json": "bed5ac5c5929166d4cf45515db708347fdd754492af3ed3a3df4bf496e6a828b",
+    "independent-runtime/runtime/ci-workspace-prepare.log": "08d767a6fdb4f5cb3767e72c877dfdfb4b9fa17c0f16eb3bfbff75f6c924f4ec",
+    "independent-runtime/runtime/ci-workspace-prepare.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/ci-workspace-state.json": "8b4b1184c5d645cd02713c508a38e3b73a16bed5379570106e0a71790ac3ff7e",
+    "independent-runtime/runtime/config.json": "aec3ba0085c97090434f424aa0002fbcd2addc839cd5e8e6a384c879732e419f",
+    "independent-runtime/runtime/engine-result.json": "690fe585501ed92403c6c52273ac5db070b3a41575f1a5b88eda8201ce3bba38",
+    "independent-runtime/runtime/engine.json": "5a2f1fb2f8673ce64de917c563087b857865589284893bbe29116d13b57266f3",
+    "independent-runtime/runtime/engine.log": "12ef0d531f6803bccd306fe182cb8c57af4ddb8a0527682b785e6cb167ca4626",
+    "independent-runtime/runtime/engine.stderr.log": "12c6b312d653cb5807b31468615dae159c075e333926210a7066bbd41d1e9728",
+    "independent-runtime/runtime/fixture-cleanup.json": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198",
+    "independent-runtime/runtime/kit-build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/kit-build.stderr.log": "55ceb6ef3829ce6e48afca7ba3ac40e154916735cdb9cb24f1e649a52225cc45",
+    "independent-runtime/runtime/kit/build.json": "e0b9d8d01eb07d16c250693380034310752f4dda0d37d29602187d5cc82c6c13",
+    "independent-runtime/runtime/product.json": "a0d5c808a383ebcac227b5305fb8d918bae0d62bb16f4c36edc3512fc9f64c1d",
+    "independent-runtime/runtime/product.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product.stderr.log": "a0c334cdac3c1304bc0a97f5f74c73bb45b61e8283902bd28c8bf10f5c4579a0",
+    "independent-runtime/runtime/product/config.json": "ec33f2feed7bff9cb607fdc6fcbfa577c5159cd30b1eb84346a2c8bc256b2817",
+    "independent-runtime/runtime/product/host-main-thread-sample.json": "3bb34de4dbae3dc9eb150f1e5098028ae550883ea38812dbbf79ecd2ca40adda",
+    "independent-runtime/runtime/product/host-read-queue-main-thread-sample.json": "3bb34de4dbae3dc9eb150f1e5098028ae550883ea38812dbbf79ecd2ca40adda",
+    "independent-runtime/runtime/product/host-selection-preparation-main-thread-sample.json": "3bb34de4dbae3dc9eb150f1e5098028ae550883ea38812dbbf79ecd2ca40adda",
+    "independent-runtime/runtime/product/host-startup-main-thread-sample.json": "3bb34de4dbae3dc9eb150f1e5098028ae550883ea38812dbbf79ecd2ca40adda",
+    "independent-runtime/runtime/product/product-result.json": "e381676020fa1a02c528c35d819df8b6dacb8a636108dc406205dced1d8d7d87",
+    "independent-runtime/runtime/product/profile/Nearpane/host-configuration.json": "89d99ef115f02eadfd1f5a48fe518c6463c5a3ed3dc31a8bf06d561e06c78294",
+    "independent-runtime/runtime/product/profile/Nearpane/spaces-lifecycle-026dcbae-075d-46a7-8d12-7e25d992bbed.json": "79516960a7af284952bdcca5c50fdccab2af807c623fdf1fc71cbdf94b698ec9",
+    "independent-runtime/runtime/product/profile/Nearpane/spaces-lifecycle-09006eb5-60cb-4af7-a923-91c48715589b.json": "080ce0cc7770c1d5f12dd0fdafa2e930805f75a755fe8cd181f359aa6a52e8ac",
+    "independent-runtime/runtime/product/profile/Nearpane/spaces-lifecycle-70bd1754-bb3b-47fd-a1f7-bcd0184df817.json": "8d8afaacc178bb5d1a63288f76cf33bafb9a1ff5529288322064777a6e5f22a4",
+    "independent-runtime/runtime/product/profile/Nearpane/spaces-lifecycle-db1f2b20-9a3c-4635-8778-a805e585763a.json": "cf5bc5bc445c1d4275d7f7669fc4129bc8a64e6224ab57a4ec30443bf4f5eb12",
+    "independent-runtime/runtime/product/profile/Nearpane/spaces-lifecycle-ece987bb-dbe4-4d27-97ed-f9780d033f33.json": "75453c0d8e5d25f359905c21f4b786f4756f806a481af378dcb618be6cb33d71",
+    "independent-runtime/runtime/product/profile/Nearpane/spaces-worker-146dc18b-e0a1-4cd9-a3f3-4278a69c76af.jsonl": "564f7dd14a4d0e086b0d93ad60fa24cb22a3180d8c3be6cab0ffbc814fcc080f",
+    "independent-runtime/runtime/product/profile/Nearpane/spaces-worker-63f30d94-c6b0-4ab6-b42d-197c35e2129f.jsonl": "f9d2d457f547c53ba87972b930ac97fcc756b55d299361876dd623887d490289",
+    "independent-runtime/runtime/product/profile/Nearpane/spaces-worker-7837cc52-6a93-4448-af6c-eabf7747307a.jsonl": "799a9283447deda4cd920ded28580ef3882975a9213c527a376f2916423162f0",
+    "independent-runtime/runtime/product/profile/Nearpane/spaces-worker-b5e2011f-2316-43c5-a745-f1c1790c05a2.jsonl": "2ed033bc33a731a4aa85a6041376fcef7a2973fdf2924217ca606fa8041e5ecd",
+    "independent-runtime/runtime/product/profile/Nearpane/spaces-worker-d7608dcc-5d7c-40ff-aafd-5733643b4dd1.jsonl": "fd42100e2bedc5ceff1b3c6efab2ded0b907a3fed87f4044b22f6ce1b8ca8f19",
+    "independent-runtime/runtime/product/profile/Nearpane/stage-groups-v2.json": "72e929b53d34367d29e607c19a171bee46bc0d60d2dd4f35bf438ce1eca4e543",
+    "independent-runtime/runtime/product/profile/Nearpane/stage-visibility-v1.json": "7b9cb31f49ea69234d8619bdc05b9c6ee9b7b57c9fe33425699cf2257b86057c",
+    "independent-runtime/runtime/product/r4-press-1b1f8eab-f789-44d3-9920-3aa93e55978e.log": "b3c8b870e09b38e9204c143880f481d2901390298a1f45c0f926ed6ad7d3bb78",
+    "independent-runtime/runtime/product/r4-press-1b1f8eab-f789-44d3-9920-3aa93e55978e.request.json": "04f0f7d397d36dfc85fbaeb184682af5e620a920678439f2bb85c5d01e1ce8c0",
+    "independent-runtime/runtime/product/r4-press-1b1f8eab-f789-44d3-9920-3aa93e55978e.result.json": "39838682707fe37f5b82ec57785e0efcc46ce30e75f3f45ba900a243ecf27549",
+    "independent-runtime/runtime/product/r4-press-1b1f8eab-f789-44d3-9920-3aa93e55978e.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product/r4-press-31b756ad-f69a-4996-ae2e-3beab421fa77.log": "8e9d634df5d9acee01271aa9e115d09f1b2237ac42d3a58705ab4456a0f82852",
+    "independent-runtime/runtime/product/r4-press-31b756ad-f69a-4996-ae2e-3beab421fa77.request.json": "530ea4e427cc0ae143e92b86df0a0e3f7b6351c1299aca43946eff6f6408c76c",
+    "independent-runtime/runtime/product/r4-press-31b756ad-f69a-4996-ae2e-3beab421fa77.result.json": "a14c59e9c35298f94edc97cc17be7412f21e002c208a8e003b365e834c990c5c",
+    "independent-runtime/runtime/product/r4-press-31b756ad-f69a-4996-ae2e-3beab421fa77.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product/r4-press-463f1bec-3f80-495c-ab27-ce9e337ad21a.log": "3393963489e5d5afc84df321814ccdd057087ed014202452943af3380258512f",
+    "independent-runtime/runtime/product/r4-press-463f1bec-3f80-495c-ab27-ce9e337ad21a.request.json": "0335374623a9f2c83d61a9ea3f9b89d99600aa54f844f3e6fcb961bc7bd6ba34",
+    "independent-runtime/runtime/product/r4-press-463f1bec-3f80-495c-ab27-ce9e337ad21a.result.json": "f14035038aec46cbb8fc407f055c78002aa45b31311e6352f5892db457efac83",
+    "independent-runtime/runtime/product/r4-press-463f1bec-3f80-495c-ab27-ce9e337ad21a.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product/r4-press-4ef03ae5-f860-4485-a8ad-08a9d8ff784e.log": "f8f5eabdcf79fcbdfb118e5e443bbfb9d0f04b52bbaf645f30404d2424c68f29",
+    "independent-runtime/runtime/product/r4-press-4ef03ae5-f860-4485-a8ad-08a9d8ff784e.request.json": "8c6a881483c1dedc3aab59a62d902b48a1b292242b7092b2313855a76989d978",
+    "independent-runtime/runtime/product/r4-press-4ef03ae5-f860-4485-a8ad-08a9d8ff784e.result.json": "1e4d62707f683e3677ee993c24a85abb47be694ac1d0625778dda2676f54a4c4",
+    "independent-runtime/runtime/product/r4-press-4ef03ae5-f860-4485-a8ad-08a9d8ff784e.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product/r4-press-5217d604-43ba-4e55-bb27-d803978af294.log": "792e9342e9fbf19856eb972673ca56dd8c724f7bca757962f98c0c02c42d0264",
+    "independent-runtime/runtime/product/r4-press-5217d604-43ba-4e55-bb27-d803978af294.request.json": "5ceab29110e7d48018d7f9aa033451f28cd5e83a59d07312f3c74fb19e025f09",
+    "independent-runtime/runtime/product/r4-press-5217d604-43ba-4e55-bb27-d803978af294.result.json": "90572ab693eaebd079ce4775f598476395c0c66efecdcc7e1d0c80b8165e89fa",
+    "independent-runtime/runtime/product/r4-press-5217d604-43ba-4e55-bb27-d803978af294.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product/r4-press-558e77fe-62ed-4aa5-a28a-ca90a7d3c6db.log": "54d534080f489b7cab391c82b83b28a21246fe24e4e9a328882b59f34352c5c2",
+    "independent-runtime/runtime/product/r4-press-558e77fe-62ed-4aa5-a28a-ca90a7d3c6db.request.json": "d433bc9e9a3c0b367a0771b70bff221e6a8fba44fa5969fe0ee0395ed42c8de0",
+    "independent-runtime/runtime/product/r4-press-558e77fe-62ed-4aa5-a28a-ca90a7d3c6db.result.json": "4ce977fb6d25ed1349522838e926efff754563cc958dbafc5fca442f93c62ae6",
+    "independent-runtime/runtime/product/r4-press-558e77fe-62ed-4aa5-a28a-ca90a7d3c6db.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product/r4-press-56ebfb76-5284-4abf-af15-6710be597ea7.log": "59f4eeed49f193f55087adf70a77ee683b06b2ff5b0e4dd58a0235e05f198832",
+    "independent-runtime/runtime/product/r4-press-56ebfb76-5284-4abf-af15-6710be597ea7.request.json": "4306bcf6c669c95bf9b4731233cc37276a3745b1721c3a78d80edf6f5ad59870",
+    "independent-runtime/runtime/product/r4-press-56ebfb76-5284-4abf-af15-6710be597ea7.result.json": "111d5c515f1f6c1c0b84a1d0ed656d8444b89acfcd1f29eb2b0e81a9ed35d833",
+    "independent-runtime/runtime/product/r4-press-56ebfb76-5284-4abf-af15-6710be597ea7.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product/r4-press-754ede07-3b6d-4349-8dcf-f6392ad210c2.log": "f84abeb6cf021cdaa509079236554ff34f77df998591e9d9f2389bf222d80959",
+    "independent-runtime/runtime/product/r4-press-754ede07-3b6d-4349-8dcf-f6392ad210c2.request.json": "6f6cafbab092a8f800a207a6c8f6e669606b6c1b9297dcaa78eb198548a6c0cb",
+    "independent-runtime/runtime/product/r4-press-754ede07-3b6d-4349-8dcf-f6392ad210c2.result.json": "a23266ac7b82db723c7f89e14442525f9367af803ae147a3db555cb90d660326",
+    "independent-runtime/runtime/product/r4-press-754ede07-3b6d-4349-8dcf-f6392ad210c2.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product/r4-press-7de44461-266a-47fb-8499-9eb6d010806d.log": "c39f036aea95f28071565f7a6bbbdc3210727ea51d114f4fbd9912bc4307321e",
+    "independent-runtime/runtime/product/r4-press-7de44461-266a-47fb-8499-9eb6d010806d.request.json": "d766230dde1f87855385dc6c5624f6ab65788e8e37a6202005693ead7c362645",
+    "independent-runtime/runtime/product/r4-press-7de44461-266a-47fb-8499-9eb6d010806d.result.json": "5d9baaa9e77560ae68f234f79d71e9f35140467b89b83cc147f8ec3efdecd490",
+    "independent-runtime/runtime/product/r4-press-7de44461-266a-47fb-8499-9eb6d010806d.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product/r4-press-815aaf33-190c-47a2-8a0e-02ec3a6e1d92.log": "8be27ca991ca5a72b6700485aa1599c1a02dab23869988c2d37f30de01929da6",
+    "independent-runtime/runtime/product/r4-press-815aaf33-190c-47a2-8a0e-02ec3a6e1d92.request.json": "6a970de7267f84b6cf96a00b177f15b8fbca661ae6faf4aacc65091837b4db8c",
+    "independent-runtime/runtime/product/r4-press-815aaf33-190c-47a2-8a0e-02ec3a6e1d92.result.json": "a9c91dd688c9b68a9f73558d4a5c9aab2aef15ab3a8d5bb759719c6ff90b622a",
+    "independent-runtime/runtime/product/r4-press-815aaf33-190c-47a2-8a0e-02ec3a6e1d92.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product/r4-press-832d1de6-921a-4c9e-8662-ab904869262a.log": "9fe947b579ff59e466c420205710c4e4a5ad11c7ffd2584f110e40530002c32a",
+    "independent-runtime/runtime/product/r4-press-832d1de6-921a-4c9e-8662-ab904869262a.request.json": "3197fc697866cd1ea712768c861eef36865d330149fd93d783cba2ecbc60b581",
+    "independent-runtime/runtime/product/r4-press-832d1de6-921a-4c9e-8662-ab904869262a.result.json": "2ea966a9878a66226e071a5ab0ce19684a2cade28fd0d03860e18fbdb46b1d6b",
+    "independent-runtime/runtime/product/r4-press-832d1de6-921a-4c9e-8662-ab904869262a.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product/r4-press-8d18bd7b-005d-4dd2-b9dd-7ef0a55dd478.log": "feaac7652b8bb55708bbde2ae93296632f4acd505d3efac1ec14e5835833570d",
+    "independent-runtime/runtime/product/r4-press-8d18bd7b-005d-4dd2-b9dd-7ef0a55dd478.request.json": "2bfcce164d22cd3e5cea2b68056596af73f050855b018a17ab6ac8225ca62351",
+    "independent-runtime/runtime/product/r4-press-8d18bd7b-005d-4dd2-b9dd-7ef0a55dd478.result.json": "ca3a4da3f718e5847fbed3ccc94aa90388987a56f4dc6797d507502b5d6b502c",
+    "independent-runtime/runtime/product/r4-press-8d18bd7b-005d-4dd2-b9dd-7ef0a55dd478.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product/r4-press-9f98725e-0be5-405b-b793-b3b8035fea78.log": "bd2f863c91c6bfd5ff99ca86dc55cc386af26d64d7d7d0155e8b336dadcf20db",
+    "independent-runtime/runtime/product/r4-press-9f98725e-0be5-405b-b793-b3b8035fea78.request.json": "112b0afef37f05cfbecdc2d65f41b3db7af7298657a8782ca3abb9e8320aeb1f",
+    "independent-runtime/runtime/product/r4-press-9f98725e-0be5-405b-b793-b3b8035fea78.result.json": "02197635be21a571be6ea3c6f3a2b5d0f8c8d9479703d869acc03a0bdcc49920",
+    "independent-runtime/runtime/product/r4-press-9f98725e-0be5-405b-b793-b3b8035fea78.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product/r4-press-a2713a7c-5097-418a-9ac2-865710b4e633.log": "50df208e36b1f4455675a58d61c294da650553c559ee9608316ef53b853da1f1",
+    "independent-runtime/runtime/product/r4-press-a2713a7c-5097-418a-9ac2-865710b4e633.request.json": "6979f5c523bd337a0778c56665e8d7561f617e3457da9b70dfb7fe8b9cf2facd",
+    "independent-runtime/runtime/product/r4-press-a2713a7c-5097-418a-9ac2-865710b4e633.result.json": "0f05f326da21fb3da8a537aabe72d93e17fb7e4b7d30d5bc066593befe8a74c0",
+    "independent-runtime/runtime/product/r4-press-a2713a7c-5097-418a-9ac2-865710b4e633.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product/r4-press-ae6dbb18-49e9-453e-811a-8f8a3535dc6a.log": "50ff563671aaebc2f4de36e50b29bb5df2471123d54ebb67e8c08e1d443139ed",
+    "independent-runtime/runtime/product/r4-press-ae6dbb18-49e9-453e-811a-8f8a3535dc6a.request.json": "9df65068ff79ef8de083c0e07e51655e5a4d598a1efb987ff62e346514511409",
+    "independent-runtime/runtime/product/r4-press-ae6dbb18-49e9-453e-811a-8f8a3535dc6a.result.json": "634f0dcfa4956393442767e14d7d609bc6b7926a5e0d8a9a0ed8d2bfde6465d2",
+    "independent-runtime/runtime/product/r4-press-ae6dbb18-49e9-453e-811a-8f8a3535dc6a.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product/r4-press-c6c56a72-cff5-4e99-9041-4dede8467f70.log": "c5869d7fec526048111b0d63984ad31efa7ed88ec58ec0430d5e908d39d2eaa7",
+    "independent-runtime/runtime/product/r4-press-c6c56a72-cff5-4e99-9041-4dede8467f70.request.json": "5ad5df195a0fdb7d37f76cb7929a1d9a77c002085cfb0691c144a7180af85f78",
+    "independent-runtime/runtime/product/r4-press-c6c56a72-cff5-4e99-9041-4dede8467f70.result.json": "b15779b4e9f8e9acf94f4c1122bd9595c67bceed02cda24e68b10ce7bd11a5ac",
+    "independent-runtime/runtime/product/r4-press-c6c56a72-cff5-4e99-9041-4dede8467f70.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product/r4-press-c740095a-54c2-4ce8-838d-6366ad6ac31d.log": "735d5ab44ff6d8ff8ca5df9279680ba4e1f629fd6bb3d5e3305919ce13ac80ff",
+    "independent-runtime/runtime/product/r4-press-c740095a-54c2-4ce8-838d-6366ad6ac31d.request.json": "4d649b5686b5b9966a3117f0cfe529366a373f6de09eda957d27cf00144a702e",
+    "independent-runtime/runtime/product/r4-press-c740095a-54c2-4ce8-838d-6366ad6ac31d.result.json": "e3f8ef5b88a4587b995fab3cac3627b91af196302d4d41477099d3dbd20cd206",
+    "independent-runtime/runtime/product/r4-press-c740095a-54c2-4ce8-838d-6366ad6ac31d.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product/r4-press-cb593cfe-12a2-4c4c-99d8-2fb0bfeaaebc.log": "7c5aa37f0049441b4f8060cb8d55f679eec4420aadd44129b9b7c79b8f9f353e",
+    "independent-runtime/runtime/product/r4-press-cb593cfe-12a2-4c4c-99d8-2fb0bfeaaebc.request.json": "b5b09f864cc5935687b173c833c5c34bae08ed0bb253b52877b9cf629cd5fd57",
+    "independent-runtime/runtime/product/r4-press-cb593cfe-12a2-4c4c-99d8-2fb0bfeaaebc.result.json": "b6da822cfdf18b565d08cbc751d4e71aba412e693ce5308f6cd858679f3353a1",
+    "independent-runtime/runtime/product/r4-press-cb593cfe-12a2-4c4c-99d8-2fb0bfeaaebc.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product/r4-press-d80cd2f4-e993-41f4-889c-b7aefee65a70.log": "d8e49189a3d0b1438820e35d5e7918d53a45350fe80de016f1e0e18463ef0752",
+    "independent-runtime/runtime/product/r4-press-d80cd2f4-e993-41f4-889c-b7aefee65a70.request.json": "9cbb88c5599cfadb9d69ee82934e8c16032688589aeec570441ba286ccbc3325",
+    "independent-runtime/runtime/product/r4-press-d80cd2f4-e993-41f4-889c-b7aefee65a70.result.json": "00a7b3c0c6e39eac052b9cf87b6aa812089da74ca29ec498ba22fb62b68950cc",
+    "independent-runtime/runtime/product/r4-press-d80cd2f4-e993-41f4-889c-b7aefee65a70.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product/r4-press-e4601b3d-10a7-41ff-b3c8-dd1dcb41e8db.log": "0cee9db64d48d938800a14e67e7c59216681bc10ba2da963ebcf7e560b403e3d",
+    "independent-runtime/runtime/product/r4-press-e4601b3d-10a7-41ff-b3c8-dd1dcb41e8db.request.json": "14d846a995d1dffd7ed5db44c7698769c89b9657b7aaee3d6c951bb98295f500",
+    "independent-runtime/runtime/product/r4-press-e4601b3d-10a7-41ff-b3c8-dd1dcb41e8db.result.json": "14f7614020af91958ad5a1f9c4911f746b39b387d793d2a3520a127168a55584",
+    "independent-runtime/runtime/product/r4-press-e4601b3d-10a7-41ff-b3c8-dd1dcb41e8db.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product/r4-press-e6b36cee-3b8a-4204-99c4-7decbc37f576.log": "f28fd7f6de65b8e84c4a2f8692d48a2be8a7126c16a64ae0b2ae47159fea1050",
+    "independent-runtime/runtime/product/r4-press-e6b36cee-3b8a-4204-99c4-7decbc37f576.request.json": "d7f90a97c3e50d8dc81102746304a9d788845ca1c2b36e8916d8566dc37748f8",
+    "independent-runtime/runtime/product/r4-press-e6b36cee-3b8a-4204-99c4-7decbc37f576.result.json": "e20499ff81dd3413fce752af863ba995d63aa65c62e4b2aac68b724fe3ec54ea",
+    "independent-runtime/runtime/product/r4-press-e6b36cee-3b8a-4204-99c4-7decbc37f576.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product/r4-press-e9b11e77-218e-4ac9-9377-0ebb97cc6c72.log": "8c0309ee519bd964f78c27f0726047248212dd6e8c2553e04045d35888ca2394",
+    "independent-runtime/runtime/product/r4-press-e9b11e77-218e-4ac9-9377-0ebb97cc6c72.request.json": "578597d33e5ee367719b4ef54adb97995ac0786d04a5b121b59caafc8a941f6e",
+    "independent-runtime/runtime/product/r4-press-e9b11e77-218e-4ac9-9377-0ebb97cc6c72.result.json": "dd2394a0499a048042edc5e4ac6a7320078580fe24ef1fdc3f440ab4aeff53bc",
+    "independent-runtime/runtime/product/r4-press-e9b11e77-218e-4ac9-9377-0ebb97cc6c72.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product/r4-press-f3e4dca5-289e-4e7c-b1c8-6741c6ff574d.log": "7e80fe2edc47ec739b6d796b134a748fd69143608dc7e79f83a9c6557b0619c8",
+    "independent-runtime/runtime/product/r4-press-f3e4dca5-289e-4e7c-b1c8-6741c6ff574d.request.json": "459f588aba1804bb5bc42f8f246e358ca9608c3984b7b589367db12b5efccc7e",
+    "independent-runtime/runtime/product/r4-press-f3e4dca5-289e-4e7c-b1c8-6741c6ff574d.result.json": "591b0afa33dfe47b8bd10f8a0a6d4f4bf6def8799555c69ab17f9dbf63d224e1",
+    "independent-runtime/runtime/product/r4-press-f3e4dca5-289e-4e7c-b1c8-6741c6ff574d.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product/selection-timing.json": "a26e65911515555f9fcea8af362854984126ea6abdb2d81bf61381b6d30b9b88",
+    "independent-runtime/runtime/product/split-tile-receipt.json": "d2f2bb64d8adfe746a0c24a1e9eb3bcdd8ba97e6365e3aed6de18a5c8c1dbd65",
+    "independent-runtime/runtime/product/split-tile-request.json": "9ff484deb4208d3dfc352eced11fdfeb8061deb061c1b816a7f0566d3a0cd2f5",
+    "independent-runtime/runtime/product/split-tile.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product/split-wallpaperEnter-receipt.json": "7641ef848a28371670902786ed6bb932bab22931f46c3373259e9e6f5cc40e92",
+    "independent-runtime/runtime/product/split-wallpaperEnter-request.json": "3b349f113bf2d8e5922855134236a4f0481feac28a318bd86a75a8906e51b2aa",
+    "independent-runtime/runtime/product/split-wallpaperEnter.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/product/split-wallpaperReturn-receipt.json": "43200e56fb846298271935549f32b984be0621f6752d58230fb169cc9e41bbd9",
+    "independent-runtime/runtime/product/split-wallpaperReturn-request.json": "36f284f041fa797af65fe182eb521a9cb339b117f1a17b2363b6fdac74eb1a71",
+    "independent-runtime/runtime/product/split-wallpaperReturn.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-runtime/runtime/summary.json": "3e949cfd80c96103057f90c7f8dbcd009e5238872c1c1179bdef02489c1b6a34",
+    "independent-runtime/summary.json": "8f6c036869796efc09c0994f986d3484cc3e51733a84095a6a3fff26c90aa08e"
+  },
+  "fullScreenReturnToNextButton": {
+    "controlReadyBeforeDeadline": true,
+    "currentFeed": true,
+    "deadlineUptime": 1072.5593900000001,
+    "externalControl": {
+      "actionDurationMS": 10.51004166652092,
+      "actionReturnedUptime": 1064.77629675,
+      "actionStartedUptime": 1064.7657867083335,
+      "actionTimeoutMS": 1000,
+      "actionTimeoutSetError": 0,
+      "attributeTimeoutMS": 250,
+      "axError": 0,
+      "buttonDeadlineUptime": 1070.7047475416666,
+      "controlReadyUptime": 1064.7657840833333,
+      "directEngineInvocation": false,
+      "discoveryBudgetMS": 6000,
+      "inputUptime": 1064.7657867083335,
+      "issued": true,
+      "nonce": "2388c008-8850-4f17-819a-2e5bf851eee9",
+      "panelFrame": [
+        778,
+        35,
+        240,
+        568
+      ],
+      "physicalPointerGesture": false,
+      "prePress": {
+        "actionRead": "NOT_REPEATED",
+        "actionsPreviouslyConfirmed": true,
+        "batchFieldCount": 6,
+        "batchRead": 0,
+        "enabled": true,
+        "enabledRead": 0,
+        "frame": [
+          778,
+          35,
+          240,
+          184
+        ],
+        "frameRead": 0,
+        "identifier": "current-desktop-window:33940:53",
+        "identifierRead": 0,
+        "insidePanel": true,
+        "ownerMatches": true,
+        "ownerRead": 0,
+        "positionRead": 0,
+        "role": "AXButton",
+        "roleRead": 0,
+        "sameOriginalElement": true,
+        "sameRetainedPanel": true,
+        "sizeRead": 0,
+        "windowMatches": true,
+        "windowRead": 0
+      },
+      "prePressContext": {
+        "configurationBytes": true,
+        "onScreenCGPanel": true,
+        "panelFrameChanged": 0,
+        "parentSignatureAndIdentity": true,
+        "retainedAXPanelIdentity": true
+      },
+      "prePressPanelFrame": [
+        778,
+        35,
+        240,
+        568
+      ],
+      "prePressPanelIdentity": {
+        "canonicalNumber": 70,
+        "canonicalNumberRead": 0,
+        "expectedNumber": 70,
+        "ownerMatches": true,
+        "ownerRead": 0
+      },
+      "prePressRediscoveries": 0,
+      "processExit": 0,
+      "qualificationGranted": false,
+      "reason": "realAccessibilityPressIssued",
+      "receipt": "r4-press-754ede07-3b6d-4349-8dcf-f6392ad210c2.result.json",
+      "schema": 1,
+      "selectedIdentifier": "current-desktop-window:33940:53",
+      "status": "ISSUED",
+      "tree": {
+        "complete": true,
+        "matchingButtons": 1,
+        "nodes": [
+          {
+            "batchFieldCount": 6,
+            "batchRead": 0,
+            "identifier": "<redacted-or-absent>",
+            "identifierRead": -25212,
+            "role": "AXWindow",
+            "roleRead": 0
+          },
+          {
+            "batchFieldCount": 6,
+            "batchRead": 0,
+            "identifier": "<redacted-or-absent>",
+            "identifierRead": -25212,
+            "role": "AXGroup",
+            "roleRead": 0
+          },
+          {
+            "batchFieldCount": 6,
+            "batchRead": 0,
+            "identifier": "<redacted-or-absent>",
+            "identifierRead": 0,
+            "role": "AXScrollArea",
+            "roleRead": 0
+          },
+          {
+            "batchFieldCount": 6,
+            "batchRead": 0,
+            "identifier": "<redacted-or-absent>",
+            "identifierRead": 0,
+            "role": "AXScrollArea",
+            "roleRead": 0
+          },
+          {
+            "batchFieldCount": 6,
+            "batchRead": 0,
+            "identifier": "native-held-group:A0A8379E-3A0E-4B4F-9B0A-A7268697B1A8",
+            "identifierRead": 0,
+            "role": "AXButton",
+            "roleRead": 0
+          },
+          {
+            "batchFieldCount": 6,
+            "batchRead": 0,
+            "identifier": "native-held-group:44B9C26D-0388-4A68-B495-C97BAD919C83",
+            "identifierRead": 0,
+            "role": "AXButton",
+            "roleRead": 0
+          },
+          {
+            "batchFieldCount": 6,
+            "batchRead": 0,
+            "identifier": "<redacted-or-absent>",
+            "identifierRead": -25212,
+            "role": "AXGroup",
+            "roleRead": 0
+          },
+          {
+            "actionRead": 0,
+            "batchFieldCount": 6,
+            "batchRead": 0,
+            "enabled": true,
+            "enabledRead": 0,
+            "frame": [
+              778,
+              35,
+              240,
+              184
+            ],
+            "frameRead": 0,
+            "identifier": "current-desktop-window:33940:53",
+            "identifierRead": 0,
+            "insidePanel": true,
+            "ownerMatches": true,
+            "ownerRead": 0,
+            "positionRead": 0,
+            "pressSupported": true,
+            "role": "AXButton",
+            "roleRead": 0,
+            "sameRetainedPanel": true,
+            "sizeRead": 0,
+            "windowMatches": true,
+            "windowRead": 0
+          }
+        ],
+        "visited": 8
+      },
+      "uptime": 1064.7763114166667,
+      "windowListRead": 0
+    },
+    "lastSampleUptime": 1064.566494875,
+    "ordinaryDispatch": true,
+    "originalHome": true,
+    "originalPanel": 70,
+    "panelOnScreen": true,
+    "panelReady": true,
+    "panelVisible": true,
+    "physicalReturnToControlReadyMS": 206.39408333317988,
+    "physicalReturnToPanelSampleMS": 7.104874999868116,
+    "physicalReturnUptime": 1064.5593900000001,
+    "samePanel": true
+  },
+  "firstFailedSystemPhase": {
+    "focusedGroupResumedAfterOwnerFocusCommand": false,
+    "inactiveWindowsHandedBack": false,
+    "nativeAutomaticFocusSelection": "NOT_PROVEN",
+    "nativeFullScreenSpace": 0,
+    "ownerFocusCommandAcknowledged": true,
+    "ownerFocusCommandIssued": true,
+    "pair": {
+      "status": "NOT_RUN"
+    },
+    "phase": "fullScreenSplitView",
+    "reason": "nativeSplitViewNotConfirmed",
+    "returnObservations": [],
+    "sameNativeSpaceAndSplitGeometry": false,
+    "splitObservations": [],
+    "status": "FAIL",
+    "tile": {
+      "axError": 0,
+      "issued": true,
+      "menuMatches": 1,
+      "operation": "tile",
+      "physicalGestureClaimed": false,
+      "qualificationGranted": false,
+      "route": "systemFullscreenLeftMenuAXPress",
+      "schema": 1,
+      "status": "ISSUED"
+    },
+    "uptime": 1081.8379813333333
+  },
+  "lastExternalR4Press": {
+    "attributeTimeoutMS": 250,
+    "axError": -25200,
+    "directEngineInvocation": false,
+    "discoveryBudgetMS": 6000,
+    "issued": false,
+    "nonce": "2388c008-8850-4f17-819a-2e5bf851eee9",
+    "panelFrame": [
+      778,
+      35,
+      240,
+      376
+    ],
+    "physicalPointerGesture": false,
+    "prePressRediscoveries": 0,
+    "processExit": 2,
+    "qualificationGranted": false,
+    "reason": "buttonMissingOrAmbiguous",
+    "receipt": "r4-press-9f98725e-0be5-405b-b793-b3b8035fea78.result.json",
+    "schema": 1,
+    "status": "UNKNOWN",
+    "tree": {
+      "complete": true,
+      "matchingButtons": 0,
+      "nodes": [
+        {
+          "batchFieldCount": 6,
+          "batchRead": 0,
+          "identifier": "<redacted-or-absent>",
+          "identifierRead": -25212,
+          "role": "AXWindow",
+          "roleRead": 0
+        },
+        {
+          "batchFieldCount": 6,
+          "batchRead": 0,
+          "identifier": "<redacted-or-absent>",
+          "identifierRead": -25212,
+          "role": "AXGroup",
+          "roleRead": 0
+        },
+        {
+          "batchFieldCount": 6,
+          "batchRead": 0,
+          "identifier": "<redacted-or-absent>",
+          "identifierRead": 0,
+          "role": "AXScrollArea",
+          "roleRead": 0
+        },
+        {
+          "batchFieldCount": 6,
+          "batchRead": 0,
+          "identifier": "<redacted-or-absent>",
+          "identifierRead": 0,
+          "role": "AXScrollArea",
+          "roleRead": 0
+        },
+        {
+          "batchFieldCount": 6,
+          "batchRead": 0,
+          "identifier": "<redacted-or-absent>",
+          "identifierRead": -25212,
+          "role": "AXGroup",
+          "roleRead": 0
+        },
+        {
+          "batchFieldCount": 6,
+          "batchRead": 0,
+          "identifier": "current-desktop-window:33940:55",
+          "identifierRead": 0,
+          "role": "AXButton",
+          "roleRead": 0
+        },
+        {
+          "batchFieldCount": 6,
+          "batchRead": 0,
+          "identifier": "current-desktop-window:33946:56",
+          "identifierRead": 0,
+          "role": "AXButton",
+          "roleRead": 0
+        }
+      ],
+      "visited": 7
+    },
+    "uptime": 1088.4615429166668,
+    "windowListRead": 0
+  },
+  "shutdownDiagnostics": [
+    {
+      "axMatchCount": 1,
+      "axMinimizedStatus": 0,
+      "axOwnerPID": 33940,
+      "axOwnerStatus": 0,
+      "axRootTimeoutStatus": 0,
+      "axWindowsStatus": 0,
+      "axWindowTimeoutStatus": 0,
+      "descriptionCount": 1,
+      "descriptionNumberMatches": true,
+      "descriptionPID": 33940,
+      "executableMatches": true,
+      "expectedBirth": 1796210393459978,
+      "forward": [
+        54
+      ],
+      "frame": [
+        120,
+        386,
+        250,
+        202
+      ],
+      "home": 12,
+      "homeReverseMatches": 0,
+      "layer": 0,
+      "minimized": false,
+      "number": 53,
+      "numberPresence": 1,
+      "observedBirth": 1796210393459978,
+      "ownerHidden": false,
+      "ownerUnchangedAfterAX": true,
+      "pid": 33940,
+      "visibleCount": 0
+    },
+    {
+      "axMatchCount": 1,
+      "axMinimizedStatus": 0,
+      "axOwnerPID": 33940,
+      "axOwnerStatus": 0,
+      "axRootTimeoutStatus": 0,
+      "axWindowsStatus": 0,
+      "axWindowTimeoutStatus": 0,
+      "descriptionCount": 1,
+      "descriptionNumberMatches": true,
+      "descriptionPID": 33940,
+      "executableMatches": true,
+      "expectedBirth": 1796210393459978,
+      "forward": [
+        12
+      ],
+      "frame": [
+        400,
+        386,
+        250,
+        202
+      ],
+      "home": 12,
+      "homeReverseMatches": 1,
+      "layer": 0,
+      "minimized": false,
+      "number": 55,
+      "numberPresence": 1,
+      "observedBirth": 1796210393459978,
+      "ownerHidden": false,
+      "ownerUnchangedAfterAX": true,
+      "pid": 33940,
+      "visibleCount": 1
+    },
+    {
+      "axMatchCount": 1,
+      "axMinimizedStatus": 0,
+      "axOwnerPID": 33946,
+      "axOwnerStatus": 0,
+      "axRootTimeoutStatus": 0,
+      "axWindowsStatus": 0,
+      "axWindowTimeoutStatus": 0,
+      "descriptionCount": 1,
+      "descriptionNumberMatches": true,
+      "descriptionPID": 33946,
+      "executableMatches": true,
+      "expectedBirth": 1796210394739147,
+      "forward": [
+        12
+      ],
+      "frame": [
+        680,
+        386,
+        250,
+        202
+      ],
+      "home": 12,
+      "homeReverseMatches": 1,
+      "layer": 0,
+      "minimized": false,
+      "number": 56,
+      "numberPresence": 1,
+      "observedBirth": 1796210394739147,
+      "ownerHidden": false,
+      "ownerUnchangedAfterAX": true,
+      "pid": 33946,
+      "visibleCount": 1
+    }
+  ],
+  "diagnosis": {
+    "originalFullScreenDoubleReadToPanelReadyMS": 7.104874999868116,
+    "originalFullScreenDoubleReadToAXControlReadyMS": 206.39408333317988,
+    "signedTileMenuPress": {
+      "axError": 0,
+      "issued": true,
+      "menuMatches": 1,
+      "operation": "tile",
+      "physicalGestureClaimed": false,
+      "qualificationGranted": false,
+      "route": "systemFullscreenLeftMenuAXPress",
+      "schema": 1,
+      "status": "ISSUED"
+    },
+    "nativeHalfSpaceTypeAfterTile": "UNKNOWN",
+    "nativeHalfSidebarVisibilityAfterTile": "UNKNOWN",
+    "systemPickerAdmission": "NOT_PROVEN",
+    "pickerCommand": "NOT_RUN",
+    "sourceWindowAfterShutdown": {
+      "axMatchCount": 1,
+      "axMinimizedStatus": 0,
+      "axOwnerPID": 33940,
+      "axOwnerStatus": 0,
+      "axRootTimeoutStatus": 0,
+      "axWindowsStatus": 0,
+      "axWindowTimeoutStatus": 0,
+      "descriptionCount": 1,
+      "descriptionNumberMatches": true,
+      "descriptionPID": 33940,
+      "executableMatches": true,
+      "expectedBirth": 1796210393459978,
+      "forward": [
+        54
+      ],
+      "frame": [
+        120,
+        386,
+        250,
+        202
+      ],
+      "home": 12,
+      "homeReverseMatches": 0,
+      "layer": 0,
+      "minimized": false,
+      "number": 53,
+      "numberPresence": 1,
+      "observedBirth": 1796210393459978,
+      "ownerHidden": false,
+      "ownerUnchangedAfterAX": true,
+      "pid": 33940,
+      "visibleCount": 0
+    },
+    "workerTerminalCount": 5,
+    "hiddenIDsRecordedByWorkers": [
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      35,
+      37,
+      38,
+      39,
+      40,
+      41,
+      47,
+      48,
+      49
+    ],
+    "laterCrashAndRestart": "NOT_RUN",
+    "cleanup": "Original A0 off home. A1 and B visible on home with original frames. CI-created ordinary desktop cleanup unconfirmed."
+  }
+}

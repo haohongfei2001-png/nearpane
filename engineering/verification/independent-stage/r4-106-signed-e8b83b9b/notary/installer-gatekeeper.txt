@@ -1,0 +1,2 @@
+/private/tmp/nearpane-r4-distribution-106/build/r4-signed-e8b83b9b/Nearpane-0.1.0-106-arm64.dmg: accepted
+source=Notarized Developer ID

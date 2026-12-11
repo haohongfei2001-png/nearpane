@@ -42,6 +42,16 @@ public enum WorkbenchVisualPolicy {
     public static let spaceCanvasInset = 8.0
     public static let horizontalVoiceWidth = 240.0
     public static let horizontalPausedVoiceWidth = 192.0
+    public static let horizontalTrayReferenceWidth = 216.0
+
+    /// A horizontal workbench keeps one normal screenshot cell, stacked inward
+    /// from the screen edge. Changing orientation does not scale its controls.
+    public static func horizontalTrayWidth(settings: DisplaySettings) -> Double {
+        let reference = horizontalTrayReferenceWidth
+        let padding = settings.points(.trayPadding, in: reference)
+        let gap = settings.points(.columnGap, in: reference)
+        return max(1, (reference - 2 * padding - gap) / 2) + 2 * padding
+    }
 
     /// A horizontal bar has a shared height, so an idle note must relinquish
     /// width instead of reserving an empty, full-sized sheet. The intrinsic

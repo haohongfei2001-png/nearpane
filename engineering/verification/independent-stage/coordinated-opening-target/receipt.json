@@ -1,0 +1,59 @@
+{
+  "baseHead": "ea9319e8e684196d360a3ce590517f1313adc80f",
+  "files": [
+    {
+      "path": "Sources/NearpaneCore/StageGroupCoordinator.swift",
+      "bytes": 89769,
+      "sha256": "2661df004d315875b2cc74c9c2b8051aff0551f5869c44057ec3b783e4d85d9b"
+    },
+    {
+      "path": "Sources/NearpaneCore/StageWindowEngine.swift",
+      "bytes": 45702,
+      "sha256": "eb17bdc56b49e9729c974b953dbc3e34fbc804bd513570fdb409c8e0b835e970"
+    },
+    {
+      "path": "Sources/NearpaneUI/CurrentDesktopWindows.swift",
+      "bytes": 88427,
+      "sha256": "08a7da245d44294805e5d4dff19d751d388df7c4d96fdbadf26e81248e1e33f3"
+    },
+    {
+      "path": "Sources/NearpaneUI/StageWindowEngineWitness.swift",
+      "bytes": 101174,
+      "sha256": "1377573460c04b12669ab39c2cdee0d8ddf33a25f0ec57ba3ca5a03c2c99ace8"
+    },
+    {
+      "path": "Sources/NearpaneUI/MissionControlVisibility.swift",
+      "bytes": 8459,
+      "sha256": "65ddc99b1dfaaaaf65f5ecceb301bb9c173fca2563b0db03598c5ec6023303d5"
+    },
+    {
+      "path": "Tests/NearpaneCoreTests/StageWindowEngineTests.swift",
+      "bytes": 110966,
+      "sha256": "671a6dc226d5ec8f3c52834be89cffc570aac9bde1d3e66c366f61616b0a1209"
+    },
+    {
+      "path": "Tests/NearpaneUITests/StageHostInitialRosterReadTests.swift",
+      "bytes": 47957,
+      "sha256": "a80d00d8a07567b5d36c7cd2c606731651d2ecd4b7873efe225d8a69c13eee0e"
+    },
+    {
+      "path": "Tests/NearpaneUITests/StageHostCoordinatedOpeningTests.swift",
+      "bytes": 14272,
+      "sha256": "7d5cd3d2e544916f8859f5bacd7224a1f526d1a27e7cac9a7e22a9040fc1be3f"
+    }
+  ],
+  "startedUTC": "2026-11-29T09:43:04.390818+00:00",
+  "elapsedSeconds": 16.203,
+  "exitCode": 0,
+  "filter": "StageHost|StagePhysicalReadBatch|IndependentStageDockCompletion|MissionControlReaderScheduling|StageWindowEngine|StageGroupCoordinator",
+  "command": [
+    "bash",
+    "scripts/test.sh",
+    "--jobs",
+    "4",
+    "--filter",
+    "StageHost|StagePhysicalReadBatch|IndependentStageDockCompletion|MissionControlReaderScheduling|StageWindowEngine|StageGroupCoordinator",
+    "--xunit-output",
+    "/tmp/nearpane-pr16-coordinated-opening.xml"
+  ]
+}

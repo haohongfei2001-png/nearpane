@@ -192,7 +192,8 @@ import NearpaneWindowEngine
         return row
     }
 
-    static func run(_ nonce: UUID, channel: StageScopeReply, spacesCycle: Bool = false, observe: Observe) async throws -> JSON {
+    static func run(_ nonce: UUID, channel: StageScopeReply, spacesCycle: Bool = false,
+                    admission: StageR4FixtureAdmission? = nil, observe: Observe) async throws -> JSON {
         let hid = StageCanaryOverview.hid(), initialInput = InputState.physical()
         let original = StageCanaryOverview.beginFocusObservation()
         let pre = try await observe(nil)
@@ -204,7 +205,7 @@ import NearpaneWindowEngine
         var peer: StageInteractivePeer?, ids = [UInt32](), openRequested = false, closed = false
         var bystanderPeer: StageInteractivePeer?, bystanderIDs = [UInt32](), bystanderOpen = false
         var final = pre, inputRows = [JSON](), footprintReads = [JSON]()
-        do {
+        measure: do {
             try initialInput.requireClear()
             let fresh = try await observe(nil), initialClose = original.finish()
             result["preOpenFocus"] = initialClose
@@ -350,6 +351,20 @@ import NearpaneWindowEngine
             _ = try StageInteractiveWindows(raw:bystander.exchange("sample")["windows"],pid:other.pid,previous:protected,bystander:true)
             try currentPair()
             result["trioRegistration"] = "PASS"
+            if let admission {
+                guard spacesCycle, admission.request.challenge == nonce,
+                      client.digest == admission.request.fixtureCDHash, bystander.digest == admission.request.bystanderCDHash,
+                      let displayID = UUID(uuidString: display), let spaceID = UUID(uuidString: space) else {
+                    throw StagePairRefusal("installedTrialScopeChanged")
+                }
+                let trial = await StageSignedWorkerTrial.measure(admission, target: client, windows: windows,
+                    bystander: bystander, protected: protected, scope: .init(display: displayID, nativeSpace: spaceID),
+                    home: native, initial: inventory, preflight: pre, current: currentPair, channel: channel)
+                result["windowEngineRoundTrip"] = trial
+                result["status"] = trial["status"]
+                result["reason"] = trial["reason"]
+                break measure
+            }
             if let engine = NativeStageWindowEngine() {
                 let probe = try await engine.submit(.init(backend:UInt32(NP_CORNER),operation:UInt32(NP_PROBE),intent:UUID()))
                 result["productionReadOnlyProbe"] = ["status":probe.status,"flags":probe.flags,"detail":probe.detail,"closed":await engine.close(),"visibilityWrites":0] as JSON

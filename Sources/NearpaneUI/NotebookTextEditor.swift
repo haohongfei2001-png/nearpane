@@ -105,6 +105,7 @@ struct NotebookTextEditor: NSViewRepresentable {
     var focusRequest: Int = 0
     var startsAtEnd = false
     var onFocusChanged: (Bool) -> Void = { _ in }
+    var onEditorFocusChanged: (Bool, NSTextView) -> Void = { _, _ in }
     var contextMenuActions: [ContextMenuAction] = []
     var revision: UInt64? = nil
     var dateMarkers: [DateMarker] = []
@@ -246,6 +247,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
         coordinator.parent.position?.selection = editor.selectedRange()
         if editor.window?.firstResponder === editor { editor.window?.makeFirstResponder(nil) }
+        coordinator.parent.onEditorFocusChanged(false, editor)
         (editor as? TextView)?.editingSession?.scrollOrigin = scroll.contentView.bounds.origin
         if let native = editor as? TextView { native.detachCoordinator(coordinator) }
         else { editor.delegate = nil }
@@ -496,10 +498,13 @@ struct NotebookTextEditor: NSViewRepresentable {
             if window != nil { schedulePendingFocus() }
             let center = NotificationCenter.default
             center.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: observedKeyWindow)
+            center.removeObserver(self, name: NSWindow.didResignKeyNotification, object: observedKeyWindow)
             observedKeyWindow = window
             if let window {
                 center.addObserver(self, selector: #selector(windowBecameKey(_:)),
                     name: NSWindow.didBecomeKeyNotification, object: window)
+                center.addObserver(self, selector: #selector(editingWindowResignedKey(_:)),
+                    name: NSWindow.didResignKeyNotification, object: window)
             }
             observeUndoManager()
         }
@@ -523,12 +528,18 @@ struct NotebookTextEditor: NSViewRepresentable {
             if accepted, wasComposing, !hasMarkedText(), let owner, delegate === owner {
                 owner.synchronizeCommittedText(in: self)
             }
+            if accepted { owner?.parent.onEditorFocusChanged(false, self) }
             return accepted
         }
 
         @objc private func windowBecameKey(_ notification: Notification) {
             guard window?.firstResponder === self else { return }
             synchronizeBeforeInput()
+        }
+
+        @objc private func editingWindowResignedKey(_ notification: Notification) {
+            guard window?.firstResponder === self else { return }
+            (delegate as? Coordinator)?.parent.onEditorFocusChanged(false, self)
         }
 
         private func synchronizeBeforeInput() {
@@ -717,6 +728,7 @@ struct NotebookTextEditor: NSViewRepresentable {
 
         func textDidChange(_ notification: Notification) {
             guard let editor = notification.object as? NSTextView else { return }
+            parent.onEditorFocusChanged(true, editor)
             guard !editor.hasMarkedText() else {
                 pendingNativeRange = nil
                 ambiguousNativeEdit = false
@@ -813,11 +825,17 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
 
         func textDidBeginEditing(_ notification: Notification) {
-            if let editor = notification.object as? NSTextView { parent.position?.selection = editor.selectedRange() }
+            if let editor = notification.object as? NSTextView {
+                parent.position?.selection = editor.selectedRange()
+                parent.onEditorFocusChanged(true, editor)
+            }
             parent.onFocusChanged(true)
         }
         func textDidEndEditing(_ notification: Notification) {
-            if let editor = notification.object as? NSTextView { applyTypographyIfNeeded(to: editor) }
+            if let editor = notification.object as? NSTextView {
+                applyTypographyIfNeeded(to: editor)
+                parent.onEditorFocusChanged(false, editor)
+            }
             parent.onFocusChanged(false)
         }
     }

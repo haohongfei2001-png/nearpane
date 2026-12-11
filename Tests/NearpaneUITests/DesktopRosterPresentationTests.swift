@@ -25,6 +25,52 @@ import NearpaneCore
 }
 
 @MainActor struct DesktopRosterPresentationTests {
+    @Test func anAcceptedStageChoiceOutlivesItsDrawingButKeepsItsOriginalEnvironment() async throws {
+        let host = HostSession(store: MemoryConfigurationStore(), includeSampleModules: false)
+        await host.start()
+        defer { host.stop() }
+        await host.handle(.setEnabled(BuiltinCatalog.desktop, true))
+        let originalCaptureSuspension = NativeSidebarNavigation.shared.beginStageCaptureSuspension
+        let originalPreviewPreparation = NativeSidebarNavigation.shared.prepareStageNavigation
+        defer {
+            NativeSidebarNavigation.shared.beginStageCaptureSuspension = originalCaptureSuspension
+            NativeSidebarNavigation.shared.prepareStageNavigation = originalPreviewPreparation
+        }
+        let previews = WindowContentPreview(readOverview: { _ in throw CancellationError() })
+        let replacement = WindowContentPreview(readOverview: { _ in throw CancellationError() })
+        let feed = try #require(previews.currentDesktop)
+        let pointer = WorkspacePointerRegistry(), display = SurfaceDisplay()
+        let displayID = UUID().uuidString
+        pointer.windowPreviews = previews
+        display.pointer = pointer; display.id = displayID; display.interactionVisible = true
+        let surface = DesktopSurface(host: host, displayID: displayID, enabled: true, display: display)
+        func rejection(dispatch: Bool = true, session: Bool = true, stage: Bool = true) -> String? {
+            surface.stageSelectionEnvironmentRejection(in: feed, dispatchAvailable: dispatch,
+                sessionAvailable: session, stageAvailable: stage)
+        }
+        #expect(rejection() == nil)
+        // The native owner, original feed and selected display still exist when
+        // the same panel folds or hides its drawing after an accepted click.
+        display.interactionVisible = false
+        display.content = .hidden
+        #expect(rejection() == nil)
+        #expect(rejection(dispatch: false) == "dispatchUnavailable")
+        #expect(rejection(session: false) == "sessionUnavailable")
+        #expect(rejection(stage: false) == "stageUnavailable")
+        pointer.windowPreviews = replacement
+        #expect(rejection() == "feedChanged")
+        pointer.windowPreviews = previews
+        display.id = UUID().uuidString
+        #expect(rejection() == "displayChanged")
+        display.id = displayID
+        await host.handle(.setEnabled(BuiltinCatalog.desktop, false))
+        #expect(rejection() == "spacesDisabled")
+        await host.handle(.setEnabled(BuiltinCatalog.desktop, true))
+        #expect(rejection() == nil)
+        host.stop()
+        #expect(rejection() == "hostUnavailable")
+    }
+
     @Test func glassChangesTheBackdropWhileWindowPixelsAndCaptionInkStayOpaque() throws {
         let source = try #require(CGContext(data: nil, width: 80, height: 40, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
@@ -180,9 +226,8 @@ import NearpaneCore
                 try #require(pixels.representation(using: .png, properties: [:]))
                     .write(to: URL(fileURLWithPath:dir).appendingPathComponent("roster-\(voice)-\(tray)-\(pinClock)-\(primary)-\(count).png"))
             }
-            // V2 gives every Space the full display ratio plus 8pt internal glass.
-            // Window images keep their own size and offset inside that stable canvas;
-            // the old per-window card heights and 18pt captions no longer apply.
+            // Each singleton fits its complete window bounds inside the same
+            // display-shaped canvas, independently of its old desktop position.
             let scale = CGFloat(pixels.pixelsWide) / hosting.bounds.width
             let inset = 8.0, cardWidth = 220.0, rowGap = 8.0
             let displayScale = (cardWidth - 2 * inset) / frame.width
@@ -193,9 +238,10 @@ import NearpaneCore
             let viewportBottom = min(Double(hosting.bounds.height), layout.windowArea.y + layout.windowArea.height)
             let imageFrames: [CGRect] = windows.enumerated().map { index, window in
                 let r = window.bounds
-                return CGRect(x: inset + r.x * displayScale,
-                    y: layout.windowArea.y + Double(index) * (cardHeight + rowGap) + inset + r.y * displayScale,
-                    width: r.width * displayScale, height: r.height * displayScale)
+                let pictureScale = min((cardWidth - 2 * inset) / r.width, (cardHeight - 2 * inset) / r.height)
+                return CGRect(x: (cardWidth - r.width * pictureScale) / 2,
+                    y: layout.windowArea.y + Double(index) * (cardHeight + rowGap) + (cardHeight - r.height * pictureScale) / 2,
+                    width: r.width * pictureScale, height: r.height * pictureScale)
             }
             let visibleImages = imageFrames.prefix { $0.maxY <= viewportBottom }
             let heights = imageFrames.map(\.height)
@@ -238,7 +284,11 @@ import NearpaneCore
                 #expect(abs(CGFloat(right[index].lowerBound - band.lowerBound) / scale) <= 1)
             }
             for (a, b) in zip(left, left.dropFirst()) {
-                #expect(abs(CGFloat(b.lowerBound - a.lowerBound) / scale - (cardHeight + rowGap)) <= 2)
+                // Different window aspect ratios have different top insets in
+                // the same card. Their image centers still share the card's
+                // center, so measure the actual card stride between centers.
+                let centerStride = CGFloat(b.lowerBound + b.upperBound - a.lowerBound - a.upperBound) / (2 * scale)
+                #expect(abs(centerStride - (cardHeight + rowGap)) <= 2)
             }
             if count > 6 {
                 let last = try #require(left.last)

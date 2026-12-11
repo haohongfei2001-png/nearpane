@@ -1,0 +1,368 @@
+{
+  "sourceRun": 46307261266,
+  "sourceArtifact": 15329485666,
+  "artifactSHA256": "e68838c1f825717d3b9f1b965d311c310a0c4c484583295974021fec015f3f99",
+  "artifactBytes": 2391662,
+  "CRCVerified": true,
+  "comparison": {
+    "cold": {
+      "A": {
+        "maxMS": 3323.155708333161,
+        "medianMS": 2576.0409166665568,
+        "nearestRankP50MS": 1828.9261249999527,
+        "p95MS": 3323.155708333161,
+        "samples": 2
+      },
+      "B": {
+        "maxMS": 2586.3320416665374,
+        "medianMS": 2250.3805833332535,
+        "nearestRankP50MS": 1914.4291249999696,
+        "p95MS": 2586.3320416665374,
+        "samples": 2
+      },
+      "candidateMedianChangePercent": -12.641892884011856,
+      "candidateMinusBaselineMedianMS": -325.66033333330324
+    },
+    "comparisonKind": "code",
+    "completedRuns": 4,
+    "expectedSamplesPerRun": 10,
+    "limits": "Same runner and boot, fresh profiles/fixtures; OS caches and background load are not eliminated. Later product failures remain failures. These timings end at double physical confirmation, not WAL settlement.",
+    "measurementScope": "code revision comparison",
+    "productScenario": "switching",
+    "qualificationGranted": false,
+    "sharedSteps": [
+      "singletonCycle/0",
+      "singletonCycle/1",
+      "singletonCycle/2",
+      "singletonCycle/3",
+      "singletonCycle/4",
+      "singletonCycle/5",
+      "singletonCycle/6",
+      "singletonCycle/7",
+      "singletonCycle/8",
+      "singletonCycle/9"
+    ],
+    "statistics": "medianMS averages the two middle values for an even count; receipt p50 is nearest-rank",
+    "status": "COMPARABLE",
+    "tracePolicies": {
+      "A": "diagnostic",
+      "B": "diagnostic"
+    },
+    "warm": {
+      "A": {
+        "maxMS": 2070.7136249998257,
+        "medianMS": 1691.058354166671,
+        "nearestRankP50MS": 1647.9512083333248,
+        "p95MS": 2070.7136249998257,
+        "samples": 18
+      },
+      "B": {
+        "maxMS": 2801.6501666666045,
+        "medianMS": 1305.7626666666238,
+        "nearestRankP50MS": 1299.3009166666525,
+        "p95MS": 2801.6501666666045,
+        "samples": 18
+      },
+      "candidateMedianChangePercent": -22.784292839493133,
+      "candidateMinusBaselineMedianMS": -385.2956875000473
+    }
+  },
+  "host": {
+    "architecture": "arm64",
+    "boot": "215696A4-53C2-4108-9F93-3FFB5972CB41",
+    "hardware": "VirtualMac2,1",
+    "osBuild": "26A434",
+    "sip": "System Integrity Protection status: disabled."
+  },
+  "perSelectionWarmPhaseStatistics": {
+    "A": {
+      "jobMS": {
+        "median": 2040.4397708332453,
+        "min": 1371.1454583333307,
+        "max": 2436.411041666588
+      },
+      "physicalDoubleMS": {
+        "median": 1691.058354166671,
+        "min": 1191.7212500000005,
+        "max": 2070.7136249998257
+      },
+      "witnessCount": {
+        "median": 13.0,
+        "min": 13,
+        "max": 15
+      },
+      "witnessMS": {
+        "median": 1448.9586875000668,
+        "min": 879.7606666664706,
+        "max": 1810.793000000558
+      },
+      "openingDirectoryMS": {
+        "median": 444.3176874999608,
+        "min": 274.8154166667973,
+        "max": 602.0637500007524
+      },
+      "closingDirectoryMS": {
+        "median": 391.7213333335212,
+        "min": 258.1945833330792,
+        "max": 582.3684166664407
+      },
+      "bindingMS": {
+        "median": 24.552437499664848,
+        "min": 10.538499999938722,
+        "max": 47.38850000057937
+      },
+      "physicalWindowsMS": {
+        "median": 536.1976666665669,
+        "min": 333.114958333681,
+        "max": 653.501708333124
+      },
+      "permitCount": {
+        "median": 168.0,
+        "min": 168,
+        "max": 192
+      },
+      "permitMS_NESTED": {
+        "median": 486.91295833396,
+        "min": 324.22862499970506,
+        "max": 666.898208334942
+      },
+      "permitSessionMS_NESTED": {
+        "median": 435.9475624995639,
+        "min": 287.99620833183326,
+        "max": 612.613708333356
+      },
+      "directoryCount": {
+        "median": 26.0,
+        "min": 26,
+        "max": 30
+      },
+      "directoryTotalMS_NESTED": {
+        "median": 700.9267291665537,
+        "min": 421.09291666656645,
+        "max": 921.5736250002919
+      },
+      "directoryNativeMS_NESTED": {
+        "median": 594.6008750005376,
+        "min": 363.5749999998552,
+        "max": 797.9502916664387
+      },
+      "directoryNativeBeginDelayMS_NESTED": {
+        "median": 21.690583333224822,
+        "min": 12.033208332695722,
+        "max": 26.818625000032625
+      },
+      "physicalReadCount": {
+        "median": 39.0,
+        "min": 39,
+        "max": 45
+      },
+      "physicalReadMS_NESTED": {
+        "median": 591.7936666668311,
+        "min": 334.26362499994866,
+        "max": 865.2213333325562
+      },
+      "physicalNativeMS_NESTED": {
+        "median": 211.67293749942928,
+        "min": 117.22575000135294,
+        "max": 527.958416666479
+      },
+      "sessionQueryCount": {
+        "median": 13.0,
+        "min": 11,
+        "max": 15
+      },
+      "sessionQueryMS_NESTED": {
+        "median": 6.019812500426269,
+        "min": 2.7969583334197523,
+        "max": 34.450916666173725
+      },
+      "sessionLogicalCount": {
+        "median": 26.5,
+        "min": 22,
+        "max": 30
+      },
+      "workerCommandCount": {
+        "median": 11.0,
+        "min": 11,
+        "max": 11
+      },
+      "workerTotalMS": {
+        "median": 328.1487291666281,
+        "min": 253.12300000018695,
+        "max": 384.44312500041633
+      },
+      "focusCount": {
+        "median": 1.0,
+        "min": 1,
+        "max": 1
+      },
+      "focusMS": {
+        "median": 117.3316458333602,
+        "min": 42.68712499992944,
+        "max": 252.80941666665058
+      },
+      "presentationCount": {
+        "median": 26.0,
+        "min": 26,
+        "max": 30
+      },
+      "presentationPublishMS_NESTED": {
+        "median": 7.912562499654996,
+        "min": 5.223416667377023,
+        "max": 9.754083333291419
+      },
+      "creatorResumeMS_NESTED": {
+        "median": 23.490145833761744,
+        "min": 10.495041666899851,
+        "max": 32.618708332847746
+      }
+    },
+    "B": {
+      "jobMS": {
+        "median": 1519.5764375000635,
+        "min": 1118.6011666666218,
+        "max": 3514.8896250000234
+      },
+      "physicalDoubleMS": {
+        "median": 1305.7626666666238,
+        "min": 990.5083333335369,
+        "max": 2801.6501666666045
+      },
+      "witnessCount": {
+        "median": 13.0,
+        "min": 12,
+        "max": 14
+      },
+      "witnessMS": {
+        "median": 969.3662916664607,
+        "min": 644.7122083329759,
+        "max": 2294.4298333327424
+      },
+      "openingDirectoryMS": {
+        "median": 320.01227083321737,
+        "min": 214.21020833304283,
+        "max": 854.95549999996
+      },
+      "closingDirectoryMS": {
+        "median": 330.8299583331973,
+        "min": 229.5808333333298,
+        "max": 842.973499999971
+      },
+      "bindingMS": {
+        "median": 14.853583333319875,
+        "min": 10.834124999973938,
+        "max": 214.63429166647074
+      },
+      "physicalWindowsMS": {
+        "median": 263.9184374999104,
+        "min": 176.3423333331957,
+        "max": 585.0365416672503
+      },
+      "permitCount": {
+        "median": 168.0,
+        "min": 168,
+        "max": 207
+      },
+      "permitMS_NESTED": {
+        "median": 300.40758333348094,
+        "min": 200.5141666675172,
+        "max": 684.4163749997279
+      },
+      "permitSessionMS_NESTED": {
+        "median": 259.8808958331347,
+        "min": 167.88225000004786,
+        "max": 623.0751666666947
+      },
+      "directoryCount": {
+        "median": 26.0,
+        "min": 25,
+        "max": 29
+      },
+      "directoryTotalMS_NESTED": {
+        "median": 602.2070000003623,
+        "min": 402.3224166662658,
+        "max": 1502.2851666672068
+      },
+      "directoryNativeMS_NESTED": {
+        "median": 509.0757499998517,
+        "min": 343.28041666617537,
+        "max": 1284.3028749998666
+      },
+      "directoryNativeBeginDelayMS_NESTED": {
+        "median": 16.24835416669157,
+        "min": 11.508166666089892,
+        "max": 52.30020833346316
+      },
+      "physicalReadCount": {
+        "median": 39.0,
+        "min": 36,
+        "max": 42
+      },
+      "physicalReadMS_NESTED": {
+        "median": 442.64106250011537,
+        "min": 295.8818749993952,
+        "max": 1085.8190833337176
+      },
+      "physicalNativeMS_NESTED": {
+        "median": 180.26889583404682,
+        "min": 107.00316666702747,
+        "max": 481.86099999929866
+      },
+      "sessionQueryCount": {
+        "median": 8.5,
+        "min": 4,
+        "max": 13
+      },
+      "sessionQueryMS_NESTED": {
+        "median": 2.208937499631247,
+        "min": 0.8685833333856863,
+        "max": 20.297958333458155
+      },
+      "sessionLogicalCount": {
+        "median": 18.0,
+        "min": 8,
+        "max": 27
+      },
+      "workerCommandCount": {
+        "median": 11.0,
+        "min": 11,
+        "max": 16
+      },
+      "workerTotalMS": {
+        "median": 329.34614583382427,
+        "min": 241.79283333342028,
+        "max": 966.8590416665666
+      },
+      "focusCount": {
+        "median": 1.0,
+        "min": 1,
+        "max": 1
+      },
+      "focusMS": {
+        "median": 144.18270833334645,
+        "min": 31.9594166664956,
+        "max": 252.53950000001169
+      },
+      "presentationCount": {
+        "median": 1.0,
+        "min": 0,
+        "max": 1
+      },
+      "presentationPublishMS_NESTED": {
+        "median": 0.674458333264738,
+        "min": 0.4985833329556044,
+        "max": 1.260041666455436
+      },
+      "creatorResumeMS_NESTED": {
+        "median": 6.787020833598945,
+        "min": 1.9525000000157888,
+        "max": 67.55483333336088
+      }
+    }
+  },
+  "limits": [
+    "All phase figures are wall clock. NESTED metrics overlap with parent metrics; do not add them to infer total.",
+    "These are job-boundary intervals; physicalDoubleMS ends at external double read and can precede job settlement.",
+    "This is previously completed 0c4 vs d903 native evidence, not this session new code."
+  ]
+}

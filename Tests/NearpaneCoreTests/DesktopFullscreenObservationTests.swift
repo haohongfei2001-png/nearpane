@@ -20,6 +20,21 @@ struct DesktopFullscreenObservationTests {
             membership: .unknown, confidence: confidence, metadata: metadata)
     }
 
+    @Test func currentFullscreenSpaceWithLateAXSuppressesOnlyItsOwnOrdinaryPanel() {
+        var snapshot = fixture.sample([window(full: false)])
+        let ordinary = snapshot.scopes
+        let id = fixture.portrait.id
+        snapshot.scopes = ordinary.map { scope in
+            guard scope.displayID == id else { return scope }
+            return .init(id: scope.id, displayID: id, records: [.init(id: scope.records[0].id, isCurrent: true, fullscreenUUID: UUID())])
+        }
+        #expect(snapshot.presentationDemand(for: id, now: fixture.date, uptime: 42).blocked)
+        #expect(observe(snapshot) == .unknown)
+        #expect(!snapshot.presentationDemand(for: fixture.landscape.id, now: fixture.date, uptime: 42).blocked)
+        snapshot.scopes = ordinary
+        #expect(!snapshot.presentationDemand(for: id, now: fixture.date, uptime: 42).blocked)
+    }
+
     func observe(_ snapshot: DesktopSnapshot, display: String = "portrait") -> DesktopFullscreenObservation {
         snapshot.fullscreenObservation(for: display, now: fixture.date, uptime: 42)
     }

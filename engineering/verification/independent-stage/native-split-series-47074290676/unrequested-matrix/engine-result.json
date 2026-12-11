@@ -1,0 +1,139 @@
+{
+  "checks" : {
+    "cleanup" : {
+      "scope" : "all enrolled foreign windows on their original desktop; no owned Space remains",
+      "status" : "PASS"
+    },
+    "crossAppGroup" : {
+      "scope" : "two foreign apps visible, same-app sibling hidden; engine calls, not R4 input",
+      "status" : "PASS"
+    },
+    "focusRestore" : {
+      "status" : "NOT_RUN"
+    },
+    "foreignRoundTrip" : {
+      "scope" : "foreign window, same-app sibling and other-app bystander",
+      "status" : "PASS"
+    },
+    "initialVisibleBindings" : {
+      "scope" : "two existing NP_READBACK receipts per initial visible foreign window; retained standard AX identity, original home and frame; no Space write",
+      "status" : "PASS"
+    },
+    "initialYellowButton" : {
+      "scope" : "first yellow minimize before any ordinary HIDE\/SHOW, using the initially retained standard AX window; independent bystanders and return",
+      "status" : "PASS"
+    },
+    "launchCanary" : {
+      "scope" : "controller-owned panel only",
+      "status" : "PASS"
+    },
+    "repeatedSwitch" : {
+      "scope" : "A→B→C→A through candidate ABI with independent readback",
+      "status" : "PASS"
+    },
+    "sameAppIndependent" : {
+      "scope" : "only one of two windows from the same foreign app left the ordinary desktop",
+      "status" : "PASS"
+    },
+    "yellowButton" : {
+      "scope" : "real title-bar action after repeated switching → candidate hidden Space → AX deminiaturized while hidden → restored; R4 observer tested separately",
+      "status" : "FAIL"
+    }
+  },
+  "cleanup" : true,
+  "desktopGestures" : "NOT_RUN",
+  "enrolledWindows" : [
+    {
+      "attempted" : true,
+      "birth" : 1796289456470387,
+      "directory" : "\/Users\/runner\/work\/_temp\/independent-runtime\/runtime\/FixtureA",
+      "executable" : "\/Users\/runner\/work\/_temp\/independent-runtime\/runtime\/kit\/FixtureA.app\/Contents\/MacOS\/FixtureA",
+      "frame" : [
+        120,
+        386,
+        250,
+        202
+      ],
+      "group" : "ACBD0A1F-DE20-40AA-9D58-E87535721B44",
+      "hidden" : false,
+      "index" : 0,
+      "lifetime" : "D97F1DC2-6BC3-4C53-9E91-4C92CBB5E675",
+      "member" : "D9204598-D2AE-4C37-B1C9-AFB480379E09",
+      "number" : 55,
+      "parking" : 26,
+      "pid" : 7796
+    },
+    {
+      "attempted" : true,
+      "birth" : 1796289456470387,
+      "directory" : "\/Users\/runner\/work\/_temp\/independent-runtime\/runtime\/FixtureA",
+      "executable" : "\/Users\/runner\/work\/_temp\/independent-runtime\/runtime\/kit\/FixtureA.app\/Contents\/MacOS\/FixtureA",
+      "frame" : [
+        400,
+        386,
+        250,
+        202
+      ],
+      "group" : "35B81771-4F20-4896-9A4C-D5E21EBB83A0",
+      "hidden" : true,
+      "index" : 1,
+      "lifetime" : "A603950B-CF3F-416E-9A90-27CD82878ABB",
+      "member" : "C44501BD-4C2C-436D-980E-19A9C8A7BF03",
+      "number" : 57,
+      "parking" : 27,
+      "pid" : 7796
+    },
+    {
+      "attempted" : true,
+      "birth" : 1796289458615325,
+      "directory" : "\/Users\/runner\/work\/_temp\/independent-runtime\/runtime\/FixtureB",
+      "executable" : "\/Users\/runner\/work\/_temp\/independent-runtime\/runtime\/kit\/FixtureB.app\/Contents\/MacOS\/FixtureB",
+      "frame" : [
+        680,
+        386,
+        250,
+        202
+      ],
+      "group" : "0DE1E4A9-22E1-4012-8B52-0522A35D7C92",
+      "hidden" : true,
+      "index" : 0,
+      "lifetime" : "92D21019-2E54-43CF-81CF-A7D25842B74B",
+      "member" : "AC22B460-2E26-40A9-9BB3-C47B1E287BCB",
+      "number" : 58,
+      "parking" : 28,
+      "pid" : 7808
+    }
+  ],
+  "fixtureFocusCommands" : 1,
+  "foreignProcesses" : true,
+  "fullScreenSplitView" : "NOT_RUN",
+  "missionControl" : "NOT_RUN",
+  "nonce" : "96aaa256-10fe-47ef-9e74-206d33128141",
+  "operationReason" : "yellowButtonFailed",
+  "operationStatus" : "FAIL",
+  "ordinaryHome" : 12,
+  "originalSpaceInventory" : [
+    1,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    11,
+    12
+  ],
+  "qualificationGranted" : false,
+  "R4ProductPath" : "NOT_RUN",
+  "reason" : "yellowButtonFailed",
+  "schema" : 1,
+  "setupAXWrites" : 2,
+  "status" : "FAIL",
+  "targetEnvironment" : {
+    "exactTarget" : false,
+    "kernelBuild" : "26A434",
+    "sipEnabled" : false
+  },
+  "windowWrites" : 25,
+  "windowWritesScope" : "engine hide\/restore request attempts, including rejected or unverified requests"
+}

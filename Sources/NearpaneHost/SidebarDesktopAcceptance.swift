@@ -28,6 +28,11 @@ import SaytileKit
         guard ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_DESKTOP_VISUAL"] == session.directory.lastPathComponent else {
             throw Failure("Visual fixture identity mismatch.")
         }
+        if ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_PRESSURE"] == session.directory.lastPathComponent {
+            guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" else { throw Failure("CI desktop required.") }
+            try await prepareVoiceFixture(session)
+            return
+        }
         let documents = try JSONDecoder().decode(Documents.self,
             from: Data(contentsOf: session.directory.appendingPathComponent("visual-documents/windows.json")))
         let process = try OrdinaryProcessImage.read(documents.pid)
@@ -118,6 +123,10 @@ import SaytileKit
             cohort: cohortDirectory.appendingPathComponent("windows.json"), support: session.support.appendingPathComponent("Nearpane"))
         defer { native.stop() }
         window.orderOut(nil)
+        if ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_PRESSURE"] == session.directory.lastPathComponent {
+            try await SidebarPressureAcceptance.run(native: native, session: session, host: host, modules: modules, output: output)
+            return
+        }
         guard native.seedNotes() else { throw Failure("The isolated notebook fixture could not be saved.") }
         var pictures: [[String: Any]] = []
         var currentScene = "setup"
@@ -134,24 +143,27 @@ import SaytileKit
             var groupMemberCounts: [Int]? = nil
             var checkCaptureMenu = false
             var checkGroupScroll = false
+            var horizontalHeight: Double? = nil
+            var lyricViewportHeight: CGFloat? = nil
+            var activeModuleID: String? = nil
         }
         let scenes = [
             Scene(name: "01-daily-three-spaces-light", count: 3, dark: false, edge: .right, modules: daily, lyrics: "playing"),
             Scene(name: "02-daily-three-spaces-dark", count: 3, dark: true, edge: .right, modules: daily, lyrics: "playing"),
             Scene(name: "03-lightweight-tools", count: 0, dark: false, edge: .right, modules: daily, lyrics: "playing"),
             Scene(name: "04-full-one-space", count: 1, dark: false, edge: .right, modules: full, lyrics: "playing"),
-            Scene(name: "04a-full-one-space-independent-tasks", count: 1, dark: false, edge: .right, modules: full, lyrics: "playing", independentTasks: true),
+            Scene(name: "04a-full-one-space-independent-tasks", count: 1, dark: false, edge: .right, modules: full, lyrics: "playing", independentTasks: true, activeModuleID: BuiltinCatalog.tasks),
             Scene(name: "05-full-three-spaces", count: 3, dark: false, edge: .right, modules: full, lyrics: "playing"),
             Scene(name: "06-full-five-spaces", count: 5, dark: false, edge: .right, modules: full, lyrics: "playing"),
             Scene(name: "07-full-eight-spaces", count: 8, dark: false, edge: .right, modules: full, lyrics: "playing"),
             Scene(name: "08-full-dark", count: 3, dark: true, edge: .right, modules: full, lyrics: "playing"),
-            Scene(name: "08a-full-dark-independent-tasks", count: 3, dark: true, edge: .right, modules: full, lyrics: "playing", independentTasks: true),
+            Scene(name: "08a-full-dark-independent-tasks", count: 3, dark: true, edge: .right, modules: full, lyrics: "playing", independentTasks: true, activeModuleID: BuiltinCatalog.tasks),
             Scene(name: "09-horizontal-tools", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing"),
-            Scene(name: "09a-horizontal-paused-voice", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing"),
-            Scene(name: "09b-horizontal-independent-tasks", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing", independentTasks: true),
+            Scene(name: "09a-horizontal-paused-voice", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing", activeModuleID: BuiltinCatalog.voice),
+            Scene(name: "09b-horizontal-independent-tasks", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing", independentTasks: true, activeModuleID: BuiltinCatalog.tasks),
             Scene(name: "10-horizontal-full", count: 3, dark: false, edge: .bottom, modules: full, lyrics: "playing"),
             Scene(name: "11-horizontal-full-dark", count: 3, dark: true, edge: .bottom, modules: full, lyrics: "playing"),
-            Scene(name: "11a-horizontal-full-dark-independent-tasks", count: 3, dark: true, edge: .bottom, modules: full, lyrics: "playing", independentTasks: true),
+            Scene(name: "11a-horizontal-full-dark-independent-tasks", count: 3, dark: true, edge: .bottom, modules: full, lyrics: "playing", independentTasks: true, activeModuleID: BuiltinCatalog.tasks),
             Scene(name: "12-lyrics-paused", count: 0, dark: false, edge: .right, modules: daily, lyrics: "paused"),
             Scene(name: "13-lyrics-no-lyrics", count: 0, dark: false, edge: .right, modules: daily, lyrics: "noLyrics"),
             Scene(name: "14-lyrics-no-song", count: 0, dark: false, edge: .right, modules: daily, lyrics: "exited"),
@@ -189,7 +201,9 @@ import SaytileKit
             Scene(name: "29-dynamic-tools-restored", count: 0, dark: false, edge: .right, modules: full, lyrics: "playing",
                   documentLayout: "group-focused", groupMemberCounts: []),
             Scene(name: "30-dynamic-three-returned", count: 3, dark: false, edge: .right, modules: full, lyrics: "playing",
-                  documentLayout: "group-halves", groupMemberCounts: [1, 2, 2])
+                  documentLayout: "group-halves", groupMemberCounts: [1, 2, 2]),
+            Scene(name: "31-horizontal-minimum-lyrics", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing",
+                  horizontalHeight: 160, lyricViewportHeight: 160)
         ]
         func writeReceipt(_ status: String, error: String? = nil) {
             var receipt: [String: Any] = ["schema": 2, "status": status, "screenshots": pictures,
@@ -264,10 +278,48 @@ import SaytileKit
                     }
                 }
                 _ = modules.installLyricsVerificationState(scene.lyrics)
-                try await native.present(edge: scene.edge, spaceCount: scene.count, dark: scene.dark,
-                                         documentLayout: scene.documentLayout, groupMemberCounts: scene.groupMemberCounts,
-                                         documentCount: scene.documentCount, commandUptime: commandUptime)
+                let selectedModuleID = scene.activeModuleID ?? (scene.count > 0 ? BuiltinCatalog.desktop : BuiltinCatalog.lyrics)
+                let displayedSpaceCount = selectedModuleID == BuiltinCatalog.desktop ? scene.count : 0
+                let documentCount = scene.groupMemberCounts.map { max(1, $0.reduce(0, +)) }
+                    ?? scene.documentCount ?? max(3, scene.count)
+                // Only the selected workspace changes. The document command,
+                // original window identities and running modules stay intact.
+                func presentDomain(_ id: String, requestedAt: TimeInterval) async throws {
+                    let showsSpaces = id == BuiltinCatalog.desktop
+                    try await native.present(edge: scene.edge, spaceCount: showsSpaces ? scene.count : 0, dark: scene.dark,
+                        documentLayout: scene.documentLayout, groupMemberCounts: showsSpaces ? scene.groupMemberCounts : nil,
+                        documentCount: documentCount, commandUptime: requestedAt,
+                        horizontalHeight: scene.horizontalHeight, activeModuleID: id,
+                        documentGroupMemberCounts: showsSpaces ? nil : scene.groupMemberCounts)
+                }
+                try await presentDomain(selectedModuleID, requestedAt: commandUptime)
                 guard let panel = native.controller.window else { throw Failure("Native edge panel unavailable.") }
+                func restoreSelectedDomain(capture: [String: Any], layout: [String: Any], frame: NSRect) async throws -> [String: Any] {
+                    try await presentDomain(selectedModuleID, requestedAt: ProcessInfo.processInfo.systemUptime)
+                    let restoredCapture = try native.validateCaptureState()
+                    let restoredLayout = native.layoutMetrics
+                    guard native.controller.window === panel, panel.frame == frame,
+                          let originalWindows = capture["physicalWindows"] as? [[String: Any]],
+                          let restoredWindows = restoredCapture["physicalWindows"] as? [[String: Any]],
+                          try JSONSerialization.data(withJSONObject: originalWindows, options: .sortedKeys)
+                            == JSONSerialization.data(withJSONObject: restoredWindows, options: .sortedKeys),
+                          restoredLayout["panelFitPassed"] as? Bool == true,
+                          restoredLayout["groupCardSizePassed"] as? Bool == true else {
+                        throw Failure("Returning to the selected domain changed its native panel, original document identities or geometry.")
+                    }
+                    if selectedModuleID == BuiltinCatalog.desktop {
+                        guard let before = layout["nativeGroupCardFrames"] as? [String: [String: Double]],
+                              let after = restoredLayout["nativeGroupCardFrames"] as? [String: [String: Double]],
+                              before == after else {
+                            throw Failure("Returning to Spaces did not restore its native group-card geometry.")
+                        }
+                    }
+                    return ["passed": true, "selectedModuleID": selectedModuleID,
+                        "sameNativePanel": true, "originalWindowIdentitiesAndGeometryPreserved": true,
+                        "selectedDomainGeometryRestored": true,
+                        "captureBoundary": ["before": capture, "after": restoredCapture],
+                        "restoredGallery": native.metrics, "restoredLayout": restoredLayout]
+                }
                 panel.contentView?.layoutSubtreeIfNeeded(); panel.displayIfNeeded()
                 var productionReaderOrder: [String: Any]?
                 if scene.name == "23-group-overlapping-windows" {
@@ -277,11 +329,16 @@ import SaytileKit
                 let panelURL = output.appendingPathComponent(scene.name + "-sidebar.png")
                 try capture(arguments: ["-x", "-o", "-l", String(panel.windowNumber), panelURL.path], target: panelURL)
                 var result = try imageReceipt(panelURL)
-                result["scene"] = scene.name; result["spaceCount"] = scene.count; result["edge"] = scene.edge.rawValue
+                result["scene"] = scene.name; result["spaceCount"] = displayedSpaceCount; result["edge"] = scene.edge.rawValue
+                result["selectedModuleID"] = selectedModuleID
+                result["fixtureGroupCount"] = scene.count
+                result["documentWindowCount"] = documentCount
                 result["documentLayout"] = scene.documentLayout
-                result["previewGrouping"] = scene.groupMemberCounts == nil
-                    ? "Standalone window previews; paired document geometry is not a verified multi-window Space group"
-                    : "Explicit visual fixture membership; one card per group through the production group canvas; native membership unknown; no dispatch qualification"
+                result["previewGrouping"] = displayedSpaceCount == 0
+                    ? "Selected tool domain; original native document cohort retained without visible window cards"
+                    : (scene.groupMemberCounts == nil
+                        ? "Standalone window previews; paired document geometry is not a verified multi-window Space group"
+                        : "Explicit visual fixture membership; one card per group through the production group canvas; native membership unknown; no dispatch qualification")
                 result.merge(native.layoutMetrics) { _, observed in observed }
                 result["appearance"] = panel.effectiveAppearance.name.rawValue
                 result["voiceCaptureSimulated"] = true
@@ -311,32 +368,45 @@ import SaytileKit
                 }
                 result["captureBoundary"] = ["passed": true, "before": beforeCapture,
                     "after": try native.validateCaptureState()]
+                if let viewportHeight = scene.lyricViewportHeight {
+                    let beforeLyrics = try native.validateCaptureState()
+                    var lyrics = try await SidebarLyricsViewportAcceptance.verify(in: panel, modules: modules,
+                        output: output, name: scene.name + "-lyrics-viewport", viewportHeight: viewportHeight)
+                    lyrics["captureBoundary"] = ["passed": true, "before": beforeLyrics,
+                        "after": try native.validateCaptureState()]
+                    result["lyricsViewport"] = lyrics
+                }
                 if scene.checkCaptureMenu {
+                    let originalCapture = try native.validateCaptureState()
+                    let originalLayout = native.layoutMetrics, originalFrame = panel.frame
+                    try await presentDomain(BuiltinCatalog.screenshots, requestedAt: ProcessInfo.processInfo.systemUptime)
                     let beforeMenu = try native.validateCaptureState()
                     var menu = try await verifyCaptureMenu(in: panel, modules: modules,
                         output: output, name: scene.name + "-capture-menu")
                     menu["captureBoundary"] = ["passed": true, "before": beforeMenu,
                         "after": try native.validateCaptureState()]
+                    menu["selectedModuleID"] = BuiltinCatalog.screenshots
+                    menu["domainReturn"] = try await restoreSelectedDomain(capture: originalCapture,
+                        layout: originalLayout, frame: originalFrame)
                     result["captureMenu"] = menu
                 }
                 if scene.checkGroupScroll {
-                    let beforeLyrics = native.layoutMetrics
+                    let originalCapture = try native.validateCaptureState()
+                    let originalLayout = native.layoutMetrics, originalFrame = panel.frame
+                    try await presentDomain(BuiltinCatalog.lyrics, requestedAt: ProcessInfo.processInfo.systemUptime)
                     let beforeLyricsCapture = try native.validateCaptureState()
                     var lyrics = try await SidebarLyricsViewportAcceptance.verify(in: panel, modules: modules,
                         output: output, name: scene.name + "-lyrics-viewport")
-                    let afterLyrics = native.layoutMetrics
-                    guard let beforeCards = beforeLyrics["nativeGroupCardFrames"] as? [String: [String: Double]],
-                          let afterCards = afterLyrics["nativeGroupCardFrames"] as? [String: [String: Double]],
-                          beforeCards == afterCards,
-                          afterLyrics["panelFitPassed"] as? Bool == true,
-                          afterLyrics["groupCardSizePassed"] as? Bool == true else {
-                        throw Failure("The lyric viewport check changed the native group frames or panel extent.")
-                    }
-                    lyrics["groupFramesBefore"] = beforeCards
-                    lyrics["groupFramesAfter"] = afterCards
-                    lyrics["nativeGroupFramesUnchanged"] = true
                     lyrics["captureBoundary"] = ["passed": true, "before": beforeLyricsCapture,
                         "after": try native.validateCaptureState()]
+                    lyrics["selectedModuleID"] = BuiltinCatalog.lyrics
+                    // Compare the Spaces geometry before leaving and after
+                    // returning. Each domain keeps its own natural panel extent.
+                    lyrics["domainReturn"] = try await restoreSelectedDomain(capture: originalCapture,
+                        layout: originalLayout, frame: originalFrame)
+                    lyrics["groupFramesBefore"] = originalLayout["nativeGroupCardFrames"]
+                    lyrics["groupFramesAfter"] = native.layoutMetrics["nativeGroupCardFrames"]
+                    lyrics["nativeGroupFramesRestored"] = true
                     result["lyricsViewport"] = lyrics
                     result["groupScroll"] = try await native.exerciseGroupScroll()
                     let beforeScrollCapture = try native.validateCaptureState()
@@ -354,26 +424,51 @@ import SaytileKit
                   let beforeFrame = before["panelFrame"] as? [String: Double],
                   let restoredFrame = restored["panelFrame"] as? [String: Double],
                   beforeFrame == restoredFrame else {
-                throw Failure("The 0 → 3 → 8 → 0 group sequence did not restore the native tool panel extent.")
+                throw Failure("Returning to the same lyric domain after the 0 → 3 → 8 → 0 group sequence did not restore its native panel extent.")
             }
-            let groupFrames = ["27-dynamic-three-groups", "28a-dynamic-three-after-scroll", "30-dynamic-three-returned"].compactMap { name in
-                pictures.first(where: { $0["scene"] as? String == name })?["nativeGroupCardFrames"] as? [String: [String: Double]]
+            let groupScenes = ["27-dynamic-three-groups", "28a-dynamic-three-after-scroll", "30-dynamic-three-returned"].compactMap { name in
+                pictures.first(where: { $0["scene"] as? String == name })
             }
-            guard groupFrames.count == 3, groupFrames.dropFirst().allSatisfy({ $0 == groupFrames[0] }) else {
-                throw Failure("Reducing or reintroducing groups left a stale native scroll offset or changed the group card frames.")
+            let groupFrames = groupScenes.compactMap { $0["nativeGroupCardFrames"] as? [String: [String: Double]] }
+            let groupScrolls = groupScenes.compactMap { $0["nativeGroupScroll"] as? [String: Any] }
+            let documentFrames = groupScrolls.compactMap { $0["cardFramesInDocument"] as? [String: [String: Double]] }
+            let documentBounds = groupScrolls.compactMap { $0["documentBounds"] as? [String: Double] }
+            let viewports = groupScrolls.compactMap { $0["viewportBounds"] as? [String: Double] }
+            let selectedGroups = groupScrolls.compactMap { $0["selectedGroups"] as? [String] }
+            guard groupScenes.count == 3, groupFrames.count == 3, groupScrolls.count == 3,
+                  documentFrames.count == 3, documentBounds.count == 3, viewports.count == 3, selectedGroups.count == 3,
+                  groupFrames[0] == groupFrames[2],
+                  documentFrames.dropFirst().allSatisfy({ $0 == documentFrames[0] }),
+                  documentBounds.dropFirst().allSatisfy({ $0 == documentBounds[0] }),
+                  viewports.dropFirst().allSatisfy({ $0["width"] == viewports[0]["width"] && $0["height"] == viewports[0]["height"] }),
+                  selectedGroups.dropFirst().allSatisfy({ $0 == selectedGroups[0] }),
+                  groupScrolls.allSatisfy({ $0["originInBounds"] as? Bool == true }) else {
+                throw Failure("Reducing or reintroducing groups changed content geometry, selection, valid scroll bounds or the rebuilt panel's card frames.")
+            }
+            guard let eight = pictures.first(where: { $0["scene"] as? String == "28-dynamic-eight-groups" }),
+                  let wheel = eight["groupScroll"] as? [String: Any], let afterWheel = wheel["nativeAfter"] as? [String: Any],
+                  let originalOrigin = afterWheel["origin"] as? [String: Double],
+                  let reducedOrigin = groupScrolls[1]["origin"] as? [String: Double],
+                  let range = groupScrolls[1]["originRange"] as? [String: Double],
+                  let x = originalOrigin["x"], let y = originalOrigin["y"],
+                  let minX = range["minX"], let maxX = range["maxX"], let minY = range["minY"], let maxY = range["maxY"],
+                  reducedOrigin == ["x": min(maxX, max(minX, x)), "y": min(maxY, max(minY, y))] else {
+                throw Failure("Shrinking the group list did not clamp the user's native scroll position to the new legal extent.")
             }
             try JSONSerialization.data(withJSONObject: ["passed": true, "sequence": [0, 3, 8, 3, 0, 3],
-                "threeGroupNativeFramesRestored": true, "restoredGroupFrames": groupFrames[0],
+                "threeGroupContentFramesPreserved": true, "rebuiltGroupNativeFramesRestored": true,
+                "reducedGroupScrollClamped": true, "userScrollPositionPreserved": true,
+                "threeGroupScrollStates": groupScrolls, "restoredGroupFrames": groupFrames[0],
                 "initialPanelFrame": beforeFrame, "restoredPanelFrame": restoredFrame,
                 "nativePanelFramesCompared": true, "modulePreviewWindowsCreated": false,
-                "scope": "Actual native frame/card-size/scroll observations; explicit visual workgroup fixture; no engine scheduling assertion"],
+                "scope": "Dual-surface selection with the original document cohort; matching-domain native geometry and legal scroll clamping; absolute frame restoration after removal/recreation; explicit visual groups, no engine scheduling assertion or forced scroll reset"],
                 options: [.sortedKeys, .prettyPrinted])
                 .write(to: output.appendingPathComponent("dynamic-group-layout.json"), options: .atomic)
             writeReceipt("PASS")
         } catch {
             // Preserve the rejected state for diagnosis without admitting it as
             // a passing scene. These raw screenshots may contain transitional
-            // or missing pixels; they never count toward the 36-scene evidence.
+            // or missing pixels; they never count as accepted scene evidence.
             failureDiagnostics = ["passed": false, "scene": currentScene,
                 "gallery": native.metrics, "layout": native.layoutMetrics,
                 "scope": "Rejected native state, for diagnosis only; not accepted screenshot evidence"]
@@ -398,9 +493,10 @@ import SaytileKit
 
     private static func verifyCaptureMenu(in panel: NSWindow, modules: EmbeddedModules,
                                           output: URL, name: String) async throws -> [String: Any] {
-        guard try await UnifiedWorkbenchAcceptance.press("tray-camera-entry", in: panel, diagnostics: output),
+        let entry = "tray-capture-mode-" + String(describing: modules.tray.defaultCapture)
+        guard try await UnifiedWorkbenchAcceptance.press(entry, in: panel, diagnostics: output),
               let selection = modules.tray.captureSelection else {
-            throw Failure("The V2.3 entry did not start the default screenshot session.")
+            throw Failure("The selected screenshot domain's capture header did not start its default session.")
         }
         let active = String(describing: selection)
         let identifiers = ["window", "region", "fullScreen"].map {
@@ -424,7 +520,7 @@ import SaytileKit
             ["identifier": $0.0, "frame": NSStringFromRect($0.1)]
         }, "screenshot": try imageReceipt(url), "captureInvoked": modules.tray.captureSelection != nil,
             "scope": "Actual native AX button action and observed nonoverlapping control frames in the same board"]
-        // The V2.3 entry already started the default session. Cancel the real session.
+        // The selected domain's capture header started the real session; cancel it before returning.
         modules.tray.collapseMenu()
         try await Task.sleep(for: .milliseconds(120))
         return result

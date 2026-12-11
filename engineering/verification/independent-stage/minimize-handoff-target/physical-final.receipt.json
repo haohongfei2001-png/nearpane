@@ -1,0 +1,38 @@
+{
+  "base": "f3bc9acaa0a6eb45b0784f0de1510b9335d58d0f",
+  "command": [
+    "bash",
+    "scripts/test.sh",
+    "--jobs",
+    "4",
+    "--filter",
+    "StageHostMinimizedPhysicalReadTests|StageWindowReturnTests|StageWindowFocusTests|OrdinaryFocusAttributesTests|StageHostWindowAccessTests",
+    "--xunit-output",
+    "/tmp/nearpane-pr16-minimized-physical-ci2.xml"
+  ],
+  "exitCode": 0,
+  "elapsedSeconds": 19.628015756607056,
+  "files": [
+    {
+      "path": "Sources/NearpaneOrdinaryWindowController/StageWindowPhysicalReader.swift",
+      "sha256": "0bcb4cc923bbf5361c876a2b073f19bbe3337863225d41064eaf7889eb5824c8",
+      "afterSHA256": "0bcb4cc923bbf5361c876a2b073f19bbe3337863225d41064eaf7889eb5824c8"
+    },
+    {
+      "path": "Sources/NearpaneOrdinaryWindowController/StageHostWindow.swift",
+      "sha256": "f0bcb274f2210b845602b360f2d5a7a4ef82b59c42c5bd10e131271626e94a1b",
+      "afterSHA256": "f0bcb274f2210b845602b360f2d5a7a4ef82b59c42c5bd10e131271626e94a1b"
+    },
+    {
+      "path": "Tests/NearpaneOrdinaryWindowControllerTests/StageHostMinimizedPhysicalReadTests.swift",
+      "sha256": "73a5d37d45cadde6e11093303d686c6c9193eeda77b1c93ec45fbb0f21bbf46b",
+      "afterSHA256": "73a5d37d45cadde6e11093303d686c6c9193eeda77b1c93ec45fbb0f21bbf46b"
+    }
+  ],
+  "counts": {
+    "tests": 21,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  }
+}

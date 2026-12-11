@@ -3,7 +3,7 @@
 // commands additionally verify an exact runtime copy and can accept ONE standard
 // Apple first-open confirmation; they never accept Open Anyway or permissions.
 // Build: swiftc -parse-as-library public-000-session.swift -o public-000-session
-// Usage: public-000-session inspect PID
+// Usage: public-000-session inspect|inspect-release PID
 //        public-000-session activate|terminate PID BIRTH_SECONDS BIRTH_MICROS BUNDLE_ID BUNDLE_PATH LIVE_CDHASH
 //        public-000-session inspect-installation-copy|confirm-first-open <same identity fields> INSTALLED_APP SOURCE_SHA HOST_SHA BUILD VERSION
 // Copy action arguments from an inspect receipt. Paths must match its canonical paths.
@@ -23,6 +23,7 @@ private struct Refusal: Error {
         let pid: pid_t
         let birthSeconds, birthMicros: UInt64
         let bundleID, bundlePath, executablePath, liveCDHash: String
+        let securedMetadata: [String: String]
         let app: NSRunningApplication
 
         var receipt: [String: Any] {
@@ -63,7 +64,7 @@ private struct Refusal: Error {
         return (info.pbi_start_tvsec, info.pbi_start_tvusec)
     }
 
-    static func liveHash(_ pid: pid_t) throws -> String {
+    static func liveSignature(_ pid: pid_t) throws -> (hash: String, metadata: [String: String]) {
         var live: SecCode?, code: SecStaticCode?, signing: CFDictionary?
         guard SecCodeCopyGuestWithAttributes(nil, [kSecGuestAttributePid as String: pid] as CFDictionary,
                                             [], &live) == errSecSuccess, let live,
@@ -72,7 +73,14 @@ private struct Refusal: Error {
               SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &signing) == errSecSuccess,
               let fields = signing as? [String: Any], let hash = fields[kSecCodeInfoUnique as String] as? Data,
               !hash.isEmpty else { throw Refusal("liveSignatureUnavailableOrInvalid") }
-        return hash.map { String(format: "%02x", $0) }.joined()
+        let info = fields[kSecCodeInfoPList as String] as? [String: Any]
+        var metadata = [String: String]()
+        metadata["identifier"] = fields[kSecCodeInfoIdentifier as String] as? String
+        metadata["team"] = fields[kSecCodeInfoTeamIdentifier as String] as? String
+        metadata["version"] = info?["CFBundleShortVersionString"] as? String
+        metadata["build"] = info?["CFBundleVersion"] as? String
+        metadata["source"] = info?["NearpaneSourceRevision"] as? String
+        return (hash.map { String(format: "%02x", $0) }.joined(), metadata)
     }
 
     static func identity(_ pid: pid_t) throws -> Identity {
@@ -87,12 +95,12 @@ private struct Refusal: Error {
         guard proc_pidpath(pid, &bytes, UInt32(bytes.count)) > 0,
               URL(fileURLWithPath: String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self))
                 .resolvingSymlinksInPath().path == executable.path else { throw Refusal("kernelExecutableMismatch") }
-        let hash = try liveHash(pid)
+        let signature = try liveSignature(pid)
         let last = try birth(pid)
         guard first == last, !app.isTerminated else { throw Refusal("processChangedDuringInspection") }
         return .init(pid: pid, birthSeconds: first.seconds, birthMicros: first.micros,
                      bundleID: bundleID, bundlePath: bundle.path, executablePath: executable.path,
-                     liveCDHash: hash, app: app)
+                     liveCDHash: signature.hash, securedMetadata: signature.metadata, app: app)
     }
 
     static func console() -> [String: Any] {
@@ -153,7 +161,8 @@ private struct Refusal: Error {
 
     static func installationCopy(_ args: [String], identity observed: Identity) throws -> [String: Any] {
         let environment = ProcessInfo.processInfo.environment
-        guard args.count == 12, environment["GITHUB_ACTIONS"] == "true",
+        let r4 = args.count == 13 && args.last == "r4-installation-smoke"
+        guard args.count == 12 || r4, environment["GITHUB_ACTIONS"] == "true",
               environment["GITHUB_REPOSITORY"] == "haohongfei2001-png/nearpane",
               environment["RUNNER_OS"] == "macOS", let runner = environment["RUNNER_TEMP"],
               environment["CFFIXED_USER_HOME"] == nil, !environment.keys.contains(where: { $0.hasPrefix("NEARPANE_") }),
@@ -163,15 +172,21 @@ private struct Refusal: Error {
               args[11].range(of: "^[0-9]+\\.[0-9]+\\.[0-9]+$", options: .regularExpression) != nil,
               observed.bundleID == "com.holdsnow.nearpane.alpha" else { throw Refusal("freshCIInstallationArgumentsRequired") }
         let original = try canonical(args[7]), runtime = try canonical(observed.bundlePath)
-        let prefix = try canonical(runner) + "/nearpane-install-"
-        guard original.hasPrefix(prefix) else { throw Refusal("installedPathNotTaskOwned") }
-        let components = original.dropFirst(prefix.count).split(separator: "/", omittingEmptySubsequences: false)
-        guard components.count == 3, components[0].count == 32,
-              components[0].allSatisfy({ "0123456789abcdef".contains($0) }),
-              components[1] == "Applications", components[2] == "Nearpane.app",
-              allowedRuntimePath(runtime, original: original,
-                                 temporary: try canonical(FileManager.default.temporaryDirectory.path)) else {
-            throw Refusal("runtimePathOutsideExactInstallationOrTranslocation")
+        if r4 {
+            guard environment["RUNNER_ENVIRONMENT"] == "github-hosted", environment["GITHUB_EVENT_NAME"] == "workflow_dispatch",
+                  args[7] == "/Applications/Nearpane.app",
+                  original == args[7], runtime == original else { throw Refusal("canonicalInstalledR4Required") }
+        } else {
+            let prefix = try canonical(runner) + "/nearpane-install-"
+            guard original.hasPrefix(prefix) else { throw Refusal("installedPathNotTaskOwned") }
+            let components = original.dropFirst(prefix.count).split(separator: "/", omittingEmptySubsequences: false)
+            guard components.count == 3, components[0].count == 32,
+                  components[0].allSatisfy({ "0123456789abcdef".contains($0) }),
+                  components[1] == "Applications", components[2] == "Nearpane.app",
+                  allowedRuntimePath(runtime, original: original,
+                                     temporary: try canonical(FileManager.default.temporaryDirectory.path)) else {
+                throw Refusal("runtimePathOutsideExactInstallationOrTranslocation")
+            }
         }
         let rule = "anchor apple generic and identifier \"com.holdsnow.nearpane.alpha\" and certificate leaf[subject.OU] = \"ZB9D4T66QB\" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"
         for path in Set([original, runtime]) {
@@ -184,6 +199,12 @@ private struct Refusal: Error {
                   info["NearpaneSourceRevision"] as? String == args[8],
                   info["NearpaneSourceState"] as? String == "clean",
                   info["NearpaneReleasePreset"] as? String == args[11] else { throw Refusal("sealedSourceIdentityMismatch") }
+            if r4 {
+                guard info["NearpaneStageEngineABI"] as? Int == 1,
+                      let worker = info["NearpaneSpacesEngineSHA256"] as? String,
+                      worker.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil
+                else { throw Refusal("sealedR4WorkerIdentityMissing") }
+            }
             let host = root.appendingPathComponent("Contents/MacOS/NearpaneHost")
             let sha = SHA256.hash(data: try Data(contentsOf: host, options: .mappedIfSafe)).map { String(format: "%02x", $0) }.joined()
             guard sha == args[9], try staticHash(path, requirement: rule) == observed.liveCDHash else {
@@ -317,7 +338,7 @@ private struct Refusal: Error {
                                       "startedAt": timestamp(), "startedUptime": ProcessInfo.processInfo.systemUptime]
         var status: Int32 = 2
         do {
-            guard let command = args.first, ["inspect", "activate", "terminate", "inspect-installation-copy", "confirm-first-open"].contains(command),
+            guard let command = args.first, ["inspect", "inspect-release", "activate", "terminate", "inspect-installation-copy", "confirm-first-open"].contains(command),
                   args.count >= 2, let pid = pid_t(args[1]), pid > 1 else { throw Refusal("arguments") }
             receipt["console"] = console()
             let before = foreground()
@@ -325,8 +346,9 @@ private struct Refusal: Error {
             receipt["currentAppPID"] = before["pid"] ?? NSNull()
             let observed = try identity(pid)
             receipt["target"] = observed.receipt
-            if command == "inspect" {
+            if command == "inspect" || command == "inspect-release" {
                 guard args.count == 2 else { throw Refusal("arguments") }
+                if command == "inspect-release" { receipt["securedMetadata"] = observed.securedMetadata }
                 receipt["ok"] = true
                 status = 0
             } else if command == "inspect-installation-copy" || command == "confirm-first-open" {

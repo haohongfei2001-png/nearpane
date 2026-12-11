@@ -106,8 +106,13 @@ public final class TrayModule: HostModule {
     /// The continuous image-and-camera projection remains available to callers
     /// that present the entry inline. The domain header uses the image viewport.
     public var rowCount: Int {
-        if browsingWarehouse { return min(2, max(1, (slots.count + 1) / 2)) }
-        return hasCompactLatestRow ? 0 : min(2, (latestSlots.count + 1) / 2)
+        visibleRowCount(columns: 2)
+    }
+    public func visibleRowCount(columns: Int) -> Int {
+        let columns = max(1, columns)
+        let maximumRows = (4 + columns - 1) / columns
+        if browsingWarehouse { return min(maximumRows, max(1, (slots.count + columns - 1) / columns)) }
+        return hasCompactLatestRow ? 0 : min(maximumRows, (latestSlots.count + columns - 1) / columns)
     }
     /// Retained history needs a real scroll hit area even after every current
     /// image expires. Its empty resting viewport unfolds the same chronology on
@@ -122,6 +127,14 @@ public final class TrayModule: HostModule {
         browsingWarehouse = !captureSessionActive && browsing
     }
 
+    public var sidebarHasContent: Bool {
+        active && (!visibleIDs.isEmpty || (browsingWarehouse && !warehouseRows.isEmpty))
+    }
+    public var sidebarInUse: Bool {
+        active && (connecting || expanded || browsingWarehouse || captureSessionActive
+            || pointer.isHolding || pressTask != nil || !resolvingPresses.isEmpty || !swallowing.isEmpty)
+    }
+
     func retainAfterFailedAttachment(_ id: UUID) {
         let eligible = Set(warehouseRows.filter { displayPreferences.isCurrent($0, at: visibilityNow()) }.map(\.id))
         sequence.retainAfterFailure(id, chronology: warehouseRows.reversed().map(\.id), eligible: eligible)
@@ -129,7 +142,7 @@ public final class TrayModule: HostModule {
 
     public var savedFilesDirectory: URL? { fileStore?.root }
 
-    func importFiles(_ urls: [URL]) async {
+    package func importFiles(_ urls: [URL]) async {
         guard active, let fileStore else { return }
         let generation = fileGeneration
         fileImports += 1
@@ -546,7 +559,8 @@ public final class TrayModule: HostModule {
                 cancelArrival(); arrival = evidence
             }
             value.exposureChanged = { [weak self] hidden in
-                guard let self, self.epoch == entry else { return }; self.exposureChanged?(hidden)
+                guard let self, self.epoch == entry else { return }
+                self.exposureChanged?(hidden)
             }
             value.captureSessionChanged = { [weak self] selection, sessionActive in
                 guard let self, epoch == entry else { return }

@@ -1,0 +1,128 @@
+{
+  "checks" : {
+    "cleanup" : {
+      "scope" : "all enrolled foreign windows on their original desktop; no owned Space remains",
+      "status" : "PASS"
+    },
+    "crossAppGroup" : {
+      "status" : "NOT_RUN"
+    },
+    "focusRestore" : {
+      "status" : "NOT_RUN"
+    },
+    "foreignRoundTrip" : {
+      "status" : "NOT_RUN"
+    },
+    "initialVisibleBindings" : {
+      "status" : "NOT_RUN"
+    },
+    "initialYellowButton" : {
+      "status" : "NOT_RUN"
+    },
+    "launchCanary" : {
+      "status" : "NOT_RUN"
+    },
+    "repeatedSwitch" : {
+      "status" : "NOT_RUN"
+    },
+    "sameAppIndependent" : {
+      "status" : "NOT_RUN"
+    },
+    "yellowButton" : {
+      "status" : "NOT_RUN"
+    }
+  },
+  "cleanup" : true,
+  "desktopGestures" : "NOT_RUN",
+  "enrolledWindows" : [
+    {
+      "attempted" : false,
+      "birth" : 1796044403209242,
+      "directory" : "\/Users\/runner\/work\/_temp\/mixed-selection\/runtime\/FixtureA",
+      "executable" : "\/Users\/runner\/work\/_temp\/mixed-selection\/runtime\/kit\/FixtureA.app\/Contents\/MacOS\/FixtureA",
+      "frame" : [
+        120,
+        386,
+        250,
+        202
+      ],
+      "group" : "CC83B5C5-5ECF-4F9B-9222-A2213A88C3D1",
+      "hidden" : false,
+      "index" : 0,
+      "lifetime" : "0D828E6C-21C6-4D78-9762-F7E2E16D86AD",
+      "member" : "B20A8D36-8283-41D0-A7E6-9341A274B4D9",
+      "number" : 54,
+      "pid" : 19986
+    },
+    {
+      "attempted" : false,
+      "birth" : 1796044403209242,
+      "directory" : "\/Users\/runner\/work\/_temp\/mixed-selection\/runtime\/FixtureA",
+      "executable" : "\/Users\/runner\/work\/_temp\/mixed-selection\/runtime\/kit\/FixtureA.app\/Contents\/MacOS\/FixtureA",
+      "frame" : [
+        400,
+        386,
+        250,
+        202
+      ],
+      "group" : "F6A732DF-D22E-4CDF-A99C-80DD1E1F046E",
+      "hidden" : false,
+      "index" : 1,
+      "lifetime" : "370BBBA0-600D-4739-A9CA-B09F3BD61F1C",
+      "member" : "41986AB1-40DE-4914-A8DB-A0F2C2794FBB",
+      "number" : 56,
+      "pid" : 19986
+    },
+    {
+      "attempted" : false,
+      "birth" : 1796044404342506,
+      "directory" : "\/Users\/runner\/work\/_temp\/mixed-selection\/runtime\/FixtureB",
+      "executable" : "\/Users\/runner\/work\/_temp\/mixed-selection\/runtime\/kit\/FixtureB.app\/Contents\/MacOS\/FixtureB",
+      "frame" : [
+        680,
+        386,
+        250,
+        202
+      ],
+      "group" : "D792A13D-FB20-4FC6-B172-A9E30697AF23",
+      "hidden" : false,
+      "index" : 0,
+      "lifetime" : "AE7894D0-7366-436E-9372-8469A0026AE4",
+      "member" : "E9528E8B-1D94-41C9-B19F-8B093F4E7F29",
+      "number" : 57,
+      "pid" : 19990
+    }
+  ],
+  "fixtureFocusCommands" : 0,
+  "foreignProcesses" : true,
+  "fullScreenSplitView" : "NOT_RUN",
+  "missionControl" : "NOT_RUN",
+  "nonce" : "48cd9eb7-ab3b-43ab-8bb2-8bbda62bae5f",
+  "operationReason" : "originalInventoryAndForeignWindowsObserved",
+  "operationStatus" : "PASS",
+  "ordinaryHome" : 12,
+  "originalSpaceInventory" : [
+    1,
+    4,
+    5,
+    6,
+    7,
+    9,
+    10,
+    11,
+    12
+  ],
+  "qualificationGranted" : false,
+  "R4ProductPath" : "NOT_RUN",
+  "reason" : "originalInventoryAndForeignWindowsObserved",
+  "schema" : 1,
+  "setupAXWrites" : 0,
+  "status" : "FOREIGN_BASELINE_OBSERVED",
+  "targetEnvironment" : {
+    "exactTarget" : false,
+    "kernelBuild" : "26A434",
+    "sipEnabled" : false
+  },
+  "windowWrites" : 0,
+  "windowWritesScope" : "engine hide\/restore request attempts, including rejected or unverified requests"
+}

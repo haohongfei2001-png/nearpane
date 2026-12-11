@@ -1,0 +1,38 @@
+{
+  "command": [
+    "python3",
+    "/workspace/scratch/0b127ec8278c/switching-measurement-python-evidence/verify-cdf-cleanup.py",
+    "/workspace/scratch/0b127ec8278c/ci-evidence"
+  ],
+  "cwd": "/workspace/scratch/0b127ec8278c/nearpane/scripts/acceptance/independent-stage",
+  "environmentOverrides": {
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": "/workspace/scratch/0b127ec8278c/nearpane/scripts/acceptance/independent-stage"
+  },
+  "startedAtUTC": "2026-11-29T18:13:56.537192+00:00",
+  "endedAtUTC": "2026-11-29T18:13:56.642470+00:00",
+  "exitCode": 0,
+  "compareSHA256": "82a460b861f06af67f6ac5dca52b1c73562c56c0f60699c4b31cad2d80cab4b7",
+  "inputs": {
+    "fast": {
+      "summarySHA256": "f3a2b0bbae32a2f9cf7602b111b98427cc07d05cc5987a937eaab9f9e9d3172c"
+    },
+    "full": {
+      "summarySHA256": "976af947024ac069f9c08692a20b6cf6a5406f28fcfdd95b0bdbaa79b9a82213"
+    }
+  },
+  "outputs": {
+    "verify-cdf-cleanup.py": {
+      "bytes": 955,
+      "sha256": "86b0e8e8fa887a3e9cc7ec10b6d023f18697e254451ca01782023e6ecebdfcb2"
+    },
+    "cdf-cleanup.stdout.json": {
+      "bytes": 3549,
+      "sha256": "a838297cc5875158a4bb55d07494a73f92be8cb830cd155681a261b88f9f1fac"
+    },
+    "cdf-cleanup.stderr.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "scope": "original-automatic-check",
+  "states": [
+    {
+      "controls": {
+        "np.update.install-now": true,
+        "np.update.status": true
+      },
+      "readyText": true
+    }
+  ]
+}

@@ -5,47 +5,16 @@ import ApplicationServices
 import Foundation
 import Security
 
-private struct CIRecord: Codable, Equatable {
-    let id: UInt64, type: Int, uuid: String
-    var hasUUID: Bool {
-        guard let value = UUID(uuidString: uuid) else { return false }
-        return value.uuidString != "00000000-0000-0000-0000-000000000000"
-    }
-}
-private struct CISnapshot: Codable {
-    let display: String, current: UInt64, records: [CIRecord], rawInventoryJSON: String
-    var active: CIRecord? { records.first { $0.id == current } }
-    func sameScope(_ other: Self) -> Bool {
-        display == other.display && current == other.current && records == other.records
-    }
-    @MainActor static func read() throws -> Self {
-        guard NPReadOnlySpacesOpen() == 1, let raw = NPReadInventory() as? [[String: Any]], raw.count == 1,
-              let display = raw[0]["Display Identifier"] as? String, UUID(uuidString: display) != nil,
-              let current = raw[0]["Current Space"] as? [String: Any], let id = current["id64"] as? UInt64,
-              let rows = raw[0]["Spaces"] as? [[String: Any]], !rows.isEmpty, rows.count <= 32,
-              NSScreen.screens.count == 1, let screen = NSScreen.screens.first,
-              let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32,
-              let screenUUID = CGDisplayCreateUUIDFromDisplayID(number)?.takeRetainedValue(),
-              UUID(uuidString: CFUUIDCreateString(nil, screenUUID) as String) == UUID(uuidString: display)
-        else { throw Refusal("singleDisplayRawInventoryUnavailable") }
-        let records = try rows.map { row -> CIRecord in
-            guard let number = row["id64"] as? UInt64, number > 0, let kind = row["type"] as? Int,
-                  let uuid = row["uuid"] as? String else { throw Refusal("rawSpaceRecordShapeUnavailable") }
-            return .init(id: number, type: kind, uuid: uuid)
-        }
-        guard Set(records.map(\.id)).count == records.count,
-              let active = records.first(where: { $0.id == id }), current["type"] as? Int == active.type,
-              current["uuid"] as? String == active.uuid else { throw Refusal("currentRecordDisagreesWithRawInventory") }
-        let data = try JSONSerialization.data(withJSONObject: raw, options: [.sortedKeys])
-        return .init(display: display, current: id, records: records, rawInventoryJSON: String(decoding: data, as: UTF8.self))
-    }
-}
 private struct CIEvent: Codable {
     let operation: String, uptime: Double, axError: Int32?
+}
+private struct CIBackdropOwner: Codable, Equatable {
+    let pid: pid_t, birth: UInt64, appleIdentifier: String
 }
 private struct CIState: Codable {
     let schema: Int, repository: String, runID: String, attempt: String, boot: String
     let original: CISnapshot
+    var originalBackdropOwners: [CIBackdropOwner]?
     var phase: String, pendingAdd: Bool, created: CIRecord?, latest: CISnapshot?, events: [CIEvent]
 }
 private func bootID() throws -> String {
@@ -63,14 +32,6 @@ private func ciIdentity() throws -> (repository: String, run: String, attempt: S
     }
     return (env["GITHUB_REPOSITORY"]!, run, attempt)
 }
-private func controlFrame(_ element: AXUIElement) -> CGRect? {
-    guard let p = attr(element, kAXPositionAttribute), let s = attr(element, kAXSizeAttribute),
-          CFGetTypeID(p) == AXValueGetTypeID(), CFGetTypeID(s) == AXValueGetTypeID() else { return nil }
-    var point = CGPoint.zero, size = CGSize.zero
-    guard AXValueGetValue(p as! AXValue, .cgPoint, &point), AXValueGetValue(s as! AXValue, .cgSize, &size),
-          [point.x, point.y, size.width, size.height].allSatisfy(\.isFinite), size.width > 0, size.height > 0 else { return nil }
-    return CGRect(origin: point, size: size)
-}
 private func controlGeometry(_ element: AXUIElement) -> [String: Any] {
     var position: CFTypeRef?, size: CFTypeRef?
     let p = AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &position)
@@ -83,78 +44,11 @@ private func controlGeometry(_ element: AXUIElement) -> [String: Any] {
        dimensions.width.isFinite, dimensions.height.isFinite { result["size"] = [dimensions.width, dimensions.height] }
     return result
 }
-private func belongs(_ child: AXUIElement, to parent: AXUIElement, owner: pid_t) -> Bool {
-    var next: AXUIElement? = child
-    for _ in 0..<12 {
-        var pid: pid_t = 0
-        guard let element = next, AXUIElementGetPid(element, &pid) == .success, pid == owner else { return false }
-        if CFEqual(element, parent) { return true }
-        guard let raw = attr(element, kAXParentAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return false }
-        next = (raw as! AXUIElement)
-    }
-    return false
-}
-private func controlHit(_ point: CGPoint, tile: AXUIElement, owner: pid_t, body: Bool) -> Bool {
-    var hit: AXUIElement?
-    guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit) == .success,
-          let hit, belongs(hit, to: tile, owner: owner) else { return false }
-    if !body { return true }
-    let role = attr(hit, kAXRoleAttribute) as? String
-    return (CFEqual(hit, tile) && role == kAXButtonRole) ||
-        (role == kAXImageRole && attr(hit, kAXParentAttribute).map { CFEqual($0, tile) } == true)
-}
-private struct CITiles {
-    let bar: SecondarySpacesBar, elements: [AXUIElement], frame: CGRect
-    init(_ snapshot: CISnapshot) throws {
-        guard let display = UUID(uuidString: snapshot.display),
-              let bar = try secondarySpacesBar(display, currentDisplay: true),
-              let list = try children(bar.spaces, named: "mc.spaces.list").only,
-              let items = attr(list, kAXChildrenAttribute) as? [AXUIElement], items.count == snapshot.records.count,
-              let frame = controlFrame(list), CGDisplayBounds(bar.side).contains(frame), Set(items).count == items.count,
-              items.allSatisfy({ belongs($0, to: list, owner: bar.owner.pid) && attr($0, kAXRoleAttribute) as? String == kAXButtonRole })
-        else { throw Refusal("systemTilesDoNotMatchRawInventoryOrder") }
-        try bar.verify(list)
-        let frames = items.compactMap(controlFrame)
-        // Collapsed Mission Control can keep expanded logical thumbnail frames
-        // outside its short list. They cannot invalidate a semantic Add press.
-        // Compare visual order only when every reported frame is actually within
-        // the list; pointer selection below still requires an exact retained hit.
-        if frames.count == items.count && frames.allSatisfy(frame.contains) {
-            guard zip(frames, frames.dropFirst()).allSatisfy({ $0.midX < $1.midX }) else {
-                throw Refusal("systemTileGeometryOrderChanged")
-            }
-        }
-        self.bar = bar; elements = items; self.frame = frame
-    }
-    func sameObjects(_ other: Self) -> Bool {
-        bar.dock == other.bar.dock && bar.owner == other.bar.owner && CFEqual(bar.add, other.bar.add) &&
-            elements.count == other.elements.count && zip(elements, other.elements).allSatisfy { CFEqual($0, $1) }
-    }
-    func point(_ index: Int, body: Bool) -> CGPoint? {
-        let tile = elements[index], owner = bar.owner.pid
-        if body && frame.height < 48 { return nil }
-        if let bounds = controlFrame(tile), frame.contains(bounds) {
-            for fraction: CGFloat in [0.53, 0.61, 0.45] {
-                let point = CGPoint(x: bounds.midX, y: bounds.minY + bounds.height * fraction)
-                if controlHit(point, tile: tile, owner: owner, body: body) { return point }
-            }
-        }
-        // Read-only hit probes are confined to the actual signed strip. A point
-        // is never clicked unless it resolves this exact retained button/image.
-        let until = ProcessInfo.processInfo.systemUptime + 0.45
-        for x in stride(from: frame.minX + 3, through: frame.maxX - 3, by: 6) {
-            guard ProcessInfo.processInfo.systemUptime < until else { break }
-            let point = CGPoint(x: x, y: frame.midY)
-            if controlHit(point, tile: tile, owner: owner, body: body) { return point }
-        }
-        return nil
-    }
-}
-private extension Array { var only: Element? { count == 1 ? first : nil } }
-
 @MainActor private final class WorkspacePreparation {
     let file: URL
     var state: CIState?
+    private var refusedCleanupMember: [String: Any]?
+    private var witnessedBackdrop: [String: Any]?
     init(file: URL) { self.file = file }
     func save(_ phase: String? = nil) throws {
         if let phase { state?.phase = phase }
@@ -209,10 +103,11 @@ private extension Array { var only: Element? { count == 1 ? first : nil } }
         try dock.verify()
         return roots.first
     }
-    func launch(_ app: String, event name: String) async throws {
+    func launch(_ app: String, event name: String, foreground: Bool = false) async throws {
         try verifyRun(); try event("intent:" + name)
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/open"); process.arguments = ["-g", "-a", app]
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        process.arguments = foreground ? ["-a", app] : ["-g", "-a", app]
         process.standardOutput = FileHandle.nullDevice; process.standardError = FileHandle.nullDevice
         try process.run()
         let until = ProcessInfo.processInfo.systemUptime + 5
@@ -221,29 +116,84 @@ private extension Array { var only: Element? { count == 1 ? first : nil } }
         guard process.terminationStatus == 0 else { throw Refusal("systemApplicationLaunchFailed") }
         try event("issued:" + name)
     }
-    func openOverview() async throws {
-        if try overview() == nil {
-            try await launch("/System/Applications/Mission Control.app", event: "openMissionControl")
+    func stableOverview() async throws -> AXUIElement? {
+        // A just-dismissed overview can briefly reappear in Dock's AX tree.
+        // One retained root must not suppress the next real open request.
+        var previous = try overview()
+        let until = ProcessInfo.processInfo.systemUptime + 1
+        repeat {
+            try await Task.sleep(for: .milliseconds(90))
+            try verifyRun()
+            let current = try overview()
+            if let previous, let current, CFEqual(previous, current) { return current }
+            if previous == nil && current == nil { return nil }
+            if previous != nil && current == nil { try event("observed:missionControlRootDisappeared") }
+            previous = current
+        } while ProcessInfo.processInfo.systemUptime < until
+        throw Refusal("overviewStateDidNotSettle")
+    }
+    func waitForClosedOverview(_ seconds: Double) async throws {
+        var absent = false
+        let _: Bool = try await poll(seconds) {
+            do {
+                try self.verifyRun()
+                let currentAbsent = try self.overview() == nil
+                defer { absent = currentAbsent }
+                return absent && currentAbsent ? true : nil
+            } catch { absent = false; throw error }
         }
-        let _: AXUIElement = try await poll(5) { try self.overview() }
+        try event("observed:missionControlStablyClosed")
+    }
+    func openOverview(initializingDesktop: Bool = false) async throws {
+        if try await stableOverview() != nil {
+            try event("observed:missionControlStablyOpenAtEntry")
+            return
+        }
+        // Exactly one launch after confirmed absence; never repeat add/select
+        // or use a raw Space setter to compensate for a system-UI transition.
+        try event("observed:missionControlAbsentBeforeFreshOpen")
+        // On a fresh hosted desktop the Dock can accept a background open
+        // without ever presenting the overview. Allow normal activation only
+        // for bootstrap, before any desktop loan or product input. All later
+        // opens and cleanup retain their original background behavior.
+        if initializingDesktop {
+            guard let state, state.phase == "recorded", !state.pendingAdd, state.created == nil,
+                  state.original.active?.hasUUID == false else { throw Refusal("unexpectedDesktopBootstrap") }
+            try event("observed:initialOverviewAllowsActivation")
+        }
+        try await launch("/System/Applications/Mission Control.app", event: "openMissionControl",
+                         foreground: initializingDesktop)
+        var previous: AXUIElement?
+        let _: AXUIElement = try await poll(5) {
+            do {
+                try self.verifyRun()
+                let current = try self.overview()
+                defer { previous = current }
+                if let before = previous, let current, CFEqual(before, current) { return current }
+                return nil
+            } catch { previous = nil; throw error }
+        }
+        try event("observed:missionControlStablyOpened")
     }
     func closeOverview() async throws {
-        guard let owned = try overview() else { return }
+        guard let owned = try await stableOverview() else {
+            try event("observed:missionControlStablyClosedAtEntry")
+            return
+        }
         var actions: CFArray?
         if AXUIElementCopyActionNames(owned, &actions) == .success, (actions as? [String])?.contains(kAXCancelAction) == true {
             try verifyRun(); try event("intent:cancelMissionControl")
             let result = AXUIElementPerformAction(owned, kAXCancelAction as CFString)
             try event("issued:cancelMissionControl", error: result)
             if result == .success {
-                let dismissed: Bool? = try? await poll(1) { try self.overview() == nil ? true : nil }
-                if dismissed == true { return }
+                if (try? await waitForClosedOverview(1)) != nil { return }
             }
         }
         if let still = try overview() {
             guard CFEqual(still, owned) else { throw Refusal("overviewReplacedBeforeClose") }
             try await launch("/System/Applications/Mission Control.app", event: "closeMissionControl")
         }
-        let _: Bool = try await poll(4) { try self.overview() == nil ? true : nil }
+        try await waitForClosedOverview(4)
     }
     func selectionSettled(_ target: UInt64, snapshot: CISnapshot, owners: [OverviewProcess], seconds: Double) async throws -> Bool {
         let until = ProcessInfo.processInfo.systemUptime + seconds
@@ -352,20 +302,76 @@ private extension Array { var only: Element? { count == 1 ? first : nil } }
         }
         try await closeOverview()
     }
+    private func description(of number: UInt32) -> [[String: Any]]? {
+        guard let values = CFArrayCreateMutable(nil, 1, nil), let pointer = UnsafeRawPointer(bitPattern: UInt(number)) else { return nil }
+        CFArrayAppendValue(values, pointer)
+        return CGWindowListCreateDescriptionFromArray(values) as? [[String: Any]]
+    }
+
+    // A deep layer alone does not exclude a user window. Bind the desktop-sized
+    // backdrop to an Apple-signed system image and its original live process.
+    private func wallpaperService(_ pid: pid_t) -> CIBackdropOwner? {
+        guard let birth = OverviewProcess.kernelBirth(pid) else { return nil }
+        var bytes = [CChar](repeating: 0, count: 4096)
+        guard proc_pidpath(pid, &bytes, UInt32(bytes.count)) > 0,
+              String(cString: bytes) == "/System/Library/CoreServices/WallpaperAgent.app/Contents/MacOS/WallpaperAgent",
+              signedAppleIdentifier(pid) == "com.apple.wallpaper.agent",
+              OverviewProcess.kernelBirth(pid) == birth else { return nil }
+        return .init(pid: pid, birth: birth, appleIdentifier: "com.apple.wallpaper.agent")
+    }
+
+    private func originalWallpaperServices() -> [CIBackdropOwner] {
+        // The original startup desktop can have an empty managed UUID. Its
+        // window membership cannot identify a pre-existing login service.
+        let count = proc_listpids(UInt32(PROC_UID_ONLY), getuid(), nil, 0)
+        guard count > 0, count < 1_000_000 else { return [] }
+        var pids = [pid_t](repeating: 0, count: Int(count) / MemoryLayout<pid_t>.size + 64)
+        let capacity = Int32(pids.count * MemoryLayout<pid_t>.size)
+        let used = proc_listpids(UInt32(PROC_UID_ONLY), getuid(), &pids, capacity)
+        guard used > 0, used < capacity else { return [] }
+        return pids.prefix(Int(used) / MemoryLayout<pid_t>.size)
+            .filter { $0 > 1 }.compactMap(wallpaperService)
+    }
+
     func empty(_ desktop: UInt64, beforeOverview: Set<UInt32>? = nil) throws -> Set<UInt32> {
         guard let ids = NPReadCatalogSpaceWindowNumbers(desktop) as? [UInt32], ids.count <= 512, !ids.contains(0) else {
             throw Refusal("createdDesktopMembershipUnreadable")
         }
         for number in ids {
-            guard let values = CFArrayCreateMutable(nil, 1, nil), let pointer = UnsafeRawPointer(bitPattern: UInt(number)) else { throw Refusal("memberIDUnavailable") }
-            CFArrayAppendValue(values, pointer)
-            guard let rows = CGWindowListCreateDescriptionFromArray(values) as? [[String: Any]], rows.count == 1,
-                  rows[0][kCGWindowNumber as String] as? UInt32 == number,
-                  let pid = rows[0][kCGWindowOwnerPID as String] as? pid_t, let layer = rows[0][kCGWindowLayer as String] as? Int,
-                  let memberships = NPReadWindowSpacesIncludingHidden(number) as? [UInt64], memberships.contains(desktop),
-                  let service = signedSystemService(pid),
+            let row = description(of: number)?.only
+            let exact = row?[kCGWindowNumber as String] as? UInt32 == number
+            let pid = row?[kCGWindowOwnerPID as String] as? pid_t
+            let layer = row?[kCGWindowLayer as String] as? Int
+            let memberships = NPReadWindowSpacesIncludingHidden(number) as? [UInt64]
+            let service = pid.flatMap(signedSystemService)
+            let bounds = (row?[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) }
+            let fillsDisplay = bounds == CGDisplayBounds(CGMainDisplayID())
+            let originalWallpaper = pid.flatMap { owner in state?.originalBackdropOwners?.first { $0.pid == owner } }
+            if service == nil, exact, let state, let owner = originalWallpaper,
+               layer == Int(CGWindowLevelForKey(.desktopWindow)) - 2, fillsDisplay,
+               memberships?.contains(desktop) == true, wallpaperService(owner.pid) == owner {
+                witnessedBackdrop = ["window": number, "pid": owner.pid, "birth": owner.birth,
+                    "appleIdentifier": owner.appleIdentifier, "originalDesktop": state.original.current,
+                    "createdDesktop": desktop, "exactDisplayFrame": true, "relativeDesktopLayer": -2]
+                continue
+            }
+            guard exact, pid != nil, let layer, memberships?.contains(desktop) == true, let service,
                   layer != 0 || (service == "com.apple.WindowManager" && beforeOverview?.contains(number) == false && (try? overview()) != nil)
-            else { throw Refusal("createdDesktopIsNotConfirmedEmptyOfOrdinaryWindows") }
+            else {
+                var info = proc_bsdinfo()
+                let size = Int32(MemoryLayout.size(ofValue: info))
+                let birth = pid.flatMap { proc_pidinfo($0, PROC_PIDTBSDINFO, 0, &info, size) == size
+                    ? info.pbi_start_tvsec * 1_000_000 + info.pbi_start_tvusec : nil }
+                refusedCleanupMember = ["number": number, "pid": pid.map { $0 as Any } ?? NSNull(),
+                    "processBirth": birth.map { $0 as Any } ?? NSNull(), "exactCGRow": exact,
+                    "appleCodeIdentifier": pid.flatMap(signedAppleIdentifier).map { $0 as Any } ?? NSNull(),
+                    "matchesOriginalWallpaperProcess": originalWallpaper.map { wallpaperService($0.pid) == $0 } ?? false,
+                    "exactDisplayFrame": fillsDisplay,
+                    "layer": layer.map { $0 as Any } ?? NSNull(), "signedSystemService": service.map { $0 as Any } ?? NSNull(),
+                    "containsCreatedDesktop": memberships.map { $0.contains(desktop) as Any } ?? NSNull(),
+                    "beforeOverview": beforeOverview?.contains(number) as Any? ?? NSNull()]
+                throw Refusal("createdDesktopIsNotConfirmedEmptyOfOrdinaryWindows")
+            }
         }
         return Set(ids)
     }
@@ -377,15 +383,30 @@ private extension Array { var only: Element? { count == 1 ? first : nil } }
         state = .init(schema: 1, repository: ci.repository, runID: ci.run, attempt: ci.attempt, boot: try bootID(),
                       original: original, phase: "recorded", pendingAdd: false, created: nil, latest: original, events: [])
         try save()
-        if original.active?.hasUUID == true { try save("readyExisting"); return }
-        try await launch("/System/Library/CoreServices/Finder.app", event: "launchFinder")
-        try await openOverview(); try await closeOverview()
-        var current = try await fresh()
-        guard originalSurvives(current), current.records.map(\.id) == original.records.map(\.id), current.current == original.current else {
-            throw Refusal("systemInitializationChangedProtectedDesktopSet")
+        var current = original
+        let documentControl = ProcessInfo.processInfo.environment["NEARPANE_YELLOW_DOCUMENT_CONTROL"] == "1"
+        let additional = ProcessInfo.processInfo.environment["NEARPANE_DOCUMENT_CONTROL_EXTRA_DESKTOP"] == "1"
+        if additional || (documentControl && original.active?.hasUUID == true) {
+            guard documentControl,
+                  original.active?.hasUUID == true else { throw Refusal("originalControlledDesktopRequired") }
+            state?.originalBackdropOwners = originalWallpaperServices()
+            let first = try empty(original.current)
+            try await Task.sleep(for: .milliseconds(110))
+            guard original.sameScope(try await fresh()), try empty(original.current) == first else {
+                throw Refusal("createdOrdinaryDesktopNotStablyEmpty")
+            }
+        } else {
+            if original.active?.hasUUID == true { try save("readyExisting"); return }
+            try await launch("/System/Library/CoreServices/Finder.app", event: "launchFinder")
+            try await openOverview(initializingDesktop: true); try await closeOverview()
+            current = try await fresh()
+            guard originalSurvives(current), current.records.map(\.id) == original.records.map(\.id), current.current == original.current else {
+                throw Refusal("systemInitializationChangedProtectedDesktopSet")
+            }
+            state?.latest = current; try save("systemInitialized")
+            if current.active?.hasUUID == true { try save("readySystemInitialized"); return }
         }
-        state?.latest = current; try save("systemInitialized")
-        if current.active?.hasUUID == true { try save("readySystemInitialized"); return }
+        state?.originalBackdropOwners = originalWallpaperServices()
         state?.pendingAdd = true; try save("adding")
         try await action("add", snapshot: current)
         current = try await poll(6) {
@@ -440,6 +461,8 @@ private extension Array { var only: Element? { count == 1 ? first : nil } }
         var result: [String: Any] = ["schema": 1, "status": status, "cleanup": cleanup,
                                     "qualificationGranted": false, "directWindowOperations": 0, "physicalGestureClaimed": false]
         if let reason { result["reason"] = reason }
+        if let witnessedBackdrop { result["witnessedSystemBackdrop"] = witnessedBackdrop }
+        if status != "READY", let refusedCleanupMember { result["lastRefusedCleanupMember"] = refusedCleanupMember }
         if let state {
             result["phase"] = state.phase; result["originalCurrent"] = state.original.current
             if let created = state.created { result["created"] = ["id": created.id, "type": created.type, "uuid": created.uuid] as [String: Any] }
@@ -493,6 +516,16 @@ private extension Array { var only: Element? { count == 1 ? first : nil } }
     }
 }
 
+private func signedAppleIdentifier(_ pid: pid_t) -> String? {
+    var code: SecCode?, staticCode: SecStaticCode?, requirement: SecRequirement?, information: CFDictionary?
+    guard SecRequirementCreateWithString("anchor apple" as CFString, [], &requirement) == errSecSuccess,
+          SecCodeCopyGuestWithAttributes(nil, [kSecGuestAttributePid: NSNumber(value: pid)] as CFDictionary, [], &code) == errSecSuccess,
+          let code, SecCodeCheckValidity(code, [], requirement) == errSecSuccess,
+          SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode,
+          SecCodeCopySigningInformation(staticCode, [.init(rawValue: kSecCSSigningInformation)], &information) == errSecSuccess else { return nil }
+    return (information as? [String: Any])?[kSecCodeInfoIdentifier as String] as? String
+}
+
 private func signedSystemService(_ pid: pid_t) -> String? {
     var bytes = [CChar](repeating: 0, count: 4096)
     guard proc_pidpath(pid, &bytes, UInt32(bytes.count)) > 0 else { return nil }
@@ -511,8 +544,53 @@ private func signedSystemService(_ pid: pid_t) -> String? {
 }
 
 @main private struct CIWorkspaceMain {
+    // Run in a separate read-only process before preparation or after teardown.
+    // Selector 15 also lists non-managed Spaces and can return duplicate IDs.
+    @MainActor static func splitInventory(_ nonce: String) -> [String: Any] {
+        var result: [String: Any] = ["status": "UNKNOWN", "nonce": nonce, "selector": 15]
+        var samples = [[String: Any]]()
+        do {
+            let ci = try ciIdentity()
+            guard UUID(uuidString: nonce) != nil else { throw Refusal("invalidSplitInventoryNonce") }
+            result["runID"] = ci.run
+            result["attempt"] = ci.attempt
+            result["boot"] = try bootID()
+            for index in 0..<2 {
+                if index > 0 { Thread.sleep(forTimeInterval: 0.09) }
+                let start = ProcessInfo.processInfo.systemUptime
+                let scope = try CISnapshot.read()
+                guard let numbers = NPReadAllSpaceNumbers() as? [UInt64], !numbers.isEmpty else {
+                    throw Refusal("allSpaceNumbersUnavailable")
+                }
+                let types = numbers.map { Int(NPReadCatalogSpaceType($0)) }
+                samples.append(["started": start, "ended": ProcessInfo.processInfo.systemUptime,
+                                "display": scope.display, "current": scope.current,
+                                "managedDesktops": scope.records.map { ["id": $0.id, "type": $0.type, "uuid": $0.uuid] as [String: Any] },
+                                "numbers": numbers, "types": types])
+                guard types.allSatisfy({ $0 >= 0 }) else { throw Refusal("allSpaceTypeUnavailable") }
+            }
+            result["status"] = "OBSERVED"
+        } catch {
+            result["reason"] = (error as? Refusal)?.reason ?? String(describing: error)
+        }
+        result["samples"] = samples
+        return result
+    }
+
     @MainActor static func main() {
         let arguments = CommandLine.arguments
+        if arguments.count == 3, arguments[1] == "inspect-split-inventory" {
+            let result = splitInventory(arguments[2])
+            guard let data = try? JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]) else { exit(2) }
+            FileHandle.standardOutput.write(data); FileHandle.standardOutput.write(Data([10]))
+            exit(result["status"] as? String == "OBSERVED" ? 0 : 1)
+        }
+        if arguments.count == 3, arguments[1] == "inspect-rapid-cursor" {
+            let result = RapidCursorReadback.inspect(arguments[2])
+            guard let data = try? JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]) else { exit(2) }
+            FileHandle.standardOutput.write(data); FileHandle.standardOutput.write(Data([10]))
+            exit(result["status"] as? String == "CURSOR_OCCUPANTS_OBSERVED" ? 0 : 1)
+        }
         guard arguments.count == 3, ["prepare", "cleanup"].contains(arguments[1]) else { exit(2) }
         let cleanup = arguments[1] == "cleanup", worker = WorkspacePreparation(file: URL(fileURLWithPath: arguments[2]))
         let app = NSApplication.shared; app.setActivationPolicy(.prohibited); app.finishLaunching()

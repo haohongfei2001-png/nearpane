@@ -24,20 +24,31 @@ public struct TraySurface: View {
         self.showsCaptureControls = showsCaptureControls
     }
 
+    public init(_ module: TrayModule, left: Bool, settings: DisplaySettings, horizontal: Bool) {
+        self.init(module, left: left, settings: settings,
+                  edge: horizontal ? (settings.edge?.isHorizontal == true ? settings.edge : .top) : (left ? .left : .right))
+    }
+
     public var body: some View {
         GeometryReader { outer in
             let message = module.boardFeedback
             let viewport = outer.size
-            let pad = settings.points(.trayPadding, in: outer.size.width)
-            let gap = settings.points(.columnGap, in: outer.size.width)
+            let board = TrayBoardViewport(size: viewport,
+                naturalRows: module.visibleRowCount(columns: edge.isHorizontal ? 1 : 2),
+                horizontal: edge.isHorizontal, settings: settings)
+            let pad = showsCaptureControls ? settings.points(.trayPadding, in: outer.size.width) : board.padding
+            let gap = showsCaptureControls ? settings.points(.columnGap, in: outer.size.width) : board.columnGap
             let controlsHeight = showsCaptureControls ? CGFloat(WorkbenchVisualPolicy.captureControlsHeight) : 0
             let warehouseViewport = CGSize(width: viewport.width, height: max(0, viewport.height - controlsHeight))
-            let rowGap = settings.points(.rowGap, in: warehouseViewport.height)
+            let rowGap = showsCaptureControls ? settings.points(.rowGap, in: warehouseViewport.height) : board.rowGap
             // The camera is now an ordinary button-board entry. Its three capture
             // actions live in this domain header; the warehouse contains images only.
             let slots = showsCaptureControls ? module.imageSlots : module.slots
             let columns = edge.isHorizontal ? 1 : 2
-            let width = TrayLayout.warehouseCellWidth(viewport: outer.size.width, padding: pad,
+            // A clipped legacy multi-board viewport retains its natural cell size.
+            // The selected dual-surface domain already owns its complete width.
+            let naturalWidth = showsCaptureControls ? outer.size.width : board.naturalSize.width
+            let width = TrayLayout.warehouseCellWidth(viewport: naturalWidth, padding: pad,
                                                       gap: gap, displayScale: displayScale, columns: columns)
             let cell = CGSize(width: width, height: 63)
             let entryHeight: CGFloat? = !showsCaptureControls && module.latestSlots == [.camera] ? (width < 80 ? 57 : 40) : nil
@@ -56,7 +67,9 @@ public struct TraySurface: View {
                                     columnGap: gap, rowGap: rowGap, padding: pad,
                                     compactEntryHeight: entryHeight, hasOverflow: module.hasScrollableOverflow,
                                     captureActive: module.captureSessionActive, columns: columns) { slot, itemSize in
-                    AnyView(slotView(slot, cell: itemSize, unit: outer.size.width / 246))
+                    AnyView(slotView(slot, cell: itemSize,
+                        unit: (showsCaptureControls ? outer.size.width :
+                            (edge.isHorizontal ? WorkbenchVisualPolicy.horizontalTrayReferenceWidth : naturalWidth)) / 246))
                 }
                 .frame(width: warehouseViewport.width, height: warehouseViewport.height)
             }

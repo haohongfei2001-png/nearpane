@@ -51,13 +51,19 @@ struct QuickNotesCard: View {
             if notebook.readable {
                 NotebookTextEditor(
                     text: Binding(get: { [notebook] in notebook.continuousText },
-                                  set: { [notebook] in _ = notebook.updateContinuousText($0, asynchronously: true) }),
+                                  set: { [notebook] in
+                                      notebook.markBoardInUse()
+                                      _ = notebook.updateContinuousText($0, asynchronously: true)
+                                  }),
                     identifier: "quick-notes-editor",
                     isSidebarEditor: true,
                     fontSize: QuickNotesMetrics.bodySize, lineSpacing: QuickNotesMetrics.bodySpacing,
                     foreground: SidebarTextColor.primary, startsAtEnd: true,
                     revision: notebook.textRevision, position: notebook.editingPosition, session: editorSession,
-                    onTextEdit: { [notebook] in notebook.acceptContinuousEdit($0, text: $1) })
+                    onTextEdit: { [notebook] in
+                        notebook.markBoardInUse()
+                        return notebook.acceptContinuousEdit($0, text: $1)
+                    })
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.horizontal, QuickNotesMetrics.inset)
                     .padding(.vertical, 9)
@@ -74,6 +80,7 @@ struct QuickNotesCard: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
+        .simultaneousGesture(TapGesture().onEnded { notebook.markBoardInUse() })
     }
 
 }

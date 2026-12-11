@@ -8,6 +8,7 @@ local runs preserve only the candidate panel, never the user's desktop or files.
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
@@ -47,8 +48,139 @@ def inventory_sha256(inventory: dict) -> str:
 
 def main() -> int:
     repo = Path(__file__).resolve().parents[3]
-    candidate = Path(sys.argv[1]).resolve()
-    output = repo / "build/sidebar-desktop-evidence"
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("candidate", type=Path)
+    parser.add_argument("--pressure-only", action="store_true", help="Measure native module controls and the owned document groups only")
+    args = parser.parse_args()
+    candidate = args.candidate.resolve(strict=True)
+    if args.pressure_only and os.environ.get("GITHUB_ACTIONS") != "true":
+        raise SystemExit("The pressure fixture requires an isolated macOS CI login desktop.")
+    if args.pressure_only:
+        if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted" or os.environ.get("RUNNER_OS") != "macOS":
+            raise SystemExit("Pressure display changes require a disposable GitHub-hosted macOS runner.")
+        checkout = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+        donor = plistlib.loads((candidate / "Contents/Info.plist").read_bytes())
+        if donor.get("NearpaneStageEngineSourceRevision") != checkout or donor.get("NearpaneStageEngineSourceState") != "clean":
+            raise SystemExit("Pressure measurement requires the exact checkout's complete Debug donor.")
+        return pressure_workspace(repo, candidate)
+    return run_candidate(repo, candidate, repo / "build/sidebar-desktop-evidence")
+
+
+def pressure_workspace(repo: Path, candidate: Path) -> int:
+    output = repo / "build/sidebar-pressure-evidence"
+    output.mkdir(parents=True, exist_ok=True)
+    state = output / "ci-workspace-state.json"
+    summary = output / "runner-receipt.json"
+    if state.exists() or summary.exists():
+        raise ValueError("An earlier desktop loan or measurement is present in this output")
+    helper = repo / "build/sidebar-pressure-tools/CIWorkspace"
+    receipt = {"status": "FAIL", "controlsRun": False, "restored": False}
+
+    def workspace(operation):
+        process = subprocess.run([str(helper), operation, str(state)],
+                                 text=True, capture_output=True, timeout=90)
+        (output / ("workspace-" + operation + ".log")).write_text(process.stdout + process.stderr)
+        evidence = json.loads(process.stdout)
+        receipt[operation] = evidence
+        return process.returncode == 0 and evidence.get("status") == "READY"
+
+    try:
+        subprocess.run([sys.executable, "-B", str(Path(__file__).resolve().parents[1] / "independent-stage/build.py"),
+                        "--workspace-only", str(helper.parent)], check=True, timeout=90, stdout=subprocess.DEVNULL)
+        if (not workspace("prepare") or not state.is_file()
+                or receipt["prepare"].get("currentHasSystemUUID") is not True):
+            raise RuntimeError("The hosted ordinary desktop identity could not be verified")
+        receipt["controlsRun"] = True
+        receipt["status"] = "PASS" if pressure_modes(repo, candidate) == 0 else "FAIL"
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        receipt.update(status="FAIL", error=str(error))
+    finally:
+        if state.exists():
+            try:
+                receipt["restored"] = workspace("cleanup") and receipt["cleanup"].get("cleanup") is True
+            except (OSError, ValueError, subprocess.SubprocessError) as error:
+                receipt["restoreError"] = str(error)
+        if not receipt["restored"]:
+            receipt["status"] = "FAIL"
+        modes = json.loads(summary.read_text()) if summary.exists() else {"directions": {}}
+        modes["displayAndControlsStatus"] = modes.get("status", "NOT_RUN")
+        modes["workspace"] = receipt
+        modes["status"] = receipt["status"]
+        summary.write_text(json.dumps(modes, indent=2) + "\n")
+    return 0 if receipt["status"] == "PASS" else 1
+
+
+def pressure_modes(repo: Path, candidate: Path) -> int:
+    output = repo / "build/sidebar-pressure-evidence"
+    output.mkdir(parents=True, exist_ok=True)
+    helper = output / "pressure-display"
+    subprocess.run(["xcrun", "swiftc", "-swift-version", "5", str(Path(__file__).with_name("Environment.swift")),
+                    "-o", str(helper)], check=True, timeout=90)
+
+    def query(*args: str) -> dict:
+        return json.loads(subprocess.check_output([str(helper), *args], text=True, timeout=15))
+
+    def select(mode: dict) -> None:
+        if query("query")["currentMode"]["id"] != mode["id"]:
+            if query("set", str(mode["id"])).get("setModeResult") != 0:
+                raise RuntimeError("WindowServer declined the borrowed display mode")
+        for _ in range(15):
+            read = query("query")
+            if (read["currentMode"]["id"] == mode["id"] and all(
+                (read[key]["width"], read[key]["height"]) == (mode["width"], mode["height"])
+                for key in ("displayBounds", "screenFrame")
+            )):
+                return
+            time.sleep(0.1)
+        raise RuntimeError("The selected mode was not observed by a fresh process")
+
+    inventory = query("query")
+    original = inventory["currentMode"]
+    result = {"status": "RUNNING", "originalMode": original, "directions": {}, "restored": False}
+    receipt = output / "runner-receipt.json"
+
+    def save():
+        receipt.write_text(json.dumps(result, indent=2) + "\n")
+    save()
+    try:
+        # Each edge has its own candidate, document process and zero-window
+        # return. A failing edge cannot consume the opposite edge's evidence.
+        remainder = os.environ.get("NEARPANE_SIDEBAR_SCROLL_REMAINDER") == "true"
+        result["scope"] = "left-only-remainder" if remainder else "full-sidebar-differences"
+        for direction in (("left",) if remainder else ("right", "left", "crowded", "top", "bottom")):
+            desired = (1920, 1080) if direction in {"bottom", "top"} else (1280, 720)
+            directory = direction + "-" + str(uuid.uuid4())
+            entry = {"directory": directory, "requested": desired, "status": "RUNNING"}
+            result["directions"][direction] = entry
+            save()
+            try:
+                eligible = [mode for mode in inventory["availableModes"] if (mode["width"], mode["height"]) == desired]
+                if not eligible:
+                    raise RuntimeError(f"No supported display mode for {direction} at {desired}")
+                mode = next((m for m in eligible if m["id"] == original["id"]),
+                            min(eligible, key=lambda m: abs(m["pixelWidth"] - m["width"])))
+                entry["mode"] = mode
+                select(mode)
+                exit_code = run_candidate(repo, candidate, output / directory, direction)
+                entry["status"] = "PASS" if exit_code == 0 else "FAIL"
+            except Exception as error:
+                entry.update(status="FAIL", error=str(error))
+            save()
+        result["status"] = "PASS" if all(v["status"] == "PASS" for v in result["directions"].values()) else "FAIL"
+    except Exception as error:
+        result.update(status="FAIL", error=str(error))
+    finally:
+        try:
+            select(original)
+            result["restored"] = True
+        except Exception as error:
+            result.update(status="FAIL", restoreError=str(error))
+        save()
+    return 0 if result["status"] == "PASS" else 1
+
+
+def run_candidate(repo: Path, candidate: Path, output: Path, direction: str | None = None) -> int:
+    pressure = direction is not None
     output.mkdir(parents=True, exist_ok=True)
     identifier = str(uuid.uuid4())
     stage = repo / "build" / ("sidebar-desktop." + identifier)
@@ -66,6 +198,10 @@ def main() -> int:
         subprocess.run(["/usr/bin/ditto", str(candidate), str(app)], check=True)
         info = app / "Contents/Info.plist"
         values = plistlib.loads(info.read_bytes())
+        if pressure and (source != checkout or values.get("NearpaneStageEngineSourceRevision") != checkout
+                         or values.get("NearpaneStageEngineSourceState") != "clean"):
+            raise RuntimeError("Pressure fixture requires an exact-revision complete Debug donor")
+        receipt["donorHostSHA256"] = hashlib.sha256((candidate / "Contents/MacOS/NearpaneHost").read_bytes()).hexdigest()
         before = helper_inventory(app)
         reader = before.get("Helpers/NearpaneDesktopReader", {})
         expected_reader = values.get("NearpaneDesktopReaderSHA256")
@@ -103,6 +239,9 @@ def main() -> int:
         binary = app / "Contents/MacOS/NearpaneHost"
         receipt["fixtureExecutableSHA256"] = hashlib.sha256(binary.read_bytes()).hexdigest()
         env = dict(os.environ, NEARPANE_ACCEPTANCE_CHECKOUT=str(repo), NEARPANE_SIDEBAR_DESKTOP_VISUAL=identifier)
+        if pressure:
+            env["NEARPANE_SIDEBAR_PRESSURE"] = identifier
+            env["NEARPANE_SIDEBAR_PRESSURE_DIRECTION"] = direction
         with (output / "prepare.log").open("w") as log:
             subprocess.run([str(binary), "--verify-bundled-resources", "--native-acceptance-prepare-draft", identifier],
                            cwd=repo, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=45)
@@ -144,11 +283,12 @@ def main() -> int:
         with (output / "native-desktop.log").open("w") as log:
             subprocess.run([str(binary), "--verify-bundled-resources", "--native-settings-readback", identifier],
                            cwd=repo, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=420)
-        native = json.loads((session / "desktop-visual/native-desktop-visual-receipt.json").read_text())
+        native_name = "sidebar-pressure.json" if pressure else "native-desktop-visual-receipt.json"
+        native = json.loads((session / "desktop-visual" / native_name).read_text())
         if native["status"] != "PASS":
             raise RuntimeError("Native desktop visual capture did not pass")
         receipt["status"] = "PASS"
-        receipt["sceneCount"] = len(native["screenshots"])
+        receipt["sceneCount"] = len(native["scenes"] if pressure else native["screenshots"])
         receipt["fullDesktopCaptured"] = native["fullDesktopCaptured"]
     except Exception as error:
         receipt["status"] = "FAIL"
@@ -161,6 +301,9 @@ def main() -> int:
             except subprocess.TimeoutExpired:
                 fixture.kill()
                 fixture.wait(timeout=5)
+        if fixture is not None:
+            receipt["documentsChild"] = {"pid": fixture.pid, "exitCode": fixture.returncode,
+                                         "reaped": fixture.returncode is not None}
         for source, target in [("desktop-visual", "native"), ("visual-document-captures", "source-window-captures")]:
             if (session / source).is_dir():
                 shutil.copytree(session / source, output / target, dirs_exist_ok=True)

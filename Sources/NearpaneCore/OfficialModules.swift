@@ -23,15 +23,40 @@ public struct OfficialModuleCatalog: Codable, Sendable {
     public let hostBuild: Int
     public let modules: [OfficialModuleArtifact]
 
+    /// Known public-track catalogs. Their artifacts still require the signed
+    /// Host's exact hashes and module signatures; a version alone grants no trust.
+    static func predecessorVersion(for build: Int) -> String? {
+        switch build {
+        // The current signed public catalog follows the release constants;
+        // historical pins must not reject a newly integrated public build.
+        case PublicReleasePreset.currentBuild: PublicReleasePreset.currentVersion
+        case 101: "0.0.0"
+        case 102...105: "0.0.1"
+        case 107: "0.0.2"
+        case 109...118: "0.0.3"
+        case 120: "0.0.4"
+        case 123: "0.0.5"
+        case 127: "0.0.7"
+        default: nil
+        }
+    }
+
     public func validated(for build: Int) throws -> Self {
-        guard format == 1, hostBuild == build, modules.count == 2,
-              Set(modules.map(\.id)) == PublicReleasePreset.moduleIDs else { throw OfficialModuleError.catalog }
+        let expected = PublicReleasePreset.moduleIDs(for: build)
+        let version: String
+        if build == PublicReleasePreset.r4Build { version = PublicReleasePreset.r4Version }
+        else if let previous = Self.predecessorVersion(for: build) { version = previous }
+        else { throw OfficialModuleError.catalog }
+        guard format == 1, hostBuild == build, modules.count == expected.count,
+              Set(modules.map(\.id)) == expected else { throw OfficialModuleError.catalog }
         for item in modules {
             let music = item.id == BuiltinCatalog.lyrics
+            let desktop = item.id == BuiltinCatalog.desktop
+            let slug = desktop ? "spaces" : (music ? "lyrics" : "riftlet")
             guard item.teamID == PublicReleasePreset.teamID,
-                  item.bundleIdentifier == "com.holdsnow.nearpane.module." + (music ? "lyrics" : "riftlet"),
-                  item.bundleName == (music ? "LyricTile.nearmodule" : "Riftlet.nearmodule"),
-                  item.version == PublicReleasePreset.version,
+                  item.bundleIdentifier == "com.holdsnow.nearpane.module." + slug,
+                  item.bundleName == (desktop ? "Spaces.nearmodule" : (music ? "LyricTile.nearmodule" : "Riftlet.nearmodule")),
+                  item.version == version,
                   item.minimumHostBuild <= build, item.maximumHostBuild >= build,
                   item.preinstalled == music,
                   item.byteCount > 0, item.byteCount <= 128 * 1024 * 1024,
@@ -93,7 +118,9 @@ public final class OfficialModuleStore {
     public private(set) var catalogIssue: String?
     public let root: URL
     public let catalog: OfficialModuleCatalog?
+    @ObservationIgnored private let r4Authority: StageR4ReleaseAuthority?
     @ObservationIgnored private let bundledDirectory: URL?
+    @ObservationIgnored private let predecessor: (build: Int, catalogSHA256: String)?
     @ObservationIgnored private let verifySignature: @Sendable (URL, OfficialModuleArtifact) throws -> Void
     @ObservationIgnored private let fetch: @Sendable (URL) async throws -> URL
     @ObservationIgnored private let extract: @Sendable (URL, URL, OfficialModuleArtifact) throws -> Void
@@ -104,23 +131,32 @@ public final class OfficialModuleStore {
         let file = bundle.url(forResource: "OfficialModules", withExtension: "json")
         let catalog = file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(OfficialModuleCatalog.self, from: $0) }
         let build = Int(bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
+        let previous = bundle.object(forInfoDictionaryKey: "NearpaneR4Predecessor") as? [String: Any]
+        let pin: (Int, String)?
+        if let version = previous?["version"] as? String, let previousBuild = previous?["build"] as? Int,
+           OfficialModuleCatalog.predecessorVersion(for: previousBuild) == version, previousBuild < build,
+           let digest = previous?["catalogSHA256"] as? String { pin = (previousBuild, digest) } else { pin = nil }
         self.init(root: root, catalog: catalog, hostBuild: build,
-                  bundledDirectory: bundle.resourceURL?.appendingPathComponent("BundledModules"))
+                  bundledDirectory: bundle.resourceURL?.appendingPathComponent("BundledModules"),
+                  r4Authority: bundle.infoDictionary.flatMap(StageR4ReleaseAuthority.init(metadata:)), predecessor: pin)
     }
 
     public init(root: URL, catalog: OfficialModuleCatalog?, hostBuild: Int,
-                bundledDirectory: URL? = nil,
+                bundledDirectory: URL? = nil, r4Authority: StageR4ReleaseAuthority? = nil,
+                predecessor: (build: Int, catalogSHA256: String)? = nil,
                 verifySignature: @escaping @Sendable (URL, OfficialModuleArtifact) throws -> Void = OfficialModuleStore.checkSignature,
                 fetch: @escaping @Sendable (URL) async throws -> URL = OfficialModuleStore.download,
                 extract: @escaping @Sendable (URL, URL, OfficialModuleArtifact) throws -> Void = OfficialModuleStore.unpack) {
         // Preserve a caller's physical path. Foundation can abbreviate
         // /private/var to the symbolic /var alias when standardizing a URL.
         self.root = root
+        self.r4Authority = r4Authority
+        self.predecessor = predecessor
         self.bundledDirectory = bundledDirectory
         self.verifySignature = verifySignature; self.fetch = fetch; self.extract = extract
         self.catalog = try? catalog?.validated(for: hostBuild)
         if self.catalog == nil { catalogIssue = OfficialModuleError.catalog.localizedDescription }
-        for id in PublicReleasePreset.moduleIDs { states[id] = .notInstalled }
+        for id in PublicReleasePreset.moduleIDs(for: hostBuild) { states[id] = .notInstalled }
     }
 
     public func artifact(_ id: String) -> OfficialModuleArtifact? { catalog?.modules.first { $0.id == id } }
@@ -132,6 +168,23 @@ public final class OfficialModuleStore {
     }
     public func resources(for id: String) -> URL? {
         artifact(id).map { installedURL($0).appendingPathComponent("Contents/Resources", isDirectory: true) }
+    }
+    /// The worker is supplied by the installed, signed Spaces module. Its
+    /// fingerprint must also agree with the enclosing Host before launch.
+    public func spacesWorker(in host: Bundle = .main) -> URL? {
+        guard host.object(forInfoDictionaryKey: "NearpaneStageEngineABI") as? Int == 1,
+              let expected = host.object(forInfoDictionaryKey: "NearpaneSpacesEngineSHA256") as? String,
+              let item = artifact(BuiltinCatalog.desktop), isInstalled(item.id), !busy.contains(item.id) else { return nil }
+        do {
+            try Self.checkPath(tombstone(item))
+            guard !FileManager.default.fileExists(atPath: tombstone(item).path) else { return nil }
+            _ = try installedValidation(item)()
+            if let r4Authority, try !hasQualification(r4Authority) { return nil }
+        } catch { return nil }
+        let worker = installedURL(item).appendingPathComponent("Contents/Helpers/NearpaneSpacesEngine")
+        guard let bytes = try? Data(contentsOf: worker, options: .mappedIfSafe),
+              SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == expected else { return nil }
+        return worker
     }
     public func isInstalled(_ id: String) -> Bool { states[id]?.isInstalled == true }
 
@@ -151,9 +204,15 @@ public final class OfficialModuleStore {
                 }
                 if FileManager.default.fileExists(atPath: installedURL(item).path) {
                     do {
-                        let installed = try await validateInstalled(item)
+                        let installed = try await validateAvailable(item)
                         guard mutations[item.id, default: 0] == mutation else { continue }
                         states[item.id] = .installed(version: installed.version)
+                    } catch OfficialModuleError.integrity where catalog.hostBuild == PublicReleasePreset.r4Build && mutations[item.id, default: 0] == mutation &&
+                        item.id == BuiltinCatalog.screenshots && !FileManager.default.fileExists(atPath: tombstone(item).path) {
+                        guard let bundledDirectory else { throw OfficialModuleError.unavailable }
+                        let migration = bundledDirectory.deletingLastPathComponent().appendingPathComponent("UpgradeModules")
+                        try await validateInstalledRiftletForUpgrade(item, migration: migration)
+                        try await installBundledArchive(migration.appendingPathComponent(item.archiveName), item: item)
                     } catch OfficialModuleError.integrity where item.preinstalled && mutations[item.id, default: 0] == mutation &&
                         !FileManager.default.fileExists(atPath: tombstone(item).path) {
                         // A new Host seals a different module archive. Refresh the
@@ -181,6 +240,7 @@ public final class OfficialModuleStore {
         states[id] = bundled == nil ? .downloading : .verifying
         do {
             try Task.checkCancellation()
+            if item.id == BuiltinCatalog.desktop, let r4Authority { try await fetchQualification(r4Authority, item: item) }
             if let bundled {
                 // Deletion removes the installed capability, never the archive
                 // sealed inside the app. Explicit reinstall works offline and
@@ -198,12 +258,50 @@ public final class OfficialModuleStore {
             }
         } catch {
             // A failed update must leave the previous valid installation usable.
-            if !FileManager.default.fileExists(atPath: tombstone(item).path), let installed = try? await validateInstalled(item) {
+            if !FileManager.default.fileExists(atPath: tombstone(item).path), let installed = try? await validateAvailable(item) {
                 states[id] = .installed(version: installed.version)
             }
             else { states[id] = .failed(error.localizedDescription) }
             throw error
         }
+    }
+
+    private func qualificationURL(_ authority: StageR4ReleaseAuthority) -> URL {
+        root.deletingLastPathComponent().appendingPathComponent("StageEngineEvidence", isDirectory: true)
+            .appendingPathComponent(authority.evidence.uuidString + ".json")
+    }
+    private func credentialBytes(_ path: URL) throws -> Data {
+        guard path.isFileURL else { throw OfficialModuleError.integrity }
+        let fd = open(path.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
+        guard fd >= 0 else { throw OfficialModuleError.integrity }
+        let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        var st = stat()
+        guard fstat(fd, &st) == 0, st.st_mode & S_IFMT == S_IFREG,
+              (1...StageR4ReleaseAuthority.maximumBytes).contains(Int(st.st_size)),
+              let bytes = try file.read(upToCount: Int(st.st_size) + 1), bytes.count == st.st_size
+        else { throw OfficialModuleError.integrity }
+        return bytes
+    }
+    private func hasQualification(_ authority: StageR4ReleaseAuthority) throws -> Bool {
+        let path = qualificationURL(authority)
+        try Self.checkPath(path)
+        guard FileManager.default.fileExists(atPath: path.path) else { return false }
+        guard let bytes = try? credentialBytes(path) else { return false }
+        return authority.verify(bytes) != nil
+    }
+    private func fetchQualification(_ authority: StageR4ReleaseAuthority, item: OfficialModuleArtifact) async throws {
+        if try hasQualification(authority) { return }
+        let url = item.url.deletingLastPathComponent().appendingPathComponent(StageR4ReleaseAuthority.assetName)
+        let temporary = try await fetch(url)
+        defer { try? FileManager.default.removeItem(at: temporary) }
+        let bytes = try credentialBytes(temporary)
+        guard authority.verify(bytes) != nil else { throw OfficialModuleError.integrity }
+        try Task.checkCancellation()
+        let destination = qualificationURL(authority)
+        try Self.safeDirectory(destination.deletingLastPathComponent())
+        try Self.checkPath(destination)
+        try bytes.write(to: destination, options: .atomic)
+        guard try hasQualification(authority) else { throw OfficialModuleError.integrity }
     }
 
     /// Called only after the registry has stopped the domain and drained its work.
@@ -235,7 +333,7 @@ public final class OfficialModuleStore {
             guard !FileManager.default.fileExists(atPath: tombstone(item).path) else {
                 states[id] = .notInstalled; return false
             }
-            try await validateInstalled(item)
+            try await validateAvailable(item)
             return !Task.isCancelled && mutations[id, default: 0] == mutation && isInstalled(id) && !busy.contains(id)
         }
         catch {
@@ -257,15 +355,50 @@ public final class OfficialModuleStore {
         return FileManager.default.fileExists(atPath: archive.path) ? archive : nil
     }
 
+    private func validateInstalledRiftletForUpgrade(_ item: OfficialModuleArtifact, migration: URL) async throws {
+        // Published compatible resources, including 101, have already passed
+        // validateAvailable and stay in place. Only a different authenticated
+        // predecessor needs replacement. Its catalog is sealed into this Host;
+        // a profile receipt cannot grant itself an upgrade source identity.
+        let source = migration.appendingPathComponent("PredecessorOfficialModules.json")
+        guard let predecessor, OfficialModuleCatalog.predecessorVersion(for: predecessor.build) != nil,
+              predecessor.build < (catalog?.hostBuild ?? 0) else { throw OfficialModuleError.integrity }
+        try Self.checkPath(source)
+        let bytes = try Data(contentsOf: source)
+        guard bytes.count <= 65536, SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == predecessor.catalogSHA256
+        else { throw OfficialModuleError.integrity }
+        let catalog = try JSONDecoder().decode(OfficialModuleCatalog.self, from: bytes)
+        guard let previous = try catalog.validated(for: predecessor.build).modules.first(where: { $0.id == item.id })
+        else { throw OfficialModuleError.integrity }
+        try await validateInstalled(previous)
+    }
+
+    @discardableResult
+    private func validateAvailable(_ item: OfficialModuleArtifact) async throws -> OfficialModuleArtifact {
+        let installed = try await validateInstalled(item)
+        if item.id == BuiltinCatalog.desktop, let r4Authority, try !hasQualification(r4Authority) {
+            throw OfficialModuleError.integrity
+        }
+        return installed
+    }
+
     @discardableResult
     private func validateInstalled(_ item: OfficialModuleArtifact) async throws -> OfficialModuleArtifact {
+        let validate = installedValidation(item)
+        return try await Task.detached(operation: validate).value
+    }
+
+    /// Build one immutable validation operation. Normal module operations await
+    /// it off the UI executor; the synchronous worker resolver and isolated
+    /// native fixtures use the same verifier at their existing launch boundary.
+    private func installedValidation(_ item: OfficialModuleArtifact) -> @Sendable () throws -> OfficialModuleArtifact {
         let installed = installedURL(item)
         let receiptURL = installedContainer(item).appendingPathComponent("install-receipt.json")
         let compatible = compatibleInstalledArtifacts(item), signature = verifySignature
         // The receipt, full package traversal and system signature verifier all
         // perform synchronous I/O. Keep that complete check off the UI executor;
         // every actual start still validates the installed signed bytes.
-        return try await Task.detached {
+        return {
             try Self.checkPath(installed)
             try Self.checkPath(receiptURL)
             let receipt = try JSONDecoder().decode(OfficialModuleReceipt.self, from: Data(contentsOf: receiptURL))
@@ -281,7 +414,7 @@ public final class OfficialModuleStore {
             try Self.checkManifest(installed, accepted)
             try signature(installed, accepted)
             return accepted
-        }.value
+        }
     }
 
     /// Compatibility follows the reviewed resource contract, not the Host build
@@ -370,6 +503,74 @@ public final class OfficialModuleStore {
         catch OfficialModuleError.archive { throw OfficialModuleError.bundledArchiveFormat }
     }
 
+    /// Used by the standalone qualification tool to stage the exact archive before a
+    /// measurement exists. A separate, exclusively created profile owns all output.
+    package func stageSpacesQualificationArchive(_ archive: URL) async throws -> URL {
+        guard let authority = r4Authority, let item = artifact(BuiltinCatalog.desktop),
+              root.lastPathComponent == "Modules" else { throw OfficialModuleError.catalog }
+        let profile = root.deletingLastPathComponent()
+        try Self.checkPath(profile)
+        var workspace = stat()
+        guard lstat(profile.deletingLastPathComponent().path, &workspace) == 0,
+              workspace.st_mode & S_IFMT == S_IFDIR, workspace.st_uid == getuid(),
+              workspace.st_mode & 0o077 == 0 else { throw OfficialModuleError.unsafePath }
+        guard mkdir(profile.path, 0o700) == 0 else { throw OfficialModuleError.unsafePath }
+        var complete = false
+        defer {
+            states.removeValue(forKey: item.id)
+            if !complete { try? FileManager.default.removeItem(at: profile) }
+        }
+        try await installArchive(archive, item: item)
+        let worker = try validatedFixtureWorker(item, authority: authority)
+        complete = true
+        return worker
+    }
+
+    package func enrolledFixtureWorker(_ admission: StageR4FixtureAdmission) throws -> URL {
+        guard let authority = r4Authority, let item = artifact(BuiltinCatalog.desktop),
+              admission.matchesLiveProfile(), admission.issuerKeyDER == authority.publicKeyDER,
+              root.deletingLastPathComponent().path == admission.request.profile,
+              admission.request.evidenceID == authority.evidence,
+              admission.request.workerSHA256 == authority.workerSHA256,
+              admission.request.sourceRevision == authority.revision, try !hasQualification(authority) else { throw OfficialModuleError.integrity }
+        return try validatedFixtureWorker(item, authority: authority)
+    }
+
+    /// Only a fresh, signed product-cohort Host may use the staged module before general admission.
+    package func enrolledCohortWorker(_ admission: StageR4CohortAdmission) throws -> URL {
+        let r = admission.request
+        guard let authority = r4Authority, let item = artifact(BuiltinCatalog.desktop),
+              admission.matchesLiveProfile(root.deletingLastPathComponent()), admission.issuerKeyDER == authority.publicKeyDER,
+              r.evidenceID == authority.evidence, r.sourceRevision == authority.revision, r.workerSHA256 == authority.workerSHA256
+        else { throw OfficialModuleError.integrity }
+        return try validatedFixtureWorker(item, authority: authority)
+    }
+
+    /// Import the catalogued file-tray archive into this grant's isolated profile.
+    /// The same archive, manifest and Developer ID checks serve a normal module installation.
+    package func stageCohortTray(_ admission: StageR4CohortAdmission) async throws {
+        let r = admission.request
+        _ = try enrolledCohortWorker(admission)
+        guard r.phase == .product, let item = artifact(BuiltinCatalog.screenshots),
+              !FileManager.default.fileExists(atPath: installedURL(item).path) else { throw OfficialModuleError.integrity }
+        let archive = r.root.appendingPathComponent(item.archiveName)
+        try Self.checkPath(archive)
+        try await installArchive(archive, item: item)
+        guard admission.matchesLiveProfile(root.deletingLastPathComponent()), await permitsStart(item.id) else {
+            throw OfficialModuleError.integrity
+        }
+    }
+
+    private func validatedFixtureWorker(_ item: OfficialModuleArtifact, authority: StageR4ReleaseAuthority) throws -> URL {
+        _ = try installedValidation(item)()
+        let worker = installedURL(item).appendingPathComponent("Contents/Helpers/NearpaneSpacesEngine")
+        let bytes = try Data(contentsOf: worker, options: .mappedIfSafe)
+        guard SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == authority.workerSHA256 else {
+            throw OfficialModuleError.integrity
+        }
+        return worker
+    }
+
     private func installArchive(_ archive: URL, item: OfficialModuleArtifact) async throws {
         states[item.id] = .verifying
         let installer = extract, signature = verifySignature
@@ -447,6 +648,22 @@ public final class OfficialModuleStore {
         for case let path as URL in files {
             guard path.resolvingSymlinksInPath().path.hasPrefix(prefix) else { throw OfficialModuleError.unsafePath }
         }
+        if item.id == BuiltinCatalog.desktop {
+            let worker = bundle.appendingPathComponent("Contents/Helpers/NearpaneSpacesEngine")
+            // POSIX paths retain the physical /private/var prefix. Foundation can
+            // abbreviate it to /var even for an otherwise link-free worker.
+            guard let actual = realpath(worker.path, nil) else { throw OfficialModuleError.integrity }
+            defer { free(actual) }
+            guard info["NearpaneStageEngineABI"] as? Int == 1,
+                  info["NearpaneMinimumHostBuild"] as? Int == item.minimumHostBuild,
+                  info["NearpaneMaximumHostBuild"] as? Int == item.maximumHostBuild,
+                  worker.path == String(cString: actual),
+                  FileManager.default.isExecutableFile(atPath: worker.path),
+                  let digest = info["NearpaneSpacesEngineSHA256"] as? String,
+                  SHA256.hash(data: try Data(contentsOf: worker)).map({ String(format: "%02x", $0) }).joined() == digest
+            else { throw OfficialModuleError.integrity }
+            return
+        }
         let required = item.id == BuiltinCatalog.lyrics
             ? "MediaRemote/MediaRemoteAdapter.framework/MediaRemoteAdapter"
             : "Riftlet_RiftletAdapters.bundle"
@@ -469,7 +686,24 @@ public final class OfficialModuleStore {
         let session = URLSession(configuration: config)
         defer { session.invalidateAndCancel() }
         let file: URL, response: URLResponse
-        do { (file, response) = try await session.download(from: url) }
+        do {
+            if url.lastPathComponent == StageR4ReleaseAuthority.assetName {
+                let (stream, response) = try await session.bytes(from: url)
+                try validateDownloadResponse(response)
+                let limit = StageR4ReleaseAuthority.maximumBytes
+                guard response.expectedContentLength <= limit else { throw OfficialModuleError.integrity }
+                var bytes = Data()
+                for try await byte in stream {
+                    guard bytes.count < limit else { throw OfficialModuleError.integrity }
+                    bytes.append(byte)
+                }
+                guard !bytes.isEmpty else { throw OfficialModuleError.integrity }
+                let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
+                try bytes.write(to: copy, options: .withoutOverwriting)
+                return copy
+            }
+            (file, response) = try await session.download(from: url)
+        }
         catch let error as URLError {
             if error.code == .cancelled { throw CancellationError() }
             throw OfficialModuleError.unavailable

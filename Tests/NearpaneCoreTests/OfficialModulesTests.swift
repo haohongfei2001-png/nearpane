@@ -653,6 +653,247 @@ struct OfficialModulesTests {
         #expect(try Data(contentsOf: destination.appendingPathComponent(entry)) == payload)
     }
 
+    @Test(arguments: [101, 103, 118, 120], [true, false])
+    func r4RetainsCompatibleResourcesOfflineWithoutAReplacementArchive(previousBuild: Int, previouslyInstalled: Bool) async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let old = fixture.store()
+        await old.prepare()
+        try await old.install(BuiltinCatalog.screenshots)
+        try fixture.markRiftletAsPublished(previousBuild)
+        let priorReceipt = try Data(contentsOf: fixture.receipt(fixture.riftlet))
+        let priorPayload = try Data(contentsOf: fixture.payload(fixture.riftlet))
+        let personal = fixture.userData.appendingPathComponent("retained-screenshot.png")
+        let personalBytes = Data([0x89, 0x50, 0x4e, 0x47, 9, 8, 7])
+        try personalBytes.write(to: personal)
+        if previouslyInstalled {
+            #expect(old.isInstalled(BuiltinCatalog.screenshots))
+        } else {
+            try await old.remove(BuiltinCatalog.screenshots)
+        }
+
+        let items = fixture.successorModules()
+        let catalog = OfficialModuleCatalog(format: 1, hostBuild: PublicReleasePreset.r4Build, modules: items)
+        #expect(throws: OfficialModuleError.catalog) { try catalog.validated(for: 101) }
+        try fixture.archiveBytes.write(to: fixture.seed(items[0]))
+        let probe = ModuleInstallProbe()
+        let store = OfficialModuleStore(root: fixture.root, catalog: catalog, hostBuild: PublicReleasePreset.r4Build,
+            bundledDirectory: fixture.bundled, verifySignature: { _, _ in },
+            fetch: { _ in probe.fetched(); throw OfficialModuleError.unavailable }, extract: ModuleInstallFixture.extractValidBundle)
+        await store.prepare()
+        #expect(store.state(BuiltinCatalog.lyrics) == .installed(version: "0.1.0"))
+        #expect(store.state(BuiltinCatalog.screenshots) == (previouslyInstalled
+            ? .installed(version: ModuleInstallFixture.publishedVersion(previousBuild)) : .notInstalled))
+        #expect((await store.permitsStart(BuiltinCatalog.screenshots)) == previouslyInstalled)
+        #expect(probe.fetches == 0)
+        if previouslyInstalled {
+            #expect(try Data(contentsOf: fixture.receipt(fixture.riftlet)) == priorReceipt)
+            #expect(try Data(contentsOf: fixture.payload(fixture.riftlet)) == priorPayload)
+        }
+        #expect(try Data(contentsOf: personal) == personalBytes)
+        #expect(store.state(BuiltinCatalog.desktop) == .notInstalled)
+        #expect(!store.hasBundledArchive(BuiltinCatalog.screenshots))
+        #expect(store.spacesWorker() == nil)
+    }
+
+    @Test(arguments: [107, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 120, 123, 127])
+    func currentPublicCatalogsRemainValidAlongsideTheR4Preset(_ build: Int) throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let catalog = OfficialModuleCatalog(format: 1, hostBuild: build, modules: fixture.successorModules(build: build))
+        let valid = try catalog.validated(for: build)
+        #expect(valid.modules.count == 2)
+        let version = build == 127 ? "0.0.7" : (build == 123 ? "0.0.5" : (build == 120 ? "0.0.4" : (build == 107 ? "0.0.2" : "0.0.3")))
+        #expect(valid.modules.allSatisfy { $0.version == version })
+        #expect(!valid.modules.contains { $0.id == BuiltinCatalog.desktop })
+        #expect(throws: OfficialModuleError.catalog) { try catalog.validated(for: PublicReleasePreset.r4Build) }
+    }
+
+    @Test func currentPublicReleaseHasAnInstallableCatalogBeforeAnyModuleIO() throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let store = fixture.store()
+        let catalog = try #require(store.catalog)
+        #expect(store.catalogIssue == nil)
+        #expect(catalog.hostBuild == PublicReleasePreset.currentBuild)
+        #expect(Set(catalog.modules.map(\.id)) == [BuiltinCatalog.lyrics, BuiltinCatalog.screenshots])
+        #expect(catalog.modules.allSatisfy {
+            $0.version == PublicReleasePreset.currentVersion &&
+            $0.minimumHostBuild == PublicReleasePreset.currentBuild &&
+            $0.maximumHostBuild == PublicReleasePreset.currentBuild
+        })
+    }
+
+    @Test func anUnissuedPublicBuildDoesNotInheritCatalogTrust() throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let build = max(PublicReleasePreset.currentBuild, PublicReleasePreset.r4Build) + 1
+        let catalog = OfficialModuleCatalog(format: 1, hostBuild: build, modules: fixture.successorModules(build: build))
+        #expect(throws: OfficialModuleError.catalog) { try catalog.validated(for: build) }
+    }
+
+    @Test(arguments: [102, 120, 123, 127, PublicReleasePreset.currentBuild], ["verified", "missing", "wrongDigest", "wrongBuild", "signature"])
+    func r4UpgradesOnlyTheOriginalSignedPredecessorRiftlet(_ build: Int, _ scenario: String) async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let previous = OfficialModuleCatalog(format: 1, hostBuild: build, modules: fixture.successorModules(build: build))
+        let store = OfficialModuleStore(root: fixture.root, catalog: previous, hostBuild: build,
+            bundledDirectory: fixture.bundled, verifySignature: { _, _ in },
+            fetch: { try fixture.download(for: $0) }, extract: ModuleInstallFixture.extractValidBundle)
+        try await store.install(BuiltinCatalog.screenshots)
+        let priorReceipt = try Data(contentsOf: fixture.receipt(fixture.riftlet))
+        let priorPayload = try Data(contentsOf: fixture.payload(fixture.riftlet))
+        let personal = fixture.userData.appendingPathComponent("retained-screenshot.png")
+        let personalBytes = Data([0x89, 0x50, 0x4e, 0x47, 9, 8, 7])
+        try personalBytes.write(to: personal)
+        let migration = fixture.bundled.deletingLastPathComponent().appendingPathComponent("UpgradeModules")
+        try FileManager.default.createDirectory(at: migration, withIntermediateDirectories: false)
+        let next = fixture.successorModules()
+        let catalog = OfficialModuleCatalog(format: 1, hostBuild: PublicReleasePreset.r4Build, modules: next)
+        #expect(throws: OfficialModuleError.catalog) { try catalog.validated(for: build) }
+        let bytes = try JSONEncoder().encode(previous)
+        let hash = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        if scenario != "missing" { try bytes.write(to: migration.appendingPathComponent("PredecessorOfficialModules.json")) }
+        // Unlike the compatible published resources above, this different
+        // package needs the authenticated donor's catalog before replacement.
+        // Include the latest Stable Host: its build must precede this Beta.
+        let trusted = build < PublicReleasePreset.r4Build && scenario == "verified"
+        try fixture.archiveBytes.write(to: migration.appendingPathComponent(next[1].archiveName))
+        let updated = OfficialModuleStore(root: fixture.root, catalog: catalog, hostBuild: PublicReleasePreset.r4Build,
+            bundledDirectory: fixture.bundled, predecessor: (scenario == "wrongBuild" ? 101 : build, scenario == "wrongDigest" ? String(repeating: "0", count: 64) : hash),
+            verifySignature: { _, artifact in
+                if scenario == "signature", artifact.id == BuiltinCatalog.screenshots {
+                    throw OfficialModuleError.signature
+                }
+            },
+            fetch: { _ in throw OfficialModuleError.unavailable }, extract: ModuleInstallFixture.extractValidBundle)
+        await updated.prepare()
+        let receipt = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: fixture.receipt(next[1]))) as? [String: Any])
+        let oldReceipt = try #require(try JSONSerialization.jsonObject(with: priorReceipt) as? [String: Any])
+        #expect(receipt["version"] as? String == (trusted ? PublicReleasePreset.r4Version : oldReceipt["version"] as? String))
+        #expect(updated.isInstalled(BuiltinCatalog.screenshots) == trusted)
+        #expect(updated.state(BuiltinCatalog.desktop) == .notInstalled)
+        #expect(try Data(contentsOf: personal) == personalBytes)
+        #expect(try Data(contentsOf: fixture.payload(fixture.riftlet)) == priorPayload)
+        if !trusted { #expect(try Data(contentsOf: fixture.receipt(fixture.riftlet)) == priorReceipt) }
+    }
+
+    @Test func qualificationStagesAnAuthenticatedWorkerInANewProfileWithoutGrantingStart() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let parent = fixture.base.appendingPathComponent("qualification-runs")
+        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: false,
+                                                attributes: [.posixPermissions: 0o700])
+        let profile = parent.appendingPathComponent("fixture")
+        let archive = try fixture.download(bytes: fixture.archiveBytes)
+        let key = P256.Signing.PrivateKey()
+        let fingerprint = fixture.music.sha256
+        let catalog = OfficialModuleCatalog(format: 1, hostBuild: PublicReleasePreset.r4Build, modules: fixture.successorModules())
+        let evidenceID = UUID()
+        func issuer(_ expected: String) throws -> StageR4ReleaseAuthority {
+            try #require(StageR4ReleaseAuthority(metadata: [
+                "CFBundleIdentifier": "com.holdsnow.nearpane.alpha", "NearpaneReleasePreset": "0.1.0",
+                "CFBundleVersion": String(PublicReleasePreset.r4Build), "CFBundleShortVersionString": "0.1.0", "NearpaneStageEngineABI": 1,
+                "NearpaneSourceRevision": String(repeating: "a", count: 40),
+                "NearpaneSpacesEngineSHA256": expected, "NearpaneR4QualificationPin": [
+                    "evidenceID": evidenceID.uuidString, "publicKeyDER": key.publicKey.derRepresentation.base64EncodedString()
+                ]]))
+        }
+        func store(_ profile: URL, expected: String) throws -> OfficialModuleStore {
+            let authority = try issuer(expected)
+            return OfficialModuleStore(root: profile.appendingPathComponent("Modules"), catalog: catalog,
+                hostBuild: PublicReleasePreset.r4Build, r4Authority: authority, verifySignature: { _, _ in },
+                fetch: { _ in throw OfficialModuleError.unavailable }, extract: { input, dir, item in
+                    let contents = dir.appendingPathComponent(item.bundleName + "/Contents")
+                    try FileManager.default.createDirectory(at: contents.appendingPathComponent("Resources"), withIntermediateDirectories: true)
+                    let binary = contents.appendingPathComponent("Helpers/NearpaneSpacesEngine")
+                    try FileManager.default.createDirectory(at: binary.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    try Data(contentsOf: input).write(to: binary)
+                    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binary.path)
+                    let info: [String: Any] = ["CFBundleIdentifier": item.bundleIdentifier,
+                        "CFBundleShortVersionString": item.version, "CFBundleVersion": String(PublicReleasePreset.r4Build),
+                        "NearpaneModuleID": item.id, "NearpaneStageEngineABI": 1,
+                        "NearpaneMinimumHostBuild": PublicReleasePreset.r4Build, "NearpaneMaximumHostBuild": PublicReleasePreset.r4Build, "NearpaneSpacesEngineSHA256": fingerprint]
+                    try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+                        .write(to: contents.appendingPathComponent("Info.plist"))
+                })
+        }
+        let installer = try store(profile, expected: fingerprint)
+        let worker = try await installer.stageSpacesQualificationArchive(archive)
+        #expect(try Data(contentsOf: worker) == fixture.archiveBytes)
+        #expect(!(await installer.permitsStart(BuiltinCatalog.desktop)))
+        let pin = try issuer(fingerprint)
+        let nonce = UUID()
+        func request(_ nonce: UUID, birth: UInt64 = 99) throws -> StageR4FixtureAdmission.Request {
+            try StageR4FixtureAdmission.challenge(nonce, pin: pin, profile: profile, pid: 12, birth: birth,
+                hostHash: String(repeating: "e", count: 40), fixture: String(repeating: "c", count: 40),
+                bystander: String(repeating: "d", count: 40))
+        }
+        let original = try request(nonce)
+        let data = try JSONEncoder().encode(original)
+        let signature = try key.signature(for: data).derRepresentation
+        let admitted = try #require(StageR4FixtureAdmission.verify(data, signature: signature, expected: original, authority: pin))
+        #expect(try installer.enrolledFixtureWorker(admitted) == worker)
+        #expect(try StageR4FixtureAdmission.verify(data, signature: signature, expected: request(UUID()), authority: pin) == nil)
+        #expect(try StageR4FixtureAdmission.verify(data, signature: signature, expected: request(nonce, birth: 100), authority: pin) == nil)
+        #expect(StageR4FixtureAdmission.verify(data + Data([10]), signature: signature, expected: original, authority: pin) == nil)
+        #expect(try StageR4FixtureAdmission.verify(data, signature: P256.Signing.PrivateKey().signature(for: data).derRepresentation,
+                    expected: original, authority: pin) == nil)
+        #expect(try pin.verify(JSONEncoder().encode(StageR4ReleaseAuthority.Envelope(payload: data, signature: signature))) == nil)
+        await installer.prepare()
+        #expect(!(await installer.permitsStart(BuiltinCatalog.desktop)))
+        await #expect(throws: OfficialModuleError.unsafePath) { try await installer.stageSpacesQualificationArchive(archive) }
+        #expect(try Data(contentsOf: worker) == fixture.archiveBytes)
+
+        let mismatch = parent.appendingPathComponent("mismatch")
+        let differentHost = try store(mismatch, expected: String(repeating: "b", count: 64))
+        await #expect(throws: OfficialModuleError.integrity) { try await differentHost.stageSpacesQualificationArchive(archive) }
+        #expect(!FileManager.default.fileExists(atPath: mismatch.path))
+        try FileManager.default.moveItem(at: profile, to: mismatch)
+        try FileManager.default.createDirectory(at: profile, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        #expect(!admitted.matchesLiveProfile())
+        #expect(throws: OfficialModuleError.integrity) { try installer.enrolledFixtureWorker(admitted) }
+    }
+
+    @Test func spacesInstallationRejectsSignedButUnqualifiedMeasurementsAndCleansDownload() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let key = P256.Signing.PrivateKey(), id = UUID()
+        let revision = String(repeating: "a", count: 40)
+        let metadata: [String: Any] = [
+            "CFBundleIdentifier": "com.holdsnow.nearpane.alpha", "CFBundleVersion": String(PublicReleasePreset.r4Build),
+            "CFBundleShortVersionString": "0.1.0", "NearpaneReleasePreset": "0.1.0", "NearpaneStageEngineABI": 1,
+            "NearpaneR4QualificationPin": ["evidenceID": id.uuidString, "publicKeyDER": key.publicKey.derRepresentation.base64EncodedString()],
+            "NearpaneSpacesEngineSHA256": fixture.music.sha256, "NearpaneSourceRevision": revision
+        ]
+        let authority = try #require(StageR4ReleaseAuthority(metadata: metadata))
+        var oldMetadata = metadata
+        oldMetadata["CFBundleVersion"] = "101"
+        #expect(StageR4ReleaseAuthority(metadata: oldMetadata) == nil)
+        let record = StageEngineQualification(backend: .spaces, environment: .init(osBuild: "testOS",
+            engineRevision: revision, hostCDHash: String(repeating: "b", count: 40), hardware: "testHardware",
+            topology: "testTopology", windowClass: "ordinary-standard", sipEnabled: true), evidence: id,
+            checks: [.independentlyObserved: .notRun])
+        let payload = try JSONEncoder().encode(StageR4ReleaseAuthority.Payload(workerSHA256: fixture.music.sha256, record: record))
+        let signature = try key.signature(for: payload)
+        let envelope = try JSONEncoder().encode(StageR4ReleaseAuthority.Envelope(payload: payload, signature: signature.derRepresentation))
+        #expect(authority.verify(envelope) == nil)
+        let cache = fixture.root.deletingLastPathComponent().appendingPathComponent("StageEngineEvidence")
+        try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
+        let credential = cache.appendingPathComponent(id.uuidString + ".json")
+        let interrupted = Data("{".utf8)
+        try interrupted.write(to: credential)
+        let store = OfficialModuleStore(root: fixture.root, catalog: .init(format: 1, hostBuild: PublicReleasePreset.r4Build, modules: fixture.successorModules()),
+            hostBuild: PublicReleasePreset.r4Build, r4Authority: authority, fetch: { url in
+                #expect(url.absoluteString == "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.1.0-\(PublicReleasePreset.r4Build)/" + StageR4ReleaseAuthority.assetName)
+                return try fixture.download(bytes: envelope)
+            }, extract: { _,_,_ in Issue.record("An unqualified installation reached extraction") })
+        await #expect(throws: OfficialModuleError.integrity) { try await store.install(BuiltinCatalog.desktop) }
+        #expect(!(await store.permitsStart(BuiltinCatalog.desktop)))
+        #expect(try fixture.downloadsRemaining().isEmpty)
+        #expect(try Data(contentsOf: credential) == interrupted)
+    }
+
     @Test(arguments: [404, 410])
     func missingPublishedPackageIsNotReportedAsTheUsersNetwork(status: Int) throws {
         let response = try #require(HTTPURLResponse(url: URL(string: "https://github.com/package.zip")!,
@@ -742,6 +983,24 @@ private struct ModuleInstallFixture: Sendable {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         }
         try archiveBytes.write(to: bundled.appendingPathComponent(music.archiveName))
+    }
+
+    func successorModules(build: Int = PublicReleasePreset.r4Build) -> [OfficialModuleArtifact] {
+        let isR4 = build == PublicReleasePreset.r4Build
+        let version = isR4 ? PublicReleasePreset.r4Version :
+            (build == PublicReleasePreset.currentBuild ? PublicReleasePreset.currentVersion :
+            (build == 127 ? "0.0.7" : (build == 123 ? "0.0.5" : (build == 120 ? "0.0.4" : (build == 101 ? "0.0.0" : (build <= 105 ? "0.0.1" : (build == 107 ? "0.0.2" : "0.0.3")))))))
+        let definitions = [(BuiltinCatalog.lyrics, "lyrics", "LyricTile"), (BuiltinCatalog.screenshots, "riftlet", "Riftlet"),
+                           (BuiltinCatalog.desktop, "spaces", "Spaces")]
+        return definitions.prefix(isR4 ? 3 : 2).map { id, slug, name in
+            let archive = "Nearpane-\(version)-\(build)-" + slug + ".zip"
+            return OfficialModuleArtifact(id: id, bundleIdentifier: "com.holdsnow.nearpane.module." + slug,
+                version: version, bundleName: name + ".nearmodule", archiveName: archive,
+                sha256: music.sha256, byteCount: music.byteCount,
+                url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-\(version)-\(build)/" + archive)!,
+                teamID: PublicReleasePreset.teamID, minimumHostBuild: build, maximumHostBuild: build,
+                preinstalled: id == BuiltinCatalog.lyrics)
+        }
     }
 
     @MainActor func store(

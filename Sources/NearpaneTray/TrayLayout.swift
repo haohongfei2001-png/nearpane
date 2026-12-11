@@ -1,6 +1,37 @@
 import Foundation
 import NearpaneCore
 
+/// Closing a row/column changes only the viewport. All existing items, controls
+/// and cell metrics remain at the board's natural geometry: two columns at a
+/// left/right edge, one normal-width column at a top/bottom edge.
+struct TrayBoardViewport {
+    let naturalSize: CGSize
+    let padding, columnGap, rowGap: CGFloat
+    let cell: CGSize
+    let overflows: Bool
+    let visibleRows, visibleColumns: Int
+    let columns: Int
+
+    init(size: CGSize, naturalRows: Int, horizontal: Bool, settings: DisplaySettings) {
+        columns = horizontal ? 1 : 2
+        let rows = min(horizontal ? 4 : 2, max(1, naturalRows))
+        let referenceWidth = horizontal ? WorkbenchVisualPolicy.horizontalTrayReferenceWidth : max(1, size.width)
+        padding = settings.points(.trayPadding, in: referenceWidth)
+        columnGap = settings.points(.columnGap, in: referenceWidth)
+        let verticalHeight: CGFloat = naturalRows == 0 ? WorkbenchVisualPolicy.emptyTrayHeight : (rows > 1 ? 144 : 76)
+        rowGap = settings.points(.rowGap, in: horizontal ? max(1, size.height) : verticalHeight)
+        let naturalHeight = horizontal && naturalRows > 0
+            ? max(76, CGFloat(rows) * 63 + CGFloat(rows - 1) * rowGap + 2 * padding) : verticalHeight
+        let natural = CGSize(width: horizontal ? max(WorkbenchVisualPolicy.horizontalTrayWidth(settings: settings), size.width) : max(1, size.width),
+                             height: naturalHeight)
+        naturalSize = natural
+        cell = CGSize(width: max(1, (natural.width - 2 * padding - CGFloat(columns - 1) * columnGap) / CGFloat(columns)), height: 63)
+        overflows = natural.width > size.width + 0.5 || natural.height > size.height + 0.5
+        visibleRows = min(rows, max(1, Int((size.height - 2 * padding + rowGap) / (cell.height + rowGap))))
+        visibleColumns = min(columns, max(1, Int((size.width - 2 * padding + columnGap) / (cell.width + columnGap))))
+    }
+}
+
 /// The V2.3 warehouse owns layout; image fitting never crops or stretches a shot.
 public enum TrayLayout {
     static func warehouseCellWidth(viewport: CGFloat, padding: CGFloat, gap: CGFloat, displayScale: CGFloat,

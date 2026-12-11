@@ -52,6 +52,30 @@ struct ApplicationUpdatePolicyTests {
         }
     }
 
+    @Test func betaUsesItsSignedChannelWithoutRedirectingStable() {
+        var beta = info
+        beta["NearpaneReleasePreset"] = PublicReleasePreset.r4Version
+        beta["NearpaneUpdateChannel"] = "beta"
+        beta["SUFeedURL"] = ApplicationUpdatePolicy.betaFeedURL
+        #expect(ApplicationUpdatePolicy.configurationProblem(beta) == nil)
+        #expect(ApplicationUpdatePolicy.feedURL(for: beta) == ApplicationUpdatePolicy.betaFeedURL)
+        #expect(ApplicationUpdatePolicy.feedURL(for: info) == ApplicationUpdatePolicy.feedURL)
+        #expect(ApplicationUpdatePolicy.configurationProblem(info) == nil)
+        beta["SUFeedURL"] = ApplicationUpdatePolicy.feedURL
+        #expect(ApplicationUpdatePolicy.configurationProblem(beta) != nil)
+        beta.removeValue(forKey: "NearpaneUpdateChannel")
+        #expect(ApplicationUpdatePolicy.configurationProblem(beta) != nil)
+        var stable = info
+        stable["NearpaneUpdateChannel"] = "beta"
+        stable["SUFeedURL"] = ApplicationUpdatePolicy.betaFeedURL
+        #expect(ApplicationUpdatePolicy.configurationProblem(stable) != nil)
+        stable["NearpaneUpdateChannel"] = "unreviewed"
+        #expect(ApplicationUpdatePolicy.configurationProblem(stable) != nil)
+        #expect(ApplicationUpdatePolicy.accepts(currentVersion: "0.0.5", currentBuild: "123",
+            candidateVersion: PublicReleasePreset.r4Version, candidateBuild: String(PublicReleasePreset.r4Build),
+            feedSignatureValid: true))
+    }
+
     @Test func updateLinksRequireAnAbsoluteHTTPSOrigin() {
         #expect(ApplicationUpdatePolicy.isSecureUpdateURL(URL(string: "https://nearpane.com/updates/nearpane/Nearpane.zip")))
         #expect(!ApplicationUpdatePolicy.isSecureUpdateURL(nil))

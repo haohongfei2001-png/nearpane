@@ -11,16 +11,18 @@ import Testing
 
 @MainActor struct WindowFrameStreamTests {
     // Synthetic pixels exercise the native sample handoff without enumerating or capturing the user's windows.
-    private func sample(_ blue: UInt8, green: UInt8 = 0, red: UInt8 = 0, colorSpace: CGColorSpace? = nil) throws -> CMSampleBuffer {
+    private func sample(_ blue: UInt8, green: UInt8 = 0, red: UInt8 = 0, colorSpace: CGColorSpace? = nil,
+                        padding: UInt8 = 0, width: Int = 4, pixelFormat: OSType = kCVPixelFormatType_32BGRA) throws -> CMSampleBuffer {
         var storage: CVPixelBuffer?
-        #expect(CVPixelBufferCreate(nil, 4, 4, kCVPixelFormatType_32BGRA,
+        #expect(CVPixelBufferCreate(nil, width, 4, pixelFormat,
             [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &storage) == kCVReturnSuccess)
         let pixel = try #require(storage)
         CVPixelBufferLockBaseAddress(pixel, [])
         let base = try #require(CVPixelBufferGetBaseAddress(pixel))
+        memset(base, Int32(padding), CVPixelBufferGetBytesPerRow(pixel) * 4)
         for y in 0..<4 {
             let row = base.advanced(by: y * CVPixelBufferGetBytesPerRow(pixel)).assumingMemoryBound(to: UInt8.self)
-            for x in 0..<4 {
+            for x in 0..<width {
                 row[x * 4] = blue; row[x * 4 + 1] = green; row[x * 4 + 2] = red; row[x * 4 + 3] = 255
             }
         }
@@ -34,6 +36,74 @@ import Testing
         #expect(CMSampleBufferCreateReadyWithImageBuffer(allocator: nil, imageBuffer: pixel, formatDescription: try #require(desc),
                 sampleTiming: &timing, sampleBufferOut: &out) == noErr)
         return try #require(out)
+    }
+
+    @Test func rejectingStartRequiresTwoNativeInactiveReadsAndTwoEmptyDrainsAcrossRemoval() async {
+        let start = NSError(domain: "CoreGraphicsErrorDomain", code: 1003)
+        let stop = NSError(domain: SCStreamErrorDomain, code: SCStreamError.Code.attemptToStopStreamState.rawValue)
+        func run(_ a: NSError?, _ b: NSError, capture: [Bool], empty: [Bool], removes: Bool) async -> Bool {
+            var reads = capture, drains = empty
+            return await WindowFrameStream.confirmRejectedStart(start: a, stop: b,
+                capturing: { reads.isEmpty || reads.removeFirst() },
+                emptyQueue: { !drains.isEmpty && drains.removeFirst() },
+                detach: { if !removes { throw CocoaError(.fileReadUnknown) } })
+        }
+        #expect(await run(start, stop, capture: [false, false], empty: [true, true], removes: true))
+        #expect(!(await run(nil, stop, capture: [false, false], empty: [true, true], removes: true)))
+        #expect(!(await run(start, start, capture: [false, false], empty: [true, true], removes: true)))
+        #expect(!(await run(start, stop, capture: [true], empty: [true, true], removes: true)))
+        #expect(!(await run(start, stop, capture: [false, true], empty: [true, true], removes: true)))
+        #expect(!(await run(start, stop, capture: [false, false], empty: [false, true], removes: true)))
+        #expect(!(await run(start, stop, capture: [false, false], empty: [true, false], removes: true)))
+        #expect(!(await run(start, stop, capture: [false, false], empty: [true, true], removes: false)))
+    }
+
+    @Test func nativeTerminalNotifiesOnlyItsOwnOutputIncludingLateRegistration() throws {
+        let callbacks = OSAllocatedUnfairLock(initialState: 0)
+        let (_, aEvents) = AsyncStream<WindowFrameStream.Update>.makeStream()
+        let (_, bEvents) = AsyncStream<WindowFrameStream.Update>.makeStream()
+        let a = WindowFrameStream.Output(aEvents, width: 4, height: 4)
+        let b = WindowFrameStream.Output(bEvents, width: 4, height: 4)
+        let frame = try sample(12)
+        a.onTerminal { callbacks.withLock { $0 += 1 } }
+        b.receive(frame, status: .stopped, now: 1)
+        a.receive(frame, status: .suspended, now: 2)
+        #expect(callbacks.withLock { $0 } == 0)
+        a.receive(frame, status: .stopped, now: 3)
+        a.receive(frame, status: .stopped, now: 4)
+        #expect(callbacks.withLock { $0 } == 1)
+        a.onTerminal { callbacks.withLock { $0 += 1 } }
+        #expect(callbacks.withLock { $0 } == 2)
+    }
+
+    @Test func nativeFirstFrameDeadlineUsesArrivalBeforeConsumerPublicationAndResetsWithItsEpoch() async throws {
+        let (updates, events) = AsyncStream<WindowFrameStream.Update>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let (_, lateEvents) = AsyncStream<WindowFrameStream.Update>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let output = WindowFrameStream.Output(events, width: 4, height: 4)
+        let late = WindowFrameStream.Output(lateEvents, width: 4, height: 4)
+        let frame = try sample(80)
+        #expect(!output.receivedFirstFrame(by: 15))
+        output.receive(frame, status: .started, now: 11)
+        output.receive(frame, status: .complete, now: 17)
+        late.receive(frame, status: .started, now: 16)
+        // No consumer has run or published yet. The first stream met its
+        // original deadline; a later latest buffer cannot erase that progress.
+        #expect(output.receivedFirstFrame(by: 15))
+        #expect(!late.receivedFirstFrame(by: 15))
+        var consumer = updates.makeAsyncIterator()
+        guard case let .frame(latest)? = await consumer.next() else {
+            Issue.record("The timely native stream must retain its newest unpublished frame"); return
+        }
+        #expect(latest.received == 17)
+        output.published(latest)
+        output.receive(frame, status: .suspended, now: 18)
+        #expect(!output.receivedFirstFrame(by: 15))
+        output.receive(frame, status: .started, now: 21)
+        #expect(!output.receivedFirstFrame(by: 15))
+        #expect(output.receivedFirstFrame(by: 21))
+        output.receive(frame, status: .stopped, now: 22)
+        #expect(!output.receivedFirstFrame(by: 30))
+        events.finish(); lateEvents.finish()
     }
 
     @Test func requestedColorSpaceSurvivesVideoToolboxAndTheProductionCard() throws {
@@ -80,8 +150,8 @@ import Testing
         a.receive(first, status: .blank, now: 4)
         a.receive(first, status: .idle, now: 8)
         #expect(a.epoch != l.epoch && b.epoch == r.epoch)
-        guard case let .idle(epoch)? = await la.next() else { Issue.record("Expected idle from the new epoch"); return }
-        #expect(epoch != l.epoch)
+        guard case let .idle(epoch, received)? = await la.next() else { Issue.record("Expected idle from the new epoch"); return }
+        #expect(epoch != l.epoch && received == 8)
         b.receive(other, status: .stopped, now: 9)
         #expect(b.epoch != r.epoch)
         guard case .unavailable? = await rb.next() else { Issue.record("Stopped stream must withdraw pixels"); return }
@@ -158,7 +228,7 @@ import Testing
         #expect(baseline.repeats(decoded))
         output.published(baseline)
         output.receive(first, status: .complete, now: 12, hasDamage: false)
-        guard case .idle(baseline.epoch)? = await next.next() else { Issue.record("Unchanged pixels were issued again"); return }
+        guard case .idle(baseline.epoch, 12)? = await next.next() else { Issue.record("Unchanged pixels were issued again"); return }
         output.receive(changed, status: .complete, now: 14, hasDamage: true)
         output.receive(changed, status: .idle, now: 20)
         guard case let .frame(last)? = await next.next() else { Issue.record("A heartbeat displaced the final document edit"); return }
@@ -170,6 +240,175 @@ import Testing
         guard case let .frame(resumed)? = await next.next() else { Issue.record("Resume needs a new baseline"); return }
         #expect(resumed.epoch != last.epoch)
         #expect(resumed.repeats(decoded))
+    }
+
+    @Test func identicalPublishedPixelsIgnoreDamageAndPaddingButNeverPendingChangesOrNewEpochs() async throws {
+        let (updates, events) = AsyncStream<WindowFrameStream.Update>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        defer { events.finish() }
+        let output = WindowFrameStream.Output(events, width: 4, height: 4)
+        var next = updates.makeAsyncIterator()
+        let original = try sample(38, padding: 0)
+        let repeated = try sample(38, padding: 211)
+        let changed = try sample(38, padding: 97)
+        // A change to only the last visible alpha byte is still a new picture.
+        let pixel = try #require(changed.imageBuffer)
+        #expect(CVPixelBufferLockBaseAddress(pixel, []) == kCVReturnSuccess)
+        let bytes = try #require(CVPixelBufferGetBaseAddress(pixel)).assumingMemoryBound(to: UInt8.self)
+        bytes[3 * CVPixelBufferGetBytesPerRow(pixel) + 3 * 4 + 3] = 254
+        CVPixelBufferUnlockBaseAddress(pixel, [])
+        output.receive(original, status: .started, now: 1)
+        guard case let .frame(first)? = await next.next() else { Issue.record("Missing first pixels"); return }
+        output.published(first)
+        // Damage metadata is a hint. Different allocator padding changes no pixels.
+        output.receive(repeated, status: .complete, now: 5, hasDamage: true)
+        guard case .idle(first.epoch, 5)? = await next.next() else { Issue.record("Identical pixels caused another publication"); return }
+        output.receive(changed, status: .complete, now: 6, hasDamage: true)
+        guard case let .frame(edit)? = await next.next() else { Issue.record("The one-byte edit was lost"); return }
+        #expect(edit.sequence == first.sequence + 1)
+        // The edit is still being consumed. Returning to the prior bytes must
+        // replace that pending edit, not be mistaken for an unchanged heartbeat.
+        output.receive(repeated, status: .complete, now: 10)
+        guard case let .frame(restored)? = await next.next() else { Issue.record("The final change back was suppressed"); return }
+        #expect(restored.sequence == edit.sequence + 1 && restored.received == 10)
+        output.published(restored)
+        output.receive(original, status: .complete, now: 14)
+        guard case .idle(restored.epoch, 14)? = await next.next() else { Issue.record("Missing unchanged-pixel heartbeat"); return }
+        output.receive(original, status: .suspended, now: 15)
+        output.receive(repeated, status: .complete, now: 16, hasDamage: true)
+        guard case let .frame(resumed)? = await next.next() else { Issue.record("A new epoch needs its own first frame"); return }
+        #expect(resumed.epoch != restored.epoch && resumed.sequence == 1)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func queuedIdleKeepsItsNativeTimeAcrossReadRecovery() async throws {
+        let (updates, events) = AsyncStream<WindowFrameStream.Update>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        defer { events.finish() }
+        let output = WindowFrameStream.Output(events, width: 4, height: 4)
+        let gallery = DesktopWindowGallery(permitsWindow: { _ in true }, lifetime: { _ in nil })
+        var next = updates.makeAsyncIterator()
+        let unchanged = try sample(38), began = ProcessInfo.processInfo.systemUptime - 20
+        output.receive(unchanged, status: .started, now: began)
+        guard case let .frame(first)? = await next.next() else { Issue.record("Missing original pixels"); return }
+        output.published(first)
+        gallery.beginReadGap()
+        output.receive(unchanged, status: .complete, now: began + 4, hasDamage: false)
+        gallery.finishReadGap()
+        guard case let .idle(oldEpoch, oldReceived)? = await next.next() else { Issue.record("Missing queued heartbeat"); return }
+        #expect(oldEpoch == first.epoch && oldReceived == began + 4)
+        let resumed = try #require(gallery.readRecoveryUptime)
+        // Consuming this queued heartbeat after recovery cannot turn its old
+        // native confirmation into a new twelve-second picture lease.
+        #expect(resumed - oldReceived > 12)
+        output.receive(unchanged, status: .complete, now: resumed + 4, hasDamage: false)
+        guard case let .idle(freshEpoch, freshReceived)? = await next.next() else { Issue.record("Static window lost its live heartbeat"); return }
+        #expect(freshEpoch == first.epoch && freshReceived == resumed + 4)
+        #expect(freshReceived > resumed && !gallery.awaitingReadRecovery)
+        #expect(first.received == began && output.receivedFirstFrame(by: began))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aStaticNativePictureNeedsItsContinuousPublishedStreamRatherThanPeriodicHeartbeats() async throws {
+        let (updates, events) = AsyncStream<WindowFrameStream.Update>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        defer { events.finish() }
+        let output = WindowFrameStream.Output(events, width: 4, height: 4)
+        let fixture = DesktopGalleryTargetTests(), window = fixture.window()
+        let target = try #require(DesktopWindowTarget(window, in: fixture.sample([window])))
+        let appearance = UUID(), pixels = try sample(38)
+        var next = updates.makeAsyncIterator()
+        output.receive(pixels, status: .started, now: 10)
+        guard case let .frame(first)? = await next.next() else { Issue.record("Missing original pixels"); return }
+        let image = try #require(first.image())
+        let still = DesktopWindowGallery.Still(target: target, lifetime: appearance,
+            capture: .init(image: image, logicalSize: .init(width: 4, height: 4)), time: 11)
+        output.published(first)
+
+        // An unchanged source need not produce another callback. Its original
+        // actual frame remains usable without inventing a receive or publish time.
+        func matches(bound: Bool = true, readGap: Bool = false) -> Bool {
+            still.matches(target, lifetime: appearance, now: 100,
+                continuousStream: bound && !readGap && first.epoch == output.epoch)
+        }
+        #expect(matches())
+        #expect(!matches(bound: false))
+        #expect(!matches(readGap: true))
+        #expect(!still.matches(target, lifetime: appearance, now: 100))
+        #expect(!still.matches(target, lifetime: UUID(), now: 100, continuousStream: true))
+        #expect(first.received == 10 && still.time == 11 && output.receivedFirstFrame(by: 10))
+
+        // A native interruption invalidates that exact published epoch at once;
+        // a later first frame cannot revive the old epoch's image.
+        output.receive(pixels, status: .suspended, now: 101)
+        guard case .unavailable? = await next.next() else { Issue.record("Missing native withdrawal"); return }
+        #expect(!matches())
+        output.receive(pixels, status: .started, now: 102)
+        guard case let .frame(resumed)? = await next.next() else { Issue.record("Missing resumed pixels"); return }
+        #expect(resumed.epoch != first.epoch && !matches())
+        #expect(first.received == 10 && still.time == 11)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func theLastChangedBufferSurvivesAReadGapWithoutFalselyAcknowledgingPublication() async throws {
+        let (updates, events) = AsyncStream<WindowFrameStream.Update>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        defer { events.finish() }
+        let output = WindowFrameStream.Output(events, width: 4, height: 4)
+        let fixture = DesktopGalleryTargetTests(), window = fixture.window()
+        let target = try #require(DesktopWindowTarget(window, in: fixture.sample([window])))
+        let appearance = UUID(), cache = PreviewPixelCache<DesktopWindowGallery.StillSlot, DesktopWindowGallery.Still>()
+        let gallery = DesktopWindowGallery(permitsWindow: { _ in true }, cache: cache, lifetime: { _ in appearance })
+        gallery.setCard(target.key, on: target.display, owner: UUID(), visible: true)
+        var next = updates.makeAsyncIterator()
+        let original = try sample(38), changed = try sample(207)
+        let began = ProcessInfo.processInfo.systemUptime - 10
+        output.receive(original, status: .started, now: began)
+        guard case let .frame(first)? = await next.next() else { Issue.record("Missing original pixels"); return }
+        let originalImage = try #require(first.image())
+        cache.store(.init(target: target, lifetime: appearance,
+            capture: .init(image: originalImage, logicalSize: .init(width: 4, height: 4)), time: began),
+            for: .current(target.key), cost: try #require(PreviewPixelBudget.charge(originalImage)))
+        output.published(first)
+        gallery.beginReadGap()
+        output.receive(changed, status: .complete, now: began + 2)
+        guard case let .frame(pending)? = await next.next() else { Issue.record("Missing last changed pixels"); return }
+        #expect(gallery.retainsStreamDuringReadGap(target, appearance: appearance))
+        #expect(gallery.awaitingReadRecovery)
+        // Only native idle follows the final change. The output correctly keeps
+        // it suppressed until these exact changed pixels have been published.
+        output.receive(changed, status: .idle, now: began + 6)
+        switch events.yield(.unavailable) {
+        case .enqueued: break
+        default: Issue.record("An idle heartbeat bypassed the unacknowledged changed frame")
+        }
+        guard case .unavailable? = await next.next() else { Issue.record("Unexpected pending heartbeat"); return }
+        #expect(cache.peek(.current(target.key))?.capture.image === originalImage)
+        gallery.finishReadGap()
+        // The consumer must keep this original pending buffer across the gap.
+        // Its receive time stays unchanged; recovery does not fabricate a frame.
+        #expect(!gallery.awaitingReadRecovery)
+        let changedImage = try #require(pending.image())
+        cache.store(.init(target: target, lifetime: appearance,
+            capture: .init(image: changedImage, logicalSize: .init(width: 4, height: 4)), time: pending.received),
+            for: .current(target.key), cost: try #require(PreviewPixelBudget.charge(changedImage)))
+        #expect(cache.peek(.current(target.key))?.capture.image === changedImage)
+        output.published(pending)
+        output.receive(changed, status: .idle, now: began + 10)
+        guard case let .idle(epoch, received)? = await next.next() else { Issue.record("Static window stayed permanently suppressed"); return }
+        #expect(epoch == pending.epoch && received == began + 10)
+        #expect(pending.received == began + 2 && pending.sequence == first.sequence + 1)
+    }
+
+    @Test func aChangedPixelFormatOrBufferSizeCannotBorrowThePublishedPixelProof() async throws {
+        let (updates, events) = AsyncStream<WindowFrameStream.Update>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        defer { events.finish() }
+        let output = WindowFrameStream.Output(events, width: 4, height: 4)
+        var next = updates.makeAsyncIterator()
+        output.receive(try sample(38), status: .started, now: 1)
+        guard case let .frame(first)? = await next.next() else { Issue.record("Missing first pixels"); return }
+        output.published(first)
+        output.receive(try sample(38, pixelFormat: kCVPixelFormatType_32ARGB), status: .complete, now: 5, hasDamage: true)
+        guard case .frame? = await next.next() else { Issue.record("Different pixel interpretation was suppressed"); return }
+        output.receive(try sample(38, width: 8), status: .complete, now: 6, hasDamage: true)
+        guard case .unavailable? = await next.next() else { Issue.record("An incompatible buffer must invalidate its epoch"); return }
+        #expect(output.epoch != first.epoch)
     }
 
     @Test func budgetHandoffsServeNewCardsWithoutRepeatedlyPreemptingTheViewport() {

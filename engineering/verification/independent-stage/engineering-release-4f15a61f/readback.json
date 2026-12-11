@@ -1,0 +1,261 @@
+{
+  "ABI": 1,
+  "Codesign": {
+    "Host": {
+      "CDHash": "7567a7ff1d45caeed5e85f78628b95d1705d86f5",
+      "Identifier": "com.holdsnow.nearpane.alpha",
+      "Signature": "adhoc",
+      "TeamIdentifier": "not set"
+    },
+    "NearpaneAutomation": {
+      "CDHash": "addb772768ce5167a455bede2a5ce66808bca444",
+      "Identifier": "com.holdsnow.nearpane.automation",
+      "Signature": "adhoc",
+      "TeamIdentifier": "not set"
+    },
+    "NearpaneCornerGuardian": {
+      "CDHash": "eac9544fbd548c94af3194007c38a8a161f9db75",
+      "Identifier": "com.holdsnow.nearpane.alpha.corner-guardian",
+      "Signature": "adhoc",
+      "TeamIdentifier": "not set"
+    },
+    "NearpaneDesktopReader": {
+      "CDHash": "01b2b5863d040e60ea1931c7f7e58fb161a0067f",
+      "Identifier": "NearpaneDesktopReader",
+      "Signature": "adhoc",
+      "TeamIdentifier": "not set"
+    },
+    "NearpaneOrdinaryWindowController": {
+      "CDHash": "04d2d920e11abc5fbbfe843656f1af93f6474c95",
+      "Identifier": "NearpaneOrdinaryWindowController",
+      "Signature": "adhoc",
+      "TeamIdentifier": "not set"
+    },
+    "NearpaneSpaceAction": {
+      "CDHash": "cd6165b5d98808320b8e72078ebc7daf844bd737",
+      "Identifier": "NearpaneSpaceAction",
+      "Signature": "adhoc",
+      "TeamIdentifier": "not set"
+    },
+    "Spaces": {
+      "CDHash": "62c4c420d9732cf89edccd493d018158d39a512c",
+      "Identifier": "com.holdsnow.nearpane.module.spaces",
+      "Signature": "adhoc",
+      "TeamIdentifier": "not set"
+    },
+    "SpacesWorker": {
+      "CDHash": "a6352f139c38d609af668fb18395a4768719863d",
+      "Identifier": "com.holdsnow.nearpane.spaces-engine",
+      "Signature": "adhoc",
+      "TeamIdentifier": "not set"
+    },
+    "Sparkle": {
+      "CDHash": "fa888b265b64cae7eddad4ab634837a124ed14a8",
+      "Identifier": "org.sparkle-project.Sparkle",
+      "Signature": "adhoc",
+      "TeamIdentifier": "not set"
+    }
+  },
+  "actualHelperSHA256": {
+    "NearpaneAutomation": "99a297c3dc2ebdd32c85273fea5f071053e6f10a327a4de22ec5f54412c55604",
+    "NearpaneCornerGuardian": "93c6085d73e42f367f99836e0845ec21865756675c461cedc1e0dc61b4ed04d3",
+    "NearpaneDesktopReader": "2639869fbf921cf1e952f8ec04920af6eb7c1f4c989e40df878693ebc25d4c2b",
+    "NearpaneOrdinaryWindowController": "296a3952cc7e5743c636f42cbd148a832d01544fc76fcbedddd1abc985943988",
+    "NearpaneSpaceAction": "38123cf7bd9708df5d28f0803b55c1ed0f403fdc58f384946cabaa9b4f8c6c08"
+  },
+  "appReceipt": {
+    "binaries": {
+      "Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate": {
+        "architectures": [
+          "x86_64",
+          "arm64"
+        ],
+        "sha256": "e562841a720c64a091550ed06886f46482a1e287798e24830a1a5661d456cb53"
+      },
+      "Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle": {
+        "architectures": [
+          "x86_64",
+          "arm64"
+        ],
+        "sha256": "aae86d63402c4816219a03bffc84577c6abd3c080d373492a9e44817624ffe1c"
+      },
+      "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater": {
+        "architectures": [
+          "x86_64",
+          "arm64"
+        ],
+        "sha256": "722dfbfb15026b52d2760ff62927ae7fc93f0b4b76cc0f07b0aa92d84e313f7c"
+      },
+      "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader": {
+        "architectures": [
+          "x86_64",
+          "arm64"
+        ],
+        "sha256": "c3197d7485d27d7dd4ff9b0827d0063099fac198d4e37026a6e8ed84f370338b"
+      },
+      "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer": {
+        "architectures": [
+          "x86_64",
+          "arm64"
+        ],
+        "sha256": "76a793a5a46bbceaddf5e3f36be03e94484b15c31d0e2873b1a8048880b2c952"
+      },
+      "Contents/Helpers/NearpaneAutomation": {
+        "architectures": [
+          "arm64"
+        ],
+        "sha256": "99a297c3dc2ebdd32c85273fea5f071053e6f10a327a4de22ec5f54412c55604"
+      },
+      "Contents/Helpers/NearpaneCornerGuardian": {
+        "architectures": [
+          "arm64"
+        ],
+        "sha256": "93c6085d73e42f367f99836e0845ec21865756675c461cedc1e0dc61b4ed04d3"
+      },
+      "Contents/Helpers/NearpaneDesktopReader": {
+        "architectures": [
+          "arm64"
+        ],
+        "sha256": "2639869fbf921cf1e952f8ec04920af6eb7c1f4c989e40df878693ebc25d4c2b"
+      },
+      "Contents/Helpers/NearpaneOrdinaryWindowController": {
+        "architectures": [
+          "arm64"
+        ],
+        "sha256": "296a3952cc7e5743c636f42cbd148a832d01544fc76fcbedddd1abc985943988"
+      },
+      "Contents/Helpers/NearpaneSpaceAction": {
+        "architectures": [
+          "arm64"
+        ],
+        "sha256": "38123cf7bd9708df5d28f0803b55c1ed0f403fdc58f384946cabaa9b4f8c6c08"
+      },
+      "Contents/MacOS/NearpaneHost": {
+        "architectures": [
+          "arm64"
+        ],
+        "sha256": "cf49c982522ed10a50ce37168ef8f69f6a60a203a5e489f132bec19a741ab9c5"
+      }
+    },
+    "build": 108,
+    "bundleIdentifier": "com.holdsnow.nearpane.alpha",
+    "bundleTreeSHA256": "d6581466d5f5bcac3a11abaf57781bd6b66c99d02f111acf9d12a5d62bb7a268",
+    "executableSHA256": "cf49c982522ed10a50ce37168ef8f69f6a60a203a5e489f132bec19a741ab9c5",
+    "scope": "package_integrity_not_product_acceptance",
+    "spacesWorkerSHA256": "d2a6c65f27c1eda632a2c85a01e35e561a40342e7a9894aee1e82394690f0a1b",
+    "stageEngineABI": 1,
+    "version": "0.1.0"
+  },
+  "archivedResourcesVerified": true,
+  "build": 108,
+  "gatekeeper": "NOT_RUN",
+  "hostID": "com.holdsnow.nearpane.alpha",
+  "hostSHA256": "cf49c982522ed10a50ce37168ef8f69f6a60a203a5e489f132bec19a741ab9c5",
+  "hostZIP": {
+    "Nearpane-0.1.0-108-arm64.zip": {
+      "byteCount": 31040807,
+      "sha256": "82111335e1c7ba897e296defa9271ca8094c473d4416fa491bcf18403d12a019"
+    }
+  },
+  "moduleCatalogSHA256": "c85f94c239cce3fc5fcb4b8ad606fb0ab8eb8c8efafb0ee34db3558159629d87",
+  "modules": [
+    {
+      "archiveName": "Nearpane-0.1.0-108-lyrics.zip",
+      "byteCount": 55346,
+      "id": "com.holdsnow.nearpane.lyrictile",
+      "maximumHostBuild": 108,
+      "minimumHostBuild": 108,
+      "preinstalled": true,
+      "sha256": "b4dbe27203d04f224a8e37ce71c17456d189e50f70cbbb2e4cba9303b25a192e"
+    },
+    {
+      "archiveName": "Nearpane-0.1.0-108-riftlet.zip",
+      "byteCount": 279289,
+      "id": "com.holdsnow.nearpane.riftlet",
+      "maximumHostBuild": 108,
+      "minimumHostBuild": 108,
+      "preinstalled": false,
+      "sha256": "0b392d974722aeae4466cc6770bc07029698945170bd6b16f2cb80280be66a09"
+    },
+    {
+      "archiveName": "Nearpane-0.1.0-108-spaces.zip",
+      "byteCount": 976372,
+      "id": "com.holdsnow.nearpane.desktop",
+      "maximumHostBuild": 108,
+      "minimumHostBuild": 108,
+      "preinstalled": false,
+      "sha256": "912f8e11e4ce24f7fe58ca482f0de21f1ddb2101262644b7635f6c4d4955da86"
+    }
+  ],
+  "nativeIdentity": {
+    "CFBundleIdentifier": "com.holdsnow.nearpane.host",
+    "CFBundleShortVersionString": "0.0.1",
+    "CFBundleVersion": "105",
+    "NearpaneStageEngineSourceRevision": "4f15a61f9185e44abfb6b55739264f832af73715",
+    "NearpaneStageEngineSourceState": "clean"
+  },
+  "nativeInputABI": {
+    "exit": 0,
+    "probe": {
+      "abi": 1,
+      "closed": true,
+      "engines": [
+        {
+          "backend": "corner",
+          "unqualifiedWriteRefused": true
+        },
+        {
+          "backend": "spaces",
+          "unqualifiedWriteRefused": true
+        }
+      ]
+    },
+    "sha256": "5af43f7abb5a6b66c0c926335c357bf2fcc96c05c5a87935764ab03be0f7b7da",
+    "stderr": ""
+  },
+  "nativeResourceSelfCheck": [
+    "Packaged Saytile and Riftlet resources verified."
+  ],
+  "nativeStaticPackageCheck": {
+    "helpersSHA256": {
+      "NearpaneCornerGuardian": "93c6085d73e42f367f99836e0845ec21865756675c461cedc1e0dc61b4ed04d3",
+      "NearpaneDesktopReader": "d4e6a2238851f1b156254751ed8635e09cc362cdfebc083f7ff63824b0becd72",
+      "NearpaneOrdinaryWindowController": "2d07e05c22b6429ea40e6d177aeef7334f3a79b1ba7f0f10c8905ebc6426f2bb",
+      "NearpaneSpaceAction": "c73ed78cfd0558cc8ba1e2a4628aa93b01e6b838de40909b9167d065b38433cb",
+      "NearpaneSpacesEngine": "d2a6c65f27c1eda632a2c85a01e35e561a40342e7a9894aee1e82394690f0a1b"
+    },
+    "log": "/private/tmp/nearpane-r4-offline-release-dec03/source/build/standalone.offline108/products/release/Nearpane.app: 56 resources, SHA-256 8e363600c9d258d63e43ee64c165d6a1aafc84d82a28bc3fc37f26acbad380ee; executable 5af43f7abb5a6b66c0c926335c357bf2fcc96c05c5a87935764ab03be0f7b7da",
+    "resourceSHA256": "8e363600c9d258d63e43ee64c165d6a1aafc84d82a28bc3fc37f26acbad380ee",
+    "status": "PASS"
+  },
+  "notarization": "NOT_RUN",
+  "packagedHostABI": {
+    "exit": -6,
+    "probe": null,
+    "sha256": "cf49c982522ed10a50ce37168ef8f69f6a60a203a5e489f132bec19a741ab9c5",
+    "stderr": "dyld[83753]: Library not loaded: @rpath/Sparkle.framework/Versions/B/Sparkle\n  Referenced from: <DB837661-03EB-38E1-B764-12D35495C3A1> /private/tmp/nearpane-r4-offline-release-dec03/engineering-4f15a61f9185e44abfb6b55739264f832af73715/Nearpane.app/Contents/MacOS/NearpaneHost\n  Reason: tried: '/private/tmp/nearpane-r4-offline-release-dec03/engineering-4f15a61f9185e44abfb6b55739264f832af73715/Nearpane.app/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle' (code signature in <C4231EEC-0FAA-35B1-943B-2DD9BD1523AB> '/private/tmp/nearpane-r4-offline-release-dec03/engineering-4f15a61f9185e44abfb6b55739264f832af73715/Nearpane.app/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle' not valid for use in process: mapping process and mapped file (non-platform) have different Team IDs), '/private/tmp/nearpane-r4-offline-release-dec03/engineering-4f15a61f9185e44abfb6b55739264f832af73715/Nearpane.app/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle' (code signature in <C4231EEC-0FAA-35B1-943B-2DD9BD1523AB> '/private/tmp/nearpane-r4-offline-release-dec03/engineering-4f15a61f9185e44abfb6b55739264f832af73715/Nearpane.app/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle' not valid for use in process: mapping process and mapped file (non-platform) have different Team IDs)\n"
+  },
+  "packagedResourceSelfCheck": "NOT_RUN_after_packaged_dyld_refusal",
+  "packaging": "ADHOC_ENGINEERING_ONLY",
+  "protocol": [
+    "Spaces worker protocol: PASS (sizes, correlation, installed profile and Spaces-only boundary)",
+    "Release host: 0.1.0 (108)"
+  ],
+  "source": "4f15a61f9185e44abfb6b55739264f832af73715",
+  "spacesWorkerSHA256": "d2a6c65f27c1eda632a2c85a01e35e561a40342e7a9894aee1e82394690f0a1b",
+  "sparkle": {
+    "executableSHA256": {
+      "Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate": "e562841a720c64a091550ed06886f46482a1e287798e24830a1a5661d456cb53",
+      "Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle": "aae86d63402c4816219a03bffc84577c6abd3c080d373492a9e44817624ffe1c",
+      "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater": "722dfbfb15026b52d2760ff62927ae7fc93f0b4b76cc0f07b0aa92d84e313f7c",
+      "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader": "c3197d7485d27d7dd4ff9b0827d0063099fac198d4e37026a6e8ed84f370338b",
+      "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer": "76a793a5a46bbceaddf5e3f36be03e94484b15c31d0e2873b1a8048880b2c952"
+    },
+    "feed": "https://nearpane.com/updates/nearpane/appcast.xml",
+    "publicKeySHA256": "9e41a7d94d2d4c5a003d4d28c9719ab48b65a53bdd47b889ba4d46afa3cfa288",
+    "requiresSignedFeed": true,
+    "version": "2.10.1"
+  },
+  "state": "clean",
+  "version": "0.1.0"
+}

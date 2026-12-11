@@ -1,0 +1,19 @@
+{
+  "sourcePath": "/tmp/nearpane-pr16-minimized-native-ci.archive.log",
+  "sourceSHA256": "5fdc981ed8107127763056487c50666d345abb19ce76babb0e9aa771eab42202",
+  "sourceBytes": 7119,
+  "sourceLines": 227,
+  "oneBasedInclusive": true,
+  "segments": [
+    {
+      "startLine": 1,
+      "endLine": 12,
+      "text": "   Compiling nearpane-window-engine v0.1.0 (/private/tmp/nearpane-pr16-20261129-e070/Engine/nearpane-window-engine)\nwarning: multiple associated items are never used\n   --> src/corner/geometry.rs:62:18\n    |\n55  | impl Rect {\n    | --------- associated items in this implementation\n...\n62  |     pub const fn from_parts(origin: Point, size: Size) -> Self {\n    |                  ^^^^^^^^^^\n...\n67  |     pub const fn origin(&self) -> Point {\n    |                  ^^^^^^\n"
+    },
+    {
+      "startLine": 197,
+      "endLine": 227,
+      "text": "\nwarning: function `zone_owner` is never used\n  --> src/corner/sliver.rs:74:8\n   |\n74 | pub fn zone_owner(front_to_back: &[Listed], zone: Rect, own_pid: i32, shield: &Shield) -> Option<Listed> {\n   |        ^^^^^^^^^^\n\nwarning: method `seen_through` is never used\n   --> src/corner/sliver.rs:125:12\n    |\n112 | impl DockBar {\n    | ------------ method in this implementation\n...\n125 |     pub fn seen_through(&self, pid: i32, layer: i64, bounds: Rect, at: Point) -> bool {\n    |            ^^^^^^^^^^^^\n\nwarning: constant `DOCK_REACH` is never used\n   --> src/corner/sliver.rs:148:11\n    |\n148 | pub const DOCK_REACH: f64 = 160.0;\n    |           ^^^^^^^^^^\n\nwarning: function `dock_reach` is never used\n   --> src/corner/sliver.rs:154:8\n    |\n154 | pub fn dock_reach(bar: Rect, window: Rect) -> Rect {\n    |        ^^^^^^^^^^\n\nwarning: `nearpane-window-engine` (lib) generated 31 warnings\n    Finished `release` profile [optimized] target(s) in 12.24s\n/private/tmp/nearpane-pr16-20261129-e070/build/standalone.pr16-native/cache/window-engine/aarch64-apple-darwin/f4d026c7ae5e866d943d89c18995f5fe2a2526da1fde381d860d909b7d4cb83f/libnearpane_window_engine.a\n"
+    }
+  ]
+}

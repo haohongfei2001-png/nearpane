@@ -1,0 +1,48 @@
+{
+  "run": 46531804549,
+  "sourceRevision": "50d5f28f9be2c656565451747c6885eb51011c2c",
+  "files": [
+    {
+      "original": "independent-runtime/runtime/engine-result.json",
+      "path": "engine-result.json",
+      "sha256": "53d823c1743733417eea3bb8fbd7f89c5ca053487f869fe7f34863318d846491",
+      "bytes": 4382
+    },
+    {
+      "original": "independent-runtime/runtime/engine.log",
+      "path": "engine.log.gz",
+      "sha256": "3e74f7526e71f15b3f12bb6b11064b7b09e349a7e499c98bc2b10fdba1f5e0bb",
+      "bytes": 53102
+    },
+    {
+      "original": "independent-runtime/runtime/engine.stderr.log",
+      "path": "engine.stderr.log.gz",
+      "sha256": "7a016c39e440e019b4d7a5b22846fddb2522d28f8b454f576f7afae707439202",
+      "bytes": 630826
+    },
+    {
+      "original": "independent-runtime/runtime/config.json",
+      "path": "config.json",
+      "sha256": "6a3f71a5ffa0f7ee9aaaced70d4b61b3fd22041765eb9b18b284cf4a084a9705",
+      "bytes": 1938
+    },
+    {
+      "original": "independent-runtime/runtime/engine.json",
+      "path": "engine.json",
+      "sha256": "67580aaef7d093b880b8dfd0fed2c8570e0458bfee83ff285583378f6f2e7f89",
+      "bytes": 92
+    },
+    {
+      "original": "independent-runtime/runtime/fixture-cleanup.json",
+      "path": "fixture-cleanup.json",
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198",
+      "bytes": 117
+    },
+    {
+      "original": "independent-runtime/runtime/ci-workspace-cleanup-receipt.json",
+      "path": "ci-workspace-cleanup-receipt.json",
+      "sha256": "c79fac5d42f61f183f5aa1ff2f325c8d8321a1e05f914c52ca88c890c400ed44",
+      "bytes": 579
+    }
+  ]
+}

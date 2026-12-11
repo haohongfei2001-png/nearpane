@@ -280,7 +280,11 @@ private let fixtureDisplayID = "7AE8A89E-A767-4F89-9303-85AE9A867EDD"
             }
             let during = await feed.readNow()
             if change == .unreadableSidebar || change == .crossOwner {
-                #expect(during == nil && feed.lifetime(of: first.key) == nil)
+                #expect(during == nil && feed.managementSnapshot == nil)
+                #expect(feed.lifetime(of: first.key) == firstLife && feed.lifetime(of: second.key) == secondLife)
+                #expect(feed.boundSidebarPair != nil)
+                if change == .crossOwner { #expect(feed.boundSidebarPair?.loss == .readerUnavailable) }
+                else { #expect(feed.boundSidebarPair?.loss == nil) }
             } else if [.disappeared,.changedMembership,.replaced,.changedRole].contains(change) {
                 #expect(during != nil && feed.boundSidebarPair?.loss != nil)
             }
@@ -288,6 +292,7 @@ private let fixtureDisplayID = "7AE8A89E-A767-4F89-9303-85AE9A867EDD"
             world.windows = [a,b]; world.sticky.removeAll()
             world.missingFromAX.removeAll(); world.nonOrdinary.removeAll()
             _ = await feed.readNow()
+            if change == .crossOwner { #expect(feed.boundSidebarPair?.loss == .readerUnavailable) }
         }
         if change == .unreadableSidebar || change == .omittedFromAX {
             try await tiling.place(drop(left: true), allowed: { intentCurrent })

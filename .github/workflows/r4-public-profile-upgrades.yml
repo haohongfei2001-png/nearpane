@@ -1,0 +1,80 @@
+name: Original public profiles on the notarized R4 candidate
+on:
+  workflow_call:
+    inputs:
+      only_105: {required: false, type: boolean, default: false}
+      observe_ordinary_105: {required: false, type: boolean, default: false}
+      complete_101_module_cycle: {required: false, type: boolean, default: false}
+      frozen_source: {required: true, type: string}
+      install_draft: {required: true, type: string}
+      dmg_asset: {required: true, type: string}
+      dmg_sha: {required: false, type: string}
+      module_draft: {required: false, type: string}
+      module_asset: {required: true, type: string}
+      module_packet_sha: {required: false, type: string}
+jobs:
+  upgrade:
+    runs-on: macos-26
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        build: ${{ fromJSON(inputs.only_105 && '[105]' || '[101,123]') }}
+    permissions:
+      contents: write # GitHub requires push permission even to read an unpublished Release.
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.frozen_source }}
+          path: build/frozen-r4
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ matrix.build == 123 && '2d0789cd61cc1067d6008e56419e1c685acca9df' || matrix.build == 105 && '530027fb992a1f756993a199c39c6441d1095805' || '51e81b81f07c683ff26b2f68cb7abdf07932e38e' }}
+          path: build/original-lyrics
+          persist-credentials: false
+          sparse-checkout: |
+            Products/LyricTile/Sources/LyricCore
+            Products/LyricTile/Sources/LyricServices
+      - name: Prepare original version manifests and offline content importer
+        env:
+          FROZEN: ${{ inputs.frozen_source }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$FROZEN" abd5668f918bfed8739ddf7bfd3831e53c36a609 1c7adc6df68d8c43930ef944163c022d1bcb3d9c
+          mkdir -p build/previous-import/Seed
+          cp scripts/acceptance/previous-lyric-import/Seed.swift build/previous-import/Seed
+          cp scripts/acceptance/previous-lyric-import/Package.swift build/previous-import
+          cp -R build/original-lyrics/Products/LyricTile/Sources/{LyricCore,LyricServices} build/previous-import
+          swift build --package-path build/previous-import --product Seed
+      - name: Exercise the installed predecessor, same-volume upgrade and original profile
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INSTALL_DRAFT: ${{ inputs.install_draft }}
+          DMG_ASSET: ${{ inputs.dmg_asset }}
+          DMG_SHA256: ${{ inputs.dmg_sha }}
+          MODULE_DRAFT: ${{ inputs.module_draft }}
+          MODULE_ASSET: ${{ inputs.module_asset }}
+          MODULE_PACKET_SHA256: ${{ inputs.module_packet_sha }}
+          TARGET_SOURCE: ${{ inputs.frozen_source }}
+          NEARPANE_PUBLIC_PRESET: spaces-r4
+          OBSERVE_ORDINARY: ${{ inputs.observe_ordinary_105 && matrix.build == 105 }}
+          MODULE_CYCLE: ${{ inputs.complete_101_module_cycle && matrix.build == 101 }}
+          PREVIOUS_BUILD: ${{ matrix.build }}
+        run: |
+          extra=()
+          if [[ "$OBSERVE_ORDINARY" == true ]]; then extra+=(--hosted-management); fi
+          if [[ "$MODULE_CYCLE" == true ]]; then extra+=(--module-cycle); fi
+          python3 -B scripts/acceptance/r4_public_upgrade_cloud.py --build "$PREVIOUS_BUILD" \
+            --frozen build/frozen-r4 --prior build/original-lyrics --seed build/previous-import/.build/debug/Seed "${extra[@]}"
+      - name: Retain original receipt files
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r4-public-profile-${{ matrix.build }}-${{ github.run_id }}
+          path: |
+            build/r4-public-upgrade/*.json
+            build/r4-public-upgrade/ordinary-management.zip
+          if-no-files-found: warn

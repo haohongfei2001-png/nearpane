@@ -97,7 +97,7 @@ public struct FullscreenWorkspaceLayout: Equatable, Sendable {
                  trayImageCount: Int = 0, trayHasHistory: Bool = false,
                  buttonBoardExpanded: Bool = false, showsActiveOverflowButton: Bool = false,
                  captureSessionActive: Bool = false,
-                 usesDualSurface: Bool = false) {
+                 usesDualSurface: Bool = false, usage: SidebarUsageState = .init()) {
         guard screen.visibleFrame.geometry.isValid else { return nil }
         let edge = settings.edge ?? .right
         let horizontal = edge.isHorizontal
@@ -145,7 +145,7 @@ public struct FullscreenWorkspaceLayout: Equatable, Sendable {
                     referenceHeight: screen.visibleFrame.height, voiceCompact: voiceCompact,
                     trayRows: trayRows, trayFeedbackHeight: trayFeedbackHeight, fileRows: fileRows, fileFeedbackHeight: fileFeedbackHeight, lyricsHeight: lyricsHeight, notesHeight: notesHeight,
                     notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: voiceMinimumHeight, toolOrder: order,
-                    edge: edge, spaceCount: 0)
+                    edge: edge, spaceCount: 0, usage: usage)
             }
             let initial = compose(maximum)
             guard initial.voice.height > 0 || initial.screenshots.height > 0 ||

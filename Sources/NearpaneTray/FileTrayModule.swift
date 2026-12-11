@@ -66,6 +66,8 @@ public final class FileTrayModule: HostModule {
     public var rowCount: Int { visibleFiles.isEmpty ? 0 : (visibleFiles.count > 2 ? 2 : 1) }
     public var feedbackHeight: Double { imports > 0 || issue != nil || attachmentFeedback != nil ? 40 : 0 }
     public var isBusy: Bool { imports > 0 || mutations > 0 || attachments > 0 }
+    public var sidebarHasContent: Bool { active && !files.isEmpty }
+    public var sidebarInUse: Bool { active && isBusy }
 
     public convenience init(existingRoot: URL, productAttachments: Bool = false) {
         self.init(store: TrayFileStore(root: existingRoot), attachmentService: productAttachments ? SavedFileAttachmentService() : nil)
@@ -335,7 +337,7 @@ public final class FileTrayModule: HostModule {
             }
         }
     }
-    func importFiles(_ urls: [URL]) async {
+    public func importFiles(_ urls: [URL]) async {
         guard active else { return }
         importIssue = nil
         imports += 1

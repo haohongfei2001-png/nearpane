@@ -1,0 +1,554 @@
+{
+  "observation": "Original AppKit fixture inventory while the native divider and full-screen toolbar both reported visible. Coordinates in points. The hosted display top was at y=768.",
+  "affectedObservation": "All eight arms contain both an on-display 32-point toolbar and the same toolbar fully above the display. The earlier fixture considered both obstructing. This correction alone does not establish the location of the right-hand candidate.",
+  "arrangements": {
+    "47093853703/full/independent-runtime/runtime/FixtureA/stderr.log": [
+      {
+        "uptime": 1446.9132642916668,
+        "pid": 51282,
+        "birth": 1796297582872005,
+        "divider": 138,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 139,
+        "toolbarFrame": [
+          0,
+          736,
+          510,
+          32
+        ]
+      },
+      {
+        "uptime": 1447.0128680416667,
+        "pid": 51282,
+        "birth": 1796297582872005,
+        "divider": 138,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 139,
+        "toolbarFrame": [
+          0,
+          768,
+          510,
+          32
+        ]
+      },
+      {
+        "uptime": 1448.0239374166667,
+        "pid": 51282,
+        "birth": 1796297582872005,
+        "divider": 138,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 139,
+        "toolbarFrame": [
+          0,
+          768,
+          510,
+          32
+        ]
+      },
+      {
+        "uptime": 1448.4926513750002,
+        "pid": 51282,
+        "birth": 1796297582872005,
+        "divider": 138,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 139,
+        "toolbarFrame": [
+          0,
+          768,
+          510,
+          32
+        ]
+      },
+      {
+        "uptime": 1449.0190117500001,
+        "pid": 51282,
+        "birth": 1796297582872005,
+        "divider": 138,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 139,
+        "toolbarFrame": [
+          0,
+          768,
+          510,
+          32
+        ]
+      },
+      {
+        "uptime": 1449.1593260416666,
+        "pid": 51282,
+        "birth": 1796297582872005,
+        "divider": 138,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 139,
+        "toolbarFrame": [
+          0,
+          768,
+          510,
+          32
+        ]
+      }
+    ],
+    "47094177733/full/independent-runtime/runtime/FixtureA/stderr.log": [
+      {
+        "uptime": 1655.9959487916667,
+        "pid": 58357,
+        "birth": 1796297902913969,
+        "divider": 148,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 149,
+        "toolbarFrame": [
+          0,
+          736,
+          510,
+          32
+        ]
+      },
+      {
+        "uptime": 1656.0935672500002,
+        "pid": 58357,
+        "birth": 1796297902913969,
+        "divider": 148,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 149,
+        "toolbarFrame": [
+          0,
+          768,
+          510,
+          32
+        ]
+      }
+    ],
+    "47094177733/r4-fast/independent-runtime/runtime/FixtureA/stderr.log": [
+      {
+        "uptime": 655.3625800000001,
+        "pid": 15067,
+        "birth": 1796297037433302,
+        "divider": 128,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 129,
+        "toolbarFrame": [
+          0,
+          736,
+          510,
+          32
+        ]
+      },
+      {
+        "uptime": 655.4765425,
+        "pid": 15067,
+        "birth": 1796297037433302,
+        "divider": 128,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 129,
+        "toolbarFrame": [
+          0,
+          768,
+          510,
+          32
+        ]
+      },
+      {
+        "uptime": 656.294378,
+        "pid": 15067,
+        "birth": 1796297037433302,
+        "divider": 128,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 129,
+        "toolbarFrame": [
+          0,
+          768,
+          510,
+          32
+        ]
+      },
+      {
+        "uptime": 656.6618143333334,
+        "pid": 15067,
+        "birth": 1796297037433302,
+        "divider": 128,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 129,
+        "toolbarFrame": [
+          0,
+          768,
+          510,
+          32
+        ]
+      }
+    ],
+    "47099537157/r4-fast/independent-runtime/runtime/FixtureA/stderr.log": [
+      {
+        "uptime": 757.0924094583333,
+        "pid": 19172,
+        "birth": 1796299081966225,
+        "divider": 128,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 129,
+        "toolbarFrame": [
+          0,
+          736,
+          510,
+          32
+        ]
+      },
+      {
+        "uptime": 757.1854049583334,
+        "pid": 19172,
+        "birth": 1796299081966225,
+        "divider": 128,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 129,
+        "toolbarFrame": [
+          0,
+          768,
+          510,
+          32
+        ]
+      }
+    ],
+    "47101011367/r4-fast/independent-runtime/runtime/FixtureA/stderr.log": [
+      {
+        "uptime": 701.7924199166667,
+        "pid": 16678,
+        "birth": 1796299666034683,
+        "divider": 129,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 130,
+        "toolbarFrame": [
+          0,
+          736,
+          510,
+          32
+        ]
+      },
+      {
+        "uptime": 701.897411875,
+        "pid": 16678,
+        "birth": 1796299666034683,
+        "divider": 129,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 130,
+        "toolbarFrame": [
+          0,
+          768,
+          510,
+          32
+        ]
+      },
+      {
+        "uptime": 704.1210493333334,
+        "pid": 16678,
+        "birth": 1796299666034683,
+        "divider": 129,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 130,
+        "toolbarFrame": [
+          0,
+          768,
+          510,
+          32
+        ]
+      },
+      {
+        "uptime": 704.4541403333334,
+        "pid": 16678,
+        "birth": 1796299666034683,
+        "divider": 129,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 130,
+        "toolbarFrame": [
+          0,
+          768,
+          510,
+          32
+        ]
+      }
+    ],
+    "47101349943/r4-fast/independent-runtime/runtime/FixtureA/stderr.log": [
+      {
+        "uptime": 725.3442903333333,
+        "pid": 16651,
+        "birth": 1796299940373131,
+        "divider": 128,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 129,
+        "toolbarFrame": [
+          0,
+          736,
+          510,
+          32
+        ]
+      },
+      {
+        "uptime": 725.4595036666667,
+        "pid": 16651,
+        "birth": 1796299940373131,
+        "divider": 128,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 129,
+        "toolbarFrame": [
+          0,
+          768,
+          510,
+          32
+        ]
+      }
+    ],
+    "47107457354/r4-fast/independent-runtime/runtime/FixtureA/stderr.log": [
+      {
+        "uptime": 703.67770525,
+        "pid": 14161,
+        "birth": 1796302013355084,
+        "divider": 132,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 133,
+        "toolbarFrame": [
+          0,
+          736,
+          510,
+          32
+        ]
+      },
+      {
+        "uptime": 703.8634840416668,
+        "pid": 14161,
+        "birth": 1796302013355084,
+        "divider": 132,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 133,
+        "toolbarFrame": [
+          0,
+          768,
+          510,
+          32
+        ]
+      }
+    ],
+    "47108391074/full/independent-runtime/runtime/FixtureA/stderr.log": [
+      {
+        "uptime": 1501.059953375,
+        "pid": 50119,
+        "birth": 1796303219711313,
+        "divider": 135,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 136,
+        "toolbarFrame": [
+          0,
+          736,
+          510,
+          32
+        ]
+      },
+      {
+        "uptime": 1501.2205532500002,
+        "pid": 50119,
+        "birth": 1796303219711313,
+        "divider": 135,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 136,
+        "toolbarFrame": [
+          0,
+          768,
+          510,
+          32
+        ]
+      },
+      {
+        "uptime": 1502.5490011250001,
+        "pid": 50119,
+        "birth": 1796303219711313,
+        "divider": 135,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 136,
+        "toolbarFrame": [
+          0,
+          768,
+          510,
+          32
+        ]
+      },
+      {
+        "uptime": 1502.6680296250001,
+        "pid": 50119,
+        "birth": 1796303219711313,
+        "divider": 135,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 136,
+        "toolbarFrame": [
+          0,
+          768,
+          510,
+          32
+        ]
+      },
+      {
+        "uptime": 1503.2876212916667,
+        "pid": 50119,
+        "birth": 1796303219711313,
+        "divider": 135,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 136,
+        "toolbarFrame": [
+          0,
+          768,
+          510,
+          32
+        ]
+      },
+      {
+        "uptime": 1503.5492398333333,
+        "pid": 50119,
+        "birth": 1796303219711313,
+        "divider": 135,
+        "dividerFrame": [
+          510,
+          0,
+          13,
+          768
+        ],
+        "toolbar": 136,
+        "toolbarFrame": [
+          0,
+          768,
+          510,
+          32
+        ]
+      }
+    ]
+  }
+}

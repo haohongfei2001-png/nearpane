@@ -19,7 +19,8 @@ struct PanelSizeLayout {
           trayImageCount: Int = 0,
           favoriteButtonCount: Int = 0, enabledButtonCount: Int = 0,
           showsActiveOverflowButton: Bool = false,
-          buttonBoardExpanded: Bool = false, captureSessionActive: Bool = false, usesDualSurface: Bool = false) {
+          buttonBoardExpanded: Bool = false, captureSessionActive: Bool = false, usesDualSurface: Bool = false,
+          usage: SidebarUsageState = .init()) {
         guard let full = settings.panel(on: screen, fallbackEdge: edge) else { return nil }
         referenceHeight = full.height
         referenceWidth = full.width
@@ -75,7 +76,7 @@ struct PanelSizeLayout {
                 referenceHeight: full.height, voiceCompact: voiceCompact, trayRows: trayRows, trayFeedbackHeight: trayFeedbackHeight, fileRows: fileRows, fileFeedbackHeight: fileFeedbackHeight,
                 lyricsHeight: lyricsHeight, notesHeight: notesHeight, notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: voiceMinimumHeight, toolOrder: toolOrder,
                 edge: selectedEdge, spaceCount: spaceCount,
-                displayAspectRatio: displayAspectRatio ?? screen.frame.width / max(1, screen.frame.height))
+                displayAspectRatio: displayAspectRatio ?? screen.frame.width / max(1, screen.frame.height), usage: usage)
         let domainExtent = horizontal ? layout.contentWidth : layout.contentHeight
         let extent = min(maximum, max(PanelSizeMetrics.minimumSide, domainExtent))
         guard let rect = settings.panel(on: screen, fallbackEdge: edge,
@@ -87,6 +88,6 @@ struct PanelSizeLayout {
                 lyricsHeight: lyricsHeight, notesHeight: notesHeight, notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: voiceMinimumHeight,
                 toolOrder: toolOrder, pinnedCount: pinnedCount,
                 edge: selectedEdge, spaceCount: spaceCount,
-                displayAspectRatio: displayAspectRatio ?? screen.frame.width / max(1, screen.frame.height))
+                displayAspectRatio: displayAspectRatio ?? screen.frame.width / max(1, screen.frame.height), usage: usage)
     }
 }

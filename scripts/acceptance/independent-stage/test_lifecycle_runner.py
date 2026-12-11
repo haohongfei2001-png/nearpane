@@ -1,3 +1,4 @@
+import gzip
 import json
 import os
 from pathlib import Path
@@ -7,11 +8,259 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from run import (confirmed_r4_press, delayed_directory_task, execute, main, observe_capture_markers,
-                 observe_directory_task, runtime_checks, selection_preparation_start)
+from run import (sampled_owner_surfaces, stable_owner_scope, yellow_run_returned, original_dock_observed, parked_owner_observed, original_raise_observed, home_hide_observed, confirmed_r4_press, delayed_directory_task, execute, main, observe_capture_markers,
+                 observe_directory_task, runtime_checks, selection_preparation_start, footprint_sample, summarize_footprint,
+                 finish_observed_idle, idle_spaces_worker)
 
 
 class LifecycleRunnerTests(unittest.TestCase):
+    def test_resource_reader_keeps_legacy_columns_and_binds_actual_pid_birth_parent(self):
+        raw = b"21 20 1700 9 4096 100 200"
+        row = footprint_sample(raw, 21, 1_700_000_009, 20, 0, 100, 100.01)
+        self.assertEqual((row["cpuUserNs"], row["cpuSystemNs"]), (100, 200))
+        self.assertNotIn("reapedChildUserNs", row)
+        expanded = footprint_sample(raw + b" 300 400", 21, 1_700_000_009, 20, 0, 100, 100.01, children=True)
+        self.assertEqual((expanded["reapedChildUserNs"], expanded["reapedChildSystemNs"]), (300, 400))
+        for values in ((raw, 22, 1_700_000_009, 20), (raw, 21, 1_700_000_010, 20),
+                       (raw, 21, 1_700_000_009, 19), (raw + b" 300 400", 21, 1_700_000_009, 20)):
+            with self.assertRaises(ValueError):
+                footprint_sample(*values, 0, 100, 100.01)
+
+    def test_resource_interval_uses_cumulative_nanoseconds_without_capping_multicore_cpu(self):
+        rows = [footprint_sample(f"21 20 1700 9 {4096+i} {i*2_000_000_000} {i*500_000_000} {i*250_000_000} 0".encode(),
+                                 21, 1_700_000_009, 20, i, 100+i, 100.125+i, children=True) for i in range(61)]
+        result = summarize_footprint(rows)
+        self.assertEqual((result["elapsedSeconds"], result["cpuTotalDeltaNs"], result["oneCoreCPUPercent"]),
+                         (60, 150_000_000_000, 250))
+        self.assertEqual((result["reapedChildOneCoreCPUPercent"], result["peakPhysicalFootprint"]), (25, 4156))
+        for changed in (rows[:-1], rows[:-1] + [dict(rows[-1], readEnd=159.99)],
+                        rows[:-1] + [dict(rows[-1], reapedChildUserNs=0)]):
+            with self.assertRaises(ValueError):
+                summarize_footprint(changed)
+
+    def test_resource_interval_requires_the_original_host_completion_without_changing_product_result(self):
+        ready = dict(nonce="original", hostPID=21, hostBirth=99, selection="selection", ownershipEpoch="epoch",
+                     actualR4Inputs=15, startedUptime=100)
+        sampled = dict(status="SAMPLES_RECORDED", ready=ready, firstReadStart=100.1, lastReadEnd=160.2)
+        interval = dict(ready, status="INTERVAL_COMPLETE", sameAcceptedInput=True, endedUptime=165)
+        product = dict(status="MIXED_SELECTION_HOST_RETURNED", nonce="original", hostPID=21, hostBirth=99,
+                       observedIdle=interval)
+        self.assertEqual(finish_observed_idle(sampled, product)["status"], "OBSERVED")
+        for changed in (dict(interval, sameAcceptedInput=False), dict(interval, endedUptime=159), dict(interval, hostBirth=100)):
+            self.assertEqual(finish_observed_idle(sampled, dict(product, observedIdle=changed))["status"], "INCOMPLETE")
+        self.assertEqual((product["status"], sampled["status"]), ("MIXED_SELECTION_HOST_RETURNED", "SAMPLES_RECORDED"))
+
+    def test_resource_worker_comes_only_from_the_current_wal_and_same_host(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve(); support = root / "profile/Nearpane"; support.mkdir(parents=True)
+            owner = dict(backend="spaces", generation="12345678-1234-1234-1234-123456789012")
+            (support / "stage-visibility-v1.json").write_text(json.dumps(dict(owner=owner)))
+            path = support / ("spaces-lifecycle-" + owner["generation"] + ".json")
+            record = dict(owner=owner, host=dict(pid=21, birth=99, executable=str(root / "Host")),
+                          worker=dict(pid=22, birth=100))
+            path.write_text(json.dumps(record))
+            worker, omission = idle_spaces_worker(root, root / "Host", dict(hostPID=21, hostBirth=99))
+            self.assertEqual((worker["pid"], worker["birth"], worker["parentPID"], omission), (22, 100, 21, None))
+            self.assertIsNone(idle_spaces_worker(root, root / "Host", dict(hostPID=21, hostBirth=101))[0])
+
+    def test_resource_opt_in_rejects_diagnostic_capture_before_starting_native_tools(self):
+        env = dict(NEARPANE_R4_OBSERVED_IDLE="1")
+        with tempfile.TemporaryDirectory() as directory, patch("run.build") as build:
+            for values, policy in ((env, "diagnostic"), (dict(env, NEARPANE_R4_FEEDBACK_FRAMES="1"), "production")):
+                with self.assertRaisesRegex(ValueError, "observed idle"):
+                    runtime_checks(Path(directory) / "runtime", values, Path(directory) / "engine.a", "host", 3, "source",
+                                   product_scenario="mixedSelection", trace_policy=policy, host_sampling=False)
+            build.assert_not_called()
+            build.side_effect = ValueError("stop at original fixture setup")
+            custom = dict(env, GITHUB_ACTIONS="true", RUNNER_ENVIRONMENT="xcode-27", GITHUB_REPOSITORY="runner/checkout")
+            result = runtime_checks(Path(directory) / "permitted", custom, Path(directory) / "engine.a", "host", 3, "source",
+                                    product_scenario="mixedSelection", trace_policy="production", host_sampling=False)
+            self.assertEqual(result["phase"], "runtimeToolsBuild")
+            build.assert_called_once()
+
+    def test_owner_surface_report_keeps_a_cg_only_surface_unknown(self):
+        def sample(pid, birth, doc):
+            cg = dict(complete=True, openingCount=44, describedCount=44, closingCount=44,
+                      surfaces=[dict(number=doc), dict(number=doc + 1)])
+            return dict(complete=True, pid=pid, birth=birth, ownerHidden=False, documents=[doc], axWindowsRead=0,
+                        axWindows=[], fixtureBound=True, fixture=cg, external=cg)
+        pair = [sample(2, 20, 10), sample(3, 30, 12)]
+        enrolled = [dict(pid=2, birth=20, number=10), dict(pid=3, birth=30, number=12)]
+        trial = {phase: [dict(ownerSurfaces=pair), dict(ownerSurfaces=pair)]
+                 for phase in ("before", "afterHide", "afterExternalUnhide")}
+        trial["afterTicketOwnerSurfaces"] = pair
+        focus = dict(originalOwnerSurfaces=pair, applicationHide=trial, returnedOwnerSurfaces=pair)
+        report = sampled_owner_surfaces(focus, enrolled)
+        self.assertEqual(report["status"], "PAIRED_INVENTORIES_OBSERVED")
+        self.assertEqual(report["samples"][0]["owners"][0]["surfaces"][1]["classification"], "unboundCGSurface")
+        self.assertFalse(report["grantsApplicationWrite"])
+        for bad in (dict(pair[1], birth=31), pair[0], dict(pair[1], fixture=None), dict(pair[1], documents=[])):
+            focus["returnedOwnerSurfaces"] = [pair[0], bad]
+            self.assertEqual(sampled_owner_surfaces(focus, enrolled)["status"], "INCOMPLETE")
+        focus["returnedOwnerSurfaces"] = []
+        self.assertEqual(sampled_owner_surfaces(focus, enrolled)["status"], "INCOMPLETE")
+
+    def test_sole_owner_measurement_rejects_changed_or_incomplete_rosters(self):
+        def sample(count=1, listed=True, **changes):
+            surface = dict(openingCount=55, descriptionCount=55, closingCount=55, originalPresent=listed,
+                           status=int(listed and count == 1), ownerSurfaceCount=count)
+            surface.update(changes)
+            return dict(originalMinimizedAtHome=True, owner=dict(axWindowsRead=0, ownerAXCount=1,
+                        singletonAXWindow=True, externalOwnerSurfaces=surface))
+        self.assertEqual(stable_owner_scope([sample(), sample()])["surfaceStatus"], 1)
+        self.assertEqual(stable_owner_scope([sample(2), sample(2)])["surfaceStatus"], 0)
+        self.assertEqual(stable_owner_scope([sample(0, False), sample(0, False)])["surfaceStatus"], 0)
+        for bad in (sample(2), sample(status=False), sample(descriptionCount=54), sample(ownerSurfaceCount=0), sample(listed=1)):
+            self.assertIsNone(stable_owner_scope([sample(), bad]))
+        numeric_predicate = sample()
+        numeric_predicate["originalMinimizedAtHome"] = 1
+        self.assertIsNone(stable_owner_scope([numeric_predicate, numeric_predicate]))
+        numeric_singleton = sample()
+        numeric_singleton["owner"]["singletonAXWindow"] = 1
+        self.assertIsNone(stable_owner_scope([numeric_singleton, numeric_singleton]))
+        missing = sample()
+        missing["owner"]["axWindowsRead"] = -25204
+        self.assertIsNone(stable_owner_scope([missing, missing]))
+
+    def test_yellow_focus_refuses_local_or_shared_desktops_before_build_or_input(self):
+        hosted = {"GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": "haohongfei2001-png/nearpane",
+                  "RUNNER_ENVIRONMENT": "github-hosted"}
+        for env, host in (({}, None), (dict(hosted, RUNNER_ENVIRONMENT="self-hosted"), None),
+                          (dict(hosted, NEARPANE_HOSTED_PLATFORM_ONLY="1"), None),
+                          (dict(hosted, GITHUB_REPOSITORY="other/project"), None), (hosted, "product")):
+            with self.subTest(env=env, host=host), tempfile.TemporaryDirectory() as root, patch("run.build") as build:
+                for visible, owner, reordered in ((False, False, False), (True, False, False), (False, True, False), (False, False, True)):
+                    result = runtime_checks(Path(root) / f"{visible}-{owner}-{reordered}", env, None, host, 1, "revision",
+                                            yellow_focus=True, visible_receiver=visible, owner_visibility=owner, home_then_hide=reordered)
+                    self.assertEqual((result["status"], result["fixtureProcessesStarted"]), ("BLOCKED", 0))
+                    self.assertFalse(result["qualificationGranted"])
+                result = runtime_checks(Path(root) / "raise", env, None, host, 1, "revision", yellow_focus=True, original_raise=True)
+                self.assertEqual((result["status"], result["fixtureProcessesStarted"]), ("BLOCKED", 0))
+                result = runtime_checks(Path(root) / "parked", env, None, host, 1, "revision", yellow_focus=True, parked_owner=True)
+                self.assertEqual((result["status"], result["fixtureProcessesStarted"]), ("BLOCKED", 0))
+                build.assert_not_called()
+
+    def test_dock_title_or_action_alone_cannot_authorize_a_press(self):
+        sample = dict(known=True, exactDockTileCount=1, originalAX={"minimized": True}, noFocus=True, cgRead=0)
+        rows = [dict(sample, fixture={"uptime": beat}) for beat in (3.1, 3.2)]
+        miss = dict(complete=True, uniqueOriginal=False, equalOriginal=0)
+        link = dict(complete=True, uniqueOriginal=True, equalOriginal=1, nonmatching=0, code=0,
+                    originalPID=21, originalWindow=22)
+        attrs = dict(AXWindow=miss, AXTopLevelUIElement=miss, AXLinkedUIElements=link)
+        bound = dict(status="ready", dockPID=31, dockBirth=45, dockPIDRead=0, attributeNamesCode=0, candidateCount=1,
+                     actions={"code": 0, "valid": True, "names": ["AXPress"]}, links=attrs)
+        trial = dict(observed=True, usedForRetirement=False, inputEvents=0, firstBinding=bound, secondBinding=bound,
+                     originalDeadline=1, start=2, actionBoundaryEnded=3, ended=3.5, deadline=5, after=rows,
+                     startingSpaces=[5], endingSpaces=[5], endpoint="originalRemainedMinimized", sameDockAXObject=True,
+                     pid=21, window=22, outcome="originalEndpointAfterOneExactDockPressAttempt", attempts=1, actionCode=-25204)
+        self.assertTrue(original_dock_observed(trial))
+        for delta in (dict(links=dict(attrs, AXLinkedUIElements=miss)), dict(actions={"code": 0, "valid": True, "names": []}),
+                      dict(dockBirth=46), dict(links=dict(attrs, AXLinkedUIElements=dict(link, originalPID=33)))):
+            self.assertFalse(original_dock_observed(dict(trial, secondBinding=dict(bound, **delta))))
+        missing = dict(bound, status="noExactPublicLink", links=dict(attrs, AXLinkedUIElements=miss))
+        negative = dict(trial, firstBinding=missing, secondBinding=missing, outcome="noExactPublicLink", attempts=0)
+        del negative["actionCode"]
+        self.assertTrue(original_dock_observed(negative))
+        self.assertFalse(original_dock_observed(dict(negative, attempts=1)))
+
+    def test_original_raise_needs_advertisement_original_window_and_two_fresh_reads(self):
+        row = dict(known=True, exactDockTileCount=1, originalAX={"minimized": True},
+                   noFocus=True, originalFocus=False, cgRead=0, cgOnScreen=None)
+        rows = [dict(row, fixture={"uptime": n}) for n in (12, 12.1)]
+        catalog = dict(valid=True, code=0, advertised=True, names=["AXRaise"])
+        trial = dict(action="AXRaise", observed=True, usedForRetirement=False, inputEvents=0, attempts=1,
+                     originalActionNames=catalog, after=rows, originalDeadline=9, start=10, actionBoundaryEnded=11,
+                     ended=12.2, deadline=13, startingSpaces=[1, 2], endingSpaces=[1, 2], actionCode=0,
+                     outcome="advertisedRaiseReturnedSuccess", endpoint="originalRemainedMinimized")
+        self.assertTrue(original_raise_observed(trial))
+        no = dict(valid=True, code=0, advertised=False, names=[])
+        missing = dict(trial, originalActionNames=no, finalActionNames=no, attempts=0, outcome="originalWindowDidNotAdvertiseRaise")
+        del missing["actionCode"]
+        self.assertTrue(original_raise_observed(missing))
+        for change in (dict(attempts=1), dict(finalActionNames=catalog), dict(actionCode=0)):
+            self.assertFalse(original_raise_observed(dict(missing, **change)))
+        for change in (dict(attempts=2), dict(originalActionNames=no), dict(inputEvents=1), dict(after=rows[:1]),
+                       dict(after=[rows[0], rows[0]]), dict(after=[dict(rows[0], cgRead=-1), rows[1]]),
+                       dict(endpoint="originalClearedVisibleWithFocus"), dict(originalDeadline=10.5), dict(endingSpaces=[2])):
+            self.assertFalse(original_raise_observed(dict(trial, **change)))
+
+    def test_parked_owner_requires_the_exact_sealed_delivery_and_new_endpoint_evidence(self):
+        path = (Path(__file__).resolve().parents[3] / "engineering/verification/independent-stage"
+                / "yellow-focus-46427759568/runtime-engine-result.json.gz")
+        with gzip.open(path) as stream:
+            receipt = json.load(stream)
+        baseline = receipt["yellowFocus"]["homeThenHide"]
+        original = {k: v for k, v in baseline.items() if k != "originalReturnConfirmed"}
+        key = original["independentRouting"]
+        t = key["timestamp"] + 1
+        sealed = dict(nonce=receipt["nonce"], sealed=t, originalExperiment=original)
+        physical = key["postInputPhysical"]
+        rows = [dict(windowSpace=baseline["expectedParking"], parkedMatches=1,
+                     sample=dict(physical, fixture=dict(physical["fixture"], uptime=t+n))) for n in (1, 1.1)]
+        owner = dict(scope="originalDisposableOwnerNSWindowOnly", observed=True, usedForRetirement=False,
+                     inputEventsAfterSeal=0, ownerWrites=1, distinctEndpointSamples=2, countsUnchanged=True,
+                     originalReturnConfirmed=True, reorderAcknowledged=True, sealed=t, originalDeadline=original["deadline"],
+                     originalKeyboardTimestamp=key["timestamp"], start=t+.1, ownerActionBegan=t+.2, ownerAcknowledged=t+.3,
+                     ended=t+1.2, deadline=t+3.1, window=baseline["target"], parked=baseline["expectedParking"],
+                     pid=baseline["pid"], birth=baseline["birth"], after=rows,
+                     outcome="parkedOwnerRetainedKeyWithHiddenMembershipAndFrame")
+        def check(o=owner, receipt=sealed):
+            return parked_owner_observed(dict(parkedOwner=o, homeThenHide=baseline), receipt, sealed["nonce"])
+        self.assertTrue(check())
+        self.assertFalse(check(receipt=dict(sealed, originalExperiment=dict(original, target=0))))
+        self.assertFalse(check(receipt=dict(sealed, nonce="another")))
+        for change in (dict(inputEventsAfterSeal=1), dict(countsUnchanged=False), dict(ownerAcknowledged=t+1.1),
+                       dict(originalReturnConfirmed=False), dict(reorderAcknowledged=False), dict(after=rows[:1]),
+                       dict(outcome="parkedOwnerLostKeyWithHiddenMembershipAndFrame")):
+            self.assertFalse(check(dict(owner, **change)))
+
+    def test_fresh_ordinary_hide_without_a_retained_key_never_runs_owner_write(self):
+        base = dict(known=True, originalFocus=True, cgOnScreen=1, originalAX={"minimized": False}, exactDockTileCount=0)
+        rows = [dict(base, fixture=dict(key=True, main=True, windowCount=0, appCount=0, unassignedCount=0, uptime=t))
+                for t in (10.1, 10.2)]
+        trial = dict(observed=True, target=13, originalHome=1, expectedParking=5, hideParking=5, source="freshVisibleKeyNoYellow",
+                     nativeYellowAttempts=0, ordinaryHideAttempts=1, clearAttempts=0, visibleKeyObserved=True, onscreenReappearance=False,
+                     originalReturnConfirmed=True, finalDistinctSamples=2, productionQualification=False, inputUsedForRetirement=False,
+                     start=10, freshVisibleKeyConfirmed=10.21, hideBegan=10.22, hideEnded=10.30, readbackEnded=10.38, lastInBudgetEnd=12.98,
+                     deadline=13, keyboardExperiment="NOT_RUN", outcome="sameFrontOwnerNoKeyAfterOrdinaryHide", beforeFreshOrdinaryHide=rows)
+        focus = dict(homeThenHide=trial, parkedOwner=dict(ownerWrites=0, reason="freshOrdinaryHideAlreadyReleasedOriginalKey"))
+        self.assertTrue(parked_owner_observed(focus, {}, "nonce", fresh_visible=True))
+        self.assertFalse(parked_owner_observed(focus, {}, "nonce"))
+        for delta in (dict(clearAttempts=1), dict(nativeYellowAttempts=1), dict(beforeFreshOrdinaryHide=rows[:1]),
+                      dict(beforeFreshOrdinaryHide=[rows[0], rows[0]]), dict(freshVisibleKeyConfirmed=10.19), dict(originalReturnConfirmed=False)):
+            self.assertFalse(parked_owner_observed(dict(focus, homeThenHide=dict(trial, **delta)), {}, "nonce", fresh_visible=True))
+        self.assertFalse(parked_owner_observed(focus, {"sealed": 7}, "nonce", fresh_visible=True))
+
+    def test_second_disposable_run_requires_original_cleanup_independent_of_dock_outcome(self):
+        engine = dict(status="UNKNOWN", nonce="abc", cleanup=True, qualificationGranted=False, checks={"cleanup": {"status": "PASS"}})
+        children = [{"command": "ownedWindowQuit", "exit": 0}]*2
+        workspace = {"status": "READY", "cleanup": True}
+        self.assertTrue(yellow_run_returned(engine, "abc", 1, children, workspace))
+        for e, exit_code, c, w in ((dict(engine, nonce="x"), 1, children, workspace), (engine, -9, children, workspace),
+                                   (dict(engine, cleanup=False), 1, children, workspace), (engine, 1, children[:1], workspace),
+                                   (engine, 1, children, dict(workspace, cleanup=False))):
+            self.assertFalse(yellow_run_returned(e, "abc", exit_code, c, w))
+
+    def test_home_hide_requires_real_visible_reappearance_and_post_deadline_keyboard(self):
+        trial = dict(observed=True, target=13, originalHome=1, expectedParking=5, hideParking=5,
+                     ordinaryHideAttempts=1, clearAttempts=1, visibleKeyObserved=True, onscreenReappearance=True,
+                     originalReturnConfirmed=True, finalDistinctSamples=2, productionQualification=False,
+                     inputUsedForRetirement=False, productOutcome="visibleOriginalReappearedDuringYellowRetirement",
+                     start=10, clearEnded=10.04, hideBegan=10.12, hideEnded=10.2, readbackEnded=10.3,
+                     lastInBudgetEnd=12.98, deadline=13, keyboardExperiment="NOT_RUN", outcome="sameFrontOwnerNoKeyAfterOrdinaryHide")
+        self.assertTrue(home_hide_observed(trial))
+        key = dict(sent=True, verified=True, appDeliveries=1, appUnassignedDeliveries=0, timestamp=13.1, receiverWindows=[13])
+        received = dict(trial, keyboardExperiment="ATTEMPTED", outcome="hiddenOriginalReceivedKeyAfterOrdinaryHide", independentRouting=key)
+        self.assertTrue(home_hide_observed(received))
+        self.assertTrue(home_hide_observed(dict(received, independentRouting=dict(key, verified=1))))
+        for bad in (dict(verified="1"), dict(verified=1.0), dict(appDeliveries=0), dict(appUnassignedDeliveries=1)):
+            self.assertFalse(home_hide_observed(dict(received, independentRouting=dict(key, **bad))))
+        self.assertFalse(home_hide_observed(dict(received, independentRouting=dict(key, receiverWindows=[14]))))
+        self.assertFalse(home_hide_observed(dict(received, independentRouting=dict(key, timestamp=12.999))))
+        for change in ({"hideParking": 7}, {"onscreenReappearance": False}, {"originalReturnConfirmed": False},
+                       {"finalDistinctSamples": 1}, {"inputUsedForRetirement": True}, {"lastInBudgetEnd": 13.01}):
+            self.assertFalse(home_hide_observed(dict(trial, **change)))
+
     def test_startup_sample_survives_failure_before_any_r4_input(self):
         result, startup, press, selection, calls, late = self.run_sampled_host(request_press=False)
         self.assertEqual(result["exit"], 2)
@@ -106,8 +355,38 @@ class LifecycleRunnerTests(unittest.TestCase):
                     self.assertIsNone(confirmed_r4_press(output, 123, seen))
             valid = {"schema": 1, "nonce": "fixture", "status": "ISSUED", "issued": True,
                      "axError": 0, "inputUptime": 12, "uptime": 13}
+            scrolls = [dict(action="AXScrollDownByPage", axError=-25204,
+                            reason="scrollActionReturnedError", rediscoverForScrollbar=True),
+                       dict(action="AXValue", axError=0, reason="scrollIssuedRequiresRediscovery")]
+            replaced_control = dict(reason="scrollTargetChanged", rediscoverForControl=True,
+                                    target=dict(batchRead=-25202))
+            wheel = dict(action="CGEventScrollWheel", posted=True, privateEventObserved=True,
+                         privateCounterBefore=0, privateCounterAfter=1,
+                         originalHIDInput=[1, 2, 3, 4, 5], hidBefore=[1, 2, 3, 4, 5], hidAfter=[1, 2, 3, 4, 5],
+                         reason="wheelObservedRequiresRediscovery")
+            visible = dict(reason="targetAlreadyInViewport", viewport=[778, 351, 240, 353],
+                           targetFrame=[778, 520, 240, 184])
+            # Even positive evidence of our one private wheel event only proves
+            # scrolling preparation. It is not a real visible-card AXPress.
+            for preparation in ([replaced_control], scrolls[:1], scrolls, scrolls + [replaced_control],
+                                scrolls + [wheel], scrolls + [wheel, visible],
+                                scrolls + [dict(wheel, privateEventObserved=False, privateCounterAfter=0)],
+                                scrolls + [dict(wheel, privateEventObserved=False, hidAfter=[1, 2, 3, 4, 6])]):
+                result.write_text(json.dumps(dict(valid, status="BLOCKED", issued=False,
+                                                  scrollPreparation=preparation)))
+                self.assertIsNone(confirmed_r4_press(output, 123, seen))
+            binding = dict(source="AXWindowsCanonicalDiscovery", uptime=11, ownerMatches=True,
+                           ownerRead=0, canonicalNumber=68, expectedNumber=68, canonicalNumberRead=0)
+            # Complete discovery and a freshly matched original button are still
+            # preparation; only the later successful AXPress is an actual input.
+            prepared = dict(discoveredPanelIdentity=binding, tree=dict(complete=True, matchingButtons=1),
+                            prePress=dict(sameOriginalElement=True, sameRetainedPanel=True, ownerMatches=True))
+            result.write_text(json.dumps(dict(valid, **prepared, status="BLOCKED", issued=False)))
+            self.assertIsNone(confirmed_r4_press(output, 123, seen))
+            valid.update(prepared)
+            valid["scrollPreparation"] = scrolls + [replaced_control, wheel, visible]
             for field, value in [("status", "BLOCKED"), ("issued", False), ("axError", -25200), ("nonce", "other"),
-                                 ("inputUptime", float("nan")), ("uptime", 11)]:
+                                 ("axError", -25204), ("inputUptime", float("nan")), ("uptime", 11)]:
                 result.write_text(json.dumps(dict(valid, **{field: value})))
                 self.assertIsNone(confirmed_r4_press(output, 123, seen))
             result.write_text(json.dumps(valid))
@@ -231,30 +510,103 @@ class LifecycleRunnerTests(unittest.TestCase):
             root = Path(directory)
             archive = root / "engine.a"
             archive.touch()
-            for disabled in (False, True):
-                output = root / ("disabled" if disabled else "enabled")
+            for disabled, scenario, policy in ((False, "full", "diagnostic"), (True, "full", "diagnostic"),
+                                               (True, "switching", "diagnostic"), (True, "switching", "production")):
+                output = root / (("disabled-" if disabled else "enabled-") + scenario + "-" + policy)
                 argv = ["run.py", str(output), "--scope", "runtime", "--archive", str(archive),
                         "--product-host", str(root / "Nearpane.app")]
                 if disabled:
                     argv.append("--no-host-sampling")
+                if scenario == "switching": argv += ["--product-scenario", "switching"]
+                if policy == "production": argv += ["--trace-policy", policy]
                 with patch.object(sys, "argv", argv), patch("run.platform.system", return_value="Darwin"), \
                         patch("run.os.umask"), patch("run.select_toolchain", return_value={"status": "AVAILABLE"}), \
                         patch("run.subprocess.check_output", return_value="fixture-revision\n"), \
-                        patch("run.runtime_checks", return_value={"status": "PASS", "R4ProductPath": "PASS"}) as runtime, \
+                        patch("run.runtime_checks", return_value={"status": "PASS", "R4ProductPath":
+                            "MEASUREMENT_COMPLETE" if scenario == "switching" else "PASS"}) as runtime, \
                         patch("builtins.print"):
-                    self.assertEqual(main(), 0)
+                    self.assertEqual(main(), 1 if scenario == "switching" else 0)
                 self.assertEqual(runtime.call_args.kwargs["host_sampling"], not disabled)
+                self.assertEqual(runtime.call_args.kwargs["product_scenario"], scenario)
+                self.assertEqual(runtime.call_args.kwargs["trace_policy"], policy)
                 receipt = json.loads((output / "summary.json").read_text())
                 self.assertEqual(receipt["hostSampling"], "disabledByRequest" if disabled else "enabled")
+                self.assertEqual(receipt["productScenario"], scenario)
+                self.assertEqual(receipt["tracePolicy"], policy)
+
+    def test_switching_receipt_cannot_launch_crash_or_lifecycle_or_claim_full_pass(self):
+        apps = {name: {"executable": name} for name in ("FixtureA", "FixtureB", "Controller", "SplitViewHelper")}
+        for change, status in (({}, "MEASUREMENT_COMPLETE"), ({"status": "FAIL", "reason": "focus"}, "FAIL"),
+                               ({"status": "PRODUCT_R4_PASS"}, "UNKNOWN"), ({"nonce": "wrong"}, "UNKNOWN"),
+                               ({"purpose": "lifecycle"}, "UNKNOWN"), ({"productScenario": "full"}, "UNKNOWN"),
+                               ({"cleanup": False}, "UNKNOWN"), ({"qualificationGranted": True}, "UNKNOWN")):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as temporary:
+                directory = Path(temporary) / "runtime"
+                pids = iter((601, 602))
+                commands = []
+                def execute_product(command, out, name, env, *args, **kwargs):
+                    commands.append(name)
+                    if name == "engine":
+                        config = json.loads((out / "config.json").read_text())
+                        (out / "engine-result.json").write_text(json.dumps({"cleanup": True, "nonce": config["nonce"]}))
+                    else:
+                        self.assertEqual(name, "product")
+                        config = json.loads(Path(command[-1]).read_text())
+                        self.assertEqual(config["productScenario"], "switching")
+                        receipt = dict(status="MEASUREMENT_COMPLETE", cleanup=True, nonce=config["nonce"], purpose="product",
+                                       productScenario="switching", qualificationGranted=False, actualR4Inputs=4, foreignWindowReadback=True)
+                        receipt.update(change)
+                        (Path(config["output"]) / "product-result.json").write_text(json.dumps(receipt))
+                    return {"status": "PASS", "exit": 0}
+                def fixture(directory, child, nonce, count):
+                    return {"pid": child.pid, "birth": 1, "windows": [{"number": index + 1} for index in range(count)]}
+                with patch("run.build", return_value=apps), patch("run.wait_fixture", side_effect=fixture), \
+                        patch("run.close_fixture", return_value={"exit": 0}), patch("run.candidate_copy", return_value="host"), \
+                        patch("run.execute", side_effect=execute_product), \
+                        patch("run.subprocess.Popen", side_effect=lambda *a, **k: type("Fixture", (), {"pid": next(pids)})()), \
+                        patch("run.run_host_crash") as crash:
+                    result = runtime_checks(directory, {}, Path(temporary) / "engine.a", "host", 1, "revision",
+                                            host_sampling=False, product_scenario="switching")
+                crash.assert_not_called()
+                self.assertEqual(commands, ["engine", "product"])
+                self.assertEqual(result["productReceipt"]["status"], status)
+                self.assertEqual(result["productReceipt"]["hostCrashRecovery"], "NOT_RUN")
+                self.assertEqual(result["productReceipt"]["lifecycleReceipt"]["reason"], "switchingMeasurementOnly")
+                self.assertEqual(result["overall"], "INCOMPLETE")
+                self.assertFalse(result["qualificationGranted"])
+                if status == "FAIL": self.assertEqual(result["productReceipt"]["reason"], "focus")
 
     def test_disabled_sampling_runs_the_product_command_and_records_explicit_disabled_receipts(self):
+        self.run_unsampled_product("diagnostic")
+
+    def test_production_trace_policy_reaches_the_real_child_without_either_inherited_trace_variable(self):
+        self.run_unsampled_product("production")
+
+    def test_unknown_trace_policy_cannot_build_or_launch_native_tools(self):
+        with tempfile.TemporaryDirectory() as directory, patch("run.build") as build:
+            output = Path(directory) / "runtime"
+            with self.assertRaisesRegex(ValueError, "unknownTracePolicy"):
+                runtime_checks(output, {}, Path(directory) / "engine.a", "host", 3, "revision", trace_policy="off")
+            self.assertFalse(output.exists())
+            build.assert_not_called()
+
+    def run_unsampled_product(self, trace_policy):
         real_popen = subprocess.Popen
         product_sampling = []
         fixture_pids = iter((601, 602))
+        original_env = {"NP_SPACES_LAUNCH_TRACE": "inherited", "NP_SPACES_TOPOLOGY_TRACE": "0", "UNCHANGED": "kept"}
+        expected_trace = {"NP_SPACES_LAUNCH_TRACE": "1", "NP_SPACES_TOPOLOGY_TRACE": "1"} if trace_policy == "diagnostic" else {}
+
+        def check_environment(env):
+            self.assertEqual({key: env[key] for key in expected_names if key in env}, expected_trace)
+            self.assertEqual(env["UNCHANGED"], "kept")
+
+        expected_names = ("NP_SPACES_LAUNCH_TRACE", "NP_SPACES_TOPOLOGY_TRACE")
 
         def popen(command, **kwargs):
             self.assertNotEqual(str(command[0]), "/usr/bin/sample")
             if command[0] in ("fixture-a", "fixture-b"):
+                check_environment(kwargs["env"])
                 return type("Fixture", (), {"pid": next(fixture_pids)})()
             return real_popen(command, **kwargs)
 
@@ -262,12 +614,14 @@ class LifecycleRunnerTests(unittest.TestCase):
             return {"pid": child.pid, "birth": 1, "windows": [{"number": index + 1} for index in range(count)]}
 
         def run_process(command, out, name, env, *args, **kwargs):
+            check_environment(env)
             if name == "engine":
                 config = json.loads((out / "config.json").read_text())
                 (out / "engine-result.json").write_text(json.dumps({"status": "PASS", "cleanup": True, "nonce": config["nonce"]}))
                 return {"status": "PASS"}
             self.assertEqual(name, "product")
             product_sampling.append(kwargs["sample_host"])
+            self.assertIsNone(kwargs["idle_resources"])
             return execute(command, out, name, env, *args, **kwargs)
 
         with tempfile.TemporaryDirectory() as directory:
@@ -275,12 +629,14 @@ class LifecycleRunnerTests(unittest.TestCase):
             host = root / "controlled-product"
             host.write_text("#!" + sys.executable + "\n" + """
 from pathlib import Path
-import json, sys
+import json, os, sys
 config = json.loads(Path(sys.argv[-1]).read_text())
 output = Path(config['output'])
 (output / 'product-action-ran').write_text('controlled action executed')
 (output / 'product-result.json').write_text(json.dumps({'status': 'FAIL', 'cleanup': True,
-    'nonce': config['nonce'], 'reason': 'controlledProductActionCompleted'}))
+    'nonce': config['nonce'], 'reason': 'controlledProductActionCompleted',
+    'traceSeen': {key: os.environ[key] for key in ('NP_SPACES_LAUNCH_TRACE', 'NP_SPACES_TOPOLOGY_TRACE') if key in os.environ},
+    'unrelatedEnvironment': os.environ['UNCHANGED']}))
 """)
             host.chmod(0o700)
             apps = {name: {"executable": executable} for name, executable in
@@ -289,12 +645,21 @@ output = Path(config['output'])
             with patch("run.build", return_value=apps), patch("run.wait_fixture", side_effect=prepared_fixture), \
                     patch("run.close_fixture", return_value={"exit": 0}), patch("run.candidate_copy", return_value=host), \
                     patch("run.execute", side_effect=run_process), patch("run.subprocess.Popen", side_effect=popen):
-                result = runtime_checks(root / "runtime", {}, root / "engine.a", host, 1, "fixture-revision", host_sampling=False)
+                options = {} if trace_policy == "diagnostic" else {"trace_policy": trace_policy}
+                result = runtime_checks(root / "runtime", original_env, root / "engine.a", host, 1, "fixture-revision",
+                                        host_sampling=False, **options)
             self.assertEqual(product_sampling, [None])
             self.assertTrue((root / "runtime/product/product-action-ran").is_file())
             self.assertEqual(result["hostSampling"], "disabledByRequest")
             self.assertEqual(result["productReceipt"]["reason"], "controlledProductActionCompleted")
             self.assertEqual(result["productReceipt"]["hostSampling"], "disabledByRequest")
+            self.assertEqual(result["tracePolicy"], trace_policy)
+            self.assertEqual(result["traceEnvironment"], expected_trace)
+            self.assertEqual(result["productReceipt"]["traceSeen"], expected_trace)
+            self.assertEqual(result["productReceipt"]["unrelatedEnvironment"], "kept")
+            self.assertEqual(result["productReceipt"]["status"], "FAIL")
+            self.assertFalse(result["qualificationGranted"])
+            self.assertEqual(original_env, {"NP_SPACES_LAUNCH_TRACE": "inherited", "NP_SPACES_TOPOLOGY_TRACE": "0", "UNCHANGED": "kept"})
             receipts = list((root / "runtime/product").glob("host-*-sample.json"))
             self.assertEqual(len(receipts), 4)
             for path in receipts:

@@ -9,6 +9,13 @@ mod runtime;
 #[cfg(feature = "spaces")]
 mod spaces;
 
+#[cfg(not(all(feature = "spaces", target_os = "macos")))]
+#[unsafe(no_mangle)]
+pub extern "C" fn np_spaces_single_minimized_owner(_window:u32,_pid:i32,_birth:u64,_home:u64) -> i32 { 0 }
+#[cfg(not(all(feature = "spaces", target_os = "macos")))]
+#[unsafe(no_mangle)]
+pub extern "C" fn np_spaces_enrolled_minimized_owner(_:u32,_:i32,_:u64,_:u64,_:Rect,_:u32,_:u64,_:Rect)->i32 {0}
+
 // Optional backend builds expose the same ABI and never dereference caller storage here.
 #[cfg(not(all(feature = "spaces", target_os = "macos")))]
 #[unsafe(no_mangle)]
@@ -207,6 +214,58 @@ pub unsafe extern "C" fn np_engine_submit(
         };
         let id = find(handle)?.submit(unsafe { request.read() })?;
         unsafe { out.write(id) };
+        Ok(())
+    })
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn np_engine_submit_minimized_with_sibling(
+    handle: u64, original: *const Request, sibling: *const Request, hid: *const [u32; 5], out: *mut u64,
+) -> u32 {
+    boundary(|| {
+        output(out)?;
+        unsafe { out.write(0); header(original)?; header(sibling)?; }
+        if hid.is_null() || !hid.is_aligned() { return Err(INVALID); }
+        let proof = MinimizedSibling { request: unsafe { sibling.read() }, hid: unsafe { hid.read() } };
+        let ticket = find(handle)?.submit_with_sibling(unsafe { original.read() }, proof)?;
+        unsafe { out.write(ticket) };
+        Ok(())
+    })
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn np_engine_submit_minimized_with_original_input(
+    handle: u64, original: *const Request, hid: *const [u32; 5], out: *mut u64,
+) -> u32 {
+    boundary(|| {
+        output(out)?;
+        unsafe { out.write(0); header(original)?; }
+        output(hid.cast_mut())?;
+        let ticket = find(handle)?.submit_with_original_input(unsafe { original.read() }, unsafe { hid.read() })?;
+        unsafe { out.write(ticket) };
+        Ok(())
+    })
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn np_engine_submit_minimized_with_held_peer(
+    handle: u64, original: *const Request, peer: *const Request, hid: *const [u32; 5], out: *mut u64,
+) -> u32 {
+    boundary(|| {
+        output(out)?;
+        unsafe { out.write(0); header(original)?; header(peer)?; }
+        output(hid.cast_mut())?;
+        let ticket = find(handle)?.submit_with_held_peer(unsafe { original.read() },unsafe { peer.read() },unsafe { hid.read() })?;
+        unsafe { out.write(ticket) };
+        Ok(())
+    })
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn np_engine_poll_minimized_handoff(
+    handle: u64, ticket: u64, original: *const Request, receipt: *mut Receipt, endpoint: *mut MinimizedHandoffEndpoint,
+) -> u32 {
+    boundary(|| {
+        output(endpoint)?;
+        unsafe { endpoint.write(MinimizedHandoffEndpoint::default()); header(receipt)?; header(original)?; }
+        let (r, proof) = find(handle)?.poll_with_handoff(ticket, Some(&unsafe { original.read() }))?;
+        unsafe { receipt.write(r); endpoint.write(proof.unwrap_or_default()); }
         Ok(())
     })
 }

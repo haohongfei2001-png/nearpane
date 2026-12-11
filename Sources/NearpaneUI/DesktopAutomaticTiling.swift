@@ -31,16 +31,23 @@ struct DesktopTilingRoster: Equatable {
     }
 }
 
-/// Lives only between a single same-owner drop's second admission and its final readback.
-/// The signed worker holds both original AX objects and checks them and the Space before every write.
+/// Lives only between one drop's second admission and its final readback.
+/// Only a shared signed worker can retain both original AX objects across a reader gap.
 @MainActor final class BoundSidebarPair {
     enum Loss: String {
-        case feedInvalidated, intentUnavailable, topologyChanged, permissionDenied, stageEnabled
+        case feedInvalidated, readerUnavailable, intentUnavailable, topologyChanged, permissionDenied, stageEnabled
         case spaceChanged, windowAbsent, identityChanged, membershipChanged, noLongerOrdinary
     }
     let pair: SidebarPairDrop
+    private let sharedOriginalWorker: Bool
     private(set) var loss: Loss?
-    init(_ pair: SidebarPairDrop) { self.pair = pair }
+    init(_ pair: SidebarPairDrop, sharedOriginalWorker: Bool) {
+        self.pair = pair; self.sharedOriginalWorker = sharedOriginalWorker
+    }
+
+    func readerUnavailable() {
+        if !sharedOriginalWorker { revoke(.readerUnavailable) }
+    }
 
     func revoke(_ reason: Loss) {
         guard loss == nil else { return }
@@ -237,14 +244,14 @@ struct DesktopTilingRoster: Equatable {
             let sameWorker = manager.activeIDs.isEmpty && missing.count == 2 && new.count == 2 &&
                 a.key.pid == b.key.pid && a.key.birth == b.key.birth &&
                 selected.allSatisfy { handle in handle.desktopBinding == desktop && new.contains { $0 === handle } }
-            let bound = sameWorker ? BoundSidebarPair(pair) : nil
+            let bound = BoundSidebarPair(pair, sharedOriginalWorker: sameWorker)
             feed.boundSidebarPair = bound
             defer { feed.boundSidebarPair = nil }
             var usedBoundWindows = false
             @MainActor func placementCurrent() -> Bool {
-                guard let bound else { return current() }
                 guard epoch == dispatchEpoch, allowed(), !ending, nativeModeAvailable() else { bound.revoke(.intentUnavailable); return false }
                 guard bound.loss == nil else { return false }
+                guard sameWorker else { return cardsMatch() }
                 if !cardsMatch() && !usedBoundWindows {
                     usedBoundWindows = true
                     Self.pairLog.info("phase=pairUsingBoundWindows")

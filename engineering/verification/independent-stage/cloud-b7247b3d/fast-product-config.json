@@ -1,0 +1,72 @@
+{
+  "fixtures": [
+    {
+      "birth": 1795969396354452,
+      "directory": "/Users/runner/work/_temp/independent-runtime/runtime/FixtureA",
+      "executable": "/Users/runner/work/_temp/independent-runtime/runtime/kit/FixtureA.app/Contents/MacOS/FixtureA",
+      "pid": 10952,
+      "windows": [
+        {
+          "frame": [
+            120,
+            180,
+            250,
+            202
+          ],
+          "fullScreen": 0,
+          "index": 0,
+          "key": false,
+          "miniaturized": false,
+          "number": 53,
+          "text": "Fixture 0 / ready",
+          "visible": true
+        },
+        {
+          "frame": [
+            400,
+            180,
+            250,
+            202
+          ],
+          "fullScreen": 0,
+          "index": 1,
+          "key": false,
+          "miniaturized": false,
+          "number": 55,
+          "text": "Fixture 1 / ready",
+          "visible": true
+        }
+      ]
+    },
+    {
+      "birth": 1795969397218483,
+      "directory": "/Users/runner/work/_temp/independent-runtime/runtime/FixtureB",
+      "executable": "/Users/runner/work/_temp/independent-runtime/runtime/kit/FixtureB.app/Contents/MacOS/FixtureB",
+      "pid": 10954,
+      "windows": [
+        {
+          "frame": [
+            680,
+            180,
+            250,
+            202
+          ],
+          "fullScreen": 0,
+          "index": 0,
+          "key": false,
+          "miniaturized": false,
+          "number": 56,
+          "text": "Fixture 0 / ready",
+          "visible": true
+        }
+      ]
+    }
+  ],
+  "iterations": 3,
+  "nonce": "aca44fe7-018b-4b53-bbe8-4493cd6e0004",
+  "output": "/Users/runner/work/_temp/independent-runtime/runtime/product",
+  "profile": "/Users/runner/work/_temp/independent-runtime/runtime/product/profile",
+  "r4Controller": "/Users/runner/work/_temp/independent-runtime/runtime/kit/Controller.app/Contents/MacOS/Controller",
+  "schema": 1,
+  "systemHelper": "/Users/runner/work/_temp/independent-runtime/runtime/kit/SplitViewHelper"
+}

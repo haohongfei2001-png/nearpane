@@ -5,6 +5,121 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct ConfigurationTests {
+    @Test(arguments: [false, true])
+    func betaMinimizationKeyMigratesWithoutReplacingDurablePreferences(minimized: Bool) async throws {
+        let url = temporaryURL()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let store = FileConfigurationStore(url: url)
+        var initial = HostConfiguration()
+        initial.edge = .left
+        initial.modules = [.init(id: BuiltinCatalog.memo, enabled: true)]
+        try await store.save(initial)
+        var legacy = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        legacy.removeValue(forKey: "surfaceMinimized")
+        legacy["sidebarMinimized"] = minimized
+        try JSONSerialization.data(withJSONObject: legacy).write(to: url)
+        let migrated = try await store.load()
+        #expect(migrated.surfaceMinimized == minimized && !migrated.surfaceHidden)
+        #expect(migrated.edge == initial.edge && migrated.modules == initial.modules)
+        try await store.save(migrated)
+        let encoded = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        #expect(encoded["sidebarMinimized"] == nil && encoded["surfaceMinimized"] as? Bool == minimized)
+        #expect(try await store.load() == migrated)
+
+        // An explicit modern choice wins if an older writer left both keys.
+        legacy["surfaceMinimized"] = !minimized
+        legacy["surfaceHidden"] = true
+        try JSONSerialization.data(withJSONObject: legacy).write(to: url)
+        let modern = try await store.load()
+        #expect(modern.surfaceMinimized == !minimized && modern.surfaceHidden)
+    }
+
+    @Test func clockSaveFailureDoesNotDiscardEarlierDurableDisplaySettings() async throws {
+        let url = temporaryURL()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let store = FileConfigurationStore(url: url, activeProfile: true)
+        try await store.save(.init())
+        let host = HostSession(store: store)
+        await host.start()
+        var display = DisplaySettings()
+        display.edge = .left
+        await host.setDisplaySettings(display, id: "primary")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent()
+            .appendingPathComponent("clock-time-zone.v1.json"), withIntermediateDirectories: false)
+        await host.setClockTimeZone("Asia/Shanghai")
+        #expect(host.configurationSaveFailed && host.configuration.clockTimeZoneID == nil)
+        await Task.yield()
+        #expect(host.configurationSaveFailed)
+        host.stop()
+        #expect(host.configurationSaveFailed)
+        #expect(try await store.load().displays["primary"]?.edge == .left)
+    }
+
+    @Test func savedLegacyHideBecomesVisibleMinimizationWithoutChangingRuntimeWithdrawal() async throws {
+        var original = HostConfiguration()
+        original.surfaceHidden = true
+        original.modules = [.init(id: BuiltinCatalog.memo, enabled: true)]
+        var legacy = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(original)) as? [String: Any])
+        legacy.removeValue(forKey: "surfaceMinimized")
+        let decoded = try JSONDecoder().decode(HostConfiguration.self, from: JSONSerialization.data(withJSONObject: legacy))
+        let store = MemoryConfigurationStore(decoded)
+        let host = HostSession(store: store)
+        await host.start()
+        #expect(host.configuration.surfaceMinimized && !host.configuration.surfaceHidden)
+        #expect(store.value.surfaceMinimized && !store.value.surfaceHidden)
+        #expect(store.value.modules.contains { $0.id == BuiltinCatalog.memo && $0.enabled })
+        await host.setSurfaceMinimized(false)
+        await host.setSurfaceHidden(true)
+        #expect(host.configuration.surfaceHidden && !host.configuration.surfaceMinimized)
+        host.stop()
+    }
+
+    @Test func displayAndModuleWritesRemainOrderedAcrossMinimizationAndStop() async throws {
+        let url = temporaryURL()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let store = FileConfigurationStore(url: url)
+        let host = HostSession(store: store)
+        await host.start()
+        var display = DisplaySettings()
+        display.measures[.panelWidth] = .init(310)
+        await host.setDisplaySettings(display, id: "primary")
+        display.measures[.panelWidth] = .init(324)
+        await host.setDisplaySettings(display, id: "primary")
+        #expect(host.configuration.displays["primary"]?.measures[.panelWidth]?.value == 324)
+        #expect(await host.handle(.setEnabled(BuiltinCatalog.memo, false)) == .accepted)
+        await host.setSurfaceMinimized(true)
+        host.stop()
+        let saved = try await store.load()
+        #expect(saved.displays["primary"]?.measures[.panelWidth]?.value == 324 && saved.surfaceMinimized)
+        #expect(saved.modules.first { $0.id == BuiltinCatalog.memo }?.enabled == false)
+        #expect(!host.configurationSaveFailed)
+        await Task.yield()
+        #expect(!host.configurationSaveFailed)
+    }
+
+    @Test func failedDisplaySavePreservesThePublishedConfigurationAndOriginalBytes() async throws {
+        let url = temporaryURL(), backup = url.deletingLastPathComponent().appendingPathExtension("original")
+        defer {
+            try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+            try? FileManager.default.removeItem(at: backup)
+        }
+        let store = FileConfigurationStore(url: url)
+        try await store.save(.init())
+        let original = try Data(contentsOf: url)
+        let host = HostSession(store: store)
+        await host.start()
+        let before = host.configuration
+        try FileManager.default.moveItem(at: url.deletingLastPathComponent(), to: backup)
+        try Data("blocked-directory".utf8).write(to: url.deletingLastPathComponent())
+        var display = DisplaySettings()
+        display.edge = .left
+        #expect(await !host.setDisplaySettings(display, id: "primary"))
+        #expect(host.configuration == before)
+        host.stop()
+        #expect(host.configurationSaveFailed)
+        #expect(try Data(contentsOf: backup.appendingPathComponent(url.lastPathComponent)) == original)
+    }
+
     @Test func globalAccentSurvivesRestartWithoutAWorkRectRefresh() async throws {
         let url = temporaryURL()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }

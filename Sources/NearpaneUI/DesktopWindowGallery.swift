@@ -155,13 +155,38 @@ struct DesktopWindowTarget: Equatable {
     }
 
     @MainActor func pictureEligibility(needsMembership: Bool, owner: DesktopPreviewOwner?, audit: PreviewPipelineAudit?) -> PreviewPipelineAudit.Reason {
+        #if DEBUG
+        let began = ProcessInfo.processInfo.systemUptime
+        var step = "owner"
+        var stepBegan = began
+        var costs = [String: Double]()
+        func finishStep(_ next: String) {
+            let now = ProcessInfo.processInfo.systemUptime
+            costs[step] = (now - stepBegan) * 1_000
+            step = next; stepBegan = now
+        }
+        defer {
+            let now = ProcessInfo.processInfo.systemUptime
+            costs[step] = (now - stepBegan) * 1_000
+            if now - began >= 0.05 {
+                IndependentStageTrace.record("preview-physical-check-slow", ["pid": key.pid, "window": key.number,
+                    "beganUptime": began, "durationMS": (now - began) * 1_000, "stepsMS": costs])
+            }
+        }
+        #endif
         let observed = DesktopPreviewOwner.read(key, find: NSRunningApplication.init(processIdentifier:))
         let checked = DesktopPreviewOwner.resolve(observed, key: key, bound: owner)
         audit?.record(key, .owner, checked.evidence)
         guard checked.allowed else { return .ownerUnavailable }
-        if !needsMembership, !(NSWindow.windowNumbers(options: .allApplications) ?? []).contains(NSNumber(value: key.number)) {
-            return .publicListMissing
-        }
+        // The single original surface read below already verifies onscreen
+        // presence for ordinary live pictures, alongside owner, sharing and
+        // exact geometry. Re-enumerating every application's current windows
+        // for each delivery/draw can block the UI actor for seconds. Initial
+        // stream admission and window actions retain their public-list proof;
+        // offstage captures retain their independent membership witness.
+        #if DEBUG
+        finishStep("surfaceMetadata")
+        #endif
         return surfaceReason(visible: !needsMembership, matchFrame: true, for: .picture)
     }
 
@@ -241,10 +266,16 @@ struct DesktopWindowTarget: Equatable {
                 (use == .previous || candidate.presentedSize != capture.logicalSize)
         }
 
-        func matches(_ candidate: DesktopWindowTarget, lifetime current: UUID?, now: TimeInterval, confirmedAt: TimeInterval? = nil) -> Bool {
+        func matches(_ candidate: DesktopWindowTarget, lifetime current: UUID?, now: TimeInterval,
+                     confirmedAt: TimeInterval? = nil, continuousStream: Bool = false) -> Bool {
             let confirmation = confirmedAt ?? time
+            // ScreenCaptureKit delivers changes, not periodic heartbeats. A
+            // still-current continuous stream keeps its last actual picture.
+            // Callers must bind that original live stream and published epoch;
+            // read gaps and detached/suspended caches retain the bounded path.
             return use == .current && current == lifetime && target.samePicture(as: candidate) &&
-                confirmation >= time && now >= confirmation && now - confirmation < 12
+                confirmation >= time && now >= confirmation &&
+                (continuousStream || now - confirmation < DesktopWindowGallery.currentFrameLifetime)
         }
 
         func canDisplayLastFrame(_ candidate: DesktopWindowTarget, appearance: UUID?, originalMatches: (UUID) -> Bool) -> Bool {
@@ -299,6 +330,7 @@ struct DesktopWindowTarget: Equatable {
             return saved.matchesDeparture(member, departure, now: now, appearance: member.appearance) ? saved : nil
         }
     }
+    nonisolated private static let currentFrameLifetime: TimeInterval = 12
     private static let firstFrameTimeout: TimeInterval = 5
     /// A live stream can deliver up to 60 frames per second. Its native pixel
     /// admission reads must not compete with a queued or running window action
@@ -307,6 +339,15 @@ struct DesktopWindowTarget: Equatable {
     /// every caller performs its complete native admission again afterward.
     static func awaitDispatchTurn(navigation: NativeSidebarNavigation = .shared,
                                   current: () -> Bool) async -> Bool {
+        let waitingSince = navigation.isDispatching ? ProcessInfo.processInfo.systemUptime : nil
+        if waitingSince != nil { IndependentStageTrace.record("preview-dispatch-yield-began") }
+        defer {
+            if let waitingSince {
+                IndependentStageTrace.record("preview-dispatch-yield-ended", [
+                    "durationMS": (ProcessInfo.processInfo.systemUptime - waitingSince) * 1_000,
+                    "dispatching": navigation.isDispatching, "cancelled": Task.isCancelled])
+            }
+        }
         while navigation.isDispatching {
             guard !Task.isCancelled, current() else { return false }
             do { try await Task.sleep(for: .milliseconds(20)) } catch { return false }
@@ -319,6 +360,8 @@ struct DesktopWindowTarget: Equatable {
         let identity = UUID()
         var target: DesktopWindowTarget
         let incarnation: UUID, run: UUID, stream: WindowFrameStream
+        let captureTicket: StagePreviewCaptureGate.Ticket
+        let captureStop: StagePreviewCaptureGate.CaptureStop
         let window: SCWindow
         let screen: SCDisplay?
         let needsMembership: Bool
@@ -332,20 +375,74 @@ struct DesktopWindowTarget: Equatable {
         var confirmedAt: TimeInterval?
         var checkedRevision: UInt64?
         var cancelled = false
-        init(_ target: DesktopWindowTarget, incarnation: UUID, run: UUID, stream: WindowFrameStream, needsMembership: Bool,
-             app: NSRunningApplication, window: SCWindow, screen: SCDisplay?) {
+        init(_ target: DesktopWindowTarget, incarnation: UUID, run: UUID, stream: WindowFrameStream,
+             captureTicket: StagePreviewCaptureGate.Ticket, needsMembership: Bool,
+             app: NSRunningApplication, window: SCWindow, screen: SCDisplay?,
+             stopped: @escaping (Bool) -> Void) {
             self.target = target; self.incarnation = incarnation; self.run = run; self.stream = stream
+            self.captureTicket = captureTicket
+            captureStop = .init(stop: { await stream.stop() }, finished: stopped)
             self.window = window; self.screen = screen
             self.needsMembership = needsMembership
+            #if DEBUG
+            let ownerBegan = ProcessInfo.processInfo.systemUptime
+            #endif
             owner = DesktopPreviewOwner(key: target.key, app: app)
+            #if DEBUG
+            IndependentStageTrace.record("preview-stream-owner-bound", [
+                "pid": target.key.pid, "window": target.key.number, "stream": identity.uuidString,
+                "acquiredUptime": acquired, "ownerBound": owner != nil,
+                "durationMS": (ProcessInfo.processInfo.systemUptime - ownerBegan) * 1_000])
+            #endif
         }
         func cancel() {
             cancelled = true
             stream.finishOutput()
             task?.cancel()
+            StagePreviewCaptureGate.shared.mark(captureTicket, .stopping)
+            captureStop.request()
+        }
+        func firstFrameTimedOut(at now: TimeInterval) -> Bool {
+            sequence == 0 && now - acquired > DesktopWindowGallery.firstFrameTimeout &&
+                !stream.receivedFirstFrame(by: acquired + DesktopWindowGallery.firstFrameTimeout)
         }
     }
     @ObservationIgnored private var streams = [DesktopWindowKey: Live]()
+    @ObservationIgnored private let captureGate = StagePreviewCaptureGate.shared
+    @ObservationIgnored private(set) var awaitingReadRecovery = false
+    @ObservationIgnored private(set) var readRecoveryUptime: TimeInterval?
+
+    /// A failed overview read withdraws frame publication, not the identity of
+    /// an already owned stream. Normal in-flight reads never enter this state.
+    func beginReadGap() {
+        guard !awaitingReadRecovery else { return }
+        awaitingReadRecovery = true
+        IndependentStageTrace.record("preview-read-gap-began")
+        for events in changes.values { events.yield(()) }
+    }
+
+    func finishReadGap() {
+        guard awaitingReadRecovery else { return }
+        awaitingReadRecovery = false
+        let resumed = ProcessInfo.processInfo.systemUptime
+        readRecoveryUptime = resumed
+        IndependentStageTrace.record("preview-read-gap-ended", ["resumedUptime": resumed])
+        for events in changes.values { events.yield(()) }
+    }
+
+    /// This only retains an existing capture. Physical owner, permission,
+    /// visibility and the original first-frame deadline are checked by its caller.
+    func retainsStreamDuringReadGap(_ target: DesktopWindowTarget, appearance: UUID) -> Bool {
+        awaitingReadRecovery && lifetime(target.key) == appearance && permitsWindow(target.key) &&
+            cards[target.display]?[target.key] != nil
+    }
+    private struct SuspendedFrame {
+        let target: DesktopWindowTarget, incarnation: UUID
+        weak var image: CGImage?
+        let confirmedAt: TimeInterval?
+        let shown: Bool, needsMembership: Bool
+    }
+    @ObservationIgnored private var suspendedFrames = [DesktopWindowKey: SuspendedFrame]()
     @ObservationIgnored private(set) var deliveredFrameCount: UInt64 = 0
     // Includes asynchronously stopping streams until ScreenCaptureKit acknowledges teardown.
     var activeStreamCount: Int { streams.count }
@@ -364,7 +461,7 @@ struct DesktopWindowTarget: Equatable {
     /// fallback never supplies this receipt; the original SCStream receive time
     /// must belong to the same currently accepted, stored frame and stream.
     func desktopVisualFrameReceipt(for target: DesktopWindowTarget) -> [String: Any]? {
-        guard image(for: target, permitted: true) != nil,
+        guard !awaitingReadRecovery, image(for: target, permitted: true) != nil,
               let live = streams[target.key], let stamp = desktopVisualFrames[target.key],
               let still = stills.peek(.current(target.key)),
               stamp.stream == live.identity, stamp.epoch == live.stream.epoch,
@@ -389,10 +486,15 @@ struct DesktopWindowTarget: Equatable {
         let productionImage = image(for: target, permitted: true) != nil
         let eligibility = live.map { target.pictureEligibility(needsMembership: $0.needsMembership, owner: $0.owner, audit: nil).rawValue }
         let checks: [(String, Bool)] = [
+            ("currentReadAvailable", !awaitingReadRecovery),
             ("permitted", permitsWindow(target.key)), ("mounted", mounted > 0), ("storedFramePresent", still != nil),
             ("liveStreamPresent", live != nil), ("liveStreamActive", live.map { !$0.cancelled && $0.sequence > 0 } == true),
             ("publishedEpochCurrent", live.map { $0.publishedEpoch == $0.stream.epoch } == true),
-            ("storedFrameMatches", live.flatMap { stream in still.map { $0.matches(target, lifetime: currentLifetime, now: now, confirmedAt: stream.confirmedAt) } } == true),
+            ("storedFrameMatches", live.flatMap { stream in still.map {
+                $0.matches(target, lifetime: currentLifetime, now: now, confirmedAt: stream.confirmedAt,
+                    continuousStream: !awaitingReadRecovery && !stream.cancelled && stream.sequence > 0 &&
+                        stream.publishedEpoch == stream.stream.epoch && stream.incarnation == currentLifetime)
+            } } == true),
             ("sessionAvailable", WindowContentPreview.sessionAvailable()), ("screenPermission", WindowPermissionProbe.screen.allowed()),
             ("pictureEligibility", eligibility == PreviewPipelineAudit.Reason.allowed.rawValue),
             ("productionImageAvailable", productionImage), ("realFrameStampPresent", stamp != nil),
@@ -420,6 +522,7 @@ struct DesktopWindowTarget: Equatable {
                 "epoch": live.stream.epoch, "publishedEpoch": live.publishedEpoch.map { $0 as Any } ?? NSNull(),
                 "acquiredUptime": live.acquired, "confirmedUptime": live.confirmedAt.map { $0 as Any } ?? NSNull(),
                 "cancelled": live.cancelled, "needsMembership": live.needsMembership,
+                "nativeOutput": live.stream.desktopVisualState,
                 "logicalWidth": live.stream.logicalSize.width, "logicalHeight": live.stream.logicalSize.height,
                 "lifetimeMatches": live.incarnation == currentLifetime, "runMatches": live.run == operations[target.display],
                 "targetFrame": frame(live.target.frame)] as [String: Any]
@@ -516,6 +619,12 @@ struct DesktopWindowTarget: Equatable {
         self.lifetime = lifetime
         self.pictureAppearance = pictureAppearance ?? lifetime
         self.audit = audit
+        captureGate.observeResume(owner: self) { gallery in
+            gallery.suspendedFrames.removeAll()
+            // Existing display-loop tokens alone can resume. A hidden/cleared
+            // or replaced owner is never recreated by the end of a Stage job.
+            for (display, events) in gallery.changes where gallery.operations[display] != nil { events.yield(()) }
+        }
         if let audit {
             stills.onRemoval = { [weak self] slot in
                 guard case let .current(key) = slot else { return }
@@ -523,6 +632,19 @@ struct DesktopWindowTarget: Equatable {
                 audit.record(key, .cache, .removed, epoch: live?.stream.epoch, sequence: live?.sequence)
             }
         }
+    }
+
+    func suspendStageCaptures() -> NativeSidebarNavigation.StageCaptureSuspension {
+        for (key, live) in streams where !live.cancelled && live.sequence > 0 && live.publishedEpoch == live.stream.epoch {
+            guard let still = stills.peek(.current(key)), still.use == .current,
+                  still.lifetime == live.incarnation, still.target.samePicture(as: live.target) else { continue }
+            // Only provenance is retained; no SCStream, SCWindow or frame buffer
+            // outlives teardown through this record. The existing cache owns pixels.
+            suspendedFrames[key] = .init(target: live.target, incarnation: live.incarnation,
+                image: still.capture.image, confirmedAt: live.confirmedAt,
+                shown: live.lastShown === still.capture.image, needsMembership: live.needsMembership)
+        }
+        return captureGate.suspend()
     }
 
     func recordCardSource(_ key: DesktopWindowKey, _ reason: PreviewPipelineAudit.Reason) {
@@ -565,6 +687,7 @@ struct DesktopWindowTarget: Equatable {
     }
 
     func clear(display: String? = nil, keepingCardFrames: Bool = false) {
+        suspendedFrames = suspendedFrames.filter { display != nil && $0.value.target.display != display }
         pendingHeld = pendingHeld.filter { display != nil && $0.value.target.display != display }
         for live in streams.values where display == nil || display == live.target.display {
             audit?.record(live.target.key, .lifecycle, .cleared, epoch: live.stream.epoch, sequence: live.sequence)
@@ -599,9 +722,16 @@ struct DesktopWindowTarget: Equatable {
         guard permitted, permitsWindow(target.key) else { return rejected(.notPermitted) }
         guard self[mounted: target.key, on: target.display] else { return rejected(.notVisible) }
         guard let still = stills.peek(.current(target.key)) else { return rejected(.noFrame) }
+        if NativeSidebarNavigation.shared.isDispatching {
+            guard WindowContentPreview.sessionAvailable(), WindowPermissionProbe.screen.allowed() else { return nil }
+            let appearance = lifetime(target.key)
+            return Self.shownCardPixels(target, still: still, appearance: appearance,
+                shown: previouslyShownPixels(for: target, appearance: appearance))
+        }
         guard let live = streams[target.key], !live.cancelled, live.sequence > 0 else { return rejected(.streamInactive) }
         guard live.publishedEpoch == live.stream.epoch else { return rejected(.streamEpochChanged) }
-        guard still.matches(target, lifetime: lifetime(target.key), now: now, confirmedAt: live.confirmedAt) else { return rejected(.stillMismatch) }
+        guard still.matches(target, lifetime: lifetime(target.key), now: now, confirmedAt: live.confirmedAt,
+            continuousStream: !awaitingReadRecovery && live.incarnation == lifetime(target.key)) else { return rejected(.stillMismatch) }
         guard WindowContentPreview.sessionAvailable() else { return rejected(.sessionUnavailable) }
         guard WindowPermissionProbe.screen.allowed() else { return rejected(.screenDenied) }
         let check = target.pictureEligibility(needsMembership: live.needsMembership, owner: live.owner, audit: audit)
@@ -619,7 +749,12 @@ struct DesktopWindowTarget: Equatable {
         guard stills.peek(.current(key)) != nil else { return nil }
         guard permitted, permitsWindow(key),
               WindowContentPreview.sessionAvailable(), WindowPermissionProbe.screen.allowed() else { return nil }
-        return Self.lastCardPixels(target, in: stills, appearance: pictureAppearance(key), now: now, allows: { still in
+        let navigating = NativeSidebarNavigation.shared.isDispatching
+        guard !navigating || self[mounted: key, on: target.display] else { return nil }
+        let appearance = pictureAppearance(key)
+        return Self.lastCardPixels(target, in: stills, appearance: appearance, now: now,
+            navigating: navigating, shown: navigating ? previouslyShownPixels(for: target, appearance: appearance) : nil,
+            allows: { still in
             let owner = DesktopPreviewOwner.read(key, find: NSRunningApplication.init(processIdentifier:))
             let checked = DesktopPreviewOwner.resolve(owner, key: key, bound: still.signedOwner)
             let access = target.lastFrameAccess()
@@ -632,11 +767,31 @@ struct DesktopWindowTarget: Equatable {
         })
     }
 
+    /// Keep only a bitmap that this exact card already displayed. The existing
+    /// weak references carry no new pixels or permission and never rebind a new
+    /// appearance while the window action owns the main actor.
+    private func previouslyShownPixels(for target: DesktopWindowTarget, appearance: UUID?) -> CGImage? {
+        guard let appearance else { return nil }
+        if let live = streams[target.key], live.incarnation == appearance,
+           live.target.sameCard(as: target), let shown = live.lastShown { return shown }
+        if let suspended = suspendedFrames[target.key], suspended.shown,
+           suspended.incarnation == appearance, suspended.target.sameCard(as: target) { return suspended.image }
+        return nil
+    }
+
+    static func shownCardPixels(_ target: DesktopWindowTarget, still: Still, appearance: UUID?, shown: CGImage?) -> CGImage? {
+        guard let appearance, still.lifetime == appearance, still.use != .mapOnly,
+              still.target.sameCard(as: target), shown === still.capture.image else { return nil }
+        return still.capture.image
+    }
+
     static func lastCardPixels(_ target: DesktopWindowTarget, in cache: PreviewPixelCache<StillSlot, Still>,
-                               appearance: UUID?, now: TimeInterval, allows: (Still) -> Bool,
+                               appearance: UUID?, now: TimeInterval, navigating: Bool = false, shown: CGImage? = nil,
+                               allows: (Still) -> Bool,
                                originalMatches: (Still, UUID) -> Bool) -> CGImage? {
         let slot = StillSlot.current(target.key)
         guard let still = cache.peek(slot) else { return nil }
+        if navigating { return shownCardPixels(target, still: still, appearance: appearance, shown: shown) }
         let last = still.canDisplayLastFrame(target, appearance: appearance) { newAppearance in
             originalMatches(still, newAppearance)
         }
@@ -770,12 +925,17 @@ struct DesktopWindowTarget: Equatable {
                 pendingHeld[key] = pending
                 changes[target.display]?.yield(())
             }
+            let live = streams[key].flatMap { !$0.cancelled && $0.sequence > 0 && $0.publishedEpoch == $0.stream.epoch ? $0 : nil }
+            let suspended = captureGate.suspended ? suspendedFrames[key] : nil
             guard var still = stills.peek(.current(key)),
-                  let live = streams[key], !live.cancelled, live.sequence > 0, live.publishedEpoch == live.stream.epoch,
-                  still.matches(target,lifetime:member.appearance,now:now,confirmedAt:live.confirmedAt),
-                  !observed || (live.lastShown === still.capture.image && cards[target.display]?[key]?.viewport == true),
+                  live != nil || (suspended?.incarnation == member.appearance && suspended?.target.samePicture(as: target) == true &&
+                    suspended?.image === still.capture.image),
+                  still.matches(target,lifetime:member.appearance,now:now,confirmedAt:live?.confirmedAt ?? suspended?.confirmedAt,
+                    continuousStream: live?.incarnation == member.appearance && !awaitingReadRecovery),
+                  !observed || ((live.map { $0.lastShown === still.capture.image } ?? suspended?.shown) == true && cards[target.display]?[key]?.viewport == true),
                   still.signedOwner?.stillSigned(as:key) == true,
-                  target.pictureEligibility(needsMembership:live.needsMembership,owner:live.owner,audit:audit) == .allowed,
+                  target.pictureEligibility(needsMembership:live?.needsMembership ?? suspended?.needsMembership ?? true,
+                      owner:live?.owner ?? still.signedOwner,audit:audit) == .allowed,
                   let cost = PreviewPixelBudget.charge(still.capture.image) else { continue }
             if observed {
                 if previous?.departure == departure.stamp(for:member), let original = previous?.original {
@@ -812,11 +972,26 @@ struct DesktopWindowTarget: Equatable {
 
     func heldImage(_ member: StageGroupDeparture.Member, departure: StageGroupDeparture,
                    snapshot: DesktopSnapshot, permitted: Bool, confirmOwner: () -> Bool) -> CGImage? {
+        retainedImage(member, departure: departure, snapshot: snapshot, permitted: permitted,
+            appearance: lifetime(member.key), confirmOriginal: confirmOwner)
+    }
+
+    /// The owner links the visible original to its saved departure. Keep the
+    /// stored appearance on those historical pixels; never relabel a live frame.
+    func returnedImage(_ member: StageGroupDeparture.Member, departure: StageGroupDeparture,
+                       snapshot: DesktopSnapshot, permitted: Bool, confirmOriginal: () -> Bool) -> CGImage? {
+        retainedImage(member, departure: departure, snapshot: snapshot, permitted: permitted,
+            appearance: member.appearance, confirmOriginal: confirmOriginal)
+    }
+
+    private func retainedImage(_ member: StageGroupDeparture.Member, departure: StageGroupDeparture,
+                               snapshot: DesktopSnapshot, permitted: Bool, appearance: UUID?,
+                               confirmOriginal: () -> Bool) -> CGImage? {
         let key = member.key, now = ProcessInfo.processInfo.systemUptime
         guard permitted, permitsWindow(key), snapshot.nativeIsFresh(now:.now,uptime:now),
               WindowContentPreview.sessionAvailable(), WindowPermissionProbe.screen.allowed() else { return nil }
-        return Self.heldPixels(member, departure:departure, snapshot:snapshot, cache:stills, appearance:lifetime(key), now:now) { still in
-            guard still.signedOwner?.stillSigned(as:key) == true && confirmOwner() else { return false }
+        return Self.heldPixels(member, departure:departure, snapshot:snapshot, cache:stills, appearance:appearance, now:now) { still in
+            guard confirmOriginal(), still.signedOwner?.stillSigned(as:key) == true else { return false }
             let access = still.target.lastFrameAccess()
             if access == .surfaceMismatch || access == .sharingDenied { discardRevokedPictures(key) }
             return access == .allowed
@@ -982,6 +1157,21 @@ struct DesktopWindowTarget: Equatable {
         for await _ in stream {
             guard await Self.awaitDispatchTurn(current: currentRun) else { return }
             guard permitted() else { return }
+            guard captureGate.permitsCapture else { continue }
+            if awaitingReadRecovery {
+                for live in streams.values where live.target.display == display && !live.cancelled {
+                    guard canRetainDuringReadGap(live, allowed: allowed),
+                          live.target.pictureEligibility(needsMembership: live.needsMembership,
+                            owner: live.owner, audit: audit) == .allowed else {
+                        live.cancel()
+                        retry.removeValue(forKey: live.target.key)
+                        continue
+                    }
+                }
+                // Unknown inventory is not an observed empty desktop. No new
+                // capture can be constructed until a fresh roster is published.
+                continue
+            }
             let sample = snapshot()
             var targets = sample.map { sample in
                 sample.activeSpaceWindows(on: display, now: .now, uptime: ProcessInfo.processInfo.systemUptime)
@@ -1007,6 +1197,14 @@ struct DesktopWindowTarget: Equatable {
                 guard live.run == token, live.incarnation == appearance, let target = active[key],
                       live.target.samePicture(as: target), live.target.publiclyVisible == target.publiclyVisible else {
                     audit?.record(key, .lifecycle, .targetChanged, epoch: live.stream.epoch, sequence: live.sequence)
+                    #if DEBUG
+                    IndependentStageTrace.record("preview-stream-target-retired", [
+                        "pid": key.pid, "window": key.number, "stream": live.identity.uuidString,
+                        "sequence": live.sequence, "oldWidth": live.target.frame.width,
+                        "oldHeight": live.target.frame.height,
+                        "newWidth": active[key]?.frame.width as Any? ?? NSNull(),
+                        "newHeight": active[key]?.frame.height as Any? ?? NSNull()])
+                    #endif
                     live.cancel()
                     keepPreviousIfEligible(for: key, as: active[key])
                     retry.removeValue(forKey: key)
@@ -1016,7 +1214,15 @@ struct DesktopWindowTarget: Equatable {
             }
             let now = ProcessInfo.processInfo.systemUptime
             if let groups { observePictures(on:display,snapshot:sample,now:now,groups:groups) }
-            for live in streams.values where live.target.display == display && !live.cancelled && live.sequence == 0 && now - live.acquired > Self.firstFrameTimeout {
+            for live in streams.values where live.target.display == display && !live.cancelled && live.firstFrameTimedOut(at: now) {
+                #if DEBUG
+                IndependentStageTrace.record("preview-first-frame-timeout", [
+                    "pid": live.target.key.pid, "window": live.target.key.number,
+                    "stream": live.identity.uuidString, "acquiredUptime": live.acquired,
+                    "elapsedMS": (now - live.acquired) * 1_000,
+                    "nativeOutput": live.stream.desktopVisualState,
+                    "captureGate": captureGate.desktopVisualState])
+                #endif
                 live.cancel()
                 retry[live.target.key] = now + 2
                 #if DEBUG
@@ -1082,12 +1288,22 @@ struct DesktopWindowTarget: Equatable {
             })
             guard !issued.isEmpty else { continue }
             for target in due { retry[target.key] = now + 1 }
-            guard let content = try? await SCShareableContent.excludingDesktopWindows(true,
-                    onScreenWindowsOnly: !due.contains(where: { $0.overviewSpace != nil })) else {
+            guard let contentRead = captureGate.beginRead() else { continue }
+            let contentBegan = ProcessInfo.processInfo.systemUptime
+            let contentResult = try? await SCShareableContent.excludingDesktopWindows(true,
+                onScreenWindowsOnly: !due.contains(where: { $0.overviewSpace != nil }))
+            let contentCurrent = captureGate.current(contentRead)
+            IndependentStageTrace.record("preview-content-query-ended", [
+                "durationMS": (ProcessInfo.processInfo.systemUptime - contentBegan) * 1_000,
+                "current": contentCurrent, "available": contentResult != nil
+            ])
+            guard contentCurrent, let content = contentResult else {
                 continue
             }
             guard await Self.awaitDispatchTurn(current: currentRun) else { return }
             guard permitted() else { return }
+            guard captureGate.current(contentRead) else { continue }
+            guard !awaitingReadRecovery else { continue }
             let shared = Dictionary(grouping: content.windows, by: \.windowID)
             // Admit immediately verifiable public surfaces first. Off-stage membership checks can take a reader round-trip.
             let membership = Set(due.compactMap { target -> DesktopWindowKey? in
@@ -1099,7 +1315,9 @@ struct DesktopWindowTarget: Equatable {
                 let before = offstage ? await recheck?() : snapshot()
                 guard await Self.awaitDispatchTurn(current: currentRun) else { return }
                 guard permitted() else { return }
+                guard captureGate.current(contentRead) else { break }
                 for target in batch {
+                    guard captureGate.permitsCapture, !awaitingReadRecovery else { break }
                     let key = target.key
                     let pending = pendingPicture(target, snapshot: snapshot()).flatMap {
                         $0.canStart(at: ProcessInfo.processInfo.systemUptime) ? $0 : nil
@@ -1114,33 +1332,75 @@ struct DesktopWindowTarget: Equatable {
                           target.liveOwner() != nil, hidden || (offstage ? target.sharedSurface(visible: false, matchFrame: true) : target.isVisibleSurface()) else {
                         continue
                     }
+                    guard let ticket = captureGate.begin(after: contentRead) else { break }
+                    captureGate.mark(ticket, .construction, pid: key.pid, window: key.number)
                     guard let pipe = await WindowFrameStream(window: window, target: target, audit: audit,
                         onPreparationFailure: { [weak self] failure in
                             #if DEBUG
                             self?.desktopVisualStreamFailures[key] = failure
                             #endif
-                        }) else { continue }
-                    guard await Self.awaitDispatchTurn(current: currentRun) else { pipe.finishOutput(); return }
+                        }) else {
+                        captureGate.finish(ticket); continue
+                    }
+                    // A click can arrive during detached construction. Defer
+                    // physical admission without making dispatch wait for this
+                    // read-only capture; teardown can still revoke the ticket.
+                    guard await Self.awaitDispatchTurn(current: {
+                        captureGate.current(ticket) && currentRun()
+                    }) else {
+                        captureGate.mark(ticket, .stopping)
+                        let stopped = await pipe.stop()
+                        captureGate.finish(ticket, stopped: stopped, observeStop: pipe.whenNativeStopped)
+                        continue
+                    }
                     // Construction may cross a click, hide, close, display change or
                     // replacement capture. Enroll only the original incarnation and
                     // a still-unattempted pending departure after fresh physical reads.
+                    #if DEBUG
+                    let admissionBegan = ProcessInfo.processInfo.systemUptime
+                    #endif
                     let currentPending = pendingPicture(target, snapshot: snapshot()).flatMap {
                         $0.canStart(at: ProcessInfo.processInfo.systemUptime) ? $0 : nil
                     }
                     let currentlyHidden = currentPending?.confirmsHidden() == true && target.lastFrameAccess() == .allowed
-                    guard permitted(), streams.count < WindowFrameStream.limit, streams[key] == nil,
+                    guard permitted(), !awaitingReadRecovery, streams.count < WindowFrameStream.limit, streams[key] == nil,
                           (lifetime(key) ?? currentPending?.member.appearance) == incarnation, permitsWindow(key),
                           currentlyHidden || cards[display]?[key] != nil,
                           currentlyHidden || (target.present(in: before) && target.present(in: snapshot())),
                           let app = target.liveOwner(), currentlyHidden || (offstage ? target.sharedSurface(visible: false, matchFrame: true) : target.isVisibleSurface()) else {
-                        pipe.finishOutput(); continue
+                        #if DEBUG
+                        IndependentStageTrace.record("preview-stream-enrollment-admission", [
+                            "pid": key.pid, "window": key.number, "admitted": false,
+                            "durationMS": (ProcessInfo.processInfo.systemUptime - admissionBegan) * 1_000])
+                        #endif
+                        captureGate.mark(ticket, .stopping)
+                        let stopped = await pipe.stop(); captureGate.finish(ticket, stopped: stopped, observeStop: pipe.whenNativeStopped)
+                        continue
                     }
+                    #if DEBUG
+                    IndependentStageTrace.record("preview-stream-enrollment-admission", [
+                        "pid": key.pid, "window": key.number, "admitted": true,
+                        "durationMS": (ProcessInfo.processInfo.systemUptime - admissionBegan) * 1_000])
+                    #endif
                     let screen = content.displays.first { $0.frame.contains(window.frame) }
-                    let live = Live(target, incarnation: incarnation, run: token, stream: pipe, needsMembership: offstage,
-                                    app: app, window: window, screen: screen)
-                    if let currentPending { guard currentPending.bind(live.identity, started: live.acquired) else { pipe.finishOutput(); continue } }
+                    let live = Live(target, incarnation: incarnation, run: token, stream: pipe,
+                                    captureTicket: ticket, needsMembership: offstage,
+                                    app: app, window: window, screen: screen) { [weak self, captureGate] stopped in
+                        if let self, streams[key]?.captureTicket == ticket {
+                            streams[key]?.task = nil
+                            streams.removeValue(forKey: key)
+                            changes[target.display]?.yield(())
+                        }
+                        captureGate.finish(ticket, stopped: stopped, observeStop: pipe.whenNativeStopped)
+                    }
+                    if let currentPending, !currentPending.bind(live.identity, started: live.acquired) {
+                        live.cancel()
+                        await live.captureStop.wait()
+                        continue
+                    }
                     audit?.record(key, .lifecycle, .created, epoch: pipe.epoch, sequence: 0)
                     streams[key] = live
+                    captureGate.onCancellation(ticket) { [weak live] in live?.cancel() }
                     lastService[key] = live.acquired
                     captureRequests &+= 1
                     live.task = Task { await self.consume(live, snapshot: snapshot, allowed: allowed, recheck: recheck) }
@@ -1159,6 +1419,7 @@ struct DesktopWindowTarget: Equatable {
         guard (lifetime(target.key) ?? pending?.member.appearance) == live.incarnation else { return .incarnationChanged }
         guard WindowContentPreview.sessionAvailable() else { return .sessionUnavailable }
         guard WindowPermissionProbe.screen.allowed() else { return .screenDenied }
+        guard !awaitingReadRecovery else { return .snapshotChanged }
         guard let snapshot, snapshot.sessionID == target.session, snapshot.topologyFingerprint == target.topology else { return .snapshotChanged }
         guard snapshot.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime) else { return .staleSnapshot }
         if let pending, pending.confirmsHidden() {
@@ -1173,8 +1434,26 @@ struct DesktopWindowTarget: Equatable {
     }
 
     private func admitted(_ live: Live, snapshot: DesktopSnapshot?, allowed: () -> Bool) -> Bool {
+        #if DEBUG
+        let began = ProcessInfo.processInfo.systemUptime
+        defer {
+            let elapsed = ProcessInfo.processInfo.systemUptime - began
+            if elapsed >= 0.05 {
+                IndependentStageTrace.record("preview-admission-check-slow", ["pid": live.target.key.pid,
+                    "window": live.target.key.number, "beganUptime": began, "durationMS": elapsed * 1_000])
+            }
+        }
+        #endif
         let result = admissionReason(live, snapshot: snapshot, allowed: allowed)
         audit?.record(live.target.key, .admission, result, epoch: live.stream.epoch, sequence: live.sequence)
+        #if DEBUG
+        if result != .allowed {
+            IndependentStageTrace.record("preview-frame-admission-rejected", [
+                "pid": live.target.key.pid, "window": live.target.key.number,
+                "stream": live.identity.uuidString, "reason": result.rawValue,
+                "sequence": live.sequence, "captureGate": captureGate.desktopVisualState])
+        }
+        #endif
         return result == .allowed
     }
 
@@ -1182,9 +1461,26 @@ struct DesktopWindowTarget: Equatable {
     /// hidden-window witness are deliberately deferred until dispatch releases
     /// the actor; no timestamp or first-frame budget is refreshed by this wait.
     private func captureIsCurrent(_ live: Live, allowed: () -> Bool) -> Bool {
-        !live.cancelled && !Task.isCancelled && streams[live.target.key] === live &&
+        #if DEBUG
+        let began = ProcessInfo.processInfo.systemUptime
+        defer {
+            let elapsed = ProcessInfo.processInfo.systemUptime - began
+            if elapsed >= 0.05 {
+                IndependentStageTrace.record("preview-continuity-check-slow", ["pid": live.target.key.pid,
+                    "window": live.target.key.number, "beganUptime": began, "durationMS": elapsed * 1_000])
+            }
+        }
+        #endif
+        return captureGate.current(live.captureTicket) && !live.cancelled && !Task.isCancelled && streams[live.target.key] === live &&
             operations[live.target.display] == live.run && allowed() &&
-            (live.sequence > 0 || ProcessInfo.processInfo.systemUptime - live.acquired <= Self.firstFrameTimeout)
+            !live.firstFrameTimedOut(at: ProcessInfo.processInfo.systemUptime)
+    }
+
+    private func canRetainDuringReadGap(_ live: Live, allowed: () -> Bool) -> Bool {
+        let now = ProcessInfo.processInfo.systemUptime, confirmed = live.confirmedAt ?? live.acquired
+        return retainsStreamDuringReadGap(live.target, appearance: live.incarnation) &&
+            captureIsCurrent(live, allowed: allowed) && WindowContentPreview.sessionAvailable() &&
+            WindowPermissionProbe.screen.allowed() && now >= confirmed && now - confirmed < Self.currentFrameLifetime
     }
 
     /// Keep an actual delivery during the brief membership transaction. Waiting
@@ -1193,7 +1489,8 @@ struct DesktopWindowTarget: Equatable {
         while true {
             guard await Self.awaitDispatchTurn(current: { self.captureIsCurrent(live, allowed: allowed) }) else { return false }
             if admitted(live, snapshot: snapshot(), allowed: allowed) { return true }
-            guard canAwaitFirstHeldFrame(live, snapshot: snapshot(), allowed: allowed) else { return false }
+            guard canRetainDuringReadGap(live, allowed: allowed) ||
+                  canAwaitFirstHeldFrame(live, snapshot: snapshot(), allowed: allowed) else { return false }
             do { try await Task.sleep(for: .milliseconds(60)) } catch { return false }
         }
     }
@@ -1205,6 +1502,7 @@ struct DesktopWindowTarget: Equatable {
         var started = false
         if await Self.awaitDispatchTurn(current: { self.captureIsCurrent(live, allowed: allowed) }),
            admitted(live, snapshot: snapshot(), allowed: allowed) || canAwaitFirstHeldFrame(live, snapshot: snapshot(), allowed: allowed) {
+            captureGate.mark(live.captureTicket, .starting)
             do {
                 try await pipe.start()
                 started = true
@@ -1218,21 +1516,31 @@ struct DesktopWindowTarget: Equatable {
                 #endif
             }
         }
+        if started { captureGate.mark(live.captureTicket, .streaming) }
         capturesInFlight -= 1
         if started {
-            for await update in pipe.updates {
+            updates: for await update in pipe.updates {
                 if case .unavailable = update {
                     continue
                 }
-                guard await awaitFrameAdmission(live, snapshot: snapshot, allowed: allowed) else { break }
-                #if DEBUG
-                desktopVisualStreamFailures.removeValue(forKey: key)
-                #endif
+                // Receiving or decoding an already-owned buffer does not publish
+                // pixels. Yield to navigation here using only its current lease;
+                // the native owner/surface proof belongs after the possible
+                // membership await and conversion, immediately before publishing.
+                guard await Self.awaitDispatchTurn(current: {
+                    self.captureIsCurrent(live, allowed: allowed)
+                }) else { break }
+                if awaitingReadRecovery {
+                    // Keep the actual pending buffer. Dropping the final changed
+                    // buffer would leave Output.issued > Output.published and
+                    // suppress every later native idle heartbeat permanently.
+                    guard await awaitFrameAdmission(live, snapshot: snapshot, allowed: allowed) else { break updates }
+                }
                 let target = live.target
                 let received: TimeInterval, epoch: UInt64
                 switch update {
                 case let .frame(frame): received = frame.received; epoch = frame.epoch
-                case let .idle(value): received = ProcessInfo.processInfo.systemUptime; epoch = value
+                case let .idle(value, nativeReceived): received = nativeReceived; epoch = value
                 case .unavailable: continue
                 }
                 guard pipe.epoch == epoch else {
@@ -1244,11 +1552,18 @@ struct DesktopWindowTarget: Equatable {
                 if !hidden && live.needsMembership && !publicMembership {
                     // A covered or staged window can be absent from AppKit's public current-only list.
                     // A coalesced read may already have begun before this delivery. Join a fresh one then.
+                    captureGate.mark(live.captureTicket, .membershipRead)
+                    let recoveryBeforeRead = readRecoveryUptime
                     var after = await recheck?()
                     if let began = after?.native?.beganUptime, began < received, !live.cancelled { after = await recheck?() }
+                    captureGate.mark(live.captureTicket, .streaming)
+                    if awaitingReadRecovery || readRecoveryUptime != recoveryBeforeRead {
+                        guard await awaitFrameAdmission(live, snapshot: snapshot, allowed: allowed) else { break updates }
+                        after = snapshot()
+                    }
                     guard await Self.awaitDispatchTurn(current: { self.captureIsCurrent(live, allowed: allowed) }),
                           let after, let began = after.native?.beganUptime, began >= received,
-                          target.present(in: after), admitted(live, snapshot: snapshot(), allowed: allowed) else {
+                          target.present(in: after) else {
                         audit?.record(key, .membership, .membershipUnconfirmed, epoch: epoch, sequence: live.sequence); continue
                     }
                     audit?.record(key, .membership, .freshMembership, epoch: epoch, sequence: live.sequence)
@@ -1256,6 +1571,16 @@ struct DesktopWindowTarget: Equatable {
                 let capture: Capture
                 switch update {
                 case let .frame(frame):
+                    #if DEBUG
+                    let conversionBegan = ProcessInfo.processInfo.systemUptime
+                    defer {
+                        let elapsed = ProcessInfo.processInfo.systemUptime - conversionBegan
+                        if elapsed >= 0.05 {
+                            IndependentStageTrace.record("preview-frame-conversion-slow", ["pid": key.pid,
+                                "window": key.number, "beganUptime": conversionBegan, "durationMS": elapsed * 1_000])
+                        }
+                    }
+                    #endif
                     let previous = live.publishedEpoch != epoch ? stills.peek(.current(key)) : nil
                     let priorImage = previous.flatMap { still in
                         target.sameCard(as: still.target) && still.capture.logicalSize == pipe.logicalSize ? still.capture.image : nil
@@ -1267,6 +1592,7 @@ struct DesktopWindowTarget: Equatable {
                     capture = Capture(image: image, logicalSize: pipe.logicalSize)
                 case .idle:
                     // Refresh live evidence without assigning the same bitmap to an observable card.
+                    guard await awaitFrameAdmission(live, snapshot: snapshot, allowed: allowed) else { break updates }
                     guard live.sequence > 0, live.publishedEpoch == epoch, let last = stills.peek(.current(key)), last.use == .current,
                           last.lifetime == live.incarnation, last.target.samePicture(as: target),
                           pipe.epoch == epoch, !publicMembership || target.inPublicActiveList() else { continue }
@@ -1274,7 +1600,7 @@ struct DesktopWindowTarget: Equatable {
                     continue
                 case .unavailable: continue
                 }
-                guard await awaitFrameAdmission(live, snapshot: snapshot, allowed: allowed) else { break }
+                guard await awaitFrameAdmission(live, snapshot: snapshot, allowed: allowed) else { break updates }
                 guard let cost = PreviewPixelBudget.charge(capture.image) else {
                     audit?.record(key, .cache, .invalidPixelCost, epoch: epoch, sequence: live.sequence)
                     break
@@ -1290,8 +1616,10 @@ struct DesktopWindowTarget: Equatable {
                 let finalSnapshot = snapshot()
                 let finalPending = pendingPicture(live, snapshot: finalSnapshot, bounded: false)
                 let finalHidden = pendingPicture(live, snapshot: finalSnapshot)?.confirmsHidden() == true
-                let currentSurface = !finalHidden && target.present(in: finalSnapshot) &&
-                    target.pictureEligibility(needsMembership: live.needsMembership, owner: live.owner, audit: audit) == .allowed
+                // The completed admission above already read this original's
+                // owner, sharing, frame and required public membership. Nothing
+                // awaits between that proof and storing the pixels below.
+                let currentSurface = !finalHidden && target.samePicture(as: live.target) && target.present(in: finalSnapshot)
                 guard finalHidden || currentSurface else { continue }
                 live.sequence &+= 1
                 live.publishedEpoch = epoch
@@ -1319,10 +1647,21 @@ struct DesktopWindowTarget: Equatable {
                         pendingHeld.removeValue(forKey: key)
                     }
                 }
-                if case let .frame(frame) = update { pipe.published(frame) }
+                let stored = stills.peek(finalHidden ? .held(key) : .current(key))
+                let accepted = stored?.use == .current && stored?.capture.image === capture.image
+                #if DEBUG
+                if live.sequence == 1 {
+                    IndependentStageTrace.record("preview-first-frame-storage", [
+                        "pid": key.pid, "window": key.number, "stream": live.identity.uuidString,
+                        "acquiredUptime": live.acquired, "receivedUptime": received,
+                        "publishedUptime": published, "epoch": epoch, "stored": accepted,
+                        "logicalWidth": pipe.logicalSize.width, "logicalHeight": pipe.logicalSize.height])
+                }
+                #endif
+                // Only pixels actually retained for this card may suppress later
+                // identical deliveries. A rejected cache write still needs them.
+                if accepted, case let .frame(frame) = update { pipe.published(frame) }
                 if let audit {
-                    let stored = stills.peek(finalHidden ? .held(key) : .current(key))
-                    let accepted = stored?.use == .current && stored?.capture.image === capture.image
                     audit.record(key, .cache, accepted ? (finalHidden ? .allowed : .current) : .notStored, epoch: epoch, sequence: live.sequence)
                 }
                 let measurement = MeasuredSize(target: target, incarnation: live.incarnation, size: capture.logicalSize)
@@ -1330,16 +1669,14 @@ struct DesktopWindowTarget: Equatable {
             }
         }
         audit?.record(key, .lifecycle, .ended, epoch: pipe.epoch, sequence: live.sequence)
-        live.cancelled = true
-        pipe.finishOutput()
-        // A failed or pre-empted start still owns a ScreenCaptureKit output and
-        // stream object. Always release it; skipping stop on start failure leaks
-        // native capture resources across retries and can starve later windows.
-        await pipe.stop()
-        if streams[key] === live {
-            streams.removeValue(forKey: key)
-            changes[target.display]?.yield(())
-        }
-        live.task = nil
+        #if DEBUG
+        IndependentStageTrace.record("preview-stream-consumer-ended", [
+            "pid": key.pid, "window": key.number, "stream": live.identity.uuidString,
+            "started": started, "sequence": live.sequence, "cancelled": live.cancelled,
+            "nativeOutput": live.stream.desktopVisualState,
+            "captureGate": captureGate.desktopVisualState])
+        #endif
+        live.cancel()
+        await live.captureStop.wait()
     }
 }

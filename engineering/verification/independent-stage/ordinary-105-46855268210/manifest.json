@@ -1,0 +1,36 @@
+{
+  "actualDisplayReads": 0,
+  "artifactID": 15590029369,
+  "artifactSHA256": "60267b21fa5540d3d9833a2de379644d2f15da0a36f2f2fbd8ad5324cc700191",
+  "directUpgrade": {
+    "prior": 105,
+    "run": "5e1252a7-0077-4c15-80e4-a8654e6115e3",
+    "scope": "direct DMG install, same profile and two normal exits",
+    "source": "4bc373e6052ab02d16082102aa01bf3c4ed9138b",
+    "status": "PASS_PUBLIC_PREDECESSOR_UPGRADE"
+  },
+  "firstFailure": "Hosted swiftc could not type-check the maximum RGB delta expression at r4-sidebar-controls.swift line 271 within its limit.",
+  "ordinary": {
+    "management": {
+      "observed": false,
+      "reason": "Independent public management observer did not complete"
+    },
+    "resources": {
+      "facts": {
+        "cpuSeconds": 0.17006470833333331,
+        "elapsedSeconds": 14.347659625000006,
+        "onlyOriginalHostObserved": true,
+        "residentRangeBytes": [
+          84885504,
+          98484224
+        ],
+        "samples": 6,
+        "scope": "Snapshot of Host descendants and executables under canonical application/profile roots during this interval",
+        "unclassifiedSameUIDMax": 0
+      },
+      "observed": true
+    }
+  },
+  "workflow": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46855268210",
+  "workflowRevision": "d48f5ea964688f4e8fde796f41799e2fe1ad4ba4"
+}
