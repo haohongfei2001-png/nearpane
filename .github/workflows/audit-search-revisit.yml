@@ -1,4 +1,4 @@
-name: Isolated Stable Finder recovery
+name: Isolated Stable display wake re-entry
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -25,21 +25,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Verify original-name search and actual Finder delivery of each restored row
+      - name: Read body before activation and resume typing by pointer
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
-          NP_SIBLING_RESTORE: '1'
-          NP_FINDER_PAIR: '1'
-          NP_RESTORED_DRAG: '1'
+          NP_WAKE_NOTE: '1'
         run: |
           open "$APP"
           sleep 3
           open "$APP"
           sleep 1
-          OUT="$PWD/startup/revisit" python3 audit/usage-009-files-filter.py
+          OUT="$PWD/startup/revisit" python3 audit/usage-009-physical-search.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: finder-return-${{ github.run_id }}
+          name: wake-return-${{ github.run_id }}
           path: startup
           retention-days: 14
