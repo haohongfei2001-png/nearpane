@@ -1,4 +1,4 @@
-name: Public Stable reverse lyric selection beyond viewport
+name: Stable 133 retained-query click during Chinese composition
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -11,7 +11,7 @@ permissions:
 jobs:
   search:
     runs-on: macos-26
-    timeout-minutes: 8
+    timeout-minutes: 12
     permissions:
       actions: read
       pull-requests: read
@@ -21,31 +21,49 @@ jobs:
         with:
           sparse-checkout: audit
           persist-credentials: false
-      - name: Resolve verified Stable package
+      - name: Read batch 41 package and verify the pinned ZIP and native identity
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          mkdir -p startup
+          gh api repos/haohongfei2001-png/nearpane/actions/artifacts/16569938396/zip > "$RUNNER_TEMP/bundle.zip"
           python3 - <<'PY'
+          import hashlib, os, plistlib, subprocess, zipfile, json
           from pathlib import Path
-          p=Path("audit/resolve-latest-hour.py")
-          s=p.read_text().replace('for version in versions:', 'for version in ["0.0.12"]:')
-          assert s != p.read_text()
-          exec(compile(s,str(p),'exec'))
+          temp=Path(os.environ['RUNNER_TEMP'])
+          archive=temp/'bundle.zip'
+          def digest(p): return hashlib.file_digest(p.open('rb'),'sha256').hexdigest()
+          assert digest(archive)=='568504aa34833de2444922f911b5091a3a9626723e51d6bbe39696c11b8fd9ba'
+          inner=temp/'host.zip'
+          with zipfile.ZipFile(archive) as z: inner.write_bytes(z.read('stable-development/Nearpane-Stable-development-only.zip'))
+          assert digest(inner)=='344965124075cc3ff21ebe7005ec3c818c7ce153e0110d6c3880629626ac1b0f'
+          dest=temp/'pinned133'
+          subprocess.run(['ditto','-x','-k',str(inner),str(dest)],check=True)
+          app=next(dest.rglob('Nearpane.app'))
+          info=plistlib.loads((app/'Contents/Info.plist').read_bytes())
+          version,build,sha=info['CFBundleShortVersionString'],str(info['CFBundleVersion']),info['NearpaneSourceRevision']
+          assert (version,build,sha)==('0.0.13','133','103482761d562e355f25f86204192f0f710e4f6a')
+          subprocess.run(['codesign','--verify','--strict','--deep',app],check=True)
+          sig=subprocess.check_output(['codesign','-dv','--verbose=4',app],stderr=subprocess.STDOUT,text=True)
+          Path('startup/candidate.json').write_text(json.dumps(dict(version=version,build=build,source=sha,appZipDigest=digest(inner),signature=sig,artifact=16569938396,packageType='engineering candidate',os=subprocess.check_output(['sw_vers'],text=True))))
+          with open(os.environ['GITHUB_ENV'],'a') as f:
+              for k,v in dict(APP=app,USAGE_SOURCE=sha,USAGE_VERSION=version,USAGE_BUILD=build).items(): print(f'{k}={v}',file=f)
           PY
-          python3 -c 'import json; p=json.load(open("startup/candidate.json")); assert p["packageType"]=="public Stable host" and p["source"]=="8d66e76e8fd306e0ab379a396dff234b88815670" and p["appZipDigest"]=="c6d1c5f3509644c4a7caef9b19e240f987320b4be0b17fb88843560f4e19682c",p'
-      - name: Check timed playback and real cross-line clipboard
+      - name: Seed a saved query through the ordinary notebook UI
         env:
-          NP_TEST_LYRIC_RANGE: "1"
-          NP_TEST_LYRIC_EDGE: "1"
-          NP_LYRIC_EDGE_UP_ONLY: "1"
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
           open "$APP"
           sleep 2
           open "$APP"
-          python3 audit/music_use.py "$APP" startup/music --expected-source "$USAGE_SOURCE" --version "$USAGE_VERSION" --build "$USAGE_BUILD" --lyrics
+          OUT="$PWD/startup/setup" bash audit/ui.sh > startup/setup.log
+          OUT="$PWD/startup/seed" STEADY_SECONDS=48 STEADY_SEED=204 bash audit/steady-use.sh > startup/seed.log
+      - name: Verify first hit, delayed focus, second click and quit readback
+        run: |
+          OUT="$PWD/startup/ime" bash audit/ime.sh > startup/ime.log
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: reverse-edge-selection-${{ github.run_id }}
+          name: composition133-${{ github.run_id }}
           path: startup
           retention-days: 14
