@@ -105,11 +105,21 @@ struct NotebookSearchFocusTests {
             let responder = window.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
             return "receiver=\(responder) key=\(window.isKeyWindow) mounted=\(field != nil) attached=\(field?.window === window) editor=\(field?.currentEditor() != nil) bounds=\(String(describing: field?.bounds))"
         }
+        func checkInputWindow() throws {
+            // A nonactivating offscreen panel can lose key status while
+            // switching responders. No physical key could reach it then.
+            // The document must already be protected, even before reentry.
+            #expect(window.firstResponder !== paper, "\(focusState())")
+            if !window.isKeyWindow { window.makeKey() }
+            try #require(window.isKeyWindow, "\(focusState())")
+            // No waiting for a field editor. Check the very first recipient.
+        }
         paper.setSelectedRange(ranges[selection])
         let open = try #require(accessibilityNode(host, identifier: "notebook-show-search"))
         _ = performPress(open) // One actual production action; a false AX receipt is not retried.
         try await settle(host) { accessibilityNode(host, identifier: "notebook-search") != nil }
         await nextMainTurn()
+        try checkInputWindow()
 
         for character in "findme" {
             let receiver = try #require(window.firstResponder as? NSTextView, "\(focusState())")
@@ -133,6 +143,7 @@ struct NotebookSearchFocusTests {
         _ = performPress(reopen)
         try await settle(host) { accessibilityNode(host, identifier: "notebook-search") != nil }
         await nextMainTurn()
+        try checkInputWindow()
         let receiver = try #require(window.firstResponder as? NSTextView, "\(focusState())")
         #expect(receiver === nativeSearch(in: host)?.currentEditor(), "\(focusState())")
         receiver.insertText("again", replacementRange: NSRange(location: NSNotFound, length: 0))
