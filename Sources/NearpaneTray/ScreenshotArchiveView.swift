@@ -105,6 +105,31 @@ private typealias ViewState<T> = State<T>
     }
 }
 
+/// A new item above a pinned snapshot changes the toolbar, not the grid.
+/// Invalidating the latter can cause SwiftUI to reapply the last detail
+/// reveal even though the user has since scrolled a partial row by hand.
+@MainActor @Observable private final class ArchiveArrivals {
+    var pending = false
+}
+
+@MainActor private struct ArchiveArrivalButton: View {
+    let arrivals: ArchiveArrivals
+    let navigation: ScreenshotArchiveNavigationState
+    let current: Bool
+    let request: (Bool) -> Void
+    var body: some View {
+        Group {
+            if current && arrivals.pending {
+                Button("查看新截图") { request(true) }
+                    .accessibilityIdentifier("screenshot-archive-new-captures")
+            }
+        }
+        .onChange(of: arrivals.pending && navigation.followsArrivals) { _, ready in
+            if ready && current { request(false) }
+        }
+    }
+}
+
 @MainActor private struct ArchiveBrowser: View {
     let module: TrayModule
     let session: UUID
@@ -113,7 +138,7 @@ private typealias ViewState<T> = State<T>
     @ViewState private var entries: [ScreenshotArchiveEntry] = []
     @ViewState private var selectedEntry: ScreenshotArchiveEntry?
     @ViewState private var hasOlder = false
-    @ViewState private var hasNewCaptures = false
+    @ViewState private var arrivals = ArchiveArrivals()
     @ViewState private var requestedNewest = false
     @ViewState private var revealNewest = 0
     @ViewState private var loadedGeneration: UUID?
@@ -169,13 +194,11 @@ private typealias ViewState<T> = State<T>
                     }.disabled(!currentSnapshot || entries.isEmpty)
                         .accessibilityIdentifier("screenshot-archive-select")
                 }
-                if currentSnapshot && hasNewCaptures {
-                    Button("查看新截图") {
-                        guard currentSnapshot else { return }
-                        // Keep the old anchor until the new snapshot is readable.
-                        requestedNewest = true
-                        retry += 1
-                    }.accessibilityIdentifier("screenshot-archive-new-captures")
+                ArchiveArrivalButton(arrivals: arrivals, navigation: navigation, current: currentSnapshot) { explicit in
+                    guard currentSnapshot else { return }
+                    // Keep the old anchor until the new snapshot is readable.
+                    if explicit { requestedNewest = true }
+                    retry += 1
                 }
                 Spacer(minLength: 8)
                 TextField("搜索截图", text: $navigation.query).textFieldStyle(.roundedBorder)
@@ -238,9 +261,6 @@ private typealias ViewState<T> = State<T>
             if !deleting { await reload() }
         }
         .task(id: navigation.selectedID) { await refreshDetail() }
-        .onChange(of: hasNewCaptures && navigation.followsArrivals) { _, ready in
-            if ready { retry += 1 }
-        }
         .onChange(of: navigation.selection.ids) { _, ids in
             deletionFailures.formIntersection(ids)
         }
@@ -313,7 +333,7 @@ private typealias ViewState<T> = State<T>
                 if navigation.throughSequence != ceiling { navigation.throughSequence = ceiling }
                 if let last {
                     if hasOlder != last.hasOlder { hasOlder = last.hasOlder }
-                    if hasNewCaptures != last.hasNewCaptures { hasNewCaptures = last.hasNewCaptures }
+                    arrivals.pending = last.hasNewCaptures
                 }
                 return
             }
@@ -337,7 +357,7 @@ private typealias ViewState<T> = State<T>
             navigation.throughSequence = ceiling
             navigation.selection.retain(Set(refreshed.map(\.id)))
             hasOlder = last?.hasOlder ?? false
-            hasNewCaptures = last?.hasNewCaptures ?? false
+            arrivals.pending = last?.hasNewCaptures ?? false
             failedGeneration = nil
             loadedGeneration = generation
             await refreshDetail()
@@ -380,7 +400,7 @@ private typealias ViewState<T> = State<T>
             entries.append(contentsOf: next.entries.filter { !existing.contains($0.id) })
             navigation.loadedCount = entries.count
             hasOlder = next.hasOlder
-            hasNewCaptures = next.hasNewCaptures
+            arrivals.pending = next.hasNewCaptures
         } catch {
             if token == readToken && generation == navigation.queryGeneration { copyNotice = "暂时无法读取更早截图，请重试。" }
         }
