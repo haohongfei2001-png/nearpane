@@ -1,1 +1,1 @@
-Batch 29 follows completed 48733794637. Resolve latest verified Stable package for filtered file deletion, real Apple Music and copying across adjacent paused lyrics, input method and external UI.
+Batch 30 follows completed 48742572822. Resolve latest verified Stable host for three-file selection drag from Keep then Beta, changed source, Music, input method and notebook undo.
