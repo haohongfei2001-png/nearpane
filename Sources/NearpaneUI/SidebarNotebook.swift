@@ -536,6 +536,9 @@ import SwiftUI
               var recovered = try? JSONDecoder().decode(Contents.self, from: inputs.backup) else { return }
         guard applyJournal(to: &recovered, snapshots: inputs.journals) != nil,
               (try? recovered.validate()) != nil else { return }
+        if !pendingDamagedJournals.isEmpty {
+            storageIssue = "恢复副本只能还原部分记录。恢复时将保留原始增量记录。"
+        }
         recovery = (recovered, inputs)
         recoveryAvailable = true
     }
@@ -565,8 +568,15 @@ import SwiftUI
             guard !data.isEmpty else { continue }
             let result = NotebookPersistence.replay(data, into: &target)
             applied = applied || result.applied
-            if result.invalid {
+            if result.invalid || (snapshots != nil && result.missingRecord) {
                 target.partialJournalRecovery = true
+                if snapshots != nil {
+                    // This is only the recovery offer. Preserve the exact log
+                    // through the writer after the user chooses recovery and
+                    // all input bytes are rechecked, before retiring either log.
+                    pendingDamagedJournals.append(data)
+                    continue
+                }
                 let preserved = source.deletingLastPathComponent()
                     .appendingPathComponent("sidebar-notebook.journal-preserved-" + UUID().uuidString + ".jsonl")
                 journalNeedsCheckpoint = true

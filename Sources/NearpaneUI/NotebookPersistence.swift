@@ -93,7 +93,11 @@ final class NotebookPersistence: @unchecked Sendable {
         var didWriteSnapshot = false
         var requiresAuthoritativeCheckpoint = false
     }
-    struct ReplayResult { var applied = false; var invalid = false }
+    struct ReplayResult {
+        var applied = false
+        var invalid = false
+        var missingRecord = false
+    }
 
     private let queue = DispatchQueue(label: "com.nearpane.notebook.persistence", qos: .utility)
     private let file: URL
@@ -334,7 +338,12 @@ final class NotebookPersistence: @unchecked Sendable {
                 result.invalid = true
                 continue
             }
-            guard let location = contents.locationForSidebar(entry.blockID) else { continue }
+            guard let location = contents.locationForSidebar(entry.blockID) else {
+                // A current snapshot can already include an explicit deletion.
+                // An older fallback copy may instead predate this entire block.
+                result.missingRecord = true
+                continue
+            }
             var appliedEntry = false
             contents.mutateForSidebar(location) { block in
                 guard entry.updatedAt > block.updatedAt else { return }

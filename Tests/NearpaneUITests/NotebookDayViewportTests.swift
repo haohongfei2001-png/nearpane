@@ -117,6 +117,35 @@ struct NotebookDayViewportTests {
         #expect(SidebarNotebook(directory: fixture.directory).continuousText == paper.string)
     }
 
+    @Test func backwardDeletionOnBlankPaperCannotEraseOffscreenHistory() async throws {
+        let history = "第一行\n历史文字 last cafe\u{301}"
+        let fixture = try Fixture(history, at: Date().addingTimeInterval(-172_800))
+        defer { fixture.close() }
+        let (paper, scroll) = try await fixture.editor()
+        let page = try #require(scroll.writingPage)
+        let end = NSRange(location: history.utf16.count, length: 0)
+        try await fixture.settle { page.paperTop > 0 && abs(scroll.contentView.bounds.minY - page.paperTop) <= 1 }
+        try #require(fixture.window.makeFirstResponder(paper))
+        let revision = fixture.notebook.textRevision
+        paper.deleteWordBackward(nil)
+        paper.deleteToBeginningOfLine(nil)
+        paper.deleteToBeginningOfParagraph(nil)
+        paper.deleteBackwardByDecomposingPreviousCharacter(nil)
+        #expect(paper.selectedRange() == end)
+        #expect(paper.string.utf16.elementsEqual(history.utf16))
+        #expect(fixture.notebook.textRevision == revision && !fixture.notebook.hasUnsavedChanges)
+
+        // An explicit selection in the visible history is still editable.
+        scroll.contentView.scroll(to: .zero)
+        scroll.reflectScrolledClipView(scroll.contentView)
+        paper.setSelectedRange(NSRange(location: 0, length: 3))
+        paper.deleteBackward(nil)
+        let revised = String(history.dropFirst(3))
+        #expect(paper.string == revised && fixture.notebook.continuousText == revised)
+        #expect(await fixture.notebook.finishSaving())
+        #expect(SidebarNotebook(directory: fixture.directory).continuousText == revised)
+    }
+
     @Test func switchingBoardsOnABlankDayKeepsTheHistoryCaretAndVisiblePage() async throws {
         let history = String(repeating: "回看旧笔记\n", count: 85)
         let fixture = try Fixture(history, at: Date().addingTimeInterval(-172800))

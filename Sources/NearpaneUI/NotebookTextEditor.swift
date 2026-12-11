@@ -671,11 +671,32 @@ struct NotebookTextEditor: NSViewRepresentable {
             super.scrollRangeToVisible(range)
         }
 
+        // The blank page shares its UTF-16 insertion point with yesterday's
+        // final character. AppKit's word/line/paragraph commands can delete
+        // directly, without ever going through deleteBackward(_:).
+        private var protectsHiddenHistory: Bool {
+            guard let rect = blankCaret else { return false }
+            return visibleRect.minY >= rect.minY - 1
+        }
+
         override func deleteBackward(_ sender: Any?) {
-            // Backspace on untouched blank paper must not silently erase the
-            // last character of a previous day outside the visible viewport.
-            if let rect = blankCaret, visibleRect.minY >= rect.minY - 1 { return }
-            super.deleteBackward(sender)
+            if !protectsHiddenHistory { super.deleteBackward(sender) }
+        }
+
+        override func deleteBackwardByDecomposingPreviousCharacter(_ sender: Any?) {
+            if !protectsHiddenHistory { super.deleteBackwardByDecomposingPreviousCharacter(sender) }
+        }
+
+        override func deleteWordBackward(_ sender: Any?) {
+            if !protectsHiddenHistory { super.deleteWordBackward(sender) }
+        }
+
+        override func deleteToBeginningOfLine(_ sender: Any?) {
+            if !protectsHiddenHistory { super.deleteToBeginningOfLine(sender) }
+        }
+
+        override func deleteToBeginningOfParagraph(_ sender: Any?) {
+            if !protectsHiddenHistory { super.deleteToBeginningOfParagraph(sender) }
         }
 
         private static func isLineSeparator(_ character: unichar) -> Bool {
