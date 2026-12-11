@@ -2256,7 +2256,7 @@ extension TrayDomainTests {
         tray.stop(); await tray.finishStopping()
     }
 
-    @Test(arguments: ["replace", "link", "remove"])
+    @Test(arguments: ["replace", "link", "remove", "movedFolder"])
     func cachedDragRechecksTheOriginalAtHandoffAndRecoversOnRetry(change: String) async throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
@@ -2293,15 +2293,17 @@ extension TrayDomainTests {
         view.mouseDown(with: try event(.leftMouseDown, x: 10))
         await view.dragLoad?.value
         try #require(view.dragURL == original)
-        let moved = dir.appendingPathComponent("saved.png")
-        try FileManager.default.moveItem(at: original, to: moved)
+        let location = change == "movedFolder" ? media : original
+        let moved = dir.appendingPathComponent("saved", isDirectory: change == "movedFolder")
+        try FileManager.default.moveItem(at: location, to: moved)
         if change == "replace" {
             var changed = bytes
             changed[changed.startIndex] ^= 1
             try changed.write(to: original)
-        } else if change == "link" {
-            // Even matching bytes cannot authorize an external link.
-            try FileManager.default.createSymbolicLink(at: original, withDestinationURL: moved)
+        } else if change == "link" || change == "movedFolder" {
+            // Moving the directory leaves the leaf identity and timestamps
+            // unchanged. A cached lookup must still reject a redirected path.
+            try FileManager.default.createSymbolicLink(at: location, withDestinationURL: moved)
         }
         view.mouseDragged(with: try event(.leftMouseDragged, x: 40))
         await view.dragLoad?.value
@@ -2310,8 +2312,8 @@ extension TrayDomainTests {
         view.mouseUp(with: try event(.leftMouseUp, x: 40))
         #expect(try await store.asset(id: image.id)?.visibility == .visible)
 
-        if change != "remove" { try FileManager.default.removeItem(at: original) }
-        try FileManager.default.moveItem(at: moved, to: original)
+        if change != "remove" { try FileManager.default.removeItem(at: location) }
+        try FileManager.default.moveItem(at: moved, to: location)
         view.mouseDown(with: try event(.leftMouseDown, x: 10))
         view.mouseDragged(with: try event(.leftMouseDragged, x: 40))
         await view.dragLoad?.value

@@ -787,13 +787,7 @@ struct ThumbnailHit: NSViewRepresentable {
             cancelAttachmentPress()
             awaitingDrag = true
             needsDisplay = true
-            if let verifiedOriginal, dragURL != nil, !verifiedOriginal.isCurrent {
-                // Only the first threshold crossing after a change re-reads
-                // bytes. Keep this same gesture pending through completion.
-                self.verifiedOriginal = nil
-                dragURL = nil
-                prepareOriginal()
-            } else if dragURL != nil { beginPreparedDrag() }
+            if dragURL != nil { beginPreparedDrag() }
             else if originalReadFailed { reportUnavailableOriginal() }
             // Completion resumes this same held gesture, even when the pointer
             // has stopped moving. A release/cancel never synthesizes a later drag.
@@ -816,6 +810,14 @@ struct ThumbnailHit: NSViewRepresentable {
                 abort()
                 return
             }
+            // Both a warm hover and an asynchronous completion reach this
+            // point. The source could have moved during the held gesture.
+            if let verifiedOriginal, !verifiedOriginal.isCurrent {
+                self.verifiedOriginal = nil
+                self.dragURL = nil
+                prepareOriginal()
+                return
+            }
             guard let use = module.beginNativeDrag(row, session: session) else {
                 if module.archiveDeletionIsPending(row.id) {
                     module.reportDragPreparationIssue("这张截图正在删除。", assetID: row.id, session: session)
@@ -826,7 +828,7 @@ struct ThumbnailHit: NSViewRepresentable {
             clearGesture()
             activeDrag = (module, row, session)
             activeDragUse = use
-            let frame = imageFrame
+            let frame = dragPreviewFrame
             let preview = dragImage.map { NSImage(cgImage: $0, size: frame.size) }
                 ?? NSImage(systemSymbolName: "photo", accessibilityDescription: nil)
                 ?? NSImage(size: frame.size)
@@ -835,6 +837,17 @@ struct ThumbnailHit: NSViewRepresentable {
             let item = NSDraggingItem(pasteboardWriter: dragURL as NSURL)
             item.setDraggingFrame(frame, contents: preview)
             startDragging(item, event: downEvent)
+        }
+
+        /// A single-pixel strip from a long capture can fit into a fraction
+        /// of one display pixel. Keep the image and delivery untouched, but
+        /// never hand a zero-sized raster to AppKit during a live refit.
+        var dragPreviewFrame: CGRect {
+            let fitted = imageFrame
+            let pixel = 1 / max(1, window?.backingScaleFactor ?? 1)
+            guard fitted.width.isFinite, fitted.height.isFinite, !fitted.isEmpty else { return bounds }
+            let width = max(pixel, fitted.width), height = max(pixel, fitted.height)
+            return CGRect(x: fitted.midX - width / 2, y: fitted.midY - height / 2, width: width, height: height)
         }
 
         func startDragging(_ item: NSDraggingItem, event: NSEvent) {
