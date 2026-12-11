@@ -280,6 +280,110 @@ if os.environ.get("NP_SAVED_PREVIEW") == "1":
     event("saved-preview-result", viewedInOrder=results, bodyRequiresImageReview=True)
     raise SystemExit(0)
 
+if os.environ.get("NP_BROWSER_GROUP") == "1":
+    import http.server,threading
+    from file_use import PAGE, Blocked
+    # Snapshot the FileList during the drop event, before its protected window closes.
+    PAGE=PAGE.replace(b"for(const f of files)",b"for(const f of Array.from(files))")
+    receiver=[]
+    scratch=Path(tempfile.mkdtemp(prefix="NPgroup-"))
+    native=ctl
+    log=event
+    ctl("place",pid,"nearpane-main-window",0,34,735,525)
+    chrome=Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+    if not chrome.exists(): raise Blocked("Chrome binary is not installed on the runner.")
+    class Receiver(http.server.BaseHTTPRequestHandler):
+        def log_message(self,*args): pass
+        def do_GET(self):
+            self.send_response(200);self.send_header("Content-Type","text/html; charset=utf-8");self.end_headers();self.wfile.write(PAGE)
+        def do_POST(self):
+            try:
+                n=int(self.headers.get("Content-Length","0"))
+                if self.path!="/receipt" or not 0<n<=1300: raise ValueError()
+                row=json.loads(self.rfile.read(n)); receiver.append({**row,"monotonic":round(time.monotonic(),3)})
+                self.send_response(204)
+            except (ValueError,TypeError): self.send_response(400)
+            self.end_headers()
+    server=http.server.ThreadingHTTPServer(("127.0.0.1",0),Receiver)
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    browser=subprocess.Popen([str(chrome),"--user-data-dir="+str(scratch/"chrome"),"--no-first-run","--no-default-browser-check",
+                              "--disable-background-networking","--force-renderer-accessibility","--window-size=550,480","--window-position=470,270",
+                              "http://127.0.0.1:"+str(server.server_port)+"/"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    import atexit
+    atexit.register(browser.terminate)
+    if not wait(lambda:any(r.get("ready") for r in receiver),15): raise Blocked("receiver missing")
+    browserpid=browser.pid
+    log("activate-isolated-chrome",pid=browserpid,activation=native("activate",browserpid));time.sleep(.8)
+    def target_point_for(label,box_key):
+        box=next(r[box_key] for r in reversed(receiver) if r.get("ready"))
+        cx,cy=box["center"]; width,height=box["size"]
+        attempts=[]
+        for fraction in (.30, 0, -.30, .43, -.43):
+            for vertical in (0,.30,-.30):
+                point=[round(cx+width*fraction),round(cy+height*vertical)]
+                hit=native("point",*point)
+                attempts.append({"point":point,"pid":hit.get("pid"),"role":hit.get("role")})
+                if hit.get("pid")!=browserpid:continue
+                start=len(receiver)
+                native("hover",*point);time.sleep(.2)
+                if any(r.get("hit")==label and r.get("trusted") is True for r in receiver[start:]):
+                    log("verified-browser-target",label=label,point=point,attempts=attempts)
+                    return point
+        log("no-exposed-browser-target",label=label,pid=browserpid,box=box,attempts=attempts)
+        snap("browser-receiver-geometry")
+        raise Blocked("The rendered browser element could not be reached by actual pointer input: "+label)
+
+    inventory={p.name:digest(p) for p in paths}
+    event("expected-bytes",inventory=inventory)
+    def bring_back():
+        ctl("activate",pid)
+        time.sleep(.55)
+    def deliver(stage,origin,subset):
+        bring_back()
+        observed=state(stage+"-rows")
+        event("selection-text",stage=stage,labels=[n.get(k) for n in nodes() for k in ("description","title","value") if "已选" in str(n.get(k))])
+        dest=target_point_for("field","fileBox")
+        rid=observed[origin.name]
+        x,y,w,h=node(rid)["frame"]
+        source=(round(x+min(w*.25,42)),round(y+h/2))
+        source_hit=ctl("rowhit",*source,rid)
+        dest_hit=ctl("point",*dest)
+        matched=source_hit.get("pid")==pid and any(n.get("id")==rid for n in source_hit.get("ancestors",[])) and dest_hit.get("pid")==browserpid
+        event("transfer",stage=stage,matched=matched,source=source,sourceHit=source_hit,destination=dest,destinationHit=dest_hit)
+        if not matched:raise Blocked("Wrong origin or destination")
+        offset=len(receiver)
+        event("drag-posted",stage=stage,post=ctl("drag",*source,*dest))
+        expected={p.name:inventory[p.name] for p in subset}
+        for delay in [.35,1.3,1.5]:
+            time.sleep(delay)
+            events=receiver[offset:]
+            files=[r for r in events if r.get("method")=="drop"]
+            drops=[r for r in events if r.get("drag")=="drop"]
+            event("chrome-observed",stage=stage,expected=expected,drops=drops,files=files,
+                  good=len(drops)==1 and drops[0].get("hitTarget")=="field" and drops[0].get("fileCount")==len(expected) and drops[0]["trusted"] and len(files)==len(expected) and {r["name"]:r["sha256"] for r in files}==expected and all(r["trusted"] and r["draft"]=="Existing synthetic draft, preserved." for r in files))
+        photo(stage+"-result")
+        (out/"browser.json").write_text(json.dumps(receiver,ensure_ascii=False))
+    deliver("single",paths[0],paths[:1])
+    bring_back()
+    if node("file-archive-select").get("frame"):click("file-archive-select")
+    for path in paths:click(rows[path.name])
+    for label,origin in [("group",paths[1]),("repeat",paths[2])]:
+        bring_back()
+        if "已选3项" not in [str(n.get(k,"")).replace(" ","") for n in nodes() for k in ("title","description","value")]:
+            state("group-not-confirmed")
+            raise Blocked("No three-item selection")
+        deliver(label,origin,paths)
+    bring_back()
+    click("file-archive-search");type_text("Beta")
+    if set(state("filtered-before-drag"))!={paths[1].name}:raise Blocked("Filter unmatched")
+    deliver("narrow",paths[1],[paths[1]])
+    bring_back()
+    click("main-nav-modules");click("main-nav-library");click("settings-nav-fileArchive",optional=True)
+    time.sleep(.5)
+    if set(state("filtered-return"))=={paths[1].name}:deliver("return",paths[1],[paths[1]])
+    event("done",originals={p.name:digest(p) for p in paths})
+    raise SystemExit(0)
+
 if os.environ.get("NP_MULTI_DELIVERY") == "1":
     # Compare a single archived file and a selected pair in separate empty Finder folders.
     # Verify the actual receiving directory, item count, names and bytes after each release.
