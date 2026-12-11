@@ -65,6 +65,8 @@
 
 ### NP-011-TASK-EMPTY-DRAFT-001 — 放弃新增后，空白待办会累积并在重启后保留
 
+**132 初查，返回时未再见临时空行。** [第 33 批启动 16521784301](https://github.com/haohongfei2001-png/nearpane/actions/runs/48781910006/artifacts/16521784301)，macOS 26.7.3 arm64，PR #70 9cf3e1c，0.0.12（132）工程包 bb3a6695…，ad hoc。setup/native-events.jsonl 87–101，已有完成项「巡检-A8-1349」4B166DED…，按该词筛选并 AXPress 新增，tasks-add-under-filter 可见空行 74C3D1B0-0FBE-4EE4-87C3-D85B4A26491F。未输入，切设置再回仓库，重按待办导航报 −25200。AXSetValue 清筛后 tasks-returned 和 restored 已只见原有完成项。程序化路径，尚不能据此认定磁盘和重开均已清理。后续用同 UUID 对照。启动不计时。
+
 **第 29 批补充跨时段证据。** 同一 0.0.11（131）10881c6 私有公证包，macOS 26.7.3。启动阶段筛选「巡检-A8-2802」后 AXPress 新增，未输入，离开并返回。[启动回执 16498559907](https://github.com/haohongfei2001-png/nearpane/actions/runs/48742572822/artifacts/16498559907) 的 tasks-add-under-filter、tasks-returned 显示空行 `32230D71-96C4-4CAF-A584-A0CEC465F636`。经数十次新建、检索和[第 3 段菜单退出重开 2618 → 54781](https://github.com/haohongfei2001-png/nearpane/actions/runs/48742572822/artifacts/16503011513)，[第 4 段 16503701088](https://github.com/haohongfei2001-png/nearpane/actions/runs/48742572822/artifacts/16503701088) 再次新增前的 domain-tasks-ax 已可查到原空行、完成及删除控件。再按一次新增，restored.png 两行空白，restored-ax 从上到下为新行 6B93BEE7、旧行 32230D71、已完成的 A8-54812-354-208。筛选清空使旧条目重新可见，不能将可见 ID 增量全部认作本次新增。此处为程序化操作与画面、身份读回，未重复计时。
 
 **P2 · 现象已确认，草稿处理规则待定。** 2026-12-11，隔离 macOS 26.7.2 arm64，PR #68 Stable 0.0.11（131）私有公证候选 `10881c657995782997c350181551a5cf0bfa1a27`，Developer ID ZB9D4T66QB，Gatekeeper 接受，ZIP 863198557，SHA-256 `63483e378f48d68f44ce7416a5f3cfdc5bdb8fc4a9eab69c3330bfd8e3ba3080`。[18 张原图与逐步 UUID、焦点和鼠标命中 16491799557](https://github.com/haohongfei2001-png/nearpane/actions/runs/48726455332/artifacts/16491799557)。
