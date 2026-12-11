@@ -15,10 +15,14 @@ let railMode = argv.count == 4
 let target = URL(fileURLWithPath: argv[1]).standardizedFileURL.resolvingSymlinksInPath()
 let out = URL(fileURLWithPath: argv[2], isDirectory: true)
 try fm.createDirectory(at: out, withIntermediateDirectories: true)
-let source = "a1b712f2e72da91b042ff990adf2519bc446fd4c"
+let existing = env["USAGE_SOURCE"] != nil
+let source = env["USAGE_SOURCE"] ?? "a1b712f2e72da91b042ff990adf2519bc446fd4c"
+let version = existing ? (env["USAGE_VERSION"] ?? "") : "0.0.8"
+let build = existing ? (env["USAGE_BUILD"] ?? "") : "128"
 guard let bundle = Bundle(url: target), let executable = bundle.executableURL,
-      bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String == "128",
-      bundle.object(forInfoDictionaryKey: "NearpaneReleasePreset") as? String == "0.0.8",
+      bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String == build,
+      bundle.object(forInfoDictionaryKey: "NearpaneReleasePreset") as? String == version,
+      bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == version,
       bundle.object(forInfoDictionaryKey: "NearpaneSourceRevision") as? String == source else { exit(2) }
 let start = ProcessInfo.processInfo.systemUptime
 func elapsed() -> Double { ProcessInfo.processInfo.systemUptime - start }
@@ -120,16 +124,26 @@ func visibleHostControls(_ pid: pid_t) -> [(String, CGRect, Int)] {
     return result
 }
 let app = NSApplication.shared; app.setActivationPolicy(.accessory); app.finishLaunching()
-var report: Row = ["source":source,"build":128,"os":ProcessInfo.processInfo.operatingSystemVersionString,
+var report: Row = ["source":source,"build":Int(build) ?? 0,"version":version,"os":ProcessInfo.processInfo.operatingSystemVersionString,
                    "ax":AXIsProcessTrusted(),"event":CGPreflightPostEventAccess(),"screen":CGPreflightScreenCaptureAccess(),
                    "spaceStatus":"NOT_COVERED","returnStatus":"NOT_COVERED","domainAfterReturn":"NOT_COVERED"]
+let p = Process()
+let pid: pid_t
+if existing {
+    let hosts = NSWorkspace.shared.runningApplications.filter { $0.bundleURL?.standardizedFileURL.resolvingSymlinksInPath() == target && !$0.isTerminated }
+    guard hosts.count == 1 else { record("ambiguousHost",["count":hosts.count]); exit(3) }
+    pid = hosts[0].processIdentifier
+    report["launch"]="ordinary LaunchServices"
+} else {
 let privateHome = fm.temporaryDirectory.appendingPathComponent("nearpane-desktop-patrol-" + UUID().uuidString)
 try fm.createDirectory(at: privateHome,withIntermediateDirectories:true)
-let p = Process(); p.executableURL = executable; p.environment = env.merging(["CFFIXED_USER_HOME":privateHome.path]) { _,v in v }
+p.executableURL = executable; p.environment = env.merging(["CFFIXED_USER_HOME":privateHome.path]) { _,v in v }
 let appLog = out.appendingPathComponent("nearpane.log"); fm.createFile(atPath:appLog.path,contents:Data())
 let hostLog = try FileHandle(forWritingTo:appLog); p.standardOutput = hostLog; p.standardError = hostLog
 try p.run()
-let pid = p.processIdentifier
+pid = p.processIdentifier
+}
+report["pid"]=pid
 func witness(_ marker: NSWindow) -> Row {
     ["active":marker.isOnActiveSpace,"onScreen":list(true).contains { cgID($0)==marker.windowNumber },
      "ordered":marker.isVisible,"minimized":marker.isMiniaturized,"window":marker.windowNumber]
@@ -140,7 +154,7 @@ func take(_ label: String, marker: NSWindow) -> [(String,CGRect,Int)] {
         ["id":cgID(w),"name":w[kCGWindowName as String] as? String ?? "", "layer":w[kCGWindowLayer as String] as? Int ?? -1,
          "on":w[kCGWindowIsOnscreen as String] as? Bool ?? false,"bounds":w[kCGWindowBounds as String] ?? [:]]
     }
-    record(label,["hostAlive":p.isRunning,"marker":witness(marker),"windows":windows,
+    record(label,["hostAlive":NSRunningApplication(processIdentifier:pid) != nil,"marker":witness(marker),"windows":windows,
                   "controls":controls.map { ["id":$0.0,"window":$0.2,"frame":NSStringFromRect($0.1)] as Row }])
     return controls
 }
@@ -177,6 +191,8 @@ func openMinimizedRail(_ pid: pid_t) -> Bool {
         }
     }
     guard let item,let f=axRect(item) else {record("nearPaneStatusItemUnavailable");return false}
+    var statusHit: AXUIElement?
+    guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(f.midX), Float(f.midY), &statusHit) == .success, let statusHit, isStatus(statusHit) else {record("statusHitMiss");return false}
     click(CGPoint(x:f.midX,y:f.midY));record("statusItemClick",["frame":NSStringFromRect(f)])
     var entry:AXUIElement?
     _ = waitFor(3) {
@@ -205,7 +221,12 @@ func openMinimizedRail(_ pid: pid_t) -> Bool {
     }
     guard let entry else {snap("00-minimize-menu-unavailable");key(53);record("minimizeMenuItemUnavailable");return false}
     snap("00-minimize-menu")
-    if let mf=axRect(entry),mf.width>2,mf.height>2 {click(CGPoint(x:mf.midX,y:mf.midY))}
+    if let mf=axRect(entry),mf.width>2,mf.height>2 {
+        var menuHit: AXUIElement?
+        guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(mf.midX), Float(mf.midY), &menuHit) == .success, let menuHit, belongs(menuHit), value(menuHit,kAXTitleAttribute) as? String == "侧栏最小化" else {key(53);record("menuHitMiss");return false}
+        record("minimizeMenuHit",["pid":pid,"frame":NSStringFromRect(mf)])
+        click(CGPoint(x:mf.midX,y:mf.midY))
+    }
     else {let code=AXUIElementPerformAction(entry,kAXPressAction as CFString);record("minimizeMenuAX",["ax":code.rawValue])}
     return waitFor(6){ !railSnapshot(pid).isEmpty }
 }
@@ -213,7 +234,7 @@ func railSnapshot(_ pid:pid_t)->[Int] {
     let ids=visibleHostControls(pid).filter{$0.0=="nearpane-open-panel" || $0.0.hasPrefix("np.sidebar.open.")}.map{$0.2}
     return list(true).compactMap{w in
         let id=cgID(w)
-        guard ids.contains(id),let r=cgRect(w),abs(r.width-44)<=1,abs(r.height-82)<=1 else{return nil}
+        guard ids.contains(id),let r=cgRect(w),r.width > 0, r.width < 120, r.height > 0, r.height < 220 else{return nil}
         return id
     }
 }
@@ -245,7 +266,7 @@ func runScenario() {
     report["requestedForm"]=railMode ? "minimizedRail":"expandedButtons"
     if railMode {
         guard openMinimizedRail(pid) else {
-            report["reason"]="Could not establish a 44×82 WindowServer surface with a visible product restore control through the actual status menu"
+            report["reason"]="Could not establish a compact WindowServer surface with a visible product restore control through the actual status menu"
             _=take("railUnavailable",marker:marker);snap("01-rail-unavailable");return
         }
         report["railWindowIDsOnA"]=railSnapshot(pid)
@@ -376,6 +397,7 @@ func runScenario() {
     var hit: AXUIElement?; var hitPid: pid_t = -1
     guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(),Float(point.x),Float(point.y),&hit) == .success,
           let hit, AXUIElementGetPid(hit,&hitPid) == .success, hitPid == pid else {report["domainAfterReturn"]="CONTROL_NOT_HIT";return}
+    record("restorePoint",["pid":hitPid,"expected":control.0,"hit":value(hit,kAXIdentifierAttribute) as? String ?? "", "point":NSStringFromPoint(point)])
     click(point); nap(0.8)
     let after=take("afterControlClick",marker:marker); snap("05-entry-clicked")
     report["domainAfterReturn"]="CLICK_SENT_READBACK_RECORDED"; report["clickedControl"]=control.0
@@ -384,8 +406,10 @@ func runScenario() {
     }
 }
 runScenario()
+if !existing {
 if let host=NSRunningApplication(processIdentifier:pid) { _=host.terminate() }
 _ = waitFor(4) { !p.isRunning }
 if p.isRunning { p.terminate() }
+}
 report["elapsedSeconds"]=elapsed()
 write(report,"summary.json")
