@@ -1,0 +1,739 @@
+{
+  "issue": "NP-TASK-BOARD-CARET-001",
+  "version": "0.0.9 (129)",
+  "frozenSource": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9",
+  "env": "macOS 27.0 (26A428), isolated QA home, official signed app",
+  "CDHash": "a593c760e814899b675ce2a883edc8fee67ddc90",
+  "pid": 35399,
+  "method": "AXSelectedTextRange and AXSelectedText on the actual nonactivating fullscreen panel. Each pair is UTF-16 [location,length]. Rows had 45 and 27 units, completed and unfinished respectively. Rechecked reset cases after at least 340 ms. No typing, global pointer, clipboard, or simulated data loss.",
+  "scope": "Only the second task was selected in the music case. The editor control changes only the second selection. All other comparison cases set both. Selection isolation, stored content and completion were checked independently of retention. No inference about actual insertion after returning or multi-window focus.",
+  "confirmedAt": "2026-12-11T21:47:36.910+08:00",
+  "resetCases": 4,
+  "controlCases": 2,
+  "cases": [
+    {
+      "case": "replace",
+      "started": "2026-12-11T21:46:17.811+08:00",
+      "ended": "2026-12-11T21:46:22.243+08:00",
+      "actions": [
+        {
+          "press": "nearpane-open-panel",
+          "observed": "2026-12-11T21:46:18.137+08:00",
+          "AXError": 0,
+          "boards": [
+            "lyrictile"
+          ]
+        },
+        {
+          "press": "nearpane-domain-more",
+          "observed": "2026-12-11T21:46:18.456+08:00",
+          "AXError": 0,
+          "boards": []
+        },
+        {
+          "press": "tasks",
+          "observed": "2026-12-11T21:46:18.758+08:00",
+          "AXError": 0,
+          "boards": [
+            "tasks"
+          ]
+        },
+        {
+          "press": "memo",
+          "observed": "2026-12-11T21:46:19.765+08:00",
+          "AXError": 0,
+          "boards": [
+            "memo"
+          ]
+        },
+        {
+          "press": "nearpane-domain-more",
+          "observed": "2026-12-11T21:46:20.667+08:00",
+          "AXError": 0,
+          "boards": []
+        },
+        {
+          "press": "tasks",
+          "observed": "2026-12-11T21:46:20.958+08:00",
+          "AXError": 0,
+          "boards": [
+            "tasks"
+          ]
+        },
+        {
+          "press": "lyrictile",
+          "observed": "2026-12-11T21:46:21.875+08:00",
+          "AXError": -25205,
+          "boards": [
+            "lyrictile"
+          ]
+        },
+        {
+          "press": "close",
+          "observed": "2026-12-11T21:46:22.206+08:00",
+          "AXError": 0,
+          "boards": []
+        }
+      ],
+      "ranges": {
+        "initialTasks": {
+          "first": [
+            45,
+            0
+          ],
+          "second": [
+            27,
+            0
+          ]
+        },
+        "afterSelection1": {
+          "first": [
+            3,
+            5
+          ],
+          "second": [
+            27,
+            0
+          ]
+        },
+        "afterSelection2": {
+          "first": [
+            3,
+            5
+          ],
+          "second": [
+            3,
+            5
+          ]
+        },
+        "both": {
+          "first": [
+            3,
+            5
+          ],
+          "second": [
+            3,
+            5
+          ]
+        },
+        "noteInitial": {
+          "note": [
+            81,
+            2
+          ]
+        },
+        "noteSelected": {
+          "note": [
+            3,
+            5
+          ]
+        },
+        "afterRoute": {
+          "first": [
+            45,
+            0
+          ],
+          "second": [
+            27,
+            0
+          ]
+        },
+        "settled": {
+          "first": [
+            45,
+            0
+          ],
+          "second": [
+            27,
+            0
+          ]
+        }
+      },
+      "selectedTextCompared": true,
+      "retainedAfterRoute": false,
+      "sameFrontClass": true,
+      "sameStoredTextAndCompletion": true,
+      "railRestored": true,
+      "initialSelectionsRestored": {
+        "note": true,
+        "first": true,
+        "second": true
+      },
+      "sourceSHA256": "2249dc10f3f6a976ebd7d1e4558cfdbad341407694b5b545d877189919fc11ee"
+    },
+    {
+      "case": "overlay",
+      "started": "2026-12-11T21:46:34.881+08:00",
+      "ended": "2026-12-11T21:46:37.472+08:00",
+      "actions": [
+        {
+          "press": "nearpane-open-panel",
+          "observed": "2026-12-11T21:46:35.254+08:00",
+          "AXError": 0,
+          "boards": [
+            "tasks"
+          ]
+        },
+        {
+          "press": "nearpane-domain-more",
+          "observed": "2026-12-11T21:46:36.226+08:00",
+          "AXError": 0,
+          "boards": []
+        },
+        {
+          "press": "nearpane-domain-overflow-close",
+          "observed": "2026-12-11T21:46:36.514+08:00",
+          "AXError": 0,
+          "boards": [
+            "tasks"
+          ]
+        },
+        {
+          "press": "close",
+          "observed": "2026-12-11T21:46:37.411+08:00",
+          "AXError": 0,
+          "boards": []
+        }
+      ],
+      "ranges": {
+        "initialTasks": {
+          "first": [
+            45,
+            0
+          ],
+          "second": [
+            27,
+            0
+          ]
+        },
+        "afterSelection1": {
+          "first": [
+            5,
+            5
+          ],
+          "second": [
+            27,
+            0
+          ]
+        },
+        "afterSelection2": {
+          "first": [
+            5,
+            5
+          ],
+          "second": [
+            5,
+            5
+          ]
+        },
+        "both": {
+          "first": [
+            5,
+            5
+          ],
+          "second": [
+            5,
+            5
+          ]
+        },
+        "afterRoute": {
+          "first": [
+            5,
+            5
+          ],
+          "second": [
+            5,
+            5
+          ]
+        }
+      },
+      "selectedTextCompared": true,
+      "retainedAfterRoute": true,
+      "sameFrontClass": true,
+      "sameStoredTextAndCompletion": true,
+      "railRestored": true,
+      "initialSelectionsRestored": {
+        "first": true,
+        "second": true
+      },
+      "sourceSHA256": "def176c673ae7e331ec94787d9da1cff8670eea56344fd63d0d2fb1028c501dd"
+    },
+    {
+      "case": "caret",
+      "started": "2026-12-11T21:46:48.218+08:00",
+      "ended": "2026-12-11T21:46:51.675+08:00",
+      "actions": [
+        {
+          "press": "nearpane-open-panel",
+          "observed": "2026-12-11T21:46:48.570+08:00",
+          "AXError": 0,
+          "boards": [
+            "tasks"
+          ]
+        },
+        {
+          "press": "memo",
+          "observed": "2026-12-11T21:46:49.526+08:00",
+          "AXError": 0,
+          "boards": [
+            "memo"
+          ]
+        },
+        {
+          "press": "nearpane-domain-more",
+          "observed": "2026-12-11T21:46:50.414+08:00",
+          "AXError": 0,
+          "boards": []
+        },
+        {
+          "press": "tasks",
+          "observed": "2026-12-11T21:46:50.696+08:00",
+          "AXError": 0,
+          "boards": [
+            "tasks"
+          ]
+        },
+        {
+          "press": "close",
+          "observed": "2026-12-11T21:46:51.638+08:00",
+          "AXError": 0,
+          "boards": []
+        }
+      ],
+      "ranges": {
+        "initialTasks": {
+          "first": [
+            45,
+            0
+          ],
+          "second": [
+            27,
+            0
+          ]
+        },
+        "afterSelection1": {
+          "first": [
+            11,
+            0
+          ],
+          "second": [
+            27,
+            0
+          ]
+        },
+        "afterSelection2": {
+          "first": [
+            11,
+            0
+          ],
+          "second": [
+            11,
+            0
+          ]
+        },
+        "both": {
+          "first": [
+            11,
+            0
+          ],
+          "second": [
+            11,
+            0
+          ]
+        },
+        "noteInitial": {
+          "note": [
+            81,
+            2
+          ]
+        },
+        "noteSelected": {
+          "note": [
+            11,
+            0
+          ]
+        },
+        "afterRoute": {
+          "first": [
+            45,
+            0
+          ],
+          "second": [
+            27,
+            0
+          ]
+        },
+        "settled": {
+          "first": [
+            45,
+            0
+          ],
+          "second": [
+            27,
+            0
+          ]
+        }
+      },
+      "selectedTextCompared": true,
+      "retainedAfterRoute": false,
+      "sameFrontClass": true,
+      "sameStoredTextAndCompletion": true,
+      "railRestored": true,
+      "initialSelectionsRestored": {
+        "note": true,
+        "first": true,
+        "second": true
+      },
+      "sourceSHA256": "f852fb8a98ce28c018c11655213b210a830e7c6f7aef27aebb38e53aeb608a7a"
+    },
+    {
+      "case": "collapse",
+      "started": "2026-12-11T21:47:04.252+08:00",
+      "ended": "2026-12-11T21:47:06.863+08:00",
+      "actions": [
+        {
+          "press": "nearpane-open-panel",
+          "observed": "2026-12-11T21:47:04.601+08:00",
+          "AXError": 0,
+          "boards": [
+            "tasks"
+          ]
+        },
+        {
+          "press": "close",
+          "observed": "2026-12-11T21:47:05.582+08:00",
+          "AXError": 0,
+          "boards": []
+        },
+        {
+          "press": "nearpane-open-panel",
+          "observed": "2026-12-11T21:47:05.946+08:00",
+          "AXError": 0,
+          "boards": [
+            "tasks"
+          ]
+        },
+        {
+          "press": "close",
+          "observed": "2026-12-11T21:47:06.834+08:00",
+          "AXError": 0,
+          "boards": []
+        }
+      ],
+      "ranges": {
+        "initialTasks": {
+          "first": [
+            45,
+            0
+          ],
+          "second": [
+            27,
+            0
+          ]
+        },
+        "afterSelection1": {
+          "first": [
+            7,
+            5
+          ],
+          "second": [
+            27,
+            0
+          ]
+        },
+        "afterSelection2": {
+          "first": [
+            7,
+            5
+          ],
+          "second": [
+            7,
+            5
+          ]
+        },
+        "both": {
+          "first": [
+            7,
+            5
+          ],
+          "second": [
+            7,
+            5
+          ]
+        },
+        "afterRoute": {
+          "first": [
+            45,
+            0
+          ],
+          "second": [
+            27,
+            0
+          ]
+        },
+        "settled": {
+          "first": [
+            45,
+            0
+          ],
+          "second": [
+            27,
+            0
+          ]
+        }
+      },
+      "selectedTextCompared": true,
+      "retainedAfterRoute": false,
+      "sameFrontClass": true,
+      "sameStoredTextAndCompletion": true,
+      "railRestored": true,
+      "initialSelectionsRestored": {
+        "first": true,
+        "second": true
+      },
+      "sourceSHA256": "084b8b85319510e92cb8c0214c851af05e9d5fa9c9d0539594202ab6e4ec04ad"
+    },
+    {
+      "case": "editor",
+      "started": "2026-12-11T21:47:17.357+08:00",
+      "ended": "2026-12-11T21:47:20.536+08:00",
+      "actions": [
+        {
+          "press": "nearpane-open-panel",
+          "observed": "2026-12-11T21:47:17.686+08:00",
+          "AXError": 0,
+          "boards": [
+            "lyrictile"
+          ]
+        },
+        {
+          "press": "nearpane-domain-more",
+          "observed": "2026-12-11T21:47:17.977+08:00",
+          "AXError": 0,
+          "boards": []
+        },
+        {
+          "press": "tasks",
+          "observed": "2026-12-11T21:47:18.270+08:00",
+          "AXError": 0,
+          "boards": [
+            "tasks"
+          ]
+        },
+        {
+          "press": "lyrictile",
+          "observed": "2026-12-11T21:47:20.154+08:00",
+          "AXError": -25205,
+          "boards": [
+            "lyrictile"
+          ]
+        },
+        {
+          "press": "close",
+          "observed": "2026-12-11T21:47:20.495+08:00",
+          "AXError": 0,
+          "boards": []
+        }
+      ],
+      "ranges": {
+        "initialTasks": {
+          "first": [
+            45,
+            0
+          ],
+          "second": [
+            27,
+            0
+          ]
+        },
+        "afterSelection1": {
+          "first": [
+            13,
+            5
+          ],
+          "second": [
+            27,
+            0
+          ]
+        },
+        "afterSelection2": {
+          "first": [
+            13,
+            5
+          ],
+          "second": [
+            13,
+            5
+          ]
+        },
+        "both": {
+          "first": [
+            13,
+            5
+          ],
+          "second": [
+            13,
+            5
+          ]
+        },
+        "secondChanged": {
+          "first": [
+            13,
+            5
+          ],
+          "second": [
+            17,
+            3
+          ]
+        },
+        "afterRoute": {
+          "first": [
+            13,
+            5
+          ],
+          "second": [
+            17,
+            3
+          ]
+        }
+      },
+      "selectedTextCompared": true,
+      "retainedAfterRoute": true,
+      "sameFrontClass": true,
+      "sameStoredTextAndCompletion": true,
+      "railRestored": true,
+      "initialSelectionsRestored": {
+        "first": true,
+        "second": true
+      },
+      "sourceSHA256": "c2d3db58757b074ba98a8a6c543b44e273985f735cea629d6523c688fdc81aa3"
+    },
+    {
+      "case": "other",
+      "started": "2026-12-11T21:47:33.350+08:00",
+      "ended": "2026-12-11T21:47:36.910+08:00",
+      "actions": [
+        {
+          "press": "nearpane-open-panel",
+          "observed": "2026-12-11T21:47:33.665+08:00",
+          "AXError": 0,
+          "boards": [
+            "lyrictile"
+          ]
+        },
+        {
+          "press": "nearpane-domain-more",
+          "observed": "2026-12-11T21:47:33.958+08:00",
+          "AXError": 0,
+          "boards": []
+        },
+        {
+          "press": "tasks",
+          "observed": "2026-12-11T21:47:34.258+08:00",
+          "AXError": 0,
+          "boards": [
+            "tasks"
+          ]
+        },
+        {
+          "press": "lyrictile",
+          "observed": "2026-12-11T21:47:34.957+08:00",
+          "AXError": -25205,
+          "boards": [
+            "lyrictile"
+          ]
+        },
+        {
+          "press": "nearpane-domain-more",
+          "observed": "2026-12-11T21:47:35.279+08:00",
+          "AXError": 0,
+          "boards": []
+        },
+        {
+          "press": "tasks",
+          "observed": "2026-12-11T21:47:35.606+08:00",
+          "AXError": 0,
+          "boards": [
+            "tasks"
+          ]
+        },
+        {
+          "press": "lyrictile",
+          "observed": "2026-12-11T21:47:36.525+08:00",
+          "AXError": -25205,
+          "boards": [
+            "lyrictile"
+          ]
+        },
+        {
+          "press": "close",
+          "observed": "2026-12-11T21:47:36.873+08:00",
+          "AXError": 0,
+          "boards": []
+        }
+      ],
+      "ranges": {
+        "initialTasks": {
+          "first": [
+            45,
+            0
+          ],
+          "second": [
+            27,
+            0
+          ]
+        },
+        "afterSelection1": {
+          "first": [
+            45,
+            0
+          ],
+          "second": [
+            9,
+            5
+          ]
+        },
+        "both": {
+          "first": [
+            45,
+            0
+          ],
+          "second": [
+            9,
+            5
+          ]
+        },
+        "afterRoute": {
+          "first": [
+            45,
+            0
+          ],
+          "second": [
+            27,
+            0
+          ]
+        },
+        "settled": {
+          "first": [
+            45,
+            0
+          ],
+          "second": [
+            27,
+            0
+          ]
+        }
+      },
+      "selectedTextCompared": true,
+      "retainedAfterRoute": false,
+      "sameFrontClass": true,
+      "sameStoredTextAndCompletion": true,
+      "railRestored": true,
+      "initialSelectionsRestored": {
+        "first": true,
+        "second": true
+      },
+      "sourceSHA256": "6463e7b4d7dfac04d694d1dcda07f4fdea4b4c14ce97601f5ada20f80949478e"
+    }
+  ]
+}
