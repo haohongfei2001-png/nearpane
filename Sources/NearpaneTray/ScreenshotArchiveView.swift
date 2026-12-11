@@ -433,7 +433,12 @@ private typealias ViewState<T> = State<T>
                         .disabled(loadingMore).frame(maxWidth: .infinity)
                         .onAppear { Task { await loadMore() } }
                 }
-            }.padding(padding)
+            }
+            // Anchor the lazy grid itself at document zero. An outer top
+            // inset makes AppKit preserve that inset as a scroll offset
+            // when a short first page grows beyond the viewport. The day
+            // header already supplies the spacing above the first row.
+            .padding([.horizontal, .bottom], padding)
         }
         .scrollPosition($gridPosition)
         .scrollIndicators(.never)
