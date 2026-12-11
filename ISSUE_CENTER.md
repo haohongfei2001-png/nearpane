@@ -1426,6 +1426,8 @@
 
 ### NP-FEEDBACK-DRAFT-001 — 本机预览清除了未保存草稿的警告，恢复可写后没有自动补存
 
+**2026-12-11 正式 0.0.9（129）暂时无法写入后自动恢复的实测。** 从全新隔离资料先保存基准正文，再由独立 SQLite 连接执行 BEGIN IMMEDIATE 持有写锁，未更改任何记录。用户在正式反馈界面写第二版，界面警告暂未保存；点击本机预览，警告保持，磁盘仍是基线。在锁仍存在时写第三版，离开反馈页，释放锁。未再输入，0.303 秒后读到磁盘已保存最新正文。返回并正常重开，读到同一最新草稿，修订号 6，两个正式进程都正常退出。本机报告和提交计数各为零。上述六个步骤支持旧问题在此次正式包已修复的范围。[预览、写入、重开和六步读回](docs/verification/stable-0.0.9-soak-20261211/feedback-edit-preview-during-busy-store.json) · [忙写中预览](docs/verification/stable-0.0.9-soak-20261211/feedback-transient-storage-preview-while-busy.png) · [忙写中再次编辑](docs/verification/stable-0.0.9-soak-20261211/feedback-transient-storage-second-edit-while-busy.png)。
+
 - **当前状态（2026-12-09）：** 已验证（预览掩盖未保存、恢复后补存与首次载入三个范围）。64d8 原生反馈套件通过 previewCannotHideAnUnsavedDraftAndStorageRecoveryRetriesWithoutAnotherEdit；隐藏 AppKit 窗口的真实 NSTextView／存储未就绪正反对照、修复后恢复编辑与独立 SQLite 读回已完成。全部为本地草稿，不产生反馈外发。[原生首载对照](docs/verification/stable-0.0.9-native/feedback-initial-load.json) · [本轮原生结果](https://github.com/haohongfei2001-png/nearpane/actions/runs/48232589297)。
 
 **0.0.9 开发进展（2026-12-08）：** 草稿未保存状态与预览/业务提示分离，保存成功才清除；恢复可写后低频退避自动补存最新修订，失败退出或发送失败后恢复本地保存，不自动重新发送。故障/预览/无再次编辑恢复回归待本批执行。 统一跟踪于 [PR #64](https://github.com/haohongfei2001-png/nearpane/pull/64)。
