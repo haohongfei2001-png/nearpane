@@ -374,6 +374,27 @@ struct PublicBoundaryRecoveryTests {
         #expect(!newFirst && !missedRound && stable)
     }
 
+    @Test func rapidRefreshConfirmsUnchangedGeometryWithoutAcceptingGradualDrift() {
+        let record = geometryRecord(), token = UUID()
+        var stationary = PublicBoundaryGeometryStability()
+        var moving = PublicBoundaryGeometryStability()
+        for i in 0...5 {
+            let frame = SurfaceRect(x: 30, y: 40, width: 900, height: 700)
+            var shifted = frame
+            shifted.x += Double(i) * 0.75
+            func observe(_ proof: inout PublicBoundaryGeometryStability, _ current: SurfaceRect) -> Bool {
+                proof.observe(record: record, sample: .init(pid: record.pid, launch: record.launch,
+                    window: record.window, frame: current), axFrame: current, ordinaryConfirmed: true,
+                    elementGeneration: token, desktopGeneration: 1, round: UInt64(i + 1),
+                    uptime: 1 + Double(i) * 0.08)
+            }
+            let settled = observe(&stationary, frame)
+            let drifting = observe(&moving, shifted)
+            #expect(settled == (i >= 4))
+            #expect(!drifting)
+        }
+    }
+
     @Test func alreadyOriginalGeometryAlsoNeedsTwoRoundsAndNeverOverridesAnAXConflict() {
         var proof = PublicBoundaryGeometryStability()
         let record = geometryRecord()

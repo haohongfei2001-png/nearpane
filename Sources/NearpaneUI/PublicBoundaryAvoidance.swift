@@ -514,8 +514,20 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         return Dictionary(uniqueKeysWithValues: saved.windows.map { ($0.id, $0) })
     }
 
+    /// A profile directory can be moved while the process still holds its
+    /// original descriptor. Never write the old journal into a new profile
+    /// that happens to occupy the same path.
+    private func verifyLease() throws {
+        var held = stat(), current = stat()
+        guard lease >= 0, fstat(lease, &held) == 0, held.st_mode & S_IFMT == S_IFREG,
+              lstat(directory.appendingPathComponent("owner.lock").path, &current) == 0,
+              held.st_dev == current.st_dev, held.st_ino == current.st_ino else {
+            throw CocoaError(.fileLocking)
+        }
+    }
+
     private func load() throws {
-        guard !loaded else { return }
+        if loaded { try verifyLease(); return }
         guard isUnredirectedBoundaryPath(directory) else { throw CocoaError(.fileReadNoPermission) }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let fd = Darwin.open(directory.appendingPathComponent("owner.lock").path, O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, mode_t(0o600))
@@ -523,6 +535,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         guard flock(fd, LOCK_EX | LOCK_NB) == 0 else { _ = Darwin.close(fd); throw CocoaError(.fileLocking) }
         lease = fd
         defer { if !loaded && lease >= 0 { _ = flock(lease, LOCK_UN); _ = Darwin.close(lease); lease = -1 } }
+        try verifyLease()
         entries = try readJournal()
         committedEntries = entries
         loaded = true
@@ -530,10 +543,15 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
 
     private func save() throws {
         guard recoveryCommitPending || entries != committedEntries else { return }
-        recoveryCommitPending = true
         guard entries.values.allSatisfy(\.valid) else { throw CocoaError(.fileWriteUnknown) }
-        guard lease >= 0 else { throw CocoaError(.fileLocking) }
+        try verifyLease()
+        guard isUnredirectedBoundaryPath(directory), isUnredirectedBoundaryPath(journal) else {
+            throw CocoaError(.fileWriteNoPermission)
+        }
         try JSONEncoder().encode(Journal(windows: entries.values.sorted { $0.id < $1.id })).write(to: journal, options: .atomic)
+        // Before the atomic write succeeds a rejected preparation can roll
+        // back in memory. Once published, even a failed fsync needs a retry.
+        recoveryCommitPending = true
         // Flush the committed journal before changing a user's window.
         let fd = Darwin.open(journal.path, O_RDONLY | O_NOFOLLOW)
         guard fd >= 0 else { throw CocoaError(.fileWriteNoPermission) }
@@ -547,9 +565,8 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
     /// a read error or an inaccessible window is never proof of termination.
     private func pruneEndedProcesses() throws {
         var observations: [Int32: PublicBoundaryProcessState] = [:]
-        let original = entries
-        var expired = [String]()
-        for (key, record) in entries {
+        var expired = [PublicBoundaryRecord]()
+        for record in entries.values {
             let state: PublicBoundaryProcessState
             if let known = observations[record.pid] { state = known }
             else {
@@ -561,13 +578,20 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 observations[record.pid] = state
             }
             guard state.hasEnded(record.launch) else { continue }
-            entries[key] = nil
-            expired.append(key)
+            expired.append(record)
         }
-        // Keep all outstanding obligations and leases until the pruning
-        // transaction is durable, even in a mixed live/expired journal.
+        try commitRetirements(expired)
+    }
+
+    /// Keep outstanding obligations, AX references and leases together until
+    /// their removal is durable, including after a successful AX restore. An
+    /// empty batch still flushes a previously failed journal commit.
+    private func commitRetirements(_ records: [PublicBoundaryRecord]) throws {
+        let original = entries
+        let keys = records.filter { entries[$0.id] == $0 }.map(\.id)
+        for key in keys { entries[key] = nil }
         do { try save() } catch { entries = original; throw error }
-        for key in expired {
+        for key in keys {
             userGeometry.remove(key)
             completedGeometry.remove(key)
             appliedGeometry.remove(key)
@@ -727,6 +751,12 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             if !loaded, lease < 0, !recoveryCommitPending, entries.isEmpty, try readJournal().isEmpty {
                 return report("无需恢复窗口。")
             }
+            if loaded, entries.isEmpty, committedEntries.isEmpty, !recoveryCommitPending {
+                // A clean worker has nothing to publish to a profile moved
+                // after startup. Release its original descriptor and stop.
+                releaseLease()
+                return report("无需恢复窗口。")
+            }
             try load()
             try pruneEndedProcesses()
             guard entries.isEmpty || trusted else {
@@ -742,12 +772,20 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 guard ordinaryDesktop() else { return report(desktopPauseMessage()) }
             }
             try restore(windows: windows, visibleAreas: visibleAreas)
-            if entries.isEmpty, lease >= 0 { _ = flock(lease, LOCK_UN); _ = Darwin.close(lease); lease = -1; loaded = false }
+            if entries.isEmpty { releaseLease() }
             return report(entries.isEmpty ? "窗口已还原，避让已停止。" : recoveryMessage())
         } catch {
             return .init(managed: entries.count, pending: entries.count,
                 message: "窗口恢复记录尚未确认保存：" + error.localizedDescription, recoveryBlocked: true)
         }
+    }
+
+    private func releaseLease() {
+        guard lease >= 0 else { return }
+        _ = flock(lease, LOCK_UN)
+        _ = Darwin.close(lease)
+        lease = -1
+        loaded = false
     }
 
     private func report(_ message: String) -> PublicBoundaryReport {
@@ -827,17 +865,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
 
     private func retireResolvedRecord(_ record: PublicBoundaryRecord) throws {
         guard entries[record.id] == record, ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
-        entries.removeValue(forKey: record.id)
-        do { try save() }
-        catch { entries[record.id] = record; throw error }
-        retained.removeValue(forKey: record.id)
-        windowLeases.removeValue(forKey: record.id)
-        previous.removeValue(forKey: record.id)
-        userGeometry.remove(record.id)
-        completedGeometry.remove(record.id)
-        appliedGeometry.remove(record.id)
-        awaitingAdjustmentConfirmation.removeValue(forKey: record.id)
-        elementGenerations.removeValue(forKey: record.id)
+        try commitRetirements([record])
     }
 
     private func confirmPendingAdjustment(_ window: Window) throws {
@@ -895,12 +923,18 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             throw WindowWriteError.desktopUnavailable
         }
         let original = existing?.owns(current) == true ? existing!.original : current
-        awaitingAdjustmentConfirmation.removeValue(forKey: window.id)
-        appliedGeometry.remove(window.id)
         entries[window.id] = .init(pid: window.pid, launch: window.launch, window: window.number, bundle: window.bundle,
             original: original, applied: target, pendingFrames: PublicBoundaryPolicy.writePlan(from: current, to: target).frames)
+        do { try save() }
+        catch {
+            // AX has not been touched. Do not claim an unperformed adjustment
+            // or replace the user's last real recovery state on write failure.
+            entries[window.id] = existing
+            if existing == nil { windowLeases[window.id] = nil }
+            throw error
+        }
+        appliedGeometry.remove(window.id)
         retained[window.id] = window.element
-        try save()
         awaitingAdjustmentConfirmation[window.id] = entries[window.id]
         do {
             try write(window.element, target, expectedCurrent: current, adjustment: true)
@@ -944,22 +978,29 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         }
         try retireCompletedRecoveries(windows: windows, visibleAreas: visibleAreas)
         let matches = Dictionary(uniqueKeysWithValues: windows.map { ($0.id, $0) })
+        var completed = [PublicBoundaryRecord]()
         for (key, record) in entries {
             let element = matches[key]?.element ?? retained[key]
-            if record.isClosed(windowLookup(record.window),
+            let lookup = windowLookup(record.window)
+            if record.isClosed(lookup,
                                accessibilityWindowExists: accessibilityWindowExists(record, retained: element)) {
-                entries.removeValue(forKey: key); retained.removeValue(forKey: key); windowLeases.removeValue(forKey: key); continue
+                completed.append(record); continue
+            }
+            if case .present(let owner) = lookup, owner != record.pid {
+                // AX still owns the minimized window but the CG number was
+                // reused. Neither restore nor retire on conflicting identities.
+                recoveryReasons[key] = .identityUnavailable; continue
             }
             // Read failure is not proof that the process ended. Retain its
             // journal until the original window's absence or PID reuse is known.
             guard let processImage = try? OrdinaryProcessImage.read(record.pid) else {
                 if Darwin.kill(record.pid, 0) != 0 && errno == ESRCH {
-                    entries.removeValue(forKey: key); retained.removeValue(forKey: key); windowLeases.removeValue(forKey: key); continue
+                    completed.append(record); continue
                 }
                 recoveryReasons[key] = .identityUnavailable; continue
             }
             if processImage.launch != record.launch {
-                entries.removeValue(forKey: key); retained.removeValue(forKey: key); windowLeases.removeValue(forKey: key); continue
+                completed.append(record); continue
             }
             guard ordinaryDesktop() else { recoveryReasons[key] = .desktopUnavailable; continue }
             guard let element else {
@@ -993,7 +1034,8 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             // A crash or AX refusal between a position and size change
             // must leave enough durable evidence to retry that partial write.
             entries[key]?.prepareRecovery(from: current, to: target)
-            try save()
+            do { try save() }
+            catch { entries[key] = record; throw error }
             do {
                 try write(element, target, expectedCurrent: current, recovery: record)
                 guard ordinaryDesktop() else { recoveryReasons[key] = .desktopUnavailable; continue }
@@ -1009,7 +1051,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                     }
                     guard ordinaryDesktop() else { recoveryReasons[key] = .desktopUnavailable; continue }
                     if PublicBoundaryPolicy.close(actual, target) {
-                        entries.removeValue(forKey: key); retained.removeValue(forKey: key); windowLeases.removeValue(forKey: key)
+                        if let prepared = entries[key] { completed.append(prepared) }
                     } else {
                         entries[key]?.applied = actual; entries[key]?.pendingFrames = []
                         recoveryReasons[key] = .geometryRefused
@@ -1019,7 +1061,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             catch WindowWriteError.desktopUnavailable { recoveryReasons[key] = .desktopUnavailable }
             catch { recoveryReasons[key] = .writeFailed }
         }
-        try save()
+        try commitRetirements(completed)
         userGeometry.retain(Set(entries.keys))
         completedGeometry.retain(Set(entries.keys))
         elementGenerations = elementGenerations.filter { entries[$0.key] != nil }
@@ -1068,23 +1110,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             } catch { continue }
         }
         guard !completed.isEmpty, ordinaryDesktop(), generation == desktopGate.generation else { return }
-        for record in completed { entries.removeValue(forKey: record.id) }
-        do { try save() }
-        catch {
-            // Retain both the in-memory obligation and its existing window lease
-            // until the retirement has crossed the same durable save barrier.
-            for record in completed { entries[record.id] = record }
-            throw error
-        }
-        for record in completed {
-            retained.removeValue(forKey: record.id)
-            windowLeases.removeValue(forKey: record.id)
-            previous.removeValue(forKey: record.id)
-            recoveryReasons.removeValue(forKey: record.id)
-            userGeometry.remove(record.id)
-            completedGeometry.remove(record.id)
-            elementGenerations.removeValue(forKey: record.id)
-        }
+        try commitRetirements(completed)
     }
 
     private func recoveryGeometry(_ number: UInt32) -> PublicBoundarySurface? {
@@ -1170,13 +1196,13 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                          onScreen: (row[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue == true)
         }
         let byOwner = Dictionary(grouping: surfaces, by: \.pid)
-        let recovering = Set(entries.values.map(\.pid))
+        let recovering = Dictionary(grouping: entries.values, by: \.pid)
         var result: [Window] = []
         for process in processes {
             if Task.isCancelled { break }
             let owned = byOwner[process.pid] ?? []
             guard PublicBoundarySurface.needsInventory(owned, adjusting: !reservations.isEmpty,
-                recovering: recovering.contains(process.pid)) else { continue }
+                recovering: recovering[process.pid] != nil) else { continue }
             guard let birth = try? OrdinaryProcessImage.read(process.pid).launch else { continue }
             let app = AXUIElementCreateApplication(process.pid)
             AXUIElementSetMessagingTimeout(app, 0.15)
@@ -1185,11 +1211,18 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             }
             var used = Set<UInt32>()
             var observedNumbers = Set<UInt32>()
-            var completeNumbers = elements.count <= 128
-            for element in elements.prefix(128) {
+            var outstanding = Set((recovering[process.pid] ?? []).filter { $0.launch == birth }.map(\.window))
+            var completeNumbers = true
+            for (index, element) in elements.enumerated() {
+                // A bounded scan for new adjustments must not permanently
+                // strand a previously journaled window behind 128 newer ones.
+                // Inspect only missing restoration identities beyond the cap.
+                if index >= 128, outstanding.isEmpty { completeNumbers = false; break }
                 AXUIElementSetMessagingTimeout(element, 0.15)
                 let number = windowNumber(element)
                 if number > 0 { observedNumbers.insert(number) } else { completeNumbers = false }
+                if index >= 128, number > 0, !outstanding.contains(number) { continue }
+                outstanding.remove(number)
                 guard let rectangle = frame(element) else { continue }
                 // Geometry alone is ambiguous for two stacked browser windows.
                 // Use the window's real AX number first; retain a unique geometry
@@ -1209,6 +1242,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                     : owned.filter { PublicBoundaryPolicy.close($0.frame, rectangle, tolerance: 2) }
                 guard candidates.count == 1, let candidate = candidates.first else { continue }
                 let matchedID = "\(process.pid):\(birth):\(candidate.number)"
+                if index >= 128, entries[matchedID] == nil { continue }
                 guard candidate.needsDetails(axFrame: rectangle, reservations: reservations,
                     recovering: entries[matchedID] != nil) else {
                     used.insert(candidate.number)
@@ -1247,14 +1281,16 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         return forRecovery || (attribute(element, kAXMinimizedAttribute) as? Bool) == false
     }
     private func recoverable(_ element: AXUIElement, record: PublicBoundaryRecord) -> Bool {
+        var pid: pid_t = 0
+        let number = windowNumber(element)
+        guard AXUIElementGetPid(element, &pid) == .success, pid == record.pid,
+              number == 0 || number == record.window else { return false }
         if ordinary(element, forRecovery: true) { return true }
         // This exception is restricted to a journaled, originally standard
         // window. A new dialog never acquires an adjustment or recovery record.
-        var pid: pid_t = 0
-        let number = windowNumber(element)
         let sameWindow = number == record.window ||
             (number == 0 && retained[record.id].map({ CFEqual($0, element) }) == true)
-        return entries[record.id] != nil && AXUIElementGetPid(element, &pid) == .success && pid == record.pid &&
+        return entries[record.id] != nil &&
             sameWindow && attribute(element, kAXRoleAttribute) as? String == kAXWindowRole &&
             attribute(element, kAXSubroleAttribute) as? String == kAXDialogSubrole &&
             (attribute(element, kAXMinimizedAttribute) as? Bool) == true &&

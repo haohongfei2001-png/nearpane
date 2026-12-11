@@ -10,6 +10,7 @@ struct PublicBoundaryPolicyTests {
         #expect(!record.isClosed(.absent))
         #expect(!record.isClosed(.absent, accessibilityWindowExists: true))
         #expect(record.isClosed(.present(owner: 43)))
+        #expect(!record.isClosed(.present(owner: 43), accessibilityWindowExists: true))
         #expect(!record.isClosed(.present(owner: 42)))
         #expect(!record.isClosed(.unavailable))
         #expect(!record.isClosed(.present(owner: 0)))
@@ -289,6 +290,26 @@ struct PublicBoundaryPolicyTests {
         let rescued = try #require(PublicBoundaryPolicy.recoveryTarget(offscreen, visibleAreas: [visible]))
         #expect(rescued.x >= visible.x && rescued.y >= visible.y)
         #expect(PublicBoundaryPolicy.recoveryTarget(visible, visibleAreas: [visible]) == visible)
+    }
+
+    @Test func aDisconnectedUpperScreenCannotLeaveOnlyTheBottomOfAWindowReachable() throws {
+        let primary = SurfaceRect(x: 0, y: 25, width: 1440, height: 820)
+        let secondary = SurfaceRect(x: 1440, y: 25, width: 1200, height: 900)
+        let upper = SurfaceRect(x: 1440, y: -900, width: 1200, height: 900)
+        let original = SurfaceRect(x: 1560, y: -440, width: 900, height: 610)
+        let safe = SurfaceRect(x: 1560, y: 25, width: 900, height: 610)
+        #expect(PublicBoundaryPolicy.recoveryTarget(original, visibleAreas: [upper, secondary]) == original)
+        let record = PublicBoundaryRecord(pid: 42, launch: 12, window: 10, bundle: "test.app",
+            original: original, applied: .init(x: 1560, y: -440, width: 820, height: 610))
+        let sample = PublicBoundaryRecoverySample(pid: 42, launch: 12, window: 10, frame: original)
+        for screens in [[primary, secondary], [secondary, primary]] {
+            #expect(PublicBoundaryPolicy.recoveryTarget(original, visibleAreas: screens) == safe)
+            #expect(!PublicBoundaryPolicy.recoveryAlreadyCompleted(record, before: sample, after: sample,
+                visibleAreas: screens, ordinaryConfirmed: true))
+            #expect(try PublicBoundaryPolicy.adjustment(record.applied, record: record,
+                reservations: [], minimum: .init(width: 100, height: 50), visibleAreas: screens) == safe)
+        }
+        #expect(PublicBoundaryPolicy.recoveryTarget(original, visibleAreas: []) == nil)
     }
 
     @Test func recoveryDoesNotOverwriteALaterUserMove() {

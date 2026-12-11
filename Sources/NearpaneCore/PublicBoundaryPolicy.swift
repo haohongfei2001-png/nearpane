@@ -224,16 +224,31 @@ public enum PublicBoundaryPolicy {
     }
 
     public static func recoveryTarget(_ original: SurfaceRect, visibleAreas: [SurfaceRect]) -> SurfaceRect? {
+        guard original.geometry.isValid else { return nil }
         let usable = visibleAreas.filter { $0.geometry.isValid }
-        guard let fallback = usable.first else { return nil }
+        // Quartz coordinates start at the top. A visible patch of the bottom
+        // of a window on a removed upper monitor is not a reachable title bar.
+        // Keep legitimate spans whenever the leading edge remains accessible.
         if usable.contains(where: { area in
             guard let common = area.geometry.intersection(original.geometry) else { return false }
-            return common.width >= min(64, original.width) && common.height >= min(48, original.height)
+            return common.y <= original.y + 1 &&
+                common.width >= min(64, original.width) && common.height >= min(48, original.height)
         }) { return original }
-        // A disconnected monitor is never a valid restoration destination.
-        let width = min(original.width, fallback.width), height = min(original.height, fallback.height)
-        return .init(x: min(max(original.x, fallback.x), fallback.x + fallback.width - width),
-                     y: min(max(original.y, fallback.y), fallback.y + fallback.height - height), width: width, height: height)
+        // Choose the smallest rescue move on the surviving desktop rather
+        // than jumping to the first enumerated display. Prefer fitting the
+        // user's full window, especially across different display scales.
+        func distance(_ frame: SurfaceRect) -> Double {
+            abs(frame.x - original.x) + abs(frame.y - original.y)
+        }
+        return usable.map { area -> SurfaceRect in
+            let width = min(original.width, area.width), height = min(original.height, area.height)
+            return .init(x: min(max(original.x, area.x), area.geometry.maxX - width),
+                         y: min(max(original.y, area.y), area.geometry.maxY - height), width: width, height: height)
+        }.min { a, b in
+            if a.geometry.area != b.geometry.area { return a.geometry.area > b.geometry.area }
+            if distance(a) != distance(b) { return distance(a) < distance(b) }
+            return a.x == b.x ? a.y < b.y : a.x < b.x
+        }
     }
 
     /// Reflow from the user's last layout, never from a previous constrained
@@ -339,7 +354,7 @@ public struct PublicBoundaryRecord: Codable, Equatable, Sendable, Identifiable {
         switch lookup {
         case .unavailable: false
         case .absent: accessibilityWindowExists == false
-        case .present(let owner): owner > 0 && owner != pid
+        case .present(let owner): owner > 0 && owner != pid && accessibilityWindowExists != true
         }
     }
 
