@@ -137,7 +137,7 @@ int main(int argc, const char **v) { @autoreleasepool {
         if(text)CFRelease(text);if(focus)CFRelease(focus);CFRelease(app);return rc==0?0:4;
     }
     CGKeyCode code;
-    if([action isEqual:@"select-all"])code=0;else if([action isEqual:@"end"])code=125;else if([action isEqual:@"undo"])code=6;else if([action isEqual:@"quit"])code=12;else return 2;
+    if([action isEqual:@"home"])code=126;else if([action isEqual:@"select-all"])code=0;else if([action isEqual:@"end"])code=125;else if([action isEqual:@"undo"])code=6;else if([action isEqual:@"quit"])code=12;else return 2;
     for(int i=0;i<2;i++){
         CGEventRef e=CGEventCreateKeyboardEvent(NULL,code,i==0);
         CGEventSetFlags(e,kCGEventFlagMaskCommand);CGEventPost(kCGHIDEventTap,e);CFRelease(e);
@@ -205,6 +205,89 @@ def type_physical(text,editor):
     focus_editor(editor)
     cmdkey("type-"+text); time.sleep(.6)
 click("main-nav-library");click("settings-nav-memoArchive",optional=True)
+def search_revisit():
+    shelf_open()
+    if node("notebook-close-search").get("frame"):
+        click("notebook-close-search")
+    search = "notebook-search"
+    def inspect(label):
+        time.sleep(.55)
+        event("revisit", stage=label, main=node(main_editor), side=node(shelf),
+              count=node("notebook-search-count"), query=node(search),
+              focus=json.loads(cmdkey("focus")))
+        subprocess.run(["screencapture", "-x", str(out/(label+".png"))], check=True)
+
+    def query(word):
+        if node("notebook-show-search").get("frame"):
+            click("notebook-show-search")
+        if node("notebook-resume-search").get("frame"):
+            click("notebook-resume-search")
+        click(search)
+        focus = json.loads(cmdkey("focus"))
+        event("query-focus", actual=focus, word=word)
+        if focus.get("AXRole") not in ("AXTextField","AXComboBox"):
+            raise RuntimeError("Search field not focused")
+        cmdkey("select-all")
+        type_text(word)
+        if node(search).get("value") != word:
+            raise RuntimeError("Search text did not reach the field")
+
+    focus_editor(main_editor)
+    body = "甲乙丙丁 红一 红二 红三 蓝一 蓝二 蓝三 绿一 绿二"
+    if node(main_editor).get("value"):
+        raise RuntimeError("This trial requires a fresh empty notebook")
+    type_text(body)
+    inspect("01-initial")
+    if node(main_editor).get("value") != body or node(shelf).get("value") != body:
+        raise RuntimeError("Initial text mismatch")
+    query("红")
+    inspect("02-red")
+    click("notebook-search-next")
+    click("notebook-search-next")
+    inspect("03-red-third")
+    click("notebook-close-search")
+    inspect("04-closed")
+    query("蓝")
+    inspect("05-blue-reopened")
+    query("红")
+    inspect("06-red-direct")
+    click("notebook-search-previous")
+    inspect("07-red-wrap")
+    query("蓝")
+    inspect("08-blue-direct")
+    click("notebook-search-previous")
+    inspect("09-blue-wrap")
+    click("notebook-close-search")
+    inspect("10-closed")
+    query("绿")
+    inspect("11-green-reopened")
+    query("紫")
+    inspect("12-no-match")
+    query("乙丙")
+    inspect("13-before-prefix")
+    focus_editor(shelf)
+    cmdkey("home")
+    inspect("14-before-input")
+    if node(shelf).get("selectionRange") != [0,0]:
+        raise RuntimeError("Side caret not at start")
+    type_text("序")
+    inspect("15-after-prefix")
+    time.sleep(1)
+    inspect("16-settled")
+    click("notebook-search-next")
+    inspect("17-navigate-again")
+    if node(main_editor).get("value") != "序"+body:
+        raise RuntimeError("Unexpected stored text")
+
+if os.environ.get("NP_SEARCH_REVISIT") == "1":
+    try:
+        search_revisit()
+    except Exception as exc:
+        event("blocked", reason=str(exc), tree=ctl("dump",pid))
+        snap("blocked")
+        raise
+    raise SystemExit(0)
+
 def verify_edit_cycle(label,editor,token):
     baseline=record(label+"-before")[editor]
     if not isinstance(baseline,str):
