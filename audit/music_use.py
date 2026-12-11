@@ -249,6 +249,12 @@ def main():
         report["transport"]=controls
         r=command(["open","-a","Music",files[1]]);time.sleep(1.5);b=read("after-open-B")
         observed_b=view("nearpane-B",titles[1])
+        for attempt in range(1,7):
+            if observed_b:break
+            time.sleep(.45)
+            current=read("title-confirmation-"+str(attempt))
+            if current.get("title")!=titles[1]:break
+            observed_b=view("nearpane-B-recheck-"+str(attempt),titles[1])
         report["playerTrackTransition"]=r.returncode==0 and ready(b,titles[1]) and b["state"]=="playing"
         report["nearpaneObservedAandB"]=observed_a and observed_b
         if opts.lyrics and report["playerTrackTransition"]:
