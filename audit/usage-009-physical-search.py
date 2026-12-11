@@ -290,6 +290,13 @@ if os.environ.get("NP_FEEDBACK_DRAFT") == "1":
         click("settings-nav-app")
         time.sleep(.45)
         read_draft(label+"-about")
+        if not node(opener).get("frame"):
+            time.sleep(1.2)
+            read_draft(label+"-late")
+            if not node(opener).get("frame"):
+                click("settings-nav-app")
+                time.sleep(.7)
+                read_draft(label+"-retry")
         if not node(area).get("frame"):
             for dx in (60,78,26):
                 d=node(opener)
@@ -321,6 +328,19 @@ if os.environ.get("NP_FEEDBACK_DRAFT") == "1":
         reach(preview)
         time.sleep(.55)
         read_draft("03-preview")
+        time.sleep(2)
+        read_draft("03-still")
+        def reveal(label):
+            for n in range(4):
+                r=node("np.feedback.send").get("frame")
+                if not r or r[1]+r[3]<654:break
+                x,y=649,356
+                hit=ctl("point",x,y)
+                if hit.get("pid")!=pid:raise RuntimeError("Covered")
+                event("wheel-reveal",frame=r,hit=hit,posted=ctl("wheel",x,y,-6))
+                time.sleep(.6)
+            read_draft(label+"-scrolled")
+        reveal("03")
         reach(area)
         cmdkey("end")
         type_text(" 第二段仅留在本机。")
@@ -350,6 +370,9 @@ if os.environ.get("NP_FEEDBACK_DRAFT") == "1":
         reach(preview)
         time.sleep(.55)
         read_draft("10-fresh-preview")
+        time.sleep(2)
+        read_draft("10-still")
+        reveal("10")
         event("result",newPID=pid,revisionVerified=updated==first+" 第二段仅留在本机。",returnedEqual=returned==updated,reopenedEqual=reloaded==updated)
     except Exception as e:
         event("partial",reason=str(e))
