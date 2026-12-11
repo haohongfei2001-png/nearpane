@@ -10,11 +10,6 @@ permissions:
   contents: read
 jobs:
   search:
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        relocate: ['0', '1']
     runs-on: macos-26
     timeout-minutes: 8
     permissions:
@@ -30,12 +25,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Revisit search and compare selection through both text views
+      - name: Read notebook search state while editing a separate sidebar task
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
-          NP_SEARCH_REVISIT: '1'
-          NP_CONTEXT_CUT: '1'
-          NP_RELOCATE: ${{ matrix.relocate }}
+          NP_TASK_DURING_SEARCH: '1'
         run: |
           open "$APP"
           sleep 3
@@ -45,6 +38,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: search-cut-${{ github.run_id }}-${{ matrix.relocate }}
+          name: search-revisit-${{ github.run_id }}
           path: startup
           retention-days: 14
