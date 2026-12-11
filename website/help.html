@@ -21,7 +21,7 @@
 <header class="document-header"><div class="header-inner"><a class="wordmark" href="./" aria-label="Nearpane 首页"><img src="assets/brand/nearpane-logo.png" alt="" width="736" height="112"></a><nav class="document-nav" aria-label="网站导航"><a href="./#music">音乐板</a><a href="help.html">帮助</a><a href="release-notes.html">发行状态</a></nav></div></header>
 <main class="document-main" id="main"><p class="kicker">NEARPANE / 使用帮助</p><h1>从第一首歌开始。</h1><p class="document-lead">音乐板与记事本随 Nearpane 提供。想留下屏幕上的内容，再安装截图板。模块管理、资料仓库和设置，都在同一个主窗口。</p><div class="document-body">
 <div class="document-notice" data-hold-only><p><strong>下载与版本信息</strong></p><p>以下为本版的安装与使用说明。当前正式下载、系统兼容范围和支持的播放器见<a href="release-notes.html">发行说明</a>。</p></div>
-<p class="document-meta">适用于 Nearpane 0.0.9（129）。模块获取方式与实测兼容范围见<a href="release-notes.html#compatibility">发行说明</a>。</p>
+<p class="document-meta">适用于 Nearpane 0.0.12（132）。模块获取方式与实测兼容范围见<a href="release-notes.html#compatibility">发行说明</a>。</p>
 <h2 id="install">安装 Nearpane</h2>
 <ol><li>从<a href="./#download">nearpane.com 的下载入口</a>获取 Nearpane 安装包。确认文件名以 <strong>Nearpane</strong> 开头；独立 LyricTile 的安装包是另一个产品。</li><li>打开 DMG，将 Nearpane 拖入“应用程序”。从“应用程序”打开 Nearpane，然后推出安装磁盘。</li><li>首次打开后，音乐板已经安装并启用。没有正在播放或暂停的有效歌曲时，桌面上没有音乐卡片，这是正常状态。</li><li>点击菜单栏中的 Nearpane，可重新打开主窗口，管理模块、资料和设置。</li></ol>
 <p><span data-release-compatibility>适用于 Apple 芯片 Mac，要求 macOS 26 或更新版本。</span>不需要先安装独立 LyricTile 或 Riftlet，也不需要开发工具。</p>
@@ -36,7 +36,7 @@
 <p>可见期限只影响展示，不删除截图原图或记录。需要清理时，在截图仓库选择“移到废纸篓”；外部原文件不会随之删除，移走的原图可从 macOS 废纸篓恢复。截图悬停预览默认关闭，可在截图板设置开启。</p>
 <h2 id="files">文件板：独立收存与取用</h2>
 <p>文件板内置于 Nearpane，默认关闭，可在主窗口模块页启用，拥有独立的启停、排序和仓库入口。将文件拖入侧栏即可收录并打开文件工作板。点击文件可向支持的网页草稿附加保存副本，保留已有文字和附件，不自动发送消息；也可把文件拖到接收它的应用。外部原文件保持原样，文件与截图分别管理。</p>
-<p>板上最多显示四个仍在显示期内的最近文件，更早的内容保留在文件仓库；显示时间可在文件板设置中调整，升级沿用已有选择，到期不删除历史资料。也可主动开启“自动收录下载文件”，只收录标准“下载”文件夹中监听期间新完成的文件；关闭开关或停用文件板后停止自动收录。</p>
+<p>文件板首屏最多显示四项，下滑在原侧栏查看第五项及更早的内容，向上返回最近内容；显示时间可在文件板设置中调整，升级沿用已有选择，到期不删除历史资料。也可主动开启“自动收录下载文件”，只收录标准“下载”文件夹中监听期间新完成的文件；关闭开关或停用文件板后停止自动收录。</p>
 <h2 id="notebook">记事本：打开就写</h2>
 <p>记事本内置于 Nearpane，新安装默认启用，已有用户可在模块页开启。侧栏默认是一张空白、可直接书写的纸；已有内容时，只呈现实际写下的正文。跨天继续书写，不需要新建记录。可以连续选择、复制和编辑正文，使用系统中文输入法。</p>
 <p>真实日期仍保存在本机，只有打开主窗口的记事本仓库才会显示；全文搜索、日期定位和历史阅读也都在仓库。侧栏不放日期分隔、标题、搜索、工具栏或待办。内容自动保存；若出现保存失败提示，先重试保存，再退出或更新应用。</p>
@@ -64,7 +64,7 @@
 <p>在主窗口模块页操作。停用后，模块停止业务运行并离开侧栏；重新启用会恢复。删除模块能力默认保留你的截图、歌词绑定和其他个人资料，重新下载后仍可继续使用。清除个人资料是另外的操作。</p>
 <p>新安装使用本版预设；升级保留已有模块选择、排序、设置和资料。已经主动删除的模块不会因升级自动装回。音乐板与截图板使用各自的资源包；记事本为内置工具。文件板与待办板采用独立模块入口，不因共享底层资料而合并成同一块板。所有内容搜索都在主窗口仓库，侧栏与全屏工具只保留实际使用内容。</p>
 <h2 id="updates">以后如何升级？</h2>
-<p data-hold-only>0.0.9 沿用 Nearpane 的签名自动更新通道，可在应用内检查更新，或从官网下载最新正式版。</p>
+<p data-hold-only>0.0.12 沿用 Nearpane 的签名自动更新通道，可在应用内检查更新，或从官网下载最新正式版。</p>
 <p>Nearpane 默认每天自动检查并在后台下载更新，正常退出时安装。你也可以在主窗口的“应用更新”中立即安装并重新打开，或关闭自动检查、自动下载安装。已经保存的更新偏好继续保留，不会被新版默认值覆盖。</p>
 <p>旧开发版若尚未启用更新器，需要先退出 Nearpane，用官网新 DMG 中的 Nearpane 替换“应用程序”里的旧版，再重新打开。个人资料会保留，无需先卸载。</p>
 <p>已有 Nearpane 用户继续沿用同一更新通道。手动下载时，请从本站进入 Nearpane 的专属发行页；独立 LyricTile 和 Riftlet 安装包不能替代 Nearpane。</p>
