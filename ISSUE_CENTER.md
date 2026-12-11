@@ -324,6 +324,8 @@
 
 ### NP-AVOIDANCE-001 — 普通桌面窗口避让达到真实可用
 
+**真实 TextEdit 窗口的避让、交还与关闭。** 129 的专用访客中，操作者把合成文稿的窗口移过保留边缘，实际发生避让并建立同窗编号的登记和文件描述符。将窗拖离边缘即释放，原用户位置在侧栏收起、恢复后保持；再次拖入同一区域又建立相同锁文件 inode 的租约。通过红色关闭按钮关窗后，TextEdit 进程继续存在，窗口号在系统窗口列表中消失。首次证实关窗后 39.981 秒仍读到文件描述符与登记，61.811 秒两者均已回收。两次采样间管理窗被调尺寸及最小化恢复，具体触发回收的事件未确定。本组不支持资源持续泄漏判断。[坐标、窗口身份、文件描述符及回收区间](docs/verification/stable-0.0.9-soak-20261211/guest-avoidance-lease-release.json)。
+
 - **当前状态（2026-12-09）：** 已验证（已报告普通桌面四边避让与归还范围）。既有真实 Chrome 四边校正、10 项普通原生边界及关闭后归还证据继续有效，当前原生回归亦通过；多显示器策略已有覆盖。未穷举物理显示器与缩放组合属于覆盖边界，不据此重开已验证根因；非交互调窗的新问题单列于 NP-MAIN-WINDOW-ZOOM-001。
 
 - **优先级：** P1
@@ -558,6 +560,8 @@
 
 ### NP-WAREHOUSE-SCREENSHOT-004 — 截图仓库从网格底部一次输入有效序号可能出现空白
 
+**超过一页的独立资料。** 在全新测试资料中用独立可复核的 213 份合成 PNG 布置大库，之后另由正式产品真实新增一张，共 214 张。首次全选为已载入的 200 项，真实向下滚动后为 213 项。底部输入 #3，75.10 秒后仍为白色网格，无“无匹配”提示，原生缩略图数为零。查询保持不变时切入选择模式并全选，显示选中 1 项，缩略图仍空；取消、清空再输入 #3 也仍空。离开仓库到模块再返回，原查询保留，打开的详情为 PAGE 003。加入一张真实新图后，在同窗同一专属屏滚到 #1、查询 #12，连续两帧仍空，全选仍为 1 项；从模块页返回后原查询保持，出现目标 UUID，详情为 PAGE 012。两次原件仍在，213 份初始合成图的逐字节摘要全部保持。相对小库“进入选择模式可恢复”的先前结果，大库此动作只显示命中计数；重新进入仓库在这两轮都恢复了实际缩略图。[穿过分页、选择数量、两次匹配和实际新增](docs/verification/stable-0.0.9-soak-20261211/screenshot-paging-213.json) · [同窗空结果](docs/verification/stable-0.0.9-soak-20261211/paging-213-stable-same-display-query-twelve.png) · [选中一项](docs/verification/stable-0.0.9-soak-20261211/paging-213-unchanged-twelve-count.png) · [重新打开详情](docs/verification/stable-0.0.9-soak-20261211/paging-213-same-display-twelve-details.png)。
+
 **空白与真正零结果的正反对照。** 在 61 份原件不变的情况下，真实无匹配查询显示“没有匹配的截图”并禁用“选择”。从网格下部快速输入 `#61` 后再次出现整片空白；此时没有零匹配文案，“选择”仍可用。保持原查询，实际点“选择”即出现正确缩略图；“全选已载入”计数为 1，取消后回到 0。61 个原件逐份字节摘要未变。已加载集合至少有一个匹配项，呈现或视口定位失配的证据增强；具体是哪一层复用旧位置或何时发布新布局仍待查。用户在此场景除滚动外，还可通过进入选择模式找回图片。[真零结果、空网格与选择状态对照](docs/verification/stable-0.0.9-soak-20261211/screenshot-selection-on-blank-filter.json) · [在空白结果进入选择后](docs/verification/stable-0.0.9-soak-20261211/screenshot-hidden-selection-entered-select.png)。
 
 **同一目标的恢复与真实键码速度对照。** 另一次在相同底部位置完整输入 `#61` 又呈空白。保持原查询，在空白区域内向上滚一次，立即显示正确 UUID 的缩略图。再进入仓库后仍显示同项；清空、回顶重新输入并打开详情，读得“截图 61”且原件摘要一致。待办原项同类空白状态内上滚两次仍未恢复，两处单独统计。随后继续从下部开始，以三次独立键码输入 `Shift+3`、`6`、`1`。慢、快、慢、快四轮实际事件总时长为 1.569、0.271、0.982、0.282 秒；两次慢速搜索均显示原件，两次快速搜索均留空。所有轮次搜索框都为 `#61`。该结果排除了只发生于整串投递的解释。快速输入与视口更新时序相关，是否由异步加载、旧滚动偏移或二者交互导致仍需应用内部读回。[保持查询的一轮恢复及详情](docs/verification/stable-0.0.9-soak-20261211/screenshot-archive-blank-query-recovery-whole61.json) · [独立实体键码的四轮速度对照](docs/verification/stable-0.0.9-soak-20261211/screenshot-search-individual-key-events.json) · [快速键入时的空白](docs/verification/stable-0.0.9-soak-20261211/screenshot-query-actual-keys-1.png) · [不改查询滚动后恢复](docs/verification/stable-0.0.9-soak-20261211/screenshot-blank-recovery-wheel-unchanged-query-whole61.png)。
@@ -619,6 +623,8 @@
 18. **建议回归。** 两个相邻唯一序号互相切换，分别在真实呈现变化前、临界点、结果稳定后点击同一位置。检查当前查询、缩略图、标题、导出原件标记或字节对应，并核对操作按钮的无障碍标签。需要验证删除时只用单独构造的牺牲资料。
 
 ### NP-WAREHOUSE-SCREENSHOT-006 — Finder 放回已移除的截图后，运行中的仓库仍显示无匹配，重开才恢复
+
+**恢复后的详情。** 上述宿主原进程停启模块后真实打开了 #63，详情标题为“截图 63”，复制操作可用，恢复的原件 SHA 保持，退役标记已清除。[详情和存储](docs/verification/stable-0.0.9-soak-20261211/recovered-screenshot-open-detail-63.json) · [对应窗口](docs/verification/stable-0.0.9-soak-20261211/recover-63-open-original-detail.png)。
 
 **同一进程停启截图模块的恢复对照。** 宿主这组先移走自建 #63、通过“移除失效记录”退役记录，然后把合成原件返还原路径。源件为 86,550 字节，SHA-256 与原记录相同。运行中的正式 129（PID 35399）查询 #61 命中，#63 显示无匹配。实际通过设置停用再启用截图模块，保留同一 PID，随后连续两次搜索 #63 均得到正确 UUID；66 条历史记录里的退役标记从 6 项降至 5 项，61 份磁盘原件的 SHA 全部保持。#61 前后都能找到，最后还原偏好与原查询。该操作给出一条有条件的同进程恢复方式（1/1）。访客原路径使用 Finder「放回」后通过完全重开才恢复，尚未在该 Finder 路径上单独复测模块停启。04:36 早期脚本曾用整个 assets 表判断删除，误作未删；04:38 的判据检查实际退役标记和原件，两组材料均保留。[本轮恢复与数据核验](docs/verification/stable-0.0.9-soak-20261211/restored-retired-original-module-reconnect.json) · [停用前](docs/verification/stable-0.0.9-soak-20261211/returned-original-before-module-toggle.png) · [重新启用后](docs/verification/stable-0.0.9-soak-20261211/returned-original-after-module-toggle.png) · [早期保存记录](docs/verification/stable-0.0.9-soak-20261211/archive-invalid-first-preserved-records.json) · [退役反馈的校正](docs/verification/stable-0.0.9-soak-20261211/archive-invalid-removal-feedback.json)。
 
@@ -700,6 +706,8 @@
 
 ### NP-NOTE-MULTIRANGE-001 — 记事本同时选中两处不相邻的文字，按删除键只删除前一处
 
+**两份资料正常重开。** 在两份独立目录分别重新启动签名程序，均从仓库界面和存储回读出前词已删、后词保留的相同结果。首份辅助资料随后通过签名程序正常输入恢复已有合成基线。[两个重新启动的进程与逐字回读](docs/verification/stable-0.0.9-soak-20261211/notebook-multirange-independent-reopen.json)。
+
 1. **编号。** NP-NOTE-MULTIRANGE-001。
 2. **标题。** 记事本同时选中两处不相邻的文字，按删除键只删除前一处。
 3. **模块与分类。** 仓库记事本编辑器，确认的功能缺陷。
@@ -713,7 +721,7 @@
 11. **可复现性。** 两份独立资料均出现，操作顺序相反，选区分别为 [45,6] 与 [99,7]、[65,6] 与 [130,7]。
 12. **频率及对照。** 正式包 2/2。裸 AppKit NSTextView 的相同鼠标、修饰键和删除键两种选词顺序 2/2 均移除两处；另装入只返回允许的单选区 NSTextViewDelegate 回调后，两种顺序仍 2/2 移除两处。第二份资料额外一轮准备操作在再次拖选之前中断，排除在分母外。
 13. **证据。** [首份资料的手势、双选区与写入](docs/verification/stable-0.0.9-soak-20261211/notebook-two-disjoint-native-selections.json) · [独立新资料的反向选择及撤销重做](docs/verification/stable-0.0.9-soak-20261211/notebook-multirange-second-clean-profile.json) · [两个选区原图](docs/verification/stable-0.0.9-soak-20261211/multirange-clean-Saffron-selected.png) · [单次删除后的同窗](docs/verification/stable-0.0.9-soak-20261211/multirange-clean-Saffron-deleted.png) · [裸 AppKit 对照](docs/verification/stable-0.0.9-soak-20261211/notebook-two-disjoint-selections-appkit-control.json) · [单选区代理对照](docs/verification/stable-0.0.9-soak-20261211/notebook-multi-single-range-delegate.json)。
-14. **初步技术根因。** 裸编辑器在一次多选区删除中依次发送两份 textDidChange，先移除后文，再移除前文。正式实现把编集中间状态同步到文档并支持模型反向刷新；其同步模型路径保存并还原单个 selectedRange。需查清复合编辑过程中哪一次回写首先分离了原生正文和模型。正式二进制没有事件回调的内部追踪。[正式源码中的模型同步](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/NotebookTextEditor.swift#L637-L650) · [原生编辑的回写](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/NotebookTextEditor.swift#L706-L763)。
+14. **初步技术根因。** 裸编辑器在一次多选区删除中依次发送两份 textDidChange，先移除后文，再移除前文。正式实现把编辑中间状态同步到文档并支持模型反向刷新；其同步模型路径保存并还原单个 selectedRange。需查清复合编辑过程中哪一次回写首先分离了原生正文和模型。正式二进制没有事件回调的内部追踪。[正式源码中的模型同步](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/NotebookTextEditor.swift#L637-L650) · [原生编辑的回写](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/NotebookTextEditor.swift#L706-L763)。
 15. **根因置信度。** 界面和磁盘结果高；差异涉及产品对原生编辑的处理，中等；具体回写顺序待定位。单独实现单范围许可回调不足以重现。
 16. **用户影响。** 选择了数段准备清理的文字，但只完成首段，其他需手工查找和再次删除。
 17. **解决方向。** 使文档投影完整接受一次原生多选区编辑的全部变化，核对完成前的重新渲染是否重置选区或覆盖中间正文；完整休止后保留同一撤销组。
