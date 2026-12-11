@@ -25,10 +25,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Use status item then hit the visible minimized strip twice
+      - name: Verify clicks below visible surface before and after restoring
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
           NP_MENU_MINI: '1'
+          NP_BELOW: '1'
         run: |
           open "$APP"
           sleep 3
@@ -38,6 +39,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: mini-strip-${{ github.run_id }}
+          name: mini-below-${{ github.run_id }}
           path: startup
           retention-days: 14
