@@ -1,4 +1,4 @@
-name: Isolated Stable long note undo revisit
+name: Isolated Stable notebook date recovery
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -15,7 +15,7 @@ jobs:
     permissions:
       actions: read
       pull-requests: read
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -25,19 +25,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Check Undo and Redo after scrolling to the last notebook search match
+      - name: Date recovery compare control and boundary deletion with real export after relaunch
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
-          NP_LONG_REVISIT: '1'
+          NP_DATE_REVISIT: '1'
         run: |
           open "$APP"
           sleep 3
           open "$APP"
           sleep 1
-          OUT="$PWD/startup/revisit" python3 audit/usage-009-native-undo.py
+          OUT="$PWD/startup/revisit" python3 audit/date-boundary.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: long-undo-${{ github.run_id }}
+          name: date-undo-${{ github.run_id }}
           path: startup
           retention-days: 14
