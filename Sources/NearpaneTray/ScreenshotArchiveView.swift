@@ -116,6 +116,7 @@ private typealias ViewState<T> = State<T>
     @ViewState private var hasNewCaptures = false
     @ViewState private var requestedNewest = false
     @ViewState private var revealNewest = 0
+    @ViewState private var gridPosition = ScrollPosition(idType: UUID.self)
     @ViewState private var loadedGeneration: UUID?
     @ViewState private var loadingMore = false
     @ViewState private var failedGeneration: UUID?
@@ -313,14 +314,7 @@ private typealias ViewState<T> = State<T>
                 if navigation.throughSequence != ceiling { navigation.throughSequence = ceiling }
                 if let last {
                     if hasOlder != last.hasOlder { hasOlder = last.hasOlder }
-                    if hasNewCaptures != last.hasNewCaptures {
-                        // This transaction only shows or hides a toolbar
-                        // notice. Detail and width changes retain AppKit's
-                        // normal offset correction for the new grid.
-                        var update = Transaction()
-                        update.scrollContentOffsetAdjustmentBehavior = .disabled
-                        withTransaction(update) { hasNewCaptures = last.hasNewCaptures }
-                    }
+                    if hasNewCaptures != last.hasNewCaptures { hasNewCaptures = last.hasNewCaptures }
                 }
                 return
             }
@@ -406,8 +400,7 @@ private typealias ViewState<T> = State<T>
         let presentation = LibraryPresentation(selectedID: selectedEntry?.id,
             columns: max(1, Int((layout.libraryWidth - padding * 2 + columnSpacing)
                 / (minimumColumnWidth + columnSpacing))), visible: layout.showsLibrary)
-        return ScrollViewReader { proxy in
-        ScrollView {
+        return ScrollView {
             LazyVStack(alignment: .leading, spacing: 8) {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: minimumColumnWidth), spacing: columnSpacing)], alignment: .leading, spacing: 14) {
                     ForEach(ScreenshotArchiveDay.sections(entries)) { section in
@@ -441,8 +434,9 @@ private typealias ViewState<T> = State<T>
                         .disabled(loadingMore).frame(maxWidth: .infinity)
                         .onAppear { Task { await loadMore() } }
                 }
-            }.padding(padding).id("screenshot-archive-start")
+            }.padding(padding)
         }
+        .scrollPosition($gridPosition)
         .scrollIndicators(.never)
         // A retained ID is a bookmark for a *new* grid or a column reflow.
         // Feeding it back as a live .top scroll position snaps partial rows
@@ -460,7 +454,7 @@ private typealias ViewState<T> = State<T>
             if layout.showsLibrary { navigation.atNewest = atNewest }
         }
         .onChange(of: revealNewest) { _, _ in
-            proxy.scrollTo("screenshot-archive-start", anchor: .top)
+            gridPosition.scrollTo(edge: .top)
         }
         .accessibilityIdentifier("screenshot-archive-grid")
         .onChange(of: presentation, initial: true) { previous, current in
@@ -474,14 +468,10 @@ private typealias ViewState<T> = State<T>
             let detail = current.selectedID ?? previous.selectedID
             guard current.visible, current.selectedID == navigation.selectedID,
                   let target = detail ?? (navigation.atNewest ? nil : navigation.scrollID) else { return }
-            let generation = navigation.queryGeneration
-            DispatchQueue.main.async {
-                guard module.archiveSession == session, navigation.queryGeneration == generation,
-                      navigation.selectedID == current.selectedID, selectedEntry?.id == current.selectedID,
-                      entries.contains(where: { $0.id == target }) else { return }
-                proxy.scrollTo(target, anchor: detail == nil ? .top : nil)
-            }
-        }
+            // Let the native scroll position relinquish this request on
+            // the first user gesture. No delayed proxy command survives it.
+            guard entries.contains(where: { $0.id == target }) else { return }
+            gridPosition.scrollTo(id: target, anchor: detail == nil ? .top : nil)
         }
     }
 
