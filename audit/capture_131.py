@@ -218,6 +218,10 @@ def main():
             see("01-ready")
             for trial,modeName in enumerate(["window","region","fullScreen"],2):
                 label=str(trial)+"-"+modeName
+                expected={"window":"窗口截图","region":"区域截图","fullScreen":"全屏截图"}[modeName]
+                modeNode=find("tray-capture-mode-"+modeName)
+                mx,my,mw,mh=modeNode["frame"]
+                if ctl("point",mx+mw/2,my+mh/2).get("description")!=expected:fail("Not an unobstructed camera control: "+expected)
                 state=safe(label,"tray-capture-mode-"+modeName)
                 if state["cancel"]:
                     safe(label+"-cancel","tray-capture-cancel")
@@ -227,6 +231,15 @@ def main():
                     state=safe(label+"-later",guide)
                     if not state["guide"] and state["feedback"]:
                         state=safe(label+"-message","tray-feedback")
+                        if not state["guide"]:
+                            name="完成" if modeName=="region" else "查看权限"
+                            button=ctl("find",host,"text",name)
+                            if not button.get("frame"):fail("Missing feedback button "+name)
+                            x,y,w,h=button["frame"];pt=[x+w/2,y+h/2]
+                            hit=ctl("point",*pt)
+                            if hit.get("pid")!=host or hit.get("role")!="AXButton" or name not in (hit.get("description"),hit.get("title")):fail("Unconfirmed button "+name)
+                            report["scenarios"][label+"-response"]={"actualHit":hit,"point":pt,"posted":ctl("click",*pt)}
+                            state=see(label+"-response")
                         if state["guide"]:safe(label+"-defer",guide)
             safe("05-library","main-nav-library")
             safe("06-notebook","settings-nav-memoArchive")
