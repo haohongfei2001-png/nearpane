@@ -293,6 +293,9 @@ enum UnifiedWorkbenchAcceptance {
                         try check("warehouse-edit-on-first-click", fromLibrary && window.isKeyWindow &&
                                   nativeTextEditor("quick-notes-editor", in: panel)?.string == text + "仓库",
                                   detail: "One click returns from the sidebar to the warehouse and the edit reaches its peer.", required: true)
+                        try await exerciseNotebookSearch(in: window, peer: panel, expected: text + "仓库", output: output)
+                        try check("warehouse-physical-search-owns-first-key", true,
+                            detail: "Open, type, close and reopen through real button and keyboard events, with a live selection in the warehouse. Both documents retain their original text.", required: true)
                         let fromSidebar = try await replaceText(text, identifier: "quick-notes-editor",
                             in: panel, diagnostics: output, receipt: "first-click-sidebar")
                         try check("sidebar-edit-on-first-click", fromSidebar && panel.isKeyWindow && peer?.string == text,
@@ -1925,6 +1928,56 @@ enum UnifiedWorkbenchAcceptance {
 
     /// Capture only our own disposable test window, without forcing layout,
     /// activating it, flushing display, or substituting an NSView cache.
+    /// Exercise the actual field editor. Never send text to a designated view
+    /// or use AXSetValue as a substitute for AppKit keyboard routing.
+    private static func exerciseNotebookSearch(in window: NSWindow, peer: NSWindow, expected: String, output: URL) async throws {
+        guard let body = nativeTextEditor("notebook-editor-document", in: window) else {
+            throw Failure("Missing searchable notebook document")
+        }
+        func searchField() -> NSTextField? {
+            var views = window.contentView.map { [$0] } ?? []
+            while let view = views.popLast() {
+                if let field = view as? NSTextField, field.accessibilityIdentifier() == "notebook-search",
+                   !field.isHiddenOrHasHiddenAncestor { return field }
+                views.append(contentsOf: view.subviews)
+            }
+            return nil
+        }
+        let selection = NSRange(location: 1, length: 3)
+        for turn in 1...2 {
+            guard window.isKeyWindow, window.makeFirstResponder(body) else { throw Failure("Cannot prepare notebook selection") }
+            body.setSelectedRange(selection)
+            try await ExperienceV24Acceptance.click("notebook-show-search", in: window,
+                nativeControlResult: { searchField()?.currentEditor() != nil })
+            let term = turn == 1 ? "x" : "z"
+            let code: CGKeyCode = turn == 1 ? 7 : 6
+            guard window.isKeyWindow, NSApp.isActive else { throw Failure("Unexpected keyboard destination during search") }
+            for down in [true, false] {
+                guard let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down) else {
+                    throw Failure("Missing keyboard event")
+                }
+                event.flags = []
+                event.post(tap: .cghidEventTap)
+            }
+            let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+            while ContinuousClock.now < deadline && searchField()?.stringValue != term && body.string == expected {
+                try await Task.sleep(for: .milliseconds(15))
+            }
+            let focused = searchField()?.currentEditor().map { $0 === window.firstResponder } == true
+            let original = body.string == expected && nativeTextEditor("quick-notes-editor", in: peer)?.string == expected
+            let saved = body.selectedRange() == selection
+            let proof: [String: Any] = ["fieldEditor": focused, "queryMatches": searchField()?.stringValue == term,
+                "selectionUnchanged": saved, "bothDocumentsUnchanged": original, "round": turn]
+            try JSONSerialization.data(withJSONObject: proof, options: [.sortedKeys, .prettyPrinted])
+                .write(to: output.appendingPathComponent("warehouse-search-\(turn).json"))
+            guard focused, saved, original, searchField()?.stringValue == term else {
+                throw Failure("Keyboard input escaped the current notebook search, round \(turn)")
+            }
+            try await ExperienceV24Acceptance.click("notebook-close-search", in: window,
+                nativeControlResult: { searchField() == nil })
+        }
+    }
+
     /// A per-window screenshot omits separate completion windows, so record
     /// overlapping layer-101 windows of this process independently.
     static func observeUnforcedFrames(_ window: NSWindow, name: String, to output: URL) async throws -> [[String: Any]] {
@@ -1958,6 +2011,42 @@ enum UnifiedWorkbenchAcceptance {
             let data = try Data(contentsOf: target)
             guard process.terminationStatus == 0, let image = NSBitmapImageRep(data: data),
                   image.pixelsWide > 20, image.pixelsHigh > 20 else { throw Failure("No window pixels for " + name) }
+            // Capture the composited window region as well. Keep process,
+            // layer, alpha and geometry only, never unrelated window titles.
+            func stack(_ list: [[String: Any]]) -> [[String: Any]] {
+                list.compactMap { row in
+                    guard let rect = rect(row), area.intersects(rect),
+                          let pid = row[kCGWindowOwnerPID as String] as? Int32 else { return nil }
+                    return ["pid": pid, "number": row[kCGWindowNumber as String] as? Int ?? -1,
+                        "layer": row[kCGWindowLayer as String] as? Int ?? 0,
+                        "bundle": NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? "",
+                        "alpha": row[kCGWindowAlpha as String] as? Double ?? -1, "bounds": NSStringFromRect(rect)]
+                }
+            }
+            let composite = output.appendingPathComponent("\(name)-\(second)s-composited.png")
+            let compositeShot = Process()
+            compositeShot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            compositeShot.arguments = ["-x", "-R\(Int(area.minX)),\(Int(area.minY)),\(Int(area.width)),\(Int(area.height))", composite.path]
+            compositeShot.standardError = FileHandle.nullDevice
+            try compositeShot.run()
+            compositeShot.waitUntilExit()
+            let after = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
+            guard compositeShot.terminationStatus == 0, FileManager.default.fileExists(atPath: composite.path),
+                  let body = nativeTextEditor("notebook-editor-document", in: window) else {
+                throw Failure("Missing composited warehouse window or native body")
+            }
+            let bodyRect = window.convertToScreen(body.convert(body.visibleRect, to: nil))
+            let point = CGPoint(x: bodyRect.midX, y: bodyRect.maxY - min(16, bodyRect.height / 2))
+            let hit = window.contentView?.accessibilityHitTest(point) as? NSObject
+            let hitRole = (hit as? any NSAccessibilityProtocol)?.accessibilityRole()?.rawValue ?? ""
+            let pairing: [String: Any] = ["hostPID": getpid(), "window": window.windowNumber,
+                "before": stack(rows), "after": stack(after), "body": NSStringFromRect(bodyRect),
+                "axPoint": NSStringFromPoint(point), "windowAXRole": hitRole,
+                "windowAXClass": hit.map { NSStringFromClass(type(of: $0)) } ?? "",
+                "sampleDurationMS": (ProcessInfo.processInfo.systemUptime - start - elapsed) * 1000,
+                "composited": composite.lastPathComponent, "isolated": target.lastPathComponent]
+            try JSONSerialization.data(withJSONObject: pairing, options: [.sortedKeys, .prettyPrinted])
+                .write(to: output.appendingPathComponent("\(name)-\(second)s-window-stack.json"))
             frames.append(["file": target.lastPathComponent, "method": "WindowServer screencapture",
                            "windowNumber": window.windowNumber, "windowServerVisible": true,
                            "elapsedSeconds": elapsed, "keyWindow": window.isKeyWindow,
