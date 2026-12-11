@@ -86,7 +86,7 @@ struct FullscreenColumn {
         guard let window, let origin else { return }
         if ended { self.origin = nil }
         let delta = window.convertPoint(toScreen: event.locationInWindow).y - origin.pointer
-        changed?(origin.top + delta, ended)
+        if delta != 0 || abs(window.frame.maxY - origin.top) > 0.5 { changed?(origin.top + delta, ended) }
     }
     func cancel() { origin = nil }
 }
