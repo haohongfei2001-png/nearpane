@@ -174,7 +174,7 @@ struct NotebookUndoRoutingTests {
             try #require(notebook.updateContinuousText(Self.original))
             main = NSHostingView(rootView: AnyView(NotebookLibraryView(notebook: notebook, kind: .notes)
                 .frame(width: 680, height: 360).environment(\.accessibilityEnabled, true)))
-            sidebar = NSHostingView(rootView: AnyView(QuickNotesCard(notebook: notebook, editorSession: sidebarSession, openLibrary: { _ in })
+            sidebar = NSHostingView(rootView: AnyView(QuickNotesCard(notebook: notebook, editorSession: sidebarSession)
                 .frame(width: 260, height: 360).environment(\.accessibilityEnabled, true)))
             main.frame = NSRect(x: 0, y: 0, width: 680, height: 360)
             sidebar.frame = NSRect(x: 680, y: 0, width: 260, height: 360)

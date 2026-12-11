@@ -8,6 +8,40 @@ import Testing
 /// expected search field. The window stays outside the visible desktop.
 @MainActor @Suite(.serialized)
 struct NotebookSearchFocusTests {
+    @Test func closingSearchResetsTheNextQueryToItsFirstRealMatch() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let notebook = SidebarNotebook(directory: directory)
+        try #require(notebook.updateContinuousText("红 红 红 蓝 蓝"))
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .notes)
+            .environment(\.accessibilityEnabled, true))
+        let window = makeWindow()
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close(); try? FileManager.default.removeItem(at: directory) }
+        try await settle(host) { nativeEditor(in: host) != nil }
+        let paper = try #require(nativeEditor(in: host))
+        func press(_ id: String) throws {
+            let node = try #require(accessibilityNode(host, identifier: id))
+            _ = performPress(node)
+        }
+        func find(_ term: String) async throws {
+            try press("notebook-show-search")
+            try await settle(host) { nativeSearch(in: host)?.currentEditor() != nil }
+            let editor = try #require(window.firstResponder as? NSTextView)
+            editor.insertText(term, replacementRange: NSRange(location: NSNotFound, length: 0))
+        }
+        try await find("红")
+        try await settle(host) { paper.selectedRange() == NSRange(location: 0, length: 1) }
+        try press("notebook-search-previous")
+        try await settle(host) { paper.selectedRange() == NSRange(location: 4, length: 1) }
+        try press("notebook-close-search")
+        try await settle(host) { nativeSearch(in: host) == nil }
+        try await find("蓝")
+        try await settle(host) { paper.selectedRange() == NSRange(location: 6, length: 1) }
+        #expect(notebook.continuousText == "红 红 红 蓝 蓝")
+    }
+
     @Test(arguments: [0, 1, 2])
     func openingSearchProtectsTheDocumentAndRoutesTheFirstKeys(selection: Int) async throws {
         _ = NSApplication.shared

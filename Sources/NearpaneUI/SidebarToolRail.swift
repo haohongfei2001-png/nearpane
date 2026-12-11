@@ -74,8 +74,10 @@ struct SidebarToolRail: View {
         Button { if permit() { open(.restore) } } label: {
             Image(systemName: expandGlyph)
                 .font(.system(size: 16, weight: .regular))
-                .frame(width: 32, height: 32)
-                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                // The glass itself is the restore control. During capture
+                // leave the cancel control its own independent hit region.
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
         }
         .buttonStyle(FullscreenRailButtonStyle())
         .help("展开 Nearpane")

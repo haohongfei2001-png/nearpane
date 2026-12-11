@@ -202,18 +202,58 @@ actor ScreenshotArchiveMedia {
         }
     }
 
+    /// Only an actual deletion overlapping a live export needs an open
+    /// descriptor. A rename to Trash must not invalidate the recipient.
+    func holdOriginal(_ image: ImportedAsset, root: URL) -> FileHandle? {
+        guard let fd = Self.openOriginal(image, root: root) else { return nil }
+        return FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    }
+
     private static func readVerifiedOriginal(_ image: ImportedAsset, root: URL) -> (bytes: Data, stamp: TrayFileFingerprint)? {
         guard !Task.isCancelled, let file = openOriginal(image, root: root) else { return nil }
-        let handle = FileHandle(fileDescriptor: file, closeOnDealloc: true)
+        return verify(image, handle: FileHandle(fileDescriptor: file, closeOnDealloc: true))
+    }
+
+    private static func verify(_ image: ImportedAsset, handle: FileHandle, held: Bool = false) -> (bytes: Data, stamp: TrayFileFingerprint)? {
         var info = stat()
-        guard fstat(file, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
-              info.st_size == image.byteCount, info.st_nlink == 1,
+        guard fstat(handle.fileDescriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              info.st_size == image.byteCount, (info.st_nlink == 1 || (held && info.st_nlink == 0)),
               let bytes = try? handle.read(upToCount: Int(info.st_size)),
               bytes.count == info.st_size,
               !Task.isCancelled,
               SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == image.sha256,
               !Task.isCancelled else { return nil }
         return (bytes, stamp(info))
+    }
+
+    /// Serialize only transfer reads. No batch-sized fan-out of detached
+    /// work or batch-sized collection of completed tasks retaining Data.
+    actor DragReader {
+        static let shared = DragReader()
+        private let cache = NSCache<NSUUID, NSData>()
+        private(set) var readCount = 0
+
+        init() {
+            cache.totalCostLimit = 24 * 1024 * 1024
+            cache.countLimit = 12
+        }
+
+        func read(_ image: ImportedAsset, root: URL, key: UUID, held: FileHandle?) -> Data? {
+            guard !Task.isCancelled else { return nil }
+            if let cached = cache.object(forKey: key as NSUUID) { return cached as Data }
+            readCount += 1
+            let data: Data?
+            if let held {
+                do { try held.seek(toOffset: 0) } catch { return nil }
+                data = ScreenshotArchiveMedia.verify(image, handle: held, held: true)?.bytes
+            } else {
+                data = ScreenshotArchiveMedia.readOriginalBytes(image, root: root)
+            }
+            if let data, data.count <= cache.totalCostLimit {
+                cache.setObject(data as NSData, forKey: key as NSUUID, cost: data.count)
+            }
+            return data
+        }
     }
 
     private static func fingerprint(_ image: ImportedAsset, root: URL) -> String? {

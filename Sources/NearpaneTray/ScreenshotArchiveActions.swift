@@ -2,14 +2,42 @@ import AppKit
 import RiftletCore
 import UniformTypeIdentifiers
 
+/// Reserve the user's click before launching any asynchronous work. Another
+/// Nearpane copy wins even if it fails. An external copy wins via changeCount.
+@MainActor final class ArchiveCopyRequest {
+    private static var latest: [NSPasteboard.Name: UUID] = [:]
+    let id = UUID()
+    let board: NSPasteboard
+    private let previousChange: Int
+    private(set) var superseded = false
+
+    init(_ board: NSPasteboard) {
+        self.board = board
+        previousChange = board.changeCount
+        Self.latest[board.name] = id
+    }
+
+    func commit(_ bytes: Data?) -> Bool {
+        let image = bytes.flatMap { NSImage(data: $0) }
+        let current = Self.latest[board.name] == id
+        if current { Self.latest[board.name] = nil }
+        superseded = !current || board.changeCount != previousChange || Task.isCancelled
+        guard !superseded, let image else { return false }
+        board.clearContents()
+        return board.writeObjects([image])
+    }
+}
+
 extension TrayModule {
     /// Copy and drag always use the full original, never the grid thumbnail.
     @discardableResult func copyArchiveImage(_ asset: ImportedAsset, session: UUID,
                                             pasteboard: NSPasteboard = .general) async -> Bool {
-        guard let data = await archiveOriginalData(asset, session: session),
-              let image = NSImage(data: data) else { return false }
-        pasteboard.clearContents()
-        return pasteboard.writeObjects([image])
+        await copyArchiveImage(asset, session: session, request: ArchiveCopyRequest(pasteboard))
+    }
+
+    @discardableResult func copyArchiveImage(_ asset: ImportedAsset, session: UUID,
+                                            request: ArchiveCopyRequest) async -> Bool {
+        request.commit(await archiveOriginalData(asset, session: session))
     }
 
     func archiveDragProvider(_ asset: ImportedAsset, session: UUID) -> NSItemProvider {

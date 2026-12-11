@@ -482,6 +482,34 @@ struct TrayWarehouseTests {
     }
 
     @Test(arguments: [1, 2])
+    func fifthImageScrollsIntoTheSameGridWithoutSwappingVisibleColumns(columns: Int) async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let now = Date()
+        var shots: [TrayContentSlot] = []
+        for index in 0..<5 {
+            let asset = image(index, at: now.addingTimeInterval(Double(index) - 5))
+            _ = try await store.importAsset(asset)
+            shots.append(.shot(asset.id))
+        }
+        let tray = module(root, store: store)
+        try tray.start(); await tray.connect()
+        let native = NativeWarehouse(tray, imagesOnly: true)
+        defer { native.close(); tray.stop() }
+        let height: CGFloat = columns == 1 ? 282 : 144
+        native.update(height: height, columns: columns)
+        #expect(tray.latestImageSlots == Array(shots.suffix(4)))
+        #expect(native.visibleItems() == Set(shots.suffix(4).map { String(describing: $0) }))
+        native.coordinator.startedLiveScroll()
+        native.update(height: height, columns: columns)
+        #expect(native.visibleItems() == Set(shots.suffix(4).map { String(describing: $0) }))
+        try native.wheel(90)
+        #expect(serviceNativeScroll(until: { native.visibleItems().contains(String(describing: shots[0])) }))
+        #expect(tray.imageSlots == shots && tray.browsingWarehouse)
+    }
+
+    @Test(arguments: [1, 2])
     func imageOnlyDomainKeepsExpiredHistoryReachableThroughNativeScrolling(columns: Int) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-image-domain-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

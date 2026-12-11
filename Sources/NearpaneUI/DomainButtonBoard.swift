@@ -51,6 +51,7 @@ private struct DomainButtons: View {
     let modules: EmbeddedModules?
     let captureSessionActive: Bool
     let overflow: Bool
+    @SwiftUI.State private var recoveryID: String?
     let openManagement: ((String, String?) -> Void)?
 
     private var directEntries: [ModulePreference] { DualSurfacePolicy.favorites(preferences) }
@@ -84,6 +85,28 @@ private struct DomainButtons: View {
         .background { SurfaceGlass(radius: 16, settings: settings.glass) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(overflow ? "全部功能按钮" : "功能按钮板")
+        .popover(isPresented: Binding(get: { recoveryID != nil }, set: { if !$0 { recoveryID = nil } })) {
+            if let id = recoveryID {
+                VStack(alignment: .leading, spacing: 10) {
+                    if modules?.installation?.isInstalled(id) == false && PublicReleasePreset.moduleIDs.contains(id) {
+                        Text("模块尚未安装。可从菜单栏打开 Nearpane，在「模块」中重新安装。")
+                    } else {
+                        Text("模块暂时无法启动。")
+                        Button("重新启动模块") {
+                            Task { @MainActor in
+                                guard recoveryID == id else { return }
+                                let result = await host.handle(.setEnabled(id, true))
+                                guard recoveryID == id, result == .accepted,
+                                      !ModulePresentation.needsRecovery(id, registry: host.registry,
+                                          installation: modules?.installation) else { return }
+                                recoveryID = nil
+                                selection.selectManually(id, favoriteIDs: directIDs)
+                            }
+                        }
+                    }
+                }.frame(width: 190).padding(14)
+            }
+        }
         .accessibilityIdentifier(overflow ? "nearpane-domain-overflow-board" : "nearpane-domain-button-board")
         #if canImport(NearpaneTray)
         .trayCaptureControlLevel(active: showsCancel)
@@ -110,8 +133,7 @@ private struct DomainButtons: View {
                 if ModulePresentation.needsRecovery(manifest.id, registry: host.registry,
                                                     installation: modules?.installation) {
                     if selection.activeModuleID == manifest.id { selection.closeDomain() }
-                    selection.collapseOverflow()
-                    (modules?.openManagementPage ?? openManagement)?(manifest.id, "modules")
+                    recoveryID = manifest.id
                     return
                 }
                 // An automatic arrival opens More over its workspace. Its first

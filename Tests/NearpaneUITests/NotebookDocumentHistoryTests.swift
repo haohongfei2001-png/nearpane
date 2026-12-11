@@ -3,6 +3,30 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor struct NotebookDocumentHistoryTests {
+    @Test(arguments: [0, 1])
+    func deletingAWholeDayOrItsLastCharacterRestoresTheOriginalDate(start: Int) async throws {
+        let fixture = Fixture()
+        defer { fixture.close() }
+        let first = SidebarNotebook.Record(body: "甲乙", localDayKey: "2026-12-07", joinsPrevious: true)
+        let second = SidebarNotebook.Record(body: "丙丁", localDayKey: "2026-12-08", joinsPrevious: true)
+        let notebook = fixture.notebook
+        try #require(notebook.edit { $0.records = [first, second] })
+        let original = NotebookExport.Snapshot(notebook: notebook).plainText
+        let remaining = start == 0 ? "丙丁" : "甲丙丁"
+        try fixture.replace(with: remaining, source: UUID())
+        fixture.history.undo()
+        #expect(notebook.notebookRecords.map(\.body) == ["甲乙", "丙丁"])
+        #expect(NotebookExport.Snapshot(notebook: notebook).plainText == original)
+        fixture.history.redo()
+        #expect(notebook.continuousText == remaining)
+        fixture.history.undo()
+        #expect(await notebook.finishSaving())
+        let reopened = SidebarNotebook(directory: fixture.directory)
+        #expect(reopened.notebookRecords.map(\.id) == [first.id, second.id])
+        #expect(reopened.notebookRecords.map(\.localDayKey) == ["2026-12-07", "2026-12-08"])
+        #expect(NotebookExport.Snapshot(notebook: reopened).plainText == original)
+    }
+
     @Test func crossDateUndoRestoresStructureWithoutRevertingIndependentTasks() async throws {
         let fixture = Fixture()
         defer { fixture.close() }

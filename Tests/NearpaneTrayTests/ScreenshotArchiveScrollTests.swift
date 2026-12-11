@@ -275,7 +275,25 @@ struct ScreenshotArchiveScrollTests {
             navigation.atNewest && scroll.contentView.bounds.minY <= 1 && tile(arrival) != nil
         }
 
+        navigation.selecting = true
+        navigation.selection.ids = [arrival.id]
+        let priorQuery = navigation.queryID
+        navigation.query = "arrival-27.png"
+        #expect(navigation.queryID != priorQuery && navigation.selection.ids.isEmpty)
+        #expect(navigation.throughSequence == nil && navigation.scrollID == nil)
+        navigation.query = ""
+        #expect(navigation.queryID != priorQuery)
+        navigation.query = "arrival-27.png"
+        let sameQuery = navigation.queryID
+        navigation.query = "arrival-27.png"
+        #expect(navigation.queryID == sameQuery)
         navigation.query = "arrival-28.png"
+        try await until("search detaches the previous grid before publishing matches", diagnostics: diagnostics) {
+            tile(arrival) == nil && node("screenshot-archive-delete-selected", in: window) == nil
+        }
+        if let all = node("screenshot-archive-select-all", in: window) { _ = press(all) }
+        #expect(navigation.selection.ids.isEmpty)
+        navigation.selecting = false
         try await until("no matches in the current snapshot", diagnostics: diagnostics) {
             navigation.throughSequence != nil && tile(arrival) == nil
         }

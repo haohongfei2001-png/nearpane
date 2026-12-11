@@ -161,7 +161,12 @@ public struct SettingsView: View {
         }
     }
 
+    private var emptyLibrary: Bool {
+        navigation.section == .library && !availablePages.contains { $0.section == .library }
+    }
+
     private var pageTitle: String {
+        if emptyLibrary { return "仓库" }
         if navigation.page == .lyricReader { return navigation.page.label }
         if let detail = lyricsDetailTitle { return detail }
         if let id = navigation.moduleID,
@@ -196,7 +201,7 @@ public struct SettingsView: View {
                 Text(pageTitle).font(.system(size: 22, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 12)
-                headerAction
+                if !emptyLibrary { headerAction }
             }
             if navigation.moduleID == BuiltinCatalog.desktop, availableSpacesPages.count > 1 {
                 Picker("空间调度页面", selection: Binding(get: { navigation.page }, set: { navigation.page = $0 })) {
@@ -316,7 +321,14 @@ public struct SettingsView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if navigation.page == .data && host.isPublicRelease {
+        if emptyLibrary {
+            VStack(spacing: 16) {
+                MainWindowEmptyState(symbol: "tray", title: "暂时没有启用的资料库",
+                    message: "已有资料会继续保留。可在「模块」中查看历史资料或重新启用。")
+                Button("查看模块") { navigation.select(.modules) }
+                    .accessibilityIdentifier("empty-library-modules")
+            }.padding(24)
+        } else if navigation.page == .data && host.isPublicRelease {
             Button("打开仓库", action: navigation.showLibrary).padding(24)
         } else if !availablePages.contains(navigation.page) {
             MainWindowEmptyState(symbol: "square.grid.2x2", title: "此版本未提供这个模块",

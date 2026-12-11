@@ -9,7 +9,21 @@ private typealias ViewState<T> = State<T>
 /// Keeping only identifiers lets the archive close its files while Settings is open.
 @MainActor @Observable public final class ScreenshotArchiveNavigationState {
     public var selectedID: UUID?
-    public var query = ""
+    // Invalidate synchronously, including programmatic edits and A → B → A
+    // within a single SwiftUI update. A same-query refresh keeps its bookmark.
+    private(set) var queryID = UUID()
+    public var query = "" {
+        didSet {
+            guard oldValue != query else { return }
+            queryID = UUID()
+            atNewest = true
+            throughSequence = nil
+            loadedCount = 200
+            scrollID = nil
+            selectedID = nil
+            selection = .init()
+        }
+    }
     var loadedCount = 200
     var throughSequence: Int64?
     var scrollID: UUID?
@@ -79,7 +93,11 @@ private typealias ViewState<T> = State<T>
             } else if module.archiveOpening {
                 ProgressView()
             } else {
-                ContentUnavailableView("暂时无法读取截图", systemImage: "photo.stack")
+                ContentUnavailableView {
+                    Label("暂时无法读取截图", systemImage: "photo.stack")
+                } actions: {
+                    Button("重新读取") { Task { if !module.active { await module.openArchive() } } }
+                }
             }
         }
         .task { if !module.active { await module.openArchive() } }
@@ -92,19 +110,23 @@ private typealias ViewState<T> = State<T>
     let session: UUID
     let navigation: ScreenshotArchiveNavigationState
     var readOnly = false
-    @ViewState private var entries: [ScreenshotArchiveEntry] = []
+    @ViewState private var snapshot: [ScreenshotArchiveEntry] = []
+    @ViewState private var snapshotID: UUID?
+    @ViewState private var failureID: UUID?
+    private var loaded: Bool { snapshotID == navigation.queryID }
+    private var failed: Bool { failureID == navigation.queryID }
+    private var entries: [ScreenshotArchiveEntry] { loaded ? snapshot : [] }
     @ViewState private var selectedEntry: ScreenshotArchiveEntry?
     @ViewState private var hasOlder = false
     @ViewState private var hasNewCaptures = false
     @ViewState private var requestedNewest = false
     @ViewState private var revealNewest = 0
-    @ViewState private var loaded = false
     @ViewState private var loadingMore = false
-    @ViewState private var failed = false
     @ViewState private var retry = 0
     @ViewState private var readToken = UUID()
     @ViewState private var detailPresentation = UUID()
     @ViewState private var copyNotice: String?
+    @ViewState private var copyID: UUID?
     @ViewState private var restoration: String?
     @ViewState private var confirmingRecovery = false
     @ViewState private var deleting = false
@@ -143,7 +165,7 @@ private typealias ViewState<T> = State<T>
                     }.disabled(entries.isEmpty)
                         .accessibilityIdentifier("screenshot-archive-select")
                 }
-                if hasNewCaptures {
+                if loaded && hasNewCaptures {
                     Button("查看新截图") {
                         // Keep the old anchor until the new snapshot is readable.
                         requestedNewest = true
@@ -185,7 +207,9 @@ private typealias ViewState<T> = State<T>
                         }
                     }
                 } else {
-                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                    ProgressView(navigation.query.isEmpty ? "正在读取截图…" : "正在搜索截图…")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .accessibilityIdentifier("screenshot-archive-loading")
                 }
             }
             if !deletionFailures.isEmpty {
@@ -202,7 +226,7 @@ private typealias ViewState<T> = State<T>
                 }
             }
         }
-        .task(id: LoadKey(query: navigation.query, revision: module.archiveRevision, retry: retry)) {
+        .task(id: LoadKey(query: navigation.queryID, revision: module.archiveRevision, retry: retry)) {
             // The deletion owns the next coherent read. An intermediate read
             // can temporarily hide a row whose move is about to roll back.
             if !deleting { await reload() }
@@ -214,16 +238,11 @@ private typealias ViewState<T> = State<T>
         .onChange(of: navigation.selection.ids) { _, ids in
             deletionFailures.formIntersection(ids)
         }
-        .onChange(of: navigation.query) { _, _ in
-            if deleting { readToken = UUID() }
+        .onChange(of: navigation.queryID) { _, _ in
             deletionFailures = []
             requestedNewest = false
-            navigation.atNewest = true
-            navigation.throughSequence = nil
-            navigation.loadedCount = 200
-            navigation.scrollID = nil
-            navigation.selectedID = nil
-            navigation.selection = .init()
+            selectedEntry = nil
+            copyNotice = nil
         }
         .onChange(of: navigation.selectedID) { _, _ in
             copyNotice = nil
@@ -233,20 +252,24 @@ private typealias ViewState<T> = State<T>
     }
 
     private struct LoadKey: Equatable {
-        let query: String
+        let query: UUID
         let revision: UInt64
         let retry: Int
     }
 
     private func reload() async {
         let token = UUID()
+        let queryID = navigation.queryID
+        let text = navigation.query
         readToken = token
+        failureID = nil
         do {
             // Keep typing responsive, and cancel an obsolete database query.
-            if !navigation.query.isEmpty { try await Task.sleep(for: .milliseconds(160)) }
+            if !text.isEmpty && !loaded { try await Task.sleep(for: .milliseconds(160)) }
+            guard navigation.queryID == queryID else { return }
             var refreshed: [ScreenshotArchiveEntry] = []
             var last: ScreenshotArchiveBatch?
-            let explicit = requestedNewest
+            let explicit = loaded && requestedNewest
             let previous = navigation.throughSequence
             let pinned = !explicit && !navigation.followsArrivals
             var ceiling = pinned ? previous : nil
@@ -255,10 +278,10 @@ private typealias ViewState<T> = State<T>
             let retained = explicit ? entries.last { navigation.selection.ids.contains($0.id) } : nil
             var needsSelectionPage = false
             repeat {
-                let page = try await module.archiveBatch(query: HistoryQuery(text: navigation.query), offset: refreshed.count,
+                let page = try await module.archiveBatch(query: HistoryQuery(text: text), offset: refreshed.count,
                     throughSequence: ceiling, session: session)
                 try Task.checkCancellation()
-                guard readToken == token else { return }
+                guard readToken == token, queryID == navigation.queryID else { return }
                 refreshed.append(contentsOf: page.entries)
                 ceiling = page.throughSequence
                 last = page
@@ -288,21 +311,21 @@ private typealias ViewState<T> = State<T>
                 navigation.selecting = false
                 navigation.scrollID = nil
             }
-            entries = refreshed
+            snapshot = refreshed
+            snapshotID = queryID
             navigation.loadedCount = max(navigation.loadedCount, refreshed.count)
             navigation.throughSequence = ceiling
             navigation.selection.retain(Set(refreshed.map(\.id)))
             hasOlder = last?.hasOlder ?? false
             hasNewCaptures = last?.hasNewCaptures ?? false
-            failed = false
-            loaded = true
             await refreshDetail()
         } catch {
-            if !Task.isCancelled && readToken == token { failed = true }
+            if !Task.isCancelled && readToken == token && queryID == navigation.queryID { failureID = queryID }
         }
     }
 
     private func refreshDetail() async {
+        let queryID = navigation.queryID
         let selected = navigation.selectedID
         guard let selected else { selectedEntry = nil; return }
         if let current = entries.first(where: { $0.id == selected }) { selectedEntry = current; return }
@@ -310,28 +333,29 @@ private typealias ViewState<T> = State<T>
             // The detail is keyed by record identity, independently of the
             // loaded list. New arrivals cannot dismiss the image being read.
             let current = try await module.archiveEntry(id: selected, session: session)
-            guard !Task.isCancelled, navigation.selectedID == selected else { return }
+            guard !Task.isCancelled, queryID == navigation.queryID, navigation.selectedID == selected else { return }
             selectedEntry = current
             if current == nil { navigation.selectedID = nil; navigation.selection.ids.remove(selected) }
         } catch { /* Preserve a still-open detail during a transient read failure. */ }
     }
 
     private func loadMore() async {
-        guard hasOlder, !loadingMore, !deleting else { return }
+        guard loaded, hasOlder, !loadingMore, !deleting else { return }
+        let queryID = navigation.queryID
         loadingMore = true
         defer { loadingMore = false }
         let token = readToken
         do {
             let next = try await module.archiveBatch(query: HistoryQuery(text: navigation.query), offset: entries.count,
                 throughSequence: navigation.throughSequence, session: session)
-            guard !Task.isCancelled, token == readToken else { return }
+            guard !Task.isCancelled, token == readToken, queryID == navigation.queryID else { return }
             let existing = Set(entries.map(\.id))
-            entries.append(contentsOf: next.entries.filter { !existing.contains($0.id) })
+            snapshot.append(contentsOf: next.entries.filter { !existing.contains($0.id) })
             navigation.loadedCount = entries.count
             hasOlder = next.hasOlder
             hasNewCaptures = next.hasNewCaptures
         } catch {
-            if token == readToken { copyNotice = "暂时无法读取更早截图，请重试。" }
+            if token == readToken && queryID == navigation.queryID { copyNotice = "暂时无法读取更早截图，请重试。" }
         }
     }
 
@@ -437,7 +461,7 @@ private typealias ViewState<T> = State<T>
                                 .foregroundStyle(.tint).padding(6)
                         }
                     }
-                Text(entry.date, format: .dateTime.hour().minute()).monospacedDigit()
+                Text(entry.date, format: .dateTime.hour().minute().second()).monospacedDigit()
                 Text(entry.attachment ?? entry.visibility)
             }
             .foregroundStyle(.secondary).font(.caption).contentShape(Rectangle())
@@ -451,6 +475,7 @@ private typealias ViewState<T> = State<T>
     }
 
     private func select(_ entry: ScreenshotArchiveEntry, flags: NSEvent.ModifierFlags) {
+        guard entries.contains(where: { $0.id == entry.id }) else { return }
         let extending = flags.contains(.shift)
         let toggling = navigation.selecting || flags.contains(.command)
         navigation.selection.select(entry.id, in: entries.map(\.id), extending: extending, toggling: toggling)
@@ -461,9 +486,9 @@ private typealias ViewState<T> = State<T>
     /// confirmed removals may disappear. A late result cannot overwrite a new
     /// query, close a different detail or clear an unrelated selection.
     private func delete(_ records: [AssetRecord]) {
-        guard !readOnly, !deleting, !records.isEmpty, module.archiveSession == session else { return }
+        guard loaded, !readOnly, !deleting, !records.isEmpty, module.archiveSession == session else { return }
         let requested = Set(records.map(\.id))
-        let query = navigation.query
+        let query = navigation.queryID
         readToken = UUID()
         deleting = true
         copyNotice = nil
@@ -473,7 +498,7 @@ private typealias ViewState<T> = State<T>
             defer {
                 deleting = false
                 // Coalesce arrivals and search edits made while the move ran.
-                if refreshedRevision != module.archiveRevision || query != navigation.query || requestedNewest {
+                if refreshedRevision != module.archiveRevision || query != navigation.queryID || requestedNewest {
                     retry += 1
                 }
             }
@@ -481,14 +506,14 @@ private typealias ViewState<T> = State<T>
                 guard module.archiveSession == session else { return }
                 // A load that began before this commit may still hold the row.
                 readToken = UUID()
-                entries.removeAll { $0.id == id }
+                snapshot.removeAll { $0.id == id }
                 navigation.selection.ids.remove(id)
                 if navigation.selection.anchor == id { navigation.selection.anchor = nil }
                 if navigation.selectedID == id { navigation.selectedID = nil }
                 if selectedEntry?.id == id { selectedEntry = nil }
                 if navigation.scrollID == id { navigation.scrollID = nil }
             }
-            guard module.archiveSession == session, navigation.query == query else { return }
+            guard module.archiveSession == session, navigation.queryID == query else { return }
             let unsuccessful = requested.subtracting(removed)
             if !unsuccessful.isEmpty {
                 // Rollback restores the record but advances its revision to
@@ -496,7 +521,7 @@ private typealias ViewState<T> = State<T>
                 // offering retry, even when a user clicks it immediately.
                 refreshedRevision = module.archiveRevision
                 await reload()
-                guard module.archiveSession == session, navigation.query == query else { return }
+                guard module.archiveSession == session, navigation.queryID == query else { return }
             }
             var current = navigation.selection.ids
             if let detail = navigation.selectedID { current.insert(detail) }
@@ -533,10 +558,14 @@ private typealias ViewState<T> = State<T>
                 }
                 Button {
                     let presentation = detailPresentation
+                    let request = ArchiveCopyRequest(.general)
+                    copyID = request.id
+                    copyNotice = nil
                     Task {
-                        let copied = await module.copyArchiveImage(entry.record.image, session: session)
-                        guard isCurrentDetail(entry.id, presentation: presentation) else { return }
-                        copyNotice = copied ? "已复制原图" : "原图暂时不可用"
+                        let copied = await module.copyArchiveImage(entry.record.image, session: session, request: request)
+                        guard copyID == request.id, isCurrentDetail(entry.id, presentation: presentation) else { return }
+                        if copied { copyNotice = "已复制原图" }
+                        else if !request.superseded { copyNotice = "原图暂时不可用" }
                     }
                 } label: { Label("复制", systemImage: "doc.on.doc") }
                 .accessibilityIdentifier("screenshot-library-copy")
@@ -612,9 +641,9 @@ private typealias ViewState<T> = State<T>
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var colorScheme
     @ViewState private var image: CGImage?
-    @ViewState private var loaded = false
     @ViewState private var renderedAsset: ImportedAsset?
     @ViewState private var renderedPixels = 0
+    @ViewState private var loaded = false
 
     private struct PreviewKey: Equatable {
         let asset: ImportedAsset

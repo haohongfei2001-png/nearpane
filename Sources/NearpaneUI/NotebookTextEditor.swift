@@ -77,12 +77,18 @@ struct NotebookTextEditor: NSViewRepresentable {
         fileprivate var editorCoordinator: Coordinator?
         fileprivate var scrollOrigin = CGPoint.zero
 
+        func selectedRange(at revision: UInt64) -> NSRange? {
+            guard let editor = scroll?.documentView as? NSTextView, !editor.hasMarkedText(),
+                  editorCoordinator?.displayedRevision == revision else { return nil }
+            return editor.selectedRange()
+        }
+
         fileprivate func coordinator(for parent: NotebookTextEditor) -> Coordinator {
             if let editorCoordinator {
                 editorCoordinator.parent = parent.coordinatorParent
                 // View-local command counters restart when a library page is
                 // rebuilt. Zero means no new navigation, not a jump to the end.
-                editorCoordinator.lastScrollRequest = 0
+                if parent.scrollRequest == 0 { editorCoordinator.lastScrollRequest = 0 }
                 return editorCoordinator
             }
             let value = Coordinator(parent.coordinatorParent)
@@ -107,6 +113,7 @@ struct NotebookTextEditor: NSViewRepresentable {
     var focusRequest: Int = 0
     var startsAtEnd = false
     var onFocusChanged: (Bool) -> Void = { _ in }
+    var onEndTaskEditing: (() -> Void)? = nil
     var contextMenuActions: [ContextMenuAction] = []
     var revision: UInt64? = nil
     var dateMarkers: [DateMarker] = []
@@ -298,6 +305,11 @@ struct NotebookTextEditor: NSViewRepresentable {
             history?.attach(self)
         }
 
+        func trackPeerEdit(_ change: NotebookTextChange, source: UUID, from: UInt64, to: UInt64) {
+            guard source != undoSource, !hasMarkedText(), let owner = delegate as? Coordinator else { return }
+            owner.trackPeerEdit(change, selection: selectedRange(), from: from, to: to)
+        }
+
         func synchronizeDocumentHistory(_ history: NotebookDocumentHistory, selection: NSRange) {
             guard documentHistory === history, !hasMarkedText(), let owner = delegate as? Coordinator else { return }
             let replaced = owner.synchronizeModelText(in: self)
@@ -335,6 +347,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         private var nativeInputDepth = 0
         fileprivate var isProcessingNativeInput: Bool { nativeInputDepth > 0 }
         private var pendingFocusRequest = false
+        private var ownsTaskFocus = false
 
         // Lazy rows can update before their native editor joins a window.
         // Keep only the outstanding request; attachment completes it once.
@@ -363,13 +376,18 @@ struct NotebookTextEditor: NSViewRepresentable {
             // A real Representable teardown cancels its outstanding focus
             // handoff. A later mount may explicitly request the same row again;
             // merely leaving/rejoining a window keeps a live request intact.
+            let shouldFinishTask = pendingFocusRequest || ownsTaskFocus
             pendingFocusRequest = false
+            ownsTaskFocus = false
             coordinator.lastFocusRequest = 0
             // Input methods may deliver the final native insert after both
             // responder resignation and SwiftUI teardown. Keep only that live
             // composition connected; a dormant editor still detaches normally.
             detachedCompositionCoordinator = hasMarkedText() ? coordinator : nil
-            if detachedCompositionCoordinator == nil { delegate = nil }
+            if detachedCompositionCoordinator == nil {
+                delegate = nil
+                if shouldFinishTask { coordinator.parent.onEndTaskEditing?() }
+            }
         }
 
         fileprivate func completeDetachedComposition(synchronize: Bool = false) {
@@ -397,7 +415,12 @@ struct NotebookTextEditor: NSViewRepresentable {
                 breakUndoCoalescing()
                 compositionHistory.removeAllActions()
             }
+            if ownsTaskFocus, window?.firstResponder !== self {
+                ownsTaskFocus = false
+                (delegate as? Coordinator)?.parent.onEndTaskEditing?()
+            }
             guard let coordinator = detachedCompositionCoordinator else { return }
+            coordinator.parent.onEndTaskEditing?()
             // Synchronization may remount the retained editor. That new mounted
             // owner keeps receiving subsequent input instead of being detached.
             guard detachedCompositionCoordinator === coordinator else { return }
@@ -405,16 +428,41 @@ struct NotebookTextEditor: NSViewRepresentable {
             if delegate === coordinator { delegate = nil }
         }
 
+        // A menu action or the first key after changing windows can arrive
+        // before the next SwiftUI render. Resolve that selection first.
+        private func synchronizePendingEdit() {
+            guard nativeInputDepth == 0, !hasMarkedText(), let owner = delegate as? Coordinator,
+                  owner.compositionBase == nil, let notebook = documentHistory?.notebook,
+                  owner.displayedRevision != notebook.textRevision else { return }
+            synchronizeBeforeInput()
+        }
+
+        override func copy(_ sender: Any?) {
+            synchronizePendingEdit()
+            super.copy(sender)
+        }
+
+        override func cut(_ sender: Any?) {
+            let wasSelected = selectedRange().length > 0
+            synchronizePendingEdit()
+            if wasSelected && selectedRange().length == 0 { return }
+            super.cut(sender)
+        }
+
         override func insertText(_ insertString: Any, replacementRange: NSRange) {
+            let replacesSelection = replacementRange == selectedRange()
+            synchronizePendingEdit()
             nativeInputDepth += 1
             defer {
                 nativeInputDepth -= 1
                 completeDetachedComposition()
             }
-            super.insertText(insertString, replacementRange: replacementRange)
+            super.insertText(insertString, replacementRange: replacesSelection ? selectedRange() : replacementRange)
         }
 
         override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+            let replacesSelection = replacementRange == self.selectedRange()
+            synchronizePendingEdit()
             if !hasMarkedText() { (delegate as? Coordinator)?.compositionBase = self.string }
             nativeInputDepth += 1
             defer {
@@ -423,7 +471,8 @@ struct NotebookTextEditor: NSViewRepresentable {
                 // its old native document over the other surface's newer edit.
                 completeDetachedComposition(synchronize: true)
             }
-            super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+            super.setMarkedText(string, selectedRange: selectedRange,
+                                replacementRange: replacesSelection ? self.selectedRange() : replacementRange)
         }
 
         override func unmarkText() {
@@ -436,6 +485,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
 
         override func doCommand(by selector: Selector) {
+            synchronizePendingEdit()
             let deletion = selector == #selector(deleteBackward(_:)) || selector == #selector(deleteForward(_:))
             if !deletion { documentHistory?.endTyping() }
             nativeInputDepth += 1
@@ -600,11 +650,18 @@ struct NotebookTextEditor: NSViewRepresentable {
         override func becomeFirstResponder() -> Bool {
             let accepted = super.becomeFirstResponder()
             if accepted {
+                ownsTaskFocus = (delegate as? Coordinator)?.parent.onEndTaskEditing != nil
                 if window?.isKeyWindow == true { documentHistory?.endTyping() }
                 synchronizeBeforeInput()
                 observeUndoManager()
             }
             return accepted
+        }
+
+        override func cancelOperation(_ sender: Any?) {
+            guard !hasMarkedText(), (delegate as? Coordinator)?.parent.onEndTaskEditing != nil,
+                  let window, window.firstResponder === self else { super.cancelOperation(sender); return }
+            window.makeFirstResponder(nil)
         }
 
         override func resignFirstResponder() -> Bool {
@@ -617,7 +674,13 @@ struct NotebookTextEditor: NSViewRepresentable {
             if accepted, wasComposing, !hasMarkedText(), let owner, delegate === owner {
                 owner.synchronizeCommittedText(in: self)
             }
-            if accepted { documentHistory?.endTyping(in: undoSource) }
+            if accepted {
+                documentHistory?.endTyping(in: undoSource)
+                if !hasMarkedText() {
+                    ownsTaskFocus = false
+                    owner?.parent.onEndTaskEditing?()
+                }
+            }
             return accepted
         }
 
@@ -762,21 +825,47 @@ struct NotebookTextEditor: NSViewRepresentable {
             }
         }
 
+        private var pendingSelection: (original: NSRange, mapped: NSRange, revision: UInt64)?
+
+        func trackPeerEdit(_ change: NotebookTextChange, selection: NSRange, from: UInt64, to: UInt64) {
+            guard selection.location != NSNotFound else { return }
+            if let pending = pendingSelection, pending.original == selection, pending.revision == from {
+                pendingSelection = (selection, change.relocating(pending.mapped), to)
+            } else if displayedRevision == from {
+                pendingSelection = (selection, change.relocating(selection), to)
+            } else {
+                pendingSelection = nil
+            }
+        }
+
         @discardableResult func synchronizeModelText(in editor: NSTextView) -> Bool {
             guard !editor.hasMarkedText() else { return false }
             let value = parent.text
-            guard editor.string != value else { return false }
+            let revision = parent.documentHistory?.notebook?.textRevision ?? parent.revision
+            let pending = pendingSelection
+            pendingSelection = nil
+            let old = editor.string
+            let changed = !old.utf16.elementsEqual(value.utf16)
+            let original = editor.selectedRange()
+            let selection: NSRange
+            if let pending, pending.original == original, pending.revision == revision {
+                selection = pending.mapped
+            } else if changed, original.location != NSNotFound {
+                // Covers detached editors, untracked replacements, native
+                // composition reconciliation and independent task rows.
+                selection = NotebookTextProjection.difference(from: old, to: value).relocating(original)
+            } else { return false }
             reconcilingStorage = true
             defer { reconcilingStorage = false }
-            let selection = editor.selectedRange()
-            editor.string = value
+            if changed { editor.string = value }
             let count = (value as NSString).length
             let start = min(selection.location, count)
             editor.setSelectedRange(NSRange(location: start, length: min(selection.length, count - start)))
+            displayedRevision = revision
+            guard changed else { return false }
             // These are native view-local ranges, including provisional input.
             // The document's separate committed history is never cleared here.
             editor.undoManager?.removeAllActions()
-            displayedRevision = parent.revision
             (editor as? TextView)?.invalidateDocumentDisplay()
             return true
         }

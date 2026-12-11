@@ -518,16 +518,20 @@ struct ThumbnailHit: NSViewRepresentable {
             }
         }
         view.setAccessibilityElement(true)
+        let date = row.image.capturedAt ?? row.image.firstSeenAt
+        let identity = date.formatted(date: .abbreviated, time: .standard)
+            + " · \(row.image.pixelWidth) × \(row.image.pixelHeight) px"
+        view.setAccessibilityHelp(identity)
         if module.localOnly {
             view.setAccessibilityRole(.image)
             view.setAccessibilityLabel("截图 " + String(row.sequence))
-            view.toolTip = "拖入目标应用即可使用原图。"
+            view.toolTip = identity + "\n拖入目标应用即可使用原图。"
             return
         }
         view.setAccessibilityRole(.button)
         let action = row.visibility != .visible ? "再次附加到草稿" : "附加到草稿"
         view.setAccessibilityLabel(action + "，截图 " + String(row.sequence))
-        view.toolTip = action
+        view.toolTip = identity + "\n" + action
     }
     static func dismantleNSView(_ view: HitView, coordinator: ()) {
         view.onContentUse = nil

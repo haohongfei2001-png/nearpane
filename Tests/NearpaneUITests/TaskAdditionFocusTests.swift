@@ -8,6 +8,50 @@ import Testing
 /// the application or post global keyboard events.
 @MainActor @Suite(.serialized)
 struct TaskAdditionFocusTests {
+    @Test func filteredAdditionCancelsBlankDraftAndCommitsOnlyConfirmedInput() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let existing = try #require(notebook.appendTaskBlock(body: "保留旧筛选"))
+        try #require(notebook.setCompleted(existing, completed: true))
+        let navigation = SettingsNavigation()
+        navigation.page = .tasksArchive
+        navigation.rememberNotebookBookmark(.init(query: "保留", selectedDate: nil, targetBlockID: nil,
+            handledLinkRevision: nil, taskFilter: "completed"), for: .tasksArchive)
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .tasks,
+            navigation: navigation).environment(\.accessibilityEnabled, true))
+        let panel = makePanel(size: CGSize(width: 740, height: 420))
+        defer { panel.close() }
+        panel.contentView = host
+        panel.makeKeyAndOrderFront(nil)
+        func add() async throws -> NotebookTextEditor.TextView {
+            try await settle(host) { accessibilityNode(host, identifier: "tasks-add") != nil }
+            _ = performPress(try #require(accessibilityNode(host, identifier: "tasks-add")))
+            try await settle(host) {
+                guard let id = notebook.taskDrafts.first?.id else { return false }
+                return (panel.firstResponder as? NSTextView)?.accessibilityIdentifier() == "task-board-editor-" + id.uuidString
+            }
+            return try #require(panel.firstResponder as? NotebookTextEditor.TextView)
+        }
+        let empty = try await add()
+        empty.cancelOperation(nil)
+        try await settle(host) { notebook.taskDrafts.isEmpty }
+        let paper = try await add()
+        let id = try #require(notebook.taskDrafts.first?.id)
+        paper.setMarkedText("ni'hao", selectedRange: NSRange(location: 6, length: 0),
+                            replacementRange: NSRange(location: 0, length: 0))
+        try #require(paper.hasMarkedText())
+        #expect(notebook.taskRecords.map(\.id) == [existing])
+        paper.insertText("你好", replacementRange: paper.markedRange())
+        try #require(notebook.record(id)?.body == "你好")
+        try #require(panel.makeFirstResponder(nil))
+        try await settle(host) { editor(in: host, id: "task-board-editor-" + id.uuidString) == nil }
+        #expect(editor(in: host, id: "task-board-editor-" + existing.uuidString) != nil)
+        #expect(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: directory).taskRecords.map(\.body) == ["保留旧筛选", "你好"])
+    }
+
     @Test(arguments: [false, true])
     func aRequestedEditorAcquiresFocusWhenItJoinsAWindow(cancelBeforeAttachment: Bool) async throws {
         _ = NSApplication.shared
@@ -96,8 +140,8 @@ struct TaskAdditionFocusTests {
             let add = try #require(accessibilityNode(host, identifier: "tasks-add"))
             _ = performPress(add) // Exactly one production button action; check its business result below.
             print("TaskAdditionFocus phase=after-add count=\(notebook.taskRecords.count)")
-            try await settle(host) { notebook.taskRecords.count == before.count + 1 }
-            let id = try #require(notebook.taskRecords.first { !before.contains($0.id) }?.id)
+            try await settle(host) { notebook.visibleTaskRecords.count == before.count + 1 }
+            let id = try #require(notebook.taskDrafts.first { !before.contains($0.id) }?.id)
             let identifier = "task-board-editor-" + id.uuidString
             let focused = await wait(host) {
                 (panel.firstResponder as? NSTextView)?.accessibilityIdentifier() == identifier
@@ -219,8 +263,8 @@ struct TaskAdditionFocusTests {
         if fullscreen { try #require(!panel.canBecomeKey) }
         let add = try #require(accessibilityNode(host, identifier: "task-board-add"))
         _ = performPress(add)
-        try await settle(host) { notebook.taskRecords.count == 2 }
-        let id = try #require(notebook.taskRecords.first { $0.id != originalID }?.id)
+        try await settle(host) { notebook.visibleTaskRecords.count == 2 }
+        let id = try #require(notebook.taskDrafts.first { $0.id != originalID }?.id)
         let identifier = "task-board-editor-" + id.uuidString
         let focused = await wait(host) {
             application.keyWindow === panel &&

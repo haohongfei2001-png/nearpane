@@ -61,6 +61,11 @@ import AppKit
         if let expectedRevision, expectedRevision != beforeRevision, !expectedText.utf16.elementsEqual(before.utf16) {
             discardHistory()
         }
+        // Record the actual UTF-16 edit before SwiftUI batches view updates.
+        // A text diff alone cannot distinguish insertions in repeated text.
+        for editor in editors.allObjects {
+            editor.trackPeerEdit(change, source: source, from: beforeRevision, to: notebook.textRevision)
+        }
         expectedRevision = notebook.textRevision
         expectedText = notebook.continuousText
         let removed = (before as NSString).substring(with: change.range)
@@ -69,7 +74,9 @@ import AppKit
         if !explicitGroup, structure == nil, let typing, coalesce(edit, into: typing) { return }
         register(edit, undo: true)
         let singleCharacterInput = edit.removed.isEmpty && edit.inserted.count == 1 && !edit.inserted.contains(where: \.isNewline)
-        let deletion = edit.inserted.isEmpty && !edit.removed.isEmpty
+        // A deletion at a join owns a distinct dated inverse. Combining it
+        // with a subsequent forward deletion could cross into another day.
+        let deletion = structure == nil && edit.inserted.isEmpty && !edit.removed.isEmpty
         typing = !explicitGroup && (singleCharacterInput || deletion) ? edit : nil
     }
 

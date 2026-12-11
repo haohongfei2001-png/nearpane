@@ -303,7 +303,8 @@ public final class ModuleRegistry {
                 previousState: states[id] ?? .available,
                 validation: Task { await validate(id) })
             pendingStarts[id] = request
-            preferences[index].enabled = true
+            // Validation is a transient UI state. Concurrent reordering,
+            // enabling another module or quitting must only save committed intent.
             states[id] = .enabling
         }
         let allowed = await request.validation.value
@@ -322,6 +323,7 @@ public final class ModuleRegistry {
             if Task.isCancelled { throw CancellationError() }
             throw RegistryError.notInstalled
         }
+        preferences[currentIndex].enabled = true
         startValidated(id)
     }
 

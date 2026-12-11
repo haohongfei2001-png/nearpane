@@ -35,11 +35,42 @@ struct ArchiveFileExport: Identifiable, Transferable {
     }
 }
 
+/// A receiver may ask for an admitted image even after the UI has gone
+/// away. Until demand this is just a manifest and root, without a task, file
+/// handle, decoded image, or deletion lock.
+@MainActor final class ArchiveDragPayload {
+    let image: ImportedAsset
+    let root: URL
+    private let key = UUID()
+    private let reader: ScreenshotArchiveMedia.DragReader
+    private var held: FileHandle?
+
+    init(_ image: ImportedAsset, root: URL, reader: ScreenshotArchiveMedia.DragReader) {
+        self.image = image
+        self.root = root
+        self.reader = reader
+    }
+
+    func preserve(_ descriptor: FileHandle) { held = descriptor }
+
+    var value: Data? {
+        get async {
+            let previous = held
+            let result = await reader.read(image, root: root, key: key, held: previous)
+            // Deletion may have won the race while our first read was queued.
+            if result == nil, previous == nil, let held, !Task.isCancelled {
+                return await reader.read(image, root: root, key: key, held: held)
+            }
+            return result
+        }
+    }
+}
+
 struct ArchiveImageExport: Identifiable, Transferable {
     let id: UUID
     private let name: String
     private let type: UTType
-    private let payload: Task<Data?, Never>
+    private let payload: ArchiveDragPayload
 
     @MainActor static func group(_ images: [ImportedAsset], module: TrayModule, session: UUID) -> [Self] {
         let payloads = module.prepareArchiveDragData(images, session: session)
@@ -47,7 +78,7 @@ struct ArchiveImageExport: Identifiable, Transferable {
         return zip(images, payloads).map { Self($0.0, payload: $0.1) }
     }
 
-    private init(_ image: ImportedAsset, payload: Task<Data?, Never>) {
+    private init(_ image: ImportedAsset, payload: ArchiveDragPayload) {
         self.id = image.id
         self.name = URL(fileURLWithPath: image.fileName).lastPathComponent
         self.type = UTType(mimeType: image.mediaType) ?? .image

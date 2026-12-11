@@ -47,6 +47,10 @@ import SwiftUI
     @ObservationIgnored private var snapshotQueued = false
     @ObservationIgnored private var needsSnapshotAfterFailure = false
     private(set) var textRevision: UInt64 = 0
+    private(set) var taskRevision: UInt64 = 0
+    // A new blank row is transient. A cleared row overlays the last saved
+    // body until editing ends, so undo can restore the user's actual text.
+    private(set) var taskDrafts: [Record] = []
     private var pendingLegacyBackup: Data?
     private var pendingDamagedJournals: [Data] = []
     private var journalNeedsCheckpoint = false
@@ -144,7 +148,31 @@ import SwiftUI
         return contents
     }
 
-    func cachedRecord(_ id: UUID) -> Record? { blockRecords[id] }
+    func cachedRecord(_ id: UUID) -> Record? {
+        taskDrafts.first(where: { $0.id == id }) ?? blockRecords[id]
+    }
+
+    func stageTask(_ item: Record) {
+        taskDrafts.removeAll { $0.id == item.id }
+        taskDrafts.append(item)
+        taskRevision &+= 1
+    }
+
+    func discardTaskDraft(_ id: UUID) {
+        guard let index = taskDrafts.firstIndex(where: { $0.id == id }) else { return }
+        taskDrafts.remove(at: index)
+        taskRevision &+= 1
+    }
+
+    func endTaskEditing(_ id: UUID) {
+        guard taskDrafts.contains(where: { $0.id == id }) else { return }
+        discardTaskDraft(id)
+        if blockRecords[id] != nil { _ = taskRecovery.delete(id) }
+    }
+
+    private func finishClearedTasks() {
+        for draft in taskDrafts where blockRecords[draft.id] != nil { endTaskEditing(draft.id) }
+    }
 
     /// Acknowledgement changes only the notice, never the retained journal.
     @discardableResult func acknowledgePartialJournalRecovery() -> Bool {
@@ -188,9 +216,12 @@ import SwiftUI
         return retrySave(asynchronously: asynchronously)
     }
 
-    func rebuildBlockIndex() {
-        textRevision &+= 1
-        continuousProjectionCache = nil
+    func rebuildBlockIndex(notesChanged: Bool = true, tasksChanged: Bool = true) {
+        if notesChanged {
+            textRevision &+= 1
+            continuousProjectionCache = nil
+        }
+        if tasksChanged { taskRevision &+= 1 }
         var locations: [UUID: (day: Int, block: Int)] = [:]
         var undatedLocations: [UUID: Int] = [:]
         var records: [UUID: Record] = [:]
@@ -260,8 +291,11 @@ import SwiftUI
         do { try next.validate() }
         catch { storageIssue = "无法保存这次更改：" + error.localizedDescription; return false }
         // Keep the user's text visible if a disk write fails; retry never needs retyping.
+        let notesChanged = next.notebookID != contents.notebookID ||
+            next.days != contents.days || next.undatedBlocks != contents.undatedBlocks
+        let tasksChanged = next.taskRecords != contents.taskRecords
         contents = next
-        rebuildBlockIndex()
+        rebuildBlockIndex(notesChanged: notesChanged, tasksChanged: tasksChanged)
         hasUnsavedChanges = true
         return asynchronously ? enqueueSnapshot() : retrySave()
     }
@@ -295,8 +329,12 @@ import SwiftUI
         current.body = body
         current.updatedAt = updatedAt
         blockRecords[id] = current
-        continuousProjectionCache = nil
-        textRevision &+= 1
+        if current.kind == .note {
+            continuousProjectionCache = nil
+            textRevision &+= 1
+        } else {
+            taskRevision &+= 1
+        }
         hasUnsavedChanges = true
 
         if hasUnpersistedBlocks || needsSnapshotAfterFailure ||
@@ -395,6 +433,7 @@ import SwiftUI
     /// Used at shutdown/profile release. The queue is drained before deciding
     /// whether a failed write needs one complete retry; no edit is abandoned.
     @discardableResult func finishSaving() async -> Bool {
+        finishClearedTasks()
         var retriedFailure = false
         while true {
             let result = await persistence.flush()
@@ -418,6 +457,7 @@ import SwiftUI
     }
 
     @discardableResult func finishSavingSynchronously() -> Bool {
+        finishClearedTasks()
         if let result = persistence.flushSynchronously() { completeSave(result) }
         return !hasUnsavedChanges || retrySave()
     }

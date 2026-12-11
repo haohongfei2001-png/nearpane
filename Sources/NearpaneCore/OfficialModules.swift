@@ -91,6 +91,7 @@ private struct OfficialModuleReceipt: Codable {
 public final class OfficialModuleStore {
     public private(set) var states: [String: OfficialModuleInstallation] = [:]
     public private(set) var catalogIssue: String?
+    public private(set) var pendingCleanup = Set<String>()
     public let root: URL
     public let catalog: OfficialModuleCatalog?
     @ObservationIgnored private let bundledDirectory: URL?
@@ -147,6 +148,9 @@ public final class OfficialModuleStore {
                     // Deletion intent is written before removal. A crash in
                     // between must not let leftover files resurrect the module.
                     states[item.id] = .notInstalled
+                    if FileManager.default.fileExists(atPath: installedContainer(item).path) {
+                        pendingCleanup.insert(item.id)
+                    } else { pendingCleanup.remove(item.id) }
                     continue
                 }
                 if FileManager.default.fileExists(atPath: installedURL(item).path) {
@@ -196,6 +200,7 @@ public final class OfficialModuleStore {
             if FileManager.default.fileExists(atPath: tombstone(item).path) {
                 try FileManager.default.removeItem(at: tombstone(item))
             }
+            pendingCleanup.remove(id)
         } catch {
             // A failed update must leave the previous valid installation usable.
             if !FileManager.default.fileExists(atPath: tombstone(item).path), let installed = try? await validateInstalled(item) {
@@ -221,9 +226,16 @@ public final class OfficialModuleStore {
             try Self.checkPath(removed)
             // Publish deletion intent first, so a crash cannot silently reinstall music.
             try Data("removed\n".utf8).write(to: removed, options: .atomic)
+        }.value
+        // The durable removal marker is the logical commit point. Cleanup
+        // can fail separately and must never resurrect the removed module.
+        states[id] = .notInstalled
+        pendingCleanup.insert(id)
+        try await Task.detached {
+            try Self.checkPath(installed)
             if FileManager.default.fileExists(atPath: installed.path) { try FileManager.default.removeItem(at: installed) }
         }.value
-        states[id] = .notInstalled
+        pendingCleanup.remove(id)
     }
 
     /// Recheck the sealed content before each start, not just the cached UI state.

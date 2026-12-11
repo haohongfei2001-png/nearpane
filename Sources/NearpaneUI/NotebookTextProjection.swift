@@ -76,6 +76,18 @@ struct NotebookStructuralEdit: Sendable {
 }
 
 extension NotebookTextChange {
+    /// Track the originally selected text. Insertions at its leading edge
+    /// precede it, and at its trailing edge follow it. If an edit changes the
+    /// selection itself, collapse it so a later Cut cannot remove other text.
+    func relocating(_ selection: NSRange) -> NSRange {
+        let inserted = (replacement as NSString).length
+        if NSMaxRange(range) <= selection.location {
+            return NSRange(location: selection.location - range.length + inserted, length: selection.length)
+        }
+        if NSMaxRange(selection) <= range.location { return selection }
+        return NSRange(location: range.location + inserted, length: 0)
+    }
+
     /// Transform a composition's original range onto the current document.
     /// Remove only surviving characters from its base, preserving concurrent
     /// inserted text even inside a replaced range. At one insertion position,
@@ -273,9 +285,17 @@ extension SidebarNotebook {
             let localRange = NSRange(location: change.range.location - firstRange.location, length: change.range.length)
             let body = projection.sections.count == 1 ? text :
                 (current.body as NSString).replacingCharacters(in: localRange, with: change.replacement)
+            // Deleting the suffix of a joined section leaves the inverse
+            // insertion exactly at the next section's start. Its offset alone
+            // cannot identify the original day, even for one backspace.
+            let touchesJoin = !change.isUndoRedo && change.replacement.isEmpty &&
+                first + 1 < projection.sections.count &&
+                NSMaxRange(change.range) == projection.sections[first + 1].bodyRange.location
+            let before = touchesJoin ? notebookRecords : nil
             let saved = journalUpdateRecord(id, body: body,
                 change: NotebookTextChange(range: localRange, replacement: change.replacement),
                 asynchronously: asynchronously, at: now, timeZone: timeZone)
+            if let before { lastStructuralEdit = .init(before: before, after: notebookRecords) }
             // Even a disk error keeps the accepted edit in memory.
             continuousProjectionCache = projection.replacingBody(at: first, with: body, text: text)
             return saved

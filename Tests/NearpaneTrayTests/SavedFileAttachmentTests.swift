@@ -51,11 +51,13 @@ import Testing
 }
 
 @MainActor private final class FileActionService: SavedFileAttaching {
+    var pending: Task<SavedFileAttachmentOutcome, Error>?
     var prepared = 0
     var presses: [(UUID, TimeInterval)] = []
     func prepare() { prepared += 1 }
     func attach(_ file: SavedTrayFile, root: URL, eventUptime: TimeInterval) throws -> Task<SavedFileAttachmentOutcome, Error> {
         presses.append((file.id, eventUptime))
+        if let pending { return pending }
         return Task { .submitted }
     }
 }
@@ -158,6 +160,34 @@ import Testing
         #expect(browser.received.isEmpty && !browser.commands.contains { $0.action == .commit })
         #expect(browser.commands.last?.action == .discard)
         #expect(try Data(contentsOf: saved.url) == Data("after!".utf8))
+    }
+
+    @Test func delayedAttachmentCannotObscureALaterImportFailure() async throws {
+        let root = try root()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("A.txt")
+        try Data("saved".utf8).write(to: source)
+        let service = FileActionService()
+        let gate = AsyncStream<Void>.makeStream()
+        service.pending = Task {
+            for await _ in gate.stream { break }
+            return .submitted
+        }
+        let module = FileTrayModule(store: TrayFileStore(root: root.appendingPathComponent("saved")), attachmentService: service)
+        try module.start()
+        defer { module.stop() }
+        await module.importFiles([source])
+        let file = try #require(module.archivedFiles.first)
+        module.attach(file)
+        await module.importFiles([root.appendingPathComponent("B.txt")])
+        #expect(module.feedback?.contains("B.txt") == true)
+        gate.continuation.finish()
+        await module.finishStopping()
+        #expect(module.feedback?.contains("B.txt") == true && module.attachmentFeedback == nil)
+        service.pending = nil
+        module.attach(file)
+        await module.finishStopping()
+        #expect(module.feedback?.contains("已交给草稿") == true)
     }
 
     @Test func fileBoardPrimaryActionIsIndependentAndDoesNotConsumeTheSavedCopy() async throws {

@@ -10,7 +10,7 @@ import NearpaneCore
 /// claim a click on the full application's navigation sidebar.
 @MainActor @Suite(.serialized)
 struct TaskPresentationContinuityTests {
-    @Test func libraryGroupsOnlyAdjacentVisibleDatesWithinTheSameStatus() async throws {
+    @Test func libraryGroupsAdjacentDatesAcrossTheCompletionBoundary() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -44,7 +44,7 @@ struct TaskPresentationContinuityTests {
         let adjacentPitch = y1 - y2
         #expect(adjacentPitch > 0)
         #expect(y2 - y3 > adjacentPitch + 8)
-        #expect(y3 - y4 > adjacentPitch + 8)
+        #expect(abs((y3 - y4) - adjacentPitch) < 2)
         #expect(taskEditor(second.id, in: host)?.accessibilityHelp() == second.localDayKey)
         host.rootView = AnyView(Color.clear.frame(width: 620, height: 420))
         try await until(host, "task library unmounts") { self.taskIDs(in: host).isEmpty }

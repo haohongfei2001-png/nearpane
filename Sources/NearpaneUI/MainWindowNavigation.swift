@@ -178,6 +178,9 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         if destination.page.section == .library || destination.page == .data {
             fallback = [.screenshotArchive, .memoArchive, .tasksArchive, .fileArchive, .voiceArchive, .wordArchive, .lyricReader]
                 .first(where: availablePages.contains)
+            // Keep the user's last content destination as a bookmark. With
+            // zero available libraries the library still owns its empty state.
+            if fallback == nil && destination.page.section == .library { return }
         } else {
             fallback = nil
         }

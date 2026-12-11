@@ -6,6 +6,42 @@ import Testing
 /// The system IME may finish its native input after SwiftUI dismantles a page.
 /// These native-client calls control that order; they do not simulate WeType.
 @Suite(.serialized) @MainActor struct NotebookCompositionHandoffTests {
+    @Test func peerEditsMoveTheRealSelectionAndCollapseOverlappingCuts() async throws {
+        let fixture = try Fixture(original: "甲乙丙丁")
+        defer { fixture.close() }
+        let paper = try await fixture.mainEditor()
+        let sidebar = try await fixture.sidebarEditor()
+        try #require(fixture.window.makeFirstResponder(sidebar))
+        paper.setSelectedRange(NSRange(location: 1, length: 2))
+        sidebar.insertText("序🧪", replacementRange: NSRange(location: 0, length: 0))
+        sidebar.insertText("甲", replacementRange: NSRange(location: 3, length: 0))
+        try await fixture.settle { paper.string == "序🧪甲甲乙丙丁" }
+        #expect(paper.selectedRange() == NSRange(location: 5, length: 2))
+        #expect((paper.string as NSString).substring(with: paper.selectedRange()) == "乙丙")
+        #expect(fixture.window.firstResponder === sidebar)
+        sidebar.insertText("新", replacementRange: NSRange(location: 5, length: 1))
+        try await fixture.settle { paper.string == "序🧪甲甲新丙丁" }
+        #expect(paper.selectedRange().length == 0)
+        #expect(fixture.window.firstResponder === sidebar)
+        #expect(await fixture.notebook.finishSaving())
+    }
+
+    @Test func consumedRecordJumpDoesNotReplayOverANewerManualSelection() async throws {
+        let fixture = try Fixture(original: "甲乙丙丁")
+        defer { fixture.close() }
+        let paper = try await fixture.mainEditor()
+        let id = try #require(fixture.notebook.notebookRecords.first?.id)
+        fixture.navigation.showNotebookRecord(id)
+        try await fixture.settle { paper.selectedRange() == NSRange(location: 0, length: 0) }
+        let manual = NSRange(location: 2, length: 1)
+        paper.setSelectedRange(manual)
+        try await fixture.hideMain()
+        fixture.showMain()
+        let returned = try await fixture.mainEditor()
+        await fixture.drainNavigation()
+        #expect(returned === paper && returned.selectedRange() == manual)
+    }
+
     @Test func unmarkingADormantUnmarkedEditorCannotWriteItsSnapshot() {
         _ = NSApplication.shared
         var stored = "原文。"
@@ -298,7 +334,7 @@ import Testing
             notebook = SidebarNotebook(directory: directory)
             try #require(notebook.updateContinuousText(original))
             main = NSHostingView(rootView: AnyView(Color.clear.frame(width: 680, height: 320)))
-            sidebar = NSHostingView(rootView: AnyView(QuickNotesCard(notebook: notebook, openLibrary: { _ in })
+            sidebar = NSHostingView(rootView: AnyView(QuickNotesCard(notebook: notebook)
                 .frame(width: 260, height: 320)))
             main.frame = NSRect(x: 0, y: 0, width: 680, height: 320)
             sidebar.frame = NSRect(x: 680, y: 0, width: 260, height: 320)

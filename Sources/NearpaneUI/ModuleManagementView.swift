@@ -17,7 +17,7 @@ struct ModuleManagementView: View {
     @ViewState private var history: ModuleManifest?
 
     private var historyCandidates: Set<String> {
-        var ids = Set(disabled.map(\.id))
+        var ids = Set((disabled + available).map(\.id))
         #if canImport(NearpaneTray)
         // An accepted batch can finish after its board is switched off.
         if ids.contains(BuiltinCatalog.files), let files = modules?.fileTray, files.active || files.isBusy {
@@ -272,6 +272,11 @@ struct OfficialModuleControls: View {
         VStack(alignment: .trailing, spacing: 7) {
             switch installation.state(id) {
             case .notInstalled:
+                if installation.pendingCleanup.contains(id) {
+                    Text("已卸载，部分模块文件尚未清理。").font(.caption).foregroundStyle(.secondary)
+                    Button("继续清理") { switches.remove(id, host: host, modules: modules) }
+                        .accessibilityIdentifier("module-cleanup-retry-" + id)
+                }
                 Button(installation.hasBundledArchive(id) ? "重新安装" : "下载") { switches.download(id, host: host, modules: modules) }
                     .accessibilityIdentifier("module-download-" + id)
             case .downloading:

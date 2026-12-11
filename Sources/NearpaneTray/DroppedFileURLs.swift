@@ -53,18 +53,27 @@ struct DroppedFileURLs {
     }
 
     @MainActor func receive(_ accept: @MainActor (Delivery) async -> Void) async {
+        await receiveIndexed { _, delivery in await accept(delivery) }
+    }
+
+    @MainActor func receiveIndexed(_ accept: @MainActor (Int, Delivery) async -> Void) async {
         let expiry = Task {
             try await Task.sleep(until: deadline, clock: .continuous)
             for request in requests { request.expire() }
         }
         defer { expiry.cancel() }
-        // Wait for and save delivered URLs in drag order, without imposing a
-        // deadline on file copies, journaling, or the final inventory refresh.
-        for request in requests {
-            for await delivery in request.stream {
-                await accept(delivery)
-                break
+        // A missing first reply must not delay the other files. Only the
+        // streams cross isolation. Keep providers alive and publish serially
+        // on the caller's actor, preserving each provider's original index.
+        await withTaskGroup(of: (Int, Delivery).self) { group in
+            for (index, request) in requests.enumerated() {
+                let stream = request.stream
+                group.addTask {
+                    for await delivery in stream { return (index, delivery) }
+                    return (index, .failed("未能读取拖入的文件，请重新拖入。"))
+                }
             }
+            for await (index, delivery) in group { await accept(index, delivery) }
         }
     }
 }

@@ -23,7 +23,7 @@ import Testing
             styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.close() }
-        let hosting = NSHostingView(rootView: QuickNotesCard(notebook: notebook, openLibrary: { _ in })
+        let hosting = NSHostingView(rootView: QuickNotesCard(notebook: notebook)
             .frame(width: 260, height: 230))
         window.contentView = hosting
         window.makeKeyAndOrderFront(nil)

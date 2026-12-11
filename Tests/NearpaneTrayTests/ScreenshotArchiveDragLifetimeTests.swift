@@ -134,4 +134,68 @@ import RiftletCore
         }
         #expect(ArchiveImageExport.group(images, module: fixture.module, session: session).isEmpty)
     }
+
+    @Test func receivingOnlyThreeOfTwoHundredReadsOnlyThoseThreeOriginals() async throws {
+        let fixture = try Fixture()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        await fixture.module.openArchive()
+        let session = try #require(fixture.module.archiveSession)
+        let reader = ScreenshotArchiveMedia.DragReader()
+        fixture.module.archiveDragReader = reader
+        let images = (0..<200).map { index in
+            ImportedAsset(sourceKey: "capture-\(index)", fileName: fixture.image.fileName,
+                sha256: fixture.image.sha256, byteCount: fixture.image.byteCount,
+                pixelWidth: 40, pixelHeight: 17, mediaType: "image/png", origin: .synthetic)
+        }
+        #expect(ArchiveImageExport.group(images, module: fixture.module, session: session).count == 200)
+        let exports = ArchiveImageExport.group(images, module: fixture.module, session: session)
+        #expect(exports.map(\.id) == images.map(\.id))
+        #expect(!images.contains { fixture.module.dragOriginalInUse($0.id) })
+        fixture.module.closeArchive()
+        await fixture.module.finishStopping()
+        #expect(await reader.readCount == 0)
+        for index in [199, 3, 72] {
+            let provider = NSItemProvider()
+            provider.register(exports[index])
+            let result = await receive(provider)
+            #expect(result.0 == fixture.bytes && !result.1)
+        }
+        #expect(await reader.readCount == 3)
+    }
+
+    @Test func onlyLatestCopyCanReplaceTheRequestedPasteboard() async throws {
+        let fixture = try Fixture()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let other = try Fixture.writePNG(to: fixture.root.appendingPathComponent("other.png"), width: 33, gray: 0.8)
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+
+        let first = ArchiveCopyRequest(board)
+        let later = ArchiveCopyRequest(board)
+        #expect(later.commit(other))
+        #expect(!first.commit(fixture.bytes))
+        let bitmap = try #require(board.data(forType: .tiff).flatMap { NSBitmapImageRep(data: $0) })
+        #expect(bitmap.pixelsWide == 33)
+        let earlier = ArchiveCopyRequest(board)
+        let repeatCopy = ArchiveCopyRequest(board)
+        #expect(!earlier.commit(fixture.bytes))
+        #expect(repeatCopy.commit(fixture.bytes))
+        let pending = ArchiveCopyRequest(board)
+        board.clearContents()
+        #expect(board.setString("external", forType: .string))
+        #expect(!pending.commit(other))
+        #expect(board.string(forType: .string) == "external")
+        let stale = ArchiveCopyRequest(board)
+        let failed = ArchiveCopyRequest(board)
+        #expect(!failed.commit(nil))
+        #expect(!stale.commit(fixture.bytes))
+        #expect(board.string(forType: .string) == "external")
+        await fixture.module.openArchive()
+        let session = try #require(fixture.module.archiveSession)
+        #expect(await fixture.module.copyArchiveImage(fixture.image, session: session, pasteboard: board))
+        let single = try #require(board.data(forType: .tiff).flatMap { NSBitmapImageRep(data: $0) })
+        #expect(single.pixelsWide == 40)
+        fixture.module.closeArchive()
+        await fixture.module.finishStopping()
+    }
 }

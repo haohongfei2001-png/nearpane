@@ -318,7 +318,9 @@ public final class ProductPermissions {
     }
 
     public func openSystemSettings(for permission: ProductPermission) {
-        guard let requirement = actionableRequirement(permission) else { return }
+        let state = state(for: permission)
+        guard state != .targetNotRunning, state != .unavailable,
+              let requirement = actionableRequirement(permission) else { return }
         requested.insert(permission)
         authorizationRequirements[permission] = requirement
         openSettings(permission)

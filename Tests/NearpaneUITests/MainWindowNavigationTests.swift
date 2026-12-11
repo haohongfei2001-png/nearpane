@@ -63,6 +63,19 @@ import NearpaneCore
         #expect(defaults.string(forKey: "NearpaneLastLibraryPage") == "fileArchive")
     }
 
+    @Test func emptyLibraryNeverRedirectsToSettingsAndRetainsTheUsersLastPage() {
+        let navigation = SettingsNavigation()
+        navigation.showFileArchive()
+        for _ in 0..<2 {
+            navigation.showGeneral()
+            navigation.select(.library)
+            navigation.recoverUnavailableDestination(availablePages: [.general, .modules])
+            #expect(navigation.section == .library)
+        }
+        navigation.recoverUnavailableDestination(availablePages: [.general, .modules, .fileArchive])
+        #expect(navigation.page == .fileArchive)
+    }
+
     @Test func allSpacesEntriesShareTheModuleParent() {
         let navigation = SettingsNavigation()
         navigation.showWindowManagement()

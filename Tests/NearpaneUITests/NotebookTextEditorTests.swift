@@ -68,7 +68,7 @@ import Testing
         paper.insertText("新", replacementRange: NSRange(location: 0, length: (paper.string as NSString).length))
         // Wait for the observed model change to reach the SwiftUI row. Before
         // the fix, filtering dismantled this native editor after the first key.
-        try await settle { paper.window == nil || coordinator.parent.revision == notebook.textRevision }
+        try await settle { paper.window == nil || coordinator.parent.revision == notebook.taskRevision }
         try #require(paper.window === window && window.firstResponder === paper && !paper.isHiddenOrHasHiddenAncestor)
         paper.insertText("内容", replacementRange: NSRange(location: 1, length: 0))
         #expect(notebook.record(id)?.body == "新内容")
@@ -352,7 +352,7 @@ import Testing
         let original = notebook.continuousText
         let session = NotebookTextEditor.Session()
         @MainActor func sidebarView() -> AnyView {
-            AnyView(QuickNotesCard(notebook: notebook, editorSession: session, openLibrary: { _ in })
+            AnyView(QuickNotesCard(notebook: notebook, editorSession: session)
                 .frame(width: 260, height: 230))
         }
         let sidebar = NSHostingView(rootView: sidebarView())

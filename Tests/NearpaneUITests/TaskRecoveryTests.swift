@@ -4,6 +4,39 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor @Suite(.serialized) struct TaskRecoveryTests {
+    @Test func emptyDraftIsTransientAndClearingARealTaskPreservesUndoAndSearch() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        try #require(notebook.updateContinuousText("春风 夏风 秋风"))
+        let revision = notebook.textRevision
+        let abandoned = try #require(notebook.appendTaskBlock(asynchronously: true))
+        try #require(notebook.updateRecord(abandoned, body: "  ", asynchronously: true))
+        #expect(notebook.taskRecords.isEmpty && !notebook.hasUnsavedChanges)
+        #expect(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: directory).taskRecords.isEmpty)
+        notebook.endTaskEditing(abandoned)
+        #expect(notebook.visibleTaskRecords.isEmpty)
+
+        let id = try #require(notebook.appendTaskBlock())
+        try #require(notebook.updateRecord(id, body: "第一项", asynchronously: true))
+        try #require(notebook.updateRecord(id, body: "", asynchronously: true))
+        #expect(notebook.record(id)?.body == "")
+        notebook.endTaskEditing(id)
+        #expect(notebook.record(id) == nil)
+        notebook.taskRecovery.undo()
+        #expect(notebook.record(id)?.body == "第一项")
+        try #require(notebook.taskRecovery.toggleCompletion(id))
+        notebook.taskRecovery.undo()
+        #expect(notebook.textRevision == revision && notebook.continuousText == "春风 夏风 秋风")
+        #expect(await notebook.finishSaving())
+        let reopened = SidebarNotebook(directory: directory)
+        #expect(reopened.taskRecords.map(\.id) == [id])
+        #expect(reopened.record(id)?.body == "第一项")
+        try #require(notebook.updateContinuousText("春风 秋风"))
+        #expect(notebook.textRevision != revision)
+    }
+
     @Test func completionHistoryCoexistsWithNewerTextAndDeletion() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -229,7 +262,7 @@ import Testing
         other.isReleasedWhenClosed = false
         other.hidesOnDeactivate = false
         defer { other.close() }
-        let notes = NSHostingView(rootView: QuickNotesCard(notebook: notebook, openLibrary: { _ in }))
+        let notes = NSHostingView(rootView: QuickNotesCard(notebook: notebook))
         notes.frame = CGRect(origin: .zero, size: bounds.size)
         other.contentView = notes
         other.makeKeyAndOrderFront(nil)

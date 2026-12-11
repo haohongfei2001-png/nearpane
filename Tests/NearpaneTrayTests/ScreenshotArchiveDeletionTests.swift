@@ -518,4 +518,36 @@ struct ScreenshotArchiveDeletionTests {
         #expect(!module.active && !module.connected && !module.collectionEnabled && !module.mayAttach)
         module.closeArchive(); await module.finishStopping()
     }
+
+    @Test func deleteDoesNotWaitForAnIdleProviderAndLateReadStillGetsTheOriginal() async throws {
+        let fixture = try Fixture()
+        let row = try await fixture.open()
+        let session = try #require(fixture.module.archiveSession)
+        let reader = ScreenshotArchiveMedia.DragReader()
+        fixture.module.archiveDragReader = reader
+        let payload = try #require(fixture.module.prepareArchiveDragData([row.image], session: session).first)
+        #expect(!fixture.module.dragOriginalInUse(row.id))
+        #expect(await fixture.module.deleteArchiveImage(row, session: session))
+        #expect(await reader.readCount == 0)
+        try Data("replacement".utf8).write(to: fixture.media)
+        let delivered = await payload.value
+        #expect(delivered == fixture.bytes)
+        #expect(await reader.readCount == 1)
+        #expect(try Data(contentsOf: fixture.media) == Data("replacement".utf8))
+        await fixture.close()
+    }
+
+    @Test func failedRetainedProbeKeepsHistoryReachableWithoutCreatingAnEmptyStore() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let module = TrayModule(existingRoot: root)
+        #expect(await !module.hasRetainedScreenshots())
+        #expect(!FileManager.default.fileExists(atPath: root.path))
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let database = root.appendingPathComponent("queue.sqlite")
+        let damaged = Data("unreadable archive".utf8)
+        try damaged.write(to: database)
+        #expect(await module.hasRetainedScreenshots())
+        #expect(try Data(contentsOf: database) == damaged)
+    }
 }

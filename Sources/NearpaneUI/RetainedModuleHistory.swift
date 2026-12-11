@@ -16,8 +16,11 @@ import NearpaneTray
 
     static func available(in modules: EmbeddedModules, disabled: Set<String>) async -> Set<String> {
         var available = Set<String>()
-        if !disabled.isDisjoint(with: [BuiltinCatalog.memo, BuiltinCatalog.tasks]),
-           let saved = try? await modules.retainedNotebookContents() {
+        let writing = disabled.intersection([BuiltinCatalog.memo, BuiltinCatalog.tasks])
+        if !writing.isEmpty {
+            do {
+            let saved = try await modules.retainedNotebookContents()
+            if saved.partialJournalRecovery { available.formUnion(writing) }
             if disabled.contains(BuiltinCatalog.memo),
                saved.undatedBlocks.contains(where: { !$0.isEmpty }) ||
                saved.days.contains(where: { $0.blocks.contains(where: { !$0.isEmpty }) }) {
@@ -25,6 +28,10 @@ import NearpaneTray
             }
             if disabled.contains(BuiltinCatalog.tasks), saved.taskRecords.contains(where: { !$0.isEmpty }) {
                 available.insert(BuiltinCatalog.tasks)
+            }
+            } catch {
+                // A failed probe cannot establish that there is no history.
+                available.formUnion(writing)
             }
         }
         #if canImport(NearpaneTray)
@@ -78,6 +85,7 @@ private struct RetainedWritingHistory: View {
     @HistoryState private var text: String?
     @HistoryState private var incomplete = false
     @HistoryState private var failed = false
+    @HistoryState private var attempt = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -87,12 +95,18 @@ private struct RetainedWritingHistory: View {
                 }
                 RetainedTextReader(text: text, tasks: tasks)
             } else if failed {
-                ContentUnavailableView("暂时无法读取资料", systemImage: "doc.questionmark")
+                ContentUnavailableView {
+                    Label("暂时无法读取资料", systemImage: "doc.questionmark")
+                } description: {
+                    Text("原资料已保留，请检查资料目录后再试。")
+                } actions: {
+                    Button("重新读取") { failed = false; attempt += 1 }
+                }
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .task {
+        .task(id: attempt) {
             do {
                 let snapshot = try await modules.retainedNotebookContents()
                 let isTask = tasks

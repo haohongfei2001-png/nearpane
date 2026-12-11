@@ -106,7 +106,7 @@ struct DomainButtonBoardTests {
     }
 
     @Test(arguments: [false, true])
-    func unavailableMusicOpensModuleManagementWithoutSelectingABlankWorkspace(missingInstallation: Bool) async throws {
+    func unavailableMusicStaysOnTheSidebarWithoutSelectingABlankWorkspace(missingInstallation: Bool) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("music-recovery-button-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let installation = missingInstallation ? OfficialModuleStore(root: root.appendingPathComponent("Modules"),
@@ -129,7 +129,7 @@ struct DomainButtonBoardTests {
         let button = try await requireNode("nearpane-domain-" + BuiltinCatalog.lyrics, in: panel)
         #expect(Self.press(button))
         #expect(selection.activeModuleID == nil && !selection.overflowExpanded)
-        #expect(destinations == [BuiltinCatalog.lyrics + ":modules"])
+        #expect(destinations.isEmpty)
         await modules.finishStopping()
     }
 

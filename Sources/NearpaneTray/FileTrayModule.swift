@@ -54,7 +54,41 @@ public final class FileTrayModule: HostModule {
     private(set) var importIssue: String?
     private(set) var readIssue: String?
     private(set) var mutationIssue: String?
-    var issue: String? { importIssue ?? mutationIssue ?? readIssue ?? downloadsIssue }
+    // Order actions when the user starts them. A delayed completion cannot
+    // take over the feedback slot of a later request or a new board session.
+    private var actionRevision: UInt64 = 0
+    private var importRevision: UInt64 = 0
+    private var mutationRevision: UInt64 = 0
+    private var pendingImport: UInt64?
+    var showingImportProgress: Bool {
+        pendingImport == actionRevision || (imports > 0 && feedback == nil)
+    }
+    var issue: String? {
+        let latest = importRevision > mutationRevision ? (importIssue ?? mutationIssue) : (mutationIssue ?? importIssue)
+        return latest ?? readIssue ?? downloadsIssue
+    }
+    var feedback: String? { attachmentFeedback ?? issue }
+
+    private func beginAction() {
+        actionRevision &+= 1
+        latestAttachment = nil
+        attachmentFeedback = nil
+    }
+    private func beginImport() -> UInt64 {
+        beginAction()
+        importRevision = actionRevision
+        pendingImport = actionRevision
+        importIssue = nil
+        imports += 1
+        return actionRevision
+    }
+    private func beginMutation() -> UInt64 {
+        beginAction()
+        mutationRevision = actionRevision
+        mutationIssue = nil
+        mutations += 1
+        return actionRevision
+    }
     public private(set) var preferencesIssue: String?
     public private(set) var fileDisplaySeconds: TimeInterval?
     public private(set) var collectDownloads = false
@@ -62,7 +96,10 @@ public final class FileTrayModule: HostModule {
     public private(set) var downloadsPermissionRequired = false
     public private(set) var downloadsAreObserved = false
     public let savedFilesDirectory: URL
+    /// The latest four define the resting viewport, never the scroll range.
     var visibleFiles: [SavedTrayFile] { Array(files.prefix(4)) }
+    var scrollFiles: ReversedCollection<[SavedTrayFile]> { files.reversed() }
+    var leadingHalfRow: Bool { files.count > 4 && !files.count.isMultiple(of: 2) }
     public var visibleIDs: [UUID] { files.map(\.id) }
     public var rowCount: Int { visibleFiles.isEmpty ? 0 : (visibleFiles.count > 2 ? 2 : 1) }
     public var feedbackHeight: Double { imports > 0 || issue != nil || attachmentFeedback != nil ? 40 : 0 }
@@ -111,7 +148,12 @@ public final class FileTrayModule: HostModule {
         active = false; generation &+= 1; expiry?.cancel(); expiry = nil; files = []
         stopDownloads()
         for entry in attachmentTasks.values { entry.task.cancel() }
-        attachmentFeedback = nil
+        beginAction()
+        importRevision = actionRevision
+        mutationRevision = actionRevision
+        pendingImport = nil
+        importIssue = nil
+        mutationIssue = nil
     }
     public func suspend() { stop() }
     public func resume() throws { try start() }
@@ -125,6 +167,7 @@ public final class FileTrayModule: HostModule {
     func attach(_ file: SavedTrayFile, eventUptime: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         guard active, archivedFiles.contains(where: { $0 == file }) else { return }
         let request = UUID(), token = generation
+        beginAction()
         latestAttachment = request
         attachmentFeedback = "正在附加“\(file.url.lastPathComponent)”…"
         do {
@@ -328,14 +371,19 @@ public final class FileTrayModule: HostModule {
     }
 
     public func hasRetainedFiles() async -> Bool {
-        guard !active, let inventory = try? await retainedInventory() else { return false }
-        return !active && !Task.isCancelled && !inventory.files.isEmpty
+        guard !active else { return false }
+        let inventory = try? await retainedInventory()
+        guard !active, !Task.isCancelled else { return false }
+        guard let inventory else { return true }
+        return inventory.incomplete || !inventory.files.isEmpty
     }
 
     private func publishVisibleFiles() {
         let now = Date()
-        files = archivedFiles.filter { file in
-            fileDisplaySeconds.map { file.savedAt.addingTimeInterval($0) > now } ?? true
+        if let duration = fileDisplaySeconds {
+            files = Array(archivedFiles.prefix { $0.savedAt.addingTimeInterval(duration) > now })
+        } else {
+            files = archivedFiles
         }
         expiry?.cancel()
         if let duration = fileDisplaySeconds, let oldest = files.last {
@@ -351,44 +399,47 @@ public final class FileTrayModule: HostModule {
     }
     func importFiles(_ urls: [URL]) async {
         guard active else { return }
-        importIssue = nil
-        imports += 1
-        defer { finishImport() }
+        let request = beginImport(), token = generation
+        defer { finishImport(request) }
         var imported: [UUID] = []
-        await save(urls, acceptedGeneration: generation, imported: &imported)
+        for url in urls {
+            await save(url, admittedAt: .now, request: request, acceptedGeneration: token, imported: &imported)
+        }
         await refresh()
     }
     @discardableResult public func importDroppedFiles(_ providers: [NSItemProvider]) -> Bool {
         guard active else { return false }
         let providers = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
         guard !providers.isEmpty else { return false }
-        importIssue = nil
-        imports += 1
-        let token = generation
+        let request = beginImport(), token = generation
+        let admitted = Date()
         let drop = DroppedFileURLs(providers, timeout: dropURLTimeout)
         Task {
-            defer { finishImport() }
+            defer { finishImport(request) }
             var imported: [UUID] = []
-            await drop.receive { delivery in
+            await drop.receiveIndexed { index, delivery in
                 switch delivery {
                 case .file(let url):
-                    await save([url], acceptedGeneration: token, imported: &imported)
+                    // Preserve the batch's drag order even if URL providers
+                    // answer in reverse order. Never delay an available copy.
+                    let date = admitted.addingTimeInterval(Double(index - providers.count) / 1_000_000)
+                    await save(url, admittedAt: date, request: request, acceptedGeneration: token, imported: &imported)
                 case .failed(let message):
-                    if generation == token { importIssue = message }
+                    if importRevision == request { importIssue = message }
                 }
             }
             await refresh()
         }
         return true
     }
-    private func save(_ urls: [URL], acceptedGeneration: UInt64, imported: inout [UUID]) async {
-        for url in urls {
-            do {
-                guard let saved = try await store.saveDroppedCopy(url) else { continue }
-                publishImported(saved, acceptedGeneration: acceptedGeneration, imported: &imported)
-            } catch {
-                if generation == acceptedGeneration { importIssue = Self.importMessage(error, name: url.lastPathComponent) }
-            }
+    private func save(_ url: URL, admittedAt: Date, request: UInt64,
+                      acceptedGeneration: UInt64, imported: inout [UUID]) async {
+        do {
+            guard let saved = try await store.saveDroppedCopy(url, admittedAt: admittedAt) else { return }
+            publishImported(saved, acceptedGeneration: acceptedGeneration, imported: &imported,
+                            announce: importRevision == request)
+        } catch {
+            if importRevision == request { importIssue = Self.importMessage(error, name: url.lastPathComponent) }
         }
     }
 
@@ -441,7 +492,7 @@ public final class FileTrayModule: HostModule {
     @discardableResult func removeFiles(_ ids: Set<UUID>) async -> Set<UUID> {
         let selected = archivedFiles.filter { ids.contains($0.id) }
         guard !selected.isEmpty else { return [] }
-        mutations += 1
+        let request = beginMutation()
         defer { mutations -= 1; resumeWaiters() }
         let move = moveSavedFileToTrash
         var removed = Set<UUID>()
@@ -452,29 +503,38 @@ public final class FileTrayModule: HostModule {
         readRevision &+= 1
         archivedFiles.removeAll { removed.contains($0.id) }
         if active { publishVisibleFiles() }
-        mutationIssue = removed.count == selected.count ? nil : "部分保存副本未能移到废纸篓，请重试。外部原文件不受影响。"
+        if request == mutationRevision, let failed = selected.first(where: { !removed.contains($0.id) }) {
+            let count = selected.count - removed.count
+            let label = "“\(failed.url.lastPathComponent)”" + (count > 1 ? "等 \(count) 项" : "")
+            mutationIssue = label + "未能移到废纸篓，请重试。外部原文件不受影响。"
+        }
         await refresh()
         return removed
     }
 
     @discardableResult func renameFile(_ file: SavedTrayFile, to name: String) async -> Bool {
-        mutations += 1
+        let request = beginMutation()
         defer { mutations -= 1; resumeWaiters() }
         do {
             let renamed = try await store.rename(file, to: name)
             readRevision &+= 1
             if let index = archivedFiles.firstIndex(where: { $0.id == file.id }) { archivedFiles[index] = renamed }
             if active { publishVisibleFiles() }
-            mutationIssue = nil
             return true
         } catch {
-            mutationIssue = "未能重命名保存副本，请检查名称后重试。"
+            if request == mutationRevision {
+                mutationIssue = "“\(file.url.lastPathComponent)”未能重命名，请检查名称后重试。"
+            }
             await refresh()
             return false
         }
     }
 
-    private func finishImport() { imports -= 1; resumeWaiters() }
+    private func finishImport(_ request: UInt64? = nil) {
+        if let request, pendingImport == request { pendingImport = nil }
+        imports -= 1
+        resumeWaiters()
+    }
     private func resumeWaiters() {
         if !isBusy { let waiters = pending; pending = []; waiters.forEach { $0.resume() } }
     }
@@ -487,6 +547,7 @@ public struct FileTraySurface: View {
     private let acceptDrop: (([NSItemProvider]) -> Bool)?
     private let onContentUse: () -> Void
     @FileBoardState private var targeted = false
+    @FileBoardState private var hints: [UUID: String] = [:]
     public init(_ module: FileTrayModule, settings: DisplaySettings = .init(),
                 acceptDrop: (([NSItemProvider]) -> Bool)? = nil,
                 onContentUse: @escaping () -> Void = {}) {
@@ -494,27 +555,38 @@ public struct FileTraySurface: View {
         self.onContentUse = onContentUse
     }
     public var body: some View {
-        let originHints = SavedTrayFile.originHints(in: module.visibleFiles)
         GeometryReader { geometry in
             let padding = settings.points(.trayPadding, in: geometry.size.width)
             let gap = settings.points(.columnGap, in: geometry.size.width)
             VStack(spacing: 4) {
                 ScrollView(.vertical) {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: gap), GridItem(.flexible())], spacing: 6) {
-                        ForEach(module.visibleFiles) { file in
-                            FileBoardItem(module: module, file: file, originHint: originHints[file.id], onContentUse: onContentUse)
+                        // The newest row is at the bottom, just like screenshots.
+                        // Pad the oldest row only, so an odd fifth file never
+                        // displaces one of the latest four from the viewport.
+                        if module.leadingHalfRow { Color.clear.frame(height: 63).accessibilityHidden(true) }
+                        ForEach(module.scrollFiles) { file in
+                            FileBoardItem(module: module, file: file, originHint: hints[file.id], onContentUse: onContentUse)
                         }
                     }.padding(padding)
                 }
+                .defaultScrollAnchor(.bottom)
                 .scrollIndicators(.never)
-                if module.imports > 0 {
+                // A horizontal host can be taller than the normal two rows.
+                // Keep the same resting viewport and the full outer drop area.
+                .frame(maxHeight: 132 + 2 * padding)
+                .task(id: module.archiveRevision) {
+                    guard let snapshot = try? await module.archiveSnapshot(matching: ""), !Task.isCancelled else { return }
+                    hints = snapshot.originHints
+                }
+                if module.showingImportProgress {
                     HStack(spacing: 6) {
                         ProgressView().controlSize(.small)
                         Text("正在收录文件…").font(.caption)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, padding)
                     .frame(height: 36).accessibilityIdentifier("file-board-importing")
-                } else if let issue = module.attachmentFeedback ?? module.issue {
+                } else if let issue = module.feedback {
                     Text(issue).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, padding)
                         .frame(height: 36).help(issue).accessibilityIdentifier("file-board-status")
@@ -547,7 +619,7 @@ public struct FileTraySurface: View {
 
     private var originLabel: String {
         guard let originHint else { return "" }
-        return "收录来源：" + (file.originDescription ?? originHint)
+        return file.accessibleOrigin(originHint)
     }
     private var helpText: String {
         let title = "点击附加到草稿；也可拖出使用。\n" + file.url.lastPathComponent
@@ -654,8 +726,9 @@ fileprivate struct FileArchiveLoadedContent {
                     if !state.selection.ids.isEmpty {
                         Text("已选 \(state.selection.ids.count) 项").font(.caption).foregroundStyle(.secondary)
                         Button(role: .destructive) { remove(state.selection.ids) } label: {
-                            Image(systemName: "trash")
-                        }.help("将所选保存副本移到废纸篓")
+                            Image(systemName: "trash").frame(width: 28, height: 28).contentShape(Rectangle())
+                        }.buttonStyle(.borderless).accessibilityLabel("将所选保存副本移到废纸篓")
+                            .help("将所选保存副本移到废纸篓")
                             .disabled(module.mutations > 0).accessibilityIdentifier("file-archive-delete")
                     }
                 } else {
@@ -777,7 +850,7 @@ fileprivate struct FileArchiveLoadedContent {
     // boundaries. Keep the same row identity and native gestures on older SDKs.
     private func row(_ file: SavedTrayFile, order: [UUID], originHint: String?) -> some View {
         let selected = state.selection.ids.contains(file.id)
-        let source = originHint.map { "收录来源：" + (file.originDescription ?? $0) } ?? ""
+        let source = originHint.map { file.accessibleOrigin($0) } ?? ""
         let help = "双击打开保存副本；可拖到其他应用。" + (source.isEmpty ? "" : "\n" + source)
         let traits: AccessibilityTraits = selected ? [.isSelected] : []
         return interactiveRow(file, order: order, originHint: originHint, selected: selected)

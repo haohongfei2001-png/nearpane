@@ -298,15 +298,9 @@ public struct EdgeSurfaceView: View {
             Group {
                 switch id {
                 case BuiltinCatalog.voice:
-                    voice.contextMenu {
-                        Button("语音仓库…") { modules?.openManagementPage?(id, "library") }
-                        Button("语音设置…") { modules?.openManagementPage?(id, nil) }
-                    }
+                    voice
                 case BuiltinCatalog.screenshots:
-                    screenshots.contextMenu {
-                        Button("截图仓库…") { modules?.openManagementPage?(id, "library") }
-                        Button("截图设置…") { modules?.openManagementPage?(id, nil) }
-                    }
+                    screenshots
                 case BuiltinCatalog.files:
                     #if canImport(NearpaneTray)
                     if let files = modules?.fileTray {
@@ -341,13 +335,11 @@ public struct EdgeSurfaceView: View {
 
     private func notes(_ notebook: SidebarNotebook) -> some View {
         QuickNotesCard(notebook: notebook,
-            editorSession: display?.notebookEditorSession ?? localNotebookEditorSession) { record in
-            modules?.openManagementPage?(BuiltinCatalog.memo, record.map { "record:" + $0.uuidString } ?? "library")
-        }
+            editorSession: display?.notebookEditorSession ?? localNotebookEditorSession)
     }
 
     private func clock(horizontal: Bool) -> some View {
-        Button { modules?.openManagementPage?(BuiltinCatalog.clock, nil) } label: {
+        Group {
             if clockVisible {
             TimelineView(.everyMinute) { tick in
                 let formattedTime = LocalClock.time(tick.date)
@@ -376,8 +368,8 @@ public struct EdgeSurfaceView: View {
                     .contentShape(Rectangle())
             }
             }
-        }.buttonStyle(.plain).accessibilityLabel("时钟")
-            .accessibilityIdentifier("sidebar-clock").help("时钟与时区")
+        }.accessibilityElement(children: .combine)
+            .accessibilityIdentifier("sidebar-clock")
     }
 
     private func horizontalClockTime(_ date: Date) -> AttributedString {

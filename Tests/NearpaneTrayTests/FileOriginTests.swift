@@ -3,6 +3,19 @@ import Testing
 @testable import NearpaneTray
 
 struct FileOriginTests {
+    @Test func samePathAndTimestampHaveStableDistinctVersionHintsEvenWithAPrefixCollision() async throws {
+        let source = URL(fileURLWithPath: "/work/季度报告.txt")
+        let records = ["11111111-0000-0000-0000-000000000001", "11111111-0000-0000-0000-000000000002"]
+            .map { SavedTrayFile(id: UUID(uuidString: $0)!, url: source, savedAt: .distantPast, importedFrom: source) }
+        let hints = SavedTrayFile.originHints(in: records)
+        #expect(Set(hints.values).count == 2)
+        #expect(SavedTrayFile.originHints(in: Array(records.reversed())) == hints)
+        let snapshot = try await FileArchiveIndex().snapshot(files: records, revision: 1, query: "季度")
+        #expect(snapshot.originHints == hints)
+        let labels = records.compactMap { file in hints[file.id].map { file.accessibleOrigin($0) } }
+        #expect(Set(labels).count == 2 && labels.allSatisfy { $0.contains(source.path) })
+    }
+
     @Test func equalSizeSameNamedImportsRetainDistinctRealOriginsAcrossRestartAndRename() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -56,7 +69,8 @@ struct FileOriginTests {
         #expect(!inventory.incomplete && inventory.files.count == 2)
         #expect(inventory.files.allSatisfy { $0.importedFrom == nil && $0.originDescription == nil })
         #expect(inventory.files.first { $0.id == ids[0] }?.savedAt == date)
-        #expect(Set(SavedTrayFile.originHints(in: inventory.files).values) == ["来源未记录"])
+        let legacyHints = Set(SavedTrayFile.originHints(in: inventory.files).values)
+        #expect(legacyHints.count == 2 && legacyHints.allSatisfy { $0.contains("来源未记录") })
         let old = try #require(inventory.files.first { $0.id == ids[0] })
         _ = try await store.rename(old, to: "旧资料.txt")
         #expect(try await store.recent().first { $0.id == ids[0] }?.importedFrom == nil)

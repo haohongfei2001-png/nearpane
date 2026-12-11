@@ -68,7 +68,6 @@ extension SidebarNotebook {
 struct QuickNotesCard: View {
     let notebook: SidebarNotebook
     var editorSession: NotebookTextEditor.Session? = nil
-    let openLibrary: (UUID?) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

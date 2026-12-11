@@ -283,6 +283,27 @@ struct OfficialModulesTests {
         #expect(probe.fetches == (id == BuiltinCatalog.screenshots ? 1 : 0))
     }
 
+    @Test func interruptedRemovalHasTheSameStateBeforeAndAfterRestartAndCanRetry() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let store = fixture.store()
+        await store.prepare()
+        let id = BuiltinCatalog.lyrics
+        let parent = fixture.container(fixture.music).deletingLastPathComponent()
+        #expect(store.isInstalled(id))
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: parent.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: parent.path) }
+        await #expect(throws: (any Error).self) { try await store.remove(id) }
+        #expect(!store.isInstalled(id) && store.pendingCleanup.contains(id))
+        let reopened = fixture.store()
+        await reopened.prepare()
+        #expect(!reopened.isInstalled(id) && reopened.pendingCleanup.contains(id))
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: parent.path)
+        try await reopened.remove(id)
+        #expect(!reopened.isInstalled(id) && !reopened.pendingCleanup.contains(id))
+        #expect(!FileManager.default.fileExists(atPath: fixture.container(fixture.music).path))
+    }
+
     @Test func deletionSurvivesRestartAndKeepsPersonalFiles() async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }

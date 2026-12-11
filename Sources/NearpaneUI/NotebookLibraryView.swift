@@ -119,6 +119,10 @@ struct NotebookLibraryView: View {
                         NativeActionButton(symbol: "xmark.circle.fill", label: "关闭搜索",
                                            identifier: "notebook-close-search", symbolSize: 13) {
                             query = ""
+                            selectedMatchIndex = 0
+                            searchedQuery = ""
+                            matchingRanges = []
+                            searchNavigationActive = false
                             showsSearch = false
                             openingSearch = false
                             return true
@@ -248,6 +252,7 @@ struct NotebookLibraryView: View {
         let request = searchRequest
         guard !request.query.isEmpty else {
             matchingRanges = []; searchedQuery = ""; searchedRevision = request.revision
+            if openingSearch || query.isEmpty { selectedMatchIndex = 0 }
             searchNavigationActive = false
             return
         }
@@ -261,7 +266,16 @@ struct NotebookLibraryView: View {
             onCancel: { worker.cancel() })
         guard !Task.isCancelled, request == searchRequest, let result else { return }
         let queryChanged = searchedQuery != request.query
-        if queryChanged, !searchedQuery.isEmpty { selectedMatchIndex = 0 }
+        if queryChanged && openingSearch {
+            selectedMatchIndex = 0
+        } else if !queryChanged, searchNavigationActive,
+                  let selection = (navigation?.notebookEditorSession ?? localEditorSession)
+                    .selectedRange(at: request.revision),
+                  let index = result.firstIndex(of: selection) {
+            // Keep the count aligned with the same selected occurrence when
+            // an earlier match was inserted or removed on the other surface.
+            selectedMatchIndex = index
+        }
         matchingRanges = result
         selectedMatchIndex = min(selectedMatchIndex, max(0, result.count - 1))
         searchedQuery = request.query
@@ -295,8 +309,9 @@ struct NotebookLibraryView: View {
                 Button {
                     NotebookTextEditor.finishMarkedText()
                     guard let id = notebook.appendTaskBlock(asynchronously: true) else { return }
-                    query = ""
-                    if taskFilter == .completed { taskFilter = .unfinished }
+                    // Pin the new row while editing, even in a filtered list.
+                    // The query and status still describe the surrounding rows.
+                    editingTaskID = id
                     targetBlockID = id
                     addedTaskID = id
                     focusRevision &+= 1
@@ -324,14 +339,13 @@ struct NotebookLibraryView: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         let visible = (notebook.currentTasks + notebook.completedTasks).filter {
-                            taskFilter.includes($0) && (editingTaskID == $0.id || query.isEmpty
-                                || $0.body.localizedStandardContains(query))
+                            editingTaskID == $0.id || addedTaskID == $0.id ||
+                                (taskFilter.includes($0) && (query.isEmpty || $0.body.localizedStandardContains(query)))
                         }
                         LazyVStack(alignment: .leading, spacing: 14) {
                             ForEach(Array(visible.enumerated()), id: \.element.id) { index, task in
                                 VStack(alignment: .leading, spacing: 4) {
-                                    if index == 0 || visible[index - 1].localDayKey != task.localDayKey
-                                        || visible[index - 1].isCompleted != task.isCompleted {
+                                    if index == 0 || visible[index - 1].localDayKey != task.localDayKey {
                                         Text(task.localDayKey ?? "日期不详").font(.caption).foregroundStyle(.secondary)
                                             .accessibilityIdentifier("task-day-" + task.id.uuidString)
                                     }
@@ -343,7 +357,10 @@ struct NotebookLibraryView: View {
                                             // A search result remains an editor until its native
                                             // session ends, even if the replacement no longer matches.
                                             if editing { editingTaskID = task.id }
-                                            else if editingTaskID == task.id { editingTaskID = nil }
+                                            else {
+                                                if editingTaskID == task.id { editingTaskID = nil }
+                                                if addedTaskID == task.id { addedTaskID = nil }
+                                            }
                                         })
                                 }
                                 .id(task.id)
@@ -440,7 +457,9 @@ struct NotebookLibraryView: View {
             selectedMatchIndex = bookmark.searchMatchIndex
             taskFilter = TaskFilter(rawValue: bookmark.taskFilter) ?? .all
             taskScrollID = bookmark.taskScrollID
-            if (kind != .tasks || taskScrollID == nil), targetBlockID != nil || selectedDate != nil {
+            // A date jump is a one-shot action. The retained native paper
+            // already owns the reader's subsequent scrolling and selection.
+            if kind == .tasks, taskScrollID == nil, targetBlockID != nil {
                 focusRevision &+= 1
             }
         }

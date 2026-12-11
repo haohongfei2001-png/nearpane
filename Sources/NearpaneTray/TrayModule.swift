@@ -88,6 +88,8 @@ public final class TrayModule: HostModule {
     @ObservationIgnored var moveArchiveFileToTrash: @Sendable (URL) throws -> Void = { url in
         try FileManager.default.trashItem(at: url, resultingItemURL: nil)
     }
+    @ObservationIgnored private let archiveExports = NSHashTable<ArchiveDragPayload>.weakObjects()
+    @ObservationIgnored var archiveDragReader = ScreenshotArchiveMedia.DragReader.shared
     @ObservationIgnored private var dragOriginalUses: [UUID: UUID] = [:]
     @ObservationIgnored private var dragOriginalWaiters: [UUID: [UUID: CheckedContinuation<Void, Never>]] = [:]
     @ObservationIgnored private var archiveDeletions: [UUID: ArchiveDeletion] = [:]
@@ -1293,21 +1295,22 @@ public final class TrayModule: HostModule {
         return session == archiveSession && !Task.isCancelled ? bytes : nil
     }
 
-    /// The user has already begun this drag. Its recipient may request bytes
-    /// after the archive closes or the module stops, independently of UI reads.
-    /// One verified payload belongs to this provider, never to the whole archive.
-    func prepareArchiveDragData(_ assets: [ImportedAsset], session: UUID) -> [Task<Data?, Never>] {
-        // Check the whole gesture on the same actor as deletion. Creating a
-        // Task already pins an original, even if SwiftUI never asks for data.
+    func prepareArchiveDragData(_ assets: [ImportedAsset], session: UUID) -> [ArchiveDragPayload] {
         guard session == archiveSession, let root = (owner ?? archiveOwner)?.root,
               assets.allSatisfy({ !archiveDeletionIsPending($0.id) }) else { return [] }
         return assets.map { asset in
-            let use = retainDragOriginal(asset.id)
-            return Task {
-                defer { releaseDragOriginal(use) }
-                return await ScreenshotArchiveMedia.shared.originalBytes(asset, root: root)
-            }
+            let payload = ArchiveDragPayload(asset, root: root, reader: archiveDragReader)
+            archiveExports.add(payload)
+            return payload
         }
+    }
+
+    private func preserveArchiveExports(_ image: ImportedAsset, root: URL) async throws {
+        let live = archiveExports.allObjects.filter { $0.image == image && $0.root == root }
+        guard !live.isEmpty else { return }
+        guard let descriptor = await ScreenshotArchiveMedia.shared.holdOriginal(image, root: root)
+        else { throw CocoaError(.fileReadUnknown) }
+        for payload in live { payload.preserve(descriptor) }
     }
 
     func archiveDragOriginal(_ asset: ImportedAsset, session: UUID) async -> ScreenshotArchiveMedia.DragOriginal? {
@@ -1404,6 +1407,7 @@ public final class TrayModule: HostModule {
         let revision = afterDrag ? current.visibilityRevision : original.visibilityRevision
         let media = ScreenshotArchiveMedia.shared
         let identity = try await media.deletionIdentity(current.image, root: owner.root)
+        if identity != nil { try await preserveArchiveExports(current.image, root: owner.root) }
         try Task.checkCancellation()
         try await owner.store.retireUserSelectedMedia(current.id, revision: revision, batch: batch,
                                                        indexOnly: identity == nil)
@@ -1457,7 +1461,7 @@ public final class TrayModule: HostModule {
     public func hasRetainedScreenshots() async -> Bool {
         guard !active, let root = preferencesRoot else { return false }
         let hasContent = await Task.detached(priority: .utility) {
-            ExistingLibrary.containsSavedImages(at: root)
+            ExistingLibrary.savedImages(at: root) != .empty
         }.value
         return hasContent && !active && !Task.isCancelled
     }

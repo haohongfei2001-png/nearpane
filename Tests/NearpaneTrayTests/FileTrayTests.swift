@@ -82,7 +82,7 @@ struct FileTrayTests {
         await files.finishStopping()
     }
 
-    @Test @MainActor func sidebarFileDomainShowsOnlyTheFourMostRecentEntriesAndDetectsArrivals() async throws {
+    @Test @MainActor func sidebarRestsOnTheLatestFourWithTheFifthInTheSameScrollSequence() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -98,6 +98,10 @@ struct FileTrayTests {
         #expect(files.archivedFiles.count == 5)
         #expect(files.visibleFiles.map(\.id) == Array(files.archivedFiles.prefix(4)).map(\.id))
         #expect(files.visibleFiles.count == 4 && files.rowCount == 2)
+        #expect(files.leadingHalfRow && files.scrollFiles.count == 5)
+        #expect(Array(files.scrollFiles.suffix(4)) == Array(files.visibleFiles.reversed()))
+        #expect(files.scrollFiles.first?.url.lastPathComponent == "recent-0.txt")
+        #expect(files.scrollFiles.last?.url.lastPathComponent == "recent-4.txt")
         #expect(files.importedFilesRevision == 5 && files.lastImportedFileIDs.count == 1)
         let lastImport = files.lastImportedFileIDs
         await files.refresh()
@@ -387,6 +391,59 @@ struct FileTrayTests {
         for file in items {
             #expect(try Data(contentsOf: file.url) == Data(file.url.lastPathComponent.utf8))
         }
+    }
+
+    @Test @MainActor func anOlderLateImportErrorDoesNotReplaceANewerFailure() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        let signal = AsyncStream<Void>.makeStream()
+        let store = PausedFileStore(root: root.appendingPathComponent("saved"), entered: signal.continuation)
+        let module = FileTrayModule(store: store)
+        try module.start()
+        defer { module.stop() }
+        let older = Task { await module.importFiles([root.appendingPathComponent("earlier.txt")]) }
+        var entered = signal.stream.makeAsyncIterator()
+        _ = await entered.next()
+        await module.importFiles([root.appendingPathComponent("latest.txt")])
+        #expect(module.feedback?.contains("latest.txt") == true && !module.showingImportProgress)
+        await store.release()
+        await older.value
+        #expect(module.feedback?.contains("latest.txt") == true && !module.isBusy)
+    }
+
+    @Test @MainActor func aHeldFirstProviderDoesNotBlockTheNextOrChangeDurableDragOrder() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: root) }
+        let first = root.appendingPathComponent("first.txt"), second = root.appendingPathComponent("second.txt")
+        try Data("first".utf8).write(to: first)
+        try Data("second".utf8).write(to: second)
+        let store = TrayFileStore(root: root.appendingPathComponent("saved"))
+        let module = FileTrayModule(store: store)
+        let signal = AsyncStream<Void>.makeStream()
+        let held = DeferredDropProvider(entered: signal.continuation)
+        let provider = NSItemProvider()
+        provider.registerDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier, visibility: .all) { completion in
+            held.hold(completion)
+            return nil
+        }
+        try module.start()
+        defer { module.stop() }
+        #expect(module.importDroppedFiles([provider, NSItemProvider(object: second as NSURL)]))
+        var entered = signal.stream.makeAsyncIterator()
+        _ = await entered.next()
+        let deadline = ContinuousClock.now + .seconds(3)
+        while module.archivedFiles.isEmpty && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(module.isBusy && module.archivedFiles.map { $0.url.lastPathComponent } == ["second.txt"])
+        held.finish(with: first.dataRepresentation)
+        await module.finishStopping()
+        let reopened = try await TrayFileStore(root: store.root).recent()
+        #expect(reopened.map { $0.url.lastPathComponent } == ["second.txt", "first.txt"])
+        #expect(module.importedFilesRevision == 1 && module.lastImportedFileIDs.count == 2)
     }
 
     @Test @MainActor func eachResolvedProviderAppearsBeforeASlowLaterProviderAndBatchDoesNotReopenTheBoard() async throws {

@@ -92,6 +92,7 @@ struct TaskBoardRow: View {
                 identifier: "task-board-toggle-" + task.id.uuidString,
                 windowAction: toggleCompletion)
                 .frame(width: 24, height: 28)
+                .disabled(task.isEmpty)
             NotebookTextEditor(
                 text: Binding(get: { [notebook, id = task.id] in notebook.record(id)?.body ?? "" },
                               set: { [notebook, id = task.id] in _ = notebook.updateRecord(id, body: $0, asynchronously: true) }),
@@ -103,14 +104,24 @@ struct TaskBoardRow: View {
                     if editing { onFocusAcquired() }
                     onFocusChanged(editing)
                 },
-                revision: notebook.textRevision, session: editorSession,
+                onEndTaskEditing: { [notebook, id = task.id, onFocusChanged] in
+                    notebook.endTaskEditing(id)
+                    onFocusChanged(false)
+                },
+                revision: notebook.taskRevision, session: editorSession,
                 onTextEdit: { [notebook, id = task.id] in notebook.acceptRecordEdit(id, change: $0, body: $1) })
                 .frame(height: SidebarNotebook.taskRowHeight(task.body, width: max(80, width - 60), isSidebar: isSidebar))
                 .opacity(task.isCompleted && !completedOnly ? 0.5 : 1)
             NativeActionButton(symbol: "trash", label: "删除待办",
                 identifier: "task-board-delete-" + task.id.uuidString, symbolSize: 12,
                 windowAction: { window in
+                    let wasDraft = notebook.taskDrafts.contains { $0.id == task.id }
+                    NotebookTextEditor.finishMarkedText(matching: { $0 == "task-board-editor-" + task.id.uuidString })
                     notebook.taskRecovery.takeFocus(in: window)
+                    if wasDraft {
+                        notebook.endTaskEditing(task.id)
+                        if notebook.record(task.id) == nil { return true }
+                    }
                     return notebook.taskRecovery.delete(task.id)
                 })
                 .frame(width: 24, height: 28)
