@@ -25,7 +25,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Compare Finder Put Back with and without adjacent files
+      - name: Test Finder returns directly from the file archive without task navigation
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
           NP_SIBLING_RESTORE: '1'
