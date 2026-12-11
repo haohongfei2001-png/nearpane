@@ -456,6 +456,47 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         recoveryCommitPending = false
     }
 
+    /// A dead process or a changed kernel launch identity no longer owns
+    /// any of these windows. Neither fact requires Accessibility permission.
+    /// An unknown identity remains recoverable, even without a window list.
+    private func retireExitedProcesses() throws {
+        var obsolete: Set<String> = []
+        var identities: [pid_t: OrdinaryProcessImage] = [:]
+        var unavailable: Set<pid_t> = []
+        var exited: Set<pid_t> = []
+        for record in entries.values {
+            if identities[record.pid] == nil && !unavailable.contains(record.pid) && !exited.contains(record.pid) {
+                if let image = try? OrdinaryProcessImage.read(record.pid) {
+                    identities[record.pid] = image
+                } else if Darwin.kill(record.pid, 0) != 0 && errno == ESRCH {
+                    exited.insert(record.pid)
+                } else {
+                    unavailable.insert(record.pid)
+                }
+            }
+            if exited.contains(record.pid) || identities[record.pid].map({ $0.launch != record.launch }) == true {
+                obsolete.insert(record.id)
+            }
+        }
+        guard !obsolete.isEmpty else { return }
+        let previousEntries = entries
+        for key in obsolete { entries.removeValue(forKey: key) }
+        do { try save() }
+        catch { entries = previousEntries; throw error }
+        for key in obsolete {
+            retained.removeValue(forKey: key)
+            windowLeases.removeValue(forKey: key)
+            previous.removeValue(forKey: key)
+            refusedAdjustments.removeValue(forKey: key)
+            recoveryReasons.removeValue(forKey: key)
+            awaitingAdjustmentConfirmation.removeValue(forKey: key)
+            elementGenerations.removeValue(forKey: key)
+            userGeometry.remove(key)
+            completedGeometry.remove(key)
+            appliedGeometry.remove(key)
+        }
+    }
+
     func tick(processes: [PublicBoundaryProcess], reservations: [PublicBoundaryReservation], visibleAreas: [SurfaceRect],
               enabled: Bool, preferenceRevision: UInt64, trusted: Bool) -> PublicBoundaryReport {
         // A settling request belongs only to the observation that produced
@@ -466,7 +507,10 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             return report("窗口避让设置已更新。")
         }
         currentPreferenceRevision = preferenceRevision
-        do { try load() } catch {
+        do {
+            try load()
+            try retireExitedProcesses()
+        } catch {
             return .init(managed: entries.count, pending: entries.count,
                 message: "无法打开避让恢复记录，已停止调整窗口。" + error.localizedDescription, recoveryBlocked: true)
         }
@@ -572,6 +616,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         recoveryGate.beginRecovery(preferenceRevision: preferenceRevision)
         do {
             try load()
+            try retireExitedProcesses()
             guard entries.isEmpty || trusted else {
                 invalidateGeometryObservations()
                 return report("等待辅助功能授权，以恢复尚未还原的窗口。")
@@ -783,7 +828,14 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         awaitingAdjustmentConfirmation.removeAll()
         appliedGeometry.reset()
         recoveryReasons.removeAll()
-        guard entries.isEmpty || ordinaryDesktop() else {
+        // Do not rewrite a known, already committed empty journal on Quit.
+        // A failed commit (including the last restored window) still needs
+        // a durable retry before the writer lease can be released.
+        if entries.isEmpty {
+            if recoveryCommitPending { try save() }
+            return
+        }
+        guard ordinaryDesktop() else {
             recoveryReasons = Dictionary(uniqueKeysWithValues: entries.keys.map { ($0, .desktopUnavailable) })
             return
         }
