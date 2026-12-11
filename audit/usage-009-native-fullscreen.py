@@ -112,6 +112,24 @@ setting=node("np.fullscreen.enabled")
 if not setting.get("frame"):event("preference-unavailable", reason="No full-screen preference at this entry")
 if str(setting.get("value")).lower() in ("0","false"):click("np.fullscreen.enabled")
 event("preference",initial=setting.get("value"),enabled=node("np.fullscreen.enabled").get("value"),permissionNotice=node("np.fullscreen.permission-needed"),guide=node("np.fullscreen.open-permissions"))
+resume=os.environ.get("NP_FS_RESUME")=="1"
+doc="notebook-editor-document"
+def bodies(stage):
+    body=node(doc).get("value")
+    side=node("quick-notes-editor").get("value")
+    event("bodies",stage=stage,body=body,side=side)
+    subprocess.run(["screencapture","-x",str(out/(stage+".png"))],check=True)
+    return body
+seed="PreFS"+uuid.uuid4().hex[:6]
+seeded=None
+if resume:
+    try:
+        for control in ("main-nav-library","settings-nav-memoArchive",doc):click(control)
+        baseline=bodies("00a-origin")
+        type_text(seed)
+        result=bodies("00b-inserted")
+        if result and result.count(seed)==1 and result.replace(seed,"")==baseline:seeded=result
+    except Exception as e:event("partial-before",detail=str(e))
 filename="Nearpane-fullscreen-"+uuid.uuid4().hex[:7]+".txt"
 f=root/filename;f.write_text("Nearpane full-screen control")
 subprocess.run(["open","-a","TextEdit",str(f)],check=True)
@@ -164,3 +182,21 @@ if available:
     snapshot("05-clicked-entry")
 returned=toggle("false");time.sleep(1.8);snapshot("06-exit-fullscreen")
 if not returned:raise RuntimeError("TextEdit fixture did not confirm exit from native full screen")
+
+if resume and seeded:
+    try:
+        same=bodies("07-no-reactivation")==seeded
+        event("continuity",same=same)
+        if not same: raise RuntimeError("original text not verified after exit")
+        if not click(doc,optional=True):
+            event("recovery",method="activate host programmatically after covered editor")
+            ctl("activate",pid)
+            time.sleep(.6)
+            click(doc)
+        second="PostFS"+seed[5:]
+        type_text(second)
+        updated=bodies("08-edited")
+        for key in ("main-nav-modules","main-nav-library","settings-nav-memoArchive"):click(key)
+        revisited=bodies("09-revisited")
+        event("verified",unchangedExceptInsert=bool(updated and updated.count(second)==1 and updated.replace(second,"")==seeded),sameAfterReturn=updated==revisited)
+    except Exception as e:event("partial-after",detail=str(e))
