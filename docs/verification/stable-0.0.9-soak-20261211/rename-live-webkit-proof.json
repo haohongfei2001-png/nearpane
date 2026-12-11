@@ -1,0 +1,128 @@
+{
+  "system": "Dedicated macOS 27.2 (26B123) guest",
+  "stable": "0.0.9 (129)",
+  "started": "2026-12-11T18:07:48.898+08:00",
+  "closed": "2026-12-11T18:11:59.731+08:00",
+  "receiptAt": "2026-12-11T18:08:48.461+08:00",
+  "nativeDragVerified": true,
+  "press": [
+    66,
+    204
+  ],
+  "release": [
+    827,
+    457
+  ],
+  "gesturePoints": 28,
+  "attachment": {
+    "id": "a71d4e52-450e-4151-9332-eba8f3a8729a",
+    "name": "Moss6P7H.txt",
+    "size": 57,
+    "sha256": "fd216545c9aec3663a8f9d9472139d2ea373284479dd582ff557ef8fee4ac77b",
+    "route": "trusted-drop"
+  },
+  "source": {
+    "inode": 233208,
+    "size": 57,
+    "sha256": "fd216545c9aec3663a8f9d9472139d2ea373284479dd582ff557ef8fee4ac77b",
+    "mtime": 1796983695,
+    "revision": "A"
+  },
+  "draftUTF8SHA256": "c357a2f889237869cc4500d76487dea168ab12925ed1a26f4166782c354bbecd",
+  "bodyMatchedAllFiveEvents": true,
+  "serverStopped": true,
+  "tabClosed": true,
+  "archiveFilterCleared": true,
+  "externalSubmissions": 0,
+  "form": [
+    {
+      "openObserved": "2026-12-11T18:10:09.731+08:00",
+      "secondsFromFirstRenameConfirmation": null,
+      "fieldBefore": "Moss6P7H.txt",
+      "namePlaceholder": false,
+      "clipboardGuardRemainedAfterSelectAllAndCopy": false,
+      "typedValueReadBack": "Moss6P7H-R.txt",
+      "verifiedSave": "2026-12-11T18:10:18.659+08:00",
+      "captureSHA256": "f5a683b2c5baf3f738f549d7a0e5c044144e4f72e03ecd17449ac51e19b5dc66"
+    },
+    {
+      "openObserved": "2026-12-11T18:11:07.911+08:00",
+      "secondsFromFirstRenameConfirmation": 49.252,
+      "fieldBefore": null,
+      "namePlaceholder": true,
+      "clipboardGuardRemainedAfterSelectAllAndCopy": true,
+      "typedValueReadBack": "Moss6P7H.txt",
+      "verifiedSave": "2026-12-11T18:11:17.197+08:00",
+      "captureSHA256": "bab4194651adb35687dffc4ad7b7f5e77a722de936e3d00e89a05b0dc6ac768f"
+    }
+  ],
+  "rereads": [
+    {
+      "stage": "beforeRename",
+      "time": "2026-12-11T18:09:14.930+08:00",
+      "clickTrusted": true,
+      "fileID": "a71d4e52-450e-4151-9332-eba8f3a8729a",
+      "fileName": "Moss6P7H.txt",
+      "bytesMatched": 57,
+      "sha256": "fd216545c9aec3663a8f9d9472139d2ea373284479dd582ff557ef8fee4ac77b",
+      "archive": {
+        "name": "Moss6P7H.txt",
+        "uuid": "FEC8F505-572D-4F48-B1C1-A40B3A8B9492",
+        "sourceUnchanged": true,
+        "inode": 233264,
+        "size": 57,
+        "sha256": "fd216545c9aec3663a8f9d9472139d2ea373284479dd582ff557ef8fee4ac77b",
+        "mtime": 1796983695,
+        "revision": "A"
+      }
+    },
+    {
+      "stage": "withOtherName",
+      "time": "2026-12-11T18:10:46.684+08:00",
+      "clickTrusted": true,
+      "fileID": "a71d4e52-450e-4151-9332-eba8f3a8729a",
+      "fileName": "Moss6P7H.txt",
+      "bytesMatched": 57,
+      "sha256": "fd216545c9aec3663a8f9d9472139d2ea373284479dd582ff557ef8fee4ac77b",
+      "archive": {
+        "name": "Moss6P7H-R.txt",
+        "uuid": "FEC8F505-572D-4F48-B1C1-A40B3A8B9492",
+        "sourceUnchanged": true,
+        "inode": 233264,
+        "size": 57,
+        "sha256": "fd216545c9aec3663a8f9d9472139d2ea373284479dd582ff557ef8fee4ac77b",
+        "mtime": 1796983695,
+        "revision": "A"
+      }
+    },
+    {
+      "stage": "backAtOriginal",
+      "time": "2026-12-11T18:11:45.315+08:00",
+      "clickTrusted": true,
+      "fileID": "a71d4e52-450e-4151-9332-eba8f3a8729a",
+      "fileName": "Moss6P7H.txt",
+      "bytesMatched": 57,
+      "sha256": "fd216545c9aec3663a8f9d9472139d2ea373284479dd582ff557ef8fee4ac77b",
+      "archive": {
+        "name": "Moss6P7H.txt",
+        "uuid": "FEC8F505-572D-4F48-B1C1-A40B3A8B9492",
+        "sourceUnchanged": true,
+        "inode": 233264,
+        "size": 57,
+        "sha256": "fd216545c9aec3663a8f9d9472139d2ea373284479dd582ff557ef8fee4ac77b",
+        "mtime": 1796983695,
+        "revision": "A"
+      }
+    }
+  ],
+  "driverInterruption": {
+    "time": "2026-12-11T18:09:23.285+08:00",
+    "reason": "Missing Screen import, before opening the first rename sheet. Resumed with the original draft and live attachment.",
+    "excludedGuestInterval": [
+      "2026-12-11T18:09:17.011+08:00",
+      "2026-12-11T18:09:26.809+08:00"
+    ]
+  },
+  "limits": "No upload. Guest captures omit the Safari content area. Checks use the native gesture, trusted drop and three new byte reads on the retained WebKit File.",
+  "lastReadAfterReceiptSeconds": 176.854
+}
