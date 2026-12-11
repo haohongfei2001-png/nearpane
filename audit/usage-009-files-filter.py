@@ -342,7 +342,12 @@ if os.environ.get("NP_BROWSER_GROUP") == "1":
         bring_back()
         observed=state(stage+"-rows")
         event("selection-text",stage=stage,labels=[n.get(k) for n in nodes() for k in ("description","title","value") if "已选" in str(n.get(k))])
+        ctl("activate",browserpid)
+        time.sleep(.45)
+        ctl("hover",640,370)
+        time.sleep(.2)
         dest=target_point_for("field","fileBox")
+        bring_back()
         rid=observed[origin.name]
         x,y,w,h=node(rid)["frame"]
         source=(round(x+min(w*.25,42)),round(y+h/2))
