@@ -1,0 +1,180 @@
+import AppKit
+import NearpaneCore
+import Testing
+@testable import NearpaneUI
+
+/// Native, unordered NSPanels. Dispatch local mouse events to the actual hit
+/// receiver, never post system input or start an AX worker on the user's desktop.
+@MainActor @Suite(.serialized)
+struct PanelResizeGripTests {
+    private let main = ScreenGeometry(id: "grip-main", frame: .init(width: 1440, height: 900),
+        visibleFrame: .init(x: 0, y: 30, width: 1440, height: 840), backingScale: 2)
+    private let other = ScreenGeometry(id: "grip-other", frame: .init(x: -1280, y: 60, width: 1280, height: 960),
+        visibleFrame: .init(x: -1280, y: 84, width: 1280, height: 912), backingScale: 1)
+
+    private func fixture(_ edge: SurfaceEdge) async -> (HostSession, MemoryConfigurationStore, EdgeWindowController) {
+        _ = NSApplication.shared
+        var configuration = HostConfiguration()
+        configuration.preferredDisplayID = main.id
+        configuration.edge = edge
+        let enabled = [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.files, BuiltinCatalog.screenshots]
+        configuration.modules = BuiltinCatalog.productManifests.map {
+            ModulePreference(id: $0.id, enabled: enabled.contains($0.id), pinned: false)
+        }
+        let store = MemoryConfigurationStore(configuration)
+        let host = HostSession(store: store, provider: UnavailableDesktopProvider(), includeSampleModules: false)
+        await host.start()
+        let controller = EdgeWindowController(host: host)
+        controller.place(on: main, primary: main.id, content: .toolsOnly)
+        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.place(on: main, primary: main.id, content: .toolsOnly)
+        return (host, store, controller)
+    }
+
+    private func innerPoint(_ window: NSWindow, _ edge: SurfaceEdge) -> CGPoint {
+        let size = window.frame.size
+        switch edge {
+        case .left: return CGPoint(x: size.width - 2, y: size.height / 2)
+        case .right: return CGPoint(x: 2, y: size.height / 2)
+        case .top: return CGPoint(x: size.width / 2, y: 2)
+        case .bottom: return CGPoint(x: size.width / 2, y: size.height - 2)
+        }
+    }
+
+    private func gesture(_ window: NSWindow, _ edge: SurfaceEdge) throws -> (NSEvent.EventType, CGFloat) throws -> Void {
+        let content = try #require(window.contentView)
+        content.layoutSubtreeIfNeeded()
+        let hit = innerPoint(window, edge)
+        let grip = try #require(content.hitTest(hit) as? PanelResizeGrip)
+        let start = window.convertPoint(toScreen: hit)
+        return { type, increase in
+            var point = start
+            switch edge {
+            case .left: point.x += increase
+            case .right: point.x -= increase
+            case .top: point.y -= increase
+            case .bottom: point.y += increase
+            }
+            // The moving panel changes local coordinates between press, drag and up.
+            let event = try #require(NSEvent.mouseEvent(with: type, location: window.convertPoint(fromScreen: point),
+                modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1))
+            switch type {
+            case .leftMouseDown: grip.mouseDown(with: event)
+            case .leftMouseDragged: grip.mouseDragged(with: event)
+            case .leftMouseUp: grip.mouseUp(with: event)
+            default: Issue.record("Unexpected local resize event")
+            }
+        }
+    }
+
+    private func checkBoundary(_ window: NSWindow, _ screen: ScreenGeometry, _ host: HostSession) throws {
+        let rect = window.frame
+        let live = SurfaceRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height)
+        let screens = [main, other]
+        var presentation = PublicBoundaryPresentation()
+        presentation.commit([screen.id: live], screens: screens, configuration: host.configuration, fullscreenDisplays: [])
+        let reservations = try presentation.reservations(configuration: host.configuration, screens: screens)
+        #expect(reservations.map(\.displayID) == [screen.id])
+        let boundary = try #require(reservations.first)
+        let inset = WorkbenchVisualPolicy.outerEdgeInset
+        let expected = host.configuration.edge.isHorizontal ? live.height + inset : live.width + inset
+        let actual = host.configuration.edge.isHorizontal
+            ? boundary.usable.height - boundary.ordinary.height : boundary.usable.width - boundary.ordinary.width
+        #expect(abs(expected - actual) <= 1)
+    }
+
+    @Test(arguments: SurfaceEdge.allCases)
+    func innerEdgeChangesLiveAndCommitsOnlyTheChangedAxisOnRelease(_ edge: SurfaceEdge) async throws {
+        let (host, store, controller) = await fixture(edge)
+        defer { controller.removePlacement(); controller.close(); host.stop() }
+        let window = try #require(controller.window)
+        let content = try #require(window.contentView)
+        let editor = NSTextView(frame: .init(x: 16, y: 16, width: 140, height: 40))
+        content.addSubview(editor)
+        editor.string = "原位保留当前选区"
+        editor.setSelectedRange(NSRange(location: 2, length: 3))
+        try #require(window.makeFirstResponder(editor))
+        defer { window.makeFirstResponder(nil) }
+        func anchor(_ frame: CGRect) -> CGFloat {
+            switch edge {
+            case .left: frame.minX
+            case .right: frame.maxX
+            case .top: frame.maxY
+            case .bottom: frame.minY
+            }
+        }
+        let initial = window.frame
+        let original = store.value
+        let click = try gesture(window, edge)
+        try click(.leftMouseDown, 0)
+        try click(.leftMouseUp, 0)
+        await Task.yield()
+        #expect(await host.finishConfigurationSaving())
+        #expect(store.value == original && window.frame == initial)
+        let thickness = edge.isHorizontal ? initial.height : initial.width
+        let drag = try gesture(window, edge)
+        try drag(.leftMouseDown, 0)
+        for distance: CGFloat in [17, 48, 32] {
+            try drag(.leftMouseDragged, distance)
+            #expect(anchor(window.frame) == anchor(initial))
+            #expect((edge.isHorizontal ? window.frame.height : window.frame.width) == thickness + distance)
+            #expect(store.value == original)
+            try checkBoundary(window, main, host)
+        }
+        try drag(.leftMouseUp, 32)
+        await Task.yield()
+        #expect(await host.finishConfigurationSaving())
+        let metric: DisplayMetric = edge.isHorizontal ? .panelHeight : .panelWidth
+        #expect(store.value.displays[main.id]?.measures[metric] == Measure(thickness + 32))
+        #expect(store.value.displays[main.id]?.measures[edge.isHorizontal ? .panelWidth : .panelHeight] == nil)
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
+        #expect(window.firstResponder === editor && editor.selectedRange() == NSRange(location: 2, length: 3))
+        #expect(editor.string == "原位保留当前选区")
+        #expect(!window.isVisible && !window.isKeyWindow)
+    }
+
+    @Test func changingDisplaysCancelsAnOldDragAndTheMinimizedRailKeepsTheExpandedWidth() async throws {
+        let (host, store, controller) = await fixture(.right)
+        defer { controller.removePlacement(); controller.close(); host.stop() }
+        let window = try #require(controller.window)
+        let old = try gesture(window, .right)
+        try old(.leftMouseDown, 0)
+        try old(.leftMouseDragged, 70)
+        #expect(await host.setPlacement(edge: .left, displayID: other.id))
+        controller.place(on: other, primary: other.id, content: .toolsOnly)
+        let migrated = store.value
+        try old(.leftMouseUp, 70)
+        await Task.yield()
+        #expect(await host.finishConfigurationSaving())
+        #expect(store.value == migrated)
+        #expect(await host.setSurfaceMinimized(true))
+        controller.place(on: other, primary: other.id, content: .toolsOnly)
+        let rail = window.frame
+        #expect(rail.width == WorkbenchViewport.columnWidth)
+        #expect(!(window.contentView?.hitTest(innerPoint(window, .left)) is PanelResizeGrip))
+        try checkBoundary(window, other, host)
+        controller.domainSelection.toggle(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.place(on: other, primary: other.id, content: .toolsOnly)
+        let open = window.frame
+        let drag = try gesture(window, .left)
+        try drag(.leftMouseDown, 0)
+        try drag(.leftMouseDragged, 52)
+        try drag(.leftMouseUp, 52)
+        await Task.yield()
+        #expect(await host.finishConfigurationSaving())
+        let width = open.width - WorkbenchViewport.columnInset + 52
+        #expect(store.value.displays[other.id]?.measures[.panelWidth] == Measure(width))
+        #expect(store.value.displays[main.id]?.measures[.panelWidth] == nil)
+        #expect(window.frame.minX == rail.minX && window.frame.width == open.width + 52)
+        try checkBoundary(window, other, host)
+        controller.domainSelection.toggle(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.place(on: other, primary: other.id, content: .toolsOnly)
+        #expect(window.frame == rail && store.value.surfaceMinimized)
+        try checkBoundary(window, other, host)
+        #expect(await host.setSurfaceMinimized(false))
+        controller.place(on: other, primary: other.id, content: .toolsOnly)
+        #expect(window.frame.width == width && window.frame.minX == rail.minX)
+        #expect(!window.isVisible && !window.isKeyWindow)
+    }
+}

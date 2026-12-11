@@ -81,7 +81,8 @@ struct WorkbenchPlacement {
             : StageManagerPanelPlacement.verticalBand(for: strip, in: visible, avoiding: obstacles, anchor: settings.anchor)
         let compact = resizing ? wasCompact : !edge.isHorizontal && WorkbenchViewport.needsColumn(
             height: band.height, width: full.width, preferences: source.preferences, wasCompact: wasCompact,
-            captureActive: source.captureActive, extraShortcut: source.extraShortcut)
+            captureActive: source.captureActive, extraShortcut: source.extraShortcut,
+            displayAspectRatio: screen.frame.width / max(1, screen.frame.height))
         autoCompact = compact
         let column = compact || source.selection.prefersColumn
         let anchorRight = edge != .left

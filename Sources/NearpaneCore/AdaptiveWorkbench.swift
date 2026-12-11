@@ -20,7 +20,7 @@ public struct WorkbenchViewport: Equatable, Sendable {
     /// workspaces. Opening a different tool must not flip the selector under the pointer.
     public static func needsColumn(height: Double, width: Double, preferences: [ModulePreference],
                                    wasCompact: Bool, captureActive: Bool = false,
-                                   extraShortcut: Bool = false) -> Bool {
+                                   extraShortcut: Bool = false, displayAspectRatio: Double = 16.0 / 9.0) -> Bool {
         let direct = DualSurfacePolicy.favorites(preferences)
         let selector = DualSurfacePolicy.buttonBoardExtent(
             itemCount: direct.count + (captureActive ? 1 : 0) + (extraShortcut ? 1 : 0),
@@ -28,6 +28,11 @@ public struct WorkbenchViewport: Equatable, Sendable {
         let minimum = preferences.reduce(0.0) { current, item in
             let required: Double
             switch item.id {
+            case BuiltinCatalog.desktop:
+                // This capability is absent from Stable. A host offering it
+                // should leave one real card visible before stacking surfaces.
+                required = WorkbenchVisualPolicy.spaceCardSize(thickness: width,
+                    displayAspectRatio: displayAspectRatio, horizontal: false).height
             case BuiltinCatalog.voice: required = 144
             case BuiltinCatalog.screenshots: required = WorkbenchVisualPolicy.captureControlsHeight + 76
             case BuiltinCatalog.memo, BuiltinCatalog.tasks: required = 128

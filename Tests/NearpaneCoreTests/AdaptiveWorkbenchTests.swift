@@ -44,6 +44,42 @@ struct AdaptiveWorkbenchTests {
         #expect(normal.height == 290)
     }
 
+    @Test func groupViewportKeepsOneFullCardWhenPossibleAndScrollsAdditionalGroups() throws {
+        let desktop = BuiltinCatalog.desktop
+        let preferences = [ModulePreference(id: desktop, enabled: true)]
+        let columns: [SurfaceEdge?] = [nil, .left, .right]
+        for width in [240.0, 420.0] {
+            for aspect in [16.0 / 9.0, 9.0 / 16.0] {
+                let card = WorkbenchVisualPolicy.spaceCardSize(thickness: width,
+                    displayAspectRatio: aspect, horizontal: false)
+                let threshold = 68 + DualSurfacePolicy.boardGap + card.height
+                #expect(WorkbenchViewport.needsColumn(height: threshold - 1, width: width,
+                    preferences: preferences, wasCompact: false, displayAspectRatio: aspect))
+                #expect(!WorkbenchViewport.needsColumn(height: threshold, width: width,
+                    preferences: preferences, wasCompact: false, displayAspectRatio: aspect))
+                for groups in [1, 2, 8] {
+                    let total = Double(groups) * card.height + Double(groups - 1) * WorkbenchVisualPolicy.moduleGap
+                    for column in columns {
+                        let budget = column == nil ? threshold + card.height + 8 : card.height + 8
+                        let composition = DualSurfaceLayout(width: width, height: budget,
+                            enabledModuleIDs: [desktop], favoriteButtonCount: 1, activeModuleID: desktop,
+                            spaceCount: groups, displayAspectRatio: aspect,
+                            viewport: .init(width: width, height: budget, column: column))
+                        let region = try #require(composition.content.frame(for: desktop))
+                        let button = try #require(composition.buttonBoard)
+                        #expect(composition.content.spaceCardSize == card)
+                        #expect(composition.height <= budget && region.width == width)
+                        #expect(region.y == (column == nil ? button.height + DualSurfacePolicy.boardGap : 0))
+                        #expect(region.x == (column == .left ? WorkbenchViewport.columnInset : 0))
+                        let expected = min(total, budget - region.y)
+                        #expect(abs(region.height - expected) < 0.0001)
+                        #expect(region.height >= card.height)
+                    }
+                }
+            }
+        }
+    }
+
     @Test @MainActor func explicitMinimizationIgnoresBackgroundArrivals() {
         let state = DualSurfaceSelection(activeModuleID: BuiltinCatalog.memo)
         state.setMinimized(true)
