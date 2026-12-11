@@ -700,7 +700,18 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
         #endif
 
+        override func cut(_ sender: Any?) {
+            if documentHistory != nil { synchronizeBeforeInput() }
+            super.cut(sender)
+        }
+
+        override func copy(_ sender: Any?) {
+            if documentHistory != nil { synchronizeBeforeInput() }
+            super.copy(sender)
+        }
+
         override func menu(for event: NSEvent) -> NSMenu? {
+            if documentHistory != nil { synchronizeBeforeInput() }
             let standard = super.menu(for: event)
             guard let owner = contextMenuOwner, !owner.parent.contextMenuActions.isEmpty else { return standard }
             let menu = (standard?.copy() as? NSMenu) ?? NSMenu()
@@ -768,11 +779,9 @@ struct NotebookTextEditor: NSViewRepresentable {
             guard editor.string != value else { return false }
             reconcilingStorage = true
             defer { reconcilingStorage = false }
-            let selection = editor.selectedRange()
+            let selection = NotebookTextProjection.selection(editor.selectedRange(), from: editor.string, to: value)
             editor.string = value
-            let count = (value as NSString).length
-            let start = min(selection.location, count)
-            editor.setSelectedRange(NSRange(location: start, length: min(selection.length, count - start)))
+            editor.setSelectedRange(selection)
             // These are native view-local ranges, including provisional input.
             // The document's separate committed history is never cleared here.
             editor.undoManager?.removeAllActions()
