@@ -1,0 +1,117 @@
+{
+  "start": 1796950620.314662,
+  "id": "333B253C-0D9A-45FC-BD8B-B6570CA9E398",
+  "oldName": "qa129x-same-path-2981e666.txt",
+  "newName": "qa129x-search-eaa84bb6.txt",
+  "sha": "360726a74a943624b647c8db1b20c15a4fa01b9c00750f6a9e244eec27d21ecc",
+  "instance": {
+    "pid": 38706,
+    "app": "/private/tmp/nearpane-timer-129-r445gam_/Nearpane.app",
+    "home": "/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/timer-129/profile",
+    "start": 1796950620.527615
+  },
+  "enabledBefore": false,
+  "displays": [
+    {
+      "id": 110,
+      "original": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      },
+      "moved": {
+        "y": 35,
+        "w": 750,
+        "x": 1490,
+        "h": 552
+      },
+      "restoredWindow": true,
+      "restoredTopology": true
+    }
+  ],
+  "priorQuery": "",
+  "oldQueryBefore": {
+    "time": 1796950627.58436,
+    "field": "qa129x-same-path-2981e666.txt",
+    "rows": [
+      {
+        "id": "333B253C-0D9A-45FC-BD8B-B6570CA9E398",
+        "name": "qa129x-same-path-2981e666.txt"
+      },
+      {
+        "id": "5D3AA2EF-503E-4132-98AC-B0B9222A8A52",
+        "name": "qa129x-same-path-2981e666.txt"
+      },
+      {
+        "id": "4525E42E-01D6-4A7C-8D6C-47CC4688C652",
+        "name": "qa129x-same-path-2981e666.txt"
+      }
+    ],
+    "noMatch": false
+  },
+  "renameAt": 1796950627.651388,
+  "newQueryWhileOpen": {
+    "time": 1796950628.8753679,
+    "field": "qa129x-search-eaa84bb6.txt",
+    "rows": [],
+    "noMatch": true
+  },
+  "initialFrame": {
+    "window": 41426,
+    "file": "file-new-name-query-on-same-warehouse.png",
+    "sha": "f335072c9630f994889672e23fd8255a6ee266464bd70b2f6728751615a36b21"
+  },
+  "oldQueryReissued": {
+    "time": 1796950630.351368,
+    "field": "qa129x-same-path-2981e666.txt",
+    "rows": [
+      {
+        "id": "333B253C-0D9A-45FC-BD8B-B6570CA9E398",
+        "name": "qa129x-same-path-2981e666.txt"
+      },
+      {
+        "id": "5D3AA2EF-503E-4132-98AC-B0B9222A8A52",
+        "name": "qa129x-same-path-2981e666.txt"
+      },
+      {
+        "id": "4525E42E-01D6-4A7C-8D6C-47CC4688C652",
+        "name": "qa129x-same-path-2981e666.txt"
+      }
+    ],
+    "noMatch": false
+  },
+  "newQueryAgain": {
+    "time": 1796950631.6677618,
+    "field": "qa129x-search-eaa84bb6.txt",
+    "rows": [],
+    "noMatch": true
+  },
+  "reenteredQuery": "qa129x-search-eaa84bb6.txt",
+  "afterRoute": [
+    {
+      "id": "333B253C-0D9A-45FC-BD8B-B6570CA9E398",
+      "name": "qa129x-search-eaa84bb6.txt"
+    }
+  ],
+  "newQueryAfter": {
+    "time": 1796950634.4082382,
+    "field": "qa129x-search-eaa84bb6.txt",
+    "rows": [
+      {
+        "id": "333B253C-0D9A-45FC-BD8B-B6570CA9E398",
+        "name": "qa129x-search-eaa84bb6.txt"
+      }
+    ],
+    "noMatch": false
+  },
+  "reenteredFrame": {
+    "window": 41426,
+    "file": "file-new-name-query-reentered-warehouse.png",
+    "sha": "7c74553caa7278926805b7077ed3c7fec0b1042bf7a098b8570e4a78fb509c83"
+  },
+  "restoredOriginalName": true,
+  "restoredArchive": true,
+  "closed": true,
+  "end": 1796950637.1971898
+}

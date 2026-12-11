@@ -987,6 +987,8 @@
 
 ### NP-FILE-WAREHOUSE-004 — 在仓库持续打开时外部改名保存副本，原行仍用旧名称且拖出无文件
 
+**第三个记录的在屏检索。** 另一次从仓库外部改变一个不同 UUID 的保存副本名称，保持原仓库打开。两次查找完整新名都明确显示“没有匹配的文件”。其间重输旧名称，三个同名行仍包括刚改名的记录。保持新名称查询不变，切到模块页再回来，立即显示正确的唯一 UUID 和新名称。再次输入同一新名仍命中。恢复原文件名后，三个保存副本的名称、字节与内容摘要逐一相同。由此可区分过期文件列表和拖出时单独的接收错误。[三次搜索与离开返回](docs/verification/stable-0.0.9-soak-20261211/warehouse-search-on-external-save-rename.json) · [外部改名后的查询](docs/verification/stable-0.0.9-soak-20261211/file-new-name-query-on-same-warehouse.png) · [相同查询重新进入](docs/verification/stable-0.0.9-soak-20261211/file-new-name-query-reentered-warehouse.png)。
+
 1. **编号。** NP-FILE-WAREHOUSE-004。
 2. **标题。** 已开仓库中的保存副本被外部改名，拖出仍按失效的旧记录交付。
 3. **模块与类别。** 文件仓库。数据一致性问题，影响文件拖出。
