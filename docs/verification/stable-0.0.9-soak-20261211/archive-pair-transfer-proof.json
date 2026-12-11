@@ -1,0 +1,1349 @@
+{
+  "issue": "NP-011-SELECTION-TRANSFER-001",
+  "build": "0.0.9 (129)",
+  "environment": "Isolated macOS 27.2 (26B123). Host timestamps +08. Raw source and guest times are Unix seconds.",
+  "started": "2026-12-11T15:36:52.161+08:00",
+  "ended": "2026-12-11T15:42:34.162+08:00",
+  "sameWindowAndDropPoint": [
+    189,
+    190,
+    191,
+    192
+  ],
+  "oldAndNewInventoryUnchanged": true,
+  "inventoryCount": 11,
+  "originals": {
+    "PINE": {
+      "sequence": 10,
+      "id": "D5C6B8F2-B223-48DF-B9CD-A1EA5C5CF219",
+      "sha256": "f0e9592fc686edc51ed59eb9f39fe29397152a6147425dd9d8463d71f0afaa4a",
+      "byteSize": 7299,
+      "file": "RestorePINE-original.png"
+    },
+    "LAKE": {
+      "sequence": 11,
+      "id": "E2195002-47D3-4B21-8566-FBAAF1DA2280",
+      "sha256": "feffea7b5d03e6d6a35d2067770564c50ec961e19d48b6469518ae451ff39277",
+      "byteSize": 7643,
+      "file": "RestoreLAKE-original.png"
+    }
+  },
+  "frames": [
+    {
+      "label": "pair-with-receiver",
+      "at": "2026-12-11T15:42:04.543+08:00",
+      "name": "1211-154204-archive-pair-pair-with-receiver-54cd773308.png",
+      "sha256": "54cd773308a58299688004e9472fd972b0a5eef75fd72c378a4fc6015b4677a0"
+    },
+    {
+      "label": "after-two-PINE",
+      "at": "2026-12-11T15:42:15.699+08:00",
+      "name": "1211-154215-archive-pair-after-two-PINE-d0cb8ac880.png",
+      "sha256": "d0cb8ac880637937dd50f51903f3a4160f566401f9f1821bf5a79808173b72c4"
+    },
+    {
+      "label": "after-positive-same-receiver",
+      "at": "2026-12-11T15:42:28.781+08:00",
+      "name": "1211-154228-archive-pair-after-positive-same-receiver-3b39dcf28c.png",
+      "sha256": "3b39dcf28c3c487e08fc10d1bc115d69390d3b20cf3109aa7b267473afc6b327"
+    }
+  ],
+  "sessions": [
+    {
+      "title": "positive",
+      "fromWindow": 3761,
+      "toWindow": 3760,
+      "src": [
+        362,
+        547
+      ],
+      "dst": [
+        827,
+        457
+      ],
+      "trace": {
+        "start": 1796974841.804838,
+        "requested": [
+          362,
+          547,
+          827,
+          457
+        ],
+        "verified": true,
+        "guestTrace": [
+          {
+            "x": 504,
+            "down": false,
+            "y": 256,
+            "epoch": 1796974842.013167
+          },
+          {
+            "epoch": 1796974842.124174,
+            "x": 361,
+            "y": 546,
+            "down": false
+          },
+          {
+            "epoch": 1796974842.162812,
+            "x": 361,
+            "y": 546,
+            "down": true
+          },
+          {
+            "down": true,
+            "epoch": 1796974842.331503,
+            "x": 381,
+            "y": 543
+          },
+          {
+            "down": true,
+            "epoch": 1796974842.369631,
+            "x": 400,
+            "y": 539
+          },
+          {
+            "down": true,
+            "x": 420,
+            "y": 535,
+            "epoch": 1796974842.408517
+          },
+          {
+            "down": true,
+            "epoch": 1796974842.428118,
+            "x": 439,
+            "y": 531
+          },
+          {
+            "y": 528,
+            "down": true,
+            "epoch": 1796974842.44741,
+            "x": 458
+          },
+          {
+            "down": true,
+            "epoch": 1796974842.505735,
+            "y": 524,
+            "x": 478
+          },
+          {
+            "down": true,
+            "epoch": 1796974842.523641,
+            "y": 520,
+            "x": 497
+          },
+          {
+            "down": true,
+            "epoch": 1796974842.556992,
+            "y": 516,
+            "x": 516
+          },
+          {
+            "down": true,
+            "epoch": 1796974842.594012,
+            "y": 513,
+            "x": 536
+          },
+          {
+            "down": true,
+            "epoch": 1796974842.632319,
+            "y": 509,
+            "x": 555
+          },
+          {
+            "down": true,
+            "epoch": 1796974842.651762,
+            "y": 505,
+            "x": 575
+          },
+          {
+            "down": true,
+            "epoch": 1796974842.691838,
+            "y": 501,
+            "x": 594
+          },
+          {
+            "down": true,
+            "epoch": 1796974842.729168,
+            "y": 498,
+            "x": 613
+          },
+          {
+            "down": true,
+            "epoch": 1796974842.748929,
+            "y": 494,
+            "x": 633
+          },
+          {
+            "down": true,
+            "epoch": 1796974842.785643,
+            "y": 490,
+            "x": 652
+          },
+          {
+            "down": true,
+            "epoch": 1796974842.825171,
+            "y": 486,
+            "x": 671
+          },
+          {
+            "down": true,
+            "epoch": 1796974842.8421469,
+            "y": 483,
+            "x": 691
+          },
+          {
+            "down": true,
+            "epoch": 1796974842.88116,
+            "y": 479,
+            "x": 710
+          },
+          {
+            "down": true,
+            "epoch": 1796974842.9009008,
+            "y": 475,
+            "x": 730
+          },
+          {
+            "down": true,
+            "epoch": 1796974842.9413471,
+            "y": 471,
+            "x": 749
+          },
+          {
+            "down": true,
+            "epoch": 1796974842.980342,
+            "y": 468,
+            "x": 768
+          },
+          {
+            "down": true,
+            "epoch": 1796974842.9992208,
+            "y": 464,
+            "x": 788
+          },
+          {
+            "down": true,
+            "epoch": 1796974843.057664,
+            "y": 460,
+            "x": 807
+          },
+          {
+            "down": true,
+            "epoch": 1796974843.077094,
+            "y": 456,
+            "x": 826
+          },
+          {
+            "down": false,
+            "epoch": 1796974843.212257,
+            "y": 456,
+            "x": 826
+          }
+        ],
+        "targetExit": 0,
+        "end": 1796974843.258778
+      },
+      "raw": [
+        {
+          "at": 1796974842.975836,
+          "event": "offer",
+          "n": 2,
+          "seq": 188
+        },
+        {
+          "at": 1796974843.215303,
+          "change": 246,
+          "event": "received",
+          "items": [
+            {
+              "copy": "receipt-188-0.png",
+              "index": 0,
+              "sha256": "f0e9592fc686edc51ed59eb9f39fe29397152a6147425dd9d8463d71f0afaa4a",
+              "size": 7299,
+              "types": [
+                "public.png"
+              ],
+              "matchedOriginal": "PINE"
+            },
+            {
+              "copy": "receipt-188-1.png",
+              "index": 1,
+              "sha256": "feffea7b5d03e6d6a35d2067770564c50ec961e19d48b6469518ae451ff39277",
+              "size": 7643,
+              "types": [
+                "public.png"
+              ],
+              "matchedOriginal": "LAKE"
+            }
+          ],
+          "n": 2,
+          "readable": 2,
+          "seq": 188,
+          "success": true
+        }
+      ],
+      "result": [
+        "PINE",
+        "LAKE"
+      ],
+      "allBytesIdentical": true,
+      "selectionDelivered": true,
+      "controlEvents": [
+        {
+          "at": 1796974839.263616,
+          "event": "ready",
+          "mode": "control",
+          "pid": 88621,
+          "window": 3761,
+          "x": 362,
+          "y": 547
+        },
+        {
+          "at": 1796974842.332555,
+          "digests": [
+            "f0e9592fc686edc51ed59eb9f39fe29397152a6147425dd9d8463d71f0afaa4a",
+            "feffea7b5d03e6d6a35d2067770564c50ec961e19d48b6469518ae451ff39277"
+          ],
+          "event": "source"
+        },
+        {
+          "at": 1796974843.21891,
+          "event": "source-end",
+          "result": 1
+        }
+      ],
+      "selectionOrSource": [
+        "PINE",
+        "LAKE"
+      ],
+      "time": "2026-12-11T15:40:43.215+08:00"
+    },
+    {
+      "title": "two-LAKE",
+      "fromWindow": 1833,
+      "toWindow": 3765,
+      "src": [
+        469,
+        284
+      ],
+      "dst": [
+        760,
+        489
+      ],
+      "trace": {
+        "start": 1796974926.850935,
+        "requested": [
+          469,
+          284,
+          760,
+          489
+        ],
+        "verified": true,
+        "guestTrace": [
+          {
+            "epoch": 1796974927.061269,
+            "down": false,
+            "x": 504,
+            "y": 256
+          },
+          {
+            "epoch": 1796974927.175247,
+            "x": 468,
+            "down": false,
+            "y": 283
+          },
+          {
+            "x": 468,
+            "down": true,
+            "y": 283,
+            "epoch": 1796974927.1940842
+          },
+          {
+            "down": true,
+            "y": 292,
+            "x": 481,
+            "epoch": 1796974927.368638
+          },
+          {
+            "x": 493,
+            "down": true,
+            "y": 301,
+            "epoch": 1796974927.387455
+          },
+          {
+            "y": 309,
+            "x": 505,
+            "epoch": 1796974927.427341,
+            "down": true
+          },
+          {
+            "y": 318,
+            "x": 517,
+            "epoch": 1796974927.465517,
+            "down": true
+          },
+          {
+            "epoch": 1796974927.504274,
+            "y": 326,
+            "x": 529,
+            "down": true
+          },
+          {
+            "x": 541,
+            "epoch": 1796974927.540927,
+            "y": 335,
+            "down": true
+          },
+          {
+            "x": 553,
+            "epoch": 1796974927.55825,
+            "y": 343,
+            "down": true
+          },
+          {
+            "x": 565,
+            "epoch": 1796974927.597534,
+            "y": 352,
+            "down": true
+          },
+          {
+            "x": 578,
+            "epoch": 1796974927.632864,
+            "y": 360,
+            "down": true
+          },
+          {
+            "x": 590,
+            "epoch": 1796974927.6525679,
+            "y": 369,
+            "down": true
+          },
+          {
+            "x": 602,
+            "epoch": 1796974927.690759,
+            "y": 377,
+            "down": true
+          },
+          {
+            "x": 614,
+            "epoch": 1796974927.727217,
+            "y": 386,
+            "down": true
+          },
+          {
+            "x": 626,
+            "epoch": 1796974927.764353,
+            "y": 394,
+            "down": true
+          },
+          {
+            "x": 638,
+            "epoch": 1796974927.8025808,
+            "y": 403,
+            "down": true
+          },
+          {
+            "x": 650,
+            "epoch": 1796974927.822935,
+            "y": 412,
+            "down": true
+          },
+          {
+            "x": 662,
+            "epoch": 1796974927.8602428,
+            "y": 420,
+            "down": true
+          },
+          {
+            "x": 675,
+            "epoch": 1796974927.898868,
+            "y": 429,
+            "down": true
+          },
+          {
+            "x": 687,
+            "epoch": 1796974927.938427,
+            "y": 437,
+            "down": true
+          },
+          {
+            "x": 699,
+            "epoch": 1796974927.957415,
+            "y": 446,
+            "down": true
+          },
+          {
+            "x": 711,
+            "epoch": 1796974927.9952111,
+            "y": 454,
+            "down": true
+          },
+          {
+            "x": 723,
+            "epoch": 1796974928.0343552,
+            "y": 463,
+            "down": true
+          },
+          {
+            "x": 735,
+            "epoch": 1796974928.069804,
+            "y": 471,
+            "down": true
+          },
+          {
+            "x": 747,
+            "epoch": 1796974928.108885,
+            "y": 480,
+            "down": true
+          },
+          {
+            "x": 759,
+            "epoch": 1796974928.127794,
+            "y": 488,
+            "down": true
+          },
+          {
+            "x": 759,
+            "epoch": 1796974928.262268,
+            "y": 488,
+            "down": false
+          }
+        ],
+        "targetExit": 0,
+        "end": 1796974928.307571
+      },
+      "raw": [
+        {
+          "at": 1796974928.0939631,
+          "event": "offer",
+          "n": 1,
+          "seq": 189
+        },
+        {
+          "at": 1796974928.272371,
+          "change": 247,
+          "event": "received",
+          "items": [
+            {
+              "copy": "receipt-189-0.png",
+              "index": 0,
+              "sha256": "feffea7b5d03e6d6a35d2067770564c50ec961e19d48b6469518ae451ff39277",
+              "size": 7643,
+              "types": [
+                "com.apple.NSFilePromiseItemMetaData",
+                "com.apple.pasteboard.promised-file-name",
+                "com.apple.pasteboard.promised-suggested-file-name",
+                "com.apple.pasteboard.promised-file-content-type",
+                "com.apple.pasteboard.NSFilePromiseID",
+                "public.png",
+                "dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu",
+                "dyn.ah62d4rv4gu8y6y4usm1044pxqzb085xyqz1hk64uqm10c6xenv61a3k",
+                "com.apple.pasteboard.promised-file-url"
+              ],
+              "matchedOriginal": "LAKE"
+            }
+          ],
+          "n": 1,
+          "readable": 1,
+          "seq": 189,
+          "success": true
+        }
+      ],
+      "result": [
+        "LAKE"
+      ],
+      "allBytesIdentical": true,
+      "selectionDelivered": false,
+      "selectedAfter": true,
+      "selectionOrSource": [
+        "PINE",
+        "LAKE"
+      ],
+      "time": "2026-12-11T15:42:08.272+08:00"
+    },
+    {
+      "title": "two-PINE",
+      "fromWindow": 1833,
+      "toWindow": 3765,
+      "src": [
+        627,
+        282
+      ],
+      "dst": [
+        760,
+        489
+      ],
+      "trace": {
+        "start": 1796974932.587569,
+        "requested": [
+          627,
+          282,
+          760,
+          489
+        ],
+        "verified": true,
+        "guestTrace": [
+          {
+            "x": 759,
+            "epoch": 1796974932.796689,
+            "down": false,
+            "y": 488
+          },
+          {
+            "x": 626,
+            "epoch": 1796974932.915063,
+            "y": 281,
+            "down": false
+          },
+          {
+            "epoch": 1796974932.9317322,
+            "y": 281,
+            "down": true,
+            "x": 626
+          },
+          {
+            "x": 632,
+            "epoch": 1796974933.098082,
+            "down": true,
+            "y": 290
+          },
+          {
+            "x": 637,
+            "epoch": 1796974933.136345,
+            "down": true,
+            "y": 299
+          },
+          {
+            "x": 643,
+            "down": true,
+            "epoch": 1796974933.175273,
+            "y": 307
+          },
+          {
+            "y": 316,
+            "epoch": 1796974933.194772,
+            "x": 649,
+            "down": true
+          },
+          {
+            "x": 654,
+            "epoch": 1796974933.213657,
+            "down": true,
+            "y": 325
+          },
+          {
+            "down": true,
+            "x": 660,
+            "epoch": 1796974933.273814,
+            "y": 333
+          },
+          {
+            "down": true,
+            "x": 665,
+            "epoch": 1796974933.292883,
+            "y": 342
+          },
+          {
+            "down": true,
+            "x": 671,
+            "epoch": 1796974933.3353438,
+            "y": 350
+          },
+          {
+            "down": true,
+            "x": 676,
+            "epoch": 1796974933.356123,
+            "y": 359
+          },
+          {
+            "down": true,
+            "x": 682,
+            "epoch": 1796974933.394212,
+            "y": 368
+          },
+          {
+            "down": true,
+            "x": 687,
+            "epoch": 1796974933.4324331,
+            "y": 376
+          },
+          {
+            "down": true,
+            "x": 693,
+            "epoch": 1796974933.4740272,
+            "y": 385
+          },
+          {
+            "down": true,
+            "x": 698,
+            "epoch": 1796974933.4930692,
+            "y": 394
+          },
+          {
+            "down": true,
+            "x": 704,
+            "epoch": 1796974933.536058,
+            "y": 402
+          },
+          {
+            "down": true,
+            "x": 710,
+            "epoch": 1796974933.557132,
+            "y": 411
+          },
+          {
+            "down": true,
+            "x": 715,
+            "epoch": 1796974933.576323,
+            "y": 419
+          },
+          {
+            "down": true,
+            "x": 721,
+            "epoch": 1796974933.6156468,
+            "y": 428
+          },
+          {
+            "down": true,
+            "x": 726,
+            "epoch": 1796974933.658349,
+            "y": 437
+          },
+          {
+            "down": true,
+            "x": 732,
+            "epoch": 1796974933.6773028,
+            "y": 445
+          },
+          {
+            "down": true,
+            "x": 737,
+            "epoch": 1796974933.6966739,
+            "y": 454
+          },
+          {
+            "down": true,
+            "x": 743,
+            "epoch": 1796974933.735419,
+            "y": 463
+          },
+          {
+            "down": true,
+            "x": 748,
+            "epoch": 1796974933.774365,
+            "y": 471
+          },
+          {
+            "down": true,
+            "x": 754,
+            "epoch": 1796974933.809042,
+            "y": 480
+          },
+          {
+            "down": true,
+            "x": 759,
+            "epoch": 1796974933.846683,
+            "y": 488
+          },
+          {
+            "down": false,
+            "x": 759,
+            "epoch": 1796974933.989316,
+            "y": 488
+          }
+        ],
+        "targetExit": 0,
+        "end": 1796974934.000489
+      },
+      "raw": [
+        {
+          "at": 1796974933.7099829,
+          "event": "offer",
+          "n": 1,
+          "seq": 190
+        },
+        {
+          "at": 1796974933.977535,
+          "change": 248,
+          "event": "received",
+          "items": [
+            {
+              "copy": "receipt-190-0.png",
+              "index": 0,
+              "sha256": "f0e9592fc686edc51ed59eb9f39fe29397152a6147425dd9d8463d71f0afaa4a",
+              "size": 7299,
+              "types": [
+                "com.apple.NSFilePromiseItemMetaData",
+                "com.apple.pasteboard.promised-file-name",
+                "com.apple.pasteboard.promised-suggested-file-name",
+                "com.apple.pasteboard.promised-file-content-type",
+                "com.apple.pasteboard.NSFilePromiseID",
+                "public.png",
+                "dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu",
+                "dyn.ah62d4rv4gu8y6y4usm1044pxqzb085xyqz1hk64uqm10c6xenv61a3k",
+                "com.apple.pasteboard.promised-file-url"
+              ],
+              "matchedOriginal": "PINE"
+            }
+          ],
+          "n": 1,
+          "readable": 1,
+          "seq": 190,
+          "success": true
+        }
+      ],
+      "result": [
+        "PINE"
+      ],
+      "allBytesIdentical": true,
+      "selectionDelivered": false,
+      "selectedAfter": true,
+      "selectionOrSource": [
+        "PINE",
+        "LAKE"
+      ],
+      "time": "2026-12-11T15:42:13.977+08:00"
+    },
+    {
+      "title": "single-LAKE",
+      "fromWindow": 1833,
+      "toWindow": 3765,
+      "src": [
+        469,
+        283
+      ],
+      "dst": [
+        760,
+        489
+      ],
+      "trace": {
+        "start": 1796974940.971488,
+        "requested": [
+          469,
+          283,
+          760,
+          489
+        ],
+        "verified": true,
+        "guestTrace": [
+          {
+            "x": 661,
+            "y": 256,
+            "down": false,
+            "epoch": 1796974941.1845841
+          },
+          {
+            "epoch": 1796974941.282992,
+            "x": 468,
+            "down": false,
+            "y": 282
+          },
+          {
+            "y": 282,
+            "epoch": 1796974941.320926,
+            "down": true,
+            "x": 468
+          },
+          {
+            "epoch": 1796974941.483097,
+            "y": 291,
+            "down": true,
+            "x": 481
+          },
+          {
+            "epoch": 1796974941.541317,
+            "y": 300,
+            "down": true,
+            "x": 493
+          },
+          {
+            "epoch": 1796974941.557259,
+            "x": 505,
+            "down": true,
+            "y": 308
+          },
+          {
+            "down": true,
+            "epoch": 1796974941.5958881,
+            "x": 517,
+            "y": 317
+          },
+          {
+            "x": 529,
+            "y": 325,
+            "down": true,
+            "epoch": 1796974941.632285
+          },
+          {
+            "down": true,
+            "x": 541,
+            "epoch": 1796974941.6717281,
+            "y": 334
+          },
+          {
+            "down": true,
+            "x": 553,
+            "epoch": 1796974941.6905751,
+            "y": 343
+          },
+          {
+            "down": true,
+            "x": 565,
+            "epoch": 1796974941.72908,
+            "y": 351
+          },
+          {
+            "down": true,
+            "x": 578,
+            "epoch": 1796974941.767521,
+            "y": 360
+          },
+          {
+            "down": true,
+            "x": 590,
+            "epoch": 1796974941.807856,
+            "y": 368
+          },
+          {
+            "down": true,
+            "x": 602,
+            "epoch": 1796974941.8271651,
+            "y": 377
+          },
+          {
+            "down": true,
+            "x": 614,
+            "epoch": 1796974941.864321,
+            "y": 385
+          },
+          {
+            "down": true,
+            "x": 626,
+            "epoch": 1796974941.8992581,
+            "y": 394
+          },
+          {
+            "down": true,
+            "x": 638,
+            "epoch": 1796974941.935573,
+            "y": 403
+          },
+          {
+            "down": true,
+            "x": 650,
+            "epoch": 1796974941.9556699,
+            "y": 411
+          },
+          {
+            "down": true,
+            "x": 662,
+            "epoch": 1796974941.974539,
+            "y": 420
+          },
+          {
+            "down": true,
+            "x": 675,
+            "epoch": 1796974942.012526,
+            "y": 428
+          },
+          {
+            "down": true,
+            "x": 687,
+            "epoch": 1796974942.0510612,
+            "y": 437
+          },
+          {
+            "down": true,
+            "x": 699,
+            "epoch": 1796974942.0921578,
+            "y": 446
+          },
+          {
+            "down": true,
+            "x": 711,
+            "epoch": 1796974942.111106,
+            "y": 454
+          },
+          {
+            "down": true,
+            "x": 723,
+            "epoch": 1796974942.1479359,
+            "y": 463
+          },
+          {
+            "down": true,
+            "x": 735,
+            "epoch": 1796974942.1649551,
+            "y": 471
+          },
+          {
+            "down": true,
+            "x": 747,
+            "epoch": 1796974942.22393,
+            "y": 480
+          },
+          {
+            "down": true,
+            "x": 759,
+            "epoch": 1796974942.242876,
+            "y": 488
+          },
+          {
+            "down": false,
+            "x": 759,
+            "epoch": 1796974942.390064,
+            "y": 488
+          }
+        ],
+        "targetExit": 0,
+        "end": 1796974942.428004
+      },
+      "raw": [
+        {
+          "at": 1796974942.2093759,
+          "event": "offer",
+          "n": 1,
+          "seq": 191
+        },
+        {
+          "at": 1796974942.382925,
+          "change": 249,
+          "event": "received",
+          "items": [
+            {
+              "copy": "receipt-191-0.png",
+              "index": 0,
+              "sha256": "feffea7b5d03e6d6a35d2067770564c50ec961e19d48b6469518ae451ff39277",
+              "size": 7643,
+              "types": [
+                "com.apple.NSFilePromiseItemMetaData",
+                "com.apple.pasteboard.promised-file-name",
+                "com.apple.pasteboard.promised-suggested-file-name",
+                "com.apple.pasteboard.promised-file-content-type",
+                "com.apple.pasteboard.NSFilePromiseID",
+                "public.png",
+                "dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu",
+                "dyn.ah62d4rv4gu8y6y4usm1044pxqzb085xyqz1hk64uqm10c6xenv61a3k",
+                "com.apple.pasteboard.promised-file-url"
+              ],
+              "matchedOriginal": "LAKE"
+            }
+          ],
+          "n": 1,
+          "readable": 1,
+          "seq": 191,
+          "success": true
+        }
+      ],
+      "result": [
+        "LAKE"
+      ],
+      "allBytesIdentical": true,
+      "selectionDelivered": true,
+      "selectedAfter": true,
+      "selectionOrSource": [
+        "LAKE"
+      ],
+      "time": "2026-12-11T15:42:22.382+08:00"
+    },
+    {
+      "title": "positive-same-receiver",
+      "fromWindow": 3766,
+      "toWindow": 3765,
+      "src": [
+        327,
+        572
+      ],
+      "dst": [
+        760,
+        489
+      ],
+      "trace": {
+        "start": 1796974945.46417,
+        "requested": [
+          327,
+          572,
+          760,
+          489
+        ],
+        "verified": true,
+        "guestTrace": [
+          {
+            "epoch": 1796974945.666288,
+            "x": 759,
+            "y": 488,
+            "down": false
+          },
+          {
+            "down": false,
+            "y": 571,
+            "epoch": 1796974945.792067,
+            "x": 326
+          },
+          {
+            "epoch": 1796974945.810952,
+            "x": 326,
+            "down": true,
+            "y": 571
+          },
+          {
+            "epoch": 1796974945.97221,
+            "down": true,
+            "y": 568,
+            "x": 344
+          },
+          {
+            "x": 362,
+            "down": true,
+            "y": 565,
+            "epoch": 1796974946.010192
+          },
+          {
+            "epoch": 1796974946.04887,
+            "x": 381,
+            "down": true,
+            "y": 561
+          },
+          {
+            "epoch": 1796974946.08817,
+            "x": 399,
+            "down": true,
+            "y": 558
+          },
+          {
+            "down": true,
+            "epoch": 1796974946.10782,
+            "x": 417,
+            "y": 554
+          },
+          {
+            "epoch": 1796974946.1462831,
+            "x": 435,
+            "down": true,
+            "y": 551
+          },
+          {
+            "epoch": 1796974946.165499,
+            "x": 453,
+            "down": true,
+            "y": 547
+          },
+          {
+            "epoch": 1796974946.225438,
+            "x": 471,
+            "down": true,
+            "y": 544
+          },
+          {
+            "epoch": 1796974946.2430382,
+            "x": 489,
+            "down": true,
+            "y": 540
+          },
+          {
+            "epoch": 1796974946.2780728,
+            "x": 507,
+            "down": true,
+            "y": 537
+          },
+          {
+            "epoch": 1796974946.297014,
+            "x": 525,
+            "down": true,
+            "y": 533
+          },
+          {
+            "epoch": 1796974946.355622,
+            "x": 543,
+            "down": true,
+            "y": 530
+          },
+          {
+            "epoch": 1796974946.391961,
+            "x": 561,
+            "down": true,
+            "y": 527
+          },
+          {
+            "epoch": 1796974946.411255,
+            "x": 579,
+            "down": true,
+            "y": 523
+          },
+          {
+            "epoch": 1796974946.448169,
+            "x": 597,
+            "down": true,
+            "y": 520
+          },
+          {
+            "epoch": 1796974946.465517,
+            "x": 615,
+            "down": true,
+            "y": 516
+          },
+          {
+            "epoch": 1796974946.519278,
+            "x": 633,
+            "down": true,
+            "y": 513
+          },
+          {
+            "epoch": 1796974946.558819,
+            "x": 651,
+            "down": true,
+            "y": 509
+          },
+          {
+            "epoch": 1796974946.575026,
+            "x": 669,
+            "down": true,
+            "y": 506
+          },
+          {
+            "epoch": 1796974946.6081219,
+            "x": 687,
+            "down": true,
+            "y": 502
+          },
+          {
+            "epoch": 1796974946.6457329,
+            "x": 705,
+            "down": true,
+            "y": 499
+          },
+          {
+            "epoch": 1796974946.664537,
+            "x": 723,
+            "down": true,
+            "y": 495
+          },
+          {
+            "epoch": 1796974946.720893,
+            "x": 741,
+            "down": true,
+            "y": 492
+          },
+          {
+            "epoch": 1796974946.7584991,
+            "x": 759,
+            "down": true,
+            "y": 488
+          },
+          {
+            "epoch": 1796974946.876096,
+            "x": 759,
+            "down": false,
+            "y": 488
+          }
+        ],
+        "targetExit": 0,
+        "end": 1796974946.912241
+      },
+      "raw": [
+        {
+          "at": 1796974946.868145,
+          "event": "offer",
+          "n": 2,
+          "seq": 192
+        },
+        {
+          "at": 1796974946.872019,
+          "change": 250,
+          "event": "received",
+          "items": [
+            {
+              "copy": "receipt-192-0.png",
+              "index": 0,
+              "sha256": "f0e9592fc686edc51ed59eb9f39fe29397152a6147425dd9d8463d71f0afaa4a",
+              "size": 7299,
+              "types": [
+                "public.png"
+              ],
+              "matchedOriginal": "PINE"
+            },
+            {
+              "copy": "receipt-192-1.png",
+              "index": 1,
+              "sha256": "feffea7b5d03e6d6a35d2067770564c50ec961e19d48b6469518ae451ff39277",
+              "size": 7643,
+              "types": [
+                "public.png"
+              ],
+              "matchedOriginal": "LAKE"
+            }
+          ],
+          "n": 2,
+          "readable": 2,
+          "seq": 192,
+          "success": true
+        }
+      ],
+      "result": [
+        "PINE",
+        "LAKE"
+      ],
+      "allBytesIdentical": true,
+      "selectionDelivered": true,
+      "controlEvents": [
+        {
+          "at": 1796974923.426717,
+          "event": "ready",
+          "mode": "control",
+          "pid": 89386,
+          "window": 3766,
+          "x": 362,
+          "y": 547
+        },
+        {
+          "at": 1796974945.96988,
+          "digests": [
+            "f0e9592fc686edc51ed59eb9f39fe29397152a6147425dd9d8463d71f0afaa4a",
+            "feffea7b5d03e6d6a35d2067770564c50ec961e19d48b6469518ae451ff39277"
+          ],
+          "event": "source"
+        },
+        {
+          "at": 1796974946.873156,
+          "event": "source-end",
+          "result": 1
+        }
+      ],
+      "selectionOrSource": [
+        "PINE",
+        "LAKE"
+      ],
+      "time": "2026-12-11T15:42:26.872+08:00"
+    }
+  ],
+  "toolingStops": [
+    {
+      "at": "2026-12-11T15:37:03.169+08:00",
+      "reason": "Previous grid remained pinned with 查看新截图. Used that button to load new images.",
+      "countedAsProductDrop": false,
+      "creditedAtStop": false
+    },
+    {
+      "at": "2026-12-11T15:38:30.122+08:00",
+      "reason": "OCR read 已选2项 as 已逸2项. Both checkmarks and counter verified visually.",
+      "countedAsProductDrop": false,
+      "creditedAtStop": false
+    },
+    {
+      "at": "2026-12-11T15:39:39.376+08:00",
+      "reason": "Guest received no button down on the first control path. Repositioned the two QA panels.",
+      "countedAsProductDrop": false,
+      "creditedAtStop": false
+    },
+    {
+      "at": "2026-12-11T15:41:11.481+08:00",
+      "reason": "Guest received no button down on the initial PINE path. Changed the path inside the two thumbnails.",
+      "countedAsProductDrop": false,
+      "creditedAtStop": false
+    }
+  ],
+  "receiverSHA": "cda58e95fc879337b6b9778942b5600a1f268f6ddb802ce738ded77d382e9c9a",
+  "sourceRecordSHA": "d2d6196e4fa95f68ed8b6359584319c01e630bc1c9e98505a20ecf80685cc8d8",
+  "excludedBeforeButtonDown": 12,
+  "review": "Sessions 189 and 190 are separate physical gestures and pasteboard change counts. Post-drop frames are pixel-identical because both selections were retained and both results display Received 1 PNG. Session 192 starts on the independent purple pad. This case does not infer external browser or Finder behaviour."
+}

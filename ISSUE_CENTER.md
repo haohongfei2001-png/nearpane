@@ -66,6 +66,15 @@
 11. **验收：** 分别从三项选择中的每一项启动拖动，接收端均收到三份原始内容；单项、未选中行、选择取消、过滤后选择、连续第二次拖动均有确定结果；删除、重命名等命令的目标不能因修复改变。接收取消不丢失数据。
 12. **关联：** 复用 `NP-010-ARCHIVE-SELECTION-INPUT-001` 的选择语义，但不替代其输入修复；与 `NP-FILE-DRAG-001` 连续单项拖动、`NP-TRAY-DRAG-CRASH-001` 的崩溃根因不同。完整方案见 [内容模块研究](docs/research/stable-0.0.11-product-review/content-modules.md)。
 
+**2026-12-11 · 正式版 0.0.9（129）截图仓库实测补证**
+
+- **结论与级别**　沿用 P1 交互逻辑缺陷。此前文件仓库研究提出的截图风险，在隔离 macOS 27.2（26B123）的公开签名 129 上确认。这里的两张图片由实际区域截图生成，均已从托盘拖到过同一份本地草稿。此前 130 工程成品的验证范围保持原记录。
+- **前置与复现**　打开仓库 → 截图。如仍显示先前的网格，点「查看新截图」。点「选择」，先选右边的 RestorePINE（第 10 张），再选左边的 RestoreLAKE（第 11 张）。两张均有蓝框和勾号，顶部显示「已选 2 项」。① 从 LAKE 内部起拖到能接收多张 PNG 的原生窗口。② 保持两张勾选，从 PINE 起拖至同一落点。③ 单击 PINE 取消它的勾选，再拖 LAKE。④ 从独立 AppKit 来源一次将同两份 PNG 拖入同一接收窗口。
+- **实收与频率**　北京时间 15:42:08 和 15:42:13，两次多选外拖都只交付起拖图（2/2）。拖放序号 189 只有 LAKE 的 7,643 字节，190 只有 PINE 的 7,299 字节。进入接收窗口和最终放下时，系统拖放粘贴板都只有一个项目。两次松手后仍显示已选两项。序号 191 单选 LAKE 正确，192 从独立来源拖动时同一窗口、同一落点在一次会话内收到两张。均已把接收方写出的 PNG 与原图逐字节比对。仓库 11 张原图的名称、序号、UUID 和摘要全都未变。
+- **影响和期望**　用户按可见勾选交付两张图片时容易漏交其中一张。拖任意已选图应在同一次拖放里按当前网格顺序交付完整选择集，拖影数量与实际收件一致。单选仍传一张。本次没有向在线服务发送附件。
+- **根因与置信度**　高。[网格按钮](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/ScreenshotArchiveView.swift#L258-L277)读取选择集合绘制蓝框和勾号，[拖动入口](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/ScreenshotArchiveView.swift#L480)只传该格的一张图，[原图提供器](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/ScreenshotArchiveActions.swift#L15-L32)只注册这份原始数据。接收端在解码前已经只能看到一项。建议起拖时固定可见结果内的已选集合，为每张原图分别创建拖动项目，保留原件的使用期保护。回归应从每个已选格分别起拖，核对收件数量、顺序、摘要，再覆盖未选项、筛选、取消、连续第二拖及部分不可读。
+- **证据**　[两张勾选与接收窗口](docs/verification/stable-0.0.9-soak-20261211/1211-154204-archive-pair-pair-with-receiver-54cd773308.png) · [已选两项但只收到一张](docs/verification/stable-0.0.9-soak-20261211/1211-154215-archive-pair-after-two-PINE-d0cb8ac880.png) · [从紫色独立对照源一次收到两张](docs/verification/stable-0.0.9-soak-20261211/1211-154228-archive-pair-after-positive-same-receiver-3b39dcf28c.png) · [两张原图的摘要、逐次拖放轨迹及收件回执](docs/verification/stable-0.0.9-soak-20261211/archive-pair-transfer-proof.json)。两次结果画面相同，拖放序号、粘贴板变更序号、来源坐标和实际内容不同。另有 12 个候选路径未在访客收到鼠标按下，全部排除。
+
 ### NP-011-TOOLBAR-HIT-001 — 主窗口小图标操作缺少稳定点击面积
 
 1. **模块 / 类型：** 记事本仓库工具栏；已确认交互不足。
