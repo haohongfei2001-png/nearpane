@@ -53,7 +53,6 @@ def scenario(name, command, env=None, budget=240):
 monitor = threading.Thread(target=sample, daemon=True)
 monitor.start()
 try:
-    media = tools.parent / "media-tools" / "audit"
     identity = ["--expected-source", os.environ["USAGE_SOURCE"], "--version", os.environ["USAGE_VERSION"], "--build", os.environ["USAGE_BUILD"]]
     theme = args.sequence % 4
     if theme == 0:
@@ -86,7 +85,7 @@ try:
                  {"APP": str(args.app), "OUT": str(out/"wake-notebook"), "NP_WAKE_NOTE": "1"},
                  budget=150)
     elif theme == 1 and args.sequence // 4 == 18:
-        scenario("music", ["python3", media/"music_use.py", args.app, out/"music", *identity, "--lyrics"], budget=330)
+        scenario("music", ["python3", tools/"music_use.py", args.app, out/"music", *identity, "--lyrics"], budget=330)
     elif theme == 1 and args.sequence // 4 in (15, 16, 17):
         scenario("dual-display", ["python3", tools/"displays.py"],
                  {"APP": str(args.app), "OUT": str(out/"dual-display")}, budget=200)
@@ -101,7 +100,7 @@ try:
         scenario("physical-find", ["python3", tools/"usage-009-physical-search.py"],
                  {"APP": str(args.app), "OUT": str(out/"physical-find")}, budget=190)
     elif theme == 1:
-        scenario("music", ["python3", media/"music_use.py", args.app, out/"music", *identity, "--lyrics"], budget=330)
+        scenario("music", ["python3", tools/"music_use.py", args.app, out/"music", *identity, "--lyrics"], budget=330)
     elif theme == 2:
         scenario("ime", ["bash", tools/"ime.sh"], {"APP":str(args.app), "OUT":str(out/"ime")}, budget=330)
     elif theme == 3 and args.sequence // 4 == 23:
