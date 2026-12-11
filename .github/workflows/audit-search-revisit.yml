@@ -25,7 +25,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Date recovery verify signed package date labels and export after boundary undo
+      - name: Date recovery test whole first day selection deletion and Undo with four exports
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
           NP_DATE_REVISIT: '1'
