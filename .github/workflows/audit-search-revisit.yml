@@ -25,11 +25,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Date recovery check a single Backspace with no selection before the day separator
+      - name: Date recovery test whole first day selection deletion and Undo with four exports
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
           NP_DATE_REVISIT: '1'
         run: |
+          sed -i '' -e 's/key code 124/key code 124 using shift down/g' -e 's/assert value==""/assert value==("甲","甲乙")[step]/' -e 's/"甲丙丁"/"丙丁"/' audit/date-boundary.py
           open "$APP"
           sleep 3
           open "$APP"
@@ -38,6 +39,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: dates132-${{ github.run_id }}
+          name: day132-${{ github.run_id }}
           path: startup
           retention-days: 14
