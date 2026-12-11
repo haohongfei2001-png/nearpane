@@ -111,7 +111,8 @@ struct FeedbackFormTests {
             let rect = row.convert(row.bounds, to: nil)
             try #require(rect.width > CGFloat(width) * 0.7 && rect.height >= 30, "Disclosure bounds \(rect)")
             let point = NSPoint(x: offset < 0 ? rect.maxX + CGFloat(offset) : rect.minX + CGFloat(offset), y: rect.midY)
-            try #require(form.host.hitTest(form.host.convert(point, from: nil)) === row)
+            let hitPoint = form.host.superview?.convert(point, from: nil) ?? point
+            try #require(form.host.hitTest(hitPoint) === row)
             let before = controller.expanded
             try form.click(point)
             try await form.settle()
