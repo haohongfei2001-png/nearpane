@@ -2053,6 +2053,8 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 <a id="np-010-note-undo-001"></a>
 ### NP-010-NOTE-UNDO-001 — 同一记事本跨表面编辑后撤销失效
 
+**第 27 批 · 跨桌面拖入后从另一处撤销。** [16494838401，22 图、双窗见证和四次逐键读回](https://github.com/haohongfei2001-png/nearpane/actions/runs/48731890746/artifacts/16494838401)。macOS 26.7.2 arm64，0.0.11（131）10881c6 私有公证 ZIP 863198557。桌面 B 侧栏逐键写 space，再从 TextEdit 2556 实拖 xOnlyTextEdit 到侧栏 2044，三次读回两段连续。切回 A，鼠标命中主窗 notebook-editor-document (262,204)，两次撤销再两次重做。每键前核对系统焦点，主窗与侧栏同步依次为 space、空、space、spacexOnlyTextEdit。各键前 TextEdit 源文不变。此场景未复现，限定为同进程、普通 Space 的输入与拖入组合，不推断跨进程撤销。并行不加时。
+
 已有 NP-NOTE-UNDO-INPUT-001 解决的是同一表面新输入的命令落到错误撤销管理器；该范围仍保持已验证。本条新增的是另一表面实际编辑后返回时，外部同步清空旧表面的历史，不能混为同一根因或笼统重开旧问题。
 
 1. **名称：** 跨表面撤销不连续。
