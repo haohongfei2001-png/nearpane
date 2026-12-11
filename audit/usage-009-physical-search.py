@@ -554,6 +554,93 @@ if os.environ.get("NP_TASK_RECOVERY") == "1":
         click("main-nav-library")
         click("settings-nav-tasksArchive", optional=True)
         filter_tasks("")
+        if os.environ.get("NP_TASK_ABANDON") == "1":
+            def focused_row(stage):
+                row=json.loads(cmdkey("focus")).get("AXIdentifier","")
+                event("check-focus",stage=stage,focused=row)
+                if not row.startswith(editor_prefix) or row not in visible_tasks():
+                    raise RuntimeError("Missing task focus at "+stage)
+                return row
+
+            read_group("00-before")
+            main_click("tasks-add")
+            seed=focused_row("seed")
+            cmdkey("type-"+tag)
+            time.sleep(.4)
+            if visible_tasks().get(seed)!=tag:
+                raise RuntimeError("Seed missing")
+            filter_tasks(tag)
+            read_group("01-search")
+            main_click("tasks-add")
+            first=focused_row("add-in-filter")
+            read_group("02-add-in-filter")
+            event("escape",posted=ctl("keyboard",pid,"escape"))
+            time.sleep(.6)
+            read_group("03-escape")
+            click("main-nav-modules")
+            photo("04-modules")
+            click("main-nav-library")
+            click("settings-nav-tasksArchive",optional=True)
+            read_group("05-return")
+            main_click("tasks-add")
+            second=focused_row("abandon-by-switch")
+            read_group("06-before-switch")
+            click("main-nav-settings")
+            photo("07-settings")
+            click("main-nav-library")
+            click("settings-nav-tasksArchive",optional=True)
+            read_group("08-return")
+            main_click("tasks-add")
+            third=focused_row("added-for-edit")
+            cmdkey("type-revise")
+            time.sleep(.5)
+            read_group("09-with-text")
+            if visible_tasks().get(third)!="revise" or focused_row("edit-check")!=third:
+                raise RuntimeError("Not in test row")
+            cmdkey("select-all")
+            cmdkey("backspace")
+            time.sleep(.45)
+            read_group("10-cleared")
+            click("settings-nav-memoArchive")
+            photo("11-notebook")
+            click("settings-nav-tasksArchive")
+            read_group("12-back")
+            previous = pid
+            cmdkey("quit")
+            def matching_hosts():
+                return [h["pid"] for h in ctl("apps", info["CFBundleIdentifier"])
+                        if Path(h["path"]).resolve() == app]
+            limit = time.monotonic() + 12
+            while previous in matching_hosts() and time.monotonic() < limit:
+                time.sleep(.25)
+            if previous in matching_hosts():
+                raise RuntimeError("Normal quit not observed")
+            subprocess.run(["open", str(app)], check=True)
+            limit = time.monotonic() + 12
+            hosts = matching_hosts()
+            while len(hosts) != 1 and time.monotonic() < limit:
+                time.sleep(.25)
+                hosts = matching_hosts()
+            if len(hosts) != 1 or hosts[0] == previous:
+                raise RuntimeError("Fresh candidate PID unavailable")
+            pid = hosts[0]
+            event("relaunch", old=previous, new=pid)
+            time.sleep(1)
+            subprocess.run(["open", str(app)], check=True)
+            time.sleep(.7)
+            click("product-permission-guidance-close", optional=True)
+            click("main-nav-library")
+            click("settings-nav-tasksArchive", optional=True)
+            recovered=read_group("13-reopened")
+            event("originals",seed=seed,first=first,second=second,third=third,rows=recovered)
+            if seed not in recovered or recovered[seed]!=tag:
+                raise RuntimeError("Seed did not return")
+            for key in dict.fromkeys([first,second,third]):
+                if key!=seed and visible_tasks().get(key) == "":
+                    main_click(key.replace(editor_prefix,"task-board-delete-",1))
+                    read_group("14-remove-"+key[-5:])
+            read_group("15-finish")
+            raise SystemExit(0)
         expected = {}
         for suffix in ("keep", "remove"):
             before = visible_tasks()
