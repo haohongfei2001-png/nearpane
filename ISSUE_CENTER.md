@@ -74,6 +74,7 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 - **新增巡检记录：** 主分支截至 `519501a` 的原始补证完整收入 ISSUE_HISTORY；新候选的查找/待办同屏命中、零有效仓库和拼音边界分别保留，不能以工程包签名失败冒充正式包故障。
 - **第 37 批巡检**　[启动回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/48832862843/artifacts/16552050032)确认运行的产品为 132 工程包 `1dc6528`。巡检分支的脚本提交与实际运行的产品源码分开记录。
 - **第 38 批巡检** [48845185957](https://github.com/haohongfei2001-png/nearpane/actions/runs/48845185957) 于正式版发行前固定 132 开发包 c53f2dd，ad hoc、无 Team ID，ZIP 16555770631 SHA-256 `301652dd25fe37cae4948b6e980af63d380456c277cf471459f5b5855d60ff63`，macOS 26.7.3 arm64。[启动 16555807908](https://github.com/haohongfei2001-png/nearpane/actions/runs/48845185957/artifacts/16555807908) 试跑 47.036 秒单列。[第 1 段 16557499777](https://github.com/haohongfei2001-png/nearpane/actions/runs/48845185957/artifacts/16557499777) 跨筛选删除、切换返回、同名替换后浏览器拖放证据 612.093 秒，尚缺 1787.907 秒。余段续核，独立公证包验证分开登记。
+- **38/2** [16559566423](https://github.com/haohongfei2001-png/nearpane/actions/runs/48845185957/artifacts/16559566423)，11 图。设置两次实点命中，勾选全屏行为但宿主提示未获辅助功能权限。TextEdit 进入原生全屏，3 次画面及系统查点均没有可点击的 Nearpane 入口；退出后普通桌面恢复。仅计设置操作及进出全屏到结果 7.550 秒。授权宿主仍待测。持续 227 轮 1434 次 CG 命中、774 次肯定读回、19 次 AX 尺寸实变，635.813 秒。57 次尺寸未变，截图入口缺 37 次、音乐工作板未见 38 次。**本段 643.363 秒，累计 1255.456 秒，尚缺 1144.544 秒。**
 - **Beta R4：** 保持 [PR #16](https://github.com/haohongfei2001-png/nearpane/pull/16) 独立开发。
 
 ## 6. 维护规则
