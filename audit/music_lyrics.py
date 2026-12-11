@@ -69,7 +69,13 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
         require(rc==0,"Could not pause the actual player: "+err[:160])
         rc,_,err=script('tell application id "com.apple.Music" to set player position to 50.6')
         require(rc==0,"Could not set the actual music source position: "+err[:160])
-        initial=read("before-long-lyrics");result["musicBefore"]=initial
+        initial=read("before-long-lyrics")
+        if initial.get("title")==title and not paused_at(initial,50.6):
+            result["firstPositionAttempt"]=initial
+            rc,_,err=script('tell application id "com.apple.Music"\nplay\ndelay 0.35\nset player position to 50.2\ndelay 0.25\npause\nend tell')
+            require(rc==0,"Cannot prepare timed playback: "+err[:160])
+            initial=read("before-long-lyrics-after-playing-seek")
+        result["musicBefore"]=initial
         require(initial.get("state")=="paused" and title in (initial.get("title") or "") and abs(float(initial["seconds"])-50.6)<1,"Incorrect song, paused state, or intended position.")
         documents=Path.home()/"Documents"
         documents.mkdir(exist_ok=True)
