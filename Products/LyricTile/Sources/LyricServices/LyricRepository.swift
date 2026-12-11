@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 import LyricCore
 
 public enum LyricResolution: Sendable {
@@ -8,12 +9,14 @@ public enum LyricResolution: Sendable {
 }
 
 public enum LyricRepositoryError: Error, LocalizedError, Sendable {
-    case storageUnavailable, corruptIndex, corruptDocument, invalidAdjustment
+    case storageUnavailable, corruptIndex, corruptDocument, invalidAdjustment, untimed, indexFull
     public var errorDescription: String? {
         switch self {
         case .storageUnavailable: LyricLocalization.text("歌词存储暂时不可用。", "Lyric storage is temporarily unavailable.")
         case .corruptIndex: LyricLocalization.text("歌词索引无法读取，原始绑定文件仍已保留。", "The lyric index could not be read. Your original saved lyric files are still kept.")
         case .corruptDocument: LyricLocalization.text("已保存的歌词文件无法读取。", "The saved lyric file could not be read.")
+        case .untimed: LyricLocalization.text("这份歌词没有时间标记，无法校准。", "These lyrics have no timing information.")
+        case .indexFull: LyricLocalization.text("歌词索引已满，本次更改未保存。", "The lyric index is full. Your change was not saved.")
         case .invalidAdjustment: LyricLocalization.text("歌词校准必须在提前或延后 10 秒以内。", "Lyric timing can be adjusted by up to 10 seconds earlier or later.")
         }
     }
@@ -178,13 +181,14 @@ public actor LyricRepository {
     public func adjustment(for recording: LyricDomain.RecordingIdentity,
                            document: LyricDomain.Document) async -> LyricDomain.UserTimingAdjustment? {
         do { try loadIfNeeded() } catch { return nil }
-        guard let value = index.adjustments[adjustmentKey(recording, document)] else { return nil }
+        guard document.supportsTimingAdjustment, let value = index.adjustments[adjustmentKey(recording, document)] else { return nil }
         return .init(recordingFingerprint: recording.fingerprint, documentContentHash: document.contentHash,
                      userAdvanceMS: value)
     }
 
     public func setAdvance(_ milliseconds: Int64, for recording: LyricDomain.RecordingIdentity,
                            document: LyricDomain.Document) async throws {
+        guard document.supportsTimingAdjustment else { throw LyricRepositoryError.untimed }
         guard (-10_000...10_000).contains(milliseconds) else { throw LyricRepositoryError.invalidAdjustment }
         try loadIfNeeded()
         let key = adjustmentKey(recording, document)
@@ -297,12 +301,7 @@ public actor LyricRepository {
                 let saved: StoreIndex
                 do { saved = try JSONDecoder().decode(StoreIndex.self, from: bytes) }
                 catch { throw LyricRepositoryError.corruptIndex }
-                guard saved.version == 1, saved.automatic.count <= 10_000, saved.bindings.count <= 10_000,
-                      saved.adjustments.count <= 20_000, saved.notFoundUntil.count <= 10_000,
-                      (saved.rejections?.values.reduce(0, { $0 + $1.count }) ?? 0) <= 10_000,
-                      saved.automatic.values.allSatisfy({ $0.bytes >= 0 && $0.bytes <= maximumDocumentBytes }) else {
-                    throw LyricRepositoryError.corruptIndex
-                }
+                guard validIndex(saved) else { throw LyricRepositoryError.corruptIndex }
                 index = saved
             }
             loaded = true
@@ -327,17 +326,30 @@ public actor LyricRepository {
         guard bytes.count <= maximum else { throw LyricRepositoryError.corruptDocument }
         return bytes
     }
+    // The byte ceiling is enforced on both read and write. Older releases
+    // could write more than 10k bindings or 20k offsets. These are valid user
+    // data within that same ceiling and must survive a cold restart.
+    private func validIndex(_ value: StoreIndex) -> Bool {
+        value.version == 1 && value.automatic.values.allSatisfy {
+            $0.bytes >= 0 && $0.bytes <= maximumDocumentBytes
+        }
+    }
     private func saveIndex() throws {
+        guard validIndex(index) else { throw LyricRepositoryError.corruptIndex }
+        let temp = storageURL.appendingPathComponent(".index-" + UUID().uuidString)
         do {
             let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
             let data = try encoder.encode(index)
-            guard data.count <= maximumIndexBytes else { throw LyricRepositoryError.storageUnavailable }
-            try data.write(to: indexURL, options: .atomic)
-            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: indexURL.path)
-        } catch { throw LyricRepositoryError.storageUnavailable }
+            guard data.count <= maximumIndexBytes else { throw LyricRepositoryError.indexFull }
+            try data.write(to: temp, options: .withoutOverwriting)
+            defer { try? FileManager.default.removeItem(at: temp) }
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: temp.path)
+            guard rename(temp.path, indexURL.path) == 0 else { throw LyricRepositoryError.storageUnavailable }
+        } catch let error as LyricRepositoryError { throw error }
+        catch { throw LyricRepositoryError.storageUnavailable }
     }
     private func filename(_ document: LyricDomain.Document) -> String {
-        ContentDigest.sha256("\(document.source.providerID)|\(document.source.providerRecordID ?? "local")|\(document.recording.fingerprint)|\(document.contentHash)|\(document.schemaVersion)") + ".json"
+        ContentDigest.sha256("\(document.source.providerID)|\(document.source.providerRecordID ?? "local")|\(document.recording.fingerprint)|\(document.contentHash)|\(document.originalFormat.rawValue)|\(document.schemaVersion)") + ".json"
     }
     private func safeURL(file: String, protected: Bool) throws -> URL {
         guard file.count == 69, file.hasSuffix(".json"), file.dropLast(5).allSatisfy(\.isHexDigit) else {
@@ -346,7 +358,12 @@ public actor LyricRepository {
         return (protected ? protectedURL : automaticURL).appendingPathComponent(file)
     }
     private func writeEnvelope(_ document: LyricDomain.Document, raw: RawLyricPayload?, protected: Bool) throws -> (String, Int) {
-        let file = filename(document)
+        var file = filename(document)
+        // Never overwrite a committed binding before the index is published,
+        // even for identical bytes parsed with different settings or metadata.
+        if protected, index.bindings[document.recording.fingerprint] == file {
+            file = ContentDigest.sha256(file + UUID().uuidString) + ".json"
+        }
         do {
             let data = try JSONEncoder().encode(Envelope(document: document, raw: raw))
             guard data.count <= maximumDocumentBytes else { throw LyricRepositoryError.storageUnavailable }
@@ -396,7 +413,9 @@ public actor LyricRepository {
             let document = try readDocument(file: entry.file, protected: false, for: recording)
             guard !isRejected(document, for: recording) else { throw LyricContentError.rejected }
             entry.accessedAt = Date(); index.automatic[recording.fingerprint] = entry
-            try saveIndex()
+            // Updating LRU metadata is best effort. It can never invalidate
+            // a verified document or remove a usable offline copy.
+            try? saveIndex()
             return document
         } catch {
             index.automatic.removeValue(forKey: recording.fingerprint)
@@ -427,7 +446,13 @@ public actor LyricRepository {
         index.bindings[recording.fingerprint] = file
         index.notFoundUntil.removeValue(forKey: negativeCacheKey(recording))
         do { try saveIndex() }
-        catch { index = previous; throw error }
+        catch {
+            index = previous
+            if !previous.bindings.values.contains(file) {
+                try? FileManager.default.removeItem(at: safeURL(file: file, protected: true))
+            }
+            throw error
+        }
         // Explicit user ownership wins over an automatic request already suspended on the provider.
         if active?.fingerprint == recording.fingerprint { selectionRevision &+= 1 }
     }

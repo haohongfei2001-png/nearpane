@@ -177,9 +177,9 @@ struct DomainButtonBoardTests {
         let viewport = try await requireNode("nearpane-lyrics-card", in: panel)
         #expect(Self.value(viewport, "accessibilityRole") as? String == "AXScrollArea")
         _ = try await requireNode("nearpane-lyrics-idle-status", in: panel)
-        let choose = try await requireNode("nearpane-lyrics-choose-player", in: panel)
-        #expect(Self.press(choose))
-        #expect(managementRequests == [BuiltinCatalog.lyrics + ":source"])
+        _ = try await requireNode("nearpane-lyrics-idle-player", in: panel)
+        #expect(!Self.nodes(in: panel).contains { Self.identifier($0) == "nearpane-lyrics-choose-player" })
+        #expect(managementRequests.isEmpty)
         runtime.failOnResume = true
         host.registry.suspend(BuiltinCatalog.lyrics)
         host.registry.resume(BuiltinCatalog.lyrics)
@@ -190,14 +190,14 @@ struct DomainButtonBoardTests {
             try await Task.sleep(for: .milliseconds(20))
         }
         #expect(selection.activeModuleID == nil)
-        #expect(managementRequests == [BuiltinCatalog.lyrics + ":source"])
+        #expect(managementRequests.isEmpty)
         let disappearanceDeadline = ContinuousClock.now.advanced(by: .seconds(2))
-        while Self.nodes(in: panel).contains(where: { Self.identifier($0) == "nearpane-lyrics-choose-player" }),
+        while Self.nodes(in: panel).contains(where: { Self.identifier($0) == "nearpane-lyrics-idle-player" }),
               ContinuousClock.now < disappearanceDeadline {
             panel.contentView?.layoutSubtreeIfNeeded()
             try await Task.sleep(for: .milliseconds(20))
         }
-        #expect(!Self.nodes(in: panel).contains { Self.identifier($0) == "nearpane-lyrics-choose-player" })
+        #expect(!Self.nodes(in: panel).contains { Self.identifier($0) == "nearpane-lyrics-idle-player" })
         await modules.finishStopping()
     }
 

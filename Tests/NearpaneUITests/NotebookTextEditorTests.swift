@@ -24,6 +24,37 @@ import Testing
         }
     }
 
+    @Test func externalDocumentEditsPreserveSelectedTextRatherThanOldOffsets() throws {
+        let initial = "甲乙丙丁"
+        var value = initial
+        let coordinator = NotebookTextEditor(text: Binding(get: { value }, set: { value = $0 }),
+            identifier: "notebook-editor-document").makeCoordinator()
+        let editor = Editor(frame: NSRect(x: 0, y: 0, width: 320, height: 180))
+        editor.string = initial
+        editor.setSelectedRange(NSRange(location: 1, length: 2))
+        value = "序甲乙丙丁"
+        #expect(coordinator.synchronizeModelText(in: editor))
+        #expect(editor.selectedRange() == NSRange(location: 2, length: 2))
+        #expect((editor.string as NSString).substring(with: editor.selectedRange()) == "乙丙")
+        value = "🧪序甲乙丙丁"
+        #expect(coordinator.synchronizeModelText(in: editor))
+        #expect(editor.selectedRange() == NSRange(location: 4, length: 2))
+        #expect((editor.string as NSString).substring(with: editor.selectedRange()) == "乙丙")
+        value = "🧪序甲乙丙丁尾"
+        #expect(coordinator.synchronizeModelText(in: editor))
+        #expect(editor.selectedRange() == NSRange(location: 4, length: 2))
+        value = "🧪序甲新丙丁尾"
+        #expect(coordinator.synchronizeModelText(in: editor))
+        #expect(editor.selectedRange().length == 0)
+        #expect(editor.string == value)
+        // An overlapping deletion must also invalidate selection, not change
+        // the selected text to the next character.
+        #expect(NotebookTextProjection.selection(NSRange(location: 1, length: 2),
+            from: initial, to: "甲丙丁").length == 0)
+        #expect(NotebookTextProjection.selection(NSRange(location: 2, length: 2),
+            from: "序甲乙丙丁", to: initial) == NSRange(location: 1, length: 2))
+    }
+
     @Test func filteredTaskKeepsItsNativeEditorDuringReplacementAndUsesTheActualWindowWidth() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("task-filter-editor-" + UUID().uuidString)

@@ -1,4 +1,5 @@
 import AppKit
+import CoreTransferable
 import NearpaneCore
 import Observation
 import RiftletAdapters
@@ -86,6 +87,7 @@ public final class FileTrayModule: HostModule {
         beginAction()
         mutationRevision = actionRevision
         mutationIssue = nil
+        needsFileRefresh = false
         mutations += 1
         return actionRevision
     }
@@ -154,6 +156,7 @@ public final class FileTrayModule: HostModule {
         pendingImport = nil
         importIssue = nil
         mutationIssue = nil
+        needsFileRefresh = false
     }
     public func suspend() { stop() }
     public func resume() throws { try start() }
@@ -407,7 +410,7 @@ public final class FileTrayModule: HostModule {
         }
         await refresh()
     }
-    @discardableResult public func importDroppedFiles(_ providers: [NSItemProvider]) -> Bool {
+    @discardableResult public func importDroppedFiles(_ providers: [NSItemProvider], alreadyPresented: Bool = false) -> Bool {
         guard active else { return false }
         let providers = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
         guard !providers.isEmpty else { return false }
@@ -417,13 +420,14 @@ public final class FileTrayModule: HostModule {
         Task {
             defer { finishImport(request) }
             var imported: [UUID] = []
-            await drop.receiveIndexed { index, delivery in
-                switch delivery {
+            await drop.receiveIndexed { index, reply in
+                switch reply.delivery {
                 case .file(let url):
                     // Preserve the batch's drag order even if URL providers
                     // answer in reverse order. Never delay an available copy.
                     let date = admitted.addingTimeInterval(Double(index - providers.count) / 1_000_000)
-                    await save(url, admittedAt: date, request: request, acceptedGeneration: token, imported: &imported)
+                    await save(url, admittedAt: date, request: request, acceptedGeneration: token,
+                               expected: reply.fingerprint, announce: !alreadyPresented, imported: &imported)
                 case .failed(let message):
                     if importRevision == request { importIssue = message }
                 }
@@ -433,11 +437,12 @@ public final class FileTrayModule: HostModule {
         return true
     }
     private func save(_ url: URL, admittedAt: Date, request: UInt64,
-                      acceptedGeneration: UInt64, imported: inout [UUID]) async {
+                      acceptedGeneration: UInt64, expected: TrayFileFingerprint? = nil,
+                      announce: Bool = true, imported: inout [UUID]) async {
         do {
-            guard let saved = try await store.saveDroppedCopy(url, admittedAt: admittedAt) else { return }
+            guard let saved = try await store.saveDroppedCopy(url, admittedAt: admittedAt, matching: expected) else { return }
             publishImported(saved, acceptedGeneration: acceptedGeneration, imported: &imported,
-                            announce: importRevision == request)
+                            announce: announce && importRevision == request)
         } catch {
             if importRevision == request { importIssue = Self.importMessage(error, name: url.lastPathComponent) }
         }
@@ -465,7 +470,7 @@ public final class FileTrayModule: HostModule {
         }
     }
 
-    static func importMessage(_ error: Error, name: String) -> String {
+    nonisolated static func importMessage(_ error: Error, name: String) -> String {
         if error is TrayFileSourceChanged {
             return "“\(name)”仍在变化，请等文件完成后重新拖入。"
         }
@@ -487,6 +492,37 @@ public final class FileTrayModule: HostModule {
             reason = "未能保存，请重新拖入。"
         }
         return name.isEmpty ? reason : "“\(name)”" + reason
+    }
+
+    private(set) var needsFileRefresh = false
+
+    /// Open, reveal and drag the same checked URL as warehouse exports. The
+    /// export representation repeats the check when a receiver requests it.
+    func usableCopy(_ file: SavedTrayFile) -> URL? {
+        do { return try FileQuickLookSession.ownedURL(file, root: savedFilesDirectory) }
+        catch {
+            beginAction()
+            mutationRevision = actionRevision
+            needsFileRefresh = true
+            mutationIssue = "“\(file.url.lastPathComponent)”已移动或不可用，请放回后重新读取。"
+            Task { await refresh() }
+            return nil
+        }
+    }
+
+    func dragProvider(for file: SavedTrayFile) -> NSItemProvider {
+        let provider = NSItemProvider()
+        guard usableCopy(file) != nil else { return provider }
+        provider.register(ArchiveFileExport(file: file, root: savedFilesDirectory))
+        return provider
+    }
+
+    func recoverMovedCopies() async {
+        await refresh()
+        if readIssue == nil && needsFileRefresh {
+            needsFileRefresh = false
+            mutationIssue = nil
+        }
     }
 
     @discardableResult func removeFiles(_ ids: Set<UUID>) async -> Set<UUID> {
@@ -587,9 +623,15 @@ public struct FileTraySurface: View {
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, padding)
                     .frame(height: 36).accessibilityIdentifier("file-board-importing")
                 } else if let issue = module.feedback {
-                    Text(issue).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, padding)
-                        .frame(height: 36).help(issue).accessibilityIdentifier("file-board-status")
+                    HStack(spacing: 4) {
+                        Text(issue).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                            .help(issue).accessibilityIdentifier("file-board-status")
+                        if module.needsFileRefresh || module.readIssue != nil {
+                            Button("重新读取") { Task { await module.recoverMovedCopies() } }.controlSize(.small)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, padding)
+                    .frame(height: 36)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -643,7 +685,7 @@ public struct FileTraySurface: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onDrag { onContentUse(); return NSItemProvider(object: file.url as NSURL) }
+        .onDrag { onContentUse(); return module.dragProvider(for: file) }
         .help(helpText)
         .accessibilityValue(originLabel)
         .accessibilityIdentifier("file-board-item-" + file.id.uuidString)
@@ -667,6 +709,11 @@ public struct FileTraySurface: View {
     var scrollID: UUID?
     fileprivate var content: FileArchiveLoadedContent?
     public init() {}
+
+    func removalTargets(for id: UUID, in order: [UUID]) -> Set<UUID> {
+        guard order.contains(id) else { return [] }
+        return selection.ids.contains(id) ? selection.ids.intersection(order) : [id]
+    }
 
     func selectAll(in order: [UUID]) {
         selection.ids = Set(order)
@@ -803,7 +850,9 @@ fileprivate struct FileArchiveLoadedContent {
                 HStack(alignment: .top) {
                     Text(issue).font(.caption).foregroundStyle(.secondary)
                     Spacer()
-                    if module.readIssue != nil { Button("重新读取") { Task { await module.refresh() } } }
+                    if module.readIssue != nil || module.needsFileRefresh {
+                        Button("重新读取") { Task { await module.recoverMovedCopies() } }
+                    }
                 }
             }
         }
@@ -854,7 +903,7 @@ fileprivate struct FileArchiveLoadedContent {
         let help = "双击打开保存副本；可拖到其他应用。" + (source.isEmpty ? "" : "\n" + source)
         let traits: AccessibilityTraits = selected ? [.isSelected] : []
         return interactiveRow(file, order: order, originHint: originHint, selected: selected)
-            .contextMenu { rowMenu(file) }
+            .contextMenu { rowMenu(file, order: order) }
             .accessibilityElement(children: .combine)
             .accessibilityAction(.default) { select(file, order: order, flags: []) }
             .accessibilityLabel(file.url.lastPathComponent)
@@ -867,7 +916,7 @@ fileprivate struct FileArchiveLoadedContent {
     private func interactiveRow(_ file: SavedTrayFile, order: [UUID], originHint: String?, selected: Bool) -> some View {
         rowContent(file, originHint: originHint, selected: selected)
             .contentShape(Rectangle())
-            .onTapGesture(count: 2) { NSWorkspace.shared.open(file.url) }
+            .onTapGesture(count: 2) { if let url = module.usableCopy(file) { NSWorkspace.shared.open(url) } }
             .onTapGesture { select(file, order: order, flags: ArchiveSelectionInput.currentModifiers()) }
             .draggable(containerItemID: file.id)
     }
@@ -896,16 +945,21 @@ fileprivate struct FileArchiveLoadedContent {
                     in: RoundedRectangle(cornerRadius: 7))
     }
 
-    @ViewBuilder private func rowMenu(_ file: SavedTrayFile) -> some View {
-        Button("快速查看") { previewFile = file }
-        Button("附加到草稿") { module.attach(file) }.disabled(!module.active)
-        Button("打开保存副本") { NSWorkspace.shared.open(file.url) }
-        Button("在 Finder 中显示保存副本") { NSWorkspace.shared.activateFileViewerSelecting([file.url]) }
-        Button("重命名…") { renaming = file; proposedName = file.url.lastPathComponent; showRename = true }
+    @ViewBuilder private func rowMenu(_ file: SavedTrayFile, order: [UUID]) -> some View {
+        let targets = state.removalTargets(for: file.id, in: order)
+        Button("快速查看此文件") { previewFile = file }
+        Button("将此文件附加到草稿") { module.attach(file) }.disabled(!module.active)
+        Button("打开此保存副本") {
+            if let url = module.usableCopy(file) { NSWorkspace.shared.open(url) }
+        }
+        Button("在 Finder 中显示此副本") {
+            if let url = module.usableCopy(file) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+        }
+        Button("重命名此副本…") { renaming = file; proposedName = file.url.lastPathComponent; showRename = true }
         Divider()
-        Button("移到废纸篓", role: .destructive) {
-            remove(state.selection.ids.contains(file.id) ? state.selection.ids : [file.id])
-        }.disabled(module.mutations > 0)
+        let title = targets.count > 1 ? "将所选 \(targets.count) 项移到废纸篓" : "将此副本移到废纸篓"
+        Button(title, role: .destructive) { remove(targets) }
+            .disabled(module.mutations > 0 || targets.isEmpty)
     }
 
     private func select(_ file: SavedTrayFile, order: [UUID], flags: NSEvent.ModifierFlags) {

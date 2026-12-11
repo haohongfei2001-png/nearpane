@@ -314,7 +314,7 @@ public final class EdgeWindowController: NSWindowController {
         var r = layout.frame, referenceHeight = layout.referenceHeight, referenceWidth = layout.referenceWidth
         if layout.form == .full && !userMinimized { temporarilyExpanded = false }
         if form == .compact && !temporarilyExpanded {
-            guard let rail = minimizedRailFrame(from: r, on: screen, settings: config) else {
+            guard let rail = minimizedRailFrame(from: layout.railReferenceFrame, on: screen, settings: config) else {
                 hasPlacement = false; hide(); return
             }
             r = rail

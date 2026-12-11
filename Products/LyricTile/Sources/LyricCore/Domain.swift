@@ -226,6 +226,7 @@ public enum LyricDomain {
         public let source: SourceProvenance
         public let originalFormat: Format
         public let timingLevel: TimingLevel
+        public var supportsTimingAdjustment: Bool { !instrumental && timingLevel != .none }
         public let sourceTiming: SourceTiming
         public let lanes: [Lane]
         public let instrumental: Bool

@@ -237,10 +237,20 @@ private struct HostLyricsIdleCard: View {
                 .disabled(!model.ownsSession || model.requestingPlayerAuthorization)
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("nearpane-lyrics-authorize-player")
-            } else if lyrics.requestManagementPage != nil {
-                Button("选择播放器") { onContentUse(); lyrics.requestManagementPage?("source") }
-                    .buttonStyle(.borderless)
-                    .accessibilityIdentifier("nearpane-lyrics-choose-player")
+            } else {
+                Picker("跟随播放器", selection: Binding(get: { model.settings.preferredPlayer }, set: { value in
+                    onContentUse()
+                    model.selectPlayer(value.flatMap(PlayerID.init(rawValue:)))
+                })) {
+                    Text("自动").tag(String?.none)
+                    ForEach(PlayerID.allCases, id: \.self) { player in
+                        Text(player.displayName).tag(Optional(player.rawValue))
+                    }
+                }
+                .labelsHidden()
+                .controlSize(.small)
+                .accessibilityLabel("跟随播放器")
+                .accessibilityIdentifier("nearpane-lyrics-idle-player")
             }
         }
         .padding(10)
@@ -362,7 +372,9 @@ struct HostLyricsSettings: View {
                     managementLink("完整歌词", page: .fullLyrics, identifier: "nearpane-lyrics-full")
                     if model.document != nil {
                         managementLink("歌词来源", page: .source, identifier: "nearpane-lyrics-source")
-                        managementLink("时间校准", page: .adjustment, identifier: "nearpane-lyrics-adjustment")
+                        if model.canAdjustTiming {
+                            managementLink("时间校准", page: .adjustment, identifier: "nearpane-lyrics-adjustment")
+                        }
                     }
                     if model.ownsSession {
                         if model.settings.onlineLyrics {

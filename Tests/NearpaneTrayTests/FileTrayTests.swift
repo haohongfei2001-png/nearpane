@@ -393,6 +393,45 @@ struct FileTrayTests {
         }
     }
 
+    @Test func queuedVersionIsPinnedAtProviderReplyBeforeProcessingAnotherMember() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let queued = root.appendingPathComponent("B.txt"), healthy = root.appendingPathComponent("C.txt")
+        try Data("alpha".utf8).write(to: queued)
+        try Data("other".utf8).write(to: healthy)
+        let first = DroppedFileURLs.Reply.file(queued)
+        let second = DroppedFileURLs.Reply.file(healthy)
+        try Data("bravo".utf8).write(to: queued, options: .atomic)
+        let store = TrayFileStore(root: root.appendingPathComponent("saved"))
+        let expected = try #require(first.fingerprint)
+        await #expect(throws: TrayFileSourceChanged.self) {
+            try await store.saveDroppedCopy(queued, matching: expected)
+        }
+        let saved = try await store.saveDroppedCopy(healthy, matching: second.fingerprint)
+        #expect(saved?.url.lastPathComponent == "C.txt")
+        #expect(try await store.recent().count == 1)
+        #expect(try Data(contentsOf: queued) == Data("bravo".utf8))
+    }
+
+    @Test @MainActor func alreadyPresentedDropOnlyUpdatesContentAndNextIndependentBatchStillAnnounces() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("good.txt")
+        try Data("saved".utf8).write(to: url)
+        let module = FileTrayModule(existingRoot: root.appendingPathComponent("saved"))
+        try module.start()
+        defer { module.stop() }
+        #expect(module.importDroppedFiles([NSItemProvider(object: url as NSURL), NSItemProvider(object: root as NSURL)],
+                                         alreadyPresented: true))
+        await module.finishStopping()
+        #expect(module.archivedFiles.count == 1 && module.importedFilesRevision == 0 && module.importIssue != nil)
+        #expect(module.importDroppedFiles([NSItemProvider(object: url as NSURL)]))
+        await module.finishStopping()
+        #expect(module.archivedFiles.count == 2 && module.importedFilesRevision == 1 && module.importIssue == nil)
+    }
+
     @Test @MainActor func anOlderLateImportErrorDoesNotReplaceANewerFailure() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

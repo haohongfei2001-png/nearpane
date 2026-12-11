@@ -157,6 +157,9 @@ public enum DualSurfacePolicy {
 /// window; a newly selected domain can therefore grow from a buttons-only state.
 public struct DualSurfaceLayout: Equatable, Sendable {
     public let buttonBoard: SurfaceRect?
+    /// Length of the persistent selector alone. A temporary active shortcut,
+    /// capture control or expanded workspace does not move its screen anchor.
+    public let compactButtonExtent: Double
     public let overflowBoard: SurfaceRect?
     public let activeModuleID: String?
     public let content: SurfaceLayout
@@ -200,6 +203,9 @@ public struct DualSurfaceLayout: Equatable, Sendable {
         let buttonExtent = enabled.isEmpty ? 0 : DualSurfacePolicy.buttonBoardExtent(
             itemCount: favoriteCount + currentButtonCount + (showsCancel ? 1 : 0), horizontal: horizontal,
             showsOverflow: showsOverflow, thickness: thickness)
+        compactButtonExtent = currentButtonCount == 0 && !showsCancel ? buttonExtent :
+            (enabled.isEmpty ? 0 : DualSurfacePolicy.buttonBoardExtent(itemCount: favoriteCount,
+                horizontal: horizontal, showsOverflow: showsOverflow, thickness: thickness))
         let overflowExtent = overflowExpanded && showsOverflow ? DualSurfacePolicy.buttonBoardExtent(
             itemCount: enabled.count + (captureSessionActive ? 1 : 0), horizontal: horizontal,
             showsOverflow: true, thickness: thickness) : 0

@@ -100,6 +100,39 @@ private actor FeedbackOpenGate {
 @Suite("Nearpane private feedback")
 @MainActor
 struct ProductFeedbackUITests {
+    @Test func previewRevealsItsStartInTheExistingClipViewAndDoesNotStealFocus() async throws {
+        _ = NSApplication.shared
+        for size in [NSSize(width: 360, height: 168), NSSize(width: 540, height: 760)] {
+            let window = NSWindow(contentRect: .init(x: 0, y: 0, width: size.width, height: 260),
+                                  styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            defer { window.contentView = nil; window.close() }
+            let scroll = NSScrollView(frame: window.contentView!.bounds)
+            window.contentView = scroll
+            let document = NSView(frame: .init(x: 0, y: 0, width: size.width, height: 1400))
+            scroll.documentView = document
+            let anchor = FeedbackPreviewReveal.Anchor(frame: .init(origin: .init(x: 0, y: 90), size: size))
+            document.addSubview(anchor)
+            window.contentView?.layoutSubtreeIfNeeded()
+            let clip = scroll.contentView
+            clip.scroll(to: NSPoint(x: 0, y: document.bounds.height - clip.bounds.height))
+            #expect(clip.documentVisibleRect.minY > anchor.frame.maxY)
+            let focus = window.firstResponder
+            anchor.request = 1
+            anchor.schedule()
+            for _ in 0..<40 where clip.documentVisibleRect.minY > anchor.frame.maxY {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            #expect(clip.documentVisibleRect.maxY >= anchor.frame.maxY - 1)
+            #expect(clip.documentVisibleRect.minY <= anchor.frame.maxY - min(168, size.height))
+            #expect(window.firstResponder === focus)
+            clip.scroll(to: NSPoint(x: 0, y: 0))
+            anchor.schedule()
+            await Task.yield()
+            #expect(clip.documentVisibleRect.minY == 0)
+        }
+    }
+
     @Test func loadingSavedDraftDoesNotOfferAnEditorThatDiscardsInput() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("NearpaneFeedbackOpen-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -263,9 +296,14 @@ struct ProductFeedbackUITests {
         controller.edit { $0.text = "合成反馈第一版" }
         controller.preparePreview()
         #expect(controller.preview != nil)
+        controller.expanded = false
+        controller.expanded = true
+        #expect(controller.content.text == "合成反馈第一版")
         controller.edit { $0.text = "修改后的合成反馈" }
         #expect(controller.preview == nil)
         await controller.sendPreview()
+        controller.preparePreview()
+        #expect(controller.preview?.text == "修改后的合成反馈")
         #expect(await transport.requests.isEmpty)
         #expect(controller.records.isEmpty)
         #expect(await controller.prepareForTermination())

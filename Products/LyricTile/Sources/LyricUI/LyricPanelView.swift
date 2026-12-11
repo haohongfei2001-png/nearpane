@@ -278,7 +278,7 @@ public struct LyricPanelView: View {
                     .focused($controlsFocused)
             }
             VStack(alignment: .leading, spacing: 2) {
-                if interactive { LyricSongMenu(model: model, dark: dark, onContentUse: onContentUse).frame(height: 16) }
+                if interactive { LyricSongMenu(model: model, dark: dark, allowsManagement: !inheritsHostAppearance, onContentUse: onContentUse).frame(height: 16) }
                 else {
                     Text(model.title).font(.system(size: 12, weight: .medium)).foregroundStyle(primary)
                         .lineLimit(1).help(model.title)

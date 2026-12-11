@@ -129,6 +129,97 @@ import Testing
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.screenshots && controller.window === window)
     }
 
+    @Test func horizontalButtonsAndFoldedAnchorStayPutWhenWorkspaceChanges() throws {
+        let domains = [BuiltinCatalog.lyrics, BuiltinCatalog.files, BuiltinCatalog.memo,
+                       BuiltinCatalog.tasks, BuiltinCatalog.screenshots]
+        for edge in [SurfaceEdge.top, .bottom] {
+            for width in [1024.0, 1280, 1440, 1920] {
+                let usable = SurfaceRect(x: -width, y: 35, width: width, height: 900)
+                let screen = ScreenGeometry(id: "horizontal-anchor", frame: usable, visibleFrame: usable)
+                for height in [160.0, 192, 280] {
+                    var settings = DisplaySettings()
+                    settings.edge = edge
+                    settings.measures[.panelHeight] = Measure(height)
+                    for count in 1...domains.count {
+                        let ids = Array(domains.prefix(count))
+                        func layout(_ active: String?) throws -> PanelSizeLayout {
+                            try #require(PanelSizeLayout(settings: settings, screen: screen, edge: edge,
+                                content: .toolsOnly, voice: false, tray: active == BuiltinCatalog.screenshots,
+                                floating: false, toolOrder: ids, lyricsHeight: 192, notesHeight: 280,
+                                activeModuleID: active, favoriteButtonCount: min(count, 4),
+                                enabledButtonCount: count, usesDualSurface: true))
+                        }
+                        let closed = try layout(nil)
+                        let firstCenter = closed.frame.x + 6 + 28
+                        for id in ids {
+                            let open = try layout(id)
+                            #expect(open.frame.width > closed.frame.width)
+                            #expect(abs(open.frame.x - closed.frame.x) < 0.01)
+                            #expect(firstCenter >= open.frame.x + 6 && firstCenter < open.frame.x + 62)
+                            #expect(open.railReferenceFrame == closed.railReferenceFrame)
+                            #expect(open.frame.x >= usable.x && open.frame.x + open.frame.width <= 0)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func horizontalRailIgnoresBackgroundSelectionAndExpandsAtOriginalButtons() async throws {
+        _ = NSApplication.shared
+        let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.memo,
+                   BuiltinCatalog.tasks, BuiltinCatalog.clock]
+        let favorites = Set(ids.prefix(4))
+        var configuration = HostConfiguration()
+        configuration.modules = BuiltinCatalog.manifests.map {
+            ModulePreference(id: $0.id, enabled: ids.contains($0.id), pinned: favorites.contains($0.id))
+        }
+        let host = HostSession(store: MemoryConfigurationStore(configuration), includeSampleModules: false)
+        await host.start()
+        let controller = EdgeWindowController(host: host)
+        defer { controller.close(); host.stop() }
+        let frame = SurfaceRect(width: 1440, height: 900)
+        let screen = ScreenGeometry(id: "horizontal-rail", frame: frame, visibleFrame: frame)
+        for edge in [SurfaceEdge.top, .bottom] {
+            var settings = DisplaySettings()
+            settings.edge = edge
+            await host.setDisplaySettings(settings, id: screen.id)
+            controller.domainSelection.closeDomain()
+            #expect(await host.setSurfaceMinimized(false))
+            controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+            let buttons = try #require(controller.requestedFrame)
+            #expect(await host.setSurfaceMinimized(true))
+            controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+            let rail = try #require(controller.requestedFrame)
+            #expect(rail.width == 44 && rail.height == 82)
+            #expect(abs(rail.maxX - buttons.maxX) < 0.01)
+            #expect(controller.domainSelection.presentAutomatically(BuiltinCatalog.files, favoriteIDs: favorites))
+            controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+            #expect(controller.requestedFrame == rail)
+            controller.toggleTemporaryExpansion()
+            let opened = try #require(controller.requestedFrame)
+            #expect(abs(opened.minX - buttons.minX) < 0.01 && opened.width > buttons.width)
+            controller.toggleTemporaryExpansion()
+            #expect(controller.requestedFrame == rail)
+        }
+    }
+
+    @Test func wideWorkspaceClampsToScreenWithoutMovingTheFoldedReference() throws {
+        let safe = SurfaceRect(x: 1450, y: -300, width: 440, height: 680)
+        let screen = ScreenGeometry(id: "narrow-horizontal", frame: safe, visibleFrame: safe)
+        let ids = [BuiltinCatalog.voice, BuiltinCatalog.files, BuiltinCatalog.memo,
+                   BuiltinCatalog.tasks, BuiltinCatalog.clock]
+        func layout(_ active: String?) throws -> PanelSizeLayout {
+            try #require(PanelSizeLayout(settings: .init(), screen: screen, edge: .top,
+                content: .toolsOnly, voice: active == BuiltinCatalog.voice, tray: false,
+                floating: false, toolOrder: ids, activeModuleID: active, favoriteButtonCount: 4,
+                enabledButtonCount: ids.count, usesDualSurface: true))
+        }
+        let closed = try layout(nil), open = try layout(BuiltinCatalog.voice)
+        #expect(open.frame.x >= safe.x && open.frame.x + open.frame.width <= safe.x + safe.width)
+        #expect(open.railReferenceFrame == closed.railReferenceFrame)
+    }
+
     @Test func minimizedExpansionKeepsNaturalLengthAndConfiguredAnchorsOnEveryEdge() async throws {
         let host = HostSession(store: MemoryConfigurationStore())
         await host.start()

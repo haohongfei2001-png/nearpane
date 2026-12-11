@@ -74,7 +74,7 @@ struct TrayFileInventory: Sendable {
 protocol TrayFileStorage: Sendable {
     var root: URL { get }
     func save(_ source: URL) async throws -> SavedTrayFile
-    func save(_ source: URL, admittedAt: Date) async throws -> SavedTrayFile
+    func save(_ source: URL, admittedAt: Date, matching expected: TrayFileFingerprint?) async throws -> SavedTrayFile
     func saveDownload(_ source: URL, matching expected: TrayFileFingerprint) async throws -> SavedTrayFile
     func recent(now: Date) async throws -> [SavedTrayFile]
     func inventory(now: Date) async throws -> TrayFileInventory
@@ -87,7 +87,7 @@ extension TrayFileStorage {
     /// Both drag targets can receive the URLs exported by this very archive.
     /// Suppress only an existing payload in our own UUID directory. Names,
     /// import origins and content hashes do not identify a self-drop.
-    func saveDroppedCopy(_ source: URL, admittedAt: Date = .now) async throws -> SavedTrayFile? {
+    func saveDroppedCopy(_ source: URL, admittedAt: Date = .now, matching expected: TrayFileFingerprint? = nil) async throws -> SavedTrayFile? {
         guard source.isFileURL else { throw CocoaError(.fileReadUnsupportedScheme) }
         let parent = source.deletingLastPathComponent()
         let resolved = parent.resolvingSymlinksInPath()
@@ -108,11 +108,12 @@ extension TrayFileStorage {
                 if try TrayFileStore.isStoredCopy(source, identity: identity, directory: resolved) { return nil }
             }
         }
-        return try await save(source, admittedAt: admittedAt)
+        return try await save(source, admittedAt: admittedAt, matching: expected)
     }
 
-    func save(_ source: URL, admittedAt: Date) async throws -> SavedTrayFile {
-        try await save(source)
+    func save(_ source: URL, admittedAt: Date, matching expected: TrayFileFingerprint?) async throws -> SavedTrayFile {
+        if let expected, try TrayFileFingerprint.read(source) != expected { throw TrayFileSourceChanged() }
+        return try await save(source)
     }
     func retainedInventory() async throws -> TrayFileInventory {
         try await inventory(now: .now)
@@ -182,8 +183,8 @@ actor TrayFileStore: TrayFileStorage {
         try save(source, expected: nil)
     }
 
-    func save(_ source: URL, admittedAt: Date) async throws -> SavedTrayFile {
-        try save(source, expected: nil, admittedAt: admittedAt)
+    func save(_ source: URL, admittedAt: Date, matching expected: TrayFileFingerprint?) async throws -> SavedTrayFile {
+        try save(source, expected: expected, admittedAt: admittedAt)
     }
 
     func saveDownload(_ source: URL, matching expected: TrayFileFingerprint) async throws -> SavedTrayFile {

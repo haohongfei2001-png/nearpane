@@ -10,6 +10,52 @@ import Testing
 struct FileArchiveContinuityTests {
     private typealias Native = TrayCaptureSessionTests
 
+    @Test func fifthFileScrollsInPlaceOnVerticalAndHorizontalHosts() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let sources = (0..<5).map { root.appendingPathComponent("file-\($0).txt") }
+        for source in sources { try Data(source.lastPathComponent.utf8).write(to: source) }
+        let module = FileTrayModule(existingRoot: root.appendingPathComponent("saved"))
+        try module.start()
+        defer { module.stop() }
+        await module.importFiles(sources)
+        for size in [CGSize(width: 248, height: 144), CGSize(width: 216, height: 248)] {
+            let frame = CGRect(origin: .zero, size: size)
+            let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            defer { window.orderOut(nil); window.close() }
+            let hosting = NSHostingView(rootView: FileTraySurface(module).frame(width: size.width, height: size.height)
+                .transaction { $0.disablesAnimations = true })
+            hosting.sizingOptions = []
+            hosting.frame = frame
+            window.contentView = hosting
+            window.center()
+            window.orderFront(nil)
+            func boardScroll() -> NSScrollView? {
+                hosting.layoutSubtreeIfNeeded()
+                return views(hosting).compactMap { $0 as? NSScrollView }.first
+            }
+            func offsetFromLatest(_ scroll: NSScrollView) -> CGFloat {
+                guard let document = scroll.documentView else { return .infinity }
+                return document.isFlipped ? document.bounds.maxY - scroll.documentVisibleRect.maxY
+                    : scroll.documentVisibleRect.minY - document.bounds.minY
+            }
+            try await until("a four-file viewport at the latest end") {
+                guard let scroll = boardScroll(), let document = scroll.documentView else { return false }
+                return scroll.contentView.bounds.height <= 145 &&
+                    document.bounds.height - scroll.contentView.bounds.height >= 60 && abs(offsetFromLatest(scroll)) <= 2
+            }
+            let scroll = try #require(boardScroll())
+            try await scrollDown(scroll, in: window, delta: 24)
+            try await until("the fifth file enters the same viewport") { offsetFromLatest(scroll) >= 55 }
+            try await scrollDown(scroll, in: window, delta: -24)
+            try await until("the board returns to its latest end") { abs(offsetFromLatest(scroll)) <= 2 }
+            #expect(module.archivedFiles.count == 5 && module.rowCount == 2)
+        }
+    }
+
     @Test func scrolledSelectionSurvivesLeavingReturningAndAnInventoryRefresh() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-file-browse-" + UUID().uuidString)
@@ -181,7 +227,7 @@ struct FileArchiveContinuityTests {
         try #require(ready(), "Timed out: \(stage). \(diagnostics())")
     }
 
-    private func scrollDown(_ scroll: NSScrollView, in window: NSWindow) async throws {
+    private func scrollDown(_ scroll: NSScrollView, in window: NSWindow, delta: Int32 = -80) async throws {
         try #require(window.isVisible && window.screen != nil)
         let content = try #require(window.contentView)
         for index in 0...8 {
@@ -195,7 +241,7 @@ struct FileArchiveContinuityTests {
             try #require(ancestor === scroll && hit.window === window,
                 "Wheel input must hit the actual archive scroll hierarchy in its window")
             let cg = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1,
-                wheel1: index < 8 ? -80 : 0, wheel2: 0, wheel3: 0))
+                wheel1: index < 8 ? delta : 0, wheel2: 0, wheel3: 0))
             cg.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
             // Core Graphics phase values: began = 1, changed = 2, ended = 4.
             cg.setIntegerValueField(.scrollWheelEventScrollPhase, value: index == 0 ? 1 : index < 8 ? 2 : 4)

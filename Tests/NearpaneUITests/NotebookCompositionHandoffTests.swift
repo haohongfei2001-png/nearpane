@@ -19,11 +19,33 @@ import Testing
         #expect(paper.selectedRange() == NSRange(location: 5, length: 2))
         #expect((paper.string as NSString).substring(with: paper.selectedRange()) == "乙丙")
         #expect(fixture.window.firstResponder === sidebar)
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        #expect(paper.writeSelection(to: pasteboard, types: paper.writablePasteboardTypes))
+        #expect(pasteboard.string(forType: .string) == "乙丙")
         sidebar.insertText("新", replacementRange: NSRange(location: 5, length: 1))
         try await fixture.settle { paper.string == "序🧪甲甲新丙丁" }
         #expect(paper.selectedRange().length == 0)
         #expect(fixture.window.firstResponder === sidebar)
         #expect(await fixture.notebook.finishSaving())
+    }
+
+    @Test func repeatedPrefixDoesNotMoveALateChineseCommitToTheWrongCharacter() async throws {
+        let fixture = try Fixture(original: "甲甲甲")
+        defer { fixture.close() }
+        let paper = try await fixture.mainEditor()
+        try fixture.beginComposition(in: paper, text: "ni", at: 1)
+        try await fixture.hideMain()
+        let sidebar = try await fixture.sidebarEditor()
+        try #require(fixture.window.makeFirstResponder(sidebar))
+        sidebar.insertText("甲", replacementRange: NSRange(location: 0, length: 0))
+        try #require(fixture.notebook.continuousText == "甲甲甲甲" && paper.hasMarkedText())
+        paper.insertText("你", replacementRange: paper.markedRange())
+        #expect(fixture.notebook.continuousText == "甲甲你甲甲")
+        #expect(paper.selectedRange() == NSRange(location: 3, length: 0))
+        #expect(fixture.window.firstResponder === sidebar)
+        #expect(await fixture.notebook.finishSaving())
+        #expect(SidebarNotebook(directory: fixture.directory).continuousText == "甲甲你甲甲")
     }
 
     @Test func consumedRecordJumpDoesNotReplayOverANewerManualSelection() async throws {

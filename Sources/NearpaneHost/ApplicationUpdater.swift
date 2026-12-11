@@ -29,6 +29,7 @@ final class ApplicationUpdater: NSObject, ObservableObject {
     private var pendingInstallation: (() -> Void)?
     private var checkingRelaunch = false
     private var installationGeneration: UInt64 = 0
+    private var presentationGeneration: UInt64 = 0
     private var installerRequestedTermination = false
     private var installOnQuitHandler: (() -> Void)?
     private var engineReady = false
@@ -56,6 +57,7 @@ final class ApplicationUpdater: NSObject, ObservableObject {
         userDriver.retryInstallation = { [weak self] install in self?.deferInstallation(install) }
         userDriver.installationPresentationChanged = { [weak self] phase in
             guard let self, !stopped else { return }
+            presentationGeneration &+= 1
             // A fresh installer retry replaces a previous on-quit fallback,
             // even if its activity check is still suspended. Do not start it
             // until the user presses the driver's button. A result must stay
@@ -294,6 +296,37 @@ final class ApplicationUpdater: NSObject, ObservableObject {
         guard wasInstalling else { return }
         offerOnQuitRetryIfNeeded()
         status = reason.map { "安装暂缓。" + $0 } ?? "安装暂缓。请先完成阻止退出的操作，再选择继续安装。"
+    }
+
+    /// An AppKit refusal sheet may outlive its Sparkle offer. Bind retry to
+    /// this exact admission and UI action. Never replace it with NSApp.terminate:
+    /// an ordinary quit lacks the installer's fresh checks and relaunch intent.
+    func installationRetry() -> (@MainActor () -> Bool)? {
+        guard !stopped, !checkingRelaunch, !installerRequestedTermination else { return nil }
+        let generation = installationGeneration
+        let presentation = presentationGeneration
+        if installationDeferred, pendingInstallation != nil {
+            return { [weak self] in
+                guard let self, !stopped, installationGeneration == generation,
+                      presentationGeneration == presentation, pendingInstallation != nil,
+                      !checkingRelaunch, !installerRequestedTermination else { return false }
+                continueInstallation()
+                return true
+            }
+        }
+        #if canImport(Sparkle)
+        if userDriver.phase == .installing, userDriver.terminationRetry != nil, driverOwnsInstallationAction {
+            return { [weak self] in
+                guard let self, !stopped, installationGeneration == generation,
+                      presentationGeneration == presentation, userDriver.phase == .installing,
+                      userDriver.terminationRetry != nil, driverOwnsInstallationAction,
+                      !checkingRelaunch, !installerRequestedTermination else { return false }
+                userDriver.performPrimary()
+                return true
+            }
+        }
+        #endif
+        return nil
     }
 
     private func offerOnQuitRetryIfNeeded() {

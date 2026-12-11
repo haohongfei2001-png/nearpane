@@ -1,8 +1,52 @@
+import AppKit
 import Foundation
+import UniformTypeIdentifiers
 import Testing
 @testable import NearpaneTray
 
 struct FileArchiveManagementTests {
+    @Test @MainActor func fileMenuScopesTargetsToTheClickedRowAndVisibleSelection() {
+        let navigation = FileArchiveNavigationState()
+        let a = UUID(), b = UUID(), c = UUID(), d = UUID()
+        navigation.selectAll(in: [a, b, c])
+        #expect(navigation.removalTargets(for: b, in: [a, b, c, d]) == [a, b, c])
+        #expect(navigation.removalTargets(for: d, in: [a, b, c, d]) == [d])
+        #expect(navigation.removalTargets(for: b, in: [b, c, d]) == [b, c])
+        #expect(navigation.removalTargets(for: b, in: [d]).isEmpty)
+        navigation.query = "filtered"
+        #expect(navigation.removalTargets(for: b, in: [b, c]) == [b])
+    }
+
+    @Test @MainActor func boardDragRejectsMovedCopiesAndCanRecoverWithoutARestart() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        let source = root.appendingPathComponent("ABC.txt")
+        try Data("payload".utf8).write(to: source)
+        let module = FileTrayModule(existingRoot: root.appendingPathComponent("saved"))
+        try module.start()
+        defer { module.stop() }
+        await module.importFiles([source])
+        let file = try #require(module.archivedFiles.first)
+        let provider = module.dragProvider(for: file)
+        let type = UTType.fileURL.identifier
+        #expect(provider.hasItemConformingToTypeIdentifier(type))
+        let outside = root.appendingPathComponent("outside.txt")
+        try fm.moveItem(at: file.url, to: outside)
+        let result: Data? = await withCheckedContinuation { reply in
+            _ = provider.loadDataRepresentation(forTypeIdentifier: type) { data, _ in reply.resume(returning: data) }
+        }
+        #expect(result == nil)
+        let stale = module.dragProvider(for: file)
+        #expect(!stale.hasItemConformingToTypeIdentifier(type) && module.needsFileRefresh)
+        #expect(module.feedback?.contains("ABC.txt") == true)
+        try fm.moveItem(at: outside, to: file.url)
+        await module.recoverMovedCopies()
+        #expect(module.dragProvider(for: file).hasItemConformingToTypeIdentifier(type))
+        #expect(module.usableCopy(file) == file.url && !module.needsFileRefresh)
+    }
+
     @Test func aSiblingCannotTakeOverARenamedOrTrashedRecordEvenWithIdenticalBytes() async throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)

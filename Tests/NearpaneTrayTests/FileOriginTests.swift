@@ -16,6 +16,34 @@ struct FileOriginTests {
         #expect(Set(labels).count == 2 && labels.allSatisfy { $0.contains(source.path) })
     }
 
+    @Test func fiveVersionsKeepTheirLabelsAcrossFilteringRestartAndRemovingOneCopy() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        let source = root.appendingPathComponent("report.txt")
+        let store = TrayFileStore(root: root.appendingPathComponent("saved"))
+        var records: [SavedTrayFile] = []
+        for version in 1...5 {
+            try Data("v\(version)".utf8).write(to: source)
+            records.append(try await store.save(source))
+        }
+        let hints = SavedTrayFile.originHints(in: records)
+        #expect(Set(hints.values).count == 5)
+        let reopened = TrayFileStore(root: store.root)
+        let files = try await reopened.recent()
+        let filtered = try await FileArchiveIndex().snapshot(files: files, revision: 1, query: "report")
+        #expect(filtered.originHints == hints && filtered.files.count == 5)
+        let removed = records[2]
+        let outside = root.appendingPathComponent("moved.txt")
+        try await reopened.trash(removed) { try FileManager.default.moveItem(at: $0, to: outside) }
+        let remaining = try await reopened.recent()
+        let reduced = SavedTrayFile.originHints(in: remaining)
+        #expect(remaining.count == 4 && reduced[removed.id] == nil)
+        for file in remaining { #expect(reduced[file.id] == hints[file.id]) }
+        #expect(try Data(contentsOf: source) == Data("v5".utf8))
+    }
+
     @Test func equalSizeSameNamedImportsRetainDistinctRealOriginsAcrossRestartAndRename() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

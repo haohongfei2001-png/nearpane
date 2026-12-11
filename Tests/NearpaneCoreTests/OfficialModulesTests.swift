@@ -741,7 +741,7 @@ struct OfficialModulesTests {
 }
 
 private struct ModuleInstallFixture: Sendable {
-    static let recentArchiveSizes: [Int: Int64] = [123: 284_777, 127: 284_774, 129: 284_769, 130: 284_765]
+    static let recentArchiveSizes: [Int: Int64] = [123: 284_777, 127: 284_774, 129: 284_769, 130: 284_765, 131: 284_765]
     static let publishedBuilds = [101, 103, 105, 107, 113, 115, 116, 118, 120] + recentArchiveSizes.keys.sorted()
     static let published101SHA = "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81"
     static let published103SHA = "9c975413786db66ebba675ee88539d817adf2e185e388995aa19d7701c76d464"
@@ -760,6 +760,7 @@ private struct ModuleInstallFixture: Sendable {
         case 123: "c5bf0f9d377becb5fcfe3c67a123950d3c36655c34c935d61b4c52c83c4330a9"
         case 127: "edb947f19ca44ce592efc7e48da8a6b02f5e7acfd80c80e9fd51d3c6d3fdedc9"
         case 129: "6aba7ad8819d4a586bae8634888a84b120a8951cda8e78d138f0f8d482a6e55b"
+        case 131: "3683e9de32a8929d7914c26965accc8583e93348e981f513aaad183766af3735"
         case 130: "6050049b5cd0cd438c289587f99a7ba4a499c699adb6db6443cc83180f6d4a41"
         default: preconditionFailure("Unknown release archive")
         }
@@ -775,6 +776,7 @@ private struct ModuleInstallFixture: Sendable {
         case 127: "0.0.7"
         case 129: "0.0.9"
         case 130: "0.0.10"
+        case 131: "0.0.11"
         default: preconditionFailure("Unknown release version")
         }
     }

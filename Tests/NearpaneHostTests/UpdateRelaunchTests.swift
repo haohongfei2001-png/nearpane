@@ -5,6 +5,26 @@ import Testing
 @MainActor @Suite struct UpdateRelaunchTests {
     @MainActor private final class Activity { var busy = true }
 
+    @Test func refusalRetryIsBoundToTheOriginalInstallerAndRunsOnce() async throws {
+        let updater = ApplicationUpdater(allowNetwork: false)
+        var calls = 0
+        #expect(updater.registerInstallationOnQuit(version: "A", install: { calls += 1 }))
+        updater.willRequestInstallation()
+        updater.terminationWasCancelled(reason: "保存中")
+        let stale = try #require(updater.installationRetry())
+        #expect(updater.registerInstallationOnQuit(version: "B", install: { calls += 10 }))
+        #expect(!stale() && calls == 0)
+        updater.willRequestInstallation()
+        updater.terminationWasCancelled(reason: "恢复中")
+        let retry = try #require(updater.installationRetry())
+        #expect(retry())
+        #expect(!retry())
+        for _ in 0..<100 where calls == 0 { await Task.yield() }
+        #expect(calls == 10 && updater.terminationGeneration != nil)
+        updater.stop()
+        #expect(!retry())
+    }
+
     @Test func busyDownloadCanFinishButApplyAndQuitBothNeedFreshAdmission() async throws {
         let activity = Activity()
         var invoked = 0
@@ -294,6 +314,22 @@ import Testing
         #expect(!updater.canSwitchProfile)
         updater.userDriver.performPrimary()
         #expect(retries == 2 && oldInstalls == 0)
+        updater.stop()
+    }
+
+    @Test func refusalSheetCannotInvokeANewerSparkleRetry() async throws {
+        let updater = ApplicationUpdater(allowNetwork: false)
+        var retries = 0
+        updater.willRequestInstallation()
+        updater.userDriver.showInstallingUpdate(withApplicationTerminated: false) { retries += 1 }
+        updater.terminationWasCancelled()
+        let stale = try #require(updater.installationRetry())
+        updater.userDriver.showInstallingUpdate(withApplicationTerminated: false) { retries += 10 }
+        #expect(!stale() && retries == 0)
+        let current = try #require(updater.installationRetry())
+        #expect(current())
+        for _ in 0..<100 where retries == 0 { await Task.yield() }
+        #expect(retries == 10 && !current())
         updater.stop()
     }
 

@@ -1025,7 +1025,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             case .update, .feedback: settingsNavigation.showApplicationServices()
             case .startup, .profile, .windows, .configuration, .modules, .desktop: settingsNavigation.showGeneral()
             }
-            presentTerminationFailure(failure.reason)
+            presentTerminationFailure(failure.reason, installing: request != nil)
         }
         terminationPreparation = preparation
         terminationTask = Task {
@@ -1140,18 +1140,26 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }, operation: { modules?.prepareNotebookShutdown() != false })
     }
 
-    private func presentTerminationFailure(_ reason: String) {
+    private func presentTerminationFailure(_ reason: String, installing: Bool = false) {
         guard passiveDisplayID == nil, terminationFailureAlert == nil else { return }
         showSettings()
         let alert = NSAlert()
-        alert.messageText = "暂时无法退出 Nearpane"
+        let retry = installing ? updater?.installationRetry() : nil
+        alert.messageText = installing ? "更新安装已暂缓" : "暂时无法退出 Nearpane"
         alert.informativeText = reason
         alert.addButton(withTitle: "继续使用")
-        alert.addButton(withTitle: "重试退出")
+        alert.addButton(withTitle: installing ? (retry == nil ? "查看更新" : "继续安装") : "重试退出")
         terminationFailureAlert = alert
         let completed: (NSApplication.ModalResponse) -> Void = { [weak self] response in
-            self?.terminationFailureAlert = nil
-            if response == .alertSecondButtonReturn { NSApp.terminate(nil) }
+            guard let self else { return }
+            terminationFailureAlert = nil
+            guard response == .alertSecondButtonReturn else { return }
+            if installing {
+                // Do not overlap a timed-out save or reuse an expired callback.
+                if terminationTask == nil, retry?() == true { return }
+                settingsNavigation.showApplicationServices()
+                showSettings()
+            } else { NSApp.terminate(nil) }
         }
         if let window = settings?.window, window.attachedSheet == nil {
             alert.beginSheetModal(for: window, completionHandler: completed)

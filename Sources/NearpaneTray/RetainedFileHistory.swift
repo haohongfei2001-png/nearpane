@@ -14,6 +14,8 @@ private typealias HistoryState<Value> = SwiftUI.State<Value>
     @HistoryState private var query = ""
     @HistoryState private var preview: SavedTrayFile?
     @HistoryState private var failed = false
+    @HistoryState private var readRevision: UInt64 = 0
+    @HistoryState private var resultQuery: String?
 
     public init(module: FileTrayModule) { self.module = module }
 
@@ -31,12 +33,16 @@ private typealias HistoryState<Value> = SwiftUI.State<Value>
                     .textFieldStyle(.roundedBorder)
                     .accessibilityIdentifier("history-search-files")
                 if inventory.incomplete {
-                    Text("部分文件暂时无法读取。").font(.caption).foregroundStyle(.secondary)
+                    HStack {
+                        Text("部分文件暂时无法读取。").font(.caption).foregroundStyle(.secondary)
+                        Button("重新读取") { readRevision &+= 1 }
+                    }
                 }
                 VStack {
-                    if let results {
+                    if let results, resultQuery == query {
                         if results.files.isEmpty {
-                            ContentUnavailableView(query.isEmpty ? "还没有文件" : "没有匹配的文件",
+                            ContentUnavailableView(inventory.incomplete ? "暂时无法显示全部文件" :
+                                                   (query.isEmpty ? "还没有文件" : "没有匹配的文件"),
                                                    systemImage: "doc")
                         } else {
                             ScrollView {
@@ -54,19 +60,28 @@ private typealias HistoryState<Value> = SwiftUI.State<Value>
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .task(id: query) {
-                    guard let snapshot = try? await index.snapshot(files: inventory.files, revision: 0, query: query),
-                          !Task.isCancelled else { return }
+                    let requested = query
+                    guard let snapshot = try? await index.snapshot(files: inventory.files, revision: readRevision, query: requested),
+                          !Task.isCancelled, requested == query else { return }
                     results = snapshot
+                    resultQuery = requested
                 }
             } else if failed {
                 ContentUnavailableView("暂时无法读取文件", systemImage: "doc.questionmark")
+                Button("重新读取") { readRevision &+= 1 }
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .task {
-            do { inventory = try await module.retainedInventory() }
-            catch { failed = true }
+        .task(id: readRevision) {
+            failed = false
+            inventory = nil
+            results = nil
+            do {
+                let snapshot = try await module.retainedInventory()
+                guard !Task.isCancelled else { return }
+                inventory = snapshot
+            } catch { if !Task.isCancelled { failed = true } }
         }
     }
 

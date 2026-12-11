@@ -482,6 +482,8 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
     /// a read error or an inaccessible window is never proof of termination.
     private func pruneEndedProcesses() throws {
         var observations: [Int32: PublicBoundaryProcessState] = [:]
+        let original = entries
+        var expired = [String]()
         for (key, record) in entries {
             let state: PublicBoundaryProcessState
             if let known = observations[record.pid] { state = known }
@@ -495,6 +497,15 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             }
             guard state.hasEnded(record.launch) else { continue }
             entries[key] = nil
+            expired.append(key)
+        }
+        // Keep all outstanding obligations and leases until the pruning
+        // transaction is durable, even in a mixed live/expired journal.
+        do { try save() } catch { entries = original; throw error }
+        for key in expired {
+            userGeometry.remove(key)
+            completedGeometry.remove(key)
+            appliedGeometry.remove(key)
             retained[key] = nil
             windowLeases[key] = nil
             previous[key] = nil
@@ -503,7 +514,6 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             elementGenerations[key] = nil
             recoveryReasons[key] = nil
         }
-        try save()
     }
 
     func tick(processes: [PublicBoundaryProcess], reservations: [PublicBoundaryReservation], visibleAreas: [SurfaceRect],

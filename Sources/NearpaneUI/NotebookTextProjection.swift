@@ -40,6 +40,26 @@ struct NotebookTextProjection {
         return next
     }
 
+    /// Derive an edit when a native range was not available. For both
+    /// derived and explicit edits, recheck the selected UTF-16 text before
+    /// exposing an actionable selection to the next Copy or Cut.
+    static func selection(_ range: NSRange, from oldText: String, to newText: String,
+                          tracked: NSRange? = nil) -> NSRange {
+        let old = oldText as NSString, new = newText as NSString
+        guard range.location != NSNotFound, range.location >= 0, range.length >= 0,
+              range.location <= old.length, range.length <= old.length - range.location else {
+            return NSRange(location: new.length, length: 0)
+        }
+        let mapped = tracked ?? difference(from: oldText, to: newText).relocating(range)
+        let position = max(0, min(mapped.location, new.length))
+        guard mapped.location == position, mapped.length >= 0, mapped.length <= new.length - position,
+              mapped.length == 0 || (mapped.length == range.length &&
+                old.substring(with: range).utf16.elementsEqual(new.substring(with: mapped).utf16)) else {
+            return NSRange(location: position, length: 0)
+        }
+        return mapped
+    }
+
     /// Find the smallest changed span without cutting a surrogate pair. This
     /// also covers native undo, paste and committed Chinese input as one edit.
     func difference(from next: String) -> NotebookTextChange {

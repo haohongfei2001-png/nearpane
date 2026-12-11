@@ -131,7 +131,12 @@ public final class ProductFeedbackController: ObservableObject {
             }
             busy = true
             defer { busy = false }
-            saveTask?.cancel()
+            // A save already inside the store can outlive cancellation.
+            // Finish it before the outbox clears this revision's local draft.
+            let acceptedSave = saveTask
+            saveTask = nil
+            acceptedSave?.cancel()
+            await acceptedSave?.value
             let draft = FeedbackDraft(kind: FeedbackKind(rawValue: preview.kind.rawValue)!, text: preview.body, revision: preview.revision)
             _ = try await engine.enqueue(draft, appVersion: preview.appVersion)
             let fresh = try await engine.store.draft()
@@ -348,10 +353,7 @@ public struct ProductFeedbackSettings: View {
                 Text(notice).font(.callout).foregroundStyle(.secondary)
                     .background(FeedbackPreviewReveal(request: controller.preview == nil ? revealPreview : 0))
             }
-            if let issue = controller.draftSaveIssue {
-                Text(issue).font(.callout).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("np.feedback.draft-save-issue")
-            }
+            if controller.preview == nil { draftWarning }
             if !controller.records.isEmpty {
                 DisclosureGroup("反馈记录（\(controller.records.count)）") {
                     ForEach(controller.records, id: \.id) { record in
@@ -379,9 +381,17 @@ public struct ProductFeedbackSettings: View {
         }.disabled(controller.busy || controller.stopping)
     }
 
+    @ViewBuilder private var draftWarning: some View {
+        if let issue = controller.draftSaveIssue {
+            Text(issue).font(.callout).foregroundStyle(.secondary)
+                .accessibilityIdentifier("np.feedback.draft-save-issue")
+        }
+    }
+
     private func previewContent(_ preview: ProductFeedbackPreview) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("发送预览").font(.headline)
+            draftWarning
             Text("Nearpane \(preview.appVersion) · \(preview.kind.label) · \(preview.area.label)")
                 .font(.caption).foregroundStyle(.secondary)
             Text(preview.systemVersion.map { "附上 macOS " + $0 } ?? "不附上 macOS 版本")
@@ -406,7 +416,7 @@ public struct ProductFeedbackSettings: View {
 /// The scrolling form belongs to the host. Reveal the inserted preview through
 /// its enclosing native clip view, without taking keyboard focus or creating
 /// a nested scroll view. Long previews start with the title and first lines.
-private struct FeedbackPreviewReveal: NSViewRepresentable {
+struct FeedbackPreviewReveal: NSViewRepresentable {
     let request: UInt64
 
     func makeNSView(context: Context) -> Anchor { Anchor() }
@@ -435,7 +445,7 @@ private struct FeedbackPreviewReveal: NSViewRepresentable {
                 let height = min(bounds.height, max(1, clip.bounds.height - 24), 260)
                 let top = isFlipped ? bounds.minY : bounds.maxY - height
                 revealed = request
-                scrollToVisible(NSRect(x: bounds.midX, y: top - 8, width: 1, height: height + 16))
+                _ = scrollToVisible(NSRect(x: bounds.midX, y: top - 8, width: 1, height: height + 16))
             }
         }
     }

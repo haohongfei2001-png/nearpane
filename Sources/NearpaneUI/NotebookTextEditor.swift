@@ -306,7 +306,8 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
 
         func trackPeerEdit(_ change: NotebookTextChange, source: UUID, from: UInt64, to: UInt64) {
-            guard source != undoSource, !hasMarkedText(), let owner = delegate as? Coordinator else { return }
+            guard source != undoSource,
+                  let owner = (delegate as? Coordinator) ?? editingSession?.editorCoordinator else { return }
             owner.trackPeerEdit(change, selection: selectedRange(), from: from, to: to)
         }
 
@@ -463,7 +464,8 @@ struct NotebookTextEditor: NSViewRepresentable {
         override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
             let replacesSelection = replacementRange == self.selectedRange()
             synchronizePendingEdit()
-            if !hasMarkedText() { (delegate as? Coordinator)?.compositionBase = self.string }
+            let target = replacesSelection || replacementRange.location == NSNotFound ? self.selectedRange() : replacementRange
+            if !hasMarkedText() { (delegate as? Coordinator)?.beginComposition(in: self, target: target) }
             nativeInputDepth += 1
             defer {
                 nativeInputDepth -= 1
@@ -764,6 +766,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         #endif
 
         override func menu(for event: NSEvent) -> NSMenu? {
+            synchronizePendingEdit()
             let standard = super.menu(for: event)
             guard let owner = contextMenuOwner, !owner.parent.contextMenuActions.isEmpty else { return standard }
             let menu = (standard?.copy() as? NSMenu) ?? NSMenu()
@@ -786,7 +789,20 @@ struct NotebookTextEditor: NSViewRepresentable {
         var recordIdentifier = ""
         var displayedRevision: UInt64?
         var pendingUndoRestore: (@MainActor @Sendable (String) -> Void)?
-        fileprivate var compositionBase: String?
+        fileprivate var compositionBase: String? {
+            didSet { if compositionBase == nil { compositionAnchor = nil } }
+        }
+        private var compositionAnchor: (original: NSRange, mapped: NSRange, revision: UInt64)?
+
+        fileprivate func beginComposition(in editor: NSTextView, target: NSRange) {
+            compositionBase = editor.string
+            compositionAnchor = nil
+            guard let revision = parent.documentHistory?.notebook?.textRevision,
+                  target.location != NSNotFound, target.location >= 0, target.length >= 0,
+                  target.location <= (editor.string as NSString).length,
+                  target.length <= (editor.string as NSString).length - target.location else { return }
+            compositionAnchor = (target, target, revision)
+        }
         fileprivate var compositionNeedsDisplaySync = false
         private var pendingNativeRange: NSRange?
         private var pendingOriginalLength = 0
@@ -828,6 +844,18 @@ struct NotebookTextEditor: NSViewRepresentable {
         private var pendingSelection: (original: NSRange, mapped: NSRange, revision: UInt64)?
 
         func trackPeerEdit(_ change: NotebookTextChange, selection: NSRange, from: UInt64, to: UInt64) {
+            if compositionBase != nil {
+                // Keep marked text native. Only move its document anchor.
+                // A conflicting edit still uses the existing scalar merge.
+                guard let anchor = compositionAnchor, anchor.revision == from,
+                      NSMaxRange(change.range) <= anchor.mapped.location ||
+                        NSMaxRange(anchor.mapped) <= change.range.location else {
+                    compositionAnchor = nil
+                    return
+                }
+                compositionAnchor = (anchor.original, change.relocating(anchor.mapped), to)
+                return
+            }
             guard selection.location != NSNotFound else { return }
             if let pending = pendingSelection, pending.original == selection, pending.revision == from {
                 pendingSelection = (selection, change.relocating(pending.mapped), to)
@@ -849,11 +877,11 @@ struct NotebookTextEditor: NSViewRepresentable {
             let original = editor.selectedRange()
             let selection: NSRange
             if let pending, pending.original == original, pending.revision == revision {
-                selection = pending.mapped
-            } else if changed, original.location != NSNotFound {
+                selection = NotebookTextProjection.selection(original, from: old, to: value, tracked: pending.mapped)
+            } else if changed {
                 // Covers detached editors, untracked replacements, native
                 // composition reconciliation and independent task rows.
-                selection = NotebookTextProjection.difference(from: old, to: value).relocating(original)
+                selection = NotebookTextProjection.selection(original, from: old, to: value)
             } else { return false }
             reconcilingStorage = true
             defer { reconcilingStorage = false }
@@ -948,6 +976,7 @@ struct NotebookTextEditor: NSViewRepresentable {
             let commandHistory = (editor as? TextView)?.commandUndoManager ?? editor.undoManager
             let undoing = commandHistory?.isUndoing == true || commandHistory?.isRedoing == true
             let base = compositionBase
+            let anchor = compositionAnchor
             compositionBase = nil
             if base != nil { compositionNeedsDisplaySync = true }
             var accepted = false
@@ -974,10 +1003,26 @@ struct NotebookTextEditor: NSViewRepresentable {
                 // complete-text fallback; ordinary typing uses the exact range.
                 var change = NotebookTextProjection.difference(from: base ?? parent.text, to: value)
                 change.baseText = base
+                // A repeated prefix can hide the location of an external
+                // insertion from a text diff. Prefer the actual native edit
+                // sequence if it still describes this exact composition.
+                var mappedCaret: NSRange?
+                if let anchor, let notebook = parent.documentHistory?.notebook,
+                   anchor.revision == notebook.textRevision, change.range == anchor.original {
+                    change.range = anchor.mapped
+                    change.baseText = notebook.continuousText
+                    let length = (change.replacement as NSString).length
+                    if editor.selectedRange() == NSRange(location: anchor.original.location + length, length: 0) {
+                        mappedCaret = NSRange(location: anchor.mapped.location + length, length: 0)
+                    }
+                }
                 change.isUndoRedo = undoing
                 change.undoSource = parent.documentHistory == nil ? nil : (editor as? TextView)?.undoSource
                 if let accept = parent.onTextEdit, let acceptance = accept(change, value) {
                     displayedRevision = acceptance.revision
+                    if let mappedCaret, let revision = parent.documentHistory?.notebook?.textRevision {
+                        pendingSelection = (editor.selectedRange(), mappedCaret, revision)
+                    }
                     if parent.documentHistory == nil, let undo = acceptance.undo, let manager = editor.undoManager {
                         registerStructureUndo(undo, manager: manager)
                     }

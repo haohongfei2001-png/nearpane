@@ -319,6 +319,9 @@ public final class OfficialModuleStore {
             (127, "0.0.7", 284_774, "edb947f19ca44ce592efc7e48da8a6b02f5e7acfd80c80e9fd51d3c6d3fdedc9"),
             (129, "0.0.9", 284_769, "6aba7ad8819d4a586bae8634888a84b120a8951cda8e78d138f0f8d482a6e55b"),
             (130, "0.0.10", 284_765, "6050049b5cd0cd438c289587f99a7ba4a499c699adb6db6443cc83180f6d4a41"),
+            // Signed 131 engineering package, Release 477553242. Existing
+            // receipts only. No distribution URL or manifest is republished.
+            (131, "0.0.11", 284_765, "3683e9de32a8929d7914c26965accc8583e93348e981f513aaad183766af3735"),
         ]
         guard let pin = reviewed.first(where: {
             $0.build < hostBuild && $0.sha256 == receipt.archiveSHA256 && $0.version == receipt.version

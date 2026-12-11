@@ -64,7 +64,7 @@ public struct EdgeSurfaceView: View {
     private func acceptFileDrop(_ providers: [NSItemProvider]) -> Bool {
         let filesEnabled = eligiblePreferences.contains { $0.id == BuiltinCatalog.files }
         guard filesEnabled, let files = modules?.fileTray else { return false }
-        guard files.importDroppedFiles(providers) else { return false }
+        guard files.importDroppedFiles(providers, alreadyPresented: true) else { return false }
         presentDomain(BuiltinCatalog.files)
         domainSelection.collapseOverflow()
         return true
