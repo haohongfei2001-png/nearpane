@@ -25,7 +25,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Recheck hover with browser frontmost, deliver three files then filter and navigate back in local Chrome draft
+      - name: Drag from Alpha, exclude Beta, cancel the selection and reselect under a filter
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
           NP_BROWSER_GROUP: '1'
@@ -38,6 +38,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: group-revisit-${{ github.run_id }}
+          name: group-cancel-${{ github.run_id }}
           path: startup
           retention-days: 14
