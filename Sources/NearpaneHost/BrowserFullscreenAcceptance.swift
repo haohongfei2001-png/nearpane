@@ -414,6 +414,34 @@ import NearpaneUI
                     try await wait("ordinary-browser-original-avoidance-restored") {
                         browserState().map { !$0.fullscreen && near($0.frame, applied) } == true
                     }
+                    let original = sidebar.frame
+                    let grip = CGPoint(x: original.minX + 2, y: original.midY)
+                    let wider = CGPoint(x: grip.x - 32, y: grip.y)
+                    try await ExperienceV23Acceptance.drag(in: sidebar, from: grip, to: wider, trackingPanel: true) {
+                        let target = try publishWorkArea()
+                        let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+                        while ContinuousClock.now < deadline, browserState().map({ near($0.frame, target) }) != true {
+                            try await Task.sleep(for: .milliseconds(40))
+                        }
+                        receipt["heldResize"] = ["initial": NSStringFromRect(original),
+                            "held": NSStringFromRect(sidebar.frame), "workArea": NSStringFromRect(target),
+                            "browser": browserState().map { NSStringFromRect($0.frame) } ?? "absent"]
+                        try require("ordinary-browser-resizes-before-mouse-up",
+                            CGEventSource.buttonState(.combinedSessionState, button: .left) &&
+                            abs(original.maxX - sidebar.frame.maxX) <= 1 &&
+                            abs(allowed.width - target.width - 32) <= 1 &&
+                            browserState().map { near($0.frame, target) } == true && focusRetained())
+                    }
+                    try await wait("ordinary-resize-committed") {
+                        abs(sidebar.frame.width - original.width - 32) <= 1
+                    }
+                    try await ExperienceV23Acceptance.drag(in: sidebar, from: wider, to: grip, trackingPanel: true)
+                    try await wait("ordinary-grip-restored") { near(sidebar.frame, original) }
+                    let reset = try publishWorkArea()
+                    try await wait("ordinary-browser-returns-after-drag") {
+                        browserState().map { near($0.frame, applied) } == true
+                    }
+                    try require("ordinary-resize-does-not-compound", near(reset, allowed) && focusRetained())
                 }
                 boundary.setEnabled(false)
                 try await wait("ordinary-restore-" + edge.rawValue) {
@@ -455,11 +483,23 @@ import NearpaneUI
             try require("browser-reached-native-fullscreen", ownsNativePresentation() && browserState()?.fullscreen == true)
             guard let surface = panel(), let initialFull = browserState()?.frame else { throw Failure("No live browser rail") }
             let railNumber = surface.windowNumber
-            let rail = surface.frame
+            let initialRail = surface.frame
             try require("68pt-column-with-full-size-notebook-button", panels.isSidebarMinimized &&
                 ExperienceV24Acceptance.hasColumn([notebookKey], in: surface, folded: true))
             try require("rail-is-actually-onscreen-and-keeps-browser-focus", surface.isOnActiveSpace && focusRetained() &&
                 primary.window?.isVisible != true && NSApp.windows.filter { $0.isVisible && $0.identifier?.rawValue == "np.fullscreen.panel" }.count == 1)
+            let grip = CGPoint(x: initialRail.maxX - 3, y: initialRail.midY)
+            let lowered = CGPoint(x: grip.x, y: grip.y - 86)
+            try await ExperienceV23Acceptance.drag(in: surface, from: grip, to: lowered, trackingPanel: true)
+            try await wait("fullscreen-position-stored") {
+                host.panelPresentationSettings(on: displayID).fullscreenTools.verticalFraction != nil &&
+                    abs(initialRail.maxY - surface.frame.maxY - 86) <= 1
+            }
+            let rail = surface.frame
+            receipt["draggedColumn"] = ["initial": NSStringFromRect(initialRail), "moved": NSStringFromRect(rail)]
+            try require("real-fullscreen-drag-keeps-side-and-focus",
+                panel() === surface && surface.windowNumber == railNumber && focusRetained() &&
+                abs(initialRail.maxX - rail.maxX) <= 1 && browserState().map { near($0.frame, initialFull) } == true)
             try await ExperienceV24Acceptance.click(notebookKey, in: surface)
             try await wait("expanded") {
                 panel() === surface && !panels.isSidebarMinimized &&
@@ -499,6 +539,12 @@ import NearpaneUI
             await panels.toggleSidebarMinimization()
             try await wait("menu-collapsed", restoredColumn)
             try require("menu-actions-reuse-panel-without-resizing-browser", surface.windowNumber == railNumber && focusRetained() &&
+                browserState().map { $0.fullscreen && near($0.frame, initialFull) } == true)
+            try await ExperienceV23Acceptance.drag(in: surface, from: lowered, to: grip, trackingPanel: true)
+            try await wait("fullscreen-drag-back") {
+                host.panelPresentationSettings(on: displayID).fullscreenTools.verticalFraction == 0 && near(surface.frame, initialRail)
+            }
+            try require("real-drag-back-keeps-the-browser-fullscreen", panel() === surface && focusRetained() &&
                 browserState().map { $0.fullscreen && near($0.frame, initialFull) } == true)
             try await requestNativeFullscreen(false)
             try await wait("ordinary-return") { if case .ordinary = observation() { return browserState()?.fullscreen == false && panel() == nil && primary.window?.isVisible == true }; return false }

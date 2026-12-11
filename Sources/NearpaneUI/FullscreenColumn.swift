@@ -74,10 +74,12 @@ struct FullscreenColumn {
 @MainActor final class ColumnDragMargin: NSView {
     var changed: ((CGFloat, Bool) -> Void)?
     private var origin: (top: CGFloat, pointer: CGFloat)?
+    private var moved = false
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
     override func mouseDown(with event: NSEvent) {
         guard let window else { return }
+        moved = false
         origin = (window.frame.maxY, window.convertPoint(toScreen: event.locationInWindow).y)
     }
     override func mouseDragged(with event: NSEvent) { move(event, ended: false) }
@@ -86,7 +88,10 @@ struct FullscreenColumn {
         guard let window, let origin else { return }
         if ended { self.origin = nil }
         let delta = window.convertPoint(toScreen: event.locationInWindow).y - origin.pointer
-        if delta != 0 || abs(window.frame.maxY - origin.top) > 0.5 { changed?(origin.top + delta, ended) }
+        if delta != 0 { moved = true }
+        // Returning exactly to the starting point must still finish the drag,
+        // otherwise a transient fraction masks future position preferences.
+        if moved { changed?(origin.top + delta, ended) }
     }
     func cancel() { origin = nil }
 }

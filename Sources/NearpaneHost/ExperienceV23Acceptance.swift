@@ -711,18 +711,25 @@ import RiftletCapture
         try await gesture(in: window, points: [point], movePointer: movePointer, settle: settle,
                           expectedControl: expectedControl, betweenButtons: betweenButtons)
     }
-    private static func drag(in window: NSWindow, from start: NSPoint, to end: NSPoint) async throws {
+    static func drag(in window: NSWindow, from start: NSPoint, to end: NSPoint,
+                     trackingPanel: Bool = false,
+                     beforeRelease: (@MainActor () async throws -> Void)? = nil) async throws {
         let points = (0...6).map { step in
             NSPoint(x: start.x + (end.x - start.x) * CGFloat(step) / 6,
                     y: start.y + (end.y - start.y) * CGFloat(step) / 6)
         }
-        try await gesture(in: window, points: points, movePointer: true, settle: true)
+        try await gesture(in: window, points: points, movePointer: true, settle: true,
+                          trackingPanel: trackingPanel, beforeRelease: beforeRelease)
     }
     private static func gesture(in window: NSWindow, points: [NSPoint], movePointer: Bool, settle: Bool,
-        expectedControl: String? = nil, betweenButtons: (@MainActor () async throws -> Void)? = nil) async throws {
+        expectedControl: String? = nil, betweenButtons: (@MainActor () async throws -> Void)? = nil,
+        trackingPanel: Bool = false, beforeRelease: (@MainActor () async throws -> Void)? = nil) async throws {
         guard let start = points.first, let end = points.last, let content = window.contentView else { throw Failure("Gesture target missing") }
         if movePointer, !(await UnifiedWorkbenchAcceptance.movePointer(to: start)) { throw Failure("Pointer could not reach gesture target") }
-        guard points.allSatisfy({ content.bounds.contains(content.convert(window.convertPoint(fromScreen: $0), from: nil)) }) else {
+        let hits = trackingPanel ? [start] : points
+        guard hits.allSatisfy({ content.bounds.contains(content.convert(window.convertPoint(fromScreen: $0), from: nil)) }),
+              !trackingPanel || (window is NSPanel && window.isVisible && window.isOnActiveSpace &&
+                  points.allSatisfy { window.screen?.frame.contains($0) == true }) else {
             throw Failure("Hit outside window")
         }
         var downDelivered = false, upDelivered = false, intendedControlHit = expectedControl == nil
@@ -761,6 +768,7 @@ import RiftletCapture
             try post(.leftMouseDragged, at: point)
             try await Task.sleep(for: .milliseconds(30))
         }
+        try await beforeRelease?()
         try post(.leftMouseUp, at: end); released = true
         try await Task.sleep(for: .milliseconds(30))
         if settle { try await Task.sleep(for: .milliseconds(100)) }

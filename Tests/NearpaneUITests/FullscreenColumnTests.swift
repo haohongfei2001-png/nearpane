@@ -5,6 +5,31 @@ import NearpaneCore
 
 @MainActor @Suite(.serialized)
 struct FullscreenColumnTests {
+    @Test func returningToTheOriginalPixelStillEndsTheGestureButAClickDoesNotMove() throws {
+        _ = NSApplication.shared
+        let panel = NSPanel(contentRect: .init(x: 100, y: 300, width: 68, height: 180),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        defer { panel.close() }
+        let grip = ColumnDragMargin(frame: .init(x: 62, y: 0, width: 6, height: 180))
+        panel.contentView?.addSubview(grip)
+        var finished = [CGFloat]()
+        grip.changed = { value, ended in if ended { finished.append(value) } }
+        func mouse(_ type: NSEvent.EventType, _ y: CGFloat) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: 65, y: y), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        }
+        grip.mouseDown(with: try mouse(.leftMouseDown, 100))
+        grip.mouseUp(with: try mouse(.leftMouseUp, 100))
+        #expect(finished.isEmpty)
+        grip.mouseDown(with: try mouse(.leftMouseDown, 100))
+        grip.mouseDragged(with: try mouse(.leftMouseDragged, 75))
+        grip.mouseDragged(with: try mouse(.leftMouseDragged, 100))
+        grip.mouseUp(with: try mouse(.leftMouseUp, 100))
+        #expect(finished == [panel.frame.maxY])
+    }
+
     @Test func sharedBoardPreservesItsAnchorWhenDraggedExpandedOrResized() throws {
         let screen = ScreenGeometry(id: "other", frame: .init(x: -1440, y: 100, width: 1440, height: 900),
             visibleFrame: .init(x: -1440, y: 140, width: 1440, height: 832))
