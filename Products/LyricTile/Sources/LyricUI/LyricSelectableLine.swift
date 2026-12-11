@@ -176,7 +176,7 @@ struct LyricSelectableLine: NSViewRepresentable {
 
         override func menu(for event: NSEvent) -> NSMenu? {
             let point = convert(event.locationInWindow, from: nil)
-            let action = action(at: characterIndexForInsertion(at: point))
+            let action = self.action(at: characterIndexForInsertion(at: point))
             following = false
             needsReveal = false
             interact?()

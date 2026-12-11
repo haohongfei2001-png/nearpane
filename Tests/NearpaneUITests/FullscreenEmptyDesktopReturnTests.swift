@@ -51,6 +51,27 @@ import Testing
         #expect(changes == ["unknown", "ordinary"])
     }
 
+    @Test func focusedFullScreenWithPartialDesktopEvidenceOnlyPresentsOurOwnRail() {
+        let host = HostSession(store: MemoryConfigurationStore(), publicRelease: true)
+        let view = FullscreenPresentation(host: host, domains: nil)
+        let screen = ScreenGeometry(id: "focus", frame: frame, visibleFrame: frame)
+        let session = UUID()
+        func sample(_ revision: UInt64, _ observation: DesktopFullscreenObservation,
+                    focus: String?, overview: MissionControlVisibility = .ordinary) -> Bool {
+            let tick = Double(revision) + 10
+            let input = FullscreenDisplaySample(session: session, revision: revision, validUntil: tick + 1,
+                observation: observation)
+            return view.sample(screen: screen, override: input, now: Date(), uptime: tick,
+                systemOverview: overview, appFullscreenDisplay: focus)
+        }
+        #expect(sample(1, .unknown, focus: "focus"))
+        #expect(!sample(2, .unknown, focus: "other"))
+        #expect(!sample(3, .unknown, focus: "focus", overview: .exposed))
+        #expect(!sample(4, .ordinary(workspace: nil), focus: "focus"))
+        #expect(!sample(5, .unknown, focus: nil))
+        #expect(host.bus.desktop == nil)
+    }
+
     private func snapshot(session: UUID, revision: UInt64, full: Bool?, date: Date) -> DesktopSnapshot {
         let request = DesktopReadRequest(session: session, revision: revision, parentPID: 1,
             fixtureWindows: nil, anchors: [], experimentalSpaces: false)

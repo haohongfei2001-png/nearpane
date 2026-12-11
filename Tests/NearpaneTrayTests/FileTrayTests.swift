@@ -112,6 +112,30 @@ struct FileTrayTests {
         await files.finishStopping()
     }
 
+    @Test @MainActor func expiryChangesOnlyTheRestingViewportAndKeepsOlderFilesScrollable() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let source = root.appendingPathComponent("test.txt")
+        try Data("saved".utf8).write(to: source)
+        let store = TrayFileStore(root: root.appendingPathComponent("saved"))
+        for index in 0..<5 {
+            _ = try await store.save(source, admittedAt: Date().addingTimeInterval(Double(index) - 300), matching: nil)
+        }
+        let module = FileTrayModule(store: store)
+        module.setFileDisplaySeconds(60)
+        try module.start()
+        await module.refresh()
+        #expect(module.visibleIDs.isEmpty && module.hasOnlyHistory && module.rowCount == 1)
+        #expect(module.scrollFiles.count == 5 && module.leadingHalfRow)
+        await module.importFiles([source])
+        #expect(module.visibleFiles.count == 1 && !module.hasOnlyHistory)
+        #expect(module.scrollFiles.count == 6 && module.leadingHalfRow)
+        #expect(module.scrollFiles.last?.id == module.visibleFiles.first?.id)
+        module.stop()
+        #expect(module.scrollFiles.isEmpty && module.rowCount == 0)
+    }
+
     @Test @MainActor func retainedFileLibraryIsReadableWithoutEnablingEitherBoard() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)

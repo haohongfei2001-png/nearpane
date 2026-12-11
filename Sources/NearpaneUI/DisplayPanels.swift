@@ -523,7 +523,9 @@ import NearpaneCore
             FullscreenPresentation.hasOrdinaryOwnedWindow(on: $0, windows: ownWindows)
         }.map(\.id))
         let appFullscreenDisplay: String?
-        if host.isPublicRelease, host.bus.desktop == nil, !suspended, missionControl != .exposed,
+        // A desktop snapshot can contain usable ordinary windows on one screen
+        // while another has no AX reading. Decide fallback per screen, below.
+        if host.isPublicRelease, !suspended, missionControl != .exposed,
            let options = NSApp?.currentSystemPresentationOptions, options.contains(.fullScreen) {
             appFullscreenDisplay = FullscreenPresentation.appFullscreenDisplay(options: options, focusedScreen: NSScreen.main)
         } else {

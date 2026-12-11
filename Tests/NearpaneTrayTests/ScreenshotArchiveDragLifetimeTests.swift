@@ -161,6 +161,13 @@ import RiftletCore
             #expect(result.0 == fixture.bytes && !result.1)
         }
         #expect(await reader.readCount == 3)
+        for index in exports.indices where ![199, 3, 72].contains(index) {
+            let provider = NSItemProvider()
+            provider.register(exports[index])
+            let result = await receive(provider)
+            #expect(result.0 == fixture.bytes && !result.1)
+        }
+        #expect(await reader.readCount == 200)
     }
 
     @Test func onlyLatestCopyCanReplaceTheRequestedPasteboard() async throws {

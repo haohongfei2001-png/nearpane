@@ -30,6 +30,7 @@ public struct BundledDomainVersions: View {
 }
 
 public struct SettingsView: View {
+    @Environment(\.colorSchemeContrast) private var sidebarContrast
     private let host: HostSession
     private let navigation: SettingsNavigation
     private let domains: EmbeddedModules?
@@ -261,8 +262,16 @@ public struct SettingsView: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 10).frame(height: compact ? 32 : 38)
-            .background(selected ? host.configuration.accent.color.opacity(colorScheme == .dark ? 0.18 : 0.10) : .clear,
-                        in: RoundedRectangle(cornerRadius: 8))
+            // Emphasize the current page once. The parent section carries
+            // the accent icon and bold label without a second selection fill.
+            .background(selected && (compact || navigation.section == .modules)
+                        ? host.configuration.accent.color.opacity(sidebarContrast == .increased ? 0.26 : (colorScheme == .dark ? 0.18 : 0.10))
+                        : .clear, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(alignment: .leading) {
+                if selected && compact && sidebarContrast == .increased {
+                    Capsule().fill(.primary).frame(width: 3, height: 18)
+                }
+            }
             .contentShape(Rectangle())
         }.buttonStyle(.plain)
             .accessibilityAddTraits(selected ? .isSelected : [])

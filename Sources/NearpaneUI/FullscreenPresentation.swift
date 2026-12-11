@@ -59,7 +59,11 @@ import NearpaneCore
         // With no AX reader the normal panel (.fullScreenNone) is absent in
         // native fullscreen. AppKit still reports the active app's fullscreen
         // mode. Use it only on the keyboard-focus display, never for dispatch.
-        state.setAppPresentationOnly(host.isPublicRelease && measured == nil &&
+        // A live snapshot with an unknown observation and no snapshot both
+        // lack AX evidence. Neither vetoes AppKit's positive focused-screen
+        // signal. A positive ordinary reading still overrides that signal.
+        let lacksWindowEvidence = measured == nil || measured?.observation == .unknown
+        state.setAppPresentationOnly(host.isPublicRelease && lacksWindowEvidence &&
             !suspended && systemOverview != .exposed && !ownedOrdinaryWindow && appFullscreenDisplay == id)
         // Our main window is excluded from the external work-window reader. Its
         // public active-Space state can nevertheless place our own sidebar after

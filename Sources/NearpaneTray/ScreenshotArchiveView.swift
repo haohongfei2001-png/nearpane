@@ -399,7 +399,7 @@ private typealias ViewState<T> = State<T>
                     }
                 }.scrollTargetLayout()
                 .dragContainer(for: ArchiveImageExport.self) { ids in
-                    guard currentSnapshot else { return [] }
+                    guard currentSnapshot else { return [ArchiveImageExport]() }
                     let selected = ArchiveSelection.dragItems(ids, in: entries)
                     return ArchiveImageExport.group(selected.map(\.record.image), module: module, session: session)
                 }

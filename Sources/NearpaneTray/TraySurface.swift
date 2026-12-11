@@ -510,9 +510,14 @@ struct ThumbnailHit: NSViewRepresentable {
         view.onContentUse = onContentUse
         view.configure(row: row, module: module)
         if arrivalID == row.id {
+            let session = module.archiveSession
             module.thumbnail(row, pixels: 256) { [weak view] image in
-                guard let view, view.row?.id == row.id, let image else { return }
-                DispatchQueue.main.async {
+                guard let image else { return }
+                DispatchQueue.main.async { [weak view] in
+                    // The collection can recycle or withdraw the native cell
+                    // between decode completion and this presentation turn.
+                    guard let view, view.onContentUse != nil, view.module === module, module.archiveSession == session,
+                          view.row?.image == row.image, view.row?.visibilityRevision == row.visibilityRevision else { return }
                     module.presentArrival(row, view: view, left: left, image: image, frame: view.imageFrame)
                 }
             }
@@ -572,6 +577,13 @@ struct ThumbnailHit: NSViewRepresentable {
         private var draggingLifetime: HitView?
         private var draggingPreview: NSImage?
         var mouseButtonIsDown: () -> Bool = { NSEvent.pressedMouseButtons & 1 != 0 }
+        // No event monitor. Compare only the release count at mouse-down
+        // and admission. If Quartz has no count, retain the normal AppKit test.
+        var mouseReleaseCount: () -> UInt32? = {
+            let count = CGEventSource.counterForEventType(.combinedSessionState, eventType: .leftMouseUp)
+            return count == 0 ? nil : count
+        }
+        private var releasesAtPress: UInt32?
         private var tracking: NSTrackingArea?
 
         func configure(row: AssetRecord, module: TrayModule) {
@@ -683,6 +695,7 @@ struct ThumbnailHit: NSViewRepresentable {
             module?.pressedThumbnail = self
             downPoint = pointerPosition(event)
             downEvent = event
+            releasesAtPress = mouseReleaseCount()
             gestureWindow = window
             prepareOriginal() // Retry a previous failed prefetch on a new user gesture.
             guard let row, let module, !module.localOnly,
@@ -733,6 +746,12 @@ struct ThumbnailHit: NSViewRepresentable {
                   let sourceWindow = window, sourceWindow === gestureWindow,
                   sourceWindow.isVisible, !isHiddenOrHasHiddenAncestor,
                   downEvent.windowNumber == sourceWindow.windowNumber, !bounds.isEmpty else {
+                abort()
+                return
+            }
+            // A missed mouseUp followed by a press outside any thumbnail
+            // can leave both pressedThumbnail and pressedMouseButtons set.
+            if let releasesAtPress, let releasesNow = mouseReleaseCount(), releasesNow != releasesAtPress {
                 abort()
                 return
             }
@@ -794,7 +813,8 @@ struct ThumbnailHit: NSViewRepresentable {
         }
         private func clearGesture() {
             if module?.pressedThumbnail === self { module?.pressedThumbnail = nil }
-            downPoint = nil; downEvent = nil; gestureWindow = nil; awaitingDrag = false; needsDisplay = true
+            downPoint = nil; downEvent = nil; releasesAtPress = nil
+            gestureWindow = nil; awaitingDrag = false; needsDisplay = true
         }
         private func cancelAttachmentPress() {
             if let held {

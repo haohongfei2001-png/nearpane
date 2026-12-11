@@ -46,15 +46,24 @@ extension TrayModule {
         let type = UTType(mimeType: asset.mediaType) ?? .image
         let payload = prepareArchiveDragData([asset], session: session).first
         provider.registerDataRepresentation(forTypeIdentifier: type.identifier, visibility: .all) { completion in
-            Task { @MainActor in
-                guard let data = await payload?.value else {
+            let progress = Progress(totalUnitCount: 1)
+            progress.isCancellable = true
+            let delivery = Task { @MainActor in
+                defer {
+                    progress.cancellationHandler = nil
+                    progress.completedUnitCount = 1
+                }
+                let result = await payload?.value
+                guard !Task.isCancelled else { completion(nil, CancellationError()); return }
+                guard let data = result else {
                     completion(nil, CocoaError(.fileReadCorruptFile)); return
                 }
                 // The manifest already identifies the original format. Passing it
                 // through avoids decoding/re-encoding a large capture on the UI actor.
                 completion(data, nil)
             }
-            return nil
+            progress.cancellationHandler = { delivery.cancel() }
+            return progress
         }
         return provider
     }

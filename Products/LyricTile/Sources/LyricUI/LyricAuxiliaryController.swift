@@ -303,23 +303,23 @@ public struct LyricAuxiliaryView: View {
                 }
             }
         } else {
-        VStack(alignment: .leading, spacing: 20) {
-            songHeading
-            Text(localized("只调整当前录音与当前歌词版本。歌词落后时选择提前，歌词过早时选择延后。", "Adjust this recording and lyric version only. Move late lyrics earlier, or early lyrics later."))
-                .font(.system(size: 12)).foregroundStyle(.secondary).lineSpacing(4)
-            VStack(spacing: 18) {
-                Text(adjustmentDescription)
-                    .font(.system(size: 22, weight: .medium, design: .rounded)).monospacedDigit()
-                HStack(spacing: 15) {
-                    Button(localized("延后 0.1 秒", "Later by 0.1 s")) { model.changeAdvance(to: model.advanceMS - 100) }
-                    Button(localized("提前 0.1 秒", "Earlier by 0.1 s")) { model.changeAdvance(to: model.advanceMS + 100) }
-                }.disabled(model.document == nil || model.isSavingAdjustment)
-                Button(localized("恢复原始时间", "Reset timing")) { model.changeAdvance(to: 0) }
-                    .disabled(model.advanceMS == 0 || model.isSavingAdjustment)
-            }.frame(maxWidth: .infinity).padding(.vertical, 20)
-            Spacer()
-            Text(localized("播放器的播放位置不会改变。", "The player’s playback position stays unchanged.")).font(.system(size: 11)).foregroundStyle(.secondary)
-        }.padding(contentInsets(25))
+            VStack(alignment: .leading, spacing: 20) {
+                songHeading
+                Text(localized("只调整当前录音与当前歌词版本。歌词落后时选择提前，歌词过早时选择延后。", "Adjust this recording and lyric version only. Move late lyrics earlier, or early lyrics later."))
+                    .font(.system(size: 12)).foregroundStyle(.secondary).lineSpacing(4)
+                VStack(spacing: 18) {
+                    Text(adjustmentDescription)
+                        .font(.system(size: 22, weight: .medium, design: .rounded)).monospacedDigit()
+                    HStack(spacing: 15) {
+                        Button(localized("延后 0.1 秒", "Later by 0.1 s")) { model.changeAdvance(to: model.advanceMS - 100) }
+                        Button(localized("提前 0.1 秒", "Earlier by 0.1 s")) { model.changeAdvance(to: model.advanceMS + 100) }
+                    }.disabled(model.document == nil || model.isSavingAdjustment)
+                    Button(localized("恢复原始时间", "Reset timing")) { model.changeAdvance(to: 0) }
+                        .disabled(model.advanceMS == 0 || model.isSavingAdjustment)
+                }.frame(maxWidth: .infinity).padding(.vertical, 20)
+                Spacer()
+                Text(localized("播放器的播放位置不会改变。", "The player’s playback position stays unchanged.")).font(.system(size: 11)).foregroundStyle(.secondary)
+            }.padding(contentInsets(25))
         }
     }
     @ViewBuilder private var source: some View {

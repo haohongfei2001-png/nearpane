@@ -132,7 +132,7 @@ struct FileBehaviorSettings: View {
                         .accessibilityIdentifier("settings-file-save-issue")
                 }
             } footer: {
-                Text("到期后文件从侧栏收起，保存副本仍保留在文件仓库。")
+                Text("到期后文件从默认视图收起，仍可在侧栏下滑查看。保存副本会保留。")
             }
         }.formStyle(.grouped).controlSize(.small)
     }

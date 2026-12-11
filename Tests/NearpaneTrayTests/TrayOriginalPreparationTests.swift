@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import Foundation
 import Testing
 import RiftletCore
@@ -9,6 +10,78 @@ import RiftletCore
         .init(sourceKey: "original-preparation-\(index)", fileName: "original-\(index).png",
               sha256: String(repeating: "a", count: 64), byteCount: 10,
               pixelWidth: 40, pixelHeight: 17, mediaType: "image/png", origin: .synthetic)
+    }
+
+    private final class ObservedDrag: ThumbnailHit.HitView {
+        var starts = 0
+        override func startDragging(_ item: NSDraggingItem, event: NSEvent) { starts += 1 }
+    }
+
+    @Test func delayedOriginalCannotBorrowANewPressOutsideTheTray() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let media = root.appendingPathComponent("media", isDirectory: true)
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        let bytes = Data("verified synthetic original".utf8)
+        let file = media.appendingPathComponent("original.png")
+        try bytes.write(to: file)
+        let row = try await store.importAsset(.init(sourceKey: "held-original", fileName: file.lastPathComponent,
+            sha256: SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined(), byteCount: Int64(bytes.count),
+            pixelWidth: 40, pixelHeight: 17, mediaType: "image/png", origin: .synthetic))
+        let module = TrayModule { changed, report in
+            TrayOwner(store: store, root: root, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
+        }
+        try module.start()
+        await module.connect()
+        defer { module.stop() }
+        let window = NSWindow(contentRect: NSRect(x: 10_000, y: 10_000, width: 100, height: 60),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.orderOut(nil); window.close() }
+        let view = ObservedDrag(frame: NSRect(x: 0, y: 0, width: 100, height: 60))
+        window.contentView = view
+        window.orderFront(nil)
+        view.configure(row: row, module: module)
+        var releases: UInt32? = 17
+        view.mouseButtonIsDown = { true }
+        view.mouseReleaseCount = { releases }
+        func crossThreshold() throws {
+            let down = try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: CGPoint(x: 10, y: 10),
+                modifierFlags: [], timestamp: 1, windowNumber: window.windowNumber, context: nil,
+                eventNumber: 1, clickCount: 1, pressure: 1))
+            let drag = try #require(NSEvent.mouseEvent(with: .leftMouseDragged, location: CGPoint(x: 24, y: 10),
+                modifierFlags: [], timestamp: 2, windowNumber: window.windowNumber, context: nil,
+                eventNumber: 2, clickCount: 1, pressure: 1))
+            view.mouseDown(with: down)
+            view.mouseDragged(with: drag)
+        }
+        try crossThreshold()
+        let read = try #require(view.dragLoad)
+        // Before the queued verification returns, a release bypasses the
+        // source and a new press elsewhere leaves the left button down.
+        releases = 18
+        await read.value
+        try #require(view.dragURL?.lastPathComponent == file.lastPathComponent)
+        #expect(view.starts == 0 && view.activeDrag == nil && view.downPoint == nil)
+        #expect(!module.dragOriginalInUse(row.id))
+
+        try crossThreshold()
+        #expect(view.starts == 1 && module.dragOriginalInUse(row.id))
+        ThumbnailHit.dismantleNSView(view, coordinator: ())
+        #expect(module.dragOriginalInUse(row.id))
+        _ = view.finishDrag([])
+        #expect(!module.dragOriginalInUse(row.id))
+
+        // A missing counter alone cannot suppress an ordinary gesture.
+        releases = nil
+        try crossThreshold()
+        #expect(view.starts == 2 && module.dragOriginalInUse(row.id))
+        _ = view.finishDrag([])
+        #expect(!module.dragOriginalInUse(row.id))
+        #expect(try Data(contentsOf: file) == bytes)
     }
 
     @Test func browsingOnlyLoadsThumbnailsAndLeavingCancelsHoverPreparationButNotAHeldPress() async throws {

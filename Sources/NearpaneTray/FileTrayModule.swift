@@ -100,10 +100,19 @@ public final class FileTrayModule: HostModule {
     public let savedFilesDirectory: URL
     /// The latest four define the resting viewport, never the scroll range.
     var visibleFiles: [SavedTrayFile] { Array(files.prefix(4)) }
-    var scrollFiles: ReversedCollection<[SavedTrayFile]> { files.reversed() }
-    var leadingHalfRow: Bool { files.count > 4 && !files.count.isMultiple(of: 2) }
+    var scrollFiles: ReversedCollection<[SavedTrayFile]> { (active ? archivedFiles : []).reversed() }
+    var leadingHalfRow: Bool {
+        // Align the first resting item to a row boundary, including when
+        // expiration leaves one or three unexpired items at the newest end.
+        let earlier = archivedFiles.count - min(4, files.count)
+        return active && earlier > 0 && !earlier.isMultiple(of: 2)
+    }
+    var hasOnlyHistory: Bool { active && files.isEmpty && !archivedFiles.isEmpty }
     public var visibleIDs: [UUID] { files.map(\.id) }
-    public var rowCount: Int { visibleFiles.isEmpty ? 0 : (visibleFiles.count > 2 ? 2 : 1) }
+    public var rowCount: Int {
+        if files.count > 2 { return 2 }
+        return !files.isEmpty || hasOnlyHistory ? 1 : 0
+    }
     public var feedbackHeight: Double { imports > 0 || issue != nil || attachmentFeedback != nil ? 40 : 0 }
     public var isBusy: Bool { imports > 0 || mutations > 0 || attachments > 0 }
 
@@ -513,7 +522,8 @@ public final class FileTrayModule: HostModule {
     func dragProvider(for file: SavedTrayFile) -> NSItemProvider {
         let provider = NSItemProvider()
         guard usableCopy(file) != nil else { return provider }
-        provider.register(ArchiveFileExport(file: file, root: savedFilesDirectory))
+        let export = ArchiveFileExport(file: file, root: savedFilesDirectory)
+        provider.register(export)
         return provider
     }
 
@@ -604,13 +614,16 @@ public struct FileTraySurface: View {
                         ForEach(module.scrollFiles) { file in
                             FileBoardItem(module: module, file: file, originHint: hints[file.id], onContentUse: onContentUse)
                         }
+                        if module.hasOnlyHistory {
+                            Color.clear.frame(height: 63).accessibilityHidden(true)
+                        }
                     }.padding(padding)
                 }
                 .defaultScrollAnchor(.bottom)
                 .scrollIndicators(.never)
                 // A horizontal host can be taller than the normal two rows.
                 // Keep the same resting viewport and the full outer drop area.
-                .frame(maxHeight: 132 + 2 * padding)
+                .frame(maxHeight: (module.rowCount > 1 ? 132 : 63) + 2 * padding)
                 .task(id: module.archiveRevision) {
                     guard let snapshot = try? await module.archiveSnapshot(matching: ""), !Task.isCancelled else { return }
                     hints = snapshot.originHints
@@ -643,7 +656,7 @@ public struct FileTraySurface: View {
                 }
             }
             .onDrop(of: [.fileURL], isTargeted: $targeted) { providers in
-                guard acceptDrop?(providers) ?? module.importDroppedFiles(providers) else { return false }
+                guard acceptDrop?(providers) ?? module.importDroppedFiles(providers, alreadyPresented: true) else { return false }
                 onContentUse()
                 return true
             }
