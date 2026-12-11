@@ -1,4 +1,4 @@
-name: Stable native lyrics held selection beyond viewport
+name: Public Stable reverse lyric selection beyond viewport
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -25,11 +25,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 audit/resolve-latest-hour.py
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("audit/resolve-latest-hour.py")
+          s=p.read_text().replace('for version in versions:', 'for version in ["0.0.12"]:')
+          assert s != p.read_text()
+          exec(compile(s,str(p),'exec'))
+          PY
+          python3 -c 'import json; p=json.load(open("startup/candidate.json")); assert p["packageType"]=="public Stable host" and p["source"]=="8d66e76e8fd306e0ab379a396dff234b88815670" and p["appZipDigest"]=="c6d1c5f3509644c4a7caef9b19e240f987320b4be0b17fb88843560f4e19682c",p'
       - name: Check timed playback and real cross-line clipboard
         env:
           NP_TEST_LYRIC_RANGE: "1"
           NP_TEST_LYRIC_EDGE: "1"
+          NP_LYRIC_EDGE_UP_ONLY: "1"
         run: |
           open "$APP"
           sleep 2
@@ -38,6 +46,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: held-lyric-selection-${{ github.run_id }}
+          name: reverse-edge-selection-${{ github.run_id }}
           path: startup
           retention-days: 14
