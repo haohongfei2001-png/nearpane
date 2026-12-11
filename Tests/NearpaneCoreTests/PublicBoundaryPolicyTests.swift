@@ -197,6 +197,24 @@ struct PublicBoundaryPolicyTests {
         #expect(try PublicBoundaryPolicy.correction(.init(x: -900, y: 100, width: 600, height: 500), reservation: reservation) == nil)
     }
 
+    @Test func owningStripOnlyMovesTheAffectedAxisAcrossTheSeam() throws {
+        for vertical in [false, true] {
+            func rect(_ x: Double, _ y: Double, _ w: Double, _ h: Double) -> SurfaceRect {
+                vertical ? .init(x: y, y: x, width: h, height: w) : .init(x: x, y: y, width: w, height: h)
+            }
+            let first = rect(0, 0, 1000, 800), next = rect(1000, 0, 1000, 800)
+            let home = PublicBoundaryReservation(displayID: "a", screen: first, usable: first,
+                ordinary: rect(0, 200, 1000, 600))
+            let neighbour = PublicBoundaryReservation(displayID: "b", screen: next, usable: next,
+                ordinary: rect(1000, 0, 800, 800))
+            for order in [[home, neighbour], [neighbour, home], [home]] {
+                let result = try PublicBoundaryPolicy.correction(rect(240, 192, 1200, 300),
+                    reservations: order, minimum: rect(0, 0, 1100, 100), visibleAreas: [first, next])
+                #expect(result == rect(240, 200, 1200, 300))
+            }
+        }
+    }
+
     @Test func spanningWindowAlsoLeavesTheReservedStripClear() throws {
         let reservation = try #require(try PublicBoundaryPolicy.reservation(configuration: HostConfiguration(), screens: [screen]))
         let crossing = SurfaceRect(x: 1350, y: 100, width: 600, height: 500)

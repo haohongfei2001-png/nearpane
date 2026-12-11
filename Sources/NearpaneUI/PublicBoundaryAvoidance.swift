@@ -374,6 +374,17 @@ struct PublicBoundarySurface: Sendable {
 
 /// AX and disk I/O stay off the main actor. Every write has a durable before/after
 /// record, a process-birth check, a retained AX element and real geometry readback.
+enum PublicBoundaryProcessState: Sendable {
+    case running(UInt64), ended, unknown
+    func hasEnded(_ originalLaunch: UInt64) -> Bool {
+        switch self {
+        case .ended: true
+        case .running(let launch): launch != originalLaunch
+        case .unknown: false
+        }
+    }
+}
+
 private actor PublicBoundaryWorker: PublicBoundaryWorking {
     private nonisolated let preference = PublicBoundaryPreferenceSignal()
     private var currentPreferenceRevision: UInt64 = 0
@@ -399,6 +410,9 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
     private var issue: String?
     private var recoveryGate = PublicBoundaryRecoveryGate()
     private var recoveryReasons: [String: PublicBoundaryRecoveryReason] = [:]
+    // Compare with the last *durable* state. An empty dictionary after a failed
+    // commit is still dirty, while a clean shutdown needs no filesystem write.
+    private var committedEntries: [String: PublicBoundaryRecord] = [:]
     private var recoveryCommitPending = false
     private var fullscreenObservations = Set<String>()
     private var accessibilityWindowNumbers: [Int32: (numbers: Set<UInt32>, complete: Bool)] = [:]
@@ -434,18 +448,25 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         defer { if !loaded && lease >= 0 { _ = flock(lease, LOCK_UN); _ = Darwin.close(lease); lease = -1 } }
         if FileManager.default.fileExists(atPath: journal.path) {
             guard isUnredirectedBoundaryPath(journal) else { throw CocoaError(.fileReadNoPermission) }
-            let data = try Data(contentsOf: journal)
-            guard data.count <= 512 * 1024 else { throw CocoaError(.fileReadCorruptFile) }
+            guard try journal.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            // v1 writers had no count or byte limit. Every valid v1 record is
+            // a restoration obligation, including the 513th and later windows.
+            let data = try Data(contentsOf: journal, options: .mappedIfSafe)
             let saved = try JSONDecoder().decode(Journal.self, from: data)
-            guard saved.format == 1, saved.windows.count <= 512, saved.windows.allSatisfy(\.valid),
+            guard saved.format == 1, saved.windows.allSatisfy(\.valid),
                   Set(saved.windows.map(\.id)).count == saved.windows.count else { throw CocoaError(.fileReadCorruptFile) }
             entries = Dictionary(uniqueKeysWithValues: saved.windows.map { ($0.id, $0) })
         }
+        committedEntries = entries
         loaded = true
     }
 
     private func save() throws {
+        guard recoveryCommitPending || entries != committedEntries else { return }
         recoveryCommitPending = true
+        guard entries.values.allSatisfy(\.valid) else { throw CocoaError(.fileWriteUnknown) }
         guard lease >= 0 else { throw CocoaError(.fileLocking) }
         try JSONEncoder().encode(Journal(windows: entries.values.sorted { $0.id < $1.id })).write(to: journal, options: .atomic)
         // Flush the committed journal before changing a user's window.
@@ -453,7 +474,36 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         guard fd >= 0 else { throw CocoaError(.fileWriteNoPermission) }
         defer { _ = Darwin.close(fd) }
         guard fsync(fd) == 0 else { throw CocoaError(.fileWriteUnknown) }
+        committedEntries = entries
         recoveryCommitPending = false
+    }
+
+    /// Independent of AX and the visible Space. A missing process-list entry,
+    /// a read error or an inaccessible window is never proof of termination.
+    private func pruneEndedProcesses() throws {
+        var observations: [Int32: PublicBoundaryProcessState] = [:]
+        for (key, record) in entries {
+            let state: PublicBoundaryProcessState
+            if let known = observations[record.pid] { state = known }
+            else {
+                if let image = try? OrdinaryProcessImage.read(record.pid) {
+                    state = .running(image.launch)
+                } else if Darwin.kill(record.pid, 0) != 0 && errno == ESRCH {
+                    state = .ended
+                } else { state = .unknown }
+                observations[record.pid] = state
+            }
+            guard state.hasEnded(record.launch) else { continue }
+            entries[key] = nil
+            retained[key] = nil
+            windowLeases[key] = nil
+            previous[key] = nil
+            awaitingAdjustmentConfirmation[key] = nil
+            refusedAdjustments[key] = nil
+            elementGenerations[key] = nil
+            recoveryReasons[key] = nil
+        }
+        try save()
     }
 
     func tick(processes: [PublicBoundaryProcess], reservations: [PublicBoundaryReservation], visibleAreas: [SurfaceRect],
@@ -470,13 +520,9 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             return .init(managed: entries.count, pending: entries.count,
                 message: "无法打开避让恢复记录，已停止调整窗口。" + error.localizedDescription, recoveryBlocked: true)
         }
+        do { try pruneEndedProcesses() }
+        catch { return report("窗口恢复记录尚未确认保存：" + error.localizedDescription) }
         if !allowAvoidance && entries.isEmpty {
-            // A failed final fsync is still unfinished recovery, even when all
-            // windows restored in memory. Retry that commit before reporting it.
-            if recoveryCommitPending {
-                do { try save() }
-                catch { return report("窗口恢复记录尚未确认保存：" + error.localizedDescription) }
-            }
             return report("窗口避让已关闭。")
         }
         guard trusted else {
@@ -572,6 +618,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         recoveryGate.beginRecovery(preferenceRevision: preferenceRevision)
         do {
             try load()
+            try pruneEndedProcesses()
             guard entries.isEmpty || trusted else {
                 invalidateGeometryObservations()
                 return report("等待辅助功能授权，以恢复尚未还原的窗口。")

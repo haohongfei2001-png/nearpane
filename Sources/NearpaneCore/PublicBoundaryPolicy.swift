@@ -166,7 +166,14 @@ public enum PublicBoundaryPolicy {
         var result = frame
         for reservation in ordered {
             guard reservation.overlapsReservedStrip(result) else { continue }
-            if !containsCenter(reservation),
+            // A strip on the owning display is just as local as a strip on
+            // its neighbour. Try the smallest translation on the affected
+            // axis first, leaving a legitimate cross-screen span untouched.
+            let spansDisplays = (ordered.map(\.usable) + visibleAreas).contains { area in
+                !area.geometry.contains(.init(centerX, centerY)) &&
+                    area.geometry.intersection(frame.geometry) != nil
+            }
+            if (!containsCenter(reservation) || spansDisplays),
                let home = ordered.first(where: containsCenter)?.ordinary
                     ?? visibleAreas.first(where: { $0.geometry.contains(.init(centerX, centerY)) }) {
                 // The neighbouring strip may be perpendicular to the seam. A
@@ -187,7 +194,8 @@ public enum PublicBoundaryPolicy {
                     abs(candidate.x - frame.x) + abs(candidate.y - frame.y)
                 }
                 if let best = candidates.filter({ candidate in
-                    ordered.allSatisfy { candidate.geometry.intersection($0.strip.geometry) == nil }
+                    home.geometry.contains(.init(candidate.x + candidate.width / 2, candidate.y + candidate.height / 2))
+                        && ordered.allSatisfy { candidate.geometry.intersection($0.strip.geometry) == nil }
                 }).min(by: { displacement($0) < displacement($1) }) {
                     return close(frame, best) ? nil : best
                 }

@@ -1,4 +1,6 @@
 import Foundation
+import Darwin
+import NearpaneCore
 import Testing
 @testable import NearpaneUI
 
@@ -11,6 +13,66 @@ struct PublicBoundaryStorageTests {
         return root.resolvingSymlinksInPath().standardizedFileURL
     }
 
+    private struct Fixture: Codable {
+        let format: Int
+        let windows: [PublicBoundaryRecord]
+    }
+
+    private func prepare(_ root: URL, count: Int) throws -> URL {
+        let dir = root.appendingPathComponent("PublicBoundary", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appendingPathComponent("recovery.json")
+        let dead = Int32.max
+        guard Darwin.kill(dead, 0) == -1 && errno == ESRCH else { throw CocoaError(.featureUnsupported) }
+        let records = (0..<count).map { index in
+            PublicBoundaryRecord(pid: dead, launch: 1, window: UInt32(index + 1), bundle: "test.original",
+                original: .init(width: 500, height: 300), applied: .init(width: 400, height: 300))
+        }
+        try JSONEncoder().encode(Fixture(format: 1, windows: records)).write(to: url)
+        return url
+    }
+
+    @Test(arguments: [0, 1, 512, 513, 4096])
+    func staleOwnersAreRetiredWithoutAXAndReopenCleanly(count: Int) async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let journal = try prepare(root, count: count)
+        if count == 4096 { #expect(try Data(contentsOf: journal).count > 512 * 1024) }
+        for _ in 0..<2 {
+            let service = PublicBoundaryAvoidance(support: root)
+            #expect(await service.finish(processes: [], visibleAreas: [], trusted: false))
+            #expect(service.pendingRecoveryCount == 0 && !service.needsPermission)
+            #expect(try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: journal)).windows.isEmpty)
+        }
+    }
+
+    @Test func noLiveInventoryDoesNotProveThatAWindowIsGone() {
+        #expect(!PublicBoundaryProcessState.unknown.hasEnded(100))
+        #expect(!PublicBoundaryProcessState.running(100).hasEnded(100))
+        #expect(PublicBoundaryProcessState.running(101).hasEnded(100))
+        #expect(PublicBoundaryProcessState.ended.hasEnded(100))
+    }
+
+    @Test(arguments: [0, 1])
+    func readOnlyDirectoryOnlyBlocksOutstandingWrites(count: Int) async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let journal = try prepare(root, count: count)
+        let dir = journal.deletingLastPathComponent()
+        let lock = dir.appendingPathComponent("owner.lock")
+        try Data().write(to: lock)
+        let service = PublicBoundaryAvoidance(support: root)
+        let before = try Data(contentsOf: journal)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: dir.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path) }
+        let finished = await service.finish(processes: [], visibleAreas: [], trusted: false)
+        #expect(finished == (count == 0))
+        #expect(try Data(contentsOf: journal) == before)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
+        #expect(await service.finish(processes: [], visibleAreas: [], trusted: false))
+        #expect(try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: journal)).windows.isEmpty)
+    }
+
     @Test func aFreshProfileCanFinishWithNoRecoveryDirectoryOrAccessibilityGrant() async throws {
         let root = try temporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -19,10 +81,8 @@ struct PublicBoundaryStorageTests {
         let boundary = PublicBoundaryAvoidance(support: root)
         #expect(await boundary.finish(processes: [], visibleAreas: [], trusted: false))
         #expect(boundary.pendingRecoveryCount == 0 && !boundary.needsPermission)
-        let saved = try #require(try JSONSerialization.jsonObject(with:
-            Data(contentsOf: directory.appendingPathComponent("recovery.json"))) as? [String: Any])
-        #expect(saved["format"] as? Int == 1)
-        #expect((saved["windows"] as? [Any])?.isEmpty == true)
+        // No recovery obligation exists, so quitting must not create one.
+        #expect(!FileManager.default.fileExists(atPath: directory.appendingPathComponent("recovery.json").path))
         #expect(await boundary.finish(processes: [], visibleAreas: [], trusted: false))
     }
 
