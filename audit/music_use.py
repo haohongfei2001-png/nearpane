@@ -16,7 +16,6 @@ import time
 import uuid
 import wave
 
-SOURCE = "a1b712f2e72da91b042ff990adf2519bc446fd4c"
 MUSIC = "com.apple.Music"
 LYRIC = "com.holdsnow.nearpane.lyrictile"
 READ = '''tell application id "com.apple.Music"
@@ -34,6 +33,9 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("app",type=Path);p.add_argument("out",type=Path)
     p.add_argument("--linked-build",action="store_true",help="Use the original packaged full native build, separately labelled; distinct from the Stable preset.")
+    p.add_argument("--expected-source", required=True)
+    p.add_argument("--version", required=True)
+    p.add_argument("--build", required=True)
     p.add_argument("--lyrics",action="store_true",help="Exercise local-LRC import and the current-line action for a late paused cue.")
     opts=p.parse_args()
     if sys.platform!="darwin" or os.environ.get("GITHUB_ACTIONS")!="true":
@@ -41,9 +43,9 @@ def main():
     app,out=opts.app.resolve(),opts.out.resolve()
     out.mkdir(parents=True,exist_ok=True)
     if (out/"receipt.json").exists():p.error("Choose a new evidence directory.")
-    tmp=Path(tempfile.mkdtemp(prefix="music-patrol-008-"))
+    tmp=Path(tempfile.mkdtemp(prefix="nearpane-native-music-"))
     stages=[]; owned_host=None; music_start=None
-    report={"status":"IN_PROGRESS","source":SOURCE,"stages":stages,
+    report={"status":"IN_PROGRESS","source":opts.expected_source,"stages":stages,
             "scope":"Two original local WAV tracks, ordinary unmodified Stable client and real Music. Music-only results are distinct from host observations and host-delivered transport."}
     def save():
         target=out/"receipt.tmp";target.write_text(json.dumps(report,indent=2,ensure_ascii=False));target.replace(out/"receipt.json")
@@ -59,11 +61,11 @@ def main():
         stamp=plistlib.loads((app/"Contents/Info.plist").read_bytes())
         b=stamp["CFBundleIdentifier"]
         exe=app/"Contents/MacOS"/stamp["CFBundleExecutable"]
-        correct_preset=not stamp.get("NearpaneReleasePreset") if opts.linked_build else stamp.get("NearpaneReleasePreset")=="0.0.8"
-        if not correct_preset or str(stamp.get("CFBundleVersion"))!="128" or stamp.get("NearpaneStageEngineSourceRevision")!=SOURCE:
+        correct_preset=not stamp.get("NearpaneReleasePreset") if opts.linked_build else stamp.get("NearpaneReleasePreset")==opts.version
+        if not correct_preset or str(stamp.get("CFBundleVersion"))!=opts.build or stamp.get("CFBundleShortVersionString")!=opts.version or stamp.get("NearpaneSourceRevision", stamp.get("NearpaneStageEngineSourceRevision"))!=opts.expected_source:
             raise RuntimeError("This bundle does not match the specified frozen candidate/build configuration.")
         report["scope"]=("Original full native development package, ordinary interactive mode, not the Stable preset. " if opts.linked_build else "Original unmodified Stable package. ") + "Two real local tracks in Apple Music; player-only observations and host transport are recorded separately."
-        report["host"]={"kind":"linked-development" if opts.linked_build else "stable-preset","bundle":b,"executableSHA256":hashlib.sha256(exe.read_bytes()).hexdigest(),"build":"128"}
+        report["host"]={"kind":"linked-development" if opts.linked_build else "stable-preset","bundle":b,"executableSHA256":hashlib.sha256(exe.read_bytes()).hexdigest(),"build":opts.build,"version":opts.version}
         binary=tmp/"input"
         r=command(["xcrun","clang","-fobjc-arc","-framework","AppKit","-framework","ApplicationServices",Path(__file__).with_name("file_ax.m"),"-o",binary],timeout=70)
         if r.returncode:raise RuntimeError(r.stderr.decode(errors="replace")[-1500:])
@@ -76,11 +78,13 @@ def main():
         if ctl("apps",MUSIC):raise RuntimeError("Music was already running; no playback changes attempted.")
         hosts=[h for h in ctl("apps",b) if Path(h["path"]).resolve()==app]
         if not hosts:
-            home=tmp/"isolated-home";home.mkdir()
-            owned_host=subprocess.Popen([str(exe)],env={**os.environ,"CFFIXED_USER_HOME":str(home)},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-            time.sleep(2)
-            hosts=[h for h in ctl("apps",b) if Path(h["path"]).resolve()==app]
-        if len(hosts)!=1:raise RuntimeError("Cannot identify a unique 0.0.8 process.")
+            launched=command(["open",app])
+            if launched.returncode:raise RuntimeError("Ordinary launch failed: "+launched.stderr.decode(errors="replace"))
+            for _ in range(30):
+                time.sleep(.2)
+                hosts=[h for h in ctl("apps",b) if Path(h["path"]).resolve()==app]
+                if hosts:break
+        if len(hosts)!=1:raise RuntimeError("Cannot identify a unique candidate process.")
         host=hosts[0]["pid"];report["host"]["pid"]=host
         def node(pid,mode,key):
             return ctl("find",pid,mode,key) if access.get("ax") else {}
@@ -176,7 +180,7 @@ def main():
                       and row.get("identifier")!="_recentItemRequested:" for key in ("title","description","value"))
             shot(label);emit("nearpane-observation",label=label,expectedTitle=title,hostAXRead=bool(raw),hasTitle=found)
             return found
-        key=uuid.uuid4().hex[:6];titles=["NP008-A-"+key,"NP008-B-"+key]
+        key=uuid.uuid4().hex[:6];titles=["NP-A-"+key,"NP-B-"+key]
         files=[]
         for title,hz in zip(titles,(220,330)):
             # Low-volume original one-second motif repeated for 80s so the track survives setup and observation.
@@ -187,7 +191,10 @@ def main():
             files.append(f)
             emit("local-audio",name=f.name,sha256=hashlib.sha256(f.read_bytes()).hexdigest(),seconds=80)
         if access.get("ax"):
-            command(["open",app]);time.sleep(.5);press(host,"id","main-nav-modules")
+            command(["open",app]);time.sleep(.5)
+            if node(host,"id","product-permission-guidance-close"):
+                press(host,"id","product-permission-guidance-close");time.sleep(.3)
+            press(host,"id","main-nav-modules")
             module=node(host,"id","module-enabled-"+LYRIC)
             if module.get("value") in ("0","false"):press(host,"id","module-enabled-"+LYRIC)
             elif not module and node(host,"id","module-download-"+LYRIC):
@@ -248,7 +255,16 @@ def main():
             from music_lyrics import exercise, exercise_queue
             exercise(host=host,mpid=music_start,title=titles[1],app=app,tmp=tmp,out=out,ctl=ctl,node=node,press=press,script=script,read=read,command=command,emit=emit,report=report)
             exercise_queue(titles=titles,host=host,ctl=ctl,node=node,press=press,script=script,read=read,emit=emit,shot=shot,report=report)
-        report["status"]="COMPLETED" if report["playerTrackTransition"] and report["nearpaneObservedAandB"] and all(x["hostConfirmedByMusic"] for x in controls) else "PARTIAL"
+        report["checks"]={
+            "hostObservedBothTracks":report["nearpaneObservedAandB"],
+            "realPlayerTrackTransition":report["playerTrackTransition"],
+            "hostPauseAndResume":len(controls)==2 and all(x["hostConfirmedByMusic"] for x in controls),
+        }
+        if opts.lyrics:
+            report["checks"].update(
+                fullLyrics=report.get("fullLyrics",{}).get("status")=="OBSERVED",
+                hostNextAndPrevious=report.get("hostQueueTransport",{}).get("status")=="OBSERVED")
+        report["status"]="COMPLETED" if all(report["checks"].values()) else "PARTIAL"
     except (RuntimeError,OSError,ValueError,KeyError,subprocess.SubprocessError) as exc:
         report["status"]="BLOCKED";report["reason"]=str(exc)[:750]
     finally:
@@ -262,4 +278,6 @@ def main():
         save();shutil.rmtree(tmp,ignore_errors=True)
     print(json.dumps({"status":report["status"],"reason":report.get("reason"),"evidence":str(out)},ensure_ascii=False))
 
-if __name__=="__main__":main()
+    return 0 if report["status"]=="COMPLETED" else 1
+
+if __name__=="__main__":sys.exit(main())
