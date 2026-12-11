@@ -7,6 +7,7 @@ import AppKit
     private weak var scroll: NotebookTextEditor.PaperScrollView?
     private weak var notebook: SidebarNotebook?
     private var page: NotebookWritingPage?
+    private var blankPresentedOn: String?
     private var revision: UInt64?
     private var deadline: Timer?
     private var followEnd = false
@@ -85,12 +86,14 @@ import AppKit
             revision = nil
             return
         }
-        guard opening || page != next else { return }
+        let blankDay = next.isBlank ? SidebarNotebook.localDayKey(for: now, timeZone: timeZone) : nil
+        guard opening || page != next || blankPresentedOn != blankDay else { return }
         defer { opening = false }
         let selection = editor.selectedRange()
         let atEnd = selection == NSRange(location: editor.textStorage?.length ?? 0, length: 0)
         let wasAtBottom = scroll.contentView.bounds.maxY >= editor.bounds.maxY - 1
-        let newBlank = next.isBlank && (page?.isBlank != true || page?.blankDay != next.blankDay)
+        let newBlank = next.isBlank && blankPresentedOn != blankDay
+        blankPresentedOn = blankDay
         // A remount on the same day can be a round trip to a different board.
         // Keep the user's history caret and native scroll origin in that case.
         if opening && newBlank && selection.length == 0 {
