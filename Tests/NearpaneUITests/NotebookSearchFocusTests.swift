@@ -57,8 +57,11 @@ struct NotebookSearchFocusTests {
         }
         func find(_ term: String) async throws {
             try press("notebook-show-search")
+            if !window.isKeyWindow { window.makeKey() }
+            try #require(window.isKeyWindow)
             try await settle(host) { nativeSearch(in: host)?.currentEditor() != nil }
             let editor = try #require(window.firstResponder as? NSTextView)
+            try #require(editor === nativeSearch(in: host)?.currentEditor())
             editor.insertText(term, replacementRange: NSRange(location: NSNotFound, length: 0))
         }
         try await find("红")
@@ -322,14 +325,14 @@ struct NotebookSearchFocusTests {
         return nil
     }
 
-    private func settle(_ host: NSView, _ condition: () -> Bool) async throws {
+    private func settle(_ host: NSView, line: Int = #line, _ condition: () -> Bool) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(3))
         repeat {
             host.layoutSubtreeIfNeeded()
             if condition() { return }
             try await Task.sleep(for: .milliseconds(20))
         } while ContinuousClock.now < deadline
-        try #require(condition())
+        try #require(condition(), "Search condition from line \(line), key=\(host.window?.isKeyWindow == true), field editor=\(nativeSearch(in: host)?.currentEditor() != nil)")
     }
 
     private func nextMainTurn() async {
