@@ -73,9 +73,7 @@ public struct EdgeSurfaceView: View {
 
     private var settings: DisplaySettings {
         let id = display?.id ?? host.configuration.preferredDisplayID ?? ""
-        var settings = host.panelPresentationSettings(on: id)
-        if display?.usesDefaultExpandedRim == true { settings.glass.rimWidth = nil }
-        return settings
+        return host.panelPresentationSettings(on: id)
     }
     private var innerMaterialStrength: Double {
         SurfaceGlassLevels(settings.glass, dark: scheme == .dark, reduceTransparency: reduceTransparency).innerMaterial
@@ -86,9 +84,7 @@ public struct EdgeSurfaceView: View {
         GeometryReader { geometry in
             let source = WorkbenchComposition(host: host, modules: modules, display: display, selection: domainSelection)
             let preferences = source.preferences
-            let viewport = display?.viewport ?? WorkbenchViewport(
-                width: display?.referenceWidth ?? geometry.size.width,
-                height: display?.referenceHeight ?? geometry.size.height)
+            let viewport = display?.viewport ?? WorkbenchViewport(width: geometry.size.width, height: geometry.size.height)
             let (composition, notesHeight) = source.measure(in: viewport, settings: settings, edge: selectedEdge)
             let horizontal = composition.content.isHorizontal
             let layout = composition.content
@@ -410,7 +406,10 @@ public struct EdgeSurfaceView: View {
     @ViewBuilder private var screenshots: some View {
         #if canImport(NearpaneTray)
         if let tray = modules?.tray, host.registry.states[BuiltinCatalog.screenshots] == .resident {
-            TraySurface(tray, left: selectedEdge == .left, settings: settings, edge: selectedEdge, showsCaptureControls: false, imagesOnly: true,
+            // A column opening from a top/bottom preference still has a
+            // vertical workspace. Fit the same two image columns we measured.
+            let edge = display?.viewport?.column ?? selectedEdge
+            TraySurface(tray, left: edge == .left, settings: settings, edge: edge, showsCaptureControls: false, imagesOnly: true,
                 onContentUse: { domainSelection.adoptCurrentDomain(BuiltinCatalog.screenshots) })
         } else { unavailableTray }
         #else

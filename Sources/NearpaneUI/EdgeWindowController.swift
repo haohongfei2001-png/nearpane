@@ -148,8 +148,7 @@ public final class EdgeWindowController: NSWindowController {
                 // changing layout.contentHeight. Refit from the intrinsic request.
                 scheduleContentRefit()
             }
-            var settings = host.panelPresentationSettings(on: placement.screen.id)
-            if display.usesDefaultExpandedRim { settings.glass.rimWidth = nil }
+            let settings = host.panelPresentationSettings(on: placement.screen.id)
             material.configure(size: window?.frame.size ?? size, layout: layout, settings: settings)
         }
         #if canImport(NearpaneTray)
@@ -292,10 +291,7 @@ public final class EdgeWindowController: NSWindowController {
         let frame = presentation.frame
         autoCompact = presentation.autoCompact
         if display.viewport != presentation.viewport { display.viewport = presentation.viewport }
-        display.referenceWidth = presentation.viewport.width
-        display.referenceHeight = presentation.viewport.height
         let column = presentation.viewport.column != nil
-        display.sizeForm = column ? .compact : .full
         temporarilyExpanded = column && source.activeID != nil
         if let active = source.activeID { lastDomain = active }
         if let panel = window as? EdgePanel {
@@ -391,7 +387,7 @@ public final class EdgeWindowController: NSWindowController {
         modules?.setInteractionHidden(hidden)
     }
 
-    /// Never called by build scripts or tests. User launch is the only automatic presentation path.
+    /// Show the mounted surface only after a valid placement.
     public func presentIfNeeded() {
         guard host.isRunning, hasPlacement, presentationAllowed, !captureSuppressed, !host.configuration.surfaceHidden else { hide(); return }
         updateInteraction(hidden: false)

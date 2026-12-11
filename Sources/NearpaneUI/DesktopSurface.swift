@@ -11,8 +11,6 @@ private typealias ViewState<T> = State<T>
     // intrinsic button count or the reserved capture slots change.
     @ObservationIgnored var boardChanged: (() -> Void)?
     @ObservationIgnored var selectionChanged: ((String?) -> Void)?
-    var referenceHeight: Double?
-    var referenceWidth: Double?
     var presentationEdge: SurfaceEdge?
     var revealModuleID: String?
     var domainSelection = DualSurfaceSelection()
@@ -20,8 +18,6 @@ private typealias ViewState<T> = State<T>
     var isFullscreenPresentation = false
     var content: PanelContent = .full
     var secondary = false
-    var sizeForm: PanelSizeForm = .full
-    var usesDefaultExpandedRim = false
     var interactionVisible = false
     var spaceCount = 0
     var spaceCountResolved = false
@@ -600,7 +596,7 @@ struct DesktopSurface: View {
             AppleNativeStageCard(group: group, snapshot: snapshot, screen: screen, width: width,
                 pictureHeight: settings.measures[.spaceRowHeight]?.points(in: width) ?? width * 0.5,
                 border: settings.points(.borderWidth, in: width),
-                fontSize: settings.readableFontSize(.labelSize, in: display?.referenceHeight ?? 600) ?? 10, rows: rows,
+                fontSize: settings.readableFontSize(.labelSize, in: display?.viewport?.height ?? 600) ?? 10, rows: rows,
                 badges: appBadges, gallery: display?.pointer?.windowPreviews?.gallery, permitted: picturesPresented,
                 interactive: live && appleStages.acceptsSelection(group),
                 currentNativeStripItem: currentCardsPresented && appleStages.ready && group.evidence == .nativeStripItem,
@@ -678,7 +674,7 @@ struct DesktopSurface: View {
             captured[proof.number] = CGSize(width: proof.bounds.width, height: proof.bounds.height)
         }
         let thumbnailLayout = DesktopWindowThumbnailLayout(display: screen, capturedSizes: captured)
-        let labelSize = settings.readableFontSize(.labelSize, in: display?.referenceHeight ?? 600) ?? 10
+        let labelSize = settings.readableFontSize(.labelSize, in: display?.viewport?.height ?? 600) ?? 10
         let siblingsByApp = Dictionary(grouping: windows, by: { $0.metadata?.pid })
         let feed = previews?.currentDesktop
         let members = source.map { dest in windows.compactMap { NativeSidebarMember($0, source: dest) } } ?? []
