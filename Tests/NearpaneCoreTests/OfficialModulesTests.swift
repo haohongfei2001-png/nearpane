@@ -368,6 +368,79 @@ struct OfficialModulesTests {
         #expect(!FileManager.default.fileExists(atPath: fixture.container(fixture.music).path))
     }
 
+    @Test func failedReinstallPreservesCleanupAfterPartialRemovalEvenIfMarkerParentTurnsReadOnly() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let id = BuiltinCatalog.screenshots
+        let item = fixture.riftlet
+        let original = fixture.store()
+        try await original.install(id)
+        let personal = fixture.userData.appendingPathComponent("saved.png")
+        let bytes = Data([0x89, 0x50, 0x4e, 0x47])
+        try bytes.write(to: personal)
+        // Interrupted between deleting the receipt and removing the payload.
+        try Data("removed\n".utf8).write(to: fixture.tombstone(item))
+        try FileManager.default.removeItem(at: fixture.receipt(item))
+        let store = fixture.store(fetch: { _ in throw OfficialModuleError.unavailable })
+        await store.prepare()
+        try #require(store.pendingCleanup.contains(id))
+        await #expect(throws: OfficialModuleError.unavailable) { try await store.install(id) }
+        #expect(store.state(id) == .notInstalled && store.pendingCleanup.contains(id))
+        #expect(!(await store.permitsStart(id)))
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: fixture.root.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: fixture.root.path) }
+        try await store.remove(id)
+        #expect(!store.pendingCleanup.contains(id))
+        #expect(FileManager.default.fileExists(atPath: fixture.tombstone(item).path))
+        #expect(!FileManager.default.fileExists(atPath: fixture.container(item).path))
+        #expect(try Data(contentsOf: personal) == bytes)
+        let reopened = fixture.store()
+        await reopened.prepare()
+        #expect(reopened.state(id) == .notInstalled && !reopened.pendingCleanup.contains(id))
+    }
+
+    @Test func reinstallCannotRecursivelyDeleteAnUnexpectedDirectoryAtTheMarkerPath() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let marker = fixture.tombstone(fixture.music)
+        try FileManager.default.createDirectory(at: marker, withIntermediateDirectories: true)
+        let unexpected = marker.appendingPathComponent("keep.txt")
+        let bytes = Data("preserve me".utf8)
+        try bytes.write(to: unexpected)
+        let store = fixture.store()
+        await #expect(throws: OfficialModuleError.unsafePath) { try await store.install(BuiltinCatalog.lyrics) }
+        #expect(!store.isInstalled(BuiltinCatalog.lyrics))
+        #expect(!FileManager.default.fileExists(atPath: fixture.container(fixture.music).path))
+        #expect(try Data(contentsOf: unexpected) == bytes)
+        #expect(try fixture.stagingDirectories().isEmpty)
+    }
+
+    @Test(arguments: [true, false])
+    func removalPublishedDuringSignatureVerificationWinsOnStartupAndOnStart(startup: Bool) async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let id = BuiltinCatalog.screenshots
+        let original = fixture.store()
+        try await original.install(id)
+        let publish = OSAllocatedUnfairLock(initialState: startup)
+        let store = fixture.store(signature: { _, item in
+            if item.id == id, publish.withLock({ $0 }) {
+                try Data("removed\n".utf8).write(to: fixture.tombstone(item))
+            }
+        })
+        await store.prepare()
+        if startup {
+            #expect(store.state(id) == .notInstalled && store.pendingCleanup.contains(id))
+        } else {
+            try #require(store.isInstalled(id))
+            publish.withLock { $0 = true }
+        }
+        #expect(!(await store.permitsStart(id)))
+        #expect(store.state(id) == .notInstalled && store.pendingCleanup.contains(id))
+        try await store.remove(id)
+        #expect(!store.pendingCleanup.contains(id))
+    }
+
     @Test func deletionSurvivesRestartAndKeepsPersonalFiles() async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
@@ -805,7 +878,7 @@ struct OfficialModulesTests {
 }
 
 private struct ModuleInstallFixture: Sendable {
-    static let recentArchiveSizes: [Int: Int64] = [123: 284_777, 127: 284_774, 129: 284_769, 130: 284_765, 131: 284_765]
+    static let recentArchiveSizes: [Int: Int64] = [123: 284_777, 127: 284_774, 129: 284_769, 130: 284_765, 131: 284_765, 132: 284_766]
     static let publishedBuilds = [101, 103, 105, 107, 113, 115, 116, 118, 120] + recentArchiveSizes.keys.sorted()
     static let published101SHA = "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81"
     static let published103SHA = "9c975413786db66ebba675ee88539d817adf2e185e388995aa19d7701c76d464"
@@ -824,8 +897,9 @@ private struct ModuleInstallFixture: Sendable {
         case 123: "c5bf0f9d377becb5fcfe3c67a123950d3c36655c34c935d61b4c52c83c4330a9"
         case 127: "edb947f19ca44ce592efc7e48da8a6b02f5e7acfd80c80e9fd51d3c6d3fdedc9"
         case 129: "6aba7ad8819d4a586bae8634888a84b120a8951cda8e78d138f0f8d482a6e55b"
-        case 131: "3683e9de32a8929d7914c26965accc8583e93348e981f513aaad183766af3735"
         case 130: "6050049b5cd0cd438c289587f99a7ba4a499c699adb6db6443cc83180f6d4a41"
+        case 131: "3683e9de32a8929d7914c26965accc8583e93348e981f513aaad183766af3735"
+        case 132: "8fa6e43931b4d9adc4cb2c35a9cf89b6b08577d2c8158a91907bb03095ffb93f"
         default: preconditionFailure("Unknown release archive")
         }
     }
@@ -841,6 +915,7 @@ private struct ModuleInstallFixture: Sendable {
         case 129: "0.0.9"
         case 130: "0.0.10"
         case 131: "0.0.11"
+        case 132: "0.0.12"
         default: preconditionFailure("Unknown release version")
         }
     }
