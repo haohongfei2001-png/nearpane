@@ -30,11 +30,12 @@ def click(identifier, mode="id", optional=False):
     h=ctl("rowhit",*point,identifier)
     matched=any(a.get("id")==identifier if mode=="id" else identifier in (a.get("description"),a.get("title"),a.get("value")) for a in h.get("ancestors",[]))
     event("hit",identifier=identifier,point=point,pid=h.get("pid"),matched=matched,role=h.get("role"))
-    if identifier == "quick-notes-editor" and not matched:
+    if identifier in ("quick-notes-editor","notebook-editor-document") and not matched:
+        targetLayer=3 if identifier=="quick-notes-editor" else 0
         # A scrolled text area's AX frame can put its centre above the visible text.
         # Only post a click after the system resolves a visible point to this editor.
         for window in ctl("desktop-windows"):
-            if window.get("pid") != pid or window.get("layer") != 3:
+            if window.get("pid") != pid or window.get("layer") != targetLayer:
                 continue
             b = window["bounds"]
             if not b["X"] <= point[0] < b["X"] + b["Width"]:
@@ -44,7 +45,7 @@ def click(identifier, mode="id", optional=False):
                 hit = ctl("rowhit", *candidate, identifier)
                 matched = hit.get("pid") == pid and any(
                     a.get("id") == identifier for a in hit.get("ancestors", []))
-                event("visible-shelf-hit", identifier=identifier, point=candidate,
+                event("visible-shelf-hit" if targetLayer==3 else "visible-main-hit", identifier=identifier, point=candidate,
                       pid=hit.get("pid"), matched=matched, role=hit.get("role"))
                 if matched:
                     point, h = candidate, hit
@@ -611,6 +612,22 @@ if os.environ.get("NP_CROSS_ONLY") == "1":
     else:
         measure_typing_group("alone-main",main_editor)
     raise SystemExit(0)
+if os.environ.get("NP_LONG_REVISIT")=="1":
+    shelf_open()
+    focus_editor(main_editor)
+    baseline=node(main_editor).get("value")
+    seed="".join("A8-53901-330-%03d "%i for i in range(110))+"findend"
+    subprocess.run(["pbcopy"],input=seed.encode(),check=True)
+    subprocess.run(["osascript","-e",'tell application "System Events" to keystroke "v" using command down'],timeout=10,check=True)
+    time.sleep(.8)
+    seeded=node(main_editor).get("value")
+    event("long-paste",chars=len(seeded or ""),matches=seeded==seed)
+    if seeded!=seed:raise RuntimeError("Initial long text not verified")
+    click("notebook-show-search")
+    click("notebook-search")
+    cmdkey("type-findend")
+    time.sleep(.9)
+    event("query",value=node("notebook-search").get("value"),count=node("notebook-search-count").get("value"))
 verify_edit_cycle("01-main",main_editor,"alpha")
 shelf_open()
 verify_edit_cycle("02-shelf",shelf,"bravo")
