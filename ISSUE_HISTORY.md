@@ -3714,3 +3714,18 @@ main 519501abd511772d709ad7d7d9affeb002460ac3 原始新增记录：
 
 
 **第 38 批 · 第 1 段 02:41 上传。** [16557499777](https://github.com/haohongfei2001-png/nearpane/actions/runs/48845185957/artifacts/16557499777)，与启动同一 c53f2dd 开发包，29 图。Finder 三次拖入，点选 Alpha 后改筛 Beta、全选可见项并删除，清筛、重进仓库都只余 Alpha 和 Keep，三个外部原件摘要均未变。筛 Keep 后往返待办，原词和同一条目 UUID 保留。17 次查点均匹配，计入三件导入完成到最终读回之间短连续区间 22.913 秒。另将源文件移走，再在原路径放入不同字节同名文件，前后台各从仓库名称和图标拖两次，连同接收端对照共 9 次 Chrome 本地接收均为 trusted，交付原摘要 9cb044a4，未交付替换稿 d9c73e37，草稿未变。仅计首可信传递事件到接收 19.352 秒，程序化改源不计。持续 200 轮 1261 次 CG 命中、681 次肯定读回、17 次 AX 尺寸实变计 569.828 秒，末轮未完成。50 次尺寸未变，截图入口、音乐工作板各 33 次未取得。**累计 612.093 秒，尚缺 1787.907 秒。**
+
+<a id="stable-013-native"></a>
+
+## 2026-12-12 · Stable 0.0.13（133）第一轮原生回归
+
+[Draft #75](https://github.com/haohongfei2001-png/nearpane/pull/75) 继承正式 132 的 `8d66e76` 及发布后 main 至 `aaf4ccd`。本节为开发证据，不改变 132 的验收记录。Apple 芯片，macOS 27.0（26A428），独立临时检出，隔离测试资料。AppKit 使用原生控件和程序输入，没有接管用户桌面。
+
+- **记事本、待办、双板。** 单一 NSTextView 的跨日留白、历史编辑、撤销、切换宽度和组合输入都在同一文档上检查。真实 NSPanel 上使用合成的缩略图矩形，连续往返普通与紧凑布局 48 次，保留同一个标记文本客户端及第一响应者，最后只提交「中」。待办跨日与完成状态仍在同一列表。时间由测试控制，不等于真实过夜或系统拼音候选验收。
+- **NP-AVOIDANCE-CROSS-DISPLAY-001、NP-011-AVOIDANCE-JOURNAL-001。** [只读观察](Tests/NearpaneUITests/StageManagerReadOnlyTests.swift) 在 `cb27e3b` 的两轮和 `3b983d7`、`1d00f16` 各三轮样本均读到右侧 4 个 WindowManager 矩形。未上屏面板的实际尺寸为 240×128、68×248 和 316×248 点，均无交叠。无可见缩略图的轮次不计成功。四边内沿、副屏坐标、预留释放和恢复有原生或几何回归。未控制系统缩略图，不包含实际拔插、跨桌面长期使用和异常退出后的真实窗口恢复。
+- **NP-WAREHOUSE-SCREENSHOT-001。** 详情改变列数并从设置返回，向上浏览两次各 80 点。旧行为在刷新或新图通知后回跳 160 点。改为只在导航或主动回最新时定位，去除列表起点被系统保留为偏移的 4 点外边距。[回归](Tests/NearpaneTrayTests/ScreenshotArchiveScrollTests.swift) 同时断言最新端跟随连拍、已浏览位置和选择保持。
+- **NP-011-FEEDBACK-ENTRY-001、NP-011-FEEDBACK-PREVIEW-001。** [隔离表单](Tests/NearpaneUITests/ProductFeedbackTests.swift) 检查 360×260 和 600×520 窗口中的标题、箭头、空白区域与键盘开合，滚到预览按钮位于底部再打开，核对正文开头与确认动作可见。没有发送反馈。
+- **NP-NOTE-SEARCH-FOCUS-001。** `720fd8d` 全套中发现一次首次输入错误，随后 9 轮中有 2 轮复现。先结束当前正文的编辑，再由实际搜索控件接收输入，窗口未激活时保留一次性请求。非活动测试窗口在重新取得键盘焦点前就必须释放正文，重获焦点立即检查输入对象。保留插入点、部分选中、全选、首次搜索和快速重新打开的断言。[焦点专项](Tests/NearpaneUITests/NotebookSearchFocusTests.swift) 连续 30 轮首键专项通过。一次扩展回归另有查找下一词超时，补齐测试面板按键接收条件和超时定位。`1d00f16` 未变更产品代码，7 项焦点测试又连续通过 12 轮。真实系统输入法和签名实包复核仍保留。
+- **开发包。** 旧 ad hoc 宿主在装载 Sparkle 时退出。只让临时签名 Host 沿用 Debug 的构建参数，正式 Developer ID 的时间戳、强化运行时、权限和签名检查不变。最终工程包的源码为 [3b983d7](https://github.com/haohongfei2001-png/nearpane/commit/3b983d7a6c2e2759027f7deaef18ab53f693821b)，源码状态 clean。57 项开发资源检查通过，Host、音乐、截图三个 ZIP 分别通过 SHA-256 复核，解压后再次校验签名结构、资源目录与可执行文件。Host ZIP 摘要 `593bdaf07852f181ae63da8b1d66845ab8e172f8648ba2c1b6069826f560464e`，解压后的 Host 可执行文件 `72a7820da9237b54a04ed891519afd5b16a76a808c2162e0eff441e96e765a4f`。仅有 ADHOC_ENGINEERING_ONLY，结论 HOLD。没有安装、正式签名、公证、发布或 132 → 133 升级证明。
+- **反复操作。** `3b983d7` 的 11 项原生测试串行重复 10 轮，逐轮确认最终结果。范围包括截图仓库两条滚动路径、最小化相机、全屏按钮锚点、普通和紧凑切换时的组合输入、下滑浏览笔记、搜索首键、四边拖动、待办统一列表、原面板恢复、自动紧凑时主动最小化。打包检查 19 项、更新源与运行库检查 9 + 11 项、反馈协议 30 项通过。原生测试使用脚本 `scripts/test-native-appkit.sh --no-parallel` 构建的独立宿主。
+- **最终扩展回归。** [1d00f16](https://github.com/haohongfei2001-png/nearpane/commit/1d00f168dfa30edad52060c2256aea7f18f57370) 的 136 个套件共 898 项，896 项通过、2 项跳过、0 失败，耗时 68.562 秒。跳过的是独立 AppKit 接收端真实拖拽和 WindowServer 的文本/PDF 采样。未把未显示面板、假时钟或标记文本注入作为真实长期使用的证明。[隔离 macOS 26 云端作业](https://github.com/haohongfei2001-png/nearpane/actions/runs/48855843387) 对应较早的 `720fd8d`，不覆盖最终的搜索焦点修正。
