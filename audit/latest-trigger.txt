@@ -1,1 +1,1 @@
-Batch 21 follows completed run 48632794821. Resolve the newest runnable Stable package. Repeat archived PDF page switch, external Preview and timed body sampling; test cancelling and confirming export to a fresh folder, immediately quitting normally and reopening the same note.
+Batch 22 follows completed run 48672329871. Resolve the newest runnable Stable artifact, then test a changed source and real receiver, cross-surface undo, visible notebook edits across measured display sleep and wake, and permission-settings return. Track only observed native intervals.
