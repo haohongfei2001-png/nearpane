@@ -269,9 +269,11 @@ if os.environ.get("NP_WAKE_NOTE") == "1":
         body = node(editor).get("value")
         if not isinstance(body, str):
             raise RuntimeError("Notebook body unavailable at " + stage)
-        event("wake-notebook", stage=stage, sha256=hashlib.sha256(body.encode()).hexdigest(),
+        front = ctl("front")
+        focus_result = subprocess.run([str(native), str(pid), "focus"], capture_output=True, text=True, timeout=5)
+        event("wake-notebook", stage=stage, front=front, focusExit=focus_result.returncode, sha256=hashlib.sha256(body.encode()).hexdigest(),
               characters=len(body), beforeCount=body.count(before_marker), afterCount=body.count(after_marker),
-              focus=json.loads(cmdkey("focus")))
+              focus=json.loads(focus_result.stdout) if focus_result.returncode == 0 else None)
         return body
 
     try:
@@ -292,13 +294,20 @@ if os.environ.get("NP_WAKE_NOTE") == "1":
         after = record_body("after-wake")
         if after != before:
             raise RuntimeError("Post-wake text differs before further input")
+        snap("wake-pre-click")
         click(editor)
+        if ctl("front").get("pid") != pid:
+            click(editor)
+        if json.loads(cmdkey("focus")).get("AXIdentifier") != editor:
+            raise RuntimeError("No confirmed editor focus after click")
         cmdkey("end")
         type_text(after_marker)
         edited = record_body("after-edit")
         if edited != before + after_marker:
             raise RuntimeError("First post-wake edit differs from the expected append")
-        click("settings-nav-tasksArchive")
+        if not click("settings-nav-tasksArchive", optional=True):
+            click("settings-nav-fileArchive")
+        snap("wake-other-page")
         click("settings-nav-memoArchive")
         returned = record_body("after-page-return")
         snap("wake-note-returned")
