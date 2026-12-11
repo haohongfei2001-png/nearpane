@@ -877,6 +877,57 @@ struct OfficialModulesTests {
     }
 }
 
+/// Supply the unmodified release asset 866728367. Only the old installation
+/// receipt is synthesized. No module is loaded and the ZIP is never changed.
+@MainActor
+struct SignedRiftletUpgradeTests {
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_SIGNED_RIFTLET_132"] != nil))
+    func signed132CanStartOfflineAndAChangedResourceCannot() async throws {
+        let path = try #require(ProcessInfo.processInfo.environment["NEARPANE_SIGNED_RIFTLET_132"])
+        let zip = URL(fileURLWithPath: path)
+        let data = try Data(contentsOf: zip)
+        let sha = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        try #require(sha == ModuleInstallFixture.publishedSHA(132))
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let item = fixture.riftlet
+        let directory = fixture.container(item)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try OfficialModuleStore.unpack(zip, directory, item)
+        let receipt: [String: Any] = ["format": 1, "id": item.id, "archiveSHA256": sha,
+                                      "version": "0.0.12", "installedAt": Date().timeIntervalSinceReferenceDate]
+        try JSONSerialization.data(withJSONObject: receipt).write(to: fixture.receipt(item))
+        let personal = fixture.userData.appendingPathComponent("my-file")
+        try Data([42]).write(to: personal)
+        func reopen() async -> OfficialModuleStore {
+            let build = PublicReleasePreset.build
+            let store = OfficialModuleStore(root: fixture.root, catalog: .init(format: 1, hostBuild: build,
+                modules: [fixture.music, item]), hostBuild: build, fetch: { _ in
+                    Issue.record("An offline upgrade attempted a download")
+                    throw OfficialModuleError.unavailable
+                })
+            await store.prepare()
+            return store
+        }
+        let store = await reopen()
+        try #require(store.state(item.id) == .installed(version: "0.0.12"))
+        try #require(await store.permitsStart(item.id))
+        let resource = fixture.installed(item).appendingPathComponent("Contents/Resources/Upstream/riftlet/source.json")
+        let original = try Data(contentsOf: resource)
+        try (original + Data([0x20])).write(to: resource, options: .atomic)
+        #expect(await !store.permitsStart(item.id))
+        #expect(store.state(item.id) == .failed(OfficialModuleError.signature.localizedDescription))
+        try original.write(to: resource, options: .atomic)
+        let restored = await reopen()
+        try #require(await restored.permitsStart(item.id))
+        try await restored.remove(item.id)
+        let removed = await reopen()
+        #expect(removed.state(item.id) == .notInstalled)
+        #expect(await !removed.permitsStart(item.id))
+        #expect(try Data(contentsOf: personal) == Data([42]))
+    }
+}
+
 private struct ModuleInstallFixture: Sendable {
     static let recentArchiveSizes: [Int: Int64] = [123: 284_777, 127: 284_774, 129: 284_769, 130: 284_765, 131: 284_765, 132: 284_766]
     static let publishedBuilds = [101, 103, 105, 107, 113, 115, 116, 118, 120] + recentArchiveSizes.keys.sorted()
