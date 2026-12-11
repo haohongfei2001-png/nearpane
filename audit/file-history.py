@@ -199,20 +199,20 @@ def deliver(name,label):
     photo(label)
 first=view("07-latest")
 for k in range(3):
-    older=wheel(-4,"08-older-"+str(k))
+    older=wheel(8,"08-older-"+str(k))
     if any(it[0]=="F02.txt" for it in older):break
-if any(it[0]=="F02.txt" for it in older):deliver("F02.txt","09-fifth")
+if any(it[0]=="F02.txt" for it in older):deliver("F02.txt","09-fifth");view("09-after-fifth")
 for k in range(3):
-    newer=wheel(4,"10-newer-"+str(k))
+    newer=wheel(-8,"10-newer-"+str(k))
     if newer==first:break
-if any(it[0]=="F06.txt" for it in newer):deliver("F06.txt","11-newest")
+if any(it[0]=="F06.txt" for it in newer):deliver("F06.txt","11-newest");view("11-after-newest")
 click("nearpane-domain-com.holdsnow.nearpane.files")
 time.sleep(.5)
 photo("12-close")
 if not node(board_id):click("nearpane-domain-com.holdsnow.nearpane.files")
 time.sleep(.5)
 view("13-revisit")
-wheel(-4,"14-repeat")
+wheel(8,"14-repeat")
 subprocess.run(["open",str(app)],check=True);time.sleep(.6)
 click("main-nav-library");click("settings-nav-fileArchive",optional=True)
 time.sleep(.6)
