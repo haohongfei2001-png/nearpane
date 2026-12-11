@@ -28,7 +28,10 @@ extension SidebarNotebook {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         let midnight = calendar.dateInterval(of: .day, for: now)?.end
-        let idle = contents.writingSession?.lastEditedAt.addingTimeInterval(WritingSession.idleInterval)
+        let idle = contents.writingSession.flatMap { session in
+            // A backward clock correction also ends the recorded session.
+            session.lastEditedAt <= now ? session.lastEditedAt.addingTimeInterval(WritingSession.idleInterval) : nil
+        }
         let refresh: Date?
         if startsFresh {
             refresh = nil

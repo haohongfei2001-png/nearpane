@@ -596,7 +596,11 @@ struct NotebookTextEditor: NSViewRepresentable {
 
         private var writingPage: NotebookDayViewport? { (enclosingScrollView as? PaperScrollView)?.writingPage }
         var blankInsertion: (offset: Int, top: CGFloat)? {
-            didSet { updateBlankCursor() }
+            didSet {
+                if blankInsertion?.offset != oldValue?.offset || blankInsertion?.top != oldValue?.top {
+                    updateBlankCursor()
+                }
+            }
         }
         private var blankCursor: NSTextInsertionIndicator?
         private var blankRect: NSRect? {
@@ -777,7 +781,9 @@ struct NotebookTextEditor: NSViewRepresentable {
                 ownsTaskFocus = (delegate as? Coordinator)?.parent.onEndTaskEditing != nil
                 if window?.isKeyWindow == true { documentHistory?.endTyping() }
                 synchronizeBeforeInput()
-                updateBlankCursor()
+                if blankInsertion != nil {
+                    DispatchQueue.main.async { [weak self] in self?.updateBlankCursor() }
+                }
                 observeUndoManager()
             }
             return accepted

@@ -9,14 +9,16 @@ struct NotebookDayViewportTests {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let notebook: SidebarNotebook
         let window: NSWindow
-        let hosting: NSHostingView<QuickNotesCard>
+        let hosting: NSHostingView<AnyView>
         let session = NotebookTextEditor.Session()
 
         init(_ text: String, at date: Date, timeZone: TimeZone = .current) throws {
             _ = NSApplication.shared
-            notebook = SidebarNotebook(directory: directory)
+            let notebook = SidebarNotebook(directory: directory)
+            self.notebook = notebook
             try #require(notebook.updateContinuousText(text, at: date, timeZone: timeZone))
-            hosting = NSHostingView(rootView: QuickNotesCard(notebook: notebook, editorSession: session))
+            hosting = NSHostingView(rootView: AnyView(QuickNotesCard(notebook: notebook, editorSession: session)
+                .frame(width: 256, height: 196)))
             window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 256, height: 196),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
@@ -71,7 +73,7 @@ struct NotebookDayViewportTests {
         #expect(paper.visibleRect.minY >= historyBottom - 1)
         let cursor = paper.firstRect(forCharacterRange: end, actualRange: nil)
         let visible = fixture.window.convertToScreen(paper.convert(paper.visibleRect, to: nil))
-        #expect(visible.intersects(cursor))
+        #expect(visible.intersects(cursor), "cursor=\(cursor), visible=\(visible), paper=\(paper.visibleRect), clip=\(scroll.contentView.bounds), scroll=\(scroll.frame), host=\(fixture.hosting.bounds)")
         try #require(fixture.window.makeFirstResponder(paper))
         paper.deleteBackward(nil)
         #expect(paper.string == history)
@@ -96,7 +98,8 @@ struct NotebookDayViewportTests {
 
         scroll.contentView.scroll(to: .zero)
         scroll.reflectScrolledClipView(scroll.contentView)
-        #expect(paper.visibleRect.minY <= 1)
+        #expect(scroll.contentView.bounds.minY <= 1)
+        #expect(paper.visibleRect.minY <= 1, "paper=\(paper.visibleRect), clip=\(scroll.contentView.bounds), paperFrame=\(paper.frame), scroll=\(scroll.frame)")
         let first = NSRange(location: 0, length: 1)
         paper.setSelectedRange(first)
         paper.insertText("改", replacementRange: first)
@@ -120,7 +123,9 @@ struct NotebookDayViewportTests {
         paper.setSelectedRange(selection)
         page.refresh(at: Date().addingTimeInterval(36 * 3_600))
         try await fixture.settle { paper.blankInsertion != nil }
-        #expect(paper.selectedRange() == selection && paper.visibleRect.minY <= 1)
+        #expect(paper.selectedRange() == selection)
+        #expect(scroll.contentView.bounds.minY <= 1)
+        #expect(paper.visibleRect.minY <= 1, "paper=\(paper.visibleRect), clip=\(scroll.contentView.bounds), paperFrame=\(paper.frame), scroll=\(scroll.frame)")
         #expect(fixture.window.firstResponder === paper && fixture.notebook.continuousText == history)
         paper.setSelectedRange(NSRange(location: 3, length: 0))
         scroll.contentView.scroll(to: NSPoint(x: 0, y: page.paperTop))

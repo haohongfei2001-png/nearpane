@@ -11,6 +11,7 @@ import AppKit
     private var deadline: Timer?
     private var followEnd = false
     private var pendingComposition = false
+    private var opening = false
     private var lastSize: NSSize = .zero
     private var lastBottom: CGFloat = 0
     private(set) var paperTop: CGFloat = 0
@@ -25,7 +26,8 @@ import AppKit
         }
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(clockChanged),
             name: NSWorkspace.didWakeNotification, object: nil)
-        refresh(opening: true)
+        opening = true
+        refresh()
     }
 
     func detach() {
@@ -54,13 +56,16 @@ import AppKit
         deadline = nil
         guard let date else { return }
         let next = Timer(fire: date, interval: 0, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
+            MainActor.assumeIsolated {
+                self?.deadline = nil
+                self?.refresh()
+            }
         }
         RunLoop.main.add(next, forMode: .common)
         deadline = next
     }
 
-    func refresh(at now: Date = Date(), timeZone: TimeZone = .current, opening: Bool = false) {
+    func refresh(at now: Date = Date(), timeZone: TimeZone = .current) {
         guard let notebook, let scroll, let editor = scroll.documentView as? NotebookTextEditor.TextView else { return }
         if editor.hasMarkedText() || editor.isProcessingNativeInput {
             pendingComposition = true
@@ -77,6 +82,7 @@ import AppKit
             return
         }
         guard opening || page != next else { return }
+        defer { opening = false }
         let selection = editor.selectedRange()
         let atEnd = selection == NSRange(location: editor.textStorage?.length ?? 0, length: 0)
         let wasAtBottom = scroll.contentView.bounds.maxY >= editor.bounds.maxY - 1
