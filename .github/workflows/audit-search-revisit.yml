@@ -15,7 +15,7 @@ jobs:
     permissions:
       actions: read
       pull-requests: read
-      contents: read
+      contents: write
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -25,7 +25,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Date recovery compare control and boundary deletion with real export after relaunch
+      - name: Date recovery verify signed package date labels and export after boundary undo
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
           NP_DATE_REVISIT: '1'
