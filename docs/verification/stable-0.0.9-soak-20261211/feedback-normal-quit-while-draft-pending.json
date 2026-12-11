@@ -1,0 +1,322 @@
+{
+  "start": 1796950951.3035882,
+  "version": "0.0.9 (129)",
+  "stages": {
+    "saved": {
+      "time": 1796950960.85297,
+      "alive": true,
+      "disk": {
+        "body": {
+          "revision": 1,
+          "text": "product=Nearpane\ncomponent=general\nmacOS=not-included\n\nNQASAFE stored before quitting.",
+          "kind": "problem"
+        },
+        "reports": 0,
+        "submissions": 0
+      },
+      "ui": {
+        "editor": "NQASAFE stored before quitting.",
+        "attachedSystem": 0,
+        "bodies": [],
+        "sendControlPresent": false,
+        "previewControlPresent": true
+      },
+      "saveWarning": null,
+      "photo": {
+        "window": 41991,
+        "file": "feedback-pending-quit-saved.png",
+        "sha": "561c45479a580bd17a8594773ed4a18a8146b88d61bb709b28b581d42f4be40d"
+      }
+    },
+    "before-quit": {
+      "time": 1796950962.2678678,
+      "alive": true,
+      "disk": {
+        "body": {
+          "revision": 1,
+          "text": "product=Nearpane\ncomponent=general\nmacOS=not-included\n\nNQASAFE stored before quitting.",
+          "kind": "problem"
+        },
+        "reports": 0,
+        "submissions": 0
+      },
+      "ui": {
+        "editor": "NQASAFE first new draft held by the local writer.",
+        "attachedSystem": 0,
+        "bodies": [],
+        "sendControlPresent": false,
+        "previewControlPresent": true
+      },
+      "saveWarning": [
+        "草稿尚未保存，正在重试。请暂时不要退出 Nearpane。",
+        "",
+        ""
+      ],
+      "photo": {
+        "window": 41991,
+        "file": "feedback-pending-quit-before-quit.png",
+        "sha": "f8321d173ea89b15c74cccaba290630fb3478c3242cfc8d32bb12c76a9966d8d"
+      }
+    },
+    "after-quit": {
+      "time": 1796950965.3354912,
+      "alive": true,
+      "disk": {
+        "body": {
+          "revision": 1,
+          "text": "product=Nearpane\ncomponent=general\nmacOS=not-included\n\nNQASAFE stored before quitting.",
+          "kind": "problem"
+        },
+        "reports": 0,
+        "submissions": 0
+      },
+      "ui": {
+        "editor": "NQASAFE first new draft held by the local writer.",
+        "attachedSystem": 0,
+        "bodies": [],
+        "sendControlPresent": false,
+        "previewControlPresent": true
+      },
+      "saveWarning": [
+        "草稿尚未保存，正在重试。请暂时不要退出 Nearpane。",
+        "",
+        ""
+      ],
+      "photo": {
+        "window": 41991,
+        "file": "feedback-pending-quit-after-quit.png",
+        "sha": "f8321d173ea89b15c74cccaba290630fb3478c3242cfc8d32bb12c76a9966d8d"
+      }
+    },
+    "edited-after-quit": {
+      "time": 1796950966.349565,
+      "alive": true,
+      "disk": {
+        "body": {
+          "revision": 1,
+          "text": "product=Nearpane\ncomponent=general\nmacOS=not-included\n\nNQASAFE stored before quitting.",
+          "kind": "problem"
+        },
+        "reports": 0,
+        "submissions": 0
+      },
+      "ui": {
+        "editor": "NQASAFE second draft after a deferred quit.",
+        "attachedSystem": 0,
+        "bodies": [],
+        "sendControlPresent": false,
+        "previewControlPresent": true
+      },
+      "saveWarning": [
+        "草稿尚未保存，正在重试。请暂时不要退出 Nearpane。",
+        "",
+        ""
+      ],
+      "photo": {
+        "window": 41991,
+        "file": "feedback-pending-quit-edited-after-quit.png",
+        "sha": "bcae0eda717e79d32ac8940d8e010b6a71aae5f280455aeb96090727551f1ed9"
+      }
+    },
+    "latest-saved": {
+      "time": 1796950967.7257578,
+      "alive": true,
+      "disk": {
+        "body": {
+          "text": "product=Nearpane\ncomponent=general\nmacOS=not-included\n\nNQASAFE second draft after a deferred quit.",
+          "revision": 5,
+          "kind": "problem"
+        },
+        "reports": 0,
+        "submissions": 0
+      },
+      "ui": {
+        "editor": "NQASAFE second draft after a deferred quit.",
+        "attachedSystem": 0,
+        "bodies": [],
+        "sendControlPresent": false,
+        "previewControlPresent": true
+      },
+      "saveWarning": null,
+      "photo": {
+        "window": 41991,
+        "file": "feedback-pending-quit-latest-saved.png",
+        "sha": "6acbe0ceaf04224dcb5bec4d4fcf3d7fb71291bb54b2f2c20eba2d4c89adc4a8"
+      }
+    },
+    "reopened": {
+      "time": 1796950977.850649,
+      "alive": true,
+      "disk": {
+        "body": {
+          "text": "product=Nearpane\ncomponent=general\nmacOS=not-included\n\nNQASAFE second draft after a deferred quit.",
+          "kind": "problem",
+          "revision": 5
+        },
+        "reports": 0,
+        "submissions": 0
+      },
+      "ui": {
+        "editor": "NQASAFE second draft after a deferred quit.",
+        "attachedSystem": 0,
+        "bodies": [],
+        "sendControlPresent": false,
+        "previewControlPresent": true
+      },
+      "saveWarning": null,
+      "photo": {
+        "window": 42106,
+        "file": "feedback-pending-quit-reopened.png",
+        "sha": "6398199bbaf7dec0c888fd61e1ec4dd2755ba13c624a6fb954718cceefca2cf6"
+      }
+    }
+  },
+  "scope": "synthetic private profile",
+  "instance": {
+    "pid": 48151,
+    "app": "/private/tmp/nearpane-timer-129-r445gam_/Nearpane.app",
+    "home": "/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/feedback-pending-normal-quit-1796950941754935000/profile",
+    "start": 1796950951.446042
+  },
+  "displays": [
+    {
+      "id": 115,
+      "original": {
+        "y": 149,
+        "w": 856,
+        "x": 307,
+        "h": 692
+      },
+      "moved": {
+        "y": 35,
+        "w": 750,
+        "x": 1490,
+        "h": 525
+      },
+      "restoredWindow": true,
+      "restoredTopology": true
+    },
+    {
+      "id": 116,
+      "original": {
+        "y": 149,
+        "w": 856,
+        "x": 307,
+        "h": 692
+      },
+      "moved": {
+        "y": 35,
+        "w": 750,
+        "x": 1490,
+        "h": 552
+      },
+      "restoredWindow": true,
+      "restoredTopology": true
+    }
+  ],
+  "disclosurePhysical": [
+    {
+      "window": 41991,
+      "point": [
+        1666,
+        445
+      ],
+      "rc": 0,
+      "geometry": {
+        "y": 438,
+        "w": 88.5,
+        "x": 1662,
+        "h": 14
+      }
+    },
+    {
+      "window": 41991,
+      "point": [
+        1675,
+        445
+      ],
+      "rc": 0,
+      "geometry": {
+        "y": 438,
+        "w": 88.5,
+        "x": 1662,
+        "h": 14
+      }
+    },
+    {
+      "window": 41991,
+      "point": [
+        1690,
+        445
+      ],
+      "rc": 0,
+      "geometry": {
+        "y": 438,
+        "w": 88.5,
+        "x": 1662,
+        "h": 14
+      }
+    },
+    {
+      "window": 42106,
+      "point": [
+        1666,
+        445
+      ],
+      "rc": 0,
+      "geometry": {
+        "y": 438,
+        "w": 88.5,
+        "x": 1662,
+        "h": 14
+      }
+    },
+    {
+      "window": 42106,
+      "point": [
+        1675,
+        445
+      ],
+      "rc": 0,
+      "geometry": {
+        "y": 438,
+        "w": 88.5,
+        "x": 1662,
+        "h": 14
+      }
+    },
+    {
+      "window": 42106,
+      "point": [
+        1690,
+        445
+      ],
+      "rc": 0,
+      "geometry": {
+        "y": 438,
+        "w": 88.5,
+        "x": 1662,
+        "h": 14
+      }
+    }
+  ],
+  "writerSince": 1796950961.3261828,
+  "quitRequest": {
+    "when": 1796950962.757194,
+    "result": {
+      "accepted": true
+    }
+  },
+  "release": 1796950966.836493,
+  "newestSavedAfterRelease": true,
+  "closedAfterRelease": true,
+  "newInstance": {
+    "pid": 48801,
+    "app": "/private/tmp/nearpane-timer-129-r445gam_/Nearpane.app",
+    "home": "/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/feedback-pending-normal-quit-1796950941754935000/profile",
+    "start": 1796950969.1033049
+  },
+  "reopenedNewest": true,
+  "closedAgain": true,
+  "end": 1796950979.3322618
+}
