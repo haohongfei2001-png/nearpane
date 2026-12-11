@@ -1122,6 +1122,10 @@
 
 **2026-12-11 15:03–15:05，同一分钟的仓库结果。** 正式 129 同一访客，先插入其他文件让两版都离开最近四项，再在文件仓库搜索完整文件名。1 组 2 行均显示 MicaCFE5.txt、来源 Exports 和访客本地 12 月 10 日晚上 10:55。先对下行再对上行实际执行「在 Finder 中显示保存副本」，各自选择的 UUID 和 32 字节内容都匹配，再用快速查看读到下行为 East、上行为 West。此路径可用来辨别，代价是逐个离开仓库查看。未出现交付错误。对同一分钟内保存的版本，建议在卡片及仓库同时提供可区分的时间或收录次序，增加同分钟、不同分钟、同秒和重排后回归。[仓库行实现](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/FileTrayModule.swift#L696-L742)将时间展示到分钟，并以文件名、来源生成标签和帮助，原因置信度高。[两行原图](docs/verification/stable-0.0.9-soak-20261211/1211-150320-revision-warehouse-first-query-37a8a60dc1.png) · [下行快速查看](docs/verification/stable-0.0.9-soak-20261211/1211-150455-revision-warehouse-row1-preview-1408d2632a.png) · [上行快速查看](docs/verification/stable-0.0.9-soak-20261211/1211-150509-revision-warehouse-row0-preview-1527290a26.png) · [检索、逐行定位和文件内容核对](docs/verification/stable-0.0.9-soak-20261211/revision-warehouse-proof.json)
 
+**12 月 11 日 18:00–18:03，原件在同一路径直接改写。** 访客正式 129，原件 MossTAKP.txt 的文件标识和 57 字节长度不变。先收录 A 并拖入 Safari 本机草稿，将原件原位写成 B，再收录、拖入 B。随后把原件写成 C，不收录 C，从右边的旧卡再拖一次。两次分格读数都显示两张卡同名，副标题均为 Exports，无法从标签辨别新旧。这次直接改写与前一组移走原件后重建的结果一致。
+
+三次实际收件按 A、B、A 排列。三轮点击本机回执时，用浏览器保留的文件对象重新读取 1、2、3 份附件，6/6 与相应原始版本逐字节一致。第一份附件在约 141 秒后仍为 A。仓库中仅有两份不同 ID 的独立副本。第三次拖出时有一条备选路径在按下前被拦截，换到同一张卡内的另一点后才实际按下，未将该次拦截计作传输。虚拟机抓图内网页正文留白，接收依据为原生指针、可信拖放及重复读取结果。没有外发。确认范围仍为卡片的版本提示，未复现错件。与[卡片以保存副本 URL 拖出](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/FileTrayModule.swift#L527-L553)一致。回归时保留第一份草稿，原位改写后再次收录，交替从两张卡取件，分别核对版本提示和收件字节。[卡片原图](docs/verification/stable-0.0.9-soak-20261211/same-inode-revision-cards.png) · [原件、保存副本及六次读取](docs/verification/stable-0.0.9-soak-20261211/same-inode-draft-reread.json)
+
 ### NP-FILE-RENAME-001 — 保存新文件名后再改一次，重命名输入框可能不带入当前名称
 
 - **模块与定级**　文件仓库 · 重命名保存副本。P3 交互逻辑缺陷。正式 Stable 0.0.9（129），隔离 macOS 27.2（26B123），2026-12-11 15:07–15:11 北京时间。已重复确认。
