@@ -1,7 +1,7 @@
 name: Stable development
 on:
   push:
-    branches: [feature/0.0.6-stable-maturity, feature/stable-006-integration, feature/stable-007-core-experience, feature/stable-008-dual-surface, fix/stable-009-maturity, feature/stable-010-experience, feature/continuous-workbench, feature/stable-012-continuity]
+    branches: [feature/0.0.6-stable-maturity, feature/stable-006-integration, feature/stable-007-core-experience, feature/stable-008-dual-surface, fix/stable-009-maturity, feature/stable-010-experience, feature/continuous-workbench, feature/stable-012-continuity, feature/stable-013-adaptive]
     paths:
       - 'Sources/**'
       - 'Tests/**'
@@ -108,10 +108,10 @@ jobs:
             exit 1
           fi
       - name: Preserve native receipts before the independent application build
-        if: ${{ !cancelled() && (failure() || (github.ref_name == 'feature/continuous-workbench' || github.ref_name == 'feature/stable-012-continuity')) }}
+        if: ${{ !cancelled() && (failure() || (github.ref_name == 'feature/continuous-workbench' || github.ref_name == 'feature/stable-012-continuity' || github.ref_name == 'feature/stable-013-adaptive')) }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Nearpane-stable-test-${{ (github.ref_name == 'feature/continuous-workbench' || github.ref_name == 'feature/stable-012-continuity') && 'receipts' || 'failure' }}-${{ runner.arch }}-${{ github.sha }}
+          name: Nearpane-stable-test-${{ (github.ref_name == 'feature/continuous-workbench' || github.ref_name == 'feature/stable-012-continuity' || github.ref_name == 'feature/stable-013-adaptive') && 'receipts' || 'failure' }}-${{ runner.arch }}-${{ github.sha }}
           path: |
             build/stable-development/tests.log
             build/stable-development/native-test-images
