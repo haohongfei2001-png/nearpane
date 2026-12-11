@@ -296,16 +296,16 @@ public struct SettingsView: View {
             // editing them does not require a running or installed capability.
             case .voice: return hasDomains
             case .tray, .files: return hasDomains
-            case .voiceArchive: return hasDomains && moduleEnabled(BuiltinCatalog.voice)
-            case .screenshotArchive: return hasDomains && moduleEnabled(BuiltinCatalog.screenshots)
-            case .fileArchive: return hasDomains && moduleEnabled(BuiltinCatalog.files)
-            case .memoArchive, .wordArchive: return domains != nil && moduleEnabled(BuiltinCatalog.memo)
-            case .tasksArchive: return domains != nil && moduleEnabled(BuiltinCatalog.tasks)
+            case .voiceArchive: return hasDomains && moduleArchiveAvailable(BuiltinCatalog.voice)
+            case .screenshotArchive: return hasDomains && moduleArchiveAvailable(BuiltinCatalog.screenshots)
+            case .fileArchive: return hasDomains && moduleArchiveAvailable(BuiltinCatalog.files)
+            case .memoArchive, .wordArchive: return domains != nil && moduleArchiveAvailable(BuiltinCatalog.memo)
+            case .tasksArchive: return domains != nil && moduleArchiveAvailable(BuiltinCatalog.tasks)
             case .module: return navigation.moduleID.map { id in host.registry.manifests.contains { $0.id == id } } ?? false
             case .windowManagement, .windowRules, .desktop: return moduleEnabled(BuiltinCatalog.desktop)
             case .lyrics, .lyricReader:
                 #if canImport(NearpaneLyricsModule)
-                return domains?.lyrics != nil && (page == .lyrics || moduleEnabled(BuiltinCatalog.lyrics))
+                return domains?.lyrics != nil && (page == .lyrics || moduleArchiveAvailable(BuiltinCatalog.lyrics))
                 #else
                 return false
                 #endif
@@ -319,6 +319,14 @@ public struct SettingsView: View {
 
     private func moduleEnabled(_ id: String) -> Bool {
         host.registry.preferences.contains { $0.id == id && $0.enabled }
+    }
+
+    /// A persisted enabled choice is not proof of an installed capability.
+    /// Keep preference documents and recovery paths available, but do not
+    /// create a live archive destination for a missing or rejected package.
+    private func moduleArchiveAvailable(_ id: String) -> Bool {
+        moduleEnabled(id) && (!PublicReleasePreset.moduleIDs.contains(id) ||
+            domains?.installation?.isInstalled(id) != false)
     }
 
     private var hasDomains: Bool {
