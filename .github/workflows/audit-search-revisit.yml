@@ -25,7 +25,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Compare label and arrow then verify local preview and unsent draft across normal quit
+      - name: Check feedback preview visibility and unsent draft across normal quit
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
           NP_FEEDBACK_DRAFT: '1'
@@ -38,6 +38,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: arrow-feedback-${{ github.run_id }}
+          name: scroll-feedback-${{ github.run_id }}
           path: startup
           retention-days: 14
