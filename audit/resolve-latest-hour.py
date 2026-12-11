@@ -66,6 +66,21 @@ for version in versions:
                        assetDigest=asset["digest"])
         break
     pr = prs[version]
+    # Use the frozen notarized original when this PR head has a qualified private candidate.
+    signed = next((r for r in releases if r["draft"] and r["prerelease"]
+                   and r["target_commitish"] == pr["head"]["sha"]
+                   and re.fullmatch(rf"nearpane-engineering-{re.escape(version)}-\d+-[0-9a-f]+", r["tag_name"])
+                   and any(a["name"] == "notarization-receipts.zip" for a in r["assets"])), None)
+    if signed:
+        asset = next(a for a in signed["assets"] if re.fullmatch(
+            rf"Nearpane-{re.escape(version)}-\d+-arm64\.zip", a["name"]))
+        fetch_bytes(f"releases/assets/{asset['id']}", inner)
+        verify_hash(inner, asset["digest"])
+        source = pr["head"]["sha"]
+        receipt.update(packageType="notarized private candidate", pr=pr["number"], prHead=source,
+                       tag=signed["tag_name"], releaseId=signed["id"], assetId=asset["id"],
+                       assetName=asset["name"], assetDigest=asset["digest"])
+        break
     branch = pr["head"]["ref"]
     from urllib.parse import quote
     runs = api("actions/runs?per_page=100&status=completed&branch=" + quote(branch, safe=""))["workflow_runs"]
@@ -134,7 +149,7 @@ if (not build.isdecimal() or not re.fullmatch(r"[a-f0-9]{40}", revision)
     raise RuntimeError("Bundle does not match resolved identity")
 subprocess.run(["codesign","--verify","--deep","--strict",str(app)],check=True)
 signature = subprocess.check_output(["codesign","-dv","--verbose=4",str(app)],stderr=subprocess.STDOUT,text=True)
-if receipt["packageType"] == "public Stable host":
+if receipt["packageType"] in ("public Stable host", "notarized private candidate"):
     if receipt["assetName"] != f"Nearpane-{version}-{build}-arm64.zip":
         raise RuntimeError("Public asset build mismatch")
     assessment = subprocess.run(["spctl","--assess","--type","execute","--verbose=4",str(app)],
