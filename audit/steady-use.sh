@@ -310,9 +310,22 @@ static void archive(void){
         if(tap(@"main-go-back"))validatePresence(@"archive-file-settings");
     }
     if(!tap(@"main-nav-library"))return;
-    if(!tap(@"settings-nav-screenshotArchive")){
-        if(!tap(@"main-nav-modules") || !tap(@"module-open-com.holdsnow.nearpane.riftlet"))return;
+    inventory();
+    if(!elements[@"settings-nav-screenshotArchive"]){
+        journal(@"archive not available",@{@"id":@"settings-nav-screenshotArchive"});
+        if(!pressControl(@"main-nav-settings",YES) ||
+           !pressControl(@"main-module-nav-com.holdsnow.nearpane.riftlet",YES))return;
+        validatePresence(@"settings-tray-default-capture");
+        if(pressControl(@"settings-manage-module",YES)){
+            inventory();
+            for(NSString *action in @[@"download",@"download-retry",@"enabled"]){
+                NSString *control=[NSString stringWithFormat:@"module-%@-com.holdsnow.nearpane.riftlet",action];
+                if(elements[control]){validatePresence(control);break;}
+            }
+        }
+        return;
     }
+    if(!pressControl(@"settings-nav-screenshotArchive",YES))return;
     if(tap(@"archive-tray-settings")){
         validatePresence(@"settings-tray-default-capture");
         if(tap(@"main-go-back"))validatePresence(@"archive-tray-settings");
