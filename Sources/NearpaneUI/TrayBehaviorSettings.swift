@@ -10,24 +10,21 @@ struct TrayBehaviorSettings: View {
     var body: some View {
         Form {
             Section {
-                Picker("默认截图方式", selection: Binding(get: { module.defaultCapture }, set: { module.setDefaultCapture($0) })) {
-                    Text("窗口").tag(TrayCapture.window)
-                    Text("区域").tag(TrayCapture.region)
-                    Text("全屏").tag(TrayCapture.fullScreen)
-                }.accessibilityIdentifier("settings-tray-mode")
-                Picker("自动收起", selection: Binding(get: { module.screenshotDisplaySeconds }, set: { module.setScreenshotDisplaySeconds($0) })) {
+                Picker("截图在侧栏的显示时长", selection: Binding(get: { module.screenshotDisplaySeconds }, set: { module.setScreenshotDisplaySeconds($0) })) {
                     ForEach([30.0, 60, 120, 300, 600, 1800], id: \.self) { seconds in
-                        Text(seconds < 60 ? "30 秒后" : "\(Int(seconds / 60)) 分钟后").tag(Optional(seconds))
+                        Text(seconds < 60 ? "30 秒" : "\(Int(seconds / 60)) 分钟").tag(Optional(seconds))
                     }
                     if let saved = module.screenshotDisplaySeconds, ![30.0, 60, 120, 300, 600, 1800].contains(saved) {
-                        Text("\(saved.formatted()) 秒后").tag(Optional(saved))
+                        Text("\(saved.formatted()) 秒").tag(Optional(saved))
                     }
-                    Text("从不").tag(Optional<Double>.none)
+                    Text("不限时").tag(Optional<Double>.none)
                 }.accessibilityIdentifier("settings-tray-duration")
                 if let issue = module.preferencesIssue {
                     Text(issue).font(.caption).foregroundStyle(.secondary)
                         .accessibilityIdentifier("settings-tray-save-issue")
                 }
+            } footer: {
+                Text("到期后截图从默认视图收起，仍可在侧栏下滑查看。仓库中的原图会保留。")
             }
             Section("收录系统截图") {
                 if let directory = module.collectionSourceDirectory {
@@ -121,19 +118,21 @@ struct FileBehaviorSettings: View {
                 Text("仅收录开启后出现在下载文件夹中的新文件，原文件保留。")
             }
             Section {
-                Picker("自动收起", selection: Binding(get: { module.fileDisplaySeconds }, set: { module.setFileDisplaySeconds($0) })) {
+                Picker("文件在侧栏的显示时长", selection: Binding(get: { module.fileDisplaySeconds }, set: { module.setFileDisplaySeconds($0) })) {
                     ForEach([60.0, 300, 600, 1800], id: \.self) { seconds in
-                        Text("\(Int(seconds / 60)) 分钟后").tag(Optional(seconds))
+                        Text("\(Int(seconds / 60)) 分钟").tag(Optional(seconds))
                     }
                     if let saved = module.fileDisplaySeconds, ![60.0, 300, 600, 1800].contains(saved) {
-                        Text("\(saved.formatted()) 秒后").tag(Optional(saved))
+                        Text("\(saved.formatted()) 秒").tag(Optional(saved))
                     }
-                    Text("从不").tag(Optional<Double>.none)
+                    Text("不限时").tag(Optional<Double>.none)
                 }.accessibilityIdentifier("settings-file-duration")
                 if let issue = module.preferencesIssue {
                     Text(issue).font(.caption).foregroundStyle(.secondary)
                         .accessibilityIdentifier("settings-file-save-issue")
                 }
+            } footer: {
+                Text("到期后文件从默认视图收起，仍可在侧栏下滑查看。保存副本会保留。")
             }
         }.formStyle(.grouped).controlSize(.small)
     }

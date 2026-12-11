@@ -36,6 +36,96 @@ private func testDownloadCollection(_ directory: URL, store: TrayFileStore) -> D
         return root
     }
 
+    @Test func pausedWriterCannotPublishAPartialCopyAndLaterEditsDoNotFollowIt() async throws {
+        let root = try directory(), downloads = root.appendingPathComponent("Downloads")
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: downloads, withIntermediateDirectories: false)
+        let store = TrayFileStore(root: root.appendingPathComponent("saved"))
+        let collection = testDownloadCollection(downloads, store: store)
+        await collection.start()
+        let file = downloads.appendingPathComponent("final.txt")
+        try Data("AAA".utf8).write(to: file)
+        let writer = try FileHandle(forWritingTo: file)
+        try writer.seekToEnd()
+        let version = DownloadFile(url: file, fingerprint: try TrayFileFingerprint.read(file))
+        #expect(DownloadFileCollection.hasOpenWriter(version))
+        await collection.resume()
+        try await Task.sleep(for: .milliseconds(420))
+        #expect(try await store.recent().isEmpty)
+        try writer.write(contentsOf: Data("BBB".utf8))
+        try writer.close()
+        let reader = try FileHandle(forReadingFrom: file)
+        defer { try? reader.close() }
+        #expect(!DownloadFileCollection.hasOpenWriter(version))
+        try await waitUntil { try await store.recent().count == 1 }
+        let saved = try #require(try await store.recent().first)
+        #expect(try Data(contentsOf: saved.url) == Data("AAABBB".utf8))
+        try Data("new edit".utf8).write(to: file)
+        await collection.resume()
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(try await store.recent().count == 1)
+        #expect(try Data(contentsOf: saved.url) == Data("AAABBB".utf8))
+        await collection.stop()
+    }
+
+    @Test func vanishedReadyPathReconcilesSameFolderRenameWithoutReplayingHistory() async throws {
+        let root = try directory(), downloads = root.appendingPathComponent("Downloads")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let fm = FileManager.default
+        try fm.createDirectory(at: downloads, withIntermediateDirectories: false)
+        try Data("old".utf8).write(to: downloads.appendingPathComponent("history.txt"))
+        let store = TrayFileStore(root: root.appendingPathComponent("saved"))
+        let original = downloads.appendingPathComponent("rename.txt")
+        let final = downloads.appendingPathComponent("finished.txt")
+        let movedAway = downloads.appendingPathComponent("gone.txt")
+        let outside = root.appendingPathComponent("outside.txt")
+        let vanished = OSAllocatedUnfairLock(initialState: Set<String>())
+        let collection = DownloadFileCollection(directory: downloads, savedFiles: store.root, quietInterval: 0.04,
+            importFiles: { files in
+                var results: [TrayFileFingerprint.Identity: DownloadImportResult] = [:]
+                for file in files {
+                    let id = file.fingerprint.identity
+                    do {
+                        // FileManager may return a URL relative to its directory.
+                        // Match the actual leaf in the one watched test folder.
+                        if file.url.lastPathComponent == original.lastPathComponent {
+                            try FileManager.default.moveItem(at: file.url, to: final)
+                        }
+                        if file.url.lastPathComponent == movedAway.lastPathComponent {
+                            try FileManager.default.moveItem(at: file.url, to: outside)
+                        }
+                        _ = try await store.saveDownload(file.url, matching: file.fingerprint)
+                        results[id] = .saved
+                    } catch {
+                        if DownloadFileCollection.isMissing(error) {
+                            vanished.withLock { names in _ = names.insert(file.url.lastPathComponent) }
+                            results[id] = .gone
+                        } else {
+                            Issue.record("Unexpected import failure at \(file.url.lastPathComponent): \(error)")
+                            results[id] = .stopped
+                        }
+                    }
+                }
+                return results
+            }, stateChanged: { _ in })
+        await collection.start()
+        try Data("complete".utf8).write(to: original)
+        try Data("this one leaves".utf8).write(to: movedAway)
+        try await waitUntil {
+            guard vanished.withLock({ $0.count }) == 2 else { return false }
+            return try await store.recent().count == 1
+        }
+        #expect(vanished.withLock { $0 } == ["rename.txt", "gone.txt"])
+        #expect(try Data(contentsOf: outside) == Data("this one leaves".utf8))
+        #expect(try Data(contentsOf: final) == Data("complete".utf8))
+        await collection.resume()
+        let files = try await store.recent()
+        #expect(files.map { $0.url.lastPathComponent } == ["finished.txt"])
+        let saved = try #require(files.first)
+        #expect(try Data(contentsOf: saved.url) == Data("complete".utf8))
+        await collection.stop()
+    }
+
     @Test func sourceChangingDuringCopyNeverCommitsAnIncompleteSavedFile() async throws {
         let root = try directory()
         defer { try? FileManager.default.removeItem(at: root) }

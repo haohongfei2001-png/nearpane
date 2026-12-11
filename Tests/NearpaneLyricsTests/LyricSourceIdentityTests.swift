@@ -83,4 +83,49 @@ struct LyricSourceIdentityTests {
         #expect(try await resolved(repository, original).contentHash == document.contentHash)
         #expect(try await resolved(repository, original).matchedRecording == document.matchedRecording)
     }
+
+    @Test func orderedTitlesAndCanonicalVersionTagsControlAutomaticAcceptance() {
+        let matcher = LyricMatcher()
+        for pair in [("Go", "Go Go"), ("Love Me", "Me Love")] {
+            let evidence = matcher.evidence(for: recording(pair.0), against: recording(pair.1))
+            #expect(!matcher.mayAutomaticallyAccept(evidence))
+            #expect(evidence.titleSimilarity != 1)
+        }
+        let normalized = matcher.evidence(for: recording("GO, Home!"), against: recording("go home"))
+        #expect(matcher.mayAutomaticallyAccept(normalized))
+        for tag in ["现场", "伴奏", "重制", "翻唱", "Live", "Remix"] {
+            let title = "样本（" + tag + "）"
+            let tagged = LyricDomain.RecordingIdentity(fingerprint: "live", platformIDs: [], isrc: nil,
+                title: title, artists: ["Fixture Artist"], album: "Fixture Album",
+                durationMS: 180_000, versionTags: [tag])
+            let same = matcher.evidence(for: recording(title), against: tagged)
+            #expect(!same.versionConflict && matcher.mayAutomaticallyAccept(same))
+            #expect(matcher.evidence(for: recording("样本"), against: tagged).versionConflict)
+        }
+        let rare = LyricDomain.RecordingIdentity(fingerprint: "variant", platformIDs: [], isrc: nil,
+            title: "样本", artists: ["Fixture Artist"], album: "Fixture Album", durationMS: 180_000,
+            versionTags: ["previously unknown edition"])
+        #expect(matcher.evidence(for: recording("样本"), against: rare).versionConflict)
+    }
+
+    @Test func repeatedTitleWordCannotSilentlyReuseAnOldCacheButExplicitChoiceWorks() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let transport = IdentityLyricsTransport()
+        await transport.change(title: "Go Go")
+        let repository = LyricRepository(storageURL: root, provider: provider(transport))
+        let original = try await resolved(repository, selection(recording("Go Go")))
+        let current = selection(recording("Go"))
+        let offline = LyricRepository(storageURL: root, onlineEnabled: false, provider: provider(transport))
+        guard case .notFound = try await offline.resolve(current) else {
+            Issue.record("A repeated-word title was treated as the current recording"); return
+        }
+        guard case .candidates(let choices) = try await repository.resolve(current) else {
+            Issue.record("An ambiguous lyric must remain a manual choice"); return
+        }
+        #expect(choices.count == 1)
+        try await repository.bind(original, to: current.recording)
+        await repository.setOnlineEnabled(false)
+        #expect(try await resolved(repository, current).matchedRecording?.title == "Go Go")
+    }
 }

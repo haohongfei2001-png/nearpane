@@ -1,5 +1,6 @@
 import AppKit
 import Testing
+import LyricCore
 @testable import LyricUI
 
 @MainActor struct LyricSelectableLineTests {
@@ -7,10 +8,10 @@ import Testing
         _ = NSApplication.shared
         let view = LyricSelectableLine.TextView(frame: NSRect(x: 0, y: 0, width: 420, height: 80))
         view.isEditable = false; view.isSelectable = true
-        view.string = "An authored lyric line for native menu verification."
+        view.install([cue("An authored lyric line for native menu verification.")], documentID: UUID())
         view.seekTitle = "从这一句播放"
         var originalLine = 0, laterLine = 0, interaction = 0
-        view.seek = { originalLine += 1 }
+        view.seek = { _ in { originalLine += 1 } }
         view.interact = { interaction += 1 }
         let window = NSWindow(contentRect: view.frame, styleMask: .titled, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -26,7 +27,7 @@ import Testing
         #expect(seek.title == "从这一句播放" && seek.isEnabled)
         #expect(menu.items.contains { $0.action == NSSelectorFromString("copy:") })
         #expect(interaction == 1)
-        view.seek = { laterLine += 1 }
+        view.seek = { _ in { laterLine += 1 } }
         let action = try #require(seek.action)
         // NSObject.perform(_:) is the Swift spelling of performSelector:.
         // Dispatching that inherited selector treats the menu item as a SEL.
@@ -38,5 +39,61 @@ import Testing
         let untimedMenu = try #require(view.menu(for: event))
         #expect(untimedMenu.items.first?.isEnabled == false)
         #expect(view.isSelectable && view.string == "An authored lyric line for native menu verification.")
+    }
+
+    private func cue(_ text: String) -> LyricDomain.Cue {
+        .init(id: text, text: text, sourceStartMS: 0, sourceEndMS: nil,
+              tokens: [], linkedCueID: nil, agentID: nil)
+    }
+
+    @Test func oneNativeSelectionIncludesLineBreaksAndSurvivesPlaybackHighlightChanges() throws {
+        _ = NSApplication.shared
+        let view = LyricSelectableLine.TextView(frame: NSRect(x: 0, y: 0, width: 420, height: 250))
+        view.isEditable = false
+        view.isSelectable = true
+        let lines = ["一段🎶abc", "第二行xyz", "third"]
+        let documentID = UUID()
+        let cues = lines.map { cue($0) }
+        view.install(cues, documentID: documentID)
+        #expect(view.string == lines.joined(separator: "\n"))
+        let expected = "🎶abc\n第二行"
+        let range = (view.string as NSString).range(of: expected)
+        try #require(range.location != NSNotFound)
+        view.setSelectedRange(range)
+        view.highlight(lines[0], follow: false, reveal: UUID())
+        view.install(cues, documentID: documentID)
+        view.highlight(lines[1], follow: false, reveal: UUID())
+        #expect(view.selectedRange() == range)
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        #expect(view.writeSelection(to: board, types: view.writablePasteboardTypes))
+        #expect(board.string(forType: .string) == expected)
+        var jumped: [Int] = []
+        view.seek = { index in { jumped.append(index) } }
+        view.action(at: range.location)?()
+        view.action(at: NSMaxRange(range))?()
+        #expect(jumped == [0, 1])
+        #expect(view.selectedRange() == range)
+    }
+
+    @Test func hostedSongMenuOffersOnlyInPlaceActionsAndRespectsOfflineMode() throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let suite = "LyricMenu-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: root) }
+        var settings = LyricSettings()
+        settings.onlineLyrics = false
+        settings.save(to: defaults)
+        let model = LyricAppModel(storageURL: root, defaults: defaults)
+        let board = LyricSongMenu.Coordinator(model: model, allowsManagement: false)
+        let offline = board.makeMenu().items.compactMap { $0.representedObject as? String }
+        #expect(offline == ["player", "import", "reject"])
+        let standalone = LyricSongMenu.Coordinator(model: model, allowsManagement: true)
+        let other = standalone.makeMenu().items.compactMap { $0.representedObject as? String }
+        #expect(!other.contains("versions") && !other.contains("retry") && !other.contains("timing"))
+        #expect(other.contains("full") && other.contains("import"))
+        model.show(.candidates)
+        #expect(model.presentation == nil && model.candidateTask == nil)
     }
 }

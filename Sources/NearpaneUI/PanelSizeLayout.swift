@@ -4,6 +4,7 @@ import NearpaneCore
 /// persistent desktop reservation stay unchanged when modules stow or disappear.
 struct PanelSizeLayout {
     let frame: SurfaceRect
+    let railReferenceFrame: SurfaceRect
     let referenceHeight: Double
     let referenceWidth: Double
     let form: PanelSizeForm
@@ -42,17 +43,31 @@ struct PanelSizeLayout {
             let extent = horizontal ? composition.width : composition.height
             guard var rect = settings.panel(on: screen, fallbackEdge: edge,
                 heightFraction: maximum > 0 ? extent / maximum : 1, floating: floating) else { return nil }
-            if composition.overflowBoard != nil {
-                let baseExtent = horizontal ? composition.baseWidth : composition.baseHeight
-                if let base = settings.panel(on: screen, fallbackEdge: edge,
-                    heightFraction: maximum > 0 ? baseExtent / maximum : 1, floating: floating) {
-                    // Cover the existing buttons in place. Re-centering a larger
-                    // NSPanel would move the domain even with unchanged local frames.
-                    let safe = screen.visibleFrame
-                    rect.x = min(safe.x + safe.width - rect.width, max(safe.x, base.x))
-                    rect.y = min(safe.y + safe.height - rect.height,
-                        max(safe.y, base.y + base.height - rect.height))
+            if horizontal {
+                guard let selector = settings.panel(on: screen, fallbackEdge: edge,
+                    heightFraction: maximum > 0 ? composition.compactButtonExtent / maximum : 1,
+                    floating: floating) else { return nil }
+                // Center only the persistent buttons. The workspace grows to
+                // their right; shift left only when it reaches the safe edge.
+                // A folded rail always uses the original selector, even when
+                // the hidden workspace is too wide to grow from that point.
+                railReferenceFrame = selector
+                if !floating || settings.placement != .floating || settings.floatingPosition == nil {
+                    rect.x = min(selector.x, full.x + max(0, full.width - rect.width))
                 }
+            } else {
+                if composition.overflowBoard != nil {
+                    let baseExtent = composition.baseHeight
+                    if let base = settings.panel(on: screen, fallbackEdge: edge,
+                        heightFraction: maximum > 0 ? baseExtent / maximum : 1, floating: floating) {
+                        // Cover the existing buttons at the same top left.
+                        let safe = screen.visibleFrame
+                        rect.x = min(safe.x + safe.width - rect.width, max(safe.x, base.x))
+                        rect.y = min(safe.y + safe.height - rect.height,
+                            max(safe.y, base.y + base.height - rect.height))
+                    }
+                }
+                railReferenceFrame = rect
             }
             frame = rect
             surfaceLayout = composition.content
@@ -81,6 +96,7 @@ struct PanelSizeLayout {
         guard let rect = settings.panel(on: screen, fallbackEdge: edge,
             heightFraction: maximum > 0 ? extent / maximum : 1, floating: floating) else { return nil }
         frame = rect
+        railReferenceFrame = rect
         surfaceLayout = layout
         form = settings.sizeForm(width: rect.width, height: rect.height, content: content, voice: voice, tray: tray,
                 referenceHeight: full.height, voiceCompact: voiceCompact, trayRows: trayRows, trayFeedbackHeight: trayFeedbackHeight, fileRows: fileRows, fileFeedbackHeight: fileFeedbackHeight,

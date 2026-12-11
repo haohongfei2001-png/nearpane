@@ -1,0 +1,18 @@
+{
+  "baseSource": "9d5610ce38622315c253d2b472dbad3cb150c0d4",
+  "sourceTree": "1fa06505971765d891627ca518f0d3ceff1cd6fc",
+  "exitCode": 0,
+  "summary": [
+    "✔ Test run with 446 tests in 75 suites passed after 37.469 seconds."
+  ],
+  "failures": [],
+  "platform": {
+    "macOS": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0\nBuildVersion:\t\t26A428",
+    "architecture": "arm64",
+    "swift": "Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0"
+  },
+  "logSHA256": "60af21e6c8bc7d08eef9df389f8485331063975a848cd9c295021ccf94c87211",
+  "trackedFilesClean": true,
+  "scope": "Related production AppKit, state, storage, IME, update and shutdown regression selection; isolated authorized Mac. No signed update or historical drag-crash qualification.",
+  "filter": "NearpaneTrayTests|DualSurfaceTests|DomainButtonBoardTests|DomainWorkspace.*Tests|NativeActionButtonTests|MainWindowNavigationTests|SettingsExperienceTests|StableNotebookIntegrationTests|Notebook.*Tests|ContinuousNotebookEditingTests|QuickNotes.*Tests|Task.*Tests|HostLyricsPresentationTests|PublicReleasePresetTests|PublicBoundaryPresentationTests|FullscreenRailAnchoringTests|FullscreenLyricMountTests|UpdateRelaunchTests|EmbeddedUpdateUserDriverTests|ApplicationTerminationPreparationTests|AsyncConfigurationSavingTests|PublicBoundaryStorageTests|PublicBoundaryRecoveryTests"
+}

@@ -172,17 +172,88 @@ actor ScreenshotArchiveMedia {
     }
 
     private static func readOriginalBytes(_ image: ImportedAsset, root: URL) -> Data? {
+        readVerifiedOriginal(image, root: root)?.bytes
+    }
+
+    /// Bind a cached URL to the exact descriptor whose bytes passed SHA-256.
+    /// A receiver needs the native URL, so check its leaf again at handoff.
+    struct DragOriginal: Sendable {
+        let url: URL
+        let verified: TrayFileFingerprint
+
+        var isCurrent: Bool {
+            var info = stat()
+            return lstat(url.path, &info) == 0 && info.st_mode & S_IFMT == S_IFREG
+                && info.st_nlink == 1 && ScreenshotArchiveMedia.stamp(info) == verified
+        }
+    }
+
+    func dragOriginal(_ image: ImportedAsset, root: URL) async -> DragOriginal? {
+        guard !Task.isCancelled else { return nil }
+        let reading = Task.detached(priority: .userInitiated) {
+            Self.readVerifiedOriginal(image, root: root)?.stamp
+        }
+        return await withTaskCancellationHandler {
+            guard let verified = await reading.value, !Task.isCancelled else { return nil }
+            let url = root.appendingPathComponent("media", isDirectory: true).appendingPathComponent(image.fileName)
+            return DragOriginal(url: url, verified: verified)
+        } onCancel: {
+            reading.cancel()
+        }
+    }
+
+    /// Only an actual deletion overlapping a live export needs an open
+    /// descriptor. A rename to Trash must not invalidate the recipient.
+    func holdOriginal(_ image: ImportedAsset, root: URL) -> FileHandle? {
+        guard let fd = Self.openOriginal(image, root: root) else { return nil }
+        return FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    }
+
+    private static func readVerifiedOriginal(_ image: ImportedAsset, root: URL) -> (bytes: Data, stamp: TrayFileFingerprint)? {
         guard !Task.isCancelled, let file = openOriginal(image, root: root) else { return nil }
-        let handle = FileHandle(fileDescriptor: file, closeOnDealloc: true)
+        return verify(image, handle: FileHandle(fileDescriptor: file, closeOnDealloc: true))
+    }
+
+    private static func verify(_ image: ImportedAsset, handle: FileHandle, held: Bool = false) -> (bytes: Data, stamp: TrayFileFingerprint)? {
         var info = stat()
-        guard fstat(file, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
-              info.st_size == image.byteCount, info.st_nlink == 1,
+        guard fstat(handle.fileDescriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              info.st_size == image.byteCount, (info.st_nlink == 1 || (held && info.st_nlink == 0)),
               let bytes = try? handle.read(upToCount: Int(info.st_size)),
               bytes.count == info.st_size,
               !Task.isCancelled,
               SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == image.sha256,
               !Task.isCancelled else { return nil }
-        return bytes
+        return (bytes, stamp(info))
+    }
+
+    /// Serialize only transfer reads. No batch-sized fan-out of detached
+    /// work or batch-sized collection of completed tasks retaining Data.
+    actor DragReader {
+        static let shared = DragReader()
+        private let cache = NSCache<NSUUID, NSData>()
+        private(set) var readCount = 0
+
+        init() {
+            cache.totalCostLimit = 24 * 1024 * 1024
+            cache.countLimit = 12
+        }
+
+        func read(_ image: ImportedAsset, root: URL, key: UUID, held: FileHandle?) -> Data? {
+            guard !Task.isCancelled else { return nil }
+            if let cached = cache.object(forKey: key as NSUUID) { return cached as Data }
+            readCount += 1
+            let data: Data?
+            if let held {
+                do { try held.seek(toOffset: 0) } catch { return nil }
+                data = ScreenshotArchiveMedia.verify(image, handle: held, held: true)?.bytes
+            } else {
+                data = ScreenshotArchiveMedia.readOriginalBytes(image, root: root)
+            }
+            if let data, data.count <= cache.totalCostLimit {
+                cache.setObject(data as NSData, forKey: key as NSUUID, cost: data.count)
+            }
+            return data
+        }
     }
 
     private static func fingerprint(_ image: ImportedAsset, root: URL) -> String? {
@@ -225,45 +296,105 @@ actor ScreenshotArchiveMedia {
         return Task.isCancelled ? nil : rendered
     }
 
-    /// A separate explicit action can retire a missing/changed record while
-    /// leaving every file untouched. Permission and transient I/O failures are
-    /// not classified as missing data.
-    func recordIsInvalid(_ image: ImportedAsset, root: URL) async -> Bool {
-        await Task.detached(priority: .utility) {
-            guard !image.fileName.isEmpty, image.fileName != ".", image.fileName != "..",
-                  !image.fileName.contains("/"), !image.fileName.utf8.contains(0) else { return false }
-            let flags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC
-            let rootFD = open(root.path, flags)
-            guard rootFD >= 0 else { return false }
-            defer { close(rootFD) }
-            let mediaFD = openat(rootFD, "media", flags)
-            if mediaFD < 0 { return errno == ENOENT }
-            defer { close(mediaFD) }
-            var info = stat()
-            if fstatat(mediaFD, image.fileName, &info, AT_SYMLINK_NOFOLLOW) != 0 { return errno == ENOENT }
-            if info.st_mode & S_IFMT != S_IFREG || info.st_nlink != 1 || info.st_size != image.byteCount { return true }
-            let fd = openat(mediaFD, image.fileName, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
-            guard fd >= 0 else { return false }
-            let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
-            guard image.byteCount >= 0, image.byteCount <= ScreenshotImportLimits.bytes,
-                  let data = try? handle.read(upToCount: Int(image.byteCount)), data.count == image.byteCount else { return false }
-            return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() != image.sha256
-        }.value
+    private static func stamp(_ info: stat) -> TrayFileFingerprint {
+        .init(identity: .init(device: info.st_dev, inode: info.st_ino,
+                             birthSeconds: info.st_birthtimespec.tv_sec, birthNanoseconds: info.st_birthtimespec.tv_nsec),
+              size: info.st_size, modifiedSeconds: info.st_mtimespec.tv_sec,
+              modifiedNanoseconds: info.st_mtimespec.tv_nsec, changedSeconds: info.st_ctimespec.tv_sec,
+              changedNanoseconds: info.st_ctimespec.tv_nsec)
     }
 
-    /// This is the verified Nearpane-owned media leaf, never the import source.
-    func trashOriginal(_ image: ImportedAsset, root: URL,
-                       using move: @Sendable (URL) throws -> Void) async throws {
-        guard await originalBytes(image, root: root) != nil,
-              root.standardizedFileURL == root.resolvingSymlinksInPath() else {
-            throw CocoaError(.fileReadCorruptFile)
+    /// Only a proven absence, redirected path or changed identity permits
+    /// retiring the index alone. In particular, EACCES and I/O errors must
+    /// reach the caller while the user can still retry the record.
+    private static func unavailable(_ code: Int32) throws -> TrayFileFingerprint? {
+        if code == ENOENT || code == ELOOP || code == ENOTDIR { return nil }
+        throw NSError(domain: NSPOSIXErrorDomain, code: Int(code))
+    }
+
+    private static func hasNoRedirect(_ directory: URL) -> Bool {
+        // A directory URL may carry a trailing slash, and Darwin exposes the
+        // same temporary directory under both /var and /private/var.
+        func path(_ url: URL) -> String {
+            let path = url.path
+            if path.hasPrefix("/private/var/") || path.hasPrefix("/private/tmp/") {
+                return String(path.dropFirst("/private".count))
+            }
+            return path
         }
+        return directory.isFileURL && path(directory.standardizedFileURL) == path(directory.resolvingSymlinksInPath())
+    }
+
+    func deletionIdentity(_ image: ImportedAsset, root: URL,
+                          matching verified: TrayFileFingerprint? = nil) throws -> TrayFileFingerprint? {
+        let name = image.fileName
+        let managedName = name.hasPrefix(image.id.uuidString.lowercased() + ".")
+        guard !name.isEmpty, name != ".", name != "..", !name.contains("/"), !name.contains("\\"),
+              !name.utf8.contains(0), managedName,
+              image.sha256.utf8.count == 64, image.sha256.allSatisfy(\.isHexDigit)
+        else { return nil }
+        let flags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC
+        let rootFD = open(root.path, flags)
+        guard rootFD >= 0 else { return try Self.unavailable(errno) }
+        defer { close(rootFD) }
+        let mediaFD = openat(rootFD, "media", flags)
+        guard mediaFD >= 0 else { return try Self.unavailable(errno) }
+        defer { close(mediaFD) }
         let media = root.appendingPathComponent("media", isDirectory: true)
-        guard media.standardizedFileURL == media.resolvingSymlinksInPath() else {
-            throw CocoaError(.fileReadNoPermission)
+        guard Self.hasNoRedirect(root), Self.hasNoRedirect(media) else { return nil }
+        var info = stat()
+        guard fstatat(mediaFD, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else { return try Self.unavailable(errno) }
+        guard info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1, info.st_uid == geteuid(),
+              info.st_size == image.byteCount else { return nil }
+        let fd = openat(mediaFD, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { return try Self.unavailable(errno) }
+        defer { close(fd) }
+        var opened = stat()
+        guard fstat(fd, &opened) == 0 else { throw CocoaError(.fileReadUnknown) }
+        let stamp = Self.stamp(opened)
+        guard opened.st_nlink == 1, opened.st_mode & S_IFMT == S_IFREG, opened.st_uid == geteuid(),
+              stamp.identity == Self.stamp(info).identity, stamp.size == image.byteCount,
+              verified == nil || verified?.identity == stamp.identity else { return nil }
+        guard image.byteCount > 0, image.byteCount <= ScreenshotImportLimits.bytes else {
+            throw CocoaError(.fileReadTooLarge)
         }
-        try move(media.appendingPathComponent(image.fileName))
+        if stamp != verified {
+            let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
+            guard let data = try handle.read(upToCount: Int(image.byteCount)), data.count == image.byteCount else {
+                throw CocoaError(.fileReadUnknown)
+            }
+            guard SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == image.sha256.lowercased()
+            else { return nil }
+        }
+        // The importer creates the private staging inode before recording
+        // importedAt, then promotes it. A later birth is evidence of a new
+        // copy even if its bytes match. Neither capture date nor ctime is
+        // used as its import date (chmod legitimately changes ctime).
+        let birth = TimeInterval(stamp.identity.birthSeconds) + Double(stamp.identity.birthNanoseconds) / 1e9
+        if birth > image.importedAt.timeIntervalSince1970 + 0.001 { return nil }
+        // Check the actual URL after descriptor reads, including any parent
+        // directory substitution, immediately before returning for the move.
+        let url = media.appendingPathComponent(name)
+        guard lstat(url.path, &info) == 0 else { return try Self.unavailable(errno) }
+        guard info.st_nlink == 1, Self.stamp(info).identity == stamp.identity, info.st_size == stamp.size else { return nil }
+        guard Self.stamp(info) == stamp else { throw CocoaError(.fileReadUnknown) }
+        return stamp
+    }
+
+    /// No suspension between the final identity check and the system Trash
+    /// call. A disappearing/replaced leaf after retirement is also index-only.
+    @discardableResult
+    func trashOriginal(_ image: ImportedAsset, root: URL, matching verified: TrayFileFingerprint? = nil,
+                       using move: @Sendable (URL) throws -> Void) throws -> Bool {
+        guard let stamp = try deletionIdentity(image, root: root, matching: verified) else { return false }
+        let url = root.appendingPathComponent("media", isDirectory: true).appendingPathComponent(image.fileName)
+        do { try move(url) }
+        catch {
+            if try deletionIdentity(image, root: root, matching: stamp) == nil { return false }
+            throw error
+        }
         previews.removeAllObjects()
+        return true
     }
 }
 

@@ -403,8 +403,8 @@ import NearpaneUI
             guard let surface = panel(), let initialFull = browserState()?.frame else { throw Failure("No live browser rail") }
             let railNumber = surface.windowNumber
             let control = UnifiedWorkbenchAcceptance.nativeControlFrame("nearpane-open-panel", in: surface)
-            try require("44-by-82-rail-and-32pt-hit-target", abs(surface.frame.width - 44) <= 0.5 && abs(surface.frame.height - 82) <= 0.5 &&
-                control.map { abs($0.width - 32) <= 1 && abs($0.height - 32) <= 1 && surface.frame.contains($0) } == true)
+            try require("44-by-82-rail-and-full-restore-target", abs(surface.frame.width - 44) <= 0.5 && abs(surface.frame.height - 82) <= 0.5 &&
+                control.map { ExperienceV24Acceptance.coversFoldedRail($0, in: surface.frame) } == true)
             try require("rail-is-actually-onscreen-and-keeps-browser-focus", surface.isOnActiveSpace && focusRetained() &&
                 primary.window?.isVisible != true && NSApp.windows.filter { $0.isVisible && $0.identifier?.rawValue == "np.fullscreen.panel" }.count == 1)
             try await ExperienceV24Acceptance.click("nearpane-open-panel", in: surface)

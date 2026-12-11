@@ -19,6 +19,25 @@ struct ProductPermissionsTests {
         }
     }
 
+    @Test func stoppedAutomationTargetNeverOffersAnUnrelatedSystemSettingsAction() async {
+        let requirement = ProductPermissionRequirement(browser, title: "Chrome", purpose: "附加文件")
+        var state = ProductPermissionState.targetNotRunning
+        var requests = 0, opened = 0
+        let permissions = ProductPermissions(read: { _ in state },
+            request: { _ in requests += 1 }, open: { _ in opened += 1 })
+        permissions.start { [requirement] }
+        defer { permissions.stop() }
+        await settled(permissions)
+        #expect(permissions.state(for: browser) == .targetNotRunning)
+        permissions.openSystemSettings(for: browser)
+        await permissions.authorize(browser)
+        #expect(requests == 0 && opened == 0)
+        state = .denied
+        await permissions.refresh()
+        await permissions.authorize(browser)
+        #expect(requests == 0 && opened == 1)
+    }
+
     @Test func liveGrantReusesPermissionEvenWhenButtonWasDrawnBeforeGrant() async {
         var granted = false
         var requests = 0

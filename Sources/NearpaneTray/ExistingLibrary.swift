@@ -44,6 +44,28 @@ struct ExistingLibrary {
                   values.isRegularFile == true, values.isSymbolicLink != true else { throw LibraryError.absent }
         }
         guard let lock = try? ApplicationInstanceOwnership(root: root) else { throw LibraryError.busy }
+        _ = try inspect(root, checkAssets: false)
+        return try .init(lock: lock, store: QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .production))
+    }
+
+    /// Showing a disabled module card must not open a writer, migrate an
+    /// existing library, or create an empty library for a first-time user.
+    enum SavedImages { case empty, present, unavailable }
+
+    static func savedImages(at root: URL) -> SavedImages {
+        guard root.standardizedFileURL.path == root.resolvingSymlinksInPath().path else { return .unavailable }
+        var info = stat()
+        guard lstat(root.appendingPathComponent("queue.sqlite").path, &info) == 0 else {
+            return errno == ENOENT ? .empty : .unavailable
+        }
+        guard info.st_mode & S_IFMT == S_IFREG else { return .unavailable }
+        do { return try inspect(root, checkAssets: true) ? .present : .empty }
+        catch { return .unavailable }
+    }
+
+    static func containsSavedImages(at root: URL) -> Bool { savedImages(at: root) == .present }
+
+    private static func inspect(_ root: URL, checkAssets: Bool) throws -> Bool {
         // Foundation preserves macOS's /var and /tmp system aliases even after
         // resolvingSymlinksInPath. SQLite NOFOLLOW rejects those ancestors. Resolve
         // only the already-checked directory with POSIX realpath; keep the database
@@ -66,6 +88,8 @@ struct ExistingLibrary {
               scalar("SELECT value FROM metadata WHERE key='mode'") == StoreMode.production.rawValue else {
             throw LibraryError.incompatible
         }
-        return try .init(lock: lock, store: QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .production))
+        guard checkAssets else { return true }
+        guard let result = scalar("SELECT EXISTS(SELECT 1 FROM assets)") else { throw LibraryError.incompatible }
+        return result == "1"
     }
 }

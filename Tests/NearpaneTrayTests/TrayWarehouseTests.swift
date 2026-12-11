@@ -482,6 +482,34 @@ struct TrayWarehouseTests {
     }
 
     @Test(arguments: [1, 2])
+    func fifthImageScrollsIntoTheSameGridWithoutSwappingVisibleColumns(columns: Int) async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let now = Date()
+        var shots: [TrayContentSlot] = []
+        for index in 0..<5 {
+            let asset = image(index, at: now.addingTimeInterval(Double(index) - 5))
+            _ = try await store.importAsset(asset)
+            shots.append(.shot(asset.id))
+        }
+        let tray = module(root, store: store)
+        try tray.start(); await tray.connect()
+        let native = NativeWarehouse(tray, imagesOnly: true)
+        defer { native.close(); tray.stop() }
+        let height: CGFloat = columns == 1 ? 282 : 144
+        native.update(height: height, columns: columns)
+        #expect(tray.latestImageSlots == Array(shots.suffix(4)))
+        #expect(native.visibleItems() == Set(shots.suffix(4).map { String(describing: $0) }))
+        native.coordinator.startedLiveScroll()
+        native.update(height: height, columns: columns)
+        #expect(native.visibleItems() == Set(shots.suffix(4).map { String(describing: $0) }))
+        try native.wheel(90)
+        #expect(serviceNativeScroll(until: { native.visibleItems().contains(String(describing: shots[0])) }))
+        #expect(tray.imageSlots == shots && tray.browsingWarehouse)
+    }
+
+    @Test(arguments: [1, 2])
     func imageOnlyDomainKeepsExpiredHistoryReachableThroughNativeScrolling(columns: Int) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-image-domain-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -751,10 +779,21 @@ struct TrayWarehouseTests {
         second.update(height: 120, captureActive: false)
         #expect(tray.browsingWarehouse && abs(second.scroll.contentView.bounds.minY - offset) <= 0.5)
         #expect(tray.warehouseScrollAnchor == saved)
-        // Drive the native scroll animation to the camera end. A programmatic
-        // clip jump immediately after a three-point wheel event races AppKit's
-        // queued animation, which can move the clip back into history afterward.
-        try second.wheel(-Int32(ceil(second.latestOffset + 1)))
+        // Use a real display-backed window for the native scroll animation.
+        // The user may need successive wheel ticks; no programmatic jump may
+        // substitute for reaching the camera end under actual AppKit scrolling.
+        second.window.center()
+        second.window.orderFront(nil)
+        let screen = try #require(second.window.screen)
+        try #require(screen.visibleFrame.contains(second.window.frame) && second.window.isVisible)
+        #expect(tray.browsingWarehouse && tray.warehouseScrollAnchor == saved)
+        let beforeReturn = second.scroll.contentView.bounds.minY
+        for _ in 0..<20 where tray.browsingWarehouse &&
+            second.scroll.contentView.bounds.minY < second.latestOffset - 0.5 {
+            try second.wheel(-120)
+            serviceNativeScroll(for: 0.05)
+        }
+        #expect(second.scroll.contentView.bounds.minY > beforeReturn || !tray.browsingWarehouse)
         #expect(serviceNativeScroll(until: {
             !tray.browsingWarehouse && tray.warehouseScrollAnchor == nil
         }))

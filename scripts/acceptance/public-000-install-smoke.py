@@ -496,6 +496,11 @@ class Smoke:
         before = self.observe(label + "-before")
         require(not before["productProcesses"], "A product process is already running before launch")
         launch_started = self.normal_open(label)
+        return self.observe_launch(label, require_window=require_window, launch_started=launch_started)
+
+    def observe_launch(self, label, *, require_window, launch_started):
+        # Observation only. In particular, a Sparkle-owned relaunch must
+        # never be made to pass by issuing another open request here.
         deadline = time.monotonic() + 60
         last_issue = "App process not yet observed"
         while time.monotonic() < deadline:
@@ -533,9 +538,9 @@ class Smoke:
         self.launch_diagnostics(label, launch_started, last_issue)
         raise Blocked(label + " did not reach an observable normal app window/profile: " + last_issue)
 
-    def terminate(self, label):
+    def observe_clean_exit(self, label, request_exit):
         target = self.active_identity
-        require(target is not None, "No verified owned process to terminate")
+        require(target is not None, "No verified owned process to observe")
         # Reuse the native exit-status contract in window-engine/host/observe-scope.py.
         # Darwin sys/event.h permits NOTE_EXITSTATUS for a child or a same-user
         # process we could signal. This observes the kernel; it sends no signal.
@@ -546,14 +551,9 @@ class Smoke:
                     flags=select.KQ_EV_ADD | select.KQ_EV_ONESHOT, fflags=exit_flags)], 0, 0)
             except OSError as error:
                 raise Blocked("Could not arm exact-process kernel exit observation: " + str(error.errno))
-            # The existing helper rechecks PID, birth, path and live CDHash after
-            # the watcher is armed, immediately before its one normal quit request.
-            result = self.run(label, [self.session, "terminate", target["pid"], target["birthSeconds"],
-                target["birthMicros"], target["bundleID"], target["bundlePath"], target["liveCDHash"]], required=False, log=False)
-            response = json.loads(result.stdout)
-            self.write(label + ".json", response)
-            if not response.get("issued") or not response.get("accepted"):
-                raise Blocked("The sole normal termination request was refused; no retry or force quit")
+            # Arm before the sole requested action, whether it is ordinary
+            # Quit or Sparkle's own Install and Relaunch control.
+            request_exit(target)
             events = queue.control([], 1, 45)
             if len(events) != 1:
                 raise Blocked("No exact-process kernel exit status arrived; no force quit was issued")
@@ -564,7 +564,19 @@ class Smoke:
                     event.flags & select.KQ_EV_ERROR or event.fflags & exit_flags != exit_flags or
                     not 0 <= event.data <= 0xffff):
                 raise Blocked("Kernel event did not supply the expected process exit status")
-            require(event.data == 0, "Application exited abnormally after the normal termination request")
+            require(event.data == 0, "Application exited abnormally after the requested action")
+
+    def terminate(self, label):
+        def request_exit(target):
+            # The helper rechecks PID, birth, path and live CDHash after the
+            # watcher is armed, immediately before its one normal quit request.
+            result = self.run(label, [self.session, "terminate", target["pid"], target["birthSeconds"],
+                target["birthMicros"], target["bundleID"], target["bundlePath"], target["liveCDHash"]], required=False, log=False)
+            response = json.loads(result.stdout)
+            self.write(label + ".json", response)
+            if not response.get("issued") or not response.get("accepted"):
+                raise Blocked("The sole normal termination request was refused; no retry or force quit")
+        self.observe_clean_exit(label, request_exit)
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
             observed = self.observe(label + "-after")

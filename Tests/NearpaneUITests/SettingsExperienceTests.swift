@@ -115,6 +115,42 @@ import LyricPlayback
         #expect(!settings.availablePages.contains(.memoArchive))
     }
 
+    @Test func unavailableInstalledCapabilitiesDoNotOccupyTheRepositoryOrEraseSavedChoices() async {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("unavailable-repository-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let installation = OfficialModuleStore(root: root.appendingPathComponent("Modules"),
+            catalog: nil, hostBuild: PublicReleasePreset.build)
+        let modules = EmbeddedModules(support: root, testSession: root, installation: installation)
+        var configuration = HostConfiguration()
+        let requested = Set([BuiltinCatalog.lyrics, BuiltinCatalog.screenshots])
+        configuration.modules = PublicReleasePreset.hostModuleIDs.sorted().map {
+            ModulePreference(id: $0, enabled: requested.contains($0))
+        }
+        let host = modules.makeHost(store: MemoryConfigurationStore(configuration))
+        await host.start()
+        defer { host.stop() }
+        let navigation = SettingsNavigation()
+        let settings = SettingsView(host: host, inventory: SettingsScreenInventory(),
+            previewExposure: SettingsPreviewExposure(), navigation: navigation, domains: modules, placementChanged: {})
+        #expect(!installation.isInstalled(BuiltinCatalog.lyrics))
+        #expect(!installation.isInstalled(BuiltinCatalog.screenshots))
+        #expect(Set(host.registry.preferences.filter { $0.enabled }.map(\.id)) == requested)
+        #expect(settings.availablePages.contains(.lyrics) && settings.availablePages.contains(.tray))
+        #expect(settings.availablePages.filter { $0.section == .library }.isEmpty)
+        navigation.showLibrary()
+        navigation.recoverUnavailableDestination(availablePages: settings.availablePages)
+        #expect(navigation.section == .library)
+        #expect(await host.handle(.setEnabled(BuiltinCatalog.files, true)) == .accepted)
+        navigation.recoverUnavailableDestination(availablePages: settings.availablePages)
+        #expect(settings.availablePages.filter { $0.section == .library } == [.fileArchive])
+        #expect(navigation.page == .fileArchive)
+        #expect(await host.handle(.setEnabled(BuiltinCatalog.files, false)) == .accepted)
+        navigation.recoverUnavailableDestination(availablePages: settings.availablePages)
+        #expect(settings.availablePages.filter { $0.section == .library }.isEmpty)
+        #expect(navigation.section == .library)
+        #expect(Set(host.registry.preferences.filter { $0.enabled }.map(\.id)) == requested)
+    }
+
     @Test func stableSettingsDoNotExposeUnreleasedModulesOrDeveloperPages() {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("settings-catalog-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

@@ -74,7 +74,7 @@ struct MainWindowPermissions: View {
             } else if state == .unavailable {
                 Button("重新检查") { Task { await permissions.refresh() } }
                     .accessibilityIdentifier(identifier + "-refresh")
-            } else {
+            } else if state == .granted {
                 Button("系统设置…") { permissions.openSystemSettings(for: requirement.id) }
                     .accessibilityIdentifier(identifier + "-settings")
             }

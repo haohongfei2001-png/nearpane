@@ -85,6 +85,151 @@ import Testing
         }
     }
 
+    @Test func statusMenuTogglesThePresentedRailWithoutChangingTheSavedDesktopChoice() async throws {
+        _ = NSApplication.shared
+        let store = MemoryConfigurationStore(), host = HostSession(store: store)
+        await host.start()
+        let controller = EdgeWindowController(host: host)
+        let panels = DisplayPanels(host: host, primary: controller, present: { _ in })
+        defer { panels.stop(); controller.close(); host.stop() }
+        let frame = SurfaceRect(x: -1440, y: 40, width: 1440, height: 900)
+        let roomy = ScreenGeometry(id: "menu-rail", frame: frame, visibleFrame: frame)
+        let short = ScreenGeometry(id: roomy.id, frame: frame,
+            visibleFrame: .init(x: frame.x, y: 400, width: frame.width, height: 100))
+        controller.place(on: roomy, primary: roomy.id, content: .full)
+        controller.domainSelection.selectManually(BuiltinCatalog.screenshots, favoriteIDs: [BuiltinCatalog.screenshots])
+        let saved = store.value
+        let window = try #require(controller.window)
+
+        controller.place(on: short, primary: short.id, content: .full)
+        let folded = try #require(controller.requestedFrame)
+        #expect(panels.isSidebarMinimized && !host.configuration.surfaceMinimized)
+        await panels.toggleSidebarMinimization()
+        #expect(!panels.isSidebarMinimized && controller.temporarilyExpanded)
+        #expect(controller.requestedFrame != folded && controller.window === window)
+        await panels.toggleSidebarMinimization()
+        #expect(panels.isSidebarMinimized && controller.requestedFrame == folded)
+        #expect(!host.configuration.surfaceMinimized && store.value == saved)
+
+        // A normal-sized panel uses the persistent menu choice. Clicking the
+        // rail opens it temporarily, so the next menu action must collapse it.
+        controller.place(on: roomy, primary: roomy.id, content: .full)
+        #expect(!panels.isSidebarMinimized)
+        await panels.toggleSidebarMinimization()
+        controller.place(on: roomy, primary: roomy.id, content: .full)
+        #expect(panels.isSidebarMinimized && host.configuration.surfaceMinimized)
+        controller.toggleTemporaryExpansion()
+        #expect(!panels.isSidebarMinimized && controller.temporarilyExpanded)
+        await panels.toggleSidebarMinimization()
+        #expect(panels.isSidebarMinimized && !controller.temporarilyExpanded)
+        #expect(controller.requestedFrame?.width == 44 && host.configuration.surfaceMinimized)
+        await panels.toggleSidebarMinimization()
+        controller.place(on: roomy, primary: roomy.id, content: .full)
+        #expect(!panels.isSidebarMinimized && !host.configuration.surfaceMinimized)
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.screenshots && controller.window === window)
+    }
+
+    @Test func horizontalButtonsAndFoldedAnchorStayPutWhenWorkspaceChanges() throws {
+        let domains = [BuiltinCatalog.lyrics, BuiltinCatalog.files, BuiltinCatalog.memo,
+                       BuiltinCatalog.tasks, BuiltinCatalog.screenshots]
+        for edge in [SurfaceEdge.top, .bottom] {
+            for width in [1024.0, 1280, 1440, 1920] {
+                let usable = SurfaceRect(x: -width, y: 35, width: width, height: 900)
+                let screen = ScreenGeometry(id: "horizontal-anchor", frame: usable, visibleFrame: usable)
+                for height in [160.0, 192, 280] {
+                    var settings = DisplaySettings()
+                    settings.edge = edge
+                    settings.measures[.panelHeight] = Measure(height)
+                    for count in 1...domains.count {
+                        let ids = Array(domains.prefix(count))
+                        func layout(_ active: String?) throws -> PanelSizeLayout {
+                            try #require(PanelSizeLayout(settings: settings, screen: screen, edge: edge,
+                                content: .toolsOnly, voice: false, tray: active == BuiltinCatalog.screenshots,
+                                floating: false, toolOrder: ids, lyricsHeight: 192, notesHeight: 280,
+                                activeModuleID: active, favoriteButtonCount: min(count, 4),
+                                enabledButtonCount: count, usesDualSurface: true))
+                        }
+                        let closed = try layout(nil)
+                        let firstCenter = closed.frame.x + 6 + 28
+                        for id in ids {
+                            let open = try layout(id)
+                            #expect(open.frame.width > closed.frame.width)
+                            #expect(abs(open.frame.x - closed.frame.x) < 0.01)
+                            #expect(firstCenter >= open.frame.x + 6 && firstCenter < open.frame.x + 62)
+                            #expect(open.railReferenceFrame == closed.railReferenceFrame)
+                            #expect(open.frame.x >= usable.x && open.frame.x + open.frame.width <= 0)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func horizontalRailIgnoresBackgroundSelectionAndExpandsAtOriginalButtons() async throws {
+        _ = NSApplication.shared
+        let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.memo,
+                   BuiltinCatalog.tasks, BuiltinCatalog.clock]
+        let favorites = Set(ids.prefix(4))
+        var configuration = HostConfiguration()
+        configuration.modules = BuiltinCatalog.manifests.map {
+            ModulePreference(id: $0.id, enabled: ids.contains($0.id), pinned: favorites.contains($0.id))
+        }
+        let host = HostSession(store: MemoryConfigurationStore(configuration), includeSampleModules: false)
+        await host.start()
+        let controller = EdgeWindowController(host: host)
+        defer { controller.close(); host.stop() }
+        let frame = SurfaceRect(width: 1440, height: 900)
+        let screen = ScreenGeometry(id: "horizontal-rail", frame: frame, visibleFrame: frame)
+        for edge in [SurfaceEdge.top, .bottom] {
+            var settings = DisplaySettings()
+            settings.edge = edge
+            await host.setDisplaySettings(settings, id: screen.id)
+            controller.domainSelection.closeDomain()
+            #expect(await host.setSurfaceMinimized(false))
+            controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+            let buttons = try #require(controller.requestedFrame)
+            #expect(await host.setSurfaceMinimized(true))
+            controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+            let rail = try #require(controller.requestedFrame)
+            #expect(rail.width == 44 && rail.height == 82)
+            #expect(abs(rail.maxX - buttons.maxX) < 0.01)
+            #expect(controller.domainSelection.presentAutomatically(BuiltinCatalog.files, favoriteIDs: favorites))
+            controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+            #expect(controller.requestedFrame == rail)
+            controller.toggleTemporaryExpansion()
+            let opened = try #require(controller.requestedFrame)
+            #expect(abs(opened.minX - buttons.minX) < 0.01)
+            #expect(opened.width > buttons.width)
+            controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+            #expect(controller.requestedFrame == opened)
+            controller.toggleTemporaryExpansion()
+            #expect(controller.requestedFrame == rail)
+            // Restoring a folded panel must match opening the same selected
+            // domain normally, including when extent / available rounds down.
+            #expect(await host.setSurfaceMinimized(false))
+            controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+            let natural = try #require(controller.requestedFrame)
+            #expect(opened.minX == natural.minX && opened.width == natural.width)
+            #expect(abs(opened.height - natural.height - CGFloat(FullscreenRailMetrics.thickness)) < 0.01)
+        }
+    }
+
+    @Test func wideWorkspaceClampsToScreenWithoutMovingTheFoldedReference() throws {
+        let safe = SurfaceRect(x: 1450, y: -300, width: 440, height: 680)
+        let screen = ScreenGeometry(id: "narrow-horizontal", frame: safe, visibleFrame: safe)
+        let ids = [BuiltinCatalog.voice, BuiltinCatalog.files, BuiltinCatalog.memo,
+                   BuiltinCatalog.tasks, BuiltinCatalog.clock]
+        func layout(_ active: String?) throws -> PanelSizeLayout {
+            try #require(PanelSizeLayout(settings: .init(), screen: screen, edge: .top,
+                content: .toolsOnly, voice: active == BuiltinCatalog.voice, tray: false,
+                floating: false, toolOrder: ids, activeModuleID: active, favoriteButtonCount: 4,
+                enabledButtonCount: ids.count, usesDualSurface: true))
+        }
+        let closed = try layout(nil), open = try layout(BuiltinCatalog.voice)
+        #expect(open.frame.x >= safe.x && open.frame.x + open.frame.width <= safe.x + safe.width)
+        #expect(open.railReferenceFrame == closed.railReferenceFrame)
+    }
+
     @Test func minimizedExpansionKeepsNaturalLengthAndConfiguredAnchorsOnEveryEdge() async throws {
         let host = HostSession(store: MemoryConfigurationStore())
         await host.start()
@@ -131,6 +276,45 @@ import Testing
                 controller.toggleTemporaryExpansion()
                 #expect(!controller.temporarilyExpanded)
             }
+        }
+    }
+
+    @Test func foldedRestoreUsesTheUpperMiddleAndLowerGlassOnEveryEdge() async throws {
+        _ = NSApplication.shared
+        let panel = NSPanel(contentRect: NSRect(x: 120, y: 160, width: 44, height: 82),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        defer { panel.orderOut(nil); panel.close() }
+        for edge in SurfaceEdge.allCases {
+            var restored = 0
+            let view = NSHostingView(rootView: SidebarToolRail(tools: [.restore], edge: edge,
+                modules: nil, settings: .init(), identifierPrefix: "rail-test-", open: { tool in
+                    if tool == .restore { restored += 1 }
+                }).frame(width: 44, height: 82))
+            view.sizingOptions = []
+            panel.contentView = view
+            panel.orderFrontRegardless()
+            view.layoutSubtreeIfNeeded()
+            panel.displayIfNeeded()
+            try await Task.sleep(for: .milliseconds(40))
+            for (index, point) in [NSPoint(x: 22, y: 8), .init(x: 22, y: 41), .init(x: 22, y: 74)].enumerated() {
+                try clickRail(point, in: panel)
+                for _ in 0..<20 where restored == index { try await Task.sleep(for: .milliseconds(5)) }
+                #expect(restored == index + 1)
+            }
+        }
+    }
+
+    private func clickRail(_ point: NSPoint, in window: NSWindow) throws {
+        let now = ProcessInfo.processInfo.systemUptime
+        let down = try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [],
+            timestamp: now, windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        let up = try #require(NSEvent.mouseEvent(with: .leftMouseUp, location: point, modifierFlags: [],
+            timestamp: now + 0.02, windowNumber: window.windowNumber, context: nil, eventNumber: 2, clickCount: 1, pressure: 0))
+        NSApp.postEvent(up, atStart: true)
+        NSApp.postEvent(down, atStart: true)
+        while let event = NSApp.nextEvent(matching: [.leftMouseDown, .leftMouseUp], until: Date(), inMode: .default, dequeue: true) {
+            NSApp.sendEvent(event)
         }
     }
 
@@ -286,8 +470,8 @@ import Testing
         controller.toggleTemporaryExpansion()
         let opened = try #require(controller.requestedFrame)
         // A 180 pt selector/header and a 44 pt close row exceed this physical
-        // screen. More width cannot reduce their height: retain the sidebar's
-        // normal width and let the bounded content viewport scroll.
+        // screen. Repacking the header into a single row at 308 pt would
+        // cover more desktop. Keep the normal width and scroll vertically.
         #expect(controller.temporarilyExpanded && controller.window === window)
         #expect(opened.width == natural.width)
         #expect(opened.minX >= frame.x && opened.maxX <= frame.x + frame.width)

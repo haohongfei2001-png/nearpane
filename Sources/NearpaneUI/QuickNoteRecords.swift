@@ -432,6 +432,19 @@ extension SidebarNotebook {
     var activeRecordID: UUID? { contents.activeRecordID }
     var activeRecord: Record? { activeRecordID.flatMap(record) }
     var taskRecords: [Record] { contents.taskRecords }
+    /// Keep the persisted order intact; presentation puts the user's current
+    /// actions first and keeps completed history available without crowding it.
+    var visibleTaskRecords: [Record] {
+        guard !taskDrafts.isEmpty else { return taskRecords }
+        var result = taskRecords
+        for draft in taskDrafts {
+            if let index = result.firstIndex(where: { $0.id == draft.id }) { result[index] = draft }
+            else { result.append(draft) }
+        }
+        return result
+    }
+    var currentTasks: [Record] { visibleTaskRecords.reversed().filter { !$0.isCompleted } }
+    var completedTasks: [Record] { visibleTaskRecords.reversed().filter(\.isCompleted) }
     var notebookRecords: [Record] { contents.undatedBlocks + contents.days.flatMap(\.blocks) }
     var unfinishedTasks: [Record] { contents.taskRecords.filter { $0.kind == .task && !$0.isCompleted } }
 
@@ -464,7 +477,17 @@ extension SidebarNotebook {
 
     @discardableResult func appendTaskBlock(body: String = "", asynchronously: Bool = false) -> UUID? {
         guard readable else { return nil }
-        let now = Date(), item = Record(body: body, kind: .task, createdAt: now, updatedAt: now)
+        let now = Date(), item = Record(body: body, kind: .task, createdAt: now, updatedAt: now,
+            localDayKey: Self.localDayKey(for: now), timeZoneIdentifier: TimeZone.current.identifier)
+        if item.isEmpty {
+            // Several add events can arrive before the first editor mounts.
+            // Reuse only a new draft, never a cleared saved task awaiting undo.
+            if let draft = taskDrafts.first(where: { draft in
+                draft.isEmpty && !taskRecords.contains { $0.id == draft.id }
+            }) { return draft.id }
+            stageTask(item)
+            return item.id
+        }
         guard edit(asynchronously: asynchronously, { $0.appendForSidebar(item, at: now) }) else { return nil }
         return item.id
     }
@@ -501,8 +524,31 @@ extension SidebarNotebook {
             guard updateSidebarBody(id, body: acceptedBody, asynchronously: true) else { return nil }
             return .init(revision: !reconciled && record(id)?.body == body ? textRevision : nil)
         }
-        return journalUpdateRecord(id, body: acceptedBody, change: resolved, asynchronously: true) ?
-            .init(revision: reconciled ? nil : textRevision) : nil
+        guard updateTaskBody(existing, body: acceptedBody, change: resolved, asynchronously: true) else { return nil }
+        return .init(revision: reconciled ? nil : taskRevision)
+    }
+
+    private func updateTaskBody(_ existing: Record, body: String, change: NotebookTextChange?,
+                                asynchronously: Bool) -> Bool {
+        var next = existing
+        next.body = body
+        if next.isEmpty {
+            if !existing.isEmpty || taskDrafts.contains(where: { $0.id == existing.id }) {
+                stageTask(next)
+                return true
+            }
+        }
+        if taskDrafts.contains(where: { $0.id == existing.id }) {
+            discardTaskDraft(existing.id)
+            if contents.taskRecords.contains(where: { $0.id == existing.id }) {
+                // The durable base is still the last nonempty text, not the
+                // temporary blank presentation used for the native edit.
+                return journalUpdateRecord(existing.id, body: body, asynchronously: asynchronously)
+            }
+            next.updatedAt = Date()
+            return edit(asynchronously: asynchronously) { $0.appendForSidebar(next, at: next.createdAt) }
+        }
+        return journalUpdateRecord(existing.id, body: body, change: change, asynchronously: asynchronously)
     }
 
     func writingSessionForEdit(at now: Date, timeZone: TimeZone) -> WritingSession {
@@ -529,7 +575,10 @@ extension SidebarNotebook {
     @discardableResult func focusRecord(_ id: UUID) -> Bool { record(id) != nil }
 
     @discardableResult func updateRecord(_ id: UUID, body: String, asynchronously: Bool = false) -> Bool {
-        guard record(id) != nil else { return false }
+        guard let existing = record(id) else { return false }
+        if existing.kind == .task {
+            return updateTaskBody(existing, body: body, change: nil, asynchronously: asynchronously)
+        }
         return journalUpdateRecord(id, body: body, asynchronously: asynchronously)
     }
 
@@ -553,19 +602,24 @@ extension SidebarNotebook {
     @discardableResult func setCompleted(_ id: UUID, completed: Bool, asynchronously: Bool = false) -> Bool {
         guard let item = record(id), item.kind == .task else { return false }
         guard item.isCompleted != completed else { return asynchronously || !hasUnsavedChanges || retrySave() }
+        let now = Date()
+        return setTaskCompletion(id, completedAt: completed ? now : nil, updatedAt: now, asynchronously: asynchronously)
+    }
+
+    /// Restoring a previous completion must preserve its actual completion time.
+    @discardableResult func setTaskCompletion(_ id: UUID, completedAt: Date?, updatedAt: Date,
+                                              asynchronously: Bool) -> Bool {
+        guard let index = taskRecords.firstIndex(where: { $0.id == id }) else { return false }
         return edit(asynchronously: asynchronously) { data in
-            guard let location = data.locationForSidebar(id) else { return }
-            data.mutateForSidebar(location) { item in
-                let now = Date()
-                item.isCompleted = completed
-                item.completedAt = completed ? now : nil
-                item.updatedAt = now
-            }
+            data.taskRecords[index].isCompleted = completedAt != nil
+            data.taskRecords[index].completedAt = completedAt
+            data.taskRecords[index].updatedAt = updatedAt
         }
     }
 
     @discardableResult func deleteRecord(_ id: UUID, asynchronously: Bool = false) -> Bool {
-        edit(asynchronously: asynchronously) { data in
+        discardTaskDraft(id)
+        return edit(asynchronously: asynchronously) { data in
             data.removeForSidebar(id)
         }
     }

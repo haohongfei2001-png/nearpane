@@ -1,8 +1,150 @@
+import AppKit
 import Foundation
+import UniformTypeIdentifiers
 import Testing
 @testable import NearpaneTray
 
 struct FileArchiveManagementTests {
+    @Test @MainActor func fileMenuScopesTargetsToTheClickedRowAndVisibleSelection() {
+        let navigation = FileArchiveNavigationState()
+        let a = UUID(), b = UUID(), c = UUID(), d = UUID()
+        navigation.selectAll(in: [a, b, c])
+        #expect(navigation.removalTargets(for: b, in: [a, b, c, d]) == [a, b, c])
+        #expect(navigation.removalTargets(for: d, in: [a, b, c, d]) == [d])
+        #expect(navigation.removalTargets(for: b, in: [b, c, d]) == [b, c])
+        #expect(navigation.removalTargets(for: b, in: [d]).isEmpty)
+        navigation.query = "filtered"
+        #expect(navigation.removalTargets(for: b, in: [b, c]) == [b])
+    }
+
+    @Test @MainActor func boardDragRejectsMovedCopiesAndCanRecoverWithoutARestart() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        let source = root.appendingPathComponent("ABC.txt")
+        try Data("payload".utf8).write(to: source)
+        let module = FileTrayModule(existingRoot: root.appendingPathComponent("saved"))
+        try module.start()
+        defer { module.stop() }
+        await module.importFiles([source])
+        let file = try #require(module.archivedFiles.first)
+        let provider = module.dragProvider(for: file)
+        let type = UTType.fileURL.identifier
+        #expect(provider.hasItemConformingToTypeIdentifier(type))
+        let outside = root.appendingPathComponent("outside.txt")
+        try fm.moveItem(at: file.url, to: outside)
+        let result: Data? = await withCheckedContinuation { reply in
+            _ = provider.loadDataRepresentation(forTypeIdentifier: type) { data, _ in reply.resume(returning: data) }
+        }
+        #expect(result == nil)
+        let stale = module.dragProvider(for: file)
+        #expect(!stale.hasItemConformingToTypeIdentifier(type) && module.needsFileRefresh)
+        #expect(module.feedback?.contains("ABC.txt") == true)
+        try fm.moveItem(at: outside, to: file.url)
+        await module.recoverMovedCopies()
+        #expect(module.dragProvider(for: file).hasItemConformingToTypeIdentifier(type))
+        #expect(module.usableCopy(file) == file.url && !module.needsFileRefresh)
+    }
+
+    @Test func aSiblingCannotTakeOverARenamedOrTrashedRecordEvenWithIdenticalBytes() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        let source = root.appendingPathComponent("Alpha.txt"), bytes = Data("real Alpha".utf8)
+        try bytes.write(to: source)
+        let store = TrayFileStore(root: root.appendingPathComponent("files"))
+        let original = try await store.save(source)
+        let folder = original.url.deletingLastPathComponent()
+        let backup = folder.appendingPathComponent("Backup.bak")
+        try Data("independent".utf8).write(to: backup)
+        let ownDrop = try await store.saveDroppedCopy(original.url)
+        #expect(ownDrop == nil)
+        let result = try await store.saveDroppedCopy(backup)
+        let independent = try #require(result)
+        #expect(independent.id != original.id && independent.importedFrom == backup)
+        let renamed = folder.appendingPathComponent("Renamed.txt")
+        let originalNode = try TrayFileFingerprint.read(original.url).identity
+        try fm.moveItem(at: original.url, to: renamed)
+        let before = try await store.inventory()
+        let active = try #require(before.files.first { $0.id == original.id })
+        #expect(active.url == renamed)
+        #expect(active.savedAt == original.savedAt)
+        #expect(try TrayFileFingerprint.read(active.url).identity == originalNode)
+        #expect(try Data(contentsOf: active.url) == bytes)
+        let moved = root.appendingPathComponent("Trash")
+        try await store.trash(active) { try FileManager.default.moveItem(at: $0, to: moved) }
+        let reopened = TrayFileStore(root: store.root)
+        let missing = try await reopened.inventory()
+        #expect(!missing.incomplete && missing.files.map(\.id) == [independent.id])
+        try fm.copyItem(at: moved, to: renamed)
+        let identical = try await reopened.retainedInventory()
+        #expect(identical.files.map(\.id) == [independent.id])
+        try fm.removeItem(at: renamed)
+        try fm.moveItem(at: moved, to: renamed)
+        let restored = try await TrayFileStore(root: store.root).inventory()
+        let found = try await FileArchiveIndex().snapshot(files: restored.files, revision: 1, query: "Renamed")
+        #expect(found.files == [active])
+        let url = try FileQuickLookSession.ownedURL(active, root: store.root)
+        #expect(try Data(contentsOf: url) == bytes)
+        #expect(try Data(contentsOf: backup) == Data("independent".utf8))
+    }
+
+    @Test @MainActor func mostRecentFailureNamesItsTargetWithoutDiscardingTheEarlierImportFailure() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        let source = root.appendingPathComponent("Alpha.txt")
+        try Data("A".utf8).write(to: source)
+        let module = FileTrayModule(existingRoot: root.appendingPathComponent("files"))
+        try module.start()
+        defer { module.stop() }
+        await module.importFiles([source])
+        let file = try #require(module.archivedFiles.first)
+        module.attach(file)
+        #expect(module.attachmentFeedback?.contains("Alpha.txt") == true)
+        await module.importFiles([root.appendingPathComponent("Missing.txt")])
+        #expect(module.feedback?.contains("Missing.txt") == true && module.attachmentFeedback == nil)
+        let renamed = await module.renameFile(file, to: "../invalid")
+        #expect(!renamed && module.feedback?.contains("Alpha.txt") == true)
+        #expect(module.feedback?.contains("重命名") == true)
+        module.moveSavedFileToTrash = { _ in throw CocoaError(.fileWriteNoPermission) }
+        let removed = await module.removeFiles([file.id])
+        #expect(removed.isEmpty && module.feedback?.contains("废纸篓") == true)
+        #expect(module.importIssue?.contains("Missing.txt") == true)
+    }
+
+    @Test @MainActor func stoppedHistoryReadsPutBackWithoutRepairOrPublication() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let source = root.appendingPathComponent("kept.txt")
+        try Data("retained bytes".utf8).write(to: source)
+        let store = TrayFileStore(root: root.appendingPathComponent("files"))
+        let module = FileTrayModule(store: store)
+        #expect(!(await module.hasRetainedFiles()))
+        let file = try await store.save(source)
+        let moved = root.appendingPathComponent("moved.txt")
+        try await store.trash(file) { try FileManager.default.moveItem(at: $0, to: moved) }
+        #expect(!(await module.hasRetainedFiles()))
+        try FileManager.default.moveItem(at: moved, to: file.url)
+        let sidecar = store.root.appendingPathComponent(".nearpane-record-" + file.id.uuidString + ".json")
+        let before = try Data(contentsOf: sidecar)
+        #expect(await module.hasRetainedFiles())
+        let inventory = try await module.retainedInventory()
+        #expect(inventory.files.map(\.id) == [file.id])
+        let saved = try #require(inventory.files.first)
+        #expect(try Data(contentsOf: FileQuickLookSession.ownedURL(saved, root: store.root)) == Data("retained bytes".utf8))
+        #expect(try Data(contentsOf: sidecar) == before)
+        #expect(!module.active && !module.downloadsAreObserved && module.visibleIDs.isEmpty)
+        #expect(module.archivedFiles.isEmpty && module.archiveRevision == 0 && module.importedFilesRevision == 0)
+        // An ordinary inventory still performs the previously supported repair.
+        _ = try await store.inventory()
+        #expect(try Data(contentsOf: sidecar) != before)
+    }
+
     @Test @MainActor func filteredBulkDeletionKeepsPreviouslySelectedHiddenFiles() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

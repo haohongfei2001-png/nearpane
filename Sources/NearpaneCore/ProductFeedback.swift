@@ -49,7 +49,9 @@ public struct ProductFeedbackContent: Equatable, Sendable {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ProductFeedbackError.empty }
         let body = body(systemVersion: systemVersion)
         guard body.unicodeScalars.count <= 4000, body.utf8.count <= 16384 else { throw ProductFeedbackError.tooLong }
-        return ProductFeedbackPreview(body: body, appVersion: Self.numericVersion(appVersion), kind: kind, revision: revision)
+        return ProductFeedbackPreview(body: body, appVersion: Self.numericVersion(appVersion), kind: kind,
+                                      revision: revision, area: area, text: text,
+                                      systemVersion: includeSystemVersion ? Self.numericVersion(systemVersion) : nil)
     }
 
     public static func restore(body: String, kind: ProductFeedbackKind) -> Self {
@@ -78,4 +80,9 @@ public struct ProductFeedbackPreview: Equatable, Sendable {
     public let appVersion: String
     public let kind: ProductFeedbackKind
     public let revision: Int64
+    // These fields are frozen at the same time as the wire body. A preview
+    // must never pick up a live edit or a later system version.
+    public let area: ProductFeedbackArea
+    public let text: String
+    public let systemVersion: String?
 }

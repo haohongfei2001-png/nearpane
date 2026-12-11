@@ -1224,6 +1224,44 @@ extension TrayDomainTests {
         tray.stop(); await tray.finishStopping()
     }
 
+    @Test func feedbackRetryStartsOneNewAttemptAndCannotReplayItsLaterUnknownResult() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let image = ImportedAsset(sourceKey: "feedback-retry", fileName: "retry.png", sha256: String(repeating: "a", count: 64),
+            byteCount: 7, pixelWidth: 40, pixelHeight: 17, mediaType: "image/png", origin: .synthetic)
+        let row = try await store.importAsset(image)
+        let media = dir.appendingPathComponent("media")
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        let bytes = Data("fixture".utf8)
+        try bytes.write(to: media.appendingPathComponent(image.fileName))
+        let transport = Transport()
+        await transport.configure(.definitiveFailure)
+        let tray = TrayModule(productAttachments: true) { changed, report in
+            TrayOwner(store: store, root: dir, adapter: transport, policy: .init(), captureEntry: true,
+                pin: { Task { try await transport.captureTarget() } },
+                permission: { _, _ in .granted }, notify: changed, report: report)
+        }
+        try tray.start(); await tray.connect()
+        defer { tray.stop() }
+        let press = try #require(tray.beginPress(row))
+        await tray.finishPress(press)
+        let previous = try #require(try await store.asset(id: image.id)?.activeOperationID)
+        #expect(tray.boardFeedbackRecovery == .retryAttachment(image.id))
+        #expect(await transport.appends == 1)
+
+        await transport.configure(.unknown)
+        await tray.recoverFromBoardFeedback(.retryAttachment(image.id))
+        let retried = try #require(try await store.asset(id: image.id))
+        #expect(retried.activeOperationID != previous && retried.status == .unknown)
+        #expect(retried.image == image)
+        #expect(await transport.appends == 2)
+        #expect(tray.boardFeedback != nil && tray.boardFeedbackRecovery == nil)
+        await tray.recoverFromBoardFeedback(.retryAttachment(image.id))
+        #expect(await transport.appends == 2)
+        #expect(try Data(contentsOf: media.appendingPathComponent(image.fileName)) == bytes)
+        tray.stop(); await tray.finishStopping()
+    }
+
     @Test func normalClickShowsDomainReceiptAndRestartOnlyReadsTheSelectedAsset() async throws {
         for outcome in [ReceiptOutcome.inputTriggered, .uploadStarted, .unknown, .definitiveFailure, .verifiedReady] {
             let dir = root()
@@ -1268,10 +1306,17 @@ extension TrayDomainTests {
             #expect(tray.attachmentFeedback?.contains(expected) == true)
             if outcome == .unknown || outcome == .definitiveFailure {
                 #expect(tray.boardFeedback == tray.attachmentFeedback)
+                #expect(tray.feedbackHeight > 0)
             } else {
                 #expect(tray.boardFeedback == nil)
+                #expect(tray.feedbackHeight == 0)
             }
-            #expect(tray.feedbackHeight == 0)
+            #expect(tray.boardFeedbackRecovery == (outcome == .definitiveFailure ? .retryAttachment(image.id) : nil))
+            if outcome == .unknown {
+                // A stale button from a preceding failed result must not replay
+                // an unconfirmed write. Clicking the image remains a new intent.
+                await tray.recoverFromBoardFeedback(.retryAttachment(image.id))
+            }
             #expect(await transport.appends == 1)
             #expect(captures == 1)
             if outcome == .inputTriggered {
@@ -1705,6 +1750,118 @@ private func mutateTrayFixture(_ database: URL, sql: String) throws {
     }
 }
 
+extension ScreenshotArchiveDeletionTests {
+    // Reuse the simulation transport and a real SQLite write fault. Neither
+    // path submits anything to an external application or the user's Trash.
+    @Test(arguments: [ReceiptOutcome.verifiedReady, .uploadStarted], [false, true])
+    func deletingAfterHandoffPreservesTheTargetAndItsReceiptAcrossAFailedCommit(_ outcome: ReceiptOutcome, missing: Bool) async throws {
+        try await verifyHandoffDeletion(outcome, missing: missing, legacyCleanup: false)
+    }
+
+    @Test func explicitDeleteDismissesTheStillVisibleHandoffAfterLegacyCleanup() async throws {
+        try await verifyHandoffDeletion(.uploadStarted, missing: true, legacyCleanup: true)
+    }
+
+    private func verifyHandoffDeletion(_ outcome: ReceiptOutcome, missing: Bool, legacyCleanup: Bool) async throws {
+        let dir = root()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let database = dir.appendingPathComponent("queue.sqlite")
+        let store = try QueueStore(databaseURL: database, mode: .simulation)
+        let id = UUID(), media = dir.appendingPathComponent("media", isDirectory: true)
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        let source = media.appendingPathComponent(id.uuidString.lowercased() + ".png")
+        let destination = dir.appendingPathComponent("draft-attachment.png")
+        let trash = dir.appendingPathComponent("trashed-image.png")
+        try makePNG(source)
+        let bytes = try Data(contentsOf: source)
+        let image = ImportedAsset(id: id, sourceKey: "handoff-" + id.uuidString, fileName: source.lastPathComponent,
+            sha256: SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined(),
+            byteCount: Int64(bytes.count), pixelWidth: 40, pixelHeight: 17, mediaType: "image/png", origin: .synthetic)
+        let row = try await store.importAsset(image)
+        let transport = Transport()
+        await transport.configure(outcome)
+        let tray = TrayModule(productAttachments: true) { changed, report in
+            TrayOwner(store: store, root: dir, adapter: transport, policy: .init(), captureEntry: true,
+                pin: { Task { try await transport.captureTarget() } },
+                permission: { _, _ in .granted }, notify: changed, report: report)
+        }
+        tray.moveArchiveFileToTrash = { file in try FileManager.default.moveItem(at: file, to: trash) }
+        try tray.start(); await tray.connect()
+        let session = try #require(tray.archiveSession)
+        let press = try #require(tray.beginPress(row))
+        await tray.finishPress(press)
+        let deadline = ContinuousClock.now + .seconds(2)
+        while await tray.updateRequiresTrayToFinish(), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        try #require(await transport.appends == 1)
+        let handed = try #require(try await store.asset(id: id))
+        let operationID = try #require(handed.activeOperationID)
+        if outcome == .uploadStarted {
+            try await store.markUnknown(operationID, reason: "Draft received a copy; final outcome unknown")
+        }
+        try FileManager.default.copyItem(at: source, to: destination)
+        let before = try #require(try await store.operation(id: operationID))
+        let receipt = try #require(try await store.receipt(for: operationID))
+        let uploadStart = try await store.uploadStartReceipt(for: operationID)
+        let page = try await tray.archiveBatch(query: .init(), offset: 0, throughSequence: nil, session: session)
+        var current = try #require(page.entries.first?.record)
+        try #require(current.id == id)
+        if outcome == .verifiedReady {
+            #expect(handed.status == .used && receipt.positiveReady)
+        } else {
+            try #require(current.status == .unknown && before.phase == .unknown && uploadStart != nil)
+            let history = try #require(try await store.historySnapshot().first)
+            #expect(history.attachmentState == .handedOff && !history.isHandled)
+        }
+        if legacyCleanup {
+            // Earlier maintenance could have retired the original just before
+            // the draft's outcome became uncertain. Keep that decision visible
+            // until the user explicitly asks to remove this archive item.
+            let earlierTrash = dir.appendingPathComponent("legacy-trash.png")
+            try FileManager.default.moveItem(at: source, to: earlierTrash)
+            let oldBatch = UUID().uuidString
+            try mutateTrayFixture(database, sql: "INSERT INTO retired_media(asset_id,batch) VALUES('\(id.uuidString)','\(oldBatch)')")
+            let historical = try await tray.archiveBatch(query: .init(), offset: 0, throughSequence: page.throughSequence, session: session)
+            try #require(historical.entries.map(\.id) == [id])
+            current = try #require(historical.entries.first?.record)
+            #expect(await tray.deleteArchiveImages([current], session: session) == [id])
+            #expect(try Data(contentsOf: earlierTrash) == bytes)
+        } else {
+            if missing { try FileManager.default.removeItem(at: source) }
+            try mutateTrayFixture(database, sql: """
+                CREATE TRIGGER reject_retirement BEFORE INSERT ON retired_media
+                BEGIN SELECT RAISE(ABORT, 'fixture retirement failed'); END;
+                """)
+            #expect(await !tray.deleteArchiveImage(current, session: session))
+            #expect(try await !store.isRetiredMedia(id))
+            #expect(try await tray.archivePage(offset: 0, session: session).entries.map(\.id) == [id])
+            if !missing { #expect(try Data(contentsOf: source) == bytes) }
+            let failed = try await tray.archiveBatch(query: .init(text: image.fileName), offset: 0,
+                                                    throughSequence: page.throughSequence, session: session)
+            #expect(failed.entries.map(\.id) == [id])
+            #expect(!FileManager.default.fileExists(atPath: trash.path))
+            #expect(try Data(contentsOf: destination) == bytes)
+            try mutateTrayFixture(database, sql: "DROP TRIGGER reject_retirement")
+            #expect(await tray.deleteArchiveImage(current, session: session))
+        }
+        #expect(try await store.isRetiredMedia(id))
+        #expect(try await tray.archivePage(offset: 0, session: session).entries.isEmpty)
+        let visible = try await tray.archiveBatch(query: .init(), offset: 0, throughSequence: page.throughSequence, session: session)
+        #expect(visible.entries.isEmpty)
+        #expect(try await tray.archiveEntry(id: id, session: session) == nil)
+        #expect(!FileManager.default.fileExists(atPath: source.path))
+        if missing { #expect(!FileManager.default.fileExists(atPath: trash.path)) }
+        else { #expect(try Data(contentsOf: trash) == bytes) }
+        #expect(try Data(contentsOf: destination) == bytes)
+        #expect(try await store.operation(id: operationID) == before)
+        #expect(try await store.receipt(for: operationID) == receipt)
+        #expect(try await store.uploadStartReceipt(for: operationID) == uploadStart)
+        #expect(await transport.appends == 1)
+        tray.stop(); await tray.finishStopping()
+    }
+}
+
 extension TrayDomainTests {
     @Test func transientWarehouseReadFailureKeepsImagesAndAnchorAndClearsOnlyItsOwnWarning() async throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
@@ -1733,12 +1890,31 @@ extension TrayDomainTests {
             #expect(tray.warehouseRows.map(\.id) == originalIDs && tray.slots == originalSlots)
             #expect(tray.warehouseScrollAnchor == anchor && tray.historyScrollOffset == 621 && tray.browsingWarehouse)
             #expect(tray.issue?.contains("暂时无法读取截图仓库") == true)
-            if pass == 1 { reportIssue?("另一项操作尚未完成。") }
+            #expect(tray.boardFeedbackRecovery == .reloadWarehouse)
+            #expect(tray.boardFeedbackRecovery?.title == "重新读取")
+            // The visible recovery retries only the read. A still-unavailable
+            // store keeps both the content and the same usable recovery action.
+            await tray.recoverFromBoardFeedback(.reloadWarehouse)
+            #expect(tray.warehouseRows.map(\.id) == originalIDs && tray.slots == originalSlots)
+            #expect(tray.warehouseScrollAnchor == anchor && tray.historyScrollOffset == 621)
+            #expect(tray.boardFeedbackRecovery == .reloadWarehouse)
+            if pass == 1 {
+                reportIssue?("另一项操作尚未完成。")
+                #expect(tray.boardFeedbackRecovery == nil)
+            }
             try mutateTrayFixture(database, sql: "ALTER TABLE unavailable_assets RENAME TO assets")
-            await tray.refresh()
+            if pass == 0 { await tray.recoverFromBoardFeedback(.reloadWarehouse) }
+            else {
+                // An explanation superseded by another action cannot reuse
+                // its stale recovery to clear the newer message.
+                await tray.recoverFromBoardFeedback(.reloadWarehouse)
+                #expect(tray.issue == "另一项操作尚未完成。")
+                await tray.refresh()
+            }
             #expect(tray.warehouseRows.map(\.id) == originalIDs && tray.slots == originalSlots)
             #expect(tray.warehouseScrollAnchor == anchor && tray.historyScrollOffset == 621 && tray.browsingWarehouse)
             #expect(tray.issue == (pass == 1 ? "另一项操作尚未完成。" : nil))
+            #expect(tray.boardFeedbackRecovery == nil)
         }
         // A successful empty read still publishes genuine deletion.
         try mutateTrayFixture(database, sql: "DELETE FROM assets")
@@ -1753,10 +1929,11 @@ extension TrayDomainTests {
         let store = try QueueStore(databaseURL: database, mode: .simulation)
         let media = dir.appendingPathComponent("media", isDirectory: true)
         try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
-        let original = media.appendingPathComponent("delete-then-read-fault.png")
+        let id = UUID()
+        let original = media.appendingPathComponent(id.uuidString.lowercased() + ".png")
         try makePNG(original)
         let bytes = try Data(contentsOf: original)
-        let image = ImportedAsset(sourceKey: "delete-read-fault", fileName: original.lastPathComponent,
+        let image = ImportedAsset(id: id, sourceKey: "delete-read-fault", fileName: original.lastPathComponent,
             sha256: SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined(), byteCount: Int64(bytes.count),
             pixelWidth: 40, pixelHeight: 17, mediaType: "image/png", origin: .synthetic)
         let row = try await store.importAsset(image)
@@ -1839,6 +2016,87 @@ extension TrayDomainTests {
 }
 
 extension TrayDomainTests {
+    @Test(arguments: ["newPress", "hiddenSurface", "hiddenView", "buttonUp", "interruptedClick"])
+    func interruptedThumbnailCannotBorrowAnotherPressWhileTheOriginalLoads(interruption: String) async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        func imported(_ name: String) async throws -> AssetRecord {
+            try await store.importAsset(.init(sourceKey: name, fileName: name + ".png",
+                sha256: String(repeating: name, count: 64), byteCount: 10, pixelWidth: 40, pixelHeight: 17,
+                mediaType: "image/png", origin: .synthetic))
+        }
+        let first = try await imported("a")
+        let second = try await imported("b")
+        let tray = TrayModule(productAttachments: true) { changed, report in
+            TrayOwner(store: store, root: dir, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
+        }
+        try tray.start(); await tray.connect()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 220, height: 60),
+            styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let old = ObservedThumbnailDrag(frame: NSRect(x: 0, y: 0, width: 100, height: 60))
+        let next = ObservedThumbnailDrag(frame: NSRect(x: 110, y: 0, width: 100, height: 60))
+        defer {
+            for view in [old, next] { view.abort(); view.cancelOriginalPreparation(); _ = view.finishDrag([]) }
+            window.close(); tray.stop()
+        }
+        window.contentView?.addSubview(old); window.contentView?.addSubview(next)
+        window.center(); window.orderFront(nil)
+        try #require(window.isVisible && old.window === window && next.window === window)
+        old.configure(row: first, module: tray); next.configure(row: second, module: tray)
+        old.mouseButtonIsDown = { true }; next.mouseButtonIsDown = { true }
+        func event(_ type: NSEvent.EventType, _ x: CGFloat) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: 20), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        }
+
+        old.mouseDown(with: try event(.leftMouseDown, 15))
+        try #require(old.held?.id == first.id && tray.pointer.isHolding)
+        if interruption != "interruptedClick" {
+            old.mouseDragged(with: try event(.leftMouseDragged, 40))
+            try #require(old.held == nil && old.downPoint != nil && old.launches.isEmpty)
+        }
+        let firstURL = dir.appendingPathComponent("media/a.png")
+        switch interruption {
+        case "hiddenSurface": tray.surfaceHidden(true); tray.surfaceHidden(false)
+        case "hiddenView": old.isHidden = true; old.isHidden = false
+        case "buttonUp":
+            old.mouseButtonIsDown = { false }
+            old.originalPrepared(firstURL)
+            old.mouseButtonIsDown = { true }
+        default: break
+        }
+        if interruption == "newPress" || interruption == "interruptedClick" {
+            next.mouseDown(with: try event(.leftMouseDown, 130))
+        }
+        // No mouse-up reached the old view. A late read must never launch a
+        // session, even after the same window and button are active again.
+        old.originalPrepared(firstURL)
+        #expect(old.downPoint == nil && old.launches.isEmpty && !tray.dragOriginalInUse(first.id))
+        if next.downPoint == nil { next.mouseDown(with: try event(.leftMouseDown, 130)) }
+        ThumbnailHit.dismantleNSView(old, coordinator: ())
+        #expect(next.held?.id == second.id && tray.pointer.isHolding)
+
+        // A layout change alone cannot convert a one-point movement into a drag.
+        next.setFrameOrigin(CGPoint(x: 120, y: 0))
+        next.mouseDragged(with: try event(.leftMouseDragged, 131))
+        #expect(next.held?.id == second.id && tray.pointer.isHolding)
+        next.mouseDragged(with: try event(.leftMouseDragged, 160))
+        let secondURL = dir.appendingPathComponent("media/b.png")
+        next.originalPrepared(secondURL)
+        next.cancelOriginalPreparation()
+        #expect(next.launches.count == 1 && next.launches.first?.url == secondURL)
+        #expect(tray.dragOriginalInUse(second.id) && !tray.pointer.isHolding)
+        tray.surfaceHidden(true)
+        #expect(tray.dragOriginalInUse(second.id))
+        _ = next.finishDrag([])
+        #expect(await !tray.updateRequiresTrayToFinish())
+        #expect(try await store.historySnapshot().allSatisfy { $0.operation == nil && $0.record.visibility == .visible })
+        tray.stop(); await tray.finishStopping()
+    }
+
     @Test(arguments: [NSDragOperation.copy, NSDragOperation(), NSDragOperation.move])
     func nativeDragDefersUpdateUntilItsAcceptedRejectedOrCancelledSessionEnds(operation: NSDragOperation) async throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
@@ -1857,6 +2115,8 @@ extension TrayDomainTests {
         defer { window.close(); tray.stop() }
         let view = ObservedThumbnailDrag(frame: NSRect(x: 0, y: 0, width: 100, height: 60))
         window.contentView = view
+        window.center(); window.orderFront(nil)
+        try #require(window.isVisible && view.window === window)
         view.configure(row: row, module: tray); view.mouseButtonIsDown = { true }
         func event(_ type: NSEvent.EventType, x: CGFloat) throws -> NSEvent {
             try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: 20), modifierFlags: [],
@@ -1881,7 +2141,8 @@ extension TrayDomainTests {
         tray.stop(); await tray.finishStopping()
     }
 
-    @Test func originalReadyResumesHeldDragWithoutAnotherMoveAndKeepsSourceUntilCompletion() async throws {
+    @Test(arguments: [CGSize(width: 100, height: 60), CGSize(width: 3, height: 59), CGSize(width: 96, height: 3)])
+    func originalReadyResumesHeldDragWithoutAnotherMoveAndKeepsSourceUntilCompletion(imageSize: CGSize) async throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
         let image = ImportedAsset(sourceKey: "drag-readiness", fileName: "drag.png", sha256: String(repeating: "a", count: 64),
@@ -1909,6 +2170,9 @@ extension TrayDomainTests {
             var view: ObservedThumbnailDrag? = ObservedThumbnailDrag(frame: NSRect(x: 0, y: 0, width: 100, height: 60))
             retainedView = view
             window.contentView = view
+            window.center(); window.orderFront(nil)
+            try #require(window.isVisible && view?.window === window)
+            view?.imageSize = imageSize
             view?.configure(row: row, module: tray); view?.mouseButtonIsDown = { true }
             view?.mouseDown(with: try event(.leftMouseDown, x: 10, time: 1))
             view?.mouseDragged(with: try event(.leftMouseDragged, x: 40, time: 2))
@@ -1916,14 +2180,124 @@ extension TrayDomainTests {
             view?.originalPrepared(originalURL) // Controlled completion of the already-verified original request.
             #expect(view?.launches.count == 1 && view?.launches.first?.url == originalURL)
             #expect(view?.launches.first?.eventType == .leftMouseDown)
-            #expect(view?.launches.first?.frame == view?.bounds)
+            let expectedPreview = CGRect(x: (100 - imageSize.width) / 2, y: (60 - imageSize.height) / 2,
+                                         width: imageSize.width, height: imageSize.height)
+            #expect(view?.launches.first?.frame == expectedPreview)
             view?.dragLoad?.cancel()
-            view?.abort(); window.contentView = nil; view = nil
+            view?.abort(); window.orderOut(nil); window.contentView = nil; view = nil
             #expect(retainedView != nil) // The drag source outlives a dismantled SwiftUI cell.
             #expect(retainedView?.finishDrag([]) == nil)
         }
         #expect(retainedView == nil) // Rejected/cancelled completion releases the retained source.
         #expect(try await store.asset(id: row.id)?.visibility == .visible)
+        tray.stop(); await tray.finishStopping()
+    }
+
+    @Test(arguments: ["replace", "link", "remove"])
+    func cachedDragRechecksTheOriginalAtHandoffAndRecoversOnRetry(change: String) async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let media = dir.appendingPathComponent("media", isDirectory: true)
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        let original = media.appendingPathComponent("original.png")
+        try makePNG(original)
+        let bytes = try Data(contentsOf: original)
+        let image = ImportedAsset(sourceKey: "cached-drag", fileName: original.lastPathComponent,
+            sha256: SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined(),
+            byteCount: Int64(bytes.count), pixelWidth: 40, pixelHeight: 17, mediaType: "image/png", origin: .synthetic)
+        let row = try await store.importAsset(image)
+        let tray = TrayModule { changed, report in
+            TrayOwner(store: store, root: dir, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
+        }
+        try tray.start(); await tray.connect()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 60),
+            styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let view = ObservedThumbnailDrag(frame: NSRect(x: 0, y: 0, width: 100, height: 60))
+        defer { view.abort(); _ = view.finishDrag([]); window.close(); tray.stop() }
+        window.contentView = view
+        window.center(); window.orderFront(nil)
+        try #require(window.isVisible && view.window === window)
+        view.configure(row: row, module: tray)
+        view.mouseButtonIsDown = { true }
+        func event(_ type: NSEvent.EventType, x: CGFloat) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: 20), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        }
+
+        view.mouseDown(with: try event(.leftMouseDown, x: 10))
+        await view.dragLoad?.value
+        try #require(view.dragURL == original)
+        let moved = dir.appendingPathComponent("saved.png")
+        try FileManager.default.moveItem(at: original, to: moved)
+        if change == "replace" {
+            var changed = bytes
+            changed[changed.startIndex] ^= 1
+            try changed.write(to: original)
+        } else if change == "link" {
+            // Even matching bytes cannot authorize an external link.
+            try FileManager.default.createSymbolicLink(at: original, withDestinationURL: moved)
+        }
+        view.mouseDragged(with: try event(.leftMouseDragged, x: 40))
+        await view.dragLoad?.value
+        #expect(view.launches.isEmpty && view.dragURL == nil && !tray.dragOriginalInUse(image.id))
+        #expect(view.held == nil && !tray.pointer.isHolding)
+        view.mouseUp(with: try event(.leftMouseUp, x: 40))
+        #expect(try await store.asset(id: image.id)?.visibility == .visible)
+
+        if change != "remove" { try FileManager.default.removeItem(at: original) }
+        try FileManager.default.moveItem(at: moved, to: original)
+        view.mouseDown(with: try event(.leftMouseDown, x: 10))
+        view.mouseDragged(with: try event(.leftMouseDragged, x: 40))
+        await view.dragLoad?.value
+        #expect(view.launches.count == 1 && view.launches.first?.url == original)
+        #expect(tray.dragOriginalInUse(image.id))
+        _ = view.finishDrag([])
+        #expect(!tray.dragOriginalInUse(image.id))
+        #expect(try Data(contentsOf: original) == bytes)
+        #expect(try await store.historySnapshot().allSatisfy { $0.operation == nil })
+        tray.stop(); await tray.finishStopping()
+    }
+
+    @Test func withdrawnSourceCannotBeginALateNativeDrag() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let image = ImportedAsset(sourceKey: "withdrawn-drag", fileName: "original.png",
+            sha256: String(repeating: "a", count: 64), byteCount: 10,
+            pixelWidth: 40, pixelHeight: 17, mediaType: "image/png", origin: .synthetic)
+        let row = try await store.importAsset(image)
+        let tray = TrayModule { changed, report in
+            TrayOwner(store: store, root: dir, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
+        }
+        try tray.start(); await tray.connect()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 60),
+            styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.orderOut(nil); window.close(); tray.stop() }
+        let view = ObservedThumbnailDrag(frame: NSRect(x: 0, y: 0, width: 100, height: 60))
+        window.contentView = view
+        window.center(); window.orderFront(nil)
+        try #require(window.isVisible && view.window === window)
+        view.configure(row: row, module: tray); view.mouseButtonIsDown = { true }
+        func event(_ type: NSEvent.EventType, x: CGFloat) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: 20), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        }
+        view.mouseDown(with: try event(.leftMouseDown, x: 10))
+        view.mouseDragged(with: try event(.leftMouseDragged, x: 40))
+        window.orderOut(nil)
+        try #require(!window.isVisible)
+        view.originalPrepared(dir.appendingPathComponent("media/original.png"))
+        view.cancelOriginalPreparation()
+        #expect(view.launches.isEmpty && view.activeDrag == nil)
+        #expect(view.downPoint == nil)
+        #expect(await !tray.updateRequiresTrayToFinish())
+        #expect(try await store.asset(id: row.id)?.visibility == .visible)
+        view.abort()
         tray.stop(); await tray.finishStopping()
     }
 

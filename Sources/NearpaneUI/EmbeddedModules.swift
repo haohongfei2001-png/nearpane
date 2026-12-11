@@ -12,6 +12,7 @@ import AppKit
 public final class EmbeddedModules {
     let moduleSwitches = ModuleSwitchCoordinator()
     let domainSelection = DualSurfaceSelection()
+    public var selectedDomainID: String? { domainSelection.activeModuleID }
     public let installation: OfficialModuleStore?
     public let boundary: PublicBoundaryAvoidance?
     public let permissions = ProductPermissions()
@@ -51,7 +52,30 @@ public final class EmbeddedModules {
         0
         #endif
     }
-    lazy var notebook = SidebarNotebook(directory: supportDirectory, migrateOnLoad: false)
+    private var loadedNotebook: SidebarNotebook?
+    var notebook: SidebarNotebook {
+        if let loadedNotebook { return loadedNotebook }
+        let value = SidebarNotebook(directory: supportDirectory, migrateOnLoad: false)
+        loadedNotebook = value
+        return value
+    }
+
+    /// Prefer accepted edits (including unsaved input) over an older checkpoint.
+    func retainedNotebookContents() async throws -> SidebarNotebook.Contents {
+        if let loadedNotebook {
+            guard loadedNotebook.readable else { throw NotebookStorageError.invalidContents }
+            return loadedNotebook.contents
+        }
+        let directory = supportDirectory
+        let snapshot = try await Task.detached(priority: .utility) {
+            try SidebarNotebook.retainedContents(in: directory)
+        }.value
+        if let loadedNotebook {
+            guard loadedNotebook.readable else { throw NotebookStorageError.invalidContents }
+            return loadedNotebook.contents
+        }
+        return snapshot
+    }
     private weak var translation: SelectionTranslation?
     public func bindSelectionService(_ service: SelectionTranslation, generation: UUID) {
         translation = service
@@ -231,12 +255,18 @@ public final class EmbeddedModules {
     /// save must succeed before its in-memory draft can be released by the Host.
     @discardableResult public func prepareNotebookShutdown() -> Bool {
         NotebookTextEditor.finishMarkedText()
-        return notebook.finishSavingSynchronously()
+        return notebook.finishSavingSynchronously() && !notebook.exportWriter.isWriting
     }
 
     @discardableResult public func finishNotebookSaving() async -> Bool {
         NotebookTextEditor.finishMarkedText()
-        return await notebook.finishSaving()
+        // A confirmed export can outlive its sheet. Drain it before quit,
+        // profile release or update, including edits made during that write.
+        repeat {
+            await notebook.exportWriter.finish()
+            guard await notebook.finishSaving() else { return false }
+        } while notebook.exportWriter.isWriting
+        return true
     }
 
     @MainActor public func updateRelaunchBlock() async -> String? {
@@ -246,8 +276,14 @@ public final class EmbeddedModules {
         #if canImport(NearpaneVoice)
         if fileTray.isBusy { return "请等待文件保存或附加操作结束，再继续安装。" }
         if await tray.updateRequiresTrayToFinish() { return "请等待截图或草稿附加操作结束，再继续安装。" }
-        if voice.updateRequiresVoiceToFinish { return "请先暂停收音，并等待语音处理或播放结束，再继续安装。" }
+        if installation == nil, !PublicReleasePreset.isActive, voice.updateRequiresVoiceToFinish {
+            return "请先暂停收音，并等待语音处理或播放结束，再继续安装。"
+        }
         #endif
+        // The Stable host still drains real file/capture work and restores its
+        // ordinary boundary windows. Unshipped Voice/Spaces supervisors are not
+        // part of that product's update or quit readiness.
+        guard installation == nil, !PublicReleasePreset.isActive else { return nil }
         if windowPreviews.currentDesktop?.stageEngine.holdsDispatch == true {
             return "窗口可见性仍由当前会话持有，恢复读回后才可继续安装。"
         }
@@ -273,10 +309,11 @@ public final class EmbeddedModules {
                             helperDirectory: installation?.resources(for: BuiltinCatalog.lyrics)?.appendingPathComponent("MediaRemote")) : nil
         #endif
         #endif
-        windowPreviews = WindowContentPreview(readOverview: testSession == nil && installation == nil ? NativeDesktopProvider.packagedReader(overview: true) : nil,
-            stageGroupProfile: installation == nil ? support : nil, permitsGalleryWindow: { _ in testSession == nil && installation == nil })
+        let supportsWindowManagement = installation == nil && !PublicReleasePreset.isActive
+        windowPreviews = WindowContentPreview(readOverview: testSession == nil && supportsWindowManagement ? NativeDesktopProvider.packagedReader(overview: true) : nil,
+            stageGroupProfile: supportsWindowManagement ? support : nil, permitsGalleryWindow: { _ in testSession == nil && supportsWindowManagement })
         self.candidate = candidate
-        workRect = candidate && installation == nil ? CandidateWorkRect(support: support.deletingLastPathComponent()) : nil
+        workRect = candidate && supportsWindowManagement ? CandidateWorkRect(support: support.deletingLastPathComponent()) : nil
         #if canImport(NearpaneVoice)
         voicePasteboard = testSession.map { NSPasteboard(name: .init("com.holdsnow.nearpane.acceptance." + $0.lastPathComponent)) } ?? .general
         fileTray = FileTrayModule(existingRoot: testSession == nil
@@ -385,24 +422,38 @@ public final class EmbeddedModules {
         #endif
     }
 
+    public private(set) var windowShutdownIssue: String?
+
     @discardableResult public func prepareStageWindowShutdown() async -> Bool {
-        if let boundary, !(await boundary.finish()) { return false }
+        windowShutdownIssue = nil
+        if let boundary, !(await boundary.finish()) {
+            windowShutdownIssue = boundary.status
+            return false
+        }
         guard let engine = windowPreviews.currentDesktop?.stageEngine else { return true }
-        return await engine.prepareForShutdown()
+        let restored = await engine.prepareForShutdown()
+        if !restored { windowShutdownIssue = "工作组窗口尚未恢复，请在窗口管理中完成恢复后重试退出。" }
+        return restored
     }
 
-    public func finishStopping() async {
+    public func finishStopping(restoreWindows: Bool = true, retiringServices: Bool = true) async {
         #if canImport(NearpaneLyricsModule)
         await lyrics?.finishStopping()
         #endif
-        translation?.detach()
-        await prepareStageWindowShutdown()
+        if retiringServices { retireServicesAfterShutdown() }
+        if restoreWindows { await prepareStageWindowShutdown() }
         await workRect?.finish()
-        stopWindowContentPreview()
         #if canImport(NearpaneVoice)
         await voice.waitForTransition()
         await tray.finishStopping()
         await fileTray.finishStopping()
         #endif
+    }
+
+    /// The Host keeps these bindings until it has committed to quit, so a
+    /// refused final save can resume the same runtime without losing services.
+    public func retireServicesAfterShutdown() {
+        translation?.detach()
+        stopWindowContentPreview()
     }
 }

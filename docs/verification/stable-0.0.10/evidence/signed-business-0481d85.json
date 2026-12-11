@@ -1,0 +1,583 @@
+{
+  "format": 1,
+  "sourceRevision": "0481d85844d4f463cc747de7622e0d68703e8582",
+  "build": 130,
+  "executableSHA256": "6991bd0734bd88c21731e049adc0a7391a01e68d3d7601d9ce5461a072d69271",
+  "initialRun": 48450056337,
+  "initial": {
+    "business": {
+      "status": "BLOCKED",
+      "checks": {
+        "fileNativeBusiness": "BLOCKED",
+        "frozenNotarizedApp": "PASS",
+        "moduleDisabled": "PASS",
+        "moduleEnabled": "PASS",
+        "musicNativeBusiness": "PARTIAL",
+        "noPriorProductState": "PASS",
+        "normalFirstLaunch": "PASS",
+        "productionModuleDownloadInstall": "PASS",
+        "usableWindowServerSession": "PASS"
+      },
+      "reason": "No exact-process kernel exit status arrived; no force quit was issued",
+      "driverRevision": "65862f834b6ea653a04b4ad4a404eca17d5f7587",
+      "systemVersion": "Version 26.7.2 (Build 25G332)",
+      "decision": "HOLD",
+      "tccModified": false,
+      "forceTerminationUsed": false,
+      "moduleInstall": {
+        "networkTransportOverride": false,
+        "receipt": {
+          "archiveSHA256": "6050049b5cd0cd438c289587f99a7ba4a499c699adb6db6443cc83180f6d4a41",
+          "format": 1,
+          "id": "com.holdsnow.nearpane.riftlet",
+          "installedAt": 818559559.915651,
+          "version": "0.0.10"
+        },
+        "requestedURL": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.10-130/Nearpane-0.0.10-130-riftlet.zip"
+      },
+      "receiptSHA256": "a073e390b1649ff7cc60c541de9760c572731108e4b7a84e02576b264a910c88",
+      "final-normal-exit.json": {
+        "accepted": true,
+        "issued": true,
+        "ok": true,
+        "outcome": "requestAcceptedObserveResultSeparately",
+        "receiptSHA256": "3c4008e68003bcde24023f448b9b25b004886f5acfbffc13b5896c87e82c47f1"
+      },
+      "job": 148823673550,
+      "artifact": 16355903310,
+      "artifactDigest": "sha256:f690a218713aafeb04455a23f4f28b959d1fc88c9fc4725fdd083e7dfce481c3",
+      "music": {
+        "status": "PARTIAL",
+        "checks": {
+          "hostObservedBothTracks": true,
+          "realPlayerTrackTransition": true,
+          "hostPauseAndResume": true,
+          "fullLyrics": false,
+          "hostNextAndPrevious": true
+        },
+        "transport": [
+          {
+            "expected": "paused",
+            "hostDispatched": true,
+            "hostConfirmedByMusic": true
+          },
+          {
+            "expected": "playing",
+            "hostDispatched": true,
+            "hostConfirmedByMusic": true
+          }
+        ],
+        "playerTrackTransition": true,
+        "hostQueueTransport": {
+          "status": "OBSERVED",
+          "playlist": "NP local playlist 221fde",
+          "setupExit": 0,
+          "order": "NP-A-221fde, NP-B-221fde",
+          "error": "",
+          "buttons": [
+            {
+              "control": "forward.end.fill",
+              "target": "NP-B-221fde",
+              "dispatched": true,
+              "state": "playing",
+              "title": "NP-B-221fde",
+              "confirmed": true
+            },
+            {
+              "control": "backward.end.fill",
+              "target": "NP-A-221fde",
+              "dispatched": true,
+              "state": "playing",
+              "title": "NP-A-221fde",
+              "confirmed": true
+            }
+          ]
+        },
+        "fullLyrics": {
+          "status": "BLOCKED",
+          "scope": "Current real Apple Music local track. Genuine file-panel selection and native complete-lyrics reader.",
+          "musicBefore": {
+            "exit": 0,
+            "channel": "Apple Music scripting readback",
+            "state": "paused",
+            "title": "NP-B-221fde",
+            "seconds": "50.599998474121"
+          },
+          "reason": "Cannot reach the live song's import action."
+        },
+        "receiptSHA256": "f244cca5f18445af36bbc63cb5fb7d4b9bb8d854c3246b4b6a4ae13f5bcbc261"
+      },
+      "file": {
+        "status": "BLOCKED",
+        "reason": "The rendered browser element could not be reached by actual pointer input: draft",
+        "observations": [
+          {
+            "action": "fixture",
+            "monotonic": 171.53,
+            "name": "np-transfer-e34cc5603b.txt",
+            "sha256": "898e9eb7f2724e091439fa865cc78ae6d0ca1499e821592ba30c883c57b837fc",
+            "size": 50
+          },
+          {
+            "action": "finder-board-drag",
+            "monotonic": 176.487,
+            "start": [
+              303,
+              189
+            ],
+            "end": [
+              898,
+              196
+            ]
+          },
+          {
+            "action": "import-visible",
+            "monotonic": 176.672,
+            "node": {
+              "id": "file-board-item-83F1E184-E975-4950-9B31-2EA7BA67C48B",
+              "title": "",
+              "value": "",
+              "description": "np-transfer-e34cc5603b.txt",
+              "role": "AXButton",
+              "frame": [
+                784,
+                177,
+                111,
+                63
+              ]
+            }
+          },
+          {
+            "action": "warehouse-row",
+            "monotonic": 178.711,
+            "node": {
+              "id": "file-archive-item-83F1E184-E975-4950-9B31-2EA7BA67C48B",
+              "title": "",
+              "value": "",
+              "description": "np-transfer-e34cc5603b.txt",
+              "role": "AXButton",
+              "frame": [
+                210,
+                180,
+                484,
+                40
+              ]
+            }
+          }
+        ],
+        "receiptSHA256": "740903e504ef192e7159865db1d8f39ffd70bc41de0d43a0478d2999ea4ba5ad"
+      }
+    },
+    "capture": {
+      "status": "BLOCKED",
+      "checks": {
+        "frozenNotarizedApp": "PASS",
+        "moduleDisabled": "PASS",
+        "moduleEnabled": "PASS",
+        "noPriorProductState": "PASS",
+        "normalFirstLaunch": "PASS",
+        "productionModuleDownloadInstall": "PASS",
+        "realScreenshotCollection": "PARTIAL_OR_BLOCKED",
+        "usableWindowServerSession": "PASS"
+      },
+      "reason": "No exact-process kernel exit status arrived; no force quit was issued",
+      "driverRevision": "65862f834b6ea653a04b4ad4a404eca17d5f7587",
+      "systemVersion": "Version 26.7.2 (Build 25G332)",
+      "decision": "HOLD",
+      "tccModified": false,
+      "forceTerminationUsed": false,
+      "moduleInstall": {
+        "networkTransportOverride": false,
+        "receipt": {
+          "archiveSHA256": "6050049b5cd0cd438c289587f99a7ba4a499c699adb6db6443cc83180f6d4a41",
+          "format": 1,
+          "id": "com.holdsnow.nearpane.riftlet",
+          "installedAt": 818559569.378603,
+          "version": "0.0.10"
+        },
+        "requestedURL": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.10-130/Nearpane-0.0.10-130-riftlet.zip"
+      },
+      "captureReadback": {
+        "checks": {
+          "cancel": false,
+          "fullscreen": false,
+          "region": false,
+          "window0": false,
+          "window1": false
+        },
+        "reason": null,
+        "scenarios": {
+          "cancel": "Mode was pressed, but the active cancel control was not witnessed",
+          "fullScreen1": "Fixture not frontmost ordinary window at target point before entering camera mode",
+          "region1": "Fixture not frontmost ordinary window at target point before entering camera mode",
+          "window0": "Fixture not frontmost ordinary window at target point before entering camera mode",
+          "window1": "Mode was pressed, but the active cancel control was not witnessed"
+        }
+      },
+      "receiptSHA256": "522461ebe5b96d17a4d854fe21d9e8ae457c46c06df05d4618b32fee3e01e4ed",
+      "final-normal-exit.json": {
+        "accepted": true,
+        "issued": true,
+        "ok": true,
+        "outcome": "requestAcceptedObserveResultSeparately",
+        "receiptSHA256": "4105b4d84acd26caffef3d4e418a92a5a7b1fd6074e2c8e91cffcb9e3c41f194"
+      },
+      "job": 148823674010,
+      "artifact": 16355438289,
+      "artifactDigest": "sha256:de7e3c34ddda014066b41135a0065e4d645f4a4f3f661f32e91f3230a584840c",
+      "capture": {
+        "receiptSHA256": "eea1ec31bf31e5206f63ffba4427bb18fd3d7796c29ba9944c357611d48a4036",
+        "scenarios": {
+          "cancel": {
+            "blocked": "Mode was pressed, but the active cancel control was not witnessed",
+            "modePhysicalClick": {
+              "identifier": "tray-capture-mode-window",
+              "frame": [
+                849,
+                119,
+                32,
+                28
+              ],
+              "point": [
+                865.0,
+                133.0
+              ],
+              "actualHit": {
+                "pid": 2147,
+                "value": "",
+                "title": "",
+                "rc": 0,
+                "role": "AXButton",
+                "description": "窗口截图"
+              },
+              "posted": {
+                "posted": true
+              }
+            }
+          },
+          "window1": {
+            "blocked": "Mode was pressed, but the active cancel control was not witnessed",
+            "modePhysicalClick": {
+              "identifier": "tray-capture-mode-window",
+              "frame": [
+                849,
+                119,
+                32,
+                28
+              ],
+              "point": [
+                865.0,
+                133.0
+              ],
+              "actualHit": {
+                "pid": 2147,
+                "value": "",
+                "title": "",
+                "rc": 0,
+                "role": "AXButton",
+                "description": "窗口截图"
+              },
+              "posted": {
+                "posted": true
+              }
+            }
+          },
+          "window0": {
+            "blocked": "Fixture not frontmost ordinary window at target point before entering camera mode"
+          },
+          "region1": {
+            "blocked": "Fixture not frontmost ordinary window at target point before entering camera mode"
+          },
+          "fullScreen1": {
+            "blocked": "Fixture not frontmost ordinary window at target point before entering camera mode"
+          }
+        },
+        "permissionReadback": [
+          {
+            "value": "",
+            "title": "",
+            "identifier": "product-permission-guidance-close",
+            "role": "AXButton",
+            "description": "稍后"
+          },
+          {
+            "value": "",
+            "title": "",
+            "identifier": "tray-feedback",
+            "role": "AXButton",
+            "description": "需要屏幕录制权限才能截图，可在 Nearpane 的权限引导中授权。"
+          }
+        ]
+      }
+    },
+    "boundary": {
+      "status": "FAIL",
+      "checks": {
+        "frozenNotarizedApp": "PASS",
+        "noPriorProductState": "PASS",
+        "realOrdinaryBoundaryAndRestore": "BLOCKED",
+        "usableWindowServerSession": "PASS"
+      },
+      "reason": "Ordinary boundary scenario not passed",
+      "driverRevision": "65862f834b6ea653a04b4ad4a404eca17d5f7587",
+      "systemVersion": "Version 26.7.2 (Build 25G332)",
+      "decision": "HOLD",
+      "tccModified": false,
+      "forceTerminationUsed": false,
+      "receiptSHA256": "f3edbee81dbc7fc1673f0034ddd82d23916e9656bfcc642028cdea9b4c318268",
+      "job": 148823674147,
+      "artifact": 16355084192,
+      "artifactDigest": "sha256:896a9fa9fe181626cb1df6f5665290b6f03e2157be61137558626f5fad617361",
+      "boundary": {
+        "status": "BLOCKED",
+        "checks": [
+          {
+            "name": "original-signed-host-and-owned-helper-identities",
+            "status": "PASS",
+            "unix": 1796866915.826005
+          },
+          {
+            "name": "external-visible-ordinary-windows-excluded-before-host-start",
+            "status": "PASS",
+            "unix": 1796866915.9571252
+          },
+          {
+            "name": "normal-no-argument-host-owns-the-new-private-profile",
+            "status": "PASS",
+            "unix": 1796866919.216811
+          }
+        ],
+        "hostAccessibility": {
+          "state": "notGranted",
+          "source": "host-product-permissions-page",
+          "hostPID": 1570,
+          "helperPermissionIsHostPermission": false,
+          "visiblePermissionStatus": [
+            "尚未授权"
+          ]
+        },
+        "cleanup": {
+          "noAvoidanceBeforeHostPermission": true,
+          "permissionBlockedWindowsRemainUnchanged": true,
+          "targetExitedNormally": true,
+          "unhiddenPIDs": [],
+          "originalProcessEndedPIDs": [],
+          "externalVisibilityIssues": {},
+          "originalForegroundRequested": true,
+          "complete": true,
+          "hostExitConfirmed": true
+        },
+        "normalQuitRequests": [
+          {
+            "label": "cleanup-normal-quit",
+            "issued": true,
+            "accepted": true,
+            "unix": 1796866924.7867572
+          }
+        ],
+        "receiptSHA256": "8067de437b7ffe706608a82b37167bbe0e7d352a72126e22c8b934ad74a71703"
+      }
+    }
+  },
+  "targetedRun": 48451098136,
+  "targeted": {
+    "module": {
+      "status": "PASS_SIGNED_BUSINESS",
+      "checks": {
+        "frozenNotarizedApp": "PASS",
+        "moduleDisabled": "PASS",
+        "moduleEnabled": "PASS",
+        "moduleUninstallReinstall": "PASS",
+        "noPriorProductState": "PASS",
+        "normalExitAndWriterRelease": "PASS",
+        "normalFirstLaunch": "PASS",
+        "productionModuleDownloadInstall": "PASS",
+        "usableWindowServerSession": "PASS"
+      },
+      "driverRevision": "39d9aa614b0c9889ef9613045ea49ad4ee153d18",
+      "systemVersion": "Version 26.7.2 (Build 25G332)",
+      "decision": "HOLD",
+      "tccModified": false,
+      "forceTerminationUsed": false,
+      "moduleInstall": {
+        "networkTransportOverride": false,
+        "receipt": {
+          "archiveSHA256": "6050049b5cd0cd438c289587f99a7ba4a499c699adb6db6443cc83180f6d4a41",
+          "format": 1,
+          "id": "com.holdsnow.nearpane.riftlet",
+          "installedAt": 818560030.68099,
+          "version": "0.0.10"
+        },
+        "requestedURL": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.10-130/Nearpane-0.0.10-130-riftlet.zip"
+      },
+      "receiptSHA256": "4a5283c550a859b19b10273d106a8a8f88f298581f001b746fcbc0ace8a117af",
+      "final-normal-exit.json": {
+        "accepted": true,
+        "issued": true,
+        "ok": true,
+        "outcome": "requestAcceptedObserveResultSeparately",
+        "receiptSHA256": "eb5a642e8a4d4fe60abcf3d539aa03397aa6573f72f53af6266ab14e71e4a4bc"
+      },
+      "final-normal-exit-kernel.json": {
+        "waitStatus": 0,
+        "pid": 1552,
+        "receiptSHA256": "3ea84aca20725feedd82f874e901268ec2351de3ff2657f964f0e5d4323d91f0"
+      },
+      "job": 148827205563,
+      "artifact": 16355349317,
+      "artifactDigest": "sha256:eb0c322e0be92c8342bf332ec78b138406e08d10ae5b6ee96e17aa01c10559c2",
+      "menuOpen": {
+        "anchor": [
+          717,
+          377,
+          33,
+          14
+        ],
+        "exit": 0,
+        "receipt": {
+          "inputPosted": true
+        }
+      },
+      "menuChoice": {
+        "exit": 0,
+        "receipt": {
+          "inputPosted": true,
+          "menuTitle": "卸载模块",
+          "observedOwnedMenuTitles": [
+            "卸载模块"
+          ],
+          "point": [
+            760,
+            413
+          ]
+        }
+      },
+      "uninstallConfirm": {
+        "exit": 0,
+        "receipt": {
+          "inputPosted": true
+        }
+      }
+    },
+    "transfer": {
+      "status": "PASS_SIGNED_BUSINESS",
+      "checks": {
+        "actualNativeFileImportExactBytes": "PASS",
+        "frozenNotarizedApp": "PASS",
+        "nativeRepeatedFileDragAndRejectionRecovery": "PASS",
+        "noPriorProductState": "PASS",
+        "normalExitAndWriterRelease": "PASS",
+        "normalFirstLaunch": "PASS",
+        "usableWindowServerSession": "PASS"
+      },
+      "driverRevision": "39d9aa614b0c9889ef9613045ea49ad4ee153d18",
+      "systemVersion": "Version 26.7.2 (Build 25G332)",
+      "decision": "HOLD",
+      "tccModified": false,
+      "forceTerminationUsed": false,
+      "receiptSHA256": "b384ffbceda410a2c801531a3ae0eb4a37b35a37049886cfdb6bb2d5304304ce",
+      "final-normal-exit.json": {
+        "accepted": true,
+        "issued": true,
+        "ok": true,
+        "outcome": "requestAcceptedObserveResultSeparately",
+        "receiptSHA256": "0b3cdf65fbbc4b3213f47e5adde211098b4d465b06a155a75faa8acc25c915bb"
+      },
+      "final-normal-exit-kernel.json": {
+        "waitStatus": 0,
+        "pid": 1573,
+        "receiptSHA256": "2361b9381ecaf0650d7e6a4882c9c004f9568d36d82ab9f7afc198ecd0d35cfc"
+      },
+      "job": 148827205045,
+      "artifact": 16356558303,
+      "artifactDigest": "sha256:bdd188d81978e4b009ba87e3ef870a359843419608656a3301469479bc28e649",
+      "nativeTransferSource": {
+        "byteCount": 5312,
+        "name": "fixture-a.txt",
+        "sha256": "aff8c1e23aba0b0abc044c1b63a091d573468f42eb8766fecffdc50af3aff8d9"
+      },
+      "nativeTransfers": [
+        {
+          "round": 1,
+          "expected": true,
+          "inputExit": 0,
+          "status": "PASS",
+          "accepted": true,
+          "verification": "complete",
+          "files": [
+            {
+              "byteCount": 5312,
+              "name": "fixture-a.txt",
+              "sha256": "aff8c1e23aba0b0abc044c1b63a091d573468f42eb8766fecffdc50af3aff8d9",
+              "readError": null,
+              "receivedType": "public.file-url"
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "expected": true,
+          "inputExit": 0,
+          "status": "PASS",
+          "accepted": true,
+          "verification": "complete",
+          "files": [
+            {
+              "byteCount": 5312,
+              "name": "fixture-a.txt",
+              "sha256": "aff8c1e23aba0b0abc044c1b63a091d573468f42eb8766fecffdc50af3aff8d9",
+              "readError": null,
+              "receivedType": "public.file-url"
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "expected": false,
+          "inputExit": 0,
+          "status": "PASS",
+          "accepted": false,
+          "verification": "receiverRejected",
+          "files": []
+        },
+        {
+          "round": 4,
+          "expected": true,
+          "inputExit": 0,
+          "status": "PASS",
+          "accepted": true,
+          "verification": "complete",
+          "files": [
+            {
+              "byteCount": 5312,
+              "name": "fixture-a.txt",
+              "sha256": "aff8c1e23aba0b0abc044c1b63a091d573468f42eb8766fecffdc50af3aff8d9",
+              "readError": null,
+              "receivedType": "public.file-url"
+            }
+          ]
+        }
+      ],
+      "receiverExitCode": 0
+    }
+  },
+  "idleSample": {
+    "status": "NOT_VALID",
+    "receiptSHA256": "cfa4c7dde3c61d2be5f25df4a1517f5829974559baab3487f515250770d35028",
+    "result": {
+      "status": "FAIL",
+      "reason": "",
+      "forcedFixtureCleanup": true
+    }
+  },
+  "scope": "Exact notarized 130, unchanged production app. Initial negative receipts preserved; targeted successful menu and file transfer tests do not prove all product scenarios.",
+  "decision": "HOLD",
+  "notProven": [
+    "authorized screenshot capture/attachment",
+    "real browser attachment",
+    "full lyrics import",
+    "authorized ordinary boundary avoidance/restoration",
+    "valid idle resource sample",
+    "historical malloc first corruption"
+  ]
+}

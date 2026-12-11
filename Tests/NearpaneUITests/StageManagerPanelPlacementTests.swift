@@ -100,6 +100,27 @@ struct StageManagerPanelPlacementTests {
         #expect(StageManagerPanelPlacement.frame(original, in: screen, avoiding: ignored, horizontal: false) == original)
     }
 
+    @Test func widthFallbackIgnoresWiderThumbnailsOutsideTheBoardHeight() {
+        let screen = CGRect(x: -1000, y: 0, width: 1000, height: 800)
+        for left in [true, false] {
+            let rail = [
+                CGRect(x: left ? -1000 : -200, y: 0, width: 200, height: 280),
+                CGRect(x: left ? -1000 : -120, y: 280, width: 120, height: 280),
+                CGRect(x: left ? -1000 : -72, y: 560, width: 72, height: 240)
+            ]
+            // At 568 pt the panel exactly clears the middle thumbnail's
+            // safety gap. One point lower and both rectangles must count.
+            for (y, clearance) in [(600.0, 80.0), (568.0, 80.0), (567.0, 128.0)] {
+                let original = CGRect(x: -992, y: y, width: 984, height: 180)
+                let result = StageManagerPanelPlacement.frame(original, in: screen, avoiding: rail, horizontal: true)
+                let x = screen.minX + (left ? clearance : 0)
+                #expect(result == CGRect(x: x, y: y, width: screen.width - clearance, height: original.height))
+                #expect(screen.contains(result) && hasGap(result, from: rail, in: screen))
+                #expect(StageManagerPanelPlacement.frame(original, in: screen, avoiding: [], horizontal: true) == original)
+            }
+        }
+    }
+
     @Test func onlyViewportWidthChangesWhenNoFullSizePositionExists() {
         let screen = CGRect(x: 0, y: 0, width: 1000, height: 800)
         let original = CGRect(x: 8, y: 600, width: 984, height: 180)

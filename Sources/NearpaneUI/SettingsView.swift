@@ -30,6 +30,7 @@ public struct BundledDomainVersions: View {
 }
 
 public struct SettingsView: View {
+    @Environment(\.colorSchemeContrast) private var sidebarContrast
     private let host: HostSession
     private let navigation: SettingsNavigation
     private let domains: EmbeddedModules?
@@ -125,7 +126,7 @@ public struct SettingsView: View {
                     case .modules:
                         EmptyView()
                     case .library:
-                        navigationGroup(pages: [.voiceArchive, .screenshotArchive, .fileArchive, .memoArchive, .tasksArchive, .wordArchive])
+                        navigationGroup(pages: [.voiceArchive, .screenshotArchive, .fileArchive, .memoArchive, .tasksArchive, .wordArchive, .lyricReader])
                     case .settings:
                         navigationGroup(pages: [.general, .displays, .dimensions, .permissions, .app])
                         if profileImport != nil && !host.isPublicRelease { navigationGroup(pages: [.data]) }
@@ -161,7 +162,13 @@ public struct SettingsView: View {
         }
     }
 
+    private var emptyLibrary: Bool {
+        navigation.section == .library && !availablePages.contains { $0.section == .library }
+    }
+
     private var pageTitle: String {
+        if emptyLibrary { return "仓库" }
+        if navigation.page == .lyricReader { return navigation.page.label }
         if let detail = lyricsDetailTitle { return detail }
         if let id = navigation.moduleID,
            let manifest = host.registry.manifests.first(where: { $0.id == id }) {
@@ -173,7 +180,6 @@ public struct SettingsView: View {
     private var lyricsDetailTitle: String? {
         guard navigation.page == .lyrics else { return nil }
         switch navigation.lyricsPage {
-        case "fullLyrics": return "完整歌词"
         case "source": return "歌词来源"
         case "adjustment": return "时间校准"
         case "candidates": return "选择歌词"
@@ -196,7 +202,7 @@ public struct SettingsView: View {
                 Text(pageTitle).font(.system(size: 22, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 12)
-                headerAction
+                if !emptyLibrary { headerAction }
             }
             if navigation.moduleID == BuiltinCatalog.desktop, availableSpacesPages.count > 1 {
                 Picker("空间调度页面", selection: Binding(get: { navigation.page }, set: { navigation.page = $0 })) {
@@ -215,19 +221,25 @@ public struct SettingsView: View {
     }
 
     @ViewBuilder private var headerAction: some View {
-        if navigation.moduleID != nil {
+        if navigation.page == .lyricReader {
+            Button { navigation.showModule(BuiltinCatalog.lyrics) } label: {
+                Image(systemName: "gearshape").warehouseToolTarget()
+            }
+            .buttonStyle(.borderless).help("音乐板设置").accessibilityLabel("音乐板设置")
+            .accessibilityIdentifier("archive-lyrics-settings")
+        } else if navigation.moduleID != nil {
             Button("管理模块") { navigation.showModules() }
                 .controlSize(.small).accessibilityIdentifier("settings-manage-module")
         } else if navigation.page == .voiceArchive {
-            Button { navigation.showModule(BuiltinCatalog.voice) } label: { Image(systemName: "gearshape") }
+            Button { navigation.showModule(BuiltinCatalog.voice) } label: { Image(systemName: "gearshape").warehouseToolTarget() }
                 .buttonStyle(.borderless).help("语音设置").accessibilityLabel("语音设置")
                 .accessibilityIdentifier("archive-voice-settings")
         } else if navigation.page == .fileArchive {
-            Button { navigation.showModule(BuiltinCatalog.files) } label: { Image(systemName: "gearshape") }
+            Button { navigation.showModule(BuiltinCatalog.files) } label: { Image(systemName: "gearshape").warehouseToolTarget() }
                 .buttonStyle(.borderless).help("文件板设置").accessibilityLabel("文件板设置")
                 .accessibilityIdentifier("archive-file-settings")
         } else if navigation.page == .screenshotArchive {
-            Button { navigation.showModule(BuiltinCatalog.screenshots) } label: { Image(systemName: "gearshape") }
+            Button { navigation.showModule(BuiltinCatalog.screenshots) } label: { Image(systemName: "gearshape").warehouseToolTarget() }
                 .buttonStyle(.borderless).help("截图设置").accessibilityLabel("截图设置")
                 .accessibilityIdentifier("archive-tray-settings")
         }
@@ -250,8 +262,16 @@ public struct SettingsView: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 10).frame(height: compact ? 32 : 38)
-            .background(selected ? host.configuration.accent.color.opacity(colorScheme == .dark ? 0.18 : 0.10) : .clear,
-                        in: RoundedRectangle(cornerRadius: 8))
+            // Emphasize the current page once. The parent section carries
+            // the accent icon and bold label without a second selection fill.
+            .background(selected && (compact || navigation.section == .modules)
+                        ? host.configuration.accent.color.opacity(sidebarContrast == .increased ? 0.26 : (colorScheme == .dark ? 0.18 : 0.10))
+                        : .clear, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(alignment: .leading) {
+                if selected && compact && sidebarContrast == .increased {
+                    Capsule().fill(.primary).frame(width: 3, height: 18)
+                }
+            }
             .contentShape(Rectangle())
         }.buttonStyle(.plain)
             .accessibilityAddTraits(selected ? .isSelected : [])
@@ -276,16 +296,16 @@ public struct SettingsView: View {
             // editing them does not require a running or installed capability.
             case .voice: return hasDomains
             case .tray, .files: return hasDomains
-            case .voiceArchive: return hasDomains && moduleEnabled(BuiltinCatalog.voice)
-            case .screenshotArchive: return hasDomains && moduleEnabled(BuiltinCatalog.screenshots)
-            case .fileArchive: return hasDomains && moduleEnabled(BuiltinCatalog.files)
-            case .memoArchive, .wordArchive: return domains != nil && moduleEnabled(BuiltinCatalog.memo)
-            case .tasksArchive: return domains != nil && moduleEnabled(BuiltinCatalog.tasks)
+            case .voiceArchive: return hasDomains && moduleArchiveAvailable(BuiltinCatalog.voice)
+            case .screenshotArchive: return hasDomains && moduleArchiveAvailable(BuiltinCatalog.screenshots)
+            case .fileArchive: return hasDomains && moduleArchiveAvailable(BuiltinCatalog.files)
+            case .memoArchive, .wordArchive: return domains != nil && moduleArchiveAvailable(BuiltinCatalog.memo)
+            case .tasksArchive: return domains != nil && moduleArchiveAvailable(BuiltinCatalog.tasks)
             case .module: return navigation.moduleID.map { id in host.registry.manifests.contains { $0.id == id } } ?? false
             case .windowManagement, .windowRules, .desktop: return moduleEnabled(BuiltinCatalog.desktop)
-            case .lyrics:
+            case .lyrics, .lyricReader:
                 #if canImport(NearpaneLyricsModule)
-                return domains?.lyrics != nil
+                return domains?.lyrics != nil && (page == .lyrics || moduleArchiveAvailable(BuiltinCatalog.lyrics))
                 #else
                 return false
                 #endif
@@ -301,6 +321,14 @@ public struct SettingsView: View {
         host.registry.preferences.contains { $0.id == id && $0.enabled }
     }
 
+    /// A persisted enabled choice is not proof of an installed capability.
+    /// Keep preference documents and recovery paths available, but do not
+    /// create a live archive destination for a missing or rejected package.
+    private func moduleArchiveAvailable(_ id: String) -> Bool {
+        moduleEnabled(id) && (!PublicReleasePreset.moduleIDs.contains(id) ||
+            domains?.installation?.isInstalled(id) != false)
+    }
+
     private var hasDomains: Bool {
         #if canImport(NearpaneVoice)
         domains != nil
@@ -310,7 +338,14 @@ public struct SettingsView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if navigation.page == .data && host.isPublicRelease {
+        if emptyLibrary {
+            VStack(spacing: 16) {
+                MainWindowEmptyState(symbol: "tray", title: "暂时没有启用的资料库",
+                    message: "已有资料会继续保留。可在「模块」中查看历史资料或重新启用。")
+                Button("查看模块") { navigation.select(.modules) }
+                    .accessibilityIdentifier("empty-library-modules")
+            }.padding(24)
+        } else if navigation.page == .data && host.isPublicRelease {
             Button("打开仓库", action: navigation.showLibrary).padding(24)
         } else if !availablePages.contains(navigation.page) {
             MainWindowEmptyState(symbol: "square.grid.2x2", title: "此版本未提供这个模块",
@@ -343,9 +378,13 @@ public struct SettingsView: View {
         case .files:
             fileSettings
         case .general: MainWindowGeneralSettings(host: host, menuVisibilityChanged: menuVisibilityChanged)
-        case .modules: ModuleManagementView(host: host, modules: domains, switches: moduleSwitches, open: { navigation.showModule($0) })
+        case .modules: ModuleManagementView(host: host, modules: domains, switches: moduleSwitches,
+            open: { navigation.showModuleContent($0) }, canOpen: { id in
+                let page = SettingsNavigation.contentPage(for: id)
+                return page == .module ? host.registry.manifests.contains { $0.id == id } : availablePages.contains(page)
+            })
         case .module: genericModule
-        case .lyrics:
+        case .lyrics, .lyricReader:
             #if canImport(NearpaneLyricsModule)
             if let lyrics = domains?.lyrics {
                 HostLyricsManagementView(lyrics: lyrics, page: navigation.lyricsPage, openPermissions: navigation.showPermissions)
@@ -433,8 +472,8 @@ public struct SettingsView: View {
         case .voice: navigation.showVoiceArchive()
         case .screenshots: navigation.showScreenshotArchive()
         case .files: navigation.showFileArchive()
-        case .notes: navigation.showNotebookLibrary()
-        case .tasks: navigation.showNotebookLibrary("tasks")
+        case .notes: navigation.showModuleContent(BuiltinCatalog.memo)
+        case .tasks: navigation.showModuleContent(BuiltinCatalog.tasks)
         case .vocabulary: navigation.showNotebookLibrary("vocabulary")
         }
     }

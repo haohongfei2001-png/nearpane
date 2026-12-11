@@ -171,6 +171,17 @@ public final class HostSession {
     @discardableResult
     public func handle(_ action: HostAction, userInitiated: Bool = true) async -> ActionResult {
         guard isRunning else { return .rejected(.hostStopped) }
+        if configurationProtected, userInitiated {
+            // Do not apply a preference to the runtime if we cannot even
+            // admit a write. Enqueuing such a preference would leave every
+            // subsequent normal quit retrying a deliberately read-only store.
+            switch action {
+            case .setEnabled, .setPinned, .move:
+                lastAction = .rejected(.configurationWriteFailed)
+                return .rejected(.configurationWriteFailed)
+            default: break
+            }
+        }
         var result = await router.route(action, userInitiated: userInitiated)
         guard isRunning else { return .rejected(.hostStopped) }
         if result == .accepted {
@@ -284,6 +295,7 @@ public final class HostSession {
     /// control therefore observes the first successful write, and a failed write
     /// cannot publish a configuration that never reached disk.
     @discardableResult private func persistSettings(updatePresentation: Bool = true, clockOnly: Bool = false,
+        forceWrite: Bool = false,
         change: @escaping @MainActor (inout HostConfiguration) -> Void,
         committed: @escaping @MainActor (HostConfiguration, HostConfiguration) -> Void = { _, _ in }) async -> Bool {
         guard isRunning, !configurationProtected else { return false }
@@ -306,7 +318,7 @@ public final class HostSession {
                 var current = modulesToSave.makeIterator()
                 next.modules = next.modules.compactMap { inactive.contains($0.id) ? $0 : current.next() } + Array(current)
             }
-            if next == old, !(clockOnly && clockNeedsAttention) {
+            if next == old, !forceWrite, !(clockOnly && clockNeedsAttention) {
                 if let modulesToSave, pendingModulePreferences == modulesToSave {
                     pendingModulePreferences = nil
                     if modulePreferencesSaveFailed { configurationSaveFailed = false }
@@ -342,13 +354,36 @@ public final class HostSession {
     }
 
     /// Normal termination and profile replacement wait without blocking AppKit.
-    @discardableResult public func finishConfigurationSaving() async -> Bool {
+    @discardableResult public func finishConfigurationSaving(retryFailed: Bool = false) async -> Bool {
         while let task = configurationSave {
             let revision = configurationSaveRevision
             _ = await task.value
             if revision == configurationSaveRevision { configurationSave = nil }
         }
-        return !configurationSaveFailed
+        let needsRetry = configurationSaveFailed || pendingModulePreferences != nil || unsavedWorkspacePreferences != nil
+        guard retryFailed, needsRetry else { return !needsRetry }
+        // Retry once through the same ordered writer. Form the snapshot when
+        // that writer reaches us, including retained runtime module choices and
+        // the latest workspace draft; never replace them with an older snapshot.
+        guard await persistSettings(updatePresentation: false, forceWrite: true, change: { [self] next in
+            if let draft = unsavedWorkspacePreferences { next.workspaces = draft }
+        }, committed: { [weak self] _, saved in
+            if self?.unsavedWorkspacePreferences == saved.workspaces { self?.unsavedWorkspacePreferences = nil }
+        }) else { return false }
+        return await finishConfigurationSaving()
+    }
+
+    /// Retire settings/module producers in the same turn that observes their
+    /// writer empty. No later UI edit can enqueue a setting between the final
+    /// save and stop; stop() itself does not write configuration.
+    @discardableResult public func stopAfterSavingConfiguration(shouldStop: @MainActor () -> Bool = { true }) async -> Bool {
+        repeat {
+            guard await finishConfigurationSaving(retryFailed: true) else { return false }
+        } while configurationSave != nil
+        guard !configurationSaveFailed, pendingModulePreferences == nil, unsavedWorkspacePreferences == nil,
+              shouldStop() else { return false }
+        stop()
+        return true
     }
 
     public func workspaceSnapshot(primary: String?, now: Date, uptime: Double) -> WorkspaceSnapshot? {

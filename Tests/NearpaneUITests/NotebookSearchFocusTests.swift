@@ -8,6 +8,49 @@ import Testing
 /// expected search field. The window stays outside the visible desktop.
 @MainActor @Suite(.serialized)
 struct NotebookSearchFocusTests {
+    @Test func closingSearchResetsTheNextQueryToItsFirstRealMatch() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let notebook = SidebarNotebook(directory: directory)
+        try #require(notebook.updateContinuousText("红 红 红 蓝 蓝"))
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .notes)
+            .environment(\.accessibilityEnabled, true))
+        let window = makeWindow()
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close(); try? FileManager.default.removeItem(at: directory) }
+        try await settle(host) { nativeEditor(in: host) != nil }
+        let paper = try #require(nativeEditor(in: host))
+        func press(_ id: String) throws {
+            let node = try #require(accessibilityNode(host, identifier: id))
+            _ = performPress(node)
+        }
+        func find(_ term: String) async throws {
+            try press("notebook-show-search")
+            try await settle(host) { nativeSearch(in: host)?.currentEditor() != nil }
+            let editor = try #require(window.firstResponder as? NSTextView)
+            editor.insertText(term, replacementRange: NSRange(location: NSNotFound, length: 0))
+        }
+        try await find("红")
+        try await settle(host) { paper.selectedRange() == NSRange(location: 0, length: 1) }
+        try press("notebook-search-previous")
+        try await settle(host) { paper.selectedRange() == NSRange(location: 4, length: 1) }
+        try press("notebook-close-search")
+        try await settle(host) { nativeSearch(in: host) == nil }
+        try await find("蓝")
+        try await settle(host) { paper.selectedRange() == NSRange(location: 6, length: 1) }
+        try press("notebook-search-next")
+        try await settle(host) { paper.selectedRange() == NSRange(location: 8, length: 1) }
+        let field = try #require(nativeSearch(in: host)?.currentEditor() as? NSTextView)
+        field.insertText("紫", replacementRange: NSRange(location: 1, length: 0))
+        try await settle(host) { accessibilityNode(host, identifier: "notebook-search-no-match") != nil }
+        #expect(paper.selectedRange() == NSRange(location: 9, length: 0))
+        #expect(window.firstResponder === field)
+        field.deleteBackward(nil)
+        try await settle(host) { paper.selectedRange() == NSRange(location: 6, length: 1) }
+        #expect(notebook.continuousText == "红 红 红 蓝 蓝")
+    }
+
     @Test(arguments: [0, 1, 2])
     func openingSearchProtectsTheDocumentAndRoutesTheFirstKeys(selection: Int) async throws {
         _ = NSApplication.shared
@@ -40,6 +83,8 @@ struct NotebookSearchFocusTests {
         let search = try #require(accessibilityNode(host, identifier: "notebook-search"))
         #expect((objectValue(search, "accessibilityValue") as? String ?? legacyValue(search, "AXValue") as? String) == "findme")
         #expect(window.firstResponder !== paper)
+        try await settle(host) { accessibilityNode(host, identifier: "notebook-search-no-match") != nil }
+        #expect(paper.selectedRange() == ranges[selection], "No match must preserve a manually chosen range or insertion point.")
         #expect(paper.string == original && notebook.continuousText == original)
         #expect(await notebook.finishSaving())
         #expect(SidebarNotebook(directory: directory).continuousText == original)
@@ -57,6 +102,80 @@ struct NotebookSearchFocusTests {
         let reopened = try #require(accessibilityNode(host, identifier: "notebook-search"))
         #expect((objectValue(reopened, "accessibilityValue") as? String ?? legacyValue(reopened, "AXValue") as? String) == "again")
         #expect(notebook.continuousText == original)
+    }
+
+    @Test func returningToResultsWaitsForAnExplicitClickBeforeInstallingTheSearchEditor() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let notebook = SidebarNotebook(directory: directory)
+        let original = "段落一\n段落二\n段落三"
+        try #require(notebook.updateContinuousText(original))
+        let navigation = SettingsNavigation()
+        navigation.rememberNotebookBookmark(.init(query: "段落", selectedDate: nil, targetBlockID: nil,
+            handledLinkRevision: nil, searchMatchIndex: 1), for: .memoArchive)
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .notes,
+            navigation: navigation).environment(\.accessibilityEnabled, true))
+        let window = makeWindow()
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close(); try? FileManager.default.removeItem(at: directory) }
+        try await settle(host) { accessibilityNode(host, identifier: "notebook-search-count") != nil }
+        let paper = try #require(nativeEditor(in: host))
+        let resume = try #require(accessibilityNode(host, identifier: "notebook-resume-search"))
+        let count = try #require(accessibilityNode(host, identifier: "notebook-search-count"))
+        let label = objectValue(count, "accessibilityValue") as? String ?? legacyValue(count, "AXValue") as? String
+        #expect(label == "2 / 3")
+        #expect(nativeSearch(in: host) == nil)
+        #expect(paper.selectedRange().length == 0)
+        _ = performPress(resume)
+        try await settle(host) { nativeSearch(in: host)?.currentEditor() != nil }
+        #expect(nativeSearch(in: host)?.stringValue == "段落")
+        #expect(window.firstResponder !== paper)
+        #expect(notebook.continuousText == original)
+    }
+
+    @Test func surroundingClicksOpenProductionSearchWithoutTouchingTheDocument() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let notebook = SidebarNotebook(directory: directory)
+        try #require(notebook.updateContinuousText("保留正文"))
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .notes)
+            .environment(\.accessibilityEnabled, true).transaction { $0.disablesAnimations = true })
+        let window = makeWindow()
+        host.sizingOptions = []
+        host.frame = window.contentLayoutRect
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close(); try? FileManager.default.removeItem(at: directory) }
+        // The virtual AX element and a native view may have different coordinate
+        // conventions offscreen. Use the real view for geometry, dispatch mouse
+        // events through its window and independently require the search field.
+        func button(_ identifier: String, in view: NSView) -> NativeActionButton.Button? {
+            if let action = view as? NativeActionButton.Button,
+               action.accessibilityIdentifier() == identifier { return action }
+            for child in view.subviews {
+                if let target = button(identifier, in: child) { return target }
+            }
+            return nil
+        }
+        for delta in [CGPoint.zero, CGPoint(x: 11, y: 0), CGPoint(x: -11, y: 0),
+                      CGPoint(x: 0, y: 11), CGPoint(x: 0, y: -11)] {
+            try await settle(host) { button("notebook-show-search", in: host)?.window === window }
+            let target = try #require(button("notebook-show-search", in: host))
+            let rect = target.convert(target.bounds, to: nil)
+            try #require(rect.width >= 28 && rect.height >= 28)
+            let point = CGPoint(x: rect.midX + delta.x, y: rect.midY + delta.y)
+            let eventPoint = host.convert(point, from: nil)
+            let hit = host.hitTest(host.convert(eventPoint, to: host.superview))
+            print("NOTE_SEARCH_CLICK rect=\(rect) delta=\(delta) hit=\(String(describing: hit))")
+            try #require(hit === target || hit?.isDescendant(of: target) == true)
+            try click(point, in: window)
+            try await settle(host) { nativeSearch(in: host)?.currentEditor() != nil }
+            let close = try #require(button("notebook-close-search", in: host))
+            try #require(close.accessibilityPerformPress())
+            try await settle(host) { nativeSearch(in: host) == nil }
+        }
+        #expect(notebook.continuousText == "保留正文")
     }
 
     @Test func aFulfilledSearchRequestDoesNotRecaptureFocusOnUpdatesOrReattachment() async throws {
@@ -117,6 +236,19 @@ struct NotebookSearchFocusTests {
         container.addSubview(search)
         await nextMainTurn()
         #expect(window.firstResponder === previous)
+    }
+
+    private func click(_ point: CGPoint, in window: NSWindow) throws {
+        let now = ProcessInfo.processInfo.systemUptime
+        let down = try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [],
+            timestamp: now, windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        let up = try #require(NSEvent.mouseEvent(with: .leftMouseUp, location: point, modifierFlags: [],
+            timestamp: now + 0.02, windowNumber: window.windowNumber, context: nil, eventNumber: 2, clickCount: 1, pressure: 0))
+        NSApp.postEvent(up, atStart: true)
+        window.sendEvent(down)
+        while let event = NSApp.nextEvent(matching: .leftMouseUp, until: Date(), inMode: .default, dequeue: true) {
+            window.sendEvent(event)
+        }
     }
 
     private func makeWindow() -> NSPanel {

@@ -80,6 +80,14 @@ public final class EdgeWindowController: NSWindowController {
     private var savedPanelWidth: Measure?, savedPanelHeight: Measure?
     private var savedPanelEdge: SurfaceEdge?
     private var folded = false
+    private var requiresCompactRail = false
+
+    /// An undersized viewport uses a rail even with the saved minimization
+    /// preference off. Opening either kind of rail is local to this placement.
+    var temporaryRailMinimized: Bool? {
+        guard hasPlacement, presentationAllowed, requiresCompactRail || temporarilyExpanded else { return nil }
+        return !temporarilyExpanded
+    }
     private var interactionHidden: Bool?
     var nativeStageThumbnailFrames: [CGRect] = []
     var placementDidChange: ((String, CGRect) -> Void)?
@@ -300,12 +308,13 @@ public final class EdgeWindowController: NSWindowController {
                                            usesDualSurface: true) else {
             hasPlacement = false; hide(); return
         }
+        requiresCompactRail = layout.form != .full
         let userMinimized = host.configuration.surfaceMinimized
         let form: PanelSizeForm = userMinimized && !temporarilyExpanded ? .compact : layout.form
         var r = layout.frame, referenceHeight = layout.referenceHeight, referenceWidth = layout.referenceWidth
         if layout.form == .full && !userMinimized { temporarilyExpanded = false }
         if form == .compact && !temporarilyExpanded {
-            guard let rail = minimizedRailFrame(from: r, on: screen, settings: config) else {
+            guard let rail = minimizedRailFrame(from: layout.railReferenceFrame, on: screen, settings: config) else {
                 hasPlacement = false; hide(); return
             }
             r = rail
@@ -318,7 +327,13 @@ public final class EdgeWindowController: NSWindowController {
             let contentHeight = frame.height - closeHeight
             let selectedEdge = settings.edge ?? host.configuration.edge
             let thickness = selectedEdge.isHorizontal ? contentHeight : frame.width
-            guard frame.geometry.isValid, safe.geometry.intersection(frame.geometry) == frame.geometry,
+            // Lengths round-trip through a fraction of the display. A 412 pt
+            // workspace on 1428 pt of usable width, for example, comes back
+            // one ulp short. Neither clipping nor recomposition should turn
+            // that rounding error into a full-width fallback.
+            let tolerance = 0.000001
+            guard let visible = safe.geometry.intersection(frame.geometry),
+                  visible.componentError(from: frame.geometry) <= tolerance,
                   contentHeight > 0 else { return .infinity }
             let composition = DualSurfaceLayout(width: frame.width, height: contentHeight,
                 settings: settings, content: content, enabledModuleIDs: preferences.map(\.id),
@@ -335,9 +350,10 @@ public final class EdgeWindowController: NSWindowController {
                 voiceMinimumHeight: modules?.voiceMinimumHeight ?? 80,
                 edge: selectedEdge, spaceCount: display.spaceCount,
                 displayAspectRatio: display.displayAspectRatio)
-            return max(0, 128 - thickness) +
+            let overflow = max(0, 128 - thickness) +
                 max(0, composition.content.contentWidth - frame.width) +
                 max(0, composition.content.contentHeight - contentHeight)
+            return overflow <= tolerance ? 0 : overflow
         }
         func expandedContentFits(_ frame: SurfaceRect, settings: DisplaySettings) -> Bool {
             expandedContentOverflow(frame, settings: settings) <= 0
@@ -378,13 +394,18 @@ public final class EdgeWindowController: NSWindowController {
             func expanded(ignoring insets: [DisplayMetric]) -> (frame: SurfaceRect, fits: Bool)? {
                 var open = config
                 for inset in insets { open.measures[inset] = nil }
-                open.measures[.panelWidth] = .init(max(r.width, factory.points(.panelWidth, in: safe.width)))
+                // A manually minimized, already usable side panel has a
+                // chosen width. Moving the same buttons into fewer rows is
+                // not permission to cover more of the user's desktop. Keep
+                // bounded vertical scrolling; true compact fallbacks can grow.
+                let keepWidth = userMinimized && layout.form == .full && !horizontal
+                open.measures[.panelWidth] = .init(keepWidth ? r.width : max(r.width, factory.points(.panelWidth, in: safe.width)))
                 open.measures[.panelHeight] = .init(max(r.height, factory.points(.panelHeight, in: safe.height)))
                 guard var frame = open.panel(on: screen, fallbackEdge: host.configuration.edge, floating: floating) else { return nil }
                 let limit = open.panelExtentRange(for: .panelWidth, on: screen).upperBound
                 var overflow = expandedContentOverflow(frame, settings: open)
                 var probe = frame
-                while overflow > 0 && probe.width < limit {
+                while !keepWidth && overflow > 0 && probe.width < limit {
                     open.measures[.panelWidth] = .init(min(limit, probe.width * 1.5))
                     guard let next = open.panel(on: screen, fallbackEdge: host.configuration.edge, floating: floating),
                           next.width > probe.width else { break }
@@ -520,14 +541,16 @@ public final class EdgeWindowController: NSWindowController {
     private func notebookHeight(width: Double, content: PanelContent) -> Double {
         // Loading a legacy notebook may migrate it. A layout measurement must
         // not open an unavailable or disabled module's personal data.
-        guard content == .full || content == .toolsOnly,
+        guard display.domainSelection.activeModuleID == BuiltinCatalog.memo,
+              content == .full || content == .toolsOnly,
               host.registry.manifests.contains(where: { $0.id == BuiltinCatalog.memo }),
               host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.memo && $0.enabled }) else { return 44 }
         return modules?.notebook.sidebarHeight(width: width) ?? 44
     }
 
     private func notebookMinimumHeight(content: PanelContent) -> Double {
-        guard content == .full || content == .toolsOnly,
+        guard display.domainSelection.activeModuleID == BuiltinCatalog.memo,
+              content == .full || content == .toolsOnly,
               host.registry.manifests.contains(where: { $0.id == BuiltinCatalog.memo }),
               host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.memo && $0.enabled }) else { return 80 }
         return modules?.notebook.sidebarMinimumHeight ?? 80

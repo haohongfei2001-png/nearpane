@@ -1,0 +1,18 @@
+{
+  "source_revision": "19c3fd00f8b50ff7edfadecc566a266572f35495",
+  "run_id": 48318479051,
+  "artifact_id": 16294218275,
+  "environment": "macOS native WindowServer capture of production FileQuickLookSheet; isolated synthetic text and PDF",
+  "visual_review": "Root inspected both images. Text shows SAVED TEXT CONTENT 010; PDF shows SAVED PDF CONTENT 010. Original sources were removed by the native test.",
+  "scope": "Rendered saved-copy content. This snapshot alone does not prove the archive button or closing continuity, nor a signed production install.",
+  "images": [
+    {
+      "file": "file-quick-look-text.png",
+      "sha256": "099cb7e97df1c80216334897f5610d15cecee467efa327879d7ec0ed88de3a07"
+    },
+    {
+      "file": "file-quick-look-pdf.png",
+      "sha256": "4b30b1757308436a8f3625a26caa2782a4e29d254a2f84b03c7c99255f43a9f9"
+    }
+  ]
+}

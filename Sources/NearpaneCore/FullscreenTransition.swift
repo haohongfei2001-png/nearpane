@@ -20,6 +20,7 @@ public struct FullscreenTransitionCoordinator {
     private var ordinaryDeadline = 0.0
     private var lastNative: ManagedWindowID?
     private var enteredFrom: WorkspaceID?
+    private var appPresentationOnly = false
     private func sameWindow(_ a: ManagedWindowID?, _ b: ManagedWindowID) -> Bool {
         a?.pid == b.pid && a?.launch == b.launch && a?.number == b.number
     }
@@ -33,10 +34,20 @@ public struct FullscreenTransitionCoordinator {
     /// The last known fullscreen presentation still needs an accessible way to
     /// use Nearpane's own tools while the external window reader is unavailable.
     /// This is not a window, Space or return witness.
-    public var presentsOwnTools: Bool { phase == .native }
+    public var presentsOwnTools: Bool { phase == .native || appPresentationOnly }
+
+    /// AppKit can identify the active app's presentation without an AX window.
+    /// This affects our panel only. It does not enter a workspace transition,
+    /// qualify a foreign window, or supply an origin for a return.
+    package mutating func setAppPresentationOnly(_ fullscreen: Bool) {
+        guard phase == .ordinary, fullscreen != appPresentationOnly else { return }
+        clearToolSelection()
+        appPresentationOnly = fullscreen
+    }
 
     private mutating func clearToolSelection() {
         if displayedWindow != nil || toolsOpen { selectionGeneration = UUID() }
+        appPresentationOnly = false
         displayedWindow = nil
         validUntil = 0
         hideTools()
@@ -101,6 +112,7 @@ public struct FullscreenTransitionCoordinator {
             // reads. PID/birth/number continuity is never authority to restore.
             let continuingPresentation = sameWindow(displayedWindow, window) ||
                 (presentsOwnTools && displayedWindow == nil && toolsOpen)
+            appPresentationOnly = false
             if phase != .native {
                 enteredFrom = ordinaryDeadline > uptime && ordinaryMembers.contains(window) ? lastOrdinary : nil
                 lastOrdinary = nil

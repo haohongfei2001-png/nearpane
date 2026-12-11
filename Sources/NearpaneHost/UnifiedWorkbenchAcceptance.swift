@@ -120,11 +120,11 @@ enum UnifiedWorkbenchAcceptance {
             try await picture("02-modules-dark", appearance: .darkAqua)
             try await picture("03-modules-compact", size: NSSize(width: 740, height: 520))
 
-            try await input("module-open-" + BuiltinCatalog.screenshots, name: "module-detail-route",
-                            expected: { navigation.selectedPageIdentifier == "tray" },
-                            fallback: { navigation.showModule(BuiltinCatalog.screenshots) })
-            try await picture("04-screenshot-module")
-            try await input("main-go-back", name: "module-detail-return",
+            try await input("module-open-" + BuiltinCatalog.screenshots, name: "module-content-route",
+                            expected: { navigation.selectedPageIdentifier == "screenshotArchive" },
+                            fallback: { navigation.showModuleContent(BuiltinCatalog.screenshots) })
+            try await picture("04-screenshot-workspace")
+            try await input("main-go-back", name: "module-content-return",
                             expected: { navigation.selectedPageIdentifier == "modules" }, fallback: navigation.showModules)
 
             try await input("main-nav-library", name: "library-navigation",
@@ -187,14 +187,16 @@ enum UnifiedWorkbenchAcceptance {
             for (moduleID, page, expected) in [
                 (BuiltinCatalog.voice, "library", "voiceArchive"),
                 (BuiltinCatalog.screenshots, "library", "screenshotArchive"),
-                (BuiltinCatalog.lyrics, "fullLyrics", "lyrics"),
+                (BuiltinCatalog.lyrics, "fullLyrics", "lyricReader"),
                 (BuiltinCatalog.lyrics, "source", "lyrics"),
                 (BuiltinCatalog.desktop, "permissions", "permissions")
             ] {
                 moduleRoute(moduleID, page)
                 try await Task.sleep(for: .milliseconds(160))
+                let expectedSection = page == "library" || page == "fullLyrics" ? "library" : "settings"
                 try check("module-entry-" + moduleID + "-" + page,
-                          navigation.selectedPageIdentifier == expected && singleMainWindow() && window.windowNumber == originalNumber,
+                          navigation.selectedPageIdentifier == expected && navigation.selectedSectionIdentifier == expectedSection
+                          && singleMainWindow() && window.windowNumber == originalNumber,
                           detail: "The production module-to-Host callback reused the same main window.")
                 if page == "permissions" {
                     try await picture("10-permissions-explanation")
@@ -239,11 +241,32 @@ enum UnifiedWorkbenchAcceptance {
                     try check(name + "-one-active-domain", visibleDomainIDs(in: panel) == [selected],
                               detail: "Native accessibility and onscreen frames expose only the domain selected by a physical button click.", required: true)
                     if selected == BuiltinCatalog.memo {
+                        navigation.showNotebookLibrary()
+                        guard openMainWindow() === window else { throw Failure("The notebook must reuse the main window.") }
+                        try await picture("12a-notebook-before-sidebar-input")
                         let originalNotebook = modules.quickNotesVerificationState.notebookID
                         let text = "侧栏连续正文\n切换功能后继续编辑。"
                         let typed = try await replaceText(text, identifier: "quick-notes-editor", in: panel, diagnostics: output)
                         try check("sidebar-notebook-native-input", typed,
                                   detail: "An AppKit mouse event focuses the production sidebar NSTextView, then native insertText edits its document.", required: true)
+                        // Observe the inactive reader before inspecting its view
+                        // hierarchy. A forced draw would conceal a stale body.
+                        let frames = try await observeUnforcedFrames(window, name: "sidebar-peer", to: output)
+                        pictures.append(contentsOf: frames)
+                        let peer = nativeTextEditor("notebook-editor-document", in: window)
+                        try check("warehouse-reflects-sidebar-input", peer?.string == text && !window.isKeyWindow,
+                                  detail: "The inactive editor reflects sidebar input. Review the unforced window images separately for visible glyphs.")
+                        // Give each inactive surface exactly one physical click.
+                        // Confirm delivery and focus before using its text client.
+                        let fromLibrary = try await replaceText(text + "仓库", identifier: "notebook-editor-document",
+                            in: window, diagnostics: output, receipt: "first-click-warehouse")
+                        try check("warehouse-edit-on-first-click", fromLibrary && window.isKeyWindow &&
+                                  nativeTextEditor("quick-notes-editor", in: panel)?.string == text + "仓库",
+                                  detail: "One click returns from the sidebar to the warehouse and the edit reaches its peer.", required: true)
+                        let fromSidebar = try await replaceText(text, identifier: "quick-notes-editor",
+                            in: panel, diagnostics: output, receipt: "first-click-sidebar")
+                        try check("sidebar-edit-on-first-click", fromSidebar && panel.isKeyWindow && peer?.string == text,
+                                  detail: "One click returns to the sidebar without refocusing the warehouse.", required: true)
                         let marked = try beginMarkedText("中", identifier: "quick-notes-editor", in: panel, diagnostics: output)
                         try check("sidebar-notebook-native-composition", marked,
                                   detail: "The actual NSTextInputClient has a live marked range when the domain switch begins. This does not claim a real system IME candidate-window test.", required: true)
@@ -568,7 +591,10 @@ enum UnifiedWorkbenchAcceptance {
                         for detail in ["settings", "fullLyrics", "source", "adjustment"] {
                             navigation.showLyrics(detail)
                             let opened = openMainWindow()
-                            try check("lyrics-internal-page-" + detail, opened === window && singleMainWindow(),
+                            let reader = detail == "fullLyrics"
+                            try check("lyrics-internal-page-" + detail, opened === window && singleMainWindow()
+                                      && navigation.selectedPageIdentifier == (reader ? "lyricReader" : "lyrics")
+                                      && navigation.selectedSectionIdentifier == (reader ? "library" : "settings"),
                                       detail: "The lyric auxiliary page uses the retained Nearpane main window.")
                             try await picture("lyrics-" + detail)
                         }
@@ -929,8 +955,31 @@ enum UnifiedWorkbenchAcceptance {
         if object is NSApplication { return false }
         if let owner = object as? NSWindow { return owner === window }
         if let view = object as? NSView { return view.window === window }
+        // AXWindow can name the document window for a sheet descendant. A
+        // button cell belongs to the actual control, not to the document.
+        if let cell = object as? NSButtonCell, let button = cell.controlView as? NSButton,
+           button.cell === cell {
+            return button.window === window
+        }
         if let owner = objectValue(object, "accessibilityWindow") {
-            return (owner as AnyObject) === window
+            if (owner as AnyObject) === window { return true }
+            guard let document = window.sheetParent, document.attachedSheet === window,
+                  (owner as AnyObject) === document else { return false }
+            // Accept a semantic child only with an unbroken, sheet-specific
+            // ownership path. A matching frame or document alone is insufficient.
+            if let top = objectValue(object, "accessibilityTopLevelUIElement"), (top as AnyObject) === window {
+                return true
+            }
+            var cursor = object
+            var seen = Set<ObjectIdentifier>()
+            while seen.insert(ObjectIdentifier(cursor)).inserted, seen.count < 64,
+                  let parent = objectValue(cursor, "accessibilityParent") {
+                if let view = parent as? NSView { return view.window === window }
+                if let owner = parent as? NSWindow { return owner === window }
+                if parent is NSApplication { return false }
+                cursor = parent as AnyObject
+            }
+            return false
         }
         // Some semantic nodes omit accessibilityWindow. They are accepted only
         // when reached from the already bounded target tree or its native hit test.
@@ -1378,7 +1427,8 @@ enum UnifiedWorkbenchAcceptance {
     /// NSTextView. A missing editor or unsuccessful focus cannot fall back to a
     /// model write and still count as an interaction pass.
     static func replaceText(_ text: String, identifier: String, in window: NSWindow,
-                            diagnostics output: URL) async throws -> Bool {
+                            diagnostics output: URL, receipt: String? = nil) async throws -> Bool {
+        let inputReceipt = output.appendingPathComponent("input-" + (receipt ?? identifier) + ".json")
         var editor: NSTextView?
         for _ in 0..<20 {
             window.contentView?.layoutSubtreeIfNeeded()
@@ -1396,11 +1446,11 @@ enum UnifiedWorkbenchAcceptance {
         }
         var diagnostic: [String: Any] = ["identifier": identifier,
             "evidenceKind": "Quartz physical mouse event and NSTextInputClient.insertText",
-            "windowNumber": window.windowNumber, "editorFound": editor != nil,
+            "windowNumber": window.windowNumber, "editorFound": editor != nil, "keyBeforeClick": window.isKeyWindow,
             "directModelWrite": false]
         guard let editor else {
             let bytes = try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
-            try bytes.write(to: output.appendingPathComponent("input-" + identifier + ".json"), options: .atomic)
+            try bytes.write(to: inputReceipt, options: .atomic)
             return false
         }
         let visible = editor.visibleRect.intersection(editor.bounds)
@@ -1416,7 +1466,7 @@ enum UnifiedWorkbenchAcceptance {
         guard let witness = editor as? any NotebookNativeMouseWitness else {
             diagnostic["mouseWitnessAvailable"] = false
             let bytes = try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
-            try bytes.write(to: output.appendingPathComponent("input-" + identifier + ".json"), options: .atomic)
+            try bytes.write(to: inputReceipt, options: .atomic)
             return false
         }
         let mouseDownBefore = witness.notebookMouseDownCount
@@ -1435,7 +1485,7 @@ enum UnifiedWorkbenchAcceptance {
             guard await movePointer(to: screenPoint) else {
                 diagnostic["pointerReachedEditor"] = false
                 let bytes = try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
-                try bytes.write(to: output.appendingPathComponent("input-" + identifier + ".json"), options: .atomic)
+                try bytes.write(to: inputReceipt, options: .atomic)
                 return false
             }
             diagnostic["pointerReachedEditor"] = true
@@ -1471,7 +1521,7 @@ enum UnifiedWorkbenchAcceptance {
         diagnostic["nativeTextMatches"] = editor.string == text
         diagnostic["passed"] = succeeded
         let bytes = try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
-        try bytes.write(to: output.appendingPathComponent("input-" + identifier + ".json"), options: .atomic)
+        try bytes.write(to: inputReceipt, options: .atomic)
         return succeeded
     }
 
@@ -1766,6 +1816,53 @@ enum UnifiedWorkbenchAcceptance {
                     "appearance": $0.effectiveAppearance.name.rawValue] as [String: Any] },
                 "composited": false, "renderFallback": false,
                 "sha256": SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()]
+    }
+
+    /// Capture only our own disposable test window, without forcing layout,
+    /// activating it, flushing display, or substituting an NSView cache.
+    /// A per-window screenshot omits separate completion windows, so record
+    /// overlapping layer-101 windows of this process independently.
+    static func observeUnforcedFrames(_ window: NSWindow, name: String, to output: URL) async throws -> [[String: Any]] {
+        let start = ProcessInfo.processInfo.systemUptime
+        var frames: [[String: Any]] = []
+        for second in [0, 1, 2, 4] {
+            let delay = start + Double(second) - ProcessInfo.processInfo.systemUptime
+            if delay > 0 { try await Task.sleep(for: .seconds(delay)) }
+            let elapsed = ProcessInfo.processInfo.systemUptime - start
+            let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
+            let ours = rows.filter { ($0[kCGWindowOwnerPID as String] as? Int32) == getpid() }
+            func rect(_ row: [String: Any]) -> CGRect? {
+                guard let bounds = row[kCGWindowBounds as String] as? NSDictionary else { return nil }
+                return CGRect(dictionaryRepresentation: bounds)
+            }
+            guard let index = ours.firstIndex(where: { $0[kCGWindowNumber as String] as? Int == window.windowNumber }),
+                  let area = rect(ours[index]) else { throw Failure("The observation window left the screen.") }
+            let overlays = ours.prefix(index).compactMap { row -> String? in
+                guard row[kCGWindowLayer as String] as? Int == 101, let bounds = rect(row),
+                      area.intersects(bounds) else { return nil }
+                return NSStringFromRect(bounds)
+            }
+            let target = output.appendingPathComponent("\(name)-\(second)s.png")
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            process.arguments = ["-x", "-o", "-l", String(window.windowNumber), target.path]
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
+            try process.run()
+            process.waitUntilExit()
+            let data = try Data(contentsOf: target)
+            guard process.terminationStatus == 0, let image = NSBitmapImageRep(data: data),
+                  image.pixelsWide > 20, image.pixelsHigh > 20 else { throw Failure("No window pixels for " + name) }
+            frames.append(["file": target.lastPathComponent, "method": "WindowServer screencapture",
+                           "windowNumber": window.windowNumber, "windowServerVisible": true,
+                           "elapsedSeconds": elapsed, "keyWindow": window.isKeyWindow,
+                           "frontLayer101": overlays, "forcedDisplay": false,
+                           "pixelsWide": image.pixelsWide, "pixelsHigh": image.pixelsHigh,
+                           "sha256": SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()])
+        }
+        let report = try JSONSerialization.data(withJSONObject: frames, options: [.prettyPrinted, .sortedKeys])
+        try report.write(to: output.appendingPathComponent(name + "-frames.json"), options: .atomic)
+        return frames
     }
 
     static func capture(_ window: NSWindow, name: String, to output: URL) async throws -> [String: Any] {

@@ -91,6 +91,7 @@ private struct OfficialModuleReceipt: Codable {
 public final class OfficialModuleStore {
     public private(set) var states: [String: OfficialModuleInstallation] = [:]
     public private(set) var catalogIssue: String?
+    public private(set) var pendingCleanup = Set<String>()
     public let root: URL
     public let catalog: OfficialModuleCatalog?
     @ObservationIgnored private let bundledDirectory: URL?
@@ -139,6 +140,8 @@ public final class OfficialModuleStore {
     public func prepare() async {
         guard let catalog else { return }
         for item in catalog.modules {
+            // Startup probes must not take over an explicit operation.
+            guard !busy.contains(item.id) else { continue }
             let mutation = mutations[item.id, default: 0]
             do {
                 try Self.safeDirectory(root)
@@ -147,6 +150,9 @@ public final class OfficialModuleStore {
                     // Deletion intent is written before removal. A crash in
                     // between must not let leftover files resurrect the module.
                     states[item.id] = .notInstalled
+                    if FileManager.default.fileExists(atPath: installedContainer(item).path) {
+                        pendingCleanup.insert(item.id)
+                    } else { pendingCleanup.remove(item.id) }
                     continue
                 }
                 if FileManager.default.fileExists(atPath: installedURL(item).path) {
@@ -160,11 +166,11 @@ public final class OfficialModuleStore {
                         // installed music payload atomically from the trusted App;
                         // personal data and explicit removal intent stay untouched.
                         guard let bundledDirectory else { throw OfficialModuleError.bundledArchiveMissing }
-                        try await installBundledArchive(bundledDirectory.appendingPathComponent(item.archiveName), item: item)
+                        try await installBundledArchive(bundledDirectory.appendingPathComponent(item.archiveName), item: item, preparingAt: mutation)
                     }
                 } else if item.preinstalled && !FileManager.default.fileExists(atPath: tombstone(item).path),
                           let bundledDirectory {
-                    try await installBundledArchive(bundledDirectory.appendingPathComponent(item.archiveName), item: item)
+                    try await installBundledArchive(bundledDirectory.appendingPathComponent(item.archiveName), item: item, preparingAt: mutation)
                 }
             } catch {
                 if mutations[item.id, default: 0] == mutation { states[item.id] = .failed(error.localizedDescription) }
@@ -196,6 +202,7 @@ public final class OfficialModuleStore {
             if FileManager.default.fileExists(atPath: tombstone(item).path) {
                 try FileManager.default.removeItem(at: tombstone(item))
             }
+            pendingCleanup.remove(id)
         } catch {
             // A failed update must leave the previous valid installation usable.
             if !FileManager.default.fileExists(atPath: tombstone(item).path), let installed = try? await validateInstalled(item) {
@@ -215,15 +222,38 @@ public final class OfficialModuleStore {
         let root = root
         let installed = installedContainer(item)
         let removed = tombstone(item)
+        let prior = state(id)
+        do {
+            try await Task.detached {
+                try Self.safeDirectory(root)
+                try Self.checkPath(installed)
+                try Self.checkPath(removed)
+                // Publish deletion intent first, so a crash cannot silently reinstall music.
+                try Data("removed\n".utf8).write(to: removed, options: .atomic)
+            }.value
+        } catch {
+            // A failed marker write has not committed removal. If we cancelled
+            // an in-flight startup install, its verifying state is no longer
+            // owned by any operation. Recover the actual persisted state.
+            if prior == .verifying {
+                if !FileManager.default.fileExists(atPath: removed.path),
+                   let installed = try? await validateInstalled(item) {
+                    states[id] = .installed(version: installed.version)
+                } else {
+                    states[id] = .failed(error.localizedDescription)
+                }
+            }
+            throw error
+        }
+        // The durable removal marker is the logical commit point. Cleanup
+        // can fail separately and must never resurrect the removed module.
+        states[id] = .notInstalled
+        pendingCleanup.insert(id)
         try await Task.detached {
-            try Self.safeDirectory(root)
             try Self.checkPath(installed)
-            try Self.checkPath(removed)
-            // Publish deletion intent first, so a crash cannot silently reinstall music.
-            try Data("removed\n".utf8).write(to: removed, options: .atomic)
             if FileManager.default.fileExists(atPath: installed.path) { try FileManager.default.removeItem(at: installed) }
         }.value
-        states[id] = .notInstalled
+        pendingCleanup.remove(id)
     }
 
     /// Recheck the sealed content before each start, not just the cached UI state.
@@ -261,7 +291,8 @@ public final class OfficialModuleStore {
     private func validateInstalled(_ item: OfficialModuleArtifact) async throws -> OfficialModuleArtifact {
         let installed = installedURL(item)
         let receiptURL = installedContainer(item).appendingPathComponent("install-receipt.json")
-        let compatible = compatibleInstalledArtifacts(item), signature = verifySignature
+        guard let hostBuild = catalog?.hostBuild else { throw OfficialModuleError.catalog }
+        let signature = verifySignature
         // The receipt, full package traversal and system signature verifier all
         // perform synchronous I/O. Keep that complete check off the UI executor;
         // every actual start still validates the installed signed bytes.
@@ -273,104 +304,72 @@ public final class OfficialModuleStore {
             let accepted: OfficialModuleArtifact
             if receipt.archiveSHA256 == item.sha256, receipt.version == item.version {
                 accepted = item
-            } else if let previous = compatible.first(where: {
-                receipt.archiveSHA256 == $0.sha256 && receipt.version == $0.version
-            }) {
+            } else if let previous = Self.previousRiftlet(for: item, receipt: receipt, hostBuild: hostBuild) {
                 accepted = previous
             } else { throw OfficialModuleError.integrity }
-            try Self.checkManifest(installed, accepted)
+            try Self.checkManifest(installed, accepted, reviewedBuild: accepted == item ? nil : accepted.minimumHostBuild)
             try signature(installed, accepted)
             return accepted
         }.value
     }
 
-    /// Compatibility follows the reviewed resource contract, not the Host build
-    /// number. Compiled product code lives in the Host. The 122 resource ZIP was
-    /// compared with installed 115 and published 120: all runtime resource bytes
-    /// are identical; only the non-runtime Upstream source provenance changed.
-    /// These exact archive pins remain subject to their original manifest bounds
-    /// and official signature verification. Never rewrite an installed seal or
-    /// receipt. Reinstallation still uses the current catalog. Revisit this list
-    /// when the required resource contract changes, not for Host-only updates.
-    private func compatibleInstalledArtifacts(_ item: OfficialModuleArtifact) -> [OfficialModuleArtifact] {
-        guard item.id == BuiltinCatalog.screenshots, !item.preinstalled else { return [] }
-        let published101 = OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier, version: "0.0.0",
-            bundleName: item.bundleName, archiveName: "Nearpane-0.0.0-101-riftlet.zip",
-            sha256: "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81", byteCount: 284_533,
-            url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.0-101/Nearpane-0.0.0-101-riftlet.zip")!,
-            teamID: PublicReleasePreset.teamID, minimumHostBuild: 101, maximumHostBuild: 101, preinstalled: false)
-        // Immutable resource release 463814598, from the notarized clean 6a071f0
-        // candidate; catalog SHA256 72f50f6c52019ffeaf948cb19757a43de05be4e6af94d6b254b8e905a1d8ac78.
-        let published103 = OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier, version: "0.0.1",
-            bundleName: item.bundleName, archiveName: "Nearpane-0.0.1-103-riftlet.zip",
-            sha256: "9c975413786db66ebba675ee88539d817adf2e185e388995aa19d7701c76d464", byteCount: 284_542,
-            url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.1-103/Nearpane-0.0.1-103-riftlet.zip")!,
-            teamID: PublicReleasePreset.teamID, minimumHostBuild: 103, maximumHostBuild: 103, preinstalled: false)
-        // Formal 0.0.1 (105), bound by docs/release/0.0.1/release-readiness.json.
-        // All fourteen resource files match 101/103; the archive and manifest
-        // remain their original, independently signed versioned identities.
-        let published105 = OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier, version: "0.0.1",
-            bundleName: item.bundleName, archiveName: "Nearpane-0.0.1-105-riftlet.zip",
-            sha256: "d589fc39f477cc23892131265f8b6132c6bebdfadbaabe292d0f4564fc97db44", byteCount: 284_541,
-            url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.1-105/Nearpane-0.0.1-105-riftlet.zip")!,
-            teamID: PublicReleasePreset.teamID, minimumHostBuild: 105, maximumHostBuild: 105, preinstalled: false)
-        // Public 107 archive downloaded and checked against the current locked
-        // resource inventory on 2026-12-04. Compiled Host fixes do not invalidate
-        // these unchanged browser resources or require an online reinstall.
-        let published107 = OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier, version: "0.0.2",
-            bundleName: item.bundleName, archiveName: "Nearpane-0.0.2-107-riftlet.zip",
-            sha256: "2f4da6c07785fa8da0b0d15ae32eb18fb26fd291f88d4ca89ebe63f6c4c2ef11", byteCount: 284_530,
-            url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.2-107/Nearpane-0.0.2-107-riftlet.zip")!,
-            teamID: PublicReleasePreset.teamID, minimumHostBuild: 107, maximumHostBuild: 107, preinstalled: false)
-        // Public 113 resources have the same reviewed payload. Keep an existing
-        // installation usable after the Host-only preview compatibility update.
-        let published113 = OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier, version: "0.0.3",
-            bundleName: item.bundleName, archiveName: "Nearpane-0.0.3-113-riftlet.zip",
-            sha256: "3924d1ede69820000a7eecdc2816c9fb1e176dcc2d78d04bb73a55954e8dc6a5", byteCount: 284_535,
-            url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.3-113/Nearpane-0.0.3-113-riftlet.zip")!,
-            teamID: PublicReleasePreset.teamID, minimumHostBuild: 113, maximumHostBuild: 113, preinstalled: false)
-        // Public 115 resources retain the same locked payload. The warehouse
-        // cleanup repair changes compiled Host code, not this signed module.
-        let published115 = OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier, version: "0.0.3",
-            bundleName: item.bundleName, archiveName: "Nearpane-0.0.3-115-riftlet.zip",
-            sha256: "daa309f24649975132dfb73f047e83bca047549010cb8085c459b1d30b6cc0e4", byteCount: 284_539,
-            url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.3-115/Nearpane-0.0.3-115-riftlet.zip")!,
-            teamID: PublicReleasePreset.teamID, minimumHostBuild: 115, maximumHostBuild: 115, preinstalled: false)
-        // Host-only preview rounding update: retain the immutable 116 resources.
-        let published116 = OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier, version: "0.0.3",
-            bundleName: item.bundleName, archiveName: "Nearpane-0.0.3-116-riftlet.zip",
-            sha256: "0d4072802a1a62f574b1a3cd194f1dc0caf286fb13cf0c8cb810ebf8b6f85f44", byteCount: 284_536,
-            url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.3-116/Nearpane-0.0.3-116-riftlet.zip")!,
-            teamID: PublicReleasePreset.teamID, minimumHostBuild: 116, maximumHostBuild: 116, preinstalled: false)
-        // Stable 0.0.3 (118) retains the same runtime resources.
-        let published118 = OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier, version: "0.0.3",
-            bundleName: item.bundleName, archiveName: "Nearpane-0.0.3-118-riftlet.zip",
-            sha256: "aca00022c0b18541c9bd2e84691261bab70c081f08f6db61d91de782d0ec11b1", byteCount: 284_543,
-            url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.3-118/Nearpane-0.0.3-118-riftlet.zip")!,
-            teamID: PublicReleasePreset.teamID, minimumHostBuild: 118, maximumHostBuild: 118, preinstalled: false)
-        // Official 0.0.4 archive read back against the signed 120 Host catalog;
-        // the 122 Host uses the same browser scripts and observation payloads.
-        let published120 = OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier, version: "0.0.4",
-            bundleName: item.bundleName, archiveName: "Nearpane-0.0.4-120-riftlet.zip",
-            sha256: "cddf5a25afa79e88db4a72a7267119aba05b450c3f5f51690b16f31b422ef67a", byteCount: 284_538,
-            url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.4-120/Nearpane-0.0.4-120-riftlet.zip")!,
-            teamID: PublicReleasePreset.teamID, minimumHostBuild: 120, maximumHostBuild: 120, preinstalled: false)
-        return [published101, published103, published105, published107, published113,
-                published115, published116, published118, published120]
+    /// Compiled code lives in the Host. Only individually reviewed, resource-only
+    /// Riftlet archives can be carried forward. Preserve their signed manifest
+    /// bounds and receipt. An explicit install always uses the current catalog.
+    nonisolated private static func previousRiftlet(
+        for item: OfficialModuleArtifact, receipt: OfficialModuleReceipt, hostBuild: Int
+    ) -> OfficialModuleArtifact? {
+        guard item.id == BuiltinCatalog.screenshots, !item.preinstalled else { return nil }
+        let reviewed: [(build: Int, version: String, bytes: Int64, sha256: String)] = [
+            // Original resource contracts reviewed through the 122 Host.
+            (101, "0.0.0", 284_533, "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81"),
+            (103, "0.0.1", 284_542, "9c975413786db66ebba675ee88539d817adf2e185e388995aa19d7701c76d464"),
+            (105, "0.0.1", 284_541, "d589fc39f477cc23892131265f8b6132c6bebdfadbaabe292d0f4564fc97db44"),
+            (107, "0.0.2", 284_530, "2f4da6c07785fa8da0b0d15ae32eb18fb26fd291f88d4ca89ebe63f6c4c2ef11"),
+            (113, "0.0.3", 284_535, "3924d1ede69820000a7eecdc2816c9fb1e176dcc2d78d04bb73a55954e8dc6a5"),
+            (115, "0.0.3", 284_539, "daa309f24649975132dfb73f047e83bca047549010cb8085c459b1d30b6cc0e4"),
+            (116, "0.0.3", 284_536, "0d4072802a1a62f574b1a3cd194f1dc0caf286fb13cf0c8cb810ebf8b6f85f44"),
+            (118, "0.0.3", 284_543, "aca00022c0b18541c9bd2e84691261bab70c081f08f6db61d91de782d0ec11b1"),
+            (120, "0.0.4", 284_538, "cddf5a25afa79e88db4a72a7267119aba05b450c3f5f51690b16f31b422ef67a"),
+            // The four later signed releases have identical adapter resources.
+            // Upstream/riftlet/source.json is separate from the runtime payload.
+            (123, "0.0.5", 284_777, "c5bf0f9d377becb5fcfe3c67a123950d3c36655c34c935d61b4c52c83c4330a9"),
+            (127, "0.0.7", 284_774, "edb947f19ca44ce592efc7e48da8a6b02f5e7acfd80c80e9fd51d3c6d3fdedc9"),
+            (129, "0.0.9", 284_769, "6aba7ad8819d4a586bae8634888a84b120a8951cda8e78d138f0f8d482a6e55b"),
+            (130, "0.0.10", 284_765, "6050049b5cd0cd438c289587f99a7ba4a499c699adb6db6443cc83180f6d4a41"),
+            // Signed 131 engineering package, Release 477553242. Existing
+            // receipts only. No distribution URL or manifest is republished.
+            (131, "0.0.11", 284_765, "3683e9de32a8929d7914c26965accc8583e93348e981f513aaad183766af3735"),
+        ]
+        guard let pin = reviewed.first(where: {
+            $0.build < hostBuild && $0.sha256 == receipt.archiveSHA256 && $0.version == receipt.version
+        }) else { return nil }
+        let release = "\(pin.version)-\(pin.build)"
+        let archive = "Nearpane-\(release)-riftlet.zip"
+        let base = "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-"
+        guard let url = URL(string: base + release + "/" + archive) else { return nil }
+        return OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier, version: pin.version,
+            bundleName: item.bundleName, archiveName: archive, sha256: pin.sha256, byteCount: pin.bytes,
+            url: url, teamID: PublicReleasePreset.teamID, minimumHostBuild: pin.build, maximumHostBuild: pin.build,
+            preinstalled: false)
     }
 
     /// A retry cannot repair the same archive sealed into the app. Preserve the
     /// failed check, but point bundled-package recovery at a complete app copy.
     /// Cancellation, destination access errors and the network path are unchanged.
-    private func installBundledArchive(_ archive: URL, item: OfficialModuleArtifact) async throws {
+    private func installBundledArchive(_ archive: URL, item: OfficialModuleArtifact, preparingAt mutation: UInt64? = nil) async throws {
         guard FileManager.default.fileExists(atPath: archive.path) else { throw OfficialModuleError.bundledArchiveMissing }
-        do { try await installArchive(archive, item: item) }
+        do { try await installArchive(archive, item: item, preparingAt: mutation) }
         catch OfficialModuleError.integrity { throw OfficialModuleError.bundledArchiveIntegrity }
         catch OfficialModuleError.signature { throw OfficialModuleError.bundledArchiveSignature }
         catch OfficialModuleError.archive { throw OfficialModuleError.bundledArchiveFormat }
     }
 
-    private func installArchive(_ archive: URL, item: OfficialModuleArtifact) async throws {
+    private func installArchive(_ archive: URL, item: OfficialModuleArtifact, preparingAt mutation: UInt64? = nil) async throws {
+        // An explicit install/remove supersedes a startup installation, not
+        // just its UI result. Validate the generation before staging and at
+        // the last suspension point before committing the installed directory.
+        if let mutation, mutations[item.id, default: 0] != mutation || busy.contains(item.id) { return }
         states[item.id] = .verifying
         let installer = extract, signature = verifySignature
         let staging = root.appendingPathComponent(".install-" + UUID().uuidString, isDirectory: true)
@@ -390,6 +389,16 @@ public final class OfficialModuleStore {
             try signature(unpacked, item)
         }.value
         try Task.checkCancellation()
+        if let mutation {
+            guard mutations[item.id, default: 0] == mutation, !busy.contains(item.id) else { return }
+            try Self.checkPath(tombstone(item))
+            if FileManager.default.fileExists(atPath: tombstone(item).path) {
+                states[item.id] = .notInstalled
+                if FileManager.default.fileExists(atPath: installedContainer(item).path) { pendingCleanup.insert(item.id) }
+                else { pendingCleanup.remove(item.id) }
+                return
+            }
+        }
         let receipt = OfficialModuleReceipt(format: 1, id: item.id, archiveSHA256: item.sha256, version: item.version, installedAt: Date())
         // The receipt is a sibling of the signed bundle. No sealed contents change.
         try JSONEncoder().encode(receipt).write(to: staging.appendingPathComponent("install-receipt.json"), options: .atomic)
@@ -429,7 +438,7 @@ public final class OfficialModuleStore {
         }
     }
 
-    nonisolated private static func checkManifest(_ bundle: URL, _ item: OfficialModuleArtifact) throws {
+    nonisolated private static func checkManifest(_ bundle: URL, _ item: OfficialModuleArtifact, reviewedBuild: Int? = nil) throws {
         guard bundle.standardizedFileURL.path == bundle.resolvingSymlinksInPath().standardizedFileURL.path else {
             throw OfficialModuleError.unsafePath
         }
@@ -439,6 +448,11 @@ public final class OfficialModuleStore {
               info["NearpaneModuleID"] as? String == item.id,
               info["NearpaneMinimumHostBuild"] as? Int == item.minimumHostBuild,
               info["NearpaneMaximumHostBuild"] as? Int == item.maximumHostBuild else { throw OfficialModuleError.archive }
+        // The reviewed archives each targeted one original build. Current
+        // catalogs can describe a range independently of the bundle version.
+        if let reviewedBuild, info["CFBundleVersion"] as? String != String(reviewedBuild) {
+            throw OfficialModuleError.archive
+        }
         let resourceRoot = bundle.appendingPathComponent("Contents/Resources")
         guard FileManager.default.fileExists(atPath: resourceRoot.path) else { throw OfficialModuleError.archive }
         // Framework symlinks are allowed only when their resolved target stays in this package.

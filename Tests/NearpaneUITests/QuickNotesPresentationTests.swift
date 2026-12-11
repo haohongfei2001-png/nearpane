@@ -23,7 +23,7 @@ import Testing
             styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.close() }
-        let hosting = NSHostingView(rootView: QuickNotesCard(notebook: notebook, openLibrary: { _ in })
+        let hosting = NSHostingView(rootView: QuickNotesCard(notebook: notebook)
             .frame(width: 260, height: 230))
         window.contentView = hosting
         window.makeKeyAndOrderFront(nil)
@@ -193,14 +193,14 @@ import Testing
         defer { board.releaseGlobally() }
         #expect(editor.writeSelection(to: board, types: editor.writablePasteboardTypes))
         #expect(board.string(forType: .string) == (text as NSString).substring(with: selection))
-        let history = try #require(editor.undoManager)
+        let history = try #require(editor.commandUndoManager)
         history.removeAllActions()
         history.groupsByEvent = false
         history.beginUndoGrouping()
         editor.insertText("跨日期编辑", replacementRange: selection)
         history.endUndoGrouping()
         #expect(notebook.continuousText == editor.string)
-        history.undo()
+        #expect(editor.tryToPerform(#selector(NotebookTextEditor.TextView.undo(_:)), with: nil))
         #expect(notebook.continuousText == text && editor.string == text)
         #expect(notebook.notebookRecords.map(\.id) == [first.id, last.id])
         #expect(notebook.record(first.id)?.body == first.body)
@@ -208,6 +208,35 @@ import Testing
         #expect(notebook.record(first.id)?.createdAt == first.createdAt)
         #expect(notebook.record(last.id)?.createdAt == last.createdAt)
         #expect(await notebook.finishSaving())
+    }
+
+    @Test func repeatedPlacementMeasuresEachWidthOnceUntilTheTextChanges() throws {
+        var measurements = NotebookHeightMeasurements()
+        var measured: [Double] = []
+        for width in [212.0, 156, 212, 156, 212, 212] {
+            let actual = measurements.height(revision: 11, width: width) {
+                measured.append(width)
+                return width == 212 ? 152 : 208
+            }
+            #expect(actual == (width == 212 ? 152 : 208))
+        }
+        #expect(measured == [212, 156])
+        let afterTyping = measurements.height(revision: 12, width: 212) {
+            measured.append(212)
+            return 174
+        }
+        #expect(afterTyping == 174 && measured.count == 3)
+
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        for text in ["简短", String(repeating: "文字排版与换行 ", count: 7), String(repeating: "长文", count: 1200), "恢复"] {
+            try #require(notebook.updateContinuousText(text))
+            for width in [240.0, 320, 240, 180, 240] {
+                let height = SidebarNotebook.editorHeight(String(text.suffix(2_000)), width: width - 28)
+                #expect(notebook.sidebarHeight(width: width) == min(280, max(112, height + 24)))
+            }
+        }
     }
 
     @Test func sideBoardUsesInternalScrollingInsteadOfShrinkingTextOrCreatingPreviewCards() throws {

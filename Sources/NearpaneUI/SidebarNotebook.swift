@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import NearpaneCore
 import SwiftUI
 
@@ -41,11 +42,16 @@ import SwiftUI
     private let legacyJournalFile: URL
     private let migrateOnLoad: Bool
     @ObservationIgnored private let persistence: NotebookPersistence
+    @ObservationIgnored let exportWriter = NotebookExport.Writer()
     @ObservationIgnored private var saveSequence: UInt64 = 0
     @ObservationIgnored private var completedSaveSequence: UInt64 = 0
     @ObservationIgnored private var snapshotQueued = false
     @ObservationIgnored private var needsSnapshotAfterFailure = false
     private(set) var textRevision: UInt64 = 0
+    private(set) var taskRevision: UInt64 = 0
+    // A new blank row is transient. A cleared row overlays the last saved
+    // body until editing ends, so undo can restore the user's actual text.
+    private(set) var taskDrafts: [Record] = []
     private var pendingLegacyBackup: Data?
     private var pendingDamagedJournals: [Data] = []
     private var journalNeedsCheckpoint = false
@@ -57,7 +63,10 @@ import SwiftUI
     private var taskLocations: [UUID: Int] = [:]
     private var blockRecords: [UUID: Record] = [:]
     @ObservationIgnored var continuousProjectionCache: NotebookTextProjection?
+    @ObservationIgnored var noteHeightMeasurements = NotebookHeightMeasurements()
     @ObservationIgnored let editingPosition = NotebookTextEditor.Position()
+    @ObservationIgnored lazy var taskRecovery = TaskRecovery(notebook: self)
+    @ObservationIgnored let documentHistory = NotebookDocumentHistory()
     @ObservationIgnored var lastStructuralEdit: NotebookStructuralEdit?
     private(set) var contents = Contents()
     private var storageIssue: String?
@@ -79,16 +88,10 @@ import SwiftUI
         legacyFile = directory.appendingPathComponent("sidebar-notebook.v1-backup.json")
         journalFile = directory.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
         legacyJournalFile = directory.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
+        documentHistory.notebook = self
         do {
             let data = try Data(contentsOf: file)
-            let decoder = JSONDecoder()
-            decoder.userInfo[.notebookMigrationDate] =
-                (try? FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate]) as? Date ?? Date()
-            // A v1 backup carries the only trustworthy signal that some v2 timestamps
-            // were generated from a file-level migration date rather than item history.
-            decoder.userInfo[.notebookLegacyBackup] = try? Data(contentsOf: legacyFile)
-            contents = try decoder.decode(Contents.self, from: data)
-            try contents.validate()
+            contents = try Self.decodePrimary(data, file: file, legacyFile: legacyFile)
             if contents.migratedFromLegacy {
                 pendingLegacyBackup = data
                 pendingLegacyVersion = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["schemaVersion"] as? Int ?? 1
@@ -103,9 +106,7 @@ import SwiftUI
             findRecoveryCopy()
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
             // A missing primary beside an existing recovery copy is not a new notebook.
-            if FileManager.default.fileExists(atPath: recoveryFile.path) ||
-                FileManager.default.fileExists(atPath: journalFile.path) ||
-                FileManager.default.fileExists(atPath: legacyJournalFile.path) {
+            if !Self.isNewProfile(directory) {
                 readable = false
                 storageIssue = "记录文件暂时不可用。恢复副本和增量写入记录均已保留。"
                 findRecoveryCopy()
@@ -118,7 +119,74 @@ import SwiftUI
         rebuildBlockIndex()
     }
 
-    func cachedRecord(_ id: UUID) -> Record? { blockRecords[id] }
+    private nonisolated static func decodePrimary(_ data: Data, file: URL, legacyFile: URL) throws -> Contents {
+        let decoder = JSONDecoder()
+        decoder.userInfo[.notebookMigrationDate] =
+            (try? FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate]) as? Date ?? Date()
+        // A v1 backup carries the only trustworthy signal that some v2 timestamps
+        // were generated from a file-level migration date rather than item history.
+        decoder.userInfo[.notebookLegacyBackup] = try? Data(contentsOf: legacyFile)
+        let contents = try decoder.decode(Contents.self, from: data)
+        try contents.validate()
+        return contents
+    }
+
+    // Only a proven absence is empty. A dangling link, denied access or a surviving
+    // recovery file must never let either the reader or writer assume a fresh profile.
+    private nonisolated static func definitelyAbsent(_ url: URL) -> Bool {
+        var info = stat()
+        return url.path.withCString { Darwin.lstat($0, &info) != 0 && errno == ENOENT }
+    }
+
+    private nonisolated static func isNewProfile(_ directory: URL) -> Bool {
+        ["sidebar-notebook.json", "sidebar-notebook.v1-backup.json", "sidebar-notebook.recovery.json",
+         "sidebar-notebook.journal-v1.jsonl", "sidebar-notebook.journal-v2.jsonl"].allSatisfy {
+            definitelyAbsent(directory.appendingPathComponent($0))
+        }
+    }
+
+    /// A cold history lookup must not instantiate a writer, migrate a file or
+    /// create recovery sidecars. Replay only in memory, in normal storage order.
+    nonisolated static func retainedContents(in directory: URL) throws -> Contents {
+        let file = directory.appendingPathComponent("sidebar-notebook.json")
+        let legacy = directory.appendingPathComponent("sidebar-notebook.v1-backup.json")
+        if isNewProfile(directory) { return Contents() }
+        var contents = try decodePrimary(Data(contentsOf: file), file: file, legacyFile: legacy)
+        for name in ["sidebar-notebook.journal-v1.jsonl", "sidebar-notebook.journal-v2.jsonl"] {
+            let url = directory.appendingPathComponent(name)
+            guard !definitelyAbsent(url) else { continue }
+            let result = NotebookPersistence.replay(try Data(contentsOf: url), into: &contents)
+            if result.invalid { contents.partialJournalRecovery = true }
+        }
+        try contents.validate()
+        return contents
+    }
+
+    func cachedRecord(_ id: UUID) -> Record? {
+        taskDrafts.first(where: { $0.id == id }) ?? blockRecords[id]
+    }
+
+    func stageTask(_ item: Record) {
+        taskDrafts.removeAll { $0.id == item.id }
+        taskDrafts.append(item)
+        taskRevision &+= 1
+    }
+
+    func discardTaskDraft(_ id: UUID) {
+        guard let index = taskDrafts.firstIndex(where: { $0.id == id }) else { return }
+        taskDrafts.remove(at: index)
+        taskRevision &+= 1
+    }
+
+    func endTaskEditing(_ id: UUID) {
+        guard taskDrafts.contains(where: { $0.id == id }) else { return }
+        discardTaskDraft(id)
+        if blockRecords[id] != nil { _ = taskRecovery.delete(id) }
+    }
+
+    private func finishClearedTasks() {
+        for draft in taskDrafts where blockRecords[draft.id] != nil { endTaskEditing(draft.id) }
+    }
 
     /// Acknowledgement changes only the notice, never the retained journal.
     @discardableResult func acknowledgePartialJournalRecovery() -> Bool {
@@ -162,9 +230,12 @@ import SwiftUI
         return retrySave(asynchronously: asynchronously)
     }
 
-    func rebuildBlockIndex() {
-        textRevision &+= 1
-        continuousProjectionCache = nil
+    func rebuildBlockIndex(notesChanged: Bool = true, tasksChanged: Bool = true) {
+        if notesChanged {
+            textRevision &+= 1
+            continuousProjectionCache = nil
+        }
+        if tasksChanged { taskRevision &+= 1 }
         var locations: [UUID: (day: Int, block: Int)] = [:]
         var undatedLocations: [UUID: Int] = [:]
         var records: [UUID: Record] = [:]
@@ -234,8 +305,11 @@ import SwiftUI
         do { try next.validate() }
         catch { storageIssue = "无法保存这次更改：" + error.localizedDescription; return false }
         // Keep the user's text visible if a disk write fails; retry never needs retyping.
+        let notesChanged = next.notebookID != contents.notebookID ||
+            next.days != contents.days || next.undatedBlocks != contents.undatedBlocks
+        let tasksChanged = next.taskRecords != contents.taskRecords
         contents = next
-        rebuildBlockIndex()
+        rebuildBlockIndex(notesChanged: notesChanged, tasksChanged: tasksChanged)
         hasUnsavedChanges = true
         return asynchronously ? enqueueSnapshot() : retrySave()
     }
@@ -269,8 +343,12 @@ import SwiftUI
         current.body = body
         current.updatedAt = updatedAt
         blockRecords[id] = current
-        continuousProjectionCache = nil
-        textRevision &+= 1
+        if current.kind == .note {
+            continuousProjectionCache = nil
+            textRevision &+= 1
+        } else {
+            taskRevision &+= 1
+        }
         hasUnsavedChanges = true
 
         if hasUnpersistedBlocks || needsSnapshotAfterFailure ||
@@ -369,6 +447,7 @@ import SwiftUI
     /// Used at shutdown/profile release. The queue is drained before deciding
     /// whether a failed write needs one complete retry; no edit is abandoned.
     @discardableResult func finishSaving() async -> Bool {
+        finishClearedTasks()
         var retriedFailure = false
         while true {
             let result = await persistence.flush()
@@ -392,6 +471,7 @@ import SwiftUI
     }
 
     @discardableResult func finishSavingSynchronously() -> Bool {
+        finishClearedTasks()
         if let result = persistence.flushSynchronously() { completeSave(result) }
         return !hasUnsavedChanges || retrySave()
     }

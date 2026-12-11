@@ -51,39 +51,33 @@ private struct DomainButtons: View {
     let modules: EmbeddedModules?
     let captureSessionActive: Bool
     let overflow: Bool
+    @SwiftUI.State private var recoveryID: String?
     let openManagement: ((String, String?) -> Void)?
 
-    private var favorites: [ModulePreference] { DualSurfacePolicy.favorites(preferences) }
-    private var favoriteIDs: Set<String> { Set(favorites.map(\.id)) }
+    private var directEntries: [ModulePreference] { DualSurfacePolicy.favorites(preferences) }
+    private var directIDs: Set<String> { Set(directEntries.map(\.id)) }
     private var compactPreferences: [ModulePreference] {
         guard let id = DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: selection.activeModuleID),
-              let current = preferences.first(where: { $0.id == id }) else { return favorites }
-        return favorites + [current]
+              let current = preferences.first(where: { $0.id == id }) else { return directEntries }
+        return directEntries + [current]
     }
     private var manifests: [ModuleManifest] {
         (overflow ? preferences : compactPreferences).compactMap { preference in
             host.registry.manifests.first { $0.id == preference.id }
         }
     }
-    private var hasOverflow: Bool { preferences.count > favorites.count }
+    private var hasOverflow: Bool { preferences.count > directEntries.count }
     private var showsCancel: Bool {
         captureSessionActive && (overflow || selection.activeModuleID != BuiltinCatalog.screenshots ||
             !preferences.contains { $0.id == BuiltinCatalog.screenshots })
     }
 
     var body: some View {
-        Group {
-            if edge.isHorizontal {
-                LazyHGrid(rows: Array(repeating: GridItem(.fixed(56), spacing: 4),
-                    count: DualSurfacePolicy.buttonBoardTracks(horizontal: true, thickness: thickness)), spacing: 4) {
-                    cells
-                }
-            } else {
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(56), spacing: 4),
-                    count: DualSurfacePolicy.buttonBoardTracks(horizontal: false, thickness: thickness)), spacing: 4) {
-                    cells
-                }
-            }
+        let count = manifests.count + (showsCancel ? 1 : 0) + (overflow || hasOverflow ? 1 : 0)
+        let columns = DualSurfacePolicy.buttonBoardColumns(count: count, horizontal: edge.isHorizontal,
+                                                           thickness: thickness)
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(56), spacing: 4), count: columns), spacing: 4) {
+            cells
         }
         .fixedSize()
         .padding(6)
@@ -91,6 +85,28 @@ private struct DomainButtons: View {
         .background { SurfaceGlass(radius: 16, settings: settings.glass) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(overflow ? "全部功能按钮" : "功能按钮板")
+        .popover(isPresented: Binding(get: { recoveryID != nil }, set: { if !$0 { recoveryID = nil } })) {
+            if let id = recoveryID {
+                VStack(alignment: .leading, spacing: 10) {
+                    if modules?.installation?.isInstalled(id) == false && PublicReleasePreset.moduleIDs.contains(id) {
+                        Text("模块尚未安装。可从菜单栏打开 Nearpane，在「模块」中重新安装。")
+                    } else {
+                        Text("模块暂时无法启动。")
+                        Button("重新启动模块") {
+                            Task { @MainActor in
+                                guard recoveryID == id else { return }
+                                let result = await host.handle(.setEnabled(id, true))
+                                guard recoveryID == id, result == .accepted,
+                                      !ModulePresentation.needsRecovery(id, registry: host.registry,
+                                          installation: modules?.installation) else { return }
+                                recoveryID = nil
+                                selection.selectManually(id, favoriteIDs: directIDs)
+                            }
+                        }
+                    }
+                }.frame(width: 190).padding(14)
+            }
+        }
         .accessibilityIdentifier(overflow ? "nearpane-domain-overflow-board" : "nearpane-domain-button-board")
         #if canImport(NearpaneTray)
         .trayCaptureControlLevel(active: showsCancel)
@@ -117,8 +133,7 @@ private struct DomainButtons: View {
                 if ModulePresentation.needsRecovery(manifest.id, registry: host.registry,
                                                     installation: modules?.installation) {
                     if selection.activeModuleID == manifest.id { selection.closeDomain() }
-                    selection.collapseOverflow()
-                    (modules?.openManagementPage ?? openManagement)?(manifest.id, "modules")
+                    recoveryID = manifest.id
                     return
                 }
                 // An automatic arrival opens More over its workspace. Its first
@@ -127,9 +142,9 @@ private struct DomainButtons: View {
                     ((overflow && !selection.manuallySelected) ||
                      (manifest.id == BuiltinCatalog.screenshots && captureSessionActive))
                 if keepsCurrentDomain {
-                    selection.selectManually(manifest.id, favoriteIDs: favoriteIDs)
+                    selection.selectManually(manifest.id, favoriteIDs: directIDs)
                 } else {
-                    selection.toggle(manifest.id, favoriteIDs: favoriteIDs)
+                    selection.toggle(manifest.id, favoriteIDs: directIDs)
                 }
                 // A choice completes the overlay interaction and exposes the workspace.
                 selection.collapseOverflow()

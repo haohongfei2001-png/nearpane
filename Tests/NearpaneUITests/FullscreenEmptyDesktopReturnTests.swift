@@ -15,6 +15,63 @@ import Testing
 @MainActor struct FullscreenEmptyDesktopReturnTests {
     private let frame = SurfaceRect(width: 900, height: 700)
 
+    @Test func unavailableReaderUsesOnlyPositiveFocusedAppFullscreenForOwnedTools() throws {
+        _ = NSApplication.shared
+        let focus = try #require(NSScreen.main)
+        let display = try #require(FullscreenPresentation.appFullscreenDisplay(
+            options: [.fullScreen], focusedScreen: focus))
+        #expect(FullscreenPresentation.appFullscreenDisplay(
+            options: [.autoHideDock, .autoHideMenuBar], focusedScreen: focus) == nil)
+        #expect(FullscreenPresentation.appFullscreenDisplay(options: [.fullScreen], focusedScreen: nil) == nil)
+        let host = HostSession(store: MemoryConfigurationStore(), publicRelease: true)
+        let view = FullscreenPresentation(host: host, domains: nil)
+        let screen = ScreenGeometry(id: display, frame: frame, visibleFrame: frame)
+        var changes = [String]()
+        view.management = { _, value, _ in changes.append(value) }
+        func sample(_ active: String?, suspended: Bool = false, overview: MissionControlVisibility = .unknown,
+                    owned: Bool = false) -> Bool {
+            view.sample(screen: screen, override: nil, now: Date(), uptime: 101, suspended: suspended,
+                        systemOverview: overview, ownedOrdinaryWindow: owned, appFullscreenDisplay: active)
+        }
+        #expect(!sample(nil))
+        #expect(!sample("another-display"))
+        #expect(sample(display))
+        #expect(!sample(display, suspended: true))
+        #expect(!sample(display, overview: .exposed))
+        #expect(!sample(display, owned: true))
+        #expect(sample(display, overview: .ordinary))
+        #expect(!sample(nil))
+        #expect(changes == ["unknown"])
+        #expect(host.bus.desktop == nil)
+
+        let ordinary = FullscreenDisplaySample(session: UUID(), revision: 1, validUntil: 120,
+            observation: .ordinary(workspace: nil))
+        #expect(!view.sample(screen: screen, override: ordinary, now: Date(), uptime: 102,
+                             appFullscreenDisplay: display))
+        #expect(changes == ["unknown", "ordinary"])
+    }
+
+    @Test func focusedFullScreenWithPartialDesktopEvidenceOnlyPresentsOurOwnRail() {
+        let host = HostSession(store: MemoryConfigurationStore(), publicRelease: true)
+        let view = FullscreenPresentation(host: host, domains: nil)
+        let screen = ScreenGeometry(id: "focus", frame: frame, visibleFrame: frame)
+        let session = UUID()
+        func sample(_ revision: UInt64, _ observation: DesktopFullscreenObservation,
+                    focus: String?, overview: MissionControlVisibility = .ordinary) -> Bool {
+            let tick = Double(revision) + 10
+            let input = FullscreenDisplaySample(session: session, revision: revision, validUntil: tick + 1,
+                observation: observation)
+            return view.sample(screen: screen, override: input, now: Date(), uptime: tick,
+                systemOverview: overview, appFullscreenDisplay: focus)
+        }
+        #expect(sample(1, .unknown, focus: "focus"))
+        #expect(!sample(2, .unknown, focus: "other"))
+        #expect(!sample(3, .unknown, focus: "focus", overview: .exposed))
+        #expect(!sample(4, .ordinary(workspace: nil), focus: "focus"))
+        #expect(!sample(5, .unknown, focus: nil))
+        #expect(host.bus.desktop == nil)
+    }
+
     private func snapshot(session: UUID, revision: UInt64, full: Bool?, date: Date) -> DesktopSnapshot {
         let request = DesktopReadRequest(session: session, revision: revision, parentPID: 1,
             fixtureWindows: nil, anchors: [], experimentalSpaces: false)

@@ -186,9 +186,9 @@ struct LyricGapContinuityTests {
         }
         func isVisible(_ id: String) -> Bool {
             descendants(hosting).contains { view in
-                guard view.accessibilityIdentifier() == "lyrics-line-" + id,
+                guard let view = view as? LyricSelectableLine.TextView, let line = view.lineRect(id),
                       !view.isHiddenOrHasHiddenAncestor, let scroll = view.enclosingScrollView else { return false }
-                let frame = scroll.contentView.convert(view.bounds, from: view)
+                let frame = scroll.contentView.convert(line, from: view)
                 let intersection = frame.intersection(scroll.contentView.bounds)
                 return intersection.width > 1 && intersection.height > 1
             }

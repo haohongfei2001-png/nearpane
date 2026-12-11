@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "source_revision": "5c1bfeccd2cdb8deee32d4d53ebaa37ee3ad976c",
+  "run_id": 48351530502,
+  "run_url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48351530502",
+  "artifact_id": 16310188091,
+  "artifact_url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48351530502/artifacts/16310188091",
+  "workflow_conclusion": "failure",
+  "native_source_suite": {
+    "status": "INCOMPLETE",
+    "process_exit": 0,
+    "completion_summary_present": false,
+    "summary_guard": "FAIL"
+  },
+  "toolchain": {
+    "source_revision": "5c1bfeccd2cdb8deee32d4d53ebaa37ee3ad976c",
+    "runner_label": "macos-26",
+    "runner_arch": "ARM64",
+    "machine_arch": "arm64",
+    "macos": "ProductName:\t\tmacOS\nProductVersion:\t\t26.7.2\nBuildVersion:\t\t25G332",
+    "developer_directory": "/Applications/Xcode_26.6.app/Contents/Developer",
+    "xcode": "Xcode 26.6\nBuild version 17F113",
+    "swift": "Apple Swift version 6.3.3 (swiftlang-6.3.3.1.3 clang-2100.1.1.101)\nTarget: arm64-apple-macosx26.0",
+    "macos_sdk": "26.5"
+  },
+  "scope": "Four packaged native application scenarios passed on isolated generated data. Their PASS receipts do not make the incomplete source test suite or overall CI run pass. Paths are relative to the original artifact root; check_count counts only the receipt checks array and must not be summed across nested receipts.",
+  "visual_review": {
+    "png_count": 15,
+    "scope": "Main window, notebook input and restored sidebar, light and compact dark settings, restored notebook/task repositories, fullscreen rail and expanded surfaces, ordinary desktop return.",
+    "result": "No obvious visual or functional blocker observed in the reviewed images and receipts."
+  },
+  "receipts": [
+    {
+      "path": "unified-workbench-evidence/runner-receipt.json",
+      "sha256": "3492d99d4d34083f69a863cc45cc9bbd95bd372c190a6395761358cf88a87fa6",
+      "status": "PASS",
+      "check_count": 0
+    },
+    {
+      "path": "unified-workbench-evidence/native/native-workbench-receipt.json",
+      "sha256": "a045f048709a6cc557a5bc0254508e9ff0286af3d45045a43e42df299d143524",
+      "status": "PASS",
+      "check_count": 82
+    },
+    {
+      "path": "quick-notes-evidence/runner-receipt.json",
+      "sha256": "4c70cd3881def647bd42c1adb64f6169ddcb8f3909a4c2b084c94628080ab67d",
+      "status": "PASS",
+      "check_count": 3
+    },
+    {
+      "path": "quick-notes-evidence/native/ui/native-quick-notes-receipt.json",
+      "sha256": "3bee81444b431c0647c6d1f8346bf60e219b6e722591a5d5a0b026ac87a2f136",
+      "status": "PASS",
+      "check_count": 13
+    },
+    {
+      "path": "quick-notes-evidence/native/normal-termination.json",
+      "sha256": "cd097c5bde6f7820c39ef9fd294224070cee30f29c70ce8ae677a9b277ba7e97",
+      "status": "PASS",
+      "check_count": 0
+    },
+    {
+      "path": "stable-settings-evidence/runner-receipt.json",
+      "sha256": "a6d4b93e8484fb5c423151ef9e27749dfb4fca480897b0a64621e126b667c631",
+      "status": "PASS",
+      "check_count": 0
+    },
+    {
+      "path": "stable-settings-evidence/native/native-settings-receipt.json",
+      "sha256": "d1c02b65ed3047d45513b1ee1d045e70f74be2a20b7a9a61769006fd2e476683",
+      "status": "PASS",
+      "check_count": 123
+    },
+    {
+      "path": "stable-settings-evidence/native/native-module-lifecycle-receipt.json",
+      "sha256": "4ad9ddda0940cac9e1bad0c2bc84088031853d16d2588fd1da46d37472005b0a",
+      "status": "PASS",
+      "check_count": 76
+    },
+    {
+      "path": "stable-development/fullscreen-native/receipt.json",
+      "sha256": "df1d15ff78c7da5984ccd591c95821ae90cb5eccbfa7cb58209826625d5a109c",
+      "status": "PASS",
+      "check_count": 123
+    }
+  ]
+}

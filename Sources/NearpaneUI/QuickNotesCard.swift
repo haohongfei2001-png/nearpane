@@ -19,14 +19,37 @@ private enum QuickNotesMetrics {
     }
 }
 
+/// Panel placement, overflow checks and SwiftUI often ask for the same
+/// measurement. Keep only heights, never another copy of the notebook.
+struct NotebookHeightMeasurements {
+    private var revision: UInt64?
+    private var heights: [Double: Double] = [:]
+
+    mutating func height(revision: UInt64, width: Double, measure: () -> Double) -> Double {
+        if self.revision != revision {
+            heights.removeAll(keepingCapacity: true)
+            self.revision = revision
+        }
+        if let height = heights[width] { return height }
+        let value = measure()
+        // A live resize can visit many fractional widths. A handful covers
+        // simultaneous vertical, horizontal and full-screen presentations.
+        if heights.count >= 4 { heights.removeAll(keepingCapacity: true) }
+        heights[width] = value
+        return value
+    }
+}
+
 extension SidebarNotebook {
     var sidebarMinimumHeight: Double { readable ? 88 : 128 }
 
     func sidebarHeight(width: Double) -> Double {
         guard readable else { return 128 }
         let availableTextWidth = max(100, width - 2 * QuickNotesMetrics.inset)
-        let bodyHeight = Self.editorHeight(String(continuousText.suffix(2_000)), width: availableTextWidth)
-        return min(280, max(112, bodyHeight + 24))
+        return noteHeightMeasurements.height(revision: textRevision, width: availableTextWidth) {
+            let bodyHeight = Self.editorHeight(String(continuousText.suffix(2_000)), width: availableTextWidth)
+            return min(280, max(112, bodyHeight + 24))
+        }
     }
 
     static func editorHeight(_ body: String, width: Double) -> Double {
@@ -34,8 +57,9 @@ extension SidebarNotebook {
             size: QuickNotesMetrics.bodySize, spacing: QuickNotesMetrics.bodySpacing)))
     }
 
-    static func taskRowHeight(_ body: String, width: Double) -> Double {
-        min(80, max(28, QuickNotesMetrics.textHeight(body, width: width, size: 13, spacing: 1)))
+    static func taskRowHeight(_ body: String, width: Double, isSidebar: Bool = true) -> Double {
+        let height = max(28, QuickNotesMetrics.textHeight(body, width: width, size: 13, spacing: 1))
+        return isSidebar ? min(80, height) : height
     }
 }
 
@@ -44,7 +68,6 @@ extension SidebarNotebook {
 struct QuickNotesCard: View {
     let notebook: SidebarNotebook
     var editorSession: NotebookTextEditor.Session? = nil
-    let openLibrary: (UUID?) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -57,6 +80,7 @@ struct QuickNotesCard: View {
                     fontSize: QuickNotesMetrics.bodySize, lineSpacing: QuickNotesMetrics.bodySpacing,
                     foreground: SidebarTextColor.primary, startsAtEnd: true,
                     revision: notebook.textRevision, position: notebook.editingPosition, session: editorSession,
+                    documentHistory: notebook.documentHistory,
                     onTextEdit: { [notebook] in notebook.acceptContinuousEdit($0, text: $1) })
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.horizontal, QuickNotesMetrics.inset)

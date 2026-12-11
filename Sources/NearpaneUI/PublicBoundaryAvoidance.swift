@@ -6,6 +6,14 @@ import Foundation
 import NearpaneCore
 import Observation
 
+/// Foundation can change a missing child's directory hint while resolving it.
+/// Compare filesystem paths, not that URL presentation detail; an actual
+/// symbolic-link redirection still changes the resolved path and is refused.
+private func isUnredirectedBoundaryPath(_ url: URL) -> Bool {
+    let path = url.standardizedFileURL.path
+    return url.isFileURL && !path.isEmpty && path == url.resolvingSymlinksInPath().standardizedFileURL.path
+}
+
 /// The public Host's boundary service. No Spaces engine or tiling coordinator is
 /// constructed. Permission requests are explicit actions in the sole main window.
 @Observable @MainActor
@@ -56,8 +64,7 @@ public final class PublicBoundaryAvoidance {
             let legacy = support.deletingLastPathComponent().appendingPathComponent("WorkRect/management.json")
             if FileManager.default.fileExists(atPath: legacy.path) {
                 do {
-                    guard legacy.standardizedFileURL == legacy.resolvingSymlinksInPath().standardizedFileURL,
-                          directory.standardizedFileURL == directory.resolvingSymlinksInPath().standardizedFileURL else {
+                    guard isUnredirectedBoundaryPath(legacy), isUnredirectedBoundaryPath(directory) else {
                         throw CocoaError(.fileReadNoPermission)
                     }
                     if let selected = try PublicBoundaryPolicy.legacyEnabled(from: Data(contentsOf: legacy)) {
@@ -89,10 +96,18 @@ public final class PublicBoundaryAvoidance {
         }
     }
 
+    /// Called after the cancelled termination's accepted work has finished.
+    /// Reopen settings and observation, while retaining restoration-only mode
+    /// until the user explicitly changes the avoidance setting.
+    public func resumeAfterCancelledQuit() {
+        guard finishCompleted, let host else { return }
+        start(host: host)
+    }
+
     public func setEnabled(_ value: Bool) {
         guard !finishing else { return }
         do {
-            guard directory.standardizedFileURL == directory.resolvingSymlinksInPath().standardizedFileURL else {
+            guard isUnredirectedBoundaryPath(directory) else {
                 throw CocoaError(.fileWriteNoPermission)
             }
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
@@ -190,7 +205,8 @@ public final class PublicBoundaryAvoidance {
                 let reservations = try PublicBoundaryPolicy.reservations(configuration: host.configuration, screens: screens,
                                                                          presentationFrames: presentationFrames)
                 observedReservations = reservations
-                let trusted = AXIsProcessTrusted(), applications = processes()
+                let trusted = AXIsProcessTrusted()
+                let applications = trusted ? processes() : []
                 if enabled || pendingRecoveryCount > 0 { observation.update(processes: applications, trusted: trusted) }
                 else { observation.stop() }
                 await refresh(processes: applications, reservations: reservations, visibleAreas: visibleAreas(screens), trusted: trusted)
@@ -208,7 +224,9 @@ public final class PublicBoundaryAvoidance {
         guard !finishing, preferenceRevision == revision, recoveryAttempt == attempt else { return }
         needsPermission = !trusted && ((enabled && !recoveringAfterQuit) || report.pending > 0)
         apply(report)
-        if report.needsFollowup { scheduleRefresh(settling: true) }
+        // A movement or explicit refresh queued while this worker was running
+        // already samples sooner. Do not replace it with a slower settling read.
+        if report.needsFollowup && scheduledRefresh == nil && !refreshRequested { scheduleRefresh(settling: true) }
     }
 
     private func visibleAreas(_ screens: [ScreenGeometry]) -> [SurfaceRect] {
@@ -246,7 +264,7 @@ public final class PublicBoundaryAvoidance {
         observation.stop()
         let report = await worker.finish(processes: processes, visibleAreas: visibleAreas,
             preferenceRevision: preferenceRevision, trusted: trusted)
-        needsPermission = !trusted && report.pending > 0
+        needsPermission = !trusted && report.pending > 0 && !report.recoveryBlocked
         apply(report)
         if report.pending > 0 || report.recoveryBlocked {
             // Continue restoration only. Previously restored windows must not
@@ -334,8 +352,39 @@ enum PublicBoundaryRecoveryReason: CaseIterable, Equatable, Sendable {
     }
 }
 
+/// Only on-screen windows can receive a new adjustment. Recovery still
+/// needs an AX inventory when a window has no WindowServer row at all.
+struct PublicBoundarySurface: Sendable {
+    let pid: Int32, number: UInt32
+    let frame: SurfaceRect
+    let onScreen: Bool
+
+    static func needsInventory(_ owned: [Self], adjusting: Bool, recovering: Bool) -> Bool {
+        recovering || (adjusting && owned.contains(where: \.onScreen))
+    }
+
+    func needsDetails(axFrame: SurfaceRect, reservations: [PublicBoundaryReservation], recovering: Bool) -> Bool {
+        // Use both readings during transitions. Never rely on the earlier CG
+        // snapshot alone to dismiss a window moving toward an edge.
+        recovering || (onScreen && reservations.contains {
+            $0.overlapsReservedStrip(axFrame) || $0.overlapsReservedStrip(frame)
+        })
+    }
+}
+
 /// AX and disk I/O stay off the main actor. Every write has a durable before/after
 /// record, a process-birth check, a retained AX element and real geometry readback.
+enum PublicBoundaryProcessState: Sendable {
+    case running(UInt64), ended, unknown
+    func hasEnded(_ originalLaunch: UInt64) -> Bool {
+        switch self {
+        case .ended: true
+        case .running(let launch): launch != originalLaunch
+        case .unknown: false
+        }
+    }
+}
+
 private actor PublicBoundaryWorker: PublicBoundaryWorking {
     private nonisolated let preference = PublicBoundaryPreferenceSignal()
     private var currentPreferenceRevision: UInt64 = 0
@@ -347,11 +396,6 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         let frame: SurfaceRect
         let onScreen: Bool
         var id: String { "\(pid):\(launch):\(number)" }
-    }
-    private struct Surface {
-        let pid: Int32, number: UInt32
-        let frame: SurfaceRect
-        let onScreen: Bool
     }
     private let directory: URL
     private var journal: URL { directory.appendingPathComponent("recovery.json") }
@@ -366,6 +410,9 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
     private var issue: String?
     private var recoveryGate = PublicBoundaryRecoveryGate()
     private var recoveryReasons: [String: PublicBoundaryRecoveryReason] = [:]
+    // Compare with the last *durable* state. An empty dictionary after a failed
+    // commit is still dirty, while a clean shutdown needs no filesystem write.
+    private var committedEntries: [String: PublicBoundaryRecord] = [:]
     private var recoveryCommitPending = false
     private var fullscreenObservations = Set<String>()
     private var accessibilityWindowNumbers: [Int32: (numbers: Set<UInt32>, complete: Bool)] = [:]
@@ -390,29 +437,44 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
     init(directory: URL) { self.directory = directory }
     deinit { if lease >= 0 { _ = flock(lease, LOCK_UN); _ = Darwin.close(lease) } }
 
+    private func readJournal() throws -> [String: PublicBoundaryRecord] {
+        guard isUnredirectedBoundaryPath(directory) else { throw CocoaError(.fileReadNoPermission) }
+        var metadata = stat()
+        guard lstat(journal.path, &metadata) == 0 else {
+            // Only a proven absence is empty. An unreadable directory can
+            // still contain a live user's window recovery information.
+            if errno == ENOENT { return [:] }
+            throw CocoaError(.fileReadNoPermission)
+        }
+        guard metadata.st_mode & S_IFMT == S_IFREG else { throw CocoaError(.fileReadCorruptFile) }
+        guard isUnredirectedBoundaryPath(journal) else { throw CocoaError(.fileReadNoPermission) }
+        // v1 writers had no count or byte limit. Every valid v1 record is
+        // a restoration obligation, including the 513th and later windows.
+        let data = try Data(contentsOf: journal, options: .mappedIfSafe)
+        let saved = try JSONDecoder().decode(Journal.self, from: data)
+        guard saved.format == 1, saved.windows.allSatisfy(\.valid),
+              Set(saved.windows.map(\.id)).count == saved.windows.count else { throw CocoaError(.fileReadCorruptFile) }
+        return Dictionary(uniqueKeysWithValues: saved.windows.map { ($0.id, $0) })
+    }
+
     private func load() throws {
         guard !loaded else { return }
-        guard directory.standardizedFileURL == directory.resolvingSymlinksInPath().standardizedFileURL else { throw CocoaError(.fileReadNoPermission) }
+        guard isUnredirectedBoundaryPath(directory) else { throw CocoaError(.fileReadNoPermission) }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let fd = Darwin.open(directory.appendingPathComponent("owner.lock").path, O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, mode_t(0o600))
         guard fd >= 0 else { throw CocoaError(.fileWriteNoPermission) }
         guard flock(fd, LOCK_EX | LOCK_NB) == 0 else { _ = Darwin.close(fd); throw CocoaError(.fileLocking) }
         lease = fd
         defer { if !loaded && lease >= 0 { _ = flock(lease, LOCK_UN); _ = Darwin.close(lease); lease = -1 } }
-        if FileManager.default.fileExists(atPath: journal.path) {
-            guard !journal.resolvingSymlinksInPath().path.isEmpty, journal == journal.resolvingSymlinksInPath() else { throw CocoaError(.fileReadNoPermission) }
-            let data = try Data(contentsOf: journal)
-            guard data.count <= 512 * 1024 else { throw CocoaError(.fileReadCorruptFile) }
-            let saved = try JSONDecoder().decode(Journal.self, from: data)
-            guard saved.format == 1, saved.windows.count <= 512, saved.windows.allSatisfy(\.valid),
-                  Set(saved.windows.map(\.id)).count == saved.windows.count else { throw CocoaError(.fileReadCorruptFile) }
-            entries = Dictionary(uniqueKeysWithValues: saved.windows.map { ($0.id, $0) })
-        }
+        entries = try readJournal()
+        committedEntries = entries
         loaded = true
     }
 
     private func save() throws {
+        guard recoveryCommitPending || entries != committedEntries else { return }
         recoveryCommitPending = true
+        guard entries.values.allSatisfy(\.valid) else { throw CocoaError(.fileWriteUnknown) }
         guard lease >= 0 else { throw CocoaError(.fileLocking) }
         try JSONEncoder().encode(Journal(windows: entries.values.sorted { $0.id < $1.id })).write(to: journal, options: .atomic)
         // Flush the committed journal before changing a user's window.
@@ -420,11 +482,54 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         guard fd >= 0 else { throw CocoaError(.fileWriteNoPermission) }
         defer { _ = Darwin.close(fd) }
         guard fsync(fd) == 0 else { throw CocoaError(.fileWriteUnknown) }
+        committedEntries = entries
         recoveryCommitPending = false
+    }
+
+    /// Independent of AX and the visible Space. A missing process-list entry,
+    /// a read error or an inaccessible window is never proof of termination.
+    private func pruneEndedProcesses() throws {
+        var observations: [Int32: PublicBoundaryProcessState] = [:]
+        let original = entries
+        var expired = [String]()
+        for (key, record) in entries {
+            let state: PublicBoundaryProcessState
+            if let known = observations[record.pid] { state = known }
+            else {
+                if let image = try? OrdinaryProcessImage.read(record.pid) {
+                    state = .running(image.launch)
+                } else if Darwin.kill(record.pid, 0) != 0 && errno == ESRCH {
+                    state = .ended
+                } else { state = .unknown }
+                observations[record.pid] = state
+            }
+            guard state.hasEnded(record.launch) else { continue }
+            entries[key] = nil
+            expired.append(key)
+        }
+        // Keep all outstanding obligations and leases until the pruning
+        // transaction is durable, even in a mixed live/expired journal.
+        do { try save() } catch { entries = original; throw error }
+        for key in expired {
+            userGeometry.remove(key)
+            completedGeometry.remove(key)
+            appliedGeometry.remove(key)
+            retained[key] = nil
+            windowLeases[key] = nil
+            previous[key] = nil
+            awaitingAdjustmentConfirmation[key] = nil
+            refusedAdjustments[key] = nil
+            elementGenerations[key] = nil
+            recoveryReasons[key] = nil
+        }
     }
 
     func tick(processes: [PublicBoundaryProcess], reservations: [PublicBoundaryReservation], visibleAreas: [SurfaceRect],
               enabled: Bool, preferenceRevision: UInt64, trusted: Bool) -> PublicBoundaryReport {
+        // A settling request belongs only to the observation that produced
+        // it. Early returns (notably revoked AX access) must not keep a
+        // previous 350 ms retry alive indefinitely.
+        needsFollowup = false
         guard let allowAvoidance = recoveryGate.allowsAdjustment(enabled: enabled, preferenceRevision: preferenceRevision) else {
             return report("窗口避让设置已更新。")
         }
@@ -433,13 +538,9 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             return .init(managed: entries.count, pending: entries.count,
                 message: "无法打开避让恢复记录，已停止调整窗口。" + error.localizedDescription, recoveryBlocked: true)
         }
+        do { try pruneEndedProcesses() }
+        catch { return report("窗口恢复记录尚未确认保存：" + error.localizedDescription) }
         if !allowAvoidance && entries.isEmpty {
-            // A failed final fsync is still unfinished recovery, even when all
-            // windows restored in memory. Retry that commit before reporting it.
-            if recoveryCommitPending {
-                do { try save() }
-                catch { return report("窗口恢复记录尚未确认保存：" + error.localizedDescription) }
-            }
             return report("窗口避让已关闭。")
         }
         guard trusted else {
@@ -449,9 +550,8 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         }
         observationRound &+= 1
         desktopReading = nil
-        needsFollowup = false
         guard ordinaryDesktop() else { return report(desktopPauseMessage()) }
-        let windows = snapshot(processes)
+        let windows = snapshot(processes, reservations: allowAvoidance ? reservations : [])
         guard ordinaryDesktop() else { return report(desktopPauseMessage()) }
         do {
             if recoverFirst || !allowAvoidance || reservations != lastReservations {
@@ -490,7 +590,8 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 guard ordinary(window.element, forRecovery: false) else { continue }
                 try confirmPendingAdjustment(window)
                 let correction: SurfaceRect?
-                do { correction = try PublicBoundaryPolicy.correction(window.frame, reservations: reservations, minimum: minimum(window.element)) }
+                do { correction = try PublicBoundaryPolicy.correction(window.frame, reservations: reservations,
+                    minimum: minimum(window.element), visibleAreas: visibleAreas) }
                 catch { unavailable += 1; issue = "此窗口的最小尺寸无法容纳在当前工作区域。"; continue }
                 guard let target = correction else {
                     refusedAdjustments.removeValue(forKey: window.id)
@@ -531,20 +632,26 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
 
     func finish(processes: [PublicBoundaryProcess], visibleAreas: [SurfaceRect],
                 preferenceRevision: UInt64, trusted: Bool) -> PublicBoundaryReport {
+        needsFollowup = false
         recoveryGate.beginRecovery(preferenceRevision: preferenceRevision)
         do {
+            // A worker that never obtained a lease never adjusted a window.
+            // A read-only, empty profile must not need a new lock just to quit.
+            if !loaded, lease < 0, !recoveryCommitPending, entries.isEmpty, try readJournal().isEmpty {
+                return report("无需恢复窗口。")
+            }
             try load()
+            try pruneEndedProcesses()
             guard entries.isEmpty || trusted else {
                 invalidateGeometryObservations()
                 return report("等待辅助功能授权，以恢复尚未还原的窗口。")
             }
             observationRound &+= 1
             desktopReading = nil
-            needsFollowup = false
             var windows: [Window] = []
             if !entries.isEmpty {
                 guard ordinaryDesktop() else { return report(desktopPauseMessage()) }
-                windows = snapshot(processes)
+                windows = snapshot(processes, reservations: [])
                 guard ordinaryDesktop() else { return report(desktopPauseMessage()) }
             }
             try restore(windows: windows, visibleAreas: visibleAreas)
@@ -794,7 +901,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             // and first recovery never use this reservation-preserving path.
             if let reservations, matches[key]?.onScreen == true, record.pendingFrames.isEmpty,
                let desired = try? (PublicBoundaryPolicy.correction(record.original, reservations: reservations,
-                    minimum: minimum(element)) ?? record.original), PublicBoundaryPolicy.close(current, desired) {
+                    minimum: minimum(element), visibleAreas: visibleAreas) ?? record.original), PublicBoundaryPolicy.close(current, desired) {
                 continue
             }
             do {
@@ -904,7 +1011,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         }
     }
 
-    private func recoveryGeometry(_ number: UInt32) -> Surface? {
+    private func recoveryGeometry(_ number: UInt32) -> PublicBoundarySurface? {
         guard let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, number) as? [[String: Any]],
               rows.count == 1, let row = rows.first,
               (row[kCGWindowNumber as String] as? NSNumber)?.uint32Value == number,
@@ -972,12 +1079,12 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         return PublicBoundaryPolicy.close(window.frame, .init(x: rectangle.minX, y: rectangle.minY, width: rectangle.width, height: rectangle.height), tolerance: 2)
     }
 
-    private func snapshot(_ processes: [PublicBoundaryProcess]) -> [Window] {
+    private func snapshot(_ processes: [PublicBoundaryProcess], reservations: [PublicBoundaryReservation]) -> [Window] {
         unmatchedVisibleFrames = []
         fullscreenObservations.removeAll()
         accessibilityWindowNumbers.removeAll()
         guard let raw = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]] else { return [] }
-        let surfaces: [Surface] = raw.compactMap { row in
+        let surfaces: [PublicBoundarySurface] = raw.compactMap { row in
             guard (row[kCGWindowLayer as String] as? NSNumber)?.intValue == 0,
                   let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
                   let number = (row[kCGWindowNumber as String] as? NSNumber)?.uint32Value,
@@ -986,13 +1093,17 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             return .init(pid: pid, number: number, frame: .init(x: rectangle.minX, y: rectangle.minY, width: rectangle.width, height: rectangle.height),
                          onScreen: (row[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue == true)
         }
+        let byOwner = Dictionary(grouping: surfaces, by: \.pid)
+        let recovering = Set(entries.values.map(\.pid))
         var result: [Window] = []
         for process in processes {
             if Task.isCancelled { break }
+            let owned = byOwner[process.pid] ?? []
+            guard PublicBoundarySurface.needsInventory(owned, adjusting: !reservations.isEmpty,
+                recovering: recovering.contains(process.pid)) else { continue }
             guard let birth = try? OrdinaryProcessImage.read(process.pid).launch else { continue }
             let app = AXUIElementCreateApplication(process.pid)
             AXUIElementSetMessagingTimeout(app, 0.15)
-            let owned = surfaces.filter { $0.pid == process.pid }
             guard let elements = attribute(app, kAXWindowsAttribute) as? [AXUIElement] else {
                 unmatchedVisibleFrames += owned.filter { $0.onScreen }.map(\.frame); continue
             }
@@ -1021,8 +1132,14 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 let candidates = number > 0 ? owned.filter { $0.number == number }
                     : owned.filter { PublicBoundaryPolicy.close($0.frame, rectangle, tolerance: 2) }
                 guard candidates.count == 1, let candidate = candidates.first else { continue }
+                let matchedID = "\(process.pid):\(birth):\(candidate.number)"
+                guard candidate.needsDetails(axFrame: rectangle, reservations: reservations,
+                    recovering: entries[matchedID] != nil) else {
+                    used.insert(candidate.number)
+                    continue
+                }
                 let fullscreen = (attribute(element, "AXFullScreen") as? Bool) == true
-                if fullscreen { fullscreenObservations.insert("\(process.pid):\(birth):\(candidate.number)") }
+                if fullscreen { fullscreenObservations.insert(matchedID) }
                 if attribute(element, kAXSubroleAttribute) as? String != kAXStandardWindowSubrole || fullscreen {
                     used.insert(candidate.number); continue
                 }

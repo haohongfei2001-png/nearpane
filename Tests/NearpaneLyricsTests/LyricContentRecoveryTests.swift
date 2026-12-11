@@ -63,6 +63,114 @@ struct LyricContentRecoveryTests {
         #expect(await reopened.adjustment(for: song.recording, document: revised)?.userAdvanceMS == 900)
     }
 
+    @Test func failedIndexWritePreservesTheOldFormatAndTimingForIdenticalBytes() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = repository(root, transport: ContentRecoveryTransport(), online: false)
+        let song = selection()
+        let data = Data("[00:00.00]First\n[00:02.00]Second\n[00:06.00]Third".utf8)
+        let original = try await store.importLyrics(data, format: .lrc, for: song)
+        try await store.setAdvance(500, for: song.recording, document: original)
+        let index = root.appendingPathComponent("index-v1.json")
+        let committed = try Data(contentsOf: index)
+        try FileManager.default.removeItem(at: index)
+        try FileManager.default.createDirectory(at: index, withIntermediateDirectories: false)
+        await #expect(throws: (any Error).self) { _ = try await store.importLyrics(data, format: .plainText, for: song) }
+        #expect(try await resolve(store, song).originalFormat == .lrc)
+        try FileManager.default.removeItem(at: index)
+        try committed.write(to: index)
+        let reopened = repository(root, transport: ContentRecoveryTransport(), online: false)
+        let retained = try await resolve(reopened, song)
+        #expect(retained.originalFormat == .lrc && retained.timingLevel == .line)
+        #expect(await reopened.adjustment(for: song.recording, document: retained)?.userAdvanceMS == 500)
+        let plain = try await reopened.importLyrics(data, format: .plainText, for: song)
+        #expect(plain.timingLevel == .none)
+        #expect(await reopened.adjustment(for: song.recording, document: plain) == nil)
+        await #expect(throws: (any Error).self) { try await reopened.setAdvance(100, for: song.recording, document: plain) }
+        let last = repository(root, transport: ContentRecoveryTransport(), online: false)
+        #expect(try await resolve(last, song).originalFormat == .plainText)
+    }
+
+    @Test func accessTimestampWriteFailureCannotDeleteAValidOfflineCopy() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = repository(root, transport: ContentRecoveryTransport())
+        let song = selection()
+        let document = try await resolve(store, song)
+        await store.setOnlineEnabled(false)
+        let index = root.appendingPathComponent("index-v1.json")
+        let committed = try Data(contentsOf: index)
+        try FileManager.default.removeItem(at: index)
+        try FileManager.default.createDirectory(at: index, withIntermediateDirectories: false)
+        #expect(try await resolve(store, song).contentHash == document.contentHash)
+        try FileManager.default.removeItem(at: index)
+        try committed.write(to: index)
+        let reopened = repository(root, transport: ContentRecoveryTransport(), online: false)
+        #expect(try await resolve(reopened, song).contentHash == document.contentHash)
+    }
+
+    @Test func oldCountBoundariesKeepBindingsAndAdjustmentsReadableAfterRestart() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = repository(root, transport: ContentRecoveryTransport(), online: false)
+        let song = selection()
+        let data = Data("[00:00.00]First\n[00:02.00]Second".utf8)
+        let original = try await store.importLyrics(data, format: .lrc, for: song)
+        let index = root.appendingPathComponent("index-v1.json")
+        var json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: index)) as? [String: Any])
+        var bindings = try #require(json["bindings"] as? [String: String])
+        let file = try #require(bindings[song.recording.fingerprint])
+        for n in 1..<10_000 { bindings["fixture-\(n)"] = file }
+        json["bindings"] = bindings
+        json["adjustments"] = Dictionary(uniqueKeysWithValues: (0..<20_000).map { ("fixture-\($0)", 100) })
+        try JSONSerialization.data(withJSONObject: json).write(to: index)
+        let boundary = repository(root, transport: ContentRecoveryTransport(), online: false)
+        #expect(try await resolve(boundary, song).contentHash == original.contentHash)
+        let second = selection("other")
+        _ = try await boundary.importLyrics(data, format: .lrc, for: second)
+        try await boundary.setAdvance(300, for: song.recording, document: original)
+        let reopened = repository(root, transport: ContentRecoveryTransport(), online: false)
+        #expect(try await resolve(reopened, song).contentHash == original.contentHash)
+        #expect(try await resolve(reopened, second).originalFormat == .lrc)
+        #expect(await reopened.adjustment(for: song.recording, document: original)?.userAdvanceMS == 300)
+        try await reopened.setAdvance(400, for: song.recording, document: original)
+        let last = repository(root, transport: ContentRecoveryTransport(), online: false)
+        #expect(await last.adjustment(for: song.recording, document: original)?.userAdvanceMS == 400)
+    }
+
+    @Test func exceedingTheByteLimitRejectsOnlyTheNewChange() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = repository(root, transport: ContentRecoveryTransport(), online: false)
+        let song = selection()
+        let data = Data("[00:00.00]Original".utf8)
+        let original = try await store.importLyrics(data, format: .lrc, for: song)
+        let index = root.appendingPathComponent("index-v1.json")
+        var json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: index)) as? [String: Any])
+        var bindings = try #require(json["bindings"] as? [String: String])
+        let file = try #require(bindings[song.recording.fingerprint])
+        bindings[""] = file
+        json["bindings"] = bindings
+        let maximum = 4 * 1024 * 1024
+        let padding = maximum - (try JSONSerialization.data(withJSONObject: json)).count
+        bindings.removeValue(forKey: "")
+        bindings[String(repeating: "x", count: padding)] = file
+        json["bindings"] = bindings
+        let committed = try JSONSerialization.data(withJSONObject: json)
+        try #require(committed.count == maximum)
+        try committed.write(to: index)
+        let boundary = repository(root, transport: ContentRecoveryTransport(), online: false)
+        #expect(try await resolve(boundary, song).contentHash == original.contentHash)
+        do {
+            try await boundary.setAdvance(600, for: song.recording, document: original)
+            Issue.record("An oversized index was reported saved")
+        } catch LyricRepositoryError.indexFull {}
+        #expect(try Data(contentsOf: index) == committed)
+        let reopened = repository(root, transport: ContentRecoveryTransport(), online: false)
+        #expect(try await resolve(reopened, song).contentHash == original.contentHash)
+        #expect(await reopened.adjustment(for: song.recording, document: original) == nil)
+    }
+
     private func recording(_ fingerprint: String = "test-player:content-41") -> LyricDomain.RecordingIdentity {
         .init(fingerprint: fingerprint, platformIDs: [], isrc: nil, title: "Content Recovery Fixture",
               artists: ["Fixture Artist"], album: "Fixture Album", durationMS: 180_000, versionTags: [])

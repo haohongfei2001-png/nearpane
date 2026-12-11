@@ -15,6 +15,7 @@ public final class LyricAppModel: ObservableObject {
     @Published public private(set) var candidates: [LyricDomain.Candidate] = []
     @Published public private(set) var isResolving = false
     @Published public private(set) var isSearchingCandidates = false
+    @Published public private(set) var candidateFailure: String?
     @Published public private(set) var isPerformingCommand = false
     @Published public private(set) var isSavingAdjustment = false
     @Published public private(set) var hasRejectedLyrics = false
@@ -35,6 +36,9 @@ public final class LyricAppModel: ObservableObject {
     @Published public var lyricFailure: String?
     @Published public var presentation: LyricAuxiliaryPage?
     @Published public var controlsVisible = false
+    // A second surface can reveal already-visible controls without a new
+    // publication. A pending hide on the first surface then becomes stale.
+    private(set) var controlsRevealGeneration: UInt64 = 0
     /// Actual pointer/keyboard interaction, separate from accessibility's always-visible controls.
     @Published public var panelInteractionActive = false
     @Published public var songMenuIsOpen = false
@@ -254,6 +258,7 @@ public final class LyricAppModel: ObservableObject {
     }
 
     public func setControlsVisible(_ visible: Bool) {
+        if visible { controlsRevealGeneration &+= 1 }
         guard controlsVisible != visible else { return }
         controlsVisible = visible
         if !visible { scheduleReturnToCurrent() }
@@ -376,6 +381,7 @@ public final class LyricAppModel: ObservableObject {
     }
 
     public func show(_ page: LyricAuxiliaryPage) {
+        guard page != .candidates || settings.onlineLyrics else { return }
         presentation = page
         if page == .candidates { searchCandidates() }
     }
@@ -401,8 +407,8 @@ public final class LyricAppModel: ObservableObject {
                 // cancels display work while this actor call is queued.
                 try await repository.reject(rejected, for: selection.recording)
                 guard let self, self.isCurrent(selection, lyricRequest: requestID) else { return }
-                self.actionMessage = LyricLocalization.text("已停用这份歌词。可从歌曲菜单选择其他版本或导入歌词。",
-                    "These lyrics are no longer used. Choose another version or import lyrics from the song menu.")
+                self.actionMessage = LyricLocalization.text("已停用这份歌词。可为当前歌曲导入歌词。",
+                    "These lyrics are no longer used. You can import lyrics for this track.")
             } catch {
                 guard let self, self.isCurrent(selection, lyricRequest: requestID) else { return }
                 self.actionMessage = Self.message(for: error)
@@ -410,10 +416,10 @@ public final class LyricAppModel: ObservableObject {
         }
     }
     public func searchCandidates() {
-        guard !stopping, let selection = snapshot.selection else { return }
+        guard settings.onlineLyrics, !stopping, let selection = snapshot.selection else { return }
         cancelCandidateSearch()
         let requestID = candidateRequestID
-        isSearchingCandidates = true; actionMessage = nil
+        isSearchingCandidates = true; actionMessage = nil; candidateFailure = nil
         candidateTask = Task { [weak self, repository] in
             do {
                 let result = try await repository.searchCandidates(for: selection)
@@ -421,12 +427,12 @@ public final class LyricAppModel: ObservableObject {
                 self.candidates = result; self.isSearchingCandidates = false
             } catch {
                 guard let self, !Task.isCancelled, self.candidateRequestID == requestID, self.isCurrent(selection) else { return }
-                self.isSearchingCandidates = false; self.actionMessage = Self.message(for: error)
+                self.isSearchingCandidates = false; self.candidateFailure = Self.message(for: error); self.actionMessage = self.candidateFailure
             }
         }
     }
     public func choose(_ candidate: LyricDomain.Candidate) {
-        guard !stopping, let selection = snapshot.selection, Self.sameSession(candidate.request.selection, selection) else { return }
+        guard settings.onlineLyrics, !stopping, let selection = snapshot.selection, Self.sameSession(candidate.request.selection, selection) else { return }
         let requestID = beginLyricRequest(kind: .candidate)
         cancelCandidateSearch()
         lyricTask = Task { [weak self, repository] in
@@ -438,8 +444,9 @@ public final class LyricAppModel: ObservableObject {
             } catch { self?.finishFailure(error, for: selection, requestID: requestID, reportAction: true) }
         }
     }
+    public var canAdjustTiming: Bool { document?.supportsTimingAdjustment == true }
     public func changeAdvance(to value: Int64) {
-        guard !stopping, !isSavingAdjustment, let selection = snapshot.selection, let document else { return }
+        guard canAdjustTiming, !stopping, !isSavingAdjustment, let selection = snapshot.selection, let document else { return }
         let value = min(10_000, max(-10_000, value))
         adjustmentRequestID = UUID()
         let requestID = adjustmentRequestID
@@ -627,7 +634,7 @@ public final class LyricAppModel: ObservableObject {
     private func accept(_ value: LyricDomain.Document, for selection: LyricDomain.Selection, requestID: UUID) async {
         let timing = await repository.adjustment(for: selection.recording, document: value)
         guard isCurrent(selection, lyricRequest: requestID) else { return }
-        if document?.contentHash != value.contentHash { cancelAdjustment() }
+        if document?.id != value.id { cancelAdjustment() }
         document = value; adjustment = timing; advanceMS = timing?.userAdvanceMS ?? 0
         nextLyricRetryUptime = nil; lyricRetryAttempt = 0
         isResolving = false; lyricFailure = nil; actionMessage = nil; browsedCueIndex = nil; hasRejectedLyrics = false
@@ -668,6 +675,10 @@ public final class LyricAppModel: ObservableObject {
         lyricTask?.cancel(); lyricTask = nil
     }
     private func cancelCandidateSearch() {
+        if let candidateFailure {
+            if actionMessage == candidateFailure { actionMessage = nil }
+            self.candidateFailure = nil
+        }
         candidateRequestID = UUID()
         candidateTask?.cancel(); candidateTask = nil
         isSearchingCandidates = false
@@ -790,6 +801,7 @@ public final class LyricAppModel: ObservableObject {
                 await repository.setOnlineEnabled(enabled)
                 guard self.settings.onlineLyrics == enabled else { return }
                 guard self.lyricRequestKind != .localImport || !self.isResolving else { self.refreshFrame(); return }
+                if enabled && self.presentation == .candidates { self.searchCandidates() }
                 if enabled || (self.document == nil && !self.isResolving) { self.retryLyrics() }
                 else { self.refreshFrame() }
             }

@@ -51,7 +51,7 @@ public struct LyricMatcher: LyricMatching {
         // IDs support identity, but do not override an incompatible recording duration or title.
         if let delta = evidence.durationDeltaMS, delta > 5_000 { return false }
         if evidence.exactProviderIdentity {
-            return evidence.titleSimilarity.map { $0 >= 0.9 } ?? true
+            return evidence.titleSimilarity.map { $0 == 1 } ?? true
         }
         guard evidence.titleSimilarity == 1, evidence.mainArtistMatch == true,
               let delta = evidence.durationDeltaMS else { return false }
@@ -64,7 +64,7 @@ public struct LyricMatcher: LyricMatching {
         let padded = " " + source + " "
         let groups: [(String, [String])] = [
             ("live", [" live ", "现场", "現場", "演唱会", "演唱會", "ライブ"]),
-            ("remix", [" remix ", "混音"]), ("acoustic", [" acoustic ", " unplugged ", "不插电", "不插電"]),
+            ("cover", [" cover ", "翻唱"]), ("remix", [" remix ", "混音"]), ("acoustic", [" acoustic ", " unplugged ", "不插电", "不插電"]),
             ("instrumental", [" instrumental ", " karaoke ", "伴奏", "纯音乐", "純音樂"]),
             ("clean", [" clean ", " radio edit "]), ("explicit", [" explicit "]),
             ("sped_up", [" sped up ", " speed up ", " nightcore ", "加速"]),
@@ -76,16 +76,25 @@ public struct LyricMatcher: LyricMatching {
         // An explicit version field is evidence, even if the vocabulary above does not know it.
         for tag in recording.versionTags {
             let normalized = RecordingText.normalize(tag)
-            if !normalized.isEmpty { result.insert(normalized) }
+            guard !normalized.isEmpty else { continue }
+            // Playback may supply both the original localized marker and a
+            // matching title. Compare the same canonical marker on both sides.
+            let canonical = groups.first { _, terms in
+                terms.contains { RecordingText.normalize($0) == normalized }
+            }?.0
+            result.insert(canonical ?? normalized)
         }
         return result
     }
 
     private func similarity(_ left: String, _ right: String) -> Double {
         if left == right { return 1 }
-        let a = Set(left.split(separator: " "))
-        let b = Set(right.split(separator: " "))
+        let a = left.split(separator: " ")
+        let b = right.split(separator: " ")
         guard !a.isEmpty, !b.isEmpty else { return 0 }
-        return Double(a.intersection(b).count) / Double(a.union(b).count)
+        // Ranking may be fuzzy, but only an ordered title with identical
+        // multiplicities can score 1, including when rechecking a disk cache.
+        let matching = zip(a, b).filter { $0.0 == $0.1 }.count
+        return Double(matching) / Double(max(a.count, b.count))
     }
 }

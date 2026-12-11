@@ -1,0 +1,274 @@
+import AppKit
+import SwiftUI
+import Testing
+@testable import NearpaneTray
+
+/// Uses the production archive and native scroll/mouse paths. Replacing the
+/// hosted page models the same teardown as visiting another main-window page;
+/// it does not claim the app's navigation toolbar or an external file transfer.
+@MainActor @Suite(.serialized)
+struct FileArchiveContinuityTests {
+    private typealias Native = TrayCaptureSessionTests
+
+    @Test func fifthFileScrollsInPlaceOnVerticalAndHorizontalHosts() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let sources = (0..<5).map { root.appendingPathComponent("file-\($0).txt") }
+        for source in sources { try Data(source.lastPathComponent.utf8).write(to: source) }
+        let module = FileTrayModule(existingRoot: root.appendingPathComponent("saved"))
+        try module.start()
+        defer { module.stop() }
+        await module.importFiles(sources)
+        for size in [CGSize(width: 248, height: 144), CGSize(width: 216, height: 248)] {
+            let frame = CGRect(origin: .zero, size: size)
+            let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            defer { window.orderOut(nil); window.close() }
+            let hosting = NSHostingView(rootView: FileTraySurface(module).frame(width: size.width, height: size.height)
+                .transaction { $0.disablesAnimations = true })
+            hosting.sizingOptions = []
+            hosting.frame = frame
+            window.contentView = hosting
+            window.center()
+            window.orderFront(nil)
+            func boardScroll() -> NSScrollView? {
+                hosting.layoutSubtreeIfNeeded()
+                return views(hosting).compactMap { $0 as? NSScrollView }.first
+            }
+            func offsetFromLatest(_ scroll: NSScrollView) -> CGFloat {
+                guard let document = scroll.documentView else { return .infinity }
+                return document.isFlipped ? document.bounds.maxY - scroll.documentVisibleRect.maxY
+                    : scroll.documentVisibleRect.minY - document.bounds.minY
+            }
+            try await until("a four-file viewport at the latest end") {
+                guard let scroll = boardScroll(), let document = scroll.documentView else { return false }
+                return scroll.contentView.bounds.height <= 145 &&
+                    document.bounds.height - scroll.contentView.bounds.height >= 60 && abs(offsetFromLatest(scroll)) <= 2
+            }
+            let scroll = try #require(boardScroll())
+            try await scrollDown(scroll, in: window, delta: 24)
+            try await until("the fifth file enters the same viewport") { offsetFromLatest(scroll) >= 55 }
+            try await scrollDown(scroll, in: window, delta: -24)
+            try await until("the board returns to its latest end") { abs(offsetFromLatest(scroll)) <= 2 }
+            #expect(module.archivedFiles.count == 5 && module.rowCount == 2)
+        }
+    }
+
+    @Test func scrolledSelectionSurvivesLeavingReturningAndAnInventoryRefresh() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-file-browse-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let sources = (0..<60).map { root.appendingPathComponent(String(format: "Browse-%02d.txt", $0)) }
+        for source in sources { try Data(source.lastPathComponent.utf8).write(to: source) }
+        let module = FileTrayModule(existingRoot: root.appendingPathComponent("saved"))
+        try module.start()
+        defer { module.stop() }
+        await module.importFiles(sources)
+        let navigation = FileArchiveNavigationState()
+        navigation.query = "Browse-"
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 720, height: 420),
+            styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        func archive() -> AnyView {
+            AnyView(FileArchiveView(module: module, navigation: navigation)
+                .frame(width: 720, height: 420)
+                .environment(\.accessibilityEnabled, true)
+                .transaction { $0.disablesAnimations = true })
+        }
+        let hosting = NSHostingView(rootView: archive())
+        hosting.sizingOptions = []
+        hosting.frame = CGRect(x: 0, y: 0, width: 720, height: 420)
+        window.contentView = hosting
+        window.center()
+        window.orderFront(nil)
+        defer {
+            if let sheet = window.attachedSheet { window.endSheet(sheet); sheet.orderOut(nil) }
+            window.orderOut(nil)
+            window.close()
+        }
+        let screen = try #require(window.screen, "Native scrolling and the preview sheet require a real screen")
+        try #require(screen.visibleFrame.contains(window.frame), "The archive fixture must be inside its visible screen")
+        func scroll() -> NSScrollView? {
+            hosting.layoutSubtreeIfNeeded()
+            return views(hosting).compactMap { $0 as? NSScrollView }.first
+        }
+        try await until("the populated archive has a native scroll view") {
+            guard let value = scroll(), let document = value.documentView else { return false }
+            return document.bounds.height > value.contentView.bounds.height + 700
+        }
+        let initialScroll = try #require(scroll())
+        // Moving NSClipView directly bypasses SwiftUI's user-scroll path. Send
+        // a complete native wheel gesture through the actual hit responder;
+        // neither the content offset nor the binding is assigned by the test.
+        try await scrollDown(initialScroll, in: window)
+        func scrollObservation() -> String {
+            let anchor = navigation.scrollID?.uuidString ?? "nil"
+            return "offsetY=\(initialScroll.contentView.bounds.minY) documentHeight=\(initialScroll.documentView?.bounds.height ?? 0) " +
+                "viewportHeight=\(initialScroll.contentView.bounds.height) anchor=\(anchor)"
+        }
+        try await until("native scrolling publishes a noninitial content anchor", diagnostics: scrollObservation) {
+            guard let anchor = navigation.scrollID else { return false }
+            return anchor != module.archivedFiles.first?.id && initialScroll.contentView.bounds.minY > 500
+        }
+        print("FILE_ARCHIVE_NATIVE_SCROLL \(scrollObservation())")
+        let clip = initialScroll.contentView
+        let middle = clip.convert(CGPoint(x: clip.bounds.midX, y: clip.bounds.midY), to: nil)
+        try click(middle, in: window)
+        try await until("a real archive row click selects one file") { navigation.selection.ids.count == 1 }
+        let selected = navigation.selection.ids
+        // The production archive owns previewFile and the sheet. Exercise its
+        // visible action instead of presenting a test-only preview host here.
+        try await until("the selected row exposes the production preview button") {
+            hosting.layoutSubtreeIfNeeded()
+            return Native.accessibilityNode("file-archive-preview", in: window) != nil
+        }
+        let anchor = try #require(navigation.scrollID)
+        let before = initialScroll.contentView.bounds.minY
+        let rowPitch = try #require(initialScroll.documentView).bounds.height / CGFloat(sources.count)
+        #expect(navigation.query == "Browse-")
+        let preview = try #require(Native.accessibilityNode("file-archive-preview", in: window))
+        #expect(Native.accessibilityPress(preview))
+        func sheetObservation() -> String {
+            guard let sheet = window.attachedSheet else {
+                return "attachedSheet=nil parentVisible=\(window.isVisible) parentKey=\(window.isKeyWindow)"
+            }
+            return "sheetVisible=\(sheet.isVisible) frame=\(sheet.frame) " +
+                "name=\(Native.accessibilityNode("file-quick-look-name", in: sheet) != nil) " +
+                "close=\(Native.accessibilityNode("file-quick-look-close", in: sheet) != nil)"
+        }
+        try await until("the archive presents the real Quick Look sheet", diagnostics: sheetObservation) {
+            hosting.layoutSubtreeIfNeeded()
+            hosting.displayIfNeeded()
+            guard let sheet = window.attachedSheet, sheet.isVisible else { return false }
+            sheet.contentView?.layoutSubtreeIfNeeded()
+            sheet.contentView?.displayIfNeeded()
+            return Native.accessibilityNode("file-quick-look-name", in: sheet) != nil &&
+                Native.accessibilityNode("file-quick-look-close", in: sheet) != nil
+        }
+        let sheet = try #require(window.attachedSheet)
+        let selectedID = try #require(selected.first)
+        let originalIndex = try #require(module.archivedFiles.firstIndex(where: { $0.id == selectedID }))
+        let neighbour = module.archivedFiles[originalIndex + 1]
+        let next = try #require(Native.accessibilityNode("file-quick-look-next", in: sheet))
+        #expect(Native.accessibilityPress(next))
+        try await until("the next page hands off only its own saved copy", diagnostics: sheetObservation) {
+            Native.accessibilityNode("file-quick-look-drag-" + neighbour.id.uuidString, in: sheet) != nil
+        }
+        #expect(navigation.selection.ids == selected)
+        let previous = try #require(Native.accessibilityNode("file-quick-look-previous", in: sheet))
+        #expect(Native.accessibilityPress(previous))
+        try await until("the previous page restores the original file", diagnostics: sheetObservation) {
+            Native.accessibilityNode("file-quick-look-drag-" + selectedID.uuidString, in: sheet) != nil
+        }
+        let close = try #require(Native.accessibilityNode("file-quick-look-close", in: sheet))
+        let closeFrame = Native.accessibilityFrame(close)
+        print("FILE_ARCHIVE_QUICK_LOOK_AX name=file-quick-look-name close=file-quick-look-close frame=\(closeFrame)")
+        #expect(closeFrame.width >= 20 && closeFrame.height >= 20 && sheet.frame.contains(closeFrame))
+        #expect(navigation.query == "Browse-" && navigation.selection.ids == selected)
+        #expect(Native.accessibilityPress(close))
+        try await until("the production close action dismisses Quick Look", diagnostics: sheetObservation) {
+            hosting.layoutSubtreeIfNeeded()
+            hosting.displayIfNeeded()
+            return window.attachedSheet == nil
+        }
+        let afterPreview = try #require(scroll())
+        #expect(abs(afterPreview.contentView.bounds.minY - before) < 1)
+        #expect(navigation.query == "Browse-" && navigation.selection.ids == selected && navigation.scrollID == anchor)
+        print("FILE_ARCHIVE_QUICK_LOOK_RETURN beforeY=\(before) afterY=\(afterPreview.contentView.bounds.minY) selection=\(selected.count)")
+
+        hosting.rootView = AnyView(Color.clear.frame(width: 720, height: 420))
+        try await until("the archive has left the window") { scroll() == nil }
+        #expect(navigation.selection.ids == selected && navigation.scrollID == anchor)
+        hosting.rootView = archive()
+        func restoredObservation() -> String {
+            hosting.layoutSubtreeIfNeeded()
+            let candidates = views(hosting).compactMap { $0 as? NSScrollView }
+            let positions = candidates.map {
+                "offsetY=\($0.contentView.bounds.minY) documentHeight=\($0.documentView?.bounds.height ?? 0) " +
+                    "viewportHeight=\($0.contentView.bounds.height)"
+            }.joined(separator: " | ")
+            let currentAnchor = navigation.scrollID?.uuidString ?? "nil"
+            let savedIndex = module.archivedFiles.firstIndex { $0.id == anchor }
+            let currentIndex = module.archivedFiles.firstIndex { $0.id == navigation.scrollID }
+            return "beforeY=\(before) rowPitch=\(rowPitch) savedAnchor=\(anchor) currentAnchor=\(currentAnchor) " +
+                "savedIndex=\(savedIndex.map(String.init) ?? "nil") currentIndex=\(currentIndex.map(String.init) ?? "nil") " +
+                "selection=\(navigation.selection.ids.count) files=\(module.archivedFiles.count) " +
+                "revision=\(module.archiveRevision) scrolls=[\(positions)]"
+        }
+        try await until("the retained anchor is visible after page recreation", diagnostics: restoredObservation) {
+            guard let restored = scroll() else { return false }
+            return abs(restored.contentView.bounds.minY - before) <= rowPitch + 1
+        }
+        let restored = try #require(scroll())
+        #expect(navigation.query == "Browse-" && navigation.selection.ids == selected)
+        #expect(navigation.scrollID == anchor)
+        #expect(restored.contentView.bounds.minY > 500)
+        print("FILE_ARCHIVE_NATIVE_RETURN \(restoredObservation())")
+
+        let returnedPosition = restored.contentView.bounds.origin
+        await module.refresh()
+        try await Task.sleep(for: .milliseconds(80))
+        hosting.layoutSubtreeIfNeeded()
+        #expect(abs(restored.contentView.bounds.minY - returnedPosition.y) < 1)
+        #expect(navigation.selection.ids == selected && navigation.query == "Browse-")
+        #expect(module.archivedFiles.count == sources.count)
+        module.stop()
+        await module.finishStopping()
+    }
+
+    private func views(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
+
+    private func until(_ stage: String, diagnostics: () -> String = { "" }, _ ready: () -> Bool) async throws {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while !ready(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(15)) }
+        try #require(ready(), "Timed out: \(stage). \(diagnostics())")
+    }
+
+    private func scrollDown(_ scroll: NSScrollView, in window: NSWindow, delta: Int32 = -80) async throws {
+        try #require(window.isVisible && window.screen != nil)
+        let content = try #require(window.contentView)
+        for index in 0...8 {
+            content.layoutSubtreeIfNeeded()
+            let clip = scroll.contentView
+            let point = clip.convert(CGPoint(x: clip.bounds.midX, y: clip.bounds.midY), to: nil)
+            let hitPoint = content.superview?.convert(point, from: nil) ?? point
+            let hit = try #require(content.hitTest(hitPoint))
+            var ancestor: NSView? = hit
+            while let view = ancestor, view !== scroll { ancestor = view.superview }
+            try #require(ancestor === scroll && hit.window === window,
+                "Wheel input must hit the actual archive scroll hierarchy in its window")
+            let cg = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1,
+                wheel1: index < 8 ? delta : 0, wheel2: 0, wheel3: 0))
+            cg.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+            // Core Graphics phase values: began = 1, changed = 2, ended = 4.
+            cg.setIntegerValueField(.scrollWheelEventScrollPhase, value: index == 0 ? 1 : index < 8 ? 2 : 4)
+            let screen = window.convertPoint(toScreen: point)
+            cg.location = CGPoint(x: screen.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - screen.y)
+            let event = try #require(NSEvent(cgEvent: cg))
+            #expect(event.type == .scrollWheel && event.hasPreciseScrollingDeltas)
+            let phase: NSEvent.Phase = index == 0 ? .began : index < 8 ? .changed : .ended
+            #expect(event.phase.contains(phase))
+            if index == 0 {
+                print("FILE_ARCHIVE_WHEEL deltaY=\(event.scrollingDeltaY) responder=\(String(reflecting: type(of: hit)))")
+            }
+            hit.scrollWheel(with: event)
+            try await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
+    private func click(_ point: NSPoint, in window: NSWindow) throws {
+        let now = ProcessInfo.processInfo.systemUptime
+        let down = try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [],
+            timestamp: now, windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        let up = try #require(NSEvent.mouseEvent(with: .leftMouseUp, location: point, modifierFlags: [],
+            timestamp: now + 0.02, windowNumber: window.windowNumber, context: nil, eventNumber: 2, clickCount: 1, pressure: 0))
+        NSApp.postEvent(up, atStart: true)
+        NSApp.postEvent(down, atStart: true)
+        while let event = NSApp.nextEvent(matching: [.leftMouseDown, .leftMouseUp], until: Date(), inMode: .default, dequeue: true) {
+            NSApp.sendEvent(event)
+        }
+    }
+}

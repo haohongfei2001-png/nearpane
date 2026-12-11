@@ -40,6 +40,26 @@ struct NotebookTextProjection {
         return next
     }
 
+    /// Derive an edit when a native range was not available. For both
+    /// derived and explicit edits, recheck the selected UTF-16 text before
+    /// exposing an actionable selection to the next Copy or Cut.
+    static func selection(_ range: NSRange, from oldText: String, to newText: String,
+                          tracked: NSRange? = nil) -> NSRange {
+        let old = oldText as NSString, new = newText as NSString
+        guard range.location != NSNotFound, range.location >= 0, range.length >= 0,
+              range.location <= old.length, range.length <= old.length - range.location else {
+            return NSRange(location: new.length, length: 0)
+        }
+        let mapped = tracked ?? difference(from: oldText, to: newText).relocating(range)
+        let position = max(0, min(mapped.location, new.length))
+        guard mapped.location == position, mapped.length >= 0, mapped.length <= new.length - position,
+              mapped.length == 0 || (mapped.length == range.length &&
+                old.substring(with: range).utf16.elementsEqual(new.substring(with: mapped).utf16)) else {
+            return NSRange(location: position, length: 0)
+        }
+        return mapped
+    }
+
     /// Find the smallest changed span without cutting a surrogate pair. This
     /// also covers native undo, paste and committed Chinese input as one edit.
     func difference(from next: String) -> NotebookTextChange {
@@ -76,6 +96,18 @@ struct NotebookStructuralEdit: Sendable {
 }
 
 extension NotebookTextChange {
+    /// Track the originally selected text. Insertions at its leading edge
+    /// precede it, and at its trailing edge follow it. If an edit changes the
+    /// selection itself, collapse it so a later Cut cannot remove other text.
+    func relocating(_ selection: NSRange) -> NSRange {
+        let inserted = (replacement as NSString).length
+        if NSMaxRange(range) <= selection.location {
+            return NSRange(location: selection.location - range.length + inserted, length: selection.length)
+        }
+        if NSMaxRange(selection) <= range.location { return selection }
+        return NSRange(location: range.location + inserted, length: 0)
+    }
+
     /// Transform a composition's original range onto the current document.
     /// Remove only surviving characters from its base, preserving concurrent
     /// inserted text even inside a replaced range. At one insertion position,
@@ -214,6 +246,7 @@ extension SidebarNotebook {
     /// revision lets SwiftUI avoid comparing or resetting its own text echo.
     func acceptContinuousEdit(_ change: NotebookTextChange, text: String) -> NotebookTextAcceptance? {
         let current = continuousText
+        let previousRevision = textRevision
         guard let resolved = change.rebased(onto: current), resolved.isValid(in: current) else { return nil }
         let acceptedText = change.baseText == nil ? text :
             (current as NSString).replacingCharacters(in: resolved.range, with: resolved.replacement)
@@ -224,6 +257,10 @@ extension SidebarNotebook {
             acceptance.undo = NotebookTextUndo(
                 undo: { [weak self] text in self?.restoreContinuousUndo(structure.before, text: text) },
                 redo: { [weak self] text in self?.restoreContinuousUndo(structure.after, text: text) })
+        }
+        if !change.isUndoRedo, let source = change.undoSource {
+            documentHistory.record(resolved, before: current, beforeRevision: previousRevision,
+                                   structure: acceptance.undo, source: source)
         }
         return acceptance
     }
@@ -268,9 +305,17 @@ extension SidebarNotebook {
             let localRange = NSRange(location: change.range.location - firstRange.location, length: change.range.length)
             let body = projection.sections.count == 1 ? text :
                 (current.body as NSString).replacingCharacters(in: localRange, with: change.replacement)
+            // Deleting the suffix of a joined section leaves the inverse
+            // insertion exactly at the next section's start. Its offset alone
+            // cannot identify the original day, even for one backspace.
+            let touchesJoin = !change.isUndoRedo && change.replacement.isEmpty &&
+                first + 1 < projection.sections.count &&
+                NSMaxRange(change.range) == projection.sections[first + 1].bodyRange.location
+            let before = touchesJoin ? notebookRecords : nil
             let saved = journalUpdateRecord(id, body: body,
                 change: NotebookTextChange(range: localRange, replacement: change.replacement),
                 asynchronously: asynchronously, at: now, timeZone: timeZone)
+            if let before { lastStructuralEdit = .init(before: before, after: notebookRecords) }
             // Even a disk error keeps the accepted edit in memory.
             continuousProjectionCache = projection.replacingBody(at: first, with: body, text: text)
             return saved

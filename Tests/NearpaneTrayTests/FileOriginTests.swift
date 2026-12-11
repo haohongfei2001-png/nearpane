@@ -3,6 +3,47 @@ import Testing
 @testable import NearpaneTray
 
 struct FileOriginTests {
+    @Test func samePathAndTimestampHaveStableDistinctVersionHintsEvenWithAPrefixCollision() async throws {
+        let source = URL(fileURLWithPath: "/work/季度报告.txt")
+        let records = ["11111111-0000-0000-0000-000000000001", "11111111-0000-0000-0000-000000000002"]
+            .map { SavedTrayFile(id: UUID(uuidString: $0)!, url: source, savedAt: .distantPast, importedFrom: source) }
+        let hints = SavedTrayFile.originHints(in: records)
+        #expect(Set(hints.values).count == 2)
+        #expect(SavedTrayFile.originHints(in: Array(records.reversed())) == hints)
+        let snapshot = try await FileArchiveIndex().snapshot(files: records, revision: 1, query: "季度")
+        #expect(snapshot.originHints == hints)
+        let labels = records.compactMap { file in hints[file.id].map { file.accessibleOrigin($0) } }
+        #expect(Set(labels).count == 2 && labels.allSatisfy { $0.contains(source.path) })
+    }
+
+    @Test func fiveVersionsKeepTheirLabelsAcrossFilteringRestartAndRemovingOneCopy() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        let source = root.appendingPathComponent("report.txt")
+        let store = TrayFileStore(root: root.appendingPathComponent("saved"))
+        var records: [SavedTrayFile] = []
+        for version in 1...5 {
+            try Data("v\(version)".utf8).write(to: source)
+            records.append(try await store.save(source))
+        }
+        let hints = SavedTrayFile.originHints(in: records)
+        #expect(Set(hints.values).count == 5)
+        let reopened = TrayFileStore(root: store.root)
+        let files = try await reopened.recent()
+        let filtered = try await FileArchiveIndex().snapshot(files: files, revision: 1, query: "report")
+        #expect(filtered.originHints == hints && filtered.files.count == 5)
+        let removed = records[2]
+        let outside = root.appendingPathComponent("moved.txt")
+        try await reopened.trash(removed) { try FileManager.default.moveItem(at: $0, to: outside) }
+        let remaining = try await reopened.recent()
+        let reduced = SavedTrayFile.originHints(in: remaining)
+        #expect(remaining.count == 4 && reduced[removed.id] == nil)
+        for file in remaining { #expect(reduced[file.id] == hints[file.id]) }
+        #expect(try Data(contentsOf: source) == Data("v5".utf8))
+    }
+
     @Test func equalSizeSameNamedImportsRetainDistinctRealOriginsAcrossRestartAndRename() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -56,7 +97,8 @@ struct FileOriginTests {
         #expect(!inventory.incomplete && inventory.files.count == 2)
         #expect(inventory.files.allSatisfy { $0.importedFrom == nil && $0.originDescription == nil })
         #expect(inventory.files.first { $0.id == ids[0] }?.savedAt == date)
-        #expect(Set(SavedTrayFile.originHints(in: inventory.files).values) == ["来源未记录"])
+        let legacyHints = Set(SavedTrayFile.originHints(in: inventory.files).values)
+        #expect(legacyHints.count == 2 && legacyHints.allSatisfy { $0.contains("来源未记录") })
         let old = try #require(inventory.files.first { $0.id == ids[0] })
         _ = try await store.rename(old, to: "旧资料.txt")
         #expect(try await store.recent().first { $0.id == ids[0] }?.importedFrom == nil)

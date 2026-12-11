@@ -38,7 +38,9 @@ struct TrayWarehouseScrollGeometry {
         let afterFirst = offset - padding - firstRowHeight - gap
         var row = min(rowCount - 1, afterFirst < 0 ? 0 : 1 + Int(floor(afterFirst / pitch)))
         if row + 1 < rowCount, offset >= rowTop(row) + size(at: row * columnCount).height { row += 1 }
-        return .init(slot: slots[row * columnCount], offsetWithinRow: offset - rowTop(row))
+        let start = row * columnCount
+        guard let item = slots[start...].prefix(columnCount).first(where: { $0 != .spacer }) else { return nil }
+        return .init(slot: item, offsetWithinRow: offset - rowTop(row))
     }
     func offset(for anchor: TrayWarehouseAnchor?) -> CGFloat? {
         guard let anchor, let index = slots.firstIndex(of: anchor.slot) else { return nil }
@@ -150,6 +152,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
         private var geometry: TrayWarehouseScrollGeometry?
         private var builder: (TrayContentSlot, CGSize) -> AnyView = { _, _ in AnyView(EmptyView()) }
         private var unfolded = false
+        private var leadingSpace: Bool?
         private var updating = false
         private var wheelActive = false
         private var returningToLatest = false
@@ -229,7 +232,10 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             let distance = distanceFromLatest(in: scroll)
             module.warehouseScrollAnchor = geometry.anchor(at: max(0, scroll.contentView.bounds.minY))
             module.recordScrollOffset(distance, browsing: true)
-            if !scroll.deliveringWheel && !wheelActive { scheduleSettle() }
+            // The last wheel event can precede the last native animation frame.
+            // Once the input stream has ended, wait for quiet bounds movement
+            // too. Do not start settling during an active touch or inertia.
+            if !scroll.deliveringWheel && (settleTimer != nil || !wheelActive) { scheduleSettle() }
         }
 
         func update(_ next: TrayWarehouseScroll, in scroll: CaptureAwareScrollView) {
@@ -237,6 +243,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             let enteringCapture = next.captureActive && !scroll.captureActive
             let leavingCapture = !next.captureActive && scroll.captureActive
             if changedModule {
+                leadingSpace = nil
                 unfolded = next.module.browsingWarehouse || next.module.warehouseScrollAnchor != nil
                 suspendedAnchor = nil
             }
@@ -286,8 +293,22 @@ struct TrayWarehouseScroll: NSViewRepresentable {
                   let layout = collection.collectionViewLayout as? NSCollectionViewFlowLayout else { return }
             updating = true
             defer { updating = false }
-            let projected = unfolded || !value.hasOverflow ? value.slots
+            var projected = unfolded || !value.hasOverflow ? value.slots
                 : value.module.latestSlots.filter(value.slots.contains)
+            // Reveal the fifth image above the same two-by-two grid. An odd
+            // number of preceding images otherwise swaps all four columns on
+            // the first wheel event. Keep this alignment throughout the gesture
+            // so arrivals can still be inserted without recycling a held cell.
+            if !unfolded || value.columns != 2 || projected.contains(.camera) {
+                leadingSpace = nil
+            } else {
+                if leadingSpace == nil {
+                    let latest = value.module.latestImageSlots
+                    leadingSpace = !latest.isEmpty && projected.suffix(latest.count).elementsEqual(latest)
+                        && (projected.count - latest.count) % 2 == 1
+                }
+                if leadingSpace == true && !projected.isEmpty { projected.insert(.spacer, at: 0) }
+            }
             let next = TrayWarehouseScrollGeometry(slots: projected, cell: value.cell, gap: value.rowGap,
                 padding: value.padding, compactEntryHeight: unfolded ? nil : value.compactEntryHeight,
                 columns: value.columns)
@@ -359,7 +380,8 @@ struct TrayWarehouseScroll: NSViewRepresentable {
         func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
             let item = collectionView.makeItem(withIdentifier: WarehouseItem.identifier, for: indexPath)
             if let item = item as? WarehouseItem, indexPath.item < slots.count, let geometry {
-                item.representedObject = String(describing: slots[indexPath.item])
+                let slot = slots[indexPath.item]
+                item.representedObject = slot == .spacer ? nil : String(describing: slot)
                 item.configure(builder(slots[indexPath.item], geometry.size(at: indexPath.item)))
             }
             return item

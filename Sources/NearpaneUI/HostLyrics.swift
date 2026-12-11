@@ -92,18 +92,24 @@ final class HostLyrics: HostModule {
     }
 
     func setMounted(_ mounted: Bool, surface: UUID) {
-        if mounted { mountedSurfaces.insert(surface) } else { mountedSurfaces.remove(surface) }
+        if mounted {
+            mountedSurfaces.insert(surface)
+        } else if mountedSurfaces.remove(surface) != nil && mountedSurfaces.isEmpty {
+            // The last view may already be gone when isVisible changes.
+            clearPanelInteraction()
+        }
         updateVisibility()
         scheduleRefresh()
     }
     func setHostHidden(_ hidden: Bool) {
         hostHidden = hidden
-        if hidden {
-            module.model.panelInteractionActive = false
-            module.model.setControlsVisible(false)
-        }
+        if hidden { clearPanelInteraction() }
         updateVisibility()
         scheduleRefresh()
+    }
+    private func clearPanelInteraction() {
+        if module.model.panelInteractionActive { module.model.panelInteractionActive = false }
+        module.model.setControlsVisible(false)
     }
     private func scheduleRefresh() {
         guard !pendingRefresh else { return }
@@ -172,6 +178,7 @@ final class HostLyrics: HostModule {
 struct HostLyricsCard: View {
     let lyrics: HostLyrics
     var presented = true
+    var onContentUse: () -> Void = {}
     @ViewState private var surfaceID = UUID()
     var body: some View {
         GeometryReader { geometry in
@@ -182,12 +189,12 @@ struct HostLyricsCard: View {
             ScrollView(.vertical) {
                 Group {
                     if lyrics.hasRenderableTrack {
-                        lyrics.module.view
+                        NearpaneLyricsView(module: lyrics.module, onContentUse: onContentUse)
                     } else {
                         // The user explicitly opened this workspace. Normal idle,
                         // a pending session and missing Automation permission
                         // must be usable states rather than an empty card.
-                        HostLyricsIdleCard(lyrics: lyrics, model: lyrics.module.model)
+                        HostLyricsIdleCard(lyrics: lyrics, model: lyrics.module.model, onContentUse: onContentUse)
                     }
                 }
                     .frame(height: max(geometry.size.height, CGFloat(lyrics.height)))
@@ -211,31 +218,104 @@ struct HostLyricsCard: View {
 private struct HostLyricsIdleCard: View {
     let lyrics: HostLyrics
     @ObservedObject var model: LyricAppModel
+    let onContentUse: () -> Void
 
     var body: some View {
         VStack(spacing: 8) {
-            Text(model.actionMessage ?? lyrics.status)
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .lineLimit(3)
-                .accessibilityIdentifier("nearpane-lyrics-idle-status")
+            IdlePlayerStatus(message: model.actionMessage ?? lyrics.status)
             if model.snapshot.requiresAuthorization, let player = model.snapshot.player,
                player == .appleMusic || player == .spotify {
                 Button(model.requestingPlayerAuthorization ? "正在连接…" : "允许访问") {
+                    onContentUse()
                     model.requestPlayerAuthorization(player)
                 }
                 .disabled(!model.ownsSession || model.requestingPlayerAuthorization)
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("nearpane-lyrics-authorize-player")
-            } else if lyrics.requestManagementPage != nil {
-                Button("选择播放器") { lyrics.requestManagementPage?("source") }
-                    .buttonStyle(.borderless)
-                    .accessibilityIdentifier("nearpane-lyrics-choose-player")
+            } else {
+                IdlePlayerPicker(selection: model.settings.player) { player in
+                    onContentUse()
+                    model.selectPlayer(player)
+                }
+                .frame(maxWidth: 158)
             }
         }
         .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Keep the visible status and its spoken value on the same native element.
+/// SwiftUI can omit static text inside the two nested music scroll areas.
+private struct IdlePlayerStatus: NSViewRepresentable {
+    let message: String
+
+    func makeNSView(context: Context) -> NSTextField {
+        let label = NSTextField(wrappingLabelWithString: message)
+        label.font = .systemFont(ofSize: 12)
+        label.textColor = .secondaryLabelColor
+        label.alignment = .center
+        label.maximumNumberOfLines = 3
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        label.setAccessibilityElement(true)
+        label.setAccessibilityRole(.staticText)
+        label.setAccessibilityIdentifier("nearpane-lyrics-idle-status")
+        return label
+    }
+
+    func updateNSView(_ label: NSTextField, context: Context) {
+        if label.stringValue != message { label.stringValue = message }
+        label.setAccessibilityValue(message)
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextField, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite, width > 0, let cell = nsView.cell else { return nil }
+        let bounds = CGRect(x: 0, y: 0, width: width, height: CGFloat.greatestFiniteMagnitude)
+        return CGSize(width: width, height: ceil(cell.cellSize(forBounds: bounds).height))
+    }
+}
+
+/// SwiftUI's nested popup adaptor can discard the label and identifier of
+/// a hidden-label Picker. Assign them to the actual selectable AppKit control.
+private struct IdlePlayerPicker: NSViewRepresentable {
+    let selection: PlayerID?
+    let select: (PlayerID?) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(select: select) }
+
+    func makeNSView(context: Context) -> NSPopUpButton {
+        let popup = NSPopUpButton(frame: .zero, pullsDown: false)
+        popup.controlSize = .small
+        popup.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        popup.addItem(withTitle: "自动")
+        for player in PlayerID.allCases {
+            popup.addItem(withTitle: player.displayName)
+            popup.lastItem?.representedObject = player.rawValue
+        }
+        popup.target = context.coordinator
+        popup.action = #selector(Coordinator.choose(_:))
+        popup.setAccessibilityLabel("跟随播放器")
+        popup.setAccessibilityIdentifier("nearpane-lyrics-idle-player")
+        // AppKit can publish the menu action on the cell instead of the view.
+        // Give that existing action the same accessible name.
+        (popup.cell as? NSPopUpButtonCell)?.setAccessibilityLabel("跟随播放器")
+        popup.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return popup
+    }
+
+    func updateNSView(_ popup: NSPopUpButton, context: Context) {
+        context.coordinator.select = select
+        let index = selection.flatMap { PlayerID.allCases.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
+        if popup.indexOfSelectedItem != index { popup.selectItem(at: index) }
+    }
+
+    @MainActor final class Coordinator: NSObject {
+        var select: (PlayerID?) -> Void
+        init(select: @escaping (PlayerID?) -> Void) { self.select = select }
+        @objc func choose(_ sender: NSPopUpButton) {
+            let raw = sender.selectedItem?.representedObject as? String
+            select(raw.flatMap(PlayerID.init(rawValue:)))
+        }
     }
 }
 
@@ -350,10 +430,12 @@ struct HostLyricsSettings: View {
                     if let title = selection.recording.title, !title.isEmpty {
                         LabeledContent("歌曲", value: title)
                     }
+                    managementLink("完整歌词", page: .fullLyrics, identifier: "nearpane-lyrics-full")
                     if model.document != nil {
-                        managementLink("完整歌词", page: .fullLyrics, identifier: "nearpane-lyrics-full")
                         managementLink("歌词来源", page: .source, identifier: "nearpane-lyrics-source")
-                        managementLink("时间校准", page: .adjustment, identifier: "nearpane-lyrics-adjustment")
+                        if model.canAdjustTiming {
+                            managementLink("时间校准", page: .adjustment, identifier: "nearpane-lyrics-adjustment")
+                        }
                     }
                     if model.ownsSession {
                         if model.settings.onlineLyrics {

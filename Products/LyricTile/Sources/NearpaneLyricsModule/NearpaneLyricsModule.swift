@@ -93,12 +93,15 @@ public final class NearpaneLyricsModule: NSObject, ObservableObject {
 
 public struct NearpaneLyricsView: View {
     @ObservedObject private var module: NearpaneLyricsModule
-    public init(module: NearpaneLyricsModule) { self.module = module }
+    private let onContentUse: () -> Void
+    public init(module: NearpaneLyricsModule, onContentUse: @escaping () -> Void = {}) {
+        self.module = module; self.onContentUse = onContentUse
+    }
     public var body: some View {
         Group {
             if module.isPresented {
                 // Host owns visibility; an idle or temporarily withdrawn card must not stop the observer.
-                LyricPanelView(model: module.model, inheritsHostAppearance: true)
+                LyricPanelView(model: module.model, inheritsHostAppearance: true, onContentUse: onContentUse)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }

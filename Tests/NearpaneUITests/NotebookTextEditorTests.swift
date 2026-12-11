@@ -24,6 +24,37 @@ import Testing
         }
     }
 
+    @Test func externalDocumentEditsPreserveSelectedTextRatherThanOldOffsets() throws {
+        let initial = "甲乙丙丁"
+        var value = initial
+        let coordinator = NotebookTextEditor(text: Binding(get: { value }, set: { value = $0 }),
+            identifier: "notebook-editor-document").makeCoordinator()
+        let editor = Editor(frame: NSRect(x: 0, y: 0, width: 320, height: 180))
+        editor.string = initial
+        editor.setSelectedRange(NSRange(location: 1, length: 2))
+        value = "序甲乙丙丁"
+        #expect(coordinator.synchronizeModelText(in: editor))
+        #expect(editor.selectedRange() == NSRange(location: 2, length: 2))
+        #expect((editor.string as NSString).substring(with: editor.selectedRange()) == "乙丙")
+        value = "🧪序甲乙丙丁"
+        #expect(coordinator.synchronizeModelText(in: editor))
+        #expect(editor.selectedRange() == NSRange(location: 4, length: 2))
+        #expect((editor.string as NSString).substring(with: editor.selectedRange()) == "乙丙")
+        value = "🧪序甲乙丙丁尾"
+        #expect(coordinator.synchronizeModelText(in: editor))
+        #expect(editor.selectedRange() == NSRange(location: 4, length: 2))
+        value = "🧪序甲新丙丁尾"
+        #expect(coordinator.synchronizeModelText(in: editor))
+        #expect(editor.selectedRange().length == 0)
+        #expect(editor.string == value)
+        // An overlapping deletion must also invalidate selection, not change
+        // the selected text to the next character.
+        #expect(NotebookTextProjection.selection(NSRange(location: 1, length: 2),
+            from: initial, to: "甲丙丁").length == 0)
+        #expect(NotebookTextProjection.selection(NSRange(location: 2, length: 2),
+            from: "序甲乙丙丁", to: initial) == NSRange(location: 1, length: 2))
+    }
+
     @Test func filteredTaskKeepsItsNativeEditorDuringReplacementAndUsesTheActualWindowWidth() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("task-filter-editor-" + UUID().uuidString)
@@ -68,7 +99,7 @@ import Testing
         paper.insertText("新", replacementRange: NSRange(location: 0, length: (paper.string as NSString).length))
         // Wait for the observed model change to reach the SwiftUI row. Before
         // the fix, filtering dismantled this native editor after the first key.
-        try await settle { paper.window == nil || coordinator.parent.revision == notebook.textRevision }
+        try await settle { paper.window == nil || coordinator.parent.revision == notebook.taskRevision }
         try #require(paper.window === window && window.firstResponder === paper && !paper.isHiddenOrHasHiddenAncestor)
         paper.insertText("内容", replacementRange: NSRange(location: 1, length: 0))
         #expect(notebook.record(id)?.body == "新内容")
@@ -352,7 +383,7 @@ import Testing
         let original = notebook.continuousText
         let session = NotebookTextEditor.Session()
         @MainActor func sidebarView() -> AnyView {
-            AnyView(QuickNotesCard(notebook: notebook, editorSession: session, openLibrary: { _ in })
+            AnyView(QuickNotesCard(notebook: notebook, editorSession: session)
                 .frame(width: 260, height: 230))
         }
         let sidebar = NSHostingView(rootView: sidebarView())
@@ -387,8 +418,8 @@ import Testing
         let coordinator = try #require(paper.delegate as? NotebookTextEditor.Coordinator)
         let libraryCoordinator = libraryPaper.delegate
         let scroll = try #require(paper.enclosingScrollView)
-        let history = try #require(paper.undoManager)
-        #expect(libraryPaper.undoManager !== history)
+        let history = try #require(paper.commandUndoManager)
+        #expect(libraryPaper.commandUndoManager === history)
         try #require(window.makeFirstResponder(paper))
         history.groupsByEvent = false
         history.beginUndoGrouping()
@@ -409,7 +440,7 @@ import Testing
         try await settle { editor(in: sidebar, id: "quick-notes-editor") != nil }
         sidebar.layoutSubtreeIfNeeded(); scroll.layoutSubtreeIfNeeded()
         let returned = try #require(editor(in: sidebar, id: "quick-notes-editor"))
-        #expect(returned === paper && returned.delegate === coordinator && returned.undoManager === history)
+        #expect(returned === paper && returned.delegate === coordinator && returned.commandUndoManager === history)
         #expect(returned.selectedRange() == caret && abs(scroll.contentView.bounds.minY - origin.y) <= 0.5)
         try #require(window.makeFirstResponder(returned))
         history.undo()

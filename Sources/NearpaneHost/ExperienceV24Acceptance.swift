@@ -15,6 +15,13 @@ import RiftletCore
 @MainActor enum ExperienceV24Acceptance {
     private static let targetBundleIdentifier = "com.nearpane.acceptance.fullscreen-target"
 
+    // Outside an active capture the entire folded glass restores the panel.
+    // A centered glyph-sized AX button would leave both ends unreachable.
+    static func coversFoldedRail(_ control: NSRect, in frame: NSRect) -> Bool {
+        abs(control.minX - frame.minX) <= 0.5 && abs(control.maxX - frame.maxX) <= 0.5 &&
+            abs(control.minY - frame.minY) <= 0.5 && abs(control.maxY - frame.maxY) <= 0.5
+    }
+
     struct Failure: LocalizedError {
         let errorDescription: String?
         let targetPredicates: [String: Bool]?
@@ -546,7 +553,7 @@ import RiftletCore
                     "observedHeight": frame.height, "observedAnchorInset": anchorInset,
                     "displayFrame": NSStringFromRect(screenRect), "menuRevealHeight": menuHeight])
             try require(name + "-normal-control-hit-areas", controls.count == 1 && controls.allSatisfy {
-                abs($0.width - 32) <= 1 && abs($0.height - 32) <= 1 && frame.insetBy(dx: -0.5, dy: -0.5).contains($0)
+                coversFoldedRail($0, in: frame)
             }, detail: ["controls": controls.map(NSStringFromRect)])
             try require(name + "-one-panel-no-Spaces", primary.window?.isVisible != true &&
                 NSApp.windows.filter { $0.isVisible && $0.identifier?.rawValue == "np.fullscreen.panel" }.count == 1 &&
@@ -719,6 +726,15 @@ import RiftletCore
             }
             try require("capture-survives-collapse", modules.tray.captureSelection == .fullScreen &&
                 Continuity(modules) == baseline, detail: evidence())
+            guard let restore = UnifiedWorkbenchAcceptance.nativeControlFrame("nearpane-open-panel", in: window),
+                  let cancel = UnifiedWorkbenchAcceptance.nativeControlFrame("fullscreen-capture-cancel", in: window) else {
+                throw Failure("Missing folded restore or capture cancel control")
+            }
+            let railBounds = window.frame.insetBy(dx: -0.5, dy: -0.5)
+            try require("capture-rail-independent-hit-areas",
+                railBounds.contains(restore) && railBounds.contains(cancel) && !restore.intersects(cancel) &&
+                restore.width >= 32 && restore.height >= 32 && cancel.width >= 32 && cancel.height >= 32,
+                detail: ["restore": NSStringFromRect(restore), "cancel": NSStringFromRect(cancel)])
             try await picture("08-rail-with-reachable-cancel", window)
             try await click("fullscreen-capture-cancel", in: window)
             try await waitFor("rail-cancel-stops-selection") { modules.tray.captureSelection == nil }

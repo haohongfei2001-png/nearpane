@@ -1,0 +1,89 @@
+{
+  "scope": "exact signed 129 private copy followed by exact Developer ID signed 130 candidate with same isolated CFFIXED_USER_HOME, normal AppKit termination; manual version-transition test, not Sparkle installation or data edit test",
+  "status": "PASS",
+  "source": "31aaf2c073020e8fe939350c59d03e4d11e4ea51",
+  "stages": [
+    {
+      "label": "old-129",
+      "build": "129",
+      "source": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9",
+      "executableSHA256": "936d65b37c7966d72c776308822a8351d2de3cbe1ac0ea28a30251bbea0090f6",
+      "privateWriterLease": true,
+      "identity": {
+        "pid": 50310,
+        "bundleID": "com.holdsnow.nearpane.alpha",
+        "liveCDHash": "a593c760e814899b675ce2a883edc8fee67ddc90",
+        "liveSignatureValid": true
+      },
+      "normalTerminationAccepted": true,
+      "normalExitCode": 0,
+      "terminationSeconds": 0.098,
+      "writerLeaseReleased": true,
+      "notebookSHA256": "e2313c681931f160bf2b9aa894353d5e546a317b25c00f7587e390b9e2a9999a"
+    },
+    {
+      "label": "new-130",
+      "build": "130",
+      "source": "31aaf2c073020e8fe939350c59d03e4d11e4ea51",
+      "executableSHA256": "c16b211ad736ed5ee44d83a3ff16c24eca3eb478941bafbf9e844a831add4f17",
+      "privateWriterLease": true,
+      "identity": {
+        "pid": 50325,
+        "bundleID": "com.holdsnow.nearpane.alpha",
+        "liveCDHash": "1c80c3fa3ab039ff530ee6bf3c2297617b553f9c",
+        "liveSignatureValid": true
+      },
+      "normalTerminationAccepted": true,
+      "normalExitCode": 0,
+      "terminationSeconds": 0.083,
+      "writerLeaseReleased": true,
+      "notebookSHA256": "e2313c681931f160bf2b9aa894353d5e546a317b25c00f7587e390b9e2a9999a"
+    },
+    {
+      "label": "reopen-130",
+      "build": "130",
+      "source": "31aaf2c073020e8fe939350c59d03e4d11e4ea51",
+      "executableSHA256": "c16b211ad736ed5ee44d83a3ff16c24eca3eb478941bafbf9e844a831add4f17",
+      "privateWriterLease": true,
+      "identity": {
+        "pid": 50338,
+        "bundleID": "com.holdsnow.nearpane.alpha",
+        "liveCDHash": "1c80c3fa3ab039ff530ee6bf3c2297617b553f9c",
+        "liveSignatureValid": true
+      },
+      "normalTerminationAccepted": true,
+      "normalExitCode": 0,
+      "terminationSeconds": 0.085,
+      "writerLeaseReleased": true,
+      "notebookSHA256": "e2313c681931f160bf2b9aa894353d5e546a317b25c00f7587e390b9e2a9999a"
+    }
+  ],
+  "syntheticNotebookInitialSHA256": "e2313c681931f160bf2b9aa894353d5e546a317b25c00f7587e390b9e2a9999a",
+  "sameSyntheticNotebookBytes": true,
+  "dailyApplicationUnchanged": true,
+  "candidatePackage": {
+    "version": "0.0.10",
+    "build": 130,
+    "sourceRevision": "31aaf2c073020e8fe939350c59d03e4d11e4ea51",
+    "sourceState": "clean",
+    "signing": "DEVELOPER_ID",
+    "notarization": "NOT_RUN",
+    "gatekeeper": "NOT_RUN",
+    "artifacts": {
+      "Nearpane-0.0.10-130-arm64.zip": {
+        "byteCount": 25309626,
+        "sha256": "da1cec8232c258b29ef3f834300de3e33a534a12dfb4a8e8b54cb8fac0d5360c"
+      }
+    },
+    "app": {
+      "bundleIdentifier": "com.holdsnow.nearpane.alpha",
+      "version": "0.0.10",
+      "build": 130,
+      "executableSHA256": "c16b211ad736ed5ee44d83a3ff16c24eca3eb478941bafbf9e844a831add4f17",
+      "bundleTreeSHA256": "8c91ca773b65a48e09fd791c9dc210f887f0e376b82ea3564489a59566cd3c09",
+      "architectures": [
+        "arm64"
+      ]
+    }
+  }
+}

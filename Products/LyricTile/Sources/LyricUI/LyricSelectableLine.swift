@@ -1,52 +1,52 @@
 import AppKit
+import LyricCore
 import SwiftUI
 
-/// The selectable text owns its menu. A SwiftUI contextMenu outside selectable
-/// Text loses to AppKit's native text menu when the user clicks actual glyphs.
+/// One native selection spans the complete document. UTF-16 ranges map the
+/// glyph under a context click back to the authored cue, including wrapped
+/// lines, emoji and reverse selections. Playback updates change attributes only.
 struct LyricSelectableLine: NSViewRepresentable {
-    let text: String
-    let identifier: String
-    let current: Bool
+    let cues: [LyricDomain.Cue]
+    let documentID: UUID?
+    let currentID: String?
+    let follow: Bool
+    let reveal: UUID
     let canSeek: Bool
     let seekTitle: String
-    let seek: () -> Void
+    let seek: (LyricDomain.Cue) -> Void
     let interact: () -> Void
 
     func makeNSView(context: Context) -> TextView {
         let view = TextView()
         view.isEditable = false
         view.isSelectable = true
-        view.isRichText = false
+        view.isRichText = true
         view.drawsBackground = false
         view.textContainerInset = .zero
         view.textContainer?.lineFragmentPadding = 0
         view.textContainer?.widthTracksTextView = false
         view.isHorizontallyResizable = false
         view.isVerticallyResizable = false
+        view.setAccessibilityIdentifier("lyrics-full-text")
         return view
     }
 
     func updateNSView(_ view: TextView, context: Context) {
-        let font = NSFont.systemFont(ofSize: 18, weight: current ? .medium : .regular)
-        let needsLayout = view.string != text || view.font != font
-        if view.string != text { view.string = text }
-        if view.font != font { view.font = font }
-        let color: NSColor = current ? .labelColor : .secondaryLabelColor
-        if view.textColor != color { view.textColor = color }
-        let menuChanged = view.seekTitle != seekTitle || (view.seek != nil) != canSeek
-        view.seekTitle = seekTitle
-        view.seek = canSeek ? seek : nil
         view.interact = interact
-        view.setAccessibilityIdentifier(identifier)
-        if menuChanged {
-            view.setAccessibilityCustomActions(canSeek ? [NSAccessibilityCustomAction(name: seekTitle, handler: { [weak view] in
-                guard let view, let action = view.seek else { return false }
-                view.interact?()
-                action()
-                return true
-            })] : [])
+        view.seekTitle = seekTitle
+        view.seek = { index in
+            guard canSeek, cues.indices.contains(index), cues[index].sourceStartMS != nil else { return nil }
+            let cue = cues[index]
+            return { seek(cue) }
         }
-        if needsLayout { view.invalidateIntrinsicContentSize() }
+        view.install(cues, documentID: documentID)
+        view.highlight(currentID, follow: follow, reveal: reveal)
+        view.setAccessibilityCustomActions(canSeek ? [NSAccessibilityCustomAction(name: seekTitle, handler: { [weak view] in
+            guard let view, let action = view.action(at: view.selectedRange().location) else { return false }
+            view.interact?()
+            action()
+            return true
+        })] : [])
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: TextView, context: Context) -> CGSize? {
@@ -60,16 +60,125 @@ struct LyricSelectableLine: NSViewRepresentable {
 
     @MainActor final class TextView: NSTextView {
         var seekTitle = ""
-        var seek: (() -> Void)?
+        var seek: ((Int) -> (() -> Void)?)?
         var interact: (() -> Void)?
+        private var documentID: UUID?
+        private var ranges: [NSRange] = []
+        private var indices: [String: Int] = [:]
+        private var highlighted: String?
+        private var reveal: UUID?
+        private var following = false
+        private var needsReveal = false
+        private var scheduled = false
+
+        func install(_ cues: [LyricDomain.Cue], documentID: UUID?) {
+            guard self.documentID != documentID else { return }
+            self.documentID = documentID
+            indices.removeAll(keepingCapacity: true)
+            ranges.removeAll(keepingCapacity: true)
+            highlighted = nil
+            reveal = nil
+            var text = ""
+            var offset = 0
+            for cue in cues {
+                if !ranges.isEmpty { text.append("\n"); offset += 1 }
+                let length = cue.text.utf16.count
+                indices[cue.id] = ranges.count
+                ranges.append(NSRange(location: offset, length: length))
+                text.append(cue.text)
+                offset += length
+            }
+            let style = NSMutableParagraphStyle()
+            style.paragraphSpacing = 18
+            textStorage?.setAttributedString(NSAttributedString(string: text, attributes: [
+                .font: NSFont.systemFont(ofSize: 18), .foregroundColor: NSColor.secondaryLabelColor,
+                .paragraphStyle: style
+            ]))
+            setSelectedRange(NSRange(location: 0, length: 0))
+            invalidateIntrinsicContentSize()
+        }
+
+        func highlight(_ id: String?, follow: Bool, reveal: UUID) {
+            let changed = id != highlighted
+            let requested = self.reveal != reveal
+            let begin = follow && !following
+            self.reveal = reveal
+            following = follow
+            if changed {
+                if let previous = highlighted, let index = indices[previous] { setStyle(index, current: false) }
+                if let id, let index = indices[id] { setStyle(index, current: true) }
+                highlighted = id
+                invalidateIntrinsicContentSize()
+            }
+            if !follow { needsReveal = false }
+            else if requested || changed || begin {
+                needsReveal = true
+                scheduleReveal()
+            }
+        }
+
+        private func setStyle(_ index: Int, current: Bool) {
+            textStorage?.addAttributes([
+                .font: NSFont.systemFont(ofSize: 18, weight: current ? .medium : .regular),
+                .foregroundColor: current ? NSColor.labelColor : NSColor.secondaryLabelColor
+            ], range: ranges[index])
+        }
+
+        func lineRect(_ id: String) -> CGRect? {
+            guard let index = indices[id], let layout = layoutManager, let container = textContainer else { return nil }
+            let glyphs = layout.glyphRange(forCharacterRange: ranges[index], actualCharacterRange: nil)
+            let rect = layout.boundingRect(forGlyphRange: glyphs, in: container)
+            return rect.offsetBy(dx: textContainerOrigin.x, dy: textContainerOrigin.y)
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            scheduleReveal()
+        }
+
+        override func setFrameSize(_ newSize: NSSize) {
+            let changed = newSize != frame.size
+            super.setFrameSize(newSize)
+            if changed && following { needsReveal = true; scheduleReveal() }
+        }
+
+        private func scheduleReveal() {
+            guard needsReveal, !scheduled, window != nil else { return }
+            scheduled = true
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.scheduled = false
+                guard self.needsReveal, self.following, self.window != nil,
+                      let scroll = self.enclosingScrollView, let document = scroll.documentView,
+                      self.bounds.height > 1, scroll.contentView.bounds.height > 1 else { return }
+                let clip = scroll.contentView
+                let target = self.highlighted.flatMap { self.lineRect($0) }
+                let y = target.map { document.convert($0, from: self).midY - clip.bounds.height / 2 } ?? 0
+                let maximum = max(0, document.bounds.height - clip.bounds.height)
+                self.needsReveal = false
+                clip.scroll(to: NSPoint(x: clip.bounds.minX, y: min(maximum, max(0, y))))
+                scroll.reflectScrolledClipView(clip)
+            }
+        }
+
+        func action(at character: Int) -> (() -> Void)? {
+            guard let index = ranges.firstIndex(where: { character >= $0.location && character <= NSMaxRange($0) })
+            else { return nil }
+            return seek?(index)
+        }
 
         override func mouseDown(with event: NSEvent) {
+            following = false
+            needsReveal = false
             interact?()
             super.mouseDown(with: event)
         }
 
         override func menu(for event: NSEvent) -> NSMenu? {
-            let action = seek
+            let point = convert(event.locationInWindow, from: nil)
+            let action = self.action(at: characterIndexForInsertion(at: point))
+            following = false
+            needsReveal = false
             interact?()
             let menu = (super.menu(for: event)?.copy() as? NSMenu) ?? NSMenu()
             let command = SeekAction(action)

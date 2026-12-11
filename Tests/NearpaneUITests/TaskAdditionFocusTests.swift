@@ -8,6 +8,50 @@ import Testing
 /// the application or post global keyboard events.
 @MainActor @Suite(.serialized)
 struct TaskAdditionFocusTests {
+    @Test func filteredAdditionCancelsBlankDraftAndCommitsOnlyConfirmedInput() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let existing = try #require(notebook.appendTaskBlock(body: "保留旧筛选"))
+        try #require(notebook.setCompleted(existing, completed: true))
+        let navigation = SettingsNavigation()
+        navigation.page = .tasksArchive
+        navigation.rememberNotebookBookmark(.init(query: "保留", selectedDate: nil, targetBlockID: nil,
+            handledLinkRevision: nil, taskFilter: "completed"), for: .tasksArchive)
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .tasks,
+            navigation: navigation).environment(\.accessibilityEnabled, true))
+        let panel = makePanel(size: CGSize(width: 740, height: 420))
+        defer { panel.close() }
+        panel.contentView = host
+        panel.makeKeyAndOrderFront(nil)
+        func add() async throws -> NotebookTextEditor.TextView {
+            try await settle(host) { accessibilityNode(host, identifier: "tasks-add") != nil }
+            _ = performPress(try #require(accessibilityNode(host, identifier: "tasks-add")))
+            try await settle(host) {
+                guard let id = notebook.taskDrafts.first?.id else { return false }
+                return (panel.firstResponder as? NSTextView)?.accessibilityIdentifier() == "task-board-editor-" + id.uuidString
+            }
+            return try #require(panel.firstResponder as? NotebookTextEditor.TextView)
+        }
+        let empty = try await add()
+        empty.cancelOperation(nil)
+        try await settle(host) { notebook.taskDrafts.isEmpty }
+        let paper = try await add()
+        let id = try #require(notebook.taskDrafts.first?.id)
+        paper.setMarkedText("ni'hao", selectedRange: NSRange(location: 6, length: 0),
+                            replacementRange: NSRange(location: 0, length: 0))
+        try #require(paper.hasMarkedText())
+        #expect(notebook.taskRecords.map(\.id) == [existing])
+        paper.insertText("你好", replacementRange: paper.markedRange())
+        try #require(notebook.record(id)?.body == "你好")
+        try #require(panel.makeFirstResponder(nil))
+        try await settle(host) { editor(in: host, id: "task-board-editor-" + id.uuidString) == nil }
+        #expect(editor(in: host, id: "task-board-editor-" + existing.uuidString) != nil)
+        #expect(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: directory).taskRecords.map(\.body) == ["保留旧筛选", "你好"])
+    }
+
     @Test(arguments: [false, true])
     func aRequestedEditorAcquiresFocusWhenItJoinsAWindow(cancelBeforeAttachment: Bool) async throws {
         _ = NSApplication.shared
@@ -96,8 +140,8 @@ struct TaskAdditionFocusTests {
             let add = try #require(accessibilityNode(host, identifier: "tasks-add"))
             _ = performPress(add) // Exactly one production button action; check its business result below.
             print("TaskAdditionFocus phase=after-add count=\(notebook.taskRecords.count)")
-            try await settle(host) { notebook.taskRecords.count == before.count + 1 }
-            let id = try #require(notebook.taskRecords.first { !before.contains($0.id) }?.id)
+            try await settle(host) { notebook.visibleTaskRecords.count == before.count + 1 }
+            let id = try #require(notebook.taskDrafts.first { !before.contains($0.id) }?.id)
             let identifier = "task-board-editor-" + id.uuidString
             let focused = await wait(host) {
                 (panel.firstResponder as? NSTextView)?.accessibilityIdentifier() == identifier
@@ -119,10 +163,16 @@ struct TaskAdditionFocusTests {
     @Test func realTeardownDiscardsTheOldHandoffAndTheNextMountCanFocus() async throws {
         _ = NSApplication.shared
         var text = ""
+        var finishing = false
+        var ended = 0
         let session = NotebookTextEditor.Session()
         func content(_ request: Int) -> some View {
             NotebookTextEditor(text: Binding(get: { text }, set: { text = $0 }),
-                identifier: "dismantled-task-editor", focusRequest: request, session: session)
+                identifier: "dismantled-task-editor", focusRequest: request,
+                onEndTaskEditing: {
+                    #expect(!finishing, "A task must never publish focus loss while SwiftUI destroys its graph.")
+                    ended += 1
+                }, session: session)
         }
         let panel = makePanel(size: CGSize(width: 400, height: 200))
         defer { panel.close() }
@@ -147,10 +197,14 @@ struct TaskAdditionFocusTests {
         // a teardown: that live root can legitimately submit focus again.
         container.addSubview(host)
         try #require(panel.firstResponder === previous)
+        ended = 0
+        finishing = true
         host.rootView = AnyView(EmptyView())
         host.layoutSubtreeIfNeeded()
+        finishing = false
         try await settle(host) { target.window == nil && target.delegate == nil }
         await nextMainTurn()
+        #expect(ended == 1)
         #expect(panel.firstResponder === previous)
         let receiver = try #require(panel.firstResponder as? NSTextView)
         receiver.insertText("manual", replacementRange: NSRange(location: NSNotFound, length: 0))
@@ -169,6 +223,115 @@ struct TaskAdditionFocusTests {
         resumed.insertText("new", replacementRange: NSRange(location: NSNotFound, length: 0))
         #expect(text == "new")
         #expect(previous.string == "manual")
+    }
+
+    @Test(arguments: [false, true])
+    func removingTaskLibraryWhileFocusedFinishesOnlyTheOutgoingDraft(clearExisting: Bool) async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let navigation = SettingsNavigation()
+        navigation.page = .tasksArchive
+        let host = NSHostingView(rootView: AnyView(NotebookLibraryView(notebook: notebook, kind: .tasks,
+            navigation: navigation).environment(\.accessibilityEnabled, true)))
+        let panel = makePanel(size: CGSize(width: 740, height: 420))
+        defer { panel.close() }
+        panel.contentView = host
+        panel.makeKeyAndOrderFront(nil)
+        try await settle(host) { accessibilityNode(host, identifier: "tasks-add") != nil }
+        _ = performPress(try #require(accessibilityNode(host, identifier: "tasks-add")))
+        try await settle(host) {
+            guard let id = notebook.taskDrafts.first?.id else { return false }
+            return (panel.firstResponder as? NSTextView)?.accessibilityIdentifier() == "task-board-editor-" + id.uuidString
+        }
+        let editor = try #require(panel.firstResponder as? NotebookTextEditor.TextView)
+        let id = try #require(notebook.taskDrafts.first?.id)
+        if clearExisting {
+            editor.insertText("撤销后恢复", replacementRange: NSRange(location: 0, length: 0))
+            try #require(notebook.taskRecords.first?.body == "撤销后恢复")
+            editor.setSelectedRange(NSRange(location: 0, length: (editor.string as NSString).length))
+            editor.deleteBackward(nil)
+            try #require(notebook.taskDrafts.first?.id == id)
+        }
+        host.rootView = AnyView(EmptyView())
+        try await settle(host) { editor.delegate == nil && notebook.record(id) == nil }
+        #expect(notebook.taskRecovery.canUndo == clearExisting)
+        if clearExisting {
+            notebook.taskRecovery.undo()
+            #expect(notebook.record(id)?.body == "撤销后恢复")
+            #expect(!notebook.taskRecovery.canUndo)
+        }
+        #expect(await notebook.finishSaving())
+        let reopened = SidebarNotebook(directory: directory)
+        #expect(reopened.taskRecords.map(\.body) == (clearExisting ? ["撤销后恢复"] : []))
+    }
+
+    @Test(arguments: [false, true])
+    func addingFromANonKeyToolPanelTransfersKeyboardToTheNewTask(fullscreen: Bool) async throws {
+        let application = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("task-add-key-window-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let originalID = try #require(notebook.appendTaskBlock(body: "existing task stays unchanged"))
+        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000) :
+            CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
+        let bounds = CGRect(origin: origin, size: CGSize(width: 320, height: 240))
+        let panel: NSPanel
+        if fullscreen {
+            let tools = ToolPanel(contentRect: bounds,
+                styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            tools.permitInteraction = { true }
+            panel = tools
+        } else {
+            panel = EdgePanel(contentRect: bounds,
+                styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        }
+        panel.becomesKeyOnlyIfNeeded = true
+        panel.hidesOnDeactivate = false
+        panel.isReleasedWhenClosed = false
+        defer { panel.close() }
+        let host = NSHostingView(rootView: TaskBoardCard(notebook: notebook)
+            .environment(\.accessibilityEnabled, true))
+        host.sizingOptions = []
+        host.frame = CGRect(origin: .zero, size: bounds.size)
+        panel.contentView = host
+        panel.orderFront(nil)
+
+        // A normal add-button action does not first click the text editor.
+        // Use another real key window so a local firstResponder assignment in
+        // the sidebar cannot be mistaken for ownership of the next keystroke.
+        let other = makePanel(size: CGSize(width: 400, height: 200))
+        defer { other.close() }
+        let previous = NSTextView(frame: CGRect(x: 0, y: 0, width: 400, height: 200))
+        previous.string = "other window stays unchanged"
+        other.contentView = previous
+        other.makeKeyAndOrderFront(nil)
+        try #require(other.makeFirstResponder(previous))
+        try await settle(host) { accessibilityNode(host, identifier: "task-board-add") != nil }
+        try #require(application.keyWindow === other && !panel.isKeyWindow)
+        if fullscreen { try #require(!panel.canBecomeKey) }
+        let add = try #require(accessibilityNode(host, identifier: "task-board-add"))
+        _ = performPress(add)
+        try await settle(host) { notebook.visibleTaskRecords.count == 2 }
+        let id = try #require(notebook.taskDrafts.first { $0.id != originalID }?.id)
+        let identifier = "task-board-editor-" + id.uuidString
+        let focused = await wait(host) {
+            application.keyWindow === panel &&
+                (panel.firstResponder as? NSTextView)?.accessibilityIdentifier() == identifier
+        }
+        try #require(focused, "Adding a task must transfer actual keyboard ownership to its panel.")
+        let receiver = try #require(application.keyWindow?.firstResponder as? NSTextView)
+        receiver.insertText("first input for the new task", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(notebook.record(id)?.body == "first input for the new task")
+        #expect(notebook.record(originalID)?.body == "existing task stays unchanged")
+        #expect(previous.string == "other window stays unchanged")
+        #expect(await notebook.finishSaving())
+        let reopened = SidebarNotebook(directory: directory)
+        #expect(reopened.record(id)?.body == "first input for the new task")
+        #expect(reopened.record(originalID)?.body == "existing task stays unchanged")
     }
 
     private func makePanel(size: CGSize) -> NSPanel {

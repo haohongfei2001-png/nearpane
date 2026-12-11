@@ -1,4 +1,5 @@
 import Foundation
+import WindowGeometryCore
 
 /// Host-only edge reservation. It does not create groups, tile siblings, switch
 /// Spaces, resize fullscreen windows, or depend on a visible module card.
@@ -10,6 +11,24 @@ public struct PublicBoundaryReservation: Equatable, Sendable {
 
     public init(displayID: String, screen: SurfaceRect, usable: SurfaceRect, ordinary: SurfaceRect) {
         self.displayID = displayID; self.screen = screen; self.usable = usable; self.ordinary = ordinary
+    }
+
+    public func overlapsReservedStrip(_ frame: SurfaceRect) -> Bool {
+        frame.geometry.intersection(strip.geometry) != nil
+    }
+
+    fileprivate var strip: SurfaceRect {
+        if ordinary.x > usable.x + 1 {
+            return .init(x: usable.x, y: usable.y, width: ordinary.x - usable.x, height: usable.height)
+        } else if ordinary.x + ordinary.width < usable.x + usable.width - 1 {
+            return .init(x: ordinary.x + ordinary.width, y: usable.y,
+                          width: usable.x + usable.width - ordinary.x - ordinary.width, height: usable.height)
+        } else if ordinary.y > usable.y + 1 {
+            return .init(x: usable.x, y: usable.y, width: usable.width, height: ordinary.y - usable.y)
+        } else {
+            return .init(x: usable.x, y: ordinary.y + ordinary.height,
+                          width: usable.width, height: usable.y + usable.height - ordinary.y - ordinary.height)
+        }
     }
 }
 
@@ -98,22 +117,7 @@ public enum PublicBoundaryPolicy {
         let cx = frame.x + frame.width / 2, cy = frame.y + frame.height / 2
         let centeredHere = cx >= reservation.screen.x && cx < reservation.screen.x + reservation.screen.width &&
             cy >= reservation.screen.y && cy < reservation.screen.y + reservation.screen.height
-        // A window spanning two displays must also leave the reserved strip clear.
-        // Move it toward the nearest side of that strip, preserving its size and
-        // its owning display instead of pulling it into the primary display.
-        let usable = reservation.usable, ordinary = reservation.ordinary
-        let strip: SurfaceRect, horizontal: Bool
-        if ordinary.x > usable.x + 1 {
-            strip = .init(x: usable.x, y: usable.y, width: ordinary.x - usable.x, height: usable.height); horizontal = false
-        } else if ordinary.x + ordinary.width < usable.x + usable.width - 1 {
-            strip = .init(x: ordinary.x + ordinary.width, y: usable.y,
-                          width: usable.x + usable.width - ordinary.x - ordinary.width, height: usable.height); horizontal = false
-        } else if ordinary.y > usable.y + 1 {
-            strip = .init(x: usable.x, y: usable.y, width: usable.width, height: ordinary.y - usable.y); horizontal = true
-        } else {
-            strip = .init(x: usable.x, y: ordinary.y + ordinary.height,
-                          width: usable.width, height: usable.y + usable.height - ordinary.y - ordinary.height); horizontal = true
-        }
+        let strip = reservation.strip
         // Avoidance owns the reserved strip, not the rest of this display.
         // A valid cross-display window that leaves the strip clear is already
         // usable; do not force it back inside the center display.
@@ -121,19 +125,25 @@ public enum PublicBoundaryPolicy {
         if centeredHere {
             return try ManagedWindowBoundary.correction(frame: frame, in: reservation.ordinary, minimum: minimum)
         }
-        if horizontal {
-            let before = strip.y - frame.height, after = strip.y + strip.height
-            return .init(x: frame.x, y: abs(before - frame.y) < abs(after - frame.y) ? before : after, width: frame.width, height: frame.height)
+        // Pull the crossing edge back toward the display holding the centre.
+        // The strip's normal can point off the entire desktop, e.g. a short
+        // window crossing horizontally into the next screen's top strip.
+        let screen = reservation.screen.geometry
+        let x: Double? = cx < screen.x ? strip.x - frame.width : (cx >= screen.maxX ? strip.geometry.maxX : nil)
+        let y: Double? = cy < screen.y ? strip.y - frame.height : (cy >= screen.maxY ? strip.geometry.maxY : nil)
+        if let x, abs(x - frame.x) <= (y.map { abs($0 - frame.y) } ?? .infinity) {
+            return .init(x: x, y: frame.y, width: frame.width, height: frame.height)
         }
-        let before = strip.x - frame.width, after = strip.x + strip.width
-        return .init(x: abs(before - frame.x) < abs(after - frame.x) ? before : after, y: frame.y, width: frame.width, height: frame.height)
+        guard let y else { throw WorkspaceFailure.invalidLayout }
+        return .init(x: frame.x, y: y, width: frame.width, height: frame.height)
     }
 
     /// Apply all display reservations in sequence. A window spanning displays may
     /// need more than one correction; each move is re-evaluated against the next
     /// display without ever assigning it to a different monitor.
     public static func correction(_ frame: SurfaceRect, reservations: [PublicBoundaryReservation],
-                                  minimum: SurfaceRect = .init(width: 1, height: 1)) throws -> SurfaceRect? {
+                                  minimum: SurfaceRect = .init(width: 1, height: 1),
+                                  visibleAreas: [SurfaceRect] = []) throws -> SurfaceRect? {
         let centerX = frame.x + frame.width / 2, centerY = frame.y + frame.height / 2
         func containsCenter(_ reservation: PublicBoundaryReservation) -> Bool {
             centerX >= reservation.screen.x && centerX < reservation.screen.x + reservation.screen.width &&
@@ -154,15 +164,48 @@ public enum PublicBoundaryPolicy {
             return lhs.displayID < rhs.displayID
         }
         var result = frame
-        var changed = false
         for reservation in ordered {
-            if let next = try correction(result, reservation: reservation, minimum: minimum),
-               !close(result, next) {
+            guard reservation.overlapsReservedStrip(result) else { continue }
+            // A strip on the owning display is just as local as a strip on
+            // its neighbour. Try the smallest translation on the affected
+            // axis first, leaving a legitimate cross-screen span untouched.
+            let spansDisplays = (ordered.map(\.usable) + visibleAreas).contains { area in
+                !area.geometry.contains(.init(centerX, centerY)) &&
+                    area.geometry.intersection(frame.geometry) != nil
+            }
+            if (!containsCenter(reservation) || spansDisplays),
+               let home = ordered.first(where: containsCenter)?.ordinary
+                    ?? visibleAreas.first(where: { $0.geometry.contains(.init(centerX, centerY)) }) {
+                // The neighbouring strip may be perpendicular to the seam. A
+                // translation normal to that strip could lose the title bar
+                // entirely. Check all four translations against the whole
+                // topology, keeping the centre on its original display.
+                let strip = reservation.strip
+                var candidates = [SurfaceRect]()
+                for x in [strip.x - frame.width, strip.geometry.maxX]
+                    where x >= home.x && x + frame.width <= home.geometry.maxX {
+                    candidates.append(.init(x: x, y: frame.y, width: frame.width, height: frame.height))
+                }
+                for y in [strip.y - frame.height, strip.geometry.maxY]
+                    where y >= home.y && y + frame.height <= home.geometry.maxY {
+                    candidates.append(.init(x: frame.x, y: y, width: frame.width, height: frame.height))
+                }
+                func displacement(_ candidate: SurfaceRect) -> Double {
+                    abs(candidate.x - frame.x) + abs(candidate.y - frame.y)
+                }
+                if let best = candidates.filter({ candidate in
+                    home.geometry.contains(.init(candidate.x + candidate.width / 2, candidate.y + candidate.height / 2))
+                        && ordered.allSatisfy { candidate.geometry.intersection($0.strip.geometry) == nil }
+                }).min(by: { displacement($0) < displacement($1) }) {
+                    return close(frame, best) ? nil : best
+                }
+                return try ManagedWindowBoundary.correction(frame: frame, in: home, minimum: minimum)
+            }
+            if let next = try correction(result, reservation: reservation, minimum: minimum), !close(result, next) {
                 result = next
-                changed = true
             }
         }
-        return changed ? result : nil
+        return result == frame ? nil : result
     }
 
     public static func recoveryTarget(_ original: SurfaceRect, visibleAreas: [SurfaceRect]) -> SurfaceRect? {

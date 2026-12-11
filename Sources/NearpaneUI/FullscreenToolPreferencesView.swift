@@ -20,7 +20,7 @@ struct FullscreenToolPreferencesView: View {
                 .toggleStyle(.switch).accessibilityIdentifier("np.fullscreen.enabled")
             if enabled.wrappedValue && permissions?.state(for: .accessibility).needsAuthorization == true {
                 HStack {
-                    Text("需要辅助功能权限").foregroundStyle(.secondary)
+                    Text("尚未允许辅助功能。只能尝试在当前焦点屏幕显示竖条，允许后可逐屏识别全屏窗口。").foregroundStyle(.secondary)
                         .accessibilityIdentifier("np.fullscreen.permission-needed")
                     Spacer()
                     if let openPermissions {
