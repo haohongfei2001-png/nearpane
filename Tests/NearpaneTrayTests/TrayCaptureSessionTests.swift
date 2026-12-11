@@ -597,6 +597,60 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
+    @Test(arguments: [false, true])
+    func boardModeColumnHasThreeFullSizedTargetsAndOneMovingExit(disableAnimations: Bool) async throws {
+        let f = try CaptureFixture(defaultMode: .window)
+        try f.module.start()
+        await f.module.connect()
+        f.module.startBoardCapture()
+        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000)
+            : CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
+        let size = CGSize(width: 316, height: 188)
+        let panel = NSPanel(contentRect: CGRect(origin: origin, size: size),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
+        panel.level = .floating
+        let view = NSHostingView(rootView: HStack(spacing: 8) {
+            TrayCaptureModeColumn(module: f.module).padding(6)
+            TraySurface(f.module, left: true, settings: .init(), imagesOnly: true)
+                .frame(width: 240, height: 144)
+        }
+        .frame(width: size.width, height: size.height)
+        .environment(\.accessibilityEnabled, true)
+        .transaction { $0.disablesAnimations = disableAnimations })
+        panel.contentView = view
+        panel.orderFront(nil)
+        defer { panel.orderOut(nil); panel.close(); f.module.stop() }
+        for (index, mode) in TrayCapture.menuCases.enumerated() {
+            let id = "tray-capture-mode-" + String(describing: mode)
+            if index > 0 {
+                let button = try #require(Self.accessibilityNode(id, in: panel))
+                #expect(Self.accessibilityPress(button))
+            }
+            try await until("moving the active cover to its configured row") {
+                view.layoutSubtreeIfNeeded()
+                guard let cancel = Self.accessibilityNode("tray-capture-cancel", in: panel) else { return false }
+                let frame = Self.accessibilityFrame(cancel)
+                return frame.width >= 56 && frame.height >= 56 && panel.frame.contains(frame)
+                    && abs(panel.frame.maxY - frame.midY - CGFloat(34 + 60 * index)) < 1
+                    && panel.level == InteractiveScreenshotController.controlsWindowLevel
+            }
+            #expect(Self.accessibilityNode(id, in: panel) == nil)
+            #expect(Self.accessibilityNode("tray-camera-entry", in: panel) == nil)
+            #expect(Self.accessibilityNode("screenshot-capture-controls", in: panel) == nil)
+            #expect(f.controller.currentMode == mode.mode && f.module.captureSelection == mode)
+            #expect(f.module.defaultCapture == .window && f.output.requests.isEmpty)
+        }
+        let cancel = try #require(Self.accessibilityNode("tray-capture-cancel", in: panel))
+        #expect(Self.accessibilityPress(cancel))
+        try await until("releasing capture controls") { panel.level == .floating }
+        #expect(!f.controller.isActive && f.output.requests.isEmpty)
+        #expect(!panel.isKeyWindow && !panel.isMainWindow)
+        await f.close()
+    }
+
     @Test(arguments: [CGSize(width: 96, height: 72), CGSize(width: 114, height: 44), CGSize(width: 228, height: 44)])
     func cancelControlIsReachableInTheNativeBoardAndRestoresItsWindowLevel(size: CGSize) async throws {
         let f = try CaptureFixture(); try await f.open()

@@ -135,6 +135,9 @@ private struct ToolPresentation: Equatable {
                 }
             } else {
                 (window as? ToolPanel)?.withdrawEditing()
+                #if canImport(NearpaneTray)
+                if domainSelection.activeModuleID == BuiltinCatalog.screenshots { domains.tray.endBoardCapture() }
+                #endif
                 domainSelection.closeDomain()
                 domainSelection.collapseOverflow()
             }
@@ -350,13 +353,4 @@ private extension SurfaceRect {
 private final class ToolHostingView: NSHostingView<EdgeSurfaceView> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override var needsPanelToBecomeKey: Bool { false }
-}
-
-struct FullscreenRailButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.background {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(.primary.opacity(configuration.isPressed ? 0.14 : 0.045))
-        }
-    }
 }

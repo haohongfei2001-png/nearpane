@@ -18,6 +18,67 @@ struct AdaptiveWorkbenchTests {
         #expect(!column(234, false, width: 320))
     }
 
+    @Test func cameraExpansionUsesItsOriginalCellAndTwoBelowItOnEveryEdge() {
+        for horizontal in [false, true] {
+            for thickness in [68.0, 140, 192, 220, 320] {
+                for count in 1...8 {
+                    let idle = WorkbenchButtonGrid(count: count, horizontal: horizontal, thickness: thickness)
+                    for index in 0..<count {
+                        let grid = WorkbenchButtonGrid(count: count, horizontal: horizontal,
+                                                       thickness: thickness, captureIndex: index)
+                        let group = grid.frames[index]
+                        #expect(group.x == idle.frames[index].x && group.y == idle.frames[index].y)
+                        #expect(group.height == 176 && group.width == 56)
+                        #expect(grid.width == idle.width && grid.frames.count == count)
+                        var occupied = Set<Int>()
+                        var previous = -1
+                        for (offset, cell) in grid.frames.enumerated() {
+                            let key = Int(cell.y * 1_000 + cell.x)
+                            #expect(key > previous)
+                            previous = key
+                            #expect(occupied.insert(key).inserted)
+                            if offset == index {
+                                #expect(occupied.insert(key + 60_000).inserted)
+                                #expect(occupied.insert(key + 120_000).inserted)
+                            } else {
+                                #expect(cell.width == 56 && cell.height == 56)
+                            }
+                            #expect(cell.x + cell.width + 6 <= grid.width)
+                            #expect(cell.y + cell.height + 6 <= grid.height)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func cameraFitsTheActualSelectorAndTheImageBoardHasNoHeader() throws {
+        let preferences = ids.map { ModulePreference(id: $0, enabled: true) }
+        // At 240 pt the configured camera is on row two. The third mode
+        // therefore needs row four, not just an extra cell in row two.
+        let threshold = 248.0 + 8 + 128
+        #expect(WorkbenchViewport.needsColumn(height: threshold - 1, width: 240,
+            preferences: preferences, wasCompact: false, captureActive: true))
+        #expect(!WorkbenchViewport.needsColumn(height: threshold, width: 240,
+            preferences: preferences, wasCompact: false, captureActive: true))
+        for column in [SurfaceEdge?.none, .left, .right] {
+            func layout(active: Bool, images: Int) -> DualSurfaceLayout {
+                DualSurfaceLayout(width: 240, height: 460, enabledModuleIDs: ids, favoriteButtonCount: 5,
+                    activeModuleID: BuiltinCatalog.screenshots, captureSessionActive: active,
+                    trayRows: (images + 1) / 2, trayImageCount: images,
+                    viewport: .init(width: 240, height: 460, column: column))
+            }
+            let idle = layout(active: false, images: 0)
+            let active = layout(active: true, images: 4)
+            let selector = try #require(active.buttonBoard)
+            #expect(idle.content.screenshots.height == 76)
+            #expect(active.content.screenshots.height == 144)
+            #expect(active.width == idle.width && active.height <= 460)
+            #expect(selector.height == (column == nil ? 248 : 428))
+            #expect(active.content.screenshots.y == (column == nil ? 256 : 0))
+        }
+    }
+
     @Test func boundedWorkspaceWithoutChangingStoredWidth() throws {
         for edge in [SurfaceEdge.left, .right] {
             for available in [86.0, 220, 490] {

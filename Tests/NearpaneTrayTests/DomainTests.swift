@@ -1368,6 +1368,69 @@ extension TrayDomainTests {
         }
     }
 
+    @Test func oneThumbnailClickPinsTheDraftBeforeCaptureExitAndAttachesTheOriginalOnce() async throws {
+        _ = NSApplication.shared
+        let dir = root()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let media = dir.appendingPathComponent("media")
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        let file = media.appendingPathComponent("frame.png")
+        try makePNG(file)
+        let bytes = try Data(contentsOf: file)
+        let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        let row = try await store.importAsset(.init(sourceKey: "frame", fileName: "frame.png",
+            sha256: digest, byteCount: Int64(bytes.count), pixelWidth: 40, pixelHeight: 17,
+            mediaType: "image/png", origin: .synthetic))
+        let transport = Transport()
+        await transport.configure(.verifiedReady)
+        let environment = FeedbackCaptureEnvironment()
+        let display = InteractiveScreenshotDisplay(id: 1, frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            quartzFrame: CGRect(x: 0, y: 0, width: 1440, height: 900), scale: 1)
+        let controller = InteractiveScreenshotController(outputDirectory: dir.appendingPathComponent("captures"),
+            permission: environment, capturer: environment, displays: { [display] }, windows: { [] }, presentsPanels: false)
+        var bindings = 0
+        let tray = TrayModule(productAttachments: true) { changed, report in
+            TrayOwner(store: store, root: dir, adapter: transport, policy: .init(), captureEntry: true,
+                defaultMode: .region, makeInteractiveCapture: { _ in controller }, pin: {
+                    #expect(controller.isActive)
+                    bindings += 1
+                    return Task { try await transport.captureTarget() }
+                }, permission: { _, _ in .granted }, notify: changed, report: report)
+        }
+        try tray.start()
+        await tray.connect()
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 100, height: 60),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        let thumbnail = ThumbnailHit.HitView(frame: NSRect(x: 0, y: 0, width: 100, height: 60))
+        panel.contentView = thumbnail
+        defer { thumbnail.abort(); panel.close(); tray.stop() }
+        thumbnail.configure(row: row, module: tray)
+        func event(_ type: NSEvent.EventType) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: 10, y: 20), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        }
+        tray.startBoardCapture()
+        thumbnail.mouseDown(with: try event(.leftMouseDown))
+        #expect(controller.isActive && bindings == 1)
+        thumbnail.mouseUp(with: try event(.leftMouseUp))
+        #expect(!controller.isActive && !tray.captureSessionActive)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while tray.attachmentFeedback?.contains("已附加到草稿") != true, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(await transport.appends == 1)
+        #expect(bindings == 1 && tray.attachmentFeedback?.contains("已附加到草稿") == true)
+        let operationID = try #require(try await store.asset(id: row.id)?.activeOperationID)
+        let operation = try #require(try await store.operation(id: operationID))
+        let target = await transport.target
+        #expect(operation.target == target)
+        #expect(try Data(contentsOf: file) == bytes)
+        await thumbnail.dragLoad?.value
+    }
+
     @Test(arguments: DelayedAttachmentFeedback.allCases)
     private func captureSupersedesPendingAttachmentPresentationWithoutLosingItsResult(_ delayed: DelayedAttachmentFeedback) async throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }

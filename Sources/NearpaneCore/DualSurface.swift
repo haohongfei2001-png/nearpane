@@ -195,7 +195,7 @@ public struct DualSurfaceLayout: Equatable, Sendable {
                 content: PanelContent = .full, enabledModuleIDs: [String],
                 favoriteButtonCount: Int, activeModuleID: String?, overflowExpanded: Bool = false,
                 showsActiveOverflowButton: Bool = false,
-                captureSessionActive: Bool = false,
+                captureSessionActive: Bool = false, captureButtonIndex: Int? = nil,
                 voiceCompact: Bool = false, trayRows: Int = 0, trayImageCount: Int = 0,
                 trayHasHistory: Bool = false, trayFeedbackHeight: Double = 0,
                 fileRows: Int = 0, fileFeedbackHeight: Double = 0, lyricsHeight: Double = 0,
@@ -222,20 +222,28 @@ public struct DualSurfaceLayout: Equatable, Sendable {
             : min(DualSurfacePolicy.favoriteLimit, max(0, min(enabled.count, favoriteButtonCount)))
         let showsOverflow = enabled.count > favoriteCount
         let currentButtonCount = showsActiveOverflowButton && active != nil && showsOverflow ? 1 : 0
-        let showsCancel = captureSessionActive && active != BuiltinCatalog.screenshots
-        let buttonExtent = enabled.isEmpty ? 0 : DualSurfacePolicy.buttonBoardExtent(
-            itemCount: favoriteCount + currentButtonCount + (showsCancel ? 1 : 0), horizontal: horizontal,
-            showsOverflow: showsOverflow, thickness: thickness)
-        compactButtonExtent = currentButtonCount == 0 && !showsCancel ? buttonExtent :
-            (enabled.isEmpty ? 0 : DualSurfacePolicy.buttonBoardExtent(itemCount: favoriteCount,
-                horizontal: horizontal, showsOverflow: showsOverflow, thickness: thickness))
-        let overflowExtent = overflowExpanded && showsOverflow ? DualSurfacePolicy.buttonBoardExtent(
-            itemCount: enabled.count + (captureSessionActive ? 1 : 0), horizontal: horizontal,
-            showsOverflow: true, thickness: thickness) : 0
+        let showsCancel = viewport == nil && captureSessionActive && active != BuiltinCatalog.screenshots
+        let modes = viewport != nil && captureSessionActive && active == BuiltinCatalog.screenshots
+        let camera = captureButtonIndex ?? (currentButtonCount > 0 ? favoriteCount : enabled.firstIndex(of: BuiltinCatalog.screenshots))
+        let boardThickness = column == nil ? thickness : WorkbenchViewport.columnWidth
+        let count = favoriteCount + currentButtonCount + (showsOverflow ? 1 : 0) + (showsCancel ? 1 : 0)
+        let keys = WorkbenchButtonGrid(count: count, horizontal: horizontal, thickness: boardThickness,
+                                       captureIndex: modes ? camera : nil)
+        let buttonExtent = horizontal ? keys.width : keys.height
+        compactButtonExtent = DualSurfacePolicy.buttonBoardExtent(itemCount: favoriteCount,
+            horizontal: horizontal, showsOverflow: showsOverflow, thickness: boardThickness)
+        let menu = WorkbenchButtonGrid(
+            count: overflowExpanded && showsOverflow ? enabled.count + 1 + (viewport == nil && captureSessionActive ? 1 : 0) : 0,
+            horizontal: horizontal, thickness: boardThickness,
+            captureIndex: modes ? enabled.firstIndex(of: BuiltinCatalog.screenshots) : nil)
+        let overflowExtent = horizontal ? menu.width : menu.height
         let offset = buttonExtent + (active == nil ? 0 : DualSurfacePolicy.boardGap)
         let domainAvailable = column != nil ? h : max(0, available - offset)
-        let imageCount = max(0, trayImageCount, trayHasHistory ? 1 : 0)
-        let imageRows = max(0, trayRows, trayHasHistory ? 1 : 0)
+        // With the camera in the selector, even an empty warehouse has a real
+        // image-sized footprint. The first arrival doesn't move the controls.
+        let minimumImages = trayHasHistory || (viewport != nil && active == BuiltinCatalog.screenshots) ? 1 : 0
+        let imageCount = max(trayImageCount, minimumImages)
+        let imageRows = max(trayRows, minimumImages)
         var base = LayoutComposer.compose(width: horizontal ? domainAvailable : thickness,
             height: horizontal ? thickness : domainAvailable,
             pinnedCount: 0, expanded: false, settings: settings,
@@ -247,7 +255,7 @@ public struct DualSurfaceLayout: Equatable, Sendable {
             lyricsHeight: active == BuiltinCatalog.lyrics ? max(104, lyricsHeight.isFinite ? lyricsHeight : 0) : 0,
             notesHeight: notesHeight, notesMinimumHeight: notesMinimumHeight,
             voiceMinimumHeight: voiceMinimumHeight,
-            captureControlsHeight: active == BuiltinCatalog.screenshots ? captureControlsHeight : 0,
+            captureControlsHeight: viewport == nil && active == BuiltinCatalog.screenshots ? captureControlsHeight : 0,
             trayImageCount: imageCount, toolOrder: active.map { [$0] } ?? [],
             edge: selectedEdge, spaceCount: active == BuiltinCatalog.desktop ? max(1, spaceCount) : 0,
             displayAspectRatio: displayAspectRatio)
@@ -263,12 +271,8 @@ public struct DualSurfaceLayout: Equatable, Sendable {
             let rail = WorkbenchViewport.columnWidth
             let gap = active == nil ? 0 : DualSurfacePolicy.boardGap
             let workspaceWidth = active == nil ? 0 : w
-            let count = favoriteCount + currentButtonCount + (showsCancel ? 1 : 0)
-            let railLength = DualSurfacePolicy.buttonBoardExtent(itemCount: count, horizontal: false,
-                showsOverflow: showsOverflow, thickness: rail)
-            let menuLength = overflowExtent > 0 ? DualSurfacePolicy.buttonBoardExtent(
-                itemCount: enabled.count + (captureSessionActive ? 1 : 0),
-                horizontal: false, showsOverflow: true, thickness: rail) : 0
+            let railLength = buttonExtent
+            let menuLength = overflowExtent
             let natural = active == nil ? 0 : max(144, base.contentHeight)
             let length = min(h, max(railLength, natural, menuLength))
             let board = SurfaceRect(x: column == .left ? 0 : workspaceWidth + gap,

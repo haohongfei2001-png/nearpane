@@ -31,7 +31,7 @@ import NearpaneTray
             activeID = id
         } else { activeID = nil }
         #if canImport(NearpaneTray)
-        captureActive = modules?.tray.captureSessionActive == true
+        captureActive = activeID == BuiltinCatalog.screenshots && modules?.tray.captureSessionActive == true
         #else
         captureActive = false
         #endif
@@ -42,11 +42,13 @@ import NearpaneTray
         let notes = activeID == BuiltinCatalog.memo ? modules?.notebook : nil
         let notesWidth = edge.isHorizontal && viewport.column == nil ? 240 : viewport.width
         let notesHeight = notes?.sidebarHeight(width: notesWidth) ?? 112
+        let direct = DualSurfacePolicy.favorites(preferences)
         let layout = DualSurfaceLayout(width: viewport.width, height: viewport.height,
             settings: settings, content: content, enabledModuleIDs: preferences.map(\.id),
-            favoriteButtonCount: DualSurfacePolicy.favorites(preferences).count,
+            favoriteButtonCount: direct.count,
             activeModuleID: activeID, overflowExpanded: selection.overflowExpanded,
             showsActiveOverflowButton: extraShortcut, captureSessionActive: captureActive,
+            captureButtonIndex: direct.firstIndex { $0.id == BuiltinCatalog.screenshots },
             voiceCompact: modules?.voiceCompact ?? false, trayRows: modules?.trayRowCount ?? 0,
             trayImageCount: modules?.trayImageCount ?? 0, trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0,
             fileRows: modules?.fileRows ?? 0, fileFeedbackHeight: modules?.fileFeedbackHeight ?? 0,

@@ -93,13 +93,7 @@ public struct EdgeSurfaceView: View {
             let horizontal = composition.content.isHorizontal
             let layout = composition.content
             let activeID = composition.activeModuleID
-            let captureHeaderClipped = horizontal
-                ? layout.screenshots.x + layout.screenshots.width > geometry.size.width + 0.5
-                    || layout.screenshots.y + WorkbenchVisualPolicy.captureControlsHeight > geometry.size.height + 0.5
-                : layout.screenshots.y + WorkbenchVisualPolicy.captureControlsHeight > geometry.size.height + 0.5
-            let captureScrollAnchor = captureActive && activeID == BuiltinCatalog.screenshots
-                && composition.overflowBoard == nil && captureHeaderClipped
-                ? BuiltinCatalog.screenshots : "nearpane-board-origin"
+            let captureScrollAnchor = "nearpane-board-origin"
             let overflows = horizontal ? layout.contentWidth > geometry.size.width + 0.5
                 : layout.contentHeight > geometry.size.height + 0.5
             let visibleLayout = layout.translated(x: horizontal && overflows ? scrollOffset : 0,
@@ -139,11 +133,12 @@ public struct EdgeSurfaceView: View {
                 }
         }
         .scrollBounceBehavior(.basedOnSize, axes: horizontal ? .horizontal : .vertical)
-        .scrollDisabled(captureActive && composition.column == nil)
         .scrollIndicators(.never)
         .coordinateSpace(name: "nearpane-module-scroll")
         .onPreferenceChange(SidebarScrollOffsetKey.self) { [offset = $scrollOffset] in offset.wrappedValue = $0 }
-        .accessibilityIdentifier("sidebar-module-scroll")
+        .accessibilityIdentifier(display?.isFullscreenPresentation == true
+            ? (composition.activeModuleID == nil ? "np.fullscreen.rail" : "np.fullscreen.workspace")
+            : "sidebar-module-scroll")
         .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .clipped()
@@ -190,6 +185,9 @@ public struct EdgeSurfaceView: View {
             proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
             #if canImport(NearpaneTray)
             if old == BuiltinCatalog.screenshots, next != BuiltinCatalog.screenshots {
+                if display?.interactionVisible == true && display?.content != .hidden {
+                    modules?.tray.endBoardCapture()
+                }
                 modules?.tray.dismissCaptureMenuIfIdle()
             }
             if next == BuiltinCatalog.screenshots { Task { await modules?.tray.prepareCaptureDomain() } }
@@ -215,7 +213,9 @@ public struct EdgeSurfaceView: View {
             if active {
                 scrollOffset = 0
                 proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
-                presentDomain(BuiltinCatalog.screenshots, automatic: true)
+                if display?.interactionVisible != false && domainSelection.activeModuleID == BuiltinCatalog.screenshots {
+                    domainSelection.adoptCurrentDomain(BuiltinCatalog.screenshots)
+                }
             }
         }
         .onDrop(of: [.fileURL], isTargeted: $fileDropTargeted, perform: acceptFileDrop)
@@ -407,7 +407,7 @@ public struct EdgeSurfaceView: View {
     @ViewBuilder private var screenshots: some View {
         #if canImport(NearpaneTray)
         if let tray = modules?.tray, host.registry.states[BuiltinCatalog.screenshots] == .resident {
-            TraySurface(tray, left: selectedEdge == .left, settings: settings, edge: selectedEdge, showsCaptureControls: true,
+            TraySurface(tray, left: selectedEdge == .left, settings: settings, edge: selectedEdge, showsCaptureControls: false, imagesOnly: true,
                 onContentUse: { domainSelection.adoptCurrentDomain(BuiltinCatalog.screenshots) })
         } else { unavailableTray }
         #else
