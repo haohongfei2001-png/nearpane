@@ -324,6 +324,8 @@
 
 ### NP-AVOIDANCE-001 — 普通桌面窗口避让达到真实可用
 
+**四窗批量释放。** 工作台分别对四个新的 TextEdit 窗口建立对应登记和租约，真实通过各自红色关闭键关窗后，第一趟取样仍有 4 个专属描述符，15.706 秒后均消失。之后新开一个不同编号的窗口，连续 5 次核对选定位置、大小及租约，均未收到旧窗对应的恢复。单窗约 40–62 秒与本组 0–15.706 秒是不同运行场景的采样界限，未由此确认持续泄漏或固定周期。[窗口编号、恢复登记、描述符及后续窗口](docs/verification/stable-0.0.9-soak-20261211/guest-four-window-lease-release.json)。
+
 **真实 TextEdit 窗口的避让、交还与关闭。** 129 的专用访客中，操作者把合成文稿的窗口移过保留边缘，实际发生避让并建立同窗编号的登记和文件描述符。将窗拖离边缘即释放，原用户位置在侧栏收起、恢复后保持；再次拖入同一区域又建立相同锁文件 inode 的租约。通过红色关闭按钮关窗后，TextEdit 进程继续存在，窗口号在系统窗口列表中消失。首次证实关窗后 39.981 秒仍读到文件描述符与登记，61.811 秒两者均已回收。两次采样间管理窗被调尺寸及最小化恢复，具体触发回收的事件未确定。本组不支持资源持续泄漏判断。[坐标、窗口身份、文件描述符及回收区间](docs/verification/stable-0.0.9-soak-20261211/guest-avoidance-lease-release.json)。
 
 - **当前状态（2026-12-09）：** 已验证（已报告普通桌面四边避让与归还范围）。既有真实 Chrome 四边校正、10 项普通原生边界及关闭后归还证据继续有效，当前原生回归亦通过；多显示器策略已有覆盖。未穷举物理显示器与缩放组合属于覆盖边界，不据此重开已验证根因；非交互调窗的新问题单列于 NP-MAIN-WINDOW-ZOOM-001。
@@ -707,6 +709,8 @@
 
 
 ### NP-NOTE-MULTIRANGE-001 — 已撤销确认：记事本的无修饰删除键可正确处理两个不相邻选区
+
+**访客真实 TextEdit 的 ABC 对照。** 用实际鼠标选中两段，再以系统剪贴板中的 Cobalt 和 Saffron 核对双选区。按无 Command 的普通 x 保存，仅第一词改为 x；一次撤销、一次重做分别恢复和再次替换第一词。重新选择两处再按无修饰删除键，则两个词都消失，一次撤销和重做涉及两个词。两组均核对真正存储的 TextEdit 文稿。此系统应用对照与签名 Nearpane 及宿主裸 AppKit 的显式键码回执一致。[ABC 输入、选区、普通键及已保存文稿](docs/verification/stable-0.0.9-soak-20261211/guest-textedit-multirange-receipts.json)。
 
 **输入替换、组合确认与同机原生对照。** 在两份另外创建的空资料中分别执行真实无修饰按键，键前均回读相同的两个选区。数字 7（键码 26）在正式版和裸 NSTextView 中均只替换靠前的 Cobalt，后方 Saffron 保持；一次撤销恢复 Cobalt，一次重做恢复 7。另一份资料输入 x（键码 7），两窗均使用原有微信拼音。正式版界面先在前方词处显示 x，磁盘仍保持输入前内容；对照 NSTextView 同期直接回读 hasMarkedText=true、组合长度 1。按一次无修饰 Return 后，前方词被 x 替换，后词保持，磁盘正文与正式窗口完全相同，原生控件的组合状态结束。撤销、重做及签名程序正常重开后均完整。这两条有实际字符和修饰位正向回读的路径与原生编辑器一致。[数字 7 的实际输入、撤销和重做](docs/verification/stable-0.0.9-soak-20261211/notebook-plain-seven-two-ranges.json) · [x 的组合、确认与原生回读](docs/verification/stable-0.0.9-soak-20261211/notebook-physical-x-and-confirm-composition.json) · [确认后窗口](docs/verification/stable-0.0.9-soak-20261211/pinyin-x-visible-commit-result.png)。
 
@@ -2317,6 +2321,8 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 
 <a id="np-010-tray-hit-001"></a>
 ### NP-010-TRAY-HIT-001 — 窄长截图的点击与拖拽命中区随图像缩到数个点
+
+**正式 129 极宽与极窄原图的实际拖动。** 在专属非镜像显示器以正式截图功能采集三张双色原件，逐像素验证全部不透明且颜色分布吻合，三件均保留 SHA。540×20 px 图的原生按钮宽 107 pt、高 4 pt；从同一格位中心上下各 14 pt 起拖，两次独立 AppKit 接收窗均没有收到拖入或文件，正中心拖出实际接收原 PNG（446 字节）。24×448 px 图的按钮宽 3 pt、高 59 pt；左右各 14 pt 同样两次无事件，中心收到正确 600 字节 PNG。常规 220×174 px 图的按钮为 75×59 pt，同样水平偏离中心 14 pt 从格内起拖，实际收到正确 1,327 字节 PNG。三次成功回执均逐份核对哈希；四次未启动时，实际起点属于相同私有侧栏且终点属于同一接收窗。未向外部草稿发内容。这组新增极宽实证，补充原有窄长结论，同时区分图像形状与稳定收件能力。[三组真实手势、动态窗口命中与收件](docs/verification/stable-0.0.9-soak-20261211/thin-capture-targets-with-external-receipts.json) · [极宽原图](docs/verification/stable-0.0.9-soak-20261211/tray-shape-wide-original.png) · [窄长原图](docs/verification/stable-0.0.9-soak-20261211/tray-shape-narrow-original.png) · [普通比例原图](docs/verification/stable-0.0.9-soak-20261211/tray-shape-normal-original.png)。
 
 - **分类与状态：** 已确认的交互与体验不足；0.0.10 候选，待开发。本轮研究不改动 0.0.9 成品。
 

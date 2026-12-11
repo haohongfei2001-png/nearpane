@@ -1,0 +1,206 @@
+{
+  "release": "0.0.9 (129)",
+  "profile": "riftqa primary disposable macOS 27.2",
+  "ownerPID": 3336,
+  "applicationPID": 98911,
+  "targetWindowIDs": [
+    1939,
+    1946,
+    1964,
+    1968
+  ],
+  "sentinelID": 1982,
+  "checks": {
+    "fourLiveFDAndJournal": true,
+    "allClosedViaScopedTrafficLight": true,
+    "allOldWindowLeasesReleased": true,
+    "newWindowHasOwnID": true,
+    "sentinelUntouchedAfterChosenFrame": true,
+    "sentinelClosed": true
+  },
+  "phases": [
+    {
+      "stage": "before-first-window",
+      "epoch": 1796948278.423823,
+      "cg": 0,
+      "journal": 0,
+      "fd": 0,
+      "initialTargets": 0,
+      "processFD": 43,
+      "allWindowLeases": 25
+    },
+    {
+      "stage": "managed-1",
+      "epoch": 1796948297.614439,
+      "cg": 1,
+      "journal": 1,
+      "fd": 1,
+      "initialTargets": 1,
+      "processFD": 44,
+      "allWindowLeases": 26
+    },
+    {
+      "stage": "managed-2",
+      "epoch": 1796948517.415671,
+      "cg": 2,
+      "journal": 2,
+      "fd": 2,
+      "initialTargets": 2,
+      "processFD": 45,
+      "allWindowLeases": 27
+    },
+    {
+      "stage": "managed-3",
+      "epoch": 1796948598.452201,
+      "cg": 3,
+      "journal": 3,
+      "fd": 3,
+      "initialTargets": 3,
+      "processFD": 46,
+      "allWindowLeases": 28
+    },
+    {
+      "stage": "managed-4",
+      "epoch": 1796948668.965108,
+      "cg": 4,
+      "journal": 4,
+      "fd": 4,
+      "initialTargets": 4,
+      "processFD": 48,
+      "allWindowLeases": 29
+    },
+    {
+      "stage": "before-first-close",
+      "epoch": 1796948706.208354,
+      "cg": 4,
+      "journal": 4,
+      "fd": 4,
+      "initialTargets": 4,
+      "processFD": 48,
+      "allWindowLeases": 29
+    },
+    {
+      "stage": "close-1",
+      "epoch": 1796948709.7608802,
+      "cg": 3,
+      "journal": 4,
+      "fd": 4,
+      "initialTargets": 4,
+      "processFD": 48,
+      "allWindowLeases": 29
+    },
+    {
+      "stage": "close-2",
+      "epoch": 1796948713.2918441,
+      "cg": 2,
+      "journal": 4,
+      "fd": 4,
+      "initialTargets": 4,
+      "processFD": 48,
+      "allWindowLeases": 29
+    },
+    {
+      "stage": "close-3",
+      "epoch": 1796948716.769824,
+      "cg": 1,
+      "journal": 4,
+      "fd": 4,
+      "initialTargets": 4,
+      "processFD": 48,
+      "allWindowLeases": 29
+    },
+    {
+      "stage": "close-4",
+      "epoch": 1796948720.286746,
+      "cg": 0,
+      "journal": 4,
+      "fd": 4,
+      "initialTargets": 4,
+      "processFD": 48,
+      "allWindowLeases": 29
+    },
+    {
+      "stage": "independent-new-window",
+      "epoch": 1796948735.992329,
+      "cg": 0,
+      "journal": 0,
+      "fd": 0,
+      "initialTargets": 4,
+      "processFD": 44,
+      "allWindowLeases": 25
+    },
+    {
+      "stage": "new-window-at-rest",
+      "epoch": 1796948737.6491141,
+      "cg": 0,
+      "journal": 0,
+      "fd": 0,
+      "initialTargets": 4,
+      "processFD": 44,
+      "allWindowLeases": 25
+    },
+    {
+      "stage": "after-close-observation-0",
+      "epoch": 1796948739.2988648,
+      "cg": 0,
+      "journal": 0,
+      "fd": 0,
+      "initialTargets": 4,
+      "processFD": 44,
+      "allWindowLeases": 25
+    },
+    {
+      "stage": "after-close-observation-20",
+      "epoch": 1796948741.935974,
+      "cg": 0,
+      "journal": 0,
+      "fd": 0,
+      "initialTargets": 4,
+      "processFD": 44,
+      "allWindowLeases": 25
+    },
+    {
+      "stage": "after-close-observation-30",
+      "epoch": 1796948751.937257,
+      "cg": 0,
+      "journal": 0,
+      "fd": 0,
+      "initialTargets": 4,
+      "processFD": 44,
+      "allWindowLeases": 25
+    },
+    {
+      "stage": "before-sentinel-close",
+      "epoch": 1796948777.6884658,
+      "cg": 0,
+      "journal": 0,
+      "fd": 0,
+      "initialTargets": 4,
+      "processFD": 44,
+      "allWindowLeases": 25
+    },
+    {
+      "stage": "after-sentinel-close",
+      "epoch": 1796948781.601579,
+      "cg": 0,
+      "journal": 0,
+      "fd": 0,
+      "initialTargets": 4,
+      "processFD": 44,
+      "allWindowLeases": 25
+    }
+  ],
+  "observedOldLeaseSecondsFromLastVerifiedClose": {
+    "lastObservedOpen": 0.0,
+    "firstObservedReleased": 15.706
+  },
+  "overallProcessFDNotes": "Concurrent regular Nearpane work can open and close other descriptors. Matching PID / birth / physical CGWindow IDs define the tracked set.",
+  "sentinelChecks": 5,
+  "sentinelFrame": {
+    "X": 199,
+    "Height": 439,
+    "Y": 122,
+    "Width": 673
+  },
+  "source": "timeline.jsonl"
+}
