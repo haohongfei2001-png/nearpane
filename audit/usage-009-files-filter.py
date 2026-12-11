@@ -161,6 +161,7 @@ def state(stage):
     return rows
 time.sleep(.55)
 rows=state("01-all")
+initial_rows=rows.copy()
 if set(rows)!=set(p.name for p in paths):raise RuntimeError("Three exact disposable rows required")
 if pdf_delivery:
     from urllib.parse import unquote, urlparse
@@ -436,7 +437,10 @@ if os.environ.get("NP_SIBLING_RESTORE") == "1":
         if node("file-archive-delete"): raise RuntimeError("Existing selection")
         if node("file-archive-select"): click("file-archive-select")
         click(key)
-        if not node("file-archive-delete") or node(key).get("description")!=alpha.name:
+        button=wait(lambda:node("file-archive-delete"),3)
+        selected=node(key)
+        event("selection-check",beforeDelete=button,selected=selected,expected=alpha.name)
+        if not button or alpha.name not in [selected.get(field) for field in ("title","description","value")]:
             raise RuntimeError("No exact Alpha selection")
         if observe("13-selected")!={v:k for k,v in restored.items()} or digest(saved)!=digest(alpha):
             raise RuntimeError("Unexpected selection or change")
@@ -449,10 +453,57 @@ if os.environ.get("NP_SIBLING_RESTORE") == "1":
         click("main-nav-modules");click("main-nav-library");click("settings-nav-fileArchive",optional=True)
         time.sleep(.8)
         observe("15-return-to-archive")
-        # Exact-path reconstitution, NOT a claim of Finder Put Back. No overwrites.
-        with saved.open("xb") as restored_copy:
-            restored_copy.write(alpha.read_bytes())
-        event("synthetic-return",path=saved.name,sha256=digest(saved),same=digest(saved)==digest(alpha))
+        if os.environ.get("NP_FINDER_PAIR")=="1":
+            def finder_return(original, destination, label):
+                if destination.exists() or destination.is_symlink() or not destination.parent.is_dir():
+                    raise RuntimeError("Unexpected state before Finder Put Back")
+                subprocess.run(["osascript","-e",'tell application "Finder" to open trash',
+                                "-e",'tell application "Finder" to activate'],check=True,timeout=10)
+                time.sleep(1)
+                finder=ctl("apps","com.apple.finder")[0]["pid"]
+                def find_label(name):
+                    return ctl("find",finder,"text",name)
+                def match(h,title):
+                    return h.get("pid")==finder and any(title in (a["title"],a["description"],a["value"])
+                                                         for a in h.get("ancestors",[]))
+                found=wait(lambda:find_label(original.name),4)
+                photo(label+"-trash")
+                if not found or not found.get("frame"):
+                    raise RuntimeError("Trash item not visible")
+                xy=mid(found)
+                h=ctl("rowhit",*xy,original.name)
+                event("trash-hit",stage=label,hit=h,target=original.name,xy=xy)
+                if not match(h,original.name) or not any(a["role"]=="AXWindow" and a["title"] in ("Trash","Bin","废纸篓","垃圾桶") for a in h["ancestors"]):
+                    raise RuntimeError("Exact Finder trash hit not verified")
+                ctl("contextclick",*xy)
+                time.sleep(.6)
+                photo(label+"-context")
+                menu=next((n for t in ("Put Back","放回原处","放回原位置") if (n:=find_label(t)) and n.get("role")=="AXMenuItem"),None)
+                if not menu: raise RuntimeError("Put Back menu action missing")
+                at=mid(menu)
+                check=ctl("rowhit",*at,menu["title"])
+                event("restore-hit",stage=label,hit=check,xy=at,menu=menu)
+                if not menu["title"] or not match(check,menu["title"]) or check["role"]!="AXMenuItem":
+                    raise RuntimeError("Put Back item hit not verified")
+                ctl("click",*at)
+                ok=wait(lambda:digest(destination)==digest(original),5)
+                event("finder-return",stage=label,original=original.name,destination=destination.name,
+                      record=destination.parent.name,sha=digest(destination),expected=digest(original),same=bool(ok))
+                photo(label+"-returned")
+                if not ok:raise RuntimeError("No returned payload matching the expected digest")
+            finder_return(alpha,saved,"15a-alpha")
+            beta_key=initial_rows[beta.name].removeprefix("file-archive-item-")
+            beta_saved=saved.parent.parent/str(uuid.UUID(beta_key)).upper()/beta.name
+            if beta_saved.parent.resolve()!=beta_saved.parent: raise RuntimeError("Unexpected parent")
+            finder_return(beta,beta_saved,"15b-control")
+            subprocess.run(["open",str(app)],check=True)
+            time.sleep(.8)
+            click("main-nav-modules");click("main-nav-library");click("settings-nav-fileArchive",optional=True)
+        else:
+            # Exact-path reconstitution, NOT a claim of Finder Put Back. No overwrites.
+            with saved.open("xb") as restored_copy:
+                restored_copy.write(alpha.read_bytes())
+            event("synthetic-return",path=saved.name,sha256=digest(saved),same=digest(saved)==digest(alpha))
         time.sleep(.8)
         observe("16-bytes-returned")
         previous=pid
