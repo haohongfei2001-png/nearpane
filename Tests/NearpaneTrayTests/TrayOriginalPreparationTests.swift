@@ -70,8 +70,6 @@ import RiftletCore
 
         try crossThreshold()
         #expect(view.starts == 1 && module.dragOriginalInUse(row.id))
-        ThumbnailHit.dismantleNSView(view, coordinator: ())
-        #expect(module.dragOriginalInUse(row.id))
         _ = view.finishDrag([])
         #expect(!module.dragOriginalInUse(row.id))
 
@@ -79,6 +77,8 @@ import RiftletCore
         releases = nil
         try crossThreshold()
         #expect(view.starts == 2 && module.dragOriginalInUse(row.id))
+        ThumbnailHit.dismantleNSView(view, coordinator: ())
+        #expect(module.dragOriginalInUse(row.id))
         _ = view.finishDrag([])
         #expect(!module.dragOriginalInUse(row.id))
         #expect(try Data(contentsOf: file) == bytes)

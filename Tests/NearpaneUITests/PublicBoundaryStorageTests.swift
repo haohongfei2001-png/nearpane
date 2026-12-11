@@ -120,6 +120,20 @@ struct PublicBoundaryStorageTests {
         #expect(PublicBoundaryProcessState.ended.hasEnded(100))
     }
 
+    @Test(arguments: [false, true])
+    func neverStartedWorkerDoesNotNeedToCreateALockToQuit(existingJournal: Bool) async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let journal = try prepare(root, count: 0)
+        if !existingJournal { try FileManager.default.removeItem(at: journal) }
+        let dir = journal.deletingLastPathComponent()
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: dir.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path) }
+        let service = PublicBoundaryAvoidance(support: root)
+        #expect(await service.finish(processes: [], visibleAreas: [], trusted: false))
+        #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("owner.lock").path))
+    }
+
     @Test(arguments: [0, 1])
     func readOnlyDirectoryOnlyBlocksOutstandingWrites(count: Int) async throws {
         let root = try temporaryRoot()

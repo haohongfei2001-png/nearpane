@@ -144,7 +144,13 @@ public final class FileTrayModule: HostModule {
         guard !active else { return }
         active = true
         publishVisibleFiles()
-        Task { await refresh() }
+        // An explicit refresh can start before this queued startup task runs.
+        // Never let that redundant read invalidate the caller's awaited result.
+        let initialRead = readRevision, session = generation
+        Task {
+            guard active, session == generation, readRevision == initialRead else { return }
+            await refresh()
+        }
         startDownloads()
         attachmentService?.prepare()
     }

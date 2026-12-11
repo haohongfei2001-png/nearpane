@@ -163,10 +163,16 @@ struct TaskAdditionFocusTests {
     @Test func realTeardownDiscardsTheOldHandoffAndTheNextMountCanFocus() async throws {
         _ = NSApplication.shared
         var text = ""
+        var finishing = false
+        var ended = 0
         let session = NotebookTextEditor.Session()
         func content(_ request: Int) -> some View {
             NotebookTextEditor(text: Binding(get: { text }, set: { text = $0 }),
-                identifier: "dismantled-task-editor", focusRequest: request, session: session)
+                identifier: "dismantled-task-editor", focusRequest: request,
+                onEndTaskEditing: {
+                    #expect(!finishing, "A task must never publish focus loss while SwiftUI destroys its graph.")
+                    ended += 1
+                }, session: session)
         }
         let panel = makePanel(size: CGSize(width: 400, height: 200))
         defer { panel.close() }
@@ -191,10 +197,14 @@ struct TaskAdditionFocusTests {
         // a teardown: that live root can legitimately submit focus again.
         container.addSubview(host)
         try #require(panel.firstResponder === previous)
+        ended = 0
+        finishing = true
         host.rootView = AnyView(EmptyView())
         host.layoutSubtreeIfNeeded()
+        finishing = false
         try await settle(host) { target.window == nil && target.delegate == nil }
         await nextMainTurn()
+        #expect(ended == 1)
         #expect(panel.firstResponder === previous)
         let receiver = try #require(panel.firstResponder as? NSTextView)
         receiver.insertText("manual", replacementRange: NSRange(location: NSNotFound, length: 0))
@@ -213,6 +223,48 @@ struct TaskAdditionFocusTests {
         resumed.insertText("new", replacementRange: NSRange(location: NSNotFound, length: 0))
         #expect(text == "new")
         #expect(previous.string == "manual")
+    }
+
+    @Test(arguments: [false, true])
+    func removingTaskLibraryWhileFocusedFinishesOnlyTheOutgoingDraft(clearExisting: Bool) async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let navigation = SettingsNavigation()
+        navigation.page = .tasksArchive
+        let host = NSHostingView(rootView: AnyView(NotebookLibraryView(notebook: notebook, kind: .tasks,
+            navigation: navigation).environment(\.accessibilityEnabled, true)))
+        let panel = makePanel(size: CGSize(width: 740, height: 420))
+        defer { panel.close() }
+        panel.contentView = host
+        panel.makeKeyAndOrderFront(nil)
+        try await settle(host) { accessibilityNode(host, identifier: "tasks-add") != nil }
+        _ = performPress(try #require(accessibilityNode(host, identifier: "tasks-add")))
+        try await settle(host) {
+            guard let id = notebook.taskDrafts.first?.id else { return false }
+            return (panel.firstResponder as? NSTextView)?.accessibilityIdentifier() == "task-board-editor-" + id.uuidString
+        }
+        let editor = try #require(panel.firstResponder as? NotebookTextEditor.TextView)
+        let id = try #require(notebook.taskDrafts.first?.id)
+        if clearExisting {
+            editor.insertText("撤销后恢复", replacementRange: NSRange(location: 0, length: 0))
+            try #require(notebook.taskRecords.first?.body == "撤销后恢复")
+            editor.setSelectedRange(NSRange(location: 0, length: (editor.string as NSString).length))
+            editor.deleteBackward(nil)
+            try #require(notebook.taskDrafts.first?.id == id)
+        }
+        host.rootView = AnyView(EmptyView())
+        try await settle(host) { editor.delegate == nil && notebook.record(id) == nil }
+        #expect(notebook.taskRecovery.canUndo == clearExisting)
+        if clearExisting {
+            notebook.taskRecovery.undo()
+            #expect(notebook.record(id)?.body == "撤销后恢复")
+            #expect(!notebook.taskRecovery.canUndo)
+        }
+        #expect(await notebook.finishSaving())
+        let reopened = SidebarNotebook(directory: directory)
+        #expect(reopened.taskRecords.map(\.body) == (clearExisting ? ["撤销后恢复"] : []))
     }
 
     @Test(arguments: [false, true])

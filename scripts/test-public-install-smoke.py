@@ -12,6 +12,32 @@ smoke = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(smoke)
 
 
+upgrade_spec = importlib.util.spec_from_file_location(
+    "private_upgrade_smoke", Path(__file__).parent / "acceptance/private-upgrade-smoke.py")
+upgrade = importlib.util.module_from_spec(upgrade_spec)
+upgrade_spec.loader.exec_module(upgrade)
+
+
+class SignedUpgradeCandidateAdmission(unittest.TestCase):
+    def setUp(self):
+        self.args = SimpleNamespace(expected_source="a" * 40, release_id=42, zip_asset_id=10,
+                                    feed_asset_id=11, zip_sha256="b" * 64, feed_sha256="c" * 64)
+
+    def test_qualification_uses_the_checked_out_candidate(self):
+        upgrade.validate_target(self.args, self.args.expected_source)
+        self.assertEqual(upgrade.target_path(self.args.expected_source),
+                         f"/updates/nearpane/qualification-aaaaaaa/Nearpane-{smoke.VERSION}-{smoke.BUILD}-arm64.zip")
+        self.assertEqual(upgrade.FEED_NAME, f"private-upgrade-129-to-{smoke.BUILD}-appcast.xml")
+
+    def test_mismatched_revision_and_incomplete_or_aliased_assets_stop_before_install(self):
+        for key, value in [("expected_source", "c" * 40), ("release_id", 0), ("zip_asset_id", 11),
+                           ("feed_asset_id", -1), ("zip_sha256", "f" * 63), ("feed_sha256", "b" * 64)]:
+            args = copy.copy(self.args)
+            setattr(args, key, value)
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                upgrade.validate_target(args, "a" * 40)
+
+
 class InstallationCandidateAdmission(unittest.TestCase):
     def setUp(self):
         self.args = SimpleNamespace(expected_source="a" * 40, asset_id=72, sha256="b" * 64)

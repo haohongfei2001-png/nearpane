@@ -405,7 +405,12 @@ actor TrayFileStore: TrayFileStorage {
                 // This optional display detail must not invent a source for old
                 // records or let malformed provenance invalidate healthy bytes.
                 let origin = (record?.importedFrom).flatMap { $0.isFileURL ? $0 : nil }
-                result.append(.init(id: id, url: payload, savedAt: date, importedFrom: origin))
+                // Directory enumeration can return URLs relative to a base URL.
+                // Rebuild the same absolute record path used by save/rename so
+                // a passive refresh cannot invalidate a visible file's identity.
+                let location = root.appendingPathComponent(dir.lastPathComponent, isDirectory: true)
+                    .appendingPathComponent(payload.lastPathComponent, isDirectory: false)
+                result.append(.init(id: id, url: location, savedAt: date, importedFrom: origin))
             } catch {
                 // One inaccessible, missing or malformed UUID directory must
                 // never erase otherwise healthy records from the warehouse.

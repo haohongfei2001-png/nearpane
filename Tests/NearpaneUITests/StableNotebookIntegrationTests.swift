@@ -5,6 +5,30 @@ import NearpaneCore
 @testable import NearpaneUI
 
 @MainActor struct StableNotebookIntegrationTests {
+    @Test func unreadableOrMissingPrimaryPreservesHistoryAndNeverWritesBackDuringDiscovery() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let writer = SidebarNotebook(directory: root)
+        try #require(writer.updateContinuousText("保留正文"))
+        try #require(await writer.finishSaving())
+        let primary = root.appendingPathComponent("sidebar-notebook.json")
+        let recovery = root.appendingPathComponent("sidebar-notebook.recovery.json")
+        let valid = try Data(contentsOf: primary)
+        try valid.write(to: recovery)
+        let broken = Data("{".utf8)
+        try broken.write(to: primary)
+        let modules = EmbeddedModules(support: root, testSession: root)
+        let ids: Set<String> = [BuiltinCatalog.tasks, BuiltinCatalog.memo]
+        #expect(await RetainedModuleHistory.available(in: modules, disabled: ids) == ids)
+        #expect(try Data(contentsOf: primary) == broken)
+        try FileManager.default.removeItem(at: primary)
+        #expect(await RetainedModuleHistory.available(in: modules, disabled: ids) == ids)
+        #expect(!FileManager.default.fileExists(atPath: primary.path))
+        #expect(try Data(contentsOf: recovery) == valid)
+        try valid.write(to: primary)
+        #expect(await RetainedModuleHistory.available(in: modules, disabled: ids) == [BuiltinCatalog.memo])
+    }
+
     @Test func disabledHistoryReadsBothColdAndUnsavedContentsWithoutOpeningWorkspaces() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

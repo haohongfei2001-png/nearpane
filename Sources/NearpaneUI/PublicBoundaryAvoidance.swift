@@ -264,7 +264,7 @@ public final class PublicBoundaryAvoidance {
         observation.stop()
         let report = await worker.finish(processes: processes, visibleAreas: visibleAreas,
             preferenceRevision: preferenceRevision, trusted: trusted)
-        needsPermission = !trusted && report.pending > 0
+        needsPermission = !trusted && report.pending > 0 && !report.recoveryBlocked
         apply(report)
         if report.pending > 0 || report.recoveryBlocked {
             // Continue restoration only. Previously restored windows must not
@@ -437,6 +437,26 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
     init(directory: URL) { self.directory = directory }
     deinit { if lease >= 0 { _ = flock(lease, LOCK_UN); _ = Darwin.close(lease) } }
 
+    private func readJournal() throws -> [String: PublicBoundaryRecord] {
+        guard isUnredirectedBoundaryPath(directory) else { throw CocoaError(.fileReadNoPermission) }
+        var metadata = stat()
+        guard lstat(journal.path, &metadata) == 0 else {
+            // Only a proven absence is empty. An unreadable directory can
+            // still contain a live user's window recovery information.
+            if errno == ENOENT { return [:] }
+            throw CocoaError(.fileReadNoPermission)
+        }
+        guard metadata.st_mode & S_IFMT == S_IFREG else { throw CocoaError(.fileReadCorruptFile) }
+        guard isUnredirectedBoundaryPath(journal) else { throw CocoaError(.fileReadNoPermission) }
+        // v1 writers had no count or byte limit. Every valid v1 record is
+        // a restoration obligation, including the 513th and later windows.
+        let data = try Data(contentsOf: journal, options: .mappedIfSafe)
+        let saved = try JSONDecoder().decode(Journal.self, from: data)
+        guard saved.format == 1, saved.windows.allSatisfy(\.valid),
+              Set(saved.windows.map(\.id)).count == saved.windows.count else { throw CocoaError(.fileReadCorruptFile) }
+        return Dictionary(uniqueKeysWithValues: saved.windows.map { ($0.id, $0) })
+    }
+
     private func load() throws {
         guard !loaded else { return }
         guard isUnredirectedBoundaryPath(directory) else { throw CocoaError(.fileReadNoPermission) }
@@ -446,19 +466,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         guard flock(fd, LOCK_EX | LOCK_NB) == 0 else { _ = Darwin.close(fd); throw CocoaError(.fileLocking) }
         lease = fd
         defer { if !loaded && lease >= 0 { _ = flock(lease, LOCK_UN); _ = Darwin.close(lease); lease = -1 } }
-        if FileManager.default.fileExists(atPath: journal.path) {
-            guard isUnredirectedBoundaryPath(journal) else { throw CocoaError(.fileReadNoPermission) }
-            guard try journal.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
-                throw CocoaError(.fileReadCorruptFile)
-            }
-            // v1 writers had no count or byte limit. Every valid v1 record is
-            // a restoration obligation, including the 513th and later windows.
-            let data = try Data(contentsOf: journal, options: .mappedIfSafe)
-            let saved = try JSONDecoder().decode(Journal.self, from: data)
-            guard saved.format == 1, saved.windows.allSatisfy(\.valid),
-                  Set(saved.windows.map(\.id)).count == saved.windows.count else { throw CocoaError(.fileReadCorruptFile) }
-            entries = Dictionary(uniqueKeysWithValues: saved.windows.map { ($0.id, $0) })
-        }
+        entries = try readJournal()
         committedEntries = entries
         loaded = true
     }
@@ -627,6 +635,11 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         needsFollowup = false
         recoveryGate.beginRecovery(preferenceRevision: preferenceRevision)
         do {
+            // A worker that never obtained a lease never adjusted a window.
+            // A read-only, empty profile must not need a new lock just to quit.
+            if !loaded, lease < 0, !recoveryCommitPending, entries.isEmpty, try readJournal().isEmpty {
+                return report("无需恢复窗口。")
+            }
             try load()
             try pruneEndedProcesses()
             guard entries.isEmpty || trusted else {

@@ -269,6 +269,45 @@ import Testing
         }
     }
 
+    @Test func foldedRestoreUsesTheUpperMiddleAndLowerGlassOnEveryEdge() async throws {
+        _ = NSApplication.shared
+        let panel = NSPanel(contentRect: NSRect(x: 120, y: 160, width: 44, height: 82),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        defer { panel.orderOut(nil); panel.close() }
+        for edge in SurfaceEdge.allCases {
+            var restored = 0
+            let view = NSHostingView(rootView: SidebarToolRail(tools: [.restore], edge: edge,
+                modules: nil, settings: .init(), identifierPrefix: "rail-test-", open: { tool in
+                    if tool == .restore { restored += 1 }
+                }).frame(width: 44, height: 82))
+            view.sizingOptions = []
+            panel.contentView = view
+            panel.orderFrontRegardless()
+            view.layoutSubtreeIfNeeded()
+            panel.displayIfNeeded()
+            try await Task.sleep(for: .milliseconds(40))
+            for (index, point) in [NSPoint(x: 22, y: 8), .init(x: 22, y: 41), .init(x: 22, y: 74)].enumerated() {
+                try clickRail(point, in: panel)
+                for _ in 0..<20 where restored == index { try await Task.sleep(for: .milliseconds(5)) }
+                #expect(restored == index + 1)
+            }
+        }
+    }
+
+    private func clickRail(_ point: NSPoint, in window: NSWindow) throws {
+        let now = ProcessInfo.processInfo.systemUptime
+        let down = try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [],
+            timestamp: now, windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        let up = try #require(NSEvent.mouseEvent(with: .leftMouseUp, location: point, modifierFlags: [],
+            timestamp: now + 0.02, windowNumber: window.windowNumber, context: nil, eventNumber: 2, clickCount: 1, pressure: 0))
+        NSApp.postEvent(up, atStart: true)
+        NSApp.postEvent(down, atStart: true)
+        while let event = NSApp.nextEvent(matching: [.leftMouseDown, .leftMouseUp], until: Date(), inMode: .default, dequeue: true) {
+            NSApp.sendEvent(event)
+        }
+    }
+
     @Test func minimizedRailStaysVerticalFortyFourByEightyTwoOnEveryEdge() async throws {
         let host = HostSession(store: MemoryConfigurationStore())
         await host.start()

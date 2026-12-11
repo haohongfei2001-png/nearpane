@@ -2,6 +2,10 @@ import AppKit
 import SwiftUI
 import Testing
 import NearpaneCore
+#if canImport(NearpaneLyricsModule)
+import NearpaneLyricsModule
+import LyricUI
+#endif
 
 @testable import NearpaneUI
 
@@ -177,7 +181,25 @@ struct DomainButtonBoardTests {
         let viewport = try await requireNode("nearpane-lyrics-card", in: panel)
         #expect(Self.value(viewport, "accessibilityRole") as? String == "AXScrollArea")
         _ = try await requireNode("nearpane-lyrics-idle-status", in: panel)
-        _ = try await requireNode("nearpane-lyrics-idle-player", in: panel)
+        let playerNode = try await requireNode("nearpane-lyrics-idle-player", in: panel)
+        #expect(Self.value(playerNode, "accessibilityRole") as? String == "AXPopUpButton")
+        #expect(Self.value(playerNode, "accessibilityLabel") as? String == "跟随播放器")
+        // AppKit may expose the popup's cell as its accessibility object.
+        // Exercise the live control, independent of the AX wrapper class.
+        let popup = try #require(Self.nativeViews(workspace).compactMap { $0 as? NSPopUpButton }
+            .first { $0.accessibilityIdentifier() == "nearpane-lyrics-idle-player" })
+        #expect(popup.isEnabled && popup.numberOfItems > 1)
+        let previous = popup.indexOfSelectedItem
+        let next = previous == 1 ? 2 : 1
+        try #require(next < popup.numberOfItems)
+        popup.selectItem(at: next)
+        #expect(popup.sendAction(popup.action, to: popup.target))
+        #if canImport(NearpaneLyricsModule)
+        #expect(modules.lyrics?.module.model.settings.preferredPlayer == (popup.selectedItem?.representedObject as? String))
+        #endif
+        popup.selectItem(at: previous)
+        #expect(popup.sendAction(popup.action, to: popup.target))
+        #expect(selection.activeModuleID == BuiltinCatalog.lyrics)
         #expect(!Self.nodes(in: panel).contains { Self.identifier($0) == "nearpane-lyrics-choose-player" })
         #expect(managementRequests.isEmpty)
         runtime.failOnResume = true

@@ -19,16 +19,15 @@ import NearpaneTray
         let writing = disabled.intersection([BuiltinCatalog.memo, BuiltinCatalog.tasks])
         if !writing.isEmpty {
             do {
-            let saved = try await modules.retainedNotebookContents()
-            if saved.partialJournalRecovery { available.formUnion(writing) }
-            if disabled.contains(BuiltinCatalog.memo),
-               saved.undatedBlocks.contains(where: { !$0.isEmpty }) ||
-               saved.days.contains(where: { $0.blocks.contains(where: { !$0.isEmpty }) }) {
-                available.insert(BuiltinCatalog.memo)
-            }
-            if disabled.contains(BuiltinCatalog.tasks), saved.taskRecords.contains(where: { !$0.isEmpty }) {
-                available.insert(BuiltinCatalog.tasks)
-            }
+                let saved = try await modules.retainedNotebookContents()
+                if disabled.contains(BuiltinCatalog.memo),
+                   saved.undatedBlocks.contains(where: { !$0.isEmpty }) ||
+                   saved.days.contains(where: { $0.blocks.contains(where: { !$0.isEmpty }) }) {
+                    available.insert(BuiltinCatalog.memo)
+                }
+                if disabled.contains(BuiltinCatalog.tasks), saved.taskRecords.contains(where: { !$0.isEmpty }) {
+                    available.insert(BuiltinCatalog.tasks)
+                }
             } catch {
                 // A failed probe cannot establish that there is no history.
                 available.formUnion(writing)

@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import NearpaneCore
 import SwiftUI
 
@@ -105,9 +106,7 @@ import SwiftUI
             findRecoveryCopy()
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
             // A missing primary beside an existing recovery copy is not a new notebook.
-            if FileManager.default.fileExists(atPath: recoveryFile.path) ||
-                FileManager.default.fileExists(atPath: journalFile.path) ||
-                FileManager.default.fileExists(atPath: legacyJournalFile.path) {
+            if !Self.isNewProfile(directory) {
                 readable = false
                 storageIssue = "记录文件暂时不可用。恢复副本和增量写入记录均已保留。"
                 findRecoveryCopy()
@@ -132,15 +131,30 @@ import SwiftUI
         return contents
     }
 
+    // Only a proven absence is empty. A dangling link, denied access or a surviving
+    // recovery file must never let either the reader or writer assume a fresh profile.
+    private nonisolated static func definitelyAbsent(_ url: URL) -> Bool {
+        var info = stat()
+        return url.path.withCString { Darwin.lstat($0, &info) != 0 && errno == ENOENT }
+    }
+
+    private nonisolated static func isNewProfile(_ directory: URL) -> Bool {
+        ["sidebar-notebook.json", "sidebar-notebook.v1-backup.json", "sidebar-notebook.recovery.json",
+         "sidebar-notebook.journal-v1.jsonl", "sidebar-notebook.journal-v2.jsonl"].allSatisfy {
+            definitelyAbsent(directory.appendingPathComponent($0))
+        }
+    }
+
     /// A cold history lookup must not instantiate a writer, migrate a file or
     /// create recovery sidecars. Replay only in memory, in normal storage order.
     nonisolated static func retainedContents(in directory: URL) throws -> Contents {
         let file = directory.appendingPathComponent("sidebar-notebook.json")
         let legacy = directory.appendingPathComponent("sidebar-notebook.v1-backup.json")
+        if isNewProfile(directory) { return Contents() }
         var contents = try decodePrimary(Data(contentsOf: file), file: file, legacyFile: legacy)
         for name in ["sidebar-notebook.journal-v1.jsonl", "sidebar-notebook.journal-v2.jsonl"] {
             let url = directory.appendingPathComponent(name)
-            guard FileManager.default.fileExists(atPath: url.path) else { continue }
+            guard !definitelyAbsent(url) else { continue }
             let result = NotebookPersistence.replay(try Data(contentsOf: url), into: &contents)
             if result.invalid { contents.partialJournalRecovery = true }
         }

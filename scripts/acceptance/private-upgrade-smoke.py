@@ -40,12 +40,31 @@ BASE_SHA = "945537c23b0e36e7bace7389e917e7994d7402fb38b953d4b497e2c3942a55d2"
 BASE_BYTES = 25131053
 BASE_EXE = "936d65b37c7966d72c776308822a8351d2de3cbe1ac0ea28a30251bbea0090f6"
 BASE_ASSET = 855009971
-TARGET_SOURCE = "0481d85844d4f463cc747de7622e0d68703e8582"
-TARGET_VERSION, TARGET_BUILD = "0.0.10", "130"
-TARGET_NAME = "Nearpane-0.0.10-130-arm64.zip"
-TARGET_PATH = "/updates/nearpane/qualification-0481d85/" + TARGET_NAME
-FEED_NAME = "private-upgrade-129-to-130-appcast.xml"
-MARKER = "NP_PRIVATE_SIGNED_UPGRADE_129_TO_130"
+# The predecessor is a frozen public release. Bind the target independently
+# to the exact workflow revision, checked-in product identity and two caller-
+# pinned asset IDs/digests. Never infer the target from "latest".
+TARGET_VERSION, TARGET_BUILD = install.VERSION, install.BUILD
+TARGET_NAME = f"Nearpane-{TARGET_VERSION}-{TARGET_BUILD}-arm64.zip"
+FEED_NAME = f"private-upgrade-{BASE_BUILD}-to-{TARGET_BUILD}-appcast.xml"
+MARKER = f"NP_PRIVATE_SIGNED_UPGRADE_{BASE_BUILD}_TO_{TARGET_BUILD}"
+
+
+def target_path(source):
+    require(re.fullmatch(r"[0-9a-f]{40}", source or ""), "Expected an exact candidate revision")
+    return f"/updates/nearpane/qualification-{source[:7]}/{TARGET_NAME}"
+
+
+def validate_target(args, revision):
+    require(args.expected_source == revision and int(TARGET_BUILD) > int(BASE_BUILD),
+            "Run the isolated upgrade check on the exact candidate revision")
+    target_path(revision)
+    require(all(type(i) is int and i > 0 for i in (args.release_id, args.zip_asset_id, args.feed_asset_id))
+            and args.zip_asset_id != args.feed_asset_id,
+            "Pin one draft and two distinct assets")
+    require(all(re.fullmatch(r"[0-9a-f]{64}", v or "") for v in (args.zip_sha256, args.feed_sha256))
+            and args.zip_sha256 != args.feed_sha256, "Pin both exact SHA-256 digests")
+
+
 NS = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
 HOSTS = Path("/etc/hosts")
 SYSTEM_KEYCHAIN = "/Library/Keychains/System.keychain"
@@ -61,7 +80,7 @@ def hosted():
             "Refusing a fixture/home override")
 
 
-def serve(work):
+def serve(work, source):
     # Root is used only to bind loopback port 443. Drop it before handling
     # requests. This path never serves arbitrary files, redirects, or queries.
     require(os.geteuid() == 0 and os.environ.get("SUDO_UID") and os.environ.get("SUDO_GID"),
@@ -70,7 +89,7 @@ def serve(work):
     require(work.resolve() == work and work.stat().st_uid == uid and
             work.name == "private-https" and work.parent.name.startswith("nearpane-install-"),
             "Unexpected fixture directory")
-    routes = {FEED_PATH: work / "appcast.xml", TARGET_PATH: work / TARGET_NAME}
+    routes = {FEED_PATH: work / "appcast.xml", target_path(source): work / TARGET_NAME}
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def log_message(self, *_): pass
@@ -193,7 +212,7 @@ class PrivateHTTPS:
             self.command("verify_ephemeral_system_trust","/usr/bin/security","verify-cert","-c",w/"leaf.pem","-p","ssl","-s",HOSTNAME)
             env = {k:v for k,v in os.environ.items() if k not in ("GH_TOKEN","GITHUB_TOKEN")}
             with (w/"listener.log").open("w") as log:
-                self.proc = subprocess.Popen(["sudo", "-n", sys.executable, str(Path(__file__).resolve()), "--serve", str(w)],
+                self.proc = subprocess.Popen(["sudo", "-n", sys.executable, str(Path(__file__).resolve()), "--serve", str(w), self.smoke.target_source],
                                              stdout=log, stderr=subprocess.STDOUT, env=env)
             until(lambda: (w/"server.pid").is_file() and self.proc.poll() is None, 15, "HTTPS listener did not start")
             response = self.command("check_fixture_system_TLS", "/usr/bin/curl", "--fail", "--silent", "--show-error", "--noproxy", "*",
@@ -303,8 +322,8 @@ class Upgrade(install.Smoke):
         super().__init__(args)
         self.target_source=args.expected_source
         self.args.expected_source=BASE_SOURCE
-        self.receipt.update(sourceRevision=self.target_source, scope="unmodified signed public 129 to exact notarized draft 130 using real Sparkle; isolated runner-only HTTPS endpoint", status="RUNNING",
-                            sourceBuild=129,targetBuild=130,productionFeedChanged=False, signingPolicyChanged=False)
+        self.receipt.update(sourceRevision=self.target_source, scope=f"unmodified signed public {BASE_BUILD} to exact notarized draft {TARGET_BUILD} using real Sparkle; isolated runner-only HTTPS endpoint", status="RUNNING",
+                            sourceBuild=int(BASE_BUILD),targetBuild=int(TARGET_BUILD),productionFeedChanged=False, signingPolicyChanged=False)
         self.controller=self.work/"native-control"
         self.updated=False
         self.baseline_profile=None
@@ -353,16 +372,16 @@ class Upgrade(install.Smoke):
         baseline=self.asset(old,BASE_ASSET,"Nearpane-0.0.9-129-arm64.zip",BASE_SHA,BASE_BYTES)
         draft=self.api("/releases/"+str(self.args.release_id))
         require(draft["draft"] is True and draft["prerelease"] is True and draft["published_at"] is None and
-                draft["target_commitish"]==self.target_source and draft["tag_name"]=="nearpane-engineering-0.0.10-130-0481d85",
+                draft["target_commitish"]==self.target_source and draft["tag_name"]==f"nearpane-engineering-{TARGET_VERSION}-{TARGET_BUILD}-{self.target_source[:7]}",
                 "Target is not the exact unpublished engineering draft")
         target=self.asset(draft,self.args.zip_asset_id,TARGET_NAME,self.args.zip_sha256)
         feed=self.asset(draft,self.args.feed_asset_id,FEED_NAME,self.args.feed_sha256)
         root=ET.fromstring(feed.read_bytes())
         items=root.findall("./channel/item")
-        require(len(items)==1 and items[0].findtext(NS+"version")=="130" and items[0].findtext(NS+"shortVersionString")=="0.0.10",
+        require(len(items)==1 and items[0].findtext(NS+"version")==TARGET_BUILD and items[0].findtext(NS+"shortVersionString")==TARGET_VERSION,
                 "Incorrect isolated update feed version")
         enc=items[0].findall("enclosure")
-        require(len(enc)==1 and enc[0].get("url")=="https://"+HOSTNAME+TARGET_PATH and
+        require(len(enc)==1 and enc[0].get("url")=="https://"+HOSTNAME+target_path(self.target_source) and
                 enc[0].get("length")==str(target.stat().st_size) and enc[0].get(NS+"edSignature"),
                 "Unexpected signed feed enclosure")
         self.app.parent.mkdir(mode=0o700)
@@ -375,7 +394,7 @@ class Upgrade(install.Smoke):
         require(a["executableSHA256"]==BASE_EXE and a["publicKey"]==b["publicKey"],"Baseline or production key mismatch")
         self.reference=b
         self.receipt["baseline"]={**a,"source":BASE_SOURCE,"build":129,"archiveSHA256":BASE_SHA}
-        self.receipt["target"]={**b,"source":self.target_source,"build":130,"archiveSHA256":self.args.zip_sha256,
+        self.receipt["target"]={**b,"source":self.target_source,"build":int(TARGET_BUILD),"archiveSHA256":self.args.zip_sha256,
                                 "feedSHA256":self.args.feed_sha256,"draftReleaseID":draft["id"]}
         self.cdhash=a["cdHash"]
         self.receipt["executableSHA256"]=a["executableSHA256"]
@@ -446,7 +465,7 @@ class Upgrade(install.Smoke):
         status=[n for n in rows if n.get("id")=="np.update.status" or n.get("id")=="np.update.embedded"]
         text=" ".join(str(n.get(k,"")) for n in rows for k in ("AXTitle","AXDescription","value"))
         if self.node("np.update.install-now",rows) and "已准备好" in text:
-            self.receipt["preparedState"]={"installNowVisible":True,"targetVersion":130,"statusNodes":status}
+            self.receipt["preparedState"]={"installNowVisible":True,"targetVersion":int(TARGET_BUILD),"statusNodes":status}
             return True
         secondary=self.node("np.update.secondary",rows)
         if secondary and (secondary.get("AXTitle")=="退出时安装" or secondary.get("AXDescription")=="退出时安装"):
@@ -487,7 +506,7 @@ class Upgrade(install.Smoke):
             self.run("unprepared-update-desktop",["/usr/sbin/screencapture","-x",self.output/"unprepared-update-desktop.png"],required=False)
             raise install.Blocked("Real Sparkle update did not become install-on-quit ready")
         actual=[r for r in server.requests() if r["method"]=="GET" and r["complete"] and
-                r["path"]==TARGET_PATH and r["sha256"]==self.args.zip_sha256]
+                r["path"]==target_path(self.target_source) and r["sha256"]==self.args.zip_sha256]
         require(actual,"Sparkle did not download the fixed update archive")
         self.receipt["checks"]["actualSparkleDownloadAndPreparedInstallation"]="PASS"
         self.receipt["manualDownloadRequested"]=primary_sent
@@ -542,7 +561,7 @@ class Upgrade(install.Smoke):
             installed=self.verify_app(self.app,TARGET_VERSION,TARGET_BUILD,self.target_source)
             require(installed==self.reference,"Installed bundle differs from the frozen target ZIP")
             require(self.notebook_files()==before,"Notebook files changed during actual replacement")
-            self.receipt["checks"]["samePathExactNotarized130ReplacementAndDataPreserved"]="PASS"
+            self.receipt["checks"][f"samePathExactNotarized{TARGET_BUILD}ReplacementAndDataPreserved"]="PASS"
             self.receipt["notebookFilesAfterQuitAndReplacement"]=before
             self.receipt["notebookFileObservationBoundary"]="Accepted text was present before quit; file hashes observed after old normal exit and again at verified replacement before new launch. The replacement may already have completed at the first post-quit read."
             self.updated=True
@@ -561,15 +580,15 @@ class Upgrade(install.Smoke):
             self.receipt["checks"]["updatedNormalOpenProfileAndNotebookReadback"]="PASS"
             self.terminate("updated-normal-exit")
             self.receipt["checks"]["updatedNormalExitAndWriterRelease"]="PASS"
-            self.receipt["status"]="PASS_REAL_SPARKLE_PRIVATE_129_TO_130"
+            self.receipt["status"]=f"PASS_REAL_SPARKLE_PRIVATE_{BASE_BUILD}_TO_{TARGET_BUILD}"
             self.receipt["productOutcome"]="PASS"
             self.receipt["automaticRelaunchClaimed"]=False
             self.save()
 
 
 def main():
-    if len(sys.argv)==3 and sys.argv[1]=="--serve":
-        serve(Path(sys.argv[2]));return
+    if len(sys.argv)==4 and sys.argv[1]=="--serve":
+        serve(Path(sys.argv[2]), sys.argv[3]);return
     hosted()
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--release-id",type=int,required=True)
@@ -580,11 +599,7 @@ def main():
     parser.add_argument("--expected-source",required=True)
     parser.add_argument("--output",type=Path,required=True)
     args=parser.parse_args()
-    require(args.expected_source==TARGET_SOURCE and args.release_id==475972127 and
-            args.zip_asset_id==857792744 and args.feed_asset_id==857974482 and
-            args.zip_sha256=="2f0aed32a2df556d261057e052d2094f03bdc71cf23106b124edf6c705ffa2a4" and
-            args.feed_sha256=="460e34de49577ea01dbbce845578aee69a9bc31a59004723789d17928d34f56d",
-            "Only the explicitly frozen private 129-to-130 qualification is admitted")
+    validate_target(args, os.environ.get("GITHUB_SHA"))
     smoke=Upgrade(args)
     exitcode=1
     try:

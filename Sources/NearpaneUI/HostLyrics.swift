@@ -238,23 +238,56 @@ private struct HostLyricsIdleCard: View {
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("nearpane-lyrics-authorize-player")
             } else {
-                Picker("跟随播放器", selection: Binding(get: { model.settings.preferredPlayer }, set: { value in
+                IdlePlayerPicker(selection: model.settings.player) { player in
                     onContentUse()
-                    model.selectPlayer(value.flatMap(PlayerID.init(rawValue:)))
-                })) {
-                    Text("自动").tag(String?.none)
-                    ForEach(PlayerID.allCases, id: \.self) { player in
-                        Text(player.displayName).tag(Optional(player.rawValue))
-                    }
+                    model.selectPlayer(player)
                 }
-                .labelsHidden()
-                .controlSize(.small)
-                .accessibilityLabel("跟随播放器")
-                .accessibilityIdentifier("nearpane-lyrics-idle-player")
+                .frame(maxWidth: 158)
             }
         }
         .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// SwiftUI's nested popup adaptor can discard the label and identifier of
+/// a hidden-label Picker. Assign them to the actual selectable AppKit control.
+private struct IdlePlayerPicker: NSViewRepresentable {
+    let selection: PlayerID?
+    let select: (PlayerID?) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(select: select) }
+
+    func makeNSView(context: Context) -> NSPopUpButton {
+        let popup = NSPopUpButton(frame: .zero, pullsDown: false)
+        popup.controlSize = .small
+        popup.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        popup.addItem(withTitle: "自动")
+        for player in PlayerID.allCases {
+            popup.addItem(withTitle: player.displayName)
+            popup.lastItem?.representedObject = player.rawValue
+        }
+        popup.target = context.coordinator
+        popup.action = #selector(Coordinator.choose(_:))
+        popup.setAccessibilityLabel("跟随播放器")
+        popup.setAccessibilityIdentifier("nearpane-lyrics-idle-player")
+        popup.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return popup
+    }
+
+    func updateNSView(_ popup: NSPopUpButton, context: Context) {
+        context.coordinator.select = select
+        let index = selection.flatMap { PlayerID.allCases.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
+        if popup.indexOfSelectedItem != index { popup.selectItem(at: index) }
+    }
+
+    @MainActor final class Coordinator: NSObject {
+        var select: (PlayerID?) -> Void
+        init(select: @escaping (PlayerID?) -> Void) { self.select = select }
+        @objc func choose(_ sender: NSPopUpButton) {
+            let raw = sender.selectedItem?.representedObject as? String
+            select(raw.flatMap(PlayerID.init(rawValue:)))
+        }
     }
 }
 

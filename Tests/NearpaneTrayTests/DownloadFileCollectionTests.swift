@@ -78,18 +78,32 @@ private func testDownloadCollection(_ directory: URL, store: TrayFileStore) -> D
         let original = downloads.appendingPathComponent("rename.txt")
         let final = downloads.appendingPathComponent("finished.txt")
         let movedAway = downloads.appendingPathComponent("gone.txt")
+        let outside = root.appendingPathComponent("outside.txt")
+        let vanished = OSAllocatedUnfairLock(initialState: Set<String>())
         let collection = DownloadFileCollection(directory: downloads, savedFiles: store.root, quietInterval: 0.04,
             importFiles: { files in
                 var results: [TrayFileFingerprint.Identity: DownloadImportResult] = [:]
                 for file in files {
                     let id = file.fingerprint.identity
                     do {
-                        if file.url == original { try FileManager.default.moveItem(at: file.url, to: final) }
-                        if file.url == movedAway { try FileManager.default.moveItem(at: file.url, to: root.appendingPathComponent("outside.txt")) }
+                        // FileManager may return a URL relative to its directory.
+                        // Match the actual leaf in the one watched test folder.
+                        if file.url.lastPathComponent == original.lastPathComponent {
+                            try FileManager.default.moveItem(at: file.url, to: final)
+                        }
+                        if file.url.lastPathComponent == movedAway.lastPathComponent {
+                            try FileManager.default.moveItem(at: file.url, to: outside)
+                        }
                         _ = try await store.saveDownload(file.url, matching: file.fingerprint)
                         results[id] = .saved
                     } catch {
-                        results[id] = DownloadFileCollection.isMissing(error) ? .gone : .changed
+                        if DownloadFileCollection.isMissing(error) {
+                            vanished.withLock { names in _ = names.insert(file.url.lastPathComponent) }
+                            results[id] = .gone
+                        } else {
+                            Issue.record("Unexpected import failure at \(file.url.lastPathComponent): \(error)")
+                            results[id] = .stopped
+                        }
                     }
                 }
                 return results
@@ -97,7 +111,13 @@ private func testDownloadCollection(_ directory: URL, store: TrayFileStore) -> D
         await collection.start()
         try Data("complete".utf8).write(to: original)
         try Data("this one leaves".utf8).write(to: movedAway)
-        try await waitUntil { try await store.recent().count == 1 }
+        try await waitUntil {
+            guard vanished.withLock({ $0.count }) == 2 else { return false }
+            return try await store.recent().count == 1
+        }
+        #expect(vanished.withLock { $0 } == ["rename.txt", "gone.txt"])
+        #expect(try Data(contentsOf: outside) == Data("this one leaves".utf8))
+        #expect(try Data(contentsOf: final) == Data("complete".utf8))
         await collection.resume()
         let files = try await store.recent()
         #expect(files.map { $0.url.lastPathComponent } == ["finished.txt"])

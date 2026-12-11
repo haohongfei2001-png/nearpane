@@ -65,10 +65,14 @@ struct FileArchiveManagementTests {
         let independent = try #require(result)
         #expect(independent.id != original.id && independent.importedFrom == backup)
         let renamed = folder.appendingPathComponent("Renamed.txt")
+        let originalNode = try TrayFileFingerprint.read(original.url).identity
         try fm.moveItem(at: original.url, to: renamed)
         let before = try await store.inventory()
         let active = try #require(before.files.first { $0.id == original.id })
-        #expect(active.url == renamed && active.savedAt == original.savedAt)
+        #expect(active.url == renamed)
+        #expect(active.savedAt == original.savedAt)
+        #expect(try TrayFileFingerprint.read(active.url).identity == originalNode)
+        #expect(try Data(contentsOf: active.url) == bytes)
         let moved = root.appendingPathComponent("Trash")
         try await store.trash(active) { try FileManager.default.moveItem(at: $0, to: moved) }
         let reopened = TrayFileStore(root: store.root)

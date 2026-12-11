@@ -240,7 +240,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Qualify exact signed 129-to-130 Sparkle upgrade in an ephemeral loopback fixture
+      - name: Qualify exact signed Sparkle upgrade from public 129 to the checked-out candidate in an ephemeral loopback fixture
         env:
           GH_TOKEN: ${{ github.token }}
           FIXED_RELEASE_ID: ${{ inputs.engineering_release_id }}
@@ -258,6 +258,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Nearpane-private-upgrade-129-130-${{ github.run_id }}
+          name: Nearpane-private-upgrade-129-${{ github.run_id }}
           path: build/private-upgrade-evidence
           if-no-files-found: warn

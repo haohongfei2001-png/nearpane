@@ -243,6 +243,9 @@ struct NotebookTextEditor: NSViewRepresentable {
 
     static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
         guard let editor = scroll.documentView as? NSTextView else { return }
+        // Resigning the responder can synchronously finish a task even before
+        // detachCoordinator. Neither path may write into a graph being destroyed.
+        (editor as? TextView)?.isDismantling = true
         // Only the focused or composing editor may finish native input. A
         // dormant view must not overwrite a newer edit from another surface.
         if editor.hasMarkedText() || editor.window?.firstResponder === editor {
@@ -349,6 +352,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         fileprivate var isProcessingNativeInput: Bool { nativeInputDepth > 0 }
         private var pendingFocusRequest = false
         private var ownsTaskFocus = false
+        fileprivate var isDismantling = false
 
         // Lazy rows can update before their native editor joins a window.
         // Keep only the outstanding request; attachment completes it once.
@@ -368,8 +372,21 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
 
         fileprivate func attachCoordinator(_ coordinator: Coordinator) {
+            isDismantling = false
             detachedCompositionCoordinator = nil
             delegate = coordinator
+        }
+
+        private func endTaskEditing(_ coordinator: Coordinator) {
+            guard let finish = coordinator.parent.onEndTaskEditing else { return }
+            guard isDismantling else { finish(); return }
+            // Capture the outgoing row's action, not a coordinator whose
+            // parent may be replaced by a subsequent mount of this Session.
+            DispatchQueue.main.async { [weak self] in
+                guard self?.pendingFocusRequest != true, self?.ownsTaskFocus != true,
+                      self?.hasMarkedText() != true else { return }
+                finish()
+            }
         }
 
         fileprivate func detachCoordinator(_ coordinator: Coordinator) {
@@ -387,7 +404,7 @@ struct NotebookTextEditor: NSViewRepresentable {
             detachedCompositionCoordinator = hasMarkedText() ? coordinator : nil
             if detachedCompositionCoordinator == nil {
                 delegate = nil
-                if shouldFinishTask { coordinator.parent.onEndTaskEditing?() }
+                if shouldFinishTask { endTaskEditing(coordinator) }
             }
         }
 
@@ -418,10 +435,10 @@ struct NotebookTextEditor: NSViewRepresentable {
             }
             if ownsTaskFocus, window?.firstResponder !== self {
                 ownsTaskFocus = false
-                (delegate as? Coordinator)?.parent.onEndTaskEditing?()
+                if let owner = delegate as? Coordinator { endTaskEditing(owner) }
             }
             guard let coordinator = detachedCompositionCoordinator else { return }
-            coordinator.parent.onEndTaskEditing?()
+            endTaskEditing(coordinator)
             // Synchronization may remount the retained editor. That new mounted
             // owner keeps receiving subsequent input instead of being detached.
             guard detachedCompositionCoordinator === coordinator else { return }
@@ -678,9 +695,9 @@ struct NotebookTextEditor: NSViewRepresentable {
             }
             if accepted {
                 documentHistory?.endTyping(in: undoSource)
-                if !hasMarkedText() {
+                if !hasMarkedText(), ownsTaskFocus, let owner {
                     ownsTaskFocus = false
-                    owner?.parent.onEndTaskEditing?()
+                    endTaskEditing(owner)
                 }
             }
             return accepted
@@ -1091,7 +1108,9 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
         func textDidEndEditing(_ notification: Notification) {
             if let editor = notification.object as? NSTextView { applyTypographyIfNeeded(to: editor) }
-            parent.onFocusChanged(false)
+            // Task rows publish loss of focus once, after the native responder
+            // and any live composition have actually finished.
+            if parent.onEndTaskEditing == nil { parent.onFocusChanged(false) }
         }
     }
 }

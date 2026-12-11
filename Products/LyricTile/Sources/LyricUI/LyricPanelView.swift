@@ -283,8 +283,13 @@ public struct LyricPanelView: View {
                     Text(model.title).font(.system(size: 12, weight: .medium)).foregroundStyle(primary)
                         .lineLimit(1).help(model.title)
                 }
-                // A missing artist is absent. A player name is never presented as an artist.
-                if !model.artist.isEmpty {
+                // The sidebar owns import. Keep its failure readable in the
+                // existing secondary row even when no artist was supplied.
+                if inheritsHostAppearance, let message = model.actionMessage, message == model.lyricFailure {
+                    Text(message).font(.system(size: 11)).foregroundStyle(primary)
+                        .lineLimit(1).help(message)
+                        .accessibilityIdentifier("lyric-action-feedback")
+                } else if !model.artist.isEmpty {
                     Text(model.artist).font(.system(size: 11)).foregroundStyle(secondary)
                         .lineLimit(1).help(model.artist)
                 }
