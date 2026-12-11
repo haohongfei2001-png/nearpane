@@ -419,6 +419,21 @@ if os.environ.get("NP_WAKE_NOTE") == "1":
         if after != before:
             raise RuntimeError("Post-wake text differs before further input")
         snap("wake-pre-click")
+        if ctl("front").get("pid")!=pid:
+            x,y,w,h=node(editor)["frame"]
+            for px,py in [(x+w*.20,y+h*.86),(x+18,y+h-26),(x+w*.8,y+h*.72)]:
+                htest=ctl("rowhit",px,py,editor)
+                ok=htest.get("pid")==pid and any(a.get("id")==editor for a in htest.get("ancestors",[]))
+                event("uncovered",point=[px,py],matched=ok,pid=htest.get("pid"))
+                if ok:
+                    ctl("click",px,py)
+                    time.sleep(.65)
+                    break
+            if ctl("front").get("pid")!=pid:
+                event("programmatic-return",front=ctl("front"))
+                subprocess.run(["open",str(app)],check=True)
+                time.sleep(1)
+        snap("before-center-retry")
         click(editor)
         if ctl("front").get("pid") != pid:
             click(editor)
