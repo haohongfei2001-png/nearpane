@@ -150,7 +150,7 @@ import os
         /// serial queue before scheduling any UI or native-window work. Retaining
         /// one published sample keeps that buffer immutable; no decoded copy is
         /// needed, and allocator padding never participates in the comparison.
-        private func repeatsPublishedPixels(_ sample: CMSampleBuffer) -> Bool {
+        private func repeatsPublishedPixels(_ sample: CMSampleBuffer, hasDamage: Bool?) -> Bool {
             let prior = delivery.withLock { state in
                 state.published == state.issued ? state.publishedFrame : nil
             }
@@ -162,6 +162,9 @@ import os
                   CVPixelBufferGetWidth(current) == width, CVPixelBufferGetHeight(current) == height,
                   CVPixelBufferGetWidth(original) == width, CVPixelBufferGetHeight(original) == height,
                   width > 0, height > 0, width <= Int.max / 4 else { return false }
+            // Empty dirtyRects only describe damage within a compatible frame.
+            // They cannot validate a different format or a retired size.
+            if hasDamage == false { return true }
             let visibleBytes = width * 4
             let currentStride = CVPixelBufferGetBytesPerRow(current)
             let originalStride = CVPixelBufferGetBytesPerRow(original)
@@ -213,13 +216,12 @@ import os
             #endif
             switch status {
             case .complete, .started:
-                if status == .complete,
-                   (hasDamage == false && delivery.withLock({ $0.published == $0.issued })) || repeatsPublishedPixels(sample) {
+                guard sample.isValid, let pixel = sample.imageBuffer, CVPixelBufferGetWidth(pixel) == width,
+                      CVPixelBufferGetHeight(pixel) == height else { unavailable(.invalidBuffer, now: now); return }
+                if status == .complete, repeatsPublishedPixels(sample, hasDamage: hasDamage) {
                     idle(now)
                     return
                 }
-                guard let pixel = sample.imageBuffer, CVPixelBufferGetWidth(pixel) == width,
-                      CVPixelBufferGetHeight(pixel) == height else { unavailable(.invalidBuffer, now: now); return }
                 let (epoch, sequence) = delivery.withLock {
                     $0.issued &+= 1
                     if $0.firstFrameReceived == nil { $0.firstFrameReceived = now }

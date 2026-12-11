@@ -14,6 +14,7 @@ public extension EmbeddedModules {
 
     var lyricsVerificationHeight: Double { lyrics?.height ?? 0 }
     var lyricsVerificationControlsVisible: Bool { lyrics?.module.model.controlsVisible ?? false }
+    var lyricsVerificationPositionMS: Int64? { lyrics?.module.model.playbackPositionMS }
     var lyricsVerificationOwnsSession: Bool { lyrics?.module.model.ownsSession ?? false }
     /// Read-only continuity of the existing model. In fixture sessions these
     /// identify authored test content; they do not claim real-player acceptance.
@@ -21,6 +22,25 @@ public extension EmbeddedModules {
     var lyricsVerificationRecordingFingerprint: String? { lyrics?.module.model.snapshot.selection?.recording.fingerprint }
     var lyricsVerificationPlaybackState: String { lyrics?.module.model.snapshot.state.rawValue ?? "absent" }
     var lyricsVerificationModelIdentity: String { lyrics.map { String(describing: ObjectIdentifier($0.module.model)) } ?? "absent" }
+
+    /// Supply the missing heartbeat for this specific authored fixture. Never
+    /// replace another source (including a different test or paused song).
+    func refreshLyricsVerificationPosition() -> Bool {
+        guard !lyricsVerificationOwnsSession, lyricsVerificationPlaybackState == "playing",
+              lyricsVerificationRecordingFingerprint == "nearpane-native-visual-fixture-v1",
+              let model = lyrics?.module.model, let selection = model.snapshot.selection,
+              let document = model.document, document.source.providerRecordID == "native-ui-fixture",
+              let previous = model.snapshot.anchor, previous.selection == selection,
+              previous.positionMS != nil, previous.state == .playing else { return false }
+        let anchor = LyricDomain.PlaybackAnchor(selection: selection, positionMS: previous.positionMS,
+            observedAt: PlaybackClock.now(), playbackRate: previous.playbackRate, state: previous.state,
+            quality: previous.quality, expectedErrorMS: previous.expectedErrorMS)
+        let refreshed = PlaybackSnapshot(player: model.snapshot.player, selection: selection, anchor: anchor,
+            state: .playing, capabilities: model.snapshot.capabilities)
+        guard installLyricsVerificationSnapshot(refreshed, document: document) else { return false }
+        return model.snapshot.selection == selection && model.document?.id == document.id &&
+            lyricsVerificationPositionMS != nil && !lyricsVerificationOwnsSession
+    }
 
     @discardableResult
     func clearLyricsVerificationControls() -> Bool {

@@ -17,6 +17,35 @@ struct HostLyricsPresentationTests {
         return PlaybackSnapshot(player: .appleMusic, selection: selection, anchor: nil, state: .playing)
     }
 
+    @Test func expiredViewportFixtureGetsOneFreshSampleWithoutRelaxingRealPositionExpiry() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let modules = EmbeddedModules(support: root.appendingPathComponent("Nearpane"), testSession: root)
+        let lyrics = try #require(modules.lyrics)
+        try lyrics.start()
+        defer { lyrics.stop() }
+        try #require(modules.installLyricsVerificationState("playing"))
+        let model = lyrics.module.model
+        let selection = try #require(model.snapshot.selection)
+        let document = try #require(model.document)
+        let now = PlaybackClock.now()
+        try #require(now.nanoseconds > 16_000_000_000)
+        let expired = LyricDomain.PlaybackAnchor(selection: selection, positionMS: 42_000,
+            observedAt: .init(nanoseconds: now.nanoseconds - 16_000_000_000, clockDomainID: now.clockDomainID),
+            playbackRate: 1, state: .playing, quality: .coarseSourceAnchor, expectedErrorMS: nil)
+        let old = PlaybackSnapshot(player: .appleMusic, selection: selection, anchor: expired,
+                                   state: .playing, capabilities: model.snapshot.capabilities)
+        try #require(modules.installLyricsVerificationSnapshot(old, document: document))
+        #expect(modules.lyricsVerificationPositionMS == nil)
+        try #require(modules.refreshLyricsVerificationPosition())
+        #expect(modules.lyricsVerificationPositionMS != nil)
+        #expect(model.snapshot.selection == selection && model.document?.id == document.id)
+        #expect(!modules.lyricsVerificationOwnsSession)
+        try #require(modules.installLyricsVerificationState("paused"))
+        #expect(!modules.refreshLyricsVerificationPosition())
+        #expect(modules.lyricsVerificationPlaybackState == "paused")
+    }
+
     @Test func presentationEventTracksRealMediaArrivalWithoutMountOrPauseReplay() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("nearpane-lyric-presentation-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

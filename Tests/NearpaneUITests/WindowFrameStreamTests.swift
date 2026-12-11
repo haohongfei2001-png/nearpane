@@ -396,7 +396,8 @@ import Testing
         #expect(pending.received == began + 2 && pending.sequence == first.sequence + 1)
     }
 
-    @Test func aChangedPixelFormatOrBufferSizeCannotBorrowThePublishedPixelProof() async throws {
+    @Test(arguments: [true, false])
+    func aChangedPixelFormatOrBufferSizeCannotBorrowThePublishedPixelProof(hasDamage: Bool) async throws {
         let (updates, events) = AsyncStream<WindowFrameStream.Update>.makeStream(bufferingPolicy: .bufferingNewest(1))
         defer { events.finish() }
         let output = WindowFrameStream.Output(events, width: 4, height: 4)
@@ -404,11 +405,16 @@ import Testing
         output.receive(try sample(38), status: .started, now: 1)
         guard case let .frame(first)? = await next.next() else { Issue.record("Missing first pixels"); return }
         output.published(first)
-        output.receive(try sample(38, pixelFormat: kCVPixelFormatType_32ARGB), status: .complete, now: 5, hasDamage: true)
-        guard case .frame? = await next.next() else { Issue.record("Different pixel interpretation was suppressed"); return }
-        output.receive(try sample(38, width: 8), status: .complete, now: 6, hasDamage: true)
+        output.receive(try sample(38, pixelFormat: kCVPixelFormatType_32ARGB), status: .complete, now: 5, hasDamage: hasDamage)
+        guard case let .frame(changed)? = await next.next() else { Issue.record("Different pixel interpretation was suppressed"); return }
+        output.published(changed)
+        output.receive(try sample(38, width: 8), status: .complete, now: 9, hasDamage: hasDamage)
         guard case .unavailable? = await next.next() else { Issue.record("An incompatible buffer must invalidate its epoch"); return }
         #expect(output.epoch != first.epoch)
+        #expect(!output.receivedFirstFrame(by: 9))
+        output.receive(try sample(38), status: .complete, now: 10, hasDamage: false)
+        guard case let .frame(resumed)? = await next.next() else { Issue.record("Missing fresh baseline after invalidation"); return }
+        #expect(resumed.epoch == output.epoch && resumed.sequence == 1)
     }
 
     @Test func budgetHandoffsServeNewCardsWithoutRepeatedlyPreemptingTheViewport() {
