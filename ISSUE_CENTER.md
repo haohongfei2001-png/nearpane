@@ -1628,6 +1628,8 @@
 
 **2026-12-11 正式 129，播放命令的语言对照。** NP-LYRICS-SEEK-RANGE-001 的四次越界均在中文界面返回英文提示。中文译文存在，[播放层生成提示](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Products/LyricTile/Sources/LyricPlayback/PlaybackTypes.swift#L84-L91) 时沿用[系统首选语言](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Products/LyricTile/Sources/LyricCore/LyricLocalization.swift#L11-L27)，[界面直接显示错误描述](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Products/LyricTile/Sources/LyricUI/LyricAppModel.swift#L334-L341)。应和宿主当前界面语言一致。提示误指播放器的原因和复现步骤见该编号。此处只补充同一语言问题的取证。[页面原图](docs/verification/stable-0.0.9-soak-20261211/1211-143449-terminal-seek-cal-reset-6-before-10d8311cbc.png)。
 
+**2026-12-11 17:08–17:09，正常播放和暂停的同曲对照。** 在英文优先的 macOS 27.2 中使用中文正式 129，播放自制无歌词曲目。没有打开选择歌词页面，指针移出时暂停卡显示“Paused”，实际恢复后普通卡显示“No lyrics”。关开管理窗前后各见一次相同播放提示，播放器时间锚一致。按同一曲目的一次暂停和一次恢复统计。与 14:06 的歌词选择页区分，仍归入本号。简中字符串“暂无歌词”已在[卡片源代码](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Products/LyricTile/Sources/LyricUI/LyricPanelView.swift#L244-L254)中，沿用本号语言决策与回归建议。[暂停](docs/verification/stable-0.0.9-soak-20261211/orange-transport-paused.png) · [正常播放](docs/verification/stable-0.0.9-soak-20261211/orange-transport-playing.png) · [实际播放状态](docs/verification/stable-0.0.9-soak-20261211/orange-stopped-transport-proof.json)
+
 **2026-12-11 14:06–14:08 正式 129，语言混排延伸至暂停卡片。** 英文首选的 macOS 27.2，中文宿主。在访客播放自制曲目，停用自动匹配的歌词，再暂停并通过歌曲菜单进入「选择歌词版本」。三个进入时点均显示中文「音乐板」「选择歌词」「重新查找」，旁边的音乐卡却显示 `Paused`。三次均为同一次暂停，播放器速率均为零。状态本身准确，用户需要在两种语言间辨认界面控件，按原号 P3 UI/UX 补证。期望卡片使用「已暂停」。[正式版本的暂停文案](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Products/LyricTile/Sources/LyricUI/LyricAppModel.swift#L248) 同样调用歌词组件的语言选择，结合前述语言环境，根因置信度高。建议统一沿用宿主界面语言，并回归有无歌词、播放和暂停、打开候选页与导入失败。[中文页面及英文卡片](docs/verification/stable-0.0.9-soak-20261211/1211-140657-traditional-loaded-versions-5687643c4b.png) · [三次界面与播放速率](docs/verification/stable-0.0.9-soak-20261211/music-card-paused-locale.json)。
 
 同一试验从 LRCLIB 实际取得 38309614。明确停用后其缓存文件消失，重新查找没有恢复已拒绝的同一版本。再手动选取 32789932，歌词内容摘要变化，重新播放仍绑定到所选版本，原三份本地绑定保持。另一个版本标称 171 秒，末句起点为 177.13 秒，183.06 秒为空标记，均超过本次 175 秒测试录音。录音版本差异单独记录。越界行菜单的反馈见 NP-LYRICS-SEEK-RANGE-001。[无歌词正文的来源和切换记录](docs/verification/stable-0.0.9-soak-20261211/online-lyrics-version-change.json)。
@@ -3201,6 +3203,20 @@ NP-NOTE-IME-COMPOSITION-001 取得同机阳性对照。记事本输入苹果简�
 - **预期和影响**　习惯从屏幕顶部选取复制命令的用户，可能在切到下一款应用后才注意到复制错了文稿。希望鼠标用户能在当前选区旁辨认可作用于记事本的命令。此项关注操作对象的辨认，不要求接管另一应用的菜单或改变常驻模式。
 - **初步归因**　对两次复制的来源有高置信度。正式宿主使用 [accessory 激活策略](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneHost/NearpaneApp.swift#L378) 并注册[应用自身的编辑命令](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/NativeEditingMenu.swift#L15-L34)。本例顶部仍显示上一普通应用的菜单，符合该运行方式。对此机制的置信度中等，未更改激活策略作因果试验。
 - **建议和回归**　可直接用 ⌘C 或在蓝色选区右键点“拷贝”。如用户仍易误选，可提高现有右键操作的可发现性。对照上一应用有选区、无选区、无活动文稿，分别检查键盘、正文右键和系统顶部菜单的前台归属、写入内容和两份原文。[记事本蓝色选区](docs/verification/stable-0.0.9-soak-20261211/note-copy-selected.png) · [点开 Edit 后的前台](docs/verification/stable-0.0.9-soak-20261211/note-copy-menu.png) · [窗口、进程和剪贴板摘要](docs/verification/stable-0.0.9-soak-20261211/note-copy-target-DeskQA61MV.json)。
+
+### NP-MUSIC-STOPPED-PLAY-001 — 曲目自然结束后，音乐板仍显示可用的播放键，点击后没有开始播放或给出可见说明
+
+**P2 · 交互逻辑缺陷 · 正式版观察到。** 2026-12-11，北京时间 17:08–17:13，签名 Stable 0.0.9（129），隔离 macOS 27.2（26B123），音乐板与 Apple Music。播放器仍在运行，使用自制本地曲目 NP129-Orange，时长 90 秒，无歌词。保留最后一首的展示本身符合 NP-LYRICS-SESSION-LIFECYCLE-001，此处单独追踪可见按钮与实际结果。
+
+1. 播放测试曲，在音乐板悬停，实际暂停。指针移出后，外部播放器停在 15.821676 秒，卡片保留。重新进入，点击中央三角，播放器在 15.866970 秒处恢复，中央变成暂停图标。
+2. 等曲目自然结束。独立媒体回读显示 Apple Music 仍是来源，标题和进度为空、未播放。音乐板显示刚才的曲名与封面，移入后上一首、下一首变灰，中央的深色播放三角与成功恢复时相同。
+3. 在北京时间 17:12:07 和 17:13:39 分别点一次该三角，保留指针后移出并复查。第二次从访客系统读得按下和抬起都在 (125, 233)，命中 Nearpane 的 1832 号侧板，无截图选择器覆盖。两次图标均未切到暂停。分别至点击后约 8.1、11.2 秒的多次回读，独立媒体状态仍然没有播放。可见画面没有告知应回播放器选择歌曲，移开后仅显示“No lyrics”。
+
+**频率和影响。** 同一次自然结束后的两次请求均出现，第二次有独立按键落点证据，跨曲目稳定性仍待复查。先前只悬停未点击的保护性检查不计。用户看到播放键却无法判断是在等待、需要重选，还是命令已经失败。预期能播放时启动并显示实际状态，失去目标时应说明如何继续，失败时在卡片中提供即时反馈。没有据此认定 Apple Music 必须重播上一首。
+
+**技术判断。** 对界面和播放状态结论置信度高，命令失败环节置信度中低。[原生播放器](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Products/LyricTile/Sources/LyricPlayback/NativePlayers.swift#L60-L68)的播放能力判断允许已知状态但缺少曲目信息，上一首和下一首另要求有效曲目。[播放层](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Products/LyricTile/Sources/LyricPlayback/PlaybackController.swift#L604-L637)发送前复核会话、发送后核对状态。[卡片按钮](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Products/LyricTile/Sources/LyricUI/LyricPanelView.swift#L316-L339)将命令说明交给悬停帮助。没有取得这两次的内部命令记录，尚无法判断实际发送、拒绝或播放器未执行。建议分别标识“已暂停且可续播”和“已结束且无有效目标”，给出不会遮挡控件的失败说明。回归覆盖单曲结束、有下一首、手动停止、短暂停顿、切换播放器及无当前曲目，逐项核对可用性、目标身份、真实进度与错误反馈。
+
+[暂停后恢复成功](docs/verification/stable-0.0.9-soak-20261211/orange-transport-resume.png) · [自然结束后](docs/verification/stable-0.0.9-soak-20261211/orange-transport-before.png) · [点击后](docs/verification/stable-0.0.9-soak-20261211/orange-transport-after.png) · [两次回读与访客按下抬起记录](docs/verification/stable-0.0.9-soak-20261211/orange-stopped-transport-proof.json)
 
 ### NP-MUSIC-ARTIST-HELP-001 — 光标已移到播放键，演唱者提示仍遮住播放和下一首
 
