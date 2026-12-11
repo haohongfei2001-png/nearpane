@@ -126,6 +126,23 @@ for version in versions:
         comparison = api(f"compare/{sha}...{pr['head']['sha']}?per_page=1")
         if comparison.get("status") not in ("ahead", "identical"):
             continue
+        if sha=="c53f2ddff116e2a627b7f507744a5fa3411d6da8" and version=="0.0.12":
+            draft=next((r for r in releases if r["id"]==478651752),None)
+            if not draft:
+                resp=subprocess.run(["gh","api",REPO+"releases/478651752"],capture_output=True,text=True,timeout=60)
+                if resp.returncode==0: draft=json.loads(resp.stdout)
+            if draft and draft["target_commitish"]==sha and draft["draft"] and draft["prerelease"]:
+                asset=next((a for a in draft["assets"] if a["id"]==866625294 and a["name"]=="Nearpane-0.0.12-132-arm64.zip"
+                            and a["digest"]=="sha256:0200a0f16e05b99e422ebe9608ad5c0ae4f591b60e8f0dd53e7cc9e630ccb76d"),None)
+                if asset:
+                    fetch_bytes("releases/assets/866625294",inner)
+                    verify_hash(inner,asset["digest"])
+                    source=sha
+                    receipt.update(packageType="notarized private candidate",pr=pr["number"],prHead=pr["head"]["sha"],
+                                   sourceGapCommits=comparison["ahead_by"],releaseId=478651752,assetId=asset["id"],
+                                   assetName=asset["name"],assetDigest=asset["digest"])
+                    break
+            receipt["c53DraftAvailable"]=bool(draft)
         fetch_bytes(f"actions/artifacts/{artifact['id']}/zip", archive)
         verify_hash(archive, artifact["digest"])
         with zipfile.ZipFile(archive) as bundle:
