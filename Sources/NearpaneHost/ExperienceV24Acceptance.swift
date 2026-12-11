@@ -468,8 +468,10 @@ import RiftletCore
         func picture(_ name: String, _ window: NSWindow) async throws {
             let original = observation(), frame = window.frame, number = window.windowNumber
             let revision = host.bus.desktop?.revision
-            let rail = fullscreenPanel() === window &&
-                UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.rail", in: window)
+            // SwiftUI may flatten the outer scroll group. Check the owned
+            // window and all of its actual button frames on the active Space.
+            let rail = fullscreenPanel() === window && panels.isSidebarMinimized &&
+                window.isOnActiveSpace && hasColumn(buttons(), in: window, folded: true)
             var captured: [String: Any]
             do {
                 do { captured = try await captureNativePicture(window, name: name, to: output) }
@@ -505,7 +507,7 @@ import RiftletCore
                         }
                         return fullscreenPanel() === window && window.windowNumber == number && window.frame == frame &&
                             window.isVisible && window.alphaValue > 0 && window.contentView != nil &&
-                            UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.rail", in: window) &&
+                            window.isOnActiveSpace && panels.isSidebarMinimized &&
                             hasColumn(buttons(), in: window, folded: true)
                     }
                     detail["recoveryElapsedMS"] = (ProcessInfo.processInfo.systemUptime - started) * 1000
@@ -546,8 +548,7 @@ import RiftletCore
         func verifyRail(_ edge: SurfaceEdge, _ name: String) async throws -> NSWindow {
             try await waitFor(name, refreshProvider: true) {
                 guard nativeTargetObserved(), let window = fullscreenPanel() else { return false }
-                return panels.isSidebarMinimized &&
-                    UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.rail", in: window) &&
+                return panels.isSidebarMinimized && window.isOnActiveSpace &&
                     hasColumn(buttons(), in: window, folded: true)
             }
             guard let window = fullscreenPanel(), let identity = targetIdentity,
@@ -588,7 +589,7 @@ import RiftletCore
         func verifyExpanded(_ name: String, sameAs window: NSWindow, from rail: NSRect, left: Bool = false) async throws {
             try await waitFor(name) {
                 fullscreenPanel() === window && !panels.isSidebarMinimized &&
-                    UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.workspace", in: window) &&
+                    window.isOnActiveSpace &&
                     UnifiedWorkbenchAcceptance.visibleDomainIDs(in: window) == [BuiltinCatalog.lyrics] &&
                     hasColumn(buttons(), in: window, folded: false, left: left)
             }

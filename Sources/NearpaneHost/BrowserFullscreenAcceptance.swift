@@ -450,7 +450,7 @@ import NearpaneUI
             try await observeOrdinaryEdges()
             try await requestNativeFullscreen(true)
             try await wait("compact-rail") { ownsNativePresentation() && browserState()?.fullscreen == true && panel().map {
-                UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.rail", in: $0) &&
+                panels.isSidebarMinimized && $0.isOnActiveSpace &&
                     ExperienceV24Acceptance.hasColumn([notebookKey], in: $0, folded: true) } == true }
             try require("browser-reached-native-fullscreen", ownsNativePresentation() && browserState()?.fullscreen == true)
             guard let surface = panel(), let initialFull = browserState()?.frame else { throw Failure("No live browser rail") }
@@ -463,7 +463,7 @@ import NearpaneUI
             try await ExperienceV24Acceptance.click(notebookKey, in: surface)
             try await wait("expanded") {
                 panel() === surface && !panels.isSidebarMinimized &&
-                    UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.workspace", in: surface) &&
+                    surface.isOnActiveSpace && UnifiedWorkbenchAcceptance.visibleDomainIDs(in: surface) == [BuiltinCatalog.memo] &&
                     ExperienceV24Acceptance.hasColumn([notebookKey], in: surface, folded: false)
             }
             try require("real-rail-input-expands-the-same-surface", surface.windowNumber == railNumber && focusRetained() &&
@@ -488,7 +488,7 @@ import NearpaneUI
                 notebookViewportReachable() && focusRetained())
             func restoredColumn() -> Bool {
                 panel() === surface && panels.isSidebarMinimized && surface.frame == rail &&
-                    UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.rail", in: surface) &&
+                    surface.isOnActiveSpace &&
                     ExperienceV24Acceptance.hasColumn([notebookKey], in: surface, folded: true)
             }
             try await ExperienceV24Acceptance.click(notebookKey, in: surface)

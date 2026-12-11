@@ -437,10 +437,21 @@ enum UnifiedWorkbenchAcceptance {
                               host.registry.preferences.first { $0.id == BuiltinCatalog.clock }?.pinned == clockWasPinned,
                               detail: "Restore the fixture's original clock favorite choice before continuing the existing all-module scenes.", required: true)
                     try await ExperienceV24Acceptance.click("nearpane-domain-more", in: panel)
-                    try check("all-modules-overflow", panel.isVisible && singleMainWindow() &&
-                              containsAccessibilityIdentifier("nearpane-domain-overflow-board", in: panel),
-                              detail: "The real More button opens the function overlay in the same panel; the selected clock workspace remains underneath.", required: true)
+                    // A SwiftUI group can be flattened into AXScrollArea.
+                    // Require the entire live selector, including its final row,
+                    // inside the actual panel after the queued height refit.
+                    let moreKeys = allModuleOrder.map { "nearpane-domain-" + $0 } + ["nearpane-domain-overflow-close"]
+                    let uncoveredKeys = try await visibleAccessibilityControls(moreKeys, in: panel,
+                        diagnostics: output, name: "overflow-all-domain-controls")
+                    try check("all-modules-overflow", panel.isVisible && singleMainWindow() && uncoveredKeys &&
+                              visibleDomainIDs(in: panel).isEmpty,
+                              detail: "All enabled controls and Close are visible in the same panel, covering the workspace.", required: true)
                     pictures.append(try await capture(panel, name: "13-all-tools-button-overlay", to: output))
+                    try await ExperienceV24Acceptance.click("nearpane-domain-overflow-close", in: panel)
+                    try await waitForDomains([BuiltinCatalog.clock], in: panel)
+                    try check("overflow-close-restores-clock", edge.window === panel && singleMainWindow() &&
+                              nativeControlFrame("nearpane-domain-more", in: panel) != nil,
+                              detail: "Closing the overlay restores the selected clock in the original panel.", required: true)
                     // This acceptance Host deliberately has no real desktop
                     // reader. Supply the same marked, non-actionable observation
                     // used by the native roster tests before expecting cards.
@@ -793,6 +804,23 @@ enum UnifiedWorkbenchAcceptance {
         if frames[BuiltinCatalog.screenshots] == nil,
            let row = rows.first(where: { $0.identifier == "tray-content" && visible($0.frame) }) {
             frames[BuiltinCatalog.screenshots] = row.frame
+        }
+        if frames[BuiltinCatalog.screenshots] == nil, let root = window.contentView {
+            // The empty collection can lose its SwiftUI AX group. Require a
+            // mounted and unclipped native tray, never infer it from the camera.
+            var views = [root]
+            while let view = views.popLast() {
+                guard !view.isHiddenOrHasHiddenAncestor, view.alphaValue > 0 else { continue }
+                views.append(contentsOf: view.subviews)
+                guard let tray = view as? NSScrollView, tray.window === window,
+                      tray.identifier?.rawValue == "nearpane-screenshot-scroll",
+                      tray.documentView is NSCollectionView else { continue }
+                let shown = tray.visibleRect.intersection(tray.bounds)
+                guard shown.width > 1, shown.height > 1 else { continue }
+                let frame = window.convertToScreen(tray.convert(shown, to: nil))
+                if visible(frame) { frames[BuiltinCatalog.screenshots] = frame }
+                break
+            }
         }
         if frames[BuiltinCatalog.memo] == nil,
            let editor = nativeTextEditor("quick-notes-editor", in: window),
