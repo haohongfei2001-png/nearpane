@@ -7,6 +7,72 @@ import Testing
 /// This does not claim that the operating system moved its Stage Manager UI.
 @MainActor @Suite(.serialized)
 struct NativeStagePanelPlacementTests {
+    @Test func repeatedStageReflowPreservesTheMountedChineseInputClient() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let modules = EmbeddedModules(support: root.appendingPathComponent("Nearpane"), testSession: root)
+        let bounds = SurfaceRect(x: 10_000, y: 40, width: 1440, height: 900)
+        let screen = ScreenGeometry(id: "ime-placement", frame: bounds, visibleFrame: bounds)
+        var config = HostConfiguration()
+        config.modules = BuiltinCatalog.productManifests.map {
+            .init(id: $0.id, enabled: [BuiltinCatalog.memo, BuiltinCatalog.tasks].contains($0.id))
+        }
+        var settings = DisplaySettings()
+        settings.edge = .right
+        config.displays[screen.id] = settings
+        let store = MemoryConfigurationStore(config)
+        let host = modules.makeHost(store: store)
+        await host.start()
+        let controller = EdgeWindowController(host: host, modules: modules)
+        defer { controller.close(); host.stop() }
+        func place() { controller.place(on: screen, primary: screen.id, content: .toolsOnly) }
+        place()
+        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        place()
+        controller.presentIfNeeded()
+        let panel = try #require(controller.window)
+        let content = try #require(panel.contentView)
+        func find(_ view: NSView) -> NotebookTextEditor.TextView? {
+            if let text = view as? NotebookTextEditor.TextView { return text }
+            for child in view.subviews { if let text = find(child) { return text } }
+            return nil
+        }
+        for _ in 0..<50 where find(content) == nil {
+            content.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let paper = try #require(find(content))
+        let original = panel.frame, saved = store.value
+        try #require(panel.makeFirstResponder(paper))
+        paper.setMarkedText("zhong", selectedRange: NSRange(location: 5, length: 0),
+                            replacementRange: NSRange(location: 0, length: 0))
+        let band = CGRect(x: original.maxX - 174, y: original.maxY - 264, width: 174, height: 100)
+        for index in 0..<48 {
+            let narrow = index.isMultiple(of: 2)
+            controller.nativeStageThumbnailFrames = narrow ? [band] : []
+            place()
+            content.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(12))
+            try #require(panel.firstResponder === paper && find(content) === paper)
+            try #require(paper.hasMarkedText() && paper.markedRange() == NSRange(location: 0, length: 5))
+            #expect(panel.frame.maxX == original.maxX && panel.frame.maxY == original.maxY)
+            #expect(panel.frame.width == original.width + (narrow ? 76 : 0))
+            #expect(!narrow || !panel.frame.intersects(band))
+            #expect(modules.notebook.continuousText.isEmpty)
+        }
+        paper.insertText("中", replacementRange: paper.markedRange())
+        for _ in 0..<50 where modules.notebook.continuousText != "中" {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(!paper.hasMarkedText() && modules.notebook.continuousText == "中")
+        #expect(store.value == saved && controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
+        controller.close()
+        host.stop()
+        await modules.finishStopping()
+    }
+
     @Test(arguments: SurfaceEdge.allCases)
     func actualPanelSharesTheEdgeWithoutDriftOrSavingTemporaryGeometry(edge: SurfaceEdge) async throws {
         _ = NSApplication.shared
