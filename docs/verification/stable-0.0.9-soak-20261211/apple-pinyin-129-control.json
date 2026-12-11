@@ -247,5 +247,19 @@
   ],
   "primarySoakSecondsAdded": 0,
   "relatedIssue": "NP-NOTE-IME-COMPOSITION-001",
-  "newFindingCount": 0
+  "newFindingCount": 0,
+  "nextBootRecheck": {
+    "sameOriginalCatalogAtPreviousStop": true,
+    "sameCatalogAtNextBoot": false,
+    "activeSourceAtNextBoot": "com.apple.keylayout.ABC",
+    "UIListAtNextBoot": [
+      "ABC"
+    ],
+    "extraInactiveModeAtNextBoot": [
+      "com.apple.inputmethod.SCIM.ITABC"
+    ],
+    "lastLoggedOutRestoreVerifiedInPreferences": true,
+    "latestRestoreCheckedAcrossAdditionalBoot": false,
+    "reference": "../guest-note-multiple-ranges/input-source-after-logout.json"
+  }
 }
