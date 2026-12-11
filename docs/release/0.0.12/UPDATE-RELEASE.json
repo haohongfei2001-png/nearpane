@@ -90,8 +90,8 @@
   },
   "fullBusinessGateClaimed": false,
   "remainingIssues": "Retained in ISSUE_CENTER; deferred to 0.0.13",
-  "productionFeedPublished": false,
-  "websitePublication": "initial Pages deployment artifact visibility failure; rerun exposed duplicate same-name artifacts; per-attempt unique name and artifact index check applied, product unchanged",
+  "productionFeedPublished": true,
+  "websitePublication": "PASS: Pages run 48852240267; canonical public website, signed production feed, download manifest and release notes independently read back.",
   "exactCurrentOnQuitUpgrade": {
     "result": "PASS",
     "runID": 48848399900,
@@ -110,5 +110,22 @@
       "updatedNormalOpenProfileAndNotebookReadback": "PASS",
       "usableWindowServerSession": "PASS"
     }
+  },
+  "liveReadback": {
+    "status": "PASS",
+    "pagesRunID": 48852240267,
+    "websiteVersion": "0.0.12",
+    "websiteBuild": 132,
+    "sourceRevision": "8d66e76e8fd306e0ab379a396dff234b88815670",
+    "feedSHA256": "ce558170c2e68820a825ae212874385308090f7ebca8589266456dda20d1eaaa",
+    "productionFeedSignature": "PASS",
+    "updateArchiveSignature": "PASS",
+    "downloadManifest": {
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.12/Nearpane-0.0.12-132-arm64.dmg",
+      "bytes": 29869016,
+      "sha256": "1875bb12a9f29a76b0e69ba5f664cd54c311518fb159a50cb872b3ff5fe5adba"
+    },
+    "releaseNotes": "PASS",
+    "readbackAt": "2026-12-11T18:54:13Z"
   }
 }
