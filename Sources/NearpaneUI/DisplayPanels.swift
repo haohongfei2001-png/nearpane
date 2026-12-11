@@ -16,6 +16,7 @@ import NearpaneCore
     private let missionControlReader: MissionControlVisibilityReader?
     private var stageMonitor: Timer?
     private var nativeStageThumbnailRead: Task<Void, Never>?
+    private var nativeStageObservation = StageManagerThumbnailObservation()
     private var nativeStageThumbnailFrames: [CGRect] = []
     private var wallpaperMonitor: WallpaperRevealMonitor?
     private var wallpaperHeld = false
@@ -45,6 +46,8 @@ import NearpaneCore
             await host.setSurfaceHidden(false)
         } else if fullscreen.isVisible {
             _ = fullscreen.toggleMinimization()
+        } else if host.configuration.surfaceMinimized && !primary.temporarilyExpanded {
+            _ = await host.toggleSurfaceMinimized()
         } else if primary.temporaryRailMinimized != nil {
             // The menu must operate on the surface the user actually sees.
             // Toggling the stored preference cannot unfold a constrained panel.
@@ -364,19 +367,23 @@ import NearpaneCore
         guard !suspended, enabled else {
             nativeStageThumbnailRead?.cancel()
             nativeStageThumbnailRead = nil
+            nativeStageObservation = .init()
             setNativeStageThumbnailFrames([])
             return
         }
-        guard nativeStageThumbnailRead == nil, let screen = NSScreen.screens.first else { return }
-        let menuBarScreenTop = screen.frame.maxY
+        guard nativeStageThumbnailRead == nil else { return }
+        let displays = NSScreen.screens.map(\.frame)
+        guard let menuBarScreenTop = displays.first?.maxY else { return }
         nativeStageThumbnailRead = Task { [weak self] in
             let frames = await Task.detached(priority: .utility) {
                 StageManagerThumbnailObservation.read(menuBarScreenTop: menuBarScreenTop)
             }.value
             guard !Task.isCancelled, let self else { return }
             nativeStageThumbnailRead = nil
-            guard !stopped, !suspended, StageManagerPreference.read() == true else { return }
-            setNativeStageThumbnailFrames(frames)
+            guard !stopped, !suspended, let frames, StageManagerPreference.read() == true,
+                  NSScreen.screens.map(\.frame) == displays else { return }
+            let stable = nativeStageObservation.coalesced(frames, on: displays)
+            setNativeStageThumbnailFrames(stable)
         }
     }
 
@@ -391,9 +398,6 @@ import NearpaneCore
     private func publishPanelPlacement(_ frame: CGRect, on display: String, primary: Bool = false) {
         guard !stopped, !suspended, !withdrawingForTermination else { return }
         if primary { primaryPlacementChanged?() }
-        // External desktop reservations need a temporary override only while
-        // the system thumbnail rail displaces the configured sidebar placement.
-        guard !nativeStageThumbnailFrames.isEmpty else { return }
         domains?.boundary?.updatePresentationFrame(
             .init(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height),
             on: display, screens: SystemScreens.geometry())
@@ -481,7 +485,6 @@ import NearpaneCore
     }
     public func update(screens: [ScreenGeometry], presentingOnly displayID: String? = nil) {
         guard !stopped, !withdrawingForTermination else { return }
-        domains?.boundary?.configurationChanged(screens: screens)
         // A click may unfold the panel once. Later observation ticks must leave it
         // folded if the user subsequently closes the temporary expansion.
         let explicitOpenings = pendingSpaceOpenings
@@ -583,7 +586,7 @@ import NearpaneCore
         guard let main = plans.first(where: \.primary) else {
             stopObservingClicks()
             primary.removePlacement(); fullscreen.hide()
-            domains?.boundary?.setPresentationFrames([:], screens: screens)
+            domains?.boundary?.setPresentationFrames([:], screens: screens, fullscreenDisplays: suppressed)
             return
         }
         // Withdraw or move the unique domain panel before its old display presents a Space-only panel.
@@ -615,16 +618,16 @@ import NearpaneCore
             place(controller, on: screen, plan: plan)
         }
         var presentationFrames = [String: SurfaceRect]()
-        if !nativeStageThumbnailFrames.isEmpty, primary.hasPlacement,
+        if primary.hasPlacement,
            primary.window?.isVisible == true, let frame = primary.window?.frame {
             presentationFrames[main.id] = .init(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height)
         }
-        for (id, panel) in secondary where !nativeStageThumbnailFrames.isEmpty && panel.hasPlacement && panel.window?.isVisible == true {
+        for (id, panel) in secondary where panel.hasPlacement && panel.window?.isVisible == true {
             if let frame = panel.window?.frame {
                 presentationFrames[id] = .init(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height)
             }
         }
-        domains?.boundary?.setPresentationFrames(presentationFrames, screens: screens)
+        domains?.boundary?.setPresentationFrames(presentationFrames, screens: screens, fullscreenDisplays: suppressed)
         observeClicksIfNeeded()
         if let screen = screens.first(where: { $0.id == main.id }),
            displayID == nil || main.id == displayID {

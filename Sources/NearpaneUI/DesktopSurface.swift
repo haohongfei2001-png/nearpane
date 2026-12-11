@@ -6,6 +6,8 @@ private typealias ViewState<T> = State<T>
 @Observable @MainActor final class SurfaceDisplay {
     var id: String?
     var primaryID: String?
+    var viewport: WorkbenchViewport?
+    @ObservationIgnored var selectionChanged: ((String?) -> Void)?
     var referenceHeight: Double?
     var referenceWidth: Double?
     var presentationEdge: SurfaceEdge?

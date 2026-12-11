@@ -8,7 +8,7 @@ import Testing
 @MainActor @Suite(.serialized)
 struct NativeStagePanelPlacementTests {
     @Test(arguments: SurfaceEdge.allCases)
-    func actualPanelAvoidsThumbnailsWithoutDriftOrPersistingTheOffset(edge: SurfaceEdge) async throws {
+    func actualPanelSharesTheEdgeWithoutDriftOrSavingTemporaryGeometry(edge: SurfaceEdge) async throws {
         _ = NSApplication.shared
         let (host, store) = await makeHost(edge: edge, floating: edge.isHorizontal)
         let controller = EdgeWindowController(host: host)
@@ -18,6 +18,8 @@ struct NativeStagePanelPlacementTests {
         // system thumbnail rail. A real secondary-display floating placement
         // can overlap that rail without inventing a central system thumbnail.
         let primary = edge.isHorizontal ? "primary-display" : screen.id
+        controller.place(on: screen, primary: primary, content: .toolsOnly)
+        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
         controller.place(on: screen, primary: primary, content: .toolsOnly)
         let window = try #require(controller.window)
         let content = try #require(window.contentView)
@@ -32,8 +34,16 @@ struct NativeStagePanelPlacementTests {
         let adjustedRequest = try #require(controller.requestedFrame)
         let adjustedFrame = window.frame
         #expect(adjustedRequest != originalRequest)
-        #expect(adjustedRequest.size == originalRequest.size)
-        #expect(adjustedFrame.size == originalFrame.size)
+        if edge.isHorizontal {
+            #expect(adjustedRequest.minY == originalRequest.minY && adjustedRequest.height == originalRequest.height)
+            #expect(adjustedFrame.minY == originalFrame.minY && adjustedFrame.height == originalFrame.height)
+        } else {
+            #expect(adjustedRequest.maxY == originalRequest.maxY)
+            #expect(adjustedRequest.height < originalRequest.height && adjustedRequest.height >= 68)
+            #expect(adjustedRequest.width == originalRequest.width + WorkbenchViewport.columnInset)
+            #expect(edge == .left ? adjustedFrame.minX == originalFrame.minX : adjustedFrame.maxX == originalFrame.maxX)
+        }
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
         #expect(visibleFrame.contains(adjustedRequest) && visibleFrame.contains(adjustedFrame))
         for thumbnail in thumbnails {
             #expect(!adjustedRequest.intersects(thumbnail))
@@ -59,8 +69,9 @@ struct NativeStagePanelPlacementTests {
         defer { controller.close(); host.stop() }
         let screen = fixtureScreen
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
-        controller.toggleTemporaryExpansion()
-        try #require(controller.temporarilyExpanded)
+        controller.domainSelection.toggle(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        try #require(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
         let window = try #require(controller.window)
         let content = try #require(window.contentView)
         let originalRequest = try #require(controller.requestedFrame)
@@ -80,11 +91,12 @@ struct NativeStagePanelPlacementTests {
         controller.nativeStageThumbnailFrames = thumbnails
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
         let adjusted = try #require(controller.requestedFrame)
-        #expect(adjusted != originalRequest && adjusted.size == originalRequest.size)
+        #expect(adjusted.height < originalRequest.height && adjusted.width == originalRequest.width)
+        #expect(adjusted.minX == originalRequest.minX && adjusted.maxY == originalRequest.maxY)
         for thumbnail in thumbnails {
             #expect(!adjusted.intersects(thumbnail) && !window.frame.intersects(thumbnail))
         }
-        #expect(controller.temporarilyExpanded && host.configuration.surfaceMinimized)
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo && host.configuration.surfaceMinimized)
         #expect(controller.window === window && window.contentView === content)
         #expect(window.firstResponder === editor && editor.selectedRange() == NSRange(location: 3, length: 0))
         #expect(editor.string == "Stage fixture draft")
@@ -92,7 +104,7 @@ struct NativeStagePanelPlacementTests {
         controller.nativeStageThumbnailFrames = []
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
         #expect(controller.requestedFrame == originalRequest && window.frame == originalFrame)
-        #expect(controller.temporarilyExpanded && window.firstResponder === editor)
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo && window.firstResponder === editor)
         #expect(host.configuration == configuration && store.value == persisted)
     }
 
@@ -118,15 +130,16 @@ struct NativeStagePanelPlacementTests {
         try #require(published.count == 1 && published[0] == window.frame)
 
         // This local action calls place directly, without DisplayPanels.update.
-        controller.toggleTemporaryExpansion()
-        try #require(controller.temporarilyExpanded && published.count == 2)
+        controller.domainSelection.toggle(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        try #require(controller.domainSelection.activeModuleID == BuiltinCatalog.memo && published.count == 2)
         let placement = try #require(published.last)
         #expect(placement == window.frame)
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
         #expect(published.count == 2 && window.frame == placement)
 
         // A main-window placement consumer also needs the restored native frame,
-        // even though an external desktop no longer needs a Stage override.
+        // even after the system has released its thumbnail space.
         controller.nativeStageThumbnailFrames = []
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
         #expect(window.frame != placement && published.count == 3)
@@ -172,7 +185,10 @@ struct NativeStagePanelPlacementTests {
         // System thumbnails stay at a screen edge. Central windows are not
         // eligible rail obstacles and must not be used to force displacement.
         let x = edge == .right ? safe.maxX - 6 - width : safe.minX + 6
-        let y = min(safe.maxY - height, max(safe.minY, frame.midY - height / 2))
+        // At a vertical dock keep room for one complete button at the original
+        // top anchor, but not for the stacked selector and editor.
+        let y = edge.isHorizontal ? min(safe.maxY - height, max(safe.minY, frame.midY - height / 2))
+            : frame.maxY - 100 - height
         let secondY = y - height - 24 >= safe.minY ? y - height - 24 : y + height + 24
         return [CGRect(x: x, y: y, width: width, height: height),
                 CGRect(x: x, y: secondY, width: width, height: height)]

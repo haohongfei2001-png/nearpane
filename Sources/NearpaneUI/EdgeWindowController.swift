@@ -47,10 +47,6 @@ private final class SurfaceHostingView: NSHostingView<EdgeSurfaceView> {
     override var needsPanelToBecomeKey: Bool { false }
 }
 
-private final class FoldedHostingView: NSHostingView<FoldedSurfaceButton> {
-    override var needsPanelToBecomeKey: Bool { false }
-}
-
 @MainActor
 public final class EdgeWindowController: NSWindowController {
     private let host: HostSession
@@ -67,9 +63,6 @@ public final class EdgeWindowController: NSWindowController {
     private let surface = NSView()
     private let material = PanelGlassMaterial(frame: .zero)
     private let contentView: SurfaceHostingView
-    private var contentBottom: NSLayoutConstraint
-    private var foldedView: FoldedHostingView?
-    private var closeExpansion: NSButton?
     private var placement: (screen: ScreenGeometry, primary: String, content: PanelContent)?
     private var placementGeneration: UInt64 = 0
     private var presentedContentHeight: Double?
@@ -77,15 +70,13 @@ public final class EdgeWindowController: NSWindowController {
     private var presentedNotesHeight: Double?
     private var presentedSpaceCount: Int?
     private var contentRefitPending = false
-    private var savedPanelWidth: Measure?, savedPanelHeight: Measure?
-    private var savedPanelEdge: SurfaceEdge?
-    private var folded = false
-    private var requiresCompactRail = false
-
-    /// An undersized viewport uses a rail even with the saved minimization
-    /// preference off. Opening either kind of rail is local to this placement.
+    private var autoCompact = false
+    private var lastDomain: String?
+    private var previewThickness: Double?
+    private var dragGeneration = UUID()
+    private let resizeGrip = PanelResizeGrip()
     var temporaryRailMinimized: Bool? {
-        guard hasPlacement, presentationAllowed, requiresCompactRail || temporarilyExpanded else { return nil }
+        guard hasPlacement, presentationAllowed, display.viewport?.column != nil else { return nil }
         return !temporarilyExpanded
     }
     private var interactionHidden: Bool?
@@ -126,7 +117,6 @@ public final class EdgeWindowController: NSWindowController {
         let content = SurfaceHostingView(rootView: EdgeSurfaceView(host: host, modules: modules, display: display,
                                                                   openManagement: openManagement))
         contentView = content
-        contentBottom = content.bottomAnchor.constraint(equalTo: surface.bottomAnchor)
         content.sizingOptions = []
         content.translatesAutoresizingMaskIntoConstraints = false
         surface.addSubview(content)
@@ -138,12 +128,15 @@ public final class EdgeWindowController: NSWindowController {
             content.leadingAnchor.constraint(equalTo: surface.leadingAnchor),
             content.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
             content.topAnchor.constraint(equalTo: surface.topAnchor),
-            contentBottom
+            content.bottomAnchor.constraint(equalTo: surface.bottomAnchor)
         ])
         panel.contentView = surface
         super.init(window: panel)
+        surface.addSubview(resizeGrip)
+        resizeGrip.changed = { [weak self] value, ended in self?.resize(to: value, ended: ended) }
+        display.selectionChanged = { [weak self] _ in self?.scheduleContentRefit() }
         display.updateMaterial = { [weak self] layout, notesHeight in
-            guard let self, !folded, let placement, let size = window?.frame.size else { return }
+            guard let self, let placement, let size = window?.frame.size else { return }
             if presentedContentHeight != layout.contentHeight || presentedContentWidth != layout.contentWidth
                 || presentedNotesHeight != notesHeight || presentedSpaceCount != display.spaceCount {
                 presentedContentHeight = layout.contentHeight
@@ -177,7 +170,7 @@ public final class EdgeWindowController: NSWindowController {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.contentRefitPending = false
-            guard !self.folded, let placement = self.placement, self.window != nil else { return }
+            guard let placement = self.placement, self.window != nil else { return }
             // place() updates both the native frame and its final material size.
             self.place(on: placement.screen, primary: placement.primary, content: placement.content)
         }
@@ -215,6 +208,9 @@ public final class EdgeWindowController: NSWindowController {
 
     private func cancelPlacementGestures() {
         placementGeneration += 1
+        resizeGrip.cancelDrag()
+        previewThickness = nil
+        dragGeneration = UUID()
         if let panel = window as? EdgePanel {
             panel.cardPointer.cancel()
             panel.cancelFloatingDrag()
@@ -260,14 +256,17 @@ public final class EdgeWindowController: NSWindowController {
             }
         }
         var config = host.panelPresentationSettings(on: screen.id)
-        if display.id != screen.id || display.primaryID != primary || content == .hidden
-            || savedPanelWidth != config.measures[.panelWidth] || savedPanelHeight != config.measures[.panelHeight]
-            || savedPanelEdge != (config.edge ?? host.configuration.edge) {
-            temporarilyExpanded = false
+        let edge = config.edge ?? host.configuration.edge
+        if display.id != screen.id || display.presentationEdge != edge {
+            autoCompact = false
+            previewThickness = nil
+            resizeGrip.cancelDrag()
+            dragGeneration = UUID()
         }
-        savedPanelWidth = config.measures[.panelWidth]
-        savedPanelHeight = config.measures[.panelHeight]
-        savedPanelEdge = config.edge ?? host.configuration.edge
+        display.presentationEdge = edge
+        if let previewThickness {
+            config.measures[edge.isHorizontal ? .panelHeight : .panelWidth] = .init(previewThickness)
+        }
         placement = (screen, primary, content)
         display.id = screen.id; display.primaryID = primary
         display.secondary = screen.id != primary; display.content = content
@@ -276,184 +275,28 @@ public final class EdgeWindowController: NSWindowController {
         display.displayAspectRatio = screen.frame.width / max(1, screen.frame.height)
         let floating = display.secondary && config.placement == .floating
         presentationAllowed = content != .hidden
-        let activeDomainID = display.domainSelection.activeModuleID
-        let preferences = DualSurfacePolicy.enabled(host.registry.preferences, content: content)
-            .filter { preference in host.registry.manifests.contains { $0.id == preference.id } }
-        let favoriteButtonCount = DualSurfacePolicy.favorites(preferences).count
-        let enabledButtonCount = preferences.count
-        let showsActiveOverflowButton = DualSurfacePolicy.activeOverflowModuleID(preferences,
-            activeModuleID: activeDomainID) != nil
-        let voice = activeDomainID == BuiltinCatalog.voice
-        let tray = activeDomainID == BuiltinCatalog.screenshots
-        let horizontal = (config.edge ?? host.configuration.edge).isHorizontal
-        let notesWidth = horizontal ? 240 : (config.panel(on: screen, fallbackEdge: host.configuration.edge)?.width ?? 240)
-        guard let layout = PanelSizeLayout(settings: config, screen: screen, edge: host.configuration.edge,
-                                           content: content, voice: voice, tray: tray, floating: floating,
-                                           toolOrder: preferences.map(\.id),
-                                           voiceCompact: modules?.voiceCompact ?? false, trayRows: modules?.trayRowCount ?? 0,
-                                           trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0, fileRows: modules?.fileRows ?? 0, fileFeedbackHeight: modules?.fileFeedbackHeight ?? 0, lyricsHeight: modules?.lyricsHeight ?? 0,
-                                           notesHeight: notebookHeight(width: notesWidth, content: content),
-                                           notesMinimumHeight: notebookMinimumHeight(content: content), voiceMinimumHeight: modules?.voiceMinimumHeight ?? 80,
-                                           pinnedCount: 0,
-                                           expanded: false,
-                                           spaceCount: activeDomainID == BuiltinCatalog.desktop && display.spaceCountResolved ? display.spaceCount : 0,
-                                           displayAspectRatio: display.displayAspectRatio,
-                                           activeModuleID: activeDomainID,
-                                           trayImageCount: activeDomainID == BuiltinCatalog.screenshots ? (modules?.trayImageCount ?? 0) : 0,
-                                           favoriteButtonCount: favoriteButtonCount,
-                                           enabledButtonCount: enabledButtonCount,
-                                           showsActiveOverflowButton: showsActiveOverflowButton,
-                                           buttonBoardExpanded: display.domainSelection.overflowExpanded,
-                                           captureSessionActive: captureActive,
-                                           usesDualSurface: true) else {
+        let userMinimized = host.configuration.surfaceMinimized
+        if userMinimized && !selection.prefersColumn {
+            if window?.isKeyWindow == true { window?.makeFirstResponder(nil) }
+            lastDomain = selection.activeModuleID
+        }
+        selection.setMinimized(userMinimized)
+        let source = WorkbenchComposition(host: host, modules: modules, display: display, selection: selection)
+        guard let presentation = WorkbenchPlacement(screen: screen, settings: config, edge: edge,
+                source: source, obstacles: nativeStageThumbnailFrames,
+                wasCompact: autoCompact, floating: floating, resizing: resizeGrip.dragging) else {
             hasPlacement = false; hide(); return
         }
-        requiresCompactRail = layout.form != .full
-        let userMinimized = host.configuration.surfaceMinimized
-        let form: PanelSizeForm = userMinimized && !temporarilyExpanded ? .compact : layout.form
-        var r = layout.frame, referenceHeight = layout.referenceHeight, referenceWidth = layout.referenceWidth
-        if layout.form == .full && !userMinimized { temporarilyExpanded = false }
-        if form == .compact && !temporarilyExpanded {
-            guard let rail = minimizedRailFrame(from: layout.railReferenceFrame, on: screen, settings: config) else {
-                hasPlacement = false; hide(); return
-            }
-            r = rail
-        }
-        display.sizeForm = form
-        var usesDefaultExpandedRim = false
-        let closeHeight = FullscreenRailMetrics.thickness
-        func expandedContentOverflow(_ frame: SurfaceRect, settings: DisplaySettings) -> Double {
-            let safe = screen.visibleFrame
-            let contentHeight = frame.height - closeHeight
-            let selectedEdge = settings.edge ?? host.configuration.edge
-            let thickness = selectedEdge.isHorizontal ? contentHeight : frame.width
-            // Lengths round-trip through a fraction of the display. A 412 pt
-            // workspace on 1428 pt of usable width, for example, comes back
-            // one ulp short. Neither clipping nor recomposition should turn
-            // that rounding error into a full-width fallback.
-            let tolerance = 0.000001
-            guard let visible = safe.geometry.intersection(frame.geometry),
-                  visible.componentError(from: frame.geometry) <= tolerance,
-                  contentHeight > 0 else { return .infinity }
-            let composition = DualSurfaceLayout(width: frame.width, height: contentHeight,
-                settings: settings, content: content, enabledModuleIDs: preferences.map(\.id),
-                favoriteButtonCount: favoriteButtonCount, activeModuleID: activeDomainID,
-                overflowExpanded: display.domainSelection.overflowExpanded,
-                showsActiveOverflowButton: showsActiveOverflowButton,
-                captureSessionActive: captureActive, voiceCompact: modules?.voiceCompact ?? false,
-                trayRows: modules?.trayRowCount ?? 0, trayImageCount: modules?.trayImageCount ?? 0,
-                trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0,
-                fileRows: modules?.fileRows ?? 0, fileFeedbackHeight: modules?.fileFeedbackHeight ?? 0,
-                lyricsHeight: modules?.lyricsHeight ?? 0,
-                notesHeight: notebookHeight(width: selectedEdge.isHorizontal ? 240 : frame.width, content: content),
-                notesMinimumHeight: notebookMinimumHeight(content: content),
-                voiceMinimumHeight: modules?.voiceMinimumHeight ?? 80,
-                edge: selectedEdge, spaceCount: display.spaceCount,
-                displayAspectRatio: display.displayAspectRatio)
-            let overflow = max(0, 128 - thickness) +
-                max(0, composition.content.contentWidth - frame.width) +
-                max(0, composition.content.contentHeight - contentHeight)
-            return overflow <= tolerance ? 0 : overflow
-        }
-        func expandedContentFits(_ frame: SurfaceRect, settings: DisplaySettings) -> Bool {
-            expandedContentOverflow(frame, settings: settings) <= 0
-        }
-        var usedNaturalExpansion = false
-        if temporarilyExpanded && userMinimized && layout.form == .full {
-            // First retain the natural boards and the configured anchor. The
-            // close row is real space: validate the remaining content viewport
-            // before accepting a screen- or margin-clamped candidate.
-            var candidate = r
-            switch config.edge ?? host.configuration.edge {
-            case .top:
-                let top = candidate.y + candidate.height
-                candidate.height = min(candidate.height + closeHeight, top - screen.visibleFrame.y)
-                candidate.y = top - candidate.height
-            case .bottom:
-                candidate.height = min(candidate.height + closeHeight,
-                    screen.visibleFrame.y + screen.visibleFrame.height - candidate.y)
-            case .left, .right:
-                let fraction = min(1, (candidate.height + closeHeight) / max(1, layout.referenceHeight))
-                if let frame = config.panel(on: screen, fallbackEdge: host.configuration.edge,
-                                            heightFraction: fraction, floating: floating) {
-                    candidate = frame
-                }
-            }
-            if expandedContentFits(candidate, settings: config) {
-                r = candidate
-                referenceHeight = horizontal ? candidate.height - closeHeight
-                    : max(1, layout.referenceHeight - closeHeight)
-                usedNaturalExpansion = true
-            }
-        }
-        if temporarilyExpanded && !usedNaturalExpansion {
-            // Grow the existing panel on its own display. The override never enters the
-            // configuration store, layout journal, workspace provider or management service.
-            let factory = DisplaySettings()
-            let safe = screen.visibleFrame
-            func expanded(ignoring insets: [DisplayMetric]) -> (frame: SurfaceRect, fits: Bool)? {
-                var open = config
-                for inset in insets { open.measures[inset] = nil }
-                // A manually minimized, already usable side panel has a
-                // chosen width. Moving the same buttons into fewer rows is
-                // not permission to cover more of the user's desktop. Keep
-                // bounded vertical scrolling; true compact fallbacks can grow.
-                let keepWidth = userMinimized && layout.form == .full && !horizontal
-                open.measures[.panelWidth] = .init(keepWidth ? r.width : max(r.width, factory.points(.panelWidth, in: safe.width)))
-                open.measures[.panelHeight] = .init(max(r.height, factory.points(.panelHeight, in: safe.height)))
-                guard var frame = open.panel(on: screen, fallbackEdge: host.configuration.edge, floating: floating) else { return nil }
-                let limit = open.panelExtentRange(for: .panelWidth, on: screen).upperBound
-                var overflow = expandedContentOverflow(frame, settings: open)
-                var probe = frame
-                while !keepWidth && overflow > 0 && probe.width < limit {
-                    open.measures[.panelWidth] = .init(min(limit, probe.width * 1.5))
-                    guard let next = open.panel(on: screen, fallbackEdge: host.configuration.edge, floating: floating),
-                          next.width > probe.width else { break }
-                    let nextOverflow = expandedContentOverflow(next, settings: open)
-                    // A wider panel must recover usable space. Keep probing past
-                    // a text-height plateau, but never accept ineffective growth.
-                    if nextOverflow < overflow {
-                        frame = next
-                        overflow = nextOverflow
-                    }
-                    probe = next
-                }
-                return (frame, overflow <= 0)
-            }
-            if var opening = expanded(ignoring: []) {
-                // Committed margins can leave only an icon even on a large display.
-                // Relax them only in the temporary surface and only when that makes the controls fit.
-                let horizontal: [DisplayMetric] = [.sideInset].filter { config.points($0, in: safe.width) > 0 }
-                let vertical: [DisplayMetric] = [.topInset, .bottomInset].filter { config.points($0, in: safe.height) > 0 }
-                if !opening.fits {
-                    var options = [horizontal, vertical].filter { !$0.isEmpty }
-                    if options.count == 2 { options.append(horizontal + vertical) }
-                    for margins in options {
-                        if let candidate = expanded(ignoring: margins), candidate.fits {
-                            opening = candidate
-                            break
-                        }
-                    }
-                    if !opening.fits, config.glass.rimWidth != nil {
-                        let savedRim = config.glass.rimWidth
-                        config.glass.rimWidth = nil
-                        if let candidate = expanded(ignoring: horizontal + vertical), candidate.fits {
-                            usesDefaultExpandedRim = true
-                            opening = candidate
-                        } else {
-                            config.glass.rimWidth = savedRim
-                        }
-                    }
-                }
-                r = opening.frame
-                referenceHeight = max(1, r.height - closeHeight)
-                referenceWidth = r.width
-            }
-        }
-        display.usesDefaultExpandedRim = usesDefaultExpandedRim
-        display.referenceWidth = referenceWidth
-        display.referenceHeight = referenceHeight
-        updateControls(form: form, edge: config.edge ?? host.configuration.edge)
+        let layout = presentation.layout
+        let frame = presentation.frame
+        autoCompact = presentation.autoCompact
+        if display.viewport != presentation.viewport { display.viewport = presentation.viewport }
+        display.referenceWidth = presentation.viewport.width
+        display.referenceHeight = presentation.viewport.height
+        let column = presentation.viewport.column != nil
+        display.sizeForm = column ? .compact : .full
+        temporarilyExpanded = column && source.activeID != nil
+        if let active = source.activeID { lastDomain = active }
         if let panel = window as? EdgePanel {
             let safe = screen.visibleFrame
             panel.floatBounds = floating && !temporarilyExpanded && !userMinimized
@@ -467,14 +310,6 @@ public final class EdgeWindowController: NSWindowController {
                 Task { await host.updateDisplaySettings(id: screen.id) { $0.floatingPosition = .init(x: point.x, y: point.y) } }
             }
         }
-        let desiredFrame = NSRect(x:r.x, y:r.y, width:r.width, height:r.height)
-        let safe = screen.visibleFrame
-        let frame = StageManagerPanelPlacement.frame(desiredFrame,
-            in: CGRect(x: safe.x, y: safe.y, width: safe.width, height: safe.height),
-            avoiding: nativeStageThumbnailFrames, horizontal: horizontal)
-        if frame.width < desiredFrame.width {
-            display.referenceWidth = min(display.referenceWidth ?? Double(desiredFrame.width), Double(frame.width))
-        }
         // AppKit can round a fractional point when placing an NSPanel. Remember both values:
         // repeating the same request every observation tick would keep resizing that panel.
         let previousFrame = window?.frame
@@ -486,130 +321,61 @@ public final class EdgeWindowController: NSWindowController {
         // This borderless panel fills its frame with the material. Read the frame
         // AppKit accepted; the backing view may still be unlaid-out while hidden.
         // A settings change can also update the corner without resizing the panel.
-        let radius = folded ? CGFloat(FullscreenRailMetrics.cornerRadius)
-            : SurfaceCardGeometry.shellRadius(settings: config, size: window?.frame.size ?? frame.size)
-        window?.hasShadow = folded
-        if surface.layer?.cornerRadius != radius { surface.layer?.cornerRadius = radius }
         let size = window?.frame.size ?? frame.size
-        let materialLayout: SurfaceLayout? = folded ? nil : layout.surfaceLayout
-        material.configure(size: size, layout: materialLayout, settings: config)
-
+        let radius = SurfaceCardGeometry.shellRadius(settings: config, size: size)
+        window?.hasShadow = false
+        if surface.layer?.cornerRadius != radius { surface.layer?.cornerRadius = radius }
+        material.configure(size: size, layout: layout.content, settings: config)
+        resizeGrip.configure(size: size, screen: screen, edge: edge, thickness: edge.isHorizontal
+            ? WorkbenchVisualPolicy.height(in: screen.visibleFrame.height, settings: config)
+            : presentation.viewport.width, enabled: !floating && (!column || temporarilyExpanded))
         hasPlacement = true
         if let window, window.isVisible, window.frame != previousFrame {
             placementDidChange?(screen.id, window.frame)
         }
     }
 
-    private func minimizedRailFrame(from frame: SurfaceRect, on screen: ScreenGeometry,
-                                    settings: DisplaySettings) -> SurfaceRect? {
-        let safe = screen.visibleFrame
-        let edge = settings.edge ?? host.configuration.edge
-        let count = SidebarRailTools.available(host: host, modules: modules, display: display).count
-        guard count > 0 else { return nil }
-        // Product rail geometry is fixed at 44 pt; minimumSide is a separate
-        // content-layout threshold and must not shrink the minimized affordance.
-        let thickness = min(44.0, safe.width)
-        let inset = settings.edgeInset(in: edge.isHorizontal ? safe.height : safe.width)
-        let length = min(FullscreenRailMetrics.naturalLength(count: count),
-                         max(0, safe.height - 2 * inset))
-        var rail: SurfaceRect
-        switch edge {
-        case .left:
-            rail = .init(x: safe.x + inset, y: frame.y + frame.height - length, width: thickness, height: length)
-        case .right:
-            rail = .init(x: safe.x + safe.width - inset - thickness, y: frame.y + frame.height - length,
-                         width: thickness, height: length)
-        case .top:
-            rail = .init(x: frame.x + frame.width - thickness, y: safe.y + safe.height - inset - length,
-                         width: thickness, height: length)
-        case .bottom:
-            rail = .init(x: frame.x + frame.width - thickness, y: safe.y + inset, width: thickness, height: length)
-        }
-        rail.x = min(safe.x + safe.width - rail.width, max(safe.x, rail.x))
-        rail.y = min(safe.y + safe.height - rail.height, max(safe.y, rail.y))
-        return rail
-    }
-
-    private var captureActive: Bool {
-        #if canImport(NearpaneTray)
-        modules?.tray.captureSessionActive == true
-        #else
-        false
-        #endif
-    }
-
-    private func notebookHeight(width: Double, content: PanelContent) -> Double {
-        // Loading a legacy notebook may migrate it. A layout measurement must
-        // not open an unavailable or disabled module's personal data.
-        guard display.domainSelection.activeModuleID == BuiltinCatalog.memo,
-              content == .full || content == .toolsOnly,
-              host.registry.manifests.contains(where: { $0.id == BuiltinCatalog.memo }),
-              host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.memo && $0.enabled }) else { return 44 }
-        return modules?.notebook.sidebarHeight(width: width) ?? 44
-    }
-
-    private func notebookMinimumHeight(content: PanelContent) -> Double {
-        guard display.domainSelection.activeModuleID == BuiltinCatalog.memo,
-              content == .full || content == .toolsOnly,
-              host.registry.manifests.contains(where: { $0.id == BuiltinCatalog.memo }),
-              host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.memo && $0.enabled }) else { return 80 }
-        return modules?.notebook.sidebarMinimumHeight ?? 80
-    }
-
-    @objc func toggleTemporaryExpansion() {
-        guard presentationAllowed, !host.configuration.surfaceHidden, !captureSuppressed,
-              hasPlacement, let placement, temporarilyExpanded || display.sizeForm != .full else { return }
-        temporarilyExpanded.toggle()
+    private func resize(to value: CGFloat, ended: Bool) {
+        guard hasPlacement, let placement, let edge = display.presentationEdge else { return }
+        let id = placement.screen.id
+        let generation = UUID()
+        dragGeneration = generation
+        previewThickness = value
         place(on: placement.screen, primary: placement.primary, content: placement.content)
+        guard ended else { return }
+        let settings = host.panelPresentationSettings(on: id)
+        let original = edge.isHorizontal ? WorkbenchVisualPolicy.height(in: placement.screen.visibleFrame.height, settings: settings)
+            : WorkbenchVisualPolicy.width(in: placement.screen.visibleFrame.width, settings: settings)
+        if original.rounded() == value {
+            previewThickness = nil
+            refreshGlass(on: id)
+            return
+        }
+        let metric: DisplayMetric = edge.isHorizontal ? .panelHeight : .panelWidth
+        Task { [weak self, host] in
+            _ = await host.updateDisplaySettings(id: id) { $0.measures[metric] = .init(value) }
+            guard let self, dragGeneration == generation else { return }
+            previewThickness = nil
+            refreshGlass(on: id)
+        }
     }
 
-    private func updateControls(form: PanelSizeForm, edge: SurfaceEdge) {
-        let shouldFold = form != .full && !temporarilyExpanded
-        if shouldFold && foldedView == nil {
-            let view = FoldedHostingView(rootView: FoldedSurfaceButton(host: host, modules: modules, display: display) { [weak self] in
-                self?.toggleTemporaryExpansion()
-            })
-            view.sizingOptions = []
-            view.translatesAutoresizingMaskIntoConstraints = false
-            surface.addSubview(view)
-            NSLayoutConstraint.activate([
-                view.leadingAnchor.constraint(equalTo: surface.leadingAnchor), view.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
-                view.topAnchor.constraint(equalTo: surface.topAnchor), view.bottomAnchor.constraint(equalTo: surface.bottomAnchor)
-            ])
-            foldedView = view
+    /// Menu/explicit Space commands only. Normal interaction uses the very
+    /// same domain buttons in every geometry; no click-to-restore view.
+    func toggleTemporaryExpansion() {
+        guard presentationAllowed, !host.configuration.surfaceHidden, !captureSuppressed,
+              hasPlacement, let placement, display.viewport?.column != nil else { return }
+        if domainSelection.activeModuleID != nil {
+            if window?.isKeyWindow == true { window?.makeFirstResponder(nil) }
+            domainSelection.closeDomain()
+        } else {
+            let prefs = DualSurfacePolicy.enabled(host.registry.preferences, content: placement.content)
+                .filter { pref in host.registry.manifests.contains { $0.id == pref.id } }
+            guard let id = prefs.first(where: { $0.id == lastDomain })?.id ?? prefs.first?.id else { return }
+            domainSelection.selectManually(id, favoriteIDs: Set(DualSurfacePolicy.favorites(prefs).map(\.id)))
         }
-        if temporarilyExpanded && closeExpansion == nil {
-            let close = NSButton(image: NSImage(systemSymbolName: edge.sidebarCollapseGlyph, accessibilityDescription: nil)!,
-                                 target: self, action: #selector(toggleTemporaryExpansion))
-            close.isBordered = false
-            close.toolTip = "收起 Nearpane"
-            close.setAccessibilityLabel("收起 Nearpane")
-            close.setAccessibilityIdentifier("nearpane-close-panel")
-            close.translatesAutoresizingMaskIntoConstraints = false
-            surface.addSubview(close)
-            NSLayoutConstraint.activate([
-                close.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -FullscreenRailMetrics.padding),
-                close.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -FullscreenRailMetrics.padding),
-                close.widthAnchor.constraint(equalToConstant: FullscreenRailMetrics.controlSide),
-                close.heightAnchor.constraint(equalToConstant: FullscreenRailMetrics.controlSide)
-            ])
-            closeExpansion = close
-        }
-        closeExpansion?.image = NSImage(systemSymbolName: edge.sidebarCollapseGlyph, accessibilityDescription: nil)
-        if shouldFold != folded {
-            if shouldFold { display.revealModuleID = nil }
-            if shouldFold, let window, window.isKeyWindow {
-                window.makeFirstResponder(nil)
-                NSApp.deactivate()
-            }
-            folded = shouldFold
-            if window?.isVisible == true { updateInteraction(hidden: folded) }
-        }
-        // Keep the same mounted module views, including the current text editor and draft.
-        contentView.isHidden = shouldFold
-        foldedView?.isHidden = !shouldFold
-        closeExpansion?.isHidden = !temporarilyExpanded
-        contentBottom.constant = temporarilyExpanded ? -FullscreenRailMetrics.thickness : 0
+        domainSelection.collapseOverflow()
+        place(on: placement.screen, primary: placement.primary, content: placement.content)
     }
 
     private func updateInteraction(hidden: Bool) {
@@ -627,7 +393,7 @@ public final class EdgeWindowController: NSWindowController {
     /// Never called by build scripts or tests. User launch is the only automatic presentation path.
     public func presentIfNeeded() {
         guard host.isRunning, hasPlacement, presentationAllowed, !captureSuppressed, !host.configuration.surfaceHidden else { hide(); return }
-        updateInteraction(hidden: folded)
+        updateInteraction(hidden: false)
         if let window, !window.isVisible {
             window.orderFront(nil)
             if window.isVisible, let placement { placementDidChange?(placement.screen.id, window.frame) }

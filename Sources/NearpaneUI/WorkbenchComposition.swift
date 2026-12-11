@@ -1,0 +1,128 @@
+import AppKit
+import NearpaneCore
+#if canImport(NearpaneTray)
+import NearpaneTray
+#endif
+
+/// One measurement path for SwiftUI, NSPanel and native fullscreen. The viewport
+/// is a budget from the screen. It never depends on the fitted window size.
+@MainActor struct WorkbenchComposition {
+    let preferences: [ModulePreference]
+    let selection: DualSurfaceSelection
+    let content: PanelContent
+    let modules: EmbeddedModules?
+    let display: SurfaceDisplay?
+    let activeID: String?
+    let captureActive: Bool
+    var extraShortcut: Bool {
+        DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: activeID) != nil
+    }
+
+    init(host: HostSession, modules: EmbeddedModules?, display: SurfaceDisplay?, selection: DualSurfaceSelection) {
+        self.modules = modules
+        self.display = display
+        self.selection = selection
+        content = display?.content ?? .full
+        preferences = DualSurfacePolicy.enabled(host.registry.preferences, content: content,
+            fullscreen: display?.isFullscreenPresentation == true)
+            .filter { preference in host.registry.manifests.contains { $0.id == preference.id } }
+        if let id = selection.activeModuleID, preferences.contains(where: { $0.id == id }),
+           !ModulePresentation.needsRecovery(id, registry: host.registry, installation: modules?.installation) {
+            activeID = id
+        } else { activeID = nil }
+        #if canImport(NearpaneTray)
+        captureActive = modules?.tray.captureSessionActive == true
+        #else
+        captureActive = false
+        #endif
+    }
+
+    func measure(in viewport: WorkbenchViewport, settings: DisplaySettings, edge: SurfaceEdge) -> (DualSurfaceLayout, Double) {
+        // Accessing notebook can load legacy data. Never do so for geometry alone.
+        let notes = activeID == BuiltinCatalog.memo ? modules?.notebook : nil
+        let notesWidth = edge.isHorizontal && viewport.column == nil ? 240 : viewport.width
+        let notesHeight = notes?.sidebarHeight(width: notesWidth) ?? 112
+        let layout = DualSurfaceLayout(width: viewport.width, height: viewport.height,
+            settings: settings, content: content, enabledModuleIDs: preferences.map(\.id),
+            favoriteButtonCount: DualSurfacePolicy.favorites(preferences).count,
+            activeModuleID: activeID, overflowExpanded: selection.overflowExpanded,
+            showsActiveOverflowButton: extraShortcut, captureSessionActive: captureActive,
+            voiceCompact: modules?.voiceCompact ?? false, trayRows: modules?.trayRowCount ?? 0,
+            trayImageCount: modules?.trayImageCount ?? 0, trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0,
+            fileRows: modules?.fileRows ?? 0, fileFeedbackHeight: modules?.fileFeedbackHeight ?? 0,
+            lyricsHeight: modules?.lyricsHeight ?? 0, notesHeight: notesHeight,
+            notesMinimumHeight: notes?.sidebarMinimumHeight ?? 80,
+            voiceMinimumHeight: modules?.voiceMinimumHeight ?? 80, edge: edge,
+            spaceCount: display?.spaceCountResolved == true ? (display?.spaceCount ?? 0) : 0,
+            displayAspectRatio: display?.displayAspectRatio ?? 16.0 / 9.0, viewport: viewport)
+        return (layout, notesHeight)
+    }
+}
+
+struct WorkbenchPlacement {
+    let viewport: WorkbenchViewport
+    let layout: DualSurfaceLayout
+    let frame: CGRect
+    let autoCompact: Bool
+
+    @MainActor init?(screen: ScreenGeometry, settings: DisplaySettings, edge: SurfaceEdge,
+                     source: WorkbenchComposition, obstacles: [CGRect], wasCompact: Bool, floating: Bool, resizing: Bool = false) {
+        guard let full = settings.panel(on: screen, fallbackEdge: edge),
+              !source.preferences.isEmpty else { return nil }
+        let safe = screen.visibleFrame
+        let visible = CGRect(x: safe.x, y: safe.y, width: safe.width, height: safe.height)
+        var strip = CGRect(x: full.x, y: full.y, width: full.width, height: full.height)
+        if floating, let origin = settings.floatingPosition {
+            if edge.isHorizontal { strip.origin.y = min(visible.maxY - strip.height, visible.minY + origin.y) }
+            else { strip.origin.x = min(visible.maxX - strip.width, visible.minX + origin.x) }
+        }
+        var band = edge.isHorizontal
+            ? StageManagerPanelPlacement.availableWidth(for: strip, in: visible, avoiding: obstacles)
+            : StageManagerPanelPlacement.verticalBand(for: strip, in: visible, avoiding: obstacles, anchor: settings.anchor)
+        let compact = resizing ? wasCompact : !edge.isHorizontal && WorkbenchViewport.needsColumn(
+            height: band.height, width: full.width, preferences: source.preferences, wasCompact: wasCompact,
+            captureActive: source.captureActive, extraShortcut: source.extraShortcut)
+        autoCompact = compact
+        let column = compact || source.selection.prefersColumn
+        let anchorRight = edge != .left
+        if column {
+            let limit = (edge.isHorizontal ? band.width : safe.width) - WorkbenchViewport.columnInset
+            let width = WorkbenchVisualPolicy.width(in: safe.width, settings: settings)
+            if !edge.isHorizontal, source.activeID != nil, !obstacles.isEmpty {
+                let expandedWidth = min(strip.width + WorkbenchViewport.columnInset, safe.width)
+                let expanded = CGRect(x: anchorRight ? strip.maxX - expandedWidth : strip.minX,
+                    y: strip.minY, width: expandedWidth, height: strip.height)
+                band = StageManagerPanelPlacement.verticalBand(for: expanded, in: visible,
+                    avoiding: obstacles, anchor: settings.anchor)
+            }
+            let height = edge.isHorizontal ? full.height : band.height
+            viewport = .init(width: min(width, max(1, limit - 2 * WorkbenchVisualPolicy.outerEdgeInset)),
+                             height: min(safe.height, max(WorkbenchViewport.columnWidth, height)),
+                             column: anchorRight ? .right : .left)
+        } else {
+            viewport = .init(width: max(1, band.width), height: band.height)
+        }
+        layout = source.measure(in: viewport, settings: settings, edge: edge).0
+        guard layout.buttonBoard != nil else { return nil }
+        let x: CGFloat, y: CGFloat
+        if floating, let position = settings.floatingPosition, !column {
+            x = min(band.maxX - layout.width, max(band.minX, visible.minX + position.x))
+            y = min(band.maxY - layout.height, max(band.minY, visible.minY + position.y))
+        } else if edge.isHorizontal {
+            let selectorStart = strip.midX - layout.compactButtonExtent / 2
+            let start = column ? strip.midX + WorkbenchViewport.columnWidth / 2 - layout.width : selectorStart
+            x = min(band.maxX - layout.width, max(band.minX, start))
+            y = edge == .top ? strip.maxY - layout.height : strip.minY
+        } else {
+            x = anchorRight ? strip.maxX - layout.width : strip.minX
+            switch settings.anchor {
+            case .top: y = band.maxY - layout.height
+            case .bottom: y = band.minY
+            case .center: y = max(band.minY, band.midY + layout.baseHeight / 2 - layout.height)
+            }
+        }
+        frame = CGRect(x: min(visible.maxX - layout.width, max(visible.minX, x)),
+                       y: min(visible.maxY - layout.height, max(visible.minY, y)),
+                       width: layout.width, height: layout.height)
+    }
+}
