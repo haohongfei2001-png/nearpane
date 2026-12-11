@@ -1,0 +1,158 @@
+{
+  "issue": "NP-FILE-REVISION-HINT-001",
+  "version": "0.0.9 (129)",
+  "macOS": "27.2 (26B123)",
+  "process": {
+    "pid": 98911,
+    "version": "0.0.9",
+    "build": "129",
+    "cdhash": "a593c760e814899b675ce2a883edc8fee67ddc90"
+  },
+  "beganAt": "2026-12-11T14:55:17.950+08:00",
+  "finishedAt": "2026-12-11T14:56:54.287+08:00",
+  "fixture": "two private exports at the same path, previous file moved aside before replacing, each imported by drag",
+  "source": "Exports/MicaCFE5.txt",
+  "imports": {
+    "East": {
+      "stagedAt": "2026-12-11T14:55:34.728+08:00",
+      "text": "Settlement CFE5 / East / day 07\n",
+      "bytes": 32,
+      "uuid": "C5947431-60CD-4302-8655-8CE5D409A472",
+      "sha256": "422c339fe215eed760a90cb4b8da2e7c6869db5f3976ec1a97cc8f93341590f5",
+      "savedAtAppleSeconds": 818664932.832109,
+      "name": "MicaCFE5.txt",
+      "source": "Exports/MicaCFE5.txt",
+      "result": {
+        "event": "source-end",
+        "operation": 1
+      }
+    },
+    "West": {
+      "stagedAt": "2026-12-11T14:55:50.920+08:00",
+      "text": "Settlement CFE5 / West / day 07\n",
+      "bytes": 32,
+      "uuid": "73620701-DF96-4EBD-A35D-4D345BEF3F8E",
+      "sha256": "9b469351057c84ba109b86b99e16919c04b6abfe3d6fe1128551692bacdc7bfb",
+      "savedAtAppleSeconds": 818664948.833379,
+      "name": "MicaCFE5.txt",
+      "source": "Exports/MicaCFE5.txt",
+      "result": {
+        "event": "source-end",
+        "operation": 1
+      }
+    }
+  },
+  "cardsLeftToRight": [
+    {
+      "x": 66,
+      "rows": [
+        {
+          "y": 215,
+          "text": "MicaCFE5.txt"
+        },
+        {
+          "y": 233,
+          "text": "Exports"
+        }
+      ]
+    },
+    {
+      "x": 186,
+      "rows": [
+        {
+          "y": 215,
+          "text": "MicaCFE5.txt"
+        },
+        {
+          "y": 233,
+          "text": "Exports"
+        }
+      ]
+    }
+  ],
+  "frames": {
+    "same-path-two-cards": {
+      "file": "1211-145600-same-destination-same-path-two-cards-a44855231f.png",
+      "at": "2026-12-11T14:56:00.662+08:00",
+      "sha256": "a44855231f6fdb23ab8d2ff51fa1318353d14192951e8e6829256dd4d39bc010"
+    },
+    "same-path-hover-0": {
+      "file": "1211-145604-same-destination-same-path-hover-0-c3df885907.png",
+      "at": "2026-12-11T14:56:04.617+08:00",
+      "sha256": "c3df885907f9a9e1048b41ef39fd4e1c72374b5f7ee1d59b55adc0b6bcfec220",
+      "point": [
+        66,
+        197
+      ],
+      "visibleSourceSuffix": "Exports/MicaCFE5.txt",
+      "visibleRevisionOrTime": false
+    },
+    "same-path-hover-1": {
+      "file": "1211-145608-same-destination-same-path-hover-1-c3f648725d.png",
+      "at": "2026-12-11T14:56:08.252+08:00",
+      "sha256": "c3f648725d02a24ec48dc3ffced4cd59bc4c618abc1ca683deee11ffc91a5574",
+      "point": [
+        186,
+        197
+      ],
+      "visibleSourceSuffix": "Exports/MicaCFE5.txt",
+      "visibleRevisionOrTime": false
+    }
+  },
+  "finderDrops": [
+    {
+      "cell": 0,
+      "requested": [
+        66,
+        196,
+        1004,
+        514
+      ],
+      "verified": true,
+      "mouseUp": {
+        "epoch": 1796972187.731841,
+        "down": false,
+        "x": 1003,
+        "y": 513
+      },
+      "destination": "List-CFE5",
+      "window": 3456,
+      "before": {},
+      "afterSHA256": {
+        "MicaCFE5.txt": "9b469351057c84ba109b86b99e16919c04b6abfe3d6fe1128551692bacdc7bfb"
+      },
+      "readAt": "2026-12-11T14:56:29.564+08:00",
+      "version": "West",
+      "originalArchiveAndReceiverBytesComparedEqual": true
+    },
+    {
+      "cell": 1,
+      "requested": [
+        186,
+        196,
+        1004,
+        514
+      ],
+      "verified": true,
+      "mouseUp": {
+        "y": 513,
+        "epoch": 1796972207.932238,
+        "x": 1003,
+        "down": false
+      },
+      "destination": "Icons-CFE5",
+      "window": 3462,
+      "before": {},
+      "afterSHA256": {
+        "MicaCFE5.txt": "422c339fe215eed760a90cb4b8da2e7c6869db5f3976ec1a97cc8f93341590f5"
+      },
+      "readAt": "2026-12-11T14:56:49.756+08:00",
+      "version": "East",
+      "originalArchiveAndReceiverBytesComparedEqual": true
+    }
+  ],
+  "cardVersions": [
+    "West",
+    "East"
+  ]
+}
