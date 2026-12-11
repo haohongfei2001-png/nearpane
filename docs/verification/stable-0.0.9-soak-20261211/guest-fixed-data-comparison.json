@@ -1,0 +1,805 @@
+{
+  "created": "2026-12-11T17:38:31.620+08:00",
+  "state": "finished",
+  "matchedSnapshots": 12,
+  "first": "2026-12-11T16:33:39.907+08:00",
+  "last": "2026-12-11T17:07:08.848+08:00",
+  "seconds": 1800,
+  "identity": {
+    "pid": 98911,
+    "version": "0.0.9",
+    "build": "129",
+    "cdhash": "a593c760e814899b675ce2a883edc8fee67ddc90"
+  },
+  "processStart": 422773903992,
+  "expectedAfterReady": "2026-12-11T17:38:05.536+08:00",
+  "scope": "固定资料的采样时间从首轮摘要完成后到末轮一致摘要开始前。最多 30 分钟。左右对照时长相同，分别截至暂停写入时、始于恢复调度之后。计入访客本端有效区间内同一签名进程，IO 只取同一段内相邻且小于 36 秒的间隔。路由按前 10 秒内最后一条已验证回读近似归类。当前台活动、窗口或缓存不同，不能解释为分配量或泄漏。摘要仅在各采样点核对，不证明两点间从未变化。",
+  "windows": {
+    "before": {
+      "start": "2026-12-11T16:02:15.825+08:00",
+      "end": "2026-12-11T16:32:15.825+08:00",
+      "seconds": 1800.0,
+      "creditedSeconds": 1774.624,
+      "rawSamples": 90,
+      "creditedSamples": 89,
+      "readbacks": 144,
+      "routes": {
+        "访客/minimize-manager": 6,
+        "访客/unminimize-manager": 6,
+        "访客/switch-document": 17,
+        "访客/return-from-document": 17,
+        "访客/settings-navigation": 28,
+        "访客/modules-navigation": 25,
+        "访客/library-navigation": 21,
+        "访客/close-manager": 5,
+        "访客/reopen-manager": 5,
+        "文件/真实多文件拖入及逐件哈希核对": 5,
+        "文件/Finder 拖出与收件哈希": 2,
+        "访客/resize-window": 3,
+        "音乐/悬停、真实暂停、保持卡片、原地恢复": 1,
+        "文件/Safari 本地草稿拖入与保留正文": 1,
+        "访客/自然午夜记事本-new-day-session": 1,
+        "访客/write-notebook": 1
+      },
+      "routeFootprintMiB": {
+        "访客/resize-window": {
+          "n": 3,
+          "first": 108.035,
+          "median": 108.785,
+          "p95": 109.378,
+          "last": 109.378,
+          "lo": 108.035,
+          "hi": 109.378
+        },
+        "访客/unminimize-manager": {
+          "n": 3,
+          "first": 108.066,
+          "median": 107.425,
+          "p95": 108.066,
+          "last": 107.16,
+          "lo": 107.16,
+          "hi": 108.066
+        },
+        "访客/return-from-document": {
+          "n": 9,
+          "first": 108.035,
+          "median": 107.628,
+          "p95": 108.035,
+          "last": 107.628,
+          "lo": 107.191,
+          "hi": 108.035
+        },
+        "访客/library-navigation": {
+          "n": 8,
+          "first": 107.613,
+          "median": 107.621,
+          "p95": 107.769,
+          "last": 107.628,
+          "lo": 107.394,
+          "hi": 107.769
+        },
+        "访客/modules-navigation": {
+          "n": 11,
+          "first": 108.05,
+          "median": 108.003,
+          "p95": 108.097,
+          "last": 108.003,
+          "lo": 107.785,
+          "hi": 108.097
+        },
+        "访客/reopen-manager": {
+          "n": 4,
+          "first": 107.957,
+          "median": 108.144,
+          "p95": 108.8,
+          "last": 107.457,
+          "lo": 107.457,
+          "hi": 108.8
+        },
+        "文件/真实多文件拖入及逐件哈希核对": {
+          "n": 1,
+          "first": 107.738,
+          "median": 107.738,
+          "p95": 107.738,
+          "last": 107.738,
+          "lo": 107.738,
+          "hi": 107.738
+        },
+        "访客/switch-document": {
+          "n": 2,
+          "first": 107.394,
+          "median": 107.503,
+          "p95": 107.613,
+          "last": 107.613,
+          "lo": 107.394,
+          "hi": 107.613
+        },
+        "访客/settings-navigation": {
+          "n": 1,
+          "first": 108.05,
+          "median": 108.05,
+          "p95": 108.05,
+          "last": 108.05,
+          "lo": 108.05,
+          "hi": 108.05
+        },
+        "访客/自然午夜记事本-new-day-session": {
+          "n": 1,
+          "first": 109.66,
+          "median": 109.66,
+          "p95": 109.66,
+          "last": 109.66,
+          "lo": 109.66,
+          "hi": 109.66
+        }
+      },
+      "diagnostics": [],
+      "footprintMiB": {
+        "n": 89,
+        "first": 108.035,
+        "median": 107.832,
+        "p95": 108.332,
+        "last": 109.66,
+        "lo": 107.144,
+        "hi": 109.66
+      },
+      "rssMiB": {
+        "n": 89,
+        "first": 142.391,
+        "median": 140.766,
+        "p95": 142.781,
+        "last": 143.984,
+        "lo": 133.703,
+        "hi": 144.125
+      },
+      "cpuPercent": {
+        "n": 89,
+        "first": 4.6,
+        "median": 1.4,
+        "p95": 6.1,
+        "last": 2.5,
+        "lo": 0.1,
+        "hi": 22.9
+      },
+      "threads": {
+        "n": 89,
+        "first": 8.0,
+        "median": 7.0,
+        "p95": 9.0,
+        "last": 7.0,
+        "lo": 6.0,
+        "hi": 9.0
+      },
+      "fd": {
+        "n": 89,
+        "first": 24.0,
+        "median": 24.0,
+        "p95": 25.0,
+        "last": 24.0,
+        "lo": 24.0,
+        "hi": 25.0
+      },
+      "family": {
+        "n": 89,
+        "first": 1.0,
+        "median": 1.0,
+        "p95": 1.0,
+        "last": 1.0,
+        "lo": 1.0,
+        "hi": 2.0
+      },
+      "ioCoveredSeconds": 1740.398,
+      "bytes_read": 16134144,
+      "bytes_written": 237568,
+      "quartersMiB": [
+        {
+          "n": 23,
+          "first": 108.035,
+          "median": 108.035,
+          "p95": 108.113,
+          "last": 107.738,
+          "lo": 107.597,
+          "hi": 108.128
+        },
+        {
+          "n": 22,
+          "first": 107.816,
+          "median": 107.769,
+          "p95": 108.785,
+          "last": 107.769,
+          "lo": 107.363,
+          "hi": 108.8
+        },
+        {
+          "n": 23,
+          "first": 108.019,
+          "median": 107.957,
+          "p95": 108.128,
+          "last": 108.003,
+          "lo": 107.457,
+          "hi": 108.144
+        },
+        {
+          "n": 21,
+          "first": 108.003,
+          "median": 107.628,
+          "p95": 109.378,
+          "last": 109.66,
+          "lo": 107.144,
+          "hi": 109.66
+        }
+      ]
+    },
+    "fixed": {
+      "start": "2026-12-11T16:33:39.907+08:00",
+      "end": "2026-12-11T17:03:39.907+08:00",
+      "seconds": 1800.0,
+      "creditedSeconds": 1800.0,
+      "rawSamples": 90,
+      "creditedSamples": 90,
+      "readbacks": 134,
+      "routes": {
+        "访客/minimize-manager": 6,
+        "访客/unminimize-manager": 6,
+        "访客/close-manager": 6,
+        "访客/reopen-manager": 6,
+        "访客/switch-document": 17,
+        "访客/return-from-document": 17,
+        "访客/settings-navigation": 29,
+        "访客/modules-navigation": 25,
+        "访客/library-navigation": 18,
+        "访客/跨日长文档从仓库定位最新并核对昨日续写与今日正文": 1,
+        "访客/resize-window": 3
+      },
+      "routeFootprintMiB": {
+        "访客/return-from-document": {
+          "n": 12,
+          "first": 108.05,
+          "median": 108.714,
+          "p95": 108.878,
+          "last": 108.878,
+          "lo": 108.05,
+          "hi": 108.878
+        },
+        "访客/modules-navigation": {
+          "n": 7,
+          "first": 108.613,
+          "median": 108.832,
+          "p95": 108.957,
+          "last": 108.957,
+          "lo": 108.613,
+          "hi": 108.957
+        },
+        "访客/library-navigation": {
+          "n": 11,
+          "first": 108.253,
+          "median": 108.394,
+          "p95": 108.503,
+          "last": 108.425,
+          "lo": 108.191,
+          "hi": 108.503
+        },
+        "访客/settings-navigation": {
+          "n": 1,
+          "first": 108.582,
+          "median": 108.582,
+          "p95": 108.582,
+          "last": 108.582,
+          "lo": 108.582,
+          "hi": 108.582
+        },
+        "访客/switch-document": {
+          "n": 1,
+          "first": 108.175,
+          "median": 108.175,
+          "p95": 108.175,
+          "last": 108.175,
+          "lo": 108.175,
+          "hi": 108.175
+        },
+        "访客/resize-window": {
+          "n": 2,
+          "first": 109.878,
+          "median": 109.277,
+          "p95": 109.878,
+          "last": 108.675,
+          "lo": 108.675,
+          "hi": 109.878
+        },
+        "访客/unminimize-manager": {
+          "n": 3,
+          "first": 108.863,
+          "median": 108.425,
+          "p95": 108.863,
+          "last": 108.425,
+          "lo": 108.394,
+          "hi": 108.863
+        },
+        "访客/reopen-manager": {
+          "n": 2,
+          "first": 108.691,
+          "median": 109.285,
+          "p95": 109.878,
+          "last": 109.878,
+          "lo": 108.691,
+          "hi": 109.878
+        },
+        "访客/minimize-manager": {
+          "n": 1,
+          "first": 108.847,
+          "median": 108.847,
+          "p95": 108.847,
+          "last": 108.847,
+          "lo": 108.847,
+          "hi": 108.847
+        },
+        "访客/close-manager": {
+          "n": 1,
+          "first": 108.675,
+          "median": 108.675,
+          "p95": 108.675,
+          "last": 108.675,
+          "lo": 108.675,
+          "hi": 108.675
+        }
+      },
+      "diagnostics": [],
+      "footprintMiB": {
+        "n": 90,
+        "first": 108.16,
+        "median": 108.449,
+        "p95": 108.878,
+        "last": 108.441,
+        "lo": 108.05,
+        "hi": 109.878
+      },
+      "rssMiB": {
+        "n": 90,
+        "first": 143.609,
+        "median": 137.734,
+        "p95": 143.734,
+        "last": 137.516,
+        "lo": 136.844,
+        "hi": 144.344
+      },
+      "cpuPercent": {
+        "n": 90,
+        "first": 0.8,
+        "median": 1.55,
+        "p95": 4.5,
+        "last": 1.3,
+        "lo": 0.0,
+        "hi": 36.4
+      },
+      "threads": {
+        "n": 90,
+        "first": 8.0,
+        "median": 8.0,
+        "p95": 9.0,
+        "last": 8.0,
+        "lo": 6.0,
+        "hi": 9.0
+      },
+      "fd": {
+        "n": 90,
+        "first": 24.0,
+        "median": 24.0,
+        "p95": 24.0,
+        "last": 24.0,
+        "lo": 24.0,
+        "hi": 25.0
+      },
+      "family": {
+        "n": 90,
+        "first": 1.0,
+        "median": 1.0,
+        "p95": 1.0,
+        "last": 1.0,
+        "lo": 1.0,
+        "hi": 2.0
+      },
+      "ioCoveredSeconds": 1780.398,
+      "bytes_read": 225280,
+      "bytes_written": 49152,
+      "quartersMiB": [
+        {
+          "n": 23,
+          "first": 108.16,
+          "median": 108.503,
+          "p95": 108.863,
+          "last": 108.41,
+          "lo": 108.05,
+          "hi": 109.878
+        },
+        {
+          "n": 22,
+          "first": 108.832,
+          "median": 108.542,
+          "p95": 108.832,
+          "last": 108.425,
+          "lo": 108.253,
+          "hi": 108.847
+        },
+        {
+          "n": 23,
+          "first": 108.425,
+          "median": 108.425,
+          "p95": 108.878,
+          "last": 108.16,
+          "lo": 108.16,
+          "hi": 109.878
+        },
+        {
+          "n": 22,
+          "first": 108.191,
+          "median": 108.425,
+          "p95": 108.878,
+          "last": 108.441,
+          "lo": 108.16,
+          "hi": 108.957
+        }
+      ]
+    },
+    "after": {
+      "start": "2026-12-11T17:08:05.536+08:00",
+      "end": "2026-12-11T17:38:05.536+08:00",
+      "seconds": 1800.0,
+      "creditedSeconds": 1635.567,
+      "rawSamples": 90,
+      "creditedSamples": 82,
+      "readbacks": 148,
+      "routes": {
+        "文件/真实多文件拖入及逐件哈希核对": 6,
+        "访客/write-notebook": 6,
+        "音乐/指针和三个图标均已证实后暂停合成曲目": 1,
+        "音乐/暂停后移开指针再查同一首的卡片与停点": 1,
+        "音乐/指针和三个图标均已证实后继续合成曲目": 1,
+        "访客/switch-document": 16,
+        "访客/return-from-document": 16,
+        "访客/modules-navigation": 23,
+        "访客/settings-navigation": 26,
+        "访客/library-navigation": 19,
+        "访客/管理窗与侧板资源配对关闭/mixed": 1,
+        "访客/恢复管理窗并核对同坐标和进程资源/mixed": 1,
+        "访客/minimize-manager": 5,
+        "访客/unminimize-manager": 5,
+        "访客/close-manager": 6,
+        "访客/reopen-manager": 6,
+        "文件/Safari 单击附加被明确拒绝且草稿保留": 1,
+        "访客/resize-window": 3,
+        "音乐/独立曲终对照的另一首测试录音与音乐板身份": 1,
+        "文件/Finder 拖出与收件哈希": 1,
+        "音乐/播放器另选已知歌单后悬停比对真实歌名歌手": 1,
+        "音乐/悬停、真实暂停、保持卡片、原地恢复": 1,
+        "文件/Safari 本地草稿拖入与保留正文": 1
+      },
+      "routeFootprintMiB": {
+        "访客/write-notebook": {
+          "n": 5,
+          "first": 109.894,
+          "median": 109.472,
+          "p95": 109.988,
+          "last": 109.472,
+          "lo": 108.738,
+          "hi": 109.988
+        },
+        "音乐/指针和三个图标均已证实后暂停合成曲目": {
+          "n": 1,
+          "first": 108.238,
+          "median": 108.238,
+          "p95": 108.238,
+          "last": 108.238,
+          "lo": 108.238,
+          "hi": 108.238
+        },
+        "访客/return-from-document": {
+          "n": 12,
+          "first": 108.347,
+          "median": 108.355,
+          "p95": 109.253,
+          "last": 108.535,
+          "lo": 107.957,
+          "hi": 109.253
+        },
+        "访客/library-navigation": {
+          "n": 10,
+          "first": 107.988,
+          "median": 108.253,
+          "p95": 108.582,
+          "last": 108.503,
+          "lo": 107.957,
+          "hi": 108.582
+        },
+        "访客/modules-navigation": {
+          "n": 4,
+          "first": 108.832,
+          "median": 108.824,
+          "p95": 108.925,
+          "last": 108.925,
+          "lo": 108.8,
+          "hi": 108.925
+        },
+        "访客/switch-document": {
+          "n": 1,
+          "first": 108.425,
+          "median": 108.425,
+          "p95": 108.425,
+          "last": 108.425,
+          "lo": 108.425,
+          "hi": 108.425
+        },
+        "访客/resize-window": {
+          "n": 3,
+          "first": 109.222,
+          "median": 108.441,
+          "p95": 109.222,
+          "last": 108.316,
+          "lo": 108.316,
+          "hi": 109.222
+        },
+        "访客/reopen-manager": {
+          "n": 3,
+          "first": 109.3,
+          "median": 109.3,
+          "p95": 109.363,
+          "last": 108.769,
+          "lo": 108.769,
+          "hi": 109.363
+        },
+        "文件/真实多文件拖入及逐件哈希核对": {
+          "n": 3,
+          "first": 108.394,
+          "median": 108.41,
+          "p95": 108.675,
+          "last": 108.41,
+          "lo": 108.394,
+          "hi": 108.675
+        },
+        "音乐/独立曲终对照的另一首测试录音与音乐板身份": {
+          "n": 1,
+          "first": 107.707,
+          "median": 107.707,
+          "p95": 107.707,
+          "last": 107.707,
+          "lo": 107.707,
+          "hi": 107.707
+        },
+        "访客/minimize-manager": {
+          "n": 1,
+          "first": 108.269,
+          "median": 108.269,
+          "p95": 108.269,
+          "last": 108.269,
+          "lo": 108.269,
+          "hi": 108.269
+        },
+        "访客/settings-navigation": {
+          "n": 3,
+          "first": 108.91,
+          "median": 108.91,
+          "p95": 108.972,
+          "last": 108.972,
+          "lo": 108.457,
+          "hi": 108.972
+        },
+        "访客/unminimize-manager": {
+          "n": 2,
+          "first": 108.394,
+          "median": 108.402,
+          "p95": 108.41,
+          "last": 108.41,
+          "lo": 108.394,
+          "hi": 108.41
+        }
+      },
+      "diagnostics": [],
+      "footprintMiB": {
+        "n": 82,
+        "first": 109.894,
+        "median": 108.41,
+        "p95": 109.3,
+        "last": 108.785,
+        "lo": 107.707,
+        "hi": 109.988
+      },
+      "rssMiB": {
+        "n": 82,
+        "first": 141.203,
+        "median": 142.141,
+        "p95": 144.109,
+        "last": 141.0,
+        "lo": 133.172,
+        "hi": 144.312
+      },
+      "cpuPercent": {
+        "n": 82,
+        "first": 5.6,
+        "median": 1.6,
+        "p95": 7.0,
+        "last": 0.4,
+        "lo": 0.0,
+        "hi": 62.2
+      },
+      "threads": {
+        "n": 82,
+        "first": 8.0,
+        "median": 8.0,
+        "p95": 8.0,
+        "last": 8.0,
+        "lo": 7.0,
+        "hi": 9.0
+      },
+      "fd": {
+        "n": 82,
+        "first": 25.0,
+        "median": 24.0,
+        "p95": 25.0,
+        "last": 24.0,
+        "lo": 24.0,
+        "hi": 25.0
+      },
+      "family": {
+        "n": 82,
+        "first": 2.0,
+        "median": 1.0,
+        "p95": 1.0,
+        "last": 1.0,
+        "lo": 1.0,
+        "hi": 2.0
+      },
+      "ioCoveredSeconds": 1540.299,
+      "bytes_read": 15069184,
+      "bytes_written": 716800,
+      "quartersMiB": [
+        {
+          "n": 19,
+          "first": 109.894,
+          "median": 108.769,
+          "p95": 109.988,
+          "last": 108.8,
+          "lo": 107.988,
+          "hi": 109.988
+        },
+        {
+          "n": 22,
+          "first": 108.8,
+          "median": 108.394,
+          "p95": 109.3,
+          "last": 108.394,
+          "lo": 107.707,
+          "hi": 109.363
+        },
+        {
+          "n": 18,
+          "first": 108.394,
+          "median": 108.175,
+          "p95": 109.175,
+          "last": 108.066,
+          "lo": 107.957,
+          "hi": 109.175
+        },
+        {
+          "n": 23,
+          "first": 108.066,
+          "median": 108.503,
+          "p95": 108.972,
+          "last": 108.785,
+          "lo": 108.05,
+          "hi": 109.472
+        }
+      ]
+    }
+  },
+  "proof": {
+    "timeOfDigest": [
+      "2026-12-11T16:33:39.907+08:00",
+      "2026-12-11T16:36:45.988+08:00",
+      "2026-12-11T16:39:54.960+08:00",
+      "2026-12-11T16:42:59.363+08:00",
+      "2026-12-11T16:46:08.850+08:00",
+      "2026-12-11T16:49:04.720+08:00",
+      "2026-12-11T16:52:01.626+08:00",
+      "2026-12-11T16:54:55.600+08:00",
+      "2026-12-11T16:57:52.635+08:00",
+      "2026-12-11T17:00:57.942+08:00",
+      "2026-12-11T17:04:05.672+08:00",
+      "2026-12-11T17:07:10.460+08:00"
+    ],
+    "groupCounts": {
+      "Riftlet/files": 735,
+      "Riftlet/media": 12,
+      "Nearpane/Lyrics": 8,
+      "queue": 11,
+      "notebook": 2
+    },
+    "digestPerObservation": [
+      "f32eba888b3af1d41b1e056cff21f140179ff5d9ead3e7c8d5b1932493cc1258",
+      "f32eba888b3af1d41b1e056cff21f140179ff5d9ead3e7c8d5b1932493cc1258",
+      "f32eba888b3af1d41b1e056cff21f140179ff5d9ead3e7c8d5b1932493cc1258",
+      "f32eba888b3af1d41b1e056cff21f140179ff5d9ead3e7c8d5b1932493cc1258",
+      "f32eba888b3af1d41b1e056cff21f140179ff5d9ead3e7c8d5b1932493cc1258",
+      "f32eba888b3af1d41b1e056cff21f140179ff5d9ead3e7c8d5b1932493cc1258",
+      "f32eba888b3af1d41b1e056cff21f140179ff5d9ead3e7c8d5b1932493cc1258",
+      "f32eba888b3af1d41b1e056cff21f140179ff5d9ead3e7c8d5b1932493cc1258",
+      "f32eba888b3af1d41b1e056cff21f140179ff5d9ead3e7c8d5b1932493cc1258",
+      "f32eba888b3af1d41b1e056cff21f140179ff5d9ead3e7c8d5b1932493cc1258",
+      "f32eba888b3af1d41b1e056cff21f140179ff5d9ead3e7c8d5b1932493cc1258",
+      "f32eba888b3af1d41b1e056cff21f140179ff5d9ead3e7c8d5b1932493cc1258"
+    ],
+    "note": "对每次采集的五组内容摘要整体再取 SHA-256，未附正文、文件名或本机路径。"
+  },
+  "managerPairs": {
+    "held": {
+      "start": "2026-12-11T17:07:06.486+08:00",
+      "end": "2026-12-11T17:07:14.700+08:00",
+      "bounds": {
+        "X": 246,
+        "Height": 779,
+        "Y": 41,
+        "Width": 825
+      },
+      "observations": [
+        {
+          "stage": "entry",
+          "window": 1833,
+          "footprintMiB": 108.363,
+          "fd": 24
+        },
+        {
+          "stage": "closed",
+          "window": null,
+          "footprintMiB": 107.988,
+          "fd": 24
+        },
+        {
+          "stage": "sidebar-only",
+          "window": null,
+          "footprintMiB": 108.035,
+          "fd": 24
+        },
+        {
+          "stage": "restored",
+          "window": 1833,
+          "footprintMiB": 109.863,
+          "fd": 24
+        }
+      ]
+    },
+    "mixed": {
+      "start": "2026-12-11T17:09:21.220+08:00",
+      "end": "2026-12-11T17:09:29.411+08:00",
+      "bounds": {
+        "X": 246,
+        "Height": 779,
+        "Y": 41,
+        "Width": 825
+      },
+      "observations": [
+        {
+          "stage": "entry",
+          "window": 1833,
+          "footprintMiB": 108.316,
+          "fd": 24
+        },
+        {
+          "stage": "closed",
+          "window": null,
+          "footprintMiB": 107.988,
+          "fd": 24
+        },
+        {
+          "stage": "sidebar-only",
+          "window": null,
+          "footprintMiB": 107.988,
+          "fd": 24
+        },
+        {
+          "stage": "restored",
+          "window": 1833,
+          "footprintMiB": 109.8,
+          "fd": 24
+        }
+      ]
+    }
+  }
+}
