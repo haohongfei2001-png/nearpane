@@ -1,0 +1,918 @@
+{
+  "latest": {
+    "version": "0.0.9 (129)",
+    "start": 1796956293.8765419,
+    "end": 1796956311.881279,
+    "actualClicks": [
+      {
+        "id": "notebook-show-search",
+        "point": [
+          2138,
+          144
+        ],
+        "window": 48375,
+        "at": 1796956299.49974
+      },
+      {
+        "id": "notebook-close-search",
+        "point": [
+          1924,
+          144
+        ],
+        "window": 48375,
+        "at": 1796956300.269066
+      },
+      {
+        "id": "notebook-date-jump",
+        "point": [
+          2166,
+          143
+        ],
+        "window": 48375,
+        "at": 1796956300.996544
+      },
+      {
+        "id": "notebook-jump-today",
+        "point": [
+          2199,
+          143
+        ],
+        "window": 48375,
+        "at": 1796956302.282112
+      }
+    ],
+    "dates": [
+      {
+        "day": "2026-12-03",
+        "result": {
+          "previousEpoch": 1796956301.001096,
+          "axerr": 0,
+          "settable": 1,
+          "hasDate": true
+        }
+      }
+    ],
+    "changedRecords": [],
+    "newRecords": [
+      {
+        "day": "2026-12-11",
+        "id": "C1B9FD02-DA4F-4EF4-9CA8-B89937E750E4",
+        "body": "7",
+        "joins": true
+      }
+    ],
+    "naturalKey": {
+      "keycode": 26,
+      "flags": 0,
+      "before": [
+        {
+          "length": 0,
+          "text": "",
+          "offset": 192
+        }
+      ],
+      "focusId": "notebook-editor-document",
+      "window": 48375,
+      "focusRole": "AXTextArea"
+    },
+    "restartMatches": true,
+    "normalExit": true,
+    "unchangedDocument": false,
+    "stages": {
+      "before-calendar": {
+        "selection": [
+          73,
+          13
+        ],
+        "selectionText": "weekly record",
+        "focusedControl": "nearpane-main-window",
+        "emptyDateHint": false,
+        "at": 1796956300.401977,
+        "records": [
+          {
+            "day": "2026-12-04",
+            "id": "6D89F56E-E0F5-4D16-9F65-590E5CF887D3",
+            "body": "NQA-DISPOSABLE-129. NQASAFE multiselect history. A left NQACUTAlpha",
+            "joins": false
+          },
+          {
+            "day": "2026-12-05",
+            "id": "FA8EABA5-4F3E-4938-876C-7D960C67D985",
+            "body": "Beta weekly record",
+            "joins": false
+          },
+          {
+            "day": "2026-12-06",
+            "id": "DC176758-A51B-48B9-B4D8-8D69835EF3C1",
+            "body": "Charlie sample C right.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-07",
+            "id": "55F0CB6C-59CA-4E60-B57D-CF2DCB6FEC7A",
+            "body": "Delta left NQACUTDelta",
+            "joins": false
+          },
+          {
+            "day": "2026-12-08",
+            "id": "DE62DD91-80EB-4801-95A4-8BB2B8912CE0",
+            "body": "Echo weekly record",
+            "joins": false
+          },
+          {
+            "day": "2026-12-09",
+            "id": "50779509-ECE9-417B-9333-BB7299BFE1AF",
+            "body": "Foxtrot sample F right.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-10",
+            "id": "74FCCB82-398A-45D3-A774-946B4EA20B0A",
+            "body": "Golf untouched.",
+            "joins": false
+          }
+        ]
+      },
+      "before-latest": {
+        "selection": [
+          73,
+          13
+        ],
+        "selectionText": "weekly record",
+        "focusedControl": "notebook-editor-document",
+        "emptyDateHint": true,
+        "at": 1796956301.670569,
+        "records": [
+          {
+            "day": "2026-12-04",
+            "id": "6D89F56E-E0F5-4D16-9F65-590E5CF887D3",
+            "body": "NQA-DISPOSABLE-129. NQASAFE multiselect history. A left NQACUTAlpha",
+            "joins": false
+          },
+          {
+            "day": "2026-12-05",
+            "id": "FA8EABA5-4F3E-4938-876C-7D960C67D985",
+            "body": "Beta weekly record",
+            "joins": false
+          },
+          {
+            "day": "2026-12-06",
+            "id": "DC176758-A51B-48B9-B4D8-8D69835EF3C1",
+            "body": "Charlie sample C right.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-07",
+            "id": "55F0CB6C-59CA-4E60-B57D-CF2DCB6FEC7A",
+            "body": "Delta left NQACUTDelta",
+            "joins": false
+          },
+          {
+            "day": "2026-12-08",
+            "id": "DE62DD91-80EB-4801-95A4-8BB2B8912CE0",
+            "body": "Echo weekly record",
+            "joins": false
+          },
+          {
+            "day": "2026-12-09",
+            "id": "50779509-ECE9-417B-9333-BB7299BFE1AF",
+            "body": "Foxtrot sample F right.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-10",
+            "id": "74FCCB82-398A-45D3-A774-946B4EA20B0A",
+            "body": "Golf untouched.",
+            "joins": false
+          }
+        ]
+      },
+      "just-after-calendar": {
+        "selection": [
+          192,
+          0
+        ],
+        "selectionText": "",
+        "focusedControl": "notebook-editor-document",
+        "emptyDateHint": false,
+        "at": 1796956302.897981,
+        "records": [
+          {
+            "day": "2026-12-04",
+            "id": "6D89F56E-E0F5-4D16-9F65-590E5CF887D3",
+            "body": "NQA-DISPOSABLE-129. NQASAFE multiselect history. A left NQACUTAlpha",
+            "joins": false
+          },
+          {
+            "day": "2026-12-05",
+            "id": "FA8EABA5-4F3E-4938-876C-7D960C67D985",
+            "body": "Beta weekly record",
+            "joins": false
+          },
+          {
+            "day": "2026-12-06",
+            "id": "DC176758-A51B-48B9-B4D8-8D69835EF3C1",
+            "body": "Charlie sample C right.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-07",
+            "id": "55F0CB6C-59CA-4E60-B57D-CF2DCB6FEC7A",
+            "body": "Delta left NQACUTDelta",
+            "joins": false
+          },
+          {
+            "day": "2026-12-08",
+            "id": "DE62DD91-80EB-4801-95A4-8BB2B8912CE0",
+            "body": "Echo weekly record",
+            "joins": false
+          },
+          {
+            "day": "2026-12-09",
+            "id": "50779509-ECE9-417B-9333-BB7299BFE1AF",
+            "body": "Foxtrot sample F right.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-10",
+            "id": "74FCCB82-398A-45D3-A774-946B4EA20B0A",
+            "body": "Golf untouched.",
+            "joins": false
+          }
+        ]
+      },
+      "after-native-digit": {
+        "selection": [
+          193,
+          0
+        ],
+        "selectionText": "",
+        "focusedControl": "notebook-editor-document",
+        "emptyDateHint": false,
+        "at": 1796956304.2318342,
+        "records": [
+          {
+            "day": "2026-12-04",
+            "id": "6D89F56E-E0F5-4D16-9F65-590E5CF887D3",
+            "body": "NQA-DISPOSABLE-129. NQASAFE multiselect history. A left NQACUTAlpha",
+            "joins": false
+          },
+          {
+            "day": "2026-12-05",
+            "id": "FA8EABA5-4F3E-4938-876C-7D960C67D985",
+            "body": "Beta weekly record",
+            "joins": false
+          },
+          {
+            "day": "2026-12-06",
+            "id": "DC176758-A51B-48B9-B4D8-8D69835EF3C1",
+            "body": "Charlie sample C right.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-07",
+            "id": "55F0CB6C-59CA-4E60-B57D-CF2DCB6FEC7A",
+            "body": "Delta left NQACUTDelta",
+            "joins": false
+          },
+          {
+            "day": "2026-12-08",
+            "id": "DE62DD91-80EB-4801-95A4-8BB2B8912CE0",
+            "body": "Echo weekly record",
+            "joins": false
+          },
+          {
+            "day": "2026-12-09",
+            "id": "50779509-ECE9-417B-9333-BB7299BFE1AF",
+            "body": "Foxtrot sample F right.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-10",
+            "id": "74FCCB82-398A-45D3-A774-946B4EA20B0A",
+            "body": "Golf untouched.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-11",
+            "id": "C1B9FD02-DA4F-4EF4-9CA8-B89937E750E4",
+            "body": "7",
+            "joins": true
+          }
+        ]
+      },
+      "after-normal-reopen": {
+        "selection": [
+          193,
+          0
+        ],
+        "selectionText": "",
+        "focusedControl": "nearpane-main-window",
+        "emptyDateHint": false,
+        "at": 1796956310.571858,
+        "records": [
+          {
+            "day": "2026-12-04",
+            "id": "6D89F56E-E0F5-4D16-9F65-590E5CF887D3",
+            "body": "NQA-DISPOSABLE-129. NQASAFE multiselect history. A left NQACUTAlpha",
+            "joins": false
+          },
+          {
+            "day": "2026-12-05",
+            "id": "FA8EABA5-4F3E-4938-876C-7D960C67D985",
+            "body": "Beta weekly record",
+            "joins": false
+          },
+          {
+            "day": "2026-12-06",
+            "id": "DC176758-A51B-48B9-B4D8-8D69835EF3C1",
+            "body": "Charlie sample C right.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-07",
+            "id": "55F0CB6C-59CA-4E60-B57D-CF2DCB6FEC7A",
+            "body": "Delta left NQACUTDelta",
+            "joins": false
+          },
+          {
+            "day": "2026-12-08",
+            "id": "DE62DD91-80EB-4801-95A4-8BB2B8912CE0",
+            "body": "Echo weekly record",
+            "joins": false
+          },
+          {
+            "day": "2026-12-09",
+            "id": "50779509-ECE9-417B-9333-BB7299BFE1AF",
+            "body": "Foxtrot sample F right.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-10",
+            "id": "74FCCB82-398A-45D3-A774-946B4EA20B0A",
+            "body": "Golf untouched.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-11",
+            "id": "C1B9FD02-DA4F-4EF4-9CA8-B89937E750E4",
+            "body": "7",
+            "joins": true
+          }
+        ]
+      }
+    }
+  },
+  "populated": {
+    "version": "0.0.9 (129)",
+    "start": 1796956312.886177,
+    "end": 1796956329.178496,
+    "actualClicks": [
+      {
+        "id": "notebook-show-search",
+        "point": [
+          2138,
+          144
+        ],
+        "window": 48587,
+        "at": 1796956318.4813309
+      },
+      {
+        "id": "notebook-close-search",
+        "point": [
+          1924,
+          144
+        ],
+        "window": 48587,
+        "at": 1796956319.2797382
+      },
+      {
+        "id": "notebook-date-jump",
+        "point": [
+          2166,
+          143
+        ],
+        "window": 48587,
+        "at": 1796956320.02928
+      }
+    ],
+    "dates": [
+      {
+        "day": "2026-12-09",
+        "result": {
+          "previousEpoch": 1796956320.03188,
+          "axerr": 0,
+          "settable": 1,
+          "hasDate": true
+        }
+      }
+    ],
+    "changedRecords": [
+      {
+        "day": "2026-12-09",
+        "id": "50779509-ECE9-417B-9333-BB7299BFE1AF",
+        "before": "Foxtrot sample F right.",
+        "after": "7Foxtrot sample F right."
+      }
+    ],
+    "newRecords": [],
+    "naturalKey": {
+      "keycode": 26,
+      "flags": 0,
+      "before": [
+        {
+          "length": 0,
+          "text": "",
+          "offset": 153
+        }
+      ],
+      "focusId": "notebook-editor-document",
+      "window": 48587,
+      "focusRole": "AXTextArea"
+    },
+    "restartMatches": true,
+    "normalExit": true,
+    "unchangedDocument": false,
+    "stages": {
+      "before-calendar": {
+        "selection": [
+          73,
+          13
+        ],
+        "selectionText": "weekly record",
+        "focusedControl": "nearpane-main-window",
+        "emptyDateHint": false,
+        "at": 1796956319.4182248,
+        "records": [
+          {
+            "day": "2026-12-04",
+            "id": "6D89F56E-E0F5-4D16-9F65-590E5CF887D3",
+            "body": "NQA-DISPOSABLE-129. NQASAFE multiselect history. A left NQACUTAlpha",
+            "joins": false
+          },
+          {
+            "day": "2026-12-05",
+            "id": "FA8EABA5-4F3E-4938-876C-7D960C67D985",
+            "body": "Beta weekly record",
+            "joins": false
+          },
+          {
+            "day": "2026-12-06",
+            "id": "DC176758-A51B-48B9-B4D8-8D69835EF3C1",
+            "body": "Charlie sample C right.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-07",
+            "id": "55F0CB6C-59CA-4E60-B57D-CF2DCB6FEC7A",
+            "body": "Delta left NQACUTDelta",
+            "joins": false
+          },
+          {
+            "day": "2026-12-08",
+            "id": "DE62DD91-80EB-4801-95A4-8BB2B8912CE0",
+            "body": "Echo weekly record",
+            "joins": false
+          },
+          {
+            "day": "2026-12-09",
+            "id": "50779509-ECE9-417B-9333-BB7299BFE1AF",
+            "body": "Foxtrot sample F right.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-10",
+            "id": "74FCCB82-398A-45D3-A774-946B4EA20B0A",
+            "body": "Golf untouched.",
+            "joins": false
+          }
+        ]
+      },
+      "just-after-calendar": {
+        "selection": [
+          153,
+          0
+        ],
+        "selectionText": "",
+        "focusedControl": "notebook-editor-document",
+        "emptyDateHint": false,
+        "at": 1796956320.6831748,
+        "records": [
+          {
+            "day": "2026-12-04",
+            "id": "6D89F56E-E0F5-4D16-9F65-590E5CF887D3",
+            "body": "NQA-DISPOSABLE-129. NQASAFE multiselect history. A left NQACUTAlpha",
+            "joins": false
+          },
+          {
+            "day": "2026-12-05",
+            "id": "FA8EABA5-4F3E-4938-876C-7D960C67D985",
+            "body": "Beta weekly record",
+            "joins": false
+          },
+          {
+            "day": "2026-12-06",
+            "id": "DC176758-A51B-48B9-B4D8-8D69835EF3C1",
+            "body": "Charlie sample C right.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-07",
+            "id": "55F0CB6C-59CA-4E60-B57D-CF2DCB6FEC7A",
+            "body": "Delta left NQACUTDelta",
+            "joins": false
+          },
+          {
+            "day": "2026-12-08",
+            "id": "DE62DD91-80EB-4801-95A4-8BB2B8912CE0",
+            "body": "Echo weekly record",
+            "joins": false
+          },
+          {
+            "day": "2026-12-09",
+            "id": "50779509-ECE9-417B-9333-BB7299BFE1AF",
+            "body": "Foxtrot sample F right.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-10",
+            "id": "74FCCB82-398A-45D3-A774-946B4EA20B0A",
+            "body": "Golf untouched.",
+            "joins": false
+          }
+        ]
+      },
+      "after-native-digit": {
+        "selection": [
+          154,
+          0
+        ],
+        "selectionText": "",
+        "focusedControl": "notebook-editor-document",
+        "emptyDateHint": false,
+        "at": 1796956321.977155,
+        "records": [
+          {
+            "day": "2026-12-04",
+            "id": "6D89F56E-E0F5-4D16-9F65-590E5CF887D3",
+            "body": "NQA-DISPOSABLE-129. NQASAFE multiselect history. A left NQACUTAlpha",
+            "joins": false
+          },
+          {
+            "day": "2026-12-05",
+            "id": "FA8EABA5-4F3E-4938-876C-7D960C67D985",
+            "body": "Beta weekly record",
+            "joins": false
+          },
+          {
+            "day": "2026-12-06",
+            "id": "DC176758-A51B-48B9-B4D8-8D69835EF3C1",
+            "body": "Charlie sample C right.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-07",
+            "id": "55F0CB6C-59CA-4E60-B57D-CF2DCB6FEC7A",
+            "body": "Delta left NQACUTDelta",
+            "joins": false
+          },
+          {
+            "day": "2026-12-08",
+            "id": "DE62DD91-80EB-4801-95A4-8BB2B8912CE0",
+            "body": "Echo weekly record",
+            "joins": false
+          },
+          {
+            "day": "2026-12-09",
+            "id": "50779509-ECE9-417B-9333-BB7299BFE1AF",
+            "body": "7Foxtrot sample F right.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-10",
+            "id": "74FCCB82-398A-45D3-A774-946B4EA20B0A",
+            "body": "Golf untouched.",
+            "joins": false
+          }
+        ]
+      },
+      "after-normal-reopen": {
+        "selection": [
+          193,
+          0
+        ],
+        "selectionText": "",
+        "focusedControl": "nearpane-main-window",
+        "emptyDateHint": false,
+        "at": 1796956328.184385,
+        "records": [
+          {
+            "day": "2026-12-04",
+            "id": "6D89F56E-E0F5-4D16-9F65-590E5CF887D3",
+            "body": "NQA-DISPOSABLE-129. NQASAFE multiselect history. A left NQACUTAlpha",
+            "joins": false
+          },
+          {
+            "day": "2026-12-05",
+            "id": "FA8EABA5-4F3E-4938-876C-7D960C67D985",
+            "body": "Beta weekly record",
+            "joins": false
+          },
+          {
+            "day": "2026-12-06",
+            "id": "DC176758-A51B-48B9-B4D8-8D69835EF3C1",
+            "body": "Charlie sample C right.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-07",
+            "id": "55F0CB6C-59CA-4E60-B57D-CF2DCB6FEC7A",
+            "body": "Delta left NQACUTDelta",
+            "joins": false
+          },
+          {
+            "day": "2026-12-08",
+            "id": "DE62DD91-80EB-4801-95A4-8BB2B8912CE0",
+            "body": "Echo weekly record",
+            "joins": false
+          },
+          {
+            "day": "2026-12-09",
+            "id": "50779509-ECE9-417B-9333-BB7299BFE1AF",
+            "body": "7Foxtrot sample F right.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-10",
+            "id": "74FCCB82-398A-45D3-A774-946B4EA20B0A",
+            "body": "Golf untouched.",
+            "joins": false
+          }
+        ]
+      }
+    }
+  },
+  "no-jump": {
+    "version": "0.0.9 (129)",
+    "start": 1796956347.5465338,
+    "end": 1796956363.2389078,
+    "actualClicks": [
+      {
+        "id": "notebook-show-search",
+        "point": [
+          2138,
+          144
+        ],
+        "window": 48796,
+        "at": 1796956353.116402
+      },
+      {
+        "id": "notebook-close-search",
+        "point": [
+          1924,
+          144
+        ],
+        "window": 48796,
+        "at": 1796956353.93362
+      }
+    ],
+    "dates": [],
+    "changedRecords": [],
+    "newRecords": [],
+    "naturalKey": {
+      "keycode": 26,
+      "flags": 0,
+      "before": [
+        {
+          "length": 13,
+          "text": "weekly record",
+          "offset": 73
+        }
+      ],
+      "focusId": "nearpane-main-window",
+      "window": 48796,
+      "focusRole": "AXWindow"
+    },
+    "restartMatches": true,
+    "normalExit": true,
+    "unchangedDocument": true,
+    "stages": {
+      "before-calendar": {
+        "selection": [
+          73,
+          13
+        ],
+        "selectionText": "weekly record",
+        "focusedControl": "nearpane-main-window",
+        "emptyDateHint": false,
+        "at": 1796956354.073819,
+        "records": [
+          {
+            "day": "2026-12-04",
+            "id": "6D89F56E-E0F5-4D16-9F65-590E5CF887D3",
+            "body": "NQA-DISPOSABLE-129. NQASAFE multiselect history. A left NQACUTAlpha",
+            "joins": false
+          },
+          {
+            "day": "2026-12-05",
+            "id": "FA8EABA5-4F3E-4938-876C-7D960C67D985",
+            "body": "Beta weekly record",
+            "joins": false
+          },
+          {
+            "day": "2026-12-06",
+            "id": "DC176758-A51B-48B9-B4D8-8D69835EF3C1",
+            "body": "Charlie sample C right.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-07",
+            "id": "55F0CB6C-59CA-4E60-B57D-CF2DCB6FEC7A",
+            "body": "Delta left NQACUTDelta",
+            "joins": false
+          },
+          {
+            "day": "2026-12-08",
+            "id": "DE62DD91-80EB-4801-95A4-8BB2B8912CE0",
+            "body": "Echo weekly record",
+            "joins": false
+          },
+          {
+            "day": "2026-12-09",
+            "id": "50779509-ECE9-417B-9333-BB7299BFE1AF",
+            "body": "Foxtrot sample F right.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-10",
+            "id": "74FCCB82-398A-45D3-A774-946B4EA20B0A",
+            "body": "Golf untouched.",
+            "joins": false
+          }
+        ]
+      },
+      "just-after-calendar": {
+        "selection": [
+          73,
+          13
+        ],
+        "selectionText": "weekly record",
+        "focusedControl": "nearpane-main-window",
+        "emptyDateHint": false,
+        "at": 1796956354.80144,
+        "records": [
+          {
+            "day": "2026-12-04",
+            "id": "6D89F56E-E0F5-4D16-9F65-590E5CF887D3",
+            "body": "NQA-DISPOSABLE-129. NQASAFE multiselect history. A left NQACUTAlpha",
+            "joins": false
+          },
+          {
+            "day": "2026-12-05",
+            "id": "FA8EABA5-4F3E-4938-876C-7D960C67D985",
+            "body": "Beta weekly record",
+            "joins": false
+          },
+          {
+            "day": "2026-12-06",
+            "id": "DC176758-A51B-48B9-B4D8-8D69835EF3C1",
+            "body": "Charlie sample C right.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-07",
+            "id": "55F0CB6C-59CA-4E60-B57D-CF2DCB6FEC7A",
+            "body": "Delta left NQACUTDelta",
+            "joins": false
+          },
+          {
+            "day": "2026-12-08",
+            "id": "DE62DD91-80EB-4801-95A4-8BB2B8912CE0",
+            "body": "Echo weekly record",
+            "joins": false
+          },
+          {
+            "day": "2026-12-09",
+            "id": "50779509-ECE9-417B-9333-BB7299BFE1AF",
+            "body": "Foxtrot sample F right.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-10",
+            "id": "74FCCB82-398A-45D3-A774-946B4EA20B0A",
+            "body": "Golf untouched.",
+            "joins": false
+          }
+        ]
+      },
+      "after-native-digit": {
+        "selection": [
+          73,
+          13
+        ],
+        "selectionText": "weekly record",
+        "focusedControl": "nearpane-main-window",
+        "emptyDateHint": false,
+        "at": 1796956356.1167638,
+        "records": [
+          {
+            "day": "2026-12-04",
+            "id": "6D89F56E-E0F5-4D16-9F65-590E5CF887D3",
+            "body": "NQA-DISPOSABLE-129. NQASAFE multiselect history. A left NQACUTAlpha",
+            "joins": false
+          },
+          {
+            "day": "2026-12-05",
+            "id": "FA8EABA5-4F3E-4938-876C-7D960C67D985",
+            "body": "Beta weekly record",
+            "joins": false
+          },
+          {
+            "day": "2026-12-06",
+            "id": "DC176758-A51B-48B9-B4D8-8D69835EF3C1",
+            "body": "Charlie sample C right.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-07",
+            "id": "55F0CB6C-59CA-4E60-B57D-CF2DCB6FEC7A",
+            "body": "Delta left NQACUTDelta",
+            "joins": false
+          },
+          {
+            "day": "2026-12-08",
+            "id": "DE62DD91-80EB-4801-95A4-8BB2B8912CE0",
+            "body": "Echo weekly record",
+            "joins": false
+          },
+          {
+            "day": "2026-12-09",
+            "id": "50779509-ECE9-417B-9333-BB7299BFE1AF",
+            "body": "Foxtrot sample F right.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-10",
+            "id": "74FCCB82-398A-45D3-A774-946B4EA20B0A",
+            "body": "Golf untouched.",
+            "joins": false
+          }
+        ]
+      },
+      "after-normal-reopen": {
+        "selection": [
+          192,
+          0
+        ],
+        "selectionText": "",
+        "focusedControl": "nearpane-main-window",
+        "emptyDateHint": false,
+        "at": 1796956362.330961,
+        "records": [
+          {
+            "day": "2026-12-04",
+            "id": "6D89F56E-E0F5-4D16-9F65-590E5CF887D3",
+            "body": "NQA-DISPOSABLE-129. NQASAFE multiselect history. A left NQACUTAlpha",
+            "joins": false
+          },
+          {
+            "day": "2026-12-05",
+            "id": "FA8EABA5-4F3E-4938-876C-7D960C67D985",
+            "body": "Beta weekly record",
+            "joins": false
+          },
+          {
+            "day": "2026-12-06",
+            "id": "DC176758-A51B-48B9-B4D8-8D69835EF3C1",
+            "body": "Charlie sample C right.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-07",
+            "id": "55F0CB6C-59CA-4E60-B57D-CF2DCB6FEC7A",
+            "body": "Delta left NQACUTDelta",
+            "joins": false
+          },
+          {
+            "day": "2026-12-08",
+            "id": "DE62DD91-80EB-4801-95A4-8BB2B8912CE0",
+            "body": "Echo weekly record",
+            "joins": false
+          },
+          {
+            "day": "2026-12-09",
+            "id": "50779509-ECE9-417B-9333-BB7299BFE1AF",
+            "body": "Foxtrot sample F right.",
+            "joins": false
+          },
+          {
+            "day": "2026-12-10",
+            "id": "74FCCB82-398A-45D3-A774-946B4EA20B0A",
+            "body": "Golf untouched.",
+            "joins": false
+          }
+        ]
+      }
+    }
+  }
+}

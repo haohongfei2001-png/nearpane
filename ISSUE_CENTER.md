@@ -710,6 +710,8 @@
 
 ### NP-NOTE-DATE-EDIT-001 — 关闭记事本搜索后定位空日期，下一次键入会覆盖先前日期的匹配词
 
+**误改边界与已试过的恢复办法。** 关闭搜索后直接键入，焦点仍在管理窗，旧正文保持。再定位到有记录的 12 月 9 日，选区缩到该日开头，数字插入该日首字之前。若先定位到空日期再按“最新”，等光标到达文末后键入，数字进入 12 月 11 日新记录，旧七条正文均保持。三组都经正常退出和重开核对。[焦点、选区和重开对照](docs/verification/stable-0.0.9-soak-20261211/empty-date-latest-and-existing-date-controls.json)。
+
 **完整鼠标路径补证。** 第四份资料直接点日历格内的数字 3。鼠标命中该进程自己的日期弹窗，合上后直接键入 7，键入前没有点击正文。随后重新打开日历，原生控件确认为 2026-12-03。12 月 5 日的 `Beta weekly record` 变成 `Beta 7`，重启后仍在。至此共 4/4 次触发，其中一次立即撤销恢复，其余三次正常重启后均保留误改。[原生鼠标、日期、键入和重开](./docs/verification/stable-0.0.9-soak-20261211/empty-date-physical-day-click.json) · [点选时的日历](./docs/verification/stable-0.0.9-soak-20261211/physical-empty-date-open-calendar.png) · [键入后原窗](./docs/verification/stable-0.0.9-soak-20261211/date-type-empty-closed-physical-after-native-digit.png)。
 
 - **模块、分类与等级**　仓库记事本的搜索选区、日期定位和键盘焦点。P1 交互逻辑缺陷，会造成持久化的非预期历史正文修改。
