@@ -1,4 +1,4 @@
-name: Isolated Stable empty library and retained history
+name: Isolated Stable task typing during active notebook find
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -46,7 +46,7 @@ jobs:
           p.write_text(s)
           PY
           python3 audit/resolve-latest-hour.py
-      - name: Check library navigation with no modules, one module and retained notes
+      - name: Monitor notebook results during two sidebar edits and navigate between matches
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
@@ -54,7 +54,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           p=Path("audit/usage-009-physical-search.py")
-          s=p.read_text().replace('        click(history)\n',"        def view(label):\n            time.sleep(.68)\n            tree=ctl(\"dump\",pid)\n            event(\"route\",label=label,tree=tree,front=ctl(\"front\"))\n            photo(label)\n        view(\"01b-disabled\")\n        for n in range(2):\n            if click(\"main-nav-library\", optional=True):\n                view(\"01c-zero-\"+str(n))\n            else:\n                view(\"01c-unavailable-\"+str(n))\n            click(\"main-nav-modules\", optional=True)\n            view(\"01d-back-\"+str(n))\n        fileToggle=\"module-enabled-com.holdsnow.nearpane.files\"\n        if str(node(fileToggle).get(\"value\"))==\"0\":\n            click(fileToggle)\n            view(\"01e-files-only\")\n            click(\"main-nav-library\")\n            view(\"01f-files-library\")\n            click(\"main-nav-modules\",optional=True)\n            time.sleep(.5)\n            if str(node(fileToggle).get(\"value\"))==\"1\":click(fileToggle)\n            view(\"01g-zero-again\")\n        click(\"main-nav-library\",optional=True)\n        view(\"01h-after-removing-last\")\n        click(\"main-nav-modules\",optional=True)\n        time.sleep(.6)\n"+'        click(history)\n',1)
+          s=p.read_text().split('if os.environ.get("NP_FEEDBACK_DRAFT")')[0]+"import threading,uuid\neditor=\"notebook-editor-document\"\ncounter=\"notebook-search-count\"\nnxt=\"notebook-search-next\"\ntask=\"nearpane-domain-com.holdsnow.nearpane.tasks\"\ntoggle=\"module-enabled-com.holdsnow.nearpane.tasks\"\nuid=uuid.uuid4().hex[:5]\nbaseline=\"春天的风 夏天的风 秋天的风 \"+uid\ndef capture(label):\n    f=node(nxt).get(\"frame\")\n    h=ctl(\"rowhit\",*point,nxt)\n    event(\"probe\",stage=label,frame=f,hit=h.get(\"role\"),owner=h.get(\"pid\"),\n          matched=any(x.get(\"id\")==nxt for x in h.get(\"ancestors\",[])),focus=json.loads(cmdkey(\"focus\")),value=node(counter).get(\"value\"),front=ctl(\"front\"))\n    state=snap(label)\n    if state.get(editor)!=baseline:raise RuntimeError(\"changed notebook\")\n    if active:event(\"task\",stage=label,editor=active,text=node(active).get(\"value\"))\ndef editors():\n    return {x[\"identifier\"] for x in ctl(\"dump\",pid) if (x.get(\"identifier\") or \"\").startswith(\"task-board-editor-\")}\nactive=None\nclick(\"main-nav-modules\")\nif str(node(toggle).get(\"value\"))==\"0\":click(toggle)\nclick(\"main-nav-library\")\nclick(\"settings-nav-memoArchive\")\nclick(editor)\nif node(editor).get(\"value\"):raise RuntimeError(\"unexpected existing notebook\")\ntype_text(baseline)\nif node(editor).get(\"value\")!=baseline:raise RuntimeError(\"setup text mismatch\")\nclick(\"notebook-show-search\")\nclick(\"notebook-search\")\ntype_text(\"风\")\ntime.sleep(.55)\nclick(nxt)\ntime.sleep(.45)\nx,y,w,h=node(nxt)[\"frame\"]\npoint=(x+w/2,y+h/2)\ncapture(\"01-second\")\nif not node(task).get(\"frame\"):click(\"nearpane-domain-more\",optional=True)\nclick(task)\ntime.sleep(.5)\ncapture(\"02-sidebar\")\nbefore=editors()\nclick(\"task-board-add\")\ntime.sleep(.45)\ndelta=editors()-before\nevent(\"add\",before=list(before),delta=list(delta),focus=json.loads(cmdkey(\"focus\")))\nif len(delta)!=1: snap(\"03-no-new-editor\");raise RuntimeError(\"no unique new editor\")\nactive=next(iter(delta))\ncapture(\"03-after-add\")\nphrase=\"\"\nfor n,term in enumerate((\"finishdraftandrecheckthesearchresults\",\"scheduleasubmissionfornextthursday\")):\n    if json.loads(cmdkey(\"focus\")).get(\"AXIdentifier\")!=active:click(active)\n    if json.loads(cmdkey(\"focus\")).get(\"AXIdentifier\")!=active:raise RuntimeError(\"focus mismatch\")\n    event(\"prepare\",text=term,editor=active)\n    proc=subprocess.Popen([str(native),str(pid),\"type-\"+term])\n    for j in range(3):\n        time.sleep(.35)\n        if proc.poll()!=None:break\n        capture(f\"04-{n}-{j}\")\n    code=proc.wait(timeout=7)\n    phrase+=term\n    time.sleep(.65)\n    event(\"finished\",code=code,match=node(active).get(\"value\")==phrase)\n    capture(f\"05-{n}-settled\")\n    if code or node(active).get(\"value\")!=phrase:raise RuntimeError(\"task input mismatch\")\n    click(nxt)\n    time.sleep(.48)\n    capture(f\"06-{n}-next\")\nclick(task,optional=True)\nclick(\"settings-nav-tasksArchive\")\ntime.sleep(.6)\nevent(\"archive\",editor=active,match=node(active).get(\"value\")==phrase)\nsnap(\"07-archive\")\nclick(\"settings-nav-memoArchive\")\ntime.sleep(.5)\nif not node(\"notebook-search\").get(\"frame\"):click(\"notebook-resume-search\",optional=True)\ntime.sleep(.5)\ncapture(\"08-return\")\n"
           compile(s,str(p),'exec')
           p.write_text(s)
           PY
@@ -62,10 +62,10 @@ jobs:
           sleep 3
           open "$APP"
           sleep 1
-          NP_RETAINED_HISTORY=1 OUT="$PWD/startup/zero" python3 audit/usage-009-physical-search.py
+          OUT="$PWD/startup/task-find" python3 audit/usage-009-physical-search.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: zerolibrary132-${{ github.run_id }}
+          name: taskfind132-${{ github.run_id }}
           path: startup
           retention-days: 14
