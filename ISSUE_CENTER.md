@@ -65,6 +65,8 @@
 
 ### NP-011-TASK-EMPTY-DRAFT-001 — 放弃新增后，空白待办会累积并在重启后保留
 
+**未清筛，保留空行直接退出。** [16525711077，8 图及原生输入和落盘记录](https://github.com/haohongfei2001-png/nearpane/actions/runs/48790974029/artifacts/16525711077)，同 0.0.12（132）9cf3e1c 工程 ZIP bb3a6695…，macOS 26.7.2 arm64。新建第一项后未再点编辑器，合成 z、e、d 三键，正文为 zed，查询为空（NP-TASK-ADD-FOCUS-001 空列表对照）。筛 zed 再点＋，不输入、不清筛，空行 8CC3644C… 可见时点状态菜单退出。1313 进程已消失，重开 1642 后清筛，只见原项 3D1760ED…，正文 zed。退出前后快照和日志、重开快照均无该空行。此路径亦未复现。独立补查，不加时。
+
 **132 新增后放弃，独立鼠标路径与落盘复查未复现。** [16524134665，7 图和 tasks/release-task-filter.jsonl](https://github.com/haohongfei2001-png/nearpane/actions/runs/48790678221/artifacts/16524134665)。12 月 11 日 macOS 26.7.2 arm64，0.0.12（132）PR #70 `9cf3e1cf34bd0845c02ee26e61f6c04844e87b92`，ad hoc 工程 ZIP `bb3a6695b083ae3e0130e5485b0ace6456919718952d69537d42816460cb5551`，无 Team ID。AX 导航至待办，CG 鼠标点新增、输入 A8-FILTER-1433，筛同词，再点新增命中 tasks-add，记录空行 156F44AA… 后不输入，点查找并清筛。空行消失。再次筛选，将原项改为 zed，三个按键后焦点均留在原编辑器，再无筛选新增 zed 作对照。点菜单退出 1324 → 1725。退出前、旧 PID 消失后及重开三次按 UUID 查快照与日志，均无空行，两个非空项都在。对照项退出前快照只含 z，日志有 e、d，重开界面与快照均为 zed。仅覆盖清筛后离开，保留 131 旧证据。与第 33 批并行不加时。
 
 **132 初查，返回时未再见临时空行。** [第 33 批启动 16521784301](https://github.com/haohongfei2001-png/nearpane/actions/runs/48781910006/artifacts/16521784301)，macOS 26.7.3 arm64，PR #70 9cf3e1c，0.0.12（132）工程包 bb3a6695…，ad hoc。setup/native-events.jsonl 87–101，已有完成项「巡检-A8-1349」4B166DED…，按该词筛选并 AXPress 新增，tasks-add-under-filter 可见空行 74C3D1B0-0FBE-4EE4-87C3-D85B4A26491F。未输入，切设置再回仓库，重按待办导航报 −25200。AXSetValue 清筛后 tasks-returned 和 restored 已只见原有完成项。程序化路径，尚不能据此认定磁盘和重开均已清理。后续用同 UUID 对照。启动不计时。
