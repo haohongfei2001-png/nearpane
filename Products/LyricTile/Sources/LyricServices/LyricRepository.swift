@@ -187,7 +187,9 @@ public actor LyricRepository {
     public func adjustment(for recording: LyricDomain.RecordingIdentity,
                            document: LyricDomain.Document) async -> LyricDomain.UserTimingAdjustment? {
         do { try loadIfNeeded() } catch { return nil }
-        guard document.supportsTimingAdjustment, let value = index.adjustments[adjustmentKey(recording, document)] else { return nil }
+        guard document.supportsTimingAdjustment, recording.fingerprint == document.recording.fingerprint,
+              let value = index.adjustments[adjustmentKey(recording, document)],
+              LyricDomain.UserTimingAdjustment.allowedAdvanceMS.contains(value) else { return nil }
         return .init(recordingFingerprint: recording.fingerprint, documentContentHash: document.contentHash,
                      userAdvanceMS: value)
     }
@@ -195,11 +197,13 @@ public actor LyricRepository {
     public func setAdvance(_ milliseconds: Int64, for recording: LyricDomain.RecordingIdentity,
                            document: LyricDomain.Document) async throws {
         guard document.supportsTimingAdjustment else { throw LyricRepositoryError.untimed }
-        guard (-10_000...10_000).contains(milliseconds) else { throw LyricRepositoryError.invalidAdjustment }
+        guard recording.fingerprint == document.recording.fingerprint,
+              LyricDomain.UserTimingAdjustment.allowedAdvanceMS.contains(milliseconds)
+        else { throw LyricRepositoryError.invalidAdjustment }
         try loadIfNeeded()
         let key = adjustmentKey(recording, document)
         let previous = index.adjustments[key]
-        index.adjustments[key] = milliseconds
+        index.adjustments[key] = milliseconds == 0 ? nil : milliseconds
         do { try saveIndex() }
         catch { index.adjustments[key] = previous; throw error }
     }

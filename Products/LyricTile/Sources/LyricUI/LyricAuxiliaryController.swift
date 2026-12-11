@@ -312,7 +312,9 @@ public struct LyricAuxiliaryView: View {
                         .font(.system(size: 22, weight: .medium, design: .rounded)).monospacedDigit()
                     HStack(spacing: 15) {
                         Button(localized("延后 0.1 秒", "Later by 0.1 s")) { model.changeAdvance(to: model.advanceMS - 100) }
+                            .disabled(model.advanceMS <= LyricDomain.UserTimingAdjustment.allowedAdvanceMS.lowerBound)
                         Button(localized("提前 0.1 秒", "Earlier by 0.1 s")) { model.changeAdvance(to: model.advanceMS + 100) }
+                            .disabled(model.advanceMS >= LyricDomain.UserTimingAdjustment.allowedAdvanceMS.upperBound)
                     }.disabled(model.document == nil || model.isSavingAdjustment)
                     Button(localized("恢复原始时间", "Reset timing")) { model.changeAdvance(to: 0) }
                         .disabled(model.advanceMS == 0 || model.isSavingAdjustment)

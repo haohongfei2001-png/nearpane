@@ -106,6 +106,18 @@ struct LyricSourceIdentityTests {
             #expect(!same.versionConflict && matcher.mayAutomaticallyAccept(same))
             #expect(matcher.evidence(for: recording("样本"), against: tagged).versionConflict)
         }
+        for pair in [("同一首歌（现场版）", "同一首歌 (Live)"), ("回响【伴奏】", "回响 [Instrumental]"),
+                     ("回响（重制）", "回响 (Remastered)")] {
+            let evidence = matcher.evidence(for: recording(pair.0), against: recording(pair.1))
+            #expect(!evidence.versionConflict && matcher.mayAutomaticallyAccept(evidence))
+        }
+        for pair in [("Live", "现场"), ("Live In Town", "现场 In Town"),
+                     ("回响（北京现场）", "回响 (Live)"), ("回响（现场）", "回响（伴奏）"),
+                     ("回响 (Live 2025)", "回响 (Live 2024)"), ("Go (Clean)", "Go (Radio Edit)"),
+                     ("Go (Karaoke)", "Go (Instrumental)")] {
+            let evidence = matcher.evidence(for: recording(pair.0), against: recording(pair.1))
+            #expect(!matcher.mayAutomaticallyAccept(evidence))
+        }
         let rare = LyricDomain.RecordingIdentity(fingerprint: "variant", platformIDs: [], isrc: nil,
             title: "样本", artists: ["Fixture Artist"], album: "Fixture Album", durationMS: 180_000,
             versionTags: ["previously unknown edition"])
