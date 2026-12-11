@@ -2662,3 +2662,7 @@ GitHub 的两条检查注解确认 macOS arm64 容量受限，多次尝试后仍
 **第 24 批 · 2026-12-11 构建核对。** 最新公开版 0.0.9，PR #68 的 Stable 0.0.11（131）仍为 `10881c657995782997c350181551a5cf0bfa1a27`。本批只读解析器读取私有草稿 477553242 时 GitHub 明确返回 HTTP 403。长时批使用同 SHA 的 16468585263（原生 ad-hoc，无 Team，ZIP SHA-256 `9cf8e76494813bbd5e666a6dc1f871dbcd7b3e929ec033c9d6326fa53aa7ff83`），隔离 macOS 26.7.3（25G342）arm64。启动试跑 49.682 秒另列，隐藏与恢复请求均返回 false。[启动及签名回执 16480649253](https://github.com/haohongfei2001-png/nearpane/actions/runs/48700197768/artifacts/16480649253)
 
 [独立签名歌词复验 48703285536](https://github.com/haohongfei2001-png/nearpane/actions/runs/48703285536) 复用仓库既有签名验收程序和固定草稿的读取配置，实测当前歌词仓库空态入口。两台 runner 重叠时间不累加，公证包与 ad-hoc 归属按各自回执核验。
+
+**NP-LYRICS-EMPTY-READER-001、NP-LYRICS-CURRENT-LINE-001、NP-LYRICS-LINE-SEEK-001 · 公证候选实测。** 隔离 macOS 26，0.0.11（131）`10881c657995782997c350181551a5cf0bfa1a27`，私有 Developer ID 公证 ZIP 863198557（SHA-256 `63483e378f48d68f44ce7416a5f3cfdc5bdb8fc4a9eab69c3330bfd8e3ba3080`）。Apple Music 实际播放本地 B 曲，设为暂停在 50.6 秒。通过模块页 AX 动作进入完整歌词后，鼠标在 (428,459) 命中空态「导入歌词…」，系统文件面板选入 80 行本地 LRC。首次载入可见第 44–56 行，第 50 行加粗。滚轮后首行移到 46，鼠标点 (710,155)「回到当前句」恢复 44–56，播放器仍暂停在 50.6 秒。导入和居中得到实证，滚动尚未完全移出当前句。
+
+第 45 行正文的原生右键菜单首项实为「跳到这一句」，原图和该点 AXMenuItem 命中一致。过去的菜单缺失在此路径未复现。本次脚本仍限定旧文案，`dispatched=false`，实际跳转待补。两首歌切换后 B 曲的首次卡片采样未命中曲名，稍后完整歌词页可见 B 曲，单次采样不能确定长期失步。暂停、继续、前后曲经宿主 AX 操作和 Music 独立读回确认。定向脚本为 PARTIAL，并行时段不另计。[15 张画面、命中和播放器读回 · 16483050416](https://github.com/haohongfei2001-png/nearpane/actions/runs/48703285536/artifacts/16483050416)
