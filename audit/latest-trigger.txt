@@ -1,1 +1,1 @@
-Batch 23 follows completed run 48681746200. Resolve the latest runnable Stable package. Check cancellation and confirmation of notebook export over a disposable existing file, verify the original on cancel and read the new file in TextEdit. Exercise filtered file deletion and recovery.
+Batch 26 follows completed run 48710171758. Resolve the latest verifiable Stable package. Check filtered deletion, a sibling file after real trash, exact-path reconstitution and relaunch, changed-source delivery, and notebook edits across display sleep and wake.
