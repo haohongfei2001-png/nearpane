@@ -710,6 +710,8 @@
 
 ### NP-NOTE-MULTIRANGE-001 — 已撤销确认：记事本的无修饰删除键可正确处理两个不相邻选区
 
+**同一访客的签名程序与 ABC 输入。** macOS 27.2 的正式 129 仓库和 TextEdit 使用相同两行测试文案、真实双范围和同一 ABC 输入源。签名程序收到了键码 7、零修饰的 x，保存结果为第一行“Keep x at the start.”、第二行“Leave Saffron at the end.”。一次撤销恢复 Cobalt，一次重做再次写为 x，与系统 TextEdit 的已保存文稿完全一致。测试结束时原测试块的 UUID 和完整正文均已恢复。[正式包的输入源、手势与磁盘回读](docs/verification/stable-0.0.9-soak-20261211/signed-129-abc-multiple-ranges.json) · [真正的 TextEdit 文稿](docs/verification/stable-0.0.9-soak-20261211/guest-textedit-multirange-receipts.json)。
+
 **访客真实 TextEdit 的 ABC 对照。** 用实际鼠标选中两段，再以系统剪贴板中的 Cobalt 和 Saffron 核对双选区。按无 Command 的普通 x 保存，仅第一词改为 x；一次撤销、一次重做分别恢复和再次替换第一词。重新选择两处再按无修饰删除键，则两个词都消失，一次撤销和重做涉及两个词。两组均核对真正存储的 TextEdit 文稿。此系统应用对照与签名 Nearpane 及宿主裸 AppKit 的显式键码回执一致。[ABC 输入、选区、普通键及已保存文稿](docs/verification/stable-0.0.9-soak-20261211/guest-textedit-multirange-receipts.json)。
 
 **输入替换、组合确认与同机原生对照。** 在两份另外创建的空资料中分别执行真实无修饰按键，键前均回读相同的两个选区。数字 7（键码 26）在正式版和裸 NSTextView 中均只替换靠前的 Cobalt，后方 Saffron 保持；一次撤销恢复 Cobalt，一次重做恢复 7。另一份资料输入 x（键码 7），两窗均使用原有微信拼音。正式版界面先在前方词处显示 x，磁盘仍保持输入前内容；对照 NSTextView 同期直接回读 hasMarkedText=true、组合长度 1。按一次无修饰 Return 后，前方词被 x 替换，后词保持，磁盘正文与正式窗口完全相同，原生控件的组合状态结束。撤销、重做及签名程序正常重开后均完整。这两条有实际字符和修饰位正向回读的路径与原生编辑器一致。[数字 7 的实际输入、撤销和重做](docs/verification/stable-0.0.9-soak-20261211/notebook-plain-seven-two-ranges.json) · [x 的组合、确认与原生回读](docs/verification/stable-0.0.9-soak-20261211/notebook-physical-x-and-confirm-composition.json) · [确认后窗口](docs/verification/stable-0.0.9-soak-20261211/pinyin-x-visible-commit-result.png)。
