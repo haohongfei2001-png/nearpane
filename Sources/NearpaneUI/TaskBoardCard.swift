@@ -8,6 +8,7 @@ private typealias TaskBoardState<Value> = State<Value>
 struct TaskBoardCard: View {
     let notebook: SidebarNotebook
     @TaskBoardState private var addedTaskID: UUID?
+    @TaskBoardState private var showsCompleted = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -16,23 +17,40 @@ struct TaskBoardCard: View {
                     ScrollViewReader { reader in
                         ScrollView {
                             LazyVStack(alignment: .leading, spacing: 6) {
-                                ForEach(notebook.taskRecords) { task in
+                                ForEach(notebook.currentTasks) { task in
                                     TaskBoardRow(notebook: notebook, task: task, width: geometry.size.width,
                                         focusRequest: addedTaskID == task.id ? 1 : 0,
                                         onFocusAcquired: { if addedTaskID == task.id { addedTaskID = nil } })
                                         .id(task.id)
+                                }
+                                if !notebook.completedTasks.isEmpty {
+                                    Button { showsCompleted.toggle() } label: {
+                                        HStack(spacing: 6) {
+                                            Image(systemName: showsCompleted ? "chevron.down" : "chevron.right")
+                                            Text("已完成 \(notebook.completedTasks.count)")
+                                            Spacer(minLength: 0)
+                                        }.font(.caption).foregroundStyle(.secondary).frame(minHeight: 28)
+                                            .contentShape(Rectangle())
+                                    }.buttonStyle(.plain).accessibilityIdentifier("task-board-completed")
+                                    if showsCompleted {
+                                        ForEach(notebook.completedTasks) { task in
+                                            TaskBoardRow(notebook: notebook, task: task, width: geometry.size.width)
+                                                .id(task.id)
+                                        }
+                                    }
                                 }
                             }
                         }
                         .scrollIndicators(.never)
                         .onChange(of: addedTaskID) { _, id in
                             guard let id else { return }
-                            reader.scrollTo(id, anchor: .bottom)
+                            reader.scrollTo(id, anchor: .top)
                         }
                     }
                 }
                 HStack {
-                    Spacer()
+                    Spacer(minLength: 0)
+                    TaskRecoveryNotice(notebook: notebook)
                     Button {
                         NotebookTextEditor.finishMarkedText()
                         addedTaskID = notebook.appendTaskBlock(asynchronously: true)
@@ -51,6 +69,7 @@ struct TaskBoardCard: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("task-board")
+        .background(TaskUndoContext(history: notebook.taskRecovery))
         .onAppear { _ = notebook.activate(asynchronously: true) }
     }
 }
@@ -60,6 +79,7 @@ struct TaskBoardRow: View {
     let task: SidebarNotebook.Record
     let width: Double
     var isSidebar = true
+    var completedOnly = false
     var focusRequest = 0
     var onFocusAcquired: () -> Void = {}
     var onFocusChanged: (Bool) -> Void = { _ in }
@@ -70,12 +90,13 @@ struct TaskBoardRow: View {
             NativeActionButton(symbol: task.isCompleted ? "checkmark.circle" : "circle",
                 label: task.isCompleted ? "取消完成" : "完成待办",
                 identifier: "task-board-toggle-" + task.id.uuidString,
-                action: toggleCompletion)
+                windowAction: toggleCompletion)
                 .frame(width: 24, height: 28)
             NotebookTextEditor(
                 text: Binding(get: { [notebook, id = task.id] in notebook.record(id)?.body ?? "" },
                               set: { [notebook, id = task.id] in _ = notebook.updateRecord(id, body: $0, asynchronously: true) }),
                 identifier: "task-board-editor-" + task.id.uuidString,
+                accessibilityHelp: isSidebar ? nil : (task.localDayKey ?? "日期不详"),
                 isSidebarEditor: isSidebar,
                 fontSize: 13, foreground: SidebarTextColor.primary, focusRequest: focusRequest,
                 onFocusChanged: { [onFocusAcquired, onFocusChanged] editing in
@@ -84,24 +105,21 @@ struct TaskBoardRow: View {
                 },
                 revision: notebook.textRevision, session: editorSession,
                 onTextEdit: { [notebook, id = task.id] in notebook.acceptRecordEdit(id, change: $0, body: $1) })
-                .frame(height: SidebarNotebook.taskRowHeight(task.body, width: max(80, width - 60)))
-                .opacity(task.isCompleted ? 0.5 : 1)
-            Button {
-                NotebookTextEditor.finishMarkedText()
-                _ = notebook.deleteRecord(task.id, asynchronously: true)
-            } label: {
-                Image(systemName: "trash").font(.system(size: 12)).foregroundStyle(.secondary)
-                    .frame(width: 24, height: 28).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("删除待办")
-            .accessibilityIdentifier("task-board-delete-" + task.id.uuidString)
+                .frame(height: SidebarNotebook.taskRowHeight(task.body, width: max(80, width - 60), isSidebar: isSidebar))
+                .opacity(task.isCompleted && !completedOnly ? 0.5 : 1)
+            NativeActionButton(symbol: "trash", label: "删除待办",
+                identifier: "task-board-delete-" + task.id.uuidString, symbolSize: 12,
+                windowAction: { window in
+                    notebook.taskRecovery.takeFocus(in: window)
+                    return notebook.taskRecovery.delete(task.id)
+                })
+                .frame(width: 24, height: 28)
         }
     }
 
-    private func toggleCompletion() -> Bool {
-        NotebookTextEditor.finishMarkedText()
-        guard let current = notebook.record(task.id) else { return false }
-        return notebook.setCompleted(task.id, completed: !current.isCompleted, asynchronously: true)
+    private func toggleCompletion(in window: NSWindow?) -> Bool {
+        NotebookTextEditor.finishMarkedText(matching: { $0 == "task-board-editor-" + task.id.uuidString })
+        notebook.taskRecovery.takeFocus(in: window)
+        return notebook.taskRecovery.toggleCompletion(task.id)
     }
 }

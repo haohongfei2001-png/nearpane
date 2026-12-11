@@ -19,9 +19,9 @@ import NearpaneCore
         #expect(global.union(voice).union(spaces) == [.panelWidth, .textSize, .labelSize])
     }
 
-    @Test func firstOpenExplainsCompositionAndSectionSwitchesKeepTheirPlace() {
+    @Test func firstOpenStartsWithContentAndSectionSwitchesKeepTheirPlace() {
         let navigation = SettingsNavigation()
-        #expect(navigation.page == .modules)
+        #expect(navigation.page == .memoArchive)
         navigation.showScreenshotArchive()
         navigation.showAppearance()
         navigation.showModule(BuiltinCatalog.lyrics)
@@ -31,6 +31,36 @@ import NearpaneCore
         #expect(navigation.page == .lyrics && navigation.moduleID == BuiltinCatalog.lyrics)
         navigation.select(.modules)
         #expect(navigation.page == .modules && navigation.moduleID == nil)
+    }
+
+    @Test func firstOpenFollowsTheCurrentDomainWithoutOverridingAnExplicitRoute() {
+        let navigation = SettingsNavigation()
+        navigation.prepareFirstOpen(currentModuleID: BuiltinCatalog.tasks)
+        #expect(navigation.page == .tasksArchive)
+        navigation.showPermissions()
+        navigation.prepareFirstOpen(currentModuleID: BuiltinCatalog.memo)
+        #expect(navigation.page == .permissions)
+        navigation.showModuleContent(BuiltinCatalog.screenshots)
+        #expect(navigation.page == .screenshotArchive)
+        navigation.showModuleContent(BuiltinCatalog.files)
+        #expect(navigation.page == .fileArchive)
+        navigation.showModuleContent(BuiltinCatalog.lyrics)
+        #expect(navigation.lyricsPage == "fullLyrics")
+    }
+
+    @Test func lastContentDestinationSurvivesReopeningTheApplication() throws {
+        let name = "NearpaneNavigationTests-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let first = SettingsNavigation(defaults: defaults)
+        first.showFileArchive()
+        first.showGeneral()
+        let reopened = SettingsNavigation(defaults: defaults)
+        reopened.prepareFirstOpen(currentModuleID: BuiltinCatalog.memo)
+        #expect(reopened.page == .fileArchive)
+        reopened.recoverUnavailableDestination(availablePages: [.memoArchive, .general])
+        #expect(reopened.page == .memoArchive)
+        #expect(defaults.string(forKey: "NearpaneLastLibraryPage") == "fileArchive")
     }
 
     @Test func allSpacesEntriesShareTheModuleParent() {
@@ -53,12 +83,29 @@ import NearpaneCore
             navigation.showLyrics(page)
             #expect(navigation.moduleID == BuiltinCatalog.lyrics)
             #expect(navigation.lyricsPage == page)
-            #expect(navigation.section == .settings)
+            #expect(navigation.section == (page == "fullLyrics" ? .library : .settings))
         }
         navigation.showLyrics("not-a-page")
         #expect(navigation.lyricsPage == "settings")
         navigation.showModule(BuiltinCatalog.lyrics)
         #expect(navigation.lyricsPage == "settings")
+    }
+
+    @Test func lyricReaderAndPreferencesRememberIndependentDestinations() {
+        let navigation = SettingsNavigation()
+        navigation.showPermissions()
+        navigation.showModuleContent(BuiltinCatalog.lyrics)
+        #expect(navigation.page == .lyricReader && navigation.section == .library)
+        navigation.select(.settings)
+        #expect(navigation.page == .permissions)
+        navigation.select(.library)
+        #expect(navigation.lyricsPage == "fullLyrics")
+        navigation.showModule(BuiltinCatalog.lyrics)
+        #expect(navigation.page == .lyrics && navigation.lyricsPage == "settings")
+        navigation.goBack()
+        #expect(navigation.page == .lyricReader)
+        navigation.recoverUnavailableDestination(availablePages: [.lyrics, .memoArchive])
+        #expect(navigation.page == .memoArchive)
     }
 
     @Test func modulesWithoutBehaviorSettingsOpenTheirContentAndReturnToTheOrigin() {

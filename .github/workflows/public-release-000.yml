@@ -15,7 +15,7 @@ on:
       validation_mode:
         description: Build source, or install one fixed notarized engineering draft
         type: choice
-        options: [candidate, installation-smoke]
+        options: [candidate, installation-smoke, upgrade-smoke]
         default: candidate
       engineering_release_id:
         description: This repository's unpublished engineering Release ID (smoke only)
@@ -29,16 +29,28 @@ on:
       expected_source:
         description: Exact 40-character source revision sealed in the app (smoke only)
         type: string
+      upgrade_zip_asset_id:
+        description: Frozen private Host ZIP asset ID (upgrade only)
+        type: string
+      upgrade_zip_sha256:
+        description: Exact private target ZIP hash (upgrade only)
+        type: string
+      upgrade_feed_asset_id:
+        description: Frozen signed private test appcast asset ID (upgrade only)
+        type: string
+      upgrade_feed_sha256:
+        description: Exact private test appcast hash (upgrade only)
+        type: string
 permissions:
   contents: read
 concurrency:
   group: public-000-${{ github.ref }}-${{ inputs.validation_mode || 'candidate' }}
-  cancel-in-progress: ${{ inputs.validation_mode != 'installation-smoke' }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' || inputs.validation_mode == 'candidate' }}
 jobs:
   candidate:
     # Experience iterations run the focused native gate first. Dispatch this complete
     # release build explicitly on the frozen passing revision before signing.
-    if: ${{ (github.event_name != 'workflow_dispatch' || inputs.validation_mode != 'installation-smoke') && (github.event_name != 'pull_request' || github.head_ref != 'feature/0.0.1-experience-v23' && github.head_ref != 'feature/0.0.2-experience-v24' && github.head_ref != 'feature/stable-007-core-experience' && github.head_ref != 'feature/stable-008-dual-surface' && github.head_ref != 'fix/stable-009-maturity') }}
+    if: ${{ (github.event_name != 'workflow_dispatch' || inputs.validation_mode == 'candidate') && (github.event_name != 'pull_request' || github.head_ref != 'feature/0.0.1-experience-v23' && github.head_ref != 'feature/0.0.2-experience-v24' && github.head_ref != 'feature/stable-007-core-experience' && github.head_ref != 'feature/stable-008-dual-surface' && github.head_ref != 'fix/stable-009-maturity' && github.head_ref != 'feature/stable-010-experience') }}
     runs-on: macos-26
     timeout-minutes: 90
     steps:
@@ -105,7 +117,10 @@ jobs:
         run: |
           mkdir -p build/public-000-evidence
           set -o pipefail
-          bash scripts/test.sh --no-parallel 2>&1 | tee build/public-000-evidence/source-tests.log
+          # Keep the same full suite. AppKit may stop SwiftPM's async-main
+          # run loop early with exit 0 before Swift Testing reports failures.
+          bash scripts/test-native-appkit.sh --no-parallel 2>&1 | tee build/public-000-evidence/source-tests.log
+          grep -Eq 'Test run with [1-9][0-9]* tests?.* passed' build/public-000-evidence/source-tests.log
       - name: Build the complete native application
         run: |
           set -o pipefail
@@ -213,4 +228,36 @@ jobs:
         with:
           name: Nearpane-0.0.0-clean-install-${{ github.run_id }}
           path: build/public-000-install-evidence
+          if-no-files-found: warn
+
+  upgrade-smoke:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'upgrade-smoke' }}
+    runs-on: macos-26
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Qualify exact signed 129-to-130 Sparkle upgrade in an ephemeral loopback fixture
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FIXED_RELEASE_ID: ${{ inputs.engineering_release_id }}
+          FIXED_ZIP_ID: ${{ inputs.upgrade_zip_asset_id }}
+          FIXED_ZIP_SHA: ${{ inputs.upgrade_zip_sha256 }}
+          FIXED_FEED_ID: ${{ inputs.upgrade_feed_asset_id }}
+          FIXED_FEED_SHA: ${{ inputs.upgrade_feed_sha256 }}
+          FIXED_SOURCE: ${{ inputs.expected_source }}
+        run: |
+          python3 scripts/acceptance/private-upgrade-smoke.py \
+            --release-id "$FIXED_RELEASE_ID" --zip-asset-id "$FIXED_ZIP_ID" --zip-sha256 "$FIXED_ZIP_SHA" \
+            --feed-asset-id "$FIXED_FEED_ID" --feed-sha256 "$FIXED_FEED_SHA" \
+            --expected-source "$FIXED_SOURCE" --output build/private-upgrade-evidence
+      - name: Preserve isolated upgrade evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Nearpane-private-upgrade-129-130-${{ github.run_id }}
+          path: build/private-upgrade-evidence
           if-no-files-found: warn

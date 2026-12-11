@@ -41,6 +41,7 @@ import SwiftUI
     private let legacyJournalFile: URL
     private let migrateOnLoad: Bool
     @ObservationIgnored private let persistence: NotebookPersistence
+    @ObservationIgnored let exportWriter = NotebookExport.Writer()
     @ObservationIgnored private var saveSequence: UInt64 = 0
     @ObservationIgnored private var completedSaveSequence: UInt64 = 0
     @ObservationIgnored private var snapshotQueued = false
@@ -57,7 +58,10 @@ import SwiftUI
     private var taskLocations: [UUID: Int] = [:]
     private var blockRecords: [UUID: Record] = [:]
     @ObservationIgnored var continuousProjectionCache: NotebookTextProjection?
+    @ObservationIgnored var noteHeightMeasurements = NotebookHeightMeasurements()
     @ObservationIgnored let editingPosition = NotebookTextEditor.Position()
+    @ObservationIgnored lazy var taskRecovery = TaskRecovery(notebook: self)
+    @ObservationIgnored let documentHistory = NotebookDocumentHistory()
     @ObservationIgnored var lastStructuralEdit: NotebookStructuralEdit?
     private(set) var contents = Contents()
     private var storageIssue: String?
@@ -79,16 +83,10 @@ import SwiftUI
         legacyFile = directory.appendingPathComponent("sidebar-notebook.v1-backup.json")
         journalFile = directory.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
         legacyJournalFile = directory.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
+        documentHistory.notebook = self
         do {
             let data = try Data(contentsOf: file)
-            let decoder = JSONDecoder()
-            decoder.userInfo[.notebookMigrationDate] =
-                (try? FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate]) as? Date ?? Date()
-            // A v1 backup carries the only trustworthy signal that some v2 timestamps
-            // were generated from a file-level migration date rather than item history.
-            decoder.userInfo[.notebookLegacyBackup] = try? Data(contentsOf: legacyFile)
-            contents = try decoder.decode(Contents.self, from: data)
-            try contents.validate()
+            contents = try Self.decodePrimary(data, file: file, legacyFile: legacyFile)
             if contents.migratedFromLegacy {
                 pendingLegacyBackup = data
                 pendingLegacyVersion = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["schemaVersion"] as? Int ?? 1
@@ -116,6 +114,34 @@ import SwiftUI
             findRecoveryCopy()
         }
         rebuildBlockIndex()
+    }
+
+    private nonisolated static func decodePrimary(_ data: Data, file: URL, legacyFile: URL) throws -> Contents {
+        let decoder = JSONDecoder()
+        decoder.userInfo[.notebookMigrationDate] =
+            (try? FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate]) as? Date ?? Date()
+        // A v1 backup carries the only trustworthy signal that some v2 timestamps
+        // were generated from a file-level migration date rather than item history.
+        decoder.userInfo[.notebookLegacyBackup] = try? Data(contentsOf: legacyFile)
+        let contents = try decoder.decode(Contents.self, from: data)
+        try contents.validate()
+        return contents
+    }
+
+    /// A cold history lookup must not instantiate a writer, migrate a file or
+    /// create recovery sidecars. Replay only in memory, in normal storage order.
+    nonisolated static func retainedContents(in directory: URL) throws -> Contents {
+        let file = directory.appendingPathComponent("sidebar-notebook.json")
+        let legacy = directory.appendingPathComponent("sidebar-notebook.v1-backup.json")
+        var contents = try decodePrimary(Data(contentsOf: file), file: file, legacyFile: legacy)
+        for name in ["sidebar-notebook.journal-v1.jsonl", "sidebar-notebook.journal-v2.jsonl"] {
+            let url = directory.appendingPathComponent(name)
+            guard FileManager.default.fileExists(atPath: url.path) else { continue }
+            let result = NotebookPersistence.replay(try Data(contentsOf: url), into: &contents)
+            if result.invalid { contents.partialJournalRecovery = true }
+        }
+        try contents.validate()
+        return contents
     }
 
     func cachedRecord(_ id: UUID) -> Record? { blockRecords[id] }

@@ -3,11 +3,11 @@ import SwiftUI
 import Testing
 @testable import NearpaneUI
 
-/// Product text views must handle standard responder actions with their retained
-/// surface history. A direct UndoManager call misses this command-routing boundary.
+/// Product text views must handle standard responder actions with their shared
+/// document history. A direct UndoManager call misses this routing boundary.
 @MainActor @Suite(.serialized)
 struct NotebookUndoRoutingTests {
-    @Test func responderUndoUsesTheFocusedSurfaceHistoryAndPublishesUndoAndRedo() async throws {
+    @Test func responderUndoUsesTheDocumentHistoryAndPublishesUndoAndRedo() async throws {
         let fixture = try Fixture()
         defer { fixture.close() }
         let main = try await fixture.editor(in: fixture.main)
@@ -15,7 +15,7 @@ struct NotebookUndoRoutingTests {
         for (paper, text) in [(main, "alpha"), (sidebar, "bravo")] {
             try #require(fixture.window.makeFirstResponder(paper))
             let original = fixture.notebook.continuousText
-            let history = try #require(paper.undoManager)
+            let history = try #require(paper.commandUndoManager)
             try #require(history !== fixture.window.undoManager)
             history.groupsByEvent = false
             history.beginUndoGrouping()
@@ -42,6 +42,120 @@ struct NotebookUndoRoutingTests {
         }
         #expect(await fixture.notebook.finishSaving())
         #expect(SidebarNotebook(directory: fixture.directory).continuousText == Fixture.original + "alphabravo")
+    }
+
+    @Test func editingBothSurfacesThenReturningUndoesTheLatestDocumentEdit() async throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        let main = try await fixture.editor(in: fixture.main)
+        let sidebar = try await fixture.editor(in: fixture.sidebar)
+        let history = try #require(main.commandUndoManager)
+        try #require(sidebar.commandUndoManager === history)
+        #expect(main.undoManager !== history && sidebar.undoManager !== history)
+        for (paper, text) in [(sidebar, "alpha"), (main, "bravo")] {
+            try #require(fixture.window.makeFirstResponder(paper))
+            paper.setSelectedRange(NSRange(location: (paper.string as NSString).length, length: 0))
+            for character in text {
+                paper.insertText(String(character), replacementRange: NSRange(location: NSNotFound, length: 0))
+            }
+        }
+        try #require(fixture.notebook.continuousText == Fixture.original + "alphabravo")
+        try #require(fixture.window.makeFirstResponder(sidebar))
+        let undo = Selector(("undo:")), redo = Selector(("redo:"))
+        #expect(sidebar.validateMenuItem(NSMenuItem(title: "撤销", action: undo, keyEquivalent: "z")))
+        #expect(sidebar.tryToPerform(undo, with: nil))
+        #expect(fixture.notebook.continuousText == Fixture.original + "alpha")
+        #expect(main.string == fixture.notebook.continuousText && sidebar.string == main.string)
+        #expect(sidebar.tryToPerform(undo, with: nil))
+        #expect(fixture.notebook.continuousText == Fixture.original)
+        try #require(fixture.window.makeFirstResponder(main))
+        #expect(main.tryToPerform(redo, with: nil))
+        #expect(fixture.notebook.continuousText == Fixture.original + "alpha")
+        #expect(main.tryToPerform(redo, with: nil))
+        #expect(fixture.notebook.continuousText == Fixture.original + "alphabravo")
+        #expect(await fixture.notebook.finishSaving())
+        #expect(SidebarNotebook(directory: fixture.directory).continuousText == Fixture.original + "alphabravo")
+    }
+
+    @Test func inactiveWindowSelectionUpdatesDoNotSplitTheOtherEditorsTyping() async throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        let peer = fixture.detachSidebar()
+        defer { peer.close() }
+        let main = try await fixture.editor(in: fixture.main)
+        let sidebar = try await fixture.editor(in: fixture.sidebar)
+        try #require(fixture.window.makeFirstResponder(main))
+        try #require(peer.makeFirstResponder(sidebar))
+        for (paper, other) in [(sidebar, main), (main, sidebar)] {
+            let start = fixture.notebook.continuousText
+            paper.setSelectedRange(NSRange(location: start.utf16.count, length: 0))
+            for (offset, character) in "bravo".enumerated() {
+                paper.insertText(String(character), replacementRange: NSRange(location: NSNotFound, length: 0))
+                try await fixture.settle { other.string == paper.string }
+                other.setSelectedRange(NSRange(location: offset, length: 0))
+            }
+            try #require(paper.string == start + "bravo")
+            try #require(paper.tryToPerform(Selector(("undo:")), with: nil))
+            #expect(fixture.notebook.continuousText == start && other.string == start)
+            try #require(paper.tryToPerform(Selector(("redo:")), with: nil))
+            #expect(fixture.notebook.continuousText == start + "bravo")
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func inactiveWarehousePaintsTheBodyAfterSidebarTyping(dark: Bool) async throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        let peer = fixture.detachSidebar()
+        defer { peer.close() }
+        let appearance = try #require(NSAppearance(named: dark ? .darkAqua : .aqua))
+        fixture.window.appearance = appearance
+        fixture.main.appearance = appearance
+        peer.appearance = appearance
+        let main = try await fixture.editor(in: fixture.main)
+        let sidebar = try await fixture.editor(in: fixture.sidebar)
+        try #require(fixture.window.makeFirstResponder(main))
+        peer.makeKeyAndOrderFront(nil)
+        try #require(peer.isKeyWindow && peer.makeFirstResponder(sidebar))
+        sidebar.setSelectedRange(NSRange(location: Fixture.original.utf16.count, length: 0))
+        fixture.window.contentView?.layoutSubtreeIfNeeded()
+        try #require(main.dateMarkers.count == 1 && sidebar.dateMarkers.isEmpty)
+
+        // The date and its rule still painted in the reported failure. Sample
+        // only the row beneath them, without asking TextKit to lay it out first.
+        // cacheDisplay tests AppKit rasterization, not WindowServer frame delivery.
+        let row = NSRect(x: main.textContainerOrigin.x,
+                         y: main.textContainerOrigin.y + NotebookTextEditor.TextView.dateMarkerHeight,
+                         width: 260, height: 26).intersection(main.visibleRect)
+        try #require(row.width >= 240 && row.height >= 14)
+        func bodyPixels() throws -> Int {
+            try #require(!fixture.window.isKeyWindow && fixture.window.firstResponder === main)
+            let bitmap = try #require(main.bitmapImageRepForCachingDisplay(in: row))
+            appearance.performAsCurrentDrawingAppearance {
+                main.cacheDisplay(in: row, to: bitmap)
+            }
+            var ink = 0
+            for y in 0..<bitmap.pixelsHigh {
+                for x in 0..<bitmap.pixelsWide {
+                    guard let pixel = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
+                          pixel.alphaComponent > 0.5 else { continue }
+                    let level = (pixel.redComponent + pixel.greenComponent + pixel.blueComponent) / 3
+                    if (dark ? level > 0.6 : level < 0.4) { ink += 1 }
+                }
+            }
+            return ink
+        }
+        let before = try bodyPixels()
+        try #require(before > 60)
+        for character in "kiwifruit" {
+            sidebar.insertText(String(character), replacementRange: NSRange(location: NSNotFound, length: 0))
+            try await fixture.settle { main.string == sidebar.string }
+        }
+        try #require(main.string == Fixture.original + "kiwifruit")
+        let after = try bodyPixels()
+        // A stale image of the old text must not pass just because it has ink.
+        #expect(after > before + 24)
+        #expect(await fixture.notebook.finishSaving())
     }
 
     @MainActor private final class Fixture {
@@ -71,6 +185,16 @@ struct NotebookUndoRoutingTests {
             window.isReleasedWhenClosed = false
             window.contentView = container
             window.orderFront(nil)
+        }
+
+        func detachSidebar() -> NSPanel {
+            let peer = NSPanel(contentRect: NSRect(x: -10_000, y: -10_000, width: 260, height: 360),
+                               styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
+            peer.isReleasedWhenClosed = false
+            sidebar.removeFromSuperview()
+            peer.contentView = sidebar
+            peer.orderFront(nil)
+            return peer
         }
 
         func editor(in host: NSView) async throws -> NotebookTextEditor.TextView {

@@ -12,6 +12,7 @@ private typealias FileBoardState<Value> = State<Value>
 @MainActor @Observable
 public final class FileTrayModule: HostModule {
     @ObservationIgnored private let store: any TrayFileStorage
+    @ObservationIgnored private let dropURLTimeout: Duration
     @ObservationIgnored private let archiveIndex = FileArchiveIndex()
     @ObservationIgnored private var expiry: Task<Void, Never>?
     @ObservationIgnored private var pending: [CheckedContinuation<Void, Never>] = []
@@ -71,8 +72,9 @@ public final class FileTrayModule: HostModule {
         self.init(store: TrayFileStore(root: existingRoot), attachmentService: productAttachments ? SavedFileAttachmentService() : nil)
     }
     init(store: any TrayFileStorage, downloadsDirectory: URL? = nil, downloadQuietInterval: TimeInterval = 2,
-         attachmentService: (any SavedFileAttaching)? = nil) {
+         attachmentService: (any SavedFileAttaching)? = nil, dropURLTimeout: Duration = DroppedFileURLs.timeout) {
         self.store = store
+        self.dropURLTimeout = dropURLTimeout
         self.attachmentService = attachmentService
         self.downloadsDirectory = downloadsDirectory ?? FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
         self.downloadQuietInterval = downloadQuietInterval
@@ -318,6 +320,18 @@ public final class FileTrayModule: HostModule {
     func archiveSnapshot(matching query: String) async throws -> FileArchiveSnapshot {
         try await archiveIndex.snapshot(files: archivedFiles, revision: archiveRevision, query: query)
     }
+
+    // Bypass publication, expiry, downloads and the live archive index. A
+    // stopped board can still have saved copies even before its first start.
+    func retainedInventory() async throws -> TrayFileInventory {
+        try await store.retainedInventory()
+    }
+
+    public func hasRetainedFiles() async -> Bool {
+        guard !active, let inventory = try? await retainedInventory() else { return false }
+        return !active && !Task.isCancelled && !inventory.files.isEmpty
+    }
+
     private func publishVisibleFiles() {
         let now = Date()
         files = archivedFiles.filter { file in
@@ -351,17 +365,17 @@ public final class FileTrayModule: HostModule {
         importIssue = nil
         imports += 1
         let token = generation
+        let drop = DroppedFileURLs(providers, timeout: dropURLTimeout)
         Task {
             defer { finishImport() }
             var imported: [UUID] = []
-            for provider in providers {
-                let url: URL? = await withCheckedContinuation { continuation in
-                    provider.loadDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier) { data, _ in
-                        continuation.resume(returning: data.flatMap { URL(dataRepresentation: $0, relativeTo: nil) })
-                    }
+            await drop.receive { delivery in
+                switch delivery {
+                case .file(let url):
+                    await save([url], acceptedGeneration: token, imported: &imported)
+                case .failed(let message):
+                    if generation == token { importIssue = message }
                 }
-                if let url, url.isFileURL { await save([url], acceptedGeneration: token, imported: &imported) }
-                else if generation == token { importIssue = "未能读取拖入的文件，请重新拖入。" }
             }
             await refresh()
         }
@@ -370,7 +384,7 @@ public final class FileTrayModule: HostModule {
     private func save(_ urls: [URL], acceptedGeneration: UInt64, imported: inout [UUID]) async {
         for url in urls {
             do {
-                let saved = try await store.save(url)
+                guard let saved = try await store.saveDroppedCopy(url) else { continue }
                 publishImported(saved, acceptedGeneration: acceptedGeneration, imported: &imported)
             } catch {
                 if generation == acceptedGeneration { importIssue = Self.importMessage(error, name: url.lastPathComponent) }
@@ -470,9 +484,14 @@ public final class FileTrayModule: HostModule {
 public struct FileTraySurface: View {
     let module: FileTrayModule
     let settings: DisplaySettings
+    private let acceptDrop: (([NSItemProvider]) -> Bool)?
+    private let onContentUse: () -> Void
     @FileBoardState private var targeted = false
-    public init(_ module: FileTrayModule, settings: DisplaySettings = .init()) {
-        self.module = module; self.settings = settings
+    public init(_ module: FileTrayModule, settings: DisplaySettings = .init(),
+                acceptDrop: (([NSItemProvider]) -> Bool)? = nil,
+                onContentUse: @escaping () -> Void = {}) {
+        self.module = module; self.settings = settings; self.acceptDrop = acceptDrop
+        self.onContentUse = onContentUse
     }
     public var body: some View {
         let originHints = SavedTrayFile.originHints(in: module.visibleFiles)
@@ -483,7 +502,7 @@ public struct FileTraySurface: View {
                 ScrollView(.vertical) {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: gap), GridItem(.flexible())], spacing: 6) {
                         ForEach(module.visibleFiles) { file in
-                            FileBoardItem(module: module, file: file, originHint: originHints[file.id])
+                            FileBoardItem(module: module, file: file, originHint: originHints[file.id], onContentUse: onContentUse)
                         }
                     }.padding(padding)
                 }
@@ -509,7 +528,11 @@ public struct FileTraySurface: View {
                         .padding(1).allowsHitTesting(false)
                 }
             }
-            .onDrop(of: [.fileURL], isTargeted: $targeted) { module.importDroppedFiles($0) }
+            .onDrop(of: [.fileURL], isTargeted: $targeted) { providers in
+                guard acceptDrop?(providers) ?? module.importDroppedFiles(providers) else { return false }
+                onContentUse()
+                return true
+            }
             .accessibilityElement(children: .contain).accessibilityLabel("文件板，可拖入文件")
             .accessibilityIdentifier("file-board-content")
         }
@@ -520,6 +543,7 @@ public struct FileTraySurface: View {
     let module: FileTrayModule
     let file: SavedTrayFile
     let originHint: String?
+    let onContentUse: () -> Void
 
     private var originLabel: String {
         guard let originHint else { return "" }
@@ -531,7 +555,7 @@ public struct FileTraySurface: View {
     }
 
     var body: some View {
-        Button { module.attach(file) } label: {
+        Button { onContentUse(); module.attach(file) } label: {
             VStack(spacing: 3) {
                 SavedFileIcon(url: file.url, size: 28)
                     .overlay {
@@ -547,7 +571,7 @@ public struct FileTraySurface: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onDrag { NSItemProvider(object: file.url as NSURL) }
+        .onDrag { onContentUse(); return NSItemProvider(object: file.url as NSURL) }
         .help(helpText)
         .accessibilityValue(originLabel)
         .accessibilityIdentifier("file-board-item-" + file.id.uuidString)
@@ -560,17 +584,33 @@ public struct FileTraySurface: View {
         didSet {
             // A new result set starts a new selection scope. Hidden records
             // must not remain attached to a later visible bulk operation.
-            if query != oldValue { selection = .init() }
+            if query != oldValue {
+                selection = .init()
+                scrollID = nil
+            }
         }
     }
     var selection = ArchiveSelection()
     var selecting = false
+    var scrollID: UUID?
+    fileprivate var content: FileArchiveLoadedContent?
     public init() {}
 
     func selectAll(in order: [UUID]) {
         selection.ids = Set(order)
         selection.anchor = order.first
     }
+}
+
+fileprivate struct FileArchiveRequest: Equatable {
+    let module: ObjectIdentifier
+    let revision: UInt64
+    let query: String
+}
+
+fileprivate struct FileArchiveLoadedContent {
+    let request: FileArchiveRequest
+    let snapshot: FileArchiveSnapshot
 }
 
 @MainActor public struct FileArchiveView: View {
@@ -581,26 +621,22 @@ public struct FileTraySurface: View {
     @FileBoardState private var proposedName = ""
     @FileBoardState private var showRename = false
     @FileBoardState private var dropTargeted = false
-    @FileBoardState private var content: LoadedContent?
-    private struct Request: Equatable {
-        let module: ObjectIdentifier
-        let revision: UInt64
-        let query: String
-    }
-    private struct LoadedContent {
-        let request: Request
-        let snapshot: FileArchiveSnapshot
-    }
+    @FileBoardState private var previewFile: SavedTrayFile?
+    @FileBoardState private var restoredInitialScroll = false
     public init(module: FileTrayModule, navigation: FileArchiveNavigationState? = nil) {
         self.module = module
         self.navigation = navigation
     }
     private var state: FileArchiveNavigationState { navigation ?? localNavigation }
-    private var request: Request {
-        Request(module: ObjectIdentifier(module), revision: module.archiveRevision, query: state.query)
+    private var request: FileArchiveRequest {
+        FileArchiveRequest(module: ObjectIdentifier(module), revision: module.archiveRevision, query: state.query)
     }
     private var currentContent: FileArchiveSnapshot? {
-        content?.request == request ? content?.snapshot : nil
+        // Keep the current rows mounted while the inventory refreshes. The same
+        // retained snapshot also restores a page without a loading-to-top flash.
+        guard let content = state.content, content.request.module == request.module,
+              content.request.query == request.query else { return nil }
+        return content.snapshot
     }
     public var body: some View {
         @Bindable var state = state
@@ -626,6 +662,15 @@ public struct FileTraySurface: View {
                     Button("选择") { state.selecting = true }.disabled(files.isEmpty)
                         .accessibilityIdentifier("file-archive-select")
                 }
+                if state.selection.ids.count == 1,
+                   let selected = files.first(where: { state.selection.ids.contains($0.id) }) {
+                    Button { previewFile = selected } label: {
+                        Image(systemName: "eye").frame(width: 28, height: 28)
+                    }
+                    .buttonStyle(.borderless).help("快速查看")
+                    .accessibilityLabel("快速查看所选文件")
+                    .accessibilityIdentifier("file-archive-preview")
+                }
                 Spacer(minLength: 8)
                 TextField("搜索文件", text: $state.query).textFieldStyle(.roundedBorder)
                     .frame(maxWidth: 240).accessibilityIdentifier("file-archive-search")
@@ -639,12 +684,40 @@ public struct FileTraySurface: View {
                 // SwiftUI List reuses an AppKit row drag state that can remain
                 // consumed after its first transfer. Lazy rows keep each gesture
                 // independent, and materialize icons only for visible content.
-                ScrollView {
-                    LazyVStack(spacing: 2) {
-                        ForEach(files) { file in row(file, order: order, originHint: originHints[file.id]) }
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(spacing: 2) {
+                            ForEach(files) { file in
+                                row(file, order: order, originHint: originHints[file.id]).id(file.id)
+                            }
+                        }
+                        .scrollTargetLayout()
+                        .dragContainer(for: ArchiveFileExport.self) { ids in
+                            ArchiveSelection.dragItems(ids, in: files).map {
+                                ArchiveFileExport(file: $0, root: module.savedFilesDirectory)
+                            }
+                        }
+                        .dragContainerSelection(state.selection.dragIDs(in: order))
+                        .padding(2)
                     }
-                    .padding(2)
-                }.scrollIndicators(.never)
+                    .scrollIndicators(.never)
+                    .scrollPosition(id: $state.scrollID, anchor: .top)
+                    .accessibilityIdentifier("file-archive-list")
+                    .onAppear {
+                        guard !restoredInitialScroll else { return }
+                        restoredInitialScroll = true
+                        guard let anchor = state.scrollID else { return }
+                        // A retained binding can already name the right row
+                        // while a newly mounted native scroll view stays at 0.
+                        // Restore once after its lazy targets are registered;
+                        // sheet dismissal and inventory refresh do not reapply it.
+                        DispatchQueue.main.async {
+                            guard state.scrollID == anchor,
+                                  currentContent?.order.contains(anchor) == true else { return }
+                            proxy.scrollTo(anchor, anchor: .top)
+                        }
+                    }
+                }
             }
             if module.imports > 0 {
                 HStack { ProgressView().controlSize(.small); Text("正在收录文件…").font(.caption) }
@@ -676,7 +749,11 @@ public struct FileTraySurface: View {
                 let result = try await module.archiveSnapshot(matching: request.query)
                 try Task.checkCancellation()
                 guard request == self.request else { return }
-                self.content = LoadedContent(request: request, snapshot: result)
+                if let anchor = state.scrollID, !result.order.contains(anchor) {
+                    let oldIndex = state.content?.snapshot.order.firstIndex(of: anchor) ?? 0
+                    state.scrollID = result.order.isEmpty ? nil : result.order[min(oldIndex, result.order.count - 1)]
+                }
+                state.content = FileArchiveLoadedContent(request: request, snapshot: result)
                 state.selection.retain(Set(result.order))
             } catch is CancellationError {
                 // A newer inventory/search, or leaving this page, owns the UI.
@@ -692,12 +769,41 @@ public struct FileTraySurface: View {
                 renaming = nil
             }
         }
+        .sheet(item: $previewFile) { file in
+            FileQuickLookSheet(file: file, savedFilesDirectory: module.savedFilesDirectory, results: files)
+        }
     }
+    // Separate the visual, input, menu and accessibility type-checking
+    // boundaries. Keep the same row identity and native gestures on older SDKs.
     private func row(_ file: SavedTrayFile, order: [UUID], originHint: String?) -> some View {
+        let selected = state.selection.ids.contains(file.id)
+        let source = originHint.map { "收录来源：" + (file.originDescription ?? $0) } ?? ""
+        let help = "双击打开保存副本；可拖到其他应用。" + (source.isEmpty ? "" : "\n" + source)
+        let traits: AccessibilityTraits = selected ? [.isSelected] : []
+        return interactiveRow(file, order: order, originHint: originHint, selected: selected)
+            .contextMenu { rowMenu(file) }
+            .accessibilityElement(children: .combine)
+            .accessibilityAction(.default) { select(file, order: order, flags: []) }
+            .accessibilityLabel(file.url.lastPathComponent)
+            .accessibilityValue(source)
+            .accessibilityAddTraits(traits)
+            .accessibilityIdentifier("file-archive-item-" + file.id.uuidString)
+            .help(help)
+    }
+
+    private func interactiveRow(_ file: SavedTrayFile, order: [UUID], originHint: String?, selected: Bool) -> some View {
+        rowContent(file, originHint: originHint, selected: selected)
+            .contentShape(Rectangle())
+            .onTapGesture(count: 2) { NSWorkspace.shared.open(file.url) }
+            .onTapGesture { select(file, order: order, flags: ArchiveSelectionInput.currentModifiers()) }
+            .draggable(containerItemID: file.id)
+    }
+
+    private func rowContent(_ file: SavedTrayFile, originHint: String?, selected: Bool) -> some View {
         HStack(spacing: 10) {
             if state.selecting {
-                Image(systemName: state.selection.ids.contains(file.id) ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(state.selection.ids.contains(file.id) ? Color.accentColor : .secondary)
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(selected ? Color.accentColor : .secondary)
                     .accessibilityHidden(true)
             }
             SavedFileIcon(url: file.url, size: 24)
@@ -713,34 +819,27 @@ public struct FileTraySurface: View {
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(.horizontal, 10).padding(.vertical, 8)
-        .background(state.selection.ids.contains(file.id) ? Color.accentColor.opacity(0.13) : .clear,
+        .background(selected ? Color.accentColor.opacity(0.13) : .clear,
                     in: RoundedRectangle(cornerRadius: 7))
-        .contentShape(Rectangle())
-        .onTapGesture(count: 2) { NSWorkspace.shared.open(file.url) }
-        .onTapGesture {
-            let flags = NSEvent.modifierFlags
-            state.selection.select(file.id, in: order, extending: flags.contains(.shift),
-                toggling: state.selecting || flags.contains(.command))
-        }
-        .onDrag { NSItemProvider(object: file.url as NSURL) }
-        .contextMenu {
-            Button("附加到草稿") { module.attach(file) }.disabled(!module.active)
-            Button("打开保存副本") { NSWorkspace.shared.open(file.url) }
-            Button("在 Finder 中显示保存副本") { NSWorkspace.shared.activateFileViewerSelecting([file.url]) }
-            Button("重命名…") { renaming = file; proposedName = file.url.lastPathComponent; showRename = true }
-            Divider()
-            Button("移到废纸篓", role: .destructive) {
-                remove(state.selection.ids.contains(file.id) ? state.selection.ids : [file.id])
-            }.disabled(module.mutations > 0)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(file.url.lastPathComponent)
-        .accessibilityValue(originHint.map { "收录来源：" + (file.originDescription ?? $0) } ?? "")
-        .accessibilityAddTraits(state.selection.ids.contains(file.id) ? [.isSelected] : [])
-        .accessibilityIdentifier("file-archive-item-" + file.id.uuidString)
-        .help("双击打开保存副本；可拖到其他应用。"
-            + (originHint.map { "\n收录来源：" + (file.originDescription ?? $0) } ?? ""))
     }
+
+    @ViewBuilder private func rowMenu(_ file: SavedTrayFile) -> some View {
+        Button("快速查看") { previewFile = file }
+        Button("附加到草稿") { module.attach(file) }.disabled(!module.active)
+        Button("打开保存副本") { NSWorkspace.shared.open(file.url) }
+        Button("在 Finder 中显示保存副本") { NSWorkspace.shared.activateFileViewerSelecting([file.url]) }
+        Button("重命名…") { renaming = file; proposedName = file.url.lastPathComponent; showRename = true }
+        Divider()
+        Button("移到废纸篓", role: .destructive) {
+            remove(state.selection.ids.contains(file.id) ? state.selection.ids : [file.id])
+        }.disabled(module.mutations > 0)
+    }
+
+    private func select(_ file: SavedTrayFile, order: [UUID], flags: NSEvent.ModifierFlags) {
+        state.selection.select(file.id, in: order, extending: flags.contains(.shift),
+            toggling: state.selecting || flags.contains(.command))
+    }
+
     private func remove(_ ids: Set<UUID>) {
         let ids = ids.intersection(currentContent?.order ?? [])
         guard !ids.isEmpty else { return }

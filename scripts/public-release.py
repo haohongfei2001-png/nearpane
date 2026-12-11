@@ -183,6 +183,18 @@ PUBLISHED_MODULES_BY_TAG = {
         },
         "lyricsNotaryID": "2441ef18-4d04-4cb0-8aff-d973f45e1605",
     },
+    # Release 476051224: immutable, independently read back 130 resources.
+    'nearpane-modules-0.0.10-130': {'hostBuild': 130,
+     'moduleTag': 'nearpane-modules-0.0.10-130',
+     'sourceRevision': '0481d85844d4f463cc747de7622e0d68703e8582',
+     'hostExecutableSHA256': '6991bd0734bd88c21731e049adc0a7391a01e68d3d7601d9ce5461a072d69271',
+     'hostBundleTreeSHA256': 'ed867a3af616cf6408f61be890f7f86cb6c980072012ef099347cc8ff98fe85f',
+     'catalogSHA256': 'c340cbaaecc82da3f5f6fc4d5c3e9334998a0157534a6fbb5dd3210e8c82e3f3',
+     'modules': {'com.holdsnow.nearpane.lyrictile': {'sha256': '62d0001f9fcb21a8d9d19e59779a09bf081127c7bf33695ff3ecde8b7942e9b8',
+                                                     'byteCount': 66051},
+                 'com.holdsnow.nearpane.riftlet': {'sha256': '6050049b5cd0cd438c289587f99a7ba4a499c699adb6db6443cc83180f6d4a41',
+                                                   'byteCount': 284765}},
+     'lyricsNotaryID': 'fb5c5639-f81b-4bec-b812-bc40b3b3d4d9'},
 }
 
 

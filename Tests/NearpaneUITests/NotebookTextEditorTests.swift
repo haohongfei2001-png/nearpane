@@ -387,8 +387,8 @@ import Testing
         let coordinator = try #require(paper.delegate as? NotebookTextEditor.Coordinator)
         let libraryCoordinator = libraryPaper.delegate
         let scroll = try #require(paper.enclosingScrollView)
-        let history = try #require(paper.undoManager)
-        #expect(libraryPaper.undoManager !== history)
+        let history = try #require(paper.commandUndoManager)
+        #expect(libraryPaper.commandUndoManager === history)
         try #require(window.makeFirstResponder(paper))
         history.groupsByEvent = false
         history.beginUndoGrouping()
@@ -409,7 +409,7 @@ import Testing
         try await settle { editor(in: sidebar, id: "quick-notes-editor") != nil }
         sidebar.layoutSubtreeIfNeeded(); scroll.layoutSubtreeIfNeeded()
         let returned = try #require(editor(in: sidebar, id: "quick-notes-editor"))
-        #expect(returned === paper && returned.delegate === coordinator && returned.undoManager === history)
+        #expect(returned === paper && returned.delegate === coordinator && returned.commandUndoManager === history)
         #expect(returned.selectedRange() == caret && abs(scroll.contentView.bounds.minY - origin.y) <= 0.5)
         try #require(window.makeFirstResponder(returned))
         history.undo()

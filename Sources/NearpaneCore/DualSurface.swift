@@ -32,6 +32,14 @@ public final class DualSurfaceSelection {
         if !favoriteIDs.contains(moduleID) { overflowExpanded = true }
     }
 
+    /// Using the already visible workspace adopts its presentation without
+    /// toggling it or changing the button board. Stale input cannot adopt a new
+    /// domain after the original workspace has been replaced or removed.
+    public func adoptCurrentDomain(_ moduleID: String) {
+        guard activeModuleID == moduleID, !manuallySelected else { return }
+        manuallySelected = true
+    }
+
     /// Automatic arrivals may replace another automatic presentation, but never
     /// interrupt a domain the user has explicitly selected.
     @discardableResult
@@ -52,19 +60,25 @@ public final class DualSurfaceSelection {
     /// Presentation filtering never changes module lifecycle or saved preferences.
     public func reconcile(availableModuleIDs: Set<String>) {
         if let activeModuleID, !availableModuleIDs.contains(activeModuleID) { closeDomain() }
-        if availableModuleIDs.isEmpty { overflowExpanded = false }
+        if availableModuleIDs.count <= DualSurfacePolicy.directEntryLimit { overflowExpanded = false }
     }
 }
 
-/// The sidebar exposes at most four user-pinned shortcuts in its compact state.
-/// All enabled modules remain discoverable in the expanded button board.
+/// Up to five available domains fit the same board as four favorites and More.
+/// Larger sets retain the user's saved shortcuts and an expanded button board.
 public enum DualSurfacePolicy {
+    public static let directEntryLimit = 5
     public static let favoriteLimit = 4
     public static let boardGap = 8.0
 
+    /// The visible compact entries, not a rewrite of the saved pin preference.
+    /// Apply surface eligibility first so a fullscreen or secondary surface does
+    /// not hide a directly reachable domain just because another surface has more.
     public static func favorites(_ preferences: [ModulePreference], content: PanelContent = .full,
                                  fullscreen: Bool = false) -> [ModulePreference] {
-        Array(enabled(preferences, content: content, fullscreen: fullscreen).filter(\.pinned).prefix(favoriteLimit))
+        let available = enabled(preferences, content: content, fullscreen: fullscreen)
+        if available.count <= directEntryLimit { return available }
+        return Array(available.filter(\.pinned).prefix(favoriteLimit))
     }
 
     /// Keep the current domain directly identifiable and closable when it is not
@@ -113,11 +127,19 @@ public enum DualSurfacePolicy {
     /// Cross-axis tracks adapt to the real panel thickness while every control
     /// retains its 56 pt side, 4 pt separation and 6 pt surrounding inset.
     public static func buttonBoardTracks(horizontal: Bool, thickness: Double? = nil) -> Int {
-        let maximum = horizontal ? 2 : 3
-        guard let thickness else { return maximum }
+        guard let thickness else { return horizontal ? 2 : 3 }
+        let maximum = horizontal ? 2 : directEntryLimit
         guard thickness.isFinite else { return 1 }
         let fitting = floor((max(0, thickness) - 12 + 4) / 60)
         return max(1, Int(min(Double(maximum), max(0, fitting))))
+    }
+
+    /// Keep visual rows in the user's order on every edge. On the top and
+    /// bottom edges the thickness limits rows rather than columns.
+    public static func buttonBoardColumns(count: Int, horizontal: Bool, thickness: Double) -> Int {
+        let tracks = buttonBoardTracks(horizontal: horizontal, thickness: thickness)
+        let total = max(1, count)
+        return horizontal ? (total - 1) / tracks + 1 : min(total, tracks)
     }
 
     public static func buttonBoardExtent(itemCount: Int, horizontal: Bool, showsOverflow: Bool = true,
@@ -170,7 +192,8 @@ public struct DualSurfaceLayout: Equatable, Sendable {
         }
         let active = activeModuleID.flatMap { enabled.contains($0) ? $0 : nil }
         self.activeModuleID = active
-        let favoriteCount = min(DualSurfacePolicy.favoriteLimit, max(0, min(enabled.count, favoriteButtonCount)))
+        let favoriteCount = enabled.count <= DualSurfacePolicy.directEntryLimit ? enabled.count
+            : min(DualSurfacePolicy.favoriteLimit, max(0, min(enabled.count, favoriteButtonCount)))
         let showsOverflow = enabled.count > favoriteCount
         let currentButtonCount = showsActiveOverflowButton && active != nil && showsOverflow ? 1 : 0
         let showsCancel = captureSessionActive && active != BuiltinCatalog.screenshots

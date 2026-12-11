@@ -172,6 +172,8 @@ struct TrayAttachmentDiagnosisTests {
     func confirmedReasonsIdentifyTheBrowserAndTheRecovery(result: ChromeSetupConnectionProbe.Result,
                                                         browser: AttachmentBrowser) async throws {
         try await withFixture(browser: browser) { fixture in
+            var permissionGuides = 0
+            fixture.tray.attachmentPermissionRequired = { permissionGuides += 1 }
             fixture.input.probe.immediateResult = result
             let row = try fixture.row()
             let press = try #require(fixture.tray.beginPress(row))
@@ -183,7 +185,12 @@ struct TrayAttachmentDiagnosisTests {
             #expect(!message.contains(browser == .chrome ? "Edge" : "Chrome"))
             switch result {
             case .javaScriptDisabled: #expect(message.contains("JavaScript") && message.contains("查看 → 开发者"))
-            case .permissionDenied: #expect(message.contains("隐私与安全性 → 自动化"))
+            case .permissionDenied:
+                #expect(message.contains("隐私与安全性 → 自动化"))
+                #expect(fixture.tray.boardFeedbackRecovery == .attachmentPermission)
+                #expect(permissionGuides == 1)
+                await fixture.tray.recoverFromBoardFeedback(.attachmentPermission)
+                #expect(permissionGuides == 2)
             case .permissionNotRequested: #expect(message.contains("macOS 提示") && message.contains("授权"))
             default: Issue.record("The fixture must provide a confirmed permission failure")
             }

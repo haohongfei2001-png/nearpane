@@ -1,0 +1,61 @@
+{
+  "sourceRevision": "0481d85844d4f463cc747de7622e0d68703e8582",
+  "tag": "nearpane-modules-0.0.10-130",
+  "hostBuild": 130,
+  "phase": "published-and-anonymously-verified",
+  "hostPublished": false,
+  "feedChanged": false,
+  "expectedAssets": {
+    "Nearpane-0.0.10-130-lyrics.zip": {
+      "sha256": "62d0001f9fcb21a8d9d19e59779a09bf081127c7bf33695ff3ecde8b7942e9b8",
+      "byteCount": 66051
+    },
+    "Nearpane-0.0.10-130-riftlet.zip": {
+      "sha256": "6050049b5cd0cd438c289587f99a7ba4a499c699adb6db6443cc83180f6d4a41",
+      "byteCount": 284765
+    },
+    "OfficialModules.json": {
+      "sha256": "c340cbaaecc82da3f5f6fc4d5c3e9334998a0157534a6fbb5dd3210e8c82e3f3",
+      "byteCount": 1298
+    },
+    "SHA256SUMS": {
+      "sha256": "cdb48c3f4fb0a6e4314d5a0e27e9157ddfe9d5b4991da888418c138f2e34e949",
+      "byteCount": 195
+    }
+  },
+  "latestBefore": "nearpane-v0.0.9",
+  "releaseID": 476051224,
+  "anonymousReadback": "PASS",
+  "publishedAt": "2026-12-10T01:34:36Z",
+  "assets": [
+    {
+      "id": 858133557,
+      "name": "Nearpane-0.0.10-130-lyrics.zip",
+      "size": 66051,
+      "digest": "sha256:62d0001f9fcb21a8d9d19e59779a09bf081127c7bf33695ff3ecde8b7942e9b8",
+      "browser_download_url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.10-130/Nearpane-0.0.10-130-lyrics.zip"
+    },
+    {
+      "id": 858133562,
+      "name": "Nearpane-0.0.10-130-riftlet.zip",
+      "size": 284765,
+      "digest": "sha256:6050049b5cd0cd438c289587f99a7ba4a499c699adb6db6443cc83180f6d4a41",
+      "browser_download_url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.10-130/Nearpane-0.0.10-130-riftlet.zip"
+    },
+    {
+      "id": 858133581,
+      "name": "OfficialModules.json",
+      "size": 1298,
+      "digest": "sha256:c340cbaaecc82da3f5f6fc4d5c3e9334998a0157534a6fbb5dd3210e8c82e3f3",
+      "browser_download_url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.10-130/OfficialModules.json"
+    },
+    {
+      "id": 858133575,
+      "name": "SHA256SUMS",
+      "size": 195,
+      "digest": "sha256:cdb48c3f4fb0a6e4314d5a0e27e9157ddfe9d5b4991da888418c138f2e34e949",
+      "browser_download_url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.10-130/SHA256SUMS"
+    }
+  ],
+  "latestAfter": "nearpane-v0.0.9"
+}

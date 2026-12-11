@@ -5,6 +5,29 @@ import Testing
 
 @MainActor
 struct PublicBoundaryRecoveryTests {
+    @Test func idleBoundarySkipsUnrelatedWindowsButKeepsEveryRecoveryRoute() {
+        let screen = SurfaceRect(width: 1440, height: 900)
+        let clear = SurfaceRect(width: 1200, height: 900)
+        let right = PublicBoundaryReservation(displayID: "main", screen: screen, usable: screen, ordinary: clear)
+        let front = PublicBoundarySurface(pid: 1, number: 1, frame: clear, onScreen: true)
+        let covered = PublicBoundarySurface(pid: 1, number: 2, frame: screen, onScreen: true)
+        let hidden = PublicBoundarySurface(pid: 1, number: 3, frame: screen, onScreen: false)
+
+        #expect(!PublicBoundarySurface.needsInventory([], adjusting: true, recovering: false))
+        #expect(!PublicBoundarySurface.needsInventory([hidden], adjusting: true, recovering: false))
+        #expect(PublicBoundarySurface.needsInventory([hidden, front], adjusting: true, recovering: false))
+        #expect(!PublicBoundarySurface.needsInventory([front], adjusting: false, recovering: false))
+        #expect(PublicBoundarySurface.needsInventory([], adjusting: false, recovering: true))
+        #expect(PublicBoundarySurface.needsInventory([hidden], adjusting: false, recovering: true))
+
+        #expect(!front.needsDetails(axFrame: clear, reservations: [right], recovering: false))
+        #expect(!hidden.needsDetails(axFrame: screen, reservations: [right], recovering: false))
+        #expect(front.needsDetails(axFrame: screen, reservations: [right], recovering: false))
+        #expect(covered.needsDetails(axFrame: clear, reservations: [right], recovering: false))
+        #expect(hidden.needsDetails(axFrame: screen, reservations: [], recovering: true))
+        #expect(front.needsDetails(axFrame: clear, reservations: [], recovering: true))
+    }
+
     private func temporarySupport() throws -> URL {
         let support = FileManager.default.temporaryDirectory
             .appendingPathComponent("nearpane-recovery-" + UUID().uuidString, isDirectory: true)
@@ -166,6 +189,51 @@ struct PublicBoundaryRecoveryTests {
         #expect(finished)
         #expect(restored.originalWindows == ["first", "second"])
         #expect(restored.pending.isEmpty && restored.adjustments == 0)
+    }
+
+    @Test func aLaterSaveRefusalReopensAvoidanceSettingsWithoutMovingRestoredWindows() async throws {
+        let support = try temporarySupport()
+        defer { try? FileManager.default.removeItem(at: support) }
+        let configuration = support.appendingPathComponent("host-configuration.json")
+        let store = FileConfigurationStore(url: configuration)
+        try await store.save(HostConfiguration())
+        let host = HostSession(store: store, includeSampleModules: false)
+        await host.start()
+        defer { host.stop() }
+        // A real failed atomic write leaves the current workspace choice in
+        // memory and makes the quit-time retry refuse, after windows restored.
+        try FileManager.default.removeItem(at: configuration)
+        try FileManager.default.createDirectory(at: configuration, withIntermediateDirectories: false)
+        #expect(await host.updateWorkspacePreferences { $0.excludedApps.insert("org.example.retained-choice") } == false)
+        let worker = SimulatedBoundaryRecoveryWorker()
+        await worker.allowSecondWindow()
+        let boundary = PublicBoundaryAvoidance(support: support, worker: worker)
+        boundary.setEnabled(true)
+        let preference = support.appendingPathComponent("PublicBoundary/preferences.json")
+        let savedPreference = try Data(contentsOf: preference)
+        boundary.start(host: host)
+        #expect(await boundary.finish(processes: [], visibleAreas: [], trusted: true))
+        #expect(await host.stopAfterSavingConfiguration() == false)
+        #expect(host.isRunning && host.configurationSaveFailed)
+        #expect(host.unsavedWorkspacePreferences?.excludedApps.contains("org.example.retained-choice") == true)
+
+        // The production rollback calls this only after its finish/drain awaits
+        // have returned. It must unlock controls without reapplying avoidance.
+        boundary.resumeAfterCancelledQuit()
+        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
+        let recovered = await worker.readback()
+        #expect(boundary.enabled && boundary.recoveringAfterQuit)
+        #expect(recovered.originalWindows == ["first", "second"] && recovered.adjustments == 0)
+        #expect((try? Data(contentsOf: preference)) == savedPreference)
+
+        boundary.setEnabled(false)
+        #expect(!boundary.enabled && !boundary.recoveringAfterQuit && boundary.settingsIssue == nil)
+        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
+        #expect(await worker.readback().adjustments == 0)
+        boundary.setEnabled(true)
+        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
+        #expect(await worker.readback().adjustments == 2)
+        #expect(await boundary.finish(processes: [], visibleAreas: [], trusted: true))
     }
 
     @Test func desktopGateRejectsStaleOrFutureOrdinaryObservationsAndChangesGeneration() {

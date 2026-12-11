@@ -56,11 +56,42 @@ protocol TrayFileStorage: Sendable {
     func saveDownload(_ source: URL, matching expected: TrayFileFingerprint) async throws -> SavedTrayFile
     func recent(now: Date) async throws -> [SavedTrayFile]
     func inventory(now: Date) async throws -> TrayFileInventory
+    func retainedInventory() async throws -> TrayFileInventory
     func trash(_ file: SavedTrayFile, using move: @Sendable (URL) throws -> Void) async throws
     func rename(_ file: SavedTrayFile, to name: String) async throws -> SavedTrayFile
 }
 
 extension TrayFileStorage {
+    /// Both drag targets can receive the URLs exported by this very archive.
+    /// Suppress only an existing payload in our own UUID directory. Names,
+    /// import origins and content hashes do not identify a self-drop.
+    func saveDroppedCopy(_ source: URL) async throws -> SavedTrayFile? {
+        guard source.isFileURL else { throw CocoaError(.fileReadUnsupportedScheme) }
+        let parent = source.deletingLastPathComponent()
+        let resolved = parent.resolvingSymlinksInPath()
+        let directRecord = UUID(uuidString: parent.lastPathComponent) != nil
+        let resolvedRecord = UUID(uuidString: resolved.lastPathComponent) != nil
+        if directRecord || resolvedRecord {
+            let archive = root.resolvingSymlinksInPath().path
+            if directRecord, parent.deletingLastPathComponent().resolvingSymlinksInPath().path == archive {
+                // A replaced record directory must not redirect an old URL to
+                // an unrelated external file, even if the leaf is regular.
+                var info = stat()
+                guard lstat(parent.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else {
+                    throw CocoaError(.fileReadNoPermission)
+                }
+            }
+            if resolvedRecord, resolved.deletingLastPathComponent().path == archive {
+                _ = try TrayFileFingerprint.read(source)
+                return nil
+            }
+        }
+        return try await save(source)
+    }
+
+    func retainedInventory() async throws -> TrayFileInventory {
+        try await inventory(now: .now)
+    }
     func saveDownload(_ source: URL, matching expected: TrayFileFingerprint) async throws -> SavedTrayFile {
         throw CocoaError(.featureUnsupported)
     }
@@ -219,6 +250,14 @@ actor TrayFileStore: TrayFileStorage {
     }
 
     func inventory(now: Date = .now) async throws -> TrayFileInventory {
+        try scan(repairRestoredFiles: true)
+    }
+
+    func retainedInventory() async throws -> TrayFileInventory {
+        try scan(repairRestoredFiles: false)
+    }
+
+    private func scan(repairRestoredFiles: Bool) throws -> TrayFileInventory {
         let fm = FileManager.default
         let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey, .creationDateKey, .contentModificationDateKey]
         let folders: [URL]
@@ -294,7 +333,7 @@ actor TrayFileStore: TrayFileStorage {
                 guard let payload, let date = record?.savedAt ?? attrs.creationDate ?? attrs.contentModificationDate else {
                     incomplete = true; continue
                 }
-                if record?.trashed == true {
+                if repairRestoredFiles, record?.trashed == true {
                     // Finder Put Back reactivates this record. Consume the
                     // marker so a later missing active file is not mistaken
                     // for another successful trash operation. A failed repair

@@ -86,7 +86,8 @@ public struct EdgeSurfaceView: View {
         GeometryReader { geometry in
             let horizontal = selectedEdge.isHorizontal
             let preferences = eligiblePreferences
-            let notesEnabled = preferences.contains { $0.id == BuiltinCatalog.memo }
+            let notesEnabled = domainSelection.activeModuleID == BuiltinCatalog.memo &&
+                preferences.contains { $0.id == BuiltinCatalog.memo }
             let notesHeight = notesEnabled
                 ? (modules?.notebook.sidebarHeight(width: horizontal ? 240 : geometry.size.width) ?? 112) : 112
             // Measure against the available work area, not the window's previous
@@ -253,6 +254,14 @@ public struct EdgeSurfaceView: View {
         return ZStack(alignment: .topLeading) {
             if let id = activeID, let rect = layout.frame(for: id) {
                 activeWorkspace(id: id, layout: layout)
+                    .background(alignment: .topLeading) {
+                        DomainWorkspaceInteraction(active: !showsOverflow && !domainSelection.manuallySelected) {
+                            domainSelection.adoptCurrentDomain(id)
+                        }
+                        .frame(width: rect.width, height: rect.height)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                    }
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("nearpane-domain-workspace-" + id)
                     .place(in: rect)
@@ -300,7 +309,10 @@ public struct EdgeSurfaceView: View {
                     }
                 case BuiltinCatalog.files:
                     #if canImport(NearpaneTray)
-                    if let files = modules?.fileTray { FileTraySurface(files, settings: settings) }
+                    if let files = modules?.fileTray {
+                        FileTraySurface(files, settings: settings, acceptDrop: acceptFileDrop,
+                            onContentUse: { domainSelection.adoptCurrentDomain(BuiltinCatalog.files) })
+                    }
                     #else
                     EmptyView()
                     #endif
@@ -310,7 +322,10 @@ public struct EdgeSurfaceView: View {
                     if let notebook = modules?.notebook { notes(notebook) }
                 case BuiltinCatalog.lyrics:
                     #if canImport(NearpaneLyricsModule)
-                    if let lyrics = modules?.lyrics { HostLyricsCard(lyrics: lyrics, presented: display?.interactionVisible != false) }
+                    if let lyrics = modules?.lyrics {
+                        HostLyricsCard(lyrics: lyrics, presented: display?.interactionVisible != false,
+                            onContentUse: { domainSelection.adoptCurrentDomain(BuiltinCatalog.lyrics) })
+                    }
                     #else
                     EmptyView()
                     #endif
@@ -403,7 +418,8 @@ public struct EdgeSurfaceView: View {
     @ViewBuilder private var screenshots: some View {
         #if canImport(NearpaneTray)
         if let tray = modules?.tray, host.registry.states[BuiltinCatalog.screenshots] == .resident {
-            TraySurface(tray, left: selectedEdge == .left, settings: settings, edge: selectedEdge, showsCaptureControls: true)
+            TraySurface(tray, left: selectedEdge == .left, settings: settings, edge: selectedEdge, showsCaptureControls: true,
+                onContentUse: { domainSelection.adoptCurrentDomain(BuiltinCatalog.screenshots) })
         } else { unavailableTray }
         #else
         unavailableTray

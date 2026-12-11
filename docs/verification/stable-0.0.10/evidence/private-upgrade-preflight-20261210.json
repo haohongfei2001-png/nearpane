@@ -1,0 +1,140 @@
+{
+  "scope": "Real signed public 129 and fixed notarized 130; private feed and archive signatures verified on authorized signing Mac, then exact assets fetched by clean hosted runners. First two runs stopped before app launch at network fixture setup. Not a product failure or release pass.",
+  "privateFeed": {
+    "scope": "private runner-only HTTPS fixture; actual production Ed25519 signatures and exact notarized candidate; no production publication",
+    "targetSource": "0481d85844d4f463cc747de7622e0d68703e8582",
+    "releaseID": 475972127,
+    "draft": true,
+    "feedAssetID": 857974482,
+    "feedSHA256": "460e34de49577ea01dbbce845578aee69a9bc31a59004723789d17928d34f56d",
+    "feedBytes": 1324,
+    "targetAssetID": 857792744,
+    "targetSHA256": "2f0aed32a2df556d261057e052d2094f03bdc71cf23106b124edf6c705ffa2a4",
+    "targetBytes": 25311242,
+    "enclosureURL": "https://nearpane.com/updates/nearpane/qualification-0481d85/Nearpane-0.0.10-130-arm64.zip",
+    "feedAndArchiveSignatures": "PASS",
+    "decision": "HOLD"
+  },
+  "attempts": [
+    {
+      "run": 48443188419,
+      "job": 148799983200,
+      "driverSource": "cb6ca3eec3edb53d6f9588f127d9293941769b1e",
+      "status": "FAIL",
+      "reason": "Isolated network fixture cleanup failed: trust: Command '['sudo', '-n', '/usr/bin/security', 'remove-trusted-cert', '-d', '/Users/runner/work/_temp/nearpane-install-05befe242a68429f995ce842be87362d/private-https/root.pem']' timed out after 30 seconds",
+      "checks": {
+        "GatekeeperEnabledOnRunner": "PASS",
+        "bothExactSignedNotarizedAppIdentities": "PASS",
+        "noPriorProductState": "PASS",
+        "usableWindowServerSession": "PASS"
+      },
+      "fixtureCleanup": {
+        "errors": [
+          "trust: Command '['sudo', '-n', '/usr/bin/security', 'remove-trusted-cert', '-d', '/Users/runner/work/_temp/nearpane-install-05befe242a68429f995ce842be87362d/private-https/root.pem']' timed out after 30 seconds"
+        ],
+        "originalHostsRestored": true,
+        "scope": "disposable runner only; no certificate or key in evidence",
+        "status": "FAIL"
+      },
+      "fixtureSetupFailure": null,
+      "baseline": {
+        "archiveSHA256": "945537c23b0e36e7bace7389e917e7994d7402fb38b953d4b497e2c3942a55d2",
+        "build": 129,
+        "bundleTreeSHA256": "9f60d14de5df34389e4a38d7e0e2cabc9f730e6b4e8dbf345f55f6a45c9f3c60",
+        "cdHash": "a593c760e814899b675ce2a883edc8fee67ddc90",
+        "executableSHA256": "936d65b37c7966d72c776308822a8351d2de3cbe1ac0ea28a30251bbea0090f6",
+        "publicKey": "4Z3wYEF+qLKWJF0QaAefYBWWUys7PaAW2dFANwLcmUI=",
+        "source": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9"
+      },
+      "target": {
+        "archiveSHA256": "2f0aed32a2df556d261057e052d2094f03bdc71cf23106b124edf6c705ffa2a4",
+        "build": 130,
+        "bundleTreeSHA256": "ed867a3af616cf6408f61be890f7f86cb6c980072012ef099347cc8ff98fe85f",
+        "cdHash": "8012d89d39a2a8958711d29d7d9118ea369d5407",
+        "draftReleaseID": 475972127,
+        "executableSHA256": "6991bd0734bd88c21731e049adc0a7391a01e68d3d7601d9ce5461a072d69271",
+        "feedSHA256": "460e34de49577ea01dbbce845578aee69a9bc31a59004723789d17928d34f56d",
+        "publicKey": "4Z3wYEF+qLKWJF0QaAefYBWWUys7PaAW2dFANwLcmUI=",
+        "source": "0481d85844d4f463cc747de7622e0d68703e8582"
+      },
+      "rawReceiptSHA256": "c1af3c87b95a966f17bcd71b85a72705f05f970949c178da30a65232fa802175",
+      "actualSparkleDownloadOrInstall": false
+    },
+    {
+      "run": 48443662215,
+      "job": 148801589333,
+      "driverSource": "886aa8b1804b2ae42e135265533e6f26f41b1a84",
+      "status": "FAIL",
+      "reason": "Runner hostname does not resolve exclusively to loopback: {'185.199.109.153', '185.199.108.153'}",
+      "checks": {
+        "GatekeeperEnabledOnRunner": "PASS",
+        "bothExactSignedNotarizedAppIdentities": "PASS",
+        "noPriorProductState": "PASS",
+        "usableWindowServerSession": "PASS"
+      },
+      "fixtureCleanup": {
+        "errors": [
+          "trust-settings: Command '['sudo', '-n', '/usr/bin/security', 'remove-trusted-cert', '-d', '/Users/runner/work/_temp/nearpane-install-e976bd4861e549ee801337d01b6ee7a0/private-https/root.pem']' timed out after 8 seconds"
+        ],
+        "originalHostsRestored": true,
+        "scope": "disposable runner only; no certificate or key in evidence",
+        "status": "FAIL"
+      },
+      "fixtureSetupFailure": "Runner hostname does not resolve exclusively to loopback: {'185.199.109.153', '185.199.108.153'}",
+      "baseline": {
+        "archiveSHA256": "945537c23b0e36e7bace7389e917e7994d7402fb38b953d4b497e2c3942a55d2",
+        "build": 129,
+        "bundleTreeSHA256": "9f60d14de5df34389e4a38d7e0e2cabc9f730e6b4e8dbf345f55f6a45c9f3c60",
+        "cdHash": "a593c760e814899b675ce2a883edc8fee67ddc90",
+        "executableSHA256": "936d65b37c7966d72c776308822a8351d2de3cbe1ac0ea28a30251bbea0090f6",
+        "publicKey": "4Z3wYEF+qLKWJF0QaAefYBWWUys7PaAW2dFANwLcmUI=",
+        "source": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9"
+      },
+      "target": {
+        "archiveSHA256": "2f0aed32a2df556d261057e052d2094f03bdc71cf23106b124edf6c705ffa2a4",
+        "build": 130,
+        "bundleTreeSHA256": "ed867a3af616cf6408f61be890f7f86cb6c980072012ef099347cc8ff98fe85f",
+        "cdHash": "8012d89d39a2a8958711d29d7d9118ea369d5407",
+        "draftReleaseID": 475972127,
+        "executableSHA256": "6991bd0734bd88c21731e049adc0a7391a01e68d3d7601d9ce5461a072d69271",
+        "feedSHA256": "460e34de49577ea01dbbce845578aee69a9bc31a59004723789d17928d34f56d",
+        "publicKey": "4Z3wYEF+qLKWJF0QaAefYBWWUys7PaAW2dFANwLcmUI=",
+        "source": "0481d85844d4f463cc747de7622e0d68703e8582"
+      },
+      "rawReceiptSHA256": "752206c9d41a4c8d8849af14b73671d748e0b40f219129e7fdb72c4ad940a3f7",
+      "actualSparkleDownloadOrInstall": false
+    },
+    {
+      "run": 48444025555,
+      "job": 148802827942,
+      "driverSource": "07bf6e0d3faa6acba2c0070035893b487749b4d9",
+      "status": "FAIL",
+      "reason": "Isolated network fixture cleanup failed: certificate-and-trust: Command '['sudo', '-n', '/usr/bin/security', 'delete-certificate', '-t', '-Z', '9F38A672AC5F20857ADCF73B91B35C5F517F2ACB', '/Library/Keychains/System.keychain']' timed out after 10 seconds",
+      "checks": {
+        "GatekeeperEnabledOnRunner": "PASS",
+        "actualSparkleDownloadAndPreparedInstallation": "PASS",
+        "bothExactSignedNotarizedAppIdentities": "PASS",
+        "loopbackHTTPSAndSystemTrust": "PASS",
+        "noPriorProductState": "PASS",
+        "oldNormalExitAndWriterRelease": "PASS",
+        "realNotebookEditBeforeUpdate": "PASS",
+        "samePathExactNotarized130ReplacementAndDataPreserved": "PASS",
+        "updatedNormalExitAndWriterRelease": "PASS",
+        "updatedNormalOpenProfileAndNotebookReadback": "PASS",
+        "usableWindowServerSession": "PASS"
+      },
+      "fixtureCleanup": {
+        "errors": [
+          "certificate-and-trust: Command '['sudo', '-n', '/usr/bin/security', 'delete-certificate', '-t', '-Z', '9F38A672AC5F20857ADCF73B91B35C5F517F2ACB', '/Library/Keychains/System.keychain']' timed out after 10 seconds"
+        ],
+        "originalHostsRestored": true,
+        "scope": "disposable runner only; no certificate or key in evidence",
+        "status": "FAIL"
+      },
+      "rawReceiptSHA256": "8a2529fd725056f5cbd49d19fab99107bbdcf379665dd53631f0328f33dd20d0",
+      "actualSparkleDownloadOrInstall": true,
+      "productPath": "all 11 checks PASS; runner certificate trust metadata command timed out, unique certificate removed by fallback; no full-run pass claimed"
+    }
+  ],
+  "finalRun": 48444372022
+}

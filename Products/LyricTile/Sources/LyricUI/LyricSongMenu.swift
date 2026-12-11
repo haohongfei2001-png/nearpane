@@ -6,7 +6,8 @@ import SwiftUI
 struct LyricSongMenu: NSViewRepresentable {
     @ObservedObject var model: LyricAppModel
     let dark: Bool
-    func makeCoordinator() -> Coordinator { Coordinator(model: model) }
+    var onContentUse: () -> Void = {}
+    func makeCoordinator() -> Coordinator { Coordinator(model: model, onContentUse: onContentUse) }
     func makeNSView(context: Context) -> NSButton {
         let button = NSButton(title: "", target: context.coordinator, action: #selector(Coordinator.open(_:)))
         button.isBordered = false
@@ -24,6 +25,7 @@ struct LyricSongMenu: NSViewRepresentable {
         return button
     }
     func updateNSView(_ button: NSButton, context: Context) {
+        context.coordinator.onContentUse = onContentUse
         button.title = model.title
         button.isEnabled = model.snapshot.selection != nil
         button.contentTintColor = LyricPalette.primary(dark: dark)
@@ -33,13 +35,17 @@ struct LyricSongMenu: NSViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, NSMenuDelegate {
         let model: LyricAppModel
-        init(model: LyricAppModel) { self.model = model }
+        var onContentUse: () -> Void
+        init(model: LyricAppModel, onContentUse: @escaping () -> Void = {}) {
+            self.model = model; self.onContentUse = onContentUse
+        }
         @objc func open(_ sender: NSButton) {
+            onContentUse()
             let menu = NSMenu()
             menu.delegate = self
             menu.autoenablesItems = false
             add(LyricLocalization.text("打开播放器", "Open player"), "player", to: menu, enabled: model.snapshot.player != nil)
-            add(LyricLocalization.text("完整歌词", "Full lyrics"), "full", to: menu, enabled: model.document != nil)
+            add(LyricLocalization.text("完整歌词", "Full lyrics"), "full", to: menu, enabled: model.snapshot.selection != nil)
             menu.addItem(.separator())
             if model.document == nil && model.settings.onlineLyrics {
                 add(LyricLocalization.text("重新查找歌词", "Retry lyric lookup"), "retry", to: menu, enabled: !model.isResolving)

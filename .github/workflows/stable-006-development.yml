@@ -1,7 +1,7 @@
 name: Stable development
 on:
   push:
-    branches: [feature/0.0.6-stable-maturity, feature/stable-006-integration, feature/stable-007-core-experience, feature/stable-008-dual-surface, fix/stable-009-maturity]
+    branches: [feature/0.0.6-stable-maturity, feature/stable-006-integration, feature/stable-007-core-experience, feature/stable-008-dual-surface, fix/stable-009-maturity, feature/stable-010-experience, feature/continuous-workbench]
     paths:
       - 'Sources/**'
       - 'Tests/**'
@@ -86,15 +86,32 @@ jobs:
         run: |
           mkdir -p build/stable-development
           set -o pipefail
+          if [[ "${{ github.ref_name }}" == "feature/continuous-workbench" ]]; then
+            xcrun swiftc -parse-as-library -swift-version 6 scripts/acceptance/stable-maturity/drop-fixture.swift -o build/stable-development/archive-drop-fixture
+            export NEARPANE_ARCHIVE_DRAG_FIXTURE="$PWD/build/stable-development/archive-drop-fixture"
+          fi
           # One source suite covers the shared changes; native scenarios below
           # exercise Stable. The separate desktop workflow retains eight-window
           # Spaces/SCStream qualification without making it a Stable dependency.
-          bash scripts/test.sh --no-parallel 2>&1 | tee build/stable-development/tests.log
-      - name: Preserve test failures before the independent application build
-        if: ${{ failure() && !cancelled() }}
+          # 0.0.10 and 0.0.11 change content editing, navigation and the shared button/tray surfaces.
+          # Keep the whole tray suite plus their state/data/IME regressions; unchanged
+          # R4 and ordinary-window qualification remain on their established workflows.
+          if [[ "${{ github.ref_name }}" == "feature/stable-010-experience" || "${{ github.ref_name }}" == "feature/continuous-workbench" ]]; then
+            bash scripts/test-native-appkit.sh --no-parallel --filter 'NearpaneTrayTests|NearpaneLyricsTests|DualSurfaceTests|DomainButtonBoardTests|DomainWorkspace.*Tests|NativeActionButtonTests|MainWindowNavigationTests|SettingsExperienceTests|StableNotebookIntegrationTests|Notebook.*Tests|ContinuousNotebookEditingTests|QuickNotes.*Tests|Task.*Tests|HostLyricsPresentationTests|PublicReleasePresetTests|WorkspacePanelTests|PublicBoundaryPolicyTests|PublicBoundaryPresentationTests|FullscreenRuntimeTransitionTests|FullscreenEmptyDesktopReturnTests|FullscreenRailAnchoringTests|FullscreenLyricMountTests|UpdateRelaunchTests|EmbeddedUpdateUserDriverTests|ApplicationTerminationPreparationTests|AsyncConfigurationSavingTests|PublicBoundaryStorageTests|PublicBoundaryRecoveryTests' 2>&1 | tee build/stable-development/tests.log
+          else
+            bash scripts/test-native-appkit.sh --no-parallel 2>&1 | tee build/stable-development/tests.log
+          fi
+          # An AppKit event can stop Swift's async-main run loop and exit 0
+          # before the tests finish. Require the runner's actual final result.
+          if ! grep -Eq 'Test run with [1-9][0-9]* tests?.* passed' build/stable-development/tests.log; then
+            echo 'Swift Testing did not report a completed passing run.' >&2
+            exit 1
+          fi
+      - name: Preserve native receipts before the independent application build
+        if: ${{ !cancelled() && (failure() || github.ref_name == 'feature/continuous-workbench') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Nearpane-stable-test-failure-${{ runner.arch }}-${{ github.sha }}
+          name: Nearpane-stable-test-${{ github.ref_name == 'feature/continuous-workbench' && 'receipts' || 'failure' }}-${{ runner.arch }}-${{ github.sha }}
           path: |
             build/stable-development/tests.log
             build/stable-development/native-test-images
@@ -169,7 +186,7 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
       - name: Exercise ordinary window avoidance and restoration
-        if: ${{ !cancelled() && hashFiles('build/stable-development/package/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        if: ${{ github.ref_name != 'feature/stable-010-experience' && !cancelled() && hashFiles('build/stable-development/package/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         timeout-minutes: 10
         run: |
           python3 - <<'PY'
@@ -184,7 +201,7 @@ jobs:
           PY
       - name: Exercise a real browser native fullscreen window
         id: browser_native
-        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        if: ${{ github.ref_name != 'feature/stable-010-experience' && !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         timeout-minutes: 5
         run: python3 -B scripts/acceptance/browser-fullscreen.py build/debug/Nearpane.app --output build/stable-development/fullscreen-browser
       - name: Preserve the failed browser fullscreen state immediately
@@ -200,7 +217,7 @@ jobs:
         timeout-minutes: 10
         run: python3 -B scripts/acceptance/stable-settings/run.py build/debug/Nearpane.app
       - name: Observe Stage Manager with the real panel on the cloud desktop
-        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        if: ${{ github.ref_name != 'feature/stable-010-experience' && !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         timeout-minutes: 5
         # Observation only: screenshots must establish actual thumbnail clearance.
         # Missing cloud Accessibility or a disabled system switch is NOT_RUN.

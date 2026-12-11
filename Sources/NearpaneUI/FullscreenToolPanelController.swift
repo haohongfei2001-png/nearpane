@@ -7,12 +7,18 @@ import NearpaneVoice
 import NearpaneTray
 #endif
 
-private final class ToolPanel: NSPanel {
+final class ToolPanel: NSPanel, NativeEditingFocusWindow {
     var permitInteraction: (() -> Bool)?
     var interactionInvalidated: (() -> Void)?
     private var editingWasRequested = false
     override var canBecomeKey: Bool { editingWasRequested && permitInteraction?() == true }
     override var canBecomeMain: Bool { false }
+
+    func prepareForEditing() -> Bool {
+        guard permitInteraction?() == true else { return false }
+        editingWasRequested = true
+        return true
+    }
 
     override func sendEvent(_ event: NSEvent) {
         if event.type != .appKitDefined && event.type != .systemDefined && event.type != .applicationDefined {
@@ -24,8 +30,7 @@ private final class ToolPanel: NSPanel {
                 let editor = (view as? NSTextView).map { $0.isEditable } == true ||
                     (view as? NSTextField).map { $0.isEditable && $0.isEnabled } == true
                 if editor {
-                    editingWasRequested = true
-                    makeKey(); makeFirstResponder(view)
+                    focusForEditing(view)
                     break
                 }
                 target = view.superview

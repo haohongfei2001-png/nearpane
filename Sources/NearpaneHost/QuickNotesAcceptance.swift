@@ -137,8 +137,17 @@ import NearpaneUI
             let toggled = try await UnifiedWorkbenchAcceptance.press("task-board-toggle-" + taskID.uuidString,
                 in: main, diagnostics: output)
             try check("task-completion-in-place", toggled && state().records.first(where: { $0.id == taskID })?.isCompleted == true,
-                "Completion state changes without moving or deleting the task.", evidence: "native-accessibility-press")
+                "Completion keeps the task identity while it leaves the unfinished filter.", evidence: "native-accessibility-press")
             guard toggled else { throw Failure("Task completion control was not operable.") }
+            let undone = try await UnifiedWorkbenchAcceptance.press("tasks-undo-completion", in: main, diagnostics: output)
+            let restored = state().records.first { $0.id == taskID }
+            try check("task-completion-undo", undone && restored?.body == taskText && restored?.isCompleted == false,
+                "The visible undo action restores the same unfinished task and its text.", evidence: "native-accessibility-press")
+            guard undone, restored?.isCompleted == false else { throw Failure("Task completion undo failed.") }
+            let completedAgain = try await UnifiedWorkbenchAcceptance.press("task-board-toggle-" + taskID.uuidString,
+                in: main, diagnostics: output)
+            try check("task-completion-after-undo", completedAgain && state().records.first(where: { $0.id == taskID })?.isCompleted == true,
+                "The original control is available again without leaving the current filter.", evidence: "native-accessibility-press")
 
             navigation.showNotebookLibrary()
             try await Task.sleep(for: .milliseconds(150))

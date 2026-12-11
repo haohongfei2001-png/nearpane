@@ -1,0 +1,112 @@
+{
+  "version": "0.0.10",
+  "build": 130,
+  "sourceRevision": "0481d85844d4f463cc747de7622e0d68703e8582",
+  "sourceState": "clean",
+  "signing": "DEVELOPER_ID",
+  "notarization": "ACCEPTED_APP_MODULE_AND_DMG",
+  "gatekeeper": "PASS",
+  "decision": "HOLD",
+  "realProductAcceptance": "NOT_RUN",
+  "artifacts": {
+    "Nearpane-0.0.10-130-arm64.dmg": {
+      "byteCount": 29455503,
+      "sha256": "5a1a77415d1171e1b53af37854ac7cf5db681984f57592818d4c08cd3df129bd"
+    },
+    "Nearpane-0.0.10-130-arm64.zip": {
+      "byteCount": 25311242,
+      "sha256": "2f0aed32a2df556d261057e052d2094f03bdc71cf23106b124edf6c705ffa2a4"
+    },
+    "Nearpane-0.0.10-130-lyrics.zip": {
+      "byteCount": 66051,
+      "sha256": "62d0001f9fcb21a8d9d19e59779a09bf081127c7bf33695ff3ecde8b7942e9b8"
+    },
+    "Nearpane-0.0.10-130-riftlet.zip": {
+      "byteCount": 284765,
+      "sha256": "6050049b5cd0cd438c289587f99a7ba4a499c699adb6db6443cc83180f6d4a41"
+    }
+  },
+  "app": {
+    "bundleIdentifier": "com.holdsnow.nearpane.alpha",
+    "version": "0.0.10",
+    "build": 130,
+    "executableSHA256": "6991bd0734bd88c21731e049adc0a7391a01e68d3d7601d9ce5461a072d69271",
+    "bundleTreeSHA256": "ed867a3af616cf6408f61be890f7f86cb6c980072012ef099347cc8ff98fe85f",
+    "architectures": [
+      "arm64"
+    ]
+  },
+  "notaryReceipts": {
+    "lyrics": {
+      "id": "fb5c5639-f81b-4bec-b812-bc40b3b3d4d9",
+      "status": "Accepted",
+      "archiveSHA256": "62d0001f9fcb21a8d9d19e59779a09bf081127c7bf33695ff3ecde8b7942e9b8"
+    },
+    "app": {
+      "id": "27dd6acc-fafa-4679-97d8-22faa60208ca",
+      "status": "Accepted",
+      "archiveSHA256": "f85ee91f4649ddea2ade1faa3cfd482bbd5bd02009d906767572a44b37a5dd97"
+    },
+    "installer": {
+      "id": "df1a52b9-05f9-4dc8-b6a8-5b8f8955e844",
+      "status": "Accepted",
+      "archiveSHA256": "ea308e7698220c196c464c53cd11be58ac7ce85330dc6430a063d2df924e8866",
+      "stapledSHA256": "5a1a77415d1171e1b53af37854ac7cf5db681984f57592818d4c08cd3df129bd"
+    }
+  },
+  "engineeringDraft": {
+    "draftReleaseID": 475972127,
+    "draft": true,
+    "prerelease": true,
+    "publishedAt": null,
+    "tag": "nearpane-engineering-0.0.10-130-0481d85",
+    "targetSource": "0481d85844d4f463cc747de7622e0d68703e8582",
+    "assets": [
+      {
+        "id": 857792719,
+        "name": "Nearpane-0.0.10-130-arm64.dmg",
+        "size": 29455503,
+        "digest": "sha256:5a1a77415d1171e1b53af37854ac7cf5db681984f57592818d4c08cd3df129bd",
+        "state": "uploaded"
+      },
+      {
+        "id": 857792744,
+        "name": "Nearpane-0.0.10-130-arm64.zip",
+        "size": 25311242,
+        "digest": "sha256:2f0aed32a2df556d261057e052d2094f03bdc71cf23106b124edf6c705ffa2a4",
+        "state": "uploaded"
+      },
+      {
+        "id": 857792723,
+        "name": "Nearpane-0.0.10-130-lyrics.zip",
+        "size": 66051,
+        "digest": "sha256:62d0001f9fcb21a8d9d19e59779a09bf081127c7bf33695ff3ecde8b7942e9b8",
+        "state": "uploaded"
+      },
+      {
+        "id": 857792741,
+        "name": "Nearpane-0.0.10-130-riftlet.zip",
+        "size": 284765,
+        "digest": "sha256:6050049b5cd0cd438c289587f99a7ba4a499c699adb6db6443cc83180f6d4a41",
+        "state": "uploaded"
+      },
+      {
+        "id": 857792742,
+        "name": "package-verification.json",
+        "size": 4971,
+        "digest": "sha256:1d1c4c799d3a54eb368328fa2937e7e71932e483c8dba579c50df807151fd228",
+        "state": "uploaded"
+      },
+      {
+        "id": 857792785,
+        "name": "SHA256SUMS",
+        "size": 387,
+        "digest": "sha256:957a76185d159e19268e8d71b52583355003babcfeee9cb7b43b2a3eed2bac2f",
+        "state": "uploaded"
+      }
+    ],
+    "status": "STAGED_HOLD",
+    "automaticUpdatePublished": false
+  },
+  "packageVerificationSHA256": "1d1c4c799d3a54eb368328fa2937e7e71932e483c8dba579c50df807151fd228"
+}

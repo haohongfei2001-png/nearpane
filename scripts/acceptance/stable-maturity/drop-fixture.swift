@@ -311,7 +311,25 @@ private func picture(_ index: Int) -> CGImage {
         receiver.changed = { [weak self] in self?.writeState() }
     }
     func applicationDidFinishLaunching(_ notification: Notification) {
-        window.center(); window.makeKeyAndOrderFront(nil)
+        window.center()
+        if ProcessInfo.processInfo.environment["NEARPANE_ARCHIVE_TEST_RECEIVER"] == "1",
+           let screen = NSScreen.screens.first {
+            // The regular 720 pt fixture covers the center of the 560 pt
+            // archive on a 1024 pt desktop, even with the drop view clear.
+            // In this receiver-only process remove the unused drag sources.
+            // Preserve the exact 388 x 244 drop view, registration and toggle.
+            for view in window.contentView?.subviews ?? [] where view !== receiver && view !== toggle {
+                view.removeFromSuperview()
+            }
+            window.setContentSize(NSSize(width: 412, height: 308))
+            receiver.setFrameOrigin(NSPoint(x: 12, y: 12))
+            toggle.setFrameOrigin(NSPoint(x: 12, y: 268))
+            window.level = .floating
+            window.hidesOnDeactivate = false
+            window.setFrameOrigin(NSPoint(x: screen.visibleFrame.maxX - window.frame.width - 12,
+                                          y: screen.visibleFrame.midY - window.frame.height / 2))
+        }
+        window.makeKeyAndOrderFront(nil)
         NSApplication.shared.activate(ignoringOtherApps: true)
         evidence.record("started", ["pid": ProcessInfo.processInfo.processIdentifier,
             "bundlePath": Bundle.main.bundleURL.path, "bundleIdentifier": Bundle.main.bundleIdentifier ?? ""])
@@ -343,7 +361,7 @@ private func picture(_ index: Int) -> CGImage {
             "coordinateUnits": "global logical points; quartz uses top-left origin of menu-bar display",
             "acceptingDrops": receiver.accepting, "rounds": receiver.round, "pendingHashes": receiver.pending,
             "receiver": location(receiver), "toggle": location(toggle),
-            "sources": sources.map { ["id": $0.id, "file": $0.fact.json, "location": location($0)] }], name: "state.json")
+            "sources": sources.filter { $0.window === window }.map { ["id": $0.id, "file": $0.fact.json, "location": location($0)] }], name: "state.json")
     }
 }
 

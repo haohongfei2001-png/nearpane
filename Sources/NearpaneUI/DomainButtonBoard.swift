@@ -53,37 +53,30 @@ private struct DomainButtons: View {
     let overflow: Bool
     let openManagement: ((String, String?) -> Void)?
 
-    private var favorites: [ModulePreference] { DualSurfacePolicy.favorites(preferences) }
-    private var favoriteIDs: Set<String> { Set(favorites.map(\.id)) }
+    private var directEntries: [ModulePreference] { DualSurfacePolicy.favorites(preferences) }
+    private var directIDs: Set<String> { Set(directEntries.map(\.id)) }
     private var compactPreferences: [ModulePreference] {
         guard let id = DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: selection.activeModuleID),
-              let current = preferences.first(where: { $0.id == id }) else { return favorites }
-        return favorites + [current]
+              let current = preferences.first(where: { $0.id == id }) else { return directEntries }
+        return directEntries + [current]
     }
     private var manifests: [ModuleManifest] {
         (overflow ? preferences : compactPreferences).compactMap { preference in
             host.registry.manifests.first { $0.id == preference.id }
         }
     }
-    private var hasOverflow: Bool { preferences.count > favorites.count }
+    private var hasOverflow: Bool { preferences.count > directEntries.count }
     private var showsCancel: Bool {
         captureSessionActive && (overflow || selection.activeModuleID != BuiltinCatalog.screenshots ||
             !preferences.contains { $0.id == BuiltinCatalog.screenshots })
     }
 
     var body: some View {
-        Group {
-            if edge.isHorizontal {
-                LazyHGrid(rows: Array(repeating: GridItem(.fixed(56), spacing: 4),
-                    count: DualSurfacePolicy.buttonBoardTracks(horizontal: true, thickness: thickness)), spacing: 4) {
-                    cells
-                }
-            } else {
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(56), spacing: 4),
-                    count: DualSurfacePolicy.buttonBoardTracks(horizontal: false, thickness: thickness)), spacing: 4) {
-                    cells
-                }
-            }
+        let count = manifests.count + (showsCancel ? 1 : 0) + (overflow || hasOverflow ? 1 : 0)
+        let columns = DualSurfacePolicy.buttonBoardColumns(count: count, horizontal: edge.isHorizontal,
+                                                           thickness: thickness)
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(56), spacing: 4), count: columns), spacing: 4) {
+            cells
         }
         .fixedSize()
         .padding(6)
@@ -127,9 +120,9 @@ private struct DomainButtons: View {
                     ((overflow && !selection.manuallySelected) ||
                      (manifest.id == BuiltinCatalog.screenshots && captureSessionActive))
                 if keepsCurrentDomain {
-                    selection.selectManually(manifest.id, favoriteIDs: favoriteIDs)
+                    selection.selectManually(manifest.id, favoriteIDs: directIDs)
                 } else {
-                    selection.toggle(manifest.id, favoriteIDs: favoriteIDs)
+                    selection.toggle(manifest.id, favoriteIDs: directIDs)
                 }
                 // A choice completes the overlay interaction and exposes the workspace.
                 selection.collapseOverflow()

@@ -407,6 +407,11 @@ struct FileTrayTests {
         #expect(module.importDroppedFiles([NSItemProvider(object: first as NSURL), provider]))
         var entered = signal.stream.makeAsyncIterator()
         _ = await entered.next()
+        // Both URL requests now start at admission. Observe the actual first
+        // publication while the second provider is still deliberately held.
+        while module.archivedFiles.isEmpty && module.isBusy {
+            try await Task.sleep(for: .milliseconds(10))
+        }
         #expect(module.archivedFiles.count == 1 && module.archivedFiles[0].url.lastPathComponent == "first.txt")
         #expect(module.isBusy && module.feedbackHeight > 0)
         #expect(module.importedFilesRevision == 1)
@@ -415,6 +420,86 @@ struct FileTrayTests {
         #expect(module.archivedFiles.count == 2 && module.lastImportedFileIDs.count == 2)
         #expect(module.importedFilesRevision == 1 && !module.isBusy)
         module.stop()
+    }
+
+    @Test @MainActor func missingDropCallbacksShareOneDeadlineAndLateURLsCannotSaveTwice() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("valid.txt")
+        try Data("saved once".utf8).write(to: source)
+        let store = TrayFileStore(root: root.appendingPathComponent("saved"))
+        let module = FileTrayModule(store: store, dropURLTimeout: .seconds(1))
+        let signal = AsyncStream<Void>.makeStream()
+        let held = (0..<5).map { _ in DeferredDropProvider(entered: signal.continuation) }
+        let providers = held.map { delayed in
+            let provider = NSItemProvider()
+            provider.registerDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier, visibility: .all) { completion in
+                delayed.hold(completion)
+                return nil
+            }
+            return provider
+        }
+        try module.start()
+        #expect(DroppedFileURLs.timeout < .seconds(15))
+        #expect(module.importDroppedFiles(providers + [NSItemProvider(object: source as NSURL)]))
+        #expect(module.isBusy)
+        // A broken implementation must fail the test rather than hang the suite.
+        let rescue = Task {
+            try await Task.sleep(for: .seconds(4))
+            Issue.record("The batch did not drain after its shared deadline.")
+            for provider in held { provider.finish(with: source.dataRepresentation) }
+        }
+        await module.finishStopping()
+        rescue.cancel()
+        #expect(!module.isBusy && module.imports == 0)
+        #expect(module.importIssue?.contains("未及时") == true)
+        #expect(module.visibleIDs.count == 1 && module.lastImportedFileIDs == module.visibleIDs)
+        let saved = try #require(module.archivedFiles.first)
+        #expect(try Data(contentsOf: saved.url) == Data("saved once".utf8))
+        module.stop()
+        try module.start()
+        for provider in held { provider.finish(with: source.dataRepresentation) }
+        await module.finishStopping()
+        await module.refresh()
+        #expect(module.archivedFiles.map(\.id) == [saved.id])
+        #expect(module.importedFilesRevision == 1)
+        module.stop()
+    }
+
+    @Test @MainActor func aSlowDiskCannotExpireDeliveredURLsOrReleaseShutdownEarly() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let originals = ["first", "last"].map { root.appendingPathComponent($0) }
+        for url in originals { try Data(url.lastPathComponent.utf8).write(to: url) }
+        let started = AsyncStream<Void>.makeStream()
+        let store = PausedFileStore(root: root.appendingPathComponent("saved"), entered: started.continuation)
+        let module = FileTrayModule(store: store, dropURLTimeout: .seconds(1))
+        let missing = DeferredDropProvider(entered: AsyncStream<Void>.makeStream().continuation)
+        let provider = NSItemProvider()
+        provider.registerDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier, visibility: .all) { completion in
+            missing.hold(completion)
+            return nil
+        }
+        try module.start()
+        #expect(module.importDroppedFiles([NSItemProvider(object: originals[0] as NSURL), provider,
+                                          NSItemProvider(object: originals[1] as NSURL)]))
+        var writes = started.stream.makeAsyncIterator()
+        _ = await writes.next()
+        module.stop()
+        var stopped = false
+        let stopping = Task { await module.finishStopping(); stopped = true }
+        try await Task.sleep(for: .milliseconds(1200))
+        #expect(module.isBusy && !stopped)
+        missing.finish(with: originals[1].dataRepresentation)
+        await store.release()
+        await stopping.value
+        #expect(stopped && !module.isBusy && module.files.isEmpty)
+        let saved = try await store.recent(now: .now)
+        #expect(saved.count == originals.count)
+        #expect(Set(saved.map { $0.url.lastPathComponent }) == Set(originals.map(\.lastPathComponent)))
+        for file in saved { #expect(try Data(contentsOf: file.url) == Data(file.url.lastPathComponent.utf8)) }
     }
 
     @Test @MainActor func acceptedDropOwnsSlowProvidersBeforeShutdownAndPreservesEveryOriginal() async throws {

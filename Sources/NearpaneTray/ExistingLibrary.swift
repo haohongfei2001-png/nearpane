@@ -44,6 +44,18 @@ struct ExistingLibrary {
                   values.isRegularFile == true, values.isSymbolicLink != true else { throw LibraryError.absent }
         }
         guard let lock = try? ApplicationInstanceOwnership(root: root) else { throw LibraryError.busy }
+        _ = try inspect(root, checkAssets: false)
+        return try .init(lock: lock, store: QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .production))
+    }
+
+    /// Showing a disabled module card must not open a writer, migrate an
+    /// existing library, or create an empty library for a first-time user.
+    static func containsSavedImages(at root: URL) -> Bool {
+        guard root.standardizedFileURL.path == root.resolvingSymlinksInPath().path else { return false }
+        return (try? inspect(root, checkAssets: true)) == true
+    }
+
+    private static func inspect(_ root: URL, checkAssets: Bool) throws -> Bool {
         // Foundation preserves macOS's /var and /tmp system aliases even after
         // resolvingSymlinksInPath. SQLite NOFOLLOW rejects those ancestors. Resolve
         // only the already-checked directory with POSIX realpath; keep the database
@@ -66,6 +78,6 @@ struct ExistingLibrary {
               scalar("SELECT value FROM metadata WHERE key='mode'") == StoreMode.production.rawValue else {
             throw LibraryError.incompatible
         }
-        return try .init(lock: lock, store: QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .production))
+        return !checkAssets || scalar("SELECT 1 FROM assets LIMIT 1") == "1"
     }
 }

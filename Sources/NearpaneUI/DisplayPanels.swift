@@ -37,7 +37,7 @@ import NearpaneCore
     public var missionControlDispatchState: String { missionControl.rawValue }
     public var isSidebarMinimized: Bool {
         if fullscreen.isVisible { return fullscreen.isCollapsed }
-        return host.configuration.surfaceHidden || host.configuration.surfaceMinimized
+        return host.configuration.surfaceHidden || (primary.temporaryRailMinimized ?? host.configuration.surfaceMinimized)
     }
 
     public func toggleSidebarMinimization() async {
@@ -45,6 +45,10 @@ import NearpaneCore
             await host.setSurfaceHidden(false)
         } else if fullscreen.isVisible {
             _ = fullscreen.toggleMinimization()
+        } else if primary.temporaryRailMinimized != nil {
+            // The menu must operate on the surface the user actually sees.
+            // Toggling the stored preference cannot unfold a constrained panel.
+            primary.toggleTemporaryExpansion()
         } else {
             _ = await host.toggleSurfaceMinimized()
         }
@@ -299,8 +303,12 @@ import NearpaneCore
 
     private func pollSystemOwnership() {
         guard !stopped, let missionControlReader else { return }
-        pollNativeStageThumbnails()
-        setSystemManagesWindows(StageManagerPreference.ownsWindowDispatch)
+        // Use one observation for both decisions in this synchronous poll.
+        // A missing/unknown reading cannot authorize dispatch or show frames.
+        // Recheck separately after each asynchronous observation returns.
+        let stageManager = StageManagerPreference.read()
+        pollNativeStageThumbnails(enabled: stageManager == true)
+        setSystemManagesWindows(stageManager != false)
         guard !suspended else { return }
         wallpaperMonitor?.poll()
         if let sampleBegan {
@@ -352,8 +360,8 @@ import NearpaneCore
 
     /// Reuse the existing system monitor. Geometry reads run independently of a
     /// slow Dock observation, and only while the system switcher is actually on.
-    private func pollNativeStageThumbnails() {
-        guard !suspended, StageManagerPreference.read() == true else {
+    private func pollNativeStageThumbnails(enabled: Bool) {
+        guard !suspended, enabled else {
             nativeStageThumbnailRead?.cancel()
             nativeStageThumbnailRead = nil
             setNativeStageThumbnailFrames([])
@@ -514,12 +522,20 @@ import NearpaneCore
         let ownedOrdinaryDisplays = Set(identified.filter {
             FullscreenPresentation.hasOrdinaryOwnedWindow(on: $0, windows: ownWindows)
         }.map(\.id))
+        let appFullscreenDisplay: String?
+        if host.isPublicRelease, host.bus.desktop == nil, !suspended, missionControl != .exposed,
+           let options = NSApp?.currentSystemPresentationOptions, options.contains(.fullScreen) {
+            appFullscreenDisplay = FullscreenPresentation.appFullscreenDisplay(options: options, focusedScreen: NSScreen.main)
+        } else {
+            appFullscreenDisplay = nil
+        }
         let suppressed = Set(identified.compactMap { screen in
             let witness = fixtureFullscreen?(screen.id)
             let sampleUptime = ProcessInfo.processInfo.systemUptime
             return fullscreen.sample(screen: screen, override: witness, now: now, uptime: sampleUptime,
                                      suspended: suspended, systemOverview: emptyDesktopSystemOverview(at: sampleUptime),
-                                     ownedOrdinaryWindow: ownedOrdinaryDisplays.contains(screen.id)) ? screen.id : nil
+                                     ownedOrdinaryWindow: ownedOrdinaryDisplays.contains(screen.id),
+                                     appFullscreenDisplay: appFullscreenDisplay) ? screen.id : nil
         })
         let hasTools = prefs.contains { $0.enabled && BuiltinCatalog.sidebarTools.contains($0.id) } || !host.registry.pinnedModules.isEmpty
         let plans = ordinary.map { plan -> DisplaySurfacePlan in

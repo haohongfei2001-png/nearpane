@@ -181,6 +181,8 @@ struct PublicBoundaryPolicyTests {
         for (ordinary, clear, blocked) in cases {
             let reservation = PublicBoundaryReservation(displayID: "display", screen: screen,
                 usable: usable, ordinary: ordinary)
+            #expect(!reservation.overlapsReservedStrip(clear))
+            #expect(reservation.overlapsReservedStrip(blocked))
             #expect(try PublicBoundaryPolicy.correction(clear, reservation: reservation) == nil)
             #expect(try PublicBoundaryPolicy.correction(clear, reservations: [reservation]) == nil)
             let corrected = try #require(try PublicBoundaryPolicy.correction(blocked, reservation: reservation))
@@ -201,6 +203,56 @@ struct PublicBoundaryPolicyTests {
         let corrected = try #require(try PublicBoundaryPolicy.correction(crossing, reservation: reservation))
         #expect(corrected.x >= 1440)
         #expect(corrected.width == crossing.width)
+    }
+
+    @Test func perpendicularStripsCannotPushACrossingWindowOffTheDesktop() throws {
+        let home = SurfaceRect(width: 1000, height: 800)
+        let right = SurfaceRect(x: 1000, width: 1000, height: 800)
+        let below = SurfaceRect(y: 800, width: 1000, height: 800)
+        let cases: [(SurfaceRect, SurfaceRect, SurfaceRect, SurfaceRect)] = [
+            (right, .init(x: 1000, y: 200, width: 1000, height: 600),
+             .init(x: 700, width: 400, height: 100), .init(x: 600, width: 400, height: 100)),
+            (right, .init(x: 1000, width: 1000, height: 600),
+             .init(x: 700, y: 700, width: 400, height: 100), .init(x: 600, y: 700, width: 400, height: 100)),
+            (below, .init(x: 200, y: 800, width: 800, height: 800),
+             .init(y: 500, width: 100, height: 400), .init(y: 400, width: 100, height: 400)),
+            (below, .init(y: 800, width: 800, height: 800),
+             .init(x: 900, y: 500, width: 100, height: 400), .init(x: 900, y: 400, width: 100, height: 400))
+        ]
+        for (other, ordinary, crossing, expected) in cases {
+            let reservation = PublicBoundaryReservation(displayID: "next", screen: other, usable: other, ordinary: ordinary)
+            let moved = try #require(try PublicBoundaryPolicy.correction(crossing, reservations: [reservation],
+                                                                        visibleAreas: [home, other]))
+            #expect(moved == expected)
+            #expect(try PublicBoundaryPolicy.correction(moved, reservation: reservation) == nil)
+        }
+    }
+
+    @Test func crossingCorrectionCannotReenterAPreviouslyClearedStripOrLoseTheTitleBar() throws {
+        let left = SurfaceRect(width: 1000, height: 800)
+        let right = SurfaceRect(x: 1000, width: 1000, height: 800)
+        let home = PublicBoundaryReservation(displayID: "home", screen: left, usable: left,
+            ordinary: .init(x: 200, width: 800, height: 800))
+        let next = PublicBoundaryReservation(displayID: "next", screen: right, usable: right,
+            ordinary: .init(x: 1000, y: 200, width: 1000, height: 600))
+        let wide = SurfaceRect(x: 280, width: 900, height: 100)
+        for reservations in [[home, next], [next, home]] {
+            let moved = try #require(try PublicBoundaryPolicy.correction(wide, reservations: reservations,
+                minimum: .init(width: 850, height: 50)))
+            #expect(moved == SurfaceRect(x: 280, y: 200, width: 900, height: 100))
+            #expect(try PublicBoundaryPolicy.correction(moved, reservations: reservations) == nil)
+            let large = SurfaceRect(x: 280, width: 900, height: 750)
+            let fitted = try #require(try PublicBoundaryPolicy.correction(large, reservations: reservations))
+            #expect(fitted == SurfaceRect(x: 200, width: 800, height: 750))
+            #expect(throws: WorkspaceFailure.minimumSize) {
+                try PublicBoundaryPolicy.correction(large, reservations: reservations, minimum: .init(width: 850, height: 50))
+            }
+        }
+        // An unreserved screen (floating panel) still owns its user's window.
+        let upper = SurfaceRect(y: -500, width: 1000, height: 500)
+        let tall = SurfaceRect(x: 30, y: -400, width: 100, height: 620)
+        let visible = try #require(try PublicBoundaryPolicy.correction(tall, reservations: [home], visibleAreas: [left, upper]))
+        #expect(visible == SurfaceRect(x: 200, y: -400, width: 100, height: 620))
     }
 
     @Test func disconnectedDisplayIsNotUsedAsRecoveryDestination() throws {

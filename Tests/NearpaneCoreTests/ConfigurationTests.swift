@@ -185,9 +185,16 @@ struct ConfigurationTests {
         let host = HostSession(store: FileConfigurationStore(url: url))
         await host.start()
         #expect(host.configurationProtected)
-        await host.handle(.setEnabled(BuiltinCatalog.notes, true))
+        let original = host.registry.preferences
+        #expect(await host.handle(.setEnabled(BuiltinCatalog.notes, true)) == .rejected(.configurationWriteFailed))
+        #expect(await host.handle(.setPinned(BuiltinCatalog.notes, true)) == .rejected(.configurationWriteFailed))
+        #expect(await host.handle(.move(BuiltinCatalog.notes, -1)) == .rejected(.configurationWriteFailed))
+        #expect(host.registry.preferences == original)
+        #expect(await host.handle(.collapse) == .accepted)
         await host.setPlacement(edge: .left, displayID: nil)
-        host.stop()
+        #expect(await host.finishConfigurationSaving())
+        #expect(await host.stopAfterSavingConfiguration())
+        #expect(!host.isRunning)
         #expect(try Data(contentsOf: url) == corrupt)
     }
 

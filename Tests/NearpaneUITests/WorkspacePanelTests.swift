@@ -85,6 +85,50 @@ import Testing
         }
     }
 
+    @Test func statusMenuTogglesThePresentedRailWithoutChangingTheSavedDesktopChoice() async throws {
+        _ = NSApplication.shared
+        let store = MemoryConfigurationStore(), host = HostSession(store: store)
+        await host.start()
+        let controller = EdgeWindowController(host: host)
+        let panels = DisplayPanels(host: host, primary: controller, present: { _ in })
+        defer { panels.stop(); controller.close(); host.stop() }
+        let frame = SurfaceRect(x: -1440, y: 40, width: 1440, height: 900)
+        let roomy = ScreenGeometry(id: "menu-rail", frame: frame, visibleFrame: frame)
+        let short = ScreenGeometry(id: roomy.id, frame: frame,
+            visibleFrame: .init(x: frame.x, y: 400, width: frame.width, height: 100))
+        controller.place(on: roomy, primary: roomy.id, content: .full)
+        controller.domainSelection.selectManually(BuiltinCatalog.screenshots, favoriteIDs: [BuiltinCatalog.screenshots])
+        let saved = store.value
+        let window = try #require(controller.window)
+
+        controller.place(on: short, primary: short.id, content: .full)
+        let folded = try #require(controller.requestedFrame)
+        #expect(panels.isSidebarMinimized && !host.configuration.surfaceMinimized)
+        await panels.toggleSidebarMinimization()
+        #expect(!panels.isSidebarMinimized && controller.temporarilyExpanded)
+        #expect(controller.requestedFrame != folded && controller.window === window)
+        await panels.toggleSidebarMinimization()
+        #expect(panels.isSidebarMinimized && controller.requestedFrame == folded)
+        #expect(!host.configuration.surfaceMinimized && store.value == saved)
+
+        // A normal-sized panel uses the persistent menu choice. Clicking the
+        // rail opens it temporarily, so the next menu action must collapse it.
+        controller.place(on: roomy, primary: roomy.id, content: .full)
+        #expect(!panels.isSidebarMinimized)
+        await panels.toggleSidebarMinimization()
+        controller.place(on: roomy, primary: roomy.id, content: .full)
+        #expect(panels.isSidebarMinimized && host.configuration.surfaceMinimized)
+        controller.toggleTemporaryExpansion()
+        #expect(!panels.isSidebarMinimized && controller.temporarilyExpanded)
+        await panels.toggleSidebarMinimization()
+        #expect(panels.isSidebarMinimized && !controller.temporarilyExpanded)
+        #expect(controller.requestedFrame?.width == 44 && host.configuration.surfaceMinimized)
+        await panels.toggleSidebarMinimization()
+        controller.place(on: roomy, primary: roomy.id, content: .full)
+        #expect(!panels.isSidebarMinimized && !host.configuration.surfaceMinimized)
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.screenshots && controller.window === window)
+    }
+
     @Test func minimizedExpansionKeepsNaturalLengthAndConfiguredAnchorsOnEveryEdge() async throws {
         let host = HostSession(store: MemoryConfigurationStore())
         await host.start()
@@ -286,8 +330,8 @@ import Testing
         controller.toggleTemporaryExpansion()
         let opened = try #require(controller.requestedFrame)
         // A 180 pt selector/header and a 44 pt close row exceed this physical
-        // screen. More width cannot reduce their height: retain the sidebar's
-        // normal width and let the bounded content viewport scroll.
+        // screen. Repacking the header into a single row at 308 pt would
+        // cover more desktop. Keep the normal width and scroll vertically.
         #expect(controller.temporarilyExpanded && controller.window === window)
         #expect(opened.width == natural.width)
         #expect(opened.minX >= frame.x && opened.maxX <= frame.x + frame.width)

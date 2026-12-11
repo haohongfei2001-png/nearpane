@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import SwiftUI
 import Testing
 import RiftletCore
@@ -6,6 +7,285 @@ import RiftletCore
 
 @MainActor @Suite(.serialized)
 struct ScreenshotArchiveScrollTests {
+    private func capture(_ index: Int, at day: Date, in store: QueueStore, media: URL? = nil) async throws -> AssetRecord {
+        let id = UUID()
+        let name = media == nil ? "arrival-\(index).png" : id.uuidString.lowercased() + ".png"
+        var digest = String(repeating: "a", count: 64)
+        var size: Int64 = 3
+        if let media {
+            let context = try #require(CGContext(data: nil, width: 40, height: 20, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+            context.setFillColor(CGColor(gray: CGFloat(index) / 5, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: 40, height: 20))
+            let bitmap = NSBitmapImageRep(cgImage: try #require(context.makeImage()))
+            let bytes = try #require(bitmap.representation(using: .png, properties: [:]))
+            try bytes.write(to: media.appendingPathComponent(name))
+            digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+            size = Int64(bytes.count)
+        }
+        return try await store.importAsset(.init(id: id, sourceKey: "arrival-\(index)", fileName: name,
+            sha256: digest, byteCount: size, pixelWidth: 40, pixelHeight: 20, mediaType: "image/png",
+            capturedAt: day.addingTimeInterval(Double(index)), origin: .synthetic))
+    }
+
+    enum DeletionPath: CaseIterable, Sendable { case mixed, retry, detail, detailRetry, readOnly }
+
+    @Test(arguments: DeletionPath.allCases)
+    func archiveTrashActsOnTheSelectionInOnePress(path: DeletionPath) async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let media = root.appendingPathComponent("media", isDirectory: true)
+        let trash = root.appendingPathComponent("test-trash", isDirectory: true)
+        for directory in [media, trash] {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let day = Calendar.current.startOfDay(for: Date()).addingTimeInterval(3600)
+        let owned = try await capture(1, at: day, in: store, media: media)
+        let missing = try await capture(2, at: day, in: store, media: media)
+        let replaced = try await capture(3, at: day, in: store, media: media)
+        let last = try await capture(4, at: day, in: store, media: media)
+        let rows = [owned, missing, replaced, last]
+        func original(_ row: AssetRecord) -> URL { media.appendingPathComponent(row.image.fileName) }
+        let replacement = Data("unrelated replacement".utf8)
+        try replacement.write(to: original(replaced))
+        try FileManager.default.removeItem(at: original(missing))
+        let module = TrayModule { changed, report in
+            TrayOwner(store: store, root: root, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
+        }
+        let move: @Sendable (URL) throws -> Void = { source in
+            guard source.deletingLastPathComponent().path == media.path else { throw CocoaError(.fileWriteNoPermission) }
+            try FileManager.default.moveItem(at: source, to: trash.appendingPathComponent(source.lastPathComponent))
+        }
+        let blocked = last.image.fileName
+        module.moveArchiveFileToTrash = { source in
+            if (path == .retry || path == .detailRetry) && source.lastPathComponent == blocked { throw CocoaError(.fileWriteNoPermission) }
+            try move(source)
+        }
+        let navigation = ScreenshotArchiveNavigationState()
+        if path != .readOnly { try module.start(); await module.connect() }
+        let archive = path == .readOnly ? AnyView(RetainedScreenshotHistory(module: module))
+            : AnyView(ScreenshotArchiveView(module: module, navigation: navigation))
+        let window = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 680, height: 450),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.hidesOnDeactivate = false
+        window.contentView = NSHostingView(rootView: archive.frame(width: 680, height: 450)
+            .environment(\.accessibilityEnabled, true).transaction { $0.disablesAnimations = true })
+        window.center()
+        window.orderFront(nil)
+        defer { window.orderOut(nil); window.close(); module.stop(); module.closeArchive() }
+
+        let batch = "screenshot-archive-delete-selected", detail = "screenshot-library-delete"
+        let notice = "screenshot-archive-deletion-notice"
+        func tile(_ row: AssetRecord) -> String { "archive-capture-" + row.id.uuidString }
+        func present(_ id: String) -> Bool { node(id, in: window) != nil }
+        func diagnostics() -> String {
+            "path=\(path), rows=\(module.warehouseRows.map { ($0.id, $0.visibilityRevision) }), retry=\(present(notice)), selected=\(navigation.selection.ids), issue=\(String(describing: module.issue))"
+        }
+        func pressOnce(_ id: String) async throws {
+            try await until(id, diagnostics: diagnostics) { present(id) }
+            let control = try #require(node(id, in: window))
+            if id == batch || id == detail {
+                let role = property(control, "accessibilityRole") as? String ?? legacyProperty(control, "AXRole") as? String
+                try #require(role == NSAccessibility.Role.button.rawValue)
+            }
+            // Only the fixture's accessibility object receives this action.
+            try #require(press(control))
+        }
+        try await until("all four thumbnails", diagnostics: diagnostics) { rows.allSatisfy { present(tile($0)) } }
+        if path == .detailRetry {
+            try await pressOnce(tile(last))
+            try await pressOnce(detail)
+            try await until("failed detail keeps both its image and its action", diagnostics: diagnostics) {
+                navigation.selectedID == last.id && present(notice) && present(detail) && !present(batch)
+            }
+            #expect(FileManager.default.fileExists(atPath: original(last).path))
+            let rollback = try #require(try await store.asset(id: last.id))
+            #expect(rollback.visibilityRevision > last.visibilityRevision)
+            module.moveArchiveFileToTrash = move
+            try await pressOnce(detail)
+            try await until("one retry closes only the successfully removed detail", diagnostics: diagnostics) {
+                navigation.selectedID == nil && !present(detail) && !present(tile(last)) && !present(notice) &&
+                    [owned, missing, replaced].allSatisfy { present(tile($0)) }
+            }
+            #expect(try FileManager.default.contentsOfDirectory(atPath: trash.path) == [last.image.fileName])
+            #expect(try await store.isRetiredMedia(last.id))
+        } else if path == .readOnly || path == .detail {
+            try await pressOnce(tile(path == .readOnly ? owned : missing))
+            try await until("opened detail", diagnostics: diagnostics) { present("screenshot-library-copy") }
+            #expect(!present(batch))
+            if path == .readOnly {
+                #expect(!present(detail))
+                try await pressOnce("screenshot-archive-select")
+                try await pressOnce("screenshot-archive-select-all")
+                #expect(!present(batch) && !present(detail))
+                #expect(!module.active && !module.connected)
+                #expect(try await store.assets(includeUsed: true).count == rows.count)
+            } else {
+                try await pressOnce(detail)
+                try await until("only missing image removed and detail closed", diagnostics: diagnostics) {
+                    navigation.selectedID == nil && !present(detail) && !present(tile(missing)) &&
+                        [owned, replaced, last].allSatisfy { present(tile($0)) }
+                }
+                #expect(try await store.isRetiredMedia(missing.id))
+            }
+            #expect(try FileManager.default.contentsOfDirectory(atPath: trash.path).isEmpty)
+        } else {
+            if path == .mixed {
+                try await pressOnce(tile(owned))
+                try await until("only the detail trash is visible", diagnostics: diagnostics) {
+                    present(detail) && !present(batch)
+                }
+            }
+            try await pressOnce("screenshot-archive-select")
+            if path == .mixed {
+                try await until("entering selection retains the current image", diagnostics: diagnostics) {
+                    navigation.selectedID == nil && navigation.selection.ids == [owned.id] &&
+                        present(batch) && !present(detail)
+                }
+            }
+            try await pressOnce("screenshot-archive-select-all")
+            try #require(navigation.selection.ids == Set(rows.map(\.id)))
+            try await pressOnce(batch)
+            if path == .retry {
+                try await until("only failed row remains selected", diagnostics: diagnostics) {
+                    navigation.selection.ids == [last.id] && present(notice) && present(tile(last)) &&
+                        [owned, missing, replaced].allSatisfy { !present(tile($0)) }
+                }
+                let message = try #require(node(notice, in: window))
+                let text = [property(message, "accessibilityLabel"), property(message, "accessibilityValue"),
+                            legacyProperty(message, "AXValue")].compactMap { $0 as? String }.joined()
+                #expect(text.contains("未能删除") && text.contains("重试") && !text.contains("移除失效记录"))
+                #expect(FileManager.default.fileExists(atPath: original(last).path))
+                module.moveArchiveFileToTrash = move
+                try await pressOnce(batch)
+            }
+            try await until("successful selection gone", diagnostics: diagnostics) {
+                !navigation.selecting && navigation.selection.ids.isEmpty && !present(batch) &&
+                    present("screenshot-archive-select") && rows.allSatisfy { !present(tile($0)) }
+            }
+            #expect(try await store.assets(includeUsed: true).isEmpty)
+            let moved = try FileManager.default.contentsOfDirectory(atPath: trash.path)
+            #expect(Set(moved) == [owned.image.fileName, last.image.fileName])
+        }
+        #expect(!present(notice))
+        #expect(try Data(contentsOf: original(replaced)) == replacement)
+        module.stop()
+        await module.finishStopping()
+    }
+
+    @Test func emptyAndNewestViewsFollowCapturesWithoutMovingAnActiveArchive() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let now = Calendar.current.startOfDay(for: Date()).addingTimeInterval(3600)
+        func capture(_ index: Int) async throws -> AssetRecord {
+            try await self.capture(index, at: now, in: store)
+        }
+        let module = TrayModule { changed, report in
+            TrayOwner(store: store, root: root, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
+        }
+        try module.start(); await module.connect()
+        let navigation = ScreenshotArchiveNavigationState()
+        let window = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 680, height: 450),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.hidesOnDeactivate = false
+        let hosting = NSHostingView(rootView: ScreenshotArchiveView(module: module, navigation: navigation)
+            .frame(width: 680, height: 450).environment(\.accessibilityEnabled, true)
+            .transaction { $0.disablesAnimations = true })
+        hosting.sizingOptions = []
+        hosting.frame = CGRect(x: 0, y: 0, width: 680, height: 450)
+        window.contentView = hosting
+        window.center()
+        window.orderFront(nil)
+        defer { window.orderOut(nil); window.close(); module.stop() }
+        let pending = "screenshot-archive-new-captures"
+        func tile(_ row: AssetRecord) -> NSObject? { node("archive-capture-" + row.id.uuidString, in: window) }
+        func diagnostics() -> String {
+            let clip = nativeViews(hosting).compactMap { $0 as? NSScrollView }.first?.contentView.bounds
+            return "ceiling=\(String(describing: navigation.throughSequence)), newest=\(navigation.atNewest), selection=\(navigation.selection.ids), "
+                + "clip=\(String(describing: clip)), anchor=\(String(describing: navigation.scrollID)), session=\(String(describing: module.archiveSession))"
+        }
+        try await until("opened the empty archive", diagnostics: diagnostics) {
+            navigation.throughSequence != nil && node("screenshot-archive-select", in: window) != nil
+        }
+        let first = try await capture(1)
+        await module.refresh()
+        try await until("first capture visible without a click", diagnostics: diagnostics) { tile(first) != nil }
+        let second = try await capture(2)
+        let third = try await capture(3)
+        await module.refresh()
+        try await until("all three visible without a click", diagnostics: diagnostics) {
+            tile(third) != nil && tile(second) != nil && tile(first) != nil
+        }
+        #expect(node(pending, in: window) == nil)
+
+        // Drive the protection state independently from any particular
+        // external drag destination. Only the archive's response is tested.
+        navigation.dragging = true
+        let fourth = try await capture(4)
+        await module.refresh()
+        try await until("drag pins the visible set", diagnostics: diagnostics) { node(pending, in: window) != nil }
+        #expect(tile(fourth) == nil)
+        navigation.selection.ids = [second.id, third.id]
+        navigation.dragging = false
+        let fifth = try await capture(5)
+        await module.refresh()
+        #expect(press(try #require(node(pending, in: window))))
+        try await until("explicit reveal keeps selection", diagnostics: diagnostics) { tile(fifth) != nil }
+        #expect(navigation.selection.ids == [second.id, third.id])
+
+        navigation.selection = .init()
+        for index in 6...24 { _ = try await capture(index) }
+        let newest = try await capture(25)
+        await module.refresh()
+        try await until("newest visible when previous row would leave the viewport", diagnostics: diagnostics) {
+            tile(newest) != nil && navigation.atNewest
+        }
+        let scroll = try #require(nativeViews(hosting).compactMap { $0 as? NSScrollView }.first)
+        #expect(scroll.contentView.bounds.minY <= 1, "\(diagnostics())")
+        try await scrollVertically(scroll, in: window, pixels: -120)
+        try await until("reading below newest", diagnostics: diagnostics) {
+            !navigation.atNewest && scroll.contentView.bounds.minY > 100
+        }
+        let offset = scroll.contentView.bounds.minY
+        let before = diagnostics()
+        let historyCeiling = navigation.throughSequence
+        let arrival = try await capture(26)
+        await module.refresh()
+        try await until("history offers explicit reveal", diagnostics: diagnostics) { node(pending, in: window) != nil }
+        #expect(abs(scroll.contentView.bounds.minY - offset) < 1, "before: \(before), after: \(diagnostics())")
+        #expect(navigation.throughSequence == historyCeiling && !navigation.atNewest)
+        #expect(tile(arrival) == nil)
+        // A second revision must not reapply an old automatic reveal or turn
+        // this partially visible row into a top-aligned scroll destination.
+        await module.refresh()
+        try await Task.sleep(for: .milliseconds(120))
+        hosting.layoutSubtreeIfNeeded()
+        #expect(abs(scroll.contentView.bounds.minY - offset) < 1, "before: \(before), repeated: \(diagnostics())")
+        #expect(navigation.throughSequence == historyCeiling && !navigation.atNewest)
+        #expect(press(try #require(node(pending, in: window))))
+        try await until("reveal returns to first row", diagnostics: diagnostics) {
+            navigation.atNewest && scroll.contentView.bounds.minY <= 1 && tile(arrival) != nil
+        }
+
+        navigation.query = "arrival-28.png"
+        try await until("no matches in the current snapshot", diagnostics: diagnostics) {
+            navigation.throughSequence != nil && tile(arrival) == nil
+        }
+        let other = try await capture(27)
+        let match = try await capture(28)
+        await module.refresh()
+        try await until("new match enters an empty search result", diagnostics: diagnostics) { tile(match) != nil }
+        #expect(navigation.query == "arrival-28.png" && tile(other) == nil)
+    }
+
     @Test func selectedImageStaysVisibleThroughDetailReflowAndSettingsReturn() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-archive-scroll-" + UUID().uuidString)
@@ -26,10 +306,9 @@ struct ScreenshotArchiveScrollTests {
         let navigation = ScreenshotArchiveNavigationState()
         let target = try #require(records.first).id // Fifth item in newest-first order.
         let identifier = "archive-capture-" + target.uuidString
-        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
-        let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000)
-            : CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
-        let window = NSPanel(contentRect: CGRect(origin: origin, size: CGSize(width: 680, height: 450)),
+        // The native accessibility press must resolve in a visible window,
+        // not in a synthetic panel beyond the actual WindowServer desktop.
+        let window = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 680, height: 450),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.hidesOnDeactivate = false
@@ -43,8 +322,11 @@ struct ScreenshotArchiveScrollTests {
         hosting.sizingOptions = []
         hosting.frame = CGRect(x: 0, y: 0, width: 680, height: 450)
         window.contentView = hosting
+        window.center()
         window.orderFront(nil)
         defer { window.orderOut(nil); window.close(); module.stop() }
+        let screen = try #require(window.screen)
+        try #require(screen.visibleFrame.contains(window.frame) && window.isVisible)
 
         func visible() -> Bool {
             hosting.layoutSubtreeIfNeeded()
@@ -75,11 +357,12 @@ struct ScreenshotArchiveScrollTests {
             }
             return "window=\(window.frame), hosting=\(hosting.frame), tileExists=\(tile != nil), tile=\(String(describing: tile.map(frame))), "
                 + "gridExists=\(grid != nil), grid=\(String(describing: grid.map(frame))), scrolls=\(scrolls), "
-                + "session=\(String(describing: module.archiveSession)), issue=\(String(describing: module.issue)), image=\(imagePath)"
+                + "selectedID=\(String(describing: navigation.selectedID)), selection=\(navigation.selection.ids), selecting=\(navigation.selecting), modifierFlags=\(NSEvent.modifierFlags.rawValue), session=\(String(describing: module.archiveSession)), issue=\(String(describing: module.issue)), image=\(imagePath)"
         }
         try await until("initial fifth screenshot is visible", diagnostics: diagnostics, condition: visible)
         let initial = frame(try #require(node(identifier, in: window)))
         #expect(press(try #require(node(identifier, in: window))))
+        #expect(navigation.selectedID == target && navigation.selection.ids == [target])
         try await until("detail has narrowed the grid and kept its image visible", diagnostics: diagnostics) {
             guard navigation.selectedID == target, node("screenshot-library-back", in: window) != nil,
                   let tile = node(identifier, in: window) else { return false }
@@ -106,16 +389,67 @@ struct ScreenshotArchiveScrollTests {
         // A user can scroll away from the image while its detail remains open.
         // An ordinary archive refresh must not pull that browsing position back.
         let scroll = try #require(nativeViews(hosting).compactMap { $0 as? NSScrollView }.first)
-        scroll.contentView.scroll(to: CGPoint(x: 0, y: 0))
-        scroll.reflectScrolledClipView(scroll.contentView)
-        try await Task.sleep(for: .milliseconds(60))
+        let beforeScroll = scroll.contentView.bounds.minY
+        try await scrollVertically(scroll, in: window, pixels: 80)
+        try await until("native user scrolling publishes the new position", diagnostics: diagnostics) {
+            scroll.contentView.bounds.minY < beforeScroll - 30 && navigation.scrollID != nil && navigation.scrollID != target
+        }
+        // Do not measure a rubber-band/settling animation as a refresh jump.
+        // Require the real user position to stabilize before triggering refresh.
+        var settled = scroll.contentView.bounds.minY
+        for _ in 0..<20 {
+            try await Task.sleep(for: .milliseconds(40))
+            let current = scroll.contentView.bounds.minY
+            if current >= 0 && abs(current - settled) < 0.1 { break }
+            settled = current
+        }
+        try #require(scroll.contentView.bounds.minY >= 0)
         let position = scroll.contentView.bounds.origin
+        let anchor = navigation.scrollID
         await module.refresh()
         try await Task.sleep(for: .milliseconds(120))
         hosting.layoutSubtreeIfNeeded()
-        #expect(abs(scroll.contentView.bounds.minY - position.y) < 1)
+        #expect(abs(scroll.contentView.bounds.minY - position.y) < 1,
+            "before refresh: \(position.y), after: \(scroll.contentView.bounds.minY), anchor: \(String(describing: anchor)), current: \(String(describing: navigation.scrollID))")
+        #expect(navigation.scrollID == anchor)
         #expect(navigation.selectedID == target)
+
+        _ = try await store.importAsset(.init(sourceKey: "arriving", fileName: "arriving.png",
+            sha256: String(repeating: "b", count: 64), byteCount: 3, pixelWidth: 40, pixelHeight: 20,
+            mediaType: "image/png", capturedAt: now.addingTimeInterval(30), origin: .synthetic))
+        await module.refresh()
+        try await until("arrival does not displace open detail", diagnostics: diagnostics) {
+            node("screenshot-archive-new-captures", in: window) != nil && node("screenshot-library-back", in: window) != nil
+        }
+        #expect(navigation.selectedID == target && navigation.selection.ids == [target])
+        #expect(abs(scroll.contentView.bounds.minY - position.y) < 1)
         module.stop(); await module.finishStopping()
+    }
+
+    /// Drive the same AppKit scroll responder used by a user. Directly
+    /// assigning NSClipView.bounds can leave SwiftUI's scrollID stale.
+    private func scrollVertically(_ scroll: NSScrollView, in window: NSWindow, pixels: Int32) async throws {
+        let content = try #require(window.contentView)
+        for index in 0...2 {
+            content.layoutSubtreeIfNeeded()
+            let clip = scroll.contentView
+            let point = clip.convert(CGPoint(x: clip.bounds.midX, y: clip.bounds.midY), to: nil)
+            let hit = try #require(content.hitTest(content.superview?.convert(point, from: nil) ?? point))
+            var ancestor: NSView? = hit
+            while let view = ancestor, view !== scroll { ancestor = view.superview }
+            try #require(ancestor === scroll && hit.window === window)
+            let cg = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1,
+                wheel1: index < 2 ? pixels : 0, wheel2: 0, wheel3: 0))
+            cg.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+            cg.setIntegerValueField(.scrollWheelEventScrollPhase, value: index == 0 ? 1 : index < 2 ? 2 : 4)
+            let screen = window.convertPoint(toScreen: point)
+            cg.location = CGPoint(x: screen.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - screen.y)
+            let event = try #require(NSEvent(cgEvent: cg))
+            let phase: NSEvent.Phase = index == 0 ? .began : index < 2 ? .changed : .ended
+            #expect(event.type == .scrollWheel && event.hasPreciseScrollingDeltas && event.phase.contains(phase))
+            hit.scrollWheel(with: event)
+            try await Task.sleep(for: .milliseconds(20))
+        }
     }
 
     private func until(_ description: String, diagnostics: () -> String, condition: () -> Bool) async throws {
@@ -127,7 +461,7 @@ struct ScreenshotArchiveScrollTests {
 
     private func nativeViews(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(nativeViews) }
 
-    private func node(_ identifier: String, in window: NSWindow) -> NSObject? {
+    func node(_ identifier: String, in window: NSWindow) -> NSObject? {
         window.contentView?.layoutSubtreeIfNeeded()
         window.contentView?.displayIfNeeded()
         var pending: [AnyObject] = [window]
@@ -174,7 +508,7 @@ struct ScreenshotArchiveScrollTests {
         return object.responds(to: selector) ? object.perform(selector, with: name)?.takeUnretainedValue() : nil
     }
 
-    private func frame(_ object: NSObject) -> CGRect {
+    func frame(_ object: NSObject) -> CGRect {
         if let accessible = object as? any NSAccessibilityProtocol { return accessible.accessibilityFrame() }
         let selector = NSSelectorFromString("accessibilityFrame")
         guard object.responds(to: selector) else { return .zero }

@@ -241,7 +241,8 @@ struct TrayCaptureSessionTests {
         permission.granted = false
         f.controller.submitSelection(f.target)
         try await until { f.module.issue == denied }
-        #expect(f.module.boardFeedback == nil && f.module.activeCaptureFeedback == denied)
+        #expect(f.module.boardFeedback == denied && f.module.activeCaptureFeedback == denied)
+        #expect(f.module.feedbackHeight > 0)
         #expect(permission.requests == 1 && f.output.requests.count == 1)
         #expect(f.module.beginPress(original) == nil)
         #expect(f.module.issue == attachmentIssue)
@@ -280,11 +281,64 @@ struct TrayCaptureSessionTests {
         #expect(guides == 1)
         #expect(!f.controller.isActive && f.output.requests.isEmpty)
         #expect(f.module.issue?.contains("屏幕录制权限") == true)
+        #expect(f.module.boardFeedbackRecovery == .screenCapturePermission)
+        await f.module.recoverFromBoardFeedback(.screenCapturePermission)
+        #expect(guides == 2 && f.output.requests.isEmpty)
         granted = true
         await f.module.refreshSystemPermissions()
         #expect(f.module.issue == nil)
         f.module.toggleMenu()
-        #expect(f.controller.isActive && guides == 1)
+        #expect(f.controller.isActive && guides == 2 && f.module.boardFeedbackRecovery == nil)
+        await f.close()
+    }
+
+    @Test func failureFooterOpensItsNativeDetailsAndPermissionRecoveryAction() async throws {
+        var guides = 0
+        let f = try CaptureFixture(hostPermission: { false })
+        f.module.screenCapturePermissionRequired = { guides += 1 }
+        try f.module.start(); await f.module.connect()
+        let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 240, height: 200),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false; panel.hidesOnDeactivate = false
+        let view = NSHostingView(rootView: TraySurface(f.module, left: false, settings: .init(), showsCaptureControls: true)
+            .frame(width: 240, height: 200).environment(\.accessibilityEnabled, true)
+            .transaction { $0.disablesAnimations = true })
+        panel.contentView = view
+        panel.center(); panel.orderFront(nil)
+        defer { f.module.stop(); panel.orderOut(nil); panel.close() }
+        try await until("the real screenshot control is available") {
+            view.layoutSubtreeIfNeeded()
+            return Self.accessibilityNode("tray-capture-mode-region", in: panel) != nil
+        }
+        #expect(Self.accessibilityPress(try #require(Self.accessibilityNode("tray-capture-mode-region", in: panel))))
+        try await until("capture denial has a visible footer") {
+            view.layoutSubtreeIfNeeded()
+            return Self.accessibilityNode("tray-feedback", in: panel) != nil
+        }
+        let footer = try #require(Self.accessibilityNode("tray-feedback", in: panel))
+        let frame = Self.accessibilityFrame(footer)
+        #expect(frame.width >= 220 && frame.height >= 36 && panel.frame.contains(frame))
+        #expect(guides == 1 && f.output.requests.isEmpty && !f.controller.isActive)
+        try await render(view, name: "tray-failure-footer")
+        #expect(Self.accessibilityPress(footer))
+        var detailsWindow: NSWindow?
+        try await until("the footer opens the production explanation popover") {
+            detailsWindow = NSApp.windows.first {
+                $0.isVisible && Self.accessibilityNode("tray-feedback-details", in: $0) != nil
+            }
+            return detailsWindow != nil
+        }
+        let details = try #require(detailsWindow)
+        let explanation = try #require(Self.accessibilityNode("tray-feedback-details", in: details))
+        let text = ["accessibilityLabel", "accessibilityValue"].compactMap { Self.objectValue(explanation, $0) as? String }
+        #expect(text.contains { $0.contains("屏幕录制权限") })
+        let recovery = try #require(Self.accessibilityNode("tray-feedback-recovery", in: details))
+        let recoveryFrame = Self.accessibilityFrame(recovery)
+        #expect(recoveryFrame.width >= 40 && recoveryFrame.height >= 18 && details.frame.contains(recoveryFrame))
+        if let content = details.contentView { try await render(content, name: "tray-failure-recovery") }
+        #expect(Self.accessibilityPress(recovery))
+        try await until("the visible recovery action uses the existing permission guide") { guides == 2 }
+        #expect(f.output.requests.isEmpty && !f.controller.isActive)
         await f.close()
     }
 
@@ -640,10 +694,12 @@ struct TrayCaptureSessionTests {
         let selector = NSSelectorFromString(name)
         return object.responds(to: selector) ? object.perform(selector)?.takeUnretainedValue() : nil
     }
-    private static func accessibilityNode(_ identifier: String, in panel: NSPanel) -> NSObject? {
+    // Shared by the archive continuity test; each lookup remains scoped to its
+    // actual native window, with no global AX or model-action fallback.
+    static func accessibilityNode(_ identifier: String, in panel: NSWindow) -> NSObject? {
         accessibilityNodes(in: panel).first { objectValue($0, "accessibilityIdentifier") as? String == identifier }
     }
-    private static func accessibilityNodes(in panel: NSPanel) -> [NSObject] {
+    private static func accessibilityNodes(in panel: NSWindow) -> [NSObject] {
         var queue: [NSObject] = [panel]
         if let view = panel.contentView { queue.append(view) }
         var seen = Set<ObjectIdentifier>()
@@ -658,13 +714,13 @@ struct TrayCaptureSessionTests {
         }
         return result
     }
-    private static func accessibilityFrame(_ object: NSObject) -> CGRect {
+    static func accessibilityFrame(_ object: NSObject) -> CGRect {
         let selector = NSSelectorFromString("accessibilityFrame")
         guard object.responds(to: selector) else { return .null }
         typealias Getter = @convention(c) (AnyObject, Selector) -> CGRect
         return unsafeBitCast(object.method(for: selector), to: Getter.self)(object, selector)
     }
-    private static func accessibilityPress(_ object: NSObject) -> Bool {
+    static func accessibilityPress(_ object: NSObject) -> Bool {
         let selector = NSSelectorFromString("accessibilityPerformPress")
         guard object.responds(to: selector) else { return false }
         typealias Press = @convention(c) (AnyObject, Selector) -> Bool

@@ -171,6 +171,73 @@ struct TaskAdditionFocusTests {
         #expect(previous.string == "manual")
     }
 
+    @Test(arguments: [false, true])
+    func addingFromANonKeyToolPanelTransfersKeyboardToTheNewTask(fullscreen: Bool) async throws {
+        let application = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("task-add-key-window-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let originalID = try #require(notebook.appendTaskBlock(body: "existing task stays unchanged"))
+        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000) :
+            CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
+        let bounds = CGRect(origin: origin, size: CGSize(width: 320, height: 240))
+        let panel: NSPanel
+        if fullscreen {
+            let tools = ToolPanel(contentRect: bounds,
+                styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            tools.permitInteraction = { true }
+            panel = tools
+        } else {
+            panel = EdgePanel(contentRect: bounds,
+                styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        }
+        panel.becomesKeyOnlyIfNeeded = true
+        panel.hidesOnDeactivate = false
+        panel.isReleasedWhenClosed = false
+        defer { panel.close() }
+        let host = NSHostingView(rootView: TaskBoardCard(notebook: notebook)
+            .environment(\.accessibilityEnabled, true))
+        host.sizingOptions = []
+        host.frame = CGRect(origin: .zero, size: bounds.size)
+        panel.contentView = host
+        panel.orderFront(nil)
+
+        // A normal add-button action does not first click the text editor.
+        // Use another real key window so a local firstResponder assignment in
+        // the sidebar cannot be mistaken for ownership of the next keystroke.
+        let other = makePanel(size: CGSize(width: 400, height: 200))
+        defer { other.close() }
+        let previous = NSTextView(frame: CGRect(x: 0, y: 0, width: 400, height: 200))
+        previous.string = "other window stays unchanged"
+        other.contentView = previous
+        other.makeKeyAndOrderFront(nil)
+        try #require(other.makeFirstResponder(previous))
+        try await settle(host) { accessibilityNode(host, identifier: "task-board-add") != nil }
+        try #require(application.keyWindow === other && !panel.isKeyWindow)
+        if fullscreen { try #require(!panel.canBecomeKey) }
+        let add = try #require(accessibilityNode(host, identifier: "task-board-add"))
+        _ = performPress(add)
+        try await settle(host) { notebook.taskRecords.count == 2 }
+        let id = try #require(notebook.taskRecords.first { $0.id != originalID }?.id)
+        let identifier = "task-board-editor-" + id.uuidString
+        let focused = await wait(host) {
+            application.keyWindow === panel &&
+                (panel.firstResponder as? NSTextView)?.accessibilityIdentifier() == identifier
+        }
+        try #require(focused, "Adding a task must transfer actual keyboard ownership to its panel.")
+        let receiver = try #require(application.keyWindow?.firstResponder as? NSTextView)
+        receiver.insertText("first input for the new task", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(notebook.record(id)?.body == "first input for the new task")
+        #expect(notebook.record(originalID)?.body == "existing task stays unchanged")
+        #expect(previous.string == "other window stays unchanged")
+        #expect(await notebook.finishSaving())
+        let reopened = SidebarNotebook(directory: directory)
+        #expect(reopened.record(id)?.body == "first input for the new task")
+        #expect(reopened.record(originalID)?.body == "existing task stays unchanged")
+    }
+
     private func makePanel(size: CGSize) -> NSPanel {
         let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
         let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000) :
