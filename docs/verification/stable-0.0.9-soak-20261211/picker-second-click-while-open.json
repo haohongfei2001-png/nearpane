@@ -1,0 +1,824 @@
+{
+  "start": 1796953018.6136792,
+  "basis": "Private signed Stable 0.0.9 (129), isolated empty profile, physical clicks must hit the private PID and WindowServer number.",
+  "beforeOpen": {
+    "nativeWindows": [
+      {
+        "bounds": {
+          "y": 37,
+          "w": 240,
+          "x": 1224,
+          "h": 68
+        },
+        "pid": 10426,
+        "role": "AXWindow",
+        "subrole": "AXSystemDialog",
+        "attached": false,
+        "hasCancel": 0,
+        "modal": false,
+        "manager": false
+      },
+      {
+        "windowAXMain": true,
+        "modal": false,
+        "appFocusedWindow": 1,
+        "closeButtonEnabled": true,
+        "attached": false,
+        "hasCancel": 0,
+        "manager": true,
+        "closeButtonBounds": {
+          "y": 43,
+          "w": 16,
+          "x": 1498,
+          "h": 16
+        },
+        "role": "AXWindow",
+        "pid": 10426,
+        "subrole": "AXStandardWindow",
+        "bounds": {
+          "y": 35,
+          "w": 750,
+          "x": 1490,
+          "h": 552
+        },
+        "appMainWindow": 1
+      }
+    ],
+    "cancelCount": 0,
+    "epoch": 1796953028.9794478,
+    "privateFrontmost": 1,
+    "privateProcessWindowServer": [
+      {
+        "id": 45885,
+        "bounds": {
+          "X": 1224,
+          "Height": 68,
+          "Y": 37,
+          "Width": 240
+        },
+        "layer": 3
+      },
+      {
+        "id": 45886,
+        "bounds": {
+          "X": 1490,
+          "Height": 552,
+          "Y": 35,
+          "Width": 750
+        },
+        "layer": 0
+      }
+    ]
+  },
+  "launchPicker": {
+    "at": 1796953029.3195,
+    "return": 0,
+    "window": 45886,
+    "point": [
+      1748,
+      299
+    ]
+  },
+  "pickerOpen": {
+    "nativeWindows": [
+      {
+        "bounds": {
+          "y": 37,
+          "w": 240,
+          "x": 1224,
+          "h": 68
+        },
+        "pid": 10426,
+        "role": "AXWindow",
+        "subrole": "AXSystemDialog",
+        "attached": false,
+        "hasCancel": 0,
+        "modal": false,
+        "manager": false
+      },
+      {
+        "windowAXMain": false,
+        "modal": false,
+        "appFocusedWindow": 0,
+        "closeButtonEnabled": true,
+        "attached": false,
+        "hasCancel": 0,
+        "manager": true,
+        "closeButtonBounds": {
+          "y": 43,
+          "w": 16,
+          "x": 1498,
+          "h": 16
+        },
+        "role": "AXWindow",
+        "pid": 10426,
+        "subrole": "AXStandardWindow",
+        "bounds": {
+          "y": 35,
+          "w": 750,
+          "x": 1490,
+          "h": 552
+        },
+        "appMainWindow": 0
+      },
+      {
+        "bounds": {
+          "y": 111,
+          "w": 880,
+          "x": 295,
+          "h": 612
+        },
+        "pid": 10426,
+        "cancelBounds": {
+          "y": 678,
+          "w": 81,
+          "x": 988,
+          "h": 26
+        },
+        "role": "AXWindow",
+        "subrole": "AXStandardWindow",
+        "attached": false,
+        "hasCancel": 1,
+        "visitedControlCount": 19,
+        "cancelEnabled": true,
+        "modal": false,
+        "manager": false
+      }
+    ],
+    "cancelCount": 1,
+    "pointerOnDedicatedDisplay": {
+      "x": 1748,
+      "displayID": 148,
+      "y": 299
+    },
+    "epoch": 1796953030.274908,
+    "privateFrontmost": 1,
+    "privateProcessWindowServer": [
+      {
+        "id": 45885,
+        "bounds": {
+          "X": 1224,
+          "Height": 68,
+          "Y": 37,
+          "Width": 240
+        },
+        "layer": 3
+      },
+      {
+        "id": 45886,
+        "bounds": {
+          "X": 1490,
+          "Height": 552,
+          "Y": 35,
+          "Width": 750
+        },
+        "layer": 0
+      },
+      {
+        "id": 45977,
+        "bounds": {
+          "X": 295,
+          "Height": 612,
+          "Y": 111,
+          "Width": 880
+        },
+        "layer": 0
+      }
+    ]
+  },
+  "secondButtonState": true,
+  "clickAgain": {
+    "at": 1796953030.666532,
+    "return": 0,
+    "window": 45886,
+    "point": [
+      1748,
+      299
+    ]
+  },
+  "afterSecond": [
+    {
+      "nativeWindows": [
+        {
+          "bounds": {
+            "y": 37,
+            "w": 240,
+            "x": 1224,
+            "h": 68
+          },
+          "pid": 10426,
+          "role": "AXWindow",
+          "subrole": "AXSystemDialog",
+          "attached": false,
+          "hasCancel": 0,
+          "modal": false,
+          "manager": false
+        },
+        {
+          "windowAXMain": false,
+          "modal": false,
+          "appFocusedWindow": 0,
+          "closeButtonEnabled": true,
+          "attached": false,
+          "hasCancel": 0,
+          "manager": true,
+          "closeButtonBounds": {
+            "y": 43,
+            "w": 16,
+            "x": 1498,
+            "h": 16
+          },
+          "role": "AXWindow",
+          "pid": 10426,
+          "subrole": "AXStandardWindow",
+          "bounds": {
+            "y": 35,
+            "w": 750,
+            "x": 1490,
+            "h": 552
+          },
+          "appMainWindow": 0
+        },
+        {
+          "bounds": {
+            "y": 111,
+            "w": 880,
+            "x": 295,
+            "h": 612
+          },
+          "pid": 10426,
+          "cancelBounds": {
+            "y": 678,
+            "w": 81,
+            "x": 988,
+            "h": 26
+          },
+          "role": "AXWindow",
+          "subrole": "AXStandardWindow",
+          "attached": false,
+          "hasCancel": 1,
+          "visitedControlCount": 19,
+          "cancelEnabled": true,
+          "modal": false,
+          "manager": false
+        },
+        {
+          "bounds": {
+            "y": 111,
+            "w": 880,
+            "x": 295,
+            "h": 612
+          },
+          "pid": 10426,
+          "cancelBounds": {
+            "y": 678,
+            "w": 81,
+            "x": 988,
+            "h": 26
+          },
+          "role": "AXWindow",
+          "subrole": "AXStandardWindow",
+          "attached": false,
+          "hasCancel": 1,
+          "visitedControlCount": 19,
+          "cancelEnabled": true,
+          "modal": false,
+          "manager": false
+        }
+      ],
+      "cancelCount": 2,
+      "pointerOnDedicatedDisplay": {
+        "x": 1748,
+        "displayID": 148,
+        "y": 299
+      },
+      "epoch": 1796953030.960037,
+      "privateFrontmost": 1,
+      "privateProcessWindowServer": [
+        {
+          "id": 45885,
+          "bounds": {
+            "X": 1224,
+            "Height": 68,
+            "Y": 37,
+            "Width": 240
+          },
+          "layer": 3
+        },
+        {
+          "id": 45886,
+          "bounds": {
+            "X": 1490,
+            "Height": 552,
+            "Y": 35,
+            "Width": 750
+          },
+          "layer": 0
+        },
+        {
+          "id": 45981,
+          "bounds": {
+            "X": 294,
+            "Height": 612,
+            "Y": 111,
+            "Width": 882
+          },
+          "layer": 0
+        },
+        {
+          "id": 45977,
+          "bounds": {
+            "X": 295,
+            "Height": 612,
+            "Y": 111,
+            "Width": 880
+          },
+          "layer": 0
+        }
+      ]
+    },
+    {
+      "nativeWindows": [
+        {
+          "bounds": {
+            "y": 37,
+            "w": 240,
+            "x": 1224,
+            "h": 68
+          },
+          "pid": 10426,
+          "role": "AXWindow",
+          "subrole": "AXSystemDialog",
+          "attached": false,
+          "hasCancel": 0,
+          "modal": false,
+          "manager": false
+        },
+        {
+          "windowAXMain": false,
+          "modal": false,
+          "appFocusedWindow": 0,
+          "closeButtonEnabled": true,
+          "attached": false,
+          "hasCancel": 0,
+          "manager": true,
+          "closeButtonBounds": {
+            "y": 43,
+            "w": 16,
+            "x": 1498,
+            "h": 16
+          },
+          "role": "AXWindow",
+          "pid": 10426,
+          "subrole": "AXStandardWindow",
+          "bounds": {
+            "y": 35,
+            "w": 750,
+            "x": 1490,
+            "h": 552
+          },
+          "appMainWindow": 0
+        },
+        {
+          "bounds": {
+            "y": 111,
+            "w": 880,
+            "x": 295,
+            "h": 612
+          },
+          "pid": 10426,
+          "cancelBounds": {
+            "y": 678,
+            "w": 81,
+            "x": 988,
+            "h": 26
+          },
+          "role": "AXWindow",
+          "subrole": "AXStandardWindow",
+          "attached": false,
+          "hasCancel": 1,
+          "visitedControlCount": 19,
+          "cancelEnabled": true,
+          "modal": false,
+          "manager": false
+        },
+        {
+          "bounds": {
+            "y": 111,
+            "w": 880,
+            "x": 295,
+            "h": 612
+          },
+          "pid": 10426,
+          "cancelBounds": {
+            "y": 678,
+            "w": 81,
+            "x": 988,
+            "h": 26
+          },
+          "role": "AXWindow",
+          "subrole": "AXStandardWindow",
+          "attached": false,
+          "hasCancel": 1,
+          "visitedControlCount": 19,
+          "cancelEnabled": true,
+          "modal": false,
+          "manager": false
+        }
+      ],
+      "cancelCount": 2,
+      "pointerOnDedicatedDisplay": {
+        "x": 1748,
+        "displayID": 148,
+        "y": 299
+      },
+      "epoch": 1796953031.640205,
+      "privateFrontmost": 1,
+      "privateProcessWindowServer": [
+        {
+          "id": 45885,
+          "bounds": {
+            "X": 1224,
+            "Height": 68,
+            "Y": 37,
+            "Width": 240
+          },
+          "layer": 3
+        },
+        {
+          "id": 45886,
+          "bounds": {
+            "X": 1490,
+            "Height": 552,
+            "Y": 35,
+            "Width": 750
+          },
+          "layer": 0
+        },
+        {
+          "id": 45981,
+          "bounds": {
+            "X": 295,
+            "Height": 612,
+            "Y": 111,
+            "Width": 880
+          },
+          "layer": 0
+        },
+        {
+          "id": 45977,
+          "bounds": {
+            "X": 295,
+            "Height": 612,
+            "Y": 111,
+            "Width": 880
+          },
+          "layer": 0
+        }
+      ]
+    },
+    {
+      "nativeWindows": [
+        {
+          "bounds": {
+            "y": 37,
+            "w": 240,
+            "x": 1224,
+            "h": 68
+          },
+          "pid": 10426,
+          "role": "AXWindow",
+          "subrole": "AXSystemDialog",
+          "attached": false,
+          "hasCancel": 0,
+          "modal": false,
+          "manager": false
+        },
+        {
+          "windowAXMain": false,
+          "modal": false,
+          "appFocusedWindow": 0,
+          "closeButtonEnabled": true,
+          "attached": false,
+          "hasCancel": 0,
+          "manager": true,
+          "closeButtonBounds": {
+            "y": 43,
+            "w": 16,
+            "x": 1498,
+            "h": 16
+          },
+          "role": "AXWindow",
+          "pid": 10426,
+          "subrole": "AXStandardWindow",
+          "bounds": {
+            "y": 35,
+            "w": 750,
+            "x": 1490,
+            "h": 552
+          },
+          "appMainWindow": 0
+        },
+        {
+          "bounds": {
+            "y": 111,
+            "w": 880,
+            "x": 295,
+            "h": 612
+          },
+          "pid": 10426,
+          "cancelBounds": {
+            "y": 678,
+            "w": 81,
+            "x": 988,
+            "h": 26
+          },
+          "role": "AXWindow",
+          "subrole": "AXStandardWindow",
+          "attached": false,
+          "hasCancel": 1,
+          "visitedControlCount": 19,
+          "cancelEnabled": true,
+          "modal": false,
+          "manager": false
+        },
+        {
+          "bounds": {
+            "y": 111,
+            "w": 880,
+            "x": 295,
+            "h": 612
+          },
+          "pid": 10426,
+          "cancelBounds": {
+            "y": 678,
+            "w": 81,
+            "x": 988,
+            "h": 26
+          },
+          "role": "AXWindow",
+          "subrole": "AXStandardWindow",
+          "attached": false,
+          "hasCancel": 1,
+          "visitedControlCount": 19,
+          "cancelEnabled": true,
+          "modal": false,
+          "manager": false
+        }
+      ],
+      "cancelCount": 2,
+      "pointerOnDedicatedDisplay": {
+        "x": 1748,
+        "displayID": 148,
+        "y": 299
+      },
+      "epoch": 1796953032.923736,
+      "privateFrontmost": 1,
+      "privateProcessWindowServer": [
+        {
+          "id": 45885,
+          "bounds": {
+            "X": 1224,
+            "Height": 68,
+            "Y": 37,
+            "Width": 240
+          },
+          "layer": 3
+        },
+        {
+          "id": 45886,
+          "bounds": {
+            "X": 1490,
+            "Height": 552,
+            "Y": 35,
+            "Width": 750
+          },
+          "layer": 0
+        },
+        {
+          "id": 45981,
+          "bounds": {
+            "X": 295,
+            "Height": 612,
+            "Y": 111,
+            "Width": 880
+          },
+          "layer": 0
+        },
+        {
+          "id": 45977,
+          "bounds": {
+            "X": 295,
+            "Height": 612,
+            "Y": 111,
+            "Width": 880
+          },
+          "layer": 0
+        }
+      ]
+    }
+  ],
+  "simultaneousOwnedChoosers": 2,
+  "physicalCancels": [
+    {
+      "count": 2,
+      "method": "Native AXPress on a Cancel reached from one of exactly two registered private-process windows",
+      "error": 0,
+      "epoch": 1796953033.1451411
+    },
+    {
+      "count": 1,
+      "singleAXCancel": 0
+    }
+  ],
+  "afterIndividualCancel": [
+    {
+      "nativeWindows": [
+        {
+          "bounds": {
+            "y": 37,
+            "w": 240,
+            "x": 1224,
+            "h": 68
+          },
+          "pid": 10426,
+          "role": "AXWindow",
+          "subrole": "AXSystemDialog",
+          "attached": false,
+          "hasCancel": 0,
+          "modal": false,
+          "manager": false
+        },
+        {
+          "windowAXMain": false,
+          "modal": false,
+          "appFocusedWindow": 0,
+          "closeButtonEnabled": true,
+          "attached": false,
+          "hasCancel": 0,
+          "manager": true,
+          "closeButtonBounds": {
+            "y": 43,
+            "w": 16,
+            "x": 1498,
+            "h": 16
+          },
+          "role": "AXWindow",
+          "pid": 10426,
+          "subrole": "AXStandardWindow",
+          "bounds": {
+            "y": 35,
+            "w": 750,
+            "x": 1490,
+            "h": 552
+          },
+          "appMainWindow": 0
+        },
+        {
+          "bounds": {
+            "y": 111,
+            "w": 880,
+            "x": 295,
+            "h": 612
+          },
+          "pid": 10426,
+          "cancelBounds": {
+            "y": 678,
+            "w": 81,
+            "x": 988,
+            "h": 26
+          },
+          "role": "AXWindow",
+          "subrole": "AXStandardWindow",
+          "attached": false,
+          "hasCancel": 1,
+          "visitedControlCount": 19,
+          "cancelEnabled": true,
+          "modal": false,
+          "manager": false
+        }
+      ],
+      "cancelCount": 1,
+      "pointerOnDedicatedDisplay": {
+        "x": 1748,
+        "displayID": 148,
+        "y": 299
+      },
+      "epoch": 1796953033.852591,
+      "privateFrontmost": 1,
+      "privateProcessWindowServer": [
+        {
+          "id": 45885,
+          "bounds": {
+            "X": 1224,
+            "Height": 68,
+            "Y": 37,
+            "Width": 240
+          },
+          "layer": 3
+        },
+        {
+          "id": 45886,
+          "bounds": {
+            "X": 1490,
+            "Height": 552,
+            "Y": 35,
+            "Width": 750
+          },
+          "layer": 0
+        },
+        {
+          "id": 45977,
+          "bounds": {
+            "X": 295,
+            "Height": 612,
+            "Y": 111,
+            "Width": 880
+          },
+          "layer": 0
+        }
+      ]
+    },
+    {
+      "nativeWindows": [
+        {
+          "bounds": {
+            "y": 37,
+            "w": 240,
+            "x": 1224,
+            "h": 68
+          },
+          "pid": 10426,
+          "role": "AXWindow",
+          "subrole": "AXSystemDialog",
+          "attached": false,
+          "hasCancel": 0,
+          "modal": false,
+          "manager": false
+        },
+        {
+          "windowAXMain": false,
+          "modal": false,
+          "appFocusedWindow": 0,
+          "closeButtonEnabled": true,
+          "attached": false,
+          "hasCancel": 0,
+          "manager": true,
+          "closeButtonBounds": {
+            "y": 43,
+            "w": 16,
+            "x": 1498,
+            "h": 16
+          },
+          "role": "AXWindow",
+          "pid": 10426,
+          "subrole": "AXStandardWindow",
+          "bounds": {
+            "y": 35,
+            "w": 750,
+            "x": 1490,
+            "h": 552
+          },
+          "appMainWindow": 0
+        }
+      ],
+      "cancelCount": 0,
+      "pointerOnDedicatedDisplay": {
+        "x": 1748,
+        "displayID": 148,
+        "y": 299
+      },
+      "epoch": 1796953034.741929,
+      "privateFrontmost": 1,
+      "privateProcessWindowServer": [
+        {
+          "id": 45885,
+          "bounds": {
+            "X": 1224,
+            "Height": 68,
+            "Y": 37,
+            "Width": 240
+          },
+          "layer": 3
+        },
+        {
+          "id": 45886,
+          "bounds": {
+            "X": 1490,
+            "Height": 552,
+            "Y": 35,
+            "Width": 750
+          },
+          "layer": 0
+        }
+      ]
+    }
+  ],
+  "collectionUnset": true,
+  "canUseNotebook": true,
+  "verified": true,
+  "restoredTopology": true,
+  "privateExited": true,
+  "end": 1796953037.440626,
+  "isolatedPID": 10426
+}
