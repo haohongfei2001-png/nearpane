@@ -270,17 +270,17 @@ def export(stage):
 def remove_and_undo(stage,step):
     click(editor)
     assert json.loads(cmdkey("focus"))["AXIdentifier"]==editor
-    for source in ['key code 126 using command down']+['key code 124']*step+['key code 124 using shift down']:
+    for source in ['key code 126 using command down']+['key code 124 using shift down']*(1+step):
         subprocess.run(["osascript","-e",'tell application "System Events" to '+source],check=True)
         time.sleep(.16)
     value=cmdkey("selected")
     event("selection",value=value,stage=stage)
     snap(stage+"-selected")
-    assert value=="甲乙"[step]
+    assert value==("甲","甲乙")[step]
     cmdkey("backspace")
     time.sleep(.7)
     snap(stage+"-removed")
-    assert node(editor)["value"]==("乙丙丁","甲丙丁")[step]
+    assert node(editor)["value"]==("乙丙丁","丙丁")[step]
     cmdkey("undo")
     time.sleep(.8)
     snap(stage+"-undo")
