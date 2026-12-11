@@ -191,6 +191,23 @@ static void notebook(NSString *token){
         NSArray *parts=[count componentsSeparatedByString:@"/"];
         BOOL found=parts.count==2 && [parts[0] integerValue]>0 && [parts[1] integerValue]>0;
         checkResult(@"notebook search has visible match",found,token,count);
+        // Keep the first miss. Observe the same query without more input.
+        if(!found && now()<limit){
+            for(int probe=0;probe<3;probe++){
+                if(probe)waitMS(probe==1?420:1050);
+                inventory();
+                id focus=attr(root,@"AXFocusedUIElement");
+                NSString *fid=focus?scalar(attr((__bridge AXUIElementRef)focus,@"AXIdentifier")):@"";
+                NSString *q=valueOf(@"notebook-search")?:@"";
+                NSString *state=valueOf(@"notebook-search-count")?:@"";
+                NSString *body=valueOf(@"notebook-editor-document")?:@"";
+                journal(@"match count recheck",@{@"probe":@(probe),@"token":token,@"focus":fid?:@"",
+                    @"query":q,@"bodyHasToken":@([body containsString:token]),@"count":state,
+                    @"frontPID":@(NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier)});
+                snap([NSString stringWithFormat:@"match-recheck-%lu-%d",(unsigned long)cycleNo,probe],YES);
+                if(![q isEqual:token])break;
+            }
+        }
         if(found && tap(@"notebook-search-next")){
             inventory();
             AXUIElementRef editor=(__bridge AXUIElementRef)elements[@"notebook-editor-document"];
