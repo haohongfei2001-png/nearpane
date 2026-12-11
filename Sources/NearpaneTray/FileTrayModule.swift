@@ -803,9 +803,15 @@ public struct FileTraySurface: View {
 
     /// A saved copy can be renamed without losing its selection. Replacing
     /// the file at its old path must not inherit that selection or range anchor.
-    func retainSelection(from previous: [SavedTrayFile], in current: [SavedTrayFile]) {
+    func retainSelection(from previous: [SavedTrayFile]?, in current: [SavedTrayFile]) {
         let ids = selection.ids, anchor = selection.anchor
         guard !ids.isEmpty || anchor != nil else { return }
+        // A navigation request may select rows before the view first mounts.
+        // Only a subsequent snapshot can replace an already-displayed copy.
+        guard let previous else {
+            selection.retain(Set(current.map(\.id)))
+            return
+        }
         var selected: [UUID: SavedTrayFile] = [:]
         for file in previous where ids.contains(file.id) || file.id == anchor {
             selected[file.id] = file
@@ -980,7 +986,7 @@ fileprivate struct FileArchiveLoadedContent {
                     let oldIndex = state.content?.snapshot.order.firstIndex(of: anchor) ?? 0
                     state.scrollID = result.order.isEmpty ? nil : result.order[min(oldIndex, result.order.count - 1)]
                 }
-                state.retainSelection(from: state.content?.snapshot.files ?? [], in: result.files)
+                state.retainSelection(from: state.content?.snapshot.files, in: result.files)
                 state.content = FileArchiveLoadedContent(request: request, snapshot: result)
             } catch is CancellationError {
                 // A newer inventory/search, or leaving this page, owns the UI.

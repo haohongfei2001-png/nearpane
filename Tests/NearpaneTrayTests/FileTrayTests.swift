@@ -52,6 +52,21 @@ private actor PausedInitialFileRead: TrayFileStorage {
 }
 
 struct FileTrayTests {
+    @Test @MainActor func firstArchiveSnapshotPreservesOnlyRequestedVisibleRows() {
+        let state = FileArchiveNavigationState()
+        let files = ["one", "two", "three"].map {
+            SavedTrayFile(id: UUID(), url: URL(fileURLWithPath: "/fixture/" + $0), savedAt: Date())
+        }
+        let order = files.map(\.id)
+        state.selectAll(in: order + [UUID()])
+        state.retainSelection(from: nil, in: files)
+        #expect(state.selection.ids == Set(order) && state.selection.anchor == order.first)
+        state.retainSelection(from: files, in: [])
+        #expect(state.selection.ids.isEmpty && state.selection.anchor == nil)
+        state.retainSelection(from: [], in: files)
+        #expect(state.selection.ids.isEmpty)
+    }
+
     @Test @MainActor func archiveDeletionUsesTheDisplayedCopiesEvenIfRefreshWinsTheTaskHop() async throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
