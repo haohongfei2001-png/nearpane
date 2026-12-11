@@ -1,4 +1,4 @@
-name: Isolated Stable task drafts
+name: Isolated Stable search revisit
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -25,20 +25,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Check filtered Add, Escape, task abandonment, clearing, quit and cleanup
+      - name: Check recovery after quit with a fresh edit as positive control
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
-          NP_TASK_RECOVERY: '1'
-          NP_TASK_ABANDON: '1'
+          NP_SEARCH_REVISIT: '1'
+          NP_CONTEXT_CUT: '1'
+          NP_POSTQUIT_UNDO: '1'
         run: |
           open "$APP"
           sleep 3
           open "$APP"
           sleep 1
-          OUT="$PWD/startup/revisit" python3 audit/usage-009-physical-search.py
+          OUT="$PWD/startup/revisit" python3 audit/usage-009-native-undo.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: task-draft-${{ github.run_id }}
+          name: search-revisit-${{ github.run_id }}
           path: startup
           retention-days: 14
