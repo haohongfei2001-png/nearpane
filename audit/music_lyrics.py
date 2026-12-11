@@ -306,6 +306,50 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
                     ctl("click",*verified_point(b,0))
                     time.sleep(.5)
                     command(["/usr/sbin/screencapture","-x",out/"after-final-click.png"])
+                    if __import__("os").environ.get("NP_TEST_LYRIC_EDGE")=="1":
+                        for direction in ("down","up"):
+                            try:
+                                require(click_control("lyrics-current-line"),"Return button unavailable")
+                                time.sleep(.45)
+                                prefix="lyrics-edge-"+direction
+                                before=evidence(prefix+"-before")
+                                seen=[int(m[1]) for line in before if (m:=re.fullmatch(r"PATROL LINE (\d+)",line,re.I))]
+                                require(len(seen)>=5,"Initial rendered range unavailable")
+                                cue=sorted(seen)[len(seen)//2]
+                                words=json.loads((out/(prefix+"-before-screen-text.json")).read_text())
+                                word=next(wd for wd in words if wd["text"].strip().upper()==f"PATROL LINE {cue:02d}" and x+.15*w<wd["cx"]*display["width"]<x+.70*w)
+                                center=[round(word["cx"]*display["width"]),round(word["cy"]*display["height"])]
+                                start=verified_point((cue,center),-30 if direction=="down" else 30)
+                                hit=ctl("rowhit",*start,"lyrics-full-text")
+                                area=next(row["frame"] for row in hit["ancestors"] if row.get("role")=="AXScrollArea")
+                                top=area[1]
+                                bottom=top+area[3]
+                                stop=[start[0],round(bottom+9 if direction=="down" else top-9)]
+                                require(0<stop[1]<display["height"] and ctl("front").get("pid")==host,"Edge unavailable")
+                                subprocess.run(["pbcopy"],input=b"np-lyric-copy-control",check=True)
+                                emit("edge-drag-start",direction=direction,point=start,end=stop,scrollFrame=area,cue=cue,visible=seen)
+                                from concurrent.futures import ThreadPoolExecutor
+                                with ThreadPoolExecutor(max_workers=1) as worker:
+                                    future=worker.submit(ctl,"draghold",*start,*stop)
+                                    time.sleep(1.7)
+                                    command(["/usr/sbin/screencapture","-x",out/(prefix+"-held.png")])
+                                    posted=future.result().get("posted")
+                                require(posted and ctl("front").get("pid")==host,"Held drag was not posted to foreground reader")
+                                subprocess.run(["osascript","-e",'tell application "System Events" to keystroke "c" using command down'],check=True,timeout=6)
+                                clip=subprocess.check_output(["pbpaste"],timeout=5).decode("utf-8","replace")
+                                lines="\n".join(f"PATROL LINE {i:02d}" for i in range(80))
+                                owned=bool(clip) and clip in lines
+                                complete=[int(n) for n in re.findall(r"PATROL LINE (\d{2})",clip)] if owned else []
+                                after=evidence(prefix+"-released")
+                                extended=any(n>max(seen) if direction=="down" else n<min(seen) for n in complete)
+                                emit("edge-result",direction=direction,posted=posted,fixtureSubstring=owned,copied=clip if owned else None,
+                                     length=len(clip),initialRange=seen,visibleAfter=after,crossedInitialRange=extended,music=read(prefix))
+                            except Exception as exc:
+                                emit("edge-partial",direction=direction,why=str(exc)[:220])
+                        click_control("lyrics-current-line")
+                        time.sleep(.5)
+                        evidence("lyrics-edge-return")
+
             except Exception as exc:
                 emit("lyrics-copy-partial",reason=str(exc)[:200])
         # One distinct full-window case: close the real sidebar content, then
