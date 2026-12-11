@@ -25,7 +25,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Restore and type on Desktop B before returning to the original notebook
+      - name: Read each key in the focused nonactivating editor on a clean desktop with Finder
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
