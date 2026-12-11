@@ -509,13 +509,7 @@ func runScenario() {
                                     observeEdit(label)
                                 }
                                 checkOwner("03i-before")
-                                if pair(true),textEditor()==original,(value(side,kAXValueAttribute) as? String)=="space"+original,
-                                 let front=NSWorkspace.shared.frontmostApplication,[pid,tePID].contains(front.processIdentifier) {
-                                    key(7,flags:.maskCommand);nap(0.7);checkOwner("03j-key-cut")
-                                    if pair(true),NSWorkspace.shared.frontmostApplication?.processIdentifier==front.processIdentifier {
-                                        key(6,flags:.maskCommand);nap(0.8);checkOwner("03k-recover")
-                                    }
-                                }
+
                             }
                         }
                     }
@@ -538,7 +532,27 @@ func runScenario() {
     report["workspaceNotificationsOnReturn"]=changes.count
     let back = take("ordinaryAAfterReturn",marker:marker); snap("04-desktop-A-return")
     report["controlsAfterReturn"]=back.map{$0.0}
-    if writeOnB { observeEdit("04a-body-return"); return }
+    if writeOnB {
+        observeEdit("04a-body-return")
+        let eid="notebook-editor-document"
+        guard let e=editor(eid),let box=axRect(e),value(e,kAXValueAttribute) as? String=="spacexOnlyTextEdit" else{return}
+        let pt=CGPoint(x:box.minX+70,y:box.minY+35)
+        var h:AXUIElement?
+        var hp:pid_t = -1
+        guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(),Float(pt.x),Float(pt.y),&h) == .success,let h,AXUIElementGetPid(h,&hp) == .success else{return}
+        let actual=value(h,kAXIdentifierAttribute) as? String ?? ""
+        record("mainPoint",["hit":actual,"pid":hp,"pt":NSStringFromPoint(pt)])
+        guard hp==pid,actual==eid else{return}
+        click(pt);nap(0.8)
+        for (label,redo) in [("05-undo-drop",false),("06-undo-typing",false),("07-redo-typing",true),("08-redo-drop",true)] {
+            guard pair(false),let curr=value(AXUIElementCreateSystemWide(),kAXFocusedUIElementAttribute),CFGetTypeID(curr)==AXUIElementGetTypeID(),value(curr as! AXUIElement,kAXIdentifierAttribute) as? String==eid,
+                NSWorkspace.shared.frontmostApplication?.processIdentifier==pid else {record("cross-no-focus");return}
+            record("cross-key",["stage":label,"selected":value(e,kAXSelectedTextAttribute) as? String ?? "","source":textEditor()])
+            key(6,flags:redo ? [.maskCommand,.maskShift] : .maskCommand)
+            nap(0.82);observeEdit(label)
+        }
+        return
+    }
     let restore=back.first(where:{$0.0=="nearpane-open-panel" || $0.0.hasPrefix("np.sidebar.open.")})
     var chosen=restore ?? back.first(where:{$0.0.hasPrefix("nearpane-domain-com.")})
     if railMode {
