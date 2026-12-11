@@ -1447,6 +1447,28 @@
 
 ### NP-FILE-DRAG-001 — 文件仓库中同一结果连续拖出，首次送达后再次拖动不能启动传输
 
+**正式 129 新确认子项 · 改变仓库查询后，朝正确的新行立即起拖偶尔没有开始传输。**
+
+1. **编号。** NP-FILE-DRAG-001，同号下独立跟踪“切换查询后的首次拖出”。
+2. **标题。** 改变搜索词的最后一位后，拖动已命中的新文件行时有时没有开始拖动。
+3. **模块与分类。** 文件仓库，交互逻辑缺陷。
+4. **版本与环境。** 正式 Stable 0.0.9（129），macOS 27.0，专属资料、原生仓库和独立 AppKit 接收窗口。
+5. **严重程度。** 此子项 P3，原位重试可恢复。
+6. **场景。** 在当前工作台用文件名搜出一个附件，改末位数字选择另一个版本，马上拖至另一个应用。
+7. **前置。** 保存库 16 件。两条合成附件各有唯一文件名、UUID 和 SHA，接收方独立记录实际收到的名称、长度与 SHA。
+8. **复现。** 选中仓库搜索词的末位 0 或 1，以真实无修饰数字键改为另一位，立即在原结果所在的位置按下并拖向接收窗口。记录新查询、按下前该点原生命中的新行 UUID 及接收方实际文件。若未起拖，保持查询和位置再拖一次。
+9. **实际。** 两轮失败时均已命中新行；从换查询到鼠标按下约 24.0 和 23.3 毫秒，约 169 与 171 毫秒开始移。未观察到系统拖影，接收窗口也没有事件。同一新行立即再次拖动，均收到正确字节。另有 10 轮首次即收到正确附件，未见旧附件外发。
+10. **预期。** 鼠标按下时已命中新行，移动跨过拖动阈值后应启动一次与该行身份一致的拖出。
+11. **能否稳定复现。** 间歇出现，两个替换方向各一次。
+12. **频率。** 显式键盘和鼠标修饰均置零的两组共 12 次切换查询，2 次首次未启动，10 次成功。在相同 145 毫秒按住后再移的交错组中，变化查询 1/4 未启动；静态查询 4/4 首次送达。前期整串输入的次数单列，不并入本频率。原号的首次成功后重复拖失败和 Finder 的 −43、旧件接收均分别计数。
+13. **证据。** [实体数字键首组、对端校验](docs/verification/stable-0.0.9-soak-20261211/file-filter-replacement-drag-to-external-receiver-digit.json) · [固定按住时间与静态交错对照](docs/verification/stable-0.0.9-soak-20261211/file-filter-replacement-drag-to-external-receiver-bounded.json) · [第一方向](docs/verification/stable-0.0.9-soak-20261211/file-filter-external-drag-digit-4.png) · [反方向](docs/verification/stable-0.0.9-soak-20261211/file-filter-external-drag-bounded-3.png)。
+14. **初步技术根因。** 正式仓库通过查询任务取得快照，再以各行 UUID 建立拖出提供者。新行可被系统命中的时刻，与它的拖动识别器是否已经稳定接管按下事件，可能有短暂差异。具体手势识别器的注册与替换时刻未直接观测。[正式查询的异步快照](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/FileTrayModule.swift#L677-L690) · [正式行的拖动提供者](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/FileTrayModule.swift#L725)。
+15. **根因置信程度。** 对首次交互偶尔未启动和重拖恢复的判断高，具体生命周期解释低至中等。
+16. **用户影响。** 操作者不能把换到的附件一次拖出，也没有开始拖动的明确反馈，须回到原行重拖。16 个产品保存副本全部保持；本子项未观察到误投或数据丢失。
+17. **可能方向。** 核查仓库替换筛选快照时行身份、命中区域及原生拖动源的同步关系，保证按下时行标识与可启动拖放的视图一致。
+18. **建议回归。** 使用两份字节不同的附件，分别从两个方向通过实体数字键改查询，在 20–500 毫秒开始拖出，交错静态行和空查询。核对实际窗口命中、拖动会话、接收方字节和原位重试；独立复测同查询重复拖。
+
+
 **对照四次 Finder 收件附近的统一日志。** 以两次已实收、两次目标目录为空且弹出错误窗的访客收件为索引。两次失败均有 Finder `ResolveConflict failed with: fnfErr`、CopyEngine 对尾部为 `0.txt` 的路径报告 `on read (2)`、随后 Finder 创建错误 −43 提示。两个成功窗口也出现过泛化的 `path: N/A`、底层 −43，但没有上述具体读取和错误提示。在 05:21 有轨迹的失败里，松手附近的已验证拖板文件为本批 `…1.csv`，与 Finder 报错的 `…0.txt` 不同。具体 `on read` 日志早于首个鼠标已抬起采样约 9.2 毫秒，错误提示日志早约 0.47 毫秒；这只有采样界限，不能还原真实抬起的精确时刻。统一日志路径部分由系统隐去，活动 ID 为 0，无法单凭这些日志判断是否为同一文件表示、其他候选来源或同期 Finder 文件操作。未获依据把失败定性为 Nearpane 缓存删除。[四次同口径日志对照](docs/verification/stable-0.0.9-soak-20261211/four-finder-delivery-unified-log-comparison.json) · [失败时序、拖板名及原始系统字段](docs/verification/stable-0.0.9-soak-20261211/finder-error-at-drop-time.json)。
 
 **2026-12-11 同名不同内容的原生 Finder 收件。** 从 East 和 West 两个受控目录分别收录名为 `Twin57DA.txt`、各 28 字节的不同文件。两次命中独立卡片的完整拖放，两个空 Finder 目的目录各实际收到一份同名文件，SHA-256 分别对应 `739a8a07…1162ca` 与 `35558469…7716ca`。两次因命中守卫提前停止的输入不计入已投递。最后一次收件完成后约 11.6 秒，独立访客采样在两个不同 SwiftUI 拖放缓存目录发现同名文件，两个 inode 不同，事后两份缓存摘要与两种源件一一对应。正式实现两处以归档 `file.url` 创建 `NSItemProvider`，归档目录使用该次导入的 UUID；系统拖板上实际交付的缓存位置需现场独立读取。本次只证明投递后的状态，没有观测缓存初次出现或 Finder 读取瞬间。该 2/2 成功组不并入另四个双件批次的 −43 分母。[同名卡、UUID 与 Finder 实收](docs/verification/stable-0.0.9-soak-20261211/distinct-originals-same-name.json) · [事后缓存与两份 SHA-256](docs/verification/stable-0.0.9-soak-20261211/same-name-caches-post-receipt.json) · [归档副本创建](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/TrayFiles.swift#L123-L155) · [托盘拖出](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/FileTrayModule.swift#L540-L550)。

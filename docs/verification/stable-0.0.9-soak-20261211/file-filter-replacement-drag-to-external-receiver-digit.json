@@ -1,0 +1,1290 @@
+{
+  "start": 1796948525.89364,
+  "pid": 35399,
+  "trials": [
+    {
+      "index": 0,
+      "requestedDelayMS": 0,
+      "requestedHoldMS": 18,
+      "staticControl": false,
+      "wanted": {
+        "uid": "52A9E385-31E0-4E84-AFA5-2025B2F6BC3A",
+        "name": "qa129x-b-38d20e8-1.csv",
+        "sha": "5d3e6f575661bad55c1bf33b984c24a85f89890ab8404ff3bd910f5c89f45648",
+        "bytes": 33
+      },
+      "previous": {
+        "uid": "865C01C7-846F-4C59-9200-8FD591532A45",
+        "name": "qa129x-b-38d20e8-0.txt",
+        "sha": "8605ba34067b366ea3e6c09ff90d44180ac30f7e5eaa1ede9bae01b1da2729ac",
+        "bytes": 33
+      },
+      "point": [
+        1937,
+        202
+      ],
+      "driverReturn": 0,
+      "gesture": {
+        "firstDragMs": 46.533624990843236,
+        "hitAtMouseDown": [
+          {
+            "id": "file-archive-item-52A9E385-31E0-4E84-AFA5-2025B2F6BC3A",
+            "role": "AXStaticText"
+          },
+          {
+            "id": "",
+            "role": "AXOpaqueProviderGroup"
+          },
+          {
+            "id": "",
+            "role": "AXScrollArea"
+          },
+          {
+            "id": "",
+            "role": "AXGroup"
+          },
+          {
+            "id": "nearpane-main-window",
+            "role": "AXWindow"
+          },
+          {
+            "id": "",
+            "role": "AXApplication"
+          }
+        ],
+        "requestedPressHoldMs": 18,
+        "sourceWindow": 27151,
+        "realDigitKey": true,
+        "ownedAtEnd": true,
+        "hitBeforeText": [
+          {
+            "id": "file-archive-item-865C01C7-846F-4C59-9200-8FD591532A45",
+            "role": "AXStaticText"
+          },
+          {
+            "id": "",
+            "role": "AXOpaqueProviderGroup"
+          },
+          {
+            "id": "",
+            "role": "AXScrollArea"
+          },
+          {
+            "id": "",
+            "role": "AXGroup"
+          },
+          {
+            "id": "nearpane-main-window",
+            "role": "AXWindow"
+          },
+          {
+            "id": "",
+            "role": "AXApplication"
+          }
+        ],
+        "queryAtDrag": "qa129x-b-38d20e8-1",
+        "releaseMs": 543.7804999528453,
+        "keyFlags": [
+          0,
+          0
+        ],
+        "selectedBefore": "0",
+        "mouseFlagsSet": 0,
+        "receiverWindow": 38171,
+        "stackAtRelease": [
+          {
+            "bounds": {
+              "X": 0,
+              "Height": 956,
+              "Y": 0,
+              "Width": 2270
+            },
+            "layer": 500,
+            "pid": 35399,
+            "window": 38174
+          },
+          {
+            "bounds": {
+              "X": 1962,
+              "Height": 84,
+              "Y": 444,
+              "Width": 190
+            },
+            "layer": 7,
+            "pid": 75557,
+            "window": 38171
+          },
+          {
+            "bounds": {
+              "X": 1490,
+              "Height": 525,
+              "Y": 35,
+              "Width": 750
+            },
+            "layer": 0,
+            "pid": 35399,
+            "window": 27151
+          }
+        ],
+        "systemDragLayer": 500,
+        "mouseDownMs": 23.968166671693325
+      },
+      "receipt": {
+        "files": [
+          {
+            "size": 33,
+            "sha256": "5d3e6f575661bad55c1bf33b984c24a85f89890ab8404ff3bd910f5c89f45648",
+            "name": "qa129x-b-38d20e8-1.csv"
+          }
+        ],
+        "event": "accepted"
+      },
+      "settled": {
+        "value": "qa129x-b-38d20e8-1",
+        "rows": [
+          "52A9E385-31E0-4E84-AFA5-2025B2F6BC3A"
+        ],
+        "counts": [],
+        "destructiveButton": false,
+        "selectionMode": false
+      },
+      "receivedIntendedFile": true,
+      "receivedPreviousFile": false,
+      "originalsUnchanged": true,
+      "photo": {
+        "file": "file-filter-external-drag-digit-0.png",
+        "window": 27151,
+        "sha": "b5ead25744813020da92b668c56fc4b49c13963e4732b67dbfeab47774f312af"
+      }
+    },
+    {
+      "index": 1,
+      "requestedDelayMS": 0,
+      "requestedHoldMS": 18,
+      "staticControl": false,
+      "wanted": {
+        "uid": "865C01C7-846F-4C59-9200-8FD591532A45",
+        "name": "qa129x-b-38d20e8-0.txt",
+        "sha": "8605ba34067b366ea3e6c09ff90d44180ac30f7e5eaa1ede9bae01b1da2729ac",
+        "bytes": 33
+      },
+      "previous": {
+        "uid": "52A9E385-31E0-4E84-AFA5-2025B2F6BC3A",
+        "name": "qa129x-b-38d20e8-1.csv",
+        "sha": "5d3e6f575661bad55c1bf33b984c24a85f89890ab8404ff3bd910f5c89f45648",
+        "bytes": 33
+      },
+      "point": [
+        1937,
+        202
+      ],
+      "driverReturn": 0,
+      "gesture": {
+        "firstDragMs": 47.18591662822291,
+        "hitAtMouseDown": [
+          {
+            "id": "file-archive-item-865C01C7-846F-4C59-9200-8FD591532A45",
+            "role": "AXStaticText"
+          },
+          {
+            "id": "",
+            "role": "AXOpaqueProviderGroup"
+          },
+          {
+            "id": "",
+            "role": "AXScrollArea"
+          },
+          {
+            "id": "",
+            "role": "AXGroup"
+          },
+          {
+            "id": "nearpane-main-window",
+            "role": "AXWindow"
+          },
+          {
+            "id": "",
+            "role": "AXApplication"
+          }
+        ],
+        "requestedPressHoldMs": 18,
+        "sourceWindow": 27151,
+        "realDigitKey": true,
+        "ownedAtEnd": true,
+        "hitBeforeText": [
+          {
+            "id": "file-archive-item-52A9E385-31E0-4E84-AFA5-2025B2F6BC3A",
+            "role": "AXStaticText"
+          },
+          {
+            "id": "",
+            "role": "AXOpaqueProviderGroup"
+          },
+          {
+            "id": "",
+            "role": "AXScrollArea"
+          },
+          {
+            "id": "",
+            "role": "AXGroup"
+          },
+          {
+            "id": "nearpane-main-window",
+            "role": "AXWindow"
+          },
+          {
+            "id": "",
+            "role": "AXApplication"
+          }
+        ],
+        "queryAtDrag": "qa129x-b-38d20e8-0",
+        "releaseMs": 545.5814166343771,
+        "keyFlags": [
+          0,
+          0
+        ],
+        "selectedBefore": "1",
+        "mouseFlagsSet": 0,
+        "receiverWindow": 38171,
+        "stackAtRelease": [
+          {
+            "bounds": {
+              "X": 0,
+              "Height": 956,
+              "Y": 0,
+              "Width": 2270
+            },
+            "layer": 500,
+            "pid": 35399,
+            "window": 38180
+          },
+          {
+            "bounds": {
+              "X": 1962,
+              "Height": 84,
+              "Y": 444,
+              "Width": 190
+            },
+            "layer": 7,
+            "pid": 75557,
+            "window": 38171
+          },
+          {
+            "bounds": {
+              "X": 1490,
+              "Height": 525,
+              "Y": 35,
+              "Width": 750
+            },
+            "layer": 0,
+            "pid": 35399,
+            "window": 27151
+          }
+        ],
+        "systemDragLayer": 500,
+        "mouseDownMs": 24.638166651129723
+      },
+      "receipt": {
+        "files": [
+          {
+            "size": 33,
+            "sha256": "8605ba34067b366ea3e6c09ff90d44180ac30f7e5eaa1ede9bae01b1da2729ac",
+            "name": "qa129x-b-38d20e8-0.txt"
+          }
+        ],
+        "event": "accepted"
+      },
+      "settled": {
+        "value": "qa129x-b-38d20e8-0",
+        "rows": [
+          "865C01C7-846F-4C59-9200-8FD591532A45"
+        ],
+        "counts": [],
+        "destructiveButton": false,
+        "selectionMode": false
+      },
+      "receivedIntendedFile": true,
+      "receivedPreviousFile": false,
+      "originalsUnchanged": true,
+      "photo": {
+        "file": "file-filter-external-drag-digit-1.png",
+        "window": 27151,
+        "sha": "4f8249179fac9606787b67f53ff696c05c417e82c3426ea603190995c73c190c"
+      }
+    },
+    {
+      "index": 2,
+      "requestedDelayMS": 60,
+      "requestedHoldMS": 18,
+      "staticControl": false,
+      "wanted": {
+        "uid": "52A9E385-31E0-4E84-AFA5-2025B2F6BC3A",
+        "name": "qa129x-b-38d20e8-1.csv",
+        "sha": "5d3e6f575661bad55c1bf33b984c24a85f89890ab8404ff3bd910f5c89f45648",
+        "bytes": 33
+      },
+      "previous": {
+        "uid": "865C01C7-846F-4C59-9200-8FD591532A45",
+        "name": "qa129x-b-38d20e8-0.txt",
+        "sha": "8605ba34067b366ea3e6c09ff90d44180ac30f7e5eaa1ede9bae01b1da2729ac",
+        "bytes": 33
+      },
+      "point": [
+        1937,
+        202
+      ],
+      "driverReturn": 0,
+      "gesture": {
+        "firstDragMs": 108.92479168251157,
+        "hitAtMouseDown": [
+          {
+            "id": "file-archive-item-52A9E385-31E0-4E84-AFA5-2025B2F6BC3A",
+            "role": "AXStaticText"
+          },
+          {
+            "id": "",
+            "role": "AXOpaqueProviderGroup"
+          },
+          {
+            "id": "",
+            "role": "AXScrollArea"
+          },
+          {
+            "id": "",
+            "role": "AXGroup"
+          },
+          {
+            "id": "nearpane-main-window",
+            "role": "AXWindow"
+          },
+          {
+            "id": "",
+            "role": "AXApplication"
+          }
+        ],
+        "requestedPressHoldMs": 18,
+        "sourceWindow": 27151,
+        "realDigitKey": true,
+        "ownedAtEnd": true,
+        "hitBeforeText": [
+          {
+            "id": "file-archive-item-865C01C7-846F-4C59-9200-8FD591532A45",
+            "role": "AXStaticText"
+          },
+          {
+            "id": "",
+            "role": "AXOpaqueProviderGroup"
+          },
+          {
+            "id": "",
+            "role": "AXScrollArea"
+          },
+          {
+            "id": "",
+            "role": "AXGroup"
+          },
+          {
+            "id": "nearpane-main-window",
+            "role": "AXWindow"
+          },
+          {
+            "id": "",
+            "role": "AXApplication"
+          }
+        ],
+        "queryAtDrag": "qa129x-b-38d20e8-1",
+        "releaseMs": 600.4692499991506,
+        "keyFlags": [
+          0,
+          0
+        ],
+        "selectedBefore": "0",
+        "mouseFlagsSet": 0,
+        "receiverWindow": 38171,
+        "stackAtRelease": [
+          {
+            "bounds": {
+              "X": 0,
+              "Height": 956,
+              "Y": 0,
+              "Width": 2270
+            },
+            "layer": 500,
+            "pid": 35399,
+            "window": 38182
+          },
+          {
+            "bounds": {
+              "X": 1962,
+              "Height": 84,
+              "Y": 444,
+              "Width": 190
+            },
+            "layer": 7,
+            "pid": 75557,
+            "window": 38171
+          },
+          {
+            "bounds": {
+              "X": 1490,
+              "Height": 525,
+              "Y": 35,
+              "Width": 750
+            },
+            "layer": 0,
+            "pid": 35399,
+            "window": 27151
+          }
+        ],
+        "systemDragLayer": 500,
+        "mouseDownMs": 86.39195829164237
+      },
+      "receipt": {
+        "files": [
+          {
+            "size": 33,
+            "sha256": "5d3e6f575661bad55c1bf33b984c24a85f89890ab8404ff3bd910f5c89f45648",
+            "name": "qa129x-b-38d20e8-1.csv"
+          }
+        ],
+        "event": "accepted"
+      },
+      "settled": {
+        "value": "qa129x-b-38d20e8-1",
+        "rows": [
+          "52A9E385-31E0-4E84-AFA5-2025B2F6BC3A"
+        ],
+        "counts": [],
+        "destructiveButton": false,
+        "selectionMode": false
+      },
+      "receivedIntendedFile": true,
+      "receivedPreviousFile": false,
+      "originalsUnchanged": true,
+      "photo": {
+        "file": "file-filter-external-drag-digit-2.png",
+        "window": 27151,
+        "sha": "b5ead25744813020da92b668c56fc4b49c13963e4732b67dbfeab47774f312af"
+      }
+    },
+    {
+      "index": 3,
+      "requestedDelayMS": 60,
+      "requestedHoldMS": 18,
+      "staticControl": false,
+      "wanted": {
+        "uid": "865C01C7-846F-4C59-9200-8FD591532A45",
+        "name": "qa129x-b-38d20e8-0.txt",
+        "sha": "8605ba34067b366ea3e6c09ff90d44180ac30f7e5eaa1ede9bae01b1da2729ac",
+        "bytes": 33
+      },
+      "previous": {
+        "uid": "52A9E385-31E0-4E84-AFA5-2025B2F6BC3A",
+        "name": "qa129x-b-38d20e8-1.csv",
+        "sha": "5d3e6f575661bad55c1bf33b984c24a85f89890ab8404ff3bd910f5c89f45648",
+        "bytes": 33
+      },
+      "point": [
+        1937,
+        202
+      ],
+      "driverReturn": 0,
+      "gesture": {
+        "firstDragMs": 103.78212499199435,
+        "hitAtMouseDown": [
+          {
+            "id": "file-archive-item-865C01C7-846F-4C59-9200-8FD591532A45",
+            "role": "AXStaticText"
+          },
+          {
+            "id": "",
+            "role": "AXOpaqueProviderGroup"
+          },
+          {
+            "id": "",
+            "role": "AXScrollArea"
+          },
+          {
+            "id": "",
+            "role": "AXGroup"
+          },
+          {
+            "id": "nearpane-main-window",
+            "role": "AXWindow"
+          },
+          {
+            "id": "",
+            "role": "AXApplication"
+          }
+        ],
+        "requestedPressHoldMs": 18,
+        "sourceWindow": 27151,
+        "realDigitKey": true,
+        "ownedAtEnd": true,
+        "hitBeforeText": [
+          {
+            "id": "file-archive-item-52A9E385-31E0-4E84-AFA5-2025B2F6BC3A",
+            "role": "AXStaticText"
+          },
+          {
+            "id": "",
+            "role": "AXOpaqueProviderGroup"
+          },
+          {
+            "id": "",
+            "role": "AXScrollArea"
+          },
+          {
+            "id": "",
+            "role": "AXGroup"
+          },
+          {
+            "id": "nearpane-main-window",
+            "role": "AXWindow"
+          },
+          {
+            "id": "",
+            "role": "AXApplication"
+          }
+        ],
+        "queryAtDrag": "qa129x-b-38d20e8-0",
+        "releaseMs": 598.6894166562706,
+        "keyFlags": [
+          0,
+          0
+        ],
+        "selectedBefore": "1",
+        "mouseFlagsSet": 0,
+        "receiverWindow": 38171,
+        "stackAtRelease": [
+          {
+            "bounds": {
+              "X": 0,
+              "Height": 956,
+              "Y": 0,
+              "Width": 2270
+            },
+            "layer": 500,
+            "pid": 35399,
+            "window": 38189
+          },
+          {
+            "bounds": {
+              "X": 1962,
+              "Height": 84,
+              "Y": 444,
+              "Width": 190
+            },
+            "layer": 7,
+            "pid": 75557,
+            "window": 38171
+          },
+          {
+            "bounds": {
+              "X": 1490,
+              "Height": 525,
+              "Y": 35,
+              "Width": 750
+            },
+            "layer": 0,
+            "pid": 35399,
+            "window": 27151
+          }
+        ],
+        "systemDragLayer": 500,
+        "mouseDownMs": 83.91241665231064
+      },
+      "receipt": {
+        "files": [
+          {
+            "size": 33,
+            "sha256": "8605ba34067b366ea3e6c09ff90d44180ac30f7e5eaa1ede9bae01b1da2729ac",
+            "name": "qa129x-b-38d20e8-0.txt"
+          }
+        ],
+        "event": "accepted"
+      },
+      "settled": {
+        "value": "qa129x-b-38d20e8-0",
+        "rows": [
+          "865C01C7-846F-4C59-9200-8FD591532A45"
+        ],
+        "counts": [],
+        "destructiveButton": false,
+        "selectionMode": false
+      },
+      "receivedIntendedFile": true,
+      "receivedPreviousFile": false,
+      "originalsUnchanged": true,
+      "photo": {
+        "file": "file-filter-external-drag-digit-3.png",
+        "window": 27151,
+        "sha": "4f8249179fac9606787b67f53ff696c05c417e82c3426ea603190995c73c190c"
+      }
+    },
+    {
+      "index": 4,
+      "requestedDelayMS": 0,
+      "requestedHoldMS": 145,
+      "staticControl": false,
+      "wanted": {
+        "uid": "52A9E385-31E0-4E84-AFA5-2025B2F6BC3A",
+        "name": "qa129x-b-38d20e8-1.csv",
+        "sha": "5d3e6f575661bad55c1bf33b984c24a85f89890ab8404ff3bd910f5c89f45648",
+        "bytes": 33
+      },
+      "previous": {
+        "uid": "865C01C7-846F-4C59-9200-8FD591532A45",
+        "name": "qa129x-b-38d20e8-0.txt",
+        "sha": "8605ba34067b366ea3e6c09ff90d44180ac30f7e5eaa1ede9bae01b1da2729ac",
+        "bytes": 33
+      },
+      "point": [
+        1937,
+        202
+      ],
+      "driverReturn": 0,
+      "gesture": {
+        "firstDragMs": 169.3154583335854,
+        "hitAtMouseDown": [
+          {
+            "id": "file-archive-item-52A9E385-31E0-4E84-AFA5-2025B2F6BC3A",
+            "role": "AXStaticText"
+          },
+          {
+            "id": "",
+            "role": "AXOpaqueProviderGroup"
+          },
+          {
+            "id": "",
+            "role": "AXScrollArea"
+          },
+          {
+            "id": "",
+            "role": "AXGroup"
+          },
+          {
+            "id": "nearpane-main-window",
+            "role": "AXWindow"
+          },
+          {
+            "id": "",
+            "role": "AXApplication"
+          }
+        ],
+        "requestedPressHoldMs": 145,
+        "sourceWindow": 27151,
+        "realDigitKey": true,
+        "ownedAtEnd": true,
+        "hitBeforeText": [
+          {
+            "id": "file-archive-item-865C01C7-846F-4C59-9200-8FD591532A45",
+            "role": "AXStaticText"
+          },
+          {
+            "id": "",
+            "role": "AXOpaqueProviderGroup"
+          },
+          {
+            "id": "",
+            "role": "AXScrollArea"
+          },
+          {
+            "id": "",
+            "role": "AXGroup"
+          },
+          {
+            "id": "nearpane-main-window",
+            "role": "AXWindow"
+          },
+          {
+            "id": "",
+            "role": "AXApplication"
+          }
+        ],
+        "queryAtDrag": "qa129x-b-38d20e8-1",
+        "releaseMs": 656.1067500151694,
+        "keyFlags": [
+          0,
+          0
+        ],
+        "selectedBefore": "0",
+        "mouseFlagsSet": 0,
+        "receiverWindow": 38171,
+        "stackAtRelease": [
+          {
+            "bounds": {
+              "X": 1962,
+              "Height": 84,
+              "Y": 444,
+              "Width": 190
+            },
+            "layer": 7,
+            "pid": 75557,
+            "window": 38171
+          },
+          {
+            "bounds": {
+              "X": 1490,
+              "Height": 525,
+              "Y": 35,
+              "Width": 750
+            },
+            "layer": 0,
+            "pid": 35399,
+            "window": 27151
+          }
+        ],
+        "systemDragLayer": 500,
+        "mouseDownMs": 23.960000020451844
+      },
+      "receipt": null,
+      "settled": {
+        "value": "qa129x-b-38d20e8-1",
+        "rows": [
+          "52A9E385-31E0-4E84-AFA5-2025B2F6BC3A"
+        ],
+        "counts": [],
+        "destructiveButton": false,
+        "selectionMode": false
+      },
+      "receivedIntendedFile": false,
+      "receivedPreviousFile": false,
+      "originalsUnchanged": true,
+      "secondAttempt": {
+        "code": 0,
+        "raw": "{\"genuineDrag\":true,\"privateSourceWindow\":27151,\"ownedSinkWindow\":38171}",
+        "position": [
+          1937,
+          202
+        ],
+        "receipt": {
+          "files": [
+            {
+              "size": 33,
+              "sha256": "5d3e6f575661bad55c1bf33b984c24a85f89890ab8404ff3bd910f5c89f45648",
+              "name": "qa129x-b-38d20e8-1.csv"
+            }
+          ],
+          "event": "accepted"
+        },
+        "expected": true
+      },
+      "photo": {
+        "file": "file-filter-external-drag-digit-4.png",
+        "window": 27151,
+        "sha": "b5ead25744813020da92b668c56fc4b49c13963e4732b67dbfeab47774f312af"
+      }
+    },
+    {
+      "index": 5,
+      "requestedDelayMS": 0,
+      "requestedHoldMS": 145,
+      "staticControl": false,
+      "wanted": {
+        "uid": "865C01C7-846F-4C59-9200-8FD591532A45",
+        "name": "qa129x-b-38d20e8-0.txt",
+        "sha": "8605ba34067b366ea3e6c09ff90d44180ac30f7e5eaa1ede9bae01b1da2729ac",
+        "bytes": 33
+      },
+      "previous": {
+        "uid": "52A9E385-31E0-4E84-AFA5-2025B2F6BC3A",
+        "name": "qa129x-b-38d20e8-1.csv",
+        "sha": "5d3e6f575661bad55c1bf33b984c24a85f89890ab8404ff3bd910f5c89f45648",
+        "bytes": 33
+      },
+      "point": [
+        1937,
+        202
+      ],
+      "driverReturn": 0,
+      "gesture": {
+        "firstDragMs": 176.8247916479595,
+        "hitAtMouseDown": [
+          {
+            "id": "file-archive-item-865C01C7-846F-4C59-9200-8FD591532A45",
+            "role": "AXStaticText"
+          },
+          {
+            "id": "",
+            "role": "AXOpaqueProviderGroup"
+          },
+          {
+            "id": "",
+            "role": "AXScrollArea"
+          },
+          {
+            "id": "",
+            "role": "AXGroup"
+          },
+          {
+            "id": "nearpane-main-window",
+            "role": "AXWindow"
+          },
+          {
+            "id": "",
+            "role": "AXApplication"
+          }
+        ],
+        "requestedPressHoldMs": 145,
+        "sourceWindow": 27151,
+        "realDigitKey": true,
+        "ownedAtEnd": true,
+        "hitBeforeText": [
+          {
+            "id": "file-archive-item-52A9E385-31E0-4E84-AFA5-2025B2F6BC3A",
+            "role": "AXStaticText"
+          },
+          {
+            "id": "",
+            "role": "AXOpaqueProviderGroup"
+          },
+          {
+            "id": "",
+            "role": "AXScrollArea"
+          },
+          {
+            "id": "",
+            "role": "AXGroup"
+          },
+          {
+            "id": "nearpane-main-window",
+            "role": "AXWindow"
+          },
+          {
+            "id": "",
+            "role": "AXApplication"
+          }
+        ],
+        "queryAtDrag": "qa129x-b-38d20e8-0",
+        "releaseMs": 674.1896666353568,
+        "keyFlags": [
+          0,
+          0
+        ],
+        "selectedBefore": "1",
+        "mouseFlagsSet": 0,
+        "receiverWindow": 38171,
+        "stackAtRelease": [
+          {
+            "bounds": {
+              "X": 0,
+              "Height": 956,
+              "Y": 0,
+              "Width": 2270
+            },
+            "layer": 500,
+            "pid": 35399,
+            "window": 38197
+          },
+          {
+            "bounds": {
+              "X": 1962,
+              "Height": 84,
+              "Y": 444,
+              "Width": 190
+            },
+            "layer": 7,
+            "pid": 75557,
+            "window": 38171
+          },
+          {
+            "bounds": {
+              "X": 1490,
+              "Height": 525,
+              "Y": 35,
+              "Width": 750
+            },
+            "layer": 0,
+            "pid": 35399,
+            "window": 27151
+          }
+        ],
+        "systemDragLayer": 500,
+        "mouseDownMs": 26.772124983835965
+      },
+      "receipt": {
+        "files": [
+          {
+            "size": 33,
+            "sha256": "8605ba34067b366ea3e6c09ff90d44180ac30f7e5eaa1ede9bae01b1da2729ac",
+            "name": "qa129x-b-38d20e8-0.txt"
+          }
+        ],
+        "event": "accepted"
+      },
+      "settled": {
+        "value": "qa129x-b-38d20e8-0",
+        "rows": [
+          "865C01C7-846F-4C59-9200-8FD591532A45"
+        ],
+        "counts": [],
+        "destructiveButton": false,
+        "selectionMode": false
+      },
+      "receivedIntendedFile": true,
+      "receivedPreviousFile": false,
+      "originalsUnchanged": true,
+      "photo": {
+        "file": "file-filter-external-drag-digit-5.png",
+        "window": 27151,
+        "sha": "4f8249179fac9606787b67f53ff696c05c417e82c3426ea603190995c73c190c"
+      }
+    },
+    {
+      "index": 6,
+      "requestedDelayMS": 440,
+      "requestedHoldMS": 18,
+      "staticControl": false,
+      "wanted": {
+        "uid": "52A9E385-31E0-4E84-AFA5-2025B2F6BC3A",
+        "name": "qa129x-b-38d20e8-1.csv",
+        "sha": "5d3e6f575661bad55c1bf33b984c24a85f89890ab8404ff3bd910f5c89f45648",
+        "bytes": 33
+      },
+      "previous": {
+        "uid": "865C01C7-846F-4C59-9200-8FD591532A45",
+        "name": "qa129x-b-38d20e8-0.txt",
+        "sha": "8605ba34067b366ea3e6c09ff90d44180ac30f7e5eaa1ede9bae01b1da2729ac",
+        "bytes": 33
+      },
+      "point": [
+        1937,
+        202
+      ],
+      "driverReturn": 0,
+      "gesture": {
+        "firstDragMs": 487.23595833871514,
+        "hitAtMouseDown": [
+          {
+            "id": "file-archive-item-52A9E385-31E0-4E84-AFA5-2025B2F6BC3A",
+            "role": "AXStaticText"
+          },
+          {
+            "id": "",
+            "role": "AXOpaqueProviderGroup"
+          },
+          {
+            "id": "",
+            "role": "AXScrollArea"
+          },
+          {
+            "id": "",
+            "role": "AXGroup"
+          },
+          {
+            "id": "nearpane-main-window",
+            "role": "AXWindow"
+          },
+          {
+            "id": "",
+            "role": "AXApplication"
+          }
+        ],
+        "requestedPressHoldMs": 18,
+        "sourceWindow": 27151,
+        "realDigitKey": true,
+        "ownedAtEnd": true,
+        "hitBeforeText": [
+          {
+            "id": "file-archive-item-865C01C7-846F-4C59-9200-8FD591532A45",
+            "role": "AXStaticText"
+          },
+          {
+            "id": "",
+            "role": "AXOpaqueProviderGroup"
+          },
+          {
+            "id": "",
+            "role": "AXScrollArea"
+          },
+          {
+            "id": "",
+            "role": "AXGroup"
+          },
+          {
+            "id": "nearpane-main-window",
+            "role": "AXWindow"
+          },
+          {
+            "id": "",
+            "role": "AXApplication"
+          }
+        ],
+        "queryAtDrag": "qa129x-b-38d20e8-1",
+        "releaseMs": 972.4850416532718,
+        "keyFlags": [
+          0,
+          0
+        ],
+        "selectedBefore": "0",
+        "mouseFlagsSet": 0,
+        "receiverWindow": 38171,
+        "stackAtRelease": [
+          {
+            "bounds": {
+              "X": 0,
+              "Height": 956,
+              "Y": 0,
+              "Width": 2270
+            },
+            "layer": 500,
+            "pid": 35399,
+            "window": 38199
+          },
+          {
+            "bounds": {
+              "X": 1962,
+              "Height": 84,
+              "Y": 444,
+              "Width": 190
+            },
+            "layer": 7,
+            "pid": 75557,
+            "window": 38171
+          },
+          {
+            "bounds": {
+              "X": 1490,
+              "Height": 525,
+              "Y": 35,
+              "Width": 750
+            },
+            "layer": 0,
+            "pid": 35399,
+            "window": 27151
+          }
+        ],
+        "systemDragLayer": 500,
+        "mouseDownMs": 466.4799166494049
+      },
+      "receipt": {
+        "files": [
+          {
+            "size": 33,
+            "sha256": "5d3e6f575661bad55c1bf33b984c24a85f89890ab8404ff3bd910f5c89f45648",
+            "name": "qa129x-b-38d20e8-1.csv"
+          }
+        ],
+        "event": "accepted"
+      },
+      "settled": {
+        "value": "qa129x-b-38d20e8-1",
+        "rows": [
+          "52A9E385-31E0-4E84-AFA5-2025B2F6BC3A"
+        ],
+        "counts": [],
+        "destructiveButton": false,
+        "selectionMode": false
+      },
+      "receivedIntendedFile": true,
+      "receivedPreviousFile": false,
+      "originalsUnchanged": true,
+      "photo": {
+        "file": "file-filter-external-drag-digit-6.png",
+        "window": 27151,
+        "sha": "82b0a91886a7cc4dbb3421a37fb9511c29fa37b5097f08263dcd1a342d768580"
+      }
+    },
+    {
+      "index": 7,
+      "requestedDelayMS": 440,
+      "requestedHoldMS": 18,
+      "staticControl": false,
+      "wanted": {
+        "uid": "865C01C7-846F-4C59-9200-8FD591532A45",
+        "name": "qa129x-b-38d20e8-0.txt",
+        "sha": "8605ba34067b366ea3e6c09ff90d44180ac30f7e5eaa1ede9bae01b1da2729ac",
+        "bytes": 33
+      },
+      "previous": {
+        "uid": "52A9E385-31E0-4E84-AFA5-2025B2F6BC3A",
+        "name": "qa129x-b-38d20e8-1.csv",
+        "sha": "5d3e6f575661bad55c1bf33b984c24a85f89890ab8404ff3bd910f5c89f45648",
+        "bytes": 33
+      },
+      "point": [
+        1937,
+        202
+      ],
+      "driverReturn": 0,
+      "gesture": {
+        "firstDragMs": 491.2930416758172,
+        "hitAtMouseDown": [
+          {
+            "id": "file-archive-item-865C01C7-846F-4C59-9200-8FD591532A45",
+            "role": "AXStaticText"
+          },
+          {
+            "id": "",
+            "role": "AXOpaqueProviderGroup"
+          },
+          {
+            "id": "",
+            "role": "AXScrollArea"
+          },
+          {
+            "id": "",
+            "role": "AXGroup"
+          },
+          {
+            "id": "nearpane-main-window",
+            "role": "AXWindow"
+          },
+          {
+            "id": "",
+            "role": "AXApplication"
+          }
+        ],
+        "requestedPressHoldMs": 18,
+        "sourceWindow": 27151,
+        "realDigitKey": true,
+        "ownedAtEnd": true,
+        "hitBeforeText": [
+          {
+            "id": "file-archive-item-52A9E385-31E0-4E84-AFA5-2025B2F6BC3A",
+            "role": "AXStaticText"
+          },
+          {
+            "id": "",
+            "role": "AXOpaqueProviderGroup"
+          },
+          {
+            "id": "",
+            "role": "AXScrollArea"
+          },
+          {
+            "id": "",
+            "role": "AXGroup"
+          },
+          {
+            "id": "nearpane-main-window",
+            "role": "AXWindow"
+          },
+          {
+            "id": "",
+            "role": "AXApplication"
+          }
+        ],
+        "queryAtDrag": "qa129x-b-38d20e8-0",
+        "releaseMs": 981.4905833336525,
+        "keyFlags": [
+          0,
+          0
+        ],
+        "selectedBefore": "1",
+        "mouseFlagsSet": 0,
+        "receiverWindow": 38171,
+        "stackAtRelease": [
+          {
+            "bounds": {
+              "X": 0,
+              "Height": 956,
+              "Y": 0,
+              "Width": 2270
+            },
+            "layer": 500,
+            "pid": 35399,
+            "window": 38205
+          },
+          {
+            "bounds": {
+              "X": 1962,
+              "Height": 84,
+              "Y": 444,
+              "Width": 190
+            },
+            "layer": 7,
+            "pid": 75557,
+            "window": 38171
+          },
+          {
+            "bounds": {
+              "X": 1490,
+              "Height": 525,
+              "Y": 35,
+              "Width": 750
+            },
+            "layer": 0,
+            "pid": 35399,
+            "window": 27151
+          }
+        ],
+        "systemDragLayer": 500,
+        "mouseDownMs": 468.70804170612246
+      },
+      "receipt": {
+        "files": [
+          {
+            "size": 33,
+            "sha256": "8605ba34067b366ea3e6c09ff90d44180ac30f7e5eaa1ede9bae01b1da2729ac",
+            "name": "qa129x-b-38d20e8-0.txt"
+          }
+        ],
+        "event": "accepted"
+      },
+      "settled": {
+        "value": "qa129x-b-38d20e8-0",
+        "rows": [
+          "865C01C7-846F-4C59-9200-8FD591532A45"
+        ],
+        "counts": [],
+        "destructiveButton": false,
+        "selectionMode": false
+      },
+      "receivedIntendedFile": true,
+      "receivedPreviousFile": false,
+      "originalsUnchanged": true,
+      "photo": {
+        "file": "file-filter-external-drag-digit-7.png",
+        "window": 27151,
+        "sha": "7f55768af32a7354830c8bb8a0d45b1874438bba7e91cc37dc5ed6c3dcf05b6c"
+      }
+    }
+  ],
+  "priorWindow": {
+    "y": 149,
+    "w": 856,
+    "x": 180,
+    "h": 692
+  },
+  "displayFixture": {
+    "did": 84,
+    "fixture": 75438,
+    "originalDisplaysUnchanged": true,
+    "wid": 38169,
+    "originalMain": 1
+  },
+  "pair": [
+    {
+      "uid": "865C01C7-846F-4C59-9200-8FD591532A45",
+      "name": "qa129x-b-38d20e8-0.txt",
+      "sha": "8605ba34067b366ea3e6c09ff90d44180ac30f7e5eaa1ede9bae01b1da2729ac",
+      "bytes": 33
+    },
+    {
+      "uid": "52A9E385-31E0-4E84-AFA5-2025B2F6BC3A",
+      "name": "qa129x-b-38d20e8-1.csv",
+      "sha": "5d3e6f575661bad55c1bf33b984c24a85f89890ab8404ff3bd910f5c89f45648",
+      "bytes": 33
+    }
+  ],
+  "corpusCount": 16,
+  "enabledBefore": true,
+  "originalQuery": "",
+  "receiver": {
+    "pid": 75557,
+    "window": 38171,
+    "point": [
+      2057,
+      486
+    ]
+  },
+  "buttonsAndResultsVerified": true,
+  "queryRestored": true,
+  "enabledRestored": true,
+  "corpusUnchanged": true,
+  "restoredWindow": true,
+  "restoredDisplayTopology": true,
+  "end": 1796948554.567588
+}
