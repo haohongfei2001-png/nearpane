@@ -77,6 +77,10 @@ struct LyricSourceIdentityTests {
         guard case .notFound = try await repository.resolve(enriched) else {
             Issue.record("An automatic cache was reused for contradictory current metadata"); return
         }
+        // A contradictory observation must not delete the saved original.
+        // Real players can publish a reused ID before their metadata settles.
+        let reopened = LyricRepository(storageURL: root, onlineEnabled: false, provider: provider(transport))
+        #expect(try await resolved(reopened, original).contentHash == document.contentHash)
         #expect(await transport.requests() == 1)
         try await repository.bind(document, to: original.recording)
         try await repository.clearCache()

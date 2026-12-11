@@ -109,6 +109,69 @@ struct LyricContentRecoveryTests {
         #expect(try await resolve(reopened, song).contentHash == document.contentHash)
     }
 
+    @Test func failedAutomaticReplacementAndClearKeepTheCommittedOfflineSong() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let transport = ContentRecoveryTransport()
+        let store = LyricRepository(storageURL: root,
+            provider: .init(configuration: .init(minimumRequestIntervalMS: 0), transport: transport),
+            cachePolicy: .init(maximumEntries: 1))
+        let first = selection("first"), second = selection("second")
+        let original = try await resolve(store, first)
+        let index = root.appendingPathComponent("index-v1.json")
+        let automatic = root.appendingPathComponent("Automatic")
+        let saved = try Data(contentsOf: index)
+        let files = try FileManager.default.contentsOfDirectory(atPath: automatic.path)
+        try #require(files.count == 1)
+        try FileManager.default.removeItem(at: index)
+        try FileManager.default.createDirectory(at: index, withIntermediateDirectories: false)
+
+        await transport.correctContent()
+        // The second network response is usable, but its failed index commit
+        // must not evict the first or claim an offline copy for the second.
+        let newer = try await resolve(store, second)
+        #expect(newer.contentHash != original.contentHash)
+        await store.setOnlineEnabled(false)
+        try await expectMissing(store, second)
+        #expect(try await resolve(store, first).contentHash == original.contentHash)
+        await #expect(throws: (any Error).self) { try await store.clearCache() }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: automatic.path) == files)
+        try FileManager.default.removeItem(at: index)
+        try saved.write(to: index)
+        let reopened = repository(root, transport: transport, online: false)
+        #expect(try await resolve(reopened, first).contentHash == original.contentHash)
+        try await expectMissing(reopened, second)
+        await store.setOnlineEnabled(true)
+        #expect(try await resolve(store, second).contentHash == newer.contentHash)
+        let finalStore = repository(root, transport: transport, online: false)
+        try await expectMissing(finalStore, first)
+        #expect(try await resolve(finalStore, second).contentHash == newer.contentHash)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: automatic.path).count == 1)
+    }
+
+    @Test func failedManualVersionBindingCannotReplaceTheAutomaticLyrics() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let transport = ContentRecoveryTransport()
+        let store = repository(root, transport: transport)
+        let song = selection()
+        let original = try await resolve(store, song)
+        await transport.correctContent()
+        let choice = try #require(try await store.searchCandidates(for: song).first)
+        let replacement = try await store.fetch(choice)
+        #expect(replacement.contentHash != original.contentHash)
+        let bindings = root.appendingPathComponent("Bindings")
+        try FileManager.default.removeItem(at: bindings)
+        try Data().write(to: bindings)
+        await #expect(throws: (any Error).self) { try await store.bind(replacement, to: song.recording) }
+        try FileManager.default.removeItem(at: bindings)
+        let reopened = repository(root, transport: transport, online: false)
+        #expect(try await resolve(reopened, song).contentHash == original.contentHash)
+        try await store.bind(replacement, to: song.recording)
+        let finalStore = repository(root, transport: transport, online: false)
+        #expect(try await resolve(finalStore, song).contentHash == replacement.contentHash)
+    }
+
     @Test func oldCountBoundariesKeepBindingsAndAdjustmentsReadableAfterRestart() async throws {
         let root = temporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }
