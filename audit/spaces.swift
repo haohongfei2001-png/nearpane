@@ -452,12 +452,55 @@ func runScenario() {
                               let cur=value(client,kAXFocusedUIElementAttribute), CFGetTypeID(cur)==AXUIElementGetTypeID() else {return false}
                         return value(cur as! AXUIElement,kAXIdentifierAttribute) as? String=="quick-notes-editor"
                     }
-                    for (step,code,flags) in [("undo",6,CGEventFlags.maskCommand),("redo",6,CGEventFlags([.maskCommand,.maskShift])),("select",0,CGEventFlags.maskCommand),("copy",8,CGEventFlags.maskCommand)] {
+                    for (step,code,flags) in [("select",0,CGEventFlags.maskCommand)] {
                         guard focused(), textEditor()==original else {record("blocked-shortcut",["step":step,"other":textEditor()]);break}
                         key(CGKeyCode(code),flags:flags);nap(0.75)
                         record("shortcut",["step":step,"other":textEditor(),"side":value(side,kAXValueAttribute) as? String ?? "","selected":value(side,kAXSelectedTextAttribute) as? String ?? "","otherSelected":external.flatMap{value($0,kAXSelectedTextAttribute) as? String} ?? "","clipMatches":NSPasteboard.general.string(forType:.string)=="space","focus":focused()])
                         observeEdit("03d-"+step)
                     }
+                    if let other=external,let area=axRect(other),focused() {
+                        func checkedPoint(_ p:CGPoint,_ expected:pid_t)->Bool {
+                            var item:AXUIElement?;var holder:pid_t = -1
+                            guard pair(true),AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(),Float(p.x),Float(p.y),&item) == .success,let item,AXUIElementGetPid(item,&holder) == .success else{return false}
+                            let role=value(item,kAXRoleAttribute) as? String ?? ""
+                            record("drag-point",["target":expected,"actual":holder,"role":role,"id":value(item,kAXIdentifierAttribute) as? String ?? "","point":NSStringFromPoint(p)])
+                            return holder==expected && role=="AXTextArea"
+                        }
+                        func transfer(_ label:String,_ src:AXUIElement,_ dst:CGPoint,_ from:pid_t,_ to:pid_t) {
+                            let selected=value(src,kAXSelectedTextAttribute) as? String ?? ""
+                            var rect=CGRect.zero;var result:CFTypeRef?
+                            guard !selected.isEmpty,let rng=value(src,kAXSelectedTextRangeAttribute),AXUIElementCopyParameterizedAttributeValue(src,kAXBoundsForRangeParameterizedAttribute as CFString,rng,&result) == .success,let result,CFGetTypeID(result)==AXValueGetTypeID(),AXValueGetValue(result as! AXValue,.cgRect,&rect),rect.width>0 else {record("no-drag-bounds",["selected":selected]);return}
+                            let start=CGPoint(x:rect.midX,y:rect.midY)
+                            guard checkedPoint(start,from),checkedPoint(dst,to) else{return}
+                            func mouse(_ t:CGEventType,_ p:CGPoint) {
+                                let e=CGEvent(mouseEventSource:nil,mouseType:t,mouseCursorPosition:p,mouseButton:.left)
+                                e?.setIntegerValueField(.mouseEventClickState,value:1)
+                                e?.post(tap:.cghidEventTap)
+                            }
+                            record("drag-start",["label":label,"text":selected,"source":NSStringFromRect(rect),"other":textEditor(),"side":value(side,kAXValueAttribute) as? String ?? ""])
+                            mouse(.mouseMoved,start);nap(0.2);mouse(.leftMouseDown,start);nap(0.85)
+                            for i in 1...36 {
+                                let f=CGFloat(i)/36
+                                mouse(.leftMouseDragged,CGPoint(x:start.x+(dst.x-start.x)*f,y:start.y+(dst.y-start.y)*f));Thread.sleep(forTimeInterval:0.023)
+                            }
+                            nap(0.45);snap(label+"-held");mouse(.leftMouseUp,dst)
+                            for _ in 1...3 {
+                                nap(0.43)
+                                record("drag-result",["label":label,"side":value(side,kAXValueAttribute) as? String ?? "","other":textEditor(),"onB":pair(true)])
+                            }
+                            observeEdit(label+"-drop")
+                        }
+                        let target=CGPoint(x:area.minX+116,y:area.minY+12)
+                        transfer("03f-out",side,target,pid,tePID)
+                        if checkedPoint(target,tePID) {
+                            click(target);nap(0.55)
+                            if NSWorkspace.shared.frontmostApplication?.processIdentifier==tePID && pair(true) {
+                                key(0,flags:.maskCommand);nap(0.56);observeEdit("03g-selected")
+                                transfer("03h-in",other,CGPoint(x:box.midX,y:box.midY),tePID,pid)
+                            }
+                        }
+                    }
+
                 }
             }
         }
