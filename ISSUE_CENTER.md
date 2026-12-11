@@ -2630,3 +2630,8 @@ GitHub 的两条检查注解确认 macOS arm64 容量受限，多次尝试后仍
 **NP-011-OFFLINE-MODULE-001 · 三种实际成品升级通过。** 三台独立 macOS 26 runner 均首先以公开签名 129 从正式下载地址安装原截图模块，核对原模块签名、归档摘要及收据；按真实 UI 分别保持启用、停用和主动卸载。131 新模块下载地址在各自试验开始时匿名返回 404。经真实 Sparkle 原位升级，新进程中启用者仍可直接打开截图仓库，停用者保持停用且不占用普通仓库导航，主动卸载者仍为未安装、可下载状态且未复活。前两组旧签名模块树 SHA-256 `ea11c53d8e226cbbd639ca1d1c1a1a6056ca669fc070b0be68f508bd0347817a` 与各自安装回执逐字节摘要前后一致，原版本仍为 0.0.9；第三组实际卸载后目录始终不存在。三组记事本与配置保留、正常退出和隔离网络恢复也均通过。旧包被错误拒绝的 129→131 签名宿主启动/模块可用性回归已验证；尚未证明全设备断网下实际系统截图采集及未来正式 131 模块发布后的显式重装，不扩大关闭范围。[启用 16476014240](https://github.com/haohongfei2001-png/nearpane/actions/runs/48692329044/artifacts/16476014240) · [停用 16476597598](https://github.com/haohongfei2001-png/nearpane/actions/runs/48692329044/artifacts/16476597598) · [卸载 16477272065](https://github.com/haohongfei2001-png/nearpane/actions/runs/48692329044/artifacts/16477272065)。
 
 [同一签名 131 的真实 Apple Music 原生业务复验](https://github.com/haohongfei2001-png/nearpane/actions/runs/48692861575)已启动，使用临时生成的两份本地音频，无需用户账户，保留真实播放器读回与宿主控制差异，不计为已通过。
+
+### 131 签名成品真实播放器补证（2026-12-11）
+- 固定签名、公证成品 `10881c65` 在独立 macOS 26 runner 的 Apple Music 中播放两首合成 WAV。真实曲目切换、宿主观察两曲、宿主暂停/继续播放、宿主上首/下首均通过；正常退出及写锁释放通过。见 [原始回执及 AX 证据](https://github.com/haohongfei2001-png/nearpane/actions/runs/48692861575/artifacts/16477641984)。
+- 完整歌词验收 PARTIAL：旧脚本点击模块内容后仍查找旧设置页的 `nearpane-lyrics-import`，而 131 原生 AX 显示已进入完整歌词仓库，存在 `archive-lyrics-settings` 和 `lyrics-empty-import`。源码 SettingsView/ MainWindowNavigation 与 AX 一致。当前失败仅证实旧导航选择器未命中，未实际完成导入/定位/逐句播放，不据此判定功能已通过或已损坏。
+- QA 分支 `97c6b546` 改用当前仓库页设置入口并等待原生导入控件；[复验](https://github.com/haohongfei2001-png/nearpane/actions/runs/48693582506) 已触发，尚未完成。本次未改动签名产品 Sources、正式更新源或用户安装。
