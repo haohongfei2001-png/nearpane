@@ -1526,7 +1526,7 @@
 
 **2026-12-11 14:06–14:08 正式 129，语言混排延伸至暂停卡片。** 英文首选的 macOS 27.2，中文宿主。在访客播放自制曲目，停用自动匹配的歌词，再暂停并通过歌曲菜单进入「选择歌词版本」。三个进入时点均显示中文「音乐板」「选择歌词」「重新查找」，旁边的音乐卡却显示 `Paused`。三次均为同一次暂停，播放器速率均为零。状态本身准确，用户需要在两种语言间辨认界面控件，按原号 P3 UI/UX 补证。期望卡片使用「已暂停」。[正式版本的暂停文案](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Products/LyricTile/Sources/LyricUI/LyricAppModel.swift#L248) 同样调用歌词组件的语言选择，结合前述语言环境，根因置信度高。建议统一沿用宿主界面语言，并回归有无歌词、播放和暂停、打开候选页与导入失败。[中文页面及英文卡片](docs/verification/stable-0.0.9-soak-20261211/1211-140657-traditional-loaded-versions-5687643c4b.png) · [三次界面与播放速率](docs/verification/stable-0.0.9-soak-20261211/music-card-paused-locale.json)。
 
-同一试验从 LRCLIB 实际取得 38309614。明确停用后其缓存文件消失，重新查找没有恢复已拒绝的同一版本。再手动选取 32789932，歌词内容摘要变化，重新播放仍绑定到所选版本，原三份本地绑定保持。另一个版本标称 171 秒，最后两条起点为 177.13 和 183.06 秒，均超过本次 175 秒测试录音。两份录音不同，暂按来源时间信息记录，未据此认定产品播放错误。[无歌词正文的来源和切换记录](docs/verification/stable-0.0.9-soak-20261211/online-lyrics-version-change.json)。
+同一试验从 LRCLIB 实际取得 38309614。明确停用后其缓存文件消失，重新查找没有恢复已拒绝的同一版本。再手动选取 32789932，歌词内容摘要变化，重新播放仍绑定到所选版本，原三份本地绑定保持。另一个版本标称 171 秒，末句起点为 177.13 秒，183.06 秒为空标记，均超过本次 175 秒测试录音。录音版本差异单独记录。越界行菜单的反馈见 NP-LYRICS-SEEK-RANGE-001。[无歌词正文的来源和切换记录](docs/verification/stable-0.0.9-soak-20261211/online-lyrics-version-change.json)。
 
 
 **正式 129 的文件权限对照。** 英文系统上的中文音乐设置通过真实选择器提交自制文件 Permit.lrc。普通访客用户无法读取该文件（权限 000，独立系统读取失败），设置页以英文提示文件无法打开，要求核对可读性。原 48 条歌词和本地绑定文件的 SHA 在本次拒绝前后完全相同。将这份测试文件恢复为 0600，再从选择器提交，即读到两句新标记；随后重新导入原歌词，48 句正文恢复。将这一条成功抵达产品的拒绝（1/1）归入本项已有 P3 混排。前一次定位夹具失败未提交，排除在分母之外。[操作、权限和绑定回读](docs/verification/stable-0.0.9-soak-20261211/lrc-source-file-permission.json) · [拒绝后中文页面出现英文状态](docs/verification/stable-0.0.9-soak-20261211/1211-071922-permissions-denied-after-submit-4e75849375.png)。
@@ -1570,6 +1570,17 @@
 - **影响与临时处理。** 准备撤回仍在本机的反馈时，用户难以判断正文是否已经离开电脑。对于明确显示等待接收、尝试次数为零的测试记录，确认会在本机取消，随后可在记录中核对状态。实际向外传输 0 次。[五轮状态与调用记录](docs/verification/stable-0.0.7-patrol/feedback-cancel-001.json) · [冻结反馈界面实机截图](docs/verification/stable-0.0.7-patrol/feedback-cancel-001.png)
 - **根因与修复。** 列表根据 attempts 选择动作标题，两种动作却只把记录 ID 传给相同的确认框。控制器完成后也统一使用删除状态提示。建议在打开确认时保存待确认的动作类型，并让对话框、确认按钮、完成提示与存储层状态一致。[ProductFeedbackSettings.swift L233–238](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/ProductFeedbackSettings.swift#L233-L238) · [列表入口 L280–285](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/ProductFeedbackSettings.swift#L280-L285) · [完成提示 L137–143](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneUI/ProductFeedbackSettings.swift#L137-L143) · [锁定的 FeedbackStore.swift L218–224](https://github.com/haohongfei2001-png/Riftlet/blob/51a54242c2bd529bf8a1e6c554ff1d6df3ee5a4f/Sources/RiftletFeedback/FeedbackStore.swift#L218-L224)
 - **回归。** 分别建立未尝试投递、已尝试但未获回执、已送达三种记录。逐种核对入口、关闭确认、确认操作、数据库状态、HTTP 调用与可见的完成提示。对第一种情况确认关闭不改状态，确认撤回仅发生在本机。
+
+### NP-LYRICS-SEEK-RANGE-001 — 超过曲长的歌词仍可点「从这一句播放」，失败提示指向播放器
+
+- **模块与定级**　音乐板、完整歌词、右键菜单。正式 Stable 0.0.9（129），P3 交互逻辑缺陷。macOS 27.2（26B123），隔离访客，Apple Music。与 NP-LYRICS-LINE-SEEK-001 已恢复的菜单入口分开跟踪。
+- **场景与前置**　用户换了一份其他录音的歌词。自制曲长 175 秒，手选 LRCLIB 32789932，标称 171 秒。歌词未校准，最后一条有文字的记录从 177.13 秒开始。183.06 秒那条是空标记。第三方时间信息单独记录。
+- **复现**　暂停在 166 秒，打开完整歌词。右击最后一条非空行，点「从这一句播放」。接着用同一菜单选它前面 170.59 秒的行，再选末行。也可用含这两个起点的本地定时歌词作回归。
+- **实际与频率**　两次点击越界行都能执行菜单，随后均出现「This control is unavailable for the current player or track.」。同曲同一暂停会话的三次操作，播放器实读依次仍为 166 秒、正确抵达 170.59 秒、仍为 170.59 秒。越界 2/2 提示错误对象，范围内 1/1 成功。两次点击命令前的驱动中止已剔除。歌曲、暂停状态及原有绑定保持不变。
+- **本地歌词独立对照**　另在 90 秒自制曲上导入附录中的 16 行 LRC，零校准。每次先暂停于 68 秒，再从完整歌词右键跳转。选 90.10 秒仍停在 68 秒并收到同一提示。选 89.90 秒和恰好 90 秒均准确抵达，三次都保持暂停。合计两首歌越界 3/3 提示错误对象，范围内及端点 3/3 成功。原四份绑定保留。[LRC 和逐次时钟](docs/verification/stable-0.0.9-soak-20261211/local-lyrics-boundary-proof.json) · [可用的菜单项](docs/verification/stable-0.0.9-soak-20261211/1211-142135-terminal-seek-local-over-highlight-35cb2d57b7.png) · [越界后提示](docs/verification/stable-0.0.9-soak-20261211/1211-142142-terminal-seek-local-over-settle-e080c73380.png)。
+- **预期和影响**　应在选取前表明本句起点超出当前录音，或在尝试时给出确切原因及更换版本、校准的入口。现状让用户误以为播放器或歌曲完全不支持定位，反复重试也到不了这一句。
+- **根因和置信度**　高。[行菜单](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Products/LyricTile/Sources/LyricUI/LyricAuxiliaryController.swift#L375-L384) 只检查全局定位能力与时间戳是否存在。[行跳转](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Products/LyricTile/Sources/LyricUI/LyricAppModel.swift#L370-L375) 计算调整后的目标并限制下界。[播放控制层](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Products/LyricTile/Sources/LyricPlayback/PlaybackSelection.swift#L119-L124) 将超过曲长的目标归为 unsupported。界面、时钟和源码一致，未直接读取内部抛错栈。
+- **建议与回归**　按同一时钟计算校准后的有效起点，保留底层范围保护。覆盖曲长前 1 毫秒、恰好曲长、后 1 毫秒、正负偏移、空尾标、播放和暂停中的换曲。逐次核对提示、实际时间和播放状态，保留文字复制能力。[三次菜单、行标识、画面摘要与独立播放器回读](docs/verification/stable-0.0.9-soak-20261211/full-lyrics-out-of-range-actions.json) · [此前的换版取证](docs/verification/stable-0.0.9-soak-20261211/online-lyrics-version-change.json)。
 
 ### NP-LYRICS-LINE-SEEK-001 — 完整歌词页右键歌词正文只出现文本菜单，缺少「从这一句播放」
 
