@@ -97,9 +97,9 @@ def main():
     try:
         info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
         pidname, bundle = info["CFBundleExecutable"], info["CFBundleIdentifier"]
-        report["host"] = {k: info.get(k) for k in ("CFBundleIdentifier", "CFBundleVersion", "CFBundleShortVersionString", "NearpaneReleasePreset", "NearpaneStageEngineSourceRevision")}
+        report["host"] = {k: info.get(k) for k in ("CFBundleIdentifier", "CFBundleVersion", "CFBundleShortVersionString", "NearpaneReleasePreset", "NearpaneSourceRevision", "NearpaneStageEngineSourceRevision")}
         report["host"]["executableSHA256"] = hashlib.sha256((app / "Contents/MacOS" / pidname).read_bytes()).hexdigest()
-        if (str(info.get("CFBundleVersion")), info.get("CFBundleShortVersionString"), info.get("NearpaneReleasePreset"), info.get("NearpaneStageEngineSourceRevision")) != (args.build, args.version, args.version, args.expected_source):
+        if (str(info.get("CFBundleVersion")), info.get("CFBundleShortVersionString"), info.get("NearpaneReleasePreset"), info.get("NearpaneSourceRevision", info.get("NearpaneStageEngineSourceRevision"))) != (args.build, args.version, args.version, args.expected_source):
             raise Blocked("Bundle identity or embedded source stamp does not match the frozen Stable candidate.")
         ctl = scratch / "input"
         run(["xcrun", "clang", "-O1", "-fobjc-arc", "-framework", "AppKit", "-framework", "ApplicationServices", Path(__file__).with_name("file_ax.m"), "-o", ctl], timeout=80)
