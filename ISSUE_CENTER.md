@@ -648,6 +648,8 @@ Finder PID 337 的 Trash 窗口逐一右击 Alpha 和 Beta，两次系统命中�
 
 ### NP-SIDEBAR-MINIMIZE-001 — 侧栏最小化必须转换为可见小竖条，不得隐藏消失
 
+**0.0.12（132）普通桌面复验，未复现消失。** [16519182869，12 图、mini/ime-events.jsonl 和 mouse.txt](https://github.com/haohongfei2001-png/nearpane/actions/runs/48777721592/artifacts/16519182869)。12 月 11 日 macOS 26.7.3 arm64，PR #70 `9cf3e1cf34bd0845c02ee26e61f6c04844e87b92`，工程 ZIP SHA-256 `bb3a6695b083ae3e0130e5485b0ace6456919718952d69537d42816460cb5551`，ad hoc，无 Team ID。[源作业](https://github.com/haohongfei2001-png/nearpane/actions/runs/48772201054)整体失败，组装上传成功，产物 16517759079 已核包并运行。连续两次用 CG 鼠标点菜单栏及「侧栏最小化」，命中 1285，28 号窗变为可见 44×82 小条。两次点中心 (996,76) 均命中 nearpane-open-panel 并恢复记事本。收起前及两次恢复后在 x=904、y=308/243/250/308 各点一次，12 次命中下层 1394 且接收端逐次记录 mouseDown。几何断言失败本身不能说明无法点击。本次仅普通桌面右侧中心点，授权后的原生全屏和边缘热区另验。与第 32 批并行，不累计。
+
 **第 30 批 · 普通桌面右侧小条与下层窗口点击。** 12 月 11 日，macOS 26.7.3 arm64，Stable 0.0.11（131）10881c6 私有公证 ZIP 863198557。[16505839165，9 图](https://github.com/haohongfei2001-png/nearpane/actions/runs/48758370700/artifacts/16505839165) 两次点菜单栏 Nearpane 和「侧栏最小化」，均命中 1279。窗口 30 两次变为 44×82 可见小条，两次点击 (996,76) 命中 nearpane-open-panel 后仍为原窗口，记事本重新出现。主窗 33 保留。恢复后窗口几何高度从 189 到 233，画面底边仍约 y=223。[独立对照 16506444119，12 图、mini/ime-events.jsonl 及 mouse.txt](https://github.com/haohongfei2001-png/nearpane/actions/runs/48758776870/artifacts/16506444119) 将另一普通 AppKit 窗口放在下方。收起前及两次恢复后，在 x=904、y=308/243/250/308 分别实点，12 次系统均命中接收进程 1314，12 次均有对应 mouseDown 回执，未观察到透明区域截走点击。系统合成鼠标，仅此单屏及坐标，不作已授权原生全屏结论。并行补证不加时。
 
 **第 27 批补证 · 在桌面 B 直接展开并输入。** 同一 0.0.11（131）10881c6 公证候选 ZIP 863198557。[首次 16494386034](https://github.com/haohongfei2001-png/nearpane/actions/runs/48728755034/artifacts/16494386034) 在 macOS 26.7.2 命中桌面 B 的小条、记事本按钮和编辑器。工具要求宿主同时居前，实际未派发任何字母。图名 typed 不代表已输入。
