@@ -420,8 +420,13 @@ func runScenario() {
                    value(focus as! AXUIElement,kAXIdentifierAttribute) as? String == "quick-notes-editor",
                    (value(side,kAXValueAttribute) as? String)=="" {
                     for k:CGKeyCode in [1,35,0,8,14] {
-                        guard pair(true),NSWorkspace.shared.frontmostApplication?.processIdentifier==pid else {break}
-                        key(k);record("key-on-B",["key":Int(k)]);nap(0.14)
+                        let front=NSWorkspace.shared.frontmostApplication
+                        guard pair(true),front?.processIdentifier==pid || front?.bundleIdentifier=="com.apple.finder",
+                             let current=value(client,kAXFocusedUIElementAttribute), CFGetTypeID(current)==AXUIElementGetTypeID(),
+                             value(current as! AXUIElement,kAXIdentifierAttribute) as? String=="quick-notes-editor" else {
+                             record("key-not-sent",["front":front?.bundleIdentifier ?? ""]);break
+                        }
+                        key(k);nap(0.24);record("key-on-B",["key":Int(k),"front":front?.bundleIdentifier ?? "", "side":value(side,kAXValueAttribute) as? String ?? ""])
                     }
                     nap(0.45);observeEdit("03d-typed")
                 }
