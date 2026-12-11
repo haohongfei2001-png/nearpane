@@ -52,7 +52,7 @@ public final class EdgeWindowController: NSWindowController {
     private let host: HostSession
     private let modules: EmbeddedModules?
     private let display = SurfaceDisplay()
-    private let independentSelection = DualSurfaceSelection()
+    private let independentSelection: DualSurfaceSelection
     var domainSelection: DualSurfaceSelection { display.domainSelection }
     private var presentationAllowed = true
     private(set) var captureSuppressed = false
@@ -86,6 +86,11 @@ public final class EdgeWindowController: NSWindowController {
     public init(host: HostSession, modules: EmbeddedModules? = nil,
                 openManagement: ((String, String?) -> Void)? = nil) {
         self.host = host; self.modules = modules
+        // Commands may arrive before the first screen is placed. Keep the
+        // display's initial selection as its independent session, and bind
+        // the primary host before exposing it to the view or any caller.
+        independentSelection = display.domainSelection
+        if let modules { display.domainSelection = modules.domainSelection }
         let panel = EdgePanel(contentRect: NSRect(x: 0, y: 0, width: 180, height: 800),
                               styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         // WindowServer zoom can temporarily extend a full-height edge panel onto a neighboring screen.

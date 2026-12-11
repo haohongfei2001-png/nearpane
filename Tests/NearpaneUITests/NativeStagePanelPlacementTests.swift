@@ -7,6 +7,44 @@ import Testing
 /// This does not claim that the operating system moved its Stage Manager UI.
 @MainActor @Suite(.serialized)
 struct NativeStagePanelPlacementTests {
+    @Test(arguments: [false, true])
+    func selectionBeforeFirstPlacementOpensTheCompactWorkspace(embedded: Bool) async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let modules = embedded ? EmbeddedModules(support: root.appendingPathComponent("Nearpane"), testSession: root) : nil
+        let (host, store) = await makeHost(edge: .right)
+        let controller = EdgeWindowController(host: host, modules: modules)
+        defer { controller.close(); host.stop() }
+        let screen = fixtureScreen
+        let session = controller.domainSelection
+        if let modules { #expect(session === modules.domainSelection) }
+        let before = store.value
+        let panel = try #require(controller.window)
+        let settings = host.panelPresentationSettings(on: screen.id)
+        let anchor = try #require(settings.panel(on: screen, fallbackEdge: .right))
+        let right = anchor.x + anchor.width, top = anchor.y + anchor.height
+        let obstruction = CGRect(x: right - 160, y: top - 300, width: 160, height: 100)
+        controller.nativeStageThumbnailFrames = [obstruction]
+        session.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        #expect(controller.domainSelection === session)
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
+        #expect(controller.temporarilyExpanded)
+        #expect(panel.frame.width > WorkbenchViewport.columnWidth)
+        #expect(abs(panel.frame.maxX - right) <= 1 && !panel.frame.intersects(obstruction))
+        #expect(!panel.isVisible && store.value == before)
+        if embedded {
+            controller.place(on: screen, primary: "other", content: .toolsOnly)
+            #expect(controller.domainSelection !== session)
+            #expect(controller.domainSelection.activeModuleID == nil)
+            controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+            #expect(controller.domainSelection === session)
+            #expect(session.activeModuleID == BuiltinCatalog.memo)
+        }
+    }
+
     @Test func repeatedStageReflowPreservesTheMountedChineseInputClient() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
