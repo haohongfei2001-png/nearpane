@@ -242,6 +242,8 @@ Finder PID 337 的 Trash 窗口逐一右击 Alpha 和 Beta，两次系统命中�
 
 ### NP-011-SELECTION-TRANSFER-001 — 仓库多选与拖出目标不一致
 
+**12 月 11 日 · 三选从 Beta 起拖，Chrome 实收三个文件。** [16504707827，group/events.jsonl、browser.json 和 7 张图](https://github.com/haohongfei2001-png/nearpane/actions/runs/48753339285/artifacts/16504707827)。Stable 0.0.11（131）`10881c657995782997c350181551a5cf0bfa1a27`，私有公证 ZIP 863198557，SHA-256 `63483e378f48d68f44ce7416a5f3cfdc5bdb8fc4a9eab69c3330bfd8e3ba3080`，Developer ID ZB9D4T66QB，隔离 macOS 26.7.2 arm64。Finder 导入三份合成资料，单拖 Alpha 对照后，仓库显示已选 3 项。系统合成连续拖动，起点 (252,245) 命中宿主 1272 的 Beta，终点 (884,497) 命中本地 Chrome 1591 附件区。一次可信 drop 实收 Keep、Beta、Alpha，三份 SHA-256 与原件逐一相同，原草稿保留。本样本未复现只发送起拖项。再次拖出前 Chrome 在后台时未收到悬停回执，工具停止，未发出该次拖动。三次读回只算一次交付，并行补证不另计时。
+
 1. **模块 / 类型：** 文件仓库；已确认功能与交互缺陷。
 2. **实际表现：** 界面显示已选三项，从已选 gamma 拖出只收到 gamma；再次从已选 beta 拖出只收到 beta。
 3. **场景：** 一次收录多份资料，批量选中并交给另一个应用使用。
