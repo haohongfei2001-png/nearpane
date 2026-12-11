@@ -5,6 +5,10 @@
 **版本边界：** 0.0.12 仍是开发候选，PR #70 尚未合并；当前公开正式版仍为 0.0.9，生产更新源未改变。当前签名 132 候选构建提交为 8d66e76；c53f2dd 的三条实包装机/升级路径已通过，旧 fdc471f 保留历史证据。PR HEAD、签名候选和巡检 ad-hoc 构建是不同身份，不得混用。
 **完整证据：** [ISSUE_HISTORY.md](ISSUE_HISTORY.md) 保存原始 3,554 行问题中心、完整历史记录和原始证据链接。本次没有删除任何问题记录或证据。
 
+## 0. 0.0.12 发行范围裁决（2026-12-12，所有者明确要求）
+
+冻结产品源码 `8d66e76e8fd306e0ab379a396dff234b88815670`，不再为 0.0.12 增加其他业务修复。正式签名、公证、安装、更新安全及已保存资料保留为本次发行重点。其余未闭环问题、历史崩溃根因、长时巡检、实体多屏、台前调度和签名业务复验移交 0.0.13，保持原问题 ID、优先级及未验状态，不作虚假关闭。0.0.13 的新设计方向不进入 132 产品。此裁决是本次版本范围决定，不是将来版本的通用发行规则，也不降低签名、更新真实性或资料保护要求。
+
 ## 1. 当前未关闭的 Stable 问题
 
 下表只列仍需修复、验证或完成发行验收的事项。源码测试通过、某次未复现或单一候选通过，不自动等于问题关闭。
@@ -61,11 +65,11 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 - **Stable 开发 PR：** [PR #70](https://github.com/haohongfei2001-png/nearpane/pull/70)，仍为开放 Draft；本次整理提交 5f69027e579fc0297e7722e818435265ca045575（基于 4393f15d8767b1ec41f0d9a3ab55b7fea9707353）。
 - **签名候选：** 0.0.12（132），[c53f2dd](https://github.com/haohongfei2001-png/nearpane/commit/c53f2ddff116e2a627b7f507744a5fa3411d6da8)。工程草稿 478651752，应用、音乐模块和 DMG 已公证并核验，ZIP SHA-256 `0200a0f16e05b99e422ebe9608ad5c0ae4f591b60e8f0dd53e7cc9e630ccb76d`，DMG SHA-256 `843c46871fa2b651b13c1da6cd60a6f2140c95b0855cff79f336823708250c84`。未发布，生产更新源未改变。原 fdc471f 的证据保留历史身份。以下 c53f2dd 证据仅属于上一签名候选。
-- **最新冻结签名候选：** 0.0.12（132）[8d66e76](https://github.com/haohongfei2001-png/nearpane/commit/8d66e76e8fd306e0ab379a396dff234b88815670)，工程草稿 478669158，ZIP SHA-256 `c6d1c5f3509644c4a7caef9b19e240f987320b4be0b17fb88843560f4e19682c`，DMG SHA-256 `1875bb12a9f29a76b0e69ba5f664cd54c311518fb159a50cb872b3ff5fe5adba`。Developer ID、应用/音乐模块/DMG 公证、Gatekeeper 和 49 项发行离线测试通过；[Stable 原生验收](https://github.com/haohongfei2001-png/nearpane/actions/runs/48846655251)、[立即安装](https://github.com/haohongfei2001-png/nearpane/actions/runs/48848393858)、[退出时安装](https://github.com/haohongfei2001-png/nearpane/actions/runs/48848399900)、[新装](https://github.com/haohongfei2001-png/nearpane/actions/runs/48848407520)待结果。之后只有文档变化时沿用该冻结产品，不反复重签。
+- **最新冻结签名候选：** 0.0.12（132）[8d66e76](https://github.com/haohongfei2001-png/nearpane/commit/8d66e76e8fd306e0ab379a396dff234b88815670)，工程草稿 478669158，ZIP SHA-256 `c6d1c5f3509644c4a7caef9b19e240f987320b4be0b17fb88843560f4e19682c`，DMG SHA-256 `1875bb12a9f29a76b0e69ba5f664cd54c311518fb159a50cb872b3ff5fe5adba`。Developer ID、应用/音乐模块/DMG 公证、Gatekeeper 和 49 项发行离线测试通过；[Stable 原生验收](https://github.com/haohongfei2001-png/nearpane/actions/runs/48846655251)、[立即安装](https://github.com/haohongfei2001-png/nearpane/actions/runs/48848393858)、[退出时安装](https://github.com/haohongfei2001-png/nearpane/actions/runs/48848399900)、[新装](https://github.com/haohongfei2001-png/nearpane/actions/runs/48848407520/artifacts/16556268801)通过。立即安装首次运行被隔离 runner DNS 初始化阻断，未启动宿主，已重试；不记作产品失败或 PASS。之后只有文档变化时沿用该冻结产品，不反复重签。
 - **上一签名候选实证：** [Stable 原生 777 tests / 110 suites](https://github.com/haohongfei2001-png/nearpane/actions/runs/48839357393)，[立即安装及自动重启回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/48845451527/artifacts/16555656487)（macOS 26.7.3 arm64，`PASS_REAL_SPARKLE_PRIVATE_129_TO_132_IMMEDIATE`，旧 PID 1601 正常退出、新 PID 1680 同路径自动启动，无脚本 open、强退或生产源更改，原笔记和模块选择读回、新版正常退出），[公证 DMG 新装](https://github.com/haohongfei2001-png/nearpane/actions/runs/48845463485) 流程通过；[正常退出时安装](https://github.com/haohongfei2001-png/nearpane/actions/runs/48845458089/artifacts/16556187942) 通过（真实 Sparkle 下载、普通退出并释放写入权、同路径替换、笔记落盘哈希及新版读回、再次退出；新版由脚本重开，不冒称自动重启）。
 - **公开发行边界：** 当前公开正式版仍为 0.0.9。不得将 132 签名候选、PR #70 HEAD 和巡检 ad-hoc 构建混为一谈。
 - **第 36 批持续使用巡检：** [原作业](https://github.com/haohongfei2001-png/nearpane/actions/runs/48814093254)使用 0.0.12（132）ad-hoc 候选 42b9fc0。四段累计 2,496.557 秒，达到该批 2,400 秒门槛；文件交付、显示器休眠/唤醒、输入法和退出、记事本操作均有分段证据。显示器休眠不等于整机睡眠；本批未完成授权全屏、实体多屏、整机睡眠、截图交付和歌词交付验收。
-- **新增巡检记录：** 主分支截至 `592d1af` 的原始补证完整收入 ISSUE_HISTORY；新候选的查找/待办同屏命中、零有效仓库和拼音边界分别保留，不能以工程包签名失败冒充正式包故障。
+- **新增巡检记录：** 主分支截至 `519501a` 的原始补证完整收入 ISSUE_HISTORY；新候选的查找/待办同屏命中、零有效仓库和拼音边界分别保留，不能以工程包签名失败冒充正式包故障。
 - **第 37 批巡检**　[启动回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/48832862843/artifacts/16552050032)确认运行的产品为 132 工程包 `1dc6528`。巡检分支的脚本提交与实际运行的产品源码分开记录。
 - **Beta R4：** 保持 [PR #16](https://github.com/haohongfei2001-png/nearpane/pull/16) 独立开发。
 
