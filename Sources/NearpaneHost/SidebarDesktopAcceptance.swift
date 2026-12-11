@@ -115,8 +115,15 @@ import SaytileKit
         let voiceFixture = try JSONSerialization.jsonObject(with: Data(contentsOf: output.appendingPathComponent("voice-fixture.json")))
         let cohortDirectory = session.directory.appendingPathComponent("visual-documents")
         let native = try SidebarDesktopVerification(host: host, modules: modules, screen: screen,
-            cohort: cohortDirectory.appendingPathComponent("windows.json"), support: session.support.appendingPathComponent("Nearpane")) {
-                try await UnifiedWorkbenchAcceptance.press($0, in: $1, diagnostics: output)
+            cohort: cohortDirectory.appendingPathComponent("windows.json"), support: session.support.appendingPathComponent("Nearpane")) { identifier, panel in
+                if identifier == camera {
+                    // Only the explicit control gallery keeps a live selector.
+                    // The regular gallery photographs the idle image workspace
+                    // after entering it and exiting via the real cover.
+                    try await startAndExitCamera(in: panel, modules: modules, output: output)
+                    return true
+                }
+                return try await UnifiedWorkbenchAcceptance.press(identifier, in: panel, diagnostics: output)
             }
         defer { native.stop() }
         window.orderOut(nil)
@@ -298,7 +305,7 @@ import SaytileKit
                 result["voiceFixtureState"] = activeVoice ? "speaking" : "paused"
                 result["independentTaskBoard"] = scene.independentTasks
                 result["trayVisibleIDs"] = modules.tray.visibleIDs.map(\.uuidString)
-                result["trayRows"] = modules.tray.rowCount
+                result["trayRows"] = modules.tray.imageRowCount
                 result["screenshotDisplaySeconds"] = modules.tray.screenshotDisplaySeconds.map { $0 as Any } ?? NSNull()
                 result["notesFixtureSetup"] = "Continuous prose and independent task data in the isolated profile; actual native editing and task controls verified separately in Quick Notes"
                 result["panelFrame"] = ["x": Double(panel.frame.minX), "y": Double(panel.frame.minY),
@@ -419,28 +426,61 @@ import SaytileKit
         }
     }
 
+    private static var camera: String { "nearpane-domain-" + BuiltinCatalog.screenshots }
+
+    private static func startAndExitCamera(in panel: NSWindow, modules: EmbeddedModules, output: URL) async throws {
+        let original = panel.windowNumber
+        let saved = modules.tray.defaultCapture
+        guard !modules.tray.captureSessionActive else { throw Failure("Unexpected active camera before domain entry.") }
+        defer { modules.tray.endBoardCapture() }
+        guard try await UnifiedWorkbenchAcceptance.press(camera, in: panel, diagnostics: output),
+              try await UnifiedWorkbenchAcceptance.visibleAccessibilityControls(["tray-capture-cancel"], in: panel,
+                  diagnostics: output, name: "camera-entry-exit"),
+              panel.windowNumber == original, modules.tray.captureSessionActive, modules.tray.captureSelection == saved,
+              try await UnifiedWorkbenchAcceptance.press("tray-capture-cancel", in: panel, diagnostics: output),
+              !modules.tray.captureSessionActive, modules.tray.captureSelection == nil,
+              panel.windowNumber == original else {
+            throw Failure("The native camera must start the saved mode and exit on its cover in the same panel.")
+        }
+        try await UnifiedWorkbenchAcceptance.waitForDomains([BuiltinCatalog.screenshots], in: panel)
+    }
+
     private static func verifyCaptureMenu(in panel: NSWindow, modules: EmbeddedModules,
                                           output: URL, name: String) async throws -> [String: Any] {
         let modes = ["window", "region", "fullScreen"]
         let defaultMode = modules.tray.defaultCapture
+        let original = panel.windowNumber
+        let idleFrame = panel.frame
+        let originals = modules.tray.visibleIDs
         guard !modules.tray.captureSessionActive, modules.tray.captureSelection == nil,
-              try await UnifiedWorkbenchAcceptance.visibleAccessibilityControls(modes.map { "tray-capture-mode-" + $0 },
+              try await UnifiedWorkbenchAcceptance.visibleAccessibilityControls([camera],
                   in: panel, diagnostics: output, name: name + "-idle-controls"),
-              try await UnifiedWorkbenchAcceptance.press("tray-capture-mode-" + String(describing: defaultMode),
-                  in: panel, diagnostics: output),
-              let selection = modules.tray.captureSelection, selection == defaultMode else {
-            throw Failure("The screenshot workspace did not start the chosen default mode from its three idle controls.")
+              UnifiedWorkbenchAcceptance.nativeControlFrame("tray-camera-entry", in: panel) == nil,
+              modes.allSatisfy({ UnifiedWorkbenchAcceptance.nativeControlFrame("tray-capture-mode-" + $0, in: panel) == nil }) else {
+            throw Failure("The idle image workspace must have just the camera in the selector.")
         }
-        let active = String(describing: selection)
+        defer { modules.tray.endBoardCapture() }
+        guard try await UnifiedWorkbenchAcceptance.press(camera, in: panel, diagnostics: output) else {
+            throw Failure("The camera in the open screenshot workspace was not actionable.")
+        }
+        let active = String(describing: defaultMode)
         let identifiers = modes.map {
             $0 == active ? "tray-capture-cancel" : "tray-capture-mode-" + $0
         }
         guard try await UnifiedWorkbenchAcceptance.visibleAccessibilityControls(identifiers, in: panel,
-                  diagnostics: output, name: name + "-controls") else {
-            throw Failure("The in-board capture choices are not all visible and operable.")
+                  diagnostics: output, name: name + "-controls"),
+              modules.tray.captureSessionActive, modules.tray.captureSelection == defaultMode,
+              panel.windowNumber == original, panel.level == InteractiveScreenshotController.controlsWindowLevel,
+              UnifiedWorkbenchAcceptance.nativeControlFrame(camera, in: panel) == nil,
+              UnifiedWorkbenchAcceptance.nativeControlFrame("tray-capture-mode-" + active, in: panel) == nil else {
+            throw Failure("The camera did not become three operable controls above the real selection overlay.")
         }
+        try await UnifiedWorkbenchAcceptance.waitForDomains([BuiltinCatalog.screenshots], in: panel)
         let frames = identifiers.compactMap { UnifiedWorkbenchAcceptance.nativeControlFrame($0, in: panel) }
-        let valid = frames.count == identifiers.count && frames.allSatisfy { $0.width >= 24 && $0.height >= 26 }
+        let valid = frames.count == identifiers.count && frames.allSatisfy { $0.width >= 55 && $0.height >= 55 }
+            && zip(frames, frames.dropFirst()).allSatisfy { upper, lower in
+                abs(upper.midX - lower.midX) <= 1 && abs(upper.midY - lower.midY - 60) <= 1
+            }
             && frames.indices.allSatisfy { first in
                 frames.indices.filter { $0 > first }.allSatisfy { second in
                     frames[first].insetBy(dx: 0.5, dy: 0.5).intersection(frames[second].insetBy(dx: 0.5, dy: 0.5)).isEmpty
@@ -452,10 +492,22 @@ import SaytileKit
         let result: [String: Any] = ["passed": true, "controls": zip(identifiers, frames).map {
             ["identifier": $0.0, "frame": NSStringFromRect($0.1)]
         }, "screenshot": try imageReceipt(url), "captureInvoked": modules.tray.captureSelection != nil,
-            "scope": "Actual native AX button action and observed nonoverlapping control frames in the same board"]
+            "windowNumber": original, "defaultMode": active,
+            "scope": "Native camera action, vertical mode targets and exit cover in the same panel"]
         guard try await UnifiedWorkbenchAcceptance.press("tray-capture-cancel", in: panel, diagnostics: output),
-              modules.tray.captureSelection == nil, !modules.tray.captureSessionActive else {
+              modules.tray.captureSelection == nil, !modules.tray.captureSessionActive,
+              try await UnifiedWorkbenchAcceptance.visibleAccessibilityControls([camera], in: panel,
+                  diagnostics: output, name: name + "-restored-camera") else {
             throw Failure("The visible cancel control did not end the screenshot session.")
+        }
+        try await UnifiedWorkbenchAcceptance.waitForDomains([BuiltinCatalog.screenshots], in: panel)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while panel.frame != idleFrame && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(40))
+        }
+        guard panel.frame == idleFrame, panel.windowNumber == original, modules.tray.visibleIDs == originals,
+              modules.tray.defaultCapture == defaultMode else {
+            throw Failure("Camera cancellation changed the native workspace, original images or saved mode.")
         }
         return result
     }
