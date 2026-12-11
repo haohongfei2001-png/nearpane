@@ -1081,6 +1081,15 @@
 - **根因**　枚举所有目录共用一个抛错边界，一个子目录的读取失败中断整个列表。模块只在异常分支赋读取错误，成功分支更新资料但不清除该错误，仓库在列表下直接显示 issue。这与 NP-FILE-WAREHOUSE-002 中某个条目因额外文件被跳过不同。[TrayFiles.swift L48–62](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/TrayFiles.swift#L48-L62)、[FileTrayModule.swift L71–83](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/FileTrayModule.swift#L71-L83)、[L205–218](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/FileTrayModule.swift#L205-L218)。
 - **临时处理、修复与回归**　恢复测试目录访问后刷新可取回清单。建议区分仓库整体失败与单记录失败，发布其余健康条目；分别管理导入错误与读取错误，读取恢复后消除过期反馈。验证冷／热启动、单项／整个仓库不可读、恢复后重复刷新以及同批导入部分失败。
 
+### NP-CAPTURE-CANCEL-001 — 原地连按“取消截图”，第二下切走了正在使用的记事本或文件板
+
+- **状态与范围**　2026-12-11 12:47 实测确认，P3 产品设计优化机会。涉及截图、统一按钮板和模块切换。正式 Stable 0.0.9（129），隔离 macOS 27.2（26B123），左侧精简竖条临时展开，默认首个模块为截图板。
+- **前提与复现**　1. 在有八张测试原图的侧栏开始区域截图，暂不画框。2. 点击记事本，确认左上角第一格显示“取消截图”，下方仍有笔记。3. 指针停在该格叉号上，快速按下、松开两次。4. 改用全屏截图和文件板再试。在记事本中另作单击对照。
+- **实际与频率**　同一位置 (65,60) 两次按下相距 249 和 358 毫秒。两例均在第二次按下前退出选择器，第二次松开后侧栏从 461 或 364 点缩到 300 点，蓝色选中项变成截图板。两个场景各一次，合计 2/2。单击 1/1 留在记事本。在截图板内连按窗口模式取消控件、在精简竖条连按取消各一次，均未重启截图，竖条展开后仍为文件板。五组未见新截图，八份原图和笔记摘要均未变。
+- **预期与影响**　用户为确认退出而连按同一个叉号时，希望保留正在编辑或准备拖出的内容。当前需要重新打开原板。首击已正常取消，未发现资料丢失。现行[双面交互规范](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/design/DUAL-SURFACE-INTERACTION.md#L53-L63)未约定同位连按行为，故列作改进机会。
+- **初步根因**　[取消入口的显示条件与按钮顺序](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/DomainButtonBoard.swift#L69-L135)使取消入口退出后首个模块立即补位，后续点击走模块切换。位置替换与结果的置信度高。两次物理按压均落在本机 500 毫秒双击间隔内，未测 AppKit 的点击计数，无法断言第二次按压必然是误操作。
+- **建议与回归**　可短暂保留取消格，或只对原位置替换后的按钮防止重复触发。保留移动指针后主动切换的能力。回归时改变首项顺序和停靠方向，对照单击、快速连按、停顿后再点、主动移向其他模块和竖条取消，核对当前板、笔记、原图及选择器。[连按前](docs/verification/stable-0.0.9-soak-20261211/capture-cancel-notes-before.png) · [连按后](docs/verification/stable-0.0.9-soak-20261211/capture-cancel-notes-after.png) · [五组按压与窗口采样](docs/verification/stable-0.0.9-soak-20261211/capture-cancel-reflow.json)。
+
 ### NP-CAPTURE-WINDOW-TARGET-001 — 点击可见测试窗口时保存的截图内容与目标不符
 
 **0.0.9 修复与验证收敛（2026-12-09）：** 已完整继承 PR #63 对选择层与高层系统窗口过滤的修正及其依赖摘要。未修改的签名 `f33ff0a` 在单显示器、隔离合成资料中，通过实际窗口选择取得所点本地测试窗口的内容；1664×1128 原图与参考窗口做了像素对照，侧栏及仓库交付保持原 PNG 字节。该实测补齐单屏本地窗口路径，浮动窗、系统叠层变化、同应用重叠多窗与跨屏组合不外推为已验证。[实际选择、成图对照及原件接收](docs/verification/stable-0.0.9-native/2026-12-08-real-delivery.json) · [PR #64](https://github.com/haohongfei2001-png/nearpane/pull/64)。

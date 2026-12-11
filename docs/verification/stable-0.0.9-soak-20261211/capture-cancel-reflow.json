@@ -1,0 +1,1562 @@
+{
+  "issue": "NP-CAPTURE-CANCEL-001",
+  "version": "0.0.9 (129)",
+  "system": "macOS 27.2 (26B123), 1440 × 900, isolated guest",
+  "source": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9",
+  "observations": "同一访客进程，从首次按下起按毫秒计。访客按键状态和窗口取样只能界定观测时刻，不能推定 AppKit clickCount，也不能推断用户意图。",
+  "rawSHA256": "805c7da82672894b93f6974f508ff2e2d4652c4518b3685770d3fd617ae8e027",
+  "sessions": [
+    {
+      "case": "note-region-single",
+      "firstPressUTC": "2026-12-11T04:45:12.924225+00:00",
+      "pid": 98911,
+      "inputConfirmed": true,
+      "measuredFirstToSecondDownSeconds": null,
+      "macDoubleClickIntervalSeconds": 0.5,
+      "observedPanel": "记事本",
+      "automaticLabels": [
+        "记事本"
+      ],
+      "originalPNGsCompared": 8,
+      "originalPNGsUnchanged": true,
+      "notebookSHA256": "f6234587cd2bfff6bebce651d5efb3fc09993bc82388010b73a4d85595549d3e",
+      "notebookUnchanged": true,
+      "beforeSHA256": "fccb2221e519bf2f2217cd174d860a8879e163eb58592db5f722236dd21fe016",
+      "afterSHA256": "dabd2c23b0b2c494c12402971deb722c354e283b97b4219b37da7fd565be6b2d",
+      "verifiedReturnToFiles": true,
+      "trace": [
+        {
+          "ms": -161.31,
+          "down": false,
+          "xy": [
+            64,
+            141
+          ],
+          "inside": true,
+          "level": 103,
+          "selectors": [
+            2902
+          ],
+          "window": 1832,
+          "size": [
+            240,
+            461
+          ]
+        },
+        {
+          "ms": -43.26,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 103,
+          "selectors": [
+            2902
+          ],
+          "window": 1832,
+          "size": [
+            240,
+            461
+          ]
+        },
+        {
+          "ms": 0.0,
+          "down": true,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 103,
+          "selectors": [
+            2902
+          ],
+          "window": 1832,
+          "size": [
+            240,
+            461
+          ]
+        },
+        {
+          "ms": 48.87,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 103,
+          "selectors": [
+            2902
+          ],
+          "window": 1832,
+          "size": [
+            240,
+            461
+          ]
+        },
+        {
+          "ms": 71.1,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            461
+          ]
+        },
+        {
+          "ms": 382.34,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            461
+          ]
+        },
+        {
+          "ms": 702.67,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            461
+          ]
+        },
+        {
+          "ms": 1018.95,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            461
+          ]
+        },
+        {
+          "ms": 1335.94,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            461
+          ]
+        },
+        {
+          "ms": 1646.66,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            461
+          ]
+        },
+        {
+          "ms": 1962.56,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            461
+          ]
+        },
+        {
+          "ms": 2280.31,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            461
+          ]
+        },
+        {
+          "ms": 2591.41,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            461
+          ]
+        },
+        {
+          "ms": 2906.72,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            461
+          ]
+        },
+        {
+          "ms": 3225.61,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            461
+          ]
+        },
+        {
+          "ms": 3536.31,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            461
+          ]
+        }
+      ]
+    },
+    {
+      "case": "note-region-fast",
+      "firstPressUTC": "2026-12-11T04:45:47.523567+00:00",
+      "pid": 98911,
+      "inputConfirmed": true,
+      "measuredFirstToSecondDownSeconds": 0.24878,
+      "macDoubleClickIntervalSeconds": 0.5,
+      "observedPanel": "截图板",
+      "automaticLabels": [],
+      "originalPNGsCompared": 8,
+      "originalPNGsUnchanged": true,
+      "notebookSHA256": "f6234587cd2bfff6bebce651d5efb3fc09993bc82388010b73a4d85595549d3e",
+      "notebookUnchanged": true,
+      "beforeSHA256": "cad48cfb94b86ae42d3b456b2a06ad57a039e7eeb8bdd48f612e1a93151c07c4",
+      "afterSHA256": "17c9608bf71ec7e9e26b53097313af608111782b884a4574e1426d73963af832",
+      "verifiedReturnToFiles": true,
+      "trace": [
+        {
+          "ms": -141.58,
+          "down": false,
+          "xy": [
+            64,
+            141
+          ],
+          "inside": true,
+          "level": 103,
+          "selectors": [
+            2903
+          ],
+          "window": 1832,
+          "size": [
+            240,
+            461
+          ]
+        },
+        {
+          "ms": -25.86,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 103,
+          "selectors": [
+            2903
+          ],
+          "window": 1832,
+          "size": [
+            240,
+            461
+          ]
+        },
+        {
+          "ms": 0.0,
+          "down": true,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 103,
+          "selectors": [
+            2903
+          ],
+          "window": 1832,
+          "size": [
+            240,
+            461
+          ]
+        },
+        {
+          "ms": 64.45,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 103,
+          "selectors": [
+            2903
+          ],
+          "window": 1832,
+          "size": [
+            240,
+            461
+          ]
+        },
+        {
+          "ms": 90.53,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            461
+          ]
+        },
+        {
+          "ms": 248.78,
+          "down": true,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            461
+          ]
+        },
+        {
+          "ms": 345.46,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            461
+          ]
+        },
+        {
+          "ms": 371.42,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 683.93,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 996.75,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 1312.19,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 1628.93,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 1943.52,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 2255.87,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 2572.46,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 2888.04,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 3206.04,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 3519.41,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 3837.84,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        }
+      ],
+      "before": "capture-cancel-notes-before.png",
+      "after": "capture-cancel-notes-after.png",
+      "review": "提示遮挡导致自动识别未读出标题。逐帧查看确认蓝色相机和三个截图模式已替代记事本，另测相机区蓝色像素。保留原始空数组。",
+      "cameraBluePixels": 210
+    },
+    {
+      "case": "files-display-medium",
+      "firstPressUTC": "2026-12-11T04:47:06.043639+00:00",
+      "pid": 98911,
+      "inputConfirmed": true,
+      "measuredFirstToSecondDownSeconds": 0.35796,
+      "macDoubleClickIntervalSeconds": 0.5,
+      "observedPanel": "截图板",
+      "automaticLabels": [
+        "截图板"
+      ],
+      "originalPNGsCompared": 8,
+      "originalPNGsUnchanged": true,
+      "notebookSHA256": "f6234587cd2bfff6bebce651d5efb3fc09993bc82388010b73a4d85595549d3e",
+      "notebookUnchanged": true,
+      "beforeSHA256": "d02a3c145b19b562452d4bdd5711cd1074a7a38a14de54dbe3275fee42d20a56",
+      "afterSHA256": "12c0ecc7740b1ca824e67b07291d3049f4276d7e19ef09f5fdc2e8c3a25bd975",
+      "verifiedReturnToFiles": true,
+      "trace": [
+        {
+          "ms": -144.43,
+          "down": false,
+          "xy": [
+            126,
+            81
+          ],
+          "inside": true,
+          "level": 103,
+          "selectors": [
+            2906
+          ],
+          "window": 1832,
+          "size": [
+            240,
+            364
+          ]
+        },
+        {
+          "ms": -34.39,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 103,
+          "selectors": [
+            2906
+          ],
+          "window": 1832,
+          "size": [
+            240,
+            364
+          ]
+        },
+        {
+          "ms": 0.0,
+          "down": true,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 103,
+          "selectors": [
+            2906
+          ],
+          "window": 1832,
+          "size": [
+            240,
+            364
+          ]
+        },
+        {
+          "ms": 62.92,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 103,
+          "selectors": [
+            2906
+          ],
+          "window": 1832,
+          "size": [
+            240,
+            364
+          ]
+        },
+        {
+          "ms": 87.06,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            364
+          ]
+        },
+        {
+          "ms": 357.96,
+          "down": true,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            364
+          ]
+        },
+        {
+          "ms": 409.83,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            364
+          ]
+        },
+        {
+          "ms": 434.95,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 754.8,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 1067.27,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 1385.56,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 1697.48,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 2015.15,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 2330.08,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 2649.82,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 2970.05,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 3280.13,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 3602.9,
+          "down": false,
+          "xy": [
+            65,
+            60
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        }
+      ]
+    },
+    {
+      "case": "same-window-fast",
+      "firstPressUTC": "2026-12-11T04:46:33.888162+00:00",
+      "pid": 98911,
+      "inputConfirmed": true,
+      "measuredFirstToSecondDownSeconds": 0.25761,
+      "macDoubleClickIntervalSeconds": 0.5,
+      "observedPanel": "截图板",
+      "automaticLabels": [
+        "截图板"
+      ],
+      "originalPNGsCompared": 8,
+      "originalPNGsUnchanged": true,
+      "notebookSHA256": "f6234587cd2bfff6bebce651d5efb3fc09993bc82388010b73a4d85595549d3e",
+      "notebookUnchanged": true,
+      "beforeSHA256": "bc7197812cc5cb2a8b6958c53bae30ecd0c08889c456ec158ae4726d7ae77c42",
+      "afterSHA256": "3edd28b9cc28b2385cbfd34d02c99984d6a75b08976fd82e89eae67326290cf6",
+      "verifiedReturnToFiles": true,
+      "trace": [
+        {
+          "ms": -146.16,
+          "down": false,
+          "xy": [
+            93,
+            191
+          ],
+          "inside": true,
+          "level": 103,
+          "selectors": [
+            2905
+          ],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 0.0,
+          "down": true,
+          "xy": [
+            93,
+            191
+          ],
+          "inside": true,
+          "level": 103,
+          "selectors": [
+            2905
+          ],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 58.36,
+          "down": false,
+          "xy": [
+            93,
+            191
+          ],
+          "inside": true,
+          "level": 103,
+          "selectors": [
+            2905
+          ],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 76.65,
+          "down": false,
+          "xy": [
+            93,
+            191
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 257.61,
+          "down": true,
+          "xy": [
+            93,
+            191
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 301.58,
+          "down": false,
+          "xy": [
+            93,
+            191
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 616.87,
+          "down": false,
+          "xy": [
+            93,
+            191
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 937.61,
+          "down": false,
+          "xy": [
+            93,
+            191
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 1255.25,
+          "down": false,
+          "xy": [
+            93,
+            191
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 1567.56,
+          "down": false,
+          "xy": [
+            93,
+            191
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 1878.03,
+          "down": false,
+          "xy": [
+            93,
+            191
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 2193.78,
+          "down": false,
+          "xy": [
+            93,
+            191
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 2506.03,
+          "down": false,
+          "xy": [
+            93,
+            191
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 2819.32,
+          "down": false,
+          "xy": [
+            93,
+            191
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 3137.3,
+          "down": false,
+          "xy": [
+            93,
+            191
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 3454.67,
+          "down": false,
+          "xy": [
+            93,
+            191
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        },
+        {
+          "ms": 3770.7,
+          "down": false,
+          "xy": [
+            93,
+            191
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            240,
+            300
+          ]
+        }
+      ]
+    },
+    {
+      "case": "strip-region-fast",
+      "firstPressUTC": "2026-12-11T04:47:42.457786+00:00",
+      "pid": 98911,
+      "inputConfirmed": true,
+      "measuredFirstToSecondDownSeconds": 0.24131,
+      "macDoubleClickIntervalSeconds": 0.5,
+      "observedPanel": "维持竖条，展开后仍为文件板",
+      "automaticLabels": [],
+      "originalPNGsCompared": 8,
+      "originalPNGsUnchanged": true,
+      "notebookSHA256": "f6234587cd2bfff6bebce651d5efb3fc09993bc82388010b73a4d85595549d3e",
+      "notebookUnchanged": true,
+      "beforeSHA256": "c2c058f789486e346a4f5d1f8ce21b2917270cde5f5e73d00dc8a8e6179668f2",
+      "afterSHA256": "f59e65ed614fefc268be7c73c236bd78af9b087484663a3de6727b80ffe75b9c",
+      "verifiedReturnToFiles": true,
+      "trace": [
+        {
+          "ms": -142.6,
+          "down": false,
+          "xy": [
+            223,
+            375
+          ],
+          "inside": false,
+          "level": 103,
+          "selectors": [
+            2907
+          ],
+          "window": 1832,
+          "size": [
+            44,
+            82
+          ]
+        },
+        {
+          "ms": -26.07,
+          "down": false,
+          "xy": [
+            27,
+            93
+          ],
+          "inside": true,
+          "level": 103,
+          "selectors": [
+            2907
+          ],
+          "window": 1832,
+          "size": [
+            44,
+            82
+          ]
+        },
+        {
+          "ms": 0.0,
+          "down": true,
+          "xy": [
+            27,
+            93
+          ],
+          "inside": true,
+          "level": 103,
+          "selectors": [
+            2907
+          ],
+          "window": 1832,
+          "size": [
+            44,
+            82
+          ]
+        },
+        {
+          "ms": 71.76,
+          "down": false,
+          "xy": [
+            27,
+            93
+          ],
+          "inside": true,
+          "level": 103,
+          "selectors": [
+            2907
+          ],
+          "window": 1832,
+          "size": [
+            44,
+            82
+          ]
+        },
+        {
+          "ms": 89.06,
+          "down": false,
+          "xy": [
+            27,
+            93
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            44,
+            82
+          ]
+        },
+        {
+          "ms": 241.31,
+          "down": true,
+          "xy": [
+            27,
+            93
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            44,
+            82
+          ]
+        },
+        {
+          "ms": 292.58,
+          "down": false,
+          "xy": [
+            27,
+            93
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            44,
+            82
+          ]
+        },
+        {
+          "ms": 607.85,
+          "down": false,
+          "xy": [
+            27,
+            93
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            44,
+            82
+          ]
+        },
+        {
+          "ms": 928.03,
+          "down": false,
+          "xy": [
+            27,
+            93
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            44,
+            82
+          ]
+        },
+        {
+          "ms": 1244.0,
+          "down": false,
+          "xy": [
+            27,
+            93
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            44,
+            82
+          ]
+        },
+        {
+          "ms": 1554.62,
+          "down": false,
+          "xy": [
+            27,
+            93
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            44,
+            82
+          ]
+        },
+        {
+          "ms": 1865.87,
+          "down": false,
+          "xy": [
+            27,
+            93
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            44,
+            82
+          ]
+        },
+        {
+          "ms": 2179.1,
+          "down": false,
+          "xy": [
+            27,
+            93
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            44,
+            82
+          ]
+        },
+        {
+          "ms": 2492.71,
+          "down": false,
+          "xy": [
+            27,
+            93
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            44,
+            82
+          ]
+        },
+        {
+          "ms": 2807.12,
+          "down": false,
+          "xy": [
+            27,
+            93
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            44,
+            82
+          ]
+        },
+        {
+          "ms": 3117.69,
+          "down": false,
+          "xy": [
+            27,
+            93
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            44,
+            82
+          ]
+        },
+        {
+          "ms": 3435.5,
+          "down": false,
+          "xy": [
+            27,
+            93
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            44,
+            82
+          ]
+        },
+        {
+          "ms": 3748.07,
+          "down": false,
+          "xy": [
+            27,
+            93
+          ],
+          "inside": true,
+          "level": 3,
+          "selectors": [],
+          "window": 1832,
+          "size": [
+            44,
+            82
+          ]
+        }
+      ],
+      "afterReopenSHA256": "5be45b01ccb388f58db84d268c3ac956ae4723b90233b67c73e35d41c9aefcd0"
+    }
+  ]
+}
