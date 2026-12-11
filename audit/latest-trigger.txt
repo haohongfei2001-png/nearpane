@@ -1,1 +1,1 @@
-Batch 28 follows completed 48725617512. Resolve latest verified Stable package for archive delivery, TextEdit native full screen with notebook return, input method, permissions and external UI.
+Batch 29 follows completed 48733794637. Resolve latest verified Stable package for filtered file deletion, real Apple Music and copying across adjacent paused lyrics, input method and external UI.
