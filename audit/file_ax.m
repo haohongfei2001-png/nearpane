@@ -52,6 +52,17 @@ static NSDictionary *probe(AXUIElementRef app, NSString *mode, NSString *needle,
                     && AXValueGetValue((__bridge AXValueRef)rangeValue, kAXValueCFRangeType, &range)) {
                     row[@"selectionRange"] = @[@(range.location), @(range.length)];
                     row[@"selectionText"] = str(get(e, @"AXSelectedText"));
+                    CFTypeRef bounds = NULL;
+                    if (range.length && !AXUIElementCopyParameterizedAttributeValue(
+                        e, kAXBoundsForRangeParameterizedAttribute, (__bridge CFTypeRef)rangeValue, &bounds) && bounds) {
+                        CGRect box;
+                        if (CFGetTypeID(bounds) == AXValueGetTypeID() &&
+                            AXValueGetValue((AXValueRef)bounds, kAXValueCGRectType, &box)) {
+                            row[@"selectionBox"] = @[@(box.origin.x), @(box.origin.y),
+                                                     @(box.size.width), @(box.size.height)];
+                        }
+                        CFRelease(bounds);
+                    }
                 }
             }
             if (press) row[@"press"]=@(AXUIElementPerformAction(e,kAXPressAction));
