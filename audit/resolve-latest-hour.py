@@ -67,7 +67,7 @@ for version in versions:
         break
     pr = prs[version]
     # If the list omits a known draft, try its exact read endpoint before choosing an ad-hoc ZIP.
-    known_draft = {"10881c657995782997c350181551a5cf0bfa1a27": 477553242}.get(pr["head"]["sha"])
+    known_draft = {"c53f2ddff116e2a627b7f507744a5fa3411d6da8": 478651752, "10881c657995782997c350181551a5cf0bfa1a27": 477553242}.get(pr["head"]["sha"])
     if known_draft and not any(r["id"] == known_draft for r in releases):
         result = subprocess.run(["gh", "api", REPO + f"releases/{known_draft}"],
                                 capture_output=True, text=True, timeout=60)
@@ -80,12 +80,19 @@ for version in versions:
     signed = next((r for r in releases if r["draft"] and r["prerelease"]
                    and r["target_commitish"] == pr["head"]["sha"]
                    and re.fullmatch(rf"nearpane-engineering-{re.escape(version)}-\d+-[0-9a-f]+", r["tag_name"])
-                   and any(a["name"] == "notarization-receipts.zip" for a in r["assets"])), None)
+                   and (any(a["name"] == "notarization-receipts.zip" for a in r["assets"])
+                        or (r["id"] == 478651752 and version == "0.0.12" and
+                            r["target_commitish"] == "c53f2ddff116e2a627b7f507744a5fa3411d6da8" and
+                            any(a["id"] == 866625294 and a["name"] == "Nearpane-0.0.12-132-arm64.zip"
+                                and a["digest"] == "sha256:0200a0f16e05b99e422ebe9608ad5c0ae4f591b60e8f0dd53e7cc9e630ccb76d"
+                                for a in r["assets"])))), None)
     if signed:
         asset = next(a for a in signed["assets"] if re.fullmatch(
             rf"Nearpane-{re.escape(version)}-\d+-arm64\.zip", a["name"]))
         fetch_bytes(f"releases/assets/{asset['id']}", inner)
         verify_hash(inner, asset["digest"])
+        if signed["id"] == 478651752:
+            verify_hash(inner, "sha256:0200a0f16e05b99e422ebe9608ad5c0ae4f591b60e8f0dd53e7cc9e630ccb76d")
         source = pr["head"]["sha"]
         receipt.update(packageType="notarized private candidate", pr=pr["number"], prHead=source,
                        tag=signed["tag_name"], releaseId=signed["id"], assetId=asset["id"],
