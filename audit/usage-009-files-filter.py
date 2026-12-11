@@ -537,6 +537,71 @@ if os.environ.get("NP_SIBLING_RESTORE") == "1":
                 event("preview-after-return",name=node("file-quick-look-name"))
                 photo("18-preview-returned")
                 click("file-quick-look-close",optional=True)
+        if os.environ.get("NP_RESTORED_DRAG")=="1":
+            click("file-archive-search")
+            type_text("Alpha")
+            time.sleep(.6)
+            observe("19-alpha-query")
+            if node("file-archive-search").get("value")!="Alpha" or ctl("front").get("pid")!=pid:
+                raise RuntimeError("Query focus unavailable")
+            subprocess.run(["osascript","-e",'tell application "System Events" to keystroke "a" using command down',
+                            "-e",'tell application "System Events" to key code 51'],check=True)
+            time.sleep(.7)
+            if node("file-archive-search").get("value") or observe("20-query-clear")!=visible:
+                raise RuntimeError("Archive filter did not reset")
+            root = Path(tempfile.mkdtemp(prefix="NP-delivery-"))
+            inventory = {p.name: digest(p) for p in paths}
+            deliveries = []
+            ctl("place", pid, "nearpane-main-window", 0, 34, 735, 525)
+            for label, selected in (("control", [beta]), ("restored", [alpha])):
+                target = root / (unique + "-" + label)
+                target.mkdir()
+                subprocess.run(["open", str(target)], check=True)
+                time.sleep(0.7)
+                layout = ctl("windowplace", finder, target.name, 430, 320, 550, 370)
+                bounds = layout.get("frame")
+                if not bounds: raise RuntimeError("Finder destination window missing")
+                # Opening any destination also fronts the earlier Finder source window.
+                # Raise the tested app before verifying BOTH endpoints, even for the control.
+                subprocess.run(["open", str(app)], check=True)
+                ctl("activate", pid)
+                time.sleep(.55)
+                item = node(initial_rows[selected[0].name])
+                event("source-row",stage=label,item=item,initialName=selected[0].name)
+                x,y,w,h = item["frame"]
+                source = (round(x+min(w*.25,42)),round(y+h/2))
+                # Keep the destination visible even while the Nearpane management window is frontmost.
+                x,y,w,h = bounds
+                target_hit = None
+                for fx in (.86,.74,.64):
+                    dest = (round(x+w*fx), round(y+h*.70))
+                    htest = ctl("rowhit", *dest, target.name)
+                    if htest.get("pid")==finder and any(
+                        n.get("role")=="AXWindow" and n.get("title")==target.name
+                        for n in htest.get("ancestors",[])):
+                        target_hit = htest
+                        break
+                source_hit = ctl("rowhit",*source,initial_rows[selected[0].name])
+                event("multi-endpoints",stage=label,source=source,sourceHit=source_hit,
+                      destination=dest,destinationHit=target_hit,layout=layout)
+                if not target_hit or source_hit.get("pid")!=pid or not any(
+                    n.get("id")==initial_rows[selected[0].name] for n in source_hit.get("ancestors",[])):
+                    photo("delivery-"+label+"-unavailable")
+                    raise RuntimeError("Could not hit the named file and its independent Finder destination")
+                photo("delivery-"+label+"-before")
+                posted = ctl("drag",*source,*dest)
+                event("multi-drop",stage=label,posted=posted)
+                expected = {p.name:inventory[p.name] for p in selected}
+                deadlines = (0.3,1.2,3.0,5.0)
+                started = time.monotonic()
+                for delay in deadlines:
+                    time.sleep(max(0,started+delay-time.monotonic()))
+                    actual = {p.name:digest(p) for p in target.iterdir() if p.is_file() and not p.name.startswith(".")}
+                    event("finder-receipt",stage=label,expected=expected,actual=actual,
+                          originals={p.name:digest(p) for p in paths})
+                photo("delivery-"+label+"-after")
+                deliveries.append(actual==expected)
+            observe("21-after-delivery")
     except Exception as exc:
         event("partial",reason=str(exc))
         photo("sibling-blocked")
