@@ -307,7 +307,8 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
                     time.sleep(.5)
                     command(["/usr/sbin/screencapture","-x",out/"after-final-click.png"])
                     if __import__("os").environ.get("NP_TEST_LYRIC_EDGE")=="1":
-                        for direction in ("down","up"):
+                        directions=("up",) if __import__("os").environ.get("NP_LYRIC_EDGE_UP_ONLY")=="1" else ("down","up")
+                        for direction in directions:
                             try:
                                 require(click_control("lyrics-current-line"),"Return button unavailable")
                                 time.sleep(.45)
@@ -319,6 +320,13 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
                                 words=json.loads((out/(prefix+"-before-screen-text.json")).read_text())
                                 word=next(wd for wd in words if wd["text"].strip().upper()==f"PATROL LINE {cue:02d}" and x+.15*w<wd["cx"]*display["width"]<x+.70*w)
                                 center=[round(word["cx"]*display["width"]),round(word["cy"]*display["height"])]
+                                require(ctl("click",*verified_point((cue,center),0)).get("posted"),"Cannot collapse the previous selection")
+                                time.sleep(.45)
+                                current=node(host,"id","lyrics-full-text")
+                                selection=current.get("selectionRange")
+                                emit("edge-begin-selection",direction=direction,range=selection)
+                                require(selection and selection[1]==0,"A prior selection is active or cannot be read")
+                                command(["/usr/sbin/screencapture","-x",out/(prefix+"-clear.png")])
                                 start=verified_point((cue,center),-30 if direction=="down" else 30)
                                 hit=ctl("rowhit",*start,"lyrics-full-text")
                                 area=next(row["frame"] for row in hit["ancestors"] if row.get("role")=="AXScrollArea")
