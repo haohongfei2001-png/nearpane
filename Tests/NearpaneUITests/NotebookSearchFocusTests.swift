@@ -100,6 +100,11 @@ struct NotebookSearchFocusTests {
         try #require(window.isKeyWindow && window.makeFirstResponder(paper))
         let ranges = [NSRange(location: original.utf16.count, length: 0),
                       NSRange(location: 9, length: 6), NSRange(location: 0, length: original.utf16.count)]
+        func focusState() -> String {
+            let field = nativeSearch(in: host)
+            let responder = window.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
+            return "receiver=\(responder) key=\(window.isKeyWindow) mounted=\(field != nil) attached=\(field?.window === window) editor=\(field?.currentEditor() != nil) bounds=\(String(describing: field?.bounds))"
+        }
         paper.setSelectedRange(ranges[selection])
         let open = try #require(accessibilityNode(host, identifier: "notebook-show-search"))
         _ = performPress(open) // One actual production action; a false AX receipt is not retried.
@@ -107,7 +112,8 @@ struct NotebookSearchFocusTests {
         await nextMainTurn()
 
         for character in "findme" {
-            let receiver = try #require(window.firstResponder as? NSTextView)
+            let receiver = try #require(window.firstResponder as? NSTextView, "\(focusState())")
+            #expect(receiver === nativeSearch(in: host)?.currentEditor(), "\(focusState())")
             receiver.insertText(String(character), replacementRange: NSRange(location: NSNotFound, length: 0))
         }
         let search = try #require(accessibilityNode(host, identifier: "notebook-search"))
@@ -127,7 +133,8 @@ struct NotebookSearchFocusTests {
         _ = performPress(reopen)
         try await settle(host) { accessibilityNode(host, identifier: "notebook-search") != nil }
         await nextMainTurn()
-        let receiver = try #require(window.firstResponder as? NSTextView)
+        let receiver = try #require(window.firstResponder as? NSTextView, "\(focusState())")
+        #expect(receiver === nativeSearch(in: host)?.currentEditor(), "\(focusState())")
         receiver.insertText("again", replacementRange: NSRange(location: NSNotFound, length: 0))
         let reopened = try #require(accessibilityNode(host, identifier: "notebook-search"))
         #expect((objectValue(reopened, "accessibilityValue") as? String ?? legacyValue(reopened, "AXValue") as? String) == "again")
