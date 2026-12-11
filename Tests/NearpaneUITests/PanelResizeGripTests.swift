@@ -7,6 +7,18 @@ import Testing
 /// receiver, never post system input or start an AX worker on the user's desktop.
 @MainActor @Suite(.serialized)
 struct PanelResizeGripTests {
+    @Test func lostReleaseCannotAuthorizeTheNextApplicationDrag() {
+        let pointer = PanelResizePointer()
+        pointer.begin(41)
+        #expect(pointer.owns(41))
+        #expect(!pointer.owns(42))
+        pointer.begin(43)
+        pointer.end(41)
+        #expect(pointer.owns(43))
+        pointer.end(43)
+        #expect(!pointer.owns(43))
+    }
+
     private let main = ScreenGeometry(id: "grip-main", frame: .init(width: 1440, height: 900),
         visibleFrame: .init(x: 0, y: 30, width: 1440, height: 840), backingScale: 2)
     private let other = ScreenGeometry(id: "grip-other", frame: .init(x: -1280, y: 60, width: 1280, height: 960),

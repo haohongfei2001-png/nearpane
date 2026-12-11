@@ -78,6 +78,7 @@ public final class PublicBoundaryAvoidance {
     @ObservationIgnored private var recoveryAttempt: UInt64 = 0
     @ObservationIgnored private let observation = PublicBoundaryObservation()
     @ObservationIgnored private var scheduledRefresh: Task<Void, Never>?
+    @ObservationIgnored private var resizeRefresh: Task<Void, Never>?
     @ObservationIgnored private var refreshInProgress = false
     @ObservationIgnored private var refreshRequested = false
     @ObservationIgnored private var observedReservations: [PublicBoundaryReservation]?
@@ -187,6 +188,20 @@ public final class PublicBoundaryAvoidance {
         guard !finishing, let host, let next = try? presentation.reservations(configuration: host.configuration, screens: screens),
               next != observedReservations else { return }
         observedReservations = next
+        if PanelResizePointer.dragging && enabled && !recoveringAfterQuit {
+            // Sample the newest committed frame once per interval. Debouncing
+            // every motion starved a long drag until the mouse was released.
+            guard resizeRefresh == nil else { return }
+            scheduledRefresh?.cancel()
+            scheduledRefresh = nil
+            resizeRefresh = Task { [weak self] in
+                do { try await Task.sleep(for: .milliseconds(80)) } catch { return }
+                guard let self, !Task.isCancelled else { return }
+                self.resizeRefresh = nil
+                await self.refresh()
+            }
+            return
+        }
         if refreshInProgress, enabled, !recoveringAfterQuit {
             worker.setPreference(enabled: false, revision: preferenceRevision)
         }
@@ -301,6 +316,7 @@ public final class PublicBoundaryAvoidance {
         recoveringAfterQuit = true
         worker.setPreference(enabled: false, revision: preferenceRevision)
         timer?.cancel(); timer = nil
+        resizeRefresh?.cancel(); resizeRefresh = nil
         scheduledRefresh?.cancel(); scheduledRefresh = nil
         observation.stop()
         let report = await worker.finish(processes: processes, visibleAreas: visibleAreas,
@@ -594,7 +610,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             return report(!entries.isEmpty ? "等待辅助功能授权，以恢复尚未还原的窗口。" :
                 allowAvoidance ? "窗口避让需要辅助功能授权。音乐与截图仍可使用；可暂不开启避让。" : "窗口避让已关闭。")
         }
-        if allowAvoidance, CGEventSource.buttonState(.combinedSessionState, button: .left) {
+        if allowAvoidance, PanelResizePointer.otherDrag {
             // A local resize does not send a global mouse-up notification.
             // Revisit its final geometry even if the last frame was committed
             // before the pointer was released.
@@ -629,7 +645,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 return report(entries.isEmpty ? "窗口避让已关闭，已还原 Nearpane 调整的窗口。" : recoveryMessage())
             }
             // Never fight the user while dragging/resizing a window.
-            guard !CGEventSource.buttonState(.combinedSessionState, button: .left) else {
+            guard !PanelResizePointer.otherDrag else {
                 needsFollowup = reservations != lastReservations
                 return report("正在移动窗口，松开后继续避让。")
             }
@@ -864,7 +880,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
     private func adjust(_ window: Window, to target: SurfaceRect) throws -> Bool {
         guard preference.permits(currentPreferenceRevision), !Task.isCancelled else { return false }
         try verifyProcess(window.pid, launch: window.launch, bundle: window.bundle)
-        guard ordinaryDesktop(), !CGEventSource.buttonState(.combinedSessionState, button: .left),
+        guard ordinaryDesktop(), !PanelResizePointer.otherDrag,
               let current = frame(window.element), PublicBoundaryPolicy.close(current, window.frame),
               ordinary(window.element, forRecovery: false), liveSurfaceMatches(window) else { throw CocoaError(.featureUnsupported) }
         let existing = entries[window.id]
@@ -1283,7 +1299,8 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             guard let value else { throw WindowWriteError.inaccessible }
             if adjustment && !preference.permits(currentPreferenceRevision) { throw WindowWriteError.desktopUnavailable }
             guard recovery.map({ recoverable(element, record: $0) }) ?? ordinary(element, forRecovery: true),
-                  ordinaryDesktop(), !CGEventSource.buttonState(.combinedSessionState, button: .left)
+                  ordinaryDesktop(), !(adjustment ? PanelResizePointer.otherDrag :
+                      CGEventSource.buttonState(.combinedSessionState, button: .left))
             else { throw WindowWriteError.desktopUnavailable }
             // A busy/unresponsive AX server is retryable. Only a successful
             // setter followed by a different AX/CG-confirmed frame establishes

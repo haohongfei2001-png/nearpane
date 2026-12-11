@@ -1,6 +1,32 @@
 import AppKit
 import NearpaneCore
 
+/// AX work runs off the main thread. Only the mouse-down actually received by
+/// a live resize grip belongs to us. A new press, including one in another app
+/// after a lost mouse-up, immediately stops the exception.
+final class PanelResizePointer: @unchecked Sendable {
+    static let shared = PanelResizePointer()
+    private let lock = NSLock()
+    private var press: UInt32?
+
+    func begin(_ number: UInt32) { lock.withLock { press = number } }
+    func end(_ number: UInt32) {
+        lock.withLock { if press == number { press = nil } }
+    }
+    func owns(_ number: UInt32) -> Bool { lock.withLock { press == number } }
+    static var currentPress: UInt32 {
+        CGEventSource.counterForEventType(.combinedSessionState, eventType: .leftMouseDown)
+    }
+    static var dragging: Bool {
+        CGEventSource.buttonState(.combinedSessionState, button: .left) && shared.owns(currentPress)
+    }
+    static var otherDrag: Bool {
+        let number = currentPress
+        return CGEventSource.buttonState(.combinedSessionState, button: .left) &&
+            (!shared.owns(number) || currentPress != number)
+    }
+}
+
 /// A thin, transparent hit band inside the window. Use global pointer deltas:
 /// the window origin itself follows the pointer on the right and top edges.
 @MainActor final class PanelResizeGrip: NSView {
@@ -9,7 +35,7 @@ import NearpaneCore
     private var range: ClosedRange<Double> = 0...0
     private var thickness: Double = 0
     private var moved = false
-    private var drag: (point: CGPoint, start: Double)?
+    private var drag: (point: CGPoint, start: Double, press: UInt32)?
 
     func configure(size: CGSize, screen: ScreenGeometry, edge: SurfaceEdge, thickness: Double, enabled: Bool) {
         if self.edge != edge { cancelDrag() }
@@ -36,11 +62,20 @@ import NearpaneCore
     }
 
     var dragging: Bool { drag != nil }
-    func cancelDrag() { drag = nil }
+    func cancelDrag() {
+        if let drag { PanelResizePointer.shared.end(drag.press) }
+        drag = nil
+    }
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if newWindow !== window { cancelDrag() }
+        super.viewWillMove(toWindow: newWindow)
+    }
     override func mouseDown(with event: NSEvent) {
         guard let window else { return }
         moved = false
-        drag = (window.convertPoint(toScreen: event.locationInWindow), thickness)
+        let press = PanelResizePointer.currentPress
+        drag = (window.convertPoint(toScreen: event.locationInWindow), thickness, press)
+        PanelResizePointer.shared.begin(press)
     }
     override func mouseDragged(with event: NSEvent) { update(event, ended: false) }
     override func mouseUp(with event: NSEvent) { update(event, ended: true) }
@@ -50,7 +85,7 @@ import NearpaneCore
         let delta = edge.isHorizontal ? point.y - drag.point.y : point.x - drag.point.x
         let direction = edge == .right || edge == .top ? -1.0 : 1.0
         let value = min(range.upperBound, max(range.lowerBound, (drag.start + direction * delta).rounded()))
-        if ended { self.drag = nil }
+        if ended { cancelDrag() }
         if delta != 0 { moved = true }
         guard moved && (ended || value != thickness) else { return }
         changed?(value, ended)
