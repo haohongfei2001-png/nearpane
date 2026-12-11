@@ -111,7 +111,7 @@ struct NotebookLibraryView: View {
                             // Restore results without installing an editable field.
                             // AppKit can nominate one automatically on reattachment,
                             // bringing a completion panel over the reading surface.
-                            Button { openingSearch = true } label: {
+                            Button { _ = beginSearch() } label: {
                                 Text(query).lineLimit(1)
                                     .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
                                     .contentShape(Rectangle())
@@ -142,11 +142,7 @@ struct NotebookLibraryView: View {
                 NotebookExportButton(notebook: notebook)
                 if !showsSearch {
                     NativeActionButton(symbol: "magnifyingglass", label: "搜索记事本",
-                                       identifier: "notebook-show-search", symbolSize: 13) {
-                        openingSearch = true
-                        showsSearch = true
-                        return true
-                    }
+                                       identifier: "notebook-show-search", symbolSize: 13) { beginSearch() }
                     .frame(width: 28, height: 28)
                 }
                 NativeActionButton(symbol: "calendar", label: "定位日期",
@@ -293,6 +289,13 @@ struct NotebookLibraryView: View {
             searchNavigationActive = true
             focusRevision &+= 1
         }
+    }
+
+    private func beginSearch() -> Bool {
+        guard editorSession.yieldToSearch() else { return false }
+        openingSearch = true
+        showsSearch = true
+        return true
     }
 
     private func selectSearchMatch(step: Int) -> Bool {

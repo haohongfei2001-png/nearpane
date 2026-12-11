@@ -83,6 +83,17 @@ struct NotebookTextEditor: NSViewRepresentable {
             return editor.selectedRange()
         }
 
+        /// End only this document's editing before the search control is
+        /// inserted. AppKit settles the input context, keeping its selection
+        /// and any committed composition out of the incoming search query.
+        func yieldToSearch() -> Bool {
+            guard let editor = scroll?.documentView as? NSTextView,
+                  let coordinator = editorCoordinator,
+                  let window = editor.window, window.firstResponder === editor else { return true }
+            NotebookTextEditor.finishNativeEditing(editor, coordinator: coordinator)
+            return window.firstResponder !== editor && !editor.hasMarkedText()
+        }
+
         func clearSearchSelection() {
             guard let editor = scroll?.documentView as? NSTextView, !editor.hasMarkedText(),
                   let coordinator = editorCoordinator, let match = coordinator.searchSelection else { return }
