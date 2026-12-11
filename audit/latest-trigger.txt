@@ -1,1 +1,1 @@
-Batch 41 follows completed 48868954809. Resolve newest Stable package. Public nearpane-v0.0.12; Stable PR 75 at 93d3bacad63237cce54c4f5edcc62baed3162e21. Exercise selection/restore, attachment delivery, media and input.
+Batch 42 follows completed 48879444760. Resolve newest Stable package. Public nearpane-v0.0.12; Stable PR 75 at 93d3bacad63237cce54c4f5edcc62baed3162e21. Exercise the ordinary resize grip, native full-screen, screenshot module installation, attachment delivery and composition recovery.
