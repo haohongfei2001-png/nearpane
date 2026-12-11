@@ -733,9 +733,16 @@ import RiftletCapture
             throw Failure("Hit outside window")
         }
         var downDelivered = false, upDelivered = false, intendedControlHit = expectedControl == nil
-        let observer = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { event in
+        let expectedNumber = window.windowNumber
+        let started = ProcessInfo.processInfo.systemUptime
+        var received: [String] = []
+        let observer = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) { event in
             MainActor.assumeIsolated {
-                if event.windowNumber == window.windowNumber {
+                if trackingPanel {
+                    let ms = Int((ProcessInfo.processInfo.systemUptime - started) * 1_000)
+                    received.append("\(event.type)@\(ms)ms window=\(event.windowNumber) point=\(event.locationInWindow)")
+                }
+                if event.windowNumber == expectedNumber {
                     if event.type == .leftMouseDown {
                         downDelivered = true
                         if let expectedControl {
@@ -755,13 +762,23 @@ import RiftletCapture
             event.post(tap: .cghidEventTap)
         }
         var released = false
+        let hit = NSWindow.windowNumber(at: start, belowWindowWithWindowNumber: 0)
+        let startFrame = window.frame
+        func diagnostic() -> String {
+            "expected=\(expectedNumber) hit=\(hit) from=\(start) to=\(end) initial=\(startFrame) final=\(window.frame) events=\(received)"
+        }
         defer {
             if !released { try? post(.leftMouseUp, at: end) }
             if let observer { NSEvent.removeMonitor(observer) }
+            if trackingPanel { print("Native panel drag " + diagnostic()) }
         }
         try post(.leftMouseDown, at: start)
-        try await Task.sleep(for: .milliseconds(30))
-        guard downDelivered else { throw Failure("Desktop mouse-down did not reach the intended visible window") }
+        // Posting is asynchronous. Wait for delivery to the original window
+        // before moving the pointer. Never repeat or retarget a missed press.
+        let downDeadline = ContinuousClock.now.advanced(by: .seconds(2))
+        repeat { try await Task.sleep(for: .milliseconds(10)) }
+        while !downDelivered && ContinuousClock.now < downDeadline
+        guard downDelivered else { throw Failure("Desktop mouse-down missed: " + diagnostic()) }
         guard intendedControlHit else { throw Failure("Physical mouse-down missed current control frame: " + (expectedControl ?? "unknown")) }
         try await betweenButtons?()
         for point in points.dropFirst() {
@@ -770,9 +787,11 @@ import RiftletCapture
         }
         try await beforeRelease?()
         try post(.leftMouseUp, at: end); released = true
-        try await Task.sleep(for: .milliseconds(30))
+        let upDeadline = ContinuousClock.now.advanced(by: .seconds(2))
+        repeat { try await Task.sleep(for: .milliseconds(10)) }
+        while !upDelivered && ContinuousClock.now < upDeadline
         if settle { try await Task.sleep(for: .milliseconds(100)) }
-        guard upDelivered else { throw Failure("Desktop mouse-up did not reach the intended visible window") }
+        guard upDelivered else { throw Failure("Desktop mouse-up missed: " + diagnostic()) }
     }
     /// Fixture placement is not an assumption about what the desktop exposes.
     /// Prefer the center (including owned-window overlap), then other inset
