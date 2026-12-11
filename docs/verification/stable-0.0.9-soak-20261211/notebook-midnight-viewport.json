@@ -1,0 +1,310 @@
+{
+  "release": "0.0.9 (129)",
+  "platform": "macOS 27.2 (26B123) US/Pacific, isolated QA guest",
+  "pid": 98911,
+  "cdhash": "a593c760e814899b675ce2a883edc8fee67ddc90",
+  "documentChecks": {
+    "before": {
+      "editedAt": "2026-12-10T23:56:14.020-08:00",
+      "startedAt": "2026-12-10T10:52:03.286-08:00",
+      "secondsSincePreviousEdit": 74.673,
+      "day": "2026-12-10",
+      "blockIDs": [
+        "C642BA3F-ACC2-4108-81F0-A0BDF7DC850C"
+      ],
+      "blocksBefore": 1,
+      "blocksAfter": 1,
+      "nativeCopy": "Evening notes 20261210 cobalt",
+      "OCRHintsOnly": [
+        "Handoff check 20261210 indigo",
+        "Evening notes 20261210 cobald"
+      ],
+      "checks": {
+        "sameSignedInstance": true,
+        "sameNotebook": true,
+        "bothGuestClockReadsMatchDate": true,
+        "hostClockCorroborates": true,
+        "editAtCorrectTime": true,
+        "blockDayAndZone": true,
+        "sessionDayAndZone": true,
+        "editIntervalOnExpectedSideOf30Min": true,
+        "expectedSessionStart": true,
+        "uniqueInFirstSave": true,
+        "originalTextIntact": true,
+        "selectedLineEqualsInput": true,
+        "firstSaveMatchesSecondRead": true,
+        "checkpointOrJournalChanged": true,
+        "screenshotChanged": true
+      },
+      "failed": [],
+      "sha256": {
+        "EVIDENCE/guest-local-midnight/before-before.json": "52dad9d27d7c9ba8975053f741e560b57b60132bc28b102a5e171c6897e27999",
+        "EVIDENCE/guest-local-midnight/before-first-persisted.json": "b111ab2777eccd34170b07116d0a18d845c873796dfb640954ec5c7c3ccd86fc",
+        "EVIDENCE/guest-local-midnight/before-after.json": "3bb09d268b4e826e73fc4e9f06d2f300a3a41eaf83b9e65c87712aa52fa85fd6",
+        "EVIDENCE/screens/1211-155613-guest-local-midnight-before-before-6e48ba0660.png": "6e48ba06607a428779bc6a851925f913f60b7c222cf0fdd1d1d67508325760a1",
+        "EVIDENCE/screens/1211-155616-guest-local-midnight-before-written-7cb69a23f8.png": "7cb69a23f8eba17b105c69e71717c565db6741de15efb08b0aa34df0aa68bbab"
+      }
+    },
+    "continuation": {
+      "editedAt": "2026-12-11T00:00:35.276-08:00",
+      "startedAt": "2026-12-10T10:52:03.286-08:00",
+      "secondsSincePreviousEdit": 261.256,
+      "day": "2026-12-10",
+      "blockIDs": [
+        "C642BA3F-ACC2-4108-81F0-A0BDF7DC850C"
+      ],
+      "blocksBefore": 1,
+      "blocksAfter": 1,
+      "nativeCopy": "Continue review 20261210 saffron",
+      "OCRHintsOnly": [
+        "Handoff check 20261210 indigo",
+        "Evening notes 20261210 cobalt",
+        "Continue review 20261210 saffronl"
+      ],
+      "checks": {
+        "sameSignedInstance": true,
+        "sameNotebook": true,
+        "bothGuestClockReadsMatchDate": true,
+        "hostClockCorroborates": true,
+        "editAtCorrectTime": true,
+        "blockDayAndZone": true,
+        "sessionDayAndZone": true,
+        "editIntervalOnExpectedSideOf30Min": true,
+        "expectedSessionStart": true,
+        "uniqueInFirstSave": true,
+        "originalTextIntact": true,
+        "selectedLineEqualsInput": true,
+        "firstSaveMatchesSecondRead": true,
+        "checkpointOrJournalChanged": true,
+        "screenshotChanged": true,
+        "noInterveningNotebookEdit": true,
+        "precedingMarkerStillUnique": true
+      },
+      "failed": [],
+      "sha256": {
+        "EVIDENCE/guest-local-midnight/continuation-before.json": "3bb09d268b4e826e73fc4e9f06d2f300a3a41eaf83b9e65c87712aa52fa85fd6",
+        "EVIDENCE/guest-local-midnight/continuation-first-persisted.json": "5a14ffaf52a26f97ca825a54e896aee04cb7631a7821f3fdd1764c2310826c07",
+        "EVIDENCE/guest-local-midnight/continuation-after.json": "6cc281051f2d5b39274fd4a6d65b5dadc0beaa38abf1554c8f18576749eb496b",
+        "EVIDENCE/screens/1211-160034-guest-local-midnight-continuation-before-cb1f7378fe.png": "cb1f7378fed05cdc972b800e9bcbc25028fed2c44afbf4746bee7ad2474538ed",
+        "EVIDENCE/screens/1211-160037-guest-local-midnight-continuation-written-6997e497de.png": "6997e497de4c0eb56548a3702987236d62d191a2eb7c0502853300ceed9a31e0"
+      }
+    },
+    "new-day-session": {
+      "editedAt": "2026-12-11T00:31:52.914-08:00",
+      "startedAt": "2026-12-11T00:31:52.914-08:00",
+      "secondsSincePreviousEdit": 1877.638,
+      "day": "2026-12-11",
+      "blockIDs": [
+        "561E5DA8-72A4-4F3D-B903-008A76AFC103"
+      ],
+      "blocksBefore": 1,
+      "blocksAfter": 2,
+      "nativeCopy": "Morning follow-up 20261210 cedar",
+      "OCRHintsOnly": [
+        "Handoff check 20261210 indigo",
+        "Evening notes 20261210 cobalt",
+        "Continue review 20261210 saffron"
+      ],
+      "checks": {
+        "sameSignedInstance": true,
+        "sameNotebook": true,
+        "bothGuestClockReadsMatchDate": true,
+        "hostClockCorroborates": true,
+        "editAtCorrectTime": true,
+        "blockDayAndZone": true,
+        "sessionDayAndZone": true,
+        "editIntervalOnExpectedSideOf30Min": true,
+        "expectedSessionStart": true,
+        "uniqueInFirstSave": true,
+        "originalTextIntact": true,
+        "selectedLineEqualsInput": true,
+        "firstSaveMatchesSecondRead": true,
+        "checkpointOrJournalChanged": true,
+        "screenshotChanged": true,
+        "noInterveningNotebookEdit": true,
+        "precedingMarkerStillUnique": true
+      },
+      "failed": [],
+      "sha256": {
+        "EVIDENCE/guest-local-midnight/new-day-session-before.json": "6cc281051f2d5b39274fd4a6d65b5dadc0beaa38abf1554c8f18576749eb496b",
+        "EVIDENCE/guest-local-midnight/new-day-session-first-persisted.json": "f6752276e812648e11712af91d514a3fb74cf222f1d76e821438483399501b36",
+        "EVIDENCE/guest-local-midnight/new-day-session-after.json": "c10c086aa253d0c687d14e23a9f563a7474430251571fd31c6d2e34ee8f57cf2",
+        "EVIDENCE/screens/1211-163152-guest-local-midnight-new-day-session-before-bb6070e417.png": "bb6070e417687cdb3c1e4b788479a725fd6c5969c1dbf39ed0e585e8787c7338",
+        "EVIDENCE/screens/1211-163155-guest-local-midnight-new-day-session-written-b1c831d92c.png": "b1c831d92c4747583a6b5e29209d024d4ba4c6fa5123904b3ad8994687a2b5c7"
+      }
+    }
+  },
+  "bounds": {
+    "X": 246,
+    "Height": 779,
+    "Y": 41,
+    "Width": 833
+  },
+  "observedInShanghaiAt": "2026-12-11T16:38:28.672+08:00",
+  "click": [
+    1039,
+    150
+  ],
+  "beforeReadOnlyNavigation": {
+    "digest": "1381efc0f4dbd5dfed9e86909fe1c931d9539f2f53b50359a7138bda6af3160f",
+    "session": {
+      "startedAt": 818670712.914638,
+      "timeZoneIdentifier": "US/Pacific",
+      "lastEditedAt": 818670728.295827,
+      "localDayKey": "2026-12-11"
+    },
+    "markers": [
+      [
+        "2026-12-10",
+        "C642BA3F-ACC2-4108-81F0-A0BDF7DC850C",
+        "Evening notes 20261210 cobalt",
+        1
+      ],
+      [
+        "2026-12-10",
+        "C642BA3F-ACC2-4108-81F0-A0BDF7DC850C",
+        "Continue review 20261210 saffron",
+        1
+      ],
+      [
+        "2026-12-11",
+        "561E5DA8-72A4-4F3D-B903-008A76AFC103",
+        "Morning follow-up 20261210 cedar",
+        1
+      ]
+    ]
+  },
+  "afterReadOnlyNavigation": {
+    "digest": "1381efc0f4dbd5dfed9e86909fe1c931d9539f2f53b50359a7138bda6af3160f",
+    "session": {
+      "startedAt": 818670712.914638,
+      "timeZoneIdentifier": "US/Pacific",
+      "lastEditedAt": 818670728.295827,
+      "localDayKey": "2026-12-11"
+    },
+    "markers": [
+      [
+        "2026-12-10",
+        "C642BA3F-ACC2-4108-81F0-A0BDF7DC850C",
+        "Evening notes 20261210 cobalt",
+        1
+      ],
+      [
+        "2026-12-10",
+        "C642BA3F-ACC2-4108-81F0-A0BDF7DC850C",
+        "Continue review 20261210 saffron",
+        1
+      ],
+      [
+        "2026-12-11",
+        "561E5DA8-72A4-4F3D-B903-008A76AFC103",
+        "Morning follow-up 20261210 cedar",
+        1
+      ]
+    ]
+  },
+  "note": "The 00:31 written frame precedes the independent native selection and copy. A deliberate prior-line edit then occurred at 00:32:08.295 local. The later navigation is not a continuous exposure measurement. No system clock alteration. Test text only.",
+  "frames": [
+    {
+      "label": "written",
+      "fileWriteTimeShanghai": "2026-12-11T16:31:55.275+08:00",
+      "sha256": "b1c831d92c4747583a6b5e29209d024d4ba4c6fa5123904b3ad8994687a2b5c7",
+      "visibleTextAndCenters": [
+        [
+          "Evening notes 20261210 cobalt",
+          546,
+          744
+        ],
+        [
+          "Continue review 20261210 saffron",
+          556,
+          765
+        ],
+        [
+          "2026-12-11/",
+          471,
+          787
+        ]
+      ],
+      "file": "notebook-midnight-written.png"
+    },
+    {
+      "label": "latest-before",
+      "fileWriteTimeShanghai": "2026-12-11T16:38:28.211+08:00",
+      "sha256": "69aebd8a1202f778e669c2cc68ca77d4886978f9327e55eb5c680d3cd13bce08",
+      "visibleTextAndCenters": [
+        [
+          "Evening notes 20261210 cobalt",
+          546,
+          738
+        ],
+        [
+          "Continue review 20261210 saffron",
+          556,
+          759
+        ],
+        [
+          "2026-12-11",
+          471,
+          781
+        ]
+      ],
+      "file": "notebook-midnight-latest-before.png"
+    },
+    {
+      "label": "latest-immediate",
+      "fileWriteTimeShanghai": "2026-12-11T16:38:29.762+08:00",
+      "sha256": "35e645bc4193814d3cc8ef4115a1dceee94b9eca64d2f8cd37f137aa4db4bf01",
+      "visibleTextAndCenters": [
+        [
+          "Evening notes 20261210 cobalt",
+          546,
+          717
+        ],
+        [
+          "Continue review 20261210 saffron",
+          557,
+          738
+        ],
+        [
+          "2026-12-11",
+          471,
+          760
+        ],
+        [
+          "Morning follow-up 20261210 cedar",
+          560,
+          787
+        ]
+      ]
+    },
+    {
+      "label": "latest-settled",
+      "fileWriteTimeShanghai": "2026-12-11T16:38:31.771+08:00",
+      "sha256": "35e645bc4193814d3cc8ef4115a1dceee94b9eca64d2f8cd37f137aa4db4bf01",
+      "visibleTextAndCenters": [
+        [
+          "Evening notes 20261210 cobalt",
+          546,
+          717
+        ],
+        [
+          "Continue review 20261210 saffron",
+          557,
+          738
+        ],
+        [
+          "2026-12-11",
+          471,
+          760
+        ],
+        [
+          "Morning follow-up 20261210 cedar",
+          560,
+          787
+        ]
+      ],
+      "file": "notebook-midnight-latest-settled.png"
+    }
+  ]
+}
