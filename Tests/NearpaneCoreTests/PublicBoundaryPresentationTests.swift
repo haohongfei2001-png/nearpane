@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import NearpaneCore
 
@@ -102,7 +103,42 @@ struct PublicBoundaryPresentationTests {
         #expect(try PublicBoundaryPolicy.adjustment(crossing, record: record, reservations: reservations,
             minimum: minimum, visibleAreas: [usable]) == SurfaceRect(x: 832, y: 75, width: 540, height: 360))
         #expect(try PublicBoundaryPolicy.adjustment(applied, record: record, reservations: [],
-            minimum: minimum, visibleAreas: [usable]) == nil)
+            minimum: minimum, visibleAreas: [usable]) == original)
+    }
+
+    @Test(arguments: SurfaceEdge.allCases)
+    func reflowNeverRequestsGrowthBeyondTheFarEdgeAndJournalsEveryPhase(_ edge: SurfaceEdge) throws {
+        let usable = SurfaceRect(x: -1440, y: -810, width: 1440, height: 840)
+        func constrained(_ depth: Double) -> SurfaceRect {
+            .init(x: usable.x + (edge == .left ? depth : 0),
+                  y: usable.y + (edge == .top ? depth : 0),
+                  width: usable.width - (edge.isHorizontal ? 0 : depth),
+                  height: usable.height - (edge.isHorizontal ? depth : 0))
+        }
+        let wide = constrained(360), narrow = constrained(68)
+        for (from, to) in [(wide, narrow), (narrow, wide), (wide, usable)] {
+            let plan = PublicBoundaryPolicy.writePlan(from: from, to: to)
+            #expect(plan.frames.first == from)
+            #expect(plan.frames.last == to)
+            #expect(plan.frames.allSatisfy { usable.geometry.intersection($0.geometry) == $0.geometry })
+            var record = PublicBoundaryRecord(pid: 42, launch: 8, window: 7, bundle: "test.app", original: usable, applied: from)
+            record.prepareRecovery(from: from, to: to)
+            let saved = try JSONDecoder().decode(PublicBoundaryRecord.self, from: JSONEncoder().encode(record))
+            #expect(saved.valid)
+            #expect(plan.frames.allSatisfy { saved.owns($0) })
+        }
+    }
+
+    @Test func switchingFromLeftToTopMovesOnlyTheGrowingAxisBeforeResizing() {
+        let left = SurfaceRect(x: 300, y: 30, width: 1140, height: 840)
+        let top = SurfaceRect(x: 0, y: 210, width: 1440, height: 660)
+        let plan = PublicBoundaryPolicy.writePlan(from: left, to: top)
+        #expect(plan.beforeSize == SurfaceRect(x: 0, y: 30, width: 1140, height: 840))
+        #expect(plan.frames == [left, plan.beforeSize, SurfaceRect(x: 0, y: 30, width: 1440, height: 660), top])
+        var record = PublicBoundaryRecord(pid: 42, launch: 8, window: 7, bundle: "test.app", original: screen.visibleFrame, applied: left)
+        record.prepareRecovery(from: left, to: top)
+        #expect(record.valid)
+        #expect(record.pendingFrames == plan.frames)
     }
 
     @Test func fullscreenExemptsOnlyTheCoveredDisplayAndTheNormalFrameReturns() throws {
@@ -113,7 +149,8 @@ struct PublicBoundaryPresentationTests {
         settings.placement = .docked
         configuration.displays[other.id] = settings
         let all = [screen, other]
-        let frames = [screen.id: SurfaceRect(x: 1372, y: 300, width: 68, height: 200)]
+        let frames = [screen.id: SurfaceRect(x: 1372, y: 300, width: 68, height: 200),
+                      other.id: SurfaceRect(x: 2400, y: 300, width: 240, height: 200)]
         let ordinary = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: all, presentationFrames: frames)
         let full = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: all,
             presentationFrames: frames, fullscreenDisplays: [screen.id])
@@ -123,6 +160,20 @@ struct PublicBoundaryPresentationTests {
             presentationFrames: frames, fullscreenDisplays: [screen.id, other.id]).isEmpty)
         #expect(try PublicBoundaryPolicy.reservations(configuration: configuration, screens: all,
             presentationFrames: frames, fullscreenDisplays: []) == ordinary)
+    }
+
+    @Test(arguments: [SurfaceEdge.left, .right])
+    func minimizedLaunchHasNoFullWidthPassBeforeTheFirstAppKitFrame(_ edge: SurfaceEdge) throws {
+        var configuration = HostConfiguration()
+        configuration.edge = edge
+        configuration.surfaceMinimized = true
+        let depth = WorkbenchViewport.columnWidth + WorkbenchVisualPolicy.outerEdgeInset
+        let initial = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [screen], presentationFrames: [:])
+        let rail = SurfaceRect(x: edge == .left ? WorkbenchVisualPolicy.outerEdgeInset : 1440 - depth,
+            y: 300, width: WorkbenchViewport.columnWidth, height: 240)
+        #expect(initial.first?.ordinary.width == 1440 - depth)
+        #expect(try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [screen],
+            presentationFrames: [screen.id: rail]) == initial)
     }
 
     @Test func secondaryDisplayUsesTheMenuBarOriginAndFloatingStillReservesNothing() throws {

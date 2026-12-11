@@ -5,6 +5,36 @@ import Testing
 
 @MainActor
 struct PublicBoundaryRecoveryTests {
+    @Test func migratingTheWorkbenchReleasesItsPreviousDisplayEvenIfTheNewOneIsFullscreen() throws {
+        let main = ScreenGeometry(id: "main", frame: .init(width: 1440, height: 900),
+            visibleFrame: .init(x: 0, y: 30, width: 1440, height: 840), backingScale: 2)
+        let left = ScreenGeometry(id: "other", frame: .init(x: -1200, y: 0, width: 1200, height: 900),
+            visibleFrame: .init(x: -1200, y: 30, width: 1200, height: 840), backingScale: 1)
+        let screens = [main, left]
+        let areas = screens.map(\.visibleFrame)
+        var configuration = HostConfiguration()
+        var presentation = PublicBoundaryPresentation()
+        let first = SurfaceRect(x: 1100, y: 300, width: 340, height: 240)
+        presentation.commit([main.id: first], screens: screens, configuration: configuration, fullscreenDisplays: [])
+        let before = try presentation.reservations(configuration: configuration, screens: screens)
+        #expect(before.map(\.displayID) == [main.id])
+        let applied = try #require(before.first?.ordinary)
+        let journal = PublicBoundaryRecord(pid: 42, launch: 8, window: 7, bundle: "test.app",
+            original: main.visibleFrame, applied: applied)
+        configuration.preferredDisplayID = left.id
+        for fullscreen in [true, false] {
+            let frames = [left.id: SurfaceRect(x: -248, y: 350, width: 248, height: 200)]
+            presentation.commit(frames, screens: screens, configuration: configuration, fullscreenDisplays: fullscreen ? [left.id] : [])
+            let after = try presentation.reservations(configuration: configuration, screens: screens)
+            #expect(after.map(\.displayID) == (fullscreen ? [] : [left.id]))
+            #expect(try PublicBoundaryPolicy.adjustment(applied, record: journal, reservations: after,
+                minimum: .init(width: 300, height: 200), visibleAreas: areas) == main.visibleFrame)
+        }
+        presentation.commit([:], screens: [main], configuration: configuration, fullscreenDisplays: [])
+        #expect(try presentation.reservations(configuration: configuration, screens: [main]).map(\.displayID) == [main.id])
+        #expect(configuration.preferredDisplayID == left.id)
+    }
+
     @Test func transientWithdrawalAndFullscreenNeverReplaceTheCommittedDesktopFootprint() throws {
         let screen = ScreenGeometry(id: "screen", frame: .init(width: 1440, height: 900),
             visibleFrame: .init(x: 0, y: 30, width: 1440, height: 840))

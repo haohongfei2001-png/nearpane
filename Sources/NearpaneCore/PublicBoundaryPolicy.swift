@@ -50,10 +50,11 @@ public enum PublicBoundaryPolicy {
     }
 
     /// Resolve every display that actually has a docked Host surface. The preferred
-    /// display owns the primary panel; secondary displays reserve only when their
-    /// own placement is docked. Floating displays must not have their work area shrunk.
+    /// display owns the primary panel. Without a presenter, return the configured
+    /// docked areas. With live presentation data a secondary needs a real panel;
+    /// its default .docked preference alone must not manufacture a blank strip.
     public static func reservations(configuration: HostConfiguration, screens: [ScreenGeometry],
-                                    presentationFrames: [String: SurfaceRect] = [:],
+                                    presentationFrames: [String: SurfaceRect]? = nil,
                                     fullscreenDisplays: Set<String> = []) throws -> [PublicBoundaryReservation] {
         guard let first = screens.first else { return [] }
         let primaryID = screens.first(where: { $0.id == configuration.preferredDisplayID })?.id ?? first.id
@@ -68,15 +69,16 @@ public enum PublicBoundaryPolicy {
             let settings = (configuration.displays[selected.id] ?? .init()).applyingWorkbenchVisualPolicy()
             let primary = selected.id == primaryID
             guard primary || settings.placement == .docked else { return nil }
+            let edge = settings.edge ?? configuration.edge
             guard screen.geometry.isValid, usable.geometry.isValid,
                   screen.geometry.intersection(usable.geometry) == usable.geometry else { throw WorkspaceFailure.display }
             // Use the inner edge AppKit actually accepted, including any outer
             // inset. The saved normal thickness is only a launch fallback.
             // Changes *along* the edge (scrolling, content height) are immaterial.
             var ordinary = usable
-            if let presented = presentationFrames[selected.id], presented.geometry.isValid,
+            if let presented = presentationFrames?[selected.id], presented.geometry.isValid,
                let overlap = quartz(presented).geometry.intersection(usable.geometry) {
-                switch settings.edge ?? configuration.edge {
+                switch edge {
                 case .left:
                     ordinary.x = overlap.maxX
                     ordinary.width = usable.geometry.maxX - ordinary.x
@@ -88,6 +90,14 @@ public enum PublicBoundaryPolicy {
                 case .bottom:
                     ordinary.height = overlap.y - usable.y
                 }
+            } else if !primary && presentationFrames != nil {
+                return nil
+            } else if primary && configuration.surfaceMinimized && !edge.isHorizontal {
+                // The first AX pass can run before the restored panel is on
+                // screen. Avoid reserving a full width then immediately shrinking.
+                let depth = WorkbenchViewport.columnWidth + settings.edgeInset(in: usable.width)
+                if edge == .left { ordinary.x += depth }
+                ordinary.width -= depth
             } else {
                 ordinary = try DesktopWorkArea(display: selected.id, screen: screen, usable: usable,
                     primary: primary, settings: settings, fallbackEdge: configuration.edge).ordinary
@@ -231,7 +241,8 @@ public enum PublicBoundaryPolicy {
     public static func adjustment(_ frame: SurfaceRect, record: PublicBoundaryRecord?,
                                   reservations: [PublicBoundaryReservation], minimum: SurfaceRect,
                                   visibleAreas: [SurfaceRect]) throws -> SurfaceRect? {
-        guard !reservations.isEmpty else { return nil }
+        // When the resident display changes, the new one may be fullscreen.
+        // An empty reservation set still releases the old ordinary display.
         guard let record, record.owns(frame) else {
             return try correction(frame, reservations: reservations, minimum: minimum, visibleAreas: visibleAreas)
         }
@@ -241,6 +252,22 @@ public enum PublicBoundaryPolicy {
         let target = try correction(original, reservations: reservations, minimum: minimum,
                                     visibleAreas: visibleAreas) ?? original
         return close(frame, target) ? nil : target
+    }
+
+    /// Reclaiming a left or top strip can grow a window past the far edge
+    /// if AX sets its size at the old origin. Move the growing axes first.
+    /// The journal must describe exactly the same intermediate frames as AX.
+    public static func writePlan(from current: SurfaceRect, to target: SurfaceRect)
+        -> (beforeSize: SurfaceRect, frames: [SurfaceRect]) {
+        var beforeSize = current
+        if target.width > current.width { beforeSize.x = min(current.x, target.x) }
+        if target.height > current.height { beforeSize.y = min(current.y, target.y) }
+        let afterSize = SurfaceRect(x: beforeSize.x, y: beforeSize.y, width: target.width, height: target.height)
+        var frames = [current]
+        if beforeSize != current { frames.append(beforeSize) }
+        if afterSize != beforeSize { frames.append(afterSize) }
+        if target != afterSize { frames.append(target) }
+        return (beforeSize, frames)
     }
 
     /// A completed restoration needs no AX write. The caller must positively
@@ -315,7 +342,7 @@ public struct PublicBoundaryRecord: Codable, Equatable, Sendable, Identifiable {
     }
 
     public mutating func prepareRecovery(from current: SurfaceRect, to target: SurfaceRect) {
-        pendingFrames = [current, .init(x: current.x, y: current.y, width: target.width, height: target.height), target]
+        pendingFrames = PublicBoundaryPolicy.writePlan(from: current, to: target).frames
     }
 
     public var valid: Bool {

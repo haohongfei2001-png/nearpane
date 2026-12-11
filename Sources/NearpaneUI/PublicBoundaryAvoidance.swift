@@ -22,6 +22,7 @@ struct PublicBoundaryPresentation {
         let screen: ScreenGeometry
         let edge: SurfaceEdge
         let frame: SurfaceRect
+        let primary: Bool
     }
     private var placements = [String: Placement]()
     private(set) var fullscreenDisplays: Set<String> = []
@@ -29,20 +30,25 @@ struct PublicBoundaryPresentation {
     mutating func commit(_ frames: [String: SurfaceRect], screens: [ScreenGeometry],
                          configuration: HostConfiguration, fullscreenDisplays: Set<String>) {
         self.fullscreenDisplays = fullscreenDisplays
-        placements = placements.filter { screens.contains($0.value.screen) }
+        let primary = screens.first { $0.id == configuration.preferredDisplayID }?.id ?? screens.first?.id
+        placements = placements.filter { id, value in
+            screens.contains(value.screen) && value.primary == (id == primary)
+        }
         for screen in screens {
             let id = screen.id
             let edge = configuration.displays[id]?.edge ?? configuration.edge
             if placements[id]?.edge != edge { placements[id] = nil }
             guard !fullscreenDisplays.contains(id), let frame = frames[id], frame.geometry.isValid,
                   frame.geometry.intersection(screen.visibleFrame.geometry) != nil else { continue }
-            placements[id] = Placement(screen: screen, edge: edge, frame: frame)
+            placements[id] = Placement(screen: screen, edge: edge, frame: frame, primary: id == primary)
         }
     }
 
     func reservations(configuration: HostConfiguration, screens: [ScreenGeometry]) throws -> [PublicBoundaryReservation] {
+        let primary = screens.first { $0.id == configuration.preferredDisplayID }?.id ?? screens.first?.id
         let frames = placements.filter { id, value in
-            screens.contains(value.screen) && value.edge == (configuration.displays[id]?.edge ?? configuration.edge)
+            screens.contains(value.screen) && value.primary == (id == primary)
+                && value.edge == (configuration.displays[id]?.edge ?? configuration.edge)
         }.mapValues(\.frame)
         return try PublicBoundaryPolicy.reservations(configuration: configuration, screens: screens,
             presentationFrames: frames, fullscreenDisplays: fullscreenDisplays)
@@ -578,7 +584,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         if !allowAvoidance && entries.isEmpty {
             return report("窗口避让已关闭。")
         }
-        if allowAvoidance && reservations.isEmpty {
+        if allowAvoidance && reservations.isEmpty && entries.isEmpty {
             // All active docked displays may be fullscreen. Do not restore
             // off-Space windows behind the user's back on every Space change.
             return report("当前没有需要避让的桌面边缘。")
@@ -876,8 +882,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         awaitingAdjustmentConfirmation.removeValue(forKey: window.id)
         appliedGeometry.remove(window.id)
         entries[window.id] = .init(pid: window.pid, launch: window.launch, window: window.number, bundle: window.bundle,
-            original: original, applied: target, pendingFrames: [current,
-                .init(x: current.x, y: current.y, width: target.width, height: target.height)])
+            original: original, applied: target, pendingFrames: PublicBoundaryPolicy.writePlan(from: current, to: target).frames)
         retained[window.id] = window.element
         try save()
         awaitingAdjustmentConfirmation[window.id] = entries[window.id]
@@ -969,7 +974,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 recoveryReasons[key] = .screenUnavailable; continue
             }
             guard ordinaryDesktop() else { recoveryReasons[key] = .desktopUnavailable; continue }
-            // A crash or AX refusal between restoring size and position
+            // A crash or AX refusal between a position and size change
             // must leave enough durable evidence to retry that partial write.
             entries[key]?.prepareRecovery(from: current, to: target)
             try save()
@@ -1274,28 +1279,39 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
 
     private func write(_ element: AXUIElement, _ rect: SurfaceRect, expectedCurrent: SurfaceRect,
                        adjustment: Bool = false, recovery: PublicBoundaryRecord? = nil) throws {
-        if adjustment && !preference.permits(currentPreferenceRevision) { throw WindowWriteError.desktopUnavailable }
-        guard ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
-        var size = CGSize(width: rect.width, height: rect.height), point = CGPoint(x: rect.x, y: rect.y)
-        guard let current = frame(element), let s = AXValueCreate(.cgSize, &size), let p = AXValueCreate(.cgPoint, &point) else { throw WindowWriteError.inaccessible }
-        guard PublicBoundaryPolicy.close(current, expectedCurrent),
-              !CGEventSource.buttonState(.combinedSessionState, button: .left) else { throw WindowWriteError.desktopUnavailable }
-        if current.width != rect.width || current.height != rect.height {
+        func set(_ attribute: String, _ value: AXValue?) throws {
+            guard let value else { throw WindowWriteError.inaccessible }
             if adjustment && !preference.permits(currentPreferenceRevision) { throw WindowWriteError.desktopUnavailable }
             guard recovery.map({ recoverable(element, record: $0) }) ?? ordinary(element, forRecovery: true),
-                  ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
+                  ordinaryDesktop(), !CGEventSource.buttonState(.combinedSessionState, button: .left)
+            else { throw WindowWriteError.desktopUnavailable }
             // A busy/unresponsive AX server is retryable. Only a successful
             // setter followed by a different AX/CG-confirmed frame establishes
             // an application clamp. Later geometry changes reconsider it.
-            guard AXUIElementSetAttributeValue(element, kAXSizeAttribute as CFString, s) == .success else { throw WindowWriteError.inaccessible }
+            guard AXUIElementSetAttributeValue(element, attribute as CFString, value) == .success else {
+                throw WindowWriteError.inaccessible
+            }
+        }
+        func position(_ frame: SurfaceRect) throws {
+            var point = CGPoint(x: frame.x, y: frame.y)
+            try set(kAXPositionAttribute, AXValueCreate(.cgPoint, &point))
+        }
+        guard ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
+        guard let current = frame(element) else { throw WindowWriteError.inaccessible }
+        guard PublicBoundaryPolicy.close(current, expectedCurrent) else { throw WindowWriteError.desktopUnavailable }
+        let beforeSize = PublicBoundaryPolicy.writePlan(from: expectedCurrent, to: rect).beforeSize
+        if beforeSize != expectedCurrent {
+            try position(beforeSize)
+            guard let moved = frame(element), PublicBoundaryPolicy.close(moved, beforeSize) else {
+                throw WindowWriteError.inaccessible
+            }
+        }
+        if current.width != rect.width || current.height != rect.height {
+            var size = CGSize(width: rect.width, height: rect.height)
+            try set(kAXSizeAttribute, AXValueCreate(.cgSize, &size))
         }
         guard ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
         guard let afterSize = frame(element) else { throw WindowWriteError.inaccessible }
-        if afterSize.x != rect.x || afterSize.y != rect.y {
-            if adjustment && !preference.permits(currentPreferenceRevision) { throw WindowWriteError.desktopUnavailable }
-            guard recovery.map({ recoverable(element, record: $0) }) ?? ordinary(element, forRecovery: true),
-                  ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
-            guard AXUIElementSetAttributeValue(element, kAXPositionAttribute as CFString, p) == .success else { throw WindowWriteError.inaccessible }
-        }
+        if afterSize.x != rect.x || afterSize.y != rect.y { try position(rect) }
     }
 }
