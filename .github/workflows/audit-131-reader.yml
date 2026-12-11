@@ -1,0 +1,39 @@
+name: Isolated 131 signed lyrics reader
+on:
+  push:
+    branches: [audit/stable-latest-usage-20261210]
+    paths: ['.github/workflows/audit-131-reader.yml']
+permissions:
+  contents: read
+concurrency:
+  group: nearpane-signed-reader-131
+  cancel-in-progress: false
+jobs:
+  reader:
+    runs-on: macos-26
+    timeout-minutes: 12
+    # Match the existing signed-131 qualification job's private draft access.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 97c6b5463c798db8b6954363cc596e13da652150
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 6f4d129117f2112ec04b0796178148f94b686ea3
+          path: qa-reader
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Verify the frozen original and operate Apple Music on this disposable desktop
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/acceptance/signed-131-music.py --audit "$PWD/qa-reader/audit" --output "$PWD/build/signed-131-music"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: signed-reader-131-${{ github.run_id }}
+          path: build/signed-131-music
+          if-no-files-found: warn
+          retention-days: 14
