@@ -48,8 +48,15 @@ struct HiddenWindowTests {
         #expect(!(panel!.hidesOnDeactivate))
         #expect(panel!.collectionBehavior.contains(.canJoinAllSpaces))
         #expect(panel!.level == .floating)
-        #expect(panel!.contentView?.subviews.first is PanelGlassMaterial)
-        #expect(panel!.contentView?.subviews.last is NSHostingView<EdgeSurfaceView>)
+        // Only the inner-edge resize band belongs above the single host.
+        // Before placement it must not intercept pointer or keyboard input.
+        let layers = panel?.contentView?.subviews ?? []
+        #expect(layers.count == 3)
+        #expect(layers.first is PanelGlassMaterial)
+        #expect(layers.dropFirst().first is NSHostingView<EdgeSurfaceView>)
+        let grip = layers.last as? PanelResizeGrip
+        #expect(grip?.frame.isEmpty == true)
+        #expect(grip?.acceptsFirstResponder == false)
         controller.close()
     }
 
