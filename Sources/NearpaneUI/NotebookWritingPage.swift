@@ -7,6 +7,7 @@ struct NotebookWritingPage: Equatable {
     let lineBreaks: [Int]
     let isBlank: Bool
     let refreshAt: Date?
+    let blankDay: String?
 }
 
 extension SidebarNotebook {
@@ -15,7 +16,7 @@ extension SidebarNotebook {
         let end = projection.sections.last.map { NSMaxRange($0.bodyRange) } ?? 0
         guard end > 0, let latest = contents.days.last?.dateKey else {
             // Legacy text without a known date remains visible in source order.
-            return .init(start: 0, lineBreaks: [], isBlank: end == 0, refreshAt: nil)
+            return .init(start: 0, lineBreaks: [], isBlank: end == 0, refreshAt: nil, blankDay: nil)
         }
         let session = writingSessionForEdit(at: now, timeZone: timeZone)
         let startsFresh = latest != session.localDayKey
@@ -41,6 +42,7 @@ extension SidebarNotebook {
         } else {
             refresh = midnight.map { max($0, idle ?? $0) }
         }
-        return .init(start: start, lineBreaks: boundaries, isBlank: start == end, refreshAt: refresh)
+        return .init(start: start, lineBreaks: boundaries, isBlank: start == end, refreshAt: refresh,
+                     blankDay: start == end ? today : nil)
     }
 }

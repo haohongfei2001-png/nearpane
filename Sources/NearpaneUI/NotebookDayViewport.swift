@@ -90,8 +90,10 @@ import AppKit
         let selection = editor.selectedRange()
         let atEnd = selection == NSRange(location: editor.textStorage?.length ?? 0, length: 0)
         let wasAtBottom = scroll.contentView.bounds.maxY >= editor.bounds.maxY - 1
-        let newBlank = next.isBlank && page?.isBlank != true
-        if opening && next.isBlank && selection.length == 0 {
+        let newBlank = next.isBlank && (page?.isBlank != true || page?.blankDay != next.blankDay)
+        // A remount on the same day can be a round trip to a different board.
+        // Keep the user's history caret and native scroll origin in that case.
+        if opening && newBlank && selection.length == 0 {
             editor.setSelectedRange(NSRange(location: next.start, length: 0))
             scroll.restoredOrigin = nil
             followEnd = true

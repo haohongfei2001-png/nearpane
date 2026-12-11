@@ -117,6 +117,27 @@ struct NotebookDayViewportTests {
         #expect(SidebarNotebook(directory: fixture.directory).continuousText == paper.string)
     }
 
+    @Test func switchingBoardsOnABlankDayKeepsTheHistoryCaretAndVisiblePage() async throws {
+        let history = String(repeating: "回看旧笔记\n", count: 85)
+        let fixture = try Fixture(history, at: Date().addingTimeInterval(-172800))
+        defer { fixture.close() }
+        let (paper, scroll) = try await fixture.editor()
+        try await fixture.settle { scroll.contentView.bounds.minY > 300 }
+        let cursor = NSRange(location: 3, length: 0)
+        paper.setSelectedRange(cursor)
+        scroll.contentView.scroll(to: .zero)
+        scroll.reflectScrolledClipView(scroll.contentView)
+        fixture.hosting.rootView = AnyView(Color.clear)
+        try await fixture.settle { paper.window == nil }
+        fixture.resize(width: 256, height: 196)
+        let (restored, viewport) = try await fixture.editor()
+        try await fixture.settle { viewport.restoredOrigin == nil }
+        #expect(restored === paper && viewport === scroll)
+        #expect(restored.selectedRange() == cursor)
+        #expect(viewport.contentView.bounds.minY <= 1)
+        #expect(fixture.notebook.days.count == 1 && fixture.notebook.continuousText == history)
+    }
+
     @Test func selectionAndHistoryViewportSurviveAVisibleDayChange() async throws {
         let history = String(repeating: "旧段落\n", count: 60)
         let fixture = try Fixture(history, at: Date())
