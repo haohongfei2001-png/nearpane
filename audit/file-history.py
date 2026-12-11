@@ -180,7 +180,7 @@ def deliver(name,label):
     target=Path(tempfile.mkdtemp(prefix="receive-"+label))
     subprocess.run(["open",str(target)],check=True)
     time.sleep(.8)
-    layout=ctl("windowplace",finder,target.name,50,180,610,408)
+    layout=ctl("windowplace",finder,target.name,215,187,610,349)
     time.sleep(.5)
     x,y,w,h=layout["frame"]
     dest=(round(x+w*.75),round(y+h*.72))
@@ -197,24 +197,36 @@ def deliver(name,label):
     actual={q.name:digest(q) for q in target.iterdir() if q.is_file() and not q.name.startswith(".")}
     event("delivered",stage=label,expected={name:digest(folder/name)},actual=actual)
     photo(label)
-first=view("07-latest")
-for k in range(3):
-    older=wheel(8,"08-older-"+str(k))
-    if any(it[0]=="F02.txt" for it in older):break
-if any(it[0]=="F02.txt" for it in older):deliver("F02.txt","09-fifth");view("09-after-fifth")
-for k in range(3):
-    newer=wheel(-8,"10-newer-"+str(k))
-    if newer==first:break
-if any(it[0]=="F06.txt" for it in newer):deliver("F06.txt","11-newest");view("11-after-newest")
-click("nearpane-domain-com.holdsnow.nearpane.files")
-time.sleep(.5)
-photo("12-close")
-if not node(board_id):click("nearpane-domain-com.holdsnow.nearpane.files")
-time.sleep(.5)
-view("13-revisit")
-wheel(8,"14-repeat")
-subprocess.run(["open",str(app)],check=True);time.sleep(.6)
-click("main-nav-library");click("settings-nav-fileArchive",optional=True)
-time.sleep(.6)
-event("archive",items=[x.get("description") or x.get("title") for x in nodes() if x.get("identifier","").startswith("file-archive-item-")])
-photo("15-archive")
+
+subprocess.run(["open",str(app)],check=True);time.sleep(.8)
+click("main-nav-settings")
+click("settings-nav-displays")
+for key,label in (("top","上方"),("bottom","下方"),("left","左侧"),("right","右侧")):
+    ctl("activate",pid);time.sleep(.5)
+    if not node("sidebar-position").get("frame"):
+        click("main-nav-settings",optional=True);click("settings-nav-displays",optional=True)
+    clicked=click(label,"text",optional=True)
+    time.sleep(1)
+    val=node(label,"text").get("value")
+    event("edge",key=key,clicked=clicked,value=val)
+    photo(key+"-position")
+    if not clicked or str(val).lower() not in ("1","true"):continue
+    if not node(board_id).get("frame"):
+        click("nearpane-domain-com.holdsnow.nearpane.files",optional=True)
+        time.sleep(.6)
+    if not node(board_id).get("frame"):
+        event("missing",key=key)
+        continue
+    try:
+        view(key+"-entry")
+        for i in range(3):
+            seen=wheel(10,key+"-older-"+str(i))
+            if any(it[0]=="F02.txt" for it in seen):
+                deliver("F02.txt",key+"-fifth")
+                break
+        for i in range(3):
+            seen=wheel(-10,key+"-recent-"+str(i))
+            if any(it[0]=="F06.txt" for it in seen):break
+    except Exception as e:
+        event("blocked-edge",key=key,reason=str(e))
+        photo(key+"-blocked")
