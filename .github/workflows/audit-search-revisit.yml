@@ -25,7 +25,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Drag selected notebook text to TextEdit and back on the second desktop
+      - name: Check delete target and undo after a TextEdit selection drops into sidebar on B
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
