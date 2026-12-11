@@ -326,6 +326,43 @@ int main(void){@autoreleasepool {
         journal(@"defer permission guide",@{@"point":@[@(verifiedPoint.x),@(verifiedPoint.y)],@"pid":@(app.processIdentifier),@"guideClosed":@(elements[later]==nil)});
         snap(@"after-later",YES);
     }
+    if([env[@"NP_MODULE_VISIT"] boolValue]){
+        theme=@"fresh-module-availability";
+        NSString *download=@"module-download-com.holdsnow.nearpane.riftlet", *retry=@"module-download-retry-com.holdsnow.nearpane.riftlet", *enabled=@"module-enabled-com.holdsnow.nearpane.riftlet", *tasks=@"module-enabled-com.holdsnow.nearpane.tasks";
+        if(!pressControl(@"main-nav-modules",YES))return 79;
+        snap(@"01-modules",YES);
+        for(int i=0;i<2;i++){
+            inventory();
+            journal(@"before-download",@{@"download":@(elements[download]!=nil),@"retry":@(elements[retry]!=nil),@"installed":@(elements[enabled]!=nil)});
+            if(!pressControl(i?retry:download,YES))break;
+            if(i){
+                pressControl(@"main-nav-settings",YES);
+                snap(@"04-away",YES);
+                pressControl(@"main-nav-modules",YES);
+            }
+            for(int j=0;j<10;j++){
+                inventory();
+                journal(@"module-state",@{@"attempt":@(i+1),@"sample":@(j),@"retry":@(elements[retry]!=nil),@"installed":@(elements[enabled]!=nil)});
+                if(j==0)snap(i?@"05-return":@"02-immediate",YES);
+                if(elements[retry]||elements[enabled])break;
+                waitMS(650);
+            }
+            waitMS(800);snap(i?@"06-retried":@"03-settled",YES);
+            inventory();if(!elements[retry])break;
+        }
+        if([valueOf(tasks) isEqual:@"0"])pressControl(tasks,YES);
+        waitMS(800);snap(@"07-tasks",YES);
+        if([valueOf(enabled) isEqual:@"0"])pressControl(enabled,YES);
+        waitMS(500);
+        if(pressControl(@"main-nav-library",YES)){
+            snap(@"08-library",YES);
+            if(pressControl(@"settings-nav-tasksArchive",YES))snap(@"09-tasks-archive",YES);
+            if(pressControl(@"settings-nav-screenshotArchive",YES))snap(@"10-shot-archive",YES);
+        }
+        pressControl(@"main-nav-modules",YES);snap(@"11-revisit",YES);
+        journal(@"last-state",@{@"tasks":valueOf(tasks)?:@"",@"capture":valueOf(enabled)?:@"",@"retry":@(elements[retry]!=nil)});
+        summary(@"module visit ended");CFRelease(root);return 0;
+    }
     NSUInteger noProgress=0;NSArray *themes=@[@"settings-navigation",@"notebook-edit-and-search",@"file-and-screenshot-settings",@"task-create-complete-search",@"sidebar-switch-and-return",@"resize-and-cross-module"];
     while(now()<limit&&!app.isTerminated){@autoreleasepool{
       NSUInteger i=(seed+cycleNo)%themes.count;cycleNo++;theme=themes[i];NSUInteger prior=confirmed, priorDispatch=delivered;
