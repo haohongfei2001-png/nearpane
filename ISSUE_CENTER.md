@@ -65,6 +65,8 @@
 
 ### NP-011-TASK-EMPTY-DRAFT-001 — 放弃新增后，空白待办会累积并在重启后保留
 
+**0.0.12（132）42b9fc0 筛选下连续三次点新增，未复现多余空项。** macOS 26.7.3 arm64，`42b9fc0e3e1465b60cf03d28f7218c2585de863e`，public candidate 工程 ZIP `67949d40a9bf29aad00ad841b5e45e2c47e04d882fe958eabbb5b1845bb8cbde`，ad hoc。[7 图与 tasks/release-task-filter.jsonl](https://github.com/haohongfei2001-png/nearpane/actions/runs/48815638012/artifacts/16539140625)。空列表点加号直接逐键写 zed。筛 zed 后 0.695 秒内对加号作三次系统命中并发出三次 CG 点击，未再点正文，逐键输入 revise。清筛前后只增加一个可见 UUID D5DDEEB7…，正文为 revise，查询和原行 4918D3A0… 均保持 zed。菜单退出后 1300 → 1563，重开界面和 sidebar-notebook.json 均读到两行原值。没有断言三个事件都已调用内部新增方法，也未覆盖已保存行清空后再新增。另见 NP-TASK-ADD-FOCUS-001；此为独立定向回归，不并入长时。
+
 **132 先写再删空也未留空项。** [16526640066，10 图和逐次读回](https://github.com/haohongfei2001-png/nearpane/actions/runs/48791248629/artifacts/16526640066)，同 9cf3e1c / bb3a6695… ad hoc 工程包，macOS 26.7.2 arm64。CG 鼠标先后两次命中新增，均未额外点正文。空列表逐键录入 zed，筛 zed 后再新增逐键录入 revise，查询、原项仍为 zed，新项读到完整 revise。全选退格，AXPress 到记事本再回，清筛只见 5B56C94B… 原项。菜单退出 1298 → 1680，退出前后与重开快照也只见原项 zed，未见被清空的 5CE0E8B5…。三条路径在当前工程包均未重现 131 残留，未推定 Esc、长列表及发行包结果。并行不加时。
 
 **未清筛，保留空行直接退出。** [16525711077，8 图及原生输入和落盘记录](https://github.com/haohongfei2001-png/nearpane/actions/runs/48790974029/artifacts/16525711077)，同 0.0.12（132）9cf3e1c 工程 ZIP bb3a6695…，macOS 26.7.2 arm64。新建第一项后未再点编辑器，合成 z、e、d 三键，正文为 zed，查询为空（NP-TASK-ADD-FOCUS-001 空列表对照）。筛 zed 再点＋，不输入、不清筛，空行 8CC3644C… 可见时点状态菜单退出。1313 进程已消失，重开 1642 后清筛，只见原项 3D1760ED…，正文 zed。退出前后快照和日志、重开快照均无该空行。此路径亦未复现。独立补查，不加时。
