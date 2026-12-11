@@ -25,7 +25,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Check delete target and undo after a TextEdit selection drops into sidebar on B
+      - name: Compare the mouse Edit Cut target with the system keyboard focus after a text drop
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
