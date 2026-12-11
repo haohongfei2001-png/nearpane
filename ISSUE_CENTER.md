@@ -2113,6 +2113,8 @@ PR #64 推进到 `64d8eb3899f4580a7541ebe9db17239d249f5303`，版本仍为 Stabl
 <a id="np-010-quit-update-block-001"></a>
 ### NP-010-QUIT-UPDATE-BLOCK-001 — 退出被宿主反复取消，已下载更新无法安装
 
+**12 月 12 日签名实包补证，正常退出升级路径有正向证据，原长期阻塞仍待专项复验。** 独立复核 [129→132 实装 16544310807](https://github.com/haohongfei2001-png/nearpane/actions/runs/48821527434/artifacts/16544310807) 和 [清洁安装 16543798111](https://github.com/haohongfei2001-png/nearpane/actions/runs/48821517279/artifacts/16543798111)。隔离 macOS 26.7.3 arm64，0.0.9（129）正式 ef3ba87 → 0.0.12（132）`fdc471f33cbab820242b787a5016f707f38182c8`，Developer ID 公证私有候选 478468886，ZIP SHA-256 `8a417402e46e396be8c9a86554679166e20535a76110584121bee97acbd4b35a`，DMG `fbfedff386814b4772aaacf4423398edc0f4b40657be932a21023dafe35ffff1`。隔离 HTTPS 下 Sparkle 下载后设置页读到已准备、退出时自动安装。程序请求正常退出，内核 PID 1394 waitStatus 0，同路径替换后脚本重开 1531 并读回合成笔记，正文与恢复文件替换前后 SHA-256 均为 5aed8608…，132 再退出 waitStatus 0。DMG 三张图及 AX 回执显示首次打开曾等待系统确认，AX 确认后启动、退出、重开和模块保留。两包 CDHash 同为 25abf8072270f754601192db6d8b94226d92f74e。均非菜单鼠标实点，未测公网、立即安装自动重启、132 升下一版或长期残留避让记录，未作发行判断，不重复计时。
+
 - **优先级：P0（0.0.10 发布阻断）；当前状态：待开发。**
 - **真实复现（2026-12-10，UTC+8）：** 日用 Mac 的正式 Stable 0.0.7（127）运行约31小时，Sparkle Autoupdate/Updater 自 12月9日 22:39 起持续存在约1小时46分钟。正式 0.0.9（129）ZIP 已下载并解压到 Sparkle Installation 暂存区，暂存 App 的 Info.plist 确认为 0.0.9/129、同一 bundle identifier；/Applications 中仍为 127。用户报告状态栏无法退出、无法更新。
 - **直接证据：** macOS AppKit 日志在 00:23:46、00:23:55、00:24:18 多次记录 `applicationShouldTerminate: NSTerminateLater` → `replyToApplicationShouldTerminate:NO` → `App termination canceled`。菜单退出请求已到达宿主，并非单纯鼠标或主线程无响应。更新日志记录已解压 129，存在 stale bookmark 警告但继续，不能将其直接定为根因。
