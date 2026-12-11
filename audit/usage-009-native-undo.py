@@ -206,6 +206,8 @@ def type_physical(text,editor):
     cmdkey("type-"+text); time.sleep(.6)
 click("main-nav-library");click("settings-nav-memoArchive",optional=True)
 def search_revisit():
+    global pid
+    cut = os.environ.get("NP_CONTEXT_CUT") == "1"
     shelf_open()
     if node("notebook-close-search").get("frame"):
         click("notebook-close-search")
@@ -240,7 +242,7 @@ def search_revisit():
     inspect("01-initial")
     if node(main_editor).get("value") != body or node(shelf).get("value") != body:
         raise RuntimeError("Initial text mismatch")
-    def contextual_copy(label):
+    def contextual_transfer(label):
         current = node(main_editor)
         if not current.get("selectionBox"):
             raise RuntimeError("No selected range geometry")
@@ -254,31 +256,34 @@ def search_revisit():
         if not ctl("contextclick",*point).get("posted"):
             raise RuntimeError("Context click not posted")
         inspect(label+"-menu")
-        titles = ("拷贝","复制","Copy")
-        def copy_item(row):
+        titles = ("剪切","剪下","Cut") if cut else ("拷贝","复制","Copy")
+        def transfer_item(row):
             return row.get("role") == "AXMenuItem" and any(
                 row.get(k) in titles for k in ("title","description","value"))
         candidates = [node(name,"text") for name in titles]
         points = []
         for item in candidates:
-            if copy_item(item) and item.get("frame"):
+            if transfer_item(item) and item.get("frame"):
                 left,top,width,height = item["frame"]
                 points.append((left+width/2,top+height/2))
         points.extend((point[0]+51, point[1]+delta) for delta in range(10,418,10))
         for where in points:
             target = ctl("point", *where)
-            if target.get("pid")==pid and copy_item(target):
+            if target.get("pid")==pid and transfer_item(target):
                 result=ctl("click",*where)
                 event("menu-click",stage=label,point=where,target=target,result=result)
                 break
         else:
             ctl("keyboard",pid,"escape")
-            raise RuntimeError("No verified Copy menu item")
+            raise RuntimeError("No verified transfer menu item")
         time.sleep(.45)
         copied = subprocess.check_output(["pbpaste"],text=True)
         event("clipboard", stage=label, text=copied, selection=current)
         if copied not in ("甲乙","乙丙"):
-            raise RuntimeError("Copy did not return a known selection")
+            raise RuntimeError("Transfer did not return a known selection")
+        if cut:
+            inspect("18-after-cut")
+            return
         receiver = Path(tempfile.mkdtemp())/(label+".txt")
         receiver.write_text("PASTE HERE")
         subprocess.run(["open","-a","TextEdit",str(receiver)],check=True)
@@ -307,7 +312,7 @@ def search_revisit():
         ctl("activate",pid)
         time.sleep(.55)
 
-    if os.environ.get("NP_CONTEXT_COPY") == "1":
+    if cut or os.environ.get("NP_CONTEXT_COPY") == "1":
         query("乙丙")
     else:
         query("红")
@@ -344,12 +349,46 @@ def search_revisit():
     inspect("15-after-prefix")
     time.sleep(1)
     inspect("16-settled")
-    if os.environ.get("NP_CONTEXT_COPY") == "1":
-        contextual_copy("drift")
+    if cut or os.environ.get("NP_CONTEXT_COPY") == "1":
+        if cut and os.environ.get("NP_RELOCATE") == "1":
+            click("notebook-search-next")
+            inspect("17-before-cut-control")
+        if cut and node(main_editor).get("value") != "序"+body:
+            raise RuntimeError("Cut is only allowed on the exact test fixture")
+        contextual_transfer("drift")
+        if cut:
+            previous = pid
+            cmdkey("quit")
+            deadline = time.monotonic()+15
+            while any(a["pid"]==previous for a in ctl("apps",info["CFBundleIdentifier"])):
+                if time.monotonic() >= deadline:
+                    raise RuntimeError("Normal quit not observed")
+                time.sleep(.25)
+            event("normal-exit", old=previous)
+            subprocess.run(["open",str(app)],check=True)
+            deadline = time.monotonic()+15
+            while time.monotonic()<deadline:
+                hosts = [a for a in ctl("apps",info["CFBundleIdentifier"])
+                         if Path(a["path"]).resolve()==app and a["pid"]!=previous]
+                if len(hosts)==1:
+                    break
+                time.sleep(.25)
+            if len(hosts)!=1:
+                raise RuntimeError("Unable to identify a fresh process")
+            pid = hosts[0]["pid"]
+            event("relaunched", old=previous, new=pid)
+            time.sleep(1)
+            subprocess.run(["open",str(app)],check=True)
+            time.sleep(.8)
+            click("product-permission-guidance-close",optional=True)
+            click("main-nav-library")
+            click("settings-nav-memoArchive",optional=True)
+            inspect("19-after-relaunch")
+            return
     click("notebook-search-next")
     inspect("17-navigate-again")
-    if os.environ.get("NP_CONTEXT_COPY") == "1":
-        contextual_copy("relocated")
+    if cut or os.environ.get("NP_CONTEXT_COPY") == "1":
+        contextual_transfer("relocated")
     if node(main_editor).get("value") != "序"+body:
         raise RuntimeError("Unexpected stored text")
 
