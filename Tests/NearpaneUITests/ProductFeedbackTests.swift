@@ -247,36 +247,22 @@ struct FeedbackFormTests {
             }
         }
 
-        // SwiftUI can expose public AX selectors without formal protocol
-        // conformance. Read the actual control frames, never guessed positions.
         func frame(_ identifier: String) throws -> CGRect {
-            func value(_ node: NSObject, _ name: String) -> AnyObject? {
-                let selector = NSSelectorFromString(name)
-                return node.responds(to: selector) ? node.perform(selector)?.takeUnretainedValue() : nil
+            let node = try #require(views.first { $0.accessibilityIdentifier() == identifier },
+                "Missing \(identifier) among \(views.compactMap { $0.accessibilityIdentifier() })")
+            let rect = node.convert(node.bounds, to: nil)
+            let accessible = window.convertFromScreen(node.accessibilityFrame())
+            try #require(!accessible.isEmpty && accessible.intersects(rect),
+                         "AX \(identifier) \(accessible) must match the real control \(rect)")
+            if let button = node as? NSButton {
+                try #require(button.isEnabled && button.visibleRect.height > 0,
+                    "Hidden \(identifier) \(rect), visible \(node.visibleRect)")
+            } else {
+                let label = try #require(node as? NSTextField)
+                #expect(label.stringValue == controller.preview?.text)
+                #expect(label.accessibilityValue() as? String == label.stringValue)
             }
-            var pending: [NSObject] = views
-            var seen = Set<ObjectIdentifier>()
-            var found = [String]()
-            while let node = pending.popLast(), seen.count < 1200 {
-                guard seen.insert(ObjectIdentifier(node)).inserted else { continue }
-                if let id = value(node, "accessibilityIdentifier") as? String {
-                    found.append(id)
-                    if id == identifier {
-                        let selector = NSSelectorFromString("accessibilityFrame")
-                        guard node.responds(to: selector) else { continue }
-                        typealias Frame = @convention(c) (AnyObject, Selector) -> CGRect
-                        let get = unsafeBitCast(node.method(for: selector), to: Frame.self)
-                        let rect = window.convertFromScreen(get(node, selector))
-                        if !rect.isEmpty { return rect }
-                    }
-                }
-                for name in ["accessibilityChildren", "accessibilityVisibleChildren", "accessibilityContents"] {
-                    pending.append(contentsOf: value(node, name) as? [NSObject] ?? [])
-                }
-            }
-            throw NSError(domain: "FeedbackForm", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "Missing \(identifier) in grouped form. AX identifiers \(found)"
-            ])
+            return rect
         }
     }
 }

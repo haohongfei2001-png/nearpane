@@ -327,11 +327,11 @@ public struct ProductFeedbackSettings: View {
             Toggle("附上 macOS 版本", isOn: Binding(get: { controller.content.includeSystemVersion }, set: { value in controller.edit { $0.includeSystemVersion = value } }))
             Text("只发送预览中的文字、Nearpane 版本及反馈编号。请避免填写私人内容。截图、录音、文档、路径和日志不会自动附上。")
                 .font(.caption).foregroundStyle(.secondary)
-            Button("预览将发送的内容") {
+            FeedbackAction(title: "预览将发送的内容", identifier: "np.feedback.preview") {
                 showingRawBody = false
                 controller.preparePreview()
                 revealPreview &+= 1
-            }.accessibilityIdentifier("np.feedback.preview")
+            }
             if let preview = controller.preview {
                 previewContent(preview)
                     .background(FeedbackPreviewReveal(request: revealPreview))
@@ -384,22 +384,74 @@ public struct ProductFeedbackSettings: View {
             HStack {
                 Text("发送预览").font(.headline)
                 Spacer()
-                Button(controller.busy ? "正在处理…" : "确认发送反馈") { Task { await controller.sendPreview() } }
-                    .buttonStyle(.bordered)
-                    .disabled(!controller.networkAllowed).accessibilityIdentifier("np.feedback.send")
+                FeedbackAction(title: controller.busy ? "正在处理…" : "确认发送反馈", identifier: "np.feedback.send") {
+                    Task { await controller.sendPreview() }
+                }.disabled(!controller.networkAllowed)
             }
             draftWarning
             Text("Nearpane \(preview.appVersion) · \(preview.kind.label) · \(preview.area.label) · \(preview.systemVersion.map { "附上 macOS " + $0 } ?? "不附上 macOS 版本")")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Button(showingRawBody ? "返回发送预览" : "查看发送原文") { showingRawBody.toggle() }
                 .buttonStyle(.link).accessibilityIdentifier("np.feedback.raw")
-            Text(verbatim: showingRawBody ? preview.body : preview.text)
-                .font(showingRawBody ? .caption.monospaced() : .callout)
-                .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
-                .accessibilityIdentifier("np.feedback.preview-text")
+            FeedbackPreviewText(text: showingRawBody ? preview.body : preview.text, raw: showingRawBody)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A grouped form may merge SwiftUI's nested button and text AX nodes.
+/// Publish the actual operable controls and selectable text, without proxies.
+private struct FeedbackAction: NSViewRepresentable {
+    let title: String
+    let identifier: String
+    let action: () -> Void
+
+    func makeNSView(context: Context) -> NativeActionButton.Button {
+        let button = NativeActionButton.Button(frame: .zero)
+        button.isBordered = true
+        button.bezelStyle = .rounded
+        button.controlSize = .small
+        button.imagePosition = .noImage
+        button.setAccessibilityElement(true)
+        button.setAccessibilityRole(.button)
+        button.setAccessibilityIdentifier(identifier)
+        return button
+    }
+
+    func updateNSView(_ button: NativeActionButton.Button, context: Context) {
+        button.title = title
+        button.setAccessibilityLabel(title)
+        button.isEnabled = context.environment.isEnabled
+        button.operation = { _ in action(); return true }
+    }
+}
+
+private struct FeedbackPreviewText: NSViewRepresentable {
+    let text: String
+    let raw: Bool
+
+    func makeNSView(context: Context) -> NSTextField {
+        let label = NSTextField(wrappingLabelWithString: text)
+        label.isSelectable = true
+        label.maximumNumberOfLines = 0
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        label.setAccessibilityElement(true)
+        label.setAccessibilityRole(.staticText)
+        label.setAccessibilityIdentifier("np.feedback.preview-text")
+        return label
+    }
+
+    func updateNSView(_ label: NSTextField, context: Context) {
+        label.font = raw ? .monospacedSystemFont(ofSize: 11, weight: .regular) : .systemFont(ofSize: 12)
+        if label.stringValue != text { label.stringValue = text }
+        label.setAccessibilityValue(text)
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextField, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite, width > 0, let cell = nsView.cell else { return nil }
+        let bounds = CGRect(x: 0, y: 0, width: width, height: CGFloat.greatestFiniteMagnitude)
+        return CGSize(width: width, height: ceil(cell.cellSize(forBounds: bounds).height))
     }
 }
 
