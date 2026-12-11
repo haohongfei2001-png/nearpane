@@ -140,6 +140,8 @@ public final class OfficialModuleStore {
     public func prepare() async {
         guard let catalog else { return }
         for item in catalog.modules {
+            // Startup probes must not take over an explicit operation.
+            guard !busy.contains(item.id) else { continue }
             let mutation = mutations[item.id, default: 0]
             do {
                 try Self.safeDirectory(root)
@@ -164,11 +166,11 @@ public final class OfficialModuleStore {
                         // installed music payload atomically from the trusted App;
                         // personal data and explicit removal intent stay untouched.
                         guard let bundledDirectory else { throw OfficialModuleError.bundledArchiveMissing }
-                        try await installBundledArchive(bundledDirectory.appendingPathComponent(item.archiveName), item: item)
+                        try await installBundledArchive(bundledDirectory.appendingPathComponent(item.archiveName), item: item, preparingAt: mutation)
                     }
                 } else if item.preinstalled && !FileManager.default.fileExists(atPath: tombstone(item).path),
                           let bundledDirectory {
-                    try await installBundledArchive(bundledDirectory.appendingPathComponent(item.archiveName), item: item)
+                    try await installBundledArchive(bundledDirectory.appendingPathComponent(item.archiveName), item: item, preparingAt: mutation)
                 }
             } catch {
                 if mutations[item.id, default: 0] == mutation { states[item.id] = .failed(error.localizedDescription) }
@@ -220,13 +222,29 @@ public final class OfficialModuleStore {
         let root = root
         let installed = installedContainer(item)
         let removed = tombstone(item)
-        try await Task.detached {
-            try Self.safeDirectory(root)
-            try Self.checkPath(installed)
-            try Self.checkPath(removed)
-            // Publish deletion intent first, so a crash cannot silently reinstall music.
-            try Data("removed\n".utf8).write(to: removed, options: .atomic)
-        }.value
+        let prior = state(id)
+        do {
+            try await Task.detached {
+                try Self.safeDirectory(root)
+                try Self.checkPath(installed)
+                try Self.checkPath(removed)
+                // Publish deletion intent first, so a crash cannot silently reinstall music.
+                try Data("removed\n".utf8).write(to: removed, options: .atomic)
+            }.value
+        } catch {
+            // A failed marker write has not committed removal. If we cancelled
+            // an in-flight startup install, its verifying state is no longer
+            // owned by any operation. Recover the actual persisted state.
+            if prior == .verifying {
+                if !FileManager.default.fileExists(atPath: removed.path),
+                   let installed = try? await validateInstalled(item) {
+                    states[id] = .installed(version: installed.version)
+                } else {
+                    states[id] = .failed(error.localizedDescription)
+                }
+            }
+            throw error
+        }
         // The durable removal marker is the logical commit point. Cleanup
         // can fail separately and must never resurrect the removed module.
         states[id] = .notInstalled
@@ -339,15 +357,19 @@ public final class OfficialModuleStore {
     /// A retry cannot repair the same archive sealed into the app. Preserve the
     /// failed check, but point bundled-package recovery at a complete app copy.
     /// Cancellation, destination access errors and the network path are unchanged.
-    private func installBundledArchive(_ archive: URL, item: OfficialModuleArtifact) async throws {
+    private func installBundledArchive(_ archive: URL, item: OfficialModuleArtifact, preparingAt mutation: UInt64? = nil) async throws {
         guard FileManager.default.fileExists(atPath: archive.path) else { throw OfficialModuleError.bundledArchiveMissing }
-        do { try await installArchive(archive, item: item) }
+        do { try await installArchive(archive, item: item, preparingAt: mutation) }
         catch OfficialModuleError.integrity { throw OfficialModuleError.bundledArchiveIntegrity }
         catch OfficialModuleError.signature { throw OfficialModuleError.bundledArchiveSignature }
         catch OfficialModuleError.archive { throw OfficialModuleError.bundledArchiveFormat }
     }
 
-    private func installArchive(_ archive: URL, item: OfficialModuleArtifact) async throws {
+    private func installArchive(_ archive: URL, item: OfficialModuleArtifact, preparingAt mutation: UInt64? = nil) async throws {
+        // An explicit install/remove supersedes a startup installation, not
+        // just its UI result. Validate the generation before staging and at
+        // the last suspension point before committing the installed directory.
+        if let mutation, mutations[item.id, default: 0] != mutation || busy.contains(item.id) { return }
         states[item.id] = .verifying
         let installer = extract, signature = verifySignature
         let staging = root.appendingPathComponent(".install-" + UUID().uuidString, isDirectory: true)
@@ -367,6 +389,16 @@ public final class OfficialModuleStore {
             try signature(unpacked, item)
         }.value
         try Task.checkCancellation()
+        if let mutation {
+            guard mutations[item.id, default: 0] == mutation, !busy.contains(item.id) else { return }
+            try Self.checkPath(tombstone(item))
+            if FileManager.default.fileExists(atPath: tombstone(item).path) {
+                states[item.id] = .notInstalled
+                if FileManager.default.fileExists(atPath: installedContainer(item).path) { pendingCleanup.insert(item.id) }
+                else { pendingCleanup.remove(item.id) }
+                return
+            }
+        }
         let receipt = OfficialModuleReceipt(format: 1, id: item.id, archiveSHA256: item.sha256, version: item.version, installedAt: Date())
         // The receipt is a sibling of the signed bundle. No sealed contents change.
         try JSONEncoder().encode(receipt).write(to: staging.appendingPathComponent("install-receipt.json"), options: .atomic)

@@ -40,6 +40,70 @@ struct OfficialModulesTests {
         #expect(!FileManager.default.fileExists(atPath: fixture.installed(fixture.music).path))
     }
 
+    @Test(arguments: [false, true])
+    func explicitRemovalWinsOverAnInFlightAutomaticBundledInstall(refreshExisting: Bool) async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let id = BuiltinCatalog.lyrics
+        if refreshExisting {
+            let previous = fixture.store()
+            await previous.prepare()
+            var receipt = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: fixture.receipt(fixture.music))) as? [String: Any])
+            receipt["archiveSHA256"] = String(repeating: "0", count: 64)
+            try JSONSerialization.data(withJSONObject: receipt).write(to: fixture.receipt(fixture.music), options: .atomic)
+        }
+        let entered = OSAllocatedUnfairLock(initialState: false)
+        let release = DispatchSemaphore(value: 0)
+        defer { release.signal() }
+        let store = fixture.store(signature: { _, _ in
+            entered.withLock { $0 = true }
+            guard release.wait(timeout: .now() + 10) == .success else { throw OfficialModuleError.signature }
+        })
+        let personal = fixture.userData.appendingPathComponent("keep.lrc")
+        let bytes = Data("personal lyric".utf8)
+        try bytes.write(to: personal)
+        let preparation = Task { await store.prepare() }
+        for _ in 0..<200 where !entered.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(entered.withLock { $0 })
+        try #require(store.state(id) == .verifying)
+        try await store.remove(id)
+        #expect(store.state(id) == .notInstalled)
+        release.signal()
+        await preparation.value
+        #expect(store.state(id) == .notInstalled)
+        #expect(!(await store.permitsStart(id)))
+        #expect(!store.pendingCleanup.contains(id))
+        #expect(FileManager.default.fileExists(atPath: fixture.tombstone(fixture.music).path))
+        #expect(!FileManager.default.fileExists(atPath: fixture.container(fixture.music).path))
+        #expect(try fixture.stagingDirectories().isEmpty)
+        #expect(try Data(contentsOf: personal) == bytes)
+        let reopened = fixture.store()
+        await reopened.prepare()
+        #expect(reopened.state(id) == .notInstalled)
+        #expect(!reopened.pendingCleanup.contains(id))
+    }
+
+    @Test func failedRemovalMarkerDoesNotLeaveAnInstalledModuleInAnUncommittedState() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let store = fixture.store()
+        let id = BuiltinCatalog.lyrics
+        await store.prepare()
+        try #require(store.isInstalled(id))
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: fixture.root.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: fixture.root.path) }
+        await #expect(throws: (any Error).self) { try await store.remove(id) }
+        #expect(store.isInstalled(id) && !store.pendingCleanup.contains(id))
+        #expect(!FileManager.default.fileExists(atPath: fixture.tombstone(fixture.music).path))
+        #expect(FileManager.default.fileExists(atPath: fixture.container(fixture.music).path))
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: fixture.root.path)
+        let reopened = fixture.store()
+        await reopened.prepare()
+        #expect(reopened.isInstalled(id))
+        try await reopened.remove(id)
+        #expect(reopened.state(id) == .notInstalled)
+    }
+
     @Test func firstLaunchSeedsMusicOfflineAndLeavesRiftletUndownloaded() async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
