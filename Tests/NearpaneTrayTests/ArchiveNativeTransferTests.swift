@@ -302,12 +302,13 @@ struct ArchiveNativeTransferTests {
         @MainActor func visiblePoint(_ id: UUID, in view: NSView?) -> CGPoint? {
             guard let view, !view.isHiddenOrHasHiddenAncestor else { return nil }
             if let hit = view as? ThumbnailHit.HitView, hit.row?.id == id,
-               hit.window === window, hit.visibleRect.width > 32, hit.visibleRect.height > 32,
-               let content = window.contentView {
-                // During first layout every native host can briefly occupy
-                // the collection's center. A nonempty frame alone is not a
-                // hit on this image. Check the exact dispatch target.
-                let local = NSPoint(x: hit.visibleRect.midX, y: hit.visibleRect.midY)
+               hit.window === window, let content = window.contentView {
+                // On unclipped AppKit hosts visibleRect can cover the entire
+                // scroll viewport in each cell's coordinates, even after
+                // layout. Only the intersection belongs to this thumbnail.
+                let visible = hit.bounds.intersection(hit.visibleRect)
+                guard visible.width > 32, visible.height > 32 else { return nil }
+                let local = NSPoint(x: visible.midX, y: visible.midY)
                 let point = hit.convert(local, to: nil)
                 let parentPoint = content.superview?.convert(point, from: nil) ?? point
                 guard content.hitTest(parentPoint) === hit else { return nil }
