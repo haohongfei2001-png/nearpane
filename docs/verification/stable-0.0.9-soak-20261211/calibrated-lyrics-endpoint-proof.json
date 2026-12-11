@@ -1,0 +1,771 @@
+{
+  "version": "0.0.9 (129)",
+  "pid": 98911,
+  "durationMS": 90000,
+  "provider": "local",
+  "bindingTest": "Kestrel61F",
+  "sourceSHA": "31e54a141ab119d561609ed8fa0155814f5eaa00f28c648e70285a5d708a5fee",
+  "lyricSHA": "ca0d881fe2534076e212def01fbdacf4a9c70491932177a0963ef1cdb5c0a826",
+  "sourceAdvanceMS": 0,
+  "start": 1796970648.439923,
+  "finished": {
+    "source": {
+      "title": null,
+      "artist": null,
+      "album": null,
+      "bundleIdentifier": "com.apple.Music",
+      "playing": false,
+      "elapsedTimeMicros": null,
+      "durationMicros": null,
+      "playbackRate": null,
+      "timestampEpochMicros": null
+    },
+    "at": 1796970909.573477,
+    "priorBindingsIntact": true
+  },
+  "sampling": "Unix seconds. Paused Apple Music, macOS 27.2 guest. Times under elapsedTimeMicros are microseconds. Effective target = sourceStartMS - sourceAdvanceMS - userAdvanceMS.",
+  "attempts": [
+    {
+      "tag": "earlier-beyond",
+      "sourceStartMS": 90100,
+      "cueIndex": 14,
+      "requestedMS": 90000,
+      "userAdvanceMS": 100,
+      "before": {
+        "title": "Kestrel61F",
+        "artist": "Copper Day",
+        "album": "Range Study 129",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": false,
+        "elapsedTimeMicros": 68000000,
+        "durationMicros": 90000000,
+        "playbackRate": 0,
+        "timestampEpochMicros": 1796970660645131
+      },
+      "lineMatch": {
+        "matches": [
+          14
+        ],
+        "x": 527,
+        "y": 749,
+        "score": 1.0,
+        "ocrSHA": "24c66ccc27b1f4626ae67f804d3ff2146a6f1d8db9090663fcabb1422c2c6614",
+        "width": 193
+      },
+      "began": 1796970708.995301,
+      "menu": {
+        "window": {
+          "pid": 98911,
+          "number": 3309,
+          "bounds": {
+            "X": 404,
+            "Height": 549,
+            "Y": 341,
+            "Width": 336
+          },
+          "layer": 101
+        },
+        "point": [
+          533,
+          435
+        ],
+        "name": "从这一句播放"
+      },
+      "dispatched": 1796970713.3802931,
+      "readbacks": [
+        {
+          "when": 1796970714.157412,
+          "player": {
+            "title": "Kestrel61F",
+            "artist": "Copper Day",
+            "album": "Range Study 129",
+            "bundleIdentifier": "com.apple.Music",
+            "playing": false,
+            "elapsedTimeMicros": 90000000,
+            "durationMicros": 90000000,
+            "playbackRate": 0,
+            "timestampEpochMicros": 1796970713766599
+          }
+        },
+        {
+          "when": 1796970716.076467,
+          "player": {
+            "title": "Kestrel61F",
+            "artist": "Copper Day",
+            "album": "Range Study 129",
+            "bundleIdentifier": "com.apple.Music",
+            "playing": false,
+            "elapsedTimeMicros": 90000000,
+            "durationMicros": 90000000,
+            "playbackRate": 0,
+            "timestampEpochMicros": 1796970713766599
+          }
+        },
+        {
+          "when": 1796970718.396647,
+          "player": {
+            "title": "Kestrel61F",
+            "artist": "Copper Day",
+            "album": "Range Study 129",
+            "bundleIdentifier": "com.apple.Music",
+            "playing": false,
+            "elapsedTimeMicros": 90000000,
+            "durationMicros": 90000000,
+            "playbackRate": 0,
+            "timestampEpochMicros": 1796970713766599
+          }
+        }
+      ],
+      "messages": [
+        [],
+        []
+      ],
+      "settled": {
+        "title": "Kestrel61F",
+        "artist": "Copper Day",
+        "album": "Range Study 129",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": false,
+        "elapsedTimeMicros": 90000000,
+        "durationMicros": 90000000,
+        "playbackRate": 0,
+        "timestampEpochMicros": 1796970713766599
+      },
+      "ended": 1796970719.765645,
+      "status": {
+        "sameRecording": true,
+        "retainedPause": true,
+        "deltaMs": 22000.0,
+        "targetWithinDuration": true,
+        "menuDismissed": true,
+        "matchedRequested": true
+      },
+      "afterOffset": 100,
+      "menuSHA": "28bcceeedc7a8808a0c59cae3c7d55f7e6c46bf22c3d759cb7e92b66ced96ece",
+      "settledSHA": "90f26903a34e367ad173876b845fdd4a5a8a89052b9b8de4e63de07a842fe9c4"
+    },
+    {
+      "tag": "earlier-endpoint",
+      "sourceStartMS": 90000,
+      "cueIndex": 13,
+      "requestedMS": 89900,
+      "userAdvanceMS": 100,
+      "before": {
+        "title": "Kestrel61F",
+        "artist": "Copper Day",
+        "album": "Range Study 129",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": false,
+        "elapsedTimeMicros": 68000000,
+        "durationMicros": 90000000,
+        "playbackRate": 0,
+        "timestampEpochMicros": 1796970727574791
+      },
+      "lineMatch": {
+        "matches": [
+          13
+        ],
+        "x": 512,
+        "y": 709,
+        "score": 1.0,
+        "ocrSHA": "2fdf9db3f89b7d334d18dd10e46de743e0738cdaddca559231be92851662e385",
+        "width": 157
+      },
+      "began": 1796970733.147839,
+      "menu": {
+        "window": {
+          "layer": 101,
+          "number": 3311,
+          "bounds": {
+            "X": 398,
+            "Height": 549,
+            "Y": 341,
+            "Width": 336
+          },
+          "pid": 98911
+        },
+        "point": [
+          527,
+          435
+        ],
+        "name": "从这一句播放"
+      },
+      "dispatched": 1796970737.531302,
+      "readbacks": [
+        {
+          "when": 1796970738.291266,
+          "player": {
+            "title": "Kestrel61F",
+            "artist": "Copper Day",
+            "album": "Range Study 129",
+            "bundleIdentifier": "com.apple.Music",
+            "playing": false,
+            "elapsedTimeMicros": 89900000,
+            "durationMicros": 90000000,
+            "playbackRate": 0,
+            "timestampEpochMicros": 1796970737900864
+          }
+        },
+        {
+          "when": 1796970740.2030988,
+          "player": {
+            "title": "Kestrel61F",
+            "artist": "Copper Day",
+            "album": "Range Study 129",
+            "bundleIdentifier": "com.apple.Music",
+            "playing": false,
+            "elapsedTimeMicros": 89900000,
+            "durationMicros": 90000000,
+            "playbackRate": 0,
+            "timestampEpochMicros": 1796970737900864
+          }
+        },
+        {
+          "when": 1796970742.510491,
+          "player": {
+            "title": "Kestrel61F",
+            "artist": "Copper Day",
+            "album": "Range Study 129",
+            "bundleIdentifier": "com.apple.Music",
+            "playing": false,
+            "elapsedTimeMicros": 89900000,
+            "durationMicros": 90000000,
+            "playbackRate": 0,
+            "timestampEpochMicros": 1796970737900864
+          }
+        }
+      ],
+      "messages": [
+        [],
+        []
+      ],
+      "settled": {
+        "title": "Kestrel61F",
+        "artist": "Copper Day",
+        "album": "Range Study 129",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": false,
+        "elapsedTimeMicros": 89900000,
+        "durationMicros": 90000000,
+        "playbackRate": 0,
+        "timestampEpochMicros": 1796970737900864
+      },
+      "ended": 1796970743.8815439,
+      "status": {
+        "sameRecording": true,
+        "retainedPause": true,
+        "deltaMs": 21900.0,
+        "targetWithinDuration": true,
+        "menuDismissed": true,
+        "matchedRequested": true
+      },
+      "afterOffset": 100,
+      "menuSHA": "ce9b2e904620c56c3d01f4466de487e99e10fc957199a2017a1a759692c2695c",
+      "settledSHA": "4de3cd1d08505bb09c6aa4029b686c5b601aa68d7e4302a71b110ca5305b7201"
+    },
+    {
+      "tag": "later-within",
+      "sourceStartMS": 89900,
+      "cueIndex": 12,
+      "requestedMS": 90000,
+      "userAdvanceMS": -100,
+      "before": {
+        "title": "Kestrel61F",
+        "artist": "Copper Day",
+        "album": "Range Study 129",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": false,
+        "elapsedTimeMicros": 68000000,
+        "durationMicros": 90000000,
+        "playbackRate": 0,
+        "timestampEpochMicros": 1796970753382381
+      },
+      "lineMatch": {
+        "matches": [
+          12
+        ],
+        "x": 536,
+        "y": 669,
+        "score": 1.0,
+        "ocrSHA": "ebd5a6f29d71f98e2e76dbd604b8738e05eb7bbf009e23bd694a9dc465458edf",
+        "width": 209
+      },
+      "began": 1796970826.618856,
+      "menu": {
+        "window": {
+          "bounds": {
+            "X": 409,
+            "Height": 549,
+            "Y": 341,
+            "Width": 338
+          },
+          "layer": 101,
+          "number": 3317,
+          "pid": 98911
+        },
+        "point": [
+          539,
+          434
+        ],
+        "name": "从这一句播放"
+      },
+      "dispatched": 1796970830.970361,
+      "readbacks": [
+        {
+          "when": 1796970831.7507288,
+          "player": {
+            "title": "Kestrel61F",
+            "artist": "Copper Day",
+            "album": "Range Study 129",
+            "bundleIdentifier": "com.apple.Music",
+            "playing": false,
+            "elapsedTimeMicros": 90000000,
+            "durationMicros": 90000000,
+            "playbackRate": 0,
+            "timestampEpochMicros": 1796970831352933
+          }
+        },
+        {
+          "when": 1796970833.645279,
+          "player": {
+            "title": "Kestrel61F",
+            "artist": "Copper Day",
+            "album": "Range Study 129",
+            "bundleIdentifier": "com.apple.Music",
+            "playing": false,
+            "elapsedTimeMicros": 90000000,
+            "durationMicros": 90000000,
+            "playbackRate": 0,
+            "timestampEpochMicros": 1796970831352933
+          }
+        },
+        {
+          "when": 1796970835.955919,
+          "player": {
+            "title": "Kestrel61F",
+            "artist": "Copper Day",
+            "album": "Range Study 129",
+            "bundleIdentifier": "com.apple.Music",
+            "playing": false,
+            "elapsedTimeMicros": 90000000,
+            "durationMicros": 90000000,
+            "playbackRate": 0,
+            "timestampEpochMicros": 1796970831352933
+          }
+        }
+      ],
+      "messages": [
+        [],
+        []
+      ],
+      "settled": {
+        "title": "Kestrel61F",
+        "artist": "Copper Day",
+        "album": "Range Study 129",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": false,
+        "elapsedTimeMicros": 90000000,
+        "durationMicros": 90000000,
+        "playbackRate": 0,
+        "timestampEpochMicros": 1796970831352933
+      },
+      "ended": 1796970837.293953,
+      "status": {
+        "sameRecording": true,
+        "retainedPause": true,
+        "deltaMs": 22000.0,
+        "targetWithinDuration": true,
+        "menuDismissed": true,
+        "matchedRequested": true
+      },
+      "afterOffset": -100,
+      "menuSHA": "4f0a03e2e36b40936b224d3ce9003edd622548b9543790a82406f71f9c017728",
+      "settledSHA": "b027791ad82c1c1477c22c81db12f83d67eaae9419e1874a92b2f55bc38336e5"
+    },
+    {
+      "tag": "later-endpoint",
+      "sourceStartMS": 90000,
+      "cueIndex": 13,
+      "requestedMS": 90100,
+      "userAdvanceMS": -100,
+      "before": {
+        "title": "Kestrel61F",
+        "artist": "Copper Day",
+        "album": "Range Study 129",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": false,
+        "elapsedTimeMicros": 68000000,
+        "durationMicros": 90000000,
+        "playbackRate": 0,
+        "timestampEpochMicros": 1796970845487887
+      },
+      "lineMatch": {
+        "matches": [
+          13
+        ],
+        "x": 512,
+        "y": 709,
+        "score": 1.0,
+        "ocrSHA": "2fdf9db3f89b7d334d18dd10e46de743e0738cdaddca559231be92851662e385",
+        "width": 157
+      },
+      "began": 1796970851.166712,
+      "menu": {
+        "window": {
+          "pid": 98911,
+          "number": 3319,
+          "layer": 101,
+          "bounds": {
+            "X": 398,
+            "Height": 549,
+            "Y": 341,
+            "Width": 336
+          }
+        },
+        "point": [
+          527,
+          435
+        ],
+        "name": "从这一句播放"
+      },
+      "dispatched": 1796970855.567606,
+      "readbacks": [
+        {
+          "when": 1796970856.339478,
+          "player": {
+            "title": "Kestrel61F",
+            "artist": "Copper Day",
+            "album": "Range Study 129",
+            "bundleIdentifier": "com.apple.Music",
+            "playing": false,
+            "elapsedTimeMicros": 68000000,
+            "durationMicros": 90000000,
+            "playbackRate": 0,
+            "timestampEpochMicros": 1796970845487887
+          }
+        },
+        {
+          "when": 1796970858.2966049,
+          "player": {
+            "title": "Kestrel61F",
+            "artist": "Copper Day",
+            "album": "Range Study 129",
+            "bundleIdentifier": "com.apple.Music",
+            "playing": false,
+            "elapsedTimeMicros": 68000000,
+            "durationMicros": 90000000,
+            "playbackRate": 0,
+            "timestampEpochMicros": 1796970845487887
+          }
+        },
+        {
+          "when": 1796970860.621975,
+          "player": {
+            "title": "Kestrel61F",
+            "artist": "Copper Day",
+            "album": "Range Study 129",
+            "bundleIdentifier": "com.apple.Music",
+            "playing": false,
+            "elapsedTimeMicros": 68000000,
+            "durationMicros": 90000000,
+            "playbackRate": 0,
+            "timestampEpochMicros": 1796970845487887
+          }
+        }
+      ],
+      "messages": [
+        [
+          "This control is unavailable for the current player or track."
+        ],
+        [
+          "This control is unavailable for the current player or track."
+        ]
+      ],
+      "settled": {
+        "title": "Kestrel61F",
+        "artist": "Copper Day",
+        "album": "Range Study 129",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": false,
+        "elapsedTimeMicros": 68000000,
+        "durationMicros": 90000000,
+        "playbackRate": 0,
+        "timestampEpochMicros": 1796970845487887
+      },
+      "ended": 1796970862.010278,
+      "status": {
+        "sameRecording": true,
+        "retainedPause": true,
+        "deltaMs": 0.0,
+        "targetWithinDuration": false,
+        "menuDismissed": true,
+        "matchedRequested": false
+      },
+      "afterOffset": -100,
+      "menuSHA": "eb76ba09e8876e6896d5e5b155750396dd4d279b17e9ea1e9bf2ee1d36bb871d",
+      "settledSHA": "1645f1206659f9163027b711784470b4041e6849a6e9217f9c2b9d3cf8506c1b"
+    }
+  ],
+  "settings": [
+    {
+      "tag": "earlier-before",
+      "advance": 0,
+      "at": 1796970676.6381261,
+      "paused": {
+        "title": "Kestrel61F",
+        "artist": "Copper Day",
+        "album": "Range Study 129",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": false,
+        "elapsedTimeMicros": 68000000,
+        "durationMicros": 90000000,
+        "playbackRate": 0,
+        "timestampEpochMicros": 1796970660645131
+      },
+      "words": [
+        "＜时间校准",
+        "管理模块",
+        "Kestrel61F",
+        "Copper Day",
+        "只调整当前录音与当前歌词版本。歌词落后时选择提前，歌词过早时选择延后。",
+        "未调整",
+        "延后 0.1秒",
+        "提前 0.1秒",
+        "核复原始时间",
+        "播放器的播放位置不会改变。"
+      ],
+      "point": [
+        767,
+        330
+      ],
+      "clickAt": 1796970681.084768,
+      "screenSHA": "59080e604d7d2fdbcddf082da732ae17617cabda1fae6092a81ae1b8ed4b516c"
+    },
+    {
+      "tag": "earlier-after",
+      "advance": 100,
+      "at": 1796970682.9858298,
+      "paused": {
+        "title": "Kestrel61F",
+        "artist": "Copper Day",
+        "album": "Range Study 129",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": false,
+        "elapsedTimeMicros": 68000000,
+        "durationMicros": 90000000,
+        "playbackRate": 0,
+        "timestampEpochMicros": 1796970660645131
+      },
+      "words": [
+        "＜时间校准",
+        "管理模块",
+        "Kestrel61F",
+        "Copper Day",
+        "只调整当前录音与当前歌词版本。歌词落后时选择提前，歌词过早时选择延后。",
+        "提前0.1秒",
+        "延后 0.1秒",
+        "提前 0.1秒",
+        "陝复原始时间",
+        "播放器的播放位置不会改变。"
+      ],
+      "screenSHA": "a13e1f889b09ab1295c0c2c39a8595f90072d4a92410851a6363ad20f4b64389"
+    },
+    {
+      "tag": "reset-2-before",
+      "advance": 100,
+      "at": 1796970771.537475,
+      "paused": {
+        "title": "Kestrel61F",
+        "artist": "Copper Day",
+        "album": "Range Study 129",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": false,
+        "elapsedTimeMicros": 68000000,
+        "durationMicros": 90000000,
+        "playbackRate": 0,
+        "timestampEpochMicros": 1796970753382381
+      },
+      "words": [
+        "＜时间校准",
+        "管理模块",
+        "Kestrel61F",
+        "Copper Day",
+        "只调整当前录音与当前歌词版本。歌词落后时选择提前，歌词过早时选择延后。",
+        "提前0.1秒",
+        "延后 0.1秒",
+        "提前 0.1秒",
+        "陝复原始时间",
+        "播放器的播放位置不会改变。"
+      ],
+      "point": [
+        718,
+        374
+      ],
+      "clickAt": 1796970775.957609,
+      "screenSHA": "1c41b083f4ec2b17b6760a2c81f5d01bfa16d7c1db2fc19b21dd6f33311f5943"
+    },
+    {
+      "tag": "reset-2-after",
+      "advance": 0,
+      "at": 1796970777.82025,
+      "paused": {
+        "title": "Kestrel61F",
+        "artist": "Copper Day",
+        "album": "Range Study 129",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": false,
+        "elapsedTimeMicros": 68000000,
+        "durationMicros": 90000000,
+        "playbackRate": 0,
+        "timestampEpochMicros": 1796970753382381
+      },
+      "words": [
+        "＜时间校准",
+        "管理模块",
+        "Kestrel61F",
+        "Copper Day",
+        "只调整当前录音与当前歌词版本。歌词落后时选择提前，歌词过早时选择延后。",
+        "未调整",
+        "延后 0.1秒",
+        "提前 0.1秒",
+        "核复原始时间",
+        "播放器的播放位置不会改变。"
+      ],
+      "screenSHA": "70ac240309e26d077c2cae39b1bbfc9de823ff3106ee1c0a71f3747e72bd88ff"
+    },
+    {
+      "tag": "later-before",
+      "advance": 0,
+      "at": 1796970794.290314,
+      "paused": {
+        "title": "Kestrel61F",
+        "artist": "Copper Day",
+        "album": "Range Study 129",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": false,
+        "elapsedTimeMicros": 68000000,
+        "durationMicros": 90000000,
+        "playbackRate": 0,
+        "timestampEpochMicros": 1796970753382381
+      },
+      "words": [
+        "＜时间校准",
+        "管理模块",
+        "Kestrel61F",
+        "Copper Day",
+        "只调整当前录音与当前歌词版本。歌词落后时选择提前，歌词过早时选择延后。",
+        "未调整",
+        "延后 0.1秒",
+        "提前 0.1秒",
+        "核复原始时间",
+        "播放器的播放位置不会改变。"
+      ],
+      "point": [
+        668,
+        331
+      ],
+      "clickAt": 1796970798.705792,
+      "screenSHA": "5adb82cbf11a25dc62527c498f4089ae92cc90e800889efa98de5fa402597a21"
+    },
+    {
+      "tag": "later-after",
+      "advance": -100,
+      "at": 1796970800.589835,
+      "paused": {
+        "title": "Kestrel61F",
+        "artist": "Copper Day",
+        "album": "Range Study 129",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": false,
+        "elapsedTimeMicros": 68000000,
+        "durationMicros": 90000000,
+        "playbackRate": 0,
+        "timestampEpochMicros": 1796970753382381
+      },
+      "words": [
+        "＜时间校准",
+        "管理模块",
+        "Kestrel61F",
+        "Copper Day",
+        "只调整当前录音与当前歌词版本。歌词落后时选择提前，歌词过早时选择延后。",
+        "延后0.1秒",
+        "延后 0.1秒",
+        "提前 0.1秒",
+        "饺复原始时间",
+        "播放器的播放位置不会改变。"
+      ],
+      "screenSHA": "803a59c555b769c14dc0a8df5fe7d186625ae73c81320c68cca484e598641bce"
+    },
+    {
+      "tag": "reset-6-before",
+      "advance": -100,
+      "at": 1796970889.911065,
+      "paused": {
+        "title": "Kestrel61F",
+        "artist": "Copper Day",
+        "album": "Range Study 129",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": false,
+        "elapsedTimeMicros": 68000000,
+        "durationMicros": 90000000,
+        "playbackRate": 0,
+        "timestampEpochMicros": 1796970845487887
+      },
+      "words": [
+        "＜时间校准",
+        "管理模块",
+        "Kestrel61F",
+        "Copper Day",
+        "只调整当前录音与当前歌词版本。歌词落后时选择提前，歌词过早时选择延后。",
+        "延后0.1秒",
+        "延后 0.1秒",
+        "提前 0.1秒",
+        "饺复原始时间",
+        "播放器的播放位置不会改变。",
+        "This control is unavailable for the current player or track."
+      ],
+      "point": [
+        718,
+        374
+      ],
+      "clickAt": 1796970894.335444,
+      "screenSHA": "10d8311cbc84272cf2fea8865fe832725430bf527790aeac2ecefe8cb7169cbc"
+    },
+    {
+      "tag": "reset-6-after",
+      "advance": 0,
+      "at": 1796970896.209558,
+      "paused": {
+        "title": "Kestrel61F",
+        "artist": "Copper Day",
+        "album": "Range Study 129",
+        "bundleIdentifier": "com.apple.Music",
+        "playing": false,
+        "elapsedTimeMicros": 68000000,
+        "durationMicros": 90000000,
+        "playbackRate": 0,
+        "timestampEpochMicros": 1796970845487887
+      },
+      "words": [
+        "＜时间校准",
+        "管理模块",
+        "Kestrel61F",
+        "Copper Day",
+        "只调整当前录音与当前歌词版本。歌词落后时选择提前，歌词过早时选择延后。",
+        "未调整",
+        "延后 0.1秒",
+        "提前 0.1秒",
+        "核复原始时间",
+        "播放器的播放位置不会改变。"
+      ],
+      "screenSHA": "224e8c97101adc8e0a06a2b8d79f7e7958bbf69a4d1f36c5ce20a42b82a106d1"
+    }
+  ],
+  "priorBindingCount": 5,
+  "sameBindings": true,
+  "effectiveOffsetsRestored": true,
+  "offsetEntriesBefore": 2,
+  "offsetEntriesAfter": 3,
+  "timeFromRejectedCommandToTimingScreen": 34.123,
+  "timingScreen": "1211-143449-terminal-seek-cal-reset-6-before-10d8311cbc.png"
+}
