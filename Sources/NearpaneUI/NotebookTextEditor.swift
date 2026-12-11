@@ -77,6 +77,11 @@ struct NotebookTextEditor: NSViewRepresentable {
         fileprivate var editorCoordinator: Coordinator?
         fileprivate var scrollOrigin = CGPoint.zero
 
+        var editingDocument: Bool {
+            guard let editor = scroll?.documentView as? NSTextView else { return false }
+            return editor.window?.firstResponder === editor || editor.hasMarkedText()
+        }
+
         func selectedRange(at revision: UInt64) -> NSRange? {
             guard let editor = scroll?.documentView as? NSTextView, !editor.hasMarkedText(),
                   editorCoordinator?.displayedRevision == revision else { return nil }

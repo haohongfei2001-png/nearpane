@@ -282,7 +282,12 @@ struct NotebookLibraryView: View {
         selectedMatchIndex = min(selectedMatchIndex, max(0, result.count - 1))
         searchedQuery = request.query
         searchedRevision = request.revision
-        if result.isEmpty {
+        // A user can already be typing in the document by the time the
+        // asynchronous search finishes. Publish the count but never select
+        // a match over a newer insertion point or marked range.
+        if editorSession.editingDocument {
+            searchNavigationActive = false
+        } else if result.isEmpty {
             editorSession.clearSearchSelection()
         } else if openingSearch, queryChanged {
             selectedDate = nil; targetBlockID = nil

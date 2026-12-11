@@ -8,6 +8,38 @@ import Testing
 /// expected search field. The window stays outside the visible desktop.
 @MainActor @Suite(.serialized)
 struct NotebookSearchFocusTests {
+    @Test func lateSearchCannotReplaceTheCaretAfterReturningToTheDocument() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let book = SidebarNotebook(directory: root)
+        try #require(book.updateContinuousText("今天明天，继续写"))
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: book, kind: .notes)
+            .environment(\.accessibilityEnabled, true))
+        let window = makeWindow()
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        try await settle(host) { nativeEditor(in: host) != nil }
+        let paper = try #require(nativeEditor(in: host))
+        let button = try #require(accessibilityNode(host, identifier: "notebook-show-search"))
+        _ = performPress(button)
+        if !window.isKeyWindow { window.makeKey() }
+        try await settle(host) { nativeSearch(in: host)?.currentEditor() != nil }
+        let search = try #require(window.firstResponder as? NSTextView)
+        search.insertText("明天", replacementRange: NSRange(location: NSNotFound, length: 0))
+        try #require(window.makeFirstResponder(paper))
+        let caret = NSRange(location: (paper.string as NSString).length, length: 0)
+        paper.setSelectedRange(caret)
+        try await settle(host) { accessibilityNode(host, identifier: "notebook-search-count") != nil }
+        await nextMainTurn()
+        #expect(window.firstResponder === paper && paper.selectedRange() == caret)
+        paper.insertText("。", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(book.continuousText == "今天明天，继续写。")
+        try #require(await book.finishSaving())
+        #expect(SidebarNotebook(directory: root).continuousText == "今天明天，继续写。")
+    }
+
     @Test func pendingSearchWaitsForItsOwnKeyWindowAndNeverReclaimsACompletedRequest() async throws {
         _ = NSApplication.shared
         let window = makeWindow()
