@@ -462,5 +462,141 @@
         "image": "EVIDENCE/screens/1211-105650-finder-after-miss-after-Lark-5897419a1e.png"
       }
     }
+  ],
+  "ordinaryFolder": [
+    {
+      "name": "Maple77ac.csv",
+      "sourceDigest": "585b4eea82446b2c1a965702123f7d7394699157602e75fd1fc595a9a49e23de",
+      "attempted": 1796958117.2541828,
+      "priorToDrag": {
+        "epoch": 1796958116.8748941,
+        "inode": "195427",
+        "size": 245,
+        "mtime": 1796958104,
+        "ctime": 1796958104,
+        "birth": 1796958104,
+        "mode": "644",
+        "flags": "-",
+        "attributes": [],
+        "sha": "585b4eea82446b2c1a965702123f7d7394699157602e75fd1fc595a9a49e23de"
+      },
+      "afterDrag": {
+        "epoch": 1796958119.1651928,
+        "inode": "195427",
+        "size": 245,
+        "mtime": 1796958104,
+        "ctime": 1796958104,
+        "birth": 1796958104,
+        "mode": "644",
+        "flags": "-",
+        "attributes": [],
+        "sha": "585b4eea82446b2c1a965702123f7d7394699157602e75fd1fc595a9a49e23de"
+      },
+      "afterObservation": {
+        "epoch": 1796958121.688842,
+        "inode": "195427",
+        "size": 245,
+        "mtime": 1796958104,
+        "ctime": 1796958104,
+        "birth": 1796958104,
+        "mode": "644",
+        "flags": "-",
+        "attributes": [],
+        "sha": "585b4eea82446b2c1a965702123f7d7394699157602e75fd1fc595a9a49e23de"
+      },
+      "routes": [
+        {
+          "args": [
+            "685",
+            "381",
+            "127",
+            "275"
+          ],
+          "at": 1796958116.172201,
+          "prepare": 0,
+          "projection": [
+            0,
+            0
+          ],
+          "dragExit": 0
+        }
+      ],
+      "stored": [
+        {
+          "uuid": "7B617C59-5D66-4C64-ABAD-DD1022BBEDB0",
+          "sha": "585b4eea82446b2c1a965702123f7d7394699157602e75fd1fc595a9a49e23de",
+          "name": "Maple77ac.csv"
+        }
+      ],
+      "verified": true,
+      "proofImage": "EVIDENCE/screens/1211-110201-ordinary-folder-after-Mapl-3f15afc6f4.png"
+    },
+    {
+      "name": "Willow77ac.bin",
+      "sourceDigest": "a63c3a38d80f4e750d205a09b37477e5357f718f971ded9840c8119324e44857",
+      "attempted": 1796958134.9595158,
+      "priorToDrag": {
+        "epoch": 1796958134.566707,
+        "inode": "195428",
+        "size": 595000,
+        "mtime": 1796958105,
+        "ctime": 1796958105,
+        "birth": 1796958105,
+        "mode": "644",
+        "flags": "-",
+        "attributes": [],
+        "sha": "a63c3a38d80f4e750d205a09b37477e5357f718f971ded9840c8119324e44857"
+      },
+      "afterDrag": {
+        "epoch": 1796958136.891405,
+        "inode": "195428",
+        "size": 595000,
+        "mtime": 1796958105,
+        "ctime": 1796958105,
+        "birth": 1796958105,
+        "mode": "644",
+        "flags": "-",
+        "attributes": [],
+        "sha": "a63c3a38d80f4e750d205a09b37477e5357f718f971ded9840c8119324e44857"
+      },
+      "afterObservation": {
+        "epoch": 1796958139.409523,
+        "inode": "195428",
+        "size": 595000,
+        "mtime": 1796958105,
+        "ctime": 1796958105,
+        "birth": 1796958105,
+        "mode": "644",
+        "flags": "-",
+        "attributes": [],
+        "sha": "a63c3a38d80f4e750d205a09b37477e5357f718f971ded9840c8119324e44857"
+      },
+      "routes": [
+        {
+          "args": [
+            "575",
+            "492",
+            "128",
+            "275"
+          ],
+          "at": 1796958133.86925,
+          "prepare": 0,
+          "projection": [
+            0,
+            0
+          ],
+          "dragExit": 0
+        }
+      ],
+      "stored": [
+        {
+          "uuid": "D848327B-121A-4781-83DD-30F935BF6742",
+          "sha": "a63c3a38d80f4e750d205a09b37477e5357f718f971ded9840c8119324e44857",
+          "name": "Willow77ac.bin"
+        }
+      ],
+      "verified": true,
+      "proofImage": "EVIDENCE/screens/1211-110219-ordinary-folder-after-Will-f2cad0f584.png"
+    }
   ]
 }
