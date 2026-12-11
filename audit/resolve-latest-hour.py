@@ -102,11 +102,21 @@ for version in versions:
     branch = pr["head"]["ref"]
     from urllib.parse import quote
     runs = api("actions/runs?per_page=100&status=completed&branch=" + quote(branch, safe=""))["workflow_runs"]
-    for run in sorted(runs, key=lambda r:r["created_at"], reverse=True):
-        if run["head_sha"] != pr["head"]["sha"]:
-            continue
+    head = pr["head"]["sha"]
+    eligible = []
+    distances = {head: 0}
+    for run in runs:
+        sha = run["head_sha"]
         if run["name"] not in ("Stable development", "Nearpane public candidate"):
             continue
+        if sha not in distances:
+            comparison = api(f"compare/{sha}...{head}?per_page=1")
+            distances[sha] = comparison["ahead_by"] if comparison["status"] == "ahead" and comparison["behind_by"] == 0 else None
+        if distances[sha] is not None:
+            eligible.append(run)
+    eligible.sort(key=lambda r:r["created_at"], reverse=True)
+    eligible.sort(key=lambda r:distances[r["head_sha"]])
+    for run in eligible:
         release_profile = run["name"] == "Nearpane public candidate"
         if release_profile and run["conclusion"] != "success":
             continue
@@ -144,9 +154,18 @@ for version in versions:
             inner.write_bytes(bundle.read(member))
         if release_profile:
             verify_hash(inner, "sha256:" + inner_hashes[0])
+        with zipfile.ZipFile(inner) as app_archive:
+            info = next((path for path in app_archive.namelist()
+                         if path.endswith("Nearpane.app/Contents/Info.plist") and "__MACOSX/" not in path), None)
+            if not info:
+                continue
+            metadata = plistlib.loads(app_archive.read(info))
+            if (metadata.get("NearpaneSourceRevision") != sha or metadata.get("NearpaneReleasePreset") != version
+                    or metadata.get("CFBundleShortVersionString") != version):
+                continue
         source = sha
         receipt.update(packageType="engineering candidate", producerWorkflow=run["name"], archiveMember=member, pr=pr["number"], prHead=pr["head"]["sha"],
-                       sourceGapCommits=0, workflowConclusion=run["conclusion"], artifact=artifact["id"],
+                       sourceGapCommits=distances[sha], workflowConclusion=run["conclusion"], artifact=artifact["id"],
                        artifactDigest=artifact["digest"], outerDigest=digest(archive), producer=run["id"])
         break
     if source:
