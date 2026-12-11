@@ -820,6 +820,15 @@
 
 ### NP-FILE-IMPORT-001 — 拖入文件缺少可感知的处理中和失败状态
 
+**2026-12-11 11:15–11:16，重新打开多项失败的反馈范围。** 文件板，P2 交互逻辑缺陷，正式签名 0.0.9（129），macOS 27.2（26B123）隔离资料。此前已验证的单项提示、成功文件及时出现仍成立。本次同一批中多项都未收录，最后的提示漏掉了可重试的普通文件。
+
+1. **场景和步骤**　在桌面专用子目录中准备一份从未拖入的 884 字节文本 `AsterF25E.txt` 和空文件夹 `DriftF25E`。打开左侧文件板。在 Finder 全选两项，由文本起拖。检查早期和稳定画面、仓库和原件。未改文本，随后只拖该文本。
+2. **实际与预期**　拖放剪贴板在按住期间提供两个 URL，落下后仓库新增零项。侧栏只点名 DriftF25E，提示文件夹不受支持，没有显示文本也没存入。约 95 秒后仅重拖文本，操作前仍无该副本，随后入库一份且内容吻合。期望明确列出两项失败和各自的恢复操作，或至少展示完整计数并可查看失败明细。
+3. **频率与证据**　普通文本与目录混投首次实测 1/1。另一批为一个已收录文本与两个目录，文本新增一份，提示仅见 CloudA128，未列 BirchA128。此组核实了 Finder 选择和实存，未独立采样该组拖板。[普通文件与文件夹均未收录](docs/verification/stable-0.0.9-soak-20261211/mixed-no-files-one-notice.png) · [两目录对照](docs/verification/stable-0.0.9-soak-20261211/mixed-two-folders-one-notice.png) · [按下期间的文件列表、早晚回读与逐项 SHA-256](docs/verification/stable-0.0.9-soak-20261211/mixed-desktop-batch-drop.json)。
+4. **初步根因及置信度**　高置信度确认批次只保留一条导入错误。[FileTrayModule.swift](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/FileTrayModule.swift#L346-L379) 串行处理文件提供者，每个错误都给单个 `importIssue` 重新赋值。普通件的 ctime 改变而字节不变，与 NP-FILE-IMPORT-002 一致。此处未直接观察第一项抛出的错误类型，对该原因置信度中等。
+5. **影响、方向与回归**　用户可能只处理文件夹，遗漏其实未存入的正文。原件保留。建议按批跟踪结果及可恢复失败，既报总数也列文件名，支持仅重试失败项。回归时调换提供顺序，加入多个失败与至少一个成功，核对已有副本、实际新增量、失败清单与选择性重试。
+
+
 **2026-12-11 · 正式 0.0.9（129）混合文件拖入的系统对照。** 含两份同名不同内容的文本、一份模式 000 的不可读文本和一个 CSV。第一次投放后约一秒，GUI 出现三个已收录文件，未见指向第四份的失败提示。独立原生 AppKit 接收器复测：源准备四项，系统实际只交付三个文件 URL，可读三项相同。复用原批次拖到 Nearpane，两个同名件分别保留、CSV 完整，三份副本与源文件的 SHA-256 各自一致。这个输入路径无法证明应用漏报其收到的失败项。补充对照中，原生接收器收到含目录的四个 URL；宿主保存三个普通件，并提示“Deny-1a5d7.txt 仅支持普通文件，请拖入文件夹中的文件。”单独拖入权限 000 项时源回报 operation=0。原项保持已验证，本次覆盖单项被系统过滤，以及四项均送达后一个目录被产品明确拒绝的两种路径。[四项接收及保存回执](docs/verification/stable-0.0.9-soak-20261211/file-folder-rejection.json) · [侧栏错误文字](docs/verification/stable-0.0.9-soak-20261211/file-folder-rejection.png)。[原生接收对照与三份摘要](docs/verification/stable-0.0.9-soak-20261211/file-provider-control.json)
 
 
@@ -848,6 +857,7 @@
 - **复现范围**　北京时间 2026-12-11 10:53–10:59，TXT、CSV 各 245 字节，BIN 595,000 字节。三份首次有效投放均被拒收，三份随后的有效投放均成功。原先落到桌面、一次未发送的准备动作和一次中止的手势不计。未推断其他系统或目录的总体发生率。
 - **证据**　[首拖提示](docs/verification/stable-0.0.9-soak-20261211/finder-desktop-first.png) · [同一 CSV 再拖已出现在首卡](docs/verification/stable-0.0.9-soak-20261211/finder-desktop-retry.png) · [三组投放、元数据及实存摘要](docs/verification/stable-0.0.9-soak-20261211/finder-desktop-first-drop.json)。CSV 与 BIN 在初次投放前后均保持相同 inode、长度、秒级 mtime 和 SHA-256，ctime 改变且新增扩展属性名 `com.apple.macl`，重拖时这些字段稳定。TXT 缺少第一次拖前的同组元数据，仅用于现象计数。未读取或更改属性内容。
 - **同内容目录对照**　11:02 在相同访客、同一 Nearpane 进程和左侧文件板下，从普通测试目录用 Finder 拖入与桌面 CSV、BIN 字节相同的两份新文件。两件首次投放均保存一份，SHA-256 正确，投放前后 ctime 与扩展属性名都未变。文件名和身份也有区别，不能据此断言只影响桌面。详见上述回执的 `ordinaryFolder`。
+- **批量重试的代价**　11:09–11:13，两份新的桌面子目录文本单独投放都先被拒收再原样成功。把其中一份 AsterBD10 连同两个新文件一起拖入，Aster 和 Cloud 各增加一份，Birch 报仍在变化且无副本。两个新件的 ctime 都变化，只有一件失败，说明仅凭前后字段差异不能判定结果。整组选中重新拖入，三项各新增一份。计入预先单独收录的一份，最终为 3、1、2 份，逐份哈希吻合。这是用户整批重拖的后果，不认定一次投放自行复制多份。建议可仅重试失败项。[实存两项的原图](docs/verification/stable-0.0.9-soak-20261211/mixed-first-two-saved.png) · [阶段数据](docs/verification/stable-0.0.9-soak-20261211/mixed-desktop-batch-drop.json)。
 - **初步根因及置信度**　中等。正式源码 [TrayFileFingerprint.swift](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/TrayFileFingerprint.swift#L4-L31) 将 ctime 纳入等值判断，[TrayFiles.swift](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/TrayFiles.swift#L114-L142) 在协调读取和复制前后逐次比较，[FileTrayModule.swift](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/FileTrayModule.swift#L403-L406) 将变化统一解释为写入未完成。首次交付中的系统元数据变化可能触发保护，尚不能定位是哪次比较，或证明特定属性是唯一原因。
 - **用户影响与方向**　从桌面整理多件材料时必须逐件发现、重新拖入，可能遗漏附件。本组没有原件丢失。保留防止并发修改和替换的校验，遇到瞬时变化时可短暂等待，重新获取全新快照并进行一次有界的完整校验和复制，持续不稳定则明确失败。
 - **建议回归**　覆盖 Finder 桌面与普通目录、首次和重复投放、混合批次、同名不同内容、持续写入及真正替换。核对每个成功项的内容、数量和顺序，失败项不可留下半成品，也不能放松真实变化时的保护。
