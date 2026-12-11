@@ -205,6 +205,83 @@ def type_physical(text,editor):
     focus_editor(editor)
     cmdkey("type-"+text); time.sleep(.6)
 click("main-nav-library");click("settings-nav-memoArchive",optional=True)
+def concurrent_search():
+    def capture(stage):
+        started = time.monotonic()
+        subprocess.run(["screencapture","-x",str(out/(stage+".png"))],check=True)
+        ended = time.monotonic()
+        nxt = node("notebook-search-next")
+        point = ctl("point", *next_point) if next_point else {}
+        event("task-sample", stage=stage, capture=[started,ended],
+              nextButton=nxt, atButton=point, count=node("notebook-search-count"),
+              body=node(main_editor), query=node("notebook-search"),
+              task=node("task-board-editor-","prefix"), focus=json.loads(cmdkey("focus")))
+
+    click("main-nav-modules")
+    toggle = "module-enabled-com.holdsnow.nearpane.tasks"
+    if node(toggle).get("value") == "0":
+        click(toggle)
+        time.sleep(.6)
+    if node(toggle).get("value") != "1":
+        raise RuntimeError("Tasks could not be enabled")
+    click("main-nav-library")
+    click("settings-nav-memoArchive")
+    focus_editor(main_editor)
+    if node(main_editor).get("value"):
+        raise RuntimeError("Test needs a fresh notebook")
+    initial = "春天的风 夏天的风 秋天的风"
+    type_text(initial)
+    click("notebook-show-search")
+    click("notebook-search")
+    if json.loads(cmdkey("focus")).get("AXRole") != "AXTextField":
+        raise RuntimeError("Search field did not receive focus")
+    type_text("风")
+    time.sleep(.5)
+    click("notebook-search-next")
+    x,y,w,h = node("notebook-search-next")["frame"]
+    next_point = (x+w/2,y+h/2)
+    capture("01-second-match")
+    if not node("task-board-add"):
+        click("nearpane-domain-com.holdsnow.nearpane.tasks")
+    click("task-board-add")
+    time.sleep(.7)
+    task = node("task-board-editor-","prefix")["id"]
+    focus_editor(task)
+    capture("02-task-focused")
+    for label,word in [("03","preparethepresentationtomorrow"),("04","confirmthelocationwiththeteam")]:
+        if json.loads(cmdkey("focus")).get("AXIdentifier") != task:
+            raise RuntimeError("Lost task focus")
+        event("typing-start", task=task, word=word)
+        with subprocess.Popen([str(native),str(pid),"type-"+word]) as typing:
+            for i in range(3):
+                time.sleep(.21)
+                if typing.poll() is not None:
+                    break
+                capture(label+"-typing-"+str(i))
+            event("typing-stop", code=typing.wait(timeout=10))
+        time.sleep(.65)
+        capture(label+"-settled")
+        if node(main_editor).get("value")!=initial or word not in node(task).get("value",""):
+            raise RuntimeError("Task input or control document mismatch")
+    click("notebook-search-next")
+    capture("05-third-match")
+    click("main-nav-library")
+    click("settings-nav-tasksArchive")
+    event("task-in-archive", task=node(task))
+    subprocess.run(["screencapture","-x",str(out/"06-task-archive.png")],check=True)
+    click("settings-nav-memoArchive")
+    time.sleep(.65)
+    capture("07-returned")
+
+if os.environ.get("NP_TASK_DURING_SEARCH") == "1":
+    try:
+        concurrent_search()
+    except Exception as exc:
+        event("blocked", reason=str(exc), tree=ctl("dump",pid))
+        snap("blocked")
+        raise
+    raise SystemExit(0)
+
 def search_revisit():
     global pid
     cut = os.environ.get("NP_CONTEXT_CUT") == "1"
