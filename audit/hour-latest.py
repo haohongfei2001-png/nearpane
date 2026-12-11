@@ -100,7 +100,7 @@ try:
     elif (theme == 1 and (args.sequence // 4) % 2 == 0
           and json.loads((out / "candidate.json").read_text())["packageType"] == "engineering candidate"):
         scenario("native-fullscreen", ["python3", tools/"usage-009-native-fullscreen.py"],
-                 {"APP": str(args.app), "OUT": str(out/"fullscreen")}, budget=180)
+                 {"APP": str(args.app), "OUT": str(out/"fullscreen"), "NP_RIGHT_GRIP": "1"}, budget=180)
     elif (theme == 1 and json.loads((out / "candidate.json").read_text())["packageType"] == "engineering candidate"):
         scenario("physical-find", ["python3", tools/"usage-009-physical-search.py"],
                  {"APP": str(args.app), "OUT": str(out/"physical-find")}, budget=190)
