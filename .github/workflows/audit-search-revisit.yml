@@ -1,4 +1,4 @@
-name: Isolated Stable signed capture module and real camera
+name: Isolated Stable lyric selection controls
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -25,49 +25,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: 10881c657995782997c350181551a5cf0bfa1a27
-          path: source
-          persist-credentials: false
-      - name: Match private module to frozen signed host
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          test "$USAGE_SOURCE" = "10881c657995782997c350181551a5cf0bfa1a27"
-          test "$USAGE_BUILD" = 131
-          cd "$RUNNER_TEMP"
-          zip=Nearpane-0.0.11-131-riftlet.zip
-          gh api -H 'Accept: application/octet-stream' repos/haohongfei2001-png/nearpane/releases/assets/863198563 > "$zip"
-          echo "3683e9de32a8929d7914c26965accc8583e93348e981f513aaad183766af3735  $zip" | shasum -a 256 -c
-      - name: Existing local transport with production module installation and verification
-        env:
-          NEARPANE_FOUNDATION_ONLY: '1'
-        run: |
-          cd source
-          swift build --target NearpaneCore -c debug
-          bin=$(swift build -c debug --show-bin-path)
-          xcrun swiftc -parse-as-library -I "$bin/Modules" scripts/acceptance/stable-maturity/install-local-module.swift "$bin"/NearpaneCore.build/*.swift.o "$bin"/WindowGeometryCore.build/*.swift.o -o "$RUNNER_TEMP/install-local"
-          open "$APP"
-          sleep 5
-          swift -e 'import AppKit
-          let pid = NSRunningApplication.runningApplications(withBundleIdentifier:"com.holdsnow.nearpane.alpha").filter{$0.bundleURL?.resolvingSymlinksInPath().path == ProcessInfo.processInfo.environment["APP"]!}
-          guard pid.count == 1, pid[0].terminate() else {exit(1)}'
-          for i in {1..20}; do if ! pgrep -x Nearpane; then break; fi; sleep 1; done
-          if pgrep -x Nearpane; then exit 1; fi
-          profiles="$HOME/Library/Application Support/Nearpane Alpha Profiles"
-          active=$(plutil -extract active raw "$profiles/profile-index.json")
-          test -d "$profiles/generations/$active/Nearpane"
-          "$RUNNER_TEMP/install-local" "$APP" "$RUNNER_TEMP" "$profiles/generations/$active/Nearpane/Modules" > ../startup/install.json
-      - name: Verify each screen permission deferral and retry by mouse
+      - name: Compare within-line and forward and reverse cross-line drags on synthetic local music
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
-          CAPTURE_REPO: ${{ github.workspace }}/source
+          NP_TEST_LYRIC_RANGE: '1'
         run: |
-          NP_CAPTURE_DEFER=1 OUT="$PWD/startup" python3 audit/capture_131.py
+          open "$APP"
+          sleep 3
+          open "$APP"
+          sleep 1
+          python3 audit/music_use.py "$APP" "$PWD/startup/music" --expected-source "$USAGE_SOURCE" --version "$USAGE_VERSION" --build "$USAGE_BUILD" --lyrics
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: defer-camera-${{ github.run_id }}
+          name: range-copy-${{ github.run_id }}
           path: startup
           retention-days: 14
