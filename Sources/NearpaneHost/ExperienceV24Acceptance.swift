@@ -8,6 +8,7 @@ import ScreenCaptureKit
 import SwiftUI
 import NearpaneCore
 import NearpaneUI
+import NearpaneTray
 import RiftletCore
 
 /// The executable-bound, disposable profile observes a separate NSWindow making
@@ -15,11 +16,25 @@ import RiftletCore
 @MainActor enum ExperienceV24Acceptance {
     private static let targetBundleIdentifier = "com.nearpane.acceptance.fullscreen-target"
 
-    // Outside an active capture the entire folded glass restores the panel.
-    // A centered glyph-sized AX button would leave both ends unreachable.
-    static func coversFoldedRail(_ control: NSRect, in frame: NSRect) -> Bool {
-        abs(control.minX - frame.minX) <= 0.5 && abs(control.maxX - frame.maxX) <= 0.5 &&
-            abs(control.minY - frame.minY) <= 0.5 && abs(control.maxY - frame.maxY) <= 0.5
+    // Inspect the live AX buttons in configured order, independently of the
+    // layout calculator. Each gets its own 56 pt hit area inside the 68 pt board.
+    static func hasColumn(_ keys: [String], in window: NSWindow, folded: Bool, left: Bool = false) -> Bool {
+        let frame = window.frame
+        let length = CGFloat(keys.count) * 60 + 8
+        if folded {
+            guard abs(frame.width - 68) <= 0.5, abs(frame.height - length) <= 0.5,
+                  UnifiedWorkbenchAcceptance.visibleDomainIDs(in: window).isEmpty else { return false }
+        } else {
+            guard frame.width > 76, frame.height >= length - 0.5 else { return false }
+        }
+        let x = left ? frame.minX + 6 : frame.maxX - 62
+        for (index, key) in keys.enumerated() {
+            guard let button = UnifiedWorkbenchAcceptance.nativeControlFrame(key, in: window),
+                  abs(button.width - 56) <= 0.5, abs(button.height - 56) <= 0.5,
+                  abs(button.minX - x) <= 0.5,
+                  abs(button.maxY - (frame.maxY - 6 - CGFloat(index) * 60)) <= 0.5 else { return false }
+        }
+        return !keys.isEmpty
     }
 
     struct Failure: LocalizedError {
@@ -108,6 +123,18 @@ import RiftletCore
         let panels = DisplayPanels(host: host, primary: primary, domains: modules)
         let pointer = NSEvent.mouseLocation
         let previousPresentationChanged = host.presentationChanged
+        let camera = "nearpane-domain-" + BuiltinCatalog.screenshots
+        let lyrics = "nearpane-domain-" + BuiltinCatalog.lyrics
+        let cancel = "tray-capture-cancel"
+        let modes: [TrayCapture] = [.window, .region, .fullScreen]
+        func buttons(capturing active: TrayCapture? = nil) -> [String] {
+            host.registry.preferences.filter(\.enabled).flatMap { preference -> [String] in
+                if preference.id == BuiltinCatalog.screenshots, let active {
+                    return modes.map { $0 == active ? cancel : "tray-capture-mode-" + String(describing: $0) }
+                }
+                return ["nearpane-domain-" + preference.id]
+            }
+        }
         var checks: [[String: Any]] = []
         var pictures: [[String: Any]] = []
         var transitions: [[String: Any]] = []
@@ -479,7 +506,7 @@ import RiftletCore
                         return fullscreenPanel() === window && window.windowNumber == number && window.frame == frame &&
                             window.isVisible && window.alphaValue > 0 && window.contentView != nil &&
                             UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.rail", in: window) &&
-                            UnifiedWorkbenchAcceptance.nativeControlFrame("nearpane-open-panel", in: window) != nil
+                            hasColumn(buttons(), in: window, folded: true)
                     }
                     detail["recoveryElapsedMS"] = (ProcessInfo.processInfo.systemUptime - started) * 1000
                     detail["restoredState"] = evidence()
@@ -505,6 +532,7 @@ import RiftletCore
             var settings = host.panelPresentationSettings(on: id)
             settings.edge = edge; settings.fullscreenTools.enabled = enabled
             settings.fullscreenTools.corner = .topRight
+            settings.fullscreenTools.verticalFraction = nil
             await host.setDisplaySettings(settings, id: id)
             refresh()
             try require("saved-" + edge.rawValue + "-fullscreen-" + String(enabled),
@@ -518,8 +546,9 @@ import RiftletCore
         func verifyRail(_ edge: SurfaceEdge, _ name: String) async throws -> NSWindow {
             try await waitFor(name, refreshProvider: true) {
                 guard nativeTargetObserved(), let window = fullscreenPanel() else { return false }
-                return UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.rail", in: window) &&
-                    UnifiedWorkbenchAcceptance.nativeControlFrame("np.fullscreen.close", in: window) == nil
+                return panels.isSidebarMinimized &&
+                    UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.rail", in: window) &&
+                    hasColumn(buttons(), in: window, folded: true)
             }
             guard let window = fullscreenPanel(), let identity = targetIdentity,
                   let screen = SystemScreens.geometry().first(where: { $0.id == identity.display }) else {
@@ -536,39 +565,57 @@ import RiftletCore
             let menuHeight = max(NSStatusBar.system.thickness, nativeScreen.safeAreaInsets.top)
             let safeTop = min(visible.y + visible.height, physical.maxY - menuHeight)
             let screenRect = CGRect(x: visible.x, y: visible.y, width: visible.width, height: safeTop - visible.y)
-            let controls = ["nearpane-open-panel"]
+            let controls = buttons()
                 .compactMap { UnifiedWorkbenchAcceptance.nativeControlFrame($0, in: window) }
-            let anchorInset = edge.isHorizontal ? screenRect.maxX - frame.maxX : screenRect.maxY - frame.maxY
-            let distance: Double
-            switch edge {
-            case .left: distance = frame.minX - screenRect.minX
-            case .right: distance = screenRect.maxX - frame.maxX
-            case .top: distance = screenRect.maxY - frame.maxY
-            case .bottom: distance = frame.minY - screenRect.minY
-            }
-            try require(name + "-44-by-82-vertical-rail", abs(frame.width - 44) <= 0.5 && abs(frame.height - 82) <= 0.5 &&
-                abs(distance - 6) <= 0.5 && abs(anchorInset - 6) <= 0.5 && screenRect.contains(frame),
+            let distance = edge == .left ? frame.minX - screenRect.minX : screenRect.maxX - frame.maxX
+            // A bottom-aligned column keeps 144 pt available below its top so
+            // opening a workspace never displaces the pressed button.
+            let expectedTop = edge == .bottom ? screenRect.minY + 6 + 144 : screenRect.maxY - 6
+            try require(name + "-68pt-vertical-column", abs(frame.width - 68) <= 0.5 && abs(frame.height - 128) <= 0.5 &&
+                abs(distance - 6) <= 0.5 && abs(frame.maxY - expectedTop) <= 0.5 && screenRect.contains(frame),
                 detail: ["frame": NSStringFromRect(frame), "edge": edge.rawValue,
                     "observedWidth": frame.width, "observedEdgeInset": distance,
-                    "observedHeight": frame.height, "observedAnchorInset": anchorInset,
+                    "observedHeight": frame.height, "expectedTop": expectedTop,
                     "displayFrame": NSStringFromRect(screenRect), "menuRevealHeight": menuHeight])
-            try require(name + "-normal-control-hit-areas", controls.count == 1 && controls.allSatisfy {
-                coversFoldedRail($0, in: frame)
-            }, detail: ["controls": controls.map(NSStringFromRect)])
+            try require(name + "-normal-control-hit-areas", Set(buttons()) == [camera, lyrics] &&
+                hasColumn(buttons(), in: window, folded: true), detail: ["controls": controls.map(NSStringFromRect)])
             try require(name + "-one-panel-no-Spaces", primary.window?.isVisible != true &&
                 NSApp.windows.filter { $0.isVisible && $0.identifier?.rawValue == "np.fullscreen.panel" }.count == 1 &&
                 !host.registry.preferences.contains { $0.id == BuiltinCatalog.desktop && $0.enabled } &&
                 !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("desktop-reserved-region", in: window))
             return window
         }
-        func verifyExpanded(_ name: String, sameAs window: NSWindow) async throws {
+        func verifyExpanded(_ name: String, sameAs window: NSWindow, from rail: NSRect, left: Bool = false) async throws {
             try await waitFor(name) {
-                fullscreenPanel() === window &&
+                fullscreenPanel() === window && !panels.isSidebarMinimized &&
                     UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.workspace", in: window) &&
-                    UnifiedWorkbenchAcceptance.nativeControlFrame("np.fullscreen.close", in: window) != nil
+                    UnifiedWorkbenchAcceptance.visibleDomainIDs(in: window) == [BuiltinCatalog.lyrics] &&
+                    hasColumn(buttons(), in: window, folded: false, left: left)
             }
             try require(name + "-same-window", fullscreenPanel() === window && primary.window?.isVisible != true)
+            let frame = window.frame
+            try require(name + "-anchored-inward-workspace", abs(frame.maxY - rail.maxY) <= 0.5 &&
+                abs(left ? frame.minX - rail.minX : frame.maxX - rail.maxX) <= 0.5 &&
+                UnifiedWorkbenchAcceptance.visibleDomainFrame(BuiltinCatalog.lyrics, in: window).map {
+                    frame.insetBy(dx: -0.5, dy: -0.5).contains($0) &&
+                        (left ? $0.minX >= rail.maxX : $0.maxX <= rail.minX)
+                } == true, detail: ["before": NSStringFromRect(rail), "after": NSStringFromRect(frame)])
             try require(name + "-no-Spaces", !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("desktop-reserved-region", in: window))
+        }
+        func verifyCapture(_ mode: TrayCapture, in window: NSWindow, name: String) async throws {
+            let keys = buttons(capturing: mode)
+            try await waitFor(name) {
+                modules.tray.captureSessionActive && modules.tray.captureSelection == mode &&
+                    UnifiedWorkbenchAcceptance.visibleDomainIDs(in: window) == [BuiltinCatalog.screenshots] &&
+                    UnifiedWorkbenchAcceptance.nativeControlFrame(camera, in: window) == nil &&
+                    hasColumn(keys, in: window, folded: false)
+            }
+            let frames = keys.compactMap { UnifiedWorkbenchAcceptance.nativeControlFrame($0, in: window) }
+            try require(name + "-three-mode-slots-with-active-cover",
+                frames.count == 4 && keys.contains(lyrics) && keys.contains(cancel) &&
+                UnifiedWorkbenchAcceptance.nativeControlFrame("tray-capture-mode-" + String(describing: mode), in: window) == nil &&
+                modules.tray.defaultCapture == .window,
+                detail: ["keys": keys, "frames": frames.map(NSStringFromRect)])
         }
 
         host.presentationChanged = refresh
@@ -612,7 +659,7 @@ import RiftletCore
             }
             try require("ordinary-native-observation", ordinaryObserved(), detail: evidence())
             if let window = primary.window {
-                try await UnifiedWorkbenchAcceptance.selectDomain(BuiltinCatalog.screenshots, in: window)
+                try await UnifiedWorkbenchAcceptance.selectDomain(BuiltinCatalog.lyrics, in: window)
                 try await picture("01-ordinary-before-fullscreen", window)
             }
 
@@ -629,45 +676,51 @@ import RiftletCore
             await panels.toggleSidebarMinimization()
             try await waitFor("ordinary-minimized-visible-rail", refreshProvider: true) {
                 ordinaryObserved() && fullscreenPanel() == nil && primary.window === ordinaryWindow && ordinaryWindow.isVisible &&
-                    host.configuration.surfaceMinimized && !host.configuration.surfaceHidden && mountedBoards.isHidden
+                    host.configuration.surfaceMinimized && !host.configuration.surfaceHidden && !mountedBoards.isHidden &&
+                    panels.isSidebarMinimized && hasColumn(buttons(), in: ordinaryWindow, folded: true)
             }
             let minimizedFrame = ordinaryWindow.frame
-            try require("ordinary-minimize-command-keeps-visible-44pt-rail",
-                abs(minimizedFrame.width - 44) <= 0.5 && abs(minimizedFrame.height - 82) <= 0.5 && mountedBoards.isHidden,
+            try require("ordinary-minimize-command-keeps-visible-68pt-column",
+                Set(buttons()) == [camera, lyrics] && hasColumn(buttons(), in: ordinaryWindow, folded: true) &&
+                mountedBoards.superview === ordinaryWindow.contentView && !mountedBoards.isHidden,
                 detail: ["entry": "Production DisplayPanels.toggleSidebarMinimization; same command used by the menu",
                     "nativeMenuInvoked": false, "windowNumber": ordinaryWindow.windowNumber,
                     "frame": NSStringFromRect(minimizedFrame)])
-            // Preserve minimized state and pixels before requiring an inspectable
-            // AX control for the physical click below.
+            // Preserve the actual compact board before the first physical hit.
             try JSONSerialization.data(withJSONObject: evidence(), options: [.prettyPrinted, .sortedKeys])
                 .write(to: output.appendingPathComponent("01a-ordinary-minimized-state.json"), options: .atomic)
             try await picture("01a-ordinary-minimized-rail", ordinaryWindow)
             for cycle in 1...2 {
-                try await click("nearpane-open-panel", in: ordinaryWindow)
+                if cycle == 2 {
+                    try await click(camera, in: ordinaryWindow)
+                    try await verifyCapture(.window, in: ordinaryWindow, name: "ordinary-column-camera-start")
+                    try await picture("01b-ordinary-camera-from-column", ordinaryWindow)
+                }
+                try await click(lyrics, in: ordinaryWindow)
                 try await waitFor("ordinary-rail-expanded-\(cycle)") {
                     primary.window === ordinaryWindow && ordinaryWindow.isVisible &&
-                        !mountedBoards.isHidden && physicalControlFrame("nearpane-close-panel", in: ordinaryWindow) != nil
+                        !mountedBoards.isHidden && !panels.isSidebarMinimized &&
+                        !modules.tray.captureSessionActive && modules.tray.captureSelection == nil &&
+                        UnifiedWorkbenchAcceptance.visibleDomainIDs(in: ordinaryWindow) == [BuiltinCatalog.lyrics] &&
+                        hasColumn(buttons(), in: ordinaryWindow, folded: false)
                 }
                 try require("ordinary-rail-physical-click-retains-sidebar-\(cycle)",
                     ordinaryObserved() && fullscreenPanel() == nil && mountedBoards.superview === ordinaryWindow.contentView &&
-                    ordinaryWindow.frame.width > 44 && host.configuration.surfaceMinimized && !host.configuration.surfaceHidden,
+                    abs(ordinaryWindow.frame.maxX - minimizedFrame.maxX) <= 0.5 &&
+                    host.configuration.surfaceMinimized && !host.configuration.surfaceHidden,
                     detail: ["input": "Observed CGEvent mouse-down/up on the actual rail control",
                         "windowNumber": ordinaryWindow.windowNumber, "frame": NSStringFromRect(ordinaryWindow.frame)])
                 try continuity("ordinary-rail-expansion-retains-domains-\(cycle)", baseline: baseline)
                 if cycle == 1 { try await picture("01b-ordinary-click-expanded", ordinaryWindow) }
-                try await click("nearpane-close-panel", in: ordinaryWindow, nativeControlResult: {
-                    ordinaryObserved() && fullscreenPanel() == nil && primary.window === ordinaryWindow &&
-                        ordinaryWindow.isVisible && ordinaryWindow.frame == minimizedFrame &&
-                        mountedBoards.superview === ordinaryWindow.contentView && mountedBoards.isHidden &&
-                        host.configuration.surfaceMinimized && !host.configuration.surfaceHidden
-                })
+                try await click(lyrics, in: ordinaryWindow)
                 try await waitFor("ordinary-rail-refolded-\(cycle)") {
-                    primary.window === ordinaryWindow && ordinaryWindow.isVisible &&
-                        mountedBoards.isHidden && ordinaryWindow.frame == minimizedFrame &&
-                        UnifiedWorkbenchAcceptance.nativeControlFrame("nearpane-open-panel", in: ordinaryWindow) != nil
+                    ordinaryObserved() && fullscreenPanel() == nil && primary.window === ordinaryWindow &&
+                        ordinaryWindow.isVisible && !mountedBoards.isHidden && ordinaryWindow.frame == minimizedFrame &&
+                        panels.isSidebarMinimized && hasColumn(buttons(), in: ordinaryWindow, folded: true)
                 }
                 try require("ordinary-physical-close-restores-same-rail-\(cycle)",
-                    mountedBoards.superview === ordinaryWindow.contentView && host.configuration.surfaceMinimized,
+                    mountedBoards.superview === ordinaryWindow.contentView && host.configuration.surfaceMinimized &&
+                    !host.configuration.surfaceHidden,
                     detail: ["windowNumber": ordinaryWindow.windowNumber, "frame": NSStringFromRect(ordinaryWindow.frame)])
             }
             try await picture("01c-ordinary-click-refolded", ordinaryWindow)
@@ -684,7 +737,8 @@ import RiftletCore
             try continuity("ordinary-minimization-restores-original-domains", baseline: baseline)
 
             try await targetCommand("enter", finalPhase: "fullscreen")
-            var window = try await verifyRail(.right, "02-right-rail")
+            let window = try await verifyRail(.right, "02-right-rail")
+            let rightRail = window.frame
             let enteredTarget = try readTarget()
             try require("actual-native-fullscreen-identified", enteredTarget.nativeFullscreen && nativeTargetObserved(), detail: evidence())
             try continuity("entering-fullscreen-retains-domains", baseline: baseline)
@@ -697,56 +751,49 @@ import RiftletCore
             // Time-stamped, raw compositor frames accompany the state images;
             // visual quality is reviewed from those frames, never inferred from
             // control identifiers or the existence of an animation declaration.
-            let openingFrames = try await clickWithKeyframes("nearpane-open-panel", in: window,
+            let openingFrames = try await clickWithKeyframes(lyrics, in: window,
                                                             name: "04-expand", to: output)
             transitions.append(["name": "right-expand", "frames": openingFrames,
                 "reduceMotion": NSWorkspace.shared.accessibilityDisplayShouldReduceMotion])
-            try await verifyExpanded("right-expanded", sameAs: window)
+            try await verifyExpanded("right-expanded", sameAs: window, from: rightRail)
             try continuity("expanding-retains-domains", baseline: baseline)
-            try await UnifiedWorkbenchAcceptance.selectDomain(BuiltinCatalog.screenshots, in: window)
-            try require("screenshot-domain-selection-keeps-capture-idle", modules.tray.captureSelection == nil &&
-                UnifiedWorkbenchAcceptance.visibleDomainIDs(in: window) == [BuiltinCatalog.screenshots])
             try await picture("04-right-expanded", window)
 
-            try await click("tray-capture-mode-window", in: window)
-            try await waitFor("default-window-capture") { modules.tray.captureSelection == .window }
+            // Camera is an action. The first press both selects the image tray
+            // and starts the saved mode. The cover replaces that mode in situ.
+            try await click(camera, in: window)
+            try await verifyCapture(.window, in: window, name: "default-window-capture")
             try await picture("05-fullscreen-window-capture", window)
             try await click("tray-capture-mode-region", in: window)
-            try await waitFor("region-capture") { modules.tray.captureSelection == .region }
+            try await verifyCapture(.region, in: window, name: "region-capture")
             try await picture("06-fullscreen-region-capture", window)
             try await click("tray-capture-mode-fullScreen", in: window)
-            try await waitFor("fullscreen-capture-mode") { modules.tray.captureSelection == .fullScreen }
+            try await verifyCapture(.fullScreen, in: window, name: "fullscreen-capture-mode")
             try await picture("07-fullscreen-screen-capture", window)
-            try require("mode-switch-keeps-saved-default", modules.tray.defaultCapture == .window)
-
-            try await click("np.fullscreen.close", in: window)
-            try await waitFor("active-capture-collapsed-cancel") {
-                modules.tray.captureSelection == .fullScreen && fullscreenPanel() === window &&
-                    UnifiedWorkbenchAcceptance.nativeControlFrame("fullscreen-capture-cancel", in: window) != nil
-            }
-            try require("capture-survives-collapse", modules.tray.captureSelection == .fullScreen &&
+            try require("mode-switch-keeps-saved-default-and-column-anchor",
+                modules.tray.defaultCapture == .window && fullscreenPanel() === window &&
+                abs(window.frame.maxX - rightRail.maxX) <= 0.5 && abs(window.frame.maxY - rightRail.maxY) <= 0.5 &&
                 Continuity(modules) == baseline, detail: evidence())
-            guard let restore = UnifiedWorkbenchAcceptance.nativeControlFrame("nearpane-open-panel", in: window),
-                  let cancel = UnifiedWorkbenchAcceptance.nativeControlFrame("fullscreen-capture-cancel", in: window) else {
-                throw Failure("Missing folded restore or capture cancel control")
+            try await click(cancel, in: window)
+            try await waitFor("cover-stops-capture-leaving-tray-open") {
+                !modules.tray.captureSessionActive && modules.tray.captureSelection == nil &&
+                    fullscreenPanel() === window && !panels.isSidebarMinimized &&
+                    UnifiedWorkbenchAcceptance.visibleDomainIDs(in: window) == [BuiltinCatalog.screenshots] &&
+                    UnifiedWorkbenchAcceptance.nativeControlFrame(cancel, in: window) == nil &&
+                    hasColumn(buttons(), in: window, folded: false)
             }
-            let railBounds = window.frame.insetBy(dx: -0.5, dy: -0.5)
-            try require("capture-rail-independent-hit-areas",
-                railBounds.contains(restore) && railBounds.contains(cancel) && !restore.intersects(cancel) &&
-                restore.width >= 32 && restore.height >= 32 && cancel.width >= 32 && cancel.height >= 32,
-                detail: ["restore": NSStringFromRect(restore), "cancel": NSStringFromRect(cancel)])
-            try await picture("08-rail-with-reachable-cancel", window)
-            try await click("fullscreen-capture-cancel", in: window)
-            try await waitFor("rail-cancel-stops-selection") { modules.tray.captureSelection == nil }
             try await Task.sleep(for: .milliseconds(350))
             let afterCancel = try await store.assets(includeUsed: true).map(\.id).sorted { $0.uuidString < $1.uuidString }
-            try require("cancel-no-late-screenshot-or-data-loss", afterCancel == originalAssets && modules.tray.visibleIDs == originalVisible)
-            window = try await verifyRail(.right, "09-right-returned-rail")
-            try await picture("09-right-cancelled", window)
-
-            try await click("nearpane-open-panel", in: window)
-            try await verifyExpanded("paused-lyrics-expanded", sameAs: window)
-            try await UnifiedWorkbenchAcceptance.selectDomain(BuiltinCatalog.lyrics, in: window)
+            try require("cancel-no-late-screenshot-or-data-loss", afterCancel == originalAssets &&
+                modules.tray.visibleIDs == originalVisible && !modules.tray.captureSessionActive)
+            try await picture("08-tray-open-after-cancel", window)
+            try await click(camera, in: window)
+            try await verifyCapture(.window, in: window, name: "active-tray-restarts-saved-capture")
+            try await picture("09-right-camera-restarted", window)
+            try await click(lyrics, in: window)
+            try await verifyExpanded("paused-lyrics-expanded", sameAs: window, from: rightRail)
+            try require("switch-to-lyrics-ends-capture", !modules.tray.captureSessionActive &&
+                modules.tray.captureSelection == nil && modules.tray.defaultCapture == .window)
             try continuity("paused-lyrics-retained-after-capture", baseline: baseline)
             let ownedContent = NSPoint(x: enteredTarget.frame[0] + enteredTarget.frame[2] / 2,
                                        y: enteredTarget.frame[1] + enteredTarget.frame[3] / 2)
@@ -777,11 +824,12 @@ import RiftletCore
                 modules.lyricsVerificationControlsVisible == restingControlsVisible
             }
             try await picture("10c-paused-lyrics-returned", window)
-            let closingFrames = try await clickWithKeyframes("np.fullscreen.close", in: window,
+            let closingFrames = try await clickWithKeyframes(lyrics, in: window,
                                                             name: "11-collapse", to: output)
             transitions.append(["name": "right-collapse", "frames": closingFrames,
                 "reduceMotion": NSWorkspace.shared.accessibilityDisplayShouldReduceMotion])
-            _ = try await verifyRail(.right, "11-right-collapsed")
+            let collapsed = try await verifyRail(.right, "11-right-collapsed")
+            try require("right-same-window-after-close", collapsed === window && collapsed.frame == rightRail)
 
             for (index, edge) in [SurfaceEdge.left, .top, .bottom].enumerated() {
                 try await configure(edge)
@@ -789,13 +837,14 @@ import RiftletCore
                 let sameWindow = try await verifyRail(edge, prefix + "-rail")
                 try require(prefix + "-same-native-window", sameWindow === window)
                 try await picture(prefix + "-rail", sameWindow)
-                try await click("nearpane-open-panel", in: sameWindow)
-                try await verifyExpanded(prefix + "-expanded", sameAs: sameWindow)
-                try await UnifiedWorkbenchAcceptance.selectDomain(BuiltinCatalog.lyrics, in: sameWindow)
+                let rail = sameWindow.frame
+                try await click(lyrics, in: sameWindow)
+                try await verifyExpanded(prefix + "-expanded", sameAs: sameWindow, from: rail, left: edge == .left)
                 try continuity(prefix + "-domain-continuity", baseline: baseline)
                 try await picture(prefix + "-expanded", sameWindow)
-                try await click("np.fullscreen.close", in: sameWindow)
-                _ = try await verifyRail(edge, prefix + "-returned")
+                try await click(lyrics, in: sameWindow)
+                let returned = try await verifyRail(edge, prefix + "-returned")
+                try require(prefix + "-same-window-after-close", returned === window && returned.frame == rail)
             }
 
             try await configure(.right, enabled: false)
@@ -863,13 +912,19 @@ import RiftletCore
                 try require("empty-desktop-positive-native-proof-and-restored-boards", emptyDesktopObserved() &&
                     primary.window?.isVisible == true && fullscreenPanel() == nil, detail: evidence())
                 guard let restored = primary.window else { throw Failure("No ordinary panel after empty-desktop return") }
-                try await UnifiedWorkbenchAcceptance.selectDomain(BuiltinCatalog.screenshots, in: restored)
-                try require("empty-desktop-return-screenshot-controls-reachable",
-                    UnifiedWorkbenchAcceptance.nativeControlFrame("tray-capture-mode-window", in: restored).map {
-                        restored.frame.insetBy(dx: -0.5, dy: -0.5).contains($0)
-                    } == true && UnifiedWorkbenchAcceptance.visibleDomainIDs(in: restored) == [BuiltinCatalog.screenshots])
+                try await click(camera, in: restored)
+                try await waitFor("empty-desktop-return-screenshot-controls-reachable") {
+                    modules.tray.captureSessionActive && modules.tray.captureSelection == .window &&
+                        UnifiedWorkbenchAcceptance.visibleDomainIDs(in: restored) == [BuiltinCatalog.screenshots] &&
+                        buttons(capturing: .window).allSatisfy { key in
+                            UnifiedWorkbenchAcceptance.nativeControlFrame(key, in: restored).map {
+                                restored.frame.insetBy(dx: -0.5, dy: -0.5).contains($0)
+                            } == true
+                        }
+                }
                 try await picture("18a-ordinary-empty-desktop-screenshots", restored)
-                try await UnifiedWorkbenchAcceptance.selectDomain(BuiltinCatalog.lyrics, in: restored)
+                try await click(lyrics, in: restored)
+                try await UnifiedWorkbenchAcceptance.waitForDomains([BuiltinCatalog.lyrics], in: restored)
                 func lyricDomainReachable() -> Bool {
                     let lyricContentVisible = UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: restored).contains {
                         $0.identifier == "nearpane-lyrics-card" && $0.role == "AXScrollArea" &&
@@ -1318,8 +1373,8 @@ import RiftletCore
         let filter = SCContentFilter(desktopIndependentWindow: source)
         var frames: [[String: Any]] = []
         func controls() -> [[String: String]] {
-            ["nearpane-open-panel", "nearpane-domain-" + BuiltinCatalog.screenshots,
-             "nearpane-domain-" + BuiltinCatalog.lyrics, "np.fullscreen.close"].compactMap { id in
+            ["nearpane-domain-" + BuiltinCatalog.screenshots,
+             "nearpane-domain-" + BuiltinCatalog.lyrics].compactMap { id in
                 guard let frame = UnifiedWorkbenchAcceptance.nativeControlFrame(id, in: window) else { return nil }
                 return ["identifier": id, "appKitScreenFrame": NSStringFromRect(frame)]
             }
