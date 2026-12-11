@@ -494,6 +494,13 @@ private typealias ViewState<T> = State<T>
     private func delete(_ records: [AssetRecord]) {
         guard currentSnapshot, !readOnly, !deleting, !records.isEmpty, module.archiveSession == session else { return }
         let requested = Set(records.map(\.id))
+        let allowed: Set<UUID>
+        if let detailID = navigation.selectedID, selectedEntry?.id == detailID {
+            allowed = [detailID]
+        } else {
+            allowed = navigation.selection.ids.intersection(Set(entries.map(\.id)))
+        }
+        guard requested.isSubset(of: allowed) else { return }
         let generation = navigation.queryGeneration
         readToken = UUID()
         deleting = true
@@ -578,7 +585,10 @@ private typealias ViewState<T> = State<T>
                 ArchiveImage(module: module, session: session, entry: entry,
                     pixels: ScreenshotArchivePreview.pixels(for: entry.record.image, in: preview.size, displayScale: displayScale))
                     .frame(width: preview.size.width, height: preview.size.height)
-                    .onDrag { module.archiveDragProvider(entry.record.image, session: session) }
+                    .onDrag {
+                        guard currentSnapshot, navigation.selectedID == entry.id else { return NSItemProvider() }
+                        return module.archiveDragProvider(entry.record.image, session: session)
+                    }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier("screenshot-library-preview")
             Text("截图 \(entry.record.sequence)").font(.title3.weight(.semibold))
@@ -590,7 +600,7 @@ private typealias ViewState<T> = State<T>
                 Button(role: .destructive) { delete([entry.record]) } label: {
                     Label(deleting ? "正在删除…" : "删除截图", systemImage: "trash")
                 }
-                .disabled(deleting)
+                .disabled(deleting || !currentSnapshot)
                 .help("删除这张截图。外部原件和已发送的附件不受影响。")
                 .accessibilityIdentifier("screenshot-library-delete")
             }
