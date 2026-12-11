@@ -1,4 +1,4 @@
-name: Isolated Stable filtered draft persistence and restart
+name: Isolated Stable direct quit during filtered draft
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -25,7 +25,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Track filtered abandoned draft before clearing, after typing and on restart
+      - name: Check immediate typing and quit with an empty draft still focused
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
@@ -33,7 +33,20 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           p=Path("audit/task-filter.sh")
-          s=p.read_text().replace('NSArray *created=diff(all,[initial arrayByAddingObject:editor]);','NSArray *created=diff(after,prior);')
+          s=p.read_text()
+          start=s.index('if(!focusField(editor))return block')
+          end=s.index('if(![fieldVal(editor)',start)
+          s=s[:start]+'''if(!owned())return block(@"host not active");
+          for(NSNumber *code in @[@6,@14,@2]){keyCode(code.intValue,0);waitMS(135);}
+          logEvent(@"typedWithoutRefocus",@{@"body":fieldVal(editor),@"query":fieldVal(@"tasks-search")});
+          snap(@"00-typing",YES);
+          marker=@"zed";'''+s[end:]
+          start=s.index('if(!clearQuery())return block(@"cannot clear task query")')
+          end=s.index('snap(@"03-before-restart"',start)
+          s=s[:start]+'''NSArray *created=diff(after,prior);if(created.count!=1)return block(@"cannot find one new draft");
+          NSString *blankID=created[0];controlEditorID=editor;
+          logEvent(@"quitWithDraft",@{@"editor":editor,@"draft":blankID,@"body":fieldVal(blankID),@"query":fieldVal(@"tasks-search")});
+          '''+s[end:]
           p.write_text(s)
           PY
           open "$APP"
@@ -42,6 +55,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: draft132-${{ github.run_id }}
+          name: draftquit132-${{ github.run_id }}
           path: startup
           retention-days: 14
