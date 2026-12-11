@@ -413,6 +413,8 @@ macOS 27.0 arm64、Swift 6.4 的独立实验使用生产读取、SHA-256 与核�
 
 **0.0.10（130）卸载确认文案仍可复现，P2。** 公证工程候选 `0481d85` 中，从已停用的截图板行尾真实打开菜单和确认面板。对话框标题为「卸载模块？」，破坏性按钮为「卸载模块」，正文仅告知会保留资料。截图板名称被灰色背景及确认面板遮住，用户在最后一步无法从弹窗核对目标。第二份独立证据为 `39d9aa6` 同版本 DEBUG 宿主的 `lifecycle-uninstall-confirmation.png`，同样显示没有目标名的文案。PR #66 `2bea0935` 第 272–276 行仍使用固定字符串，本次对该 SHA 仅有源码证据。沿用本条，卸载执行及保留资料已有各自结论。将当前行的模块名带入确认标题；验收时分别从截图板、音乐板进入并取消，再确认移除一个隔离安装的模块。此次复审不新增交互时长。[公证候选实图](https://github.com/haohongfei2001-png/nearpane/actions/runs/48451098136/artifacts/16355349317) · [独立 DEBUG 对照](https://github.com/haohongfei2001-png/nearpane/actions/runs/48451097709/artifacts/16357562052) · [候选文案](https://github.com/haohongfei2001-png/nearpane/blob/2bea09359f6ab3b8bf424b0abf05ab37cbda60b9/Sources/NearpaneUI/ModuleManagementView.swift#L272-L276)
 
+**0.0.11（131）源码修复，待原生验证（2026-12-11）。** 基于 PR #68 固定候选 `10881c65`，隔离增量分支 `fix/011-module-uninstall-target` 的 `271eec40` 将模块管理行已有的 `ModulePresentation.title(manifest)` 传给共享卸载确认框，标题明确显示「卸载『截图板』？」或对应的实际模块名称；不增加确认步骤，保留原卸载目标 ID、取消、资料保留提示和移除机制。`978f9d30` 扩充现有 DEBUG 原生生命周期验收：两种模块分别核对真实确认标题、取消后安装回执及启用状态不变，再重新确认移除隔离截图模块并保留原有资料断言。两份 Swift 文件已在 macOS 27 通过语法解析；新增原生验收及完整构建尚未执行，不关闭本项的确认文案问题。原签名候选和生产更新源未动。
+
 ### NP-MODULE-REPOSITORY-001 — 模块启停与对应仓库状态联动
 
 - **优先级：** P1

@@ -186,7 +186,7 @@ private struct ModuleManagementRow: View {
                 .accessibilityIdentifier("module-favorite-" + manifest.id)
             }
             if let installation = modules?.installation, PublicReleasePreset.moduleIDs.contains(manifest.id) {
-                OfficialModuleControls(host: host, modules: modules, switches: switches, installation: installation, id: manifest.id)
+                OfficialModuleControls(host: host, modules: modules, switches: switches, installation: installation, id: manifest.id, moduleTitle: ModulePresentation.title(manifest))
             } else {
             Toggle("启用" + ModulePresentation.title(manifest), isOn: Binding(get: {
                 host.registry.preferences.first(where: { $0.id == manifest.id })?.enabled == true
@@ -265,6 +265,7 @@ struct OfficialModuleControls: View {
     let switches: ModuleSwitchCoordinator
     let installation: OfficialModuleStore
     let id: String
+    let moduleTitle: String
     @ViewState private var confirmsUninstall = false
 
     var body: some View {
@@ -304,7 +305,7 @@ struct OfficialModuleControls: View {
                 }
             }
         }
-        .confirmationDialog("卸载模块？", isPresented: $confirmsUninstall, titleVisibility: .visible) {
+        .confirmationDialog("卸载「\(moduleTitle)」？", isPresented: $confirmsUninstall, titleVisibility: .visible) {
             Button("卸载模块", role: .destructive) { switches.remove(id, host: host, modules: modules) }
             Button("取消", role: .cancel) {}
         } message: {

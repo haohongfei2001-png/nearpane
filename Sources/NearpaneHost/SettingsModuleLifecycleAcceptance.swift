@@ -378,12 +378,41 @@ enum SettingsModuleLifecycleAcceptance {
         try require("real-installed-payload-before-removal", FileManager.default.fileExists(atPath:
             container.appendingPathComponent("Riftlet.nearmodule/Contents/Resources/Riftlet_RiftletAdapters.bundle").path),
             ["installReceiptSHA256": digest(beforeReceipt)])
+        // Both removable modules must identify the actual target, including
+        // when the confirmation sheet covers the originating module row.
+        for (id, title) in [(BuiltinCatalog.lyrics, "音乐板"), (BuiltinCatalog.screenshots, "截图板")] {
+            let cancellationOutput = output.appendingPathComponent("uninstall-cancel-" + id, isDirectory: true)
+            try FileManager.default.createDirectory(at: cancellationOutput, withIntermediateDirectories: true)
+            let beforeEnabled = enabled(id)
+            let receipt = installation.root.appendingPathComponent("Installed/" + id + "/install-receipt.json")
+            let originalReceipt = try Data(contentsOf: receipt)
+            try await revealControl("module-open-" + id, in: window)
+            let selected = try await chooseRemoval(in: window, id: id, output: cancellationOutput)
+            try require("native-uninstall-cancel-menu-" + id, selected["passed"] as? Bool == true, selected)
+            let ready = await waitUntil {
+                guard let sheet = confirmationWindow(main: window) else { return false }
+                return identifiesRemovalTarget(sheet, expectedTitle: title)
+            }
+            try require("native-uninstall-confirmation-identifies-" + id, ready, ["expectedModule": title])
+            guard let sheet = confirmationWindow(main: window) else { throw Failure("The actual uninstall confirmation is unavailable.") }
+            try await image("lifecycle-uninstall-cancel-" + id, target: sheet)
+            let cancelled = try await clickRemovalConfirmation(in: sheet, owner: window, output: cancellationOutput,
+                buttonTitle: "取消", expecting: {
+                    confirmationWindow(main: window) == nil && installation.isInstalled(id) && enabled(id) == beforeEnabled
+                })
+            try require("native-uninstall-cancel-preserves-" + id,
+                cancelled["passed"] as? Bool == true && (try? Data(contentsOf: receipt)) == originalReceipt,
+                cancelled)
+        }
         try await revealControl("module-open-" + BuiltinCatalog.screenshots, in: window)
         let menu = try await chooseRemoval(in: window, id: BuiltinCatalog.screenshots, output: output)
         try require("native-module-menu-uninstall-item", menu["passed"] as? Bool == true, menu)
         let confirmationReady = await waitUntil { confirmationWindow(main: window) != nil }
         try require("native-removal-confirmation-visible", confirmationReady)
         guard let confirmation = confirmationWindow(main: window) else { throw Failure("The actual uninstall confirmation is unavailable.") }
+        try require("native-removal-confirmation-identifies-target", await waitUntil {
+            identifiesRemovalTarget(confirmation, expectedTitle: "截图板")
+        })
         try await image("lifecycle-uninstall-confirmation", target: confirmation)
         let confirmed = try await clickRemovalConfirmation(in: confirmation, owner: window, output: output, expecting: {
                 !installation.isInstalled(BuiltinCatalog.screenshots) && !enabled(BuiltinCatalog.screenshots)
@@ -679,15 +708,25 @@ enum SettingsModuleLifecycleAcceptance {
         }
     }
 
+    private static func identifiesRemovalTarget(_ sheet: NSWindow, expectedTitle: String) -> Bool {
+        let expected = "卸载「\(expectedTitle)」？"
+        if sheet.title == expected { return true }
+        return UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: sheet).contains { row in
+            ["label", "title", "value"].contains { (row[$0] as? String) == expected }
+        }
+    }
+
     /// The actual AppKit confirmation button can have AXUnknown on its NSButton
     /// wrapper. Resolve only the exact destructive title in this owner's sheet;
     /// do not broaden the shared AX role matcher or invoke the removal model.
     private static func clickRemovalConfirmation(in sheet: NSWindow, owner: NSWindow, output: URL,
+                                                  buttonTitle: String = "卸载模块",
                                                   expecting expected: () -> Bool) async throws -> Facts {
         let before = expected()
         let attached = sheet !== owner && (sheet.sheetParent === owner || owner.attachedSheet === sheet)
         var evidence: Facts = ["passed": false, "expectedBeforeAction": before, "attachedToSettingsWindow": attached,
             "method": "One AppKit mouse event pair at the unique enabled NSButton in the verified uninstall sheet",
+            "selectedButton": buttonTitle,
             "constructedDialog": false, "directRemoveCall": false,
             "nodesBefore": UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: sheet)]
         defer {
@@ -722,7 +761,7 @@ enum SettingsModuleLifecycleAcceptance {
         evidence["destructiveButtonCount"] = destructive.count
         evidence["cancelButtonCount"] = cancel.count
         guard destructive.count == 1, cancel.count == 1 else { return evidence }
-        let frame = destructive[0].frame
+        let frame = (buttonTitle == "取消" ? cancel[0] : destructive[0]).frame
         evidence["buttonFrame"] = NSStringFromRect(frame)
         var delivered = false
         let monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
