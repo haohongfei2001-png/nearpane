@@ -189,6 +189,7 @@ enum SettingsExperienceAcceptance {
                 navigation.selectedPageIdentifier == "tray" && navigation.selectedSectionIdentifier == "settings"
             }, fallback: { navigation.showModule(BuiltinCatalog.screenshots) })
             try await picture("11-screenshot-settings-light")
+            visible("settings-tray-default-capture", "screenshot-default-loaded")
             visible("settings-tray-duration", "screenshot-duration-loaded")
             check("screenshot-back-origin", navigation.canGoBack, "The archive origin is retained while editing screenshot settings.")
             try await input("main-go-back", "settings-return-to-archive", expected: {
@@ -287,7 +288,8 @@ enum SettingsExperienceAcceptance {
         case "nearpane-accent": return (["强调色"], ["AXPopUpButton"])
         case "sidebar-position": return (["停靠位置"], ["AXRadioGroup"])
         case "sidebar-width": return (["侧栏宽度", "宽度"], ["AXSlider"])
-        case "np.fullscreen.enabled": return (["显示小竖栏"], toggle)
+        case "np.fullscreen.enabled": return (["显示纵向按钮板"], toggle)
+        case "settings-tray-default-capture": return (["默认截图方式"], ["AXPopUpButton"])
         case "settings-tray-duration": return (["截图在侧栏的显示时长"], ["AXPopUpButton"])
         case "settings-file-duration": return (["文件在侧栏的显示时长"], ["AXPopUpButton"])
         case "nearpane-lyrics-translation": return (["显示翻译"], toggle)

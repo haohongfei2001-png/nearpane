@@ -134,6 +134,7 @@ public final class EdgeWindowController: NSWindowController {
         super.init(window: panel)
         surface.addSubview(resizeGrip)
         resizeGrip.changed = { [weak self] value, ended in self?.resize(to: value, ended: ended) }
+        display.boardChanged = { [weak self] in self?.scheduleContentRefit() }
         display.selectionChanged = { [weak self] _ in self?.scheduleContentRefit() }
         display.updateMaterial = { [weak self] layout, notesHeight in
             guard let self, let placement, let size = window?.frame.size else { return }

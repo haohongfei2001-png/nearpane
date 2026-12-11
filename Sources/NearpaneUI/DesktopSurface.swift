@@ -7,6 +7,9 @@ private typealias ViewState<T> = State<T>
     var id: String?
     var primaryID: String?
     var viewport: WorkbenchViewport?
+    // A constrained board can keep the same measured bounds while its
+    // intrinsic button count or the reserved capture slots change.
+    @ObservationIgnored var boardChanged: (() -> Void)?
     @ObservationIgnored var selectionChanged: ((String?) -> Void)?
     var referenceHeight: Double?
     var referenceWidth: Double?

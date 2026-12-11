@@ -75,7 +75,7 @@ import NearpaneCore
         if state.phase == .native {
             host.reportFullscreen(state.permitsTool(at: uptime)
                 ? "已识别本屏原生全屏，普通面板已收起。"
-                : "全屏状态暂时无法核对，侧栏仍可从竖条展开。", on: id)
+                : "全屏状态暂时无法核对，可使用屏幕边缘的按钮板。", on: id)
         } else if restoredOwnPresentation {
             host.reportFullscreen(nil, on: id)
         } else if accepted, state.returnEvidence == .unconfirmedSource {

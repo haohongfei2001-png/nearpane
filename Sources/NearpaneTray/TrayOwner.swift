@@ -458,7 +458,7 @@ final class TrayOwner {
 
 public enum TrayCapture: CaseIterable, Hashable {
     case window, region, fullScreen, system
-    static var menuCases: [Self] { [.window, .region, .fullScreen] }
+    public static var menuCases: [Self] { [.window, .region, .fullScreen] }
     var mode: ScreenshotMode? {
         switch self { case .region: .region; case .window: .window; case .fullScreen: .fullScreen; case .system: nil }
     }

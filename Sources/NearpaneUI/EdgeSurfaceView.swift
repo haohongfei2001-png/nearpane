@@ -155,6 +155,7 @@ public struct EdgeSurfaceView: View {
             proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
         }
         .onChange(of: composition.overflowBoard != nil) { _, _ in
+            display?.boardChanged?()
             scrollOffset = 0
             proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
         }
@@ -173,6 +174,7 @@ public struct EdgeSurfaceView: View {
             if let id { presentDomain(id) }
         }
         .onChange(of: host.registry.preferences) { _, preferences in
+            display?.boardChanged?()
             domainSelection.reconcile(availableModuleIDs: Set(preferences.filter(\.enabled).map(\.id)))
         }
         .onChange(of: selectedModuleNeedsRecovery, initial: true) { _, needsRecovery in
@@ -209,7 +211,8 @@ public struct EdgeSurfaceView: View {
         .onChange(of: modules?.fileTray.importedFilesRevision ?? 0) { old, next in
             if next != old { presentDomain(BuiltinCatalog.files, automatic: true) }
         }
-        .onChange(of: captureActive, initial: true) { _, active in
+        .onChange(of: captureActive, initial: true) { old, active in
+            if old != active { display?.boardChanged?() }
             if active {
                 scrollOffset = 0
                 proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)

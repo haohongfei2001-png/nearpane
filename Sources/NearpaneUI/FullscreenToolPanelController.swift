@@ -178,6 +178,7 @@ private struct ToolPresentation: Equatable {
             previousLayout = layout; previousNotes = height
             scheduleRefit()
         }
+        display.boardChanged = { [weak self] in self?.scheduleRefit() }
         display.selectionChanged = { [weak self] id in
             DispatchQueue.main.async { [weak self] in
                 guard let self, isCurrent(binding), domainSelection.activeModuleID == id else { return }
@@ -300,6 +301,7 @@ private struct ToolPresentation: Equatable {
         window?.orderOut(nil)
         window?.contentView = nil
         previousLayout = nil; previousNotes = nil
+        display.boardChanged = nil
         display.selectionChanged = nil
         dragMargin.cancel()
         dragMargin.removeFromSuperview()
