@@ -264,6 +264,38 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
                     ctl("click",*a[1])
                     time.sleep(.5)
                     emit("lyrics-copy-clear",hit=fresh,music=read("after-deselect"))
+                if __import__("os").environ.get("NP_TEST_LYRIC_RANGE")=="1":
+                    def verified_point(cue,offset):
+                        name="PATROL LINE %02d"%cue[0]
+                        pt=[cue[1][0]+offset,cue[1][1]]
+                        ctl("hover",*pt)
+                        hit=ctl("rowhit",*pt,name)
+                        matched=hit.get("pid")==host and any(name in (r.get("value"),r.get("title"),r.get("description")) for r in hit.get("ancestors",[]))
+                        emit("range-point",name=name,point=pt,matched=matched,hit=hit)
+                        require(matched,"Cannot verify synthetic lyric at endpoint")
+                        return pt
+                    def copy_range(label,first,last):
+                        # Explicitly clear any selection outside the drag start and verify both glyphs again.
+                        ctl("click",*verified_point(first,0))
+                        time.sleep(.35)
+                        rev=first[0]>last[0]
+                        start=verified_point(first,48 if rev else -48)
+                        stop=verified_point(last,-48 if rev else 48)
+                        require(ctl("front").get("pid")==host,"Focus changed")
+                        subprocess.run(["pbcopy"],input=b"np-lyric-copy-control",check=True)
+                        posted=ctl("drag",*start,*stop).get("posted")
+                        time.sleep(.4)
+                        command(["/usr/sbin/screencapture","-x",out/(label+".png")])
+                        require(posted and ctl("front").get("pid")==host,"Drag not verified")
+                        subprocess.run(["osascript","-e",'tell application "System Events" to keystroke "c" using command down'],check=True,timeout=6)
+                        time.sleep(.45)
+                        clip=subprocess.check_output(["pbpaste"],timeout=5).decode("utf-8","replace")
+                        emit("range-result",trial=label,start=start,stop=stop,posted=posted,
+                             copied=clip if re.fullmatch(r"[PATROLIN0-9\s]{1,90}",clip) else None,
+                             unchanged=clip=="np-lyric-copy-control",length=len(clip),music=read(label))
+                    for label,first,last in [("single-a",a,a),("single-b",b,b),("forward",a,b),("backward",b,a),("forward-repeat",a,b)]:
+                        try:copy_range(label,first,last)
+                        except Exception as exc:emit("range-partial",trial=label,why=str(exc)[:150])
             except Exception as exc:
                 emit("lyrics-copy-partial",reason=str(exc)[:200])
         # One distinct full-window case: close the real sidebar content, then
