@@ -25,7 +25,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Verify menu minimization, rail hit on Desktop B and real restore on return
+      - name: Restore and type on Desktop B before returning to the original notebook
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
@@ -35,7 +35,7 @@ jobs:
           sleep 1
           sed '/^import uuid$/,$d' audit/usage-009-native-fullscreen.py > audit/prepare-desktop.py
           OUT="$PWD/startup/prepare" python3 audit/prepare-desktop.py
-          "$RUNNER_TEMP/space-probe" "$APP" "$PWD/startup/desktop" rail
+          NP_SPACE_NOTE=1 "$RUNNER_TEMP/space-probe" "$APP" "$PWD/startup/desktop" rail
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
