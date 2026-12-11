@@ -1118,7 +1118,7 @@ public final class TrayModule: HostModule {
     public func startBoardCapture() {
         guard active, !captureSessionActive, pendingBoardCapture == nil else { return }
         if connected {
-            beginBoardCapture(defaultCapture)
+            beginBoardCapture()
             return
         }
         // The first press can arrive while the shared library is still opening.
@@ -1128,15 +1128,15 @@ public final class TrayModule: HostModule {
             await prepareCaptureDomain()
             guard !Task.isCancelled else { return }
             pendingBoardCapture = nil
-            if !captureSessionActive { beginBoardCapture(defaultCapture) }
+            if !captureSessionActive { beginBoardCapture() }
         }
     }
 
-    private func beginBoardCapture(_ action: TrayCapture) {
+    private func beginBoardCapture() {
         guard active, connected, captureEntry else { return }
         cancelArrival()
         dismissBoardAttachmentFeedback()
-        owner?.capture(action)
+        owner?.capture(defaultCapture)
         acceptanceEvent?("trayButton")
     }
 
@@ -1144,9 +1144,8 @@ public final class TrayModule: HostModule {
     /// PNGs already handed to the importer have their own independent lifetime.
     func pressBoardMode(_ action: TrayCapture) {
         guard captureSessionActive, TrayCapture.menuCases.contains(action) else { return }
-        let exiting = captureSelection == action
-        endBoardCapture()
-        if !exiting { beginBoardCapture(action) }
+        if captureSelection == action { endBoardCapture() }
+        else { owner?.capture(action, replacingPending: true) }
     }
 
     public func endBoardCapture() {

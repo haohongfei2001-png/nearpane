@@ -310,11 +310,12 @@ final class TrayOwner {
         exposureChanged(false)
     }
 
-    func capture(_ action: TrayCapture) {
+    func capture(_ action: TrayCapture, replacingPending: Bool = false) {
         guard !cancelled, captureEntry, systemCapture == nil else { return }
         guard reviewCaptureWindow == nil || action == .system else { report("副屏验收仅允许已登记的系统截图目标。"); return }
         publishCaptureIssue(nil)
         guard hasCapturePermission() else {
+            if replacingPending { cancelCapture() }
             publishCaptureIssue("需要屏幕录制权限才能截图，可在 Nearpane 的权限引导中授权。")
             capturePermissionRequired?()
             return
@@ -361,6 +362,11 @@ final class TrayOwner {
             } catch { exposureChanged(false); publishCaptureIssue("无法启动系统截图。") }
         } else {
             let controller = captureController ?? makeInteractiveCapture(output)
+            // Riftlet's start(mode:) on a live selector invalidates the old
+            // pointer gesture in place, preserving overlay windows and focus.
+            // A pending countdown/exposure, however, would run to completion
+            // in the former mode. A direct board switch must retire that work.
+            if replacingPending && controller.isCapturing { cancelCapture() }
             captureController = controller
             selectedCapture = action
             let requestID = UUID()

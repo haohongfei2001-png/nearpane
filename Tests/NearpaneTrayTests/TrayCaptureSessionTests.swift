@@ -476,6 +476,55 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
+    @Test func switchingBoardModesInPlaceInvalidatesGesturesWithoutTakingAFullScreenShot() async throws {
+        let f = try CaptureFixture()
+        try f.module.start()
+        await f.module.connect()
+        f.module.startBoardCapture()
+        let session = try #require(f.controller.activeSessionID)
+        let oldCancel = try #require(f.controller.onCancel)
+        let oldError = try #require(f.controller.onError)
+        f.controller.pointerDown(at: CGPoint(x: 60, y: 70))
+        f.controller.pointerDragged(to: CGPoint(x: 210, y: 190))
+        f.module.pressBoardMode(.fullScreen)
+        f.controller.pointerUp(at: CGPoint(x: 210, y: 190))
+        oldCancel()
+        oldError(.screenRecordingPermissionRequired)
+        #expect(f.module.captureSelection == .fullScreen && f.module.issue == nil)
+        for _ in 0..<5 {
+            for mode in TrayCapture.menuCases {
+                f.module.pressBoardMode(mode)
+                #expect(f.controller.activeSessionID == session && f.module.captureSelection == mode)
+                #expect(f.controller.currentMode == mode.mode)
+            }
+        }
+        #expect(!f.controller.isCapturing && f.output.requests.isEmpty && f.output.cancellations == 0)
+        #expect(f.module.defaultCapture == .region)
+        f.controller.cancel()
+        #expect(!f.module.captureSessionActive && f.module.captureSelection == nil)
+        await f.close()
+    }
+
+    @Test func boardModeSwitchRejectsLateExposureWithoutLosingTheNewSelector() async throws {
+        let f = try CaptureFixture()
+        try f.module.start()
+        await f.module.connect()
+        f.module.startBoardCapture()
+        let oldSession = try #require(f.controller.activeSessionID)
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        f.module.pressBoardMode(.fullScreen)
+        #expect(f.controller.isActive && f.controller.activeSessionID != oldSession)
+        #expect(f.output.cancellations == 1 && !f.controller.isCapturing)
+        try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
+        let late = try #require(f.output.latestFile)
+        try await until { !FileManager.default.fileExists(atPath: late.path) }
+        #expect(try await f.store.assets().isEmpty)
+        #expect(f.module.captureSelection == .fullScreen && f.output.requests.count == 1)
+        #expect(f.module.defaultCapture == .region)
+        await f.close()
+    }
+
     @Test(arguments: [true, false])
     func firstCameraClickJoinsOpeningLibraryAndCanBeRetiredBeforeItOpens(cancel: Bool) async throws {
         let gate = AsyncStream<Void>.makeStream()
