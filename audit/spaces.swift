@@ -511,28 +511,10 @@ func runScenario() {
                                 checkOwner("03i-before")
                                 if pair(true),textEditor()==original,(value(side,kAXValueAttribute) as? String)=="space"+original,
                                  let front=NSWorkspace.shared.frontmostApplication,[pid,tePID].contains(front.processIdentifier) {
-                                    func editMenu(_ name:String)->Bool {
-                                        guard pair(true), NSWorkspace.shared.frontmostApplication?.processIdentifier==tePID,
-                                          let m=value(AXUIElementCreateApplication(tePID),kAXMenuBarAttribute), CFGetTypeID(m)==AXUIElementGetTypeID() else{return false}
-                                        func tapItem(_ node:AXUIElement,_ label:String)->Bool{
-                                            guard let frame=axRect(node) else{return false}
-                                            let p=CGPoint(x:frame.midX,y:frame.midY)
-                                            var hit:AXUIElement?;var holder:pid_t = -1
-                                            guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(),Float(p.x),Float(p.y),&hit) == .success,let hit,AXUIElementGetPid(hit,&holder) == .success else{return false}
-                                            let title=value(hit,kAXTitleAttribute) as? String ?? ""
-                                            record("item",["actual":holder,"title":title,"label":label,"enabled":value(hit,kAXEnabledAttribute) as? Bool ?? false,"pt":NSStringFromPoint(p)])
-                                            guard holder==tePID,title.hasPrefix(label),value(hit,kAXEnabledAttribute) as? Bool==true else{return false}
-                                            click(p);nap(0.55);return true
-                                        }
-                                        guard let barItem=(value(m as! AXUIElement,kAXChildrenAttribute) as? [AXUIElement] ?? []).first(where:{value($0,kAXTitleAttribute) as? String=="Edit"}),tapItem(barItem,"Edit") else{return false}
-                                        snap("menu-"+name)
-                                        guard let leaf=walk([barItem],match:{_,el in value(el,kAXRoleAttribute) as? String=="AXMenuItem" && (value(el,kAXTitleAttribute) as? String ?? "").hasPrefix(name)}).first else{return false}
-                                        return tapItem(leaf,name)
+                                    key(7,flags:.maskCommand);nap(0.7);checkOwner("03j-key-cut")
+                                    if pair(true),NSWorkspace.shared.frontmostApplication?.processIdentifier==front.processIdentifier {
+                                        key(6,flags:.maskCommand);nap(0.8);checkOwner("03k-recover")
                                     }
-                                    if editMenu("Cut"){
-                                        checkOwner("03j-menu-cut")
-                                        if textEditor().isEmpty && editMenu("Undo"){checkOwner("03k-menu-undo")}
-                                    } else {snap("blocked-menu");key(53);nap(0.45)}
                                 }
                             }
                         }
