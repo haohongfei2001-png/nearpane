@@ -1,4 +1,4 @@
-name: Check 132 real strip reopening and pointer passthrough
+name: Check visible strip near all four edges
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -25,12 +25,30 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Verify clicks below visible surface before and after restoring
+      - name: Probe the four visible edges and record any center recovery
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
           NP_MENU_MINI: '1'
-          NP_BELOW: '1'
         run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("audit/ime.sh")
+          s=p.read_text()
+          a=s.index('static BOOL expandTiny(void)')
+          b=s.index('static void testBelow',a)
+          s=s[:a]+s[a:b].replace('expandTiny(void)','expandTiny(int edge)').replace('AXUIElementRef sys=',"""if(edge==0)p.y-=height/2-4;
+          if(edge==1)p.y+=height/2-4;
+          if(edge==2)p.x-=width/2-4;
+          if(edge==3)p.x+=width/2-4;
+          AXUIElementRef sys=""")+s[b:]
+          a=s.index('if(getenv("NP_MENU_MINI"))')
+          b=s.index('TISInputSourceRef original=',a)
+          s=s[:a]+s[a:b].replace('i<2','i<4').replace('!expandTiny()','!expandTiny(i)').replace('testBelow(tag);','''BOOL still=NO;
+          for(NSDictionary *w in winList())if([w[@"bounds"][@"Width"] intValue]==44 && [w[@"bounds"][@"Height"] intValue]==82)still=YES;
+          logEvent(@"edgeResult",@{@"edge":@(i),@"still":@(still),@"wins":winList()});
+          if(still){waitMS(700);snap([tag stringByAppendingString:@"-stillTiny"],YES);if(!expandTiny(-1))return 80;waitMS(850);snap([tag stringByAppendingString:@"-center"],YES);}''')+s[b:]
+          p.write_text(s)
+          PY
           open "$APP"
           sleep 3
           open "$APP"
@@ -39,6 +57,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: rail132-${{ github.run_id }}
+          name: strip4-${{ github.run_id }}
           path: startup
           retention-days: 14
