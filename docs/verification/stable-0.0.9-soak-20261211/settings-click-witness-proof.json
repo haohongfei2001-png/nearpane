@@ -1,0 +1,344 @@
+{
+  "issue": "NP-SETTINGS-PERF-001",
+  "version": "0.0.9 (129)",
+  "system": "isolated macOS 27.2 (26B123)",
+  "triggerShanghai": "2026-12-11T19:07:25.923+08:00",
+  "originalFramesSHA256": [
+    "08a0cdf699f11699dd0c44889ec3a6d2f1f5b9ad96d4daf27355c6d3661afbd0",
+    "be10cc51dd1fbc468d630dc308a0fd752c92a43a27b7fc6fa81a45821ab10d37"
+  ],
+  "initialAttempt": "模块页仍选中。原次没有访客按下和抬起证据，不能判断是否送达，排除出产品复现统计。",
+  "comparison": [
+    {
+      "when": "2026-12-11T19:10:55.489+08:00",
+      "source": "library",
+      "target": "modules",
+      "point": [
+        311,
+        152
+      ],
+      "number": 1833,
+      "frame": {
+        "X": 246,
+        "Height": 779,
+        "Y": 41,
+        "Width": 878
+      },
+      "menuBar": [
+        "TextEdit",
+        "File"
+      ],
+      "trace": [
+        {
+          "y": 225,
+          "down": false,
+          "epoch": 1796987455.672864,
+          "x": 565
+        },
+        {
+          "down": false,
+          "epoch": 1796987455.782185,
+          "x": 310,
+          "y": 151
+        },
+        {
+          "x": 310,
+          "y": 151,
+          "epoch": 1796987455.824168,
+          "down": true
+        },
+        {
+          "x": 310,
+          "epoch": 1796987455.863282,
+          "down": false,
+          "y": 151
+        }
+      ],
+      "first": "modules",
+      "later": "modules",
+      "label": "未启用1",
+      "sameWindow": true,
+      "hashes": [
+        "f484cbd81bb105f68a81eddb2194a0c01865f24fd0c77e015dd5bd2cc5bb7bd9",
+        "b8f2883652e84bfc3baa263a03325670041bee1e6aeb12b88bc4482c938312c5",
+        "b8f2883652e84bfc3baa263a03325670041bee1e6aeb12b88bc4482c938312c5"
+      ]
+    },
+    {
+      "when": "2026-12-11T19:10:59.244+08:00",
+      "source": "modules",
+      "target": "settings",
+      "point": [
+        311,
+        237
+      ],
+      "number": 1833,
+      "frame": {
+        "X": 246,
+        "Height": 779,
+        "Y": 41,
+        "Width": 878
+      },
+      "menuBar": [
+        "TextEdit",
+        "File"
+      ],
+      "trace": [
+        {
+          "down": false,
+          "x": 310,
+          "y": 151,
+          "epoch": 1796987459.425484
+        },
+        {
+          "y": 236,
+          "x": 310,
+          "down": false,
+          "epoch": 1796987459.549006
+        },
+        {
+          "x": 310,
+          "y": 236,
+          "down": true,
+          "epoch": 1796987459.568729
+        },
+        {
+          "down": false,
+          "x": 310,
+          "epoch": 1796987459.6298761,
+          "y": 236
+        }
+      ],
+      "first": "settings",
+      "later": "settings",
+      "label": "通用",
+      "sameWindow": true,
+      "hashes": [
+        "1029bc9d445371a8b55c0a4e6907739d2d49ede8687612c060b61749560cd711",
+        "6b1bad199ddc9dfdeb03d243a5a2c0656907ef7573f392580c890fa094f48f65",
+        "6b1bad199ddc9dfdeb03d243a5a2c0656907ef7573f392580c890fa094f48f65"
+      ]
+    },
+    {
+      "when": "2026-12-11T19:11:03.589+08:00",
+      "source": "settings",
+      "target": "library",
+      "point": [
+        311,
+        194
+      ],
+      "number": 1833,
+      "frame": {
+        "X": 246,
+        "Height": 779,
+        "Y": 41,
+        "Width": 878
+      },
+      "menuBar": [
+        "TextEdit",
+        "File"
+      ],
+      "trace": [
+        {
+          "epoch": 1796987463.7728891,
+          "x": 310,
+          "y": 236,
+          "down": false
+        },
+        {
+          "epoch": 1796987463.897289,
+          "y": 193,
+          "down": false,
+          "x": 310
+        },
+        {
+          "epoch": 1796987463.9140391,
+          "x": 310,
+          "down": true,
+          "y": 193
+        },
+        {
+          "x": 310,
+          "down": false,
+          "epoch": 1796987463.969798,
+          "y": 193
+        }
+      ],
+      "first": "library",
+      "later": "library",
+      "label": "截图",
+      "sameWindow": true,
+      "hashes": [
+        "6b1bad199ddc9dfdeb03d243a5a2c0656907ef7573f392580c890fa094f48f65",
+        "3cef42b476843b8686b573b004826158aa2c6445d9971403bf5a1fecf6762998",
+        "3cef42b476843b8686b573b004826158aa2c6445d9971403bf5a1fecf6762998"
+      ]
+    },
+    {
+      "when": "2026-12-11T19:11:07.449+08:00",
+      "source": "library",
+      "target": "settings",
+      "point": [
+        275,
+        237
+      ],
+      "number": 1833,
+      "frame": {
+        "X": 246,
+        "Height": 779,
+        "Y": 41,
+        "Width": 878
+      },
+      "menuBar": [
+        "TextEdit",
+        "File"
+      ],
+      "trace": [
+        {
+          "epoch": 1796987467.6353111,
+          "down": false,
+          "y": 193,
+          "x": 310
+        },
+        {
+          "y": 236,
+          "x": 274,
+          "down": false,
+          "epoch": 1796987467.7566
+        },
+        {
+          "y": 236,
+          "epoch": 1796987467.829432,
+          "x": 274,
+          "down": true
+        },
+        {
+          "x": 274,
+          "down": false,
+          "epoch": 1796987467.864956,
+          "y": 236
+        }
+      ],
+      "first": "settings",
+      "later": "settings",
+      "label": "通用",
+      "sameWindow": true,
+      "hashes": [
+        "3cef42b476843b8686b573b004826158aa2c6445d9971403bf5a1fecf6762998",
+        "6b1bad199ddc9dfdeb03d243a5a2c0656907ef7573f392580c890fa094f48f65",
+        "6b1bad199ddc9dfdeb03d243a5a2c0656907ef7573f392580c890fa094f48f65"
+      ]
+    },
+    {
+      "when": "2026-12-11T19:11:11.849+08:00",
+      "source": "settings",
+      "target": "modules",
+      "point": [
+        311,
+        152
+      ],
+      "number": 1833,
+      "frame": {
+        "X": 246,
+        "Height": 779,
+        "Y": 41,
+        "Width": 878
+      },
+      "menuBar": [
+        "TextEdit",
+        "File"
+      ],
+      "trace": [
+        {
+          "x": 274,
+          "y": 236,
+          "down": false,
+          "epoch": 1796987472.033014
+        },
+        {
+          "y": 151,
+          "epoch": 1796987472.141087,
+          "down": false,
+          "x": 310
+        },
+        {
+          "x": 310,
+          "down": true,
+          "epoch": 1796987472.176426,
+          "y": 151
+        },
+        {
+          "epoch": 1796987472.2304049,
+          "x": 310,
+          "y": 151,
+          "down": false
+        }
+      ],
+      "first": "modules",
+      "later": "modules",
+      "label": "未启用1",
+      "sameWindow": true,
+      "hashes": [
+        "6b1bad199ddc9dfdeb03d243a5a2c0656907ef7573f392580c890fa094f48f65",
+        "f4d29c6e0c869446e60a37b8044a07c8c88a4683386686e5fef5158f50d48e17",
+        "4ffbed56d561bf9b0ced451692de3e0c7486e6e6846bcc4c1578246048ed82af"
+      ]
+    },
+    {
+      "when": "2026-12-11T19:11:15.611+08:00",
+      "source": "modules",
+      "target": "settings",
+      "point": [
+        374,
+        237
+      ],
+      "number": 1833,
+      "frame": {
+        "X": 246,
+        "Height": 779,
+        "Y": 41,
+        "Width": 878
+      },
+      "menuBar": [
+        "TextEdit",
+        "File"
+      ],
+      "trace": [
+        {
+          "x": 310,
+          "down": false,
+          "epoch": 1796987475.796496,
+          "y": 151
+        },
+        {
+          "down": false,
+          "y": 236,
+          "epoch": 1796987475.9069781,
+          "x": 373
+        },
+        {
+          "x": 373,
+          "y": 236,
+          "epoch": 1796987475.9465961,
+          "down": true
+        },
+        {
+          "x": 373,
+          "epoch": 1796987476.003833,
+          "down": false,
+          "y": 236
+        }
+      ],
+      "first": "settings",
+      "later": "settings",
+      "label": "通用",
+      "sameWindow": true,
+      "hashes": [
+        "4ffbed56d561bf9b0ced451692de3e0c7486e6e6846bcc4c1578246048ed82af",
+        "6b1bad199ddc9dfdeb03d243a5a2c0656907ef7573f392580c890fa094f48f65",
+        "6b1bad199ddc9dfdeb03d243a5a2c0656907ef7573f392580c890fa094f48f65"
+      ]
+    }
+  ],
+  "limit": "首次与延迟回读均有截图、OCR 和跨系统操作开销，不是原生延迟基准。"
+}
