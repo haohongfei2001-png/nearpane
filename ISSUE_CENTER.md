@@ -2635,3 +2635,7 @@ GitHub 的两条检查注解确认 macOS arm64 容量受限，多次尝试后仍
 - 固定签名、公证成品 `10881c65` 在独立 macOS 26 runner 的 Apple Music 中播放两首合成 WAV。真实曲目切换、宿主观察两曲、宿主暂停/继续播放、宿主上首/下首均通过；正常退出及写锁释放通过。见 [原始回执及 AX 证据](https://github.com/haohongfei2001-png/nearpane/actions/runs/48692861575/artifacts/16477641984)。
 - 完整歌词验收 PARTIAL：旧脚本点击模块内容后仍查找旧设置页的 `nearpane-lyrics-import`，而 131 原生 AX 显示已进入完整歌词仓库，存在 `archive-lyrics-settings` 和 `lyrics-empty-import`。源码 SettingsView/ MainWindowNavigation 与 AX 一致。当前失败仅证实旧导航选择器未命中，未实际完成导入/定位/逐句播放，不据此判定功能已通过或已损坏。
 - QA 分支 `97c6b546` 改用当前仓库页设置入口并等待原生导入控件；[复验](https://github.com/haohongfei2001-png/nearpane/actions/runs/48693582506) 已触发，尚未完成。本次未改动签名产品 Sources、正式更新源或用户安装。
+
+**第 22 批第四段及结算。** 同一 0.0.11（131）ad-hoc 工程候选，从权限设置返回记事本四次，依次使用查找关、开、开、关。24 次窗口采样均未见历史上遮挡编辑器的 101 层浮窗；四组前后截图和正文中心系统命中一致，全文哈希未变。两次实点恢复查找均回到查询框并读到 `probe`。本路径本次未复现遮挡。另一路隐藏/恢复请求均返回 false，未计作成功。第四段持续交互 596.003 秒，加四组针对遮挡延迟出现的首末采样 28.269 秒，共 **624.272 秒**。[末次产物 16476004628](https://github.com/haohongfei2001-png/nearpane/actions/runs/48681746200/artifacts/16476004628)
+
+四段串行有效秒数为 603.993、655.234、616.850、624.272，合计 **2500.349 秒（41 分 40.349 秒）**。2400 秒下限缺口为 0，距满 60 分钟差 1099.651 秒。启动 49.548 秒另列。下一批正在独立核对同名导出时取消与确认替换及 TextEdit 全文收件。[第 23 批](https://github.com/haohongfei2001-png/nearpane/actions/runs/48691833284)
