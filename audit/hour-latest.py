@@ -87,9 +87,10 @@ try:
                  budget=150)
     elif theme == 1 and args.sequence // 4 == 18:
         scenario("music", ["python3", tools/"music_use.py", args.app, out/"music", *identity, "--lyrics"], budget=330)
-    elif theme == 1 and args.sequence // 4 in (15, 16, 17):
+    elif theme == 1 and args.sequence // 4 in (15, 16, 17, 27):
         scenario("dual-display", ["python3", tools/"displays.py"],
-                 {"APP": str(args.app), "OUT": str(out/"dual-display")}, budget=200)
+                 {"APP": str(args.app), "OUT": str(out/"dual-display"),
+                  "NP_SCREEN_NOTE": "1" if args.sequence // 4 == 27 else "0"}, budget=200)
     elif theme == 1 and args.sequence // 4 == 14 and tuple(map(int, os.environ["USAGE_VERSION"].split("."))) >= (0, 0, 11):
         scenario("retained-notebook-history", ["python3", tools/"usage-009-physical-search.py"],
                  {"APP": str(args.app), "OUT": str(out/"retained-history"), "NP_RETAINED_HISTORY":"1"}, budget=180)
