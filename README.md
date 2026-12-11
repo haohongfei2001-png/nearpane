@@ -1,49 +1,59 @@
 # Nearpane
 
-Nearpane 是 macOS 桌面伴随式工作台。**0.0.9（129）** 使用按钮板选择功能、工作板直接操作，集中完善记事本保存与查找、长列表待办、文件交付、截图和原生窗口交互。音乐板和记事本默认启用；截图板按需下载安装，文件板与待办板内置、默认关闭。
+Nearpane 是 macOS 桌面伴随式工作台。它把截图、文件、音乐、连续记事本、待办及桌面空间调度整合为一个产品；日常操作以侧栏内的直接使用为主，主窗口负责模块管理、资料仓库和设置。
 
-**唯一产品开发主线：`main`。** 本分支保存最新集成产品；正式成品由不可变版本标签确定。产品定义与现行裁决见 [PRODUCT_CONSTITUTION.md](PRODUCT_CONSTITUTION.md) 和[视觉设计权威](design/NEARPANE-VISUAL-AUTHORITY.md)，开发遵守 [AGENTS.md](AGENTS.md)。
+## 当前开发与发行状态
 
-**下载与发行状态：** 适用于 Apple 芯片 Mac、macOS 26.0 或更高版本。打开 DMG，将 Nearpane 拖入“应用程序”。实际发布版本、安装包与校验信息以[官网下载](https://nearpane.com/#download)及[发行状态](https://nearpane.com/release-notes.html)为准；既有用户继续使用[签名自动更新通道](https://nearpane.com/updates/nearpane/appcast.xml)。
+- **Stable 当前开发候选：0.0.12（132）**，开发分支 `feature/stable-012-continuity`，对应 [PR #70](https://github.com/haohongfei2001-png/nearpane/pull/70)。这是开发候选，不是公开正式发行版。
+- **最新公开 Stable 正式版：0.0.9（129）**。可从[官网下载](https://nearpane.com/#download)，发行身份和校验信息见 [GitHub Release](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.9)。
+- **Beta R4：** 由 [PR #16](https://github.com/haohongfei2001-png/nearpane/pull/16) 独立推进，尚未正式发行。R4 的工程候选和未完成能力不属于 Stable 正式版。
 
-**0.0.9 的安装与操作：** [发行说明](docs/release/0.0.9/RELEASE-NOTES.md) · [安装与使用](docs/release/0.0.9/INSTALL.md)。按钮板最多保留四个常用入口，其余从“更多”访问；选择入口后呈现一个工作板，再次点击当前入口可收起。截图入口先打开工作板，再由窗口、区域、全屏三个按钮开始截图，图片区保留连续历史。侧栏最小化与原生全屏采用同一个 44 × 82 pt 可见竖条，四边均保持纵向，点击恢复同一侧栏。
+候选构建、签名/公证、安装升级验收和公开发行是不同阶段。不得把工程构建或 PR 状态描述成已公开发行。
 
-**验证范围：** 本轮签名构建已取得记事本查找首键与选区、15 条旧待办、已确认中文的保存与重启、真实网页草稿文件附加等定向通过证据；各项记录保留其实际源码和成品身份。未变更新机制按[自动更新继承说明](docs/verification/stable-0.0.9-native/automatic-update-inheritance.md)继承证据，本轮未重新执行 127 → 129 的完整自动安装周期。成品资格、安装及分发结果由正式发行记录分别说明。历史截图拖出时的 malloc 内存损坏仍未定位，继续保留为开放问题；详见 [ISSUE_CENTER.md](ISSUE_CENTER.md)。Beta Spaces/R4 的未完成项单独推进。
+## 当前产品规则
 
-**0.0.7 历史成品：** 正式包冻结于 [454d67e0](https://github.com/haohongfei2001-png/nearpane/commit/454d67e0e26c2c8efcc51f3129ac598c5c95177f)，[0.0.7（127）DMG](https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.7/Nearpane-0.0.7-127-arm64.dmg)与[原始发行记录及校验信息](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.7)保持可用。127 的签名、公证、干净安装、资料升级及其 Stable 变更范围已验证；历史标签与成品保留原字节。
+- 侧栏不提供进入 Nearpane 主窗口的按钮、菜单或跳转；菜单栏原有「打开 Nearpane」和「设置」入口保留。
+- 截图板和文件板彼此独立。每个板默认呈现最近四项；第五项及更早历史在同一侧栏托盘内向下滚动查看，向上回到最新端。不得增加「更多」、仓库入口或引导页替代连续历史。
+- 临时呈现、使用和自动收起不删除历史，也不改写原始时间顺序。
+- 记事本是一份连续正文；侧栏只呈现可直接编辑的正文，不显示日期、搜索或待办。日期与内容检索属于主窗口仓库；待办是独立模块。
+- Stable 与 Beta R4 保持发行和开发边界。Stable 不因 R4 尚未完成而改变产品定位或引入未经验证的调度能力。
 
-**0.0.9（129）正式成品：** [DMG 安装包](https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.9/Nearpane-0.0.9-129-arm64.dmg) · [GitHub Release 与校验信息](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.9)。成品固定于 `ef3ba8739587fe2cc17217132878a9bd9b20d6f9`，官网、完整 DMG 与生产签名更新源已完成公开读回，原发布校验给出 [GO](docs/releases/0.0.9/release-verification.json)；[公开分发原始收据](docs/releases/0.0.9/public-distribution-129.json)和[线上 GO 读回](docs/releases/0.0.9/website-go-readback-129.json)保留准确字节身份及验证范围，既有历史资产保留原字节。
+## 权威文档
 
-## 当前产品与独立开发
-
-| 范围 | 当前入口 |
+| 主题 | 唯一主要依据 |
 | --- | --- |
-| App 图标与 Logo | [品牌权威](design/NEARPANE-BRAND-AUTHORITY.md) · [批准校正图](design/assets/brand-20261205/brand-reference-approved.png) |
-| 按钮板、工作板、连续截图与独立文件板 | [双板交互规范](design/DUAL-SURFACE-INTERACTION.md) · [现行设计权威](design/NEARPANE-VISUAL-AUTHORITY.md) · [0.0.9 安装与使用](docs/release/0.0.9/INSTALL.md) |
-| 纯书写记事本与独立待办板 | [连续记事本权威](design/CONTINUOUS-NOTEBOOK.md) · [产品宪章](PRODUCT_CONSTITUTION.md)；侧栏正文不内联待办、日期或搜索。 |
-| 统一主窗口、模块、仓库与设置 | [工作台结构](docs/design/2026-11-28-unified-workbench.md) · [设置结构](docs/design/2026-11-28-settings-convergence.md)；冲突处以现行产品与设计裁决为准。 |
-| 原生全屏精简侧栏与同表面展开 | [现行视觉与交互范围](design/NEARPANE-VISUAL-AUTHORITY.md) |
-| Spaces / R4 独立开发（未正式交付） | [PR #16](https://github.com/haohongfei2001-png/nearpane/pull/16) · [现行技术路线](engineering/research/NEARPANE-INDEPENDENT-STAGE-DECISION.md)；Stable 不包含其未成熟引擎。 |
-| 既有 LyricTile 独立发行 | [原独立发行记录](https://github.com/haohongfei2001-png/nearpane/releases/tag/lyrictile-v1.0.0-build49)；保留兼容通道。 |
+| 产品定位、所有者裁决、产品边界 | [PRODUCT_CONSTITUTION.md](PRODUCT_CONSTITUTION.md) |
+| 开发流程与工程原则 | [DEVELOPMENT_STANDARD.md](DEVELOPMENT_STANDARD.md) · [AGENTS.md](AGENTS.md) |
+| 视觉、布局和侧栏行为 | [视觉设计权威](design/NEARPANE-VISUAL-AUTHORITY.md) |
+| 按钮板与领域工作板 | [双板交互规范](design/DUAL-SURFACE-INTERACTION.md) |
+| 连续记事本 | [连续记事本规范](design/CONTINUOUS-NOTEBOOK.md) |
+| App 图标与 Logo | [品牌设计权威](design/NEARPANE-BRAND-AUTHORITY.md) |
+| 当前缺陷、状态与验收要求 | [ISSUE_CENTER.md](ISSUE_CENTER.md) |
+| 历史决策与版本索引 | [仓库历史索引](docs/repository-history.md) |
 
-各模块共享中性玻璃材质、共同边缘及成熟的桌面和全屏呈现。侧栏用于实际使用，仓库管理资料；截图与文件不混排，待办不进入记事本正文。空间调度的开发与发行独立推进，成熟产品增量同步至 Beta，保留正在进行的 R4 工作。
+遇到冲突时，以最新明确的所有者裁决和产品宪章为准；旧设计稿、历史报告、代码和测试夹具不能反向改变现行产品目标。
 
-历史设计、版本与验收记录由[仓库历史索引](docs/repository-history.md)保留；历史证据只适用于其明确受测范围。
+## 仓库结构
 
-## 仓库导航
-
-| 目录 | 内容 |
+| 路径 | 职责 |
 | --- | --- |
-| `Sources/`、`Products/LyricTile/Sources/` | 当前宿主、内置模块与共享歌词领域（一个集成产品，不是第二个开发主线） |
-| `Engine/` | 原生窗口调度引擎 |
-| `Tests/`、`Resources/`、`Dependencies/` | 测试、产品资源、上游共享组件锁 |
-| `scripts/`、`.github/workflows/` | 构建、真实验收、CI 与发行工具 |
-| `docs/`、`engineering/` | 当前设计、技术、证据入口；历史资料由[历史索引](docs/repository-history.md)指引 |
-| `website/` | 唯一官网源码（GitHub Pages 从 main 发布） |
+| `Sources/` | Nearpane 宿主、界面、模块和应用服务源码 |
+| `Products/LyricTile/` | 集成在 Nearpane 中的音乐模块源码及供应组件 |
+| `Engine/` | 原生窗口与空间调度引擎 |
+| `Tests/` | 单元、集成、原生行为和回归测试 |
+| `Dependencies/` | 固定版本的上游共享组件及依赖锁 |
+| `Resources/`、`services/` | 产品资源与服务 |
+| `scripts/`、`.github/workflows/` | 构建、验证、CI 和发行自动化 |
+| `design/`、`architecture/`、`decisions/` | 当前设计权威、架构和决策依据 |
+| `docs/` | 产品文档、发行记录、研究与验收证据 |
+| `engineering/` | 原生窗口引擎、R4 Beta 和底层工程研究/验证 |
+| `website/` | Nearpane 官网源码 |
 
-## 构建
+仓库清理原则和历史资料保留边界见 [docs/REPOSITORY-STRUCTURE.md](docs/REPOSITORY-STRUCTURE.md)。
 
-macOS 26+、Swift 工具链、Python 3。首次全量构建按 [依赖锁](Dependencies/README.md)获取共享组件；校验缓存后可使用 `NEARPANE_OFFLINE=1`。
+## 构建与测试
+
+要求 macOS 26 或更高版本、Apple 芯片 Mac、Swift 工具链和 Python 3。首次全量构建按 [依赖锁](Dependencies/README.md) 获取共享组件；校验缓存后可使用 `NEARPANE_OFFLINE=1`。
 
 ```sh
 scripts/test.sh
@@ -52,14 +62,11 @@ scripts/build-app.sh release
 scripts/verify-standalone.sh
 ```
 
-真实窗口专项入口：
+构建产物是候选，不会自动替换日常安装或发布安装包。真实 macOS 行为、签名/公证、干净安装、自动升级和正式发行必须分别按其实际证据记录。
 
-```sh
-python3 -B scripts/acceptance/independent-stage/run.py /private/tmp/nearpane-independent-01 --scope all --iterations 3
-```
+## 开发分支
 
-[专项验收说明](scripts/acceptance/independent-stage/README.md)。构建不替换日常安装、不发布安装包；候选构建与正式签名发行分别记录。
-
-## 开发方式
-
-每项新工作从最新 `main` 建立一个短期 `feature/<功能>` 或 `fix/<问题>` 分支；PR 直接指向 main。完成验收后合并，删除功能分支。不得建立永久 develop、每版本分支、按 AI 工具或日期分裂的主线。正式发布使用不可变 Git tag 和 GitHub Release。当前例外和历史回查见[仓库治理与历史索引](docs/repository-history.md)。
+- 当前 Stable 0.0.12 工作集中在 `feature/stable-012-continuity` 和 PR #70。该 PR 完成前，不另建平行 Stable 主线；独立整理或修复应以当前候选分支为基线，并明确 PR 目标。
+- `main` 是长期集成与正式发行基线。PR #70 合并后，后续 Stable 工作回到从最新 `main` 建立的短期分支。
+- Beta R4 继续留在 PR #16 和 `pro/independent-stage-engine-20261126`，不得覆盖 Stable、官网正式下载、更新源或日常安装。
+- 不建立永久 develop、每版本分支、按 AI 工具或日期分裂的产品主线。合并前核对提交继承和 PR 依赖；删除分支前确认没有活跃 PR、自动化或发行流程引用。
