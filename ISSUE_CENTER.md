@@ -704,30 +704,12 @@
 18. **建议回归。** 在有多处匹配的长笔记中，对输入查询和点击“最新”的间隔取 0–600 毫秒，核实首个和最后选区、搜索计数以及全文摘要。再覆盖显式上一项、下一项、日期、清除查询和跨页恢复。
 
 
-### NP-NOTE-MULTIRANGE-001 — 记事本同时选中两处不相邻的文字，按删除键只删除前一处
+### NP-NOTE-MULTIRANGE-001 — 已撤销确认：记事本的无修饰删除键可正确处理两个不相邻选区
 
-**08:19 输入修饰位复核。** 原两轮签名程序和原生对照均确有双选区、删除键码 51 和上述实际结果，但原驱动未记录或清零删除键事件的修饰位。另一次相同手势后发字母键时，系统确实带入上一鼠标事件的 Command 标志。原两轮的历史修饰状态无法倒推。“普通无修饰 Delete”仍待使用显式零修饰位和独立系统接收观察重新核实。以下旧回执仅表明同一旧驱动在两种编辑器得到不同结果。
+**最终核对（本轮 08:19）。** 这项已从本轮功能缺陷、P2 分布及最近新确认时间中撤出。正式 0.0.9（129）在全新私有资料中，真实拖选 Cobalt、Command 加选 Saffron，原生系统确实回读两个不相邻选区。鼠标操作结束，明确把删除键码 51 的按下及松开均设为无修饰（flags=0），通过 HID 向已确认的前台专属编辑器输入。一次 Delete 删除两词，⌘Z 恢复两词，⇧⌘Z 再删除两词，三个时点界面与持久化全文均完全相同，正常退出重开后仍一致。裸 AppKit NSTextView 使用同一设备路径，在进程内实际收到两条修饰位 0 的 51 号按键事件，选区、删除、撤销、重做均与正式产品相符。[完整输入及独立系统收件](docs/verification/stable-0.0.9-soak-20261211/notebook-plain-delete-two-ranges.json) · [已选两处](docs/verification/stable-0.0.9-soak-20261211/plain-delete-two-ranges-selected.png) · [无修饰删除后](docs/verification/stable-0.0.9-soak-20261211/plain-delete-range-visible-delete-result.png) · [恢复两词](docs/verification/stable-0.0.9-soak-20261211/plain-delete-range-undo-result.png) · [重做](docs/verification/stable-0.0.9-soak-20261211/plain-delete-range-redo-result.png)。
 
-**两份资料正常重开。** 在两份独立目录分别重新启动签名程序，均从仓库界面和存储回读出前词已删、后词保留的相同结果。首份辅助资料随后通过签名程序正常输入恢复已有合成基线。[两个重新启动的进程与逐字回读](docs/verification/stable-0.0.9-soak-20261211/notebook-multirange-independent-reopen.json)。
+**原记录与更正依据。** 原来两份独立资料在同一旧驱动下只删除前词，状态经磁盘和进程重开确认，裸 AppKit 对照则删除了两词。旧驱动会从前一个 Command 加选的鼠标事件继承修饰位，也没有记录键码 51 当时的修饰位；两轮历史按键不能归为普通 Delete。本次明确清零前，系统为按下事件提供的原标志为 537919488，其中包含 Command 位。历史回执保留以便追溯，后续若验证其他组合键需单列其真实修饰位、持久化全文和同系统编辑器对照。[未记录修饰位的首轮](docs/verification/stable-0.0.9-soak-20261211/notebook-two-disjoint-native-selections.json) · [另一正式资料与撤销](docs/verification/stable-0.0.9-soak-20261211/notebook-multirange-second-clean-profile.json) · [双资料重开](docs/verification/stable-0.0.9-soak-20261211/notebook-multirange-independent-reopen.json) · [原生控件](docs/verification/stable-0.0.9-soak-20261211/notebook-two-disjoint-selections-appkit-control.json) · [附加原生代理](docs/verification/stable-0.0.9-soak-20261211/notebook-multi-single-range-delegate.json)。
 
-1. **编号。** NP-NOTE-MULTIRANGE-001。
-2. **标题。** 记事本同时选中两处不相邻的文字，按删除键只删除前一处。
-3. **模块与分类。** 仓库记事本编辑器，确认的功能缺陷。
-4. **版本。** 正式 Stable 0.0.9（129），标签 nearpane-v0.0.9，macOS 27.0（26A428）Apple 芯片。两份独立合成资料及不同签名进程。
-5. **严重性。** P2。
-6. **场景。** 在编辑会议记录时，同时选中两行中需要去掉的词，各行其他内容需要保留。
-7. **前置。** 打开包含两个不同行词 Cobalt、Saffron 的自建笔记。管理窗在非镜像测试显示器，验证两个拖动端点都落在该管理窗。
-8. **复现。** 从左到右拖选一个词；按住 Command 再拖选另一行的另一个词；观察两处均被选择，同时回读系统的两个选区。仅发送一次删除键码（原两轮修饰位未记录）；等待内容写入，再检查全文。第二份资料先选后文再选前文，并在删除后实际按 ⌘Z 和 ⇧⌘Z。
-9. **实际。** 两份资料均只删除靠前的 Cobalt，后方 Saffron 仍在，系统选区已收成前方插入点。界面正文与落盘文本相同。逆序选取的一轮，撤销恰好恢复 Cobalt；重做仍仅删除 Cobalt。
-10. **预期。** 一次删除同时移除两个已确认的选区，其余文字不变；一次撤销恢复这次操作涉及的文字。
-11. **可复现性。** 两份独立资料均出现，操作顺序相反，选区分别为 [45,6] 与 [99,7]、[65,6] 与 [130,7]。
-12. **频率及对照。** 正式包 2/2。裸 AppKit NSTextView 的相同鼠标、修饰键和删除键两种选词顺序 2/2 均移除两处；另装入只返回允许的单选区 NSTextViewDelegate 回调后，两种顺序仍 2/2 移除两处。第二份资料额外一轮准备操作在再次拖选之前中断，排除在分母外。
-13. **证据。** [首份资料的手势、双选区与写入](docs/verification/stable-0.0.9-soak-20261211/notebook-two-disjoint-native-selections.json) · [独立新资料的反向选择及撤销重做](docs/verification/stable-0.0.9-soak-20261211/notebook-multirange-second-clean-profile.json) · [两个选区原图](docs/verification/stable-0.0.9-soak-20261211/multirange-clean-Saffron-selected.png) · [单次删除后的同窗](docs/verification/stable-0.0.9-soak-20261211/multirange-clean-Saffron-deleted.png) · [裸 AppKit 对照](docs/verification/stable-0.0.9-soak-20261211/notebook-two-disjoint-selections-appkit-control.json) · [单选区代理对照](docs/verification/stable-0.0.9-soak-20261211/notebook-multi-single-range-delegate.json)。
-14. **初步技术根因。** 裸编辑器在一次多选区删除中依次发送两份 textDidChange，先移除后文，再移除前文。正式实现把编辑中间状态同步到文档并支持模型反向刷新；其同步模型路径保存并还原单个 selectedRange。需查清复合编辑过程中哪一次回写首先分离了原生正文和模型。正式二进制没有事件回调的内部追踪。[正式源码中的模型同步](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/NotebookTextEditor.swift#L637-L650) · [原生编辑的回写](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/NotebookTextEditor.swift#L706-L763)。
-15. **根因置信度。** 界面和磁盘结果高；差异涉及产品对原生编辑的处理，中等；具体回写顺序待定位。单独实现单范围许可回调不足以重现。
-16. **用户影响。** 选择了数段准备清理的文字，但只完成首段，其他需手工查找和再次删除。
-17. **解决方向。** 使文档投影完整接受一次原生多选区编辑的全部变化，核对完成前的重新渲染是否重置选区或覆盖中间正文；完整休止后保留同一撤销组。
-18. **回归建议。** 不同顺序选两个或三个不连续的词，分别删除、替换和撤销重做；核对真实选区、界面、持久化全文以及正常重开后的正文，再复核单一跨行选区和中文组合输入。
 
 ### NP-STABLE-BACKGROUND-COST-001 — 常驻桌面观察的重复轮询和完整校验
 

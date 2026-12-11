@@ -1,0 +1,548 @@
+{
+  "start": 1796948382.101411,
+  "product": {
+    "instance": {
+      "pid": 71295,
+      "app": "/private/tmp/nearpane-timer-129-r445gam_/Nearpane.app",
+      "home": "/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/notebook-multirange-exact-del-129/profile",
+      "start": 1796948382.254421
+    },
+    "stages": [
+      {
+        "op": "visible-delete",
+        "input": {
+          "rc": 0,
+          "receipt": {
+            "delivered": true,
+            "textAfter": "NQA-DISPOSABLE-129. NQASAFE multiselect third memo\nKeep  for Friday.\nThe lunch order stays unchanged.\nLeave  for next week.",
+            "before": [
+              {
+                "length": 6,
+                "text": "Cobalt",
+                "offset": 56
+              },
+              {
+                "length": 7,
+                "text": "Saffron",
+                "offset": 114
+              }
+            ],
+            "after": [
+              {
+                "length": 0,
+                "text": "",
+                "offset": 108
+              }
+            ],
+            "emitted": [
+              {
+                "down": 1,
+                "posted": 0,
+                "beforeClearing": 537919488,
+                "keycode": 51
+              },
+              {
+                "down": 0,
+                "posted": 0,
+                "beforeClearing": 536870912,
+                "keycode": 51
+              }
+            ]
+          }
+        },
+        "result": {
+          "expected": "NQA-DISPOSABLE-129. NQASAFE multiselect third memo\nKeep  for Friday.\nThe lunch order stays unchanged.\nLeave  for next week.",
+          "editor": "NQA-DISPOSABLE-129. NQASAFE multiselect third memo\nKeep  for Friday.\nThe lunch order stays unchanged.\nLeave  for next week.",
+          "stored": [
+            "NQA-DISPOSABLE-129. NQASAFE multiselect third memo\nKeep  for Friday.\nThe lunch order stays unchanged.\nLeave  for next week."
+          ],
+          "matches": true
+        },
+        "positions": {
+          "rc": 0,
+          "receipt": [
+            {
+              "length": 0,
+              "text": "",
+              "offset": 108
+            }
+          ]
+        },
+        "screen": {
+          "window": 37711,
+          "file": "plain-delete-range-visible-delete-result.png",
+          "sha": "f74c20f5ed86675b5d45c049df2078da37a016840e5ab59bec752caafb0ca4af"
+        }
+      },
+      {
+        "op": "undo",
+        "input": {
+          "rc": 0,
+          "receipt": {
+            "text": "NQA-DISPOSABLE-129. NQASAFE multiselect third memo\nKeep Cobalt for Friday.\nThe lunch order stays unchanged.\nLeave Saffron for next week.",
+            "delivered": true,
+            "operation": "undo"
+          }
+        },
+        "result": {
+          "expected": "NQA-DISPOSABLE-129. NQASAFE multiselect third memo\nKeep Cobalt for Friday.\nThe lunch order stays unchanged.\nLeave Saffron for next week.",
+          "editor": "NQA-DISPOSABLE-129. NQASAFE multiselect third memo\nKeep Cobalt for Friday.\nThe lunch order stays unchanged.\nLeave Saffron for next week.",
+          "stored": [
+            "NQA-DISPOSABLE-129. NQASAFE multiselect third memo\nKeep Cobalt for Friday.\nThe lunch order stays unchanged.\nLeave Saffron for next week."
+          ],
+          "matches": true
+        },
+        "positions": {
+          "rc": 0,
+          "receipt": [
+            {
+              "length": 7,
+              "text": "Saffron",
+              "offset": 114
+            }
+          ]
+        },
+        "screen": {
+          "window": 37711,
+          "file": "plain-delete-range-undo-result.png",
+          "sha": "3aff4449aeec3ba7d14dac08cbdf0bc51582646fa1c9684bd55a5102cd180046"
+        }
+      },
+      {
+        "op": "redo",
+        "input": {
+          "rc": 0,
+          "receipt": {
+            "text": "NQA-DISPOSABLE-129. NQASAFE multiselect third memo\nKeep  for Friday.\nThe lunch order stays unchanged.\nLeave  for next week.",
+            "delivered": true,
+            "operation": "redo"
+          }
+        },
+        "result": {
+          "expected": "NQA-DISPOSABLE-129. NQASAFE multiselect third memo\nKeep  for Friday.\nThe lunch order stays unchanged.\nLeave  for next week.",
+          "editor": "NQA-DISPOSABLE-129. NQASAFE multiselect third memo\nKeep  for Friday.\nThe lunch order stays unchanged.\nLeave  for next week.",
+          "stored": [
+            "NQA-DISPOSABLE-129. NQASAFE multiselect third memo\nKeep  for Friday.\nThe lunch order stays unchanged.\nLeave  for next week."
+          ],
+          "matches": true
+        },
+        "positions": {
+          "rc": 0,
+          "receipt": [
+            {
+              "length": 0,
+              "text": "",
+              "offset": 56
+            }
+          ]
+        },
+        "screen": {
+          "window": 37711,
+          "file": "plain-delete-range-redo-result.png",
+          "sha": "c79f650076491ed6b3ef25dd4481e404dd2c655e971de3c3803f23ad4711b6a2"
+        }
+      }
+    ],
+    "displays": [
+      {
+        "id": 81,
+        "original": {
+          "y": 149,
+          "w": 856,
+          "x": 307,
+          "h": 692
+        },
+        "moved": {
+          "y": 35,
+          "w": 750,
+          "x": 1490,
+          "h": 525
+        },
+        "restoredWindow": true,
+        "restoredTopology": true
+      }
+    ],
+    "baseline": {
+      "expected": "NQA-DISPOSABLE-129. NQASAFE multiselect third memo\nKeep Cobalt for Friday.\nThe lunch order stays unchanged.\nLeave Saffron for next week.",
+      "editor": "NQA-DISPOSABLE-129. NQASAFE multiselect third memo\nKeep Cobalt for Friday.\nThe lunch order stays unchanged.\nLeave Saffron for next week.",
+      "stored": [
+        "NQA-DISPOSABLE-129. NQASAFE multiselect third memo\nKeep Cobalt for Friday.\nThe lunch order stays unchanged.\nLeave Saffron for next week."
+      ],
+      "matches": true
+    },
+    "firstDrag": {
+      "rc": 0,
+      "receipt": {
+        "word": "Cobalt",
+        "right": [
+          1765.46201171875,
+          234.5
+        ],
+        "before": [
+          {
+            "length": 0,
+            "text": "",
+            "offset": 136
+          }
+        ],
+        "after": [
+          {
+            "length": 6,
+            "text": "Cobalt",
+            "offset": 56
+          }
+        ],
+        "command": false,
+        "left": [
+          1720.73525390625,
+          234.5
+        ]
+      }
+    },
+    "secondDrag": {
+      "rc": 0,
+      "receipt": {
+        "word": "Saffron",
+        "right": [
+          1775.97958984375,
+          275
+        ],
+        "before": [
+          {
+            "length": 6,
+            "text": "Cobalt",
+            "offset": 56
+          }
+        ],
+        "after": [
+          {
+            "length": 6,
+            "text": "Cobalt",
+            "offset": 56
+          },
+          {
+            "length": 7,
+            "text": "Saffron",
+            "offset": 114
+          }
+        ],
+        "command": true,
+        "left": [
+          1726.02333984375,
+          275
+        ]
+      }
+    },
+    "twoRanges": {
+      "rc": 0,
+      "receipt": [
+        {
+          "length": 6,
+          "text": "Cobalt",
+          "offset": 56
+        },
+        {
+          "length": 7,
+          "text": "Saffron",
+          "offset": 114
+        }
+      ]
+    },
+    "selectedWindow": {
+      "window": 37711,
+      "file": "plain-delete-two-ranges-selected.png",
+      "sha": "5cad28304dc590086459e6672cae8c0507fa89c6cf53a8177fb27f1f8b42f6d2"
+    },
+    "closed": true,
+    "reopened": {
+      "pid": 71743,
+      "app": "/private/tmp/nearpane-timer-129-r445gam_/Nearpane.app",
+      "home": "/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/notebook-multirange-exact-del-129/profile",
+      "start": 1796948396.2012239
+    },
+    "relaunch": {
+      "expected": "NQA-DISPOSABLE-129. NQASAFE multiselect third memo\nKeep  for Friday.\nThe lunch order stays unchanged.\nLeave  for next week.",
+      "editor": "NQA-DISPOSABLE-129. NQASAFE multiselect third memo\nKeep  for Friday.\nThe lunch order stays unchanged.\nLeave  for next week.",
+      "stored": [
+        "NQA-DISPOSABLE-129. NQASAFE multiselect third memo\nKeep  for Friday.\nThe lunch order stays unchanged.\nLeave  for next week."
+      ],
+      "matches": true
+    },
+    "secondClosed": true
+  },
+  "appkit": {
+    "stages": [
+      {
+        "op": "visible-delete",
+        "input": {
+          "rc": 0,
+          "receipt": {
+            "delivered": true,
+            "textAfter": "NQA-DISPOSABLE-129. NQASAFE multiselect\nKeep  at the start.\nA separate unchanged line.\nLeave  at the end.",
+            "before": [
+              {
+                "length": 6,
+                "text": "Cobalt",
+                "offset": 45
+              },
+              {
+                "length": 7,
+                "text": "Saffron",
+                "offset": 99
+              }
+            ],
+            "after": [
+              {
+                "length": 0,
+                "text": "",
+                "offset": 93
+              }
+            ],
+            "emitted": [
+              {
+                "down": 1,
+                "posted": 0,
+                "beforeClearing": 537919488,
+                "keycode": 51
+              },
+              {
+                "down": 0,
+                "posted": 0,
+                "beforeClearing": 536870912,
+                "keycode": 51
+              }
+            ]
+          }
+        },
+        "result": "NQA-DISPOSABLE-129. NQASAFE multiselect\nKeep  at the start.\nA separate unchanged line.\nLeave  at the end.",
+        "eventCount": 5,
+        "ranges": {
+          "rc": 0,
+          "receipt": [
+            {
+              "length": 0,
+              "text": "",
+              "offset": 93
+            }
+          ]
+        }
+      },
+      {
+        "op": "undo",
+        "input": {
+          "rc": 0,
+          "receipt": {
+            "text": "NQA-DISPOSABLE-129. NQASAFE multiselect\nKeep Cobalt at the start.\nA separate unchanged line.\nLeave Saffron at the end.",
+            "delivered": true,
+            "operation": "undo"
+          }
+        },
+        "result": "NQA-DISPOSABLE-129. NQASAFE multiselect\nKeep Cobalt at the start.\nA separate unchanged line.\nLeave Saffron at the end.",
+        "eventCount": 9,
+        "ranges": {
+          "rc": 0,
+          "receipt": [
+            {
+              "length": 7,
+              "text": "Saffron",
+              "offset": 99
+            }
+          ]
+        }
+      },
+      {
+        "op": "redo",
+        "input": {
+          "rc": 0,
+          "receipt": {
+            "text": "NQA-DISPOSABLE-129. NQASAFE multiselect\nKeep  at the start.\nA separate unchanged line.\nLeave  at the end.",
+            "delivered": true,
+            "operation": "redo"
+          }
+        },
+        "result": "NQA-DISPOSABLE-129. NQASAFE multiselect\nKeep  at the start.\nA separate unchanged line.\nLeave  at the end.",
+        "eventCount": 13,
+        "ranges": {
+          "rc": 0,
+          "receipt": [
+            {
+              "length": 0,
+              "text": "",
+              "offset": 45
+            }
+          ]
+        }
+      }
+    ],
+    "display": {
+      "did": 82,
+      "fixture": 71838,
+      "originalDisplaysUnchanged": true,
+      "wid": 37912,
+      "originalMain": 1
+    },
+    "initial": {
+      "original": "NQA-DISPOSABLE-129. NQASAFE multiselect\nKeep Cobalt at the start.\nA separate unchanged line.\nLeave Saffron at the end.",
+      "window": 37913,
+      "event": "ready",
+      "pid": 71890
+    },
+    "pid": 71890,
+    "firstDrag": {
+      "rc": 0,
+      "receipt": {
+        "word": "Cobalt",
+        "right": [
+          1713.3453125,
+          138
+        ],
+        "before": [
+          {
+            "length": 0,
+            "text": "",
+            "offset": 118
+          }
+        ],
+        "after": [
+          {
+            "length": 6,
+            "text": "Cobalt",
+            "offset": 45
+          }
+        ],
+        "command": false,
+        "left": [
+          1665.9984375,
+          138
+        ]
+      }
+    },
+    "secondDrag": {
+      "rc": 0,
+      "receipt": {
+        "word": "Saffron",
+        "right": [
+          1724.4390625,
+          174
+        ],
+        "before": [
+          {
+            "length": 6,
+            "text": "Cobalt",
+            "offset": 45
+          }
+        ],
+        "after": [
+          {
+            "length": 6,
+            "text": "Cobalt",
+            "offset": 45
+          },
+          {
+            "length": 7,
+            "text": "Saffron",
+            "offset": 99
+          }
+        ],
+        "command": true,
+        "left": [
+          1671.5765625,
+          174
+        ]
+      }
+    },
+    "twoRanges": {
+      "rc": 0,
+      "receipt": [
+        {
+          "length": 6,
+          "text": "Cobalt",
+          "offset": 45
+        },
+        {
+          "length": 7,
+          "text": "Saffron",
+          "offset": 99
+        }
+      ]
+    },
+    "events": [
+      {
+        "original": "NQA-DISPOSABLE-129. NQASAFE multiselect\nKeep Cobalt at the start.\nA separate unchanged line.\nLeave Saffron at the end.",
+        "window": 37913,
+        "event": "ready",
+        "pid": 71890
+      },
+      {
+        "character": "",
+        "modifiers": 0,
+        "code": 51,
+        "event": "key",
+        "type": "down"
+      },
+      {
+        "event": "changed",
+        "text": "NQA-DISPOSABLE-129. NQASAFE multiselect\nKeep Cobalt at the start.\nA separate unchanged line.\nLeave  at the end."
+      },
+      {
+        "event": "changed",
+        "text": "NQA-DISPOSABLE-129. NQASAFE multiselect\nKeep  at the start.\nA separate unchanged line.\nLeave  at the end."
+      },
+      {
+        "type": "up",
+        "event": "key",
+        "character": "",
+        "modifiers": 0,
+        "code": 51
+      },
+      {
+        "code": 6,
+        "event": "key",
+        "type": "down",
+        "character": "z",
+        "modifiers": 1048576
+      },
+      {
+        "event": "changed",
+        "text": "NQA-DISPOSABLE-129. NQASAFE multiselect\nKeep Cobalt at the start.\nA separate unchanged line.\nLeave  at the end."
+      },
+      {
+        "event": "changed",
+        "text": "NQA-DISPOSABLE-129. NQASAFE multiselect\nKeep Cobalt at the start.\nA separate unchanged line.\nLeave Saffron at the end."
+      },
+      {
+        "code": 6,
+        "event": "key",
+        "character": "z",
+        "type": "up",
+        "modifiers": 1048576
+      },
+      {
+        "code": 6,
+        "modifiers": 1179648,
+        "event": "key",
+        "character": "z",
+        "type": "down"
+      },
+      {
+        "text": "NQA-DISPOSABLE-129. NQASAFE multiselect\nKeep Cobalt at the start.\nA separate unchanged line.\nLeave  at the end.",
+        "event": "changed"
+      },
+      {
+        "text": "NQA-DISPOSABLE-129. NQASAFE multiselect\nKeep  at the start.\nA separate unchanged line.\nLeave  at the end.",
+        "event": "changed"
+      },
+      {
+        "modifiers": 1179648,
+        "code": 6,
+        "event": "key",
+        "type": "up",
+        "character": "z"
+      }
+    ],
+    "topologyRestored": true
+  },
+  "verified": true,
+  "positivePlainDeleteDelivery": true,
+  "end": 1796948405.4270458
+}
