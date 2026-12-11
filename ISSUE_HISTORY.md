@@ -3729,3 +3729,17 @@ main 519501abd511772d709ad7d7d9affeb002460ac3 原始新增记录：
 - **开发包。** 旧 ad hoc 宿主在装载 Sparkle 时退出。只让临时签名 Host 沿用 Debug 的构建参数，正式 Developer ID 的时间戳、强化运行时、权限和签名检查不变。最终工程包的源码为 [3b983d7](https://github.com/haohongfei2001-png/nearpane/commit/3b983d7a6c2e2759027f7deaef18ab53f693821b)，源码状态 clean。57 项开发资源检查通过，Host、音乐、截图三个 ZIP 分别通过 SHA-256 复核，解压后再次校验签名结构、资源目录与可执行文件。Host ZIP 摘要 `593bdaf07852f181ae63da8b1d66845ab8e172f8648ba2c1b6069826f560464e`，解压后的 Host 可执行文件 `72a7820da9237b54a04ed891519afd5b16a76a808c2162e0eff441e96e765a4f`。仅有 ADHOC_ENGINEERING_ONLY，结论 HOLD。没有安装、正式签名、公证、发布或 132 → 133 升级证明。
 - **反复操作。** `3b983d7` 的 11 项原生测试串行重复 10 轮，逐轮确认最终结果。范围包括截图仓库两条滚动路径、最小化相机、全屏按钮锚点、普通和紧凑切换时的组合输入、下滑浏览笔记、搜索首键、四边拖动、待办统一列表、原面板恢复、自动紧凑时主动最小化。打包检查 19 项、更新源与运行库检查 9 + 11 项、反馈协议 30 项通过。原生测试使用脚本 `scripts/test-native-appkit.sh --no-parallel` 构建的独立宿主。
 - **最终扩展回归。** [1d00f16](https://github.com/haohongfei2001-png/nearpane/commit/1d00f168dfa30edad52060c2256aea7f18f57370) 的 136 个套件共 898 项，896 项通过、2 项跳过、0 失败，耗时 68.562 秒。跳过的是独立 AppKit 接收端真实拖拽和 WindowServer 的文本/PDF 采样。未把未显示面板、假时钟或标记文本注入作为真实长期使用的证明。[隔离 macOS 26 云端作业](https://github.com/haohongfei2001-png/nearpane/actions/runs/48855843387) 对应较早的 `720fd8d`，不覆盖最终的搜索焦点修正。
+
+<a id="stable-013-desktop"></a>
+
+## 2026-12-12 · Stable 0.0.13（133）云端隔离桌面复验
+
+macOS 26.7.2（25G332），Apple 芯片，临时用户资料和开发工程包。按 [需求追踪表](docs/governance/REQUIREMENT-TRACEABILITY.md) 对应到具体场景。以下结果不改变正式发行状态。
+
+- **013-LAYOUT-001。** [第一次运行](https://github.com/haohongfei2001-png/nearpane/actions/runs/48855843387) 的窗口层级、入口溢出、最小化相机和 Chrome 全屏检查失败。检查调整后仍保留同一个实际工作区，实测 AppKit 原生视口、活动桌面、按钮位置与可见范围。空托盘也保留原生滚动区域和无障碍标识。没有通过隐藏或跳过失败用例取得结果。
+- **013-CAPTURE-001、013-FULLSCREEN-001。** [42d0965 的隔离实包回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/48861681849/artifacts/16564829165) 中，原生全屏专项 133 项通过，覆盖普通最小化、直接截图、三模式切换及取消、全屏进出、同一按钮板恢复、空桌面回程。设置 149 项和模块生命周期 101 项通过。没有实测全屏手动上下拖动。
+- **013-AVOID-001、013-EDGE-001。** 同次 Chrome 专项 23 项通过，覆盖普通窗口四边避让与关闭后还原、右侧 68 → 316 → 68 点、原生全屏展开记事本和回到浏览器。普通窗口恢复专项 10 项通过。台前调度系统开关未生效，A/B 记为 NOT_RUN。前节的真实矩形采样只证明当时布局不相交，不能证明缩略图动态变化时的系统表现。
+- **失败与复验。** [42d0965 的工作流](https://github.com/haohongfei2001-png/nearpane/actions/runs/48861681849) 整体失败，剩余失败点是从关闭的工作区重新打开「更多」时，在面板重新定高前读取控件。`a376a1a` 只改 Debug 验收，等待并检查全部九个控件和原窗口身份。两条展开路径均落在 240×188 点的面板内，末行记事本、待办及关闭控件均为 56×56 点。实际点击时钟并验证收起后返回。[新运行](https://github.com/haohongfei2001-png/nearpane/actions/runs/48863163707) 通过。没有重写旧运行结论。
+- **013-NOTE-001、013-TASK-001、013-LAYOUT-001。** [a376a1a 的 268 个源码套件](https://github.com/haohongfei2001-png/nearpane/actions/runs/48863163707/artifacts/16565288020) 共 1,803 项，1,795 通过、8 跳过、0 失败。含注入时钟的跨日视口与跨日统一待办。[原生 UI 与桌面回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/48863163707/artifacts/16566165734) 包含工作台 100 项检查及 45 张图，桌面与窗口缩略图场景 36 张图，记事本输入、进程正常退出、强制终止后读回、旧资料迁移与备份检查均通过。复看文件预览截图，移除源文件后仍能读到对应的文本和 PDF 正文。
+- **工程包身份。** [开发归档](https://github.com/haohongfei2001-png/nearpane/actions/runs/48863163707/artifacts/16566330436) 的内层 ZIP 读回 SHA-256 为 `f6b54be8c0990bb20946010bcb28e2ff07c319b8e23857a2143a0cf945aa9610`，与生成记录一致。解包核对 Info.plist 为 0.0.13（133）。仅用于隔离验证，不替换已安装宿主。
+- **仍未覆盖。** 真实跨夜与睡眠、真实中文输入法、台前调度动态增减、物理多屏拔插与旋转、全屏按钮板手动拖动、长时负载和外部接收端拖放仍需实测。正式签名、公证与从 132 升级到 133 的 L4 验证未进行。

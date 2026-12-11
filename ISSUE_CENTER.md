@@ -33,7 +33,7 @@
 | P2 | **NP-011-FEEDBACK-ENTRY-001** | 两台旧版隔离桌面确认过只有箭头有效。133 已统一整行命中，原生窗口中标题、留白、箭头和键盘开合通过。 | 在签名实包设置页复核窄窗和常规窗点击与键盘操作。 |
 | P2 | **NP-011-FEEDBACK-PREVIEW-001** | 原预览需要二次滚动。133 的隔离表单在 360 和 600 点宽度下同屏显示正文开头和确认按钮，没有自动发送。 | 在签名实包中从底部打开预览，复核长短正文、选取、取消及焦点。 |
 
-[133 原生回归与工程包验证](ISSUE_HISTORY.md#stable-013-native) 只覆盖已记录场景。实体多屏恢复、异常退出日志、真实输入法、拖放和签名升级继续按原编号追踪。
+[133 原生回归与工程包验证](ISSUE_HISTORY.md#stable-013-native) 与 [macOS 26 隔离桌面复验](ISSUE_HISTORY.md#stable-013-desktop) 只覆盖已记录场景。工作台重开「更多」、原生全屏、Chrome 四边避让和记事本强制终止后读回均有通过回执。实体多屏恢复、台前调度动态变化、异常退出日志、真实输入法、拖放和签名升级继续按原编号追踪。
 
 ## 2. Beta R4 独立待办
 
@@ -69,7 +69,7 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 5. 当前候选、发行和巡检基线
 
-- **Stable 开发 PR**　#75 已吸收 #70 最终提交 `08d007e`、合入 main 的 `14bfba0`、发布提交 `f372bd9` 及生产回读与巡检 `00c259a`、`6ceddd9`、`aaf4ccd`。开发标识自 `74284da` 起更新为 0.0.13（133）。原 132 问题整理提交为 `5f69027`。
+- **Stable 开发 PR**　#75 已吸收 #70 最终提交 `08d007e`、合入 main 的 `14bfba0`、发布提交 `f372bd9` 及生产回读与巡检 `00c259a`、`6ceddd9`、`aaf4ccd`。开发标识自 `74284da` 起更新为 0.0.13（133）。原 132 问题整理提交为 `5f69027`。经 `a903070` 继承 main 至 `39b6317`（含第 38、39 批巡检和 #78），与受测 `a376a1a` 只有文档差异。
 - **历史签名候选：** 0.0.12（132），[c53f2dd](https://github.com/haohongfei2001-png/nearpane/commit/c53f2ddff116e2a627b7f507744a5fa3411d6da8)。工程草稿 478651752，应用、音乐模块和 DMG 已公证并核验，ZIP SHA-256 `0200a0f16e05b99e422ebe9608ad5c0ae4f591b60e8f0dd53e7cc9e630ccb76d`，DMG SHA-256 `843c46871fa2b651b13c1da6cd60a6f2140c95b0855cff79f336823708250c84`。未发布，生产更新源未改变。原 fdc471f 的证据保留历史身份。以下 c53f2dd 证据仅属于上一签名候选。
 - **冻结发行源码对应签名候选：** 0.0.12（132）[8d66e76](https://github.com/haohongfei2001-png/nearpane/commit/8d66e76e8fd306e0ab379a396dff234b88815670)，工程草稿 478669158，ZIP SHA-256 `c6d1c5f3509644c4a7caef9b19e240f987320b4be0b17fb88843560f4e19682c`，DMG SHA-256 `1875bb12a9f29a76b0e69ba5f664cd54c311518fb159a50cb872b3ff5fe5adba`。Developer ID、应用/音乐模块/DMG 公证、Gatekeeper 和 49 项发行离线测试通过；[Stable 原生验收](https://github.com/haohongfei2001-png/nearpane/actions/runs/48846655251)、[立即安装](https://github.com/haohongfei2001-png/nearpane/actions/runs/48848393858)、[退出时安装](https://github.com/haohongfei2001-png/nearpane/actions/runs/48848399900)、[新装](https://github.com/haohongfei2001-png/nearpane/actions/runs/48848407520/artifacts/16556268801)通过。立即安装首次运行被隔离 runner DNS 初始化阻断，未启动宿主，已重试；不记作产品失败或 PASS。之后只有文档变化时沿用该冻结产品，不反复重签。
 - **上一签名候选实证：** [Stable 原生 777 tests / 110 suites](https://github.com/haohongfei2001-png/nearpane/actions/runs/48839357393)，[立即安装及自动重启回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/48845451527/artifacts/16555656487)（macOS 26.7.3 arm64，`PASS_REAL_SPARKLE_PRIVATE_129_TO_132_IMMEDIATE`，旧 PID 1601 正常退出、新 PID 1680 同路径自动启动，无脚本 open、强退或生产源更改，原笔记和模块选择读回、新版正常退出），[公证 DMG 新装](https://github.com/haohongfei2001-png/nearpane/actions/runs/48845463485) 流程通过；[正常退出时安装](https://github.com/haohongfei2001-png/nearpane/actions/runs/48845458089/artifacts/16556187942) 通过（真实 Sparkle 下载、普通退出并释放写入权、同路径替换、笔记落盘哈希及新版读回、再次退出；新版由脚本重开，不冒称自动重启）。
