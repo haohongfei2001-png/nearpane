@@ -5,6 +5,37 @@ import Testing
 
 @MainActor
 struct PublicBoundaryRecoveryTests {
+    @Test func transientWithdrawalAndFullscreenNeverReplaceTheCommittedDesktopFootprint() throws {
+        let screen = ScreenGeometry(id: "screen", frame: .init(width: 1440, height: 900),
+            visibleFrame: .init(x: 0, y: 30, width: 1440, height: 840))
+        let rail = SurfaceRect(x: 1372, y: 300, width: 68, height: 240)
+        let panel = SurfaceRect(x: 1100, y: 300, width: 340, height: 240)
+        var configuration = HostConfiguration()
+        var presentation = PublicBoundaryPresentation()
+        presentation.commit([screen.id: rail], screens: [screen], configuration: configuration, fullscreenDisplays: [])
+        let compact = try presentation.reservations(configuration: configuration, screens: [screen])
+        #expect(compact.first?.ordinary.width == 1372)
+        presentation.commit([:], screens: [screen], configuration: configuration, fullscreenDisplays: [])
+        #expect(try presentation.reservations(configuration: configuration, screens: [screen]) == compact)
+        presentation.commit([screen.id: panel], screens: [screen], configuration: configuration, fullscreenDisplays: [screen.id])
+        #expect(try presentation.reservations(configuration: configuration, screens: [screen]).isEmpty)
+        presentation.commit([:], screens: [screen], configuration: configuration, fullscreenDisplays: [])
+        #expect(try presentation.reservations(configuration: configuration, screens: [screen]) == compact)
+        presentation.commit([screen.id: panel], screens: [screen], configuration: configuration, fullscreenDisplays: [])
+        let expanded = try presentation.reservations(configuration: configuration, screens: [screen])
+        #expect(expanded.first?.ordinary.width == 1100)
+
+        // Do not reuse a global frame after the display moves or the edge changes.
+        let moved = ScreenGeometry(id: screen.id, frame: .init(x: 500, y: 0, width: 1440, height: 900),
+            visibleFrame: .init(x: 500, y: 30, width: 1440, height: 840))
+        #expect(try presentation.reservations(configuration: configuration, screens: [moved]) ==
+            PublicBoundaryPolicy.reservations(configuration: configuration, screens: [moved]))
+        configuration.edge = .left
+        presentation.commit([:], screens: [screen], configuration: configuration, fullscreenDisplays: [])
+        #expect(try presentation.reservations(configuration: configuration, screens: [screen]) ==
+            PublicBoundaryPolicy.reservations(configuration: configuration, screens: [screen]))
+    }
+
     @Test func idleBoundarySkipsUnrelatedWindowsButKeepsEveryRecoveryRoute() {
         let screen = SurfaceRect(width: 1440, height: 900)
         let clear = SurfaceRect(width: 1200, height: 900)

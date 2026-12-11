@@ -53,7 +53,8 @@ public enum PublicBoundaryPolicy {
     /// display owns the primary panel; secondary displays reserve only when their
     /// own placement is docked. Floating displays must not have their work area shrunk.
     public static func reservations(configuration: HostConfiguration, screens: [ScreenGeometry],
-                                    presentationFrames: [String: SurfaceRect] = [:]) throws -> [PublicBoundaryReservation] {
+                                    presentationFrames: [String: SurfaceRect] = [:],
+                                    fullscreenDisplays: Set<String> = []) throws -> [PublicBoundaryReservation] {
         guard let first = screens.first else { return [] }
         let primaryID = screens.first(where: { $0.id == configuration.preferredDisplayID })?.id ?? first.id
         func quartz(_ rect: SurfaceRect) -> SurfaceRect {
@@ -62,32 +63,34 @@ public enum PublicBoundaryPolicy {
         }
         // Explicit optional element type keeps the throwing compactMap result unambiguous.
         let resolved: [PublicBoundaryReservation] = try screens.compactMap { selected -> PublicBoundaryReservation? in
+            guard !fullscreenDisplays.contains(selected.id) else { return nil }
             let screen = quartz(selected.frame), usable = quartz(selected.visibleFrame)
             let settings = (configuration.displays[selected.id] ?? .init()).applyingWorkbenchVisualPolicy()
-            let work = try DesktopWorkArea(display: selected.id, screen: screen, usable: usable,
-                primary: selected.id == primaryID, settings: settings, fallbackEdge: configuration.edge)
-            guard work.ordinary != usable else { return nil }
-            var ordinary = work.ordinary
-            // The presenter supplies AppKit global points after any temporary
-            // Stage Manager clearance. Only deepen the existing configured edge
-            // strip; a short/minimized panel must never shrink that reservation.
+            let primary = selected.id == primaryID
+            guard primary || settings.placement == .docked else { return nil }
+            guard screen.geometry.isValid, usable.geometry.isValid,
+                  screen.geometry.intersection(usable.geometry) == usable.geometry else { throw WorkspaceFailure.display }
+            // Use the inner edge AppKit actually accepted, including any outer
+            // inset. The saved normal thickness is only a launch fallback.
+            // Changes *along* the edge (scrolling, content height) are immaterial.
+            var ordinary = usable
             if let presented = presentationFrames[selected.id], presented.geometry.isValid,
                let overlap = quartz(presented).geometry.intersection(usable.geometry) {
-                let occupied = SurfaceRect(overlap)
                 switch settings.edge ?? configuration.edge {
                 case .left:
-                    let boundary = max(ordinary.x, occupied.x + occupied.width)
-                    ordinary.width -= boundary - ordinary.x
-                    ordinary.x = boundary
+                    ordinary.x = overlap.maxX
+                    ordinary.width = usable.geometry.maxX - ordinary.x
                 case .right:
-                    ordinary.width = min(ordinary.x + ordinary.width, occupied.x) - ordinary.x
+                    ordinary.width = overlap.x - usable.x
                 case .top:
-                    let boundary = max(ordinary.y, occupied.y + occupied.height)
-                    ordinary.height -= boundary - ordinary.y
-                    ordinary.y = boundary
+                    ordinary.y = overlap.maxY
+                    ordinary.height = usable.geometry.maxY - ordinary.y
                 case .bottom:
-                    ordinary.height = min(ordinary.y + ordinary.height, occupied.y) - ordinary.y
+                    ordinary.height = overlap.y - usable.y
                 }
+            } else {
+                ordinary = try DesktopWorkArea(display: selected.id, screen: screen, usable: usable,
+                    primary: primary, settings: settings, fallbackEdge: configuration.edge).ordinary
             }
             let reserved = ordinary.integralInterior
             guard reserved.geometry.isValid else { throw WorkspaceFailure.minimumSize }
@@ -219,6 +222,25 @@ public enum PublicBoundaryPolicy {
         let width = min(original.width, fallback.width), height = min(original.height, fallback.height)
         return .init(x: min(max(original.x, fallback.x), fallback.x + fallback.width - width),
                      y: min(max(original.y, fallback.y), fallback.y + fallback.height - height), width: width, height: height)
+    }
+
+    /// Reflow from the user's last layout, never from a previous constrained
+    /// width. An owned window can gain space even if its current frame no longer
+    /// intersects the strip. A later user edit immediately becomes the input
+    /// instead; the AX worker still verifies stability before replacing a record.
+    public static func adjustment(_ frame: SurfaceRect, record: PublicBoundaryRecord?,
+                                  reservations: [PublicBoundaryReservation], minimum: SurfaceRect,
+                                  visibleAreas: [SurfaceRect]) throws -> SurfaceRect? {
+        guard !reservations.isEmpty else { return nil }
+        guard let record, record.owns(frame) else {
+            return try correction(frame, reservations: reservations, minimum: minimum, visibleAreas: visibleAreas)
+        }
+        guard let original = recoveryTarget(record.original, visibleAreas: visibleAreas) else {
+            throw WorkspaceFailure.display
+        }
+        let target = try correction(original, reservations: reservations, minimum: minimum,
+                                    visibleAreas: visibleAreas) ?? original
+        return close(frame, target) ? nil : target
     }
 
     /// A completed restoration needs no AX write. The caller must positively

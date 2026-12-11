@@ -38,7 +38,7 @@ struct PublicBoundaryPresentationTests {
     }
 
     @Test(arguments: SurfaceEdge.allCases)
-    func aShortRailNeverShrinksTheConfiguredReservation(_ edge: SurfaceEdge) throws {
+    func aShortRailReleasesSpaceWithoutChangingTheConfiguredThickness(_ edge: SurfaceEdge) throws {
         var configuration = HostConfiguration()
         configuration.edge = edge
         let baseline = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [screen])
@@ -49,8 +49,80 @@ struct PublicBoundaryPresentationTests {
         case .top: rail = .init(x: 500, y: 820, width: 132, height: 44)
         case .bottom: rail = .init(x: 500, y: 36, width: 132, height: 44)
         }
-        #expect(try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [screen],
-            presentationFrames: [screen.id: rail]) == baseline)
+        let current = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [screen],
+            presentationFrames: [screen.id: rail])
+        let reservation = try #require(current.first)
+        let expected = SurfaceRect(x: edge == .left ? 50 : 0, y: edge == .top ? 80 : 30,
+            width: edge.isHorizontal ? 1440 : 1390, height: edge.isHorizontal ? 790 : 840)
+        #expect(reservation.ordinary == expected)
+        #expect(try PublicBoundaryPolicy.correction(reservation.usable, reservations: current) == expected)
+        #expect(try PublicBoundaryPolicy.correction(expected, reservations: current) == nil)
+        #expect(baseline != current)
+        #expect(try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [screen]) == baseline)
+    }
+
+    @Test func reflowAlwaysUsesTheUnconstrainedFrameAndDoesNotChaseItsOwnWrites() throws {
+        let configuration = HostConfiguration()
+        let usable = screen.visibleFrame
+        let minimum = SurfaceRect(width: 320, height: 180)
+        var journal: PublicBoundaryRecord?
+        var frame = usable
+        for width in [248.0, 68, 320, 68, 251.5, 420, 68, 248] {
+            let panel = SurfaceRect(x: 1440 - width, y: 300, width: width, height: 420)
+            let reservations = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [screen],
+                presentationFrames: [screen.id: panel])
+            let target = try #require(try PublicBoundaryPolicy.adjustment(frame, record: journal,
+                reservations: reservations, minimum: minimum, visibleAreas: [usable]))
+            #expect(target == SurfaceRect(x: 0, y: 30, width: (1440 - width).rounded(.down), height: 840))
+            journal = .init(pid: 42, launch: 8, window: 7, bundle: "test.app", original: usable, applied: target)
+            frame = target
+            #expect(try PublicBoundaryPolicy.adjustment(frame, record: journal, reservations: reservations,
+                minimum: minimum, visibleAreas: [usable]) == nil)
+            let taller = SurfaceRect(x: panel.x, y: 70, width: panel.width, height: 800)
+            #expect(try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [screen],
+                presentationFrames: [screen.id: taller]) == reservations)
+        }
+    }
+
+    @Test func shrinkingTheStripRestoresOnlyOwnedWindowsAndRespectsLaterUserEdits() throws {
+        let usable = screen.visibleFrame
+        let minimum = SurfaceRect(width: 320, height: 180)
+        let original = SurfaceRect(x: 600, y: 90, width: 750, height: 600)
+        let applied = SurfaceRect(x: 390, y: 90, width: 750, height: 600)
+        let record = PublicBoundaryRecord(pid: 42, launch: 8, window: 7, bundle: "test.app", original: original, applied: applied)
+        let rail = SurfaceRect(x: 1372, y: 300, width: 68, height: 240)
+        let reservations = try PublicBoundaryPolicy.reservations(configuration: .init(), screens: [screen],
+            presentationFrames: [screen.id: rail])
+        #expect(try PublicBoundaryPolicy.adjustment(applied, record: record, reservations: reservations,
+            minimum: minimum, visibleAreas: [usable]) == original)
+        let manual = SurfaceRect(x: 105, y: 75, width: 560, height: 360)
+        #expect(try PublicBoundaryPolicy.adjustment(manual, record: record, reservations: reservations,
+            minimum: minimum, visibleAreas: [usable]) == nil)
+        let crossing = SurfaceRect(x: 900, y: 75, width: 540, height: 360)
+        #expect(try PublicBoundaryPolicy.adjustment(crossing, record: record, reservations: reservations,
+            minimum: minimum, visibleAreas: [usable]) == SurfaceRect(x: 832, y: 75, width: 540, height: 360))
+        #expect(try PublicBoundaryPolicy.adjustment(applied, record: record, reservations: [],
+            minimum: minimum, visibleAreas: [usable]) == nil)
+    }
+
+    @Test func fullscreenExemptsOnlyTheCoveredDisplayAndTheNormalFrameReturns() throws {
+        let other = ScreenGeometry(id: "other", frame: .init(x: 1440, y: 0, width: 1200, height: 900),
+            visibleFrame: .init(x: 1440, y: 30, width: 1200, height: 840))
+        var configuration = HostConfiguration()
+        var settings = DisplaySettings()
+        settings.placement = .docked
+        configuration.displays[other.id] = settings
+        let all = [screen, other]
+        let frames = [screen.id: SurfaceRect(x: 1372, y: 300, width: 68, height: 200)]
+        let ordinary = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: all, presentationFrames: frames)
+        let full = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: all,
+            presentationFrames: frames, fullscreenDisplays: [screen.id])
+        #expect(full.count == 1)
+        #expect(full == ordinary.filter { $0.displayID == other.id })
+        #expect(try PublicBoundaryPolicy.reservations(configuration: configuration, screens: all,
+            presentationFrames: frames, fullscreenDisplays: [screen.id, other.id]).isEmpty)
+        #expect(try PublicBoundaryPolicy.reservations(configuration: configuration, screens: all,
+            presentationFrames: frames, fullscreenDisplays: []) == ordinary)
     }
 
     @Test func secondaryDisplayUsesTheMenuBarOriginAndFloatingStillReservesNothing() throws {
