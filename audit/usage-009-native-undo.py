@@ -360,6 +360,19 @@ def search_revisit():
             raise RuntimeError("Transfer did not return a known selection")
         if cut:
             inspect("18-after-cut")
+            if os.environ.get("NP_CUT_RECOVERY")=="1":
+                bare = ("序"+body).replace(copied, "", 1)
+                if not all(node(surface).get("value")==bare for surface in (main_editor,shelf)):
+                    raise RuntimeError("Post-cut text is not the expected disposable remainder")
+                for redo,label,expected in [(False,"18a-undo","序"+body),(True,"18b-redo",bare),
+                                            (False,"18c-undo-again","序"+body)]:
+                    if ctl("front").get("pid")!=pid:
+                        raise RuntimeError("Host is not frontmost")
+                    shortcut(redo)
+                    inspect(label)
+                    same=all(node(surface).get("value")==expected for surface in (main_editor,shelf))
+                    event("recovery",stage=label,bothMatch=same,clipboard=subprocess.check_output(["pbpaste"],text=True))
+                    if not same: break
             return
         receiver = Path(tempfile.mkdtemp())/(label+".txt")
         receiver.write_text("PASTE HERE")
