@@ -287,7 +287,9 @@ if os.environ.get("NP_MULTI_DELIVERY") == "1":
     inventory = {p.name: digest(p) for p in paths}
     deliveries = []
     ctl("place", pid, "nearpane-main-window", 0, 34, 735, 525)
-    for label, selected in (("single", [paths[2]]), ("pair", paths[:2]), ("pair-again", paths[:2])):
+    triple = os.environ.get("NP_THREE_SELECTED") == "1"
+    group = paths[:3] if triple else paths[:2]
+    for label, selected in (("single", [paths[2]]), ("pair", group), ("pair-again", group)):
         target = root / (unique + "-" + label)
         target.mkdir()
         subprocess.run(["open", str(target)], check=True)
@@ -309,13 +311,15 @@ if os.environ.get("NP_MULTI_DELIVERY") == "1":
             state("delivery-" + label + "-selection")
             labels = [str(n.get(k,"")).replace(" ","") for n in nodes()
                       for k in ("title","description","value")]
-            if "已选2项" not in labels:
+            if f"已选{len(selected)}项" not in labels:
                 event("selection-readback", stage=label, verifiedPair=False,
                       selectionLabels=[v for v in labels if "已选" in v], priorDeliveries=deliveries)
                 if label == "pair-again":
                     break
-                raise RuntimeError("Two-item selection was not verified")
-        item = node(rows[selected[0].name])
+                raise RuntimeError("Requested selection count was not verified")
+        origin = selected[-1 if label=="pair" else 1] if triple and label!="single" else selected[0]
+        event("chosen-origin",stage=label,origin=origin.name,expected=[x.name for x in selected])
+        item = node(rows[origin.name])
         x,y,w,h = item["frame"]
         source = (round(x+min(w*.25,42)),round(y+h/2))
         # Keep the destination visible even while the Nearpane management window is frontmost.
@@ -329,11 +333,11 @@ if os.environ.get("NP_MULTI_DELIVERY") == "1":
                 for n in htest.get("ancestors",[])):
                 target_hit = htest
                 break
-        source_hit = ctl("rowhit",*source,rows[selected[0].name])
+        source_hit = ctl("rowhit",*source,rows[origin.name])
         event("multi-endpoints",stage=label,source=source,sourceHit=source_hit,
               destination=dest,destinationHit=target_hit,layout=layout)
         if not target_hit or source_hit.get("pid")!=pid or not any(
-            n.get("id")==rows[selected[0].name] for n in source_hit.get("ancestors",[])):
+            n.get("id")==rows[origin.name] for n in source_hit.get("ancestors",[])):
             photo("delivery-"+label+"-unavailable")
             raise RuntimeError("Could not hit the named file and its independent Finder destination")
         photo("delivery-"+label+"-before")
@@ -349,7 +353,7 @@ if os.environ.get("NP_MULTI_DELIVERY") == "1":
                   originals={p.name:digest(p) for p in paths})
         photo("delivery-"+label+"-after")
         deliveries.append(actual==expected)
-    event("multi-result",singleControl=deliveries[0],pairMatched=deliveries[1],
+    event("multi-result",groupSize=len(group),singleControl=deliveries[0],pairMatched=deliveries[1],
           repeatedPairMatched=deliveries[2] if len(deliveries)==3 else None,
           originalsPreserved=inventory=={p.name:digest(p) for p in paths})
     raise SystemExit(0)
