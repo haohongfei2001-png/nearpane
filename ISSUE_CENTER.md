@@ -3206,6 +3206,12 @@ NP-NOTE-IME-COMPOSITION-001 取得同机阳性对照。记事本输入苹果简�
 
 ### NP-MUSIC-STOPPED-PLAY-001 — 曲目自然结束后，音乐板仍显示可用的播放键，点击后没有开始播放或给出可见说明
 
+**17:23–17:25，播放器自身的对照与归因更新。** 在上一首 Teal 结束后，Apple Music 仍在运行但媒体状态没有曲名。打开播放器，同屏可见 Nearpane 在展示 Teal。指针落在 Apple Music 底栏灰色播放三角，系统记录 (569, 637) 处按下、抬起。约 3.8、8.8 和 13.0 秒时仍无当前曲目且未播放。保持同一窗口，点测试歌单 PausedSwitch-129 标题旁的黑色“Play”，Kestrel61F 随即播放。Nearpane 显示其测试歌词，悬停后曲名、歌手 Copper Day 与播放器一致。两次均只用本地合成录音。
+
+**判断与建议。** 这组对照缩小了问题范围。没有活动曲目时，播放器的通用播放入口也未能恢复，不能据此断言 Nearpane 丢失命令。保留本号 P2 交互问题，重点是中央按钮的状态和用户可见反馈。建议在播放器已无当前曲目且没有可恢复位置时说明需要回播放器选择内容，选定后自动恢复常规控制。不要擅自替用户选择歌单或默认重新播放最后一首。尚未取得两个应用内部对这次按键的命令记录或可用性属性。
+
+[播放器底栏操作后](docs/verification/stable-0.0.9-soak-20261211/source-app-after-end-transport.png) · [指定歌单后](docs/verification/stable-0.0.9-soak-20261211/source-app-after-end-playlist.png) · [Nearpane 悬停核对](docs/verification/stable-0.0.9-soak-20261211/source-app-after-end-identity.png) · [命中和播放时间锚](docs/verification/stable-0.0.9-soak-20261211/source-app-after-end.json)
+
 **17:20 跨曲复核。** 改用另一首 90 秒测试录音 NP129-Teal，距按播放器时间锚估算的结束时刻约 2.4 秒时，独立回读仍在播放。其后来源为 Apple Music，已无标题且未播放。中央三角与暂停时可用的播放图标一致，侧键变灰。访客系统记录 (125, 232) 按下、抬起均命中 1832 号音乐板。点击后约 4.9、8.3、11.0 秒均未起播，移开后仅见“No lyrics”。两首曲目两次自然结束，合计三次请求均未起播，两次有完整落点记录。不同播放器和真实命令路由仍待验证。[点击前](docs/verification/stable-0.0.9-soak-20261211/teal-stopped-over.png) · [点击后](docs/verification/stable-0.0.9-soak-20261211/teal-stopped-later.png) · [时间锚和按钮回读](docs/verification/stable-0.0.9-soak-20261211/teal-stopped-confirmation.json)
 
 **P2 · 交互逻辑缺陷 · 正式版观察到。** 2026-12-11，北京时间 17:08–17:13，签名 Stable 0.0.9（129），隔离 macOS 27.2（26B123），音乐板与 Apple Music。播放器仍在运行，使用自制本地曲目 NP129-Orange，时长 90 秒，无歌词。保留最后一首的展示本身符合 NP-LYRICS-SESSION-LIFECYCLE-001，此处单独追踪可见按钮与实际结果。
