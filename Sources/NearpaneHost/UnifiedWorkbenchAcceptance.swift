@@ -427,9 +427,11 @@ enum UnifiedWorkbenchAcceptance {
                               host.registry.preferences == preferencesBeforeOverflowUse,
                               detail: "A physical repeat directly closes the nonfavorite domain and removes its temporary button, retaining More and all saved module preferences.", required: true)
                     try await ExperienceV24Acceptance.click("nearpane-domain-more", in: panel)
-                    try check("overflow-remains-reachable-after-current-close",
-                              nativeControlFrame("nearpane-domain-overflow-close", in: panel) != nil &&
-                              nativeControlFrame("nearpane-domain-" + BuiltinCatalog.clock, in: panel) != nil,
+                    let moreKeys = allModuleOrder.map { "nearpane-domain-" + $0 } + ["nearpane-domain-overflow-close"]
+                    let reopenedKeys = try await visibleAccessibilityControls(moreKeys, in: panel,
+                        diagnostics: output, name: "overflow-controls-after-current-close")
+                    try check("overflow-remains-reachable-after-current-close", reopenedKeys &&
+                              edge.window === panel && visibleDomainIDs(in: panel).isEmpty,
                               detail: "The retained More button physically opens the same-window overlay after the current domain is closed.", required: true)
                     try await selectDomain(BuiltinCatalog.clock, in: panel)
                     let restoredClockFavorite = await host.setFavorite(BuiltinCatalog.clock, clockWasPinned)
@@ -440,7 +442,6 @@ enum UnifiedWorkbenchAcceptance {
                     // A SwiftUI group can be flattened into AXScrollArea.
                     // Require the entire live selector, including its final row,
                     // inside the actual panel after the queued height refit.
-                    let moreKeys = allModuleOrder.map { "nearpane-domain-" + $0 } + ["nearpane-domain-overflow-close"]
                     let uncoveredKeys = try await visibleAccessibilityControls(moreKeys, in: panel,
                         diagnostics: output, name: "overflow-all-domain-controls")
                     try check("all-modules-overflow", panel.isVisible && singleMainWindow() && uncoveredKeys &&
