@@ -313,7 +313,14 @@ private typealias ViewState<T> = State<T>
                 if navigation.throughSequence != ceiling { navigation.throughSequence = ceiling }
                 if let last {
                     if hasOlder != last.hasOlder { hasOlder = last.hasOlder }
-                    if hasNewCaptures != last.hasNewCaptures { hasNewCaptures = last.hasNewCaptures }
+                    if hasNewCaptures != last.hasNewCaptures {
+                        // This transaction only shows or hides a toolbar
+                        // notice. Detail and width changes retain AppKit's
+                        // normal offset correction for the new grid.
+                        var update = Transaction()
+                        update.scrollContentOffsetAdjustmentBehavior = .disabled
+                        withTransaction(update) { hasNewCaptures = last.hasNewCaptures }
+                    }
                 }
                 return
             }
@@ -455,10 +462,6 @@ private typealias ViewState<T> = State<T>
         .onChange(of: revealNewest) { _, _ in
             proxy.scrollTo("screenshot-archive-start", anchor: .top)
         }
-        // The explicit reveal below owns detail changes. SwiftUI must
-        // not adjust the native content offset again on an unrelated
-        // transaction, such as the first new-arrival notice.
-        .transaction { $0.scrollContentOffsetAdjustmentBehavior = .disabled }
         .accessibilityIdentifier("screenshot-archive-grid")
         .onChange(of: presentation, initial: true) { previous, current in
             // Opening the detail changes the grid's column count. Its former
