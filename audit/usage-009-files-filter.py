@@ -397,3 +397,95 @@ if node("file-archive-search").get("value"):
 restored=state("11-final-visible-files")
 event("final-receipt",expected=sorted([paths[0].name,paths[2].name]),actual=sorted(restored),
       externalOriginals={p.name:digest(p) for p in paths})
+
+# Independent reappearance check on one synthetic payload. Never touch product metadata.
+if os.environ.get("NP_SIBLING_RESTORE") == "1":
+    try:
+        alpha, beta, keep = paths
+        if set(restored) != {alpha.name,keep.name} or node("file-archive-search").get("value"):
+            raise RuntimeError("Unexpected archive baseline")
+        key = restored[alpha.name]
+        record = str(uuid.UUID(key.removeprefix("file-archive-item-"))).upper()
+        support = (Path.home()/"Library"/"Application Support").resolve()
+        copies = [s for s in support.rglob(record+"/"+alpha.name)
+                  if s.resolve()==s and s.is_file() and s.parent.name==record and digest(s)==digest(alpha)]
+        if len(copies)!=1:
+            raise RuntimeError("No unique synthetic copy: "+str(len(copies)))
+        saved = copies[0]
+        sidecar = saved.parent.parent/(".nearpane-record-"+record+".json")
+        def metadata():
+            if sidecar.is_symlink() or not sidecar.exists(): return None
+            return json.loads(sidecar.read_text())
+        initial = metadata()
+        if not initial or initial.get("name")!=alpha.name:
+            raise RuntimeError("Identity metadata missing")
+        sibling = saved.with_name("Backup-"+unique+".txt")
+        def observe(label):
+            current = {x["identifier"]:x.get("description") or x.get("title") for x in nodes()
+                       if x.get("identifier","").startswith("file-archive-item-")}
+            event("record-observation",stage=label,rows=current,record=key,pid=pid,metadata=metadata(),
+                  saved=digest(saved),sibling=digest(sibling),sources={p.name:digest(p) for p in paths})
+            photo(label)
+            return current
+        with sibling.open("x") as temp:
+            temp.write("Independent backup "+unique+" only.\n")
+        event("fixture-sibling",path=str(sibling.relative_to(support)),record=record,original=digest(alpha),
+              independent=digest(sibling),different=digest(sibling)!=digest(saved))
+        if observe("12-before-trash")!={v:k for k,v in restored.items()}:
+            raise RuntimeError("Archive changed before selection")
+        if node("file-archive-delete"): raise RuntimeError("Existing selection")
+        if node("file-archive-select"): click("file-archive-select")
+        click(key)
+        if not node("file-archive-delete") or node(key).get("description")!=alpha.name:
+            raise RuntimeError("No exact Alpha selection")
+        if observe("13-selected")!={v:k for k,v in restored.items()} or digest(saved)!=digest(alpha):
+            raise RuntimeError("Unexpected selection or change")
+        click("file-archive-delete")
+        gone=wait(lambda:not saved.exists(),5)
+        time.sleep(1)
+        observe("14-after-trash")
+        if not gone or saved.exists() or not sibling.exists() or saved.parent.resolve()!=saved.parent:
+            raise RuntimeError("No observed removal with surviving sibling")
+        click("main-nav-modules");click("main-nav-library");click("settings-nav-fileArchive",optional=True)
+        time.sleep(.8)
+        observe("15-return-to-archive")
+        # Exact-path reconstitution, NOT a claim of Finder Put Back. No overwrites.
+        with saved.open("xb") as restored_copy:
+            restored_copy.write(alpha.read_bytes())
+        event("synthetic-return",path=saved.name,sha256=digest(saved),same=digest(saved)==digest(alpha))
+        time.sleep(.8)
+        observe("16-bytes-returned")
+        previous=pid
+        if ctl("front").get("pid")!=pid:
+            raise RuntimeError("Candidate not frontmost")
+        subprocess.run(["osascript","-e",'tell application "System Events" to keystroke "q" using command down'],check=True)
+        event("cmd-q",old=previous)
+        if not wait(lambda:all(a["pid"]!=previous for a in ctl("apps",info["CFBundleIdentifier"])),15):
+            raise RuntimeError("Normal quit not observed")
+        event("normal-exit",old=previous)
+        subprocess.run(["open",str(app)],check=True)
+        fresh=wait(lambda:[a for a in ctl("apps",info["CFBundleIdentifier"])
+                           if Path(a["path"]).resolve()==app and a["pid"]!=previous],15)
+        if not fresh or len(fresh)!=1:raise RuntimeError("Ambiguous relaunch")
+        pid=fresh[0]["pid"]
+        event("relaunch",old=previous,new=pid)
+        time.sleep(1)
+        subprocess.run(["open",str(app)],check=True)
+        time.sleep(.75)
+        click("product-permission-guidance-close",optional=True)
+        click("main-nav-library")
+        click("settings-nav-fileArchive",optional=True)
+        time.sleep(1.2)
+        visible=observe("17-new-process")
+        if visible.get(key) in (alpha.name,sibling.name):
+            click(key)
+            if wait(lambda:node("file-archive-preview").get("frame"),3):
+                click("file-archive-preview")
+                time.sleep(1.4)
+                event("preview-after-return",name=node("file-quick-look-name"))
+                photo("18-preview-returned")
+                click("file-quick-look-close",optional=True)
+    except Exception as exc:
+        event("partial",reason=str(exc))
+        photo("sibling-blocked")
+        raise
