@@ -324,23 +324,32 @@ if os.environ.get("NP_NOTE_EXPORT") == "1":
     if replace_existing:
         saved.write_bytes(original)
 
-    def panel_button(labels):
+    def panel_button(labels, alert_id=None):
         deadline = time.monotonic() + 6
         while time.monotonic() < deadline:
             for label in labels:
-                button = node(label, "text")
+                button = node(alert_id) if alert_id else node(label, "text")
                 if button.get("role") != "AXButton" or not button.get("frame"):
                     continue
                 x, y, w, h = button["frame"]
                 point = [x + w / 2, y + h / 2]
                 hit = ctl("rowhit", *point, label)
                 chain = hit.get("ancestors", [])
-                if not any(row.get("role") == "AXSheet" for row in chain):
+                if alert_id:
+                    if not any(row.get("id") == alert_id and row.get("role") == "AXButton" for row in chain):
+                        continue
+                    if not node("“Nearpane 记事本.txt”已存在。你要替换它吗？", "text") and not any(
+                            row.get("subrole") == "AXSystemDialog" for row in chain):
+                        # English hosts emit a different title. Accept only the named fixture and replacement question.
+                        window_text = str(ctl("dump", pid))
+                        if saved.name not in window_text or "replace" not in window_text.lower():
+                            continue
+                elif not any(row.get("role") == "AXSheet" for row in chain):
                     continue
                 if hit.get("pid") != pid or not any(row.get("role") == "AXButton" and
                         label in (row.get("title"), row.get("description")) for row in chain):
                     continue
-                event("sheet-button-hit", label=label, point=point, chain=chain, pid=pid)
+                event("sheet-button-hit", label=label, alertID=alert_id, point=point, chain=chain, pid=pid)
                 if not ctl("click", *point).get("posted"):
                     raise RuntimeError("Sheet mouse delivery failed")
                 return
@@ -375,7 +384,7 @@ if os.environ.get("NP_NOTE_EXPORT") == "1":
         panel_button(("导出",))
         if replace_existing:
             snap("replacement-question")
-            panel_button(("取消", "Cancel"))
+            panel_button(("取消", "Cancel"), "action-button-2")
             preserved = saved.read_bytes() == original
             event("replacement-declined", originalUnchanged=preserved)
             if not preserved:
@@ -389,7 +398,7 @@ if os.environ.get("NP_NOTE_EXPORT") == "1":
                 time.sleep(.6)
             panel_button(("导出",))
             snap("replacement-confirmation")
-            panel_button(("替换", "Replace", "取代"))
+            panel_button(("替换", "Replace", "取代"), "action-button-1")
         # Quit as the export sheet closes, before inspecting the output. This
         # follows the user's accepted export through normal app termination.
         confirmed_at = time.monotonic()
