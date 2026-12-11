@@ -1,4 +1,0 @@
-Timestamp               Ty Process[PID:TID]
-2026-12-10 13:04:22.585 Df loginwindow[168:362] [com.apple.loginwindow.logging:Standard] _handleAppleEvent |      received kAESleep apple event, sleeping the system
-2026-12-10 13:04:22.585 Df kernel[0:362] PMRD: System sleep prevented by kPMConfigPreventSystemSleep
-2026-12-10 13:04:22.585 Df loginwindow[168:362] [com.apple.loginwindow.logging:LWError] SleepSystem | ERROR | IOPMSleepSystem returned error: -536870174
