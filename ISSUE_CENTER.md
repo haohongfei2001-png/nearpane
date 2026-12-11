@@ -1144,6 +1144,8 @@
 
 改名前、临时改名期间和恢复后，Safari 均对原先保留的同一个文件对象重新读出 57 字节，3/3 与原件完全一致，保留收件时的名称。仓库 UUID、文件标识和内容未变，原件未动。草稿只在访客回环地址，未外发。虚拟机抓图未显示网页正文，收件依据为可信拖放和逐次读取。首轮读取后驱动缺少导入，在打开改名窗口前退出，修复后沿用原草稿，扣除跨中断区间。回归时在两次编辑间插入另一应用中的真实操作，同时核对当前副本名、输入框和既有附件。[还原前的输入框](docs/verification/stable-0.0.9-soak-20261211/rename-live-return-empty.png) · [两次名称回读和三次附件复读](docs/verification/stable-0.0.9-soak-20261211/rename-live-webkit-proof.json)
 
+**12 月 11 日，窗口日志对照。** 对两组共 11 次独立打开的重命名框，按同一进程和截图前 5 秒的窗口查找 AppKit 日志。3 次空框和 8 次正常带入文件名都各有一条关于 _NSGlassEffectWindow 无法成为键窗口的警告。两组都在截图前约 3 秒出现，无法用它区分空框和正常情况。也未证明警告来自具体文本控件。保持原根因置信度。[逐次对照与原始日志摘要](docs/verification/stable-0.0.9-soak-20261211/rename-window-warnings.json)
+
 ### NP-FILE-DISPLAY-TIME-001 — 外部改名会重置保存时间，已到期文件重新出现在文件板
 
 **2026-12-11 正式 0.0.9（129）已到期文件的产品内回归。** 在隔离资料里把同一路径三次拖入的三个同名文件先设为“从不”隐藏，侧栏实际显示三个 UUID。测试开始时最旧副本已经自然保存 2,632.5 秒。改为“1 分钟后”，三个条目均隐藏。从正式仓库读到原标题后，在独立保存目录外部改名其中最旧的副本，再离开并重进仓库。仓库同一 UUID 显示新名称，侧栏始终为空。正常退出并重新启动，设置仍为 1 分钟、侧栏为空，仓库名称正确。改回“从不”后三个 UUID 都重新可见。最初收录时刻在外部改名、重开、改回原名后逐次相同，三个副本与来源的内容摘要保持。原名、模块启用状态及显示期限已复原。三条对照中一条实际改名。原问题在本次正式版实测未复现。[自然时间、UUID、设置和两个进程的读回](docs/verification/stable-0.0.9-soak-20261211/aged-file-renamed-while-hidden.json)。
@@ -1711,6 +1713,12 @@
 - **期望与影响**　保留原有的跨曲保护。目标失效后可收起行菜单，或在用户选择时说明歌曲已变，引导在当前歌词重新选择。旧菜单在新歌页面仍显得可执行，会让用户以为点击没有生效。未发现误定位或绑定损失。
 - **技术判断**　高置信度。[原生菜单](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Products/LyricTile/Sources/LyricUI/LyricSelectableLine.swift#L71-L92) 保留打开时的动作，验证只看动作是否存在。[执行时](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Products/LyricTile/Sources/LyricUI/LyricAuxiliaryController.swift#L375-L384) 会校验会话与文档摘要，变化时直接返回。现场符合该保护逻辑，未直接读取调用栈。
 - **回归**　在播放中和暂停中分别换歌，加入同名不同录音、同曲换歌词版本及菜单取消。核查旧菜单状态、当前播放位置、提示及新菜单可用性。[换曲前](docs/verification/stable-0.0.9-soak-20261211/1211-143604-terminal-seek-first-menu-hot-d960a44b83.png) · [换曲后旧项仍高亮](docs/verification/stable-0.0.9-soak-20261211/1211-143616-terminal-seek-after-natural-handoff-d4d3dee9a3.png) · [点击后](docs/verification/stable-0.0.9-soak-20261211/1211-143623-terminal-seek-settled-after-handoff-69ee1663ab.png) · [菜单窗口与独立时钟](docs/verification/stable-0.0.9-soak-20261211/full-lyrics-menu-during-auto-advance.json)。
+
+**12 月 11 日 18:36–18:37，同曲名、同专辑的两份录音。** 在隔离访客正式 129 里播放自制歌单，以 Cedar Vale 的 Midnight C3E6 为首曲。暂停至 81.6 秒，在完整歌词中右键第二行的 Cedar，先正常拷贝。再次右键该词，让菜单保持打开并恢复播放。首曲走到约 89.94 秒后，播放器自然切到同一专辑、相同曲名的 Ember Field 录音。暂停在 3.052126 秒，完整歌词和侧栏已换成新词，旧菜单依然列着查询 Cedar、从这一句播放和拷贝。点拷贝后得到 Cedar，1/1。随后在新歌词的 Ember 上右键，按 Esc 取消，剪贴板标记不变。重新右键再拷贝得到 Ember，1/1。两次复制对象明确，四次命令都没有改变对应的暂停点。五项歌词绑定与记事本原文均保持。
+
+本例补充旧菜单在同名录音间的保留范围。旧菜单复制了打开时选中的文字，文字复制符合该选区语义。未把拷贝算作错误，也未再次执行旧跳转。建议分别检验文本保留和失效的播放动作，避免在刷新跳转状态时破坏用户已选的文字。
+
+**18:39–18:43，主动取消旧菜单再定位新行。** 另一轮在同名录音自然切换后暂停于 2.029016 秒，旧菜单仍列着 Cedar。按 Esc 后菜单消失，暂停位置和剪贴板标记不变。之后重新进入完整歌词，右击 Ember Field 最后一行并点「从这一句播放」，两次独立读数均为 75 秒，仍暂停。两次同名录音换曲均保留原菜单。取消旧菜单及新行定位各核对一次。两次指针保护中断均已从访客时间扣除，沿用原曲和暂停点继续，未计作按钮失败。新行定位在重新打开页面后完成，未验证原页紧接着定位。[换曲后仍显示旧选词](docs/verification/stable-0.0.9-soak-20261211/duet-lyrics-old-copy.png) · [新选词](docs/verification/stable-0.0.9-soak-20261211/duet-lyrics-new-copy.png) · [新曲末行](docs/verification/stable-0.0.9-soak-20261211/duet-lyrics-after-escape.png) · [时钟、剪贴板和操作记录](docs/verification/stable-0.0.9-soak-20261211/duet-lyrics-native-menu.json)
 
 ### NP-LYRICS-LINE-SEEK-001 — 完整歌词页右键歌词正文只出现文本菜单，缺少「从这一句播放」
 
