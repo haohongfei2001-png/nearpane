@@ -1,1 +1,1 @@
-Batch 37 follows completed 48814093254. Resolve newest Stable and verify cross-surface undo, task focus, permission return and persistence.
+Batch 38 follows completed 48832862843. Resolve latest Stable, check filtered deletion, fullscreen, IME and settings.
