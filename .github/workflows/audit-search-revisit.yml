@@ -25,7 +25,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Confirm actual command X target on a double selection before opening the menu
+      - name: Return to the main notebook on A to undo and redo the TextEdit drop and typing from B
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
