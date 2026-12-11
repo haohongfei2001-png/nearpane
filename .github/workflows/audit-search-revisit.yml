@@ -48,7 +48,17 @@ jobs:
           swift build --target NearpaneCore -c debug
           bin=$(swift build -c debug --show-bin-path)
           xcrun swiftc -parse-as-library -I "$bin/Modules" scripts/acceptance/stable-maturity/install-local-module.swift "$bin"/NearpaneCore.build/*.swift.o "$bin"/WindowGeometryCore.build/*.swift.o -o "$RUNNER_TEMP/install-local"
-          "$RUNNER_TEMP/install-local" "$APP" "$RUNNER_TEMP" "$HOME/Library/Application Support/Nearpane/Modules" > ../startup/install.json
+          open "$APP"
+          sleep 5
+          swift -e 'import AppKit
+          let pid = NSRunningApplication.runningApplications(withBundleIdentifier:"com.holdsnow.nearpane.alpha").filter{$0.bundleURL?.resolvingSymlinksInPath().path == ProcessInfo.processInfo.environment["APP"]!}
+          guard pid.count == 1, pid[0].terminate() else {exit(1)}'
+          for i in {1..20}; do if ! pgrep -x Nearpane; then break; fi; sleep 1; done
+          if pgrep -x Nearpane; then exit 1; fi
+          profiles="$HOME/Library/Application Support/Nearpane Alpha Profiles"
+          active=$(plutil -extract active raw "$profiles/profile-index.json")
+          test -d "$profiles/generations/$active/Nearpane"
+          "$RUNNER_TEMP/install-local" "$APP" "$RUNNER_TEMP" "$profiles/generations/$active/Nearpane/Modules" > ../startup/install.json
       - name: Mouse camera and known local windows
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
