@@ -178,6 +178,27 @@ public enum PublicBoundaryPolicy {
             if leftDistance != rightDistance { return leftDistance < rightDistance }
             return lhs.displayID < rhs.displayID
         }
+        func homeArea() -> SurfaceRect? {
+            if let owner = ordered.first(where: containsCenter) { return owner.ordinary }
+            if let owner = visibleAreas.first(where: {
+                centerX >= $0.x && centerX < $0.geometry.maxX && centerY >= $0.y && centerY < $0.geometry.maxY
+            }) {
+                return owner
+            }
+            // The centre can fall in a gap or on a disconnected screen while
+            // the title bar still overlaps the reserved edge. Pushing toward
+            // that centre would send the last reachable part off the desktop.
+            // Use the largest remaining intersection, independent of screen order.
+            let survivors = visibleAreas.compactMap { area -> (area: SurfaceRect, overlap: Double)? in
+                guard let overlap = area.geometry.intersection(frame.geometry) else { return nil }
+                return (area, overlap.area)
+            }
+            guard let home = survivors.max(by: { a, b in
+                if a.overlap != b.overlap { return a.overlap < b.overlap }
+                return a.area.x == b.area.x ? a.area.y > b.area.y : a.area.x > b.area.x
+            })?.area else { return nil }
+            return ordered.first(where: { $0.usable == home })?.ordinary ?? home
+        }
         var result = frame
         for reservation in ordered {
             guard reservation.overlapsReservedStrip(result) else { continue }
@@ -188,9 +209,7 @@ public enum PublicBoundaryPolicy {
                 !area.geometry.contains(.init(centerX, centerY)) &&
                     area.geometry.intersection(frame.geometry) != nil
             }
-            if (!containsCenter(reservation) || spansDisplays),
-               let home = ordered.first(where: containsCenter)?.ordinary
-                    ?? visibleAreas.first(where: { $0.geometry.contains(.init(centerX, centerY)) }) {
+            if (!containsCenter(reservation) || spansDisplays), let home = homeArea() {
                 // The neighbouring strip may be perpendicular to the seam. A
                 // translation normal to that strip could lose the title bar
                 // entirely. Check all four translations against the whole
@@ -210,6 +229,7 @@ public enum PublicBoundaryPolicy {
                 }
                 if let best = candidates.filter({ candidate in
                     home.geometry.contains(.init(candidate.x + candidate.width / 2, candidate.y + candidate.height / 2))
+                        && (visibleAreas.isEmpty || titleIsReachable(candidate, in: visibleAreas))
                         && ordered.allSatisfy { candidate.geometry.intersection($0.strip.geometry) == nil }
                 }).min(by: { displacement($0) < displacement($1) }) {
                     return close(frame, best) ? nil : best
@@ -223,17 +243,21 @@ public enum PublicBoundaryPolicy {
         return result == frame ? nil : result
     }
 
-    public static func recoveryTarget(_ original: SurfaceRect, visibleAreas: [SurfaceRect]) -> SurfaceRect? {
-        guard original.geometry.isValid else { return nil }
-        let usable = visibleAreas.filter { $0.geometry.isValid }
+    private static func titleIsReachable(_ original: SurfaceRect, in usable: [SurfaceRect]) -> Bool {
         // Quartz coordinates start at the top. A visible patch of the bottom
         // of a window on a removed upper monitor is not a reachable title bar.
         // Keep legitimate spans whenever the leading edge remains accessible.
-        if usable.contains(where: { area in
+        usable.contains { area in
             guard let common = area.geometry.intersection(original.geometry) else { return false }
             return common.y <= original.y + 1 &&
                 common.width >= min(64, original.width) && common.height >= min(48, original.height)
-        }) { return original }
+        }
+    }
+
+    public static func recoveryTarget(_ original: SurfaceRect, visibleAreas: [SurfaceRect]) -> SurfaceRect? {
+        guard original.geometry.isValid else { return nil }
+        let usable = visibleAreas.filter { $0.geometry.isValid }
+        if titleIsReachable(original, in: usable) { return original }
         // Choose the smallest rescue move on the surviving desktop rather
         // than jumping to the first enumerated display. Prefer fitting the
         // user's full window, especially across different display scales.

@@ -284,6 +284,60 @@ struct PublicBoundaryPolicyTests {
         #expect(visible == SurfaceRect(x: 200, y: -400, width: 100, height: 620))
     }
 
+    @Test func aPartlyVisibleWindowIsNotPushedOntoADisconnectedMonitor() throws {
+        let main = SurfaceRect(width: 1000, height: 800)
+        let right = SurfaceRect(x: 1000, width: 1000, height: 800)
+        let boundary = PublicBoundaryReservation(displayID: "main", screen: main, usable: main,
+            ordinary: .init(width: 750, height: 800))
+        // 150 points of title bar are still visible on the reserved strip,
+        // but the centre is 100 points beyond the surviving screen.
+        let original = SurfaceRect(x: 850, y: 100, width: 500, height: 400)
+        let safe = SurfaceRect(x: 250, y: 100, width: 500, height: 400)
+        let onRight = SurfaceRect(x: 1000, y: 100, width: 500, height: 400)
+        let minimum = SurfaceRect(width: 200, height: 100)
+        #expect(try PublicBoundaryPolicy.correction(original, reservations: [boundary],
+            visibleAreas: [main]) == safe)
+        #expect(try PublicBoundaryPolicy.correction(safe, reservations: [boundary],
+            visibleAreas: [main]) == nil)
+        var record = PublicBoundaryRecord(pid: 42, launch: 12, window: 7, bundle: "test.app",
+            original: original, applied: onRight)
+        record.prepareRecovery(from: onRight, to: safe)
+        let reopened = try JSONDecoder().decode(PublicBoundaryRecord.self, from: JSONEncoder().encode(record))
+        #expect(try PublicBoundaryPolicy.adjustment(onRight, record: reopened,
+            reservations: [boundary], minimum: minimum, visibleAreas: [main]) == safe)
+        #expect(try PublicBoundaryPolicy.adjustment(safe, record: reopened,
+            reservations: [boundary], minimum: minimum, visibleAreas: [main]) == nil)
+        for screens in [[main, right], [right, main]] {
+            #expect(try PublicBoundaryPolicy.adjustment(safe, record: reopened,
+                reservations: [boundary], minimum: minimum, visibleAreas: screens) == onRight)
+        }
+        // A gap can also leave the centre on neither display. Prefer the
+        // larger visible share, breaking ties consistently in both orders.
+        let offset = SurfaceRect(x: 1200, width: 1000, height: 800)
+        let mostlyRight = SurfaceRect(x: 880, y: 100, width: 500, height: 400)
+        for screens in [[main, offset], [offset, main]] {
+            #expect(try PublicBoundaryPolicy.correction(original, reservations: [boundary],
+                visibleAreas: screens) == safe)
+            #expect(try PublicBoundaryPolicy.correction(mostlyRight, reservations: [boundary],
+                visibleAreas: screens) == SurfaceRect(x: 1200, y: 100, width: 500, height: 400))
+        }
+    }
+
+    @Test func aSidewaysCorrectionCannotStrandTheTitleBarInAGapAboveTheDisplay() throws {
+        let main = SurfaceRect(width: 1000, height: 800)
+        let upperRight = SurfaceRect(x: 800, y: -800, width: 1000, height: 800)
+        let boundary = PublicBoundaryReservation(displayID: "main", screen: main, usable: main,
+            ordinary: .init(width: 750, height: 800))
+        let original = SurfaceRect(x: 700, y: -150, width: 300, height: 600)
+        for screens in [[main, upperRight], [upperRight, main]] {
+            let corrected = try #require(try PublicBoundaryPolicy.correction(original,
+                reservations: [boundary], visibleAreas: screens))
+            #expect(corrected == SurfaceRect(x: 450, y: 0, width: 300, height: 600))
+            #expect(PublicBoundaryPolicy.recoveryTarget(corrected, visibleAreas: screens) == corrected)
+            #expect(!boundary.overlapsReservedStrip(corrected))
+        }
+    }
+
     @Test func disconnectedDisplayIsNotUsedAsRecoveryDestination() throws {
         let offscreen = SurfaceRect(x: -2000, y: 20, width: 900, height: 600)
         let visible = SurfaceRect(x: 0, y: 30, width: 1440, height: 840)
