@@ -832,7 +832,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         // A failed commit (including the last restored window) still needs
         // a durable retry before the writer lease can be released.
         if entries.isEmpty {
-            if recoveryCommitPending { try save() }
+            if recoveryCommitPending || !FileManager.default.fileExists(atPath: journal.path) { try save() }
             return
         }
         guard ordinaryDesktop() else {
