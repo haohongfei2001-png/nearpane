@@ -522,6 +522,10 @@ Finder PID 337 的 Trash 窗口逐一右击 Alpha 和 Beta，两次系统命中�
 
 ### NP-SIDEBAR-MINIMIZE-001 — 侧栏最小化必须转换为可见小竖条，不得隐藏消失
 
+**第 27 批补证 · 在桌面 B 直接展开并输入。** 同一 0.0.11（131）10881c6 公证候选 ZIP 863198557。[首次 16494386034](https://github.com/haohongfei2001-png/nearpane/actions/runs/48728755034/artifacts/16494386034) 在 macOS 26.7.2 命中桌面 B 的小条、记事本按钮和编辑器。工具要求宿主同时居前，实际未派发任何字母。图名 typed 不代表已输入。
+
+[补测 16493247581](https://github.com/haohongfei2001-png/nearpane/actions/runs/48729027820/artifacts/16493247581) 在 macOS 26.7.3 arm64，双标记窗和 WindowServer 验证 A→B→A。B 上依次实点 (996,76)、(928,69)、(898,167)，系统查点匹配 PID 1284 及对应三控件。Finder 在前，每键前均确认仍位于 B 且 Nearpane 的焦点是 quick-notes-editor。系统合成按键后逐次读出 s、sp、spa、spac、space。返回 A，仓库与侧栏均显示 space。与上次仅在 A 展开互补，普通桌面这一路未复现消失或丢字。未据此前推全屏行为，定向并行不计时。
+
 **12 月 11 日 · 0.0.11（131）签名整包的两个普通桌面。** PR #68 `10881c657995782997c350181551a5cf0bfa1a27`，私有公证 ZIP 863198557，SHA-256 `63483e378f48d68f44ce7416a5f3cfdc5bdb8fc4a9eab69c3330bfd8e3ba3080`，Developer ID ZB9D4T66QB，macOS 26.7.2 arm64。两次均以 AX 创建新桌面，鼠标命中 Mission Control 的桌面 2、桌面 1 后点入，独立双色标记窗、WindowServer 与总览关闭状态共同验证 A→B→A。
 - [展开态 16492509780](https://github.com/haohongfei2001-png/nearpane/actions/runs/48728260450/artifacts/16492509780) 三处均可见音乐和记事本。返回 A 后系统命中 PID 10408 音乐按钮，实点出现「选择播放器」。
 - [小条 16493257161](https://github.com/haohongfei2001-png/nearpane/actions/runs/48728453284/artifacts/16493257161) 状态栏实点「侧栏最小化」。A、B、返回 A 均有窗口 29。B 上主窗留在 A，小条在 (974,35) 为 44×82，查点命中 PID 3356 的 nearpane-open-panel。返回 A 在 (996,76) 实点展开并重现两按钮。未复现此普通桌面路径小条消失。B 上仅查点，未在 B 点击。原生全屏及已授权的逐屏识别另验。与第 27 批并行不加时。
