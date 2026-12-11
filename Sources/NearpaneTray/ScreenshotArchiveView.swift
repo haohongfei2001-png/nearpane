@@ -181,6 +181,7 @@ private typealias ViewState<T> = State<T>
                 TextField("搜索截图", text: $navigation.query).textFieldStyle(.roundedBorder)
                     .frame(maxWidth: 220).accessibilityIdentifier("screenshot-archive-search")
             }
+            .frame(minHeight: 30)
             Group {
                 if currentFailure && !currentSnapshot {
                     ContentUnavailableView {
@@ -461,12 +462,15 @@ private typealias ViewState<T> = State<T>
             // Reveal it once after reflow, and restore the retained identity
             // when returning from detail or Settings. Ordinary scrolling and
             // archive refreshes do not create another reveal request.
-            let detail = current.selectedID ?? previous.selectedID ?? navigation.selectedID
-            guard current.visible,
+            // A restored selection arrives before its detail and final grid
+            // width. Don't enqueue a second reveal for the provisional grid.
+            let detail = current.selectedID ?? previous.selectedID
+            guard current.visible, current.selectedID == navigation.selectedID,
                   let target = detail ?? (navigation.atNewest ? nil : navigation.scrollID) else { return }
-            let selection = navigation.selectedID
+            let generation = navigation.queryGeneration
             DispatchQueue.main.async {
-                guard module.archiveSession == session, navigation.selectedID == selection,
+                guard module.archiveSession == session, navigation.queryGeneration == generation,
+                      navigation.selectedID == current.selectedID, selectedEntry?.id == current.selectedID,
                       entries.contains(where: { $0.id == target }) else { return }
                 proxy.scrollTo(target, anchor: detail == nil ? .top : nil)
             }
