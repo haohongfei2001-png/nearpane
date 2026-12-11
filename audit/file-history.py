@@ -134,6 +134,9 @@ for i,path in enumerate(paths):
         path.write_text("Synthetic warehouse test %s.\n" % path.name)
     subprocess.run(["open","-R",str(path)],check=True);time.sleep(.8)
     finder=ctl("apps","com.apple.finder")[0]["pid"]
+    if i>=4:
+        event("source-layout",layout=ctl("windowplace",finder,folder.name,35,270,705,400))
+        time.sleep(.5)
     source=wait(lambda:ctl("find",finder,"text",path.name))
     board=node(board_id)
     if not source or not board:raise RuntimeError("Missing native drag endpoint")
