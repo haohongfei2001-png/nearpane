@@ -29,6 +29,7 @@ jobs:
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
           NP_SEARCH_REVISIT: '1'
+          NP_CONTEXT_COPY: '1'
         run: |
           open "$APP"
           sleep 3
