@@ -7,7 +7,7 @@ from pathlib import Path
 import plistlib
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import zipfile
 
 spec = importlib.util.spec_from_file_location("private", Path(__file__).with_name("prepare-private-upgrade.py"))
@@ -79,6 +79,53 @@ class RehearsalTests(unittest.TestCase):
         self.assertEqual(result["enclosure"], "https://" + smoke.HOSTNAME + smoke.target_path(self.source))
         self.assertEqual(result["upgrade_feed_sha256"], feed.sha(self.output / smoke.FEED_NAME))
         self.assertEqual(json.loads((self.output / "private-upgrade.json").read_bytes()), result)
+
+
+
+class RelaunchObservationTests(unittest.TestCase):
+    def make_upgrade(self):
+        upgrade = object.__new__(smoke.Upgrade)
+        upgrade.active_identity = dict(pid=100,birthSeconds=50,birthMicros=1)
+        upgrade.app = Path("/isolated/Applications/Nearpane.app")
+        upgrade.runtime_app = upgrade.app
+        upgrade.receipt = {"checks":{},"automaticRelaunchClaimed":False}
+        upgrade.save = Mock()
+        return upgrade
+
+    def test_immediate_install_uses_the_real_control_after_exit_observation_is_armed(self):
+        upgrade = self.make_upgrade()
+        actions = []
+        upgrade.observe_clean_exit = lambda label, action: (actions.append(label), action(upgrade.active_identity))
+        upgrade.press = lambda ident: actions.append(ident)
+        upgrade.terminate = Mock(side_effect=AssertionError("ordinary Quit must not be sent"))
+        upgrade.install_immediately()
+        self.assertEqual(actions, ["install-now","np.update.install-now"])
+        upgrade.terminate.assert_not_called()
+        self.assertFalse(upgrade.receipt["automaticRelaunchClaimed"])
+
+    def test_auto_relaunch_never_calls_open_and_requires_a_new_live_process(self):
+        upgrade = self.make_upgrade()
+        old = dict(upgrade.active_identity)
+        upgrade.launch = Mock(side_effect=AssertionError("manual open must not be sent"))
+        upgrade.normal_open = Mock(side_effect=AssertionError("manual open must not be sent"))
+        def observe(label, **kwargs):
+            self.assertEqual(label,"automatic-relaunch-updated")
+            self.assertIsNone(upgrade.active_identity)
+            upgrade.active_identity = {**old,"birthMicros":2}
+            upgrade.runtime_app = upgrade.app
+        upgrade.observe_launch = Mock(side_effect=observe)
+        upgrade.reopen_after_replacement(old,123)
+        self.assertTrue(upgrade.receipt["automaticRelaunchClaimed"])
+        upgrade.launch.assert_not_called()
+        upgrade.normal_open.assert_not_called()
+        upgrade.receipt["automaticRelaunchClaimed"] = False
+        def same_process(label, **kwargs):
+            upgrade.active_identity = old
+            upgrade.runtime_app = upgrade.app
+        upgrade.observe_launch.side_effect = same_process
+        with self.assertRaises(ValueError):
+            upgrade.reopen_after_replacement(old,123)
+        self.assertFalse(upgrade.receipt["automaticRelaunchClaimed"])
 
 
 if __name__ == "__main__":

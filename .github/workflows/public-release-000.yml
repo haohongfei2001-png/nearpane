@@ -41,6 +41,11 @@ on:
       upgrade_feed_sha256:
         description: Exact private test appcast hash (upgrade only)
         type: string
+      upgrade_install_mode:
+        description: Real prepared update action (ordinary quit or install and automatically reopen)
+        type: choice
+        options: [on-quit, immediate]
+        default: on-quit
 permissions:
   contents: read
 concurrency:
@@ -250,11 +255,12 @@ jobs:
           FIXED_FEED_ID: ${{ inputs.upgrade_feed_asset_id }}
           FIXED_FEED_SHA: ${{ inputs.upgrade_feed_sha256 }}
           FIXED_SOURCE: ${{ inputs.expected_source }}
+          INSTALL_MODE: ${{ inputs.upgrade_install_mode || 'on-quit' }}
         run: |
           python3 scripts/acceptance/private-upgrade-smoke.py \
             --release-id "$FIXED_RELEASE_ID" --zip-asset-id "$FIXED_ZIP_ID" --zip-sha256 "$FIXED_ZIP_SHA" \
             --feed-asset-id "$FIXED_FEED_ID" --feed-sha256 "$FIXED_FEED_SHA" \
-            --expected-source "$FIXED_SOURCE" --output build/private-upgrade-evidence
+            --expected-source "$FIXED_SOURCE" --install-mode "$INSTALL_MODE" --output build/private-upgrade-evidence
       - name: Preserve isolated upgrade evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

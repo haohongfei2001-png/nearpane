@@ -323,7 +323,8 @@ class Upgrade(install.Smoke):
         self.target_source=args.expected_source
         self.args.expected_source=BASE_SOURCE
         self.receipt.update(sourceRevision=self.target_source, scope=f"unmodified signed public {BASE_BUILD} to exact notarized draft {TARGET_BUILD} using real Sparkle; isolated runner-only HTTPS endpoint", status="RUNNING",
-                            sourceBuild=int(BASE_BUILD),targetBuild=int(TARGET_BUILD),productionFeedChanged=False, signingPolicyChanged=False)
+                            sourceBuild=int(BASE_BUILD),targetBuild=int(TARGET_BUILD),productionFeedChanged=False, signingPolicyChanged=False,
+                            installMode=args.install_mode, automaticRelaunchClaimed=False)
         self.controller=self.work/"native-control"
         self.updated=False
         self.baseline_profile=None
@@ -532,6 +533,29 @@ class Upgrade(install.Smoke):
         require(modules==self.baseline_profile["moduleChoices"],"Module choices changed across update")
         return {"root":str(root),"active":index["active"],"moduleChoices":modules}
 
+    def install_immediately(self):
+        # This is the already prepared production control, not a synthetic
+        # direct call to an installation handler. Do not issue ordinary Quit
+        # or open again to manufacture an automatic restart.
+        self.observe_clean_exit("install-now", lambda _: self.press("np.update.install-now"))
+        self.receipt["checks"]["oldCleanExitAfterInstallNow"]="PASS"
+        self.save()
+
+    def reopen_after_replacement(self, old, immediate_started):
+        self.runtime_app=None
+        self.active_identity=None
+        if immediate_started is None:
+            self.launch("reopen-updated",require_window=False)
+        else:
+            self.observe_launch("automatic-relaunch-updated",require_window=False,launch_started=immediate_started)
+        require(any(self.active_identity[key]!=old[key] for key in ("pid","birthSeconds","birthMicros")),
+                "Updated process generation was not new")
+        require(self.runtime_app==self.app,"Updated process did not run from the same installed path")
+        if immediate_started is not None:
+            self.receipt["checks"]["sparkleAutomaticRelaunchWithoutOpen"]="PASS"
+            self.receipt["automaticRelaunchClaimed"]=True
+            self.save()
+
     def execute(self):
         self.preflight()
         require(self.console_ready,"No usable fresh runner console")
@@ -549,9 +573,15 @@ class Upgrade(install.Smoke):
             self.save()
             # No manual replacement, force quit or relaunch while waiting for
             # Sparkle to perform the real in-place replacement.
-            self.terminate("install-on-normal-exit")
-            self.receipt["checks"]["oldNormalExitAndWriterRelease"]="PASS"
-            before=self.notebook_files()
+            immediate_started=None
+            before=None
+            if self.args.install_mode=="immediate":
+                immediate_started=time.time()
+                self.install_immediately()
+            else:
+                self.terminate("install-on-normal-exit")
+                self.receipt["checks"]["oldNormalExitAndWriterRelease"]="PASS"
+                before=self.notebook_files()
             def replaced():
                 try:
                     info=plistlib.loads((self.app/"Contents/Info.plist").read_bytes())
@@ -560,29 +590,31 @@ class Upgrade(install.Smoke):
             until(replaced,75,"Sparkle did not replace the same installed application")
             installed=self.verify_app(self.app,TARGET_VERSION,TARGET_BUILD,self.target_source)
             require(installed==self.reference,"Installed bundle differs from the frozen target ZIP")
-            require(self.notebook_files()==before,"Notebook files changed during actual replacement")
-            self.receipt["checks"][f"samePathExactNotarized{TARGET_BUILD}ReplacementAndDataPreserved"]="PASS"
-            self.receipt["notebookFilesAfterQuitAndReplacement"]=before
-            self.receipt["notebookFileObservationBoundary"]="Accepted text was present before quit; file hashes observed after old normal exit and again at verified replacement before new launch. The replacement may already have completed at the first post-quit read."
+            if immediate_started is None:
+                require(self.notebook_files()==before,"Notebook files changed during actual replacement")
+                self.receipt["checks"][f"samePathExactNotarized{TARGET_BUILD}ReplacementAndDataPreserved"]="PASS"
+                self.receipt["notebookFilesAfterQuitAndReplacement"]=before
+                self.receipt["notebookFileObservationBoundary"]="Accepted text was present before quit; file hashes observed after old normal exit and again at verified replacement before new launch. The replacement may already have completed at the first post-quit read."
+            else:
+                self.receipt["checks"][f"samePathExactNotarized{TARGET_BUILD}Replacement"]="PASS"
+                self.receipt["notebookFilesAfterReplacementOrRelaunch"]=self.notebook_files()
+                self.receipt["notebookFileObservationBoundary"]="The automatic relaunch may already be running during the post-replacement read. Verify accepted text and profile readback; do not claim an unobserved writer-free interval or byte invariance across the new launch."
             self.updated=True
             install.VERSION,install.BUILD=TARGET_VERSION,TARGET_BUILD
             self.args.expected_source=self.target_source
             self.version,self.build=TARGET_VERSION,TARGET_BUILD
             self.cdhash=installed["cdHash"]
             self.receipt["executableSHA256"]=installed["executableSHA256"]
-            self.runtime_app=None
-            self.active_identity=None
-            new=self.launch("reopen-updated",require_window=False)
-            require(self.active_identity["pid"]!=old["pid"] or
-                    self.active_identity["birthSeconds"]!=old["birthSeconds"],"Updated process generation was not new")
+            self.reopen_after_replacement(old, immediate_started)
+            # Only after verifying the live new process can we reveal its
+            # existing main window for the notebook readback.
             self.notebook()
             require(MARKER in self.node("notebook-editor-document").get("value",""),"Updated app did not reopen the existing synthetic note")
             self.receipt["checks"]["updatedNormalOpenProfileAndNotebookReadback"]="PASS"
             self.terminate("updated-normal-exit")
             self.receipt["checks"]["updatedNormalExitAndWriterRelease"]="PASS"
-            self.receipt["status"]=f"PASS_REAL_SPARKLE_PRIVATE_{BASE_BUILD}_TO_{TARGET_BUILD}"
+            self.receipt["status"]=f"PASS_REAL_SPARKLE_PRIVATE_{BASE_BUILD}_TO_{TARGET_BUILD}" + ("_IMMEDIATE" if immediate_started is not None else "")
             self.receipt["productOutcome"]="PASS"
-            self.receipt["automaticRelaunchClaimed"]=False
             self.save()
 
 
@@ -597,6 +629,7 @@ def main():
     parser.add_argument("--feed-asset-id",type=int,required=True)
     parser.add_argument("--feed-sha256",required=True)
     parser.add_argument("--expected-source",required=True)
+    parser.add_argument("--install-mode",choices=("on-quit","immediate"),default="on-quit")
     parser.add_argument("--output",type=Path,required=True)
     args=parser.parse_args()
     validate_target(args, os.environ.get("GITHUB_SHA"))
