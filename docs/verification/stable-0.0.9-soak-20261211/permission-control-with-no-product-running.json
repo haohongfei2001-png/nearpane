@@ -1,0 +1,72 @@
+[
+  {
+    "location": "Documents作业目录",
+    "samples": [
+      {
+        "elapsed": 0.0,
+        "mode": "0o0",
+        "readable": false
+      },
+      {
+        "elapsed": 0.803,
+        "mode": "0o0",
+        "readable": false
+      },
+      {
+        "elapsed": 2.505,
+        "mode": "0o700",
+        "readable": true
+      },
+      {
+        "elapsed": 5.002,
+        "mode": "0o700",
+        "readable": true
+      },
+      {
+        "elapsed": 8.005,
+        "mode": "0o700",
+        "readable": true
+      },
+      {
+        "elapsed": 12.005,
+        "mode": "0o700",
+        "readable": true
+      }
+    ]
+  },
+  {
+    "location": "本地临时目录",
+    "samples": [
+      {
+        "elapsed": 0.0,
+        "mode": "0o0",
+        "readable": false
+      },
+      {
+        "elapsed": 0.803,
+        "mode": "0o0",
+        "readable": false
+      },
+      {
+        "elapsed": 2.505,
+        "mode": "0o0",
+        "readable": false
+      },
+      {
+        "elapsed": 5.002,
+        "mode": "0o0",
+        "readable": false
+      },
+      {
+        "elapsed": 8.005,
+        "mode": "0o0",
+        "readable": false
+      },
+      {
+        "elapsed": 12.005,
+        "mode": "0o0",
+        "readable": false
+      }
+    ]
+  }
+]

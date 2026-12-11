@@ -1010,6 +1010,8 @@
 
 ### NP-FILE-WAREHOUSE-003 — 单个保存目录不可读会阻断其他文件，恢复后仍提示读取失败
 
+**2026-12-11 正式 0.0.9（129）单个不可读目录的界面与修复回归。** 在独立本地资料中，先用可读的三个已收录文件确认正式进程取得自己的写锁并正常退出。仅令一个记录的专属目录暂不可读，再启动签名程序（UID 501）。普通进程在启动前和界面观察后均实际列举失败，读取该文件得到 errno 13，目录权限全程保持 000。三次窗口读取均恰好显示另外两个 UUID，并提示“部分文件暂时无法读取，已保留保存的文件。”，同时提供“重新读取”。恢复为最初的 700 后，在原页按一次“重新读取”，三个实际记录都出现，提示和按钮都消失。三份文件名、内容摘要、权限完整，程序正常退出。在 Documents 目录做的更早尝试中，额外独立的普通目录在无需运行产品的情况下也于 0.803–2.505 秒之间自行恢复为 700；这组只作为环境对照。[启动、目录拒读、三次窗口及按钮回读](docs/verification/stable-0.0.9-soak-20261211/unreadable-uuid-local-nonsynced-profile-and-retry.json) · [不可读时](docs/verification/stable-0.0.9-soak-20261211/cold-unreadable-uuid-file-warehouse.png) · [恢复权限并重读](docs/verification/stable-0.0.9-soak-20261211/cold-unreadable-uuid-after-permission-restored.png) · [不运行产品的两目录对照](docs/verification/stable-0.0.9-soak-20261211/permission-control-with-no-product-running.json)。
+
 - **当前状态（2026-12-09）：** 已验证（单记录故障隔离和对应恢复提示范围）。64d8 真实不可读单目录不阻塞健康文件，oneMalformedRecordDoesNotEraseHealthyRecordsAndRecoveryClearsOnlyReadIssue 及 partialBulkFailureKeepsTheFailedCopyAndHealthyRowsStayUsable 均通过；读取、导入与管理错误保持独立。[本轮原生结果](https://github.com/haohongfei2001-png/nearpane/actions/runs/48232589297)。
 
 **0.0.9 开发进展（2026-12-08）：** 继承 PR #63 的单目录故障隔离，恢复后清除对应读取警告；新增仓库修改错误与导入错误独立，避免不相关成功掩盖失败。部分损坏/其他有效资料持续可达仍须候选核对。 统一跟踪于 [PR #64](https://github.com/haohongfei2001-png/nearpane/pull/64)。

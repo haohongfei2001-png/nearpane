@@ -1,0 +1,216 @@
+{
+  "start": 1796951288.596552,
+  "scope": "independent local-volume clone of the original three test-file records",
+  "donorInventory": {
+    "333B253C-0D9A-45FC-BD8B-B6570CA9E398": {
+      "name": "qa129x-same-path-2981e666.txt",
+      "bytes": 39,
+      "sha": "360726a74a943624b647c8db1b20c15a4fa01b9c00750f6a9e244eec27d21ecc"
+    },
+    "4525E42E-01D6-4A7C-8D6C-47CC4688C652": {
+      "name": "qa129x-same-path-2981e666.txt",
+      "bytes": 39,
+      "sha": "839b4d8082333a8d780e4b2a07d6a7e91681eb6dd6e1b5dd80f56bdec4a75807"
+    },
+    "5D3AA2EF-503E-4132-98AC-B0B9222A8A52": {
+      "name": "qa129x-same-path-2981e666.txt",
+      "bytes": 39,
+      "sha": "360726a74a943624b647c8db1b20c15a4fa01b9c00750f6a9e244eec27d21ecc"
+    }
+  },
+  "readableBaselinePID": 56105,
+  "initiallyHealthyWriterRegistered": true,
+  "baselineClosed": true,
+  "uid": "4525E42E-01D6-4A7C-8D6C-47CC4688C652",
+  "mode": 448,
+  "archiveBefore": {
+    "333B253C-0D9A-45FC-BD8B-B6570CA9E398": {
+      "name": "qa129x-same-path-2981e666.txt",
+      "bytes": 39,
+      "sha": "360726a74a943624b647c8db1b20c15a4fa01b9c00750f6a9e244eec27d21ecc"
+    },
+    "4525E42E-01D6-4A7C-8D6C-47CC4688C652": {
+      "name": "qa129x-same-path-2981e666.txt",
+      "bytes": 39,
+      "sha": "839b4d8082333a8d780e4b2a07d6a7e91681eb6dd6e1b5dd80f56bdec4a75807"
+    },
+    "5D3AA2EF-503E-4132-98AC-B0B9222A8A52": {
+      "name": "qa129x-same-path-2981e666.txt",
+      "bytes": 39,
+      "sha": "360726a74a943624b647c8db1b20c15a4fa01b9c00750f6a9e244eec27d21ecc"
+    }
+  },
+  "folder": "4525E42E-01D6-4A7C-8D6C-47CC4688C652",
+  "sourceName": "qa129x-same-path-2981e666.txt",
+  "deniedBeforeLaunch": {
+    "at": 1796951289.71485,
+    "mode": "0o0",
+    "directoryListExit": 1,
+    "directoryAccessError": true,
+    "externalRead": {
+      "errno": 13
+    }
+  },
+  "instance": {
+    "pid": 56158,
+    "app": "/private/tmp/nearpane-timer-129-r445gam_/Nearpane.app",
+    "home": "/Users/Shared/nearpane-fsqa-129-f0r3hh9w/profile",
+    "start": 1796951289.8087769
+  },
+  "productEUID": "501",
+  "initiallyEnabled": false,
+  "displays": [
+    {
+      "id": 118,
+      "original": {
+        "y": 149,
+        "w": 856,
+        "x": 307,
+        "h": 692
+      },
+      "moved": {
+        "y": 35,
+        "w": 750,
+        "x": 1490,
+        "h": 525
+      },
+      "restoredWindow": true,
+      "restoredTopology": true
+    }
+  ],
+  "deniedUpdates": [
+    {
+      "ids": [
+        "333B253C-0D9A-45FC-BD8B-B6570CA9E398",
+        "5D3AA2EF-503E-4132-98AC-B0B9222A8A52"
+      ],
+      "retry": true,
+      "feedback": [
+        "部分文件暂时无法读取，已保留保存的文件。"
+      ],
+      "stamp": 1796951296.0564501
+    },
+    {
+      "ids": [
+        "333B253C-0D9A-45FC-BD8B-B6570CA9E398",
+        "5D3AA2EF-503E-4132-98AC-B0B9222A8A52"
+      ],
+      "retry": true,
+      "feedback": [
+        "部分文件暂时无法读取，已保留保存的文件。"
+      ],
+      "stamp": 1796951297.865267
+    },
+    {
+      "ids": [
+        "333B253C-0D9A-45FC-BD8B-B6570CA9E398",
+        "5D3AA2EF-503E-4132-98AC-B0B9222A8A52"
+      ],
+      "retry": true,
+      "feedback": [
+        "部分文件暂时无法读取，已保留保存的文件。"
+      ],
+      "stamp": 1796951301.9662578
+    }
+  ],
+  "stillDeniedPath": {
+    "at": 1796951301.9684181,
+    "mode": "0o0",
+    "directoryListExit": 1,
+    "directoryAccessError": true,
+    "externalRead": {
+      "errno": 13
+    }
+  },
+  "fullLabels": [
+    {
+      "id": "archive-file-settings",
+      "value": null,
+      "desc": "文件板设置",
+      "role": "AXButton",
+      "title": ""
+    },
+    {
+      "id": "settings-nav-fileArchive",
+      "value": null,
+      "desc": "文件",
+      "role": "AXButton",
+      "title": ""
+    },
+    {
+      "id": "file-archive-item-333B253C-0D9A-45FC-BD8B-B6570CA9E398",
+      "value": "收录来源：/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/native-file-batches/same-path-2981e666/qa129x-same-path-2981e666.txt",
+      "desc": "qa129x-same-path-2981e666.txt",
+      "role": "AXStaticText",
+      "title": ""
+    },
+    {
+      "id": "file-archive-item-5D3AA2EF-503E-4132-98AC-B0B9222A8A52",
+      "value": "收录来源：/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/native-file-batches/same-path-2981e666/qa129x-same-path-2981e666.txt",
+      "desc": "qa129x-same-path-2981e666.txt",
+      "role": "AXStaticText",
+      "title": ""
+    },
+    {
+      "id": "",
+      "value": "部分文件暂时无法读取，已保留保存的文件。",
+      "desc": "",
+      "role": "AXStaticText",
+      "title": ""
+    },
+    {
+      "id": "",
+      "value": null,
+      "desc": "重新读取",
+      "role": "AXButton",
+      "title": ""
+    }
+  ],
+  "screenshot": {
+    "window": 42373,
+    "file": "cold-unreadable-uuid-file-warehouse.png",
+    "sha": "1805a63064f50cfa74ba3c4da8cdd7ad2601f3c44fc45df7bdaa9e31dce3286b"
+  },
+  "restoredFilesystem": {
+    "at": 1796951302.204879,
+    "mode": "0o700",
+    "directoryListExit": 0,
+    "directoryAccessError": false,
+    "externalRead": {
+      "size": 39,
+      "sha": "839b4d8082333a8d780e4b2a07d6a7e91681eb6dd6e1b5dd80f56bdec4a75807"
+    }
+  },
+  "buttonResult": {
+    "axerr": 0
+  },
+  "afterButtonOrRestoration": {
+    "ids": [
+      "333B253C-0D9A-45FC-BD8B-B6570CA9E398",
+      "5D3AA2EF-503E-4132-98AC-B0B9222A8A52",
+      "4525E42E-01D6-4A7C-8D6C-47CC4688C652"
+    ],
+    "retry": false,
+    "feedback": [],
+    "stamp": 1796951302.570774
+  },
+  "afterRoute": {
+    "ids": [
+      "333B253C-0D9A-45FC-BD8B-B6570CA9E398",
+      "5D3AA2EF-503E-4132-98AC-B0B9222A8A52",
+      "4525E42E-01D6-4A7C-8D6C-47CC4688C652"
+    ],
+    "retry": false,
+    "feedback": [],
+    "stamp": 1796951303.801056
+  },
+  "restoredUI": {
+    "window": 42373,
+    "file": "cold-unreadable-uuid-after-permission-restored.png",
+    "sha": "1916f86ecaaad1fefe3867b9c79cc34bff0ee08650d17101cc1aa6e64b1eb2c5"
+  },
+  "modeRestored": true,
+  "allIntact": true,
+  "closed": true,
+  "end": 1796951305.1293492
+}
