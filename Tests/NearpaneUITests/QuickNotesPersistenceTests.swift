@@ -451,6 +451,41 @@ import Testing
         #expect(nextLaunch.continuousText == "恢复副本里的连续记事")
     }
 
+    @Test func anOldRecoveryPromptCannotRollBackARepairedFileOrDiscardALaterJournal() throws {
+        for changed in ["sidebar-notebook.json", "sidebar-notebook.recovery.json", "sidebar-notebook.journal-v2.jsonl"] {
+            let root = directory()
+            defer { try? FileManager.default.removeItem(at: root) }
+            let original = SidebarNotebook(directory: root)
+            try #require(original.updateContinuousText("旧副本"))
+            let primary = root.appendingPathComponent("sidebar-notebook.json")
+            let valid = try Data(contentsOf: primary)
+            try Data("{broken".utf8).write(to: primary, options: .atomic)
+            let opened = SidebarNotebook(directory: root)
+            try #require(opened.recoveryAvailable && !opened.readable)
+            let source = root.appendingPathComponent(changed)
+            let next = changed.hasSuffix(".jsonl") ? Data("later edit".utf8) : valid + Data(" ".utf8)
+            try next.write(to: source, options: .atomic)
+            #expect(!opened.recoverLastSavedCopy())
+            #expect(!opened.readable)
+            #expect(try Data(contentsOf: source) == next)
+        }
+    }
+
+    @Test func anUnavailableJournalMustNotOpenAnOlderSnapshotForEditing() throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let writer = SidebarNotebook(directory: root)
+        try #require(writer.updateContinuousText("已保存的记录"))
+        let journal = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        let target = root.appendingPathComponent("unavailable")
+        try FileManager.default.createSymbolicLink(at: journal, withDestinationURL: target)
+        let opened = SidebarNotebook(directory: root)
+        #expect(!opened.readable && !opened.recoveryAvailable)
+        #expect(!opened.updateContinuousText("不要覆盖"))
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: journal.path) == target.path)
+        #expect(!FileManager.default.fileExists(atPath: target.path))
+    }
+
     @Test func invalidRecoveryCopyDoesNotOfferOrPerformRecovery() throws {
         let root = directory()
         defer { try? FileManager.default.removeItem(at: root) }

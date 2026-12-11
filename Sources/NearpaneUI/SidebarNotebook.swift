@@ -57,7 +57,12 @@ import SwiftUI
     private var journalNeedsCheckpoint = false
     private var pendingLegacyVersion = 1
     private var hasUnpersistedBlocks = false
-    private var recoverableContents: Contents?
+    private struct RecoveryInputs: Equatable {
+        let primary: Data?
+        let backup: Data
+        let journals: [URL: Data]
+    }
+    private var recovery: (contents: Contents, inputs: RecoveryInputs)?
     private var blockLocations: [UUID: (day: Int, block: Int)] = [:]
     private var undatedBlockLocations: [UUID: Int] = [:]
     private var taskLocations: [UUID: Int] = [:]
@@ -154,7 +159,7 @@ import SwiftUI
         var contents = try decodePrimary(Data(contentsOf: file), file: file, legacyFile: legacy)
         for name in ["sidebar-notebook.journal-v1.jsonl", "sidebar-notebook.journal-v2.jsonl"] {
             let url = directory.appendingPathComponent(name)
-            guard !definitelyAbsent(url) else { continue }
+            guard try NotebookPersistence.regularFileExists(url) else { continue }
             let result = NotebookPersistence.replay(try Data(contentsOf: url), into: &contents)
             if result.invalid { contents.partialJournalRecovery = true }
         }
@@ -478,12 +483,24 @@ import SwiftUI
 
     /// Recovery is explicit, so an unreadable or newer primary is never silently overwritten.
     @discardableResult func recoverLastSavedCopy() -> Bool {
-        guard !readable, recoveryAvailable, let recovered = recoverableContents else { return false }
+        guard !readable, recoveryAvailable, let recovery else { return false }
+        let recovered = recovery.contents
         do {
-            if FileManager.default.fileExists(atPath: file.path) {
+            // A recovery prompt can stay open while the original is repaired,
+            // the backup advances, or another editor appends a journal entry.
+            // Never replace files that were not part of the offered recovery.
+            guard try recoveryInputs() == recovery.inputs else {
+                storageIssue = "资料已更新，未覆盖现有记录。请重新打开 Nearpane 读取最新内容。"
+                recoveryAvailable = false
+                self.recovery = nil
+                return false
+            }
+            if let original = recovery.inputs.primary {
                 let preserved = file.deletingLastPathComponent()
                     .appendingPathComponent("sidebar-notebook.unreadable-" + UUID().uuidString + ".json")
-                try FileManager.default.copyItem(at: file, to: preserved)
+                try original.write(to: preserved, options: .withoutOverwriting)
+                try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: preserved.path)
+                try synchronizeFile(preserved)
             }
             saveSequence &+= 1
             let result = persistence.save(recovered, original: nil, legacyVersion: 1,
@@ -498,29 +515,46 @@ import SwiftUI
             readable = true
             hasUnsavedChanges = false
             recoveryAvailable = false
-            recoverableContents = nil
-            storageIssue = nil
+            self.recovery = nil
+            storageIssue = result.warning
             return true
         } catch { storageIssue = "暂时无法恢复记录：" + error.localizedDescription; return false }
     }
 
+    private func recoveryInputs() throws -> RecoveryInputs {
+        let primary = try NotebookPersistence.regularFileExists(file) ? Data(contentsOf: file) : nil
+        guard try NotebookPersistence.regularFileExists(recoveryFile) else { throw NotebookStorageError.invalidContents }
+        var journals = [URL: Data]()
+        for url in [legacyJournalFile, journalFile] where try NotebookPersistence.regularFileExists(url) {
+            journals[url] = try Data(contentsOf: url)
+        }
+        return try RecoveryInputs(primary: primary, backup: Data(contentsOf: recoveryFile), journals: journals)
+    }
+
     private func findRecoveryCopy() {
-        guard let data = try? Data(contentsOf: recoveryFile),
-              var recovered = try? JSONDecoder().decode(Contents.self, from: data) else { return }
-        guard applyJournal(to: &recovered) != nil,
+        guard let inputs = try? recoveryInputs(),
+              var recovered = try? JSONDecoder().decode(Contents.self, from: inputs.backup) else { return }
+        guard applyJournal(to: &recovered, snapshots: inputs.journals) != nil,
               (try? recovered.validate()) != nil else { return }
-        recoverableContents = recovered
+        recovery = (recovered, inputs)
         recoveryAvailable = true
     }
 
-    @discardableResult private func applyJournal(to target: inout Contents) -> Bool? {
+    @discardableResult private func applyJournal(to target: inout Contents, snapshots: [URL: Data]? = nil) -> Bool? {
         var applied = false
         // Replay the former full-body journal first. A v5 snapshot already
         // contains those entries; timestamps make interrupted upgrades idempotent.
         for source in [legacyJournalFile, journalFile] {
-            guard FileManager.default.fileExists(atPath: source.path) else { continue }
             let data: Data
-            do { data = try Data(contentsOf: source) }
+            do {
+                if let snapshots {
+                    guard let saved = snapshots[source] else { continue }
+                    data = saved
+                } else {
+                    guard try NotebookPersistence.regularFileExists(source) else { continue }
+                    data = try Data(contentsOf: source)
+                }
+            }
             catch {
                 // An unreadable log may contain newer text than the checkpoint.
                 // Never treat a read error as an empty log and then clear it.
