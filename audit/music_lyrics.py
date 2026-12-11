@@ -141,8 +141,12 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
             x,y,w,h=bounds;px=round(x+w*.55);py=round(y+h*.55)
             hit=ctl("point",px,py)
             if hit.get("pid")==host:
-                ctl("wheel",px,py,-6);time.sleep(.4)
-                evidence("lyrics-after-wheel")
+                for _ in range(5):
+                    if not ctl("wheel",px,py,-6).get("posted"):
+                        raise RuntimeError("Scroll was not delivered to the reader.")
+                    time.sleep(.17)
+                time.sleep(.4)
+                result["scrolledRows"]=evidence("lyrics-after-wheel")
                 require(click_control("lyrics-current-line"),"Current-line button was not hit.");time.sleep(.4);result["controlRows"]=evidence("lyrics-after-wheel-return")
         result["firstRows"],result["afterReturnRows"]=first,after
         result["musicAfterNavigation"]=read("after-paused-lyrics-navigation")
@@ -151,7 +155,7 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
         result["checks"]={
             "pausedCurrentLineOnOpen":has_current(first),
             "pausedCurrentLineAfterReturn":has_current(after),
-            "pausedCurrentLineAfterScrollReturn":has_current(result.get("controlRows",[])),
+            "pausedCurrentLineAfterScrollReturn":bool(result.get("scrolledRows")) and not has_current(result["scrolledRows"]) and has_current(result.get("controlRows",[])),
             "navigationPreservesPausedPosition":result["musicAfterNavigation"].get("state")=="paused"
                 and result["musicAfterNavigation"].get("title")==title
                 and abs(float(result["musicAfterNavigation"].get("seconds") or -1)-50.6)<1,
@@ -185,14 +189,14 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
                 if item.get("role")=="AXMenuItem" and item.get("frame"):
                     mx,my,mw,mh=item["frame"];point=[round(mx+mw*.5),round(my+mh*.5)]
                     menu_hit=ctl("point",*point);seek["hit"]=menu_hit
-                    if menu_hit.get("pid")==host and any(menu_hit.get(k) in ("从这一句播放","Play from this line") for k in ("title","description","value")):
+                    if menu_hit.get("pid")==host and any(menu_hit.get(k) in ("跳到这一句","Jump to this line","从这一句播放","Play from this line") for k in ("title","description","value")):
                         seek["dispatched"]=ctl("click",*point).get("posted") is True
                         if seek["dispatched"]:
                             for attempt in range(5):
                                 time.sleep(.2)
                                 actual=read("after-lyric-line-seek")
                                 seek["musicReadback"]=actual
-                                if actual.get("title")==title and abs(float(actual.get("seconds") or -1)-target_seconds)<1:
+                                if actual.get("title")==title and actual.get("state") in ("paused","playing") and abs(float(actual.get("seconds") or -1)-target_seconds)<1:
                                     seek["status"]="OBSERVED";break
                             if seek["status"]!="OBSERVED":seek["status"]="INCONCLUSIVE"
                 if ctl("front").get("pid")==host:ctl("keyboard",host,"escape")
