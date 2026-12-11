@@ -1,0 +1,282 @@
+{
+  "start": 1796951580.497063,
+  "testedRelease": "0.0.9 (129)",
+  "profileName": "display-loss-d1779a",
+  "signedInstance": {
+    "pid": 63771,
+    "app": "/private/tmp/nearpane-timer-129-gx0q5da1/Nearpane.app",
+    "profile": "/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/display-loss-d1779a/profile",
+    "cdhash": "a593c760e814899b675ce2a883edc8fee67ddc90"
+  },
+  "candidateModuleControls": [
+    "module-management",
+    "module-reset-order",
+    "module-open-com.holdsnow.nearpane.lyrictile",
+    "module-favorite-com.holdsnow.nearpane.lyrictile",
+    "module-enabled-com.holdsnow.nearpane.lyrictile",
+    "module-actions-com.holdsnow.nearpane.lyrictile",
+    "module-open-com.holdsnow.nearpane.memo",
+    "module-favorite-com.holdsnow.nearpane.memo",
+    "module-enabled-com.holdsnow.nearpane.memo",
+    "module-open-com.holdsnow.nearpane.files",
+    "module-enabled-com.holdsnow.nearpane.files",
+    "module-open-com.holdsnow.nearpane.tasks",
+    "module-enabled-com.holdsnow.nearpane.tasks",
+    "module-open-com.holdsnow.nearpane.riftlet",
+    "module-download-com.holdsnow.nearpane.riftlet"
+  ],
+  "control": "settings-tray-collection-folder",
+  "initial": {
+    "nativeWindows": [
+      {
+        "bounds": {
+          "y": 37,
+          "w": 240,
+          "x": 1224,
+          "h": 68
+        },
+        "pid": 63771,
+        "role": "AXWindow",
+        "subrole": "AXSystemDialog",
+        "attached": false,
+        "hasCancel": 0,
+        "modal": false,
+        "manager": false
+      },
+      {
+        "bounds": {
+          "y": 149,
+          "w": 856,
+          "x": 307,
+          "h": 692
+        },
+        "pid": 63771,
+        "role": "AXWindow",
+        "subrole": "AXStandardWindow",
+        "attached": false,
+        "hasCancel": 0,
+        "modal": false,
+        "manager": true
+      }
+    ],
+    "cancelCount": 0,
+    "epoch": 1796951613.297391,
+    "privateFrontmost": 1,
+    "privateProcessWindowServer": [
+      {
+        "id": 42658,
+        "bounds": {
+          "X": 1224,
+          "Height": 68,
+          "Y": 37,
+          "Width": 240
+        },
+        "layer": 3
+      },
+      {
+        "id": 42659,
+        "bounds": {
+          "X": 307,
+          "Height": 692,
+          "Y": 149,
+          "Width": 856
+        },
+        "layer": 0
+      }
+    ]
+  },
+  "originalDisplays": [
+    {
+      "w": 1470,
+      "mirrored": false,
+      "x": 0,
+      "id": 1,
+      "main": true,
+      "y": 0,
+      "h": 956
+    }
+  ],
+  "fixture": {
+    "did": 120,
+    "fixture": 64081,
+    "originalDisplaysUnchanged": true,
+    "wid": 42749,
+    "originalMain": 1
+  },
+  "secondary": {
+    "id": 120,
+    "mirrored": false,
+    "w": 800,
+    "x": 1470,
+    "y": 0,
+    "h": 600,
+    "main": false
+  },
+  "beforeOpening": {
+    "nativeWindows": [
+      {
+        "bounds": {
+          "y": 37,
+          "w": 240,
+          "x": 1224,
+          "h": 68
+        },
+        "pid": 63771,
+        "role": "AXWindow",
+        "subrole": "AXSystemDialog",
+        "attached": false,
+        "hasCancel": 0,
+        "modal": false,
+        "manager": false
+      },
+      {
+        "bounds": {
+          "y": 35,
+          "w": 750,
+          "x": 1490,
+          "h": 552
+        },
+        "pid": 63771,
+        "role": "AXWindow",
+        "subrole": "AXStandardWindow",
+        "attached": false,
+        "hasCancel": 0,
+        "modal": false,
+        "manager": true
+      }
+    ],
+    "cancelCount": 0,
+    "epoch": 1796951617.5609531,
+    "privateFrontmost": 1,
+    "privateProcessWindowServer": [
+      {
+        "id": 42658,
+        "bounds": {
+          "X": 1224,
+          "Height": 68,
+          "Y": 37,
+          "Width": 240
+        },
+        "layer": 3
+      },
+      {
+        "id": 42659,
+        "bounds": {
+          "X": 1490,
+          "Height": 552,
+          "Y": 35,
+          "Width": 750
+        },
+        "layer": 0
+      }
+    ]
+  },
+  "openAction": {
+    "at": 1796951618.059173,
+    "reply": {
+      "axerr": 0
+    }
+  },
+  "beforeRemoval": {
+    "nativeWindows": [
+      {
+        "bounds": {
+          "y": 37,
+          "w": 240,
+          "x": 1224,
+          "h": 68
+        },
+        "pid": 63771,
+        "role": "AXWindow",
+        "subrole": "AXSystemDialog",
+        "attached": false,
+        "hasCancel": 0,
+        "modal": false,
+        "manager": false
+      },
+      {
+        "bounds": {
+          "y": 111,
+          "w": 880,
+          "x": 295,
+          "h": 612
+        },
+        "pid": 63771,
+        "role": "AXWindow",
+        "subrole": "AXStandardWindow",
+        "attached": false,
+        "hasCancel": 0,
+        "modal": false,
+        "manager": false
+      },
+      {
+        "bounds": {
+          "y": 35,
+          "w": 750,
+          "x": 1490,
+          "h": 552
+        },
+        "pid": 63771,
+        "role": "AXWindow",
+        "subrole": "AXStandardWindow",
+        "attached": false,
+        "hasCancel": 0,
+        "modal": false,
+        "manager": true
+      }
+    ],
+    "cancelCount": 0,
+    "epoch": 1796951620.173162,
+    "privateFrontmost": 1,
+    "privateProcessWindowServer": [
+      {
+        "id": 42658,
+        "bounds": {
+          "X": 1224,
+          "Height": 68,
+          "Y": 37,
+          "Width": 240
+        },
+        "layer": 3
+      },
+      {
+        "id": 42750,
+        "bounds": {
+          "X": 295,
+          "Height": 612,
+          "Y": 111,
+          "Width": 880
+        },
+        "layer": 0
+      },
+      {
+        "id": 42659,
+        "bounds": {
+          "X": 1490,
+          "Height": 552,
+          "Y": 35,
+          "Width": 750
+        },
+        "layer": 0
+      }
+    ]
+  },
+  "originalTopologyRestored": true,
+  "afterTopology": [
+    {
+      "mirrored": false,
+      "id": 1,
+      "x": 0,
+      "h": 956,
+      "w": 1470,
+      "y": 0,
+      "main": true
+    }
+  ],
+  "terminateRequest": {
+    "accepted": true
+  },
+  "isolatedProcessExited": true,
+  "error": "Traceback (most recent call last):\n  File \"/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/secondary_open_panel.py\", line 110, in main\n    try:run(d)\n  File \"/Users/hhf/Documents/Codex/2026-12-11/nearpane-stable-24-nearpane-1-macos/work/control/secondary_open_panel.py\", line 79, in run\n    assert owns_modal(d['beforeRemoval']),'No panel with an owned Cancel control.'\nAssertionError: No panel with an owned Cancel control.\n",
+  "end": 1796951620.8878632
+}
