@@ -1,0 +1,43 @@
+name: Isolated Stable search revisit
+on:
+  push:
+    branches: [audit/stable-latest-usage-20261210]
+    paths: ['.github/workflows/audit-search-revisit.yml']
+concurrency:
+  group: nearpane-search-revisit
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  search:
+    runs-on: macos-26
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      pull-requests: read
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Read and verify signed original
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 audit/resolve-latest-hour.py
+      - name: Revisit search and compare selection through both text views
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          NP_SEARCH_REVISIT: '1'
+        run: |
+          open "$APP"
+          sleep 3
+          open "$APP"
+          sleep 1
+          OUT="$PWD/startup/revisit" python3 audit/usage-009-native-undo.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: search-revisit-${{ github.run_id }}
+          path: startup
+          retention-days: 14
