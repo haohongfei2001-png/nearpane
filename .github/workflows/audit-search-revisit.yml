@@ -25,11 +25,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 audit/resolve-latest-hour.py
-      - name: Test Finder returns directly from the file archive without task navigation
+      - name: Verify original-name search and actual Finder delivery of each restored row
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
           NP_SIBLING_RESTORE: '1'
           NP_FINDER_PAIR: '1'
+          NP_RESTORED_DRAG: '1'
         run: |
           open "$APP"
           sleep 3
