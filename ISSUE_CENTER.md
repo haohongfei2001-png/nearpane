@@ -839,6 +839,18 @@
 
 **2026-12-08，文件夹误拖的反馈与恢复。** 在同一签名 127 的文件板，从系统拖入内含一份合成文件的文件夹。五轮均未新增保存副本，测试源文件字节未变，文件板当页的辅助功能树未读到失败说明。打开文件仓库，五轮均见「文件未保存：The file couldn’t be opened because the specified URL type isn’t supported.」。改为拖入该文件夹中的普通文件，五轮均生成了与源文件 SHA 一致的独立副本，提示消失。建议在拖入位置直接说明仅支持文件，并保留通过选择其中的文件重试的路径。[五轮原目录拒收与文件重试](docs/verification/stable-0.0.7-patrol/file-import-folder.json) · [支持的输入类型](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/TrayFiles.swift#L23) · [失败提示](https://github.com/haohongfei2001-png/nearpane/blob/454d67e0e26c2c8efcc51f3129ac598c5c95177f/Sources/NearpaneTray/FileTrayModule.swift#L134)。 另五轮对照以仓库结果的 AXStaticText 确认行身份。拖入文件夹后 5/5 无内部文件结果行；改拖其中的普通文件后 5/5 同时出现真实结果行、哈希一致的保存副本，且失败提示消失。
 
+### NP-FILE-IMPORT-002 — Finder 首次拖入已保存的桌面文件时提示“仍在变化”，原样重拖才收录
+
+- **模块与状态**　文件板，从 Finder 拖入本地普通文件。P2 功能缺陷，已确认首拖拒收，待修复。与 NP-FILE-IMPORT-001 的反馈缺失分开记录，本例明确显示了错误，但文件内容一直相同。
+- **版本、场景与前提**　正式签名 Stable 0.0.9（129），隔离 macOS 27.2（26B123）。在访客桌面保存三个合成文件，完成后静置超过十分钟，无写入任务。文件板在左侧展开，尚无这三份副本。
+- **复现步骤**　① 在 Finder 的桌面窗口选一份未向 Nearpane 拖过的文件，拖到文件板可见卡片区域。② 等待反馈，检查原件摘要和仓库新增项。③ 保持原件不动，从同一窗口再拖一次。④ 换另一个新文件重复，逐项核对落盘副本。
+- **实际与预期**　首次均提示“仍在变化，请等文件完成后重新拖入”，未收录。相同文件不做任何编辑，下一次送达就能入库，各有且仅有一份，SHA-256 与拖前相同。期望完成且可读的文件经安全复核后一次收录，无法确定一致性时明确说明复核失败，不直接断定用户还在写入。
+- **复现范围**　北京时间 2026-12-11 10:53–10:59，TXT、CSV 各 245 字节，BIN 595,000 字节。三份首次有效投放均被拒收，三份随后的有效投放均成功。原先落到桌面、一次未发送的准备动作和一次中止的手势不计。未推断其他系统或目录的总体发生率。
+- **证据**　[首拖提示](docs/verification/stable-0.0.9-soak-20261211/finder-desktop-first.png) · [同一 CSV 再拖已出现在首卡](docs/verification/stable-0.0.9-soak-20261211/finder-desktop-retry.png) · [三组投放、元数据及实存摘要](docs/verification/stable-0.0.9-soak-20261211/finder-desktop-first-drop.json)。CSV 与 BIN 在初次投放前后均保持相同 inode、长度、秒级 mtime 和 SHA-256，ctime 改变且新增扩展属性名 `com.apple.macl`，重拖时这些字段稳定。TXT 缺少第一次拖前的同组元数据，仅用于现象计数。未读取或更改属性内容。
+- **初步根因及置信度**　中等。正式源码 [TrayFileFingerprint.swift](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/TrayFileFingerprint.swift#L4-L31) 将 ctime 纳入等值判断，[TrayFiles.swift](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/TrayFiles.swift#L114-L142) 在协调读取和复制前后逐次比较，[FileTrayModule.swift](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneTray/FileTrayModule.swift#L403-L406) 将变化统一解释为写入未完成。首次交付中的系统元数据变化可能触发保护，尚不能定位是哪次比较，或证明特定属性是唯一原因。
+- **用户影响与方向**　从桌面整理多件材料时必须逐件发现、重新拖入，可能遗漏附件。本组没有原件丢失。保留防止并发修改和替换的校验，遇到瞬时变化时可短暂等待，重新获取全新快照并进行一次有界的完整校验和复制，持续不稳定则明确失败。
+- **建议回归**　覆盖 Finder 桌面与普通目录、首次和重复投放、混合批次、同名不同内容、持续写入及真正替换。核对每个成功项的内容、数量和顺序，失败项不可留下半成品，也不能放松真实变化时的保护。
+
 ### NP-TASK-WAREHOUSE-001 — 待办缺失基本管理且检索状态下新增不可达
 
 **2026-12-11 辅助键盘投递对照，独立于下方正式的检索复现。** 北京时间 06:20:53 和 06:22:45，独立宿主进程中的 AX 焦点均为指定待办编辑器，但系统前台应用两次在投递前后均为其他进程。目标正文及存储摘要保持原值。已将巡检驱动改为前台身份成立才投递正文；后台只操作该 PID 的原生完成按钮并核对原 UUID 的已存状态。两例均不计为产品丢字，亦不计入检索结果分母。[后台身份、目标行与落盘摘要](docs/verification/stable-0.0.9-soak-20261211/unconfirmed-task-key-delivery.jsonl)。

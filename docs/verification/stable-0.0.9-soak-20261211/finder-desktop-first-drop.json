@@ -1,0 +1,466 @@
+{
+  "version": "0.0.9 (129)",
+  "recordedOn": "macOS 27.2 (26B123) isolated guest",
+  "source": "Synthetic local Desktop files, one selected Finder file per drag. Times are UNIX seconds. Only metadata names recorded.",
+  "excluded": [
+    "Original drop below the board",
+    "Preflight without input",
+    "One cancelled drag without delivery"
+  ],
+  "cases": [
+    {
+      "name": "Pine77ac.txt",
+      "alert": "“Pine77ac.txt”仍在变化，请等文件完成后重新拖入。",
+      "first": {
+        "attempted": 1796957603.403639,
+        "sourceDigest": "b690326884b6e9972f9a497fa7655627f3f9f8d25a18780a9d6eb69be5da1ee3",
+        "routes": [
+          {
+            "args": [
+              "798",
+              "492",
+              "126",
+              "275"
+            ],
+            "at": 1796957602.8939571,
+            "prepare": 0,
+            "projection": [
+              0,
+              0
+            ],
+            "dragExit": 0
+          }
+        ],
+        "desktopAfter": "b690326884b6e9972f9a497fa7655627f3f9f8d25a18780a9d6eb69be5da1ee3",
+        "stored": [],
+        "verified": false,
+        "image": "EVIDENCE/screens/1211-105332-finder-after-miss-after-Pine-f7cd5adceb.png"
+      },
+      "retry": {
+        "attempted": 1796957939.728412,
+        "sourceDigest": "b690326884b6e9972f9a497fa7655627f3f9f8d25a18780a9d6eb69be5da1ee3",
+        "routes": [
+          {
+            "args": [
+              "797",
+              "493",
+              "127",
+              "275"
+            ],
+            "at": 1796957938.640662,
+            "prepare": 0,
+            "projection": [
+              0,
+              0
+            ],
+            "dragExit": 0
+          }
+        ],
+        "desktopAfter": "b690326884b6e9972f9a497fa7655627f3f9f8d25a18780a9d6eb69be5da1ee3",
+        "beforeFinder": {
+          "epoch": 1796957929.166699,
+          "inode": "193233",
+          "size": 245,
+          "mtime": 1796956871,
+          "ctime": 1796957605,
+          "birth": 1796956871,
+          "mode": "644",
+          "flags": "-",
+          "attributes": [
+            "com.apple.macl"
+          ],
+          "sha": "b690326884b6e9972f9a497fa7655627f3f9f8d25a18780a9d6eb69be5da1ee3"
+        },
+        "priorToDrag": {
+          "epoch": 1796957939.329707,
+          "inode": "193233",
+          "size": 245,
+          "mtime": 1796956871,
+          "ctime": 1796957605,
+          "birth": 1796956871,
+          "mode": "644",
+          "flags": "-",
+          "attributes": [
+            "com.apple.macl"
+          ],
+          "sha": "b690326884b6e9972f9a497fa7655627f3f9f8d25a18780a9d6eb69be5da1ee3"
+        },
+        "afterDrag": {
+          "epoch": 1796957941.675782,
+          "inode": "193233",
+          "size": 245,
+          "mtime": 1796956871,
+          "ctime": 1796957605,
+          "birth": 1796956871,
+          "mode": "644",
+          "flags": "-",
+          "attributes": [
+            "com.apple.macl"
+          ],
+          "sha": "b690326884b6e9972f9a497fa7655627f3f9f8d25a18780a9d6eb69be5da1ee3"
+        },
+        "afterObservation": {
+          "epoch": 1796957944.277088,
+          "inode": "193233",
+          "size": 245,
+          "mtime": 1796956871,
+          "ctime": 1796957605,
+          "birth": 1796956871,
+          "mode": "644",
+          "flags": "-",
+          "attributes": [
+            "com.apple.macl"
+          ],
+          "sha": "b690326884b6e9972f9a497fa7655627f3f9f8d25a18780a9d6eb69be5da1ee3"
+        },
+        "stored": [
+          {
+            "uuid": "E0FB0A0F-FB60-4186-8C5F-9C372D71BC0A",
+            "sha": "b690326884b6e9972f9a497fa7655627f3f9f8d25a18780a9d6eb69be5da1ee3",
+            "name": "Pine77ac.txt"
+          }
+        ],
+        "verified": true,
+        "image": "EVIDENCE/screens/1211-105904-finder-after-miss-after-Pine-8b010ba68e.png"
+      }
+    },
+    {
+      "name": "Mica77ac.csv",
+      "alert": "“Mica77ac.csv”仍在变化，请等文件完成后重新拖入。",
+      "first": {
+        "attempted": 1796957739.908086,
+        "sourceDigest": "585b4eea82446b2c1a965702123f7d7394699157602e75fd1fc595a9a49e23de",
+        "routes": [
+          {
+            "args": [
+              "687",
+              "380",
+              "125",
+              "275"
+            ],
+            "at": 1796957738.830882,
+            "prepare": 0,
+            "projection": [
+              0,
+              0
+            ],
+            "dragExit": 0
+          }
+        ],
+        "desktopAfter": "585b4eea82446b2c1a965702123f7d7394699157602e75fd1fc595a9a49e23de",
+        "beforeFinder": {
+          "epoch": 1796957729.240544,
+          "inode": "193234",
+          "size": 245,
+          "mtime": 1796956871,
+          "ctime": 1796956877,
+          "birth": 1796956871,
+          "mode": "644",
+          "flags": "-",
+          "attributes": [],
+          "sha": "585b4eea82446b2c1a965702123f7d7394699157602e75fd1fc595a9a49e23de"
+        },
+        "priorToDrag": {
+          "epoch": 1796957739.515104,
+          "inode": "193234",
+          "size": 245,
+          "mtime": 1796956871,
+          "ctime": 1796956877,
+          "birth": 1796956871,
+          "mode": "644",
+          "flags": "-",
+          "attributes": [],
+          "sha": "585b4eea82446b2c1a965702123f7d7394699157602e75fd1fc595a9a49e23de"
+        },
+        "afterDrag": {
+          "epoch": 1796957741.797868,
+          "inode": "193234",
+          "size": 245,
+          "mtime": 1796956871,
+          "ctime": 1796957741,
+          "birth": 1796956871,
+          "mode": "644",
+          "flags": "-",
+          "attributes": [
+            "com.apple.macl"
+          ],
+          "sha": "585b4eea82446b2c1a965702123f7d7394699157602e75fd1fc595a9a49e23de"
+        },
+        "afterObservation": {
+          "epoch": 1796957749.382577,
+          "inode": "193234",
+          "size": 245,
+          "mtime": 1796956871,
+          "ctime": 1796957741,
+          "birth": 1796956871,
+          "mode": "644",
+          "flags": "-",
+          "attributes": [
+            "com.apple.macl"
+          ],
+          "sha": "585b4eea82446b2c1a965702123f7d7394699157602e75fd1fc595a9a49e23de"
+        },
+        "stored": [],
+        "verified": false,
+        "image": "EVIDENCE/screens/1211-105549-finder-after-miss-after-Mica-2a75bdf417.png",
+        "publishedImage": "finder-desktop-first.png"
+      },
+      "retry": {
+        "attempted": 1796957761.423553,
+        "sourceDigest": "585b4eea82446b2c1a965702123f7d7394699157602e75fd1fc595a9a49e23de",
+        "routes": [
+          {
+            "args": [
+              "687",
+              "380",
+              "121",
+              "312"
+            ],
+            "at": 1796957760.336554,
+            "prepare": 0,
+            "projection": [
+              0,
+              0
+            ],
+            "dragExit": 0
+          }
+        ],
+        "desktopAfter": "585b4eea82446b2c1a965702123f7d7394699157602e75fd1fc595a9a49e23de",
+        "beforeFinder": {
+          "epoch": 1796957750.787699,
+          "inode": "193234",
+          "size": 245,
+          "mtime": 1796956871,
+          "ctime": 1796957741,
+          "birth": 1796956871,
+          "mode": "644",
+          "flags": "-",
+          "attributes": [
+            "com.apple.macl"
+          ],
+          "sha": "585b4eea82446b2c1a965702123f7d7394699157602e75fd1fc595a9a49e23de"
+        },
+        "priorToDrag": {
+          "epoch": 1796957761.021151,
+          "inode": "193234",
+          "size": 245,
+          "mtime": 1796956871,
+          "ctime": 1796957741,
+          "birth": 1796956871,
+          "mode": "644",
+          "flags": "-",
+          "attributes": [
+            "com.apple.macl"
+          ],
+          "sha": "585b4eea82446b2c1a965702123f7d7394699157602e75fd1fc595a9a49e23de"
+        },
+        "afterDrag": {
+          "epoch": 1796957763.320989,
+          "inode": "193234",
+          "size": 245,
+          "mtime": 1796956871,
+          "ctime": 1796957741,
+          "birth": 1796956871,
+          "mode": "644",
+          "flags": "-",
+          "attributes": [
+            "com.apple.macl"
+          ],
+          "sha": "585b4eea82446b2c1a965702123f7d7394699157602e75fd1fc595a9a49e23de"
+        },
+        "afterObservation": {
+          "epoch": 1796957765.948493,
+          "inode": "193234",
+          "size": 245,
+          "mtime": 1796956871,
+          "ctime": 1796957741,
+          "birth": 1796956871,
+          "mode": "644",
+          "flags": "-",
+          "attributes": [
+            "com.apple.macl"
+          ],
+          "sha": "585b4eea82446b2c1a965702123f7d7394699157602e75fd1fc595a9a49e23de"
+        },
+        "stored": [
+          {
+            "uuid": "ED6EF26D-F92E-4868-A030-4E08448DF1A0",
+            "sha": "585b4eea82446b2c1a965702123f7d7394699157602e75fd1fc595a9a49e23de",
+            "name": "Mica77ac.csv"
+          }
+        ],
+        "verified": true,
+        "image": "EVIDENCE/screens/1211-105605-finder-after-miss-after-Mica-cad668a2b7.png",
+        "publishedImage": "finder-desktop-retry.png"
+      }
+    },
+    {
+      "name": "Lark77ac.bin",
+      "alert": "“Lark77ac.bin”仍在变化，请等文件完成后重新拖入。",
+      "first": {
+        "attempted": 1796957784.806447,
+        "sourceDigest": "a63c3a38d80f4e750d205a09b37477e5357f718f971ded9840c8119324e44857",
+        "routes": [
+          {
+            "args": [
+              "575",
+              "380",
+              "126",
+              "275"
+            ],
+            "at": 1796957783.742677,
+            "prepare": 0,
+            "projection": [
+              0,
+              0
+            ],
+            "dragExit": 0
+          }
+        ],
+        "desktopAfter": "a63c3a38d80f4e750d205a09b37477e5357f718f971ded9840c8119324e44857",
+        "beforeFinder": {
+          "epoch": 1796957774.1406798,
+          "inode": "193235",
+          "size": 595000,
+          "mtime": 1796956871,
+          "ctime": 1796956877,
+          "birth": 1796956871,
+          "mode": "644",
+          "flags": "-",
+          "attributes": [],
+          "sha": "a63c3a38d80f4e750d205a09b37477e5357f718f971ded9840c8119324e44857"
+        },
+        "priorToDrag": {
+          "epoch": 1796957784.406056,
+          "inode": "193235",
+          "size": 595000,
+          "mtime": 1796956871,
+          "ctime": 1796956877,
+          "birth": 1796956871,
+          "mode": "644",
+          "flags": "-",
+          "attributes": [],
+          "sha": "a63c3a38d80f4e750d205a09b37477e5357f718f971ded9840c8119324e44857"
+        },
+        "afterDrag": {
+          "epoch": 1796957786.731792,
+          "inode": "193235",
+          "size": 595000,
+          "mtime": 1796956871,
+          "ctime": 1796957786,
+          "birth": 1796956871,
+          "mode": "644",
+          "flags": "-",
+          "attributes": [
+            "com.apple.macl"
+          ],
+          "sha": "a63c3a38d80f4e750d205a09b37477e5357f718f971ded9840c8119324e44857"
+        },
+        "afterObservation": {
+          "epoch": 1796957794.28193,
+          "inode": "193235",
+          "size": 595000,
+          "mtime": 1796956871,
+          "ctime": 1796957786,
+          "birth": 1796956871,
+          "mode": "644",
+          "flags": "-",
+          "attributes": [
+            "com.apple.macl"
+          ],
+          "sha": "a63c3a38d80f4e750d205a09b37477e5357f718f971ded9840c8119324e44857"
+        },
+        "stored": [],
+        "verified": false,
+        "image": "EVIDENCE/screens/1211-105634-finder-after-miss-after-Lark-3a9c9a9b96.png"
+      },
+      "retry": {
+        "attempted": 1796957806.347626,
+        "sourceDigest": "a63c3a38d80f4e750d205a09b37477e5357f718f971ded9840c8119324e44857",
+        "routes": [
+          {
+            "args": [
+              "575",
+              "380",
+              "119",
+              "312"
+            ],
+            "at": 1796957805.239881,
+            "prepare": 0,
+            "projection": [
+              0,
+              0
+            ],
+            "dragExit": 0
+          }
+        ],
+        "desktopAfter": "a63c3a38d80f4e750d205a09b37477e5357f718f971ded9840c8119324e44857",
+        "beforeFinder": {
+          "epoch": 1796957795.6972191,
+          "inode": "193235",
+          "size": 595000,
+          "mtime": 1796956871,
+          "ctime": 1796957786,
+          "birth": 1796956871,
+          "mode": "644",
+          "flags": "-",
+          "attributes": [
+            "com.apple.macl"
+          ],
+          "sha": "a63c3a38d80f4e750d205a09b37477e5357f718f971ded9840c8119324e44857"
+        },
+        "priorToDrag": {
+          "epoch": 1796957805.940094,
+          "inode": "193235",
+          "size": 595000,
+          "mtime": 1796956871,
+          "ctime": 1796957786,
+          "birth": 1796956871,
+          "mode": "644",
+          "flags": "-",
+          "attributes": [
+            "com.apple.macl"
+          ],
+          "sha": "a63c3a38d80f4e750d205a09b37477e5357f718f971ded9840c8119324e44857"
+        },
+        "afterDrag": {
+          "epoch": 1796957808.271924,
+          "inode": "193235",
+          "size": 595000,
+          "mtime": 1796956871,
+          "ctime": 1796957786,
+          "birth": 1796956871,
+          "mode": "644",
+          "flags": "-",
+          "attributes": [
+            "com.apple.macl"
+          ],
+          "sha": "a63c3a38d80f4e750d205a09b37477e5357f718f971ded9840c8119324e44857"
+        },
+        "afterObservation": {
+          "epoch": 1796957810.9054358,
+          "inode": "193235",
+          "size": 595000,
+          "mtime": 1796956871,
+          "ctime": 1796957786,
+          "birth": 1796956871,
+          "mode": "644",
+          "flags": "-",
+          "attributes": [
+            "com.apple.macl"
+          ],
+          "sha": "a63c3a38d80f4e750d205a09b37477e5357f718f971ded9840c8119324e44857"
+        },
+        "stored": [
+          {
+            "uuid": "135DA667-B068-4DEF-A0D3-2E97878668DB",
+            "sha": "a63c3a38d80f4e750d205a09b37477e5357f718f971ded9840c8119324e44857",
+            "name": "Lark77ac.bin"
+          }
+        ],
+        "verified": true,
+        "image": "EVIDENCE/screens/1211-105650-finder-after-miss-after-Lark-5897419a1e.png"
+      }
+    }
+  ]
+}
