@@ -66,6 +66,16 @@ for version in versions:
                        assetDigest=asset["digest"])
         break
     pr = prs[version]
+    # If the list omits a known draft, try its exact read endpoint before choosing an ad-hoc ZIP.
+    known_draft = {"10881c657995782997c350181551a5cf0bfa1a27": 477553242}.get(pr["head"]["sha"])
+    if known_draft and not any(r["id"] == known_draft for r in releases):
+        result = subprocess.run(["gh", "api", REPO + f"releases/{known_draft}"],
+                                capture_output=True, text=True, timeout=60)
+        if result.returncode == 0:
+            releases.append(json.loads(result.stdout))
+        else:
+            receipt["privateCandidateRead"] = {"releaseId": known_draft,
+                                               "error": result.stderr.strip()[:200]}
     # Use the frozen notarized original when this PR head has a qualified private candidate.
     signed = next((r for r in releases if r["draft"] and r["prerelease"]
                    and r["target_commitish"] == pr["head"]["sha"]
@@ -136,7 +146,7 @@ for version in versions:
         break
 else:
     raise RuntimeError("No Stable release or development PR")
-if not receipt:
+if not receipt.get("packageType"):
     raise RuntimeError("No verified runnable Stable package at or above 0.0.10")
 subprocess.run(["ditto", "-x", "-k", str(inner), str(destination)], check=True)
 app = next(p for p in destination.rglob("Nearpane.app") if "Contents" not in p.relative_to(destination).parts)
