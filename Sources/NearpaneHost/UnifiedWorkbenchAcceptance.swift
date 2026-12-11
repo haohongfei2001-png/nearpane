@@ -3,6 +3,7 @@ import AppKit
 import CryptoKit
 import Foundation
 import NearpaneCore
+import NearpaneTray
 import NearpaneUI
 
 /// Runs the shipping SwiftUI/AppKit views inside the existing executable-bound,
@@ -30,6 +31,8 @@ enum UnifiedWorkbenchAcceptance {
         var sidebar: EdgeWindowController?
         var syntheticDesktopSession: UUID?
         defer {
+            // Never strand the real selection overlay after a failed check.
+            modules.tray.endBoardCapture()
             if let syntheticDesktopSession, host.bus.desktop?.sessionID == syntheticDesktopSession {
                 host.bus.resetDesktopSession()
             }
@@ -39,6 +42,28 @@ enum UnifiedWorkbenchAcceptance {
             checks.append(["check": name, "passed": success, "detail": detail])
             guard success || !required else { throw Failure(name + ": " + detail) }
         }
+        func activateCamera(in panel: NSWindow, name: String) async throws {
+            // An already displayed tray still needs an actual camera press.
+            if visibleDomainIDs(in: panel) == [BuiltinCatalog.screenshots] {
+                try await ExperienceV24Acceptance.click(cameraID, in: panel)
+            } else {
+                try await selectDomain(BuiltinCatalog.screenshots, in: panel)
+            }
+            let active = try await cameraControls(.window, in: panel, modules: modules,
+                                                  diagnostics: output, name: name)
+            try check(name, active,
+                      detail: "One camera click must start the fresh profile's default window selection, expose the image tray and replace the button with three vertical targets. Screen capture preflight: \(CGPreflightScreenCaptureAccess()).",
+                      required: true)
+        }
+
+        func cancelCamera(in panel: NSWindow, name: String) async throws {
+            try await ExperienceV24Acceptance.click("tray-capture-cancel", in: panel)
+            let idle = try await cameraControls(nil, in: panel, modules: modules, diagnostics: output, name: name)
+            try check(name, idle,
+                      detail: "The active slot ends the real session and restores one camera button while leaving the same screenshot workspace open.",
+                      required: true)
+        }
+
         func writeReceipt(_ status: String, error: String? = nil) {
             var receipt: [String: Any] = [
                 "schema": 2, "status": status,
@@ -234,7 +259,12 @@ enum UnifiedWorkbenchAcceptance {
                     edge.presentIfNeeded()
                     guard let panel = edge.window else { throw Failure("The real sidebar panel was not constructed.") }
                     panel.appearance = NSAppearance(named: .aqua)
-                    try await selectDomain(selected, in: panel)
+                    if selected == BuiltinCatalog.screenshots {
+                        try await activateCamera(in: panel, name: "single-camera-starts-default-capture")
+                        try await cancelCamera(in: panel, name: "single-camera-cancel-retains-workspace")
+                    } else {
+                        try await selectDomain(selected, in: panel)
+                    }
                     pictures.append(try await capture(panel, name: name, to: output))
                     try check(name + "-unique", NSApp.windows.filter { $0 === panel }.count == 1 && panel.isVisible,
                               detail: "One actual EdgeWindowController panel contains its button board and the single selected domain.")
@@ -275,20 +305,25 @@ enum UnifiedWorkbenchAcceptance {
                         }
                         let expectedText = text + "中"
                         let selection = editor.selectedRange()
-                        try await selectDomain(BuiltinCatalog.screenshots, in: panel)
+                        try await activateCamera(in: panel, name: "domain-switch-starts-default-capture")
                         try check("domain-switch-releases-editor-focus", panel.firstResponder !== editor &&
                                   visibleDomainIDs(in: panel) == [BuiltinCatalog.screenshots],
                                   detail: "The same native panel switches to screenshots; its hidden notebook no longer receives keyboard input.", required: true)
-                        try check("domain-switch-does-not-start-capture", !modules.tray.captureSessionActive,
-                                  detail: "Selecting the screenshot domain only reveals its three mode buttons.", required: true)
-                        let captureModes = try await visibleAccessibilityControls(
-                            ["tray-capture-mode-window", "tray-capture-mode-region", "tray-capture-mode-fullScreen"],
-                            in: panel, diagnostics: output, name: "dual-surface-capture-modes")
-                        try check("screenshot-domain-has-three-reachable-modes", captureModes &&
-                                  nativeControlFrame("tray-camera-entry", in: panel) == nil,
-                                  detail: "The real screenshot workspace exposes three mode controls and has no second camera cell among the images.", required: true)
+                        // Window is now covered by Cancel. Switching to Region
+                        // must uncover Window and move that same cancel target.
+                        try await ExperienceV24Acceptance.click("tray-capture-mode-region", in: panel)
+                        let switched = try await cameraControls(.region, in: panel, modules: modules,
+                            diagnostics: output, name: "dual-surface-capture-modes")
+                        try check("screenshot-domain-has-three-reachable-modes", switched,
+                                  detail: "A physical Region press changes the live mode and moves Cancel to the middle slot. Window and Full Screen stay accessible, with the saved default unchanged.", required: true)
                         pictures.append(try await capture(panel, name: "12b-sidebar-switched-to-screenshots", to: output))
+                        try await cancelCamera(in: panel, name: "capture-cancel-preserves-image-tray")
+                        try await activateCamera(in: panel, name: "camera-restarts-default-on-open-tray")
                         try await selectDomain(BuiltinCatalog.memo, in: panel)
+                        try check("domain-switch-exits-active-capture", !modules.tray.captureSessionActive &&
+                                  modules.tray.captureSelection == nil && nativeControlFrame(cameraID, in: panel) != nil &&
+                                  nativeControlFrame("tray-capture-cancel", in: panel) == nil,
+                                  detail: "The notebook button ends capture and reaches the editor in the same click.", required: true)
                         guard let restored = nativeTextEditor("quick-notes-editor", in: panel) else {
                             throw Failure("The original notebook editor did not return after the physical domain switch.")
                         }
@@ -332,9 +367,10 @@ enum UnifiedWorkbenchAcceptance {
                                   detail: "The actual native commit is reflected in the same continuous notebook without duplication or loss.", required: true)
                         let middleSelection = NSRange(location: 4, length: 2)
                         restored.setSelectedRange(middleSelection)
-                        try await selectDomain(BuiltinCatalog.screenshots, in: panel)
+                        try await activateCamera(in: panel, name: "selected-text-camera-starts-once")
                         try await selectDomain(BuiltinCatalog.memo, in: panel)
-                        try check("domain-switch-retains-native-selection", nativeTextEditor("quick-notes-editor", in: panel)?.selectedRange() == middleSelection,
+                        try check("domain-switch-retains-native-selection", !modules.tray.captureSessionActive &&
+                                  modules.tray.captureSelection == nil && nativeTextEditor("quick-notes-editor", in: panel)?.selectedRange() == middleSelection,
                                   detail: "An actual NSTextView selection in the middle of the text survives a second physical domain switch without resetting to the end.", required: true)
                         pictures.append(try await capture(panel, name: "12c-sidebar-notebook-restored", to: output))
                         try await ExperienceV24Acceptance.click("nearpane-domain-" + BuiltinCatalog.memo, in: panel)
@@ -459,7 +495,8 @@ enum UnifiedWorkbenchAcceptance {
                     try await Task.sleep(for: .milliseconds(180))
                     guard let panel = edge.window else { throw Failure("The four-edge sidebar panel was unavailable.") }
                     panel.appearance = NSAppearance(named: .aqua)
-                    try await selectDomain(BuiltinCatalog.screenshots, in: panel)
+                    try await activateCamera(in: panel, name: "sidebar-camera-start-" + side.rawValue)
+                    try await cancelCamera(in: panel, name: "sidebar-camera-cancel-" + side.rawValue)
                     let frame = panel.frame
                     let visible = screen.visibleFrame
                     let clearance: Double
@@ -649,6 +686,10 @@ enum UnifiedWorkbenchAcceptance {
                     "error": error.localizedDescription,
                     "windowNumber": panel.windowNumber, "windowFrame": NSStringFromRect(panel.frame),
                     "visibleDomainIDs": visibleDomainIDs(in: panel).sorted(),
+                    "captureActive": modules.tray.captureSessionActive,
+                    "captureMode": modules.tray.captureSelection?.label ?? "none",
+                    "savedCaptureMode": modules.tray.defaultCapture.label,
+                    "screenCapturePreflight": CGPreflightScreenCaptureAccess(),
                     "nativeNotebookEditorVisible": editor != nil,
                     "nativeNotebookEditorFrame": editor.map {
                         NSStringFromRect(panel.convertToScreen($0.convert($0.bounds, to: nil)))
@@ -665,6 +706,37 @@ enum UnifiedWorkbenchAcceptance {
             sidebar?.hide()
             writeReceipt("FAIL", error: error.localizedDescription)
             throw error
+        }
+    }
+
+    private static let cameraID = "nearpane-domain-" + BuiltinCatalog.screenshots
+
+    /// Verify both the live owner and the three hit areas in screen space.
+    /// The covered mode is a cancel button, never a fourth control. No image
+    /// or full-screen capture is requested during this configuration check.
+    private static func cameraControls(_ mode: TrayCapture?, in panel: NSWindow, modules: EmbeddedModules,
+                                       diagnostics output: URL, name: String) async throws -> Bool {
+        let modes: [TrayCapture] = [.window, .region, .fullScreen]
+        let cancel = "tray-capture-cancel"
+        let modeIDs = modes.map { "tray-capture-mode-" + String(describing: $0) }
+        let controls = mode == nil ? [cameraID] : zip(modes, modeIDs).map { $0.0 == mode ? cancel : $0.1 }
+        guard try await visibleAccessibilityControls(controls, in: panel, diagnostics: output, name: name),
+              modules.tray.captureSessionActive == (mode != nil), modules.tray.captureSelection == mode,
+              modules.tray.defaultCapture == .window else { return false }
+        let workspaces = visibleDomainFrames(in: panel)
+        guard workspaces.count == 1, let tray = workspaces[BuiltinCatalog.screenshots] else { return false }
+        let forbidden = Set(modeIDs + [cancel, cameraID, "tray-camera-entry", "screenshot-capture-controls",
+                                      "fullscreen-capture-cancel"]).subtracting(controls)
+        guard !nativeSemanticFrames(in: panel).contains(where: { row in
+            forbidden.contains(row.identifier) && row.frame.map { panel.frame.intersects($0) } == true
+        }) else { return false }
+        let frames = controls.compactMap { nativeControlFrame($0, in: panel) }
+        guard frames.count == controls.count, frames.allSatisfy({ frame in
+            frame.width >= 55 && frame.height >= 55 && !frame.intersects(tray)
+        }) else { return false }
+        // NSAccessibility reports AppKit screen coordinates (Y grows up).
+        return zip(frames, frames.dropFirst()).allSatisfy { upper, lower in
+            abs(upper.midX - lower.midX) <= 1 && upper.minY >= lower.maxY - 1
         }
     }
 
@@ -718,6 +790,10 @@ enum UnifiedWorkbenchAcceptance {
         // Embedded native scroll surfaces expose their own identities; SwiftUI
         // need not retain a second AX node for the enclosing workspace marker.
         // Require the actual visible editor/lyric viewport, not a selected button.
+        if frames[BuiltinCatalog.screenshots] == nil,
+           let row = rows.first(where: { $0.identifier == "tray-content" && visible($0.frame) }) {
+            frames[BuiltinCatalog.screenshots] = row.frame
+        }
         if frames[BuiltinCatalog.memo] == nil,
            let editor = nativeTextEditor("quick-notes-editor", in: window),
            let viewport = editor.enclosingScrollView, viewport.window === window,
