@@ -63,21 +63,30 @@
 
 在该基线树中，扫描到 242 组相同 Blob SHA，涉及 642 个重复路径。相同内容在 Git 对象库中按 Blob SHA 复用；删除重复路径主要减少树路径和引用噪声，不会按文件大小等量回收 Git 对象存储。
 
-`docs/release/0.0.1/acceptance-prepublish/` 与 `acceptance/` 有 49 个完全相同的证据文件，但各自的 `acceptance.json` 不同：前者记录公开读回前的 READY 状态，后者记录最终 GO。当前 JSON 中存在相对证据路径。**在所有路径、清单、发行脚本和历史链接完成迁移前，不删除这 49 个路径，也不合并两份资格记录。**
+**0.0.1 预发布证据去重已完成（PR #72，2026-12-12）：**
+
+- `acceptance-prepublish/acceptance.json` 仍独立记录 `READY_FOR_PUBLIC_READBACK`；最终 `acceptance/acceptance.json` 仍独立记录 `GO`。
+- 从预发布目录移除 49 个与最终 `acceptance/` 完全相同的支持/证据路径；预发布决策中的 160 处路径引用（47 个唯一目标）改为指向 `../acceptance/` 中的共享原件。
+- 已逐一确认 47 个唯一目标存在；预发布决策的 sourceRevision、decision、全部非路径字段和证据 SHA-256 均保持不变。
+- `acceptance-prepublish/README.md` 说明共享关系。若未来预发布证据与最终证据不同，应新增独立文件，不得覆盖共享原件。
+
+这次修改减少重复路径，不减少相同 Blob 已被 Git 复用的对象存储体积。其他重复文件仍须先完成入站链接、脚本、清单和 SHA 引用检查，不能仅凭相同 SHA 批量删除。
 
 ## 6. 分支与 PR 清理状态
 
 | 对象 | 处理 |
 | --- | --- |
-| PR #60 / `design/warehouse-workspace-007` | 已于 2026-12-12 关闭（未合并），因为旧 0.0.7 设计提案已被现行产品宪章和 V2.8 设计权威取代；PR 讨论与提交历史保留。分支删除仍需确认无其他引用后执行。 |
-| PR #69 / `fix/011-module-uninstall-target` | PR 已合并到 `feature/continuous-workbench`，且 0.0.12 已继承；分支可删除。原自动清理工作流运行 `48765276431` 为 `startup_failure`，未执行删除，需单独重试/清理。 |
+| PR #60 / `design/warehouse-workspace-007` | 已于 2026-12-12 关闭（未合并），旧 0.0.7 提案已被现行产品宪章和 V2.8 设计权威取代；PR 历史保留。分支仍存在，需在确认无引用后手动删除。 |
+| PR #69 / `fix/011-module-uninstall-target` | 已合并到 `feature/continuous-workbench`，且 0.0.12 已继承；分支仍存在。现有自动清理工作流只删除合入 `main` 的 feature/fix 分支，不覆盖本次合入其他功能分支的情形。 |
 | PR #66 / `feature/stable-010-experience` | 0.0.12 已继承其提交；等 PR #70 合并后再关闭旧 PR 并清理分支。 |
 | PR #68 / `feature/continuous-workbench` | 0.0.12 已继承其提交；等 PR #70 合并后再关闭旧 PR 并清理分支。 |
 | PR #70 / `feature/stable-012-continuity` | 当前 Stable 0.0.12 候选主工作分支，保留。 |
+| PR #71 / `chore/repository-cleanup-20261212` | 已合并到 Stable 候选分支；临时 chore 分支仍存在，当前自动清理工作流不覆盖 chore 前缀及非 main 目标。 |
+| PR #72 / `chore/prepublish-evidence-dedup-20261212` | 已合并到 Stable 候选分支；临时 chore 分支仍存在，原因同上。 |
 | PR #16 / `pro/independent-stage-engine-20261126` | Beta R4 持续开发，保留。 |
 | `audit/stable-latest-usage-20261210` | 持续巡检使用，保留。 |
 
-分支删除前必须核对远端 HEAD SHA、打开的 PR、自动化和持续巡检依赖。不得强推、重写历史或删除仍被活动工作引用的分支。
+删除已关闭或已合并的分支前，仍须核对远端 HEAD SHA、打开的 PR、自动化和持续巡检依赖。最近的自动清理工作流运行多次出现 `startup_failure`，没有实际删除任何分支；当前可用 GitHub 连接不提供删除 Git ref 的操作，因此上述分支删除尚未执行。不得强推、重写历史或删除仍被活动工作引用的分支。
 
 ## 7. 后续清理顺序
 
