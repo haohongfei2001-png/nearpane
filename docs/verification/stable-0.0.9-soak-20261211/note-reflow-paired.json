@@ -1,0 +1,2408 @@
+{
+  "started": 1796979229.553077,
+  "pid": 35399,
+  "version": "0.0.9",
+  "build": 129,
+  "stages": [
+    {
+      "label": "settings-710-away",
+      "first": {
+        "length": 3272,
+        "end": [
+          827.4434619710603,
+          1156,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          1737,
+          915
+        ],
+        "epoch": 1796979232.611376,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          812.5601934885701,
+          1174,
+          14.883268482490166,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              372,
+              -853,
+              490,
+              2048
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              372,
+              287,
+              490,
+              530
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              710,
+              660
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              710,
+              692
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": false,
+        "lastWithinScrollVertically": false,
+        "bottomSlack": -375
+      },
+      "settled": {
+        "length": 3272,
+        "end": [
+          827.4434619710603,
+          1156,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          1737,
+          915
+        ],
+        "epoch": 1796979233.927899,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          812.5601934885701,
+          1174,
+          14.883268482490166,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              372,
+              -853,
+              490,
+              2048
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              372,
+              287,
+              490,
+              530
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              710,
+              660
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              710,
+              692
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": false,
+        "lastWithinScrollVertically": false,
+        "bottomSlack": -375
+      },
+      "unchanged": true,
+      "bounds": {
+        "y": 149,
+        "w": 710,
+        "x": 180,
+        "h": 692
+      },
+      "screen": {
+        "file": "settings-710-away.png",
+        "window": 27151,
+        "sha": "6a226101cc1264ff461d70cacb4eed7fbdd44ad03ec17d416b0c2166f838cfe5",
+        "repositoryImage": "note-reflow-settings-710-away.png"
+      }
+    },
+    {
+      "label": "settings-710-manual",
+      "first": {
+        "length": 3272,
+        "end": [
+          827.4434619710603,
+          778,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          2318,
+          954
+        ],
+        "epoch": 1796979236.609919,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          812.5601934885701,
+          796,
+          14.883268482490166,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              372,
+              -1231,
+              490,
+              2048
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              372,
+              287,
+              490,
+              530
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              710,
+              660
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              710,
+              692
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": true,
+        "lastWithinScrollVertically": true,
+        "bottomSlack": 3
+      },
+      "settled": {
+        "length": 3272,
+        "end": [
+          827.4434619710603,
+          778,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          2318,
+          954
+        ],
+        "epoch": 1796979237.109539,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          812.5601934885701,
+          796,
+          14.883268482490166,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              372,
+              -1231,
+              490,
+              2048
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              372,
+              287,
+              490,
+              530
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              710,
+              660
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              710,
+              692
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": true,
+        "lastWithinScrollVertically": true,
+        "bottomSlack": 3
+      },
+      "unchanged": true,
+      "bounds": {
+        "y": 149,
+        "w": 710,
+        "x": 180,
+        "h": 692
+      },
+      "screen": {
+        "file": "settings-710-manual.png",
+        "window": 27151,
+        "sha": "5109f02563d24fde89cce096f6393970968d60d68942363b0630fdc482c80f59",
+        "repositoryImage": "note-reflow-settings-710-stay.png"
+      }
+    },
+    {
+      "label": "settings-710-stay",
+      "first": {
+        "length": 3272,
+        "end": [
+          827.4434619710603,
+          778,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          2318,
+          954
+        ],
+        "epoch": 1796979239.62092,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          812.5601934885701,
+          796,
+          14.883268482490166,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              372,
+              -1231,
+              490,
+              2048
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              372,
+              287,
+              490,
+              530
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              710,
+              660
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              710,
+              692
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": true,
+        "lastWithinScrollVertically": true,
+        "bottomSlack": 3
+      },
+      "settled": {
+        "length": 3272,
+        "end": [
+          827.4434619710603,
+          778,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          2318,
+          954
+        ],
+        "epoch": 1796979240.96094,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          812.5601934885701,
+          796,
+          14.883268482490166,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              372,
+              -1231,
+              490,
+              2048
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              372,
+              287,
+              490,
+              530
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              710,
+              660
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              710,
+              692
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": true,
+        "lastWithinScrollVertically": true,
+        "bottomSlack": 3
+      },
+      "unchanged": true,
+      "bounds": {
+        "y": 149,
+        "w": 710,
+        "x": 180,
+        "h": 692
+      },
+      "screen": {
+        "file": "settings-710-stay.png",
+        "window": 27151,
+        "sha": "5109f02563d24fde89cce096f6393970968d60d68942363b0630fdc482c80f59",
+        "repositoryImage": "note-reflow-settings-710-stay.png"
+      }
+    },
+    {
+      "label": "modules-752-stay",
+      "first": {
+        "length": 3272,
+        "end": [
+          678.4064969905156,
+          778,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          2260,
+          1012
+        ],
+        "epoch": 1796979243.455377,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          663.5232285080253,
+          796,
+          14.88326848249028,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              372,
+              -1085,
+              532,
+              1902
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              372,
+              287,
+              532,
+              530
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              752,
+              660
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              752,
+              692
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": true,
+        "lastWithinScrollVertically": true,
+        "bottomSlack": 3
+      },
+      "settled": {
+        "length": 3272,
+        "end": [
+          678.4064969905156,
+          778,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          2260,
+          1012
+        ],
+        "epoch": 1796979244.79318,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          663.5232285080253,
+          796,
+          14.88326848249028,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              372,
+              -1085,
+              532,
+              1902
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              372,
+              287,
+              532,
+              530
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              752,
+              660
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              752,
+              692
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": true,
+        "lastWithinScrollVertically": true,
+        "bottomSlack": 3
+      },
+      "unchanged": true,
+      "bounds": {
+        "y": 149,
+        "w": 752,
+        "x": 180,
+        "h": 692
+      },
+      "screen": {
+        "file": "modules-752-stay.png",
+        "window": 27151,
+        "sha": "19cd36a410a0d2fe008af8598c94994806a3d027a6781bb8c22b41ab7c90b59d",
+        "repositoryImage": "note-reflow-modules-752-stay.png"
+      }
+    },
+    {
+      "label": "modules-752-away",
+      "first": {
+        "length": 3272,
+        "end": [
+          678.4064969905156,
+          1010,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          1857,
+          1038
+        ],
+        "epoch": 1796979248.0011601,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          663.5232285080253,
+          1028,
+          14.88326848249028,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              372,
+              -853,
+              532,
+              1902
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              372,
+              287,
+              532,
+              530
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              752,
+              660
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              752,
+              692
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": false,
+        "lastWithinScrollVertically": false,
+        "bottomSlack": -229
+      },
+      "settled": {
+        "length": 3272,
+        "end": [
+          678.4064969905156,
+          1010,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          1857,
+          1038
+        ],
+        "epoch": 1796979249.340932,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          663.5232285080253,
+          1028,
+          14.88326848249028,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              372,
+              -853,
+              532,
+              1902
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              372,
+              287,
+              532,
+              530
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              752,
+              660
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              752,
+              692
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": false,
+        "lastWithinScrollVertically": false,
+        "bottomSlack": -229
+      },
+      "unchanged": true,
+      "bounds": {
+        "y": 149,
+        "w": 752,
+        "x": 180,
+        "h": 692
+      },
+      "screen": {
+        "file": "modules-752-away.png",
+        "window": 27151,
+        "sha": "4e6c40938ada38930c48d07b3bebd0134e479eab8276b57b97de9ee1c457caf8",
+        "repositoryImage": "note-reflow-modules-752-away.png"
+      }
+    },
+    {
+      "label": "modules-752-manual",
+      "first": {
+        "length": 3272,
+        "end": [
+          678.4064969905156,
+          778,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          2260,
+          1012
+        ],
+        "epoch": 1796979252.003271,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          663.5232285080253,
+          796,
+          14.88326848249028,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              372,
+              -1085,
+              532,
+              1902
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              372,
+              287,
+              532,
+              530
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              752,
+              660
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              752,
+              692
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": true,
+        "lastWithinScrollVertically": true,
+        "bottomSlack": 3
+      },
+      "settled": {
+        "length": 3272,
+        "end": [
+          678.4064969905156,
+          778,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          2260,
+          1012
+        ],
+        "epoch": 1796979252.4887738,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          663.5232285080253,
+          796,
+          14.88326848249028,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              372,
+              -1085,
+              532,
+              1902
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              372,
+              287,
+              532,
+              530
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              752,
+              660
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              752,
+              692
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": true,
+        "lastWithinScrollVertically": true,
+        "bottomSlack": 3
+      },
+      "unchanged": true,
+      "bounds": {
+        "y": 149,
+        "w": 752,
+        "x": 180,
+        "h": 692
+      },
+      "screen": {
+        "file": "modules-752-manual.png",
+        "window": 27151,
+        "sha": "19cd36a410a0d2fe008af8598c94994806a3d027a6781bb8c22b41ab7c90b59d",
+        "repositoryImage": "note-reflow-modules-752-stay.png"
+      }
+    }
+  ],
+  "changes": [
+    {
+      "at": 1796979232.097591,
+      "previous": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      },
+      "requested": [
+        710,
+        692
+      ],
+      "dispatch": {
+        "axerr": 0
+      },
+      "actual": {
+        "y": 149,
+        "w": 710,
+        "x": 180,
+        "h": 692
+      }
+    },
+    {
+      "at": 1796979238.063514,
+      "previous": {
+        "y": 149,
+        "w": 710,
+        "x": 180,
+        "h": 692
+      },
+      "requested": [
+        856,
+        692
+      ],
+      "dispatch": {
+        "axerr": -25200
+      },
+      "actual": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      }
+    },
+    {
+      "at": 1796979239.57027,
+      "previous": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      },
+      "requested": [
+        710,
+        692
+      ],
+      "dispatch": {
+        "axerr": -25200
+      },
+      "actual": {
+        "y": 149,
+        "w": 710,
+        "x": 180,
+        "h": 692
+      }
+    },
+    {
+      "at": 1796979241.903498,
+      "previous": {
+        "y": 149,
+        "w": 710,
+        "x": 180,
+        "h": 692
+      },
+      "requested": [
+        856,
+        692
+      ],
+      "dispatch": {
+        "axerr": -25200
+      },
+      "actual": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      }
+    },
+    {
+      "at": 1796979243.405547,
+      "previous": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      },
+      "requested": [
+        752,
+        692
+      ],
+      "dispatch": {
+        "axerr": -25200
+      },
+      "actual": {
+        "y": 149,
+        "w": 752,
+        "x": 180,
+        "h": 692
+      }
+    },
+    {
+      "at": 1796979245.680366,
+      "previous": {
+        "y": 149,
+        "w": 752,
+        "x": 180,
+        "h": 692
+      },
+      "requested": [
+        856,
+        692
+      ],
+      "dispatch": {
+        "axerr": -25200
+      },
+      "actual": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      }
+    },
+    {
+      "at": 1796979247.5518641,
+      "previous": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      },
+      "requested": [
+        752,
+        692
+      ],
+      "dispatch": {
+        "axerr": 0
+      },
+      "actual": {
+        "y": 149,
+        "w": 752,
+        "x": 180,
+        "h": 692
+      }
+    },
+    {
+      "at": 1796979253.447099,
+      "previous": {
+        "y": 149,
+        "w": 752,
+        "x": 180,
+        "h": 692
+      },
+      "requested": [
+        856,
+        692
+      ],
+      "dispatch": {
+        "axerr": -25200
+      },
+      "actual": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      }
+    }
+  ],
+  "original": {
+    "y": 149,
+    "w": 856,
+    "x": 180,
+    "h": 692
+  },
+  "originalDigest": "4cef368f7ef1d7d7ff4b4e51147007851c48b837ecd2053c838555d586ddf00a",
+  "body": "a86b657f6330eccd1125dbd883ddb1e6c237eadf7bb6d4be5819e54ef88c5cd6",
+  "latest": [
+    {
+      "at": 1796979231.011491,
+      "dispatch": {
+        "axerr": -25200
+      },
+      "selection": [
+        3272,
+        0
+      ],
+      "viewport": [
+        2123,
+        1149
+      ]
+    },
+    {
+      "at": 1796979236.5518742,
+      "dispatch": {
+        "axerr": 0
+      },
+      "selection": [
+        3272,
+        0
+      ],
+      "viewport": [
+        2318,
+        954
+      ]
+    },
+    {
+      "at": 1796979238.8744729,
+      "dispatch": {
+        "axerr": -25200
+      },
+      "selection": [
+        3272,
+        0
+      ],
+      "viewport": [
+        2123,
+        1149
+      ]
+    },
+    {
+      "at": 1796979242.7095098,
+      "dispatch": {
+        "axerr": -25200
+      },
+      "selection": [
+        3272,
+        0
+      ],
+      "viewport": [
+        2123,
+        1149
+      ]
+    },
+    {
+      "at": 1796979246.493742,
+      "dispatch": {
+        "axerr": -25200
+      },
+      "selection": [
+        3272,
+        0
+      ],
+      "viewport": [
+        2123,
+        1149
+      ]
+    },
+    {
+      "at": 1796979251.951211,
+      "dispatch": {
+        "axerr": 0
+      },
+      "selection": [
+        3272,
+        0
+      ],
+      "viewport": [
+        2260,
+        1012
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "label": "settings-710away",
+      "start": {
+        "length": 3272,
+        "end": [
+          847.4434619710603,
+          778,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          2123,
+          1149
+        ],
+        "epoch": 1796979231.061626,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          832.5601934885701,
+          796,
+          14.883268482490166,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              392,
+              -853,
+              616,
+              1670
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              392,
+              287,
+              616,
+              530
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              856,
+              660
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              856,
+              692
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": true,
+        "lastWithinScrollVertically": true,
+        "bottomSlack": 3
+      },
+      "screen": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      }
+    },
+    {
+      "label": "settings-710stay",
+      "start": {
+        "length": 3272,
+        "end": [
+          847.4434619710603,
+          778,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          2123,
+          1149
+        ],
+        "epoch": 1796979238.9252548,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          832.5601934885701,
+          796,
+          14.883268482490166,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              392,
+              -853,
+              616,
+              1670
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              392,
+              287,
+              616,
+              530
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              856,
+              660
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              856,
+              692
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": true,
+        "lastWithinScrollVertically": true,
+        "bottomSlack": 3
+      },
+      "screen": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      }
+    },
+    {
+      "label": "modules-752stay",
+      "start": {
+        "length": 3272,
+        "end": [
+          847.4434619710603,
+          778,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          2123,
+          1149
+        ],
+        "epoch": 1796979242.759094,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          832.5601934885701,
+          796,
+          14.883268482490166,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              392,
+              -853,
+              616,
+              1670
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              392,
+              287,
+              616,
+              530
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              856,
+              660
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              856,
+              692
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": true,
+        "lastWithinScrollVertically": true,
+        "bottomSlack": 3
+      },
+      "screen": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      }
+    },
+    {
+      "label": "modules-752away",
+      "start": {
+        "length": 3272,
+        "end": [
+          847.4434619710603,
+          778,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          2123,
+          1149
+        ],
+        "epoch": 1796979246.547721,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          832.5601934885701,
+          796,
+          14.883268482490166,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              392,
+              -853,
+              616,
+              1670
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              392,
+              287,
+              616,
+              530
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              856,
+              660
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              856,
+              692
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": true,
+        "lastWithinScrollVertically": true,
+        "bottomSlack": 3
+      },
+      "screen": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      }
+    }
+  ],
+  "delayed": [
+    {
+      "label": "settings-710",
+      "read": {
+        "length": 3272,
+        "end": [
+          827.4434619710603,
+          1156,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          1737,
+          915
+        ],
+        "epoch": 1796979235.912562,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          812.5601934885701,
+          1174,
+          14.883268482490166,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              372,
+              -853,
+              490,
+              2048
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              372,
+              287,
+              490,
+              530
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              710,
+              660
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              710,
+              692
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": false,
+        "lastWithinScrollVertically": false,
+        "bottomSlack": -375
+      }
+    },
+    {
+      "label": "modules-752",
+      "read": {
+        "length": 3272,
+        "end": [
+          678.4064969905156,
+          1010,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          1857,
+          1038
+        ],
+        "epoch": 1796979251.3484612,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          663.5232285080253,
+          1028,
+          14.88326848249028,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              372,
+              -853,
+              532,
+              1902
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              372,
+              287,
+              532,
+              530
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              752,
+              660
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              752,
+              692
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": false,
+        "lastWithinScrollVertically": false,
+        "bottomSlack": -229
+      }
+    }
+  ],
+  "restored": true,
+  "contentsMatch": true,
+  "ended": 1796979253.5933828,
+  "completed": true,
+  "scope": "0.0.9 (129), macOS 27.0 (26A428), synthetic profile. Target window only, AX focused false. Some AX dispatches reported -25200 despite independently observed requested dimensions. No claim of typing or a foreground cursor. The two manual jump images are byte-identical to their matched stay images.",
+  "priorControls": [
+    {
+      "label": "01-start-wide",
+      "settled": {
+        "length": 3272,
+        "end": [
+          847.4434619710603,
+          778,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          2123,
+          1149
+        ],
+        "epoch": 1796979158.6094708,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          832.5601934885701,
+          796,
+          14.883268482490166,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              392,
+              -853,
+              616,
+              1670
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              392,
+              287,
+              616,
+              530
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              856,
+              660
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              856,
+              692
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": true,
+        "lastWithinScrollVertically": true,
+        "bottomSlack": 3
+      },
+      "bounds": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      },
+      "unchanged": true
+    },
+    {
+      "label": "02-width-only",
+      "settled": {
+        "length": 3272,
+        "end": [
+          827.4434619710603,
+          778,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          2318,
+          954
+        ],
+        "epoch": 1796979160.740436,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          812.5601934885701,
+          796,
+          14.883268482490166,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              372,
+              -1231,
+              490,
+              2048
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              372,
+              287,
+              490,
+              530
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              710,
+              660
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              710,
+              692
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": true,
+        "lastWithinScrollVertically": true,
+        "bottomSlack": 3
+      },
+      "bounds": {
+        "y": 149,
+        "w": 710,
+        "x": 180,
+        "h": 692
+      },
+      "unchanged": true
+    },
+    {
+      "label": "03-return-same-narrow",
+      "settled": {
+        "length": 3272,
+        "end": [
+          827.4434619710603,
+          778,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          2318,
+          954
+        ],
+        "epoch": 1796979162.599482,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          812.5601934885701,
+          796,
+          14.883268482490166,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              372,
+              -1231,
+              490,
+              2048
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              372,
+              287,
+              490,
+              530
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              710,
+              660
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              710,
+              692
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": true,
+        "lastWithinScrollVertically": true,
+        "bottomSlack": 3
+      },
+      "bounds": {
+        "y": 149,
+        "w": 710,
+        "x": 180,
+        "h": 692
+      },
+      "unchanged": true
+    },
+    {
+      "label": "04-reveal-after-width",
+      "settled": {
+        "length": 3272,
+        "end": [
+          827.4434619710603,
+          778,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          2318,
+          954
+        ],
+        "epoch": 1796979164.103602,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          812.5601934885701,
+          796,
+          14.883268482490166,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              372,
+              -1231,
+              490,
+              2048
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              372,
+              287,
+              490,
+              530
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              710,
+              660
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              710,
+              692
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": true,
+        "lastWithinScrollVertically": true,
+        "bottomSlack": 3
+      },
+      "bounds": {
+        "y": 149,
+        "w": 710,
+        "x": 180,
+        "h": 692
+      },
+      "unchanged": true
+    },
+    {
+      "label": "05-wide-control",
+      "settled": {
+        "length": 3272,
+        "end": [
+          847.4434619710603,
+          778,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          2123,
+          1149
+        ],
+        "epoch": 1796979166.1449041,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          832.5601934885701,
+          796,
+          14.883268482490166,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              392,
+              -853,
+              616,
+              1670
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              392,
+              287,
+              616,
+              530
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              856,
+              660
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              856,
+              692
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": true,
+        "lastWithinScrollVertically": true,
+        "bottomSlack": 3
+      },
+      "bounds": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      },
+      "unchanged": true
+    },
+    {
+      "label": "06-height-only",
+      "settled": {
+        "length": 3272,
+        "end": [
+          847.4434619710603,
+          778,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          2123,
+          912
+        ],
+        "epoch": 1796979168.253438,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          832.5601934885701,
+          796,
+          14.883268482490166,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              392,
+              -853,
+              616,
+              1670
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              392,
+              287,
+              616,
+              397
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              856,
+              527
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              856,
+              559
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": false,
+        "lastWithinScrollVertically": false,
+        "bottomSlack": -130
+      },
+      "bounds": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 559
+      },
+      "unchanged": true
+    },
+    {
+      "label": "07-reveal-after-height",
+      "settled": {
+        "length": 3272,
+        "end": [
+          847.4434619710603,
+          645,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          2405,
+          867
+        ],
+        "epoch": 1796979169.7170029,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          832.5601934885701,
+          663,
+          14.883268482490166,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              392,
+              -986,
+              616,
+              1670
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              392,
+              287,
+              616,
+              397
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              856,
+              527
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              856,
+              559
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": true,
+        "lastWithinScrollVertically": true,
+        "bottomSlack": 3
+      },
+      "bounds": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 559
+      },
+      "unchanged": true
+    },
+    {
+      "label": "08-before-away",
+      "settled": {
+        "length": 3272,
+        "end": [
+          847.4434619710603,
+          778,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          2123,
+          1149
+        ],
+        "epoch": 1796979171.83864,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          832.5601934885701,
+          796,
+          14.883268482490166,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              392,
+              -853,
+              616,
+              1670
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              392,
+              287,
+              616,
+              530
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              856,
+              660
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              856,
+              692
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": true,
+        "lastWithinScrollVertically": true,
+        "bottomSlack": 3
+      },
+      "bounds": {
+        "y": 149,
+        "w": 856,
+        "x": 180,
+        "h": 692
+      },
+      "unchanged": true
+    },
+    {
+      "label": "09-resize-while-away",
+      "settled": {
+        "length": 3272,
+        "end": [
+          827.4434619710603,
+          1156,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          1737,
+          645
+        ],
+        "epoch": 1796979174.4386292,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          812.5601934885701,
+          1174,
+          14.883268482490166,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              372,
+              -853,
+              490,
+              2048
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              372,
+              287,
+              490,
+              397
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              710,
+              527
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              710,
+              559
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": false,
+        "lastWithinScrollVertically": false,
+        "bottomSlack": -508
+      },
+      "bounds": {
+        "y": 149,
+        "w": 710,
+        "x": 180,
+        "h": 559
+      },
+      "unchanged": true
+    },
+    {
+      "label": "10-reveal-after-return",
+      "settled": {
+        "length": 3272,
+        "end": [
+          827.4434619710603,
+          645,
+          0,
+          18
+        ],
+        "focused": false,
+        "visible": [
+          2600,
+          672
+        ],
+        "epoch": 1796979175.933295,
+        "selected": [
+          3272,
+          0
+        ],
+        "last": [
+          812.5601934885701,
+          663,
+          14.883268482490166,
+          18
+        ],
+        "containers": [
+          {
+            "frame": [
+              372,
+              -1364,
+              490,
+              2048
+            ],
+            "role": "AXTextArea"
+          },
+          {
+            "frame": [
+              372,
+              287,
+              490,
+              397
+            ],
+            "role": "AXScrollArea"
+          },
+          {
+            "frame": [
+              180,
+              181,
+              710,
+              527
+            ],
+            "role": "AXGroup"
+          },
+          {
+            "frame": [
+              180,
+              149,
+              710,
+              559
+            ],
+            "role": "AXWindow"
+          }
+        ],
+        "pid": 35399,
+        "visibleRangeReachesEnd": true,
+        "lastWithinScrollVertically": true,
+        "bottomSlack": 3
+      },
+      "bounds": {
+        "y": 149,
+        "w": 710,
+        "x": 180,
+        "h": 559
+      },
+      "unchanged": true
+    }
+  ],
+  "sourceSHA256": "9a738cb38916c697e074170b621328fc3a94699a00c465fd61baf4222d9e8a3e",
+  "sourceRevision": "ef3ba8739587fe2cc17217132878a9bd9b20d6f9",
+  "verifiedAt": 1796979253.5933828
+}

@@ -263,6 +263,24 @@
 
 [原始粘贴后画面](docs/verification/stable-0.0.9-soak-20261211/notebook-midnight-written.png) · [重进仓库](docs/verification/stable-0.0.9-soak-20261211/notebook-midnight-latest-before.png) · [点最新后](docs/verification/stable-0.0.9-soak-20261211/notebook-midnight-latest-settled.png) · [时戳、原生复制、坐标与哈希](docs/verification/stable-0.0.9-soak-20261211/notebook-midnight-viewport.json)
 
+### NP-NOTE-VIEWPORT-001 — 读到文末后切去设置缩窄窗口，回到记事本却显示前面几段
+
+**P3 · 交互逻辑缺陷 · 正式版已复现。** 2026-12-11，记事本仓库与管理窗口，签名 Stable 0.0.9（129），macOS 27.0（26A428）。同一隔离资料、同一进程。合成的 3,272 个 UTF-16 单元长文无未保存输入，关闭查找。编辑器没有键盘焦点。测试只改变布局与阅读位置。
+
+1. 管理窗 856 × 692 pt，进仓库记事本点“最新”。确认最后一行可见，末字距滚动区底边 3 pt。
+2. 进设置，把窗口缩到 710 × 692，再进仓库记事本。等三秒，不点击正文。记录画面后再按一次“最新”。
+3. 恢复原宽并定位文末，留在记事本直接缩到相同尺寸。换用模块页和 752 × 692，交换上述两条路径的顺序再试。
+
+**实际表现与频率。** 在其他页面缩窄后返回，两组均跳回较早的段落。最后一个字符分别落在可见区下方 375 和 229 pt，三秒后仍未回到文末。原生选区一直在文末 [3272, 0]。直接在记事本缩窄，两次均保持文末可见。手动点击“最新”两次都恢复，恢复后的窗口截图与对应宽度的直接缩窄对照逐字节一致。另测同时缩窄并降低窗口后返回，末字越过下沿 508 pt。文档和会话摘要均未变。部分辅助功能调用返回 −25200，已另读实际尺寸、原生可见字符范围和同一应用窗口原图，两次在外页缩窄均返回成功。
+
+**预期和影响。** 用户读到最新后离开，回来应仍能看到刚才的末行。在其他页面调整窗口却回到旧段落，容易误以为最近的内容未保存，需再定位一次。这里没有实测键盘误写。与 NP-NOTE-001 跨日新行首帧观察分开跟踪，本例没有跨日、插入或日期变化。
+
+**初步原因，置信度高。** [129 对应的编辑器](https://github.com/haohongfei2001-png/nearpane/blob/ef3ba8739587fe2cc17217132878a9bd9b20d6f9/Sources/NearpaneUI/NotebookTextEditor.swift#L240-L271) 在拆卸时保存绝对滚动坐标，复用时按旧坐标重设。宽窗正文滚动偏移 1,140 pt，两次返回都仍是 1,140 pt，而相同宽度的文末分别需要 1,518 和 1,372 pt。偏差与图片及末字边界吻合。
+
+**建议与回归。** 离开时记录原来是否紧贴文末，否则记录当时可见的文字位置和行内偏移。重新排版后按该位置恢复。覆盖设置、模块、其他仓库之间切换，宽窄双向变化，阅读中段、底部与正在检索的选区。检查回到中段时不会被强制带到文末，核对正文和撤销历史不变。
+
+[设置页缩窄后返回](docs/verification/stable-0.0.9-soak-20261211/note-reflow-settings-710-away.png) · [710 pt 对照](docs/verification/stable-0.0.9-soak-20261211/note-reflow-settings-710-stay.png) · [模块页缩窄后返回](docs/verification/stable-0.0.9-soak-20261211/note-reflow-modules-752-away.png) · [752 pt 对照](docs/verification/stable-0.0.9-soak-20261211/note-reflow-modules-752-stay.png) · [两组原生范围、时序、几何与哈希](docs/verification/stable-0.0.9-soak-20261211/note-reflow-paired.json)
+
 ### NP-NOTE-DATE-FEEDBACK-001 — 日期定位未命中时，提示没有显示所查日期
 
 **同版查找与日期定位交替的范围。** 从三处相同检索词的第二项出发，定位到没有记录的昨天，再按下一匹配回到 3/3；定位到另一个空日期后，按上一匹配回到 2/3。两轮实际选区正确、空日期提示在成功导航后消失，返回最新后原连续文本和磁盘摘要保持。[查询、索引、选区与日期交替](docs/verification/stable-0.0.9-soak-20261211/note-search-and-date-alternation.json)。
