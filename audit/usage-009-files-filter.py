@@ -799,6 +799,17 @@ if os.environ.get("NP_SIBLING_RESTORE") == "1":
                 raise RuntimeError("Archive filter did not reset")
             root = Path(tempfile.mkdtemp(prefix="NP-delivery-"))
             inventory = {p.name: digest(p) for p in paths}
+            replacement_hash = None
+            if os.environ.get("NP_CHANGED_ORIGINAL_AFTER_RESTORE") == "1":
+                # The original is a disposable sample created earlier in this run.
+                displaced = root / "preserved-import-source"
+                alpha.rename(displaced)
+                with alpha.open("xb") as replacement:
+                    replacement.write(b"Changed after Finder Put Back and normal relaunch.\n")
+                replacement_hash = digest(alpha)
+                if digest(displaced) != inventory[alpha.name] or replacement_hash == inventory[alpha.name]:
+                    raise RuntimeError("Source replacement fixture was not established")
+                event("changed-source", saved=digest(saved), original=inventory[alpha.name], replacement=replacement_hash)
             deliveries = []
             ctl("place", pid, "nearpane-main-window", 0, 34, 735, 525)
             for label, selected in (("control", [beta]), ("restored", [alpha])):
@@ -850,6 +861,10 @@ if os.environ.get("NP_SIBLING_RESTORE") == "1":
                 photo("delivery-"+label+"-after")
                 deliveries.append(actual==expected)
             observe("21-after-delivery")
+            if replacement_hash is not None:
+                event("after-replacement-delivery", correct=deliveries, originalAtPath=digest(alpha), replacement=replacement_hash, stored=digest(saved), initial=inventory[alpha.name])
+                if deliveries != [True, True] or digest(alpha) != replacement_hash or digest(saved) != inventory[alpha.name]:
+                    raise RuntimeError("Restored attachment delivery diverged after original replacement")
     except Exception as exc:
         event("partial",reason=str(exc))
         photo("sibling-blocked")
