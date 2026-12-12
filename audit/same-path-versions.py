@@ -1,0 +1,155 @@
+"""Check two identically named files from distinct project folders in a disposable runner."""
+import json
+import os
+from pathlib import Path
+import plistlib
+import subprocess
+import time
+
+out = Path(os.environ.get("OUT", "evidence/same-name"))
+out.mkdir(parents=True)
+app = Path(os.environ["APP"]).resolve()
+info = plistlib.loads((app/"Contents/Info.plist").read_bytes())
+def event(kind, **data):
+    with (out/"events.jsonl").open("a") as stream:
+        print(json.dumps({"event":kind,"uptime":time.monotonic(),**data},ensure_ascii=False),file=stream)
+
+def ctl(*args):
+    return json.loads(subprocess.check_output([os.environ["INPUT_TOOL"],*map(str,args)],timeout=10))
+
+def node(identifier, mode="id"):
+    return ctl("find",pid,mode,identifier)
+
+def click(identifier, mode="id", optional=False):
+    control = node(identifier,mode)
+    if not control.get("frame"):
+        if optional: return False
+        raise RuntimeError("Missing control: "+identifier)
+    x,y,w,h=control["frame"]
+    point=(x+w/2,y+h/2)
+    h=ctl("rowhit",*point,identifier)
+    matched=any(a.get("id")==identifier if mode=="id" else identifier in (a.get("description"),a.get("title"),a.get("value")) for a in h.get("ancestors",[]))
+    event("hit",identifier=identifier,point=point,pid=h.get("pid"),matched=matched,role=h.get("role"))
+    if not matched or h.get("pid")!=pid:
+        if optional:return False
+        raise RuntimeError("Covered control: "+identifier)
+    ctl("click",*point)
+    time.sleep(.22)
+    return True
+
+def type_text(text):
+    result=ctl("keyboard",pid,"text",text)
+    event("input",text=text,result=result)
+    if not result.get("posted"):
+        raise RuntimeError("Candidate is not the front application")
+    time.sleep(.4)
+
+def snap(stage):
+    state={key:node(key).get("value") for key in ("notebook-editor-document","notebook-search","notebook-search-count")}
+    event("state",stage=stage,**state)
+    subprocess.run(["screencapture","-x",str(out/(stage+".png"))],check=True)
+    return state
+
+if os.environ.get("RUNNER_ENVIRONMENT")!="github-hosted":
+    raise RuntimeError("Requires a disposable runner")
+if os.environ.get("USAGE_SOURCE") and (
+    info.get("NearpaneSourceRevision"), info.get("CFBundleShortVersionString"), str(info.get("CFBundleVersion"))
+) != (os.environ["USAGE_SOURCE"], os.environ["USAGE_VERSION"], os.environ["USAGE_BUILD"]):
+    raise RuntimeError("Opened app does not match the fixed candidate")
+if not os.environ.get("INPUT_TOOL"):
+    import tempfile
+    helper = tempfile.TemporaryDirectory()
+    pointer = Path(helper.name) / "native-input"
+    subprocess.run(["xcrun","clang","-O1","-fobjc-arc","-framework","AppKit","-framework",
+                    "ApplicationServices",str(Path(__file__).with_name("file_ax.m")),"-o",str(pointer)],check=True)
+    os.environ["INPUT_TOOL"] = str(pointer)
+hosts=[a for a in ctl("apps",info["CFBundleIdentifier"]) if Path(a["path"]).resolve()==app]
+if len(hosts)!=1: raise RuntimeError("Candidate host is ambiguous")
+pid=hosts[0]["pid"]; access=ctl("access")
+event("identity",source=info["NearpaneSourceRevision"],version=info["CFBundleShortVersionString"],pid=pid,access=access)
+if not all(access.get(k) for k in ("ax","post","screen")):raise RuntimeError("Incomplete desktop access")
+ctl("activate",pid)
+click("product-permission-guidance-close",optional=True)
+import hashlib
+import tempfile
+import uuid
+
+click("main-nav-modules")
+toggle="module-enabled-com.holdsnow.nearpane.files"
+if node(toggle).get("value") in ("0","false"):click(toggle)
+time.sleep(.8)
+board_id="file-board-content"
+if not node(board_id):
+    if not node("nearpane-domain-com.holdsnow.nearpane.files"):click("nearpane-domain-more")
+    click("nearpane-domain-com.holdsnow.nearpane.files")
+board=node(board_id)
+if not board.get("frame"):raise RuntimeError("File board not available")
+def mid(r):
+    x,y,w,h=r["frame"]
+    return x+w/2,y+h/2
+def wait(check, seconds=7):
+    limit=time.monotonic()+seconds
+    while time.monotonic()<limit:
+        ret=check()
+        if ret:return ret
+        time.sleep(.22)
+    return None
+def nodes():return ctl("dump",pid)
+def photo(name):
+    subprocess.run(["screencapture","-x",str(out/(name+".png"))],check=True)
+root=Path(tempfile.mkdtemp(prefix="np-same-name-"))
+finder=ctl("apps","com.apple.finder")[0]["pid"]
+def buttons():
+    return {e["identifier"]:e for e in ctl("subtree",pid,board_id)
+            if e.get("identifier","").startswith("file-board-item-")}
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+def verify_point(point, host, key):
+    hit=ctl("rowhit",*point,key)
+    valid=hit.get("pid")==host and any(key in (n.get("id"),n.get("value"),n.get("title"),n.get("description")) for n in hit.get("ancestors",[]))
+    event("endpoint",point=point,host=host,key=key,valid=valid,hit=hit)
+    if not valid:raise RuntimeError("Endpoint covered: "+key)
+saved={}
+for project in ("Revision-1","Revision-2","Revision-3"):
+    source=root/"Reports"/"report.txt"
+    source.parent.mkdir(exist_ok=True)
+    source.write_text("Only "+project+" should arrive.\n")
+    previous=set(buttons())
+    subprocess.run(["open","-R",str(source)],check=True);time.sleep(.8)
+    ctl("windowplace",finder,source.parent.name,42,224,620,365)
+    origin=wait(lambda:ctl("find",finder,"text",source.name))
+    a,b=mid(origin),mid(node(board_id))
+    verify_point(a,finder,source.name);verify_point(b,pid,board_id)
+    ctl("drag",*a,*b)
+    keys=wait(lambda:set(buttons())-previous)
+    if not keys or len(keys)!=1:raise RuntimeError("Distinct item was not observed")
+    key=keys.pop(); reference=root/project/"report.txt"
+    reference.parent.mkdir();reference.write_bytes(source.read_bytes());saved[key]=reference
+    event("import",project=project,key=key,hash=digest(source))
+time.sleep(.6)
+photo("both-file-captions")
+event("captions",items=buttons())
+source.rename(source.with_suffix(".moved"))
+old_pid=pid
+quit_result=subprocess.run(["osascript","-e",'tell application id "'+info["CFBundleIdentifier"]+'" to quit'],timeout=12)
+if quit_result.returncode or not wait(lambda:not any(a["pid"]==old_pid for a in ctl("apps",info["CFBundleIdentifier"]))):raise RuntimeError("Normal quit not verified")
+subprocess.run(["open",str(app)],check=True)
+host=wait(lambda:next((a for a in ctl("apps",info["CFBundleIdentifier"]) if Path(a["path"]).resolve()==app),None))
+if not host:raise RuntimeError("New process missing")
+pid=host["pid"];ctl("activate",pid);time.sleep(1)
+if not node(board_id).get("frame"):click("nearpane-domain-com.holdsnow.nearpane.files")
+event("reopened",previous=old_pid,pid=pid,items=buttons())
+photo("reopened-without-originals")
+for key,source in saved.items():
+    target=root/("Receive-"+source.parent.name)
+    target.mkdir()
+    subprocess.run(["open",str(target)],check=True);time.sleep(.8)
+    placement=ctl("windowplace",finder,target.name,36,204,600,355)
+    x,y,w,h=placement["frame"];end=(x+w*.7,y+h*.72)
+    start=mid(node(key))
+    verify_point(start,pid,key);verify_point(end,finder,target.name)
+    ctl("drag",*start,*end)
+    wait(lambda:(target/source.name).is_file(),6)
+    actual={f.name:digest(f) for f in target.iterdir() if f.is_file() and not f.name.startswith(".")}
+    event("received",project=source.parent.name,item=key,actual=actual,expected={source.name:digest(source)})
+    photo("delivered-"+source.parent.name)
