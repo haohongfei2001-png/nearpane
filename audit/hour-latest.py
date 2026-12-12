@@ -120,6 +120,9 @@ try:
                  {"NP_TEST_LYRIC_RANGE": "1"}, budget=330)
     elif theme == 2:
         scenario("ime", ["bash", tools/"ime.sh"], {"APP":str(args.app), "OUT":str(out/"ime")}, budget=330)
+    elif theme == 3 and args.sequence // 4 == 45:
+        scenario("accessibility-fullscreen-retry", ["python3", tools/"usage-009-accessibility-fullscreen.py"],
+                 {"APP": str(args.app), "OUT": str(out/"accessibility-fullscreen")}, budget=155)
     elif theme == 3 and (args.sequence // 4 == 44 or (args.sequence // 4 >= 42 and args.sequence // 4 % 8 == 2)):
         scenario("screenshot-module-install", ["bash", tools/"steady-use.sh"],
                  {"APP": str(args.app), "OUT": str(out/"screenshot-module-install"),
