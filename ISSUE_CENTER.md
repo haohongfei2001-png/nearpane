@@ -126,6 +126,7 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 - **NP-011-FILE-RESTORE-IDENTITY-001，第 48 批同包定向复验**：[Finder 原生「放回原处」、仓库及重开预览 16600121054](https://github.com/haohongfei2001-png/nearpane/actions/runs/48935377968/artifacts/16600121054)。在 Finder 废纸篓分别右键 Alpha、Beta，逐一核实菜单项命中后点击「Put Back」。两件文件回到各自收录目录，SHA-256 各自匹配。仓库重新出现两条原 ID 记录，Keep 保留；退出后新 PID 5622 再次读回三件，打开 Alpha 预览时命中原文件名。与第一段程序复制同名字节的结果有明确区别。0.0.13（133）`4187142c` 的上述同一文件放回路径未复现身份错误，同名替换等其他边界单独保留。与正式段重叠，此次额外计 0 秒。
 - **第 48 批第二段**：[16598964898](https://github.com/haohongfei2001-png/nearpane/actions/runs/48932795275/artifacts/16598964898)。TextEdit 系统全屏状态三次为 true，三张画面右侧均可见紧凑按钮板，退出后恢复普通布局；驱动可发事件与应用获辅助功能授权分开记录。按第一段相同规则，205 轮中有系统命中与读回的连续操作区间 **797.957 秒**，两段累计 **1521.999 秒**。
 - **NP-011-FEEDBACK-ENTRY-001，第 48 批窄窗**：[初测 16599938519](https://github.com/haohongfei2001-png/nearpane/actions/runs/48935853100/artifacts/16599938519)、[同包复验 16600500579](https://github.com/haohongfei2001-png/nearpane/actions/runs/48936008219/artifacts/16600500579)。两个隔离桌面将设置窗口收至实测 540×470，在反馈行依次点击标题、右端留白和箭头，系统三次命中同一按钮，编辑区展开、收起、再展开。该尺寸的鼠标路径未复现原入口问题。初测没有进入预览；复验读回编辑框起点 y=561，窗口底边 y=501，测试器选择的嵌套滚动区不可见。上述结果仅覆盖入口，不据此判编辑器或预览失效；并行专项计 0 秒。
+- **第 48 批第三段**：[16600932267](https://github.com/haohongfei2001-png/nearpane/actions/runs/48932795275/artifacts/16600932267)。简体拼音组合中单击保留查找词或已展开查找框，两组各五次均读到 `notebook-search` 可编辑且获得焦点。TextEdit 五个对照与 Nearpane 对应结果一致；菜单退出并重开后不同 PID 的 1142 字符正文逐字一致。正式持续操作区间 **746.120 秒**，前三段累计 **2268.119 秒**，尚差 **131.881 秒**；末段另核。
 - **Beta R4：** 保持 [PR #16](https://github.com/haohongfei2001-png/nearpane/pull/16) 独立开发。
 
 ## 6. 维护规则
