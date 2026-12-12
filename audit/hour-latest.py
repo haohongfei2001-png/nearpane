@@ -146,6 +146,10 @@ try:
                  {"NP_TEST_LYRIC_RANGE": "1"}, budget=330)
     elif theme == 2:
         scenario("ime", ["bash", tools/"ime.sh"], {"APP":str(args.app), "OUT":str(out/"ime")}, budget=330)
+    elif theme == 3 and args.sequence // 4 == 58:
+        scenario("music-panel-recovery-destination", ["python3", tools/"usage-009-physical-search.py"],
+                 {"APP":str(args.app), "OUT":str(out/"music-recovery"),
+                  "NP_MODULE_RECOVERY_LINK":"1", "NP_PANEL_RECOVERY_LINK":"1"}, budget=130)
     elif theme == 3 and args.sequence // 4 == 56:
         scenario("permission-cancel-resume-editing", ["python3", tools/"usage-009-accessibility-fullscreen.py"],
                  {"APP":str(args.app), "OUT":str(out/"cancel-permission"), "NP_CANCEL_PERMISSION":"1",
