@@ -213,6 +213,8 @@ if os.environ.get("NP_PREVIEW_REVISIONS") == "1":
     click("file-quick-look-previous")
     current = preview("preview-other-end")
     source = saved[current]
+    # Close the synthetic import-source window so activating Finder cannot cover the drag handle.
+    subprocess.run(["osascript", "-e", 'tell application "Finder" to close (every Finder window whose name is "Reports")'], check=True)
     receiver = root/"Receive-from-preview"
     receiver.mkdir()
     subprocess.run(["open",str(receiver)],check=True)
