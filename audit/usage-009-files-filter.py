@@ -472,7 +472,7 @@ if os.environ.get("NP_FINDER_RECEIVER_CONTROL") == "1":
                 prefix = payload.read(96).hex()
             kind = subprocess.run(["/usr/bin/file", "-b", str(delivered)], capture_output=True, text=True)
             event("receiver-content", stage=label, name=delivered.name, bytes=delivered.stat().st_size,
-                  kind=kind.stdout.strip(), prefixHex=prefix, symlink=delivered.is_symlink(),
+                  fileType=kind.stdout.strip(), prefixHex=prefix, symlink=delivered.is_symlink(),
                   receivedDigest=got[delivered.name], archivedDigest=inventory.get(delivered.name),
                   liveDigest=source_after_import.get(delivered.name))
         photo(label + "-after")
