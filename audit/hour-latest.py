@@ -86,6 +86,9 @@ try:
             scenario("cross-surface-undo", ["python3", tools/"usage-009-native-undo.py"],
                      {"APP":str(args.app), "OUT":str(out/"cross-surface-undo"),
                       "NP_CROSS_ONLY":"1"}, budget=100)
+    elif theme == 1 and args.sequence // 4 == 56:
+        scenario("filtered-revision-delivery", ["python3", tools/"version-filter-removal.py"],
+                 {"APP":str(args.app), "OUT":str(out/"filtered-delivery"), "NP_FILTERED_DELIVERY":"1"}, budget=210)
     elif theme == 1 and args.sequence // 4 == 55:
         scenario("search-visible-file-version", ["python3", tools/"version-filter-removal.py"],
                  {"APP":str(args.app), "OUT":str(out/"version-search"), "NP_SEARCH_VISIBLE_HINT":"1"}, budget=200)
