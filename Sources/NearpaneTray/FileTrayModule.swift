@@ -684,6 +684,7 @@ public struct FileTraySurface: View {
     private let onContentUse: () -> Void
     @FileBoardState private var targeted = false
     @FileBoardState private var hints: [UUID: String] = [:]
+    @FileBoardState private var latestVersionIDs = Set<UUID>()
     public init(_ module: FileTrayModule, settings: DisplaySettings = .init(),
                 acceptDrop: (([NSItemProvider]) -> Bool)? = nil,
                 onContentUse: @escaping () -> Void = {}) {
@@ -702,7 +703,8 @@ public struct FileTraySurface: View {
                         // displaces one of the latest four from the viewport.
                         if module.leadingHalfRow { Color.clear.frame(height: 63).accessibilityHidden(true) }
                         ForEach(module.scrollFiles) { file in
-                            FileBoardItem(module: module, file: file, originHint: hints[file.id], onContentUse: onContentUse)
+                            FileBoardItem(module: module, file: file, originHint: hints[file.id],
+                                isLatestVersion: latestVersionIDs.contains(file.id), onContentUse: onContentUse)
                         }
                         if module.hasOnlyHistory {
                             Color.clear.frame(height: 63).accessibilityHidden(true)
@@ -717,6 +719,7 @@ public struct FileTraySurface: View {
                 .task(id: module.archiveRevision) {
                     guard let snapshot = try? await module.archiveSnapshot(matching: ""), !Task.isCancelled else { return }
                     hints = snapshot.originHints
+                    latestVersionIDs = snapshot.latestVersionIDs
                 }
                 if module.showingImportProgress {
                     HStack(spacing: 6) {
@@ -761,11 +764,12 @@ public struct FileTraySurface: View {
     let module: FileTrayModule
     let file: SavedTrayFile
     let originHint: String?
+    let isLatestVersion: Bool
     let onContentUse: () -> Void
 
     private var originLabel: String {
-        guard let originHint else { return "" }
-        return file.accessibleOrigin(originHint)
+        guard let originHint else { return isLatestVersion ? "最新版本" : "" }
+        return file.accessibleOrigin(originHint) + (isLatestVersion ? "，最新版本" : "")
     }
     private var helpText: String {
         let title = "点击附加到草稿；也可拖出使用。\n" + file.url.lastPathComponent
@@ -788,7 +792,8 @@ public struct FileTraySurface: View {
                     }
                 Text(file.url.lastPathComponent).font(.caption2).lineLimit(1).truncationMode(.middle)
                 if let originHint {
-                    Text(originHint).font(.caption2).foregroundStyle(.secondary)
+                    Text((isLatestVersion ? "最新 · " : "") + originHint)
+                        .font(.caption2).foregroundStyle(.secondary)
                         .lineLimit(1).truncationMode(.middle)
                 }
             }
@@ -931,6 +936,8 @@ fileprivate struct FileArchiveLoadedContent {
         let files = content?.files ?? []
         let order = content?.order ?? []
         let originHints = content?.originHints ?? [:]
+        let latestVersionIDs = content?.latestVersionIDs ?? []
+        let preciseTimestampIDs = content?.preciseTimestampIDs ?? []
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 if let title = state.selectionEntryTitle {
@@ -977,7 +984,9 @@ fileprivate struct FileArchiveLoadedContent {
                     ScrollView {
                         LazyVStack(spacing: 2) {
                             ForEach(files) { file in
-                                row(file, in: files, order: order, originHint: originHints[file.id]).id(file.id)
+                                row(file, in: files, order: order, originHint: originHints[file.id],
+                                    isLatestVersion: latestVersionIDs.contains(file.id),
+                                    preciseTimestamp: preciseTimestampIDs.contains(file.id)).id(file.id)
                             }
                         }
                         .scrollTargetLayout()
@@ -1070,12 +1079,15 @@ fileprivate struct FileArchiveLoadedContent {
     }
     // Separate the visual, input, menu and accessibility type-checking
     // boundaries. Keep the same row identity and native gestures on older SDKs.
-    private func row(_ file: SavedTrayFile, in displayed: [SavedTrayFile], order: [UUID], originHint: String?) -> some View {
+    private func row(_ file: SavedTrayFile, in displayed: [SavedTrayFile], order: [UUID], originHint: String?,
+                     isLatestVersion: Bool, preciseTimestamp: Bool) -> some View {
         let selected = state.selection.ids.contains(file.id)
         let source = originHint.map { file.accessibleOrigin($0) } ?? ""
-        let help = "双击打开保存副本；可拖到其他应用。" + (source.isEmpty ? "" : "\n" + source)
+        let version = isLatestVersion ? (source.isEmpty ? "最新版本" : source + "，最新版本") : source
+        let help = "双击打开保存副本；可拖到其他应用。" + (version.isEmpty ? "" : "\n" + version)
         let traits: AccessibilityTraits = selected ? [.isSelected] : []
-        return interactiveRow(file, order: order, originHint: originHint, selected: selected)
+        return interactiveRow(file, order: order, originHint: originHint, selected: selected,
+                              isLatestVersion: isLatestVersion, preciseTimestamp: preciseTimestamp)
             .contextMenu { rowMenu(file, in: displayed, order: order) }
             .accessibilityElement(children: .combine)
             .accessibilityAction(.default) { select(file, order: order, flags: []) }
@@ -1086,15 +1098,18 @@ fileprivate struct FileArchiveLoadedContent {
             .help(help)
     }
 
-    private func interactiveRow(_ file: SavedTrayFile, order: [UUID], originHint: String?, selected: Bool) -> some View {
-        rowContent(file, originHint: originHint, selected: selected)
+    private func interactiveRow(_ file: SavedTrayFile, order: [UUID], originHint: String?, selected: Bool,
+                                isLatestVersion: Bool, preciseTimestamp: Bool) -> some View {
+        rowContent(file, originHint: originHint, selected: selected,
+                   isLatestVersion: isLatestVersion, preciseTimestamp: preciseTimestamp)
             .contentShape(Rectangle())
             .onTapGesture(count: 2) { if let url = module.usableCopy(file) { NSWorkspace.shared.open(url) } }
             .onTapGesture { select(file, order: order, flags: ArchiveSelectionInput.currentModifiers()) }
             .draggable(containerItemID: file.id)
     }
 
-    private func rowContent(_ file: SavedTrayFile, originHint: String?, selected: Bool) -> some View {
+    private func rowContent(_ file: SavedTrayFile, originHint: String?, selected: Bool,
+                            isLatestVersion: Bool, preciseTimestamp: Bool) -> some View {
         HStack(spacing: 10) {
             if state.selecting {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
@@ -1110,12 +1125,15 @@ fileprivate struct FileArchiveLoadedContent {
             VStack(alignment: .leading, spacing: 3) {
                 Text(file.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
                 if let originHint {
-                    Text("来源：" + originHint).font(.caption).foregroundStyle(.secondary)
+                    Text((isLatestVersion ? "最新 · " : "") + "来源：" + originHint)
+                        .font(.caption).foregroundStyle(.secondary)
                         .lineLimit(1).truncationMode(.middle)
                 }
             }
             Spacer()
-            Text(file.savedAt, format: .dateTime.year().month().day().hour().minute())
+            Text(preciseTimestamp
+                ? file.savedAt.formatted(.dateTime.year().month().day().hour().minute().second())
+                : file.savedAt.formatted(.dateTime.year().month().day().hour().minute()))
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(.horizontal, 10).padding(.vertical, 8)
