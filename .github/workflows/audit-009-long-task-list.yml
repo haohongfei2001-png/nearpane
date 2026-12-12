@@ -1,4 +1,4 @@
-name: Stable 133 long task list typing and reopen
+name: Stable 133 unfiltered long task list typing
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -51,6 +51,7 @@ jobs:
           PY
       - name: Click add, type without refocusing and read back each task after relaunch
         env:
+          NP_CLEAR_TASK_FILTER: "1"
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
           open "$APP"
