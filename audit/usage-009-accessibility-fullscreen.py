@@ -182,7 +182,18 @@ if node("np.fullscreen.permission-needed").get("frame"):
         if px<=x+w:return
         hit=ctl("rowhit",px,y,"")
         if hit.get("pid")!=owner or hit.get("role") not in ("AXCheckBox","AXSwitch") or str(hit.get("value","")) not in ("0","false"): 
-            event("switch-hit",label=label,point=[px,y],hit=hit);return
+            event("switch-hit",label=label,point=[px,y],hit=hit)
+            if hit.get("pid")!=pid or not click("nearpane-domain-com.holdsnow.nearpane.files",optional=True):
+                return
+            time.sleep(.5)
+            system_snapshot("after-file-board-click")
+            current=ctl("find",owner,"text","Nearpane")
+            if current.get("frame")!=label["frame"] or ctl("point",x+w/2,y).get("pid")!=owner:
+                return
+            hit=ctl("rowhit",px,y,"")
+            event("switch-hit-after-file-board-click",label=current,point=[px,y],hit=hit)
+            if hit.get("pid")!=owner or hit.get("role") not in ("AXCheckBox","AXSwitch") or str(hit.get("value","")) not in ("0","false"):
+                return
         ctl("click",px,y);event("target-switch",label="Nearpane",point=[px,y],before=hit.get("value"));time.sleep(2)
         system_snapshot("after-target-switch")
     authorized_screen()
