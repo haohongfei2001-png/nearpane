@@ -92,6 +92,9 @@ subprocess.run(["xcrun","clang","-fobjc-arc","-framework","AppKit","-framework",
 def osa(code):
     p=subprocess.run(["osascript","-e",code],text=True,capture_output=True,timeout=10)
     return (p.stdout.strip(),p.stderr.strip(),p.returncode)
+if os.environ.get("NP_PERMISSION_WITH_MEMO")=="1" and not node("quick-notes-editor").get("frame"):
+    click("nearpane-domain-com.holdsnow.nearpane.memo")
+    event("memo-panel-before-settings",editor=node("quick-notes-editor"))
 click("main-nav-settings");click("settings-nav-displays")
 setting=node("np.fullscreen.enabled")
 if not setting.get("frame"):raise RuntimeError("Full-screen preference missing")
