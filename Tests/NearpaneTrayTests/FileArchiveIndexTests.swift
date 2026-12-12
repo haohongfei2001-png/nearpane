@@ -3,9 +3,10 @@ import Testing
 @testable import NearpaneTray
 
 struct FileArchiveIndexTests {
-    private func file(_ name: String, from origin: String? = nil, id: UUID = UUID()) -> SavedTrayFile {
+    private func file(_ name: String, from origin: String? = nil, id: UUID = UUID(),
+                      savedAt: Date = .distantPast) -> SavedTrayFile {
         .init(id: id, url: URL(fileURLWithPath: "/saved/" + id.uuidString + "/" + name),
-            savedAt: .distantPast, importedFrom: origin.map { URL(fileURLWithPath: $0) })
+            savedAt: savedAt, importedFrom: origin.map { URL(fileURLWithPath: $0) })
     }
 
     @Test func searchKeepsInventoryOrderAndHiddenSelectionIdentities() async throws {
@@ -84,6 +85,30 @@ struct FileArchiveIndexTests {
         let short = try await index.snapshot(files: records, revision: 1, query: "#ABC123")
         #expect(short.order == [c.id, e.id])
         #expect(short.allIDs == Set(records.map(\.id)))
+    }
+
+    @Test func sameSourceVersionsExposeTheLatestCopyAndSecondPrecisionOnlyForMinuteCollisions() async throws {
+        let minute = Date(timeIntervalSince1970: 1_700_000_000)
+        let source = "/work/Reports/report.txt"
+        let newestSameMinute = file("report.txt", from: source,
+            id: UUID(uuidString: "A0000000-0000-0000-0000-000000000001")!, savedAt: minute.addingTimeInterval(45))
+        let middle = file("report.txt", from: source,
+            id: UUID(uuidString: "B0000000-0000-0000-0000-000000000002")!, savedAt: minute.addingTimeInterval(20))
+        let oldest = file("report.txt", from: source,
+            id: UUID(uuidString: "C0000000-0000-0000-0000-000000000003")!, savedAt: minute.addingTimeInterval(5))
+        let newestNextMinute = file("report.txt", from: source,
+            id: UUID(uuidString: "D0000000-0000-0000-0000-000000000004")!, savedAt: minute.addingTimeInterval(65))
+        let otherSource = file("report.txt", from: "/work/Other/report.txt",
+            id: UUID(uuidString: "E0000000-0000-0000-0000-000000000005")!, savedAt: minute.addingTimeInterval(80))
+        let records = [otherSource, newestNextMinute, newestSameMinute, middle, oldest]
+        let index = FileArchiveIndex()
+        let snapshot = try await index.snapshot(files: records, revision: 1, query: "report.txt")
+        #expect(snapshot.latestVersionIDs == [newestNextMinute.id])
+        #expect(snapshot.preciseTimestampIDs == Set([newestSameMinute.id, middle.id, oldest.id]))
+        let olderOnly = try await index.snapshot(files: records, revision: 1, query: "#B00002")
+        #expect(olderOnly.files == [middle])
+        #expect(olderOnly.latestVersionIDs == [newestNextMinute.id])
+        #expect(olderOnly.preciseTimestampIDs == Set([newestSameMinute.id, middle.id, oldest.id]))
     }
 
     @Test func refreshWithUnchangedRecordsAndRepeatedQueriesPreservesEveryResult() async throws {

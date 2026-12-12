@@ -4,6 +4,8 @@ struct FileArchiveSnapshot: Sendable {
     let files: [SavedTrayFile]
     let order: [UUID]
     let originHints: [UUID: String]
+    let latestVersionIDs: Set<UUID>
+    let preciseTimestampIDs: Set<UUID>
     let allIDs: Set<UUID>
 }
 
@@ -11,10 +13,17 @@ struct FileArchiveSnapshot: Sendable {
 /// selection, drag, or attachment status update. Keep that work off the UI
 /// actor and reuse it while the user searches or operates on existing rows.
 actor FileArchiveIndex {
+    private struct VersionGroupKey: Hashable {
+        let name: String
+        let sourceDirectory: String?
+    }
+
     private var revision: UInt64?
     private var files: [SavedTrayFile] = []
     private var allIDs = Set<UUID>()
     private var originHints: [UUID: String] = [:]
+    private var latestVersionIDs = Set<UUID>()
+    private var preciseTimestampIDs = Set<UUID>()
     private var visibleCodes: [String: [SavedTrayFile]] = [:]
     private var query: String?
     private var result: FileArchiveSnapshot?
@@ -29,6 +38,30 @@ actor FileArchiveIndex {
                 // Use the complete archive even when only one of several
                 // same-named records matches the current search.
                 originHints = SavedTrayFile.originHints(in: incoming)
+                let groups = Dictionary(grouping: incoming) { file in
+                    VersionGroupKey(name: file.url.lastPathComponent,
+                        sourceDirectory: file.importedFrom?.deletingLastPathComponent().standardizedFileURL.path)
+                }
+                latestVersionIDs = []
+                preciseTimestampIDs = []
+                for group in groups.values where group.count > 1 {
+                    // Keep the newest version identifiable even when the compact
+                    // board and the archive use opposite visual scroll directions.
+                    if let newest = group.min(by: {
+                        if $0.savedAt != $1.savedAt { return $0.savedAt > $1.savedAt }
+                        return $0.id.uuidString < $1.id.uuidString
+                    }) {
+                        latestVersionIDs.insert(newest.id)
+                    }
+                    // Only add seconds when same-name versions from the same
+                    // source were imported in the same displayed minute.
+                    let minutes = Dictionary(grouping: group) {
+                        Calendar.current.dateInterval(of: .minute, for: $0.savedAt)?.start ?? $0.savedAt
+                    }
+                    for sameMinute in minutes.values where sameMinute.count > 1 {
+                        preciseTimestampIDs.formUnion(sameMinute.map(\.id))
+                    }
+                }
                 visibleCodes = [:]
                 for file in incoming {
                     if let code = file.visibleRecordCode(in: originHints[file.id]) {
@@ -69,7 +102,8 @@ actor FileArchiveIndex {
         }
         try Task.checkCancellation()
         let snapshot = FileArchiveSnapshot(files: matching, order: matching.map(\.id),
-            originHints: originHints, allIDs: allIDs)
+            originHints: originHints, latestVersionIDs: latestVersionIDs,
+            preciseTimestampIDs: preciseTimestampIDs, allIDs: allIDs)
         query = normalized
         result = snapshot
         return snapshot

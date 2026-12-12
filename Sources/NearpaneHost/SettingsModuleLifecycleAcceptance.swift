@@ -603,7 +603,7 @@ enum SettingsModuleLifecycleAcceptance {
     }
 
     private static let searchPlaceholders = ["notebook-search": "搜索记事本",
-        "tasks-search": "搜索待办", "file-archive-search": "搜索文件"]
+        "tasks-search": "搜索待办", "file-archive-search": "搜索文件名、来源或编号"]
 
     /// Keep retained lazy-row objects in diagnostics, but distinguish them from
     /// actual visible editors using the native view's hidden state and clipping.
