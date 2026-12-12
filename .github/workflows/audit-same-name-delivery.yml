@@ -49,7 +49,7 @@ jobs:
           with open(os.environ['GITHUB_ENV'],'a') as f:
               for k,v in dict(APP=app,USAGE_SOURCE=sha,USAGE_VERSION=version,USAGE_BUILD=build).items(): print(f'{k}={v}',file=f)
           PY
-      - name: Hover the latest card then choose the visible latest revision and deliver to Finder
+      - name: Select the shared-origin latest revision and verify both exposed drag endpoints
         env:
           NP_VISIBLE_LATEST_DELIVERY: "1"
           NP_DISTINCT_ORIGIN: "1"
