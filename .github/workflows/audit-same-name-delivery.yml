@@ -1,4 +1,4 @@
-name: Stable 133 filtered warehouse version removal
+name: Stable 133 filter selection state and attachment receipts
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
