@@ -89,6 +89,9 @@ try:
             scenario("cross-surface-undo", ["python3", tools/"usage-009-native-undo.py"],
                      {"APP":str(args.app), "OUT":str(out/"cross-surface-undo"),
                       "NP_CROSS_ONLY":"1"}, budget=100)
+    elif theme == 1 and args.sequence // 4 == 66:
+        scenario("music-lyrics-range-recheck", ["python3", tools/"music_use.py", args.app, out/"music", *identity, "--lyrics"],
+                 {"NP_TEST_LYRIC_RANGE": "1"}, budget=330)
     elif theme == 1 and args.sequence // 4 == 61:
         scenario("remove-group-latest-then-deliver-surviving-files", ["python3", tools/"version-filter-removal.py"],
                  {"APP":str(args.app), "OUT":str(out/"group-survivors"), "NP_DISTINCT_ORIGIN":"1"}, budget=190)
