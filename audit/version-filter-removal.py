@@ -148,6 +148,53 @@ def archive(stage):
     photo(stage)
     return set(rows)
 expected={k.replace("file-board-item-","file-archive-item-") for k in saved}
+if os.environ.get("NP_FILTERED_DELIVERY") == "1":
+    if not expected.issubset(archive("archive-before-lookup")):
+        raise RuntimeError("One or more fixture revisions are missing from the archive")
+    for index, key in enumerate(list(saved)[1::-1]):
+        reference = saved[key]
+        row = key.replace("file-board-item-", "file-archive-item-")
+        label = buttons()[key]["value"].split("，", 1)[0]
+        if not label.startswith("#") or len(label) != 7:
+            raise RuntimeError("Missing displayed revision label: " + label)
+        query = label if index == 0 else label[1:].lower()
+        click("file-archive-search")
+        if node("file-archive-search").get("value"):
+            subprocess.run(["osascript", "-e", 'tell application "System Events" to keystroke "a" using command down'],check=True)
+        type_text(query)
+        if not wait(lambda: node("file-archive-search").get("value") == query):
+            raise RuntimeError("The typed query was not retained")
+        rows = archive("filtered-" + reference.parent.name)
+        event("lookup", query=query, visibleLabel=label, expected=row, visible=sorted(rows))
+        if rows != {row}:
+            raise RuntimeError("Displayed revision label did not retrieve only the intended file")
+        target = root / ("Delivery-" + reference.parent.name)
+        target.mkdir()
+        subprocess.run(["open", str(target)], check=True)
+        time.sleep(.8)
+        win = ctl("windowplace", finder, target.name, 390, 445, 590, 270)
+        x, y, w, h = win["frame"]
+        end = (x+w*.78,y+h*.76)
+        start = mid(node(row))
+        verify_point(start, pid, row)
+        verify_point(end, finder, target.name)
+        photo("before-delivery-" + reference.parent.name)
+        ctl("drag", *start, *end)
+        wait(lambda: (target/reference.name).is_file(), 7)
+        actual = {p.name:digest(p) for p in target.iterdir() if p.is_file() and not p.name.startswith(".")}
+        event("received-filtered-version", query=query, item=row, actual=actual,
+              expected={reference.name:digest(reference)}, sourceMoved=not source.exists())
+        photo("received-" + reference.parent.name)
+        if actual != {reference.name:digest(reference)}:
+            raise RuntimeError("Finder receipt does not match the stored revision")
+        ctl("activate",pid)
+        click("main-nav-modules")
+        click("main-nav-library")
+        click("settings-nav-fileArchive",optional=True)
+        rows = archive("returned-" + reference.parent.name)
+        event("revisit", expectedQuery=query, actualQuery=node("file-archive-search").get("value"),
+              expectedRow=row, actualRows=sorted(rows))
+    raise SystemExit(0)
 if archive("archive-three")!=expected: raise RuntimeError("Unexpected initial archive set")
 if os.environ.get("NP_SEARCH_VISIBLE_HINT") == "1":
     # Read the displayed hint of the middle import rather than deriving it from a UUID.
