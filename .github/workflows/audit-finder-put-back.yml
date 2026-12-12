@@ -1,0 +1,70 @@
+name: Stable 133 Finder Put Back identity
+on:
+  push:
+    branches: [audit/stable-latest-usage-20261210]
+    paths: ['.github/workflows/audit-finder-put-back.yml']
+concurrency:
+  group: nearpane-finder-put-back
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  delivery:
+    runs-on: macos-26
+    timeout-minutes: 12
+    permissions:
+      actions: read
+      pull-requests: read
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Read batch 48 package and verify the pinned ZIP and native identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p startup
+          gh api repos/haohongfei2001-png/nearpane/actions/artifacts/16590493310/zip > "$RUNNER_TEMP/bundle.zip"
+          python3 - <<'PY'
+          import hashlib, os, plistlib, subprocess, zipfile, json
+          from pathlib import Path
+          temp=Path(os.environ['RUNNER_TEMP'])
+          archive=temp/'bundle.zip'
+          def digest(p): return hashlib.file_digest(p.open('rb'),'sha256').hexdigest()
+          assert digest(archive)=='51ee5e15eff86292ccdfdf7fca8710490877f4ed35aca6b136d45e87ecd6741d'
+          inner=temp/'host.zip'
+          with zipfile.ZipFile(archive) as z: inner.write_bytes(z.read('public-0.0.13-133/Nearpane-0.0.13-133-arm64.zip'))
+          assert digest(inner)=='deab81140d45cc2852c1147fcf788d771a6d243825c6d8ee5b31102f243ac583'
+          dest=temp/'pinned133'
+          subprocess.run(['ditto','-x','-k',str(inner),str(dest)],check=True)
+          app=next(dest.rglob('Nearpane.app'))
+          info=plistlib.loads((app/'Contents/Info.plist').read_bytes())
+          version,build,sha=info['CFBundleShortVersionString'],str(info['CFBundleVersion']),info['NearpaneSourceRevision']
+          assert (version,build,sha)==('0.0.13','133','4187142cb509d009eb0bf83826f0264d98ca07a0')
+          subprocess.run(['codesign','--verify','--strict','--deep',app],check=True)
+          sig=subprocess.check_output(['codesign','-dv','--verbose=4',app],stderr=subprocess.STDOUT,text=True)
+          Path('startup/candidate.json').write_text(json.dumps(dict(version=version,build=build,source=sha,appZipDigest=digest(inner),signature=sig,artifact=16590493310,packageType='engineering candidate',os=subprocess.check_output(['sw_vers'],text=True))))
+          with open(os.environ['GITHUB_ENV'],'a') as f:
+              for k,v in dict(APP=app,USAGE_SOURCE=sha,USAGE_VERSION=version,USAGE_BUILD=build).items(): print(f'{k}={v}',file=f)
+          PY
+      - name: Restore both archived files using Finder Put Back
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          NP_SIBLING_RESTORE: "1"
+          NP_FINDER_PAIR: "1"
+        run: |
+          open "$APP"
+          sleep 2
+          open "$APP"
+          OUT="$PWD/startup/setup" bash audit/ui.sh > startup/setup.log
+          export INPUT_TOOL="$RUNNER_TEMP/desktop-input"
+          xcrun clang -O1 -fobjc-arc -framework AppKit -framework ApplicationServices audit/file_ax.m -o "$INPUT_TOOL"
+          OUT="$PWD/startup/finder" python3 audit/usage-009-files-filter.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: finder-put-back-${{ github.run_id }}
+          path: startup
+          retention-days: 14
