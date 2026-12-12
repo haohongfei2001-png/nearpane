@@ -53,6 +53,7 @@ jobs:
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
           NP_PERMISSION_WITH_MEMO: "1"
+          NP_PERMISSION_LONG_NOTE: "1"
         run: |
           open "$APP"
           sleep 2
