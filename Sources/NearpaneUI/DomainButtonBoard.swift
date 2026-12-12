@@ -58,6 +58,20 @@ struct DomainButtonOverflowBoard: View {
     }
 }
 
+enum ModuleRecoveryRoute: Equatable {
+    case obtainCompleteApplication
+    case reinstallBundled
+    case openModuleSettings
+    case restart
+
+    static func resolve(isPublicModule: Bool, isInstalled: Bool,
+                        requiresApplicationReplacement: Bool, hasBundledArchive: Bool) -> Self {
+        guard isPublicModule, !isInstalled else { return .restart }
+        if requiresApplicationReplacement { return .obtainCompleteApplication }
+        return hasBundledArchive ? .reinstallBundled : .openModuleSettings
+    }
+}
+
 private struct DomainButtons: View {
     let host: HostSession
     let selection: DualSurfaceSelection
@@ -122,9 +136,31 @@ private struct DomainButtons: View {
         .popover(isPresented: Binding(get: { recoveryID != nil }, set: { if !$0 { recoveryID = nil } })) {
             if let id = recoveryID {
                 VStack(alignment: .leading, spacing: 10) {
-                    if modules?.installation?.isInstalled(id) == false && PublicReleasePreset.moduleIDs.contains(id) {
-                        Text("模块尚未安装。可从菜单栏打开 Nearpane，在「模块」中重新安装。")
-                    } else {
+                    let installation = modules?.installation
+                    let route = ModuleRecoveryRoute.resolve(
+                        isPublicModule: PublicReleasePreset.moduleIDs.contains(id),
+                        isInstalled: installation?.isInstalled(id) ?? true,
+                        requiresApplicationReplacement: installation?.requiresApplicationReplacement(id) ?? false,
+                        hasBundledArchive: installation?.hasBundledArchive(id) ?? false)
+                    switch route {
+                    case .obtainCompleteApplication:
+                        Text("随附模块未通过验证，不能重复安装这份文件。请重新获取完整应用。")
+                            .font(.callout)
+                        Link("获取完整应用", destination: PublicReleasePreset.downloadPage)
+                            .accessibilityIdentifier("module-recovery-replace-app-" + id)
+                    case .reinstallBundled:
+                        Text("模块尚未安装。")
+                        Button("重新安装") {
+                            modules?.moduleSwitches.download(id, host: host, modules: modules)
+                        }.accessibilityIdentifier("module-recovery-reinstall-" + id)
+                    case .openModuleSettings:
+                        Text("模块尚未安装。可在模块设置中下载或重试。")
+                            .font(.callout)
+                        if let openManagement {
+                            Button("打开模块设置") { openManagement(id, nil) }
+                                .accessibilityIdentifier("module-recovery-open-settings-" + id)
+                        }
+                    case .restart:
                         Text("模块暂时无法启动。")
                         Button("重新启动模块") {
                             Task { @MainActor in
@@ -136,7 +172,7 @@ private struct DomainButtons: View {
                                 recoveryID = nil
                                 selection.selectManually(id, favoriteIDs: directIDs)
                             }
-                        }
+                        }.accessibilityIdentifier("module-recovery-restart-" + id)
                     }
                 }.frame(width: 190).padding(14)
             }

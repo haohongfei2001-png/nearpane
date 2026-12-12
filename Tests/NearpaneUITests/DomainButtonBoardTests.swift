@@ -24,6 +24,19 @@ struct DomainButtonBoardTests {
         .init(id: BuiltinCatalog.clock, enabled: true, pinned: false)
     ]
 
+    @Test func moduleRecoveryRouteMatchesTheActualAvailableRecoveryAction() {
+        #expect(ModuleRecoveryRoute.resolve(isPublicModule: true, isInstalled: false,
+            requiresApplicationReplacement: true, hasBundledArchive: true) == .obtainCompleteApplication)
+        #expect(ModuleRecoveryRoute.resolve(isPublicModule: true, isInstalled: false,
+            requiresApplicationReplacement: false, hasBundledArchive: true) == .reinstallBundled)
+        #expect(ModuleRecoveryRoute.resolve(isPublicModule: true, isInstalled: false,
+            requiresApplicationReplacement: false, hasBundledArchive: false) == .openModuleSettings)
+        #expect(ModuleRecoveryRoute.resolve(isPublicModule: true, isInstalled: true,
+            requiresApplicationReplacement: false, hasBundledArchive: false) == .restart)
+        #expect(ModuleRecoveryRoute.resolve(isPublicModule: false, isInstalled: false,
+            requiresApplicationReplacement: true, hasBundledArchive: true) == .restart)
+    }
+
     @Test func automaticMoreChoiceExposesTheWorkspaceAndItsNextManualRepeatClosesIt() async throws {
         let selection = DualSurfaceSelection()
         selection.presentAutomatically(BuiltinCatalog.files, favoriteIDs: [BuiltinCatalog.memo])
@@ -369,10 +382,12 @@ struct DomainButtonBoardTests {
     var body: some View {
         if selection.overflowExpanded && preferences.count > DualSurfacePolicy.favorites(preferences).count {
             DomainButtonOverflowBoard(host: host, selection: selection, preferences: preferences,
-                edge: .right, thickness: thickness, settings: .init(), modules: modules, captureSessionActive: false)
+                edge: .right, thickness: thickness, settings: .init(), modules: modules,
+                captureSessionActive: false, openManagement: modules?.openManagementPage)
         } else {
             DomainButtonBoard(host: host, selection: selection, preferences: preferences,
-                edge: .right, thickness: thickness, settings: .init(), modules: modules, captureSessionActive: false)
+                edge: .right, thickness: thickness, settings: .init(), modules: modules,
+                captureSessionActive: false, openManagement: modules?.openManagementPage)
         }
     }
 }
