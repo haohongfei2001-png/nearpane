@@ -98,12 +98,34 @@ if not setting.get("frame"):raise RuntimeError("Full-screen preference missing")
 if str(setting.get("value")).lower() in ("0","false"):click("np.fullscreen.enabled")
 event("preference",initial=setting.get("value"),enabled=node("np.fullscreen.enabled").get("value"),permissionNotice=node("np.fullscreen.permission-needed"),guide=node("np.fullscreen.open-permissions"))
 
+def click_permission_link():
+    key = "np.fullscreen.open-permissions"
+    for attempt in range(5):
+        if click(key, optional=True):
+            return
+        if attempt == 0:
+            # The previous Finder drop may have left the management window short.
+            event("test-window-placement", result=ctl("place", pid, "nearpane-main-window", 0, 32, 770, 665))
+            time.sleep(.4)
+        else:
+            frame = node("nearpane-main-window").get("frame")
+            if not frame:
+                break
+            x, y, width, height = frame
+            point = [round(x + width * .62), round(y + height * .60)]
+            if ctl("point", *point).get("pid") != pid:
+                break
+            event("reveal-permission-link", point=point, dispatch=ctl("wheel", *point, -6))
+            time.sleep(.35)
+    snap("permission-link-covered")
+    raise RuntimeError("Permission link remained outside a verified click target")
+
 if node("np.fullscreen.permission-needed").get("frame"):
-    click("np.fullscreen.open-permissions")
+    click_permission_link()
     event("permission-navigation",status=node("settings-permission-accessibility"),action=node("settings-permission-accessibility-action"),back=node("main-go-back"))
     click("main-go-back")
     event("returned-to-displays",position=bool(node("sidebar-position")),notice=bool(node("np.fullscreen.permission-needed")))
-    click("np.fullscreen.open-permissions")
+    click_permission_link()
     click("settings-permission-accessibility-action")
     time.sleep(1.8)
     def system_snapshot(stage):
