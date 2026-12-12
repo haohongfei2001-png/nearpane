@@ -166,6 +166,35 @@ def latest_markers(stage, expected_key):
 if os.environ.get("NP_LATEST_REELECTION") == "1":
     latest_markers("latest-after-relaunch", list(saved)[-1])
 expected={k.replace("file-board-item-","file-archive-item-") for k in saved}
+if os.environ.get("NP_VISIBLE_LATEST_DELIVERY") == "1":
+    archive("choose-by-visible-label")
+    # Choose by the same latest label the person sees. Compare with actual import order only at the receiver.
+    by_id = {e["identifier"]:e for e in nodes() if e.get("identifier", "").startswith("file-archive-item-")}
+    matches = [e for e in by_id.values() if "最新" in str(e.get("value", "")) and source.name in str(e)]
+    event("displayed-latest", matches=matches)
+    if len(matches) != 1:
+        raise RuntimeError("No unique latest label for this filename")
+    row = matches[0]["identifier"]
+    target = root/"Receive-visible-latest"
+    target.mkdir()
+    subprocess.run(["open", str(target)], check=True)
+    time.sleep(.8)
+    layout = ctl("windowplace", finder, target.name, 390, 445, 590, 270)
+    x,y,w,h=layout["frame"]
+    end = (x+w*.78,y+h*.76)
+    start = mid(node(row))
+    verify_point(start,pid,row)
+    verify_point(end,finder,target.name)
+    photo("visible-latest-before-drop")
+    ctl("drag",*start,*end)
+    wait(lambda:(target/source.name).is_file())
+    actual={q.name:digest(q) for q in target.iterdir() if q.is_file() and not q.name.startswith(".")}
+    expected_bytes={source.name:digest(list(saved.values())[-1])}
+    event("visible-latest-delivery", selected=row, latestImported=list(saved)[-1], expected=expected_bytes, actual=actual)
+    photo("visible-latest-received")
+    if actual != expected_bytes:
+        raise RuntimeError("The visible latest item did not deliver the newest imported bytes")
+    raise SystemExit(0)
 if os.environ.get("NP_FILTERED_DELIVERY") == "1":
     if not expected.issubset(archive("archive-before-lookup")):
         raise RuntimeError("One or more fixture revisions are missing from the archive")
