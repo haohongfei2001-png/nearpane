@@ -5,6 +5,46 @@ import os
 import Testing
 @testable import NearpaneCore
 
+#if DEBUG
+/// Runs against the assembled engineering App, using the real archive reader,
+/// codesign and a fresh isolated profile. No network or signature test doubles.
+@MainActor
+struct DevelopmentModuleTests {
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_DEVELOPMENT_APP"] != nil))
+    func isolatedDevelopmentModulesKeepTheirPublishedSeals() async throws {
+        let path = try #require(ProcessInfo.processInfo.environment["NEARPANE_DEVELOPMENT_APP"])
+        let app = try #require(Bundle(path: path))
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let music = BuiltinCatalog.lyrics, capture = BuiltinCatalog.screenshots
+        let first = OfficialModuleStore(root: root, bundle: app)
+        #expect(first.catalog?.hostBuild == 133)
+        #expect(first.hasBundledArchive(music))
+        try #require(first.hasBundledArchive(capture))
+        await first.prepare()
+        #expect(first.state(music) == .installed(version: "0.0.12"))
+        #expect(await first.permitsStart(music))
+        #expect(first.state(capture) == .notInstalled)
+        try await first.install(capture)
+        #expect(await first.permitsStart(capture))
+        let second = OfficialModuleStore(root: root, bundle: app)
+        await second.prepare()
+        for id in [music, capture] {
+            #expect(second.state(id) == .installed(version: "0.0.12"))
+            try await second.remove(id)
+        }
+        let third = OfficialModuleStore(root: root, bundle: app)
+        await third.prepare()
+        for id in [music, capture] {
+            #expect(third.state(id) == .notInstalled)
+            try await third.install(id)
+            #expect(await third.permitsStart(id))
+        }
+    }
+}
+#endif
+
 /// Real temporary directories, receipts, hashes and archive listings. Signature and
 /// network seams are injected: these tests do not certify Developer ID signatures.
 @MainActor

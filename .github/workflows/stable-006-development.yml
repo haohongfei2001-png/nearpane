@@ -137,8 +137,23 @@ jobs:
         if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         run: |
           set -o pipefail
-          python3 scripts/public-release.py prepare build/debug/Nearpane.app build/stable-development/package --identity - 2>&1 | tee build/stable-development/prepare.log
+          source_app=build/debug/Nearpane.app
+          if [[ "$GITHUB_REF_NAME" == "feature/stable-013-adaptive" ]]; then
+            python3 -B scripts/acceptance/development-modules.py
+            source_app=build/stable-development/isolated/Nearpane.app
+          fi
+          python3 scripts/public-release.py prepare "$source_app" build/stable-development/package --identity - 2>&1 | tee build/stable-development/prepare.log
           ditto -c -k --keepParent build/stable-development/package/Nearpane.app build/stable-development/Nearpane-Stable-development-only.zip
+      - name: Verify offline module install, launch checks, removal and reinstall
+        if: ${{ !cancelled() && github.ref_name == 'feature/stable-013-adaptive' && hashFiles('build/stable-development/package/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        run: |
+          set -o pipefail
+          export NEARPANE_DEVELOPMENT_APP="$PWD/build/stable-development/package/Nearpane.app"
+          binary_dir="$(cd .build/native/debug && pwd -P)"
+          export NEARPANE_NATIVE_TEST_BUNDLE="$binary_dir/NearpanePackageTests.xctest/Contents/MacOS/NearpanePackageTests"
+          "$binary_dir/nearpane-native-test-host" --no-parallel --filter 'DevelopmentModuleTests' 2>&1 | tee build/stable-development/development-modules.log
+          grep -Eq 'isolatedDevelopmentModulesKeepTheirPublishedSeals.* passed' build/stable-development/development-modules.log
+          grep -Eq 'Test run with 1 test .* passed' build/stable-development/development-modules.log
       - name: Save completed native compilation before GUI scenarios
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
         if: ${{ !cancelled() && steps.native-cache.outputs.cache-hit != 'true' }}

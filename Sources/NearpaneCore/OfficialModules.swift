@@ -101,10 +101,42 @@ public final class OfficialModuleStore {
     @ObservationIgnored private var busy = Set<String>()
     @ObservationIgnored private var mutations: [String: UInt64] = [:]
 
+    #if DEBUG
+    // Unpublished build 133 has no public downloads. Only its isolated test
+    // package carries these two reviewed archives. Never relabel their signed
+    // manifests, change the Host catalog or admit an ad-hoc module signature.
+    @ObservationIgnored private var developmentArchives: [String: OfficialModuleArtifact] = [:]
+
+    private static func developmentArchive(_ item: OfficialModuleArtifact) -> OfficialModuleArtifact {
+        let music = item.id == BuiltinCatalog.lyrics
+        let name = "Nearpane-0.0.12-132-" + (music ? "lyrics" : "riftlet") + ".zip"
+        let base = "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.12-132/"
+        return OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier, version: "0.0.12",
+            bundleName: item.bundleName, archiveName: name,
+            sha256: music ? "d22a88865806bdb35af149452d3555b83244037ffcc94847bf3e170675d1fc1e"
+                          : "8fa6e43931b4d9adc4cb2c35a9cf89b6b08577d2c8158a91907bb03095ffb93f",
+            byteCount: music ? 66_058 : 284_766, url: URL(string: base + name)!, teamID: item.teamID,
+            minimumHostBuild: 132, maximumHostBuild: 132, preinstalled: music)
+    }
+    #endif
+
     public convenience init(root: URL, bundle: Bundle = .main) {
         let file = bundle.url(forResource: "OfficialModules", withExtension: "json")
         let catalog = file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(OfficialModuleCatalog.self, from: $0) }
         let build = Int(bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
+        #if DEBUG
+        if build == 133, PublicReleasePreset.version == "0.0.13",
+           let directory = bundle.resourceURL?.appendingPathComponent("DevelopmentModules"),
+           FileManager.default.fileExists(atPath: directory.path) {
+            self.init(root: root, catalog: catalog, hostBuild: build, bundledDirectory: directory)
+            if let validated = self.catalog {
+                for entry in validated.modules {
+                    developmentArchives[entry.id] = Self.developmentArchive(entry)
+                }
+            }
+            return
+        }
+        #endif
         self.init(root: root, catalog: catalog, hostBuild: build,
                   bundledDirectory: bundle.resourceURL?.appendingPathComponent("BundledModules"))
     }
@@ -124,7 +156,12 @@ public final class OfficialModuleStore {
         for id in PublicReleasePreset.moduleIDs { states[id] = .notInstalled }
     }
 
-    public func artifact(_ id: String) -> OfficialModuleArtifact? { catalog?.modules.first { $0.id == id } }
+    public func artifact(_ id: String) -> OfficialModuleArtifact? {
+        #if DEBUG
+        if let reviewed = developmentArchives[id] { return reviewed }
+        #endif
+        return catalog?.modules.first { $0.id == id }
+    }
     public func state(_ id: String) -> OfficialModuleInstallation { states[id] ?? .notInstalled }
     /// This chooses the installation source, not its trust status. A bundled
     /// archive must still pass the same hash, manifest and signature checks.
@@ -139,7 +176,8 @@ public final class OfficialModuleStore {
     /// No network on first launch. A deleted preinstalled module is not resurrected.
     public func prepare() async {
         guard let catalog else { return }
-        for item in catalog.modules {
+        for entry in catalog.modules {
+            guard let item = artifact(entry.id) else { continue }
             // Startup probes must not take over an explicit operation.
             guard !busy.contains(item.id) else { continue }
             let mutation = mutations[item.id, default: 0]
@@ -295,6 +333,10 @@ public final class OfficialModuleStore {
     }
 
     private func bundledArchive(_ item: OfficialModuleArtifact) -> URL? {
+        #if DEBUG
+        // A missing or damaged local fixture must fail verification locally.
+        if developmentArchives[item.id] != nil { return bundledDirectory?.appendingPathComponent(item.archiveName) }
+        #endif
         guard item.preinstalled, let bundledDirectory else { return nil }
         let archive = bundledDirectory.appendingPathComponent(item.archiveName)
         return FileManager.default.fileExists(atPath: archive.path) ? archive : nil
