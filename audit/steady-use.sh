@@ -170,7 +170,12 @@ static void windowSize(BOOL compact){
     if(s && CFGetTypeID((__bridge CFTypeRef)s)==AXValueGetTypeID())AXValueGetValue((__bridge AXValueRef)s,kAXValueCGSizeType,&actual);
     BOOL changed=fabs(current.width-actual.width)>1||fabs(current.height-actual.height)>1;
     journal(@"resize",@{@"ax":@(rc),@"before":@[@(current.width),@(current.height)],@"request":@[@(target.width),@(target.height)],@"actual":@[@(actual.width),@(actual.height)]});
-    checkResult(@"management window changed size",rc==kAXErrorSuccess&&changed,@"changed",@(changed));
+    // AX may report failure after the host already resized. Record the geometry separately.
+    BOOL reached=fabs(actual.width-target.width)<1 && fabs(actual.height-target.height)<1;
+    checkResult(@"management window reached requested size",reached,
+                @[@(target.width),@(target.height)],@[@(actual.width),@(actual.height)]);
+    journal(@"resize outcome",@{@"changed":@(changed),@"reached":@(reached),
+                                @"setterResult":@(rc),@"method":@"AXSetSize"});
 }
 static void ensureEnabled(NSString *suffix){
     NSString *control=[@"module-enabled-com.holdsnow.nearpane." stringByAppendingString:suffix];NSString *value=valueOf(control);
