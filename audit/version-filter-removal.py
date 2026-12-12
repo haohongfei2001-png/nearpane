@@ -149,6 +149,30 @@ def archive(stage):
     return set(rows)
 expected={k.replace("file-board-item-","file-archive-item-") for k in saved}
 if archive("archive-three")!=expected: raise RuntimeError("Unexpected initial archive set")
+if os.environ.get("NP_SEARCH_VISIBLE_HINT") == "1":
+    # Read the displayed hint of the middle import rather than deriving it from a UUID.
+    key = list(saved)[1]
+    caption = buttons()[key]["value"]
+    label = caption.split("，", 1)[0]
+    assert label.startswith("#") and len(label) == 7, caption
+    event("label-reference", label=label, item=key, allItems=sorted(expected))
+    for stage, term in (
+        ("full-name", "report.txt"), ("exact-tag", label), ("tag-without-hash", label[1:]),
+        ("origin-folder", "Reports"), ("unmatched", "zz-unmatched"), ("name-again", "report.txt")
+    ):
+        click("file-archive-search")
+        if node("file-archive-search").get("value"):
+            # Switch terms using the focused native field and system keyboard events.
+            subprocess.run(["osascript", "-e", 'tell application "System Events" to keystroke "a" using command down'], check=True)
+            time.sleep(.18)
+        type_text(term)
+        time.sleep(.65)
+        if node("file-archive-search").get("value") != term:
+            raise RuntimeError("Replacement text was not accepted in the search field")
+        rows = archive(stage)
+        empty = [n for n in nodes() if n.get("value") == "没有匹配的文件" or n.get("description") == "没有匹配的文件"]
+        event("search-outcome", stage=stage, query=term, rowIDs=sorted(rows), emptyState=empty, item=key)
+    raise SystemExit(0)
 click("file-archive-search");type_text("report")
 if archive("archive-filter")!=expected or node("file-archive-search").get("value")!="report":raise RuntimeError("Filter did not yield three synthetic versions")
 second=list(saved)[1];row=second.replace("file-board-item-","file-archive-item-")
