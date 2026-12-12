@@ -183,15 +183,25 @@ if node("np.fullscreen.permission-needed").get("frame"):
         hit=ctl("rowhit",px,y,"")
         if hit.get("pid")!=owner or hit.get("role") not in ("AXCheckBox","AXSwitch") or str(hit.get("value","")) not in ("0","false"): 
             event("switch-hit",label=label,point=[px,y],hit=hit)
-            if hit.get("pid")!=pid or not click("nearpane-domain-com.holdsnow.nearpane.files",optional=True):
+            if hit.get("pid")!=pid:
+                return
+            identifiers=[element.get("id","") for element in hit.get("ancestors",[])]
+            if any(ident.startswith("file-board-item-") for ident in identifiers):
+                domain="files"
+            elif "quick-notes-editor" in identifiers or hit.get("role")=="AXTextArea" and node("quick-notes-editor").get("frame"):
+                domain="memo"
+            else:
+                event("covered-by-unidentified-panel",identifiers=identifiers)
+                return
+            if not click("nearpane-domain-com.holdsnow.nearpane."+domain,optional=True):
                 return
             time.sleep(.5)
-            system_snapshot("after-file-board-click")
+            system_snapshot("after-active-board-click")
             current=ctl("find",owner,"text","Nearpane")
             if current.get("frame")!=label["frame"] or ctl("point",x+w/2,y).get("pid")!=owner:
                 return
             hit=ctl("rowhit",px,y,"")
-            event("switch-hit-after-file-board-click",label=current,point=[px,y],hit=hit)
+            event("switch-hit-after-active-board-click",domain=domain,label=current,point=[px,y],hit=hit)
             if hit.get("pid")!=owner or hit.get("role") not in ("AXCheckBox","AXSwitch") or str(hit.get("value","")) not in ("0","false"):
                 return
         ctl("click",px,y);event("target-switch",label="Nearpane",point=[px,y],before=hit.get("value"));time.sleep(2)
