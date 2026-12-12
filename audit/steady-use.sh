@@ -432,6 +432,31 @@ int main(void){@autoreleasepool {
         waitMS(800);snap(@"07-tasks",YES);
         if([valueOf(enabled) isEqual:@"0"])pressControl(enabled,YES);
         waitMS(500);
+        if ([env[@"NP_CAPTURE_BOARD_RETURN"] boolValue]) {
+            NSString *camera=@"nearpane-domain-com.holdsnow.nearpane.riftlet";
+            NSString *cancel=@"tray-capture-cancel";
+            NSString *memo=@"nearpane-domain-com.holdsnow.nearpane.memo";
+            inventory();
+            if (!elements[camera] && elements[@"nearpane-domain-more"]) pressControl(@"nearpane-domain-more",YES);
+            BOOL opened=pressControl(camera,YES);
+            waitMS(450);snap(@"08-camera-default",YES);inventory();
+            BOOL activeAfterOpen=elements[cancel]!=nil;
+            BOOL region=opened && activeAfterOpen && pressControl(@"tray-capture-mode-region",YES);
+            waitMS(350);snap(@"09-camera-region",YES);inventory();
+            BOOL cancelled=opened && elements[cancel] && pressControl(cancel,YES);
+            waitMS(350);snap(@"10-camera-cancel",YES);inventory();
+            BOOL returned=elements[cancel]==nil && elements[@"tray-content"]!=nil;
+            BOOL reopened=cancelled && returned && pressControl(camera,YES);
+            waitMS(350);inventory();
+            BOOL secondCapture=elements[cancel]!=nil;
+            BOOL switched=reopened && secondCapture && pressControl(memo,YES);
+            waitMS(350);snap(@"11-return-notebook",YES);inventory();
+            journal(@"camera-board-return",@{@"opened":@(opened),@"activeAfterOpen":@(activeAfterOpen),
+                @"postedRegionClick":@(region),@"postedCancelClick":@(cancelled),@"toolbarClosedTrayVisible":@(returned),
+                @"reopened":@(reopened),@"secondCaptureActive":@(secondCapture),@"postedNotebookClick":@(switched),
+                @"notebookVisible":@(elements[@"quick-notes-editor"]!=nil),@"cancelStillVisible":@(elements[cancel]!=nil)});
+            summary(@"camera board return visit ended");CFRelease(root);return 0;
+        }
         if(pressControl(@"main-nav-library",YES)){
             snap(@"08-library",YES);
             if(pressControl(@"settings-nav-tasksArchive",YES))snap(@"09-tasks-archive",YES);
