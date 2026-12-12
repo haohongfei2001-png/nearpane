@@ -128,13 +128,24 @@ static NSArray *previewLines(void){
    NSString *txt=scalar(e[@"value"] ?: e[@"description"]);if([txt containsString:@"product="]||[txt containsString:@"component="]||[txt containsString:@"macOS="]||[txt containsString:@"反馈编号"])[a addObject:txt];}return a;
 }
 static BOOL clickFeedback(NSString *identifier) {
-    if (!hasControl(identifier)) return NO;
-    id target = elements[identifier];
-    scrollToHeader(target);
-    AXUIElementRef element = (__bridge AXUIElementRef)target;
-    BOOL clicked = physicalMenuAction(element,scalar(attr(element,@"AXDescription")),identifier);
-    waitMS(300);
-    return clicked;
+    for (int pass=0;pass<10;pass++) {
+        if (!hasControl(identifier)) return NO;
+        id target=elements[identifier];
+        AXUIElementRef el=(__bridge AXUIElementRef)target;
+        if(physicalMenuAction(el,scalar(attr(el,@"AXDescription")),identifier)){waitMS(350);return YES;}
+        CGRect window=feedbackRect(ancestorRole(target,@"AXWindow")), r=feedbackRect(target);
+        if(CGRectIsEmpty(window)||CGRectIsEmpty(r))return NO;
+        CGPoint pt=CGPointMake(CGRectGetMaxX(window)-22,CGRectGetMidY(window));
+        AXUIElementRef sys=AXUIElementCreateSystemWide(),hit=NULL;
+        AXUIElementCopyElementAtPosition(sys,pt.x,pt.y,&hit);CFRelease(sys);
+        pid_t owner=0;if(hit){AXUIElementGetPid(hit,&owner);CFRelease(hit);}
+        if(owner!=app.processIdentifier)return NO;
+        int direction=CGRectGetMidY(r)<CGRectGetMinY(window)+55?1:-1;
+        logEvent(@"wheelToControl",@{@"id":identifier,@"pass":@(pass),@"target":NSStringFromRect(r),@"owner":@(owner),@"direction":@(direction)});
+        CGEventRef move=CGEventCreateMouseEvent(NULL,kCGEventMouseMoved,pt,kCGMouseButtonLeft);CGEventPost(kCGHIDEventTap,move);CFRelease(move);
+        CGEventRef wheel=CGEventCreateScrollWheelEvent(NULL,kCGScrollEventUnitLine,1,direction*5);CGEventSetLocation(wheel,pt);CGEventPost(kCGHIDEventTap,wheel);CFRelease(wheel);waitMS(310);
+    }
+    return NO;
 }
 static NSString *previewText(void) {
     if (!hasControl(@"np.feedback.preview-text")) return @"";
