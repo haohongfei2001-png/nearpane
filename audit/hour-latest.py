@@ -86,6 +86,9 @@ try:
             scenario("cross-surface-undo", ["python3", tools/"usage-009-native-undo.py"],
                      {"APP":str(args.app), "OUT":str(out/"cross-surface-undo"),
                       "NP_CROSS_ONLY":"1"}, budget=100)
+    elif theme == 1 and args.sequence // 4 == 55:
+        scenario("search-visible-file-version", ["python3", tools/"version-filter-removal.py"],
+                 {"APP":str(args.app), "OUT":str(out/"version-search"), "NP_SEARCH_VISIBLE_HINT":"1"}, budget=200)
     elif theme == 1 and args.sequence // 4 == 54:
         scenario("task-filter-undo-relaunch", ["python3", tools/"usage-009-physical-search.py"],
                  {"APP":str(args.app), "OUT":str(out/"task-recovery"), "NP_TASK_RECOVERY":"1"}, budget=150)
@@ -134,6 +137,10 @@ try:
                  {"NP_TEST_LYRIC_RANGE": "1"}, budget=330)
     elif theme == 2:
         scenario("ime", ["bash", tools/"ime.sh"], {"APP":str(args.app), "OUT":str(out/"ime")}, budget=330)
+    elif theme == 3 and args.sequence // 4 == 55:
+        scenario("permission-with-expanded-notebook", ["python3", tools/"usage-009-accessibility-fullscreen.py"],
+                 {"APP":str(args.app), "OUT":str(out/"permission-return"),
+                  "NP_PERMISSION_WITH_MEMO":"1","NP_PERMISSION_LONG_NOTE":"1"}, budget=180)
     elif theme == 3 and args.sequence // 4 == 53:
         scenario("music-reinstall-return", ["bash",tools/"steady-use.sh"],
                  {"APP":str(args.app), "OUT":str(out/"music-reinstall"),
