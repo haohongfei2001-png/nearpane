@@ -56,7 +56,10 @@ try:
     identity = ["--expected-source", os.environ["USAGE_SOURCE"], "--version", os.environ["USAGE_VERSION"], "--build", os.environ["USAGE_BUILD"]]
     theme = args.sequence % 4
     if theme == 0:
-        if args.sequence // 4 in (43, 44, 45):
+        if args.sequence // 4 == 59:
+            scenario("deliver-by-visible-latest-label", ["python3", tools/"version-filter-removal.py"],
+                     {"APP":str(args.app), "OUT":str(out/"visible-latest"), "NP_VISIBLE_LATEST_DELIVERY":"1"}, budget=190)
+        elif args.sequence // 4 in (43, 44, 45):
             scenario("finder-receiver-control", ["python3", tools/"usage-009-files-filter.py"],
                      {"APP":str(args.app), "OUT":str(out/"finder-receiver-control"),
                       "NP_FINDER_RECEIVER_CONTROL":"1",
