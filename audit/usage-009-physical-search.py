@@ -71,6 +71,59 @@ event("identity",source=info["NearpaneSourceRevision"],version=info["CFBundleSho
 if not all(access.get(k) for k in ("ax","post","screen")):raise RuntimeError("Incomplete desktop access")
 ctl("activate",pid)
 click("product-permission-guidance-close",optional=True)
+if os.environ.get("NP_CAMERA_CANCEL_RETURN") == "1":
+    module = "com.holdsnow.nearpane.riftlet"
+    toggle = "module-enabled-" + module
+    camera = "nearpane-domain-" + module
+    cancel = "tray-capture-cancel"
+    modes = ["tray-capture-mode-" + k for k in ("window", "region", "fullScreen")]
+    memo = "nearpane-domain-com.holdsnow.nearpane.memo"
+
+    def observe_camera(stage):
+        tree = ctl("dump", pid)
+        shown = [row for row in tree if row.get("identifier") in
+                 [camera, cancel, toggle, memo, *modes] or
+                 any(s in str(row.get("identifier", "")) for s in ("riftlet","permission","capture"))]
+        event("camera-state", stage=stage, controls=shown, front=ctl("front"))
+        subprocess.run(["screencapture", "-x", str(out/(stage+".png"))], check=True)
+
+    try:
+        click("main-nav-modules")
+        if not node(toggle).get("frame"):
+            click("module-download-" + module)
+            until = time.monotonic()+8
+            while not node(toggle).get("frame") and time.monotonic()<until:
+                time.sleep(.25)
+        observe_camera("01-module")
+        if str(node(toggle).get("value")).lower() in ("0","false"):
+            click(toggle)
+        if not node(camera).get("frame"):
+            click("nearpane-domain-more", optional=True)
+        click(camera)
+        observe_camera("02-default-start")
+        if not node(cancel).get("frame"):
+            raise RuntimeError("Default capture did not expose a cancel control")
+        click(modes[1])
+        observe_camera("03-region")
+        click(cancel)
+        observe_camera("04-cancelled")
+        if node(cancel).get("frame"):
+            raise RuntimeError("Cancel remained after the click")
+        click(camera)
+        observe_camera("05-reentered")
+        if not node(cancel).get("frame"):
+            raise RuntimeError("Repeat camera click did not expose active capture")
+        click(memo)
+        observe_camera("06-notebook")
+        if node(cancel).get("frame"):
+            raise RuntimeError("Capture persisted after switching modules")
+        event("camera-return-finished", editor=node("quick-notes-editor"))
+    except RuntimeError as exc:
+        event("camera-partial", reason=str(exc))
+        observe_camera("partial")
+        raise
+    raise SystemExit(0)
+
 if os.environ.get("NP_RETAINED_HISTORY") == "1":
     import uuid
     suffix = "com.holdsnow.nearpane.memo"
