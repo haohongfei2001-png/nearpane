@@ -83,18 +83,33 @@ if os.environ.get("NP_CAMERA_CANCEL_RETURN") == "1":
         tree = ctl("dump", pid)
         shown = [row for row in tree if row.get("identifier") in
                  [camera, cancel, toggle, memo, *modes] or
-                 any(s in str(row.get("identifier", "")) for s in ("riftlet","permission","capture"))]
+                 any(s in str(row.get("identifier", "")) for s in ("riftlet","lyrictile","permission","capture")) or
+                 any(word in str(row.get("value","")) for word in ("签名","安装包","暂不可用"))]
         event("camera-state", stage=stage, controls=shown, front=ctl("front"))
         subprocess.run(["screencapture", "-x", str(out/(stage+".png"))], check=True)
 
     try:
         click("main-nav-modules")
         if not node(toggle).get("frame"):
-            click("module-download-" + module)
-            until = time.monotonic()+8
-            while not node(toggle).get("frame") and time.monotonic()<until:
-                time.sleep(.25)
+            first = "module-download-" + module
+            retry = "module-download-retry-" + module
+            for attempt in range(2):
+                target = first if attempt == 0 and node(first).get("frame") else retry
+                if not click(target, optional=True):
+                    break
+                until = time.monotonic() + 8
+                while not node(toggle).get("frame") and time.monotonic() < until:
+                    time.sleep(.25)
+                observe_camera("01-install-attempt-" + str(attempt + 1))
+                if node(toggle).get("frame"):
+                    break
         observe_camera("01-module")
+        if not node(toggle).get("frame"):
+            music = "com.holdsnow.nearpane.lyrictile"
+            if click("module-download-retry-" + music, optional=True):
+                time.sleep(1)
+                observe_camera("01-music-retry")
+            raise RuntimeError("Screenshot module did not install; modes and cancel unavailable")
         if str(node(toggle).get("value")).lower() in ("0","false"):
             click(toggle)
         if not node(camera).get("frame"):
