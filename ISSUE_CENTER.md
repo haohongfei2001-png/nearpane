@@ -183,6 +183,7 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 - **第 58 批恢复链接补测**　0.0.13（133）工程 ZIP 51ccc28，音乐板实点「获取完整应用」后，Safari 地址栏复制回执为 nearpane.com/#download，返回 Nearpane 可见模块设置。截图未证实下载页面完成加载、安装或播放。[Safari 地址栏、输入及返回截图](https://github.com/haohongfei2001-png/nearpane/actions/runs/48995241477/artifacts/16625277855)。并行补测单列，新增计时 0 秒。
 - **第 59 批已接续**　隔离 macOS 26.7.3，0.0.13（133）候选工程 ZIP，源码 SHA 51ccc28d2309e53c81920c591ab7e52113d6969c，包 SHA-256 a4ade0d06e62f0973f168f53966281d70088435acbb0f23045b24095610d6584，签名 ad hoc，无 Team ID。已取得启动产物 16625428128，试跑 57.472 秒单列。此检查点可核算的正式时长 0 秒，距门槛 2400 秒，在途。优先核查反馈编辑、原始预览、返回和正常退出后的草稿。[启动回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/48995246970/artifacts/16625428128)。
 - **第 59 批第一段**　0.0.13（133）51ccc28 工程包。先选 Alpha，改搜 Beta，再选中可见文件并删除；重开仓库仍有 Alpha 与 Keep，三份外部原件均有摘要。带 Keep 筛选切到待办再返回，查询和行标识保留。Chrome 前后台投放回执保留草稿文字。29 张图与动作核对，有效 735.607 秒（筛选收录及删除返回 32.491，Chrome 18.916，其他原生交互 684.200），距门槛 1664.393 秒。[原始产物 16625908532](https://github.com/haohongfei2001-png/nearpane/actions/runs/48995246970/artifacts/16625908532)。
+- **第 59 批第二段**　点击设置→关于与更新→反馈标题并向编辑区输入成功，预览按钮的实际命中未取得；巡检脚本以 77 返回。已补上在设置窗内滚轮定位并重新验点的步骤，在同包单独补测。本段只计其他可核验交互 773.569 秒，两段合计 1509.176 秒，尚缺 890.824 秒。[第二段 16626194434](https://github.com/haohongfei2001-png/nearpane/actions/runs/48995246970/artifacts/16626194434)。
 - **Beta R4：** 保持 [PR #16](https://github.com/haohongfei2001-png/nearpane/pull/16) 独立开发。
 
 ## 6. 维护规则
