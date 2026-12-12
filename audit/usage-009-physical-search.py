@@ -139,7 +139,23 @@ if os.environ.get("NP_MODULE_RECOVERY_LINK") == "1":
     if panel:
         labels = ["module-recovery-" + kind + "-com.holdsnow.nearpane.lyrictile" for kind in ("replace-app", "reinstall", "open-settings", "restart")]
         event("visible-panel-routes", actions={key:node(key) for key in labels})
-        key = labels[0]
+        visible = [route_id for route_id in labels if node(route_id).get("frame")]
+        if not visible and node("nearpane-domain-workspace-com.holdsnow.nearpane.lyrictile").get("frame"):
+            event("available-directly", workspace=True)
+            raise SystemExit(0)
+        if len(visible) != 1:
+            raise RuntimeError("The recovery popover did not expose exactly one action")
+        key = visible[0]
+        if key != labels[0]:
+            click(key)
+            time.sleep(.8)
+            capture("02-after-panel-action")
+            event("panel-action-result", action=key, workspace=node("nearpane-domain-workspace-com.holdsnow.nearpane.lyrictile"),
+                  retry=node("module-download-retry-com.holdsnow.nearpane.lyrictile"), remaining=[rid for rid in labels if node(rid).get("frame")])
+            click("main-nav-settings")
+            click("main-nav-modules")
+            capture("03-return-to-modules")
+            raise SystemExit(0)
     else:
         click("main-nav-modules")
         key = "module-recover-app-com.holdsnow.nearpane.lyrictile"
