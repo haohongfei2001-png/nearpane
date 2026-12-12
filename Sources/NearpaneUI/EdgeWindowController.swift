@@ -56,6 +56,12 @@ public final class EdgeWindowController: NSWindowController {
     var domainSelection: DualSurfaceSelection { display.domainSelection }
     private var presentationAllowed = true
     private(set) var captureSuppressed = false
+    private var permissionSettingsSuppressed = false
+    func yieldToPermissionSettings(_ yielded: Bool) {
+        guard permissionSettingsSuppressed != yielded else { return }
+        permissionSettingsSuppressed = yielded
+        if yielded { hide() }
+    }
     var exposureDidChange: (() -> Void)?
     public private(set) var hasPlacement = false
     public private(set) var requestedFrame: NSRect?
@@ -394,7 +400,8 @@ public final class EdgeWindowController: NSWindowController {
 
     /// Show the mounted surface only after a valid placement.
     public func presentIfNeeded() {
-        guard host.isRunning, hasPlacement, presentationAllowed, !captureSuppressed, !host.configuration.surfaceHidden else { hide(); return }
+        guard host.isRunning, hasPlacement, presentationAllowed, !captureSuppressed,
+              !permissionSettingsSuppressed, !host.configuration.surfaceHidden else { hide(); return }
         updateInteraction(hidden: false)
         if let window, !window.isVisible {
             window.orderFront(nil)

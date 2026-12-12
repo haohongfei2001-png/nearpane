@@ -31,6 +31,19 @@ import NearpaneCore
     private var sampleRequestID: UUID?
     private var stopped = false
     private var withdrawingForTermination = false
+    private var yieldsToPermissionSettings: Bool {
+        domains?.permissions.yieldsSidebarToSettings == true
+    }
+
+    private func permissionSettingsChanged(_ yielded: Bool) {
+        guard !stopped, !withdrawingForTermination else { return }
+        primary.yieldToPermissionSettings(yielded)
+        for panel in secondary.values { panel.yieldToPermissionSettings(yielded) }
+        if yielded { fullscreen.hide() }
+        // A refresh releases the visible reservation while Settings is in
+        // front, without removing the ordinary panel's placement or selection.
+        refresh?()
+    }
 
     /// Login/session and system overview ownership only. An explicit command can reopen a hidden sidebar.
     public var windowDispatchEligible: Bool {
@@ -141,6 +154,10 @@ import NearpaneCore
         self.present = present
         self.host = host
         self.primary = primary
+        domains?.permissions.settingsHandoffChanged = { [weak self] yielded in
+            self?.permissionSettingsChanged(yielded)
+        }
+        primary.yieldToPermissionSettings(yieldsToPermissionSettings)
         pointer.navigation = navigation
         pointer.windowPreviews = domains?.windowPreviews
         navigation.stageOwnsWindowDispatch = { [weak feed = domains?.windowPreviews.currentDesktop] in
@@ -412,7 +429,7 @@ import NearpaneCore
     }
 
     private func publishPanelPlacement(_ frame: CGRect, on display: String, primary: Bool = false) {
-        guard !stopped, !suspended, !withdrawingForTermination else { return }
+        guard !stopped, !suspended, !withdrawingForTermination, !yieldsToPermissionSettings else { return }
         if primary { primaryPlacementChanged?() }
         domains?.boundary?.updatePresentationFrame(
             .init(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height),
@@ -718,11 +735,12 @@ import NearpaneCore
         observeClicksIfNeeded()
         if let screen = screens.first(where: { $0.id == main.id }),
            displayID == nil || main.id == displayID {
-            fullscreen.present(on: screen, allowed: !suspended && missionControl != .exposed && !paired.contains(screen.id),
+            fullscreen.present(on: screen, allowed: !suspended && !yieldsToPermissionSettings && missionControl != .exposed && !paired.contains(screen.id),
                                concealedForCapture: primary.captureSuppressed)
         } else { fullscreen.hide() }
 
         func place(_ controller: EdgeWindowController, on screen: ScreenGeometry, plan: DisplaySurfacePlan) {
+            controller.yieldToPermissionSettings(yieldsToPermissionSettings)
             controller.presentInSplitView(paired.contains(screen.id))
             controller.place(on: screen, primary: main.id, content: plan.content)
             if explicitOpenings.contains(screen.id), plan.content == .full || plan.content == .spacesOnly,
@@ -788,6 +806,7 @@ import NearpaneCore
         guard !stopped else { return }
         let previous = windowDispatchEligible
         stopped = true
+        domains?.permissions.settingsHandoffChanged = nil
         publishOwnership(previous: previous)
         if let occlusionMonitor { NotificationCenter.default.removeObserver(occlusionMonitor); self.occlusionMonitor = nil }
         if let spaceMonitor { NSWorkspace.shared.notificationCenter.removeObserver(spaceMonitor); self.spaceMonitor = nil }
