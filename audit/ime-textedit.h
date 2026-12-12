@@ -35,8 +35,19 @@ static void referenceTextEdit(void){
  NSRunningApplication *subject=app,*te=[NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.apple.TextEdit"].firstObject;
  if(!te){logEvent(@"referenceBlocked",@{@"reason":@"TextEdit did not open"});return;}
  AXUIElementRef nearRoot=root;app=te;root=AXUIElementCreateApplication(te.processIdentifier);AXUIElementSetMessagingTimeout(root,0.9);waitMS(450);
- id first=textEditWindow(names[0]),second=textEditWindow(names[1]);
- if(first&&second){
+ id first=nil,second=nil;
+ for (int attempt=0;attempt<18;attempt++){
+    first=textEditWindow(names[0]);second=textEditWindow(names[1]);
+    if(first&&second&&!CFEqual((__bridge CFTypeRef)first,(__bridge CFTypeRef)second))break;
+    if(attempt==5||attempt==11){
+       NSString *missing=!first?names[0]:names[1];
+       NSString *path=[tmp stringByAppendingPathComponent:[missing stringByAppendingString:@".txt"]];
+       logEvent(@"referenceWindowRetry",@{@"document":missing,@"attempt":@(attempt)});
+       run(@"/usr/bin/open",@[@"-a",@"TextEdit",path]);
+    }
+    waitMS(300);
+ }
+ if(first&&second&&!CFEqual((__bridge CFTypeRef)first,(__bridge CFTypeRef)second)){
    referenceFrame(first,CGPointMake(14,50),CGSizeMake(460,265));referenceFrame(second,CGPointMake(14,385),CGSizeMake(460,265));waitMS(400);
    for(NSString *mode in @[@"space",@"switch",@"switch",@"same-window-search",@"same-window-search"]){@autoreleasepool{
       [te activateWithOptions:NSApplicationActivateIgnoringOtherApps];
