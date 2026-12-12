@@ -437,7 +437,7 @@ if os.environ.get("NP_FINDER_RECEIVER_CONTROL") == "1":
                       name in (n.get("title"), n.get("value"), n.get("description"))
                       for n in source_hit.get("ancestors", []))
         x, y, w, h = bounds
-        for fx, fy in ((.74,.70), (.65,.79), (.85,.65), (.57,.86)):
+        for fx, fy in ((.74,.70), (.65,.79), (.85,.65), (.57,.86), (.92,.84), (.91,.46), (.88,.30), (.75,.91), (.64,.91)):
             end = [round(x + w*fx), round(y + h*fy)]
             hit = ctl("rowhit", *end, target.name)
             chain = hit.get("ancestors", [])
@@ -446,7 +446,8 @@ if os.environ.get("NP_FINDER_RECEIVER_CONTROL") == "1":
                 break
         else:
             photo(label + "-covered")
-            raise RuntimeError("Finder receiving area is not exposed")
+            event("receiver-blocked", stage=label, reason="Finder receiving area is not exposed")
+            return None
         event("receiver-endpoints", stage=label, source=source, sourceHit=source_hit,
               destination=end, destinationHit=hit, expected=expected)
         if source_hit.get("pid") != owner or not matched or baseline.intersection(expected):
@@ -464,6 +465,16 @@ if os.environ.get("NP_FINDER_RECEIVER_CONTROL") == "1":
             event("receiver-readback", stage=label, name=name, actual=got,
                   expected=expected, received=received)
             if received: break
+        for delivered in sorted(target.iterdir()):
+            if delivered.name not in got or not delivered.is_file():
+                continue
+            with delivered.open("rb") as payload:
+                prefix = payload.read(96).hex()
+            kind = subprocess.run(["/usr/bin/file", "-b", str(delivered)], capture_output=True, text=True)
+            event("receiver-content", stage=label, name=delivered.name, bytes=delivered.stat().st_size,
+                  kind=kind.stdout.strip(), prefixHex=prefix, symlink=delivered.is_symlink(),
+                  receivedDigest=got[delivered.name], archivedDigest=inventory.get(delivered.name),
+                  liveDigest=source_after_import.get(delivered.name))
         photo(label + "-after")
         return received
 
