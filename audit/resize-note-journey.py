@@ -68,6 +68,96 @@ def drag_edge(stage, distance):
     if win["number"] != after["number"] or delta * distance <= 0 or abs(delta) < 20:
         raise RuntimeError("No verified native resize " + stage)
 
+def shelf_width_journey():
+    from plistlib import loads
+    memo = "nearpane-domain-com.holdsnow.nearpane.memo"
+    tasks = "nearpane-domain-com.holdsnow.nearpane.tasks"
+    editor = "quick-notes-editor"
+
+    def shelf():
+        x, y, w, h = node(memo)["frame"]
+        for win in ctl("windows", pid):
+            r = win["bounds"]
+            if win["layer"] > 0 and r["X"] <= x+w/2 < r["X"]+r["Width"] and r["Y"] <= y+h/2 < r["Y"]+r["Height"]:
+                return win
+        raise RuntimeError("Could not identify the button panel in WindowServer")
+
+    def state(stage):
+        win = shelf()
+        r = win["bounds"]
+        right = r["X"] + r["Width"]
+        body = node(editor).get("value")
+        log(stage, window=win, right=right, body=body, front=ctl("front"))
+        snap(stage)
+        return r["Width"], right, body
+
+    def ensure_memo():
+        if not node(editor):
+            click(memo)
+        assert node(editor).get("role") == "AXTextArea"
+
+    global pid
+    subprocess.run(["open", str(app)], check=True)
+    time.sleep(.7)
+    ensure_memo()
+    click(editor)
+    marker = "ShelfWidth" + uuid.uuid4().hex[:8]
+    log("key", token=marker, receipt=ctl("keyboard", pid, "text", marker))
+    time.sleep(.6)
+    width, right, body = state("shelf-01-edited")
+    assert body.count(marker) == 1
+    assert abs(right - ctl("display")["width"]) < 16
+    r = shelf()["bounds"]
+    px, py = round(r["X"]+2), round(r["Y"] + r["Height"]/2)
+    hit = ctl("point", px, py)
+    assert hit.get("pid") == pid, "inner edge is occluded"
+    log("shelf-drag", start=[px, py], end=[px-40, py], hit=hit, receipt=ctl("drag", px, py, px-40, py))
+    time.sleep(.7)
+    wide, new_right, other_body = state("shelf-02-dragged")
+    assert wide >= width+20 and abs(new_right-right) <= 2 and other_body == body
+    click(tasks)
+    assert not node(editor), "task action did not replace the note"
+    state("shelf-03-tasks")
+    click(memo)
+    again, edge, returned = state("shelf-04-return")
+    assert abs(again-wide) <= 2 and abs(edge-right) <= 2 and returned == body
+
+    bundle = loads((app / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
+    old_pid = pid
+    subprocess.run(["osascript", "-e", 'tell application id "' + bundle + '" to quit'], timeout=12, check=True)
+    for _ in range(32):
+        if not any(p["pid"] == old_pid for p in ctl("apps", bundle)):
+            break
+        time.sleep(.25)
+    else:
+        raise RuntimeError("Previous host still running")
+    log("quit-verified", method="quit Apple event", previous=old_pid)
+    subprocess.run(["open", str(app)], check=True)
+    for _ in range(32):
+        hosts = [p for p in ctl("apps",bundle) if p["pid"] != old_pid and Path(p["path"]).resolve() == app.resolve()]
+        if len(hosts) == 1:
+            pid = hosts[0]["pid"]
+            if node(memo):
+                break
+        time.sleep(.3)
+    else:
+        raise RuntimeError("No fresh host and visible memo button")
+    state("shelf-05-relaunch")
+    ensure_memo()
+    last, edge, restored = state("shelf-06-reopen-memo")
+    log("shelf-readback", priorWidth=wide, finalWidth=last, sameEdge=abs(edge-right)<=2, sameBody=restored==body, pid=pid)
+    assert abs(last-wide) <= 2 and abs(edge-right) <= 2 and restored == body
+    log("complete")
+
+if os.environ.get("NP_SHELF_WIDTH") == "1":
+    try:
+        shelf_width_journey()
+    except Exception as exc:
+        log("partial", reason=str(exc))
+        snap("partial")
+        raise
+    raise SystemExit(0)
+
 editor = "notebook-editor-document"
 try:
     subprocess.run(["open", str(app)], check=True)
