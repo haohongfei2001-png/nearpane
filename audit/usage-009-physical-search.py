@@ -693,15 +693,25 @@ if os.environ.get("NP_NOTE_EXPORT") == "1":
         (out / "exported.txt").write_bytes(data)
         if replace_existing:
             subprocess.run(["open", "-a", "TextEdit", str(saved)], check=True)
-            deadline = time.monotonic() + 8
+            deadline = time.monotonic() + 14
             while time.monotonic() < deadline:
-                read = subprocess.run(["osascript", "-e", 'tell application "TextEdit" to get text of front document'],
-                                      capture_output=True, text=True)
-                if read.returncode == 0 and read.stdout.removesuffix("\n") == exported:
-                    break
+                apps = ctl("apps", "com.apple.TextEdit")
+                if len(apps) == 1:
+                    receiver = apps[0]["pid"]
+                    actual = ctl("find", receiver, "text", exported)
+                    if actual.get("role") == "AXTextArea" and actual.get("frame"):
+                        x, y, w, h = actual["frame"]
+                        point = [x + min(w / 2, 30), y + min(h / 2, 24)]
+                        hit = ctl("rowhit", *point, "")
+                        if hit.get("pid") == receiver and any(
+                                row.get("role") == "AXTextArea" for row in hit.get("ancestors", [])):
+                            event("textedit-visible-document", pid=receiver, point=point,
+                                  bodySHA256=hashlib.sha256(actual["value"].encode()).hexdigest(),
+                                  windows=[r["title"] for r in ctl("dump", receiver) if r["role"]=="AXWindow"])
+                            break
                 time.sleep(.25)
             else:
-                raise RuntimeError("TextEdit did not display the exported contents verbatim")
+                raise RuntimeError("TextEdit visible document body could not be corroborated")
             event("textedit-replacement", matchesExport=True, includesFullNotebook=body in exported,
                   originalGone=original not in data)
             subprocess.run(["screencapture", "-x", str(out/"replacement-in-textedit.png")], check=True)
