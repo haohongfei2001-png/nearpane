@@ -262,8 +262,10 @@ if os.environ.get("NP_FILTERED_DELIVERY") == "1":
         event("revisit", expectedQuery=query, actualQuery=node("file-archive-search").get("value"),
               expectedRow=row, actualRows=sorted(rows))
     raise SystemExit(0)
+if split_origin:
+    latest_markers("before-removal-shared-origin",list(saved)[1])
 initial = archive("archive-three")
-if not expected.issubset(initial) or (os.environ.get("NP_SEARCH_VISIBLE_HINT") != "1" and os.environ.get("NP_LATEST_REELECTION") != "1" and initial != expected):
+if not expected.issubset(initial) or (os.environ.get("NP_SEARCH_VISIBLE_HINT") != "1" and os.environ.get("NP_LATEST_REELECTION") != "1" and not split_origin and initial != expected):
     raise RuntimeError("Required file revisions are missing or the removal fixture is ambiguous")
 if os.environ.get("NP_SEARCH_VISIBLE_HINT") == "1":
     # Read the displayed hint of the middle import rather than deriving it from a UUID.
@@ -361,6 +363,16 @@ if archive("after-remove-second")!=expected-{row}:raise RuntimeError("Unexpected
 click("main-nav-modules");click("main-nav-library");click("settings-nav-fileArchive",optional=True)
 if archive("revisit-filter")!=expected-{row}:raise RuntimeError("Surviving rows changed")
 del saved[second]
+if split_origin:
+    remaining=buttons()
+    archive_rows={r["identifier"]:r for r in nodes() if r.get("identifier","").startswith("file-archive-item-")}
+    for surface, records, prefix in (("board",remaining,"file-board-item-"),("archive",archive_rows,"file-archive-item-")):
+        keys=[k.replace("file-board-item-",prefix) for k in saved]
+        if not all(k in records for k in keys):raise RuntimeError("The surviving files are not visible on "+surface)
+        marked=[k for k in keys if "最新" in str(records[k].get("value",""))]
+        event("unrelated-survivors",surface=surface,marked=marked,keys=keys)
+        if marked:raise RuntimeError("A singleton after removal is still labeled latest")
+    photo("independent-survivors-after-return")
 if os.environ.get("NP_LATEST_REELECTION") == "1":
     latest_markers("latest-after-removal-and-return", list(saved)[-1])
 for key,source in saved.items():
