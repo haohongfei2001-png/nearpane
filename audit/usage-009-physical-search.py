@@ -71,6 +71,49 @@ event("identity",source=info["NearpaneSourceRevision"],version=info["CFBundleSho
 if not all(access.get(k) for k in ("ax","post","screen")):raise RuntimeError("Incomplete desktop access")
 ctl("activate",pid)
 click("product-permission-guidance-close",optional=True)
+if os.environ.get("NP_MODULE_RECOVERY_LINK") == "1":
+    from urllib.parse import urlsplit
+    def capture(label):
+        subprocess.run(["screencapture", "-x", str(out / (label + ".png"))], check=True)
+
+    click("nearpane-domain-com.holdsnow.nearpane.lyrictile")
+    capture("01-music-entry")
+    click("main-nav-modules")
+    key = "module-recover-app-com.holdsnow.nearpane.lyrictile"
+    retry = "module-download-retry-com.holdsnow.nearpane.lyrictile"
+    event("offered-actions", recovery=node(key), retry=node(retry))
+    capture("02-recovery-action")
+    if not node(key).get("frame"):
+        raise RuntimeError("No visible complete-application recovery link")
+    click(key)
+    for _ in range(40):
+        front = ctl("front")
+        if front.get("bundle") in ("com.apple.Safari", "com.google.Chrome", "com.microsoft.edgemac", "org.mozilla.firefox"):
+            break
+        time.sleep(.25)
+    else:
+        capture("blocked-browser")
+        raise RuntimeError("No foreground browser after clicking recovery")
+    capture("03-browser")
+    browser = front["pid"]
+    for keycode in ("l", "c"):
+        if ctl("front").get("pid") != browser:
+            raise RuntimeError("Browser lost focus")
+        subprocess.run(["osascript", "-e", 'tell application "System Events" to keystroke "'+keycode+'" using command down'], check=True, timeout=5)
+        time.sleep(.35)
+    url = subprocess.check_output(["pbpaste"], text=True, timeout=3).strip()
+    loc = urlsplit(url)
+    event("browser-destination", bundle=front["bundle"], host=loc.hostname, path=loc.path, fragment=loc.fragment)
+    capture("04-address")
+    ctl("activate", pid)
+    click("main-nav-settings")
+    click("main-nav-modules")
+    event("return", recovery=node(key), retry=node(retry))
+    capture("05-return")
+    if loc.hostname not in ("nearpane.com", "www.nearpane.com") or loc.fragment != "download":
+        raise RuntimeError("Displayed destination differs from the download page")
+    raise SystemExit(0)
+
 if os.environ.get("NP_CAMERA_CANCEL_RETURN") == "1":
     module = "com.holdsnow.nearpane.riftlet"
     toggle = "module-enabled-" + module
