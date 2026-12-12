@@ -175,6 +175,15 @@ if os.environ.get("NP_VISIBLE_LATEST_DELIVERY") == "1":
     if len(matches) != 1:
         raise RuntimeError("No unique latest label for this filename")
     row = matches[0]["identifier"]
+    tile = row.replace("file-archive-item-", "file-board-item-")
+    point = mid(node(tile))
+    verify_point(point, pid, tile)
+    photo("latest-tile-before-hover")
+    event("hover-latest", item=tile, point=point, posted=ctl("hover", *point))
+    for stage, delay in (("one-second",1), ("three-seconds",2)):
+        time.sleep(delay)
+        event("hover-observed", stage=stage, tile=node(tile), tooltips=[e for e in nodes() if "tooltip" in str(e.get("role","")).lower()])
+        photo("latest-tile-hover-" + stage)
     target = root/"Receive-visible-latest"
     target.mkdir()
     subprocess.run(["open", str(target)], check=True)
