@@ -86,6 +86,9 @@ try:
             scenario("cross-surface-undo", ["python3", tools/"usage-009-native-undo.py"],
                      {"APP":str(args.app), "OUT":str(out/"cross-surface-undo"),
                       "NP_CROSS_ONLY":"1"}, budget=100)
+    elif theme == 1 and args.sequence // 4 == 51:
+        scenario("file-history-four-edges", ["python3", tools/"file-history.py"],
+                 {"APP": str(args.app), "OUT": str(out/"file-history")}, budget=290)
     elif theme == 1 and args.sequence // 4 in (45, 46):
         scenario("camera-cancel-return", ["python3", tools/"usage-009-physical-search.py"],
                  {"APP":str(args.app), "OUT":str(out/"camera-cancel"), "NP_CAMERA_CANCEL_RETURN":"1"}, budget=125)
