@@ -73,6 +73,23 @@ jobs:
               CGRect actual=feedbackRect(window);
               logEvent(@"window-size",@{@"before":@[@(before.size.width),@(before.size.height)],@"requested":@[@540,@470],@"actual":@[@(actual.size.width),@(actual.size.height)],@"resize":@(resize)});
           '''+marker)
+          src=src.replace('if(!physicalMenuAction(e,@"反馈内容",@"np.feedback.text"))return NO;', '''for(int pass=0;pass<9;pass++){
+                          id box=feedbackEditor();if(!box||hasControl(confirmID))return NO;
+                          CGRect frame=feedbackRect(box),clip=clipOf(box),portion=CGRectIntersection(frame,clip);
+                          CGPoint pt=CGRectIsEmpty(portion)?CGPointZero:CGPointMake(CGRectGetMidX(portion),CGRectGetMidY(portion));
+                          AXUIElementRef sys=AXUIElementCreateSystemWide(),raw=NULL;
+                          AXUIElementCopyElementAtPosition(sys,pt.x,pt.y,&raw);CFRelease(sys);
+                          BOOL hit=raw&&CFEqual(raw,(__bridge AXUIElementRef)box);if(raw)CFRelease(raw);
+                          logEvent(@"narrow-editor",@{@"pass":@(pass),@"frame":NSStringFromRect(frame),@"clip":NSStringFromRect(clip),@"matched":@(hit)});
+                          if(hit){for(int k=0;k<3;k++){CGEventType types[]={kCGEventMouseMoved,kCGEventLeftMouseDown,kCGEventLeftMouseUp};CGEventRef ev=CGEventCreateMouseEvent(NULL,types[k],pt,kCGMouseButtonLeft);CGEventPost(kCGHIDEventTap,ev);CFRelease(ev);waitMS(65);}break;}
+                          if(CGRectIsEmpty(clip))return NO;
+                          CGPoint wheelAt=CGPointMake(CGRectGetMinX(clip)+8,CGRectGetMidY(clip));
+                          AXUIElementRef system=AXUIElementCreateSystemWide(),item=NULL;pid_t pid=0;
+                          AXUIElementCopyElementAtPosition(system,wheelAt.x,wheelAt.y,&item);CFRelease(system);
+                          if(item){AXUIElementGetPid(item,&pid);CFRelease(item);}if(pid!=app.processIdentifier)return NO;
+                          CGEventRef move=CGEventCreateMouseEvent(NULL,kCGEventMouseMoved,wheelAt,kCGMouseButtonLeft);CGEventPost(kCGHIDEventTap,move);CFRelease(move);waitMS(60);
+                          CGEventRef wheel=CGEventCreateScrollWheelEvent(NULL,kCGScrollEventUnitLine,1,-6);CGEventSetLocation(wheel,wheelAt);CGEventPost(kCGHIDEventTap,wheel);CFRelease(wheel);waitMS(320);
+                      }''')
           p.write_text(src)
           PY
       - name: Exercise preview and return on the pinned host
