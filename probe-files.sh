@@ -96,6 +96,11 @@ def move_pair(label, origin):
     actual = contents(target)
     summary["deliveries"][label] = {"expected":pair, "actual":actual,
         "count":len(actual), "matched":received and actual == pair}
+    if actual != pair:
+        sample = {p.name: [p.stat().st_size, p.read_bytes()[:200].hex()] for p in target.iterdir()
+                  if p.name in pair and p.is_file() and not p.is_symlink()}
+        summary["deliveries"][label]["sample"] = sample
+        summary["deliveries"][label]["urls"] = {name: (saved_root/uid/name).as_uri() for uid,d in expected_copies.items() for name in d}
     destinations[label] = target
     save()
     archive(label)

@@ -107,6 +107,20 @@ try:
         snap('deferred')
         assert not find(close)
         report['guidanceClosed']=True
+        # A sheet requesting consent is not an active capture. Check recovery
+        # without modifying TCC. Keep successful capture explicitly untested.
+        assert find('tray-content') and find('tray-feedback') and not find(cancel)
+        press('nearpane-domain-com.holdsnow.nearpane.memo',True)
+        wait(lambda:not find('tray-content') and find('nearpane-domain-workspace-com.holdsnow.nearpane.memo'),
+             'Cannot switch after deferring permission')
+        snap('after-defer-switch')
+        press(camera,True)
+        wait(lambda:find(close),'No scoped guidance on deliberate camera retry')
+        snap('retry')
+        press(close,True)
+        wait(lambda:not find(close) and find('tray-content') and not find(cancel),'Retry left a capture session active')
+        report.update(status='PERMISSION_RECOVERY_PASS',captureModes='NOT_RUN',capture='NOT_RUN')
+        raise SystemExit(0)
     column('window')
     for choice in modes[1:]:
         press(mode+choice,True)

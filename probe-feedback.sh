@@ -53,6 +53,42 @@ static BOOL headerClick(NSString *tag,CGFloat offset,BOOL expand) {
                       @"editor":@(opened),@"previewButton":@(trigger)});
     return clicked && opened==expand && trigger==expand;
 }
+// The grouped form can expose only the nested draft's scroll bar. Scroll
+// over the disclosure, never the text editor. No wheel events after Preview.
+static BOOL revealTrigger(NSString *tag,CGRect *start,CGRect *visible) {
+    for(int pass=0;pass<5;pass++) {
+        inventory();
+        id target=elements[previewID], row=elements[@"np.feedback.open"];
+        if(!target||!row||elements[confirmID]||elements[@"np.feedback.edit"])return NO;
+        *start=feedbackRect(target);*visible=clipOf(target);
+        BOOL shown=!CGRectIsEmpty(*start)&&CGRectContainsRect(*visible,*start);
+        logEvent(@"preview-visibility",@{@"case":tag,@"pass":@(pass),@"button":NSStringFromRect(*start),
+            @"visible":NSStringFromRect(*visible),@"contained":@(shown)});
+        if(shown)return YES;
+        if(pass==4)break;
+        CGRect header=feedbackRect(row);
+        CGPoint p=CGPointMake(CGRectGetMidX(header),CGRectGetMidY(header));
+        if(CGRectIsEmpty(header)||!CGRectContainsPoint(clipOf(row),p))break;
+        AXUIElementRef system=AXUIElementCreateSystemWide(), raw=NULL;
+        AXUIElementCopyElementAtPosition(system,p.x,p.y,&raw);CFRelease(system);
+        if(!raw)break;
+        id box=CFBridgingRelease(raw);AXUIElementRef hit=(__bridge AXUIElementRef)box;
+        pid_t pid=0;AXUIElementGetPid(hit,&pid);
+        if(pid!=app.processIdentifier||![attr(hit,@"AXIdentifier") isEqual:@"np.feedback.open"])break;
+        int direction=(CGRectIsEmpty(*start)||CGRectGetMidY(*start)>CGRectGetMidY(*visible))?-1:1;
+        int lines=(pass<2?direction:-direction)*12;
+        CGEventRef cursor=CGEventCreateMouseEvent(NULL,kCGEventMouseMoved,p,kCGMouseButtonLeft);
+        if(!cursor)break;
+        CGEventPost(kCGHIDEventTap,cursor);CFRelease(cursor);waitMS(80);
+        CGEventRef wheel=CGEventCreateScrollWheelEvent(NULL,kCGScrollEventUnitLine,1,lines);
+        if(!wheel)break;
+        CGEventSetLocation(wheel,p);CGEventPost(kCGHIDEventTap,wheel);CFRelease(wheel);
+        logEvent(@"form-wheel",@{@"case":tag,@"owner":@(pid),@"point":@[@(p.x),@(p.y)],@"lines":@(lines)});
+        waitMS(440);
+    }
+    snap([tag stringByAppendingString:@"-blocked-scroll"],YES);
+    return NO;
+}
 static BOOL checkPreview(NSString *tag,NSString *prior,NSString *body) {
     if (hasControl(confirmID)||elements[@"np.feedback.edit"]||elements[@"np.feedback.preview-text"])return NO;
     id box=feedbackEditor(); if(!box||![readText(box) isEqual:prior])return NO;
@@ -79,8 +115,8 @@ static BOOL checkPreview(NSString *tag,NSString *prior,NSString *body) {
     id bar=scroll?attr((__bridge AXUIElementRef)scroll,@"AXVerticalScrollBar"):nil;
     if(bar){AXUIElementSetAttributeValue((__bridge AXUIElementRef)bar,kAXValueAttribute,(__bridge CFTypeRef)@1);waitMS(260);}
     scrollToHeader(trigger);
-    CGRect start=feedbackRect(trigger), visible=clipOf(trigger);
-    if(CGRectIsEmpty(start)||!CGRectContainsRect(visible,start))return NO;
+    CGRect start=CGRectZero, visible=CGRectZero;
+    if(!revealTrigger(tag,&start,&visible))return NO;
     snap([tag stringByAppendingString:@"-before"],YES);
     if(hasControl(confirmID)||!cleanClick(previewID))return NO;
     // No scrolling after opening the preview. Confirmation is measured only.
