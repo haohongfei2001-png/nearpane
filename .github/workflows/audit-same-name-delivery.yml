@@ -1,4 +1,4 @@
-name: Stable 133 preview adjacent versions and deliver from preview
+name: Stable 133 preview adjacent versions and deliver with unobstructed endpoints
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
