@@ -104,6 +104,19 @@ if os.environ.get("NP_RECOVERY_SINGLE_CLICK") == "1":
         type_text(marker)
         event("panel-trial", stage=stage, popover=with_popover, first=first, settled=settled,
               recovered=final, typed=marker in (node("quick-notes-editor").get("value") or ""))
+    if os.environ.get("NP_RECOVERY_EDITOR_CLICK") == "1":
+        before_text = node("quick-notes-editor").get("value")
+        click(music_id)
+        state = observe("5-recovery-over-notebook")
+        if state["memo"] and state["recovery"] and click("quick-notes-editor", optional=True):
+            observe("5-editor-first-click")
+            suffix = " ResumePanel60"
+            type_text(suffix)
+            actual = node("quick-notes-editor").get("value") or ""
+            end = observe("5-after-typing")
+            event("resumed-edit", once=actual.count(suffix)==1, previousPreserved=actual.replace(suffix,"",1)==before_text, recoveryVisible=end["recovery"])
+        else:
+            event("resumed-edit-unavailable", state=state)
     raise SystemExit(0)
 
 if os.environ.get("NP_NOTE_INTERRUPTED_REOPEN") == "1":
