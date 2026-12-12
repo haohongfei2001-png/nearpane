@@ -1,1 +1,1 @@
-Batch 61 follows completed 49003114272. Resolve the latest qualified Stable host. Check surviving same-name files after removal, the music player and lyrics, and camera mode cancellation and notebook return.
+Batch 62 follows completed 49009488544. Resolve the latest qualified Stable host. Recheck filtered deletion and real file delivery, native fullscreen and side resizing, input method persistence, and external UI rotation. Keep any 0.0.13 package boundary separate from batch 61.
