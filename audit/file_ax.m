@@ -157,6 +157,8 @@ int main(int argc, const char **argv) { @autoreleasepool {
         NSString *action=@(argv[3]);CGKeyCode code;CGEventFlags flags=0;
         if([action isEqual:@"folder"]) {code=5; flags=kCGEventFlagMaskCommand|kCGEventFlagMaskShift;}
         else if([action isEqual:@"fullscreen"]){code=3;flags=kCGEventFlagMaskControl|kCGEventFlagMaskCommand;}
+        else if([action isEqual:@"location"]){code=37;flags=kCGEventFlagMaskCommand;}
+        else if([action isEqual:@"copy"]){code=8;flags=kCGEventFlagMaskCommand;}
         else if([action isEqual:@"return"])code=36;
         else if([action isEqual:@"escape"])code=53;
         else if([action isEqual:@"text"] && argc==5)code=0;
