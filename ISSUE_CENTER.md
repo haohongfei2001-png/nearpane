@@ -167,6 +167,7 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 - **第 56 批接续**　[作业 48977096713](https://github.com/haohongfei2001-png/nearpane/actions/runs/48977096713) 已进入第一段。启动包重核为 0.0.13（133）ce6180401a4b72774210e6288b0ff55ae23143a3，arm64 ad hoc 签名，应用 ZIP SHA-256 72e659a85cb6985e8fac1103ceafc4c224e1a4be82c78fd10a16a61230b60aa9。启动试跑单列；本检查点尚无本批正式段结算。后续重点为按短码找回两份不同版本并拖入 Finder 逐件校验，以及取消系统授权确认后返回长记事本续写。[启动回执 16617049404](https://github.com/haohongfei2001-png/nearpane/actions/runs/48977096713/artifacts/16617049404)。
 - **第 56 批第一段**　0.0.13（133）ce618040 ad hoc 工程 ZIP，同接续记录。仓库先选 Alpha，再改筛 Beta、全选当前可见项并删除；清除筛选和重开后仅有 Alpha、Keep，三份外部原件保留。从待办返回后 Keep 查询和原记录 UUID 均保留。仓库前后台各从图标、文字各拖两次，八次浏览器接收摘要一致。另核对 29 幅画面，重复操作区间已核 **690.637 秒**，离 2400 秒还差 1709.363 秒。[第一段 16618695825](https://github.com/haohongfei2001-png/nearpane/actions/runs/48977096713/artifacts/16618695825)。
 - **第 56 批第二段**　同包完成两次不同同名版本的查找、实际拖出、Finder 收件、离开并重新进入仓库。两次收件分别核到原始版本的不同 SHA-256，详见 NP-011-FILE-VERSION-LABEL-001。压力交互 **749.203 秒**，两段已核 **1439.840 秒**，还差 960.160 秒。[筛选行、Finder 端点、收件摘要和返回画面 16619292661](https://github.com/haohongfei2001-png/nearpane/actions/runs/48977096713/artifacts/16619292661)。
+- **第 56 批第三段**　系统拼音候选出现后，恢复查找及已展开的查找框均一次获得焦点，各五次读回可编辑。空格上屏、切窗和同窗查找的结果与 TextEdit 对照一致；退出再开后 1076 字符正文完全一致。压力交互 **711.800 秒**，三段合计 **2151.640 秒**，还差 248.360 秒，单独取证的拖放及焦点观察区间在结算时去重。[第三段 16619940717](https://github.com/haohongfei2001-png/nearpane/actions/runs/48977096713/artifacts/16619940717)。
 - **Beta R4：** 保持 [PR #16](https://github.com/haohongfei2001-png/nearpane/pull/16) 独立开发。
 
 ## 6. 维护规则
