@@ -105,10 +105,10 @@ int main(int argc, const char **v) { @autoreleasepool {
         if(text)CFRelease(text);if(focus)CFRelease(focus);CFRelease(app);return rc==0?0:4;
     }
     CGKeyCode code;
-    if([action isEqual:@"select-all"])code=0;else if([action isEqual:@"end"])code=125;else if([action isEqual:@"undo"])code=6;else if([action isEqual:@"quit"])code=12;else return 2;
+    if([action isEqual:@"select-all"])code=0;else if([action isEqual:@"end"])code=125;else if([action isEqual:@"undo"])code=6;else if([action isEqual:@"quit"])code=12;else if([action isEqual:@"backspace"])code=51;else return 2;
     for(int i=0;i<2;i++){
         CGEventRef e=CGEventCreateKeyboardEvent(NULL,code,i==0);
-        CGEventSetFlags(e,kCGEventFlagMaskCommand);CGEventPost(kCGHIDEventTap,e);CFRelease(e);
+        CGEventSetFlags(e,[action isEqual:@"backspace"]?0:kCGEventFlagMaskCommand);CGEventPost(kCGHIDEventTap,e);CFRelease(e);
         [NSThread sleepForTimeInterval:.06];
     }
     return 0;
@@ -127,6 +127,13 @@ click("main-nav-modules")
 module="module-enabled-com.holdsnow.nearpane.tasks"
 if node(module).get("value") in ("0","false"):click(module)
 click("main-nav-library");click("settings-nav-tasksArchive",optional=True)
+if os.environ.get("NP_CLEAR_TASK_FILTER") == "1":
+    click("tasks-search")
+    cmdkey("select-all")
+    cmdkey("backspace")
+    time.sleep(.3)
+    assert node("tasks-search").get("value") == "", "Query remained active"
+    event("unfiltered", query=node("tasks-search").get("value"), visible=sorted(ids()))
 words=["taskmark"+c for c in "abcdefghijklmn"]
 claimed=set()
 for index,word in enumerate(words):
