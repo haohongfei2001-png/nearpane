@@ -80,6 +80,25 @@ struct MainWindowGeometryTests {
         #expect(result == visible)
     }
 
+    @Test func nativeResizeProposalAndFinalFitShareTheActualWorkbenchBudget() throws {
+        let screen = CGRect(x: 0, y: 0, width: 1024, height: 744)
+        let sidebar = CGRect(x: 778, y: 200, width: 240, height: 536)
+        let current = CGRect(x: 0, y: 80, width: 740, height: 552)
+        let available = MainWindowGeometry.workArea(in: screen, sidebarFrame: sidebar, edge: .right)
+        let proposed = CGSize(width: 910, height: 635)
+        let capped = MainWindowGeometry.liveResizeSize(proposed, current: current, in: available)
+        #expect(capped == CGSize(width: 778, height: 635))
+        #expect(MainWindowGeometry.fitting(CGRect(origin: current.origin, size: capped), in: available)?.size == capped)
+        #expect(MainWindowGeometry.liveResizeSize(CGSize(width: 740, height: 560), current: current, in: available)
+            == CGSize(width: 740, height: 560))
+        #expect(MainWindowGeometry.liveResizeSize(proposed, current: current, in: screen) == proposed)
+        #expect(MainWindowGeometry.liveResizeSize(proposed, current: current, in: .zero) == proposed)
+        let top = CGRect(x: 10, y: 550, width: 1004, height: 188)
+        let short = MainWindowGeometry.workArea(in: screen, sidebarFrame: top, edge: .top)
+        #expect(MainWindowGeometry.liveResizeSize(proposed, current: current, in: short)
+            == CGSize(width: 910, height: 550))
+    }
+
     @Test func invalidScreenGeometryDoesNotProduceAWindowMutation() {
         let frame = CGRect(x: 10, y: 10, width: 920, height: 692)
         #expect(MainWindowGeometry.fitting(frame, in: .zero) == nil)

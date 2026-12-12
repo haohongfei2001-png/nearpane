@@ -1572,6 +1572,15 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         return MainWindowGeometry.fitting(newFrame, in: settingsWorkArea(on: screen)) ?? newFrame
     }
 
+    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
+        // Let AppKit retain normal resize/zoom semantics elsewhere. The
+        // ordinary management window should not offer an oversized proposal
+        // only to shrink afterward. Final fitting still handles its origin.
+        guard sender === settings?.window, sender.inLiveResize,
+              !sender.styleMask.contains(.fullScreen), let screen = sender.screen else { return frameSize }
+        return MainWindowGeometry.liveResizeSize(frameSize, current: sender.frame, in: settingsWorkArea(on: screen))
+    }
+
     func windowDidResize(_ notification: Notification) {
         guard let window = notification.object as? NSWindow, window === settings?.window,
               !window.inLiveResize else { return }

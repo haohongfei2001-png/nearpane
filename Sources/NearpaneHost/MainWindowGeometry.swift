@@ -27,6 +27,13 @@ enum MainWindowGeometry {
         return available.width > 0 && available.height > 0 ? available : visibleFrame
     }
 
+    /// Use the same work area for the native live-resize proposal and the
+    /// final frame fit. Avoid temporarily offering an impossible outer size
+    /// while the user is holding a window edge.
+    static func liveResizeSize(_ proposed: CGSize, current: CGRect, in workArea: CGRect) -> CGSize {
+        fitting(CGRect(origin: current.origin, size: proposed), in: workArea)?.size ?? proposed
+    }
+
     static func fitting(_ frame: CGRect, in visibleFrame: CGRect) -> CGRect? {
         let values = [frame.minX, frame.minY, frame.width, frame.height,
                       visibleFrame.minX, visibleFrame.minY, visibleFrame.width, visibleFrame.height]

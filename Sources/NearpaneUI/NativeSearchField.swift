@@ -26,6 +26,7 @@ struct NativeSearchField: NSViewRepresentable {
         field.cell?.isScrollable = true
         field.setContentHuggingPriority(.defaultLow, for: .horizontal)
         field.delegate = context.coordinator
+        field.isEnabled = context.environment.isEnabled
         if focusWhenAttached { field.requestFocusWhenAttached() }
         return field
     }
@@ -35,10 +36,14 @@ struct NativeSearchField: NSViewRepresentable {
         field.placeholderString = prompt
         field.setAccessibilityIdentifier(identifier)
         field.setAccessibilityLabel(prompt)
-        field.isEnabled = context.environment.isEnabled
+        let wasEnabled = field.isEnabled
         if (field.currentEditor() as? NSTextView)?.hasMarkedText() != true, field.stringValue != text {
             field.stringValue = text
         }
+        field.isEnabled = context.environment.isEnabled
+        // A revealed control can attach while a parent is temporarily
+        // disabled. Resuming that same request must not require a second click.
+        if !wasEnabled && field.isEnabled { field.resumePendingFocus() }
     }
 
     static func dismantleNSView(_ field: Field, coordinator: Coordinator) {
@@ -69,25 +74,41 @@ struct NativeSearchField: NSViewRepresentable {
 
         func requestFocusWhenAttached() {
             pendingFocus = true
-            scheduleFocus()
+            observeWindowAndScheduleFocus()
         }
 
         func cancelPendingFocus() {
             pendingFocus = false
-            NotificationCenter.default.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: nil)
+            stopObservingWindow()
+        }
+
+        private func stopObservingWindow() {
+            let center = NotificationCenter.default
+            center.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: nil)
+            center.removeObserver(self, name: NSWindow.didEndSheetNotification, object: nil)
         }
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            let center = NotificationCenter.default
-            center.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: nil)
+            observeWindowAndScheduleFocus()
+        }
+
+        private func observeWindowAndScheduleFocus() {
+            stopObservingWindow()
             guard pendingFocus, let window else { return }
-            center.addObserver(self, selector: #selector(windowReady(_:)), name: NSWindow.didBecomeKeyNotification,
-                               object: window)
+            let center = NotificationCenter.default
+            for name in [NSWindow.didBecomeKeyNotification, NSWindow.didEndSheetNotification] {
+                center.addObserver(self, selector: #selector(windowReady(_:)), name: name, object: window)
+            }
             scheduleFocus()
         }
 
-        @objc private func windowReady(_ notification: Notification) { scheduleFocus() }
+        @objc private func windowReady(_ notification: Notification) { resumePendingFocus() }
+
+        func resumePendingFocus() {
+            guard pendingFocus else { return }
+            scheduleFocus()
+        }
 
         private func transferFocus() {
             guard pendingFocus, isEnabled, let window, window.isKeyWindow, window.attachedSheet == nil else { return }

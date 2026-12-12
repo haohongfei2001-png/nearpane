@@ -40,7 +40,8 @@ struct NotebookSearchFocusTests {
         #expect(SidebarNotebook(directory: root).continuousText == "今天明天，继续写。")
     }
 
-    @Test func pendingSearchWaitsForItsOwnKeyWindowAndNeverReclaimsACompletedRequest() async throws {
+    @Test(arguments: [false, true])
+    func pendingSearchWaitsForItsOwnKeyWindowAndNeverReclaimsACompletedRequest(attachedBeforeRequest: Bool) async throws {
         _ = NSApplication.shared
         let window = makeWindow()
         let other = makeWindow()
@@ -52,8 +53,9 @@ struct NotebookSearchFocusTests {
         try #require(window.makeFirstResponder(paper))
         paper.selectAll(nil)
         let field = NativeSearchField.Field(frame: .init(x: 10, y: 220, width: 180, height: 28))
+        if attachedBeforeRequest { host.addSubview(field) }
         field.requestFocusWhenAttached()
-        host.addSubview(field)
+        if !attachedBeforeRequest { host.addSubview(field) }
         other.makeKeyAndOrderFront(nil)
         await nextMainTurn()
         #expect(field.currentEditor() == nil)
@@ -363,6 +365,48 @@ struct NotebookSearchFocusTests {
         host.removeFromSuperview(); container.addSubview(host)
         await nextMainTurn()
         #expect(window.firstResponder === previous)
+    }
+
+    @Test func temporarilyDisabledSearchResumesItsPendingRequestExactlyOnce() async throws {
+        _ = NSApplication.shared
+        var query = "原查询"
+        func content(enabled: Bool) -> some View {
+            NativeSearchField(text: Binding(get: { query }, set: { query = $0 }),
+                prompt: "Search", identifier: "deferred-search-enable", focusWhenAttached: true)
+                .disabled(!enabled)
+        }
+        let container = NSView(frame: CGRect(x: 0, y: 0, width: 740, height: 420))
+        let previous = NSTextView(frame: CGRect(x: 0, y: 80, width: 300, height: 100))
+        previous.string = "保留正文"
+        let host = NSHostingView(rootView: content(enabled: false))
+        host.frame = CGRect(x: 0, y: 0, width: 260, height: 28)
+        container.addSubview(previous); container.addSubview(host)
+        let window = makeWindow()
+        window.contentView = container
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        try await settle(host) { nativeSearch(in: host)?.isEnabled == false }
+        let search = try #require(nativeSearch(in: host))
+        try #require(window.makeFirstResponder(previous))
+        await nextMainTurn()
+        #expect(window.firstResponder === previous && search.currentEditor() == nil)
+        host.rootView = content(enabled: true)
+        try await settle(host) {
+            guard let editor = search.currentEditor() else { return false }
+            return editor === window.firstResponder
+        }
+        #expect(nativeSearch(in: host) === search && search.stringValue == "原查询")
+        let receiver = try #require(window.firstResponder as? NSTextView)
+        receiver.setSelectedRange(NSRange(location: receiver.string.utf16.count, length: 0))
+        receiver.insertText("新", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(query == "原查询新" && previous.string == "保留正文")
+        try #require(window.makeFirstResponder(previous))
+        host.rootView = content(enabled: false)
+        try await settle(host) { !search.isEnabled }
+        host.rootView = content(enabled: true)
+        try await settle(host) { search.isEnabled }
+        await nextMainTurn()
+        #expect(window.firstResponder === previous, "A fulfilled request must not reclaim focus.")
     }
 
     @Test func dismantlingAnUnfulfilledSearchCancelsItsAttachmentRequest() async throws {
