@@ -86,6 +86,10 @@ try:
             scenario("cross-surface-undo", ["python3", tools/"usage-009-native-undo.py"],
                      {"APP":str(args.app), "OUT":str(out/"cross-surface-undo"),
                       "NP_CROSS_ONLY":"1"}, budget=100)
+    elif theme == 1 and args.sequence // 4 == 52:
+        scenario("finder-trash-restore-deliver", ["python3", tools/"usage-009-files-filter.py"],
+                 {"APP": str(args.app), "OUT": str(out/"finder-trash-restore"),
+                  "NP_FINDER_PAIR": "1", "NP_SIBLING_RESTORE": "1", "NP_RESTORED_DRAG": "1"}, budget=320)
     elif theme == 1 and args.sequence // 4 == 51:
         scenario("file-history-four-edges", ["python3", tools/"file-history.py"],
                  {"APP": str(args.app), "OUT": str(out/"file-history")}, budget=290)
