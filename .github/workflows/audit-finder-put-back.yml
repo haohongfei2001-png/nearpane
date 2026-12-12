@@ -21,7 +21,7 @@ jobs:
         with:
           sparse-checkout: audit
           persist-credentials: false
-      - name: Read batch 48 package and verify the pinned ZIP and native identity
+      - name: Read batch 52 package and verify the pinned ZIP and native identity
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -54,6 +54,7 @@ jobs:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
           NP_SIBLING_RESTORE: "1"
           NP_FINDER_PAIR: "1"
+          NP_RESTORED_DRAG: "1"
         run: |
           open "$APP"
           sleep 2
