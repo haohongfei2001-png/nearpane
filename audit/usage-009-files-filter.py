@@ -409,6 +409,16 @@ if os.environ.get("NP_FINDER_RECEIVER_CONTROL") == "1":
     reference = folder / ("Finder-control-" + unique + ".txt")
     reference.write_text("Native Finder destination calibration " + unique)
     inventory = {p.name: digest(p) for p in [reference, *paths]}
+    source_after_import = {p.name: digest(p) for p in paths}
+    if os.environ.get("NP_FINDER_REPLACED_SOURCE") == "1":
+        for item in paths:
+            kept = item.with_suffix(".original")
+            item.rename(kept)
+            item.write_text("Later file at the same path " + item.name)
+            source_after_import[item.name] = digest(item)
+            if digest(kept) != inventory[item.name] or digest(item) == inventory[item.name]:
+                raise RuntimeError("Replacement fixture did not preserve both identities")
+        event("source-replaced", archived=inventory, live=source_after_import)
     subprocess.run(["open", str(target)], check=True)
     time.sleep(.8)
     bounds = ctl("windowplace", finder, target.name, 430, 320, 550, 370).get("frame")
@@ -499,7 +509,8 @@ if os.environ.get("NP_FINDER_RECEIVER_CONTROL") == "1":
         results["three"] = finder_drop("archive-three", mid(node(rid)), pid, origin, rid,
                                        items=[p.name for p in paths])
     event("comparison", finderControl=positive, archive=results,
-          originals={p.name: digest(p) == inventory[p.name] for p in paths})
+          sourcePathsUnchangedByDrop={p.name: digest(p) == source_after_import[p.name] for p in paths},
+          archivedBytes=inventory)
     raise SystemExit(0)
 
 if os.environ.get("NP_MULTI_DELIVERY") == "1":
