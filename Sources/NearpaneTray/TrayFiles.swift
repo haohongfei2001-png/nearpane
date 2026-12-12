@@ -53,6 +53,21 @@ struct SavedTrayFile: Identifiable, Equatable, Sendable {
         return !children.contains { (try? TrayFileFingerprint.read($0).identity) == identity }
     }
 
+    private var shortRecordCode: String {
+        let key = id.uuidString
+        return String(key.prefix(3)) + String(key.suffix(3))
+    }
+
+    /// Search only the version code actually displayed for this record.
+    /// A source folder that happens to begin with "#" is not a record code.
+    func visibleRecordCode(in hint: String?) -> String? {
+        guard let hint else { return nil }
+        for code in [shortRecordCode, id.uuidString] where hint.hasPrefix("#" + code + " · ") {
+            return code
+        }
+        return nil
+    }
+
     var originDescription: String? {
         importedFrom.map { ($0.path as NSString).abbreviatingWithTildeInPath }
     }
@@ -90,10 +105,7 @@ struct SavedTrayFile: Identifiable, Equatable, Sendable {
                 // Changing one colliding prefix used to renumber every
                 // unrelated row. Derive a short code independently and only
                 // disambiguate the exact records whose codes still collide.
-                let codes = Dictionary(grouping: collision) { file in
-                    let key = file.id.uuidString
-                    return String(key.prefix(3)) + String(key.suffix(3))
-                }
+                let codes = Dictionary(grouping: collision, by: \.shortRecordCode)
                 for (code, sameCode) in codes {
                     for file in sameCode {
                         let tag = sameCode.count == 1 ? code : file.id.uuidString

@@ -40,6 +40,52 @@ struct FileArchiveIndexTests {
         #expect(withNewOrigin.originHints[second.id] == "丙/资料/报告.pdf")
     }
 
+    @Test func visibleVersionCodeAndSourceSearchPreserveOrderAndIdentity() async throws {
+        let source = "/Users/person/Work/Reports/report.txt"
+        let first = file("report.txt", from: source, id: UUID(uuidString: "A6D10000-0000-0000-0000-000000000014")!)
+        let second = file("report.txt", from: source, id: UUID(uuidString: "B7E10000-0000-0000-0000-000000000025")!)
+        let third = file("report.txt", from: "/Users/person/Work/Other/report.txt")
+        let unrelated = file("A6D014.txt", from: "/Users/person/Work/Other/A6D014.txt")
+        let unique = file("notes.txt", from: "/Users/person/Work/Reports/notes.txt")
+        let legacy = file("legacy.txt")
+        let records = [third, second, unrelated, first, unique, legacy]
+        let index = FileArchiveIndex()
+        for query in ["#A6D014", "a6d014", "  #a6d014  "] {
+            let result = try await index.snapshot(files: records, revision: 1, query: query)
+            #expect(result.order == [first.id])
+            #expect(result.allIDs == Set(records.map(\.id)))
+            #expect(result.originHints[first.id]?.hasPrefix("#A6D014 · ") == true)
+        }
+        let directory = try await index.snapshot(files: records, revision: 1, query: "Reports")
+        #expect(directory.order == [second.id, first.id, unique.id])
+        let path = try await index.snapshot(files: records, revision: 1, query: "/Users/person/Work/Other")
+        #expect(path.order == [third.id, unrelated.id])
+        let missing = try await index.snapshot(files: records, revision: 1, query: "/saved/")
+        #expect(missing.files.isEmpty)
+        let renamed = file("renamed.txt", from: source, id: first.id)
+        let changed = [third, second, unrelated, renamed, unique, legacy]
+        let refreshed = try await index.snapshot(files: changed, revision: 2, query: "#A6D014")
+        #expect(refreshed.files.isEmpty)
+        let cleared = try await index.snapshot(files: changed, revision: 2, query: "")
+        #expect(cleared.files == changed && cleared.order == changed.map(\.id))
+    }
+
+    @Test func completeUUIDFallbackAndShortCodeCollisionNeverSelectAnArbitraryRecord() async throws {
+        let a = file("report.txt", from: "/Work/Reports/report.txt", id: UUID(uuidString: "ABC10000-0000-0000-0000-000000000123")!)
+        let b = file("report.txt", from: "/Work/Reports/report.txt", id: UUID(uuidString: "ABC20000-0000-0000-0000-000000000123")!)
+        let c = file("other.txt", from: "/Work/Notes/other.txt", id: UUID(uuidString: "ABC30000-0000-0000-0000-000000000123")!)
+        let d = file("other.txt", from: "/Work/Notes/other.txt")
+        let e = file("third.txt", from: "/Work/Third/third.txt", id: UUID(uuidString: "ABC40000-0000-0000-0000-000000000123")!)
+        let f = file("third.txt", from: "/Work/Third/third.txt")
+        let records = [c, b, f, a, d, e]
+        let index = FileArchiveIndex()
+        let full = try await index.snapshot(files: records, revision: 1, query: "#" + a.id.uuidString.lowercased())
+        #expect(full.order == [a.id])
+        let short = try await index.snapshot(files: records, revision: 1, query: "#ABC123")
+        #expect(short.order == [c.id, e.id])
+        #expect(short.allIDs == Set(records.map(\.id)))
+    }
+
     @Test func refreshWithUnchangedRecordsAndRepeatedQueriesPreservesEveryResult() async throws {
         let records = [file("report.pdf", from: "/work/A/report.pdf"),
                        file("report.pdf", from: nil), file("other.txt")]

@@ -558,6 +558,7 @@ struct OfficialModulesTests {
         await store.prepare()
 
         #expect(store.state(BuiltinCatalog.lyrics) == .failed(OfficialModuleError.bundledArchiveMissing.localizedDescription))
+        #expect(store.requiresApplicationReplacement(BuiltinCatalog.lyrics))
         #expect(probe.fetches == 0)
         #expect(!(await store.permitsStart(BuiltinCatalog.lyrics)))
         #expect(try fixture.stagingDirectories().isEmpty)
@@ -579,6 +580,7 @@ struct OfficialModulesTests {
         await store.prepare()
 
         #expect(store.state(BuiltinCatalog.lyrics) == .failed(OfficialModuleError.bundledArchiveFormat.localizedDescription))
+        #expect(store.requiresApplicationReplacement(BuiltinCatalog.lyrics))
         #expect(probe.fetches == 0)
         #expect(!(await store.permitsStart(BuiltinCatalog.lyrics)))
         #expect(try fixture.stagingDirectories().isEmpty)
@@ -620,6 +622,7 @@ struct OfficialModulesTests {
         await #expect(throws: OfficialModuleError.bundledArchiveIntegrity) { try await store.install(BuiltinCatalog.lyrics) }
 
         #expect(store.state(BuiltinCatalog.lyrics) == .failed(OfficialModuleError.bundledArchiveIntegrity.localizedDescription))
+        #expect(store.requiresApplicationReplacement(BuiltinCatalog.lyrics))
         #expect(probe.fetches == 0)
         #expect(!store.isInstalled(BuiltinCatalog.lyrics))
         #expect(FileManager.default.fileExists(atPath: fixture.tombstone(fixture.music).path))
@@ -632,6 +635,7 @@ struct OfficialModulesTests {
         // A repaired/replaced app provides the original, authenticated seed.
         try fixture.archiveBytes.write(to: fixture.seed(fixture.music))
         try await store.install(BuiltinCatalog.lyrics)
+        #expect(!store.requiresApplicationReplacement(BuiltinCatalog.lyrics))
         #expect((await store.permitsStart(BuiltinCatalog.lyrics)))
         #expect(!FileManager.default.fileExists(atPath: fixture.tombstone(fixture.music).path))
         #expect(probe.fetches == 0)
@@ -711,11 +715,28 @@ struct OfficialModulesTests {
         await #expect(throws: OfficialModuleError.integrity) { try await store.install(BuiltinCatalog.screenshots) }
 
         #expect(store.state(BuiltinCatalog.screenshots) == .failed(OfficialModuleError.integrity.localizedDescription))
+        #expect(!store.requiresApplicationReplacement(BuiltinCatalog.screenshots))
         #expect(probe.extractions == 0)
         #expect(!store.isInstalled(BuiltinCatalog.screenshots))
         #expect(!FileManager.default.fileExists(atPath: fixture.container(fixture.riftlet).path))
         #expect(try fixture.downloadsRemaining().isEmpty)
         #expect(try fixture.stagingDirectories().isEmpty)
+    }
+
+    @Test func rejectedBundledSignatureRequiresCompleteApplicationButNetworkFailureCanRetry() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let store = fixture.store(signature: { _, _ in throw OfficialModuleError.signature },
+                                  fetch: { _ in throw OfficialModuleError.unavailable })
+        await store.prepare()
+        #expect(store.state(BuiltinCatalog.lyrics) == .failed(OfficialModuleError.bundledArchiveSignature.localizedDescription))
+        #expect(store.requiresApplicationReplacement(BuiltinCatalog.lyrics))
+        await #expect(throws: OfficialModuleError.unavailable) {
+            try await store.install(BuiltinCatalog.screenshots)
+        }
+        #expect(!store.requiresApplicationReplacement(BuiltinCatalog.screenshots))
+        #expect(!store.isInstalled(BuiltinCatalog.lyrics))
+        #expect(!store.isInstalled(BuiltinCatalog.screenshots))
     }
 
     @Test func failedSignaturePreservesThePreviousValidInstallation() async throws {
@@ -736,6 +757,7 @@ struct OfficialModulesTests {
         await #expect(throws: OfficialModuleError.bundledArchiveSignature) { try await store.install(BuiltinCatalog.lyrics) }
 
         #expect(store.state(BuiltinCatalog.lyrics) == .installed(version: PublicReleasePreset.version))
+        #expect(!store.requiresApplicationReplacement(BuiltinCatalog.lyrics))
         #expect((await store.permitsStart(BuiltinCatalog.lyrics)))
         #expect(try Data(contentsOf: fixture.receipt(fixture.music)) == originalReceipt)
         #expect(try Data(contentsOf: fixture.payload(fixture.music)) == originalPayload)

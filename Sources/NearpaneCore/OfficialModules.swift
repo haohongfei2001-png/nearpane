@@ -50,6 +50,14 @@ public struct OfficialModuleCatalog: Codable, Sendable {
 public enum OfficialModuleError: LocalizedError, Equatable {
     case catalog, integrity, signature, archive, notInstalled, busy, unsafePath, unavailable, notPublished, serverUnavailable
     case bundledArchiveMissing, bundledArchiveIntegrity, bundledArchiveSignature, bundledArchiveFormat
+    /// A retry of the same sealed archive cannot repair these failures.
+    public var requiresCompleteApplication: Bool {
+        switch self {
+        case .bundledArchiveMissing, .bundledArchiveIntegrity, .bundledArchiveSignature, .bundledArchiveFormat: true
+        default: false
+        }
+    }
+
     public var errorDescription: String? {
         switch self {
         case .catalog: "模块目录与当前 Nearpane 不匹配，请重新安装完整应用。"
@@ -92,6 +100,7 @@ public final class OfficialModuleStore {
     public private(set) var states: [String: OfficialModuleInstallation] = [:]
     public private(set) var catalogIssue: String?
     public private(set) var pendingCleanup = Set<String>()
+    private var replacementFailures = Set<String>()
     public let root: URL
     public let catalog: OfficialModuleCatalog?
     @ObservationIgnored private let bundledDirectory: URL?
@@ -163,6 +172,20 @@ public final class OfficialModuleStore {
         return catalog?.modules.first { $0.id == id }
     }
     public func state(_ id: String) -> OfficialModuleInstallation { states[id] ?? .notInstalled }
+
+    public func requiresApplicationReplacement(_ id: String) -> Bool {
+        guard case .failed = state(id) else { return false }
+        return replacementFailures.contains(id)
+    }
+
+    private func recordFailure(_ error: any Error, for id: String) {
+        if (error as? OfficialModuleError)?.requiresCompleteApplication == true {
+            replacementFailures.insert(id)
+        } else {
+            replacementFailures.remove(id)
+        }
+        states[id] = .failed(error.localizedDescription)
+    }
     /// This chooses the installation source, not its trust status. A bundled
     /// archive must still pass the same hash, manifest and signature checks.
     public func hasBundledArchive(_ id: String) -> Bool {
@@ -204,7 +227,7 @@ public final class OfficialModuleStore {
                     states[item.id] = .notInstalled
                 }
             } catch {
-                if mutations[item.id, default: 0] == mutation { states[item.id] = .failed(error.localizedDescription) }
+                if mutations[item.id, default: 0] == mutation { recordFailure(error, for: item.id) }
             }
         }
     }
@@ -237,7 +260,7 @@ public final class OfficialModuleStore {
             if removed == false, let installed = try? await validateInstalled(item) {
                 states[id] = .installed(version: installed.version)
             }
-            else { states[id] = .failed(error.localizedDescription) }
+            else { recordFailure(error, for: id) }
             throw error
         }
     }
@@ -271,7 +294,7 @@ public final class OfficialModuleStore {
                    let installed = try? await validateInstalled(item) {
                     states[id] = .installed(version: installed.version)
                 } else {
-                    states[id] = .failed(error.localizedDescription)
+                    recordFailure(error, for: id)
                 }
             }
             throw error
@@ -298,7 +321,7 @@ public final class OfficialModuleStore {
             return try !honorRemoval(item)
         }
         catch {
-            if mutations[id, default: 0] == mutation { states[id] = .failed(error.localizedDescription) }
+            if mutations[id, default: 0] == mutation { recordFailure(error, for: id) }
             return false
         }
     }

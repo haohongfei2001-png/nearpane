@@ -961,7 +961,7 @@ fileprivate struct FileArchiveLoadedContent {
                     .accessibilityIdentifier("file-archive-preview")
                 }
                 Spacer(minLength: 8)
-                TextField("搜索文件", text: $state.query).textFieldStyle(.roundedBorder)
+                TextField("搜索文件名、来源或编号", text: $state.query).textFieldStyle(.roundedBorder)
                     .frame(maxWidth: 240).accessibilityIdentifier("file-archive-search")
             }
             if content == nil, !module.archivedFiles.isEmpty {
