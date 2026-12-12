@@ -90,8 +90,25 @@ def main():
             return ctl("find",pid,mode,key) if access.get("ax") else {}
         def press(pid,mode,key):
             if not access.get("ax"):return False
+            control=node(pid,mode,key)
+            if control.get("frame") and access.get("post"):
+                x,y,w,h=control["frame"]
+                point=(round(x+w/2), round(y+h/2))
+                hit=ctl("rowhit",*point,key)
+                chain=hit.get("ancestors",[])
+                if mode=="id":
+                    matched=any(item.get("id")==key for item in chain)
+                else:
+                    matched=any(item.get("role")==control.get("role") and
+                                key in (item.get("title"),item.get("description"),item.get("value")) for item in chain)
+                if hit.get("pid")==pid and hit.get("topWindow",{}).get("pid")==pid and matched:
+                    posted=ctl("click",*point).get("posted")
+                    emit("native-control",pid=pid,target=key,method="CG mouse",point=point,
+                         topWindow=hit.get("topWindow"),hitChain=chain[:4],posted=posted)
+                    return bool(posted)
+                emit("mouse-target-unavailable",pid=pid,target=key,point=point,hitPID=hit.get("pid"),matched=matched)
             v=ctl("press",pid,mode,key)
-            if v:emit("native-control",pid=pid,target=key,dispatch=v.get("press"),role=v.get("role"))
+            if v:emit("native-control",pid=pid,target=key,method="AXPress fallback",dispatch=v.get("press"),role=v.get("role"))
             return v.get("press")==0
         def dump(pid,label):
             if access.get("ax"):
