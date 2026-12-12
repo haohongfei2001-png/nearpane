@@ -1,1 +1,1 @@
-Batch 59 follows 48988946577. Resolve the newest verified Stable host. Walk through feedback draft, raw preview, return to editing, normal quit and full local draft readback without sending. Recheck visible latest-file delivery on changed source.
+Batch 60 after 48995246970. Resolve newest successful package. Compare the three selected files against actual Finder receipts, and check recovery single-click on a changed host.
