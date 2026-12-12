@@ -43,11 +43,7 @@ struct DroppedFileURLs {
             self.provider = provider
             self.stream = stream
             self.sender = sender
-            // Keep validation and self-drop detection in the same store path.
-            // Never fall back to a staged file if the original has disappeared.
-            let local = ArchiveFileExport.localRecordType.identifier
-            let type = provider.hasItemConformingToTypeIdentifier(local) ? local : UTType.fileURL.identifier
-            progress = provider.loadDataRepresentation(forTypeIdentifier: type) { data, _ in
+            progress = provider.loadDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier) { data, _ in
                 if let data, let url = URL(dataRepresentation: data, relativeTo: nil), url.isFileURL {
                     sender.yield(.file(url))
                 } else {

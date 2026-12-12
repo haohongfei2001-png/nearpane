@@ -83,55 +83,48 @@ import UniformTypeIdentifiers
         #expect(try Data(contentsOf: saved.url) == Data("later".utf8))
     }
 
-    @Test func returningAStagedDragUsesItsRecordAndKeepsLegitimateExternalCopies() async throws {
+    @Test func archiveDragOffersOnlyTheFileURLAndDoesNotSuppressIndependentCopies() async throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: root) }
         let original = root.appendingPathComponent("report.txt")
-        try Data("first".utf8).write(to: original)
+        let bytes = Data("Finder must receive this body".utf8)
+        try bytes.write(to: original)
         let store = TrayFileStore(root: root.appendingPathComponent("saved"))
         let saved = try await store.save(original)
+        let other = try await store.save(original)
+        let export = ArchiveFileExport(file: saved, root: store.root)
+        // A second data representation can materialize as the file contents
+        // even if its advertised visibility is limited to this process.
+        #expect(export.exportedContentTypes() == [UTType.fileURL])
+        let localTypes = export.exportedContentTypes(.ownProcess)
+        #expect(localTypes.allSatisfy { $0 == .fileURL })
+        let received = await receive(export)
+        let url = try #require(received)
+        #expect(url == saved.url)
+        #expect(try Data(contentsOf: url) == bytes)
+
+        let files = [saved, other]
+        let origin = try #require(FileArchiveDragOrigin(ids: [other.id, saved.id], files: files, revision: 100))
+        #expect(origin.matches(count: 2, revision: 100))
+        #expect(!origin.matches(count: 1, revision: 100))
+        #expect(!origin.matches(count: 2, revision: 101))
+        #expect(FileArchiveDragOrigin(ids: [UUID()], files: files, revision: 100) == nil)
+        #expect(FileArchiveDragOrigin(ids: [], files: files, revision: 100) == nil)
+
+        let staged = root.appendingPathComponent("staging").appendingPathComponent("report.txt")
+        try fm.createDirectory(at: staged.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try fm.copyItem(at: saved.url, to: staged)
         let module = FileTrayModule(store: store)
         try module.start()
         defer { module.stop() }
         await module.refresh()
-        let export = ArchiveFileExport(file: saved, root: store.root)
-        let localType = ArchiveFileExport.localRecordType.identifier
-        #expect(export.provider().hasItemConformingToTypeIdentifier(localType))
-        #expect(await receive(export) == saved.url)
-
-        // The public representation may already point at a system copy by
-        // the time the same window receives the drag. No path heuristics.
-        let staged = root.appendingPathComponent("staging").appendingPathComponent("report.txt")
-        try fm.createDirectory(at: staged.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try fm.copyItem(at: saved.url, to: staged)
-        func returnedProvider() -> NSItemProvider {
-            let provider = NSItemProvider(object: staged as NSURL)
-            provider.registerDataRepresentation(forTypeIdentifier: localType, visibility: .ownProcess) { reply in
-                reply(saved.url.dataRepresentation, nil)
-                return nil
-            }
-            return provider
-        }
-        #expect(module.importDroppedFiles([returnedProvider()]))
+        #expect(module.importDroppedFiles([export.provider(), NSItemProvider(object: staged as NSURL)]))
         await module.finishStopping()
-        #expect(module.archivedFiles == [saved] && module.importedFilesRevision == 0 && module.issue == nil)
-        // An independent file with the same name and bytes still counts,
-        // even in a batch with a returned drag and even at that same path.
-        #expect(module.importDroppedFiles([returnedProvider(), NSItemProvider(object: staged as NSURL)]))
-        await module.finishStopping()
-        #expect(module.archivedFiles.count == 2 && module.lastImportedFileIDs.count == 1)
-        let invalid = NSItemProvider(object: staged as NSURL)
-        invalid.registerDataRepresentation(forTypeIdentifier: localType, visibility: .ownProcess) { reply in
-            reply(nil, CocoaError(.fileReadNoSuchFile))
-            return nil
-        }
-        #expect(module.importDroppedFiles([invalid]))
-        await module.finishStopping()
-        #expect(module.archivedFiles.count == 2 && module.importIssue != nil)
-        #expect(try Data(contentsOf: saved.url) == Data("first".utf8))
-        #expect(try Data(contentsOf: original) == Data("first".utf8))
+        #expect(module.archivedFiles.count == 3 && module.lastImportedFileIDs.count == 1)
+        #expect(try Data(contentsOf: saved.url) == bytes)
+        #expect(try Data(contentsOf: original) == bytes)
     }
 
     @Test func archiveCanEnterMultipleSelectionAfterOneOrdinaryRowClick() {

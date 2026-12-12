@@ -81,6 +81,7 @@ import NearpaneCore
     private var observedTransientWindows = Set<ObjectIdentifier>()
     private let fullscreen: FullscreenPresentation
     private var excludedSidebar = ExcludedSidebarPresentation()
+    private var pendingSidebarCheckUntil: TimeInterval = 0
     public var refresh: (() -> Void)? {
         didSet { fullscreen.refresh = refresh; primary.exposureDidChange = refresh }
     }
@@ -119,7 +120,10 @@ import NearpaneCore
         // The panel may be entirely withdrawn when Stage Manager owns the display.
         // Observe the preference independently of the gallery, without prompting or writing it.
         let timer = Timer(timeInterval: 0.35, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.pollSystemOwnership() }
+            MainActor.assumeIsolated {
+                self?.pollSystemOwnership()
+                self?.recheckExcludedSidebar()
+            }
         }
         timer.tolerance = 0.08
         RunLoop.main.add(timer, forMode: .common)
@@ -169,7 +173,13 @@ import NearpaneCore
         }
         let windows = [primary.window] + secondary.values.map(\.window)
         guard let window = windows.compactMap({ $0 }).first(where: { ObjectIdentifier($0) == id }),
-              window.isVisible, !window.occlusionState.contains(.visible) else { return }
+              !window.occlusionState.contains(.visible) else { return }
+        // A fullScreenNone panel may already be off the active Space when
+        // AppKit delivers this event. Do not lose the last useful notification.
+        if window === primary.window, primary.hasPlacement, !primary.captureSuppressed {
+            requestSidebarCheck()
+        }
+        guard window.isVisible else { return }
         // Ordinary occlusion also causes this notification. Re-read the Dock;
         // occlusion by itself never identifies Mission Control.
         invalidateObservation()
@@ -223,6 +233,7 @@ import NearpaneCore
         // callbacks. The existing rail remains an own-tools entry while the
         // Host's settling read burst establishes the next desktop presentation.
         fullscreen.sessionBoundary(uptime: ProcessInfo.processInfo.systemUptime)
+        requestSidebarCheck()
         publishOwnership(previous: previous)
     }
 
@@ -486,8 +497,44 @@ import NearpaneCore
             missionControlReadInterval = nil
         }
         fullscreen.sessionBoundary(uptime: ProcessInfo.processInfo.systemUptime)
+        pendingSidebarCheckUntil = 0
         publishOwnership(previous: previous)
     }
+
+    // A Space change can precede both the final WindowServer frame and
+    // AppKit's occlusion update. With no AX reader, the Host's three fast
+    // reads may all finish before that transition, and the Dock can remain
+    // unknown. Reuse the existing ownership monitor during settling only.
+    private func requestSidebarCheck() {
+        guard host.isPublicRelease, !suspended, !withdrawingForTermination, !host.configuration.surfaceHidden,
+              NSScreen.screens.count == 1, !AXIsProcessTrusted() else { return }
+        pendingSidebarCheckUntil = ProcessInfo.processInfo.systemUptime + 4
+    }
+
+    private func recheckExcludedSidebar() {
+        guard pendingSidebarCheckUntil > 0 else { return }
+        guard !stopped, !suspended, !withdrawingForTermination, !fullscreen.isVisible,
+              ProcessInfo.processInfo.systemUptime < pendingSidebarCheckUntil,
+              !host.configuration.surfaceHidden, NSScreen.screens.count == 1 else {
+            pendingSidebarCheckUntil = 0
+            return
+        }
+        guard missionControl != .exposed, primary.hasPlacement, !primary.captureSuppressed,
+              let panel = primary.window, mayBeExcluded(panel) else { return }
+        refresh?()
+    }
+
+    private func mayBeExcluded(_ panel: NSWindow) -> Bool {
+        if !panel.occlusionState.contains(.visible) && (panel.isVisible || !panel.isOnActiveSpace) { return true }
+        // During the transition, AppKit can retain the previous occlusion
+        // bit. Check its current-Space inventory too. This is only a hint:
+        // resolve() still requires a separate positive WindowServer read.
+        guard pendingSidebarCheckUntil > ProcessInfo.processInfo.systemUptime,
+              panel.windowNumber > 0, !panel.isMiniaturized, !NSApp.isHidden else { return false }
+        return ExcludedSidebarPresentation.missingFromActiveSpace(panel.windowNumber,
+            numbers: NSWindow.windowNumbers(options: .allApplications))
+    }
+
     private func needsOwnRail(on screen: ScreenGeometry) -> Bool {
         // Without a display-specific reader, only an unambiguous single,
         // unmirrored display can qualify. Do not infer a multi-screen target.
@@ -496,8 +543,7 @@ import NearpaneCore
               (host.configuration.displays[screen.id]?.fullscreenTools ?? .init()).enabled,
               let panel = primary.window, panel.collectionBehavior.contains(.fullScreenNone),
               panel.collectionBehavior.contains(.canJoinAllSpaces),
-              fullscreen.isVisible || (primary.hasPlacement && !primary.captureSuppressed && !panel.occlusionState.contains(.visible)
-                  && (panel.isVisible || !panel.isOnActiveSpace)),
+              fullscreen.isVisible || (primary.hasPlacement && !primary.captureSuppressed && mayBeExcluded(panel)),
               NSScreen.screens.count == 1, let native = NSScreen.screens.first,
               let number = native.deviceDescription[.init("NSScreenNumber")] as? NSNumber,
               CGDisplayIsInMirrorSet(number.uint32Value) == 0,

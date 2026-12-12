@@ -15,6 +15,7 @@ public final class FileTrayModule: HostModule {
     @ObservationIgnored private let store: any TrayFileStorage
     @ObservationIgnored private let dropURLTimeout: Duration
     @ObservationIgnored private let archiveIndex = FileArchiveIndex()
+    @ObservationIgnored private var archiveDrag: (id: DragSession.ID, origin: FileArchiveDragOrigin)?
     @ObservationIgnored private var expiry: Task<Void, Never>?
     @ObservationIgnored private var pending: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var generation: UInt64 = 0
@@ -164,6 +165,7 @@ public final class FileTrayModule: HostModule {
         Task { await collection?.stop() }
     }
     public func stop() {
+        archiveDrag = nil
         active = false; generation &+= 1; expiry?.cancel(); expiry = nil; files = []
         stopDownloads()
         for entry in attachmentTasks.values { entry.task.cancel() }
@@ -458,6 +460,28 @@ public final class FileTrayModule: HostModule {
         reportImport(request, saved: imported.count, failures: failures)
         await refresh()
     }
+    // SwiftUI may stage a drag in a temporary folder. Identify a return by
+    // the live source session, never by the temporary filename or its bytes.
+    fileprivate func observeArchiveDrag(_ session: DragSession) {
+        guard session.phase == .active else {
+            if archiveDrag?.id == session.id { archiveDrag = nil }
+            return
+        }
+        let revision = NSPasteboard(name: .drag).changeCount
+        if let drag = archiveDrag, drag.id == session.id, drag.origin.revision == revision { return }
+        let ids = session.draggedItemIDs(for: UUID.self)
+        guard let origin = FileArchiveDragOrigin(ids: ids, files: archivedFiles, revision: revision) else {
+            archiveDrag = nil
+            return
+        }
+        archiveDrag = (session.id, origin)
+    }
+
+    fileprivate func isReturningArchiveDrag(_ providers: [NSItemProvider]) -> Bool {
+        guard let drag = archiveDrag else { return false }
+        return drag.origin.matches(count: providers.count, revision: NSPasteboard(name: .drag).changeCount)
+    }
+
     @discardableResult public func importDroppedFiles(_ providers: [NSItemProvider], alreadyPresented: Bool = false) -> Bool {
         guard active else { return false }
         let providers = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
@@ -722,6 +746,7 @@ public struct FileTraySurface: View {
                 }
             }
             .onDrop(of: [.fileURL], isTargeted: $targeted) { providers in
+                guard !module.isReturningArchiveDrag(providers) else { return false }
                 guard acceptDrop?(providers) ?? module.importDroppedFiles(providers, alreadyPresented: true) else { return false }
                 onContentUse()
                 return true
@@ -775,6 +800,25 @@ public struct FileTraySurface: View {
         .help(helpText)
         .accessibilityValue([originLabel, module.attachmentIssues[file.id] ?? ""].filter { !$0.isEmpty }.joined(separator: "，"))
         .accessibilityIdentifier("file-board-item-" + file.id.uuidString)
+    }
+}
+
+/// Only the same warehouse drag can be ignored. An unrelated session,
+/// a partial batch or another archive must still reach the regular importer.
+struct FileArchiveDragOrigin {
+    let revision: Int
+    private let count: Int
+
+    init?(ids: [UUID], files: [SavedTrayFile], revision: Int) {
+        let requested = Set(ids)
+        guard !ids.isEmpty, requested.count == ids.count,
+              requested.isSubset(of: Set(files.map(\.id))) else { return nil }
+        self.revision = revision
+        self.count = ids.count
+    }
+
+    func matches(count: Int, revision: Int) -> Bool {
+        self.count == count && self.revision == revision
     }
 }
 
@@ -943,6 +987,7 @@ fileprivate struct FileArchiveLoadedContent {
                             }
                         }
                         .dragContainerSelection(state.selection.dragIDs(in: order))
+                        .onDragSessionUpdated { module.observeArchiveDrag($0) }
                         .padding(2)
                     }
                     .scrollIndicators(.never)
@@ -983,7 +1028,10 @@ fileprivate struct FileArchiveLoadedContent {
         }
         .padding()
         .contentShape(Rectangle())
-        .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { module.importDroppedFiles($0) }
+        .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { providers in
+            guard !module.isReturningArchiveDrag(providers) else { return false }
+            return module.importDroppedFiles(providers)
+        }
         .overlay {
             if dropTargeted, module.active {
                 RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor.opacity(0.6), lineWidth: 1.5)

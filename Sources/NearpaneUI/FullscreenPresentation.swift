@@ -9,6 +9,11 @@ import NearpaneCore
 struct ExcludedSidebarPresentation {
     private var previous: (pid: pid_t, content: UInt32, panel: UInt32)?
 
+    static func missingFromActiveSpace(_ panel: Int, numbers: [NSNumber]?) -> Bool {
+        guard panel > 0, let numbers, !numbers.isEmpty else { return false }
+        return !numbers.contains { $0.intValue == panel }
+    }
+
     mutating func resolve(rows: [[String: Any]]?, bounds: CGRect, front: pid_t,
                           ordinaryPanel: UInt32?, continuing: Bool) -> Bool {
         let prior = continuing ? previous : nil

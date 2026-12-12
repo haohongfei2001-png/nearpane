@@ -5,6 +5,14 @@ import NearpaneCore
 
 @MainActor @Suite(.serialized)
 struct FullscreenColumnTests {
+    @Test func spaceChangeCanSettleAfterOcclusionWithoutMistakingAVisiblePanelForAnExcludedOne() {
+        #expect(!ExcludedSidebarPresentation.missingFromActiveSpace(28, numbers: nil))
+        #expect(!ExcludedSidebarPresentation.missingFromActiveSpace(0, numbers: []))
+        #expect(!ExcludedSidebarPresentation.missingFromActiveSpace(28, numbers: [28, 31]))
+        #expect(!ExcludedSidebarPresentation.missingFromActiveSpace(28, numbers: []))
+        #expect(ExcludedSidebarPresentation.missingFromActiveSpace(28, numbers: [31]))
+    }
+
     @Test func aMissingOrdinaryPanelCanPresentOwnToolsWithoutInventingAWindowWitness() {
         let bounds = CGRect(x: 0, y: 0, width: 1024, height: 768)
         func row(_ number: Int, _ owner: Int32, _ rect: CGRect, layer: Int = 0) -> [String: Any] {
