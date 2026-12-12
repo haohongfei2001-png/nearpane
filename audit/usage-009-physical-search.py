@@ -135,8 +135,14 @@ if os.environ.get("NP_MODULE_RECOVERY_LINK") == "1":
 
     click("nearpane-domain-com.holdsnow.nearpane.lyrictile")
     capture("01-music-entry")
-    click("main-nav-modules")
-    key = "module-recover-app-com.holdsnow.nearpane.lyrictile"
+    panel = os.environ.get("NP_PANEL_RECOVERY_LINK") == "1"
+    if panel:
+        labels = ["module-recovery-" + kind + "-com.holdsnow.nearpane.lyrictile" for kind in ("replace-app", "reinstall", "open-settings", "restart")]
+        event("visible-panel-routes", actions={key:node(key) for key in labels})
+        key = labels[0]
+    else:
+        click("main-nav-modules")
+        key = "module-recover-app-com.holdsnow.nearpane.lyrictile"
     retry = "module-download-retry-com.holdsnow.nearpane.lyrictile"
     event("offered-actions", recovery=node(key), retry=node(retry))
     capture("02-recovery-action")
