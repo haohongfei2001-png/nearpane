@@ -1,4 +1,4 @@
-name: Stable 133 preview adjacent versions and deliver with unobstructed endpoints
+name: Stable 133 preview adjacent versions and deliver to a single Finder window
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
