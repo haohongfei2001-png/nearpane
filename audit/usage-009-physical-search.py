@@ -71,6 +71,41 @@ event("identity",source=info["NearpaneSourceRevision"],version=info["CFBundleSho
 if not all(access.get(k) for k in ("ax","post","screen")):raise RuntimeError("Incomplete desktop access")
 ctl("activate",pid)
 click("product-permission-guidance-close",optional=True)
+if os.environ.get("NP_RECOVERY_SINGLE_CLICK") == "1":
+    prefix = "nearpane-domain-com.holdsnow.nearpane."
+    file_id, memo_id, music_id = [prefix + name for name in ("files","memo","lyrictile")]
+    def observe(stage):
+        ids = {row.get("identifier") for row in ctl("dump",pid)}
+        state = {name: key in ids for name,key in {
+            "memo":"quick-notes-editor","files":"file-board-content",
+            "recovery":"module-recovery-replace-app-com.holdsnow.nearpane.lyrictile"}.items()}
+        event("panel-state", stage=stage, **state)
+        subprocess.run(["screencapture","-x",str(out/(stage+".png"))],check=True)
+        return state
+    for index, with_popover in enumerate((False, True, True, False)):
+        stage = str(index+1)
+        if not node("file-board-content").get("frame"):
+            click(file_id)
+        if not observe(stage+"-file-start")["files"]:raise RuntimeError("Could not establish file work surface")
+        if with_popover:
+            click(music_id)
+            if not observe(stage+"-music")["recovery"]:raise RuntimeError("Music replacement popover unavailable")
+        click(memo_id)
+        first=observe(stage+"-first-click")
+        time.sleep(1)
+        settled=observe(stage+"-settled")
+        if not settled["memo"]:
+            click(memo_id)
+            time.sleep(.6)
+        final=observe(stage+"-before-edit")
+        if not final["memo"]:raise RuntimeError("Notebook was unavailable after retry")
+        click("quick-notes-editor")
+        marker=" PanelCheck-"+stage
+        type_text(marker)
+        event("panel-trial", stage=stage, popover=with_popover, first=first, settled=settled,
+              recovered=final, typed=marker in (node("quick-notes-editor").get("value") or ""))
+    raise SystemExit(0)
+
 if os.environ.get("NP_NOTE_INTERRUPTED_REOPEN") == "1":
     import hashlib
     import signal
