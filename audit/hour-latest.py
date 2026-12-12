@@ -131,6 +131,10 @@ try:
                  {"NP_TEST_LYRIC_RANGE": "1"}, budget=330)
     elif theme == 2:
         scenario("ime", ["bash", tools/"ime.sh"], {"APP":str(args.app), "OUT":str(out/"ime")}, budget=330)
+    elif theme == 3 and args.sequence // 4 == 53:
+        scenario("music-reinstall-return", ["bash",tools/"steady-use.sh"],
+                 {"APP":str(args.app), "OUT":str(out/"music-reinstall"),
+                  "NP_MODULE_VISIT":"1", "NP_MUSIC_REINSTALL":"1", "STEADY_SECONDS":"75"}, budget=110)
     elif theme == 3 and args.sequence // 4 == 45:
         scenario("accessibility-fullscreen-retry", ["python3", tools/"usage-009-accessibility-fullscreen.py"],
                  {"APP": str(args.app), "OUT": str(out/"accessibility-fullscreen")}, budget=155)
