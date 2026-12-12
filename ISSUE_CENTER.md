@@ -124,6 +124,7 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 - **第 48 批在途**：12 月 12 日 12:51（北京时间）进入首个原生文件场景。[启动清单 16598239836](https://github.com/haohongfei2001-png/nearpane/actions/runs/48932795275/artifacts/16598239836) 固定 PR #75 当前可运行 0.0.13（133）`4187142cb509d009eb0bf83826f0264d98ca07a0`，arm64 ad hoc 工程 ZIP，包 SHA-256 `deab81140d45cc2852c1147fcf788d771a6d243825c6d8ee5b31102f243ac583`，macOS 26.7.3。试跑 49.229 秒，116 次鼠标命中、61 次符合预期的读回，正式段另算。
 - **第 48 批第一段**：[16599965153](https://github.com/haohongfei2001-png/nearpane/actions/runs/48932795275/artifacts/16599965153)。原日志是 `synthetic-return`：在保存路径新建同名字节后，重开仓库仅见 Keep。没有经 Finder 放回，不据此判定用户恢复失败。已将该差异转入独立同包 Finder 菜单补测。跨筛选删除、切换待办后返回，以及四组仓库前后台图标/行名向 Chrome 交付均有读回。已审 35 张截图。按有 CG 命中的轮次，仅累加同轮相邻不超过 2 秒的操作和结果区间，保守计 **724.042 秒**，其他定向操作未另加。
 - **NP-011-FILE-RESTORE-IDENTITY-001，第 48 批同包定向复验**：[Finder 原生「放回原处」、仓库及重开预览 16600121054](https://github.com/haohongfei2001-png/nearpane/actions/runs/48935377968/artifacts/16600121054)。在 Finder 废纸篓分别右键 Alpha、Beta，逐一核实菜单项命中后点击「Put Back」。两件文件回到各自收录目录，SHA-256 各自匹配。仓库重新出现两条原 ID 记录，Keep 保留；退出后新 PID 5622 再次读回三件，打开 Alpha 预览时命中原文件名。与第一段程序复制同名字节的结果有明确区别。0.0.13（133）`4187142c` 的上述同一文件放回路径未复现身份错误，同名替换等其他边界单独保留。与正式段重叠，此次额外计 0 秒。
+- **第 48 批第二段**：[16598964898](https://github.com/haohongfei2001-png/nearpane/actions/runs/48932795275/artifacts/16598964898)。TextEdit 系统全屏状态三次为 true，三张画面右侧均可见紧凑按钮板，退出后恢复普通布局；驱动可发事件与应用获辅助功能授权分开记录。按第一段相同规则，205 轮中有系统命中与读回的连续操作区间 **797.957 秒**，两段累计 **1521.999 秒**。
 - **Beta R4：** 保持 [PR #16](https://github.com/haohongfei2001-png/nearpane/pull/16) 独立开发。
 
 ## 6. 维护规则
