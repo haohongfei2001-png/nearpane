@@ -127,6 +127,19 @@ static NSArray *previewLines(void){
    if(![e[@"role"] isEqual:@"AXStaticText"])continue;
    NSString *txt=scalar(e[@"value"] ?: e[@"description"]);if([txt containsString:@"product="]||[txt containsString:@"component="]||[txt containsString:@"macOS="]||[txt containsString:@"反馈编号"])[a addObject:txt];}return a;
 }
+static BOOL clickFeedback(NSString *identifier) {
+    if (!hasControl(identifier)) return NO;
+    id target = elements[identifier];
+    scrollToHeader(target);
+    AXUIElementRef element = (__bridge AXUIElementRef)target;
+    BOOL clicked = physicalMenuAction(element,scalar(attr(element,@"AXDescription")),identifier);
+    waitMS(300);
+    return clicked;
+}
+static NSString *previewText(void) {
+    if (!hasControl(@"np.feedback.preview-text")) return @"";
+    return scalar(attr((__bridge AXUIElementRef)elements[@"np.feedback.preview-text"], @"AXValue"));
+}
 int main(void){@autoreleasepool{
  out=NSProcessInfo.processInfo.environment[@"OUT"];candidatePath=NSProcessInfo.processInfo.environment[@"APP"];
  NSString *lp=[out stringByAppendingPathComponent:@"feedback-events.jsonl"];[NSFileManager.defaultManager createFileAtPath:lp contents:nil attributes:nil];logFile=[NSFileHandle fileHandleForWritingAtPath:lp];
@@ -137,7 +150,22 @@ int main(void){@autoreleasepool{
  snap(@"01-feedback-before",YES);
  if(draft().length){logEvent(@"blocked",@{@"reason":@"isolated fixture unexpectedly had existing feedback text"});return 77;}
  if(!typeMarker(token)){snap(@"blocked-typing-feedback",YES);logEvent(@"blocked",@{@"reason":@"marker did not reach feedback editor",@"draft":draft()});return 77;}
- choose(@"np.feedback.preview");BOOL firstPreview=hasControl(@"np.feedback.send");NSArray *lines=previewLines();snap(@"02-feedback-preview",YES);
+ BOOL verifyRaw = [NSProcessInfo.processInfo.environment[@"NP_RAW_FEEDBACK_DRAFT"] boolValue];
+ if (verifyRaw) {
+    if (!clickFeedback(@"np.feedback.preview")) { snap(@"blocked-preview",YES); return 77; }
+    NSString *displayed=previewText();
+    snap(@"raw-01-preview",YES);
+    if (![displayed containsString:token] || !clickFeedback(@"np.feedback.raw")) { snap(@"blocked-raw",YES); return 77; }
+    NSString *raw=previewText();
+    snap(@"raw-02-original",YES);
+    if (!clickFeedback(@"np.feedback.raw")) { snap(@"blocked-back-preview",YES); return 77; }
+    NSString *restored=previewText();
+    snap(@"raw-03-return",YES);
+    logEvent(@"rawReturn",@{@"displayed":displayed,@"raw":raw,@"restored":restored,@"marker":token,
+      @"distinct":@(![displayed isEqual:raw]),@"bodyContainsDraft":@([raw containsString:token]),@"previewRestored":@([displayed isEqual:restored])});
+    if (!clickFeedback(@"np.feedback.edit")) { snap(@"blocked-back-draft",YES); return 77; }
+ } else choose(@"np.feedback.preview");
+ BOOL firstPreview=hasControl(@"np.feedback.send");NSArray *lines=previewLines();snap(@"02-feedback-preview",YES);
  logEvent(@"previewReadback",@{@"marker":token,@"draft":draft(),@"previewShowsConfirm":@(firstPreview),@"visiblePreviewMetadata":lines,@"sendClicked":@NO});
  NSString *extra=@"-再编辑";BOOL edit=typeMarker(extra);BOOL previewAfter=hasControl(@"np.feedback.send");
  logEvent(@"editAfterPreview",@{@"markerAppended":@(edit),@"confirmationStillVisible":@(previewAfter),@"draft":draft()});
