@@ -1,1 +1,1 @@
-Batch 48 follows completed 48927106010. Resolve newest Stable package. Public nearpane-v0.0.12; Stable PR 75 at 4187142cb509d009eb0bf83826f0264d98ca07a0. Follow file deletion through Finder Trash, preserve sibling archive identity, verify actual recovered bytes; record any fallback separately.
+Batch 49 follows 48932795275. Resolve latest runnable Stable; exercise file handoff, virtual display host selection and notebook recovery after disconnection. Verify native receipts separately from setup.
