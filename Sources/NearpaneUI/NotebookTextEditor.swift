@@ -96,7 +96,11 @@ struct NotebookTextEditor: NSViewRepresentable {
                   let coordinator = editorCoordinator,
                   let window = editor.window, window.firstResponder === editor else { return true }
             NotebookTextEditor.finishNativeEditing(editor, coordinator: coordinator)
-            return window.firstResponder !== editor && !editor.hasMarkedText()
+            // Leaving the responder chain and receiving the IME's final
+            // insertText are separate events. The document stays mounted and
+            // owns any remaining marked range, just as when clicking a search
+            // field that is already open. Only a refused handoff blocks search.
+            return window.firstResponder !== editor
         }
 
         func clearSearchSelection() {

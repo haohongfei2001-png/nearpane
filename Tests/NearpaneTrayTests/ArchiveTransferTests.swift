@@ -83,6 +83,76 @@ import UniformTypeIdentifiers
         #expect(try Data(contentsOf: saved.url) == Data("later".utf8))
     }
 
+    @Test func returningAStagedDragUsesItsRecordAndKeepsLegitimateExternalCopies() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        let original = root.appendingPathComponent("report.txt")
+        try Data("first".utf8).write(to: original)
+        let store = TrayFileStore(root: root.appendingPathComponent("saved"))
+        let saved = try await store.save(original)
+        let module = FileTrayModule(store: store)
+        try module.start()
+        defer { module.stop() }
+        await module.refresh()
+        let export = ArchiveFileExport(file: saved, root: store.root)
+        let localType = ArchiveFileExport.localRecordType.identifier
+        #expect(export.provider().hasItemConformingToTypeIdentifier(localType))
+        #expect(await receive(export) == saved.url)
+
+        // The public representation may already point at a system copy by
+        // the time the same window receives the drag. No path heuristics.
+        let staged = root.appendingPathComponent("staging").appendingPathComponent("report.txt")
+        try fm.createDirectory(at: staged.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try fm.copyItem(at: saved.url, to: staged)
+        func returnedProvider() -> NSItemProvider {
+            let provider = NSItemProvider(object: staged as NSURL)
+            provider.registerDataRepresentation(forTypeIdentifier: localType, visibility: .ownProcess) { reply in
+                reply(saved.url.dataRepresentation, nil)
+                return nil
+            }
+            return provider
+        }
+        #expect(module.importDroppedFiles([returnedProvider()]))
+        await module.finishStopping()
+        #expect(module.archivedFiles == [saved] && module.importedFilesRevision == 0 && module.issue == nil)
+        // An independent file with the same name and bytes still counts,
+        // even in a batch with a returned drag and even at that same path.
+        #expect(module.importDroppedFiles([returnedProvider(), NSItemProvider(object: staged as NSURL)]))
+        await module.finishStopping()
+        #expect(module.archivedFiles.count == 2 && module.lastImportedFileIDs.count == 1)
+        let invalid = NSItemProvider(object: staged as NSURL)
+        invalid.registerDataRepresentation(forTypeIdentifier: localType, visibility: .ownProcess) { reply in
+            reply(nil, CocoaError(.fileReadNoSuchFile))
+            return nil
+        }
+        #expect(module.importDroppedFiles([invalid]))
+        await module.finishStopping()
+        #expect(module.archivedFiles.count == 2 && module.importIssue != nil)
+        #expect(try Data(contentsOf: saved.url) == Data("first".utf8))
+        #expect(try Data(contentsOf: original) == Data("first".utf8))
+    }
+
+    @Test func archiveCanEnterMultipleSelectionAfterOneOrdinaryRowClick() {
+        let state = FileArchiveNavigationState()
+        let order = [UUID(), UUID(), UUID()]
+        #expect(state.selectionEntryTitle == "选择")
+        state.select(order[2], in: order, flags: [])
+        #expect(state.selectionEntryTitle == "多选")
+        state.selecting = true
+        #expect(state.selectionEntryTitle == nil)
+        state.select(order[1], in: order, flags: [])
+        #expect(state.selection.dragIDs(in: order) == [order[1], order[2]])
+        state.select(order[2], in: order, flags: [])
+        #expect(state.selection.ids == [order[1]])
+        state.selecting = false
+        state.select(order[0], in: order, flags: [])
+        #expect(state.selection.ids == [order[0]])
+        state.select(order[2], in: order, flags: [.command])
+        #expect(state.selection.dragIDs(in: order) == [order[0], order[2]])
+    }
+
     @Test func archiveSelfDropIgnoresOnlyThisStoresCopiesInMixedBatches() async throws {
         let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
             .appendingPathComponent("Nearpane-returned-files-" + UUID().uuidString)

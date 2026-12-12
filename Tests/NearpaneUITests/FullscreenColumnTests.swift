@@ -5,6 +5,55 @@ import NearpaneCore
 
 @MainActor @Suite(.serialized)
 struct FullscreenColumnTests {
+    @Test func aMissingOrdinaryPanelCanPresentOwnToolsWithoutInventingAWindowWitness() {
+        let bounds = CGRect(x: 0, y: 0, width: 1024, height: 768)
+        func row(_ number: Int, _ owner: Int32, _ rect: CGRect, layer: Int = 0) -> [String: Any] {
+            [kCGWindowNumber as String: NSNumber(value: number),
+             kCGWindowOwnerPID as String: NSNumber(value: owner),
+             kCGWindowLayer as String: NSNumber(value: layer),
+             kCGWindowAlpha as String: NSNumber(value: 1),
+             kCGWindowBounds as String: ["X": rect.minX, "Y": rect.minY, "Width": rect.width, "Height": rect.height]]
+        }
+        let front: Int32 = getpid() + 1
+        let ordinary = row(28, getpid(), CGRect(x: 778, y: 35, width: 240, height: 416), layer: 3)
+        let maximized = row(478, front, CGRect(x: 0, y: 25, width: 1024, height: 743))
+        let content = row(478, front, bounds)
+        let toolbar = row(486, front, CGRect(x: 0, y: -32, width: 1024, height: 32))
+        var fallback = ExcludedSidebarPresentation()
+        func check(_ rows: [[String: Any]]?, continuing: Bool = false) -> Bool {
+            fallback.resolve(rows: rows, bounds: bounds, front: front,
+                ordinaryPanel: continuing ? nil : 28, continuing: continuing)
+        }
+        #expect(!check(nil))
+        #expect(!check([maximized]))
+        #expect(!check([ordinary, content]))
+        #expect(!check([row(478, front, bounds, layer: 3)]))
+        #expect(!check([row(478, front + 1, bounds)]))
+        #expect(!check([content, row(479, front, bounds)]))
+        #expect(!check([content], continuing: true))
+
+        let host = HostSession(store: MemoryConfigurationStore(), publicRelease: true)
+        let presentation = FullscreenPresentation(host: host, domains: nil)
+        var management = [String]()
+        presentation.management = { _, state, _ in management.append(state) }
+        let screen = ScreenGeometry(id: "single", frame: .init(width: 1024, height: 768),
+            visibleFrame: .init(width: 1024, height: 768))
+        func sample(_ hint: Bool) -> Bool {
+            presentation.sample(screen: screen, override: nil, now: Date(), uptime: 100,
+                appFullscreenDisplay: hint ? screen.id : nil)
+        }
+        #expect(!sample(false))
+        #expect(sample(check([toolbar, content])))
+        #expect(sample(check([content], continuing: true)))
+        #expect(!sample(check([maximized], continuing: true)))
+        #expect(!check([content], continuing: true))
+        #expect(check([content]))
+        #expect(!check([row(479, front, bounds)], continuing: true))
+        #expect(check([content]))
+        #expect(!check([ordinary, content], continuing: true))
+        #expect(management.allSatisfy { $0 == "unknown" })
+    }
+
     @Test func returningToTheOriginalPixelStillEndsTheGestureButAClickDoesNotMove() throws {
         _ = NSApplication.shared
         let panel = NSPanel(contentRect: .init(x: 100, y: 300, width: 68, height: 180),

@@ -217,6 +217,78 @@ struct NotebookSearchFocusTests {
         #expect(notebook.continuousText == original)
     }
 
+    @Test(arguments: [false, true])
+    func aSingleSearchPressDuringCompositionKeepsTheLateCommitInTheDocument(restoring: Bool) async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let notebook = SidebarNotebook(directory: directory)
+        let original = "已经上屏的中文。"
+        try #require(notebook.updateContinuousText(original))
+        let navigation = SettingsNavigation()
+        let query = restoring ? "保留" : ""
+        if restoring {
+            navigation.rememberNotebookBookmark(.init(query: query, selectedDate: nil, targetBlockID: nil,
+                handledLinkRevision: nil, searchMatchIndex: 0), for: .memoArchive)
+        }
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .notes,
+            navigation: navigation).environment(\.accessibilityEnabled, true))
+        let window = makeWindow()
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close(); try? FileManager.default.removeItem(at: directory) }
+        let entry = restoring ? "notebook-resume-search" : "notebook-show-search"
+        try await settle(host) { nativeEditor(in: host) != nil && accessibilityNode(host, identifier: entry) != nil }
+        let paper = try #require(nativeEditor(in: host))
+        let action = try #require(accessibilityNode(host, identifier: entry))
+        try #require(window.makeFirstResponder(paper))
+        let end = NSRange(location: original.utf16.count, length: 0)
+        paper.setSelectedRange(end)
+        // Direct setMarkedText keeps this client pending past resignation.
+        // Simulate the final IME callback separately from the search keystroke.
+        paper.setMarkedText("ni hao", selectedRange: .init(location: 6, length: 0), replacementRange: end)
+        try #require(paper.hasMarkedText() && notebook.continuousText == original)
+        _ = performPress(action)
+        try await settle(host) { nativeSearch(in: host)?.window === window }
+        await nextMainTurn()
+        let field = try #require(nativeSearch(in: host))
+        if !window.isKeyWindow { window.makeKey() }
+        try #require(window.isKeyWindow)
+        let receiver = try #require(window.firstResponder as? NSTextView)
+        try #require(receiver === field.currentEditor() && field.stringValue == query)
+        try #require(paper.hasMarkedText())
+        let marked = paper.markedRange()
+        let selection = paper.selectedRange()
+        receiver.insertText("查", replacementRange: .init(location: NSNotFound, length: 0))
+        #expect(field.stringValue.contains("查"))
+        #expect(paper.markedRange() == marked && paper.selectedRange() == selection)
+        #expect(notebook.continuousText == original)
+        let typedQuery = field.stringValue
+        paper.insertText("nihao", replacementRange: marked)
+        #expect(!paper.hasMarkedText() && notebook.continuousText == original + "nihao")
+        #expect(window.firstResponder === receiver && field.stringValue == typedQuery)
+
+        // Clicking the already editable field still works after committed
+        // Chinese input. A no-match search must preserve the selected text.
+        try #require(window.makeFirstResponder(paper))
+        paper.insertText("你好", replacementRange: NSRange(location: paper.string.utf16.count, length: 0))
+        let selected = NSRange(location: 0, length: 2)
+        paper.setSelectedRange(selected)
+        host.layoutSubtreeIfNeeded()
+        let frame = field.convert(field.bounds, to: nil)
+        try #require(frame.width > 0 && frame.height > 0)
+        try click(CGPoint(x: frame.midX, y: frame.midY), in: window)
+        let next = try #require(window.firstResponder as? NSTextView)
+        try #require(next === field.currentEditor())
+        next.insertText("探", replacementRange: .init(location: NSNotFound, length: 0))
+        #expect(field.stringValue.contains("探"))
+        try await settle(host) { accessibilityNode(host, identifier: "notebook-search-no-match") != nil }
+        #expect(paper.selectedRange() == selected)
+        let expected = original + "nihao你好"
+        #expect(paper.string == expected && notebook.continuousText == expected)
+        #expect(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: directory).continuousText == expected)
+    }
+
     @Test func surroundingClicksOpenProductionSearchWithoutTouchingTheDocument() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

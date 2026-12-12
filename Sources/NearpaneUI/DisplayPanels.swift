@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import NearpaneCore
 
 /// All panels share one Host. Secondary controllers are deliberately constructed without domain modules.
@@ -79,6 +80,7 @@ import NearpaneCore
     private var pendingSpaceOpenings = Set<String>()
     private var observedTransientWindows = Set<ObjectIdentifier>()
     private let fullscreen: FullscreenPresentation
+    private var excludedSidebar = ExcludedSidebarPresentation()
     public var refresh: (() -> Void)? {
         didSet { fullscreen.refresh = refresh; primary.exposureDidChange = refresh }
     }
@@ -486,6 +488,30 @@ import NearpaneCore
         fullscreen.sessionBoundary(uptime: ProcessInfo.processInfo.systemUptime)
         publishOwnership(previous: previous)
     }
+    private func needsOwnRail(on screen: ScreenGeometry) -> Bool {
+        // Without a display-specific reader, only an unambiguous single,
+        // unmirrored display can qualify. Do not infer a multi-screen target.
+        guard !host.configuration.surfaceHidden,
+              !wallpaperHeld, !wallpaperAwaitingOrdinary,
+              (host.configuration.displays[screen.id]?.fullscreenTools ?? .init()).enabled,
+              let panel = primary.window, panel.collectionBehavior.contains(.fullScreenNone),
+              panel.collectionBehavior.contains(.canJoinAllSpaces),
+              fullscreen.isVisible || (primary.hasPlacement && !primary.captureSuppressed && !panel.occlusionState.contains(.visible)
+                  && (panel.isVisible || !panel.isOnActiveSpace)),
+              NSScreen.screens.count == 1, let native = NSScreen.screens.first,
+              let number = native.deviceDescription[.init("NSScreenNumber")] as? NSNumber,
+              CGDisplayIsInMirrorSet(number.uint32Value) == 0,
+              let uuid = CGDisplayCreateUUIDFromDisplayID(number.uint32Value)?.takeRetainedValue(),
+              CFUUIDCreateString(nil, uuid) as String == screen.id,
+              !AXIsProcessTrusted(), let front = NSWorkspace.shared.frontmostApplication,
+              front.activationPolicy == .regular else { return false }
+        let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
+            kCGNullWindowID) as? [[String: Any]]
+        return excludedSidebar.resolve(rows: rows, bounds: CGDisplayBounds(number.uint32Value),
+            front: front.processIdentifier, ordinaryPanel: primary.hasPlacement ? UInt32(exactly: panel.windowNumber) : nil,
+            continuing: fullscreen.isVisible)
+    }
+
     public func update(screens: [ScreenGeometry], presentingOnly displayID: String? = nil) {
         guard !stopped, !withdrawingForTermination else { return }
         // A click may unfold the panel once. Later observation ticks must leave it
@@ -537,14 +563,26 @@ import NearpaneCore
         } else {
             appFullscreenDisplay = nil
         }
+        let ownRail: String?
+        if appFullscreenDisplay == nil, host.isPublicRelease, !suspended, missionControl != .exposed,
+           displayID == nil, screens.count == 1, let screen = identified.first,
+           !ownedOrdinaryDisplays.contains(screen.id), needsOwnRail(on: screen) {
+            ownRail = screen.id
+        } else {
+            excludedSidebar = .init()
+            ownRail = nil
+        }
         let suppressed = Set(identified.compactMap { screen in
             let witness = fixtureFullscreen?(screen.id)
             let sampleUptime = ProcessInfo.processInfo.systemUptime
             return fullscreen.sample(screen: screen, override: witness, now: now, uptime: sampleUptime,
                                      suspended: suspended, systemOverview: emptyDesktopSystemOverview(at: sampleUptime),
                                      ownedOrdinaryWindow: ownedOrdinaryDisplays.contains(screen.id),
-                                     appFullscreenDisplay: appFullscreenDisplay) ? screen.id : nil
+                                     appFullscreenDisplay: appFullscreenDisplay ?? ownRail) ? screen.id : nil
         })
+        // An inaccessible sidebar never authorizes changing another app's
+        // frame. Preserve its last committed reservation on this path.
+        let boundaryFullscreen = suppressed.filter { $0 != ownRail }
         let hasTools = prefs.contains { $0.enabled && BuiltinCatalog.sidebarTools.contains($0.id) } || !host.registry.pinnedModules.isEmpty
         let plans = ordinary.map { plan -> DisplaySurfacePlan in
             let content: PanelContent
@@ -589,7 +627,7 @@ import NearpaneCore
         guard let main = plans.first(where: \.primary) else {
             stopObservingClicks()
             primary.removePlacement(); fullscreen.hide()
-            domains?.boundary?.setPresentationFrames([:], screens: screens, fullscreenDisplays: suppressed)
+            domains?.boundary?.setPresentationFrames([:], screens: screens, fullscreenDisplays: boundaryFullscreen)
             return
         }
         // Withdraw or move the unique domain panel before its old display presents a Space-only panel.
@@ -630,7 +668,7 @@ import NearpaneCore
                 presentationFrames[id] = .init(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height)
             }
         }
-        domains?.boundary?.setPresentationFrames(presentationFrames, screens: screens, fullscreenDisplays: suppressed)
+        domains?.boundary?.setPresentationFrames(presentationFrames, screens: screens, fullscreenDisplays: boundaryFullscreen)
         observeClicksIfNeeded()
         if let screen = screens.first(where: { $0.id == main.id }),
            displayID == nil || main.id == displayID {

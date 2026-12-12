@@ -826,6 +826,18 @@ public struct FileTraySurface: View {
         selection.retain(surviving)
     }
 
+    // A normal single click must not hide the only way to add a second
+    // row without a modifier. Preserve that first row on entering multi-select.
+    var selectionEntryTitle: String? {
+        selecting ? nil : (selection.ids.isEmpty ? "选择" : "多选")
+    }
+
+    func select(_ id: UUID, in order: [UUID], flags: NSEvent.ModifierFlags) {
+        guard order.contains(id) else { return }
+        selection.select(id, in: order, extending: flags.contains(.shift),
+                         toggling: selecting || flags.contains(.command))
+    }
+
     func selectAll(in order: [UUID]) {
         selection.ids = Set(order)
         selection.anchor = order.first
@@ -877,6 +889,11 @@ fileprivate struct FileArchiveLoadedContent {
         let originHints = content?.originHints ?? [:]
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
+                if let title = state.selectionEntryTitle {
+                    Button(title) { state.selecting = true }
+                        .allowsWindowActivationEvents()
+                        .disabled(files.isEmpty).accessibilityIdentifier("file-archive-select")
+                }
                 if state.selecting || !state.selection.ids.isEmpty {
                     Button("全选") { state.selectAll(in: order) }
                         .disabled(files.isEmpty).accessibilityIdentifier("file-archive-select-all")
@@ -889,9 +906,6 @@ fileprivate struct FileArchiveLoadedContent {
                             .help("将所选保存副本移到废纸篓")
                             .disabled(module.mutations > 0).accessibilityIdentifier("file-archive-delete")
                     }
-                } else {
-                    Button("选择") { state.selecting = true }.disabled(files.isEmpty)
-                        .accessibilityIdentifier("file-archive-select")
                 }
                 if state.selection.ids.count == 1,
                    let selected = files.first(where: { state.selection.ids.contains($0.id) }) {
@@ -1079,8 +1093,7 @@ fileprivate struct FileArchiveLoadedContent {
     }
 
     private func select(_ file: SavedTrayFile, order: [UUID], flags: NSEvent.ModifierFlags) {
-        state.selection.select(file.id, in: order, extending: flags.contains(.shift),
-            toggling: state.selecting || flags.contains(.command))
+        state.select(file.id, in: order, flags: flags)
     }
 
     private func remove(_ ids: Set<UUID>, from displayed: [SavedTrayFile]) {

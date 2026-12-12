@@ -32,6 +32,13 @@ struct ArchiveFileExport: Identifiable, Transferable {
         return provider
     }
 
+    // SwiftUI can materialize a public file URL as a temporary copy. A
+    // return to this process needs the original record URL so its owner
+    // can reject a self-drop without suppressing same-named external files.
+    static let localRecordType = UTType(tag: "application/vnd.holdsnow.nearpane.saved-file-url",
+                                        tagClass: .mimeType, conformingTo: .data)
+        ?? UTType(exportedAs: "com.holdsnow.nearpane.saved-file-url", conformingTo: .data)
+
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .fileURL) { (item: Self) in
             // Keep the saved copy's native file URL, including its UUID parent
@@ -39,6 +46,10 @@ struct ArchiveFileExport: Identifiable, Transferable {
             try FileQuickLookSession.ownedURL(item.file, root: item.root).dataRepresentation
         }
         .suggestedFileName { $0.file.url.lastPathComponent }
+        DataRepresentation(exportedContentType: Self.localRecordType) { (item: Self) in
+            try FileQuickLookSession.ownedURL(item.file, root: item.root).dataRepresentation
+        }
+        .visibility(.ownProcess)
     }
 }
 
