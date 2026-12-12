@@ -56,10 +56,11 @@ try:
     identity = ["--expected-source", os.environ["USAGE_SOURCE"], "--version", os.environ["USAGE_VERSION"], "--build", os.environ["USAGE_BUILD"]]
     theme = args.sequence % 4
     if theme == 0:
-        if args.sequence // 4 in (43, 44):
+        if args.sequence // 4 in (43, 44, 45):
             scenario("finder-receiver-control", ["python3", tools/"usage-009-files-filter.py"],
                      {"APP":str(args.app), "OUT":str(out/"finder-receiver-control"),
-                      "NP_FINDER_RECEIVER_CONTROL":"1"}, budget=140)
+                      "NP_FINDER_RECEIVER_CONTROL":"1",
+                      "NP_FINDER_REPLACED_SOURCE":"1" if args.sequence // 4 == 45 else "0"}, budget=140)
         elif (tuple(map(int, os.environ["USAGE_VERSION"].split("."))) >= (0, 0, 11)
                 and args.sequence // 4 not in (18, 21) and ((args.sequence // 4) % 3 == 0 or args.sequence // 4 in (13, 14))):
             scenario("archive-multi-delivery", ["python3", tools/"usage-009-files-filter.py"],
