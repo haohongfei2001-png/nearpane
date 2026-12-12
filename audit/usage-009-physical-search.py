@@ -102,7 +102,24 @@ if os.environ.get("NP_CAMERA_CANCEL_RETURN") == "1":
         click(camera)
         observe_camera("02-default-start")
         if not node(cancel).get("frame"):
-            raise RuntimeError("Default capture did not expose a cancel control")
+            guidance = "product-permission-guidance-close"
+            if not node(guidance).get("frame"):
+                raise RuntimeError("Default capture did not expose a cancel control")
+            observe_camera("02a-permission-guide")
+            click(guidance)
+            if node(guidance).get("frame"):
+                raise RuntimeError("Permission guide still visible after deferring")
+            click(memo)
+            observe_camera("02b-after-defer-notebook")
+            click(camera)
+            observe_camera("02c-camera-retry")
+            if not node(cancel).get("frame"):
+                guide_returned = bool(node(guidance).get("frame"))
+                event("camera-permission-retry", guidanceReturned=guide_returned,
+                      modesTested=False, cancelTested=False)
+                if guide_returned:
+                    click(guidance)
+                raise RuntimeError("Capture mode controls unavailable after permission deferral and retry")
         click(modes[1])
         observe_camera("03-region")
         click(cancel)
