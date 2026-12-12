@@ -25,8 +25,8 @@
 
 ## 3. 开发分支与产品线边界
 
-- **Stable 当前候选：** 在 `feature/stable-012-continuity` 及其 PR #70 上继续完成 0.0.12。PR #70 合并前，不另建平行 Stable 主线；独立工作应以该候选为基线并明确 PR 目标。
-- **main：** 长期集成与正式发行基线。PR #70 合并后，后续 Stable 工作从最新 main 建立短期分支。
+- **Stable 开发线**　0.0.12（132）已经发行，#70 已合并。0.0.13（开发构建 133）在 `feature/stable-013-adaptive` 与 [Draft PR #75](https://github.com/haohongfei2001-png/nearpane/pull/75) 推进。继承 132 的公开发行源码和发布后 main，延续问题中心原有编号与未完成验证。
+- **main**　长期集成与正式发行基线。下一版功能留在开发分支，正式发行仍须单独授权。
 - **Beta R4：** 仅在 PR #16 / `pro/independent-stage-engine-20261126` 推进。不得覆盖 Stable、公开下载、签名更新源或用户日常安装；R4 的工程通过不等于 Beta 正式发行资格。
 - 不强推、不重写他人提交，不覆盖其他活跃分支。合并前核对文件差异、提交继承、活动 PR 和工作流依赖。
 

@@ -1,13 +1,14 @@
-import Foundation
+import AppKit
+import NearpaneCore
 import Testing
 @testable import NearpaneUI
 
 struct StageManagerPanelPlacementTests {
     private let visible = CGRect(x: 0, y: 0, width: 1470, height: 923)
-    private let desired = CGRect(x: 1222, y: 595, width: 240, height: 320)
+    private let desired = CGRect(x: 1222, y: 8, width: 240, height: 907)
 
-    // WindowManager geometry from native-stage-same-edge-ef71, converted from
-    // WindowServer's top-left coordinates using that display's 956pt height.
+    // Real right-side icon/thumbnail pairs from native-stage-same-edge-ef71.
+    // Their raw WindowServer bounds use a 956 pt, top-left-origin display.
     private let rightRail = [
         CGRect(x: 1411, y: 680, width: 66, height: 82), CGRect(x: 1354, y: 696, width: 100, height: 119),
         CGRect(x: 1411, y: 554, width: 66, height: 82), CGRect(x: 1367, y: 583, width: 88, height: 106),
@@ -16,91 +17,91 @@ struct StageManagerPanelPlacementTests {
         CGRect(x: 1411, y: 71, width: 66, height: 82), CGRect(x: 1343, y: 108, width: 112, height: 172)
     ]
 
-    private func hasGap(_ panel: CGRect, from rectangles: [CGRect], in screen: CGRect) -> Bool {
-        rectangles.allSatisfy { rectangle in
-            let occupied = rectangle.intersection(screen).insetBy(dx: -8, dy: -8)
-            return panel.maxX <= occupied.minX || panel.minX >= occupied.maxX
-                || panel.maxY <= occupied.minY || panel.minY >= occupied.maxY
-        }
+    @Test func rightRailLimitsHeightWithoutMovingTheWorkbenchInward() {
+        let result = StageManagerPanelPlacement.verticalBand(for: desired, in: visible, avoiding: rightRail)
+        #expect(result == CGRect(x: 1222, y: 823, width: 240, height: 92))
+        #expect(result.maxX == desired.maxX && result.maxY == desired.maxY)
+        #expect(rightRail.allSatisfy { !result.intersects($0) })
+        let shuffled = Array(rightRail.reversed()) + rightRail
+        #expect(StageManagerPanelPlacement.verticalBand(for: desired, in: visible, avoiding: shuffled) == result)
+        #expect(StageManagerPanelPlacement.verticalBand(for: desired, in: visible, avoiding: []) == desired)
     }
 
-    @Test func observedRightRailUsesTheNearestFullSizeFreePosition() {
-        let result = StageManagerPanelPlacement.frame(desired, in: visible, avoiding: rightRail, horizontal: false)
-        #expect(result == CGRect(x: 1106, y: 595, width: 240, height: 320))
-        #expect(result.size == desired.size && visible.contains(result))
-        #expect(hasGap(result, from: rightRail, in: visible))
-        #expect(StageManagerPanelPlacement.frame(desired, in: visible, avoiding: rightRail, horizontal: false) == result)
-        #expect(StageManagerPanelPlacement.frame(desired, in: visible, avoiding: [], horizontal: false) == desired)
-    }
-
-    @Test func leftRailMirrorsTheSamePlacementWithoutChangingSize() {
+    @Test func leftRailAndNonzeroDisplayOriginsUseTheSameBudget() {
         func mirror(_ rect: CGRect) -> CGRect {
             CGRect(x: visible.maxX - rect.maxX, y: rect.minY, width: rect.width, height: rect.height)
         }
-        let original = mirror(desired), rail = rightRail.map(mirror)
-        let result = StageManagerPanelPlacement.frame(original, in: visible, avoiding: rail, horizontal: false)
-        #expect(result == CGRect(x: 124, y: 595, width: 240, height: 320))
-        #expect(result.size == original.size && hasGap(result, from: rail, in: visible))
-    }
-
-    @Test func aFreeSlotAlongTheSameEdgeTakesPriorityOverAnInwardMove() {
-        let screen = CGRect(x: 0, y: 0, width: 1200, height: 900)
-        let original = CGRect(x: 8, y: 572, width: 240, height: 320)
-        let rail = [CGRect(x: 8, y: 700, width: 140, height: 160)]
-        let result = StageManagerPanelPlacement.frame(original, in: screen, avoiding: rail, horizontal: false)
-        #expect(result == CGRect(x: 8, y: 372, width: 240, height: 320))
-        #expect(hasGap(result, from: rail, in: screen))
-    }
-
-    @Test func topAndBottomHorizontalPanelsKeepTheirVerticalPosition() {
-        let screen = CGRect(x: 0, y: 0, width: 1200, height: 900)
-        for (y, railY) in [(772.0, 700.0), (8.0, 0.0)] {
-            let original = CGRect(x: 8, y: y, width: 500, height: 120)
-            let rail = [CGRect(x: 8, y: railY, width: 140, height: 160)]
-            let result = StageManagerPanelPlacement.frame(original, in: screen, avoiding: rail, horizontal: true)
-            #expect(result == CGRect(x: 156, y: y, width: 500, height: 120))
-            #expect(hasGap(result, from: rail, in: screen))
+        for offset in [CGSize.zero, CGSize(width: -1700, height: 300), CGSize(width: 1800, height: -1100)] {
+            func shifted(_ rect: CGRect) -> CGRect { rect.offsetBy(dx: offset.width, dy: offset.height) }
+            let original = shifted(mirror(desired))
+            let rail = rightRail.map { shifted(mirror($0)) }
+            let band = StageManagerPanelPlacement.verticalBand(for: original, in: shifted(visible), avoiding: rail)
+            #expect(band == shifted(CGRect(x: 8, y: 823, width: 240, height: 92)))
         }
     }
 
-    @Test func negativeAndNonzeroDisplayOriginsUseTheSameGlobalGeometry() {
-        for offset in [CGSize(width: -1700, height: 300), CGSize(width: 1800, height: -1100)] {
-            let screen = CGRect(x: 0, y: 0, width: 1200, height: 900).offsetBy(dx: offset.width, dy: offset.height)
-            let original = CGRect(x: 8, y: 572, width: 240, height: 320).offsetBy(dx: offset.width, dy: offset.height)
-            let rail = [CGRect(x: 8, y: 700, width: 140, height: 160).offsetBy(dx: offset.width, dy: offset.height)]
-            let result = StageManagerPanelPlacement.frame(original, in: screen, avoiding: rail, horizontal: false)
-            #expect(result == CGRect(x: 8, y: 372, width: 240, height: 320).offsetBy(dx: offset.width, dy: offset.height))
-            #expect(hasGap(result, from: rail, in: screen))
+    @Test func changingThumbnailCountReleasesOnlyTheSpaceThatActuallyCleared() {
+        let heights = stride(from: 0, through: rightRail.count, by: 2).map { count in
+            StageManagerPanelPlacement.verticalBand(for: desired, in: visible, avoiding: Array(rightRail.dropFirst(count))).height
         }
+        #expect(heights == [92, 218, 338, 517, 627, 907])
+        let topOnly = StageManagerPanelPlacement.verticalBand(for: desired, in: visible, avoiding: Array(rightRail.prefix(2)))
+        #expect(topOnly.height == 92) // no inward shift or jump underneath the only thumbnail
     }
 
-    @Test func anUnobstructedFrameIsPreservedExactly() {
+    @Test func centerAndBottomAnchorsRemainAtTheirOriginalCoordinates() {
+        let rail = [CGRect(x: 1400, y: 600, width: 70, height: 160)]
+        let bottom = StageManagerPanelPlacement.verticalBand(for: desired, in: visible, avoiding: rail, anchor: .bottom)
+        #expect(bottom == CGRect(x: 1222, y: 8, width: 240, height: 584))
+        let center = StageManagerPanelPlacement.verticalBand(for: desired, in: visible, avoiding: rail, anchor: .center)
+        #expect(center.midY == desired.midY && center.maxY == bottom.maxY)
+        #expect(center.minX == desired.minX && center.width == desired.width)
+    }
+
+    @Test func clearanceYieldsBeforeTheAnchorOrACompleteButton() {
+        let rail = CGRect(x: 1400, y: 700, width: 70, height: 147)
+        let result = StageManagerPanelPlacement.verticalBand(for: desired, in: visible, avoiding: [rail], minimumHeight: 68)
+        #expect(result.maxY == desired.maxY && result.height == 68)
+        #expect(result.minY == rail.maxY)
+        let taller = rail.insetBy(dx: 0, dy: -2)
+        let alternate = StageManagerPanelPlacement.verticalBand(for: desired, in: visible, avoiding: [taller])
+        #expect(alternate.maxY == taller.minY - 8)
+        #expect(alternate.minX == desired.minX && alternate.width == desired.width)
+        #expect(StageManagerPanelPlacement.verticalBand(for: desired, in: visible, avoiding: []) == desired)
+    }
+
+    @Test func anEntirelyObstructedEdgeDoesNotInventAvailableSpace() {
+        let rail = [0, 320, 640].map { CGRect(x: 1350, y: CGFloat($0), width: 120, height: 320) }
+        let result = StageManagerPanelPlacement.verticalBand(for: desired, in: visible, avoiding: rail)
+        #expect(result.height == 0 && result.maxX == desired.maxX)
+    }
+
+    @Test func oppositeSideFractionalAndExactlyTouchingFramesStayPut() {
         let original = CGRect(x: 8.25, y: 594.5, width: 240.5, height: 320.25)
-        #expect(StageManagerPanelPlacement.frame(original, in: visible, avoiding: rightRail, horizontal: false) == original)
-        #expect(StageManagerPanelPlacement.frame(desired, in: visible, avoiding: [], horizontal: false) == desired)
+        #expect(StageManagerPanelPlacement.verticalBand(for: original, in: visible, avoiding: rightRail) == original)
         let rail = [CGRect(x: 0, y: 600, width: 100, height: 100)]
         let touchingGap = CGRect(x: 108, y: 600, width: 240, height: 200)
-        #expect(StageManagerPanelPlacement.frame(touchingGap, in: visible, avoiding: rail, horizontal: false) == touchingGap)
+        #expect(StageManagerPanelPlacement.verticalBand(for: touchingGap, in: visible, avoiding: rail) == touchingGap)
     }
 
-    @Test func invalidCentralOversizedAndOtherDisplayWindowsDoNotDisplaceThePanel() {
+    @Test func invalidCentralOversizedAndOtherDisplayWindowsAreIgnored() {
         let screen = CGRect(x: -1600, y: 200, width: 1600, height: 900)
         let original = CGRect(x: -1592, y: 772, width: 240, height: 320)
         let ignored = [
-            CGRect(x: -1590, y: 220, width: 1580, height: 860), // Main window, not a thumbnail.
+            CGRect(x: -1590, y: 220, width: 1580, height: 860),
             CGRect(x: -1590, y: 210, width: 100, height: 880),
             CGRect(x: -900, y: 800, width: 100, height: 100),
             CGRect(x: 100, y: 800, width: 100, height: 100),
-            CGRect(x: -1660, y: 800, width: 100, height: 100), // Centre belongs to the neighbouring screen.
+            CGRect(x: -1660, y: 800, width: 100, height: 100),
             CGRect(x: -1592, y: 772, width: 0, height: 100),
             CGRect(x: -1592, y: 772, width: -100, height: 100),
             CGRect(x: CGFloat.nan, y: 772, width: 100, height: 100),
             CGRect(x: -1592, y: CGFloat.infinity, width: 100, height: 100)
         ]
-        #expect(StageManagerPanelPlacement.frame(original, in: screen, avoiding: ignored, horizontal: false) == original)
+        #expect(StageManagerPanelPlacement.verticalBand(for: original, in: screen, avoiding: ignored) == original)
     }
 
-    @Test func widthFallbackIgnoresWiderThumbnailsOutsideTheBoardHeight() {
+    @Test func horizontalPanelsOnlyLoseWidthToThumbnailsInsideTheirHeight() {
         let screen = CGRect(x: -1000, y: 0, width: 1000, height: 800)
         for left in [true, false] {
             let rail = [
@@ -108,30 +109,51 @@ struct StageManagerPanelPlacementTests {
                 CGRect(x: left ? -1000 : -120, y: 280, width: 120, height: 280),
                 CGRect(x: left ? -1000 : -72, y: 560, width: 72, height: 240)
             ]
-            // At 568 pt the panel exactly clears the middle thumbnail's
-            // safety gap. One point lower and both rectangles must count.
-            for (y, clearance) in [(600.0, 80.0), (568.0, 80.0), (567.0, 128.0)] {
+            for (y, clearance) in [(600.0, 80.0), (568.0, 80.0), (567.0, 128.0), (8.0, 208.0)] {
                 let original = CGRect(x: -992, y: y, width: 984, height: 180)
-                let result = StageManagerPanelPlacement.frame(original, in: screen, avoiding: rail, horizontal: true)
-                let x = screen.minX + (left ? clearance : 0)
-                #expect(result == CGRect(x: x, y: y, width: screen.width - clearance, height: original.height))
-                #expect(screen.contains(result) && hasGap(result, from: rail, in: screen))
-                #expect(StageManagerPanelPlacement.frame(original, in: screen, avoiding: [], horizontal: true) == original)
+                let result = StageManagerPanelPlacement.availableWidth(for: original, in: screen, avoiding: rail)
+                let x = screen.minX + (left ? clearance : 8)
+                #expect(result == CGRect(x: x, y: y, width: screen.width - 8 - clearance, height: original.height))
+                #expect(screen.contains(result) && rail.allSatisfy { !result.intersects($0) })
+                #expect(StageManagerPanelPlacement.availableWidth(for: original, in: screen, avoiding: []) == original)
             }
         }
     }
 
-    @Test func onlyViewportWidthChangesWhenNoFullSizePositionExists() {
+    @Test func bothRailsAreConsideredWhenBoundingTheHorizontalViewport() {
         let screen = CGRect(x: 0, y: 0, width: 1000, height: 800)
         let original = CGRect(x: 8, y: 600, width: 984, height: 180)
-        let rail = [0.0, 880.0].flatMap { x in
-            [CGRect(x: x, y: 0, width: 120, height: 240), CGRect(x: x, y: 240, width: 120, height: 240),
-             CGRect(x: x, y: 480, width: 120, height: 320)]
-        }
-        let result = StageManagerPanelPlacement.frame(original, in: screen, avoiding: rail, horizontal: true)
+        let rail = [0.0, 880.0].map { CGRect(x: $0, y: 480, width: 120, height: 320) }
+        let result = StageManagerPanelPlacement.availableWidth(for: original, in: screen, avoiding: rail)
         #expect(result == CGRect(x: 128, y: 600, width: 744, height: 180))
-        #expect(result.height == original.height && screen.contains(result))
-        #expect(hasGap(result, from: rail, in: screen))
-        #expect(StageManagerPanelPlacement.frame(original, in: screen, avoiding: [], horizontal: true) == original)
+    }
+
+    @Test func conversionAcceptsOnlyVisibleSystemGeometryAndUsesTheMainScreenOrigin() {
+        func row(_ bounds: CGRect, owner: String = "WindowManager", layer: Int = 0, alpha: Double = 1) -> [String: Any] {
+            [kCGWindowOwnerName as String: owner, kCGWindowLayer as String: layer,
+             kCGWindowAlpha as String: alpha, kCGWindowBounds as String: bounds.dictionaryRepresentation]
+        }
+        let bounds = CGRect(x: 1354, y: 141, width: 100, height: 119)
+        let neighbour = bounds.offsetBy(dx: -2000, dy: -1300)
+        let result = StageManagerThumbnailObservation.frames(in: [
+            row(bounds), row(bounds, layer: 2), row(bounds, owner: "Editor"), row(bounds, alpha: 0),
+            row(neighbour), row(.zero), [:]
+        ], menuBarScreenTop: 956)
+        #expect(result == [rightRail[1].offsetBy(dx: -2000, dy: 1300), rightRail[1]])
+    }
+
+    @Test func transientReadDuringStageSwitchDoesNotReopenTheFullPanel() {
+        var observation = StageManagerThumbnailObservation()
+        let top = rightRail[1], lower = rightRail[3]
+        let screens = [visible]
+        #expect(observation.coalesced([top], on: screens) == [top])
+        #expect(observation.coalesced([], on: screens) == [top])
+        #expect(observation.coalesced([top], on: screens) == [top])
+        #expect(observation.coalesced([lower], on: screens) == [top, lower])
+        #expect(observation.coalesced([lower], on: screens) == [lower])
+        #expect(observation.coalesced([], on: screens) == [lower])
+        #expect(observation.coalesced([], on: screens).isEmpty)
+        #expect(observation.coalesced([top], on: screens) == [top])
+        #expect(observation.coalesced([], on: [visible.offsetBy(dx: 800, dy: 0)]).isEmpty)
     }
 }

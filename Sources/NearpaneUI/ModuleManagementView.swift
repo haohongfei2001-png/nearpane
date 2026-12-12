@@ -284,8 +284,13 @@ struct OfficialModuleControls: View {
             case .verifying:
                 ProgressView("正在安装…").controlSize(.small)
             case .failed(let message):
-                Button(installation.hasBundledArchive(id) ? "重新安装" : "重新下载") { switches.download(id, host: host, modules: modules) }
-                    .help(message).accessibilityIdentifier("module-download-retry-" + id)
+                if installation.requiresApplicationReplacement(id) {
+                    Link("获取完整应用", destination: PublicReleasePreset.downloadPage)
+                        .help(message).accessibilityIdentifier("module-recover-app-" + id)
+                } else {
+                    Button(installation.hasBundledArchive(id) ? "重新安装" : "重新下载") { switches.download(id, host: host, modules: modules) }
+                        .help(message).accessibilityIdentifier("module-download-retry-" + id)
+                }
                 Text(message).font(.caption2).foregroundStyle(.secondary).frame(maxWidth: 200).fixedSize(horizontal: false, vertical: true)
             case .installed:
                 HStack(spacing: 10) {

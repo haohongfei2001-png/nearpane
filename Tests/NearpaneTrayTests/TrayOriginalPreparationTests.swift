@@ -17,6 +17,20 @@ import RiftletCore
         override func startDragging(_ item: NSDraggingItem, event: NSEvent) { starts += 1 }
     }
 
+    @Test func nativeDragPreviewRemainsRenderableThroughThinCapturesAndRefits() {
+        _ = NSApplication.shared
+        let view = ObservedDrag(frame: NSRect(x: 0, y: 0, width: 100, height: 60))
+        for size in [CGSize(width: 0.01, height: 59), CGSize(width: 99, height: 0.01), .zero] {
+            view.imageSize = size
+            let frame = view.dragPreviewFrame
+            #expect(frame.width >= 1 && frame.height >= 1)
+            #expect(frame.midX == view.bounds.midX && frame.midY == view.bounds.midY)
+            #expect(view.imageFrame.size == size)
+        }
+        view.imageSize = CGSize(width: 81.75, height: 47.5)
+        #expect(view.dragPreviewFrame == view.imageFrame)
+    }
+
     @Test func delayedOriginalCannotBorrowANewPressOutsideTheTray() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

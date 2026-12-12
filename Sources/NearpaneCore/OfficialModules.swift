@@ -50,6 +50,14 @@ public struct OfficialModuleCatalog: Codable, Sendable {
 public enum OfficialModuleError: LocalizedError, Equatable {
     case catalog, integrity, signature, archive, notInstalled, busy, unsafePath, unavailable, notPublished, serverUnavailable
     case bundledArchiveMissing, bundledArchiveIntegrity, bundledArchiveSignature, bundledArchiveFormat
+    /// A retry of the same sealed archive cannot repair these failures.
+    public var requiresCompleteApplication: Bool {
+        switch self {
+        case .bundledArchiveMissing, .bundledArchiveIntegrity, .bundledArchiveSignature, .bundledArchiveFormat: true
+        default: false
+        }
+    }
+
     public var errorDescription: String? {
         switch self {
         case .catalog: "模块目录与当前 Nearpane 不匹配，请重新安装完整应用。"
@@ -92,6 +100,7 @@ public final class OfficialModuleStore {
     public private(set) var states: [String: OfficialModuleInstallation] = [:]
     public private(set) var catalogIssue: String?
     public private(set) var pendingCleanup = Set<String>()
+    private var replacementFailures = Set<String>()
     public let root: URL
     public let catalog: OfficialModuleCatalog?
     @ObservationIgnored private let bundledDirectory: URL?
@@ -101,10 +110,42 @@ public final class OfficialModuleStore {
     @ObservationIgnored private var busy = Set<String>()
     @ObservationIgnored private var mutations: [String: UInt64] = [:]
 
+    #if DEBUG
+    // Unpublished build 133 has no public downloads. Only its isolated test
+    // package carries these two reviewed archives. Never relabel their signed
+    // manifests, change the Host catalog or admit an ad-hoc module signature.
+    @ObservationIgnored private var developmentArchives: [String: OfficialModuleArtifact] = [:]
+
+    private static func developmentArchive(_ item: OfficialModuleArtifact) -> OfficialModuleArtifact {
+        let music = item.id == BuiltinCatalog.lyrics
+        let name = "Nearpane-0.0.12-132-" + (music ? "lyrics" : "riftlet") + ".zip"
+        let base = "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.12-132/"
+        return OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier, version: "0.0.12",
+            bundleName: item.bundleName, archiveName: name,
+            sha256: music ? "d22a88865806bdb35af149452d3555b83244037ffcc94847bf3e170675d1fc1e"
+                          : "8fa6e43931b4d9adc4cb2c35a9cf89b6b08577d2c8158a91907bb03095ffb93f",
+            byteCount: music ? 66_058 : 284_766, url: URL(string: base + name)!, teamID: item.teamID,
+            minimumHostBuild: 132, maximumHostBuild: 132, preinstalled: music)
+    }
+    #endif
+
     public convenience init(root: URL, bundle: Bundle = .main) {
         let file = bundle.url(forResource: "OfficialModules", withExtension: "json")
         let catalog = file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(OfficialModuleCatalog.self, from: $0) }
         let build = Int(bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
+        #if DEBUG
+        if build == 133, PublicReleasePreset.version == "0.0.13",
+           let directory = bundle.resourceURL?.appendingPathComponent("DevelopmentModules"),
+           FileManager.default.fileExists(atPath: directory.path) {
+            self.init(root: root, catalog: catalog, hostBuild: build, bundledDirectory: directory)
+            if let validated = self.catalog {
+                for entry in validated.modules {
+                    developmentArchives[entry.id] = Self.developmentArchive(entry)
+                }
+            }
+            return
+        }
+        #endif
         self.init(root: root, catalog: catalog, hostBuild: build,
                   bundledDirectory: bundle.resourceURL?.appendingPathComponent("BundledModules"))
     }
@@ -124,8 +165,27 @@ public final class OfficialModuleStore {
         for id in PublicReleasePreset.moduleIDs { states[id] = .notInstalled }
     }
 
-    public func artifact(_ id: String) -> OfficialModuleArtifact? { catalog?.modules.first { $0.id == id } }
+    public func artifact(_ id: String) -> OfficialModuleArtifact? {
+        #if DEBUG
+        if let reviewed = developmentArchives[id] { return reviewed }
+        #endif
+        return catalog?.modules.first { $0.id == id }
+    }
     public func state(_ id: String) -> OfficialModuleInstallation { states[id] ?? .notInstalled }
+
+    public func requiresApplicationReplacement(_ id: String) -> Bool {
+        guard case .failed = state(id) else { return false }
+        return replacementFailures.contains(id)
+    }
+
+    private func recordFailure(_ error: any Error, for id: String) {
+        if (error as? OfficialModuleError)?.requiresCompleteApplication == true {
+            replacementFailures.insert(id)
+        } else {
+            replacementFailures.remove(id)
+        }
+        states[id] = .failed(error.localizedDescription)
+    }
     /// This chooses the installation source, not its trust status. A bundled
     /// archive must still pass the same hash, manifest and signature checks.
     public func hasBundledArchive(_ id: String) -> Bool {
@@ -139,26 +199,19 @@ public final class OfficialModuleStore {
     /// No network on first launch. A deleted preinstalled module is not resurrected.
     public func prepare() async {
         guard let catalog else { return }
-        for item in catalog.modules {
+        for entry in catalog.modules {
+            guard let item = artifact(entry.id) else { continue }
             // Startup probes must not take over an explicit operation.
             guard !busy.contains(item.id) else { continue }
             let mutation = mutations[item.id, default: 0]
             do {
                 try Self.safeDirectory(root)
-                try Self.checkPath(tombstone(item))
-                if FileManager.default.fileExists(atPath: tombstone(item).path) {
-                    // Deletion intent is written before removal. A crash in
-                    // between must not let leftover files resurrect the module.
-                    states[item.id] = .notInstalled
-                    if FileManager.default.fileExists(atPath: installedContainer(item).path) {
-                        pendingCleanup.insert(item.id)
-                    } else { pendingCleanup.remove(item.id) }
-                    continue
-                }
+                if try honorRemoval(item) { continue }
                 if FileManager.default.fileExists(atPath: installedURL(item).path) {
                     do {
                         let installed = try await validateInstalled(item)
                         guard mutations[item.id, default: 0] == mutation else { continue }
+                        if try honorRemoval(item) { continue }
                         states[item.id] = .installed(version: installed.version)
                     } catch OfficialModuleError.integrity where item.preinstalled && mutations[item.id, default: 0] == mutation &&
                         !FileManager.default.fileExists(atPath: tombstone(item).path) {
@@ -168,12 +221,13 @@ public final class OfficialModuleStore {
                         guard let bundledDirectory else { throw OfficialModuleError.bundledArchiveMissing }
                         try await installBundledArchive(bundledDirectory.appendingPathComponent(item.archiveName), item: item, preparingAt: mutation)
                     }
-                } else if item.preinstalled && !FileManager.default.fileExists(atPath: tombstone(item).path),
-                          let bundledDirectory {
+                } else if item.preinstalled, let bundledDirectory {
                     try await installBundledArchive(bundledDirectory.appendingPathComponent(item.archiveName), item: item, preparingAt: mutation)
+                } else {
+                    states[item.id] = .notInstalled
                 }
             } catch {
-                if mutations[item.id, default: 0] == mutation { states[item.id] = .failed(error.localizedDescription) }
+                if mutations[item.id, default: 0] == mutation { recordFailure(error, for: item.id) }
             }
         }
     }
@@ -198,17 +252,15 @@ public final class OfficialModuleStore {
                 try Task.checkCancellation()
                 try await installArchive(downloaded, item: item)
             }
-            try Self.checkPath(tombstone(item))
-            if FileManager.default.fileExists(atPath: tombstone(item).path) {
-                try FileManager.default.removeItem(at: tombstone(item))
-            }
-            pendingCleanup.remove(id)
         } catch {
-            // A failed update must leave the previous valid installation usable.
-            if !FileManager.default.fileExists(atPath: tombstone(item).path), let installed = try? await validateInstalled(item) {
+            // A failed retry must not hide the cleanup action for a partly
+            // removed installation, or re-enable it via its surviving receipt.
+            let removed = try? honorRemoval(item)
+            if removed == true, pendingCleanup.contains(id) { throw error }
+            if removed == false, let installed = try? await validateInstalled(item) {
                 states[id] = .installed(version: installed.version)
             }
-            else { states[id] = .failed(error.localizedDescription) }
+            else { recordFailure(error, for: id) }
             throw error
         }
     }
@@ -227,9 +279,11 @@ public final class OfficialModuleStore {
             try await Task.detached {
                 try Self.safeDirectory(root)
                 try Self.checkPath(installed)
-                try Self.checkPath(removed)
                 // Publish deletion intent first, so a crash cannot silently reinstall music.
-                try Data("removed\n".utf8).write(to: removed, options: .atomic)
+                // Retrying cleanup needs no new write in the marker's parent.
+                if try !Self.hasRemovalMarker(removed) {
+                    try Data("removed\n".utf8).write(to: removed, options: .atomic)
+                }
             }.value
         } catch {
             // A failed marker write has not committed removal. If we cancelled
@@ -240,7 +294,7 @@ public final class OfficialModuleStore {
                    let installed = try? await validateInstalled(item) {
                     states[id] = .installed(version: installed.version)
                 } else {
-                    states[id] = .failed(error.localizedDescription)
+                    recordFailure(error, for: id)
                 }
             }
             throw error
@@ -261,15 +315,13 @@ public final class OfficialModuleStore {
         guard isInstalled(id), let item = artifact(id), !busy.contains(id) else { return false }
         let mutation = mutations[id, default: 0]
         do {
-            try Self.checkPath(tombstone(item))
-            guard !FileManager.default.fileExists(atPath: tombstone(item).path) else {
-                states[id] = .notInstalled; return false
-            }
+            if try honorRemoval(item) { return false }
             try await validateInstalled(item)
-            return !Task.isCancelled && mutations[id, default: 0] == mutation && isInstalled(id) && !busy.contains(id)
+            guard !Task.isCancelled, mutations[id, default: 0] == mutation, isInstalled(id), !busy.contains(id) else { return false }
+            return try !honorRemoval(item)
         }
         catch {
-            if mutations[id, default: 0] == mutation { states[id] = .failed(error.localizedDescription) }
+            if mutations[id, default: 0] == mutation { recordFailure(error, for: id) }
             return false
         }
     }
@@ -281,7 +333,33 @@ public final class OfficialModuleStore {
         root.appendingPathComponent("Installed", isDirectory: true).appendingPathComponent(item.id, isDirectory: true)
     }
     private func tombstone(_ item: OfficialModuleArtifact) -> URL { root.appendingPathComponent(item.id + ".removed") }
+
+    nonisolated private static func hasRemovalMarker(_ url: URL) throws -> Bool {
+        try checkPath(url)
+        var info = stat()
+        if lstat(url.path, &info) != 0 {
+            if errno == ENOENT { return false }
+            throw OfficialModuleError.unsafePath
+        }
+        guard info.st_mode & S_IFMT == S_IFREG else { throw OfficialModuleError.unsafePath }
+        return true
+    }
+
+    /// A removal remains committed until an explicit reinstall clears its
+    /// marker. Surface the same cleanup action before and after a restart.
+    private func honorRemoval(_ item: OfficialModuleArtifact) throws -> Bool {
+        guard try Self.hasRemovalMarker(tombstone(item)) else { return false }
+        states[item.id] = .notInstalled
+        if FileManager.default.fileExists(atPath: installedContainer(item).path) { pendingCleanup.insert(item.id) }
+        else { pendingCleanup.remove(item.id) }
+        return true
+    }
+
     private func bundledArchive(_ item: OfficialModuleArtifact) -> URL? {
+        #if DEBUG
+        // A missing or damaged local fixture must fail verification locally.
+        if developmentArchives[item.id] != nil { return bundledDirectory?.appendingPathComponent(item.archiveName) }
+        #endif
         guard item.preinstalled, let bundledDirectory else { return nil }
         let archive = bundledDirectory.appendingPathComponent(item.archiveName)
         return FileManager.default.fileExists(atPath: archive.path) ? archive : nil
@@ -340,6 +418,9 @@ public final class OfficialModuleStore {
             // Signed 131 engineering package, Release 477553242. Existing
             // receipts only. No distribution URL or manifest is republished.
             (131, "0.0.11", 284_765, "3683e9de32a8929d7914c26965accc8583e93348e981f513aaad183766af3735"),
+            // Released 132, module asset 866728367. The resource adapter
+            // inputs are unchanged in 133; keep the original signed manifest.
+            (132, "0.0.12", 284_766, "8fa6e43931b4d9adc4cb2c35a9cf89b6b08577d2c8158a91907bb03095ffb93f"),
         ]
         guard let pin = reviewed.first(where: {
             $0.build < hostBuild && $0.sha256 == receipt.archiveSHA256 && $0.version == receipt.version
@@ -389,16 +470,9 @@ public final class OfficialModuleStore {
             try signature(unpacked, item)
         }.value
         try Task.checkCancellation()
-        if let mutation {
-            guard mutations[item.id, default: 0] == mutation, !busy.contains(item.id) else { return }
-            try Self.checkPath(tombstone(item))
-            if FileManager.default.fileExists(atPath: tombstone(item).path) {
-                states[item.id] = .notInstalled
-                if FileManager.default.fileExists(atPath: installedContainer(item).path) { pendingCleanup.insert(item.id) }
-                else { pendingCleanup.remove(item.id) }
-                return
-            }
-        }
+        if let mutation, mutations[item.id, default: 0] != mutation || busy.contains(item.id) { return }
+        if mutation != nil, try honorRemoval(item) { return }
+        let removed = try mutation == nil && Self.hasRemovalMarker(tombstone(item))
         let receipt = OfficialModuleReceipt(format: 1, id: item.id, archiveSHA256: item.sha256, version: item.version, installedAt: Date())
         // The receipt is a sibling of the signed bundle. No sealed contents change.
         try JSONEncoder().encode(receipt).write(to: staging.appendingPathComponent("install-receipt.json"), options: .atomic)
@@ -410,6 +484,11 @@ public final class OfficialModuleStore {
             guard renameatx_np(AT_FDCWD, staging.path, AT_FDCWD, destination.path, UInt32(RENAME_SWAP)) == 0
             else { throw CocoaError(.fileWriteUnknown) }
         } else { try FileManager.default.moveItem(at: staging, to: destination) }
+        // Publish installation only after committing both the new contents
+        // and the explicit reversal of a prior removal. Never delete a tree
+        // at a path that should contain just a marker file.
+        if removed && unlink(tombstone(item).path) != 0 { throw CocoaError(.fileWriteUnknown) }
+        pendingCleanup.remove(item.id)
         states[item.id] = .installed(version: item.version)
     }
 

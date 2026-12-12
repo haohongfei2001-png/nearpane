@@ -2,6 +2,46 @@ import AppKit
 import ApplicationServices
 import NearpaneCore
 
+/// When AppKit has excluded our all-Spaces, fullScreenNone panel, keep a way
+/// to reach our own tools. This is not a native window or Space observation.
+/// A maximized window, an occluded panel or an incomplete read alone cannot
+/// qualify. Never inspect window names or pixels.
+struct ExcludedSidebarPresentation {
+    private var previous: (pid: pid_t, content: UInt32, panel: UInt32)?
+
+    static func missingFromActiveSpace(_ panel: Int, numbers: [NSNumber]?) -> Bool {
+        guard panel > 0, let numbers, !numbers.isEmpty else { return false }
+        return !numbers.contains { $0.intValue == panel }
+    }
+
+    mutating func resolve(rows: [[String: Any]]?, bounds: CGRect, front: pid_t,
+                          ordinaryPanel: UInt32?, continuing: Bool) -> Bool {
+        let prior = continuing ? previous : nil
+        previous = nil
+        // The ordinary panel is withdrawn after switching to the rail.
+        // Only the same foreground window can continue that presentation.
+        guard let panel = ordinaryPanel ?? prior?.panel, panel > 0,
+              front > 0, front != getpid(), !bounds.isEmpty, let rows else { return false }
+        var content: UInt32?
+        for row in rows {
+            guard let number = (row[kCGWindowNumber as String] as? NSNumber)?.uint32Value,
+                  number != panel else { return false }
+            guard (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == front,
+                  (row[kCGWindowLayer as String] as? NSNumber)?.intValue == 0,
+                  ((row[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 0) > 0,
+                  let raw = row[kCGWindowBounds as String] as? [String: Any],
+                  let rect = CGRect(dictionaryRepresentation: raw as CFDictionary),
+                  rect == bounds else { continue }
+            guard content == nil else { return false }
+            content = number
+        }
+        guard let content, content > 0, ordinaryPanel != nil ||
+            (prior?.pid == front && prior?.content == content) else { return false }
+        previous = (front, content, panel)
+        return true
+    }
+}
+
 /// Presentation owns no AX writer, workspace switcher, speech engine or attachment queue.
 @MainActor final class FullscreenPresentation {
     private let host: HostSession
@@ -75,7 +115,7 @@ import NearpaneCore
         if state.phase == .native {
             host.reportFullscreen(state.permitsTool(at: uptime)
                 ? "已识别本屏原生全屏，普通面板已收起。"
-                : "全屏状态暂时无法核对，侧栏仍可从竖条展开。", on: id)
+                : "全屏状态暂时无法核对，可使用屏幕边缘的按钮板。", on: id)
         } else if restoredOwnPresentation {
             host.reportFullscreen(nil, on: id)
         } else if accepted, state.returnEvidence == .unconfirmedSource {

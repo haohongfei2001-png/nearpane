@@ -1,7 +1,7 @@
 name: Stable development
 on:
   push:
-    branches: [feature/0.0.6-stable-maturity, feature/stable-006-integration, feature/stable-007-core-experience, feature/stable-008-dual-surface, fix/stable-009-maturity, feature/stable-010-experience, feature/continuous-workbench, feature/stable-012-continuity]
+    branches: [feature/0.0.6-stable-maturity, feature/stable-006-integration, feature/stable-007-core-experience, feature/stable-008-dual-surface, fix/stable-009-maturity, feature/stable-010-experience, feature/continuous-workbench, feature/stable-012-continuity, feature/stable-013-adaptive]
     paths:
       - 'Sources/**'
       - 'Tests/**'
@@ -86,7 +86,7 @@ jobs:
         run: |
           mkdir -p build/stable-development
           set -o pipefail
-          if [[ "${{ github.ref_name }}" == "feature/continuous-workbench" || "${{ github.ref_name }}" == "feature/stable-012-continuity" ]]; then
+          if [[ "${{ github.ref_name }}" == "feature/continuous-workbench" || "${{ github.ref_name }}" == "feature/stable-012-continuity" || "${{ github.ref_name }}" == "feature/stable-013-adaptive" ]]; then
             xcrun swiftc -parse-as-library -swift-version 6 scripts/acceptance/stable-maturity/drop-fixture.swift -o build/stable-development/archive-drop-fixture
             export NEARPANE_ARCHIVE_DRAG_FIXTURE="$PWD/build/stable-development/archive-drop-fixture"
           fi
@@ -108,10 +108,10 @@ jobs:
             exit 1
           fi
       - name: Preserve native receipts before the independent application build
-        if: ${{ !cancelled() && (failure() || (github.ref_name == 'feature/continuous-workbench' || github.ref_name == 'feature/stable-012-continuity')) }}
+        if: ${{ !cancelled() && (failure() || (github.ref_name == 'feature/continuous-workbench' || github.ref_name == 'feature/stable-012-continuity' || github.ref_name == 'feature/stable-013-adaptive')) }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Nearpane-stable-test-${{ (github.ref_name == 'feature/continuous-workbench' || github.ref_name == 'feature/stable-012-continuity') && 'receipts' || 'failure' }}-${{ runner.arch }}-${{ github.sha }}
+          name: Nearpane-stable-test-${{ (github.ref_name == 'feature/continuous-workbench' || github.ref_name == 'feature/stable-012-continuity' || github.ref_name == 'feature/stable-013-adaptive') && 'receipts' || 'failure' }}-${{ runner.arch }}-${{ github.sha }}
           path: |
             build/stable-development/tests.log
             build/stable-development/native-test-images
@@ -137,8 +137,25 @@ jobs:
         if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         run: |
           set -o pipefail
-          python3 scripts/public-release.py prepare build/debug/Nearpane.app build/stable-development/package --identity - 2>&1 | tee build/stable-development/prepare.log
+          source_app=build/debug/Nearpane.app
+          if [[ "$GITHUB_REF_NAME" == "feature/stable-013-adaptive" ]]; then
+            python3 -B scripts/acceptance/development-modules.py
+            source_app=build/stable-development/isolated/Nearpane.app
+          fi
+          python3 scripts/public-release.py prepare "$source_app" build/stable-development/package --identity - 2>&1 | tee build/stable-development/prepare.log
           ditto -c -k --keepParent build/stable-development/package/Nearpane.app build/stable-development/Nearpane-Stable-development-only.zip
+      - name: Verify offline module install, launch checks, removal and reinstall
+        if: ${{ !cancelled() && github.ref_name == 'feature/stable-013-adaptive' && hashFiles('build/stable-development/package/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        run: |
+          set -o pipefail
+          export NEARPANE_DEVELOPMENT_APP="$PWD/build/stable-development/package/Nearpane.app"
+          export NEARPANE_SIGNED_RIFTLET_132="$NEARPANE_DEVELOPMENT_APP/Contents/Resources/DevelopmentModules/Nearpane-0.0.12-132-riftlet.zip"
+          binary_dir="$(cd .build/native/debug && pwd -P)"
+          export NEARPANE_NATIVE_TEST_BUNDLE="$binary_dir/NearpanePackageTests.xctest/Contents/MacOS/NearpanePackageTests"
+          "$binary_dir/nearpane-native-test-host" --no-parallel --filter 'DevelopmentModuleTests|SignedRiftletUpgradeTests' 2>&1 | tee build/stable-development/development-modules.log
+          grep -Eq 'isolatedDevelopmentModulesKeepTheirPublishedSeals.* passed' build/stable-development/development-modules.log
+          grep -Eq 'signed132CanStartOfflineAndAChangedResourceCannot.* passed' build/stable-development/development-modules.log
+          grep -Eq 'Test run with 2 tests .* passed' build/stable-development/development-modules.log
       - name: Save completed native compilation before GUI scenarios
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
         if: ${{ !cancelled() && steps.native-cache.outputs.cache-hit != 'true' }}

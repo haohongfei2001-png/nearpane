@@ -131,6 +131,7 @@ public final class TrayModule: HostModule {
     @ObservationIgnored var warehouseScrollAnchor: TrayWarehouseAnchor?
     private(set) var browsingWarehouse = false
     public private(set) var captureSessionActive = false
+    @ObservationIgnored private var pendingBoardCapture: Task<Void, Never>?
     private var reattachmentIntents: [UUID: (revision: Int64, operationID: UUID)] = [:]
     private(set) var files: [SavedTrayFile] = []
     private(set) var fileImports = 0
@@ -143,7 +144,7 @@ public final class TrayModule: HostModule {
         return sequence.displayOrder(chronology: chronology).map(TrayContentSlot.shot)
             + ((!connected || captureEntry) ? [.camera] : [])
     }
-    /// The screenshot domain renders the capture controls in its own header.
+    /// The workbench renders capture controls in the selector.
     /// The legacy camera sentinel remains in the sequence model for chronology
     /// compatibility, but is not a thumbnail cell or a second function button.
     var latestImageSlots: [TrayContentSlot] { latestSlots.filter { if case .shot = $0 { true } else { false } } }
@@ -170,7 +171,7 @@ public final class TrayModule: HostModule {
     public var imageRowCount: Int { (imageViewportCount + 1) / 2 }
     func recordScrollOffset(_ value: CGFloat, browsing: Bool) {
         historyScrollOffset = max(0, value)
-        browsingWarehouse = !captureSessionActive && browsing
+        browsingWarehouse = browsing
     }
 
     func retainAfterFailedAttachment(_ id: UUID) {
@@ -185,7 +186,8 @@ public final class TrayModule: HostModule {
         let generation = fileGeneration
         fileImports += 1
         defer { finishFileImport() }
-        await saveFiles(urls, to: fileStore, generation: generation)
+        let batch = await DroppedFileURLs.snapshots(urls)
+        await saveFiles(batch, to: fileStore, generation: generation)
     }
 
     /// Accept the complete drop before its providers resolve. A slow Finder
@@ -200,15 +202,9 @@ public final class TrayModule: HostModule {
         let drop = DroppedFileURLs(candidates)
         Task {
             defer { finishFileImport() }
-            var urls: [URL] = []
-            await drop.receive { delivery in
-                switch delivery {
-                case .file(let url): urls.append(url)
-                case .failed(let message):
-                    if active, generation == fileGeneration { generalIssue = message }
-                }
-            }
-            await saveFiles(urls, to: fileStore, generation: generation)
+            var replies = [DroppedFileURLs.Reply?](repeating: nil, count: candidates.count)
+            await drop.receiveIndexed { index, reply in replies[index] = reply }
+            await saveFiles(replies.compactMap { $0 }, to: fileStore, generation: generation)
         }
         return true
     }
@@ -222,10 +218,19 @@ public final class TrayModule: HostModule {
         }
     }
 
-    private func saveFiles(_ urls: [URL], to fileStore: any TrayFileStorage, generation: UInt64) async {
-        for url in urls where url.isFileURL {
-            do { _ = try await fileStore.saveDroppedCopy(url) }
-            catch { if active, generation == fileGeneration { generalIssue = "文件未保存：" + error.localizedDescription } }
+    private func saveFiles(_ batch: [DroppedFileURLs.Reply], to fileStore: any TrayFileStorage, generation: UInt64) async {
+        for reply in batch {
+            switch reply.delivery {
+            case .file(let url):
+                do { _ = try await fileStore.saveDroppedCopy(url, matching: reply.fingerprint) }
+                catch {
+                    if active, generation == fileGeneration {
+                        generalIssue = FileTrayModule.importMessage(error, name: url.lastPathComponent)
+                    }
+                }
+            case .failed(let message):
+                if active, generation == fileGeneration { generalIssue = message }
+            }
         }
         if active, generation == fileGeneration { await refreshFiles() }
     }
@@ -704,6 +709,8 @@ public final class TrayModule: HostModule {
         } catch { if epoch == entry { generalIssue = (error as? LibraryError)?.localizedDescription ?? "无法连接此资料库。原文件已保留。" } }
     }
     public func disconnect() {
+        pendingBoardCapture?.cancel()
+        pendingBoardCapture = nil
         pressedThumbnail?.abort()
         if let browserActivation { activationNotifications.removeObserver(browserActivation) }
         browserActivation = nil
@@ -1104,9 +1111,50 @@ public final class TrayModule: HostModule {
         }
     }
     public func collapseMenu() {
+        pendingBoardCapture?.cancel()
+        pendingBoardCapture = nil
         owner?.cancelCapture()
         captureSelection = nil
         expanded = false
+    }
+    /// Only a physical camera press starts capture. Mounting the image board,
+    /// restoring the window or receiving a new image must never take a shot.
+    public func startBoardCapture() {
+        guard active, !captureSessionActive, pendingBoardCapture == nil else { return }
+        if connected {
+            beginBoardCapture()
+            return
+        }
+        // The first press can arrive while the shared library is still opening.
+        // An explicit exit retires just the press, not the shared connection.
+        pendingBoardCapture = Task { [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            await prepareCaptureDomain()
+            guard !Task.isCancelled else { return }
+            pendingBoardCapture = nil
+            if !captureSessionActive { beginBoardCapture() }
+        }
+    }
+
+    private func beginBoardCapture() {
+        guard active, connected, captureEntry else { return }
+        cancelArrival()
+        dismissBoardAttachmentFeedback()
+        owner?.capture(defaultCapture)
+        acceptanceEvent?("trayButton")
+    }
+
+    /// A mode change retires any unfinished selection/countdown synchronously.
+    /// PNGs already handed to the importer have their own independent lifetime.
+    func pressBoardMode(_ action: TrayCapture) {
+        guard captureSessionActive, TrayCapture.menuCases.contains(action) else { return }
+        if captureSelection == action { endBoardCapture() }
+        else { owner?.capture(action, replacingPending: true) }
+    }
+
+    public func endBoardCapture() {
+        guard pendingBoardCapture != nil || captureSessionActive else { return }
+        collapseMenu()
     }
     /// Outside taps only dismiss an unstarted mode chooser. A continuous
     /// capture session keeps its visible cancel target until an explicit exit.
@@ -1127,16 +1175,14 @@ public final class TrayModule: HostModule {
             acceptanceEvent?("trayButton")
         }
     }
-    /// The 0.0.8 screenshot domain opens its mode controls directly from the
-    /// unified button board. Unlike the legacy camera tile, opening the domain
-    /// must not silently start the default capture mode.
+    /// Passive domain presentation only prepares the shared library.
     public func prepareCaptureDomain() async {
         guard active else { return }
         if !connected {
             if let connectionTask { await connectionTask.value }
             else { await connect() }
         }
-        guard active, connected, captureEntry else { return }
+        guard !Task.isCancelled, active, connected, captureEntry else { return }
         cancelArrival()
         dismissBoardAttachmentFeedback()
     }

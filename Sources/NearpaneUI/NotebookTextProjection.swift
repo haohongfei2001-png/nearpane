@@ -6,21 +6,30 @@ struct NotebookTextProjection {
     struct Section {
         let id: UUID
         var bodyRange: NSRange
+        let startsNewDay: Bool
     }
     var text: String
     var sections: [Section]
+    // Shared with the sidebar typesetter. Offsets never enter the backing
+    // string. Appending within a session leaves this array untouched.
+    private(set) var dayBreaks: [Int] = []
 
     init(_ records: [SidebarNotebook.Record]) {
         text = ""
         sections = []
         var offset = 0
+        var previousDay: String?
         for record in records {
             if !sections.isEmpty && !record.joinsPrevious {
                 text += "\n"
                 offset += 1
             }
             let length = (record.body as NSString).length
-            sections.append(.init(id: record.id, bodyRange: NSRange(location: offset, length: length)))
+            let newDay = !sections.isEmpty && record.localDayKey != previousDay
+            if newDay { dayBreaks.append(offset) }
+            previousDay = record.localDayKey
+            sections.append(.init(id: record.id, bodyRange: NSRange(location: offset, length: length),
+                                  startsNewDay: newDay))
             text += record.body
             offset += length
         }
@@ -35,6 +44,9 @@ struct NotebookTextProjection {
         if index + 1 < next.sections.count {
             for following in (index + 1)..<next.sections.count {
                 next.sections[following].bodyRange.location += delta
+            }
+            if delta != 0, !dayBreaks.isEmpty {
+                next.dayBreaks = next.sections.compactMap { $0.startsNewDay ? $0.bodyRange.location : nil }
             }
         }
         return next

@@ -19,6 +19,39 @@ struct ProductPermissionsTests {
         }
     }
 
+    @Test func permissionSettingsHandoffIsExplicitAndRestoresAfterLeaving() {
+        var handoff = PermissionSettingsHandoff()
+        handoff.observe(.settings, at: 10)
+        #expect(!handoff.yieldsSidebar) // ordinary visit, no permission action
+        handoff.begin(at: 20, focus: .regularApplication)
+        #expect(!handoff.yieldsSidebar)
+        handoff.observe(.transient, at: 21)
+        #expect(!handoff.yieldsSidebar)
+        handoff.observe(.settings, at: 22)
+        #expect(handoff.yieldsSidebar)
+        handoff.observe(.transient, at: 180) // system authentication sheet
+        #expect(handoff.yieldsSidebar)
+        handoff.observe(.settings, at: 181)
+        #expect(handoff.yieldsSidebar)
+        handoff.observe(.regularApplication, at: 182)
+        #expect(!handoff.yieldsSidebar)
+        handoff.observe(.settings, at: 183)
+        #expect(!handoff.yieldsSidebar)
+    }
+
+    @Test func permissionSettingsHandoffExpiresBeforeEntryAndCanBeCleared() {
+        var handoff = PermissionSettingsHandoff()
+        handoff.begin(at: 10, focus: .regularApplication)
+        handoff.observe(.settings, at: 130)
+        #expect(!handoff.yieldsSidebar)
+        handoff.begin(at: 131, focus: .settings)
+        #expect(handoff.yieldsSidebar)
+        handoff.clear()
+        #expect(!handoff.yieldsSidebar)
+        handoff.observe(.settings, at: 132)
+        #expect(!handoff.yieldsSidebar)
+    }
+
     @Test func stoppedAutomationTargetNeverOffersAnUnrelatedSystemSettingsAction() async {
         let requirement = ProductPermissionRequirement(browser, title: "Chrome", purpose: "附加文件")
         var state = ProductPermissionState.targetNotRunning

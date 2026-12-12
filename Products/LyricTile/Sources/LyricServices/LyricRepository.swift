@@ -72,7 +72,7 @@ public actor LyricRepository {
             // to be wrong. Local imports are never changed by source quarantine.
             if !isRejected(document, for: selection.recording) { return .document(document) }
         }
-        if let cached = try cachedDocument(for: selection.recording) { return .document(cached) }
+        if let cached = cachedDocument(for: selection.recording) { return .document(cached) }
         guard onlineEnabled else { return .notFound }
         let negativeKey = negativeCacheKey(selection.recording)
         // A user explicitly trying again must reach the service. Positive
@@ -102,9 +102,13 @@ public actor LyricRepository {
         if accepted.count == 1 { return .document(try await fetchAndCache(accepted[0], state: state)) }
         if !candidates.isEmpty { return .candidates(candidates) }
         if state.cacheEpoch == cacheEpoch, hasSearchMetadata(selection.recording) {
+            let previous = index.notFoundUntil
             index.notFoundUntil[negativeKey] = Date().addingTimeInterval(5 * 60)
             pruneNegativeEntries()
-            try saveIndex()
+            // A failed negative write must neither suppress the next lookup
+            // nor leave an oversized index blocking future user changes.
+            do { try saveIndex() }
+            catch { index.notFoundUntil = previous }
         }
         return .notFound
     }
@@ -127,7 +131,9 @@ public actor LyricRepository {
     public func fetch(_ candidate: LyricDomain.Candidate) async throws -> LyricDomain.Document {
         try ensureCurrent(candidate.request.selection)
         guard onlineEnabled else { throw LyricDomain.SourceFailure.accessUnavailable }
-        return try await fetchAndCache(candidate, state: networkRequestState)
+        // A manual choice only becomes authoritative after bind succeeds.
+        // Its download must not evict the previous automatic version.
+        return try await fetchDocument(candidate, state: networkRequestState)
     }
 
     public func importLyrics(_ data: Data, format: LyricDomain.Format,
@@ -181,7 +187,9 @@ public actor LyricRepository {
     public func adjustment(for recording: LyricDomain.RecordingIdentity,
                            document: LyricDomain.Document) async -> LyricDomain.UserTimingAdjustment? {
         do { try loadIfNeeded() } catch { return nil }
-        guard document.supportsTimingAdjustment, let value = index.adjustments[adjustmentKey(recording, document)] else { return nil }
+        guard document.supportsTimingAdjustment, recording.fingerprint == document.recording.fingerprint,
+              let value = index.adjustments[adjustmentKey(recording, document)],
+              LyricDomain.UserTimingAdjustment.allowedAdvanceMS.contains(value) else { return nil }
         return .init(recordingFingerprint: recording.fingerprint, documentContentHash: document.contentHash,
                      userAdvanceMS: value)
     }
@@ -189,11 +197,13 @@ public actor LyricRepository {
     public func setAdvance(_ milliseconds: Int64, for recording: LyricDomain.RecordingIdentity,
                            document: LyricDomain.Document) async throws {
         guard document.supportsTimingAdjustment else { throw LyricRepositoryError.untimed }
-        guard (-10_000...10_000).contains(milliseconds) else { throw LyricRepositoryError.invalidAdjustment }
+        guard recording.fingerprint == document.recording.fingerprint,
+              LyricDomain.UserTimingAdjustment.allowedAdvanceMS.contains(milliseconds)
+        else { throw LyricRepositoryError.invalidAdjustment }
         try loadIfNeeded()
         let key = adjustmentKey(recording, document)
         let previous = index.adjustments[key]
-        index.adjustments[key] = milliseconds
+        index.adjustments[key] = milliseconds == 0 ? nil : milliseconds
         do { try saveIndex() }
         catch { index.adjustments[key] = previous; throw error }
     }
@@ -201,30 +211,38 @@ public actor LyricRepository {
     /// Only automatic artifacts are removed. User imports/bindings and their offsets are protected.
     public func clearCache() async throws {
         try loadIfNeeded()
+        let previous = index
+        index.automatic.removeAll(); index.notFoundUntil.removeAll()
+        do { try saveIndex() }
+        catch { index = previous; throw error }
         cacheEpoch &+= 1
         do {
             if FileManager.default.fileExists(atPath: automaticURL.path) { try FileManager.default.removeItem(at: automaticURL) }
             try createPrivateDirectory(automaticURL)
         } catch { throw LyricRepositoryError.storageUnavailable }
-        index.automatic.removeAll(); index.notFoundUntil.removeAll()
-        try saveIndex()
         await provider.clearMemoryCache()
     }
 
     public func sourceDescriptor() async -> LyricDomain.ProviderDescriptor { await provider.descriptor() }
 
-    private func fetchAndCache(_ candidate: LyricDomain.Candidate, state: NetworkRequestState) async throws -> LyricDomain.Document {
+    private func fetchDocument(_ candidate: LyricDomain.Candidate, state: NetworkRequestState) async throws -> LyricDomain.Document {
         let selection = candidate.request.selection
         try loadIfNeeded()
         try ensureNetworkCurrent(selection, state: state)
         let document = try await provider.fetch(candidate, excluding: rejections(for: selection.recording))
         try ensureNetworkCurrent(selection, state: state)
         guard !isRejected(document, for: selection.recording) else { throw LyricContentError.rejected }
+        return document
+    }
+
+    private func fetchAndCache(_ candidate: LyricDomain.Candidate, state: NetworkRequestState) async throws -> LyricDomain.Document {
+        let document = try await fetchDocument(candidate, state: state)
         let raw = await provider.rawPayload(contentHash: document.contentHash)
-        try ensureNetworkCurrent(selection, state: state)
+        try ensureNetworkCurrent(candidate.request.selection, state: state)
         if state.cacheEpoch == cacheEpoch {
-            try loadIfNeeded()
-            try storeAutomatic(document, raw: raw)
+            // Playback can still use a verified network response when the
+            // optional offline cache cannot commit it.
+            try? storeAutomatic(document, raw: raw)
         }
         return document
     }
@@ -305,7 +323,12 @@ public actor LyricRepository {
                 index = saved
             }
             loaded = true
-            try evictAutomatic()
+            let previous = index
+            pruneAutomatic()
+            if previous.automatic.count != index.automatic.count {
+                do { try saveIndex() }
+                catch { index = previous }
+            }
             // A crash between writing a document and its index must not leak unbounded cache files.
             let referenced = Set(index.automatic.values.map(\.file))
             for file in try FileManager.default.contentsOfDirectory(at: automaticURL, includingPropertiesForKeys: nil) {
@@ -359,9 +382,11 @@ public actor LyricRepository {
     }
     private func writeEnvelope(_ document: LyricDomain.Document, raw: RawLyricPayload?, protected: Bool) throws -> (String, Int) {
         var file = filename(document)
-        // Never overwrite a committed binding before the index is published,
+        // Never overwrite a committed body before the index is published,
         // even for identical bytes parsed with different settings or metadata.
-        if protected, index.bindings[document.recording.fingerprint] == file {
+        let key = document.recording.fingerprint
+        let committed = protected ? index.bindings[key] : index.automatic[key]?.file
+        if committed == file {
             file = ContentDigest.sha256(file + UUID().uuidString) + ".json"
         }
         do {
@@ -402,26 +427,18 @@ public actor LyricRepository {
             timingLevel: document.timingLevel, sourceTiming: document.sourceTiming,
             lanes: document.lanes, instrumental: document.instrumental, matchedRecording: document.matchedRecording)
     }
-    private func cachedDocument(for recording: LyricDomain.RecordingIdentity) throws -> LyricDomain.Document? {
-        guard var entry = index.automatic[recording.fingerprint] else { return nil }
-        guard entry.expiresAt > Date() else {
-            index.automatic.removeValue(forKey: recording.fingerprint)
-            try? FileManager.default.removeItem(at: safeURL(file: entry.file, protected: false))
-            try saveIndex(); return nil
-        }
-        do {
-            let document = try readDocument(file: entry.file, protected: false, for: recording)
-            guard !isRejected(document, for: recording) else { throw LyricContentError.rejected }
-            entry.accessedAt = Date(); index.automatic[recording.fingerprint] = entry
-            // Updating LRU metadata is best effort. It can never invalidate
-            // a verified document or remove a usable offline copy.
-            try? saveIndex()
-            return document
-        } catch {
-            index.automatic.removeValue(forKey: recording.fingerprint)
-            try? FileManager.default.removeItem(at: safeURL(file: entry.file, protected: false))
-            try saveIndex(); return nil
-        }
+    private func cachedDocument(for recording: LyricDomain.RecordingIdentity) -> LyricDomain.Document? {
+        // Temporary read errors and incomplete player metadata are misses, not
+        // proof that the saved bytes should be destroyed. An incompatible copy
+        // stays ineligible until the player confirms it or a new one commits.
+        guard var entry = index.automatic[recording.fingerprint], entry.expiresAt > Date(),
+              let document = try? readDocument(file: entry.file, protected: false, for: recording),
+              !isRejected(document, for: recording) else { return nil }
+        let previous = entry
+        entry.accessedAt = Date(); index.automatic[recording.fingerprint] = entry
+        do { try saveIndex() }
+        catch { index.automatic[recording.fingerprint] = previous }
+        return document
     }
     private func storeAutomatic(_ document: LyricDomain.Document, raw: RawLyricPayload?) throws {
         let rights = document.source.rights
@@ -429,14 +446,28 @@ public actor LyricRepository {
         if let permittedAge = rights.cacheMaxAgeSeconds { lifetime = min(lifetime, Double(max(0, permittedAge))) }
         if let expiry = rights.expiry { lifetime = min(lifetime, max(0, expiry.timeIntervalSinceNow)) }
         guard lifetime > 0, policy.maximumEntries > 0, policy.maximumBytes > 0 else { return }
-        let old = index.automatic[document.recording.fingerprint]
+        let previous = index
         let (file, bytes) = try writeEnvelope(document, raw: raw, protected: false)
+        guard bytes <= policy.maximumBytes else {
+            try? FileManager.default.removeItem(at: safeURL(file: file, protected: false))
+            return
+        }
         index.automatic[document.recording.fingerprint] = .init(file: file, bytes: bytes, accessedAt: Date(),
                                                                expiresAt: Date().addingTimeInterval(lifetime))
-        if let old, old.file != file { try? FileManager.default.removeItem(at: safeURL(file: old.file, protected: false)) }
         index.notFoundUntil.removeValue(forKey: negativeCacheKey(document.recording))
-        try evictAutomatic()
-        try saveIndex()
+        pruneAutomatic()
+        do { try saveIndex() }
+        catch {
+            index = previous
+            try? FileManager.default.removeItem(at: safeURL(file: file, protected: false))
+            throw error
+        }
+        // Delete superseded/evicted files only once the replacement index
+        // is durable. A crash before cleanup is handled on the next open.
+        let retained = Set(index.automatic.values.map(\.file))
+        for obsolete in Set(previous.automatic.values.map(\.file)).union([file]).subtracting(retained) {
+            try? FileManager.default.removeItem(at: safeURL(file: obsolete, protected: false))
+        }
     }
     private func storeBinding(_ document: LyricDomain.Document, raw: RawLyricPayload?,
                               for recording: LyricDomain.RecordingIdentity) throws {
@@ -456,16 +487,15 @@ public actor LyricRepository {
         // Explicit user ownership wins over an automatic request already suspended on the provider.
         if active?.fingerprint == recording.fingerprint { selectionRevision &+= 1 }
     }
-    private func evictAutomatic() throws {
+    private func pruneAutomatic() {
         let now = Date()
+        index.automatic = index.automatic.filter { $0.value.expiresAt > now }
         let ordered = index.automatic.sorted { $0.value.accessedAt < $1.value.accessedAt }
         var total = index.automatic.values.reduce(0) { $0 + max(0, $1.bytes) }
         for (key, entry) in ordered {
-            if entry.expiresAt <= now || index.automatic.count > policy.maximumEntries || total > policy.maximumBytes {
-                try? FileManager.default.removeItem(at: safeURL(file: entry.file, protected: false))
-                index.automatic.removeValue(forKey: key)
-                total -= max(0, entry.bytes)
-            }
+            guard index.automatic.count > policy.maximumEntries || total > policy.maximumBytes else { break }
+            index.automatic.removeValue(forKey: key)
+            total -= max(0, entry.bytes)
         }
     }
     private func pruneNegativeEntries() {

@@ -4,6 +4,23 @@ import NearpaneCore
 import NearpaneTray
 #endif
 
+private typealias BoardState<Value> = SwiftUI.State<Value>
+
+private struct SelectorLayout: Layout {
+    let grid: WorkbenchButtonGrid
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        CGSize(width: grid.width, height: grid.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (key, frame) in zip(subviews, grid.frames) {
+            key.place(at: CGPoint(x: bounds.minX + frame.x, y: bounds.minY + frame.y),
+                      anchor: .topLeading, proposal: ProposedViewSize(width: frame.width, height: frame.height))
+        }
+    }
+}
+
 /// One compact selector and its same-window overflow use the same button geometry.
 struct DomainButtonBoard: View {
     let host: HostSession
@@ -51,7 +68,7 @@ private struct DomainButtons: View {
     let modules: EmbeddedModules?
     let captureSessionActive: Bool
     let overflow: Bool
-    @SwiftUI.State private var recoveryID: String?
+    @BoardState private var recoveryID: String?
     let openManagement: ((String, String?) -> Void)?
 
     private var directEntries: [ModulePreference] { DualSurfacePolicy.favorites(preferences) }
@@ -67,20 +84,37 @@ private struct DomainButtons: View {
         }
     }
     private var hasOverflow: Bool { preferences.count > directEntries.count }
-    private var showsCancel: Bool {
-        captureSessionActive && (overflow || selection.activeModuleID != BuiltinCatalog.screenshots ||
-            !preferences.contains { $0.id == BuiltinCatalog.screenshots })
+    private var showsModes: Bool {
+        captureSessionActive && selection.activeModuleID == BuiltinCatalog.screenshots
     }
 
     var body: some View {
-        let count = manifests.count + (showsCancel ? 1 : 0) + (overflow || hasOverflow ? 1 : 0)
-        let columns = DualSurfacePolicy.buttonBoardColumns(count: count, horizontal: edge.isHorizontal,
-                                                           thickness: thickness)
-        LazyVGrid(columns: Array(repeating: GridItem(.fixed(56), spacing: 4), count: columns), spacing: 4) {
-            cells
+        let grid = WorkbenchButtonGrid(
+            count: manifests.count + (overflow || hasOverflow ? 1 : 0),
+            horizontal: edge.isHorizontal, thickness: thickness,
+            captureIndex: showsModes ? manifests.firstIndex { $0.id == BuiltinCatalog.screenshots } : nil)
+        GeometryReader { bounds in
+            ScrollViewReader { proxy in
+                ScrollView(.vertical) {
+                    SelectorLayout(grid: grid) { cells }
+                        .frame(maxWidth: .infinity)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollIndicators(.never)
+                #if canImport(NearpaneTray)
+                .onChange(of: modules?.tray.captureSelection, initial: true) { _, mode in
+                    if let mode, showsModes {
+                        revealModes(mode, in: bounds.size, proxy: proxy)
+                    }
+                }
+                .onChange(of: bounds.size) { _, size in
+                    if let mode = modules?.tray.captureSelection, showsModes {
+                        revealModes(mode, in: size, proxy: proxy)
+                    }
+                }
+                #endif
+            }
         }
-        .fixedSize()
-        .padding(6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { SurfaceGlass(radius: 16, settings: settings.glass) }
         .accessibilityElement(children: .contain)
@@ -109,65 +143,86 @@ private struct DomainButtons: View {
         }
         .accessibilityIdentifier(overflow ? "nearpane-domain-overflow-board" : "nearpane-domain-button-board")
         #if canImport(NearpaneTray)
-        .trayCaptureControlLevel(active: showsCancel)
+        .trayCaptureControlLevel(active: showsModes)
         #endif
     }
 
+    #if canImport(NearpaneTray)
+    private func revealModes(_ mode: TrayCapture, in size: CGSize, proxy: ScrollViewProxy) {
+        if size.height >= 176 {
+            proxy.scrollTo(BuiltinCatalog.screenshots)
+        } else {
+            proxy.scrollTo(mode, anchor: .center)
+        }
+    }
+    #endif
+
     @ViewBuilder private var cells: some View {
-        // Cancellation stays in the first visible cell even in a short overlay.
-        #if canImport(NearpaneTray)
-        if showsCancel, let modules {
-            VStack(spacing: 0) {
-                TrayCaptureCancelControl(module: modules.tray, size: 32)
-                Text("取消截图").font(.system(size: 10)).foregroundStyle(.secondary)
-            }
-            .frame(width: 56, height: 56)
-        }
-        #endif
         ForEach(manifests) { manifest in
-            let needsRecovery = ModulePresentation.needsRecovery(manifest.id, registry: host.registry,
-                installation: modules?.installation)
-            DomainButtonCell(host: host, manifest: manifest,
-                             selected: selection.activeModuleID == manifest.id && !needsRecovery) {
-                NotebookTextEditor.finishSidebarEditing()
-                if ModulePresentation.needsRecovery(manifest.id, registry: host.registry,
-                                                    installation: modules?.installation) {
-                    if selection.activeModuleID == manifest.id { selection.closeDomain() }
-                    recoveryID = manifest.id
-                    return
-                }
-                // An automatic arrival opens More over its workspace. Its first
-                // choice exposes that workspace; a later manual repeat closes it.
-                let keepsCurrentDomain = selection.activeModuleID == manifest.id &&
-                    ((overflow && !selection.manuallySelected) ||
-                     (manifest.id == BuiltinCatalog.screenshots && captureSessionActive))
-                if keepsCurrentDomain {
-                    selection.selectManually(manifest.id, favoriteIDs: directIDs)
-                } else {
-                    selection.toggle(manifest.id, favoriteIDs: directIDs)
-                }
-                // A choice completes the overlay interaction and exposes the workspace.
-                selection.collapseOverflow()
+            #if canImport(NearpaneTray)
+            if showsModes, manifest.id == BuiltinCatalog.screenshots, let modules {
+                TrayCaptureModeColumn(module: modules.tray)
+                    .id(BuiltinCatalog.screenshots)
+            } else {
+                domainButton(manifest)
             }
+            #else
+            domainButton(manifest)
+            #endif
         }
-        if overflow || hasOverflow {
-            Button {
-                NotebookTextEditor.finishSidebarEditing()
-                if overflow { selection.collapseOverflow() } else { selection.toggleOverflow() }
-            } label: {
-                VStack(spacing: 3) {
-                    Image(systemName: overflow ? "chevron.up" : "ellipsis")
-                        .font(.system(size: 18)).frame(height: 23)
-                    Text(overflow ? "收起" : "更多").font(.system(size: 10)).lineLimit(1)
-                }
-                .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
-                .frame(width: 56, height: 56)
-                .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        if overflow || hasOverflow { moreButton }
+    }
+
+    private func domainButton(_ manifest: ModuleManifest) -> some View {
+        let needsRecovery = ModulePresentation.needsRecovery(manifest.id, registry: host.registry,
+            installation: modules?.installation)
+        return DomainButtonCell(host: host, manifest: manifest,
+                                selected: selection.activeModuleID == manifest.id && !needsRecovery) {
+            NotebookTextEditor.finishSidebarEditing()
+            #if canImport(NearpaneTray)
+            if manifest.id != BuiltinCatalog.screenshots { modules?.tray.endBoardCapture() }
+            #endif
+            if ModulePresentation.needsRecovery(manifest.id, registry: host.registry,
+                                                installation: modules?.installation) {
+                if selection.activeModuleID == manifest.id { selection.closeDomain() }
+                recoveryID = manifest.id
+                return
             }
-            .buttonStyle(.plain)
-            .help(overflow ? "收起更多功能" : "显示更多功能")
-            .accessibilityIdentifier(overflow ? "nearpane-domain-overflow-close" : "nearpane-domain-more")
+            if manifest.id == BuiltinCatalog.screenshots {
+                selection.selectManually(manifest.id, favoriteIDs: directIDs)
+                #if canImport(NearpaneTray)
+                modules?.tray.startBoardCapture()
+                #endif
+            } else if overflow && !selection.manuallySelected && selection.activeModuleID == manifest.id {
+                // Adopt the automatic arrival under More on the first explicit press.
+                selection.selectManually(manifest.id, favoriteIDs: directIDs)
+            } else {
+                selection.toggle(manifest.id, favoriteIDs: directIDs)
+            }
+            selection.collapseOverflow()
         }
+    }
+
+    private var moreButton: some View {
+        Button {
+            NotebookTextEditor.finishSidebarEditing()
+            #if canImport(NearpaneTray)
+            modules?.tray.endBoardCapture()
+            #endif
+            if overflow { selection.collapseOverflow() } else { selection.toggleOverflow() }
+        } label: {
+            VStack(spacing: 3) {
+                Image(systemName: overflow ? "chevron.up" : "ellipsis")
+                    .font(.system(size: 18)).frame(height: 23)
+                Text(overflow ? "收起" : "更多").font(.system(size: 10)).lineLimit(1)
+            }
+            .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
+            .frame(width: 56, height: 56)
+            .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .help(overflow ? "收起更多功能" : "显示更多功能")
+        .accessibilityIdentifier(overflow ? "nearpane-domain-overflow-close" : "nearpane-domain-more")
     }
 }
 

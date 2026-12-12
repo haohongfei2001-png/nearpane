@@ -74,6 +74,21 @@ import LyricCore
         view.action(at: NSMaxRange(range))?()
         #expect(jumped == [0, 1])
         #expect(view.selectedRange() == range)
+        // Selection affinity and a repeated copy must not change line breaks
+        // or split non-BMP characters. Use a private native pasteboard.
+        for snippet in ["第二行xyz", "行xyz\nthird", "🎶abc\n第二行xyz\nthird"] {
+            let selection = (view.string as NSString).range(of: snippet)
+            try #require(selection.location != NSNotFound)
+            view.setSelectedRange(selection, affinity: .upstream, stillSelecting: false)
+            view.highlight(lines[2], follow: false, reveal: UUID())
+            view.install(cues, documentID: documentID)
+            board.clearContents()
+            #expect(view.writeSelection(to: board, types: view.writablePasteboardTypes))
+            #expect(board.string(forType: .string) == snippet)
+        }
+        view.install([cue("New recording")], documentID: UUID())
+        #expect(view.selectedRange() == NSRange(location: 0, length: 0))
+        #expect(view.string == "New recording")
     }
 
     @Test func hostedSongMenuOffersOnlyInPlaceActionsAndRespectsOfflineMode() throws {

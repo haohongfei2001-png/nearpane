@@ -5,7 +5,7 @@ import Foundation
 import ImageIO
 import RiftletCore
 
-struct ScreenshotArchiveEntry: Identifiable {
+struct ScreenshotArchiveEntry: Identifiable, Equatable {
     let record: AssetRecord
     let attachment: String?
     var id: UUID { record.id }
@@ -176,14 +176,19 @@ actor ScreenshotArchiveMedia {
     }
 
     /// Bind a cached URL to the exact descriptor whose bytes passed SHA-256.
-    /// A receiver needs the native URL, so check its leaf again at handoff.
+    /// A receiver needs the native URL. Reopen through the same no-follow
+    /// directory chain at handoff, without reading or hashing the bytes again.
     struct DragOriginal: Sendable {
-        let url: URL
+        let root: URL
+        let image: ImportedAsset
         let verified: TrayFileFingerprint
+        var url: URL { root.appendingPathComponent("media", isDirectory: true).appendingPathComponent(image.fileName) }
 
         var isCurrent: Bool {
+            guard let fd = ScreenshotArchiveMedia.openOriginal(image, root: root) else { return false }
+            defer { close(fd) }
             var info = stat()
-            return lstat(url.path, &info) == 0 && info.st_mode & S_IFMT == S_IFREG
+            return fstat(fd, &info) == 0 && info.st_mode & S_IFMT == S_IFREG
                 && info.st_nlink == 1 && ScreenshotArchiveMedia.stamp(info) == verified
         }
     }
@@ -195,8 +200,7 @@ actor ScreenshotArchiveMedia {
         }
         return await withTaskCancellationHandler {
             guard let verified = await reading.value, !Task.isCancelled else { return nil }
-            let url = root.appendingPathComponent("media", isDirectory: true).appendingPathComponent(image.fileName)
-            return DragOriginal(url: url, verified: verified)
+            return DragOriginal(root: root, image: image, verified: verified)
         } onCancel: {
             reading.cancel()
         }

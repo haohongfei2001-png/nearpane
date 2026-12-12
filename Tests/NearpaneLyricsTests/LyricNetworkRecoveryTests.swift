@@ -153,6 +153,32 @@ struct LyricNetworkRecoveryTests {
         model.receive(.empty)
     }
 
+    @Test func failedNegativeIndexCommitDoesNotSuppressTheNextRealLookup() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let transport = RecoveringLyricsTransport()
+        await transport.connect(); await transport.setFound(false)
+        let store = LyricRepository(storageURL: root,
+            provider: .init(configuration: .init(minimumRequestIntervalMS: 0), transport: transport))
+        let song = try #require(pausedSong().selection)
+        // Open the store before injecting an unreplaceable index destination.
+        _ = try await store.searchCandidates(for: song)
+        let index = root.appendingPathComponent("index-v1.json")
+        try FileManager.default.createDirectory(at: index, withIntermediateDirectories: false)
+        guard case .notFound = try await store.resolve(song) else {
+            Issue.record("An empty provider result must remain a miss"); return
+        }
+        try FileManager.default.removeItem(at: index)
+        await transport.setFound(true)
+        guard case .document = try await store.resolve(song) else {
+            Issue.record("An uncommitted negative entry suppressed the recovered service"); return
+        }
+        await store.setOnlineEnabled(false)
+        guard case .document = try await store.resolve(song) else {
+            Issue.record("The recovered document was not saved"); return
+        }
+    }
+
     @Test func samePausedSongRecoversAfterNetworkReturnsWithoutManualReconnect() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let suite = "nearpane-network-recovery-" + UUID().uuidString

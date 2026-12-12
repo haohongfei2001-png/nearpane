@@ -300,6 +300,15 @@ final class ApplicationUpdater: NSObject, ObservableObject {
         installerRequestedTermination ? installationGeneration : nil
     }
 
+    /// Capture the exact retry before replying to AppKit. A replacement can
+    /// already be pending when an old save finishes, or arrive synchronously
+    /// while AppKit delivers the refusal to its original caller.
+    func retryAfterRefusal(of request: UInt64?, reason: String) -> (@MainActor () -> Bool)? {
+        guard let request, request == terminationGeneration else { return nil }
+        terminationWasCancelled(reason: reason)
+        return installationRetry()
+    }
+
     func terminationWasCancelled(reason: String? = nil) {
         guard !stopped else { return }
         let wasInstalling = installerRequestedTermination || pendingInstallation != nil

@@ -1016,7 +1016,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
         let preparation = ApplicationTerminationPreparation(requestIsCurrent: isCurrent) { [weak self, weak sender] failure in
             guard let self, let sender else { return }
-            if request != nil, isCurrent() { updater?.terminationWasCancelled(reason: failure.reason) }
+            let retry = updater?.retryAfterRefusal(of: request, reason: failure.reason)
             Logger(subsystem: "com.holdsnow.nearpane.alpha", category: "Termination")
                 .error("Quit refused stage=\(failure.stage.rawValue, privacy: .public) timeout=\(failure.timedOut, privacy: .public) reason=\(failure.reason)")
             sender.reply(toApplicationShouldTerminate: false)
@@ -1025,7 +1025,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             case .update, .feedback: settingsNavigation.showApplicationServices()
             case .startup, .profile, .windows, .configuration, .modules, .desktop: settingsNavigation.showGeneral()
             }
-            presentTerminationFailure(failure.reason, installing: request != nil)
+            presentTerminationFailure(failure.reason, installing: request != nil, retry: retry)
         }
         terminationPreparation = preparation
         terminationTask = Task {
@@ -1140,11 +1140,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }, operation: { modules?.prepareNotebookShutdown() != false })
     }
 
-    private func presentTerminationFailure(_ reason: String, installing: Bool = false) {
+    private func presentTerminationFailure(_ reason: String, installing: Bool = false,
+                                           retry: (@MainActor () -> Bool)? = nil) {
         guard passiveDisplayID == nil, terminationFailureAlert == nil else { return }
         showSettings()
         let alert = NSAlert()
-        let retry = installing ? updater?.installationRetry() : nil
         alert.messageText = installing ? "更新安装已暂缓" : "暂时无法退出 Nearpane"
         alert.informativeText = reason
         alert.addButton(withTitle: "继续使用")

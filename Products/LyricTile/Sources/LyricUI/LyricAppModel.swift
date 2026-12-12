@@ -447,7 +447,9 @@ public final class LyricAppModel: ObservableObject {
     public var canAdjustTiming: Bool { document?.supportsTimingAdjustment == true }
     public func changeAdvance(to value: Int64) {
         guard canAdjustTiming, !stopping, !isSavingAdjustment, let selection = snapshot.selection, let document else { return }
-        let value = min(10_000, max(-10_000, value))
+        let limits = LyricDomain.UserTimingAdjustment.allowedAdvanceMS
+        let value = min(limits.upperBound, max(limits.lowerBound, value))
+        guard value != advanceMS else { return }
         adjustmentRequestID = UUID()
         let requestID = adjustmentRequestID
         isSavingAdjustment = true; actionMessage = nil

@@ -73,9 +73,7 @@ public struct EdgeSurfaceView: View {
 
     private var settings: DisplaySettings {
         let id = display?.id ?? host.configuration.preferredDisplayID ?? ""
-        var settings = host.panelPresentationSettings(on: id)
-        if display?.usesDefaultExpandedRim == true { settings.glass.rimWidth = nil }
-        return settings
+        return host.panelPresentationSettings(on: id)
     }
     private var innerMaterialStrength: Double {
         SurfaceGlassLevels(settings.glass, dark: scheme == .dark, reduceTransparency: reduceTransparency).innerMaterial
@@ -84,42 +82,14 @@ public struct EdgeSurfaceView: View {
 
     public var body: some View {
         GeometryReader { geometry in
-            let horizontal = selectedEdge.isHorizontal
-            let preferences = eligiblePreferences
-            let notesEnabled = domainSelection.activeModuleID == BuiltinCatalog.memo &&
-                preferences.contains { $0.id == BuiltinCatalog.memo }
-            let notesHeight = notesEnabled
-                ? (modules?.notebook.sidebarHeight(width: horizontal ? 240 : geometry.size.width) ?? 112) : 112
-            // Measure against the available work area, not the window's previous
-            // content-sized frame. Selection and content growth cannot shrink-loop.
-            let composition = DualSurfaceLayout(
-                width: horizontal ? (display?.referenceWidth ?? geometry.size.width) : geometry.size.width,
-                height: horizontal ? geometry.size.height : (display?.referenceHeight ?? geometry.size.height),
-                settings: settings, content: content,
-                enabledModuleIDs: preferences.map(\.id), favoriteButtonCount: favoriteDomainIDs.count,
-                activeModuleID: selectedModuleNeedsRecovery ? nil : domainSelection.activeModuleID,
-                overflowExpanded: domainSelection.overflowExpanded,
-                showsActiveOverflowButton: DualSurfacePolicy.activeOverflowModuleID(preferences,
-                    activeModuleID: domainSelection.activeModuleID) != nil,
-                captureSessionActive: captureActive,
-                voiceCompact: modules?.voiceCompact ?? false, trayRows: modules?.trayRowCount ?? 0,
-                trayImageCount: modules?.trayImageCount ?? 0,
-                trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0,
-                fileRows: modules?.fileRows ?? 0, fileFeedbackHeight: modules?.fileFeedbackHeight ?? 0,
-                lyricsHeight: modules?.lyricsHeight ?? 0, notesHeight: notesHeight,
-                notesMinimumHeight: notesEnabled ? (modules?.notebook.sidebarMinimumHeight ?? 80) : 80,
-                voiceMinimumHeight: modules?.voiceMinimumHeight ?? 80, edge: selectedEdge,
-                spaceCount: display?.spaceCountResolved == true ? (display?.spaceCount ?? 0) : 0,
-                displayAspectRatio: display?.displayAspectRatio ?? 16.0 / 9.0)
+            let source = WorkbenchComposition(host: host, modules: modules, display: display, selection: domainSelection)
+            let preferences = source.preferences
+            let viewport = display?.viewport ?? WorkbenchViewport(width: geometry.size.width, height: geometry.size.height)
+            let (composition, notesHeight) = source.measure(in: viewport, settings: settings, edge: selectedEdge)
+            let horizontal = composition.content.isHorizontal
             let layout = composition.content
             let activeID = composition.activeModuleID
-            let captureHeaderClipped = horizontal
-                ? layout.screenshots.x + layout.screenshots.width > geometry.size.width + 0.5
-                    || layout.screenshots.y + WorkbenchVisualPolicy.captureControlsHeight > geometry.size.height + 0.5
-                : layout.screenshots.y + WorkbenchVisualPolicy.captureControlsHeight > geometry.size.height + 0.5
-            let captureScrollAnchor = captureActive && activeID == BuiltinCatalog.screenshots
-                && composition.overflowBoard == nil && captureHeaderClipped
-                ? BuiltinCatalog.screenshots : "nearpane-board-origin"
+            let captureScrollAnchor = "nearpane-board-origin"
             let overflows = horizontal ? layout.contentWidth > geometry.size.width + 0.5
                 : layout.contentHeight > geometry.size.height + 0.5
             let visibleLayout = layout.translated(x: horizontal && overflows ? scrollOffset : 0,
@@ -142,7 +112,7 @@ public struct EdgeSurfaceView: View {
     // chains small enough for each supported SwiftUI compiler to type-check.
     private func scrollSurface(composition: DualSurfaceLayout, preferences: [ModulePreference],
                                size: CGSize) -> some View {
-        let horizontal = selectedEdge.isHorizontal
+        let horizontal = composition.content.isHorizontal
         let layout = composition.content
         return ScrollView(horizontal ? .horizontal : .vertical) {
             moduleContents(composition: composition, preferences: preferences)
@@ -159,11 +129,12 @@ public struct EdgeSurfaceView: View {
                 }
         }
         .scrollBounceBehavior(.basedOnSize, axes: horizontal ? .horizontal : .vertical)
-        .scrollDisabled(captureActive)
         .scrollIndicators(.never)
         .coordinateSpace(name: "nearpane-module-scroll")
         .onPreferenceChange(SidebarScrollOffsetKey.self) { [offset = $scrollOffset] in offset.wrappedValue = $0 }
-        .accessibilityIdentifier("sidebar-module-scroll")
+        .accessibilityIdentifier(display?.isFullscreenPresentation == true
+            ? (composition.activeModuleID == nil ? "np.fullscreen.rail" : "np.fullscreen.workspace")
+            : "sidebar-module-scroll")
         .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .clipped()
@@ -180,6 +151,7 @@ public struct EdgeSurfaceView: View {
             proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
         }
         .onChange(of: composition.overflowBoard != nil) { _, _ in
+            display?.boardChanged?()
             scrollOffset = 0
             proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
         }
@@ -198,6 +170,7 @@ public struct EdgeSurfaceView: View {
             if let id { presentDomain(id) }
         }
         .onChange(of: host.registry.preferences) { _, preferences in
+            display?.boardChanged?()
             domainSelection.reconcile(availableModuleIDs: Set(preferences.filter(\.enabled).map(\.id)))
         }
         .onChange(of: selectedModuleNeedsRecovery, initial: true) { _, needsRecovery in
@@ -210,11 +183,15 @@ public struct EdgeSurfaceView: View {
             proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
             #if canImport(NearpaneTray)
             if old == BuiltinCatalog.screenshots, next != BuiltinCatalog.screenshots {
+                if display?.interactionVisible == true && display?.content != .hidden {
+                    modules?.tray.endBoardCapture()
+                }
                 modules?.tray.dismissCaptureMenuIfIdle()
             }
             if next == BuiltinCatalog.screenshots { Task { await modules?.tray.prepareCaptureDomain() } }
             #endif
             updateDesktopExposure(activeID: next)
+            if old != next { display?.selectionChanged?(next) }
         }
         .onChange(of: display?.interactionVisible) { _, _ in updateDesktopExposure(activeID: activeID) }
         .onChange(of: modules?.lyricsHeight ?? 0) { old, next in
@@ -230,11 +207,14 @@ public struct EdgeSurfaceView: View {
         .onChange(of: modules?.fileTray.importedFilesRevision ?? 0) { old, next in
             if next != old { presentDomain(BuiltinCatalog.files, automatic: true) }
         }
-        .onChange(of: captureActive, initial: true) { _, active in
+        .onChange(of: captureActive, initial: true) { old, active in
+            if old != active { display?.boardChanged?() }
             if active {
                 scrollOffset = 0
                 proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
-                presentDomain(BuiltinCatalog.screenshots, automatic: true)
+                if display?.interactionVisible != false && domainSelection.activeModuleID == BuiltinCatalog.screenshots {
+                    domainSelection.adoptCurrentDomain(BuiltinCatalog.screenshots)
+                }
             }
         }
         .onDrop(of: [.fileURL], isTargeted: $fileDropTargeted, perform: acceptFileDrop)
@@ -251,9 +231,11 @@ public struct EdgeSurfaceView: View {
         let layout = composition.content
         let activeID = composition.activeModuleID
         let showsOverflow = composition.overflowBoard != nil
+        let selectorEdge = composition.column ?? selectedEdge
         return ZStack(alignment: .topLeading) {
             if let id = activeID, let rect = layout.frame(for: id) {
-                activeWorkspace(id: id, layout: layout)
+                let viewport = composition.workspaceViewport ?? rect
+                workspaceViewport(id: id, layout: layout, rect: rect, viewport: viewport)
                     .background(alignment: .topLeading) {
                         DomainWorkspaceInteraction(active: !showsOverflow && !domainSelection.manuallySelected) {
                             domainSelection.adoptCurrentDomain(id)
@@ -264,14 +246,14 @@ public struct EdgeSurfaceView: View {
                     }
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("nearpane-domain-workspace-" + id)
-                    .place(in: rect)
+                    .place(in: viewport)
                     .id(id)
                     .accessibilityHidden(showsOverflow)
                     .allowsHitTesting(!showsOverflow)
             }
             if let rect = composition.buttonBoard {
                 DomainButtonBoard(host: host, selection: domainSelection, preferences: preferences,
-                    edge: selectedEdge, thickness: selectedEdge.isHorizontal ? rect.height : rect.width,
+                    edge: selectorEdge, thickness: selectorEdge.isHorizontal ? rect.height : rect.width,
                     settings: settings, modules: modules,
                     captureSessionActive: captureActive, openManagement: openManagement)
                     .place(in: rect)
@@ -281,7 +263,7 @@ public struct EdgeSurfaceView: View {
             }
             if let rect = composition.overflowBoard {
                 DomainButtonOverflowBoard(host: host, selection: domainSelection, preferences: preferences,
-                    edge: selectedEdge, thickness: selectedEdge.isHorizontal ? rect.height : rect.width,
+                    edge: selectorEdge, thickness: selectorEdge.isHorizontal ? rect.height : rect.width,
                     settings: settings, modules: modules,
                     captureSessionActive: captureActive, openManagement: openManagement)
                     .place(in: rect)
@@ -290,8 +272,22 @@ public struct EdgeSurfaceView: View {
         }
     }
 
+    @ViewBuilder private func workspaceViewport(id: String, layout: SurfaceLayout,
+                                                 rect: SurfaceRect, viewport: SurfaceRect) -> some View {
+        // Keep native scroll owners (including the text view and both trays)
+        // mounted as the column appears. Only fixed-size controls need a
+        // separate scroll viewport on displays shorter than the controls.
+        if id == BuiltinCatalog.voice || !BuiltinCatalog.sidebarTools.contains(id) && id != BuiltinCatalog.desktop {
+            ScrollView(.vertical) {
+                activeWorkspace(id: id, layout: layout).frame(width: rect.width, height: rect.height)
+            }.scrollBounceBehavior(.basedOnSize).scrollIndicators(.never)
+        } else {
+            activeWorkspace(id: id, layout: layout).frame(width: rect.width, height: rect.height)
+        }
+    }
+
     @ViewBuilder private func activeWorkspace(id: String, layout: SurfaceLayout) -> some View {
-        let width = layout.isHorizontal ? layout.contentHeight : layout.contentWidth
+        let width = layout.isHorizontal ? layout.contentHeight : (layout.frame(for: id)?.width ?? layout.contentWidth)
         if id == BuiltinCatalog.desktop {
             desktop(horizontal: layout.isHorizontal, cardSize: layout.spaceCardSize)
         } else {
@@ -410,7 +406,10 @@ public struct EdgeSurfaceView: View {
     @ViewBuilder private var screenshots: some View {
         #if canImport(NearpaneTray)
         if let tray = modules?.tray, host.registry.states[BuiltinCatalog.screenshots] == .resident {
-            TraySurface(tray, left: selectedEdge == .left, settings: settings, edge: selectedEdge, showsCaptureControls: true,
+            // A column opening from a top/bottom preference still has a
+            // vertical workspace. Fit the same two image columns we measured.
+            let edge = display?.viewport?.column ?? selectedEdge
+            TraySurface(tray, left: edge == .left, settings: settings, edge: edge, showsCaptureControls: false, imagesOnly: true,
                 onContentUse: { domainSelection.adoptCurrentDomain(BuiltinCatalog.screenshots) })
         } else { unavailableTray }
         #else
@@ -482,27 +481,5 @@ private extension View {
         frame(width: rect.width, height: rect.height, alignment: .topLeading)
             .clipped().offset(x: rect.x, y: rect.y)
             .accessibilitySortPriority(-rect.y - rect.x)
-    }
-}
-
-/// A single restore control remains reachable when the normal workspace is folded.
-struct FoldedSurfaceButton: View {
-    let host: HostSession
-    let modules: EmbeddedModules?
-    let display: SurfaceDisplay
-    let open: () -> Void
-
-    var body: some View {
-        let settings = host.panelPresentationSettings(on: display.id ?? "")
-        SidebarToolRail(tools: [.restore],
-            edge: settings.edge ?? host.configuration.edge, modules: modules, settings: settings,
-            identifierPrefix: "np.sidebar.open.", firstEntryIdentifier: "nearpane-open-panel") { _ in
-                open()
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("精简侧栏")
-            .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
-            .productAccent(host.configuration.accent)
-            .nativeVerificationAccessibility()
     }
 }

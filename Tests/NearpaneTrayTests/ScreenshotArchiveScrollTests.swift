@@ -501,6 +501,7 @@ struct ScreenshotArchiveScrollTests {
         }
         try #require(scroll.contentView.bounds.minY >= 0)
         let position = scroll.contentView.bounds.origin
+        let originalClipSize = scroll.contentView.bounds.size
         let anchor = navigation.scrollID
         await module.refresh()
         try await Task.sleep(for: .milliseconds(120))
@@ -518,7 +519,9 @@ struct ScreenshotArchiveScrollTests {
             node("screenshot-archive-new-captures", in: window) != nil && node("screenshot-library-back", in: window) != nil
         }
         #expect(navigation.selectedID == target && navigation.selection.ids == [target])
-        #expect(abs(scroll.contentView.bounds.minY - position.y) < 1)
+        #expect(abs(scroll.contentView.bounds.minY - position.y) < 1,
+            "before arrival: \(position), clip size: \(originalClipSize), after: \(scroll.contentView.bounds)")
+        #expect(navigation.scrollID == anchor)
         module.stop(); await module.finishStopping()
     }
 

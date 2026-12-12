@@ -711,24 +711,38 @@ import RiftletCapture
         try await gesture(in: window, points: [point], movePointer: movePointer, settle: settle,
                           expectedControl: expectedControl, betweenButtons: betweenButtons)
     }
-    private static func drag(in window: NSWindow, from start: NSPoint, to end: NSPoint) async throws {
+    static func drag(in window: NSWindow, from start: NSPoint, to end: NSPoint,
+                     trackingPanel: Bool = false,
+                     beforeRelease: (@MainActor () async throws -> Void)? = nil) async throws {
         let points = (0...6).map { step in
             NSPoint(x: start.x + (end.x - start.x) * CGFloat(step) / 6,
                     y: start.y + (end.y - start.y) * CGFloat(step) / 6)
         }
-        try await gesture(in: window, points: points, movePointer: true, settle: true)
+        try await gesture(in: window, points: points, movePointer: true, settle: true,
+                          trackingPanel: trackingPanel, beforeRelease: beforeRelease)
     }
     private static func gesture(in window: NSWindow, points: [NSPoint], movePointer: Bool, settle: Bool,
-        expectedControl: String? = nil, betweenButtons: (@MainActor () async throws -> Void)? = nil) async throws {
+        expectedControl: String? = nil, betweenButtons: (@MainActor () async throws -> Void)? = nil,
+        trackingPanel: Bool = false, beforeRelease: (@MainActor () async throws -> Void)? = nil) async throws {
         guard let start = points.first, let end = points.last, let content = window.contentView else { throw Failure("Gesture target missing") }
         if movePointer, !(await UnifiedWorkbenchAcceptance.movePointer(to: start)) { throw Failure("Pointer could not reach gesture target") }
-        guard points.allSatisfy({ content.bounds.contains(content.convert(window.convertPoint(fromScreen: $0), from: nil)) }) else {
+        let hits = trackingPanel ? [start] : points
+        guard hits.allSatisfy({ content.bounds.contains(content.convert(window.convertPoint(fromScreen: $0), from: nil)) }),
+              !trackingPanel || (window is NSPanel && window.isVisible && window.isOnActiveSpace &&
+                  points.allSatisfy { window.screen?.frame.contains($0) == true }) else {
             throw Failure("Hit outside window")
         }
         var downDelivered = false, upDelivered = false, intendedControlHit = expectedControl == nil
-        let observer = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { event in
+        let expectedNumber = window.windowNumber
+        let started = ProcessInfo.processInfo.systemUptime
+        var received: [String] = []
+        let observer = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) { event in
             MainActor.assumeIsolated {
-                if event.windowNumber == window.windowNumber {
+                if trackingPanel {
+                    let ms = Int((ProcessInfo.processInfo.systemUptime - started) * 1_000)
+                    received.append("\(event.type)@\(ms)ms window=\(event.windowNumber) point=\(event.locationInWindow)")
+                }
+                if event.windowNumber == expectedNumber {
                     if event.type == .leftMouseDown {
                         downDelivered = true
                         if let expectedControl {
@@ -747,24 +761,49 @@ import RiftletCapture
                 mouseCursorPosition: quartz, mouseButton: .left) else { throw Failure("Mouse event unavailable") }
             event.post(tap: .cghidEventTap)
         }
-        var released = false
+        var pressed = false, released = false
+        var lastPosted = start
+        let hit = NSWindow.windowNumber(at: start, belowWindowWithWindowNumber: 0)
+        let startFrame = window.frame
+        func diagnostic() -> String {
+            "expected=\(expectedNumber) hit=\(hit) from=\(start) to=\(end) initial=\(startFrame) final=\(window.frame) events=\(received)"
+        }
         defer {
-            if !released { try? post(.leftMouseUp, at: end) }
+            if pressed && !released { try? post(.leftMouseUp, at: lastPosted) }
             if let observer { NSEvent.removeMonitor(observer) }
+            if trackingPanel { print("Native panel drag " + diagnostic()) }
+        }
+        // Never turn a failed panel hit into a resize of the adjacent app.
+        // Keep the original point and fail before dispatching anything.
+        if trackingPanel && hit != expectedNumber {
+            let samples = (-6...6).map { offset in
+                NSWindow.windowNumber(at: NSPoint(x: start.x + CGFloat(offset), y: start.y),
+                                      belowWindowWithWindowNumber: 0)
+            }
+            throw Failure("Panel margin not exposed: " + diagnostic() + " x[-6...6]=\(samples)")
         }
         try post(.leftMouseDown, at: start)
-        try await Task.sleep(for: .milliseconds(30))
-        guard downDelivered else { throw Failure("Desktop mouse-down did not reach the intended visible window") }
+        pressed = true
+        // Posting is asynchronous. Wait for delivery to the original window
+        // before moving the pointer. Never repeat or retarget a missed press.
+        let downDeadline = ContinuousClock.now.advanced(by: .seconds(2))
+        repeat { try await Task.sleep(for: .milliseconds(10)) }
+        while !downDelivered && ContinuousClock.now < downDeadline
+        guard downDelivered else { throw Failure("Desktop mouse-down missed: " + diagnostic()) }
         guard intendedControlHit else { throw Failure("Physical mouse-down missed current control frame: " + (expectedControl ?? "unknown")) }
         try await betweenButtons?()
         for point in points.dropFirst() {
             try post(.leftMouseDragged, at: point)
+            lastPosted = point
             try await Task.sleep(for: .milliseconds(30))
         }
+        try await beforeRelease?()
         try post(.leftMouseUp, at: end); released = true
-        try await Task.sleep(for: .milliseconds(30))
+        let upDeadline = ContinuousClock.now.advanced(by: .seconds(2))
+        repeat { try await Task.sleep(for: .milliseconds(10)) }
+        while !upDelivered && ContinuousClock.now < upDeadline
         if settle { try await Task.sleep(for: .milliseconds(100)) }
-        guard upDelivered else { throw Failure("Desktop mouse-up did not reach the intended visible window") }
+        guard upDelivered else { throw Failure("Desktop mouse-up missed: " + diagnostic()) }
     }
     /// Fixture placement is not an assumption about what the desktop exposes.
     /// Prefer the center (including owned-window overlap), then other inset

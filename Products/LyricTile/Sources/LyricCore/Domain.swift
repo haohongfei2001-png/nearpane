@@ -164,6 +164,7 @@ public enum LyricDomain {
         }
     }
     public struct UserTimingAdjustment: Hashable, Codable, Sendable {
+        public static let allowedAdvanceMS: ClosedRange<Int64> = -10_000...10_000
         public let recordingFingerprint: String
         public let documentContentHash: String
         public let userAdvanceMS: Int64

@@ -111,7 +111,7 @@ struct NotebookLibraryView: View {
                             // Restore results without installing an editable field.
                             // AppKit can nominate one automatically on reattachment,
                             // bringing a completion panel over the reading surface.
-                            Button { openingSearch = true } label: {
+                            Button { _ = beginSearch() } label: {
                                 Text(query).lineLimit(1)
                                     .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
                                     .contentShape(Rectangle())
@@ -142,11 +142,7 @@ struct NotebookLibraryView: View {
                 NotebookExportButton(notebook: notebook)
                 if !showsSearch {
                     NativeActionButton(symbol: "magnifyingglass", label: "搜索记事本",
-                                       identifier: "notebook-show-search", symbolSize: 13) {
-                        openingSearch = true
-                        showsSearch = true
-                        return true
-                    }
+                                       identifier: "notebook-show-search", symbolSize: 13) { beginSearch() }
                     .frame(width: 28, height: 28)
                 }
                 NativeActionButton(symbol: "calendar", label: "定位日期",
@@ -286,13 +282,25 @@ struct NotebookLibraryView: View {
         selectedMatchIndex = min(selectedMatchIndex, max(0, result.count - 1))
         searchedQuery = request.query
         searchedRevision = request.revision
-        if result.isEmpty {
+        // A user can already be typing in the document by the time the
+        // asynchronous search finishes. Publish the count but never select
+        // a match over a newer insertion point or marked range.
+        if editorSession.editingDocument {
+            searchNavigationActive = false
+        } else if result.isEmpty {
             editorSession.clearSearchSelection()
         } else if openingSearch, queryChanged {
             selectedDate = nil; targetBlockID = nil
             searchNavigationActive = true
             focusRevision &+= 1
         }
+    }
+
+    private func beginSearch() -> Bool {
+        guard editorSession.yieldToSearch() else { return false }
+        openingSearch = true
+        showsSearch = true
+        return true
     }
 
     private func selectSearchMatch(step: Int) -> Bool {
@@ -351,26 +359,20 @@ struct NotebookLibraryView: View {
                                 (taskFilter.includes($0) && (query.isEmpty || $0.body.localizedStandardContains(query)))
                         }
                         LazyVStack(alignment: .leading, spacing: 14) {
-                            ForEach(Array(visible.enumerated()), id: \.element.id) { index, task in
-                                VStack(alignment: .leading, spacing: 4) {
-                                    if index == 0 || visible[index - 1].localDayKey != task.localDayKey {
-                                        Text(task.localDayKey ?? "日期不详").font(.caption).foregroundStyle(.secondary)
-                                            .accessibilityIdentifier("task-day-" + task.id.uuidString)
-                                    }
-                                    TaskBoardRow(notebook: notebook, task: task, width: min(760, geometry.size.width),
-                                        isSidebar: false, completedOnly: taskFilter == .completed,
-                                        focusRequest: addedTaskID == task.id ? 1 : 0,
-                                        onFocusAcquired: { if addedTaskID == task.id { addedTaskID = nil } },
-                                        onFocusChanged: { editing in
-                                            // A search result remains an editor until its native
-                                            // session ends, even if the replacement no longer matches.
-                                            if editing { editingTaskID = task.id }
-                                            else {
-                                                if editingTaskID == task.id { editingTaskID = nil }
-                                                if addedTaskID == task.id { addedTaskID = nil }
-                                            }
-                                        })
-                                }
+                            ForEach(visible) { task in
+                                TaskBoardRow(notebook: notebook, task: task, width: min(760, geometry.size.width),
+                                    isSidebar: false, completedOnly: taskFilter == .completed,
+                                    focusRequest: addedTaskID == task.id ? 1 : 0,
+                                    onFocusAcquired: { if addedTaskID == task.id { addedTaskID = nil } },
+                                    onFocusChanged: { editing in
+                                        // A search result remains an editor until its native
+                                        // session ends, even if the replacement no longer matches.
+                                        if editing { editingTaskID = task.id }
+                                        else {
+                                            if editingTaskID == task.id { editingTaskID = nil }
+                                            if addedTaskID == task.id { addedTaskID = nil }
+                                        }
+                                    })
                                 .id(task.id)
                             }
                         }

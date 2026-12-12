@@ -5,6 +5,71 @@ import Testing
 
 @MainActor
 struct PublicBoundaryRecoveryTests {
+    @Test func migratingTheWorkbenchReleasesItsPreviousDisplayEvenIfTheNewOneIsFullscreen() throws {
+        let main = ScreenGeometry(id: "main", frame: .init(width: 1440, height: 900),
+            visibleFrame: .init(x: 0, y: 30, width: 1440, height: 840), backingScale: 2)
+        let left = ScreenGeometry(id: "other", frame: .init(x: -1200, y: 0, width: 1200, height: 900),
+            visibleFrame: .init(x: -1200, y: 30, width: 1200, height: 840), backingScale: 1)
+        let screens = [main, left]
+        let areas = screens.map(\.visibleFrame)
+        var configuration = HostConfiguration()
+        var presentation = PublicBoundaryPresentation()
+        let first = SurfaceRect(x: 1100, y: 300, width: 340, height: 240)
+        presentation.commit([main.id: first], screens: screens, configuration: configuration, fullscreenDisplays: [])
+        let before = try presentation.reservations(configuration: configuration, screens: screens)
+        #expect(before.map(\.displayID) == [main.id])
+        let applied = try #require(before.first?.ordinary)
+        let journal = PublicBoundaryRecord(pid: 42, launch: 8, window: 7, bundle: "test.app",
+            original: main.visibleFrame, applied: applied)
+        configuration.preferredDisplayID = left.id
+        for fullscreen in [true, false] {
+            let frames = [left.id: SurfaceRect(x: -248, y: 350, width: 248, height: 200)]
+            presentation.commit(frames, screens: screens, configuration: configuration, fullscreenDisplays: fullscreen ? [left.id] : [])
+            let after = try presentation.reservations(configuration: configuration, screens: screens)
+            #expect(after.map(\.displayID) == (fullscreen ? [] : [left.id]))
+            #expect(try PublicBoundaryPolicy.adjustment(applied, record: journal, reservations: after,
+                minimum: .init(width: 300, height: 200), visibleAreas: areas) == main.visibleFrame)
+        }
+        presentation.commit([:], screens: [main], configuration: configuration, fullscreenDisplays: [])
+        #expect(try presentation.reservations(configuration: configuration, screens: [main]).map(\.displayID) == [main.id])
+        #expect(configuration.preferredDisplayID == left.id)
+    }
+
+    @Test func transientWithdrawalAndFullscreenNeverReplaceTheCommittedDesktopFootprint() throws {
+        let screen = ScreenGeometry(id: "screen", frame: .init(width: 1440, height: 900),
+            visibleFrame: .init(x: 0, y: 30, width: 1440, height: 840))
+        let rail = SurfaceRect(x: 1372, y: 300, width: 68, height: 240)
+        let panel = SurfaceRect(x: 1100, y: 300, width: 340, height: 240)
+        var configuration = HostConfiguration()
+        var presentation = PublicBoundaryPresentation()
+        presentation.commit([screen.id: rail], screens: [screen], configuration: configuration, fullscreenDisplays: [])
+        let compact = try presentation.reservations(configuration: configuration, screens: [screen])
+        #expect(compact.first?.ordinary.width == 1372)
+        presentation.commit([:], screens: [screen], configuration: configuration, fullscreenDisplays: [])
+        #expect(try presentation.reservations(configuration: configuration, screens: [screen]) == compact)
+        configuration.surfaceHidden = true
+        #expect(try presentation.reservations(configuration: configuration, screens: [screen]).isEmpty)
+        configuration.surfaceHidden = false
+        #expect(try presentation.reservations(configuration: configuration, screens: [screen]) == compact)
+        presentation.commit([screen.id: panel], screens: [screen], configuration: configuration, fullscreenDisplays: [screen.id])
+        #expect(try presentation.reservations(configuration: configuration, screens: [screen]).isEmpty)
+        presentation.commit([:], screens: [screen], configuration: configuration, fullscreenDisplays: [])
+        #expect(try presentation.reservations(configuration: configuration, screens: [screen]) == compact)
+        presentation.commit([screen.id: panel], screens: [screen], configuration: configuration, fullscreenDisplays: [])
+        let expanded = try presentation.reservations(configuration: configuration, screens: [screen])
+        #expect(expanded.first?.ordinary.width == 1100)
+
+        // Do not reuse a global frame after the display moves or the edge changes.
+        let moved = ScreenGeometry(id: screen.id, frame: .init(x: 500, y: 0, width: 1440, height: 900),
+            visibleFrame: .init(x: 500, y: 30, width: 1440, height: 840))
+        #expect(try presentation.reservations(configuration: configuration, screens: [moved]) ==
+            PublicBoundaryPolicy.reservations(configuration: configuration, screens: [moved]))
+        configuration.edge = .left
+        presentation.commit([:], screens: [screen], configuration: configuration, fullscreenDisplays: [])
+        #expect(try presentation.reservations(configuration: configuration, screens: [screen]) ==
+            PublicBoundaryPolicy.reservations(configuration: configuration, screens: [screen]))
+    }
+
     @Test func idleBoundarySkipsUnrelatedWindowsButKeepsEveryRecoveryRoute() {
         let screen = SurfaceRect(width: 1440, height: 900)
         let clear = SurfaceRect(width: 1200, height: 900)
@@ -307,6 +372,27 @@ struct PublicBoundaryRecoveryTests {
         let stable = observe(changedRecord, token: secondElement, desktop: 1, round: 10, time: 6.2)
         #expect(!first && !afterOverview && !changedElement && !changedJournal && !missingOrdinary && !recycledPID)
         #expect(!newFirst && !missedRound && stable)
+    }
+
+    @Test func rapidRefreshConfirmsUnchangedGeometryWithoutAcceptingGradualDrift() {
+        let record = geometryRecord(), token = UUID()
+        var stationary = PublicBoundaryGeometryStability()
+        var moving = PublicBoundaryGeometryStability()
+        for i in 0...5 {
+            let frame = SurfaceRect(x: 30, y: 40, width: 900, height: 700)
+            var shifted = frame
+            shifted.x += Double(i) * 0.75
+            func observe(_ proof: inout PublicBoundaryGeometryStability, _ current: SurfaceRect) -> Bool {
+                proof.observe(record: record, sample: .init(pid: record.pid, launch: record.launch,
+                    window: record.window, frame: current), axFrame: current, ordinaryConfirmed: true,
+                    elementGeneration: token, desktopGeneration: 1, round: UInt64(i + 1),
+                    uptime: 1 + Double(i) * 0.08)
+            }
+            let settled = observe(&stationary, frame)
+            let drifting = observe(&moving, shifted)
+            #expect(settled == (i >= 4))
+            #expect(!drifting)
+        }
     }
 
     @Test func alreadyOriginalGeometryAlsoNeedsTwoRoundsAndNeverOverridesAnAXConflict() {

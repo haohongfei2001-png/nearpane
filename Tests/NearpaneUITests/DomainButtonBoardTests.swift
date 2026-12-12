@@ -70,9 +70,32 @@ struct DomainButtonBoardTests {
             #expect(Self.press(button))
             #expect(selection.activeModuleID == id && !selection.overflowExpanded)
             #expect(Self.press(button))
-            #expect(selection.activeModuleID == nil && !selection.overflowExpanded)
+            let afterRepeat = id == BuiltinCatalog.screenshots ? id : nil
+            #expect(selection.activeModuleID == afterRepeat && !selection.overflowExpanded)
         }
         #expect(!Self.nodes(in: panel).contains { Self.identifier($0) == "nearpane-domain-more" })
+    }
+
+    @Test func cameraFromMinimizedSelectorRemainsAnActionAndProtectsItsWorkspace() async throws {
+        let selection = DualSurfaceSelection()
+        selection.setMinimized(true)
+        let panel = makePanel(selection: selection, preferences: [
+            .init(id: BuiltinCatalog.memo, enabled: true),
+            .init(id: BuiltinCatalog.screenshots, enabled: true)
+        ], width: WorkbenchViewport.columnWidth)
+        defer { panel.orderOut(nil); panel.close() }
+        let camera = try await requireNode("nearpane-domain-" + BuiltinCatalog.screenshots, in: panel)
+        for _ in 0..<2 {
+            #expect(Self.press(camera))
+            #expect(selection.activeModuleID == BuiltinCatalog.screenshots && selection.prefersColumn)
+            #expect(selection.manuallySelected && !selection.overflowExpanded)
+            #expect(!selection.presentAutomatically(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo]))
+        }
+        let memo = try await requireNode("nearpane-domain-" + BuiltinCatalog.memo, in: panel)
+        #expect(Self.press(memo))
+        #expect(selection.activeModuleID == BuiltinCatalog.memo && selection.prefersColumn)
+        #expect(Self.press(memo))
+        #expect(selection.activeModuleID == nil && selection.prefersColumn)
     }
 
     @Test func moduleTitlesOnlyOfferReachableContentAndLeaveDisabledControlsAvailable() async throws {

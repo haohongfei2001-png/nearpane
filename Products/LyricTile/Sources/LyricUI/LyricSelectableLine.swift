@@ -110,7 +110,9 @@ struct LyricSelectableLine: NSViewRepresentable {
                 highlighted = id
                 invalidateIntrinsicContentSize()
             }
-            if !follow { needsReveal = false }
+            // Keyboard and accessibility selections can start without a
+            // mouseDown. A playback tick must not scroll selected text away.
+            if !follow || (!requested && changed && selectedRange().length > 0) { needsReveal = false }
             else if requested || changed || begin {
                 needsReveal = true
                 scheduleReveal()
@@ -139,7 +141,7 @@ struct LyricSelectableLine: NSViewRepresentable {
         override func setFrameSize(_ newSize: NSSize) {
             let changed = newSize != frame.size
             super.setFrameSize(newSize)
-            if changed && following { needsReveal = true; scheduleReveal() }
+            if changed && following && selectedRange().length == 0 { needsReveal = true; scheduleReveal() }
         }
 
         private func scheduleReveal() {
