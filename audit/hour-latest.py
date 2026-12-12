@@ -86,6 +86,9 @@ try:
             scenario("cross-surface-undo", ["python3", tools/"usage-009-native-undo.py"],
                      {"APP":str(args.app), "OUT":str(out/"cross-surface-undo"),
                       "NP_CROSS_ONLY":"1"}, budget=100)
+    elif theme == 1 and args.sequence // 4 == 59:
+        scenario("feedback-raw-preview-local-draft", ["bash", tools/"feedback.sh"],
+                 {"APP":str(args.app), "OUT":str(out/"feedback-draft"), "NP_RAW_FEEDBACK_DRAFT":"1"}, budget=180)
     elif theme == 1 and args.sequence // 4 == 58:
         scenario("file-latest-version-after-removal", ["python3", tools/"version-filter-removal.py"],
                  {"APP":str(args.app), "OUT":str(out/"latest-revision"), "NP_LATEST_REELECTION":"1"}, budget=210)
