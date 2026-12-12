@@ -92,7 +92,7 @@ try:
     elif theme == 1 and args.sequence // 4 in (44, 47):
         scenario("accessibility-fullscreen", ["python3", tools/"usage-009-accessibility-fullscreen.py"],
                  {"APP":str(args.app), "OUT":str(out/"accessibility-fullscreen")}, budget=155)
-    elif theme == 1 and args.sequence // 4 in (22, 26, 36):
+    elif theme == 1 and args.sequence // 4 in (22, 26, 36, 50):
         scenario("display-wake-notebook", ["python3", tools/"usage-009-physical-search.py"],
                  {"APP": str(args.app), "OUT": str(out/"wake-notebook"), "NP_WAKE_NOTE": "1"},
                  budget=150)
