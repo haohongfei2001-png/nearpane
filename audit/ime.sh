@@ -370,8 +370,10 @@ int main(void){@autoreleasepool{
  logEvent(@"select",@{@"enableStatus":@(e),@"selectStatus":@(pick),@"selected":currentIME(),@"previouslyEnabled":@(wasEnabled)});
  NSString *textBeforeQuit=nil;
  if(pick==noErr&&[currentIME() isEqual:imeID(chosen)]){
-   trial(@"space",1);trial(@"escape",2);trial(@"switch",3);trial(@"switch",4);trial(@"space",5);
-   trial(@"same-window-search",6);trial(@"same-window-search",7);textBeforeQuit=fullText();
+   if(!getenv("NP_TEXTEDIT_REFERENCE_ONLY")){
+      trial(@"space",1);trial(@"escape",2);trial(@"switch",3);trial(@"switch",4);trial(@"space",5);
+      trial(@"same-window-search",6);trial(@"same-window-search",7);textBeforeQuit=fullText();
+   }
    referenceTextEdit();
  }else logEvent(@"blocked",@{@"reason":@"TIS selection not established"});
  OSStatus restore=TISSelectInputSource(original);waitMS(250);NSString *restored=currentIME();
@@ -381,7 +383,7 @@ int main(void){@autoreleasepool{
  if(parent)CFRelease(parent);
  logEvent(@"finish",@{@"positiveHanControls":@(ace),@"skippedTrials":@(skipped),@"original":imeID(original),@"actualRestored":restored,@"restoreStatus":@(restore),@"disableStatus":@(disabled),@"interpretation":@"No Chinese space-key control or no composition evidence means no validation of system IME; Apple Pinyin only, not WeChat Pinyin."});
  if(ace>0&&textBeforeQuit.length)verifyReopen(textBeforeQuit,path);
- CFRelease(chosen);CFRelease(original);CFRelease(root);return ace>0?0:77;
+ CFRelease(chosen);CFRelease(original);CFRelease(root);return (getenv("NP_TEXTEDIT_REFERENCE_ONLY") ? pick==noErr : ace>0) ? 0 : 77;
 }}
 OBJC
 /usr/bin/xcrun clang -O1 -fobjc-arc -framework Carbon -framework AppKit -framework ApplicationServices "$temp/ime.m" -o "$temp/ime"
