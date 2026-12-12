@@ -149,11 +149,13 @@ jobs:
         run: |
           set -o pipefail
           export NEARPANE_DEVELOPMENT_APP="$PWD/build/stable-development/package/Nearpane.app"
+          export NEARPANE_SIGNED_RIFTLET_132="$NEARPANE_DEVELOPMENT_APP/Contents/Resources/DevelopmentModules/Nearpane-0.0.12-132-riftlet.zip"
           binary_dir="$(cd .build/native/debug && pwd -P)"
           export NEARPANE_NATIVE_TEST_BUNDLE="$binary_dir/NearpanePackageTests.xctest/Contents/MacOS/NearpanePackageTests"
-          "$binary_dir/nearpane-native-test-host" --no-parallel --filter 'DevelopmentModuleTests' 2>&1 | tee build/stable-development/development-modules.log
+          "$binary_dir/nearpane-native-test-host" --no-parallel --filter 'DevelopmentModuleTests|SignedRiftletUpgradeTests' 2>&1 | tee build/stable-development/development-modules.log
           grep -Eq 'isolatedDevelopmentModulesKeepTheirPublishedSeals.* passed' build/stable-development/development-modules.log
-          grep -Eq 'Test run with 1 test .* passed' build/stable-development/development-modules.log
+          grep -Eq 'signed132CanStartOfflineAndAChangedResourceCannot.* passed' build/stable-development/development-modules.log
+          grep -Eq 'Test run with 2 tests .* passed' build/stable-development/development-modules.log
       - name: Save completed native compilation before GUI scenarios
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
         if: ${{ !cancelled() && steps.native-cache.outputs.cache-hit != 'true' }}

@@ -14,9 +14,14 @@ struct DevelopmentModuleTests {
     func isolatedDevelopmentModulesKeepTheirPublishedSeals() async throws {
         let path = try #require(ProcessInfo.processInfo.environment["NEARPANE_DEVELOPMENT_APP"])
         let app = try #require(Bundle(path: path))
-        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        // Use the same physical, isolated /private/var root as the rest
+        // of this suite. The installer correctly rejects the /var alias.
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let root = fixture.root
+        let personal = fixture.userData.appendingPathComponent("saved.lrc")
+        let original = Data("个人歌词".utf8)
+        try original.write(to: personal)
         let music = BuiltinCatalog.lyrics, capture = BuiltinCatalog.screenshots
         let first = OfficialModuleStore(root: root, bundle: app)
         #expect(first.catalog?.hostBuild == 133)
@@ -41,6 +46,7 @@ struct DevelopmentModuleTests {
             try await third.install(id)
             #expect(await third.permitsStart(id))
         }
+        #expect(try Data(contentsOf: personal) == original)
     }
 }
 #endif

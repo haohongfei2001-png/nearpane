@@ -376,14 +376,29 @@ import NearpaneUI
                 if edge == .right, let sidebar = primary.window {
                     // Keep the same managed window throughout. A fixed full-width
                     // reservation, cumulative shrink or a stale release all fail.
+                    // The Dock can release vertical space after initial placement.
+                    // This fixture fills the width, but avoidance must not grow
+                    // the browser's original height to fill a taller work area.
+                    // Derive the expected frame independently of the AX worker.
+                    var targets = [String: [String: String]]()
+                    func expectedBrowser(in area: CGRect, phase: String) -> CGRect {
+                        let height = min(baseline.height, area.height)
+                        let y = min(max(baseline.minY, area.minY), area.maxY - height)
+                        let expected = CGRect(x: area.minX, y: y, width: area.width, height: height)
+                        targets[phase] = ["workArea": NSStringFromRect(area),
+                                          "expectedBrowser": NSStringFromRect(expected)]
+                        receipt["ordinaryRightTargets"] = targets
+                        return expected
+                    }
                     await panels.toggleSidebarMinimization()
                     try await wait("ordinary-notebook-minimized") {
                         host.configuration.surfaceMinimized && panels.isSidebarMinimized &&
                             ExperienceV24Acceptance.hasColumn([notebookKey], in: sidebar, folded: true)
                     }
                     let folded = try publishWorkArea()
+                    let foldedBrowser = expectedBrowser(in: folded, phase: "folded")
                     try await wait("ordinary-browser-reclaims-released-width") {
-                        browserState().map { !$0.fullscreen && near($0.frame, folded) } == true
+                        browserState().map { !$0.fullscreen && near($0.frame, foldedBrowser) } == true
                     }
                     try require("ordinary-folded-reservation-matches-column",
                         folded.width > allowed.width && abs(folded.maxX - sidebar.frame.minX) <= 1)
@@ -393,8 +408,9 @@ import NearpaneUI
                             ExperienceV24Acceptance.hasColumn([notebookKey], in: sidebar, folded: false)
                     }
                     let expanded = try publishWorkArea()
+                    let expandedBrowser = expectedBrowser(in: expanded, phase: "expanded")
                     try await wait("ordinary-browser-avoids-expanded-notebook") {
-                        browserState().map { !$0.fullscreen && near($0.frame, expanded) } == true
+                        browserState().map { !$0.fullscreen && near($0.frame, expandedBrowser) } == true
                     }
                     try require("ordinary-expanded-reservation-matches-workspace",
                         expanded.width < folded.width && abs(expanded.maxX - sidebar.frame.minX) <= 1)
@@ -404,7 +420,7 @@ import NearpaneUI
                     }
                     try require("ordinary-refold-reservation-unchanged", try publishWorkArea() == folded)
                     try await wait("ordinary-browser-reclaims-same-width") {
-                        browserState().map { !$0.fullscreen && near($0.frame, folded) } == true
+                        browserState().map { !$0.fullscreen && near($0.frame, foldedBrowser) } == true
                     }
                     await panels.toggleSidebarMinimization()
                     try await wait("ordinary-notebook-restored") {
@@ -418,19 +434,20 @@ import NearpaneUI
                     let grip = CGPoint(x: original.minX + 2, y: original.midY)
                     let wider = CGPoint(x: grip.x - 32, y: grip.y)
                     try await ExperienceV23Acceptance.drag(in: sidebar, from: grip, to: wider, trackingPanel: true) {
-                        let target = try publishWorkArea()
+                        let area = try publishWorkArea()
+                        let target = expectedBrowser(in: area, phase: "dragging")
                         let deadline = ContinuousClock.now.advanced(by: .seconds(5))
-                        while ContinuousClock.now < deadline, browserState().map({ near($0.frame, target) }) != true {
+                        while ContinuousClock.now < deadline, browserState().map({ !$0.fullscreen && near($0.frame, target) }) != true {
                             try await Task.sleep(for: .milliseconds(40))
                         }
                         receipt["heldResize"] = ["initial": NSStringFromRect(original),
-                            "held": NSStringFromRect(sidebar.frame), "workArea": NSStringFromRect(target),
+                            "held": NSStringFromRect(sidebar.frame), "workArea": NSStringFromRect(area),
                             "browser": browserState().map { NSStringFromRect($0.frame) } ?? "absent"]
                         try require("ordinary-browser-resizes-before-mouse-up",
                             CGEventSource.buttonState(.combinedSessionState, button: .left) &&
                             abs(original.maxX - sidebar.frame.maxX) <= 1 &&
-                            abs(allowed.width - target.width - 32) <= 1 &&
-                            browserState().map { near($0.frame, target) } == true && focusRetained())
+                            abs(allowed.width - area.width - 32) <= 1 &&
+                            browserState().map { !$0.fullscreen && near($0.frame, target) } == true && focusRetained())
                     }
                     try await wait("ordinary-resize-committed") {
                         abs(sidebar.frame.width - original.width - 32) <= 1
