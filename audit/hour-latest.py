@@ -62,7 +62,7 @@ try:
                       "NP_FINDER_RECEIVER_CONTROL":"1",
                       "NP_FINDER_REPLACED_SOURCE":"1" if args.sequence // 4 == 45 else "0"}, budget=140)
         elif (tuple(map(int, os.environ["USAGE_VERSION"].split("."))) >= (0, 0, 11)
-                and args.sequence // 4 not in (18, 21) and ((args.sequence // 4) % 3 == 0 or args.sequence // 4 in (13, 14))):
+                and args.sequence // 4 not in (18, 21, 48) and ((args.sequence // 4) % 3 == 0 or args.sequence // 4 in (13, 14))):
             scenario("archive-multi-delivery", ["python3", tools/"usage-009-files-filter.py"],
                      {"APP":str(args.app), "OUT":str(out/"multi-delivery"),
                       "NP_MULTI_DELIVERY":"1", "NP_THREE_SELECTED":"1" if args.sequence // 4 == 30 else "0"}, budget=135)
@@ -74,10 +74,10 @@ try:
             scenario("saved-file-preview", ["python3", tools/"usage-009-files-filter.py"],
                      {"APP": str(args.app), "OUT": str(out/"saved-preview"),
                       "NP_SAVED_PREVIEW":"1"}, budget=140)
-        elif (args.sequence // 4) % 3 == 2:
+        elif (args.sequence // 4) % 3 == 2 or args.sequence // 4 == 48:
             scenario("filtered-deletion", ["python3", tools/"usage-009-files-filter.py"],
                      {"APP":str(args.app), "OUT":str(out/"filtered-deletion"),
-                      "NP_SIBLING_RESTORE":"1" if args.sequence // 4 == 26 else "0"}, budget=180)
+                      "NP_SIBLING_RESTORE":"1" if args.sequence // 4 in (26, 48) else "0"}, budget=180)
         file_options = ["--warehouse"]
         if (args.sequence // 4) % 2 == 0:
             file_options.append("--changed-source")
