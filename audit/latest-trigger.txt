@@ -1,1 +1,1 @@
-Batch 49 follows 48932795275. Resolve latest runnable Stable; exercise file handoff, virtual display host selection and notebook recovery after disconnection. Verify native receipts separately from setup.
+Batch 50 follows 48938305962. Resolve newest runnable Stable. Test note edits before display sleep and after wake, page return and relaunch, file filter identity, then screenshot module installation. Use native receipts for all claims.
