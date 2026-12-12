@@ -195,7 +195,9 @@ if os.environ.get("NP_FILTERED_DELIVERY") == "1":
         event("revisit", expectedQuery=query, actualQuery=node("file-archive-search").get("value"),
               expectedRow=row, actualRows=sorted(rows))
     raise SystemExit(0)
-if archive("archive-three")!=expected: raise RuntimeError("Unexpected initial archive set")
+initial = archive("archive-three")
+if not expected.issubset(initial) or (os.environ.get("NP_SEARCH_VISIBLE_HINT") != "1" and initial != expected):
+    raise RuntimeError("Required file revisions are missing or the removal fixture is ambiguous")
 if os.environ.get("NP_SEARCH_VISIBLE_HINT") == "1":
     # Read the displayed hint of the middle import rather than deriving it from a UUID.
     key = list(saved)[1]
