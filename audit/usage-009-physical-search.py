@@ -210,12 +210,20 @@ if os.environ.get("NP_MODULE_RECOVERY_LINK") == "1":
         raise RuntimeError("No foreground browser after clicking recovery")
     capture("03-browser")
     browser = front["pid"]
-    for keycode in ("l", "c"):
+    # Capture the observed browser address without a System Events/Apple Events permission round trip.
+    subprocess.run(["pbcopy"],input=b"",check=True)
+    url=""
+    for attempt in range(5):
         if ctl("front").get("pid") != browser:
-            raise RuntimeError("Browser lost focus")
-        subprocess.run(["osascript", "-e", 'tell application "System Events" to keystroke "'+keycode+'" using command down'], check=True, timeout=5)
-        time.sleep(.35)
-    url = subprocess.check_output(["pbpaste"], text=True, timeout=3).strip()
+            raise RuntimeError("Browser lost focus before address readback")
+        for keycode in ("location","copy"):
+            outcome=ctl("keyboard",browser,keycode)
+            event("browser-key", attempt=attempt, action=keycode, posted=outcome)
+            if not outcome.get("posted"):raise RuntimeError("Browser key delivery blocked")
+            time.sleep(.4)
+        url=subprocess.check_output(["pbpaste"],text=True,timeout=3).strip()
+        if url.startswith(("https://","http://")):break
+        time.sleep(.7)
     loc = urlsplit(url)
     event("browser-destination", bundle=front["bundle"], host=loc.hostname, path=loc.path, fragment=loc.fragment)
     capture("04-address")
