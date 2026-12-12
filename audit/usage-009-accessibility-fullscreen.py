@@ -95,6 +95,17 @@ def osa(code):
 if os.environ.get("NP_PERMISSION_WITH_MEMO")=="1" and not node("quick-notes-editor").get("frame"):
     click("nearpane-domain-com.holdsnow.nearpane.memo")
     event("memo-panel-before-settings",editor=node("quick-notes-editor"))
+if os.environ.get("NP_PERMISSION_LONG_NOTE")=="1":
+    click("quick-notes-editor")
+    marker="QA-visible-last-line"
+    note="\n"+"\n".join("Notebook permission recovery line "+str(i) for i in range(45))+"\n"+marker
+    subprocess.run(["pbcopy"],input=note,text=True,check=True)
+    result=osa('tell application "System Events" to keystroke "v" using command down')
+    time.sleep(1)
+    observed=node("quick-notes-editor")
+    inserted=marker in observed.get("value","")
+    event("long-note",inserted=inserted,frame=observed.get("frame"),pasteStatus=result[2])
+    if not inserted:raise RuntimeError("Long-note paste did not reach the sidebar editor")
 click("main-nav-settings");click("settings-nav-displays")
 setting=node("np.fullscreen.enabled")
 if not setting.get("frame"):raise RuntimeError("Full-screen preference missing")
