@@ -85,6 +85,9 @@ try:
             scenario("cross-surface-undo", ["python3", tools/"usage-009-native-undo.py"],
                      {"APP":str(args.app), "OUT":str(out/"cross-surface-undo"),
                       "NP_CROSS_ONLY":"1"}, budget=100)
+    elif theme == 1 and args.sequence // 4 == 45:
+        scenario("camera-cancel-return", ["python3", tools/"usage-009-physical-search.py"],
+                 {"APP":str(args.app), "OUT":str(out/"camera-cancel"), "NP_CAMERA_CANCEL_RETURN":"1"}, budget=125)
     elif theme == 1 and args.sequence // 4 == 44:
         scenario("accessibility-fullscreen", ["python3", tools/"usage-009-accessibility-fullscreen.py"],
                  {"APP":str(args.app), "OUT":str(out/"accessibility-fullscreen")}, budget=155)
