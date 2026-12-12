@@ -89,6 +89,9 @@ try:
             scenario("cross-surface-undo", ["python3", tools/"usage-009-native-undo.py"],
                      {"APP":str(args.app), "OUT":str(out/"cross-surface-undo"),
                       "NP_CROSS_ONLY":"1"}, budget=100)
+    elif theme == 1 and args.sequence // 4 == 60 and os.environ["USAGE_SOURCE"] != "51ccc28d2309e53c81920c591ab7e52113d6969c":
+        scenario("recovery-popover-to-notebook-on-updated-host", ["python3", tools/"usage-009-physical-search.py"],
+                 {"APP":str(args.app), "OUT":str(out/"popover-return"), "NP_RECOVERY_SINGLE_CLICK":"1"}, budget=170)
     elif theme == 1 and args.sequence // 4 == 59:
         scenario("feedback-raw-preview-local-draft", ["bash", tools/"feedback.sh"],
                  {"APP":str(args.app), "OUT":str(out/"feedback-draft"), "NP_RAW_FEEDBACK_DRAFT":"1"}, budget=180)
