@@ -214,7 +214,7 @@ if os.environ.get("NP_FILTERED_DELIVERY") == "1":
               expectedRow=row, actualRows=sorted(rows))
     raise SystemExit(0)
 initial = archive("archive-three")
-if not expected.issubset(initial) or (os.environ.get("NP_SEARCH_VISIBLE_HINT") != "1" and initial != expected):
+if not expected.issubset(initial) or (os.environ.get("NP_SEARCH_VISIBLE_HINT") != "1" and os.environ.get("NP_LATEST_REELECTION") != "1" and initial != expected):
     raise RuntimeError("Required file revisions are missing or the removal fixture is ambiguous")
 if os.environ.get("NP_SEARCH_VISIBLE_HINT") == "1":
     # Read the displayed hint of the middle import rather than deriving it from a UUID.
@@ -327,3 +327,6 @@ for key,source in saved.items():
     actual={f.name:digest(f) for f in target.iterdir() if f.is_file() and not f.name.startswith(".")}
     event("received",project=source.parent.name,item=key,actual=actual,expected={source.name:digest(source)})
     photo("delivered-"+source.parent.name)
+
+    if actual != {source.name:digest(source)}:
+        raise RuntimeError("Surviving stored revision was not delivered with its original bytes")
