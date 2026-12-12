@@ -82,8 +82,8 @@ jobs:
                           BOOL hit=raw&&CFEqual(raw,(__bridge AXUIElementRef)box);if(raw)CFRelease(raw);
                           logEvent(@"narrow-editor",@{@"pass":@(pass),@"frame":NSStringFromRect(frame),@"clip":NSStringFromRect(clip),@"matched":@(hit)});
                           if(hit){for(int k=0;k<3;k++){CGEventType types[]={kCGEventMouseMoved,kCGEventLeftMouseDown,kCGEventLeftMouseUp};CGEventRef ev=CGEventCreateMouseEvent(NULL,types[k],pt,kCGMouseButtonLeft);CGEventPost(kCGHIDEventTap,ev);CFRelease(ev);waitMS(65);}break;}
-                          if(CGRectIsEmpty(clip))return NO;
-                          CGPoint wheelAt=CGPointMake(CGRectGetMinX(clip)+8,CGRectGetMidY(clip));
+                          CGRect panel=feedbackRect(ancestorRole(box,@"AXWindow"));if(CGRectIsEmpty(panel))return NO;
+                          CGPoint wheelAt=CGPointMake(CGRectGetMaxX(panel)-17,CGRectGetMaxY(panel)-42);
                           AXUIElementRef system=AXUIElementCreateSystemWide(),item=NULL;pid_t pid=0;
                           AXUIElementCopyElementAtPosition(system,wheelAt.x,wheelAt.y,&item);CFRelease(system);
                           if(item){AXUIElementGetPid(item,&pid);CFRelease(item);}if(pid!=app.processIdentifier)return NO;
