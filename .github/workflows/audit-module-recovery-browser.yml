@@ -1,0 +1,43 @@
+name: Stable module recovery browser journey
+on:
+  push:
+    branches: [audit/stable-latest-usage-20261210]
+    paths: ['.github/workflows/audit-module-recovery-browser.yml']
+concurrency:
+  group: nearpane-module-recovery-browser
+  cancel-in-progress: false
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+jobs:
+  recovery:
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Resolve and verify candidate identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 audit/resolve-latest-hour.py
+      - name: Exercise recovery from a visible music button
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          NP_MODULE_RECOVERY_LINK: "1"
+        run: |
+          test "$USAGE_SOURCE" = ce6180401a4b72774210e6288b0ff55ae23143a3
+          open "$APP"
+          sleep 2
+          open "$APP"
+          OUT="$PWD/startup/setup" bash audit/ui.sh > startup/setup.log
+          OUT="$PWD/startup/recovery" python3 audit/usage-009-physical-search.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: module-recovery-${{ github.run_id }}
+          path: startup
+          retention-days: 14
