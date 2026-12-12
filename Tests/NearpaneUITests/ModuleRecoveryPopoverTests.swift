@@ -14,7 +14,7 @@ struct ModuleRecoveryPopoverTests {
         panel.hidesOnDeactivate = false
         let root = NSView(frame: NSRect(x: 0, y: 0, width: 420, height: 220))
         panel.contentView = root
-        let anchor = ModuleRecoveryPopover<Text>.Anchor(frame: NSRect(x: 280, y: 100, width: 120, height: 100))
+        let anchor = ModuleRecoveryPopoverAnchor(frame: NSRect(x: 280, y: 100, width: 120, height: 100))
         let witness = RecoveryClickWitness(frame: NSRect(x: 290, y: 110, width: 90, height: 36))
         root.addSubview(anchor)
         root.addSubview(witness)
