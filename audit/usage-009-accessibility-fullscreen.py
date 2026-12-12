@@ -37,6 +37,34 @@ def click(identifier, mode="id", optional=False):
     time.sleep(.22)
     return True
 
+def click_visible_note():
+    if click("quick-notes-editor", optional=True):
+        return
+    editor=node("quick-notes-editor")
+    if not editor.get("frame"):
+        raise RuntimeError("Notebook editor is unavailable")
+    x,y,w,h=editor["frame"]
+    display=ctl("display")
+    for window in ctl("windows",pid):
+        box=window["bounds"]
+        left=max(x,box["X"],0)
+        top=max(y,box["Y"],0)
+        right=min(x+w,box["X"]+box["Width"],display["width"])
+        bottom=min(y+h,box["Y"]+box["Height"],display["height"])
+        if right-left<8 or bottom-top<8:
+            continue
+        for fraction in (.5,.25,.75):
+            point=[left+(right-left)*.45, top+(bottom-top)*fraction]
+            hit=ctl("rowhit",*point,"quick-notes-editor")
+            matched=hit.get("pid")==pid and any(n.get("id")=="quick-notes-editor" for n in hit.get("ancestors",[]))
+            event("clipped-editor-hit",point=point,matched=matched,role=hit.get("role"),pid=hit.get("pid"))
+            if matched:
+                ctl("click",*point)
+                time.sleep(.25)
+                return
+    snap("editor-not-reachable")
+    raise RuntimeError("No visible point reached the notebook text area")
+
 def type_text(text):
     result=ctl("keyboard",pid,"text",text)
     event("input",text=text,result=result)
@@ -96,7 +124,7 @@ if os.environ.get("NP_PERMISSION_WITH_MEMO")=="1" and not node("quick-notes-edit
     click("nearpane-domain-com.holdsnow.nearpane.memo")
     event("memo-panel-before-settings",editor=node("quick-notes-editor"))
 if os.environ.get("NP_PERMISSION_LONG_NOTE")=="1":
-    click("quick-notes-editor")
+    click_visible_note()
     marker="QA-visible-last-line"
     note="\n"+"\n".join("Notebook permission recovery line "+str(i) for i in range(45))+"\n"+marker
     subprocess.run(["pbcopy"],input=note,text=True,check=True)
@@ -221,10 +249,60 @@ if node("np.fullscreen.permission-needed").get("frame"):
         ctl("click",px,y);event("target-switch",label="Nearpane",point=[px,y],before=hit.get("value"));time.sleep(2)
         system_snapshot("after-target-switch")
     authorized_screen()
+    if os.environ.get("NP_CANCEL_PERMISSION") == "1":
+        if not (out/"after-target-switch.png").is_file():
+            raise RuntimeError("System permission switch was not reached")
+        outstanding=system_snapshot("before-cancelling")
+        cancelled=False
+        for owner, state in outstanding.items():
+            if owner not in ("com.apple.systempreferences", "com.apple.SecurityAgent", "SecurityAgent",
+                              "com.apple.CoreServicesUIAgent", "CoreServicesUIAgent"):
+                continue
+            labels=json.dumps(state["tree"],ensure_ascii=False).lower()
+            if not any(word in labels for word in ("password","密码","passwort","authentication","authenticate")):
+                continue
+            for title in ("Cancel","取消"):
+                button=ctl("find",state["pid"],"text",title)
+                if button.get("role")!="AXButton" or not button.get("frame"):
+                    continue
+                x,y,w,h=button["frame"]
+                point=[x+w/2,y+h/2]
+                hit=ctl("rowhit",*point,title)
+                if hit.get("pid")!=state["pid"] or hit.get("role")!="AXButton":
+                    continue
+                if not any(title in (item.get("title"),item.get("value"),item.get("description"))
+                           for item in hit.get("ancestors",[])):
+                    continue
+                ctl("click",*point)
+                event("cancel-confirmation",owner=owner,point=point,hit=hit)
+                time.sleep(.8)
+                system_snapshot("after-cancelling")
+                cancelled=True
+                break
+            if cancelled:break
+        if not cancelled:
+            raise RuntimeError("No exposed Cancel button on the identified system confirmation")
     # A system authentication sheet can only be completed by the system owner. Leave it alone.
     subprocess.run(["open",str(app)],check=True);time.sleep(.9)
     if node("main-go-back").get("frame"):click("main-go-back",optional=True)
     event("full-screen-permission-after",notice=node("np.fullscreen.permission-needed"),enabled=node("np.fullscreen.enabled"))
+
+    if os.environ.get("NP_CANCEL_PERMISSION") == "1":
+        editor=node("quick-notes-editor")
+        event("returned-from-cancel",editorVisible=bool(editor.get("frame")),
+              preserved=marker in (editor.get("value") or ""),notice=node("np.fullscreen.permission-needed"),
+              apps=ctl("apps",info["CFBundleIdentifier"]))
+        snap("returned-from-cancel")
+        if not editor.get("frame"):
+            click("nearpane-domain-com.holdsnow.nearpane.memo")
+        click_visible_note()
+        continuation=" continued-after-permission-cancel"
+        type_text(continuation)
+        value=node("quick-notes-editor").get("value") or ""
+        event("edit-after-cancel",originalMarker=marker in value,continued=continuation in value)
+        snap("editing-after-cancel")
+        if marker not in value or continuation not in value:
+            raise RuntimeError("Expected text was not recovered after cancelling the permission change")
 
 filename="NP009-fullscreen-"+uuid.uuid4().hex[:7]+".txt"
 f=root/filename;f.write_text("Nearpane full-screen control")
