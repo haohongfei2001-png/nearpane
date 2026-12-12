@@ -109,9 +109,13 @@ def verify_point(point, host, key):
     valid=hit.get("pid")==host and any(key in (n.get("id"),n.get("value"),n.get("title"),n.get("description")) for n in hit.get("ancestors",[]))
     event("endpoint",point=point,host=host,key=key,valid=valid,hit=hit)
     if not valid:raise RuntimeError("Endpoint covered: "+key)
+split_origin = os.environ.get("NP_DISTINCT_ORIGIN") == "1"
 saved={}
+original_paths=set()
 for project in ("Revision-1","Revision-2","Revision-3"):
-    source=root/"Reports"/"report.txt"
+    directory = "#Independent" if split_origin and project == "Revision-3" else "Reports"
+    source=root/directory/"report.txt"
+    original_paths.add(source)
     source.parent.mkdir(exist_ok=True)
     source.write_text("Only "+project+" should arrive.\n")
     previous=set(buttons())
@@ -129,7 +133,8 @@ for project in ("Revision-1","Revision-2","Revision-3"):
 time.sleep(.6)
 photo("both-file-captions")
 event("captions",items=buttons())
-source.rename(source.with_suffix(".moved"))
+for original in original_paths:
+    original.rename(original.with_suffix(".moved"))
 old_pid=pid
 quit_result=subprocess.run(["osascript","-e",'tell application id "'+info["CFBundleIdentifier"]+'" to quit'],timeout=12)
 if quit_result.returncode or not wait(lambda:not any(a["pid"]==old_pid for a in ctl("apps",info["CFBundleIdentifier"]))):raise RuntimeError("Normal quit not verified")
@@ -167,6 +172,8 @@ if os.environ.get("NP_LATEST_REELECTION") == "1":
     latest_markers("latest-after-relaunch", list(saved)[-1])
 expected={k.replace("file-board-item-","file-archive-item-") for k in saved}
 if os.environ.get("NP_VISIBLE_LATEST_DELIVERY") == "1":
+    if split_origin:
+        latest_markers("latest-only-within-shared-origin",list(saved)[1])
     archive("choose-by-visible-label")
     # Choose by the same latest label the person sees. Compare with actual import order only at the receiver.
     by_id = {e["identifier"]:e for e in nodes() if e.get("identifier", "").startswith("file-archive-item-")}
@@ -198,8 +205,9 @@ if os.environ.get("NP_VISIBLE_LATEST_DELIVERY") == "1":
     ctl("drag",*start,*end)
     wait(lambda:(target/source.name).is_file())
     actual={q.name:digest(q) for q in target.iterdir() if q.is_file() and not q.name.startswith(".")}
-    expected_bytes={source.name:digest(list(saved.values())[-1])}
-    event("visible-latest-delivery", selected=row, latestImported=list(saved)[-1], expected=expected_bytes, actual=actual)
+    expected_tile=list(saved)[1 if split_origin else -1]
+    expected_bytes={source.name:digest(saved[expected_tile])}
+    event("visible-latest-delivery", selected=row, expectedGroupLatest=expected_tile, latestImported=list(saved)[-1], expected=expected_bytes, actual=actual)
     photo("visible-latest-received")
     if actual != expected_bytes:
         raise RuntimeError("The visible latest item did not deliver the newest imported bytes")
