@@ -217,7 +217,7 @@ if os.environ.get("NP_PREVIEW_REVISIONS") == "1":
     receiver.mkdir()
     subprocess.run(["open",str(receiver)],check=True)
     time.sleep(.8)
-    win = ctl("windowplace",finder,receiver.name,2,474,570,268)
+    win = ctl("windowplace",finder,receiver.name,8,42,500,295)
     x,y,w,h = win["frame"]
     end=(x+w*.7,y+h*.73)
     dragkey = current.replace("file-board-item-", "file-quick-look-drag-")
