@@ -1,1 +1,1 @@
-Batch 54 follows 48960340912. Resolve the latest runnable Stable. Exercise filtered task deletion, delayed undo and normal relaunch.
+Batch 55 follows 48965853817. Resolve latest package. Verify search by visible revision label and source folder, and the permission handoff with the notebook expanded.
