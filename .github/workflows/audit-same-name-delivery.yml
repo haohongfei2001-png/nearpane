@@ -1,4 +1,4 @@
-name: Stable 133 identical filenames in separate projects
+name: Stable 133 nested duplicate names after relaunch
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -60,7 +60,7 @@ jobs:
           OUT="$PWD/startup/setup" bash audit/ui.sh > startup/setup.log
           export INPUT_TOOL="$RUNNER_TEMP/desktop-input"
           xcrun clang -O1 -fobjc-arc -framework AppKit -framework ApplicationServices audit/file_ax.m -o "$INPUT_TOOL"
-          python3 audit/same-name-delivery.py
+          python3 audit/nested-name-delivery.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
