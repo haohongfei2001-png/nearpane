@@ -198,6 +198,9 @@ if os.environ.get("NP_VISIBLE_LATEST_DELIVERY") == "1":
     layout = ctl("windowplace", finder, target.name, 390, 445, 590, 270)
     x,y,w,h=layout["frame"]
     end = (x+w*.78,y+h*.76)
+    if split_origin:
+        ctl("activate",pid)
+        time.sleep(.55)
     start = mid(node(row))
     verify_point(start,pid,row)
     verify_point(end,finder,target.name)
