@@ -1,62 +1,70 @@
-name: Stable 0.0.9 long task list and restored searches
+name: Stable 133 long task list typing and reopen
 on:
   push:
-    branches: [audit/stable-009-usage-20261209]
-    paths: ['.github/workflows/audit-009-long-task-list.yml', 'audit/usage-009-long-task-list.py']
-  workflow_dispatch:
+    branches: [audit/stable-latest-usage-20261210]
+    paths: ['.github/workflows/audit-009-long-task-list.yml']
+concurrency:
+  group: nearpane-long-task-focus
+  cancel-in-progress: false
 permissions:
-  actions: read
   contents: read
 jobs:
-  interaction:
-    strategy:
-      fail-fast: false
-      matrix:
-        scenario: [long-task-list]
+  delivery:
     runs-on: macos-26
-    timeout-minutes: 8
+    timeout-minutes: 12
+    permissions:
+      actions: read
+      pull-requests: read
+      contents: read
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           sparse-checkout: audit
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: 46abd330577d4419d9e6ac33303a854033854fac
-          path: media-tools
-          sparse-checkout: audit
-          persist-credentials: false
-      - name: Open the pinned optimized 0.0.9 engineering package
+      - name: Read batch 49 package and verify the pinned ZIP and native identity
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p evidence "$RUNNER_TEMP/installed"
-          gh api repos/haohongfei2001-png/nearpane/actions/artifacts/16249901567/zip > "$RUNNER_TEMP/candidate.zip"
-          echo "26e05b86bfc9bc9d9986a4352ab9b450ae28174511568d3cd6005ba155ce0e53  $RUNNER_TEMP/candidate.zip" | shasum -a 256 -c -
-          unzip -p "$RUNNER_TEMP/candidate.zip" public-0.0.9-129/Nearpane-0.0.9-129-arm64.zip > "$RUNNER_TEMP/app.zip"
-          echo "c948ae11cfbc39c8e2921004e123f769405bb15064230e82dc5e38c7df727a2a  $RUNNER_TEMP/app.zip" | shasum -a 256 -c -
-          ditto -x -k "$RUNNER_TEMP/app.zip" "$RUNNER_TEMP/installed"
-          app="$RUNNER_TEMP/installed/Nearpane.app"
-          plist="$app/Contents/Info.plist"
-          test -x "$app/Contents/MacOS/NearpaneHost"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :NearpaneSourceRevision' "$plist")" = acf4177d1b8826e6dd83f0e0d1a85e8d374f1ec8
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")" = 0.0.9
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")" = 129
-          { sw_vers; uname -m; shasum -a 256 "$RUNNER_TEMP/app.zip"; /usr/bin/plutil -p "$plist"; } > evidence/environment.txt
-          echo "APP=$app" >> "$GITHUB_ENV"
-          /usr/bin/open "$app"
-      - name: Check focus, actual typing and individual task names after reopening a long task list
+          mkdir -p startup
+          gh api repos/haohongfei2001-png/nearpane/actions/artifacts/16590493310/zip > "$RUNNER_TEMP/bundle.zip"
+          python3 - <<'PY'
+          import hashlib, os, plistlib, subprocess, zipfile, json
+          from pathlib import Path
+          temp=Path(os.environ['RUNNER_TEMP'])
+          archive=temp/'bundle.zip'
+          def digest(p): return hashlib.file_digest(p.open('rb'),'sha256').hexdigest()
+          assert digest(archive)=='51ee5e15eff86292ccdfdf7fca8710490877f4ed35aca6b136d45e87ecd6741d'
+          inner=temp/'host.zip'
+          with zipfile.ZipFile(archive) as z: inner.write_bytes(z.read('public-0.0.13-133/Nearpane-0.0.13-133-arm64.zip'))
+          assert digest(inner)=='deab81140d45cc2852c1147fcf788d771a6d243825c6d8ee5b31102f243ac583'
+          dest=temp/'pinned133'
+          subprocess.run(['ditto','-x','-k',str(inner),str(dest)],check=True)
+          app=next(dest.rglob('Nearpane.app'))
+          info=plistlib.loads((app/'Contents/Info.plist').read_bytes())
+          version,build,sha=info['CFBundleShortVersionString'],str(info['CFBundleVersion']),info['NearpaneSourceRevision']
+          assert (version,build,sha)==('0.0.13','133','4187142cb509d009eb0bf83826f0264d98ca07a0')
+          subprocess.run(['codesign','--verify','--strict','--deep',app],check=True)
+          sig=subprocess.check_output(['codesign','-dv','--verbose=4',app],stderr=subprocess.STDOUT,text=True)
+          Path('startup/candidate.json').write_text(json.dumps(dict(version=version,build=build,source=sha,appZipDigest=digest(inner),signature=sig,artifact=16590493310,packageType='engineering candidate',os=subprocess.check_output(['sw_vers'],text=True))))
+          with open(os.environ['GITHUB_ENV'],'a') as f:
+              for k,v in dict(APP=app,USAGE_SOURCE=sha,USAGE_VERSION=version,USAGE_BUILD=build).items(): print(f'{k}={v}',file=f)
+          PY
+      - name: Click add, type without refocusing and read back each task after relaunch
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
+          open "$APP"
+          sleep 2
+          open "$APP"
+          OUT="$PWD/startup/setup" bash audit/ui.sh > startup/setup.log
           export INPUT_TOOL="$RUNNER_TEMP/desktop-input"
           xcrun clang -O1 -fobjc-arc -framework AppKit -framework ApplicationServices audit/file_ax.m -o "$INPUT_TOOL"
-          open "$APP"
-          sleep 3
-          python3 "audit/usage-009-${{ matrix.scenario }}.py"
+          python3 audit/usage-009-long-task-list.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: np009-optimized-${{ matrix.scenario }}-${{ github.run_id }}
-          path: evidence
+          name: long-task-focus-${{ github.run_id }}
+          path: |
+            startup/candidate.json
+            evidence/task-list
           retention-days: 14
