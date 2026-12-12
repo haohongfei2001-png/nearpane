@@ -1,4 +1,5 @@
 """Resolve one fixed Stable host before opening any native windows."""
+import base64
 import hashlib
 import json
 import os
@@ -32,6 +33,29 @@ def export(name, value):
 
 def version_key(version):
     return tuple(map(int, version.split(".")))
+
+def qualify_modules(archive, artifact, sha, directory):
+    # The upstream qualifier pins the two module ZIPs to the published 132 assets.
+    revision = "aef61ee25f39d7415de7da589e671648bda5d755"
+    script = "scripts/acceptance/qualify-development-artifact.py"
+    record = "docs/release/0.0.12/UPDATE-RELEASE.json"
+    for path in (script, record):
+        target = directory / path
+        if not target.exists():
+            blob = api(f"contents/{path}?ref={revision}")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(base64.b64decode(blob["content"]))
+    result = subprocess.run(
+        ["python3", "-I", str(directory / script), str(archive), "--source", sha,
+         "--artifact-sha256", artifact["digest"]],
+        capture_output=True, text=True, timeout=90, env={"PATH": os.environ["PATH"]})
+    if result.returncode:
+        print("Module qualification failed:", artifact["id"], result.stderr[-500:], flush=True)
+        return None
+    receipt = json.loads(result.stdout)
+    if receipt["status"] != "PASS" or receipt["sourceRevision"] != sha:
+        raise ValueError("Unmatched module qualification")
+    return receipt
 
 base = Path(os.environ["RUNNER_TEMP"])
 archive = base / "nearpane-input.zip"
@@ -116,7 +140,11 @@ for version in versions:
             eligible.append(run)
     eligible.sort(key=lambda r:r["created_at"], reverse=True)
     eligible.sort(key=lambda r:distances[r["head_sha"]])
-    for run in eligible:
+    qualified_runs = [run for run in eligible if version == "0.0.13"
+                      and run["name"] == "Stable development" and run["conclusion"] == "success"
+                      and run["run_number"] >= 143]
+    choices = [(run, True) for run in qualified_runs] + [(run, False) for run in eligible]
+    for run, verify_modules in choices:
         release_profile = run["name"] == "Nearpane public candidate"
         if release_profile and run["conclusion"] != "success":
             continue
@@ -138,6 +166,11 @@ for version in versions:
             continue
         fetch_bytes(f"actions/artifacts/{artifact['id']}/zip", archive)
         verify_hash(archive, artifact["digest"])
+        qualification = None
+        if verify_modules:
+            qualification = qualify_modules(archive, artifact, sha, base / "module-qualification")
+            if not qualification:
+                continue
         with zipfile.ZipFile(archive) as bundle:
             member = "stable-development/Nearpane-Stable-development-only.zip"
             if release_profile:
@@ -164,6 +197,10 @@ for version in versions:
                     or metadata.get("CFBundleShortVersionString") != version):
                 continue
         source = sha
+        if qualification:
+            if digest(inner) != qualification["appZipSHA256"]:
+                raise ValueError("Selected ZIP differs from the module-qualified ZIP")
+            receipt["moduleQualification"] = qualification
         receipt.update(packageType="engineering candidate", producerWorkflow=run["name"], archiveMember=member, pr=pr["number"], prHead=pr["head"]["sha"],
                        sourceGapCommits=distances[sha], workflowConclusion=run["conclusion"], artifact=artifact["id"],
                        artifactDigest=artifact["digest"], outerDigest=digest(archive), producer=run["id"])
