@@ -56,7 +56,7 @@ try:
     identity = ["--expected-source", os.environ["USAGE_SOURCE"], "--version", os.environ["USAGE_VERSION"], "--build", os.environ["USAGE_BUILD"]]
     theme = args.sequence % 4
     if theme == 0:
-        if args.sequence // 4 == 43:
+        if args.sequence // 4 in (43, 44):
             scenario("finder-receiver-control", ["python3", tools/"usage-009-files-filter.py"],
                      {"APP":str(args.app), "OUT":str(out/"finder-receiver-control"),
                       "NP_FINDER_RECEIVER_CONTROL":"1"}, budget=140)
@@ -113,7 +113,7 @@ try:
                  {"NP_TEST_LYRIC_RANGE": "1"}, budget=330)
     elif theme == 2:
         scenario("ime", ["bash", tools/"ime.sh"], {"APP":str(args.app), "OUT":str(out/"ime")}, budget=330)
-    elif theme == 3 and args.sequence // 4 % 8 == 2 and args.sequence // 4 >= 42:
+    elif theme == 3 and (args.sequence // 4 == 44 or (args.sequence // 4 >= 42 and args.sequence // 4 % 8 == 2)):
         scenario("screenshot-module-install", ["bash", tools/"steady-use.sh"],
                  {"APP": str(args.app), "OUT": str(out/"screenshot-module-install"),
                   "NP_MODULE_VISIT": "1", "STEADY_SECONDS": "65"}, budget=110)
