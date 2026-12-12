@@ -71,6 +71,63 @@ event("identity",source=info["NearpaneSourceRevision"],version=info["CFBundleSho
 if not all(access.get(k) for k in ("ax","post","screen")):raise RuntimeError("Incomplete desktop access")
 ctl("activate",pid)
 click("product-permission-guidance-close",optional=True)
+if os.environ.get("NP_NOTE_INTERRUPTED_REOPEN") == "1":
+    import hashlib
+    import signal
+    import uuid
+
+    def read_editor():
+        click("main-nav-library")
+        click("settings-nav-memoArchive", optional=True)
+        click("notebook-editor-document")
+        return node("notebook-editor-document").get("value")
+
+    def candidate_hosts():
+        return [a for a in ctl("apps",info["CFBundleIdentifier"]) if Path(a["path"]).resolve()==app]
+
+    for mode in ("ordinary-quit", "interrupted"):
+        before = read_editor()
+        if before is None:
+            raise RuntimeError("The starting document is unavailable")
+        token = " Note-" + uuid.uuid4().hex[:10]
+        type_text(token)
+        state = snap(mode+"-typed")
+        displayed = state["notebook-editor-document"]
+        if token not in displayed or displayed.replace(token,"",1) != before:
+            raise RuntimeError("Text did not arrive as a single edit in the intended document")
+        if mode == "interrupted":
+            # Terminate only this disposable fixture host after a visible edit.
+            time.sleep(3)
+            if [a["pid"] for a in candidate_hosts()] != [pid]:
+                raise RuntimeError("Candidate changed before interruption")
+            os.kill(pid,signal.SIGKILL)
+        else:
+            subprocess.run(["osascript","-e",'tell application id "'+info["CFBundleIdentifier"]+'" to quit'],check=True,timeout=10)
+        old=pid
+        for attempt in range(40):
+            if not any(a["pid"]==old for a in candidate_hosts()):break
+            time.sleep(.2)
+        else:raise RuntimeError("Old host is still present")
+        subprocess.run(["open",str(app)],check=True)
+        for attempt in range(50):
+            hosts=candidate_hosts()
+            if len(hosts)==1 and hosts[0]["pid"]!=old:break
+            time.sleep(.2)
+        else:raise RuntimeError("New candidate process did not appear")
+        pid=hosts[0]["pid"]
+        time.sleep(1)
+        ctl("activate",pid)
+        subprocess.run(["open",str(app)],check=True)
+        time.sleep(.7)
+        actual=read_editor()
+        snap(mode+"-reopened")
+        event("recovery",mode=mode,oldPID=old,newPID=pid,previousLength=len(displayed),
+              reopenedLength=len(actual or ""),wholeTextMatches=actual==displayed,
+              expectedDigest=hashlib.sha256(displayed.encode()).hexdigest(),
+              actualDigest=hashlib.sha256((actual or "").encode()).hexdigest())
+        if actual != displayed:raise RuntimeError("Document differs after reopening")
+    raise SystemExit(0)
+
 if os.environ.get("NP_MODULE_RECOVERY_LINK") == "1":
     from urllib.parse import urlsplit
     def capture(label):
