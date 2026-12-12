@@ -90,6 +90,8 @@ jobs:
                           CGEventRef move=CGEventCreateMouseEvent(NULL,kCGEventMouseMoved,wheelAt,kCGMouseButtonLeft);CGEventPost(kCGHIDEventTap,move);CFRelease(move);waitMS(60);
                           CGEventRef wheel=CGEventCreateScrollWheelEvent(NULL,kCGScrollEventUnitLine,1,-6);CGEventSetLocation(wheel,wheelAt);CGEventPost(kCGHIDEventTap,wheel);CFRelease(wheel);waitMS(320);
                       }''')
+          src=src.replace('(pass<2?direction:-direction)*12','direction*8').replace('pass<5','pass<9').replace('if(pass==4)break','if(pass==8)break')
+          src=src.replace('BOOL longOK=shortOK&&checkPreview', 'BOOL canContinue=[readText(feedbackEditor()) isEqual:shortText]&&!hasControl(confirmID); BOOL longOK=canContinue&&checkPreview').replace('@"longAttempted":@(shortOK)','@"longAttempted":@(canContinue)')
           p.write_text(src)
           PY
       - name: Exercise preview and return on the pinned host
