@@ -68,9 +68,10 @@ struct LyricSelectableLine: NSViewRepresentable {
         private var highlighted: String?
         private var reveal: UUID?
         private var following = false
-        // nil means no request. Automatic scrolling permits no selection,
-        // while "Current line" permits exactly the selection present at click.
-        private var pendingReveal: [NSValue]?
+        private var pendingReveal = false
+        // "Current line" resumes playback tracking while keeping this exact
+        // passage available for Copy. A newer selection takes precedence.
+        private var resumedSelection: [NSValue] = []
         private var scheduled = false
 
         func install(_ cues: [LyricDomain.Cue], documentID: UUID?) {
@@ -80,7 +81,7 @@ struct LyricSelectableLine: NSViewRepresentable {
             ranges.removeAll(keepingCapacity: true)
             highlighted = nil
             reveal = nil
-            pendingReveal = nil
+            cancelReveal()
             var text = ""
             var offset = 0
             for cue in cues {
@@ -114,15 +115,11 @@ struct LyricSelectableLine: NSViewRepresentable {
                 highlighted = id
                 invalidateIntrinsicContentSize()
             }
-            // Only a new explicit "Current line" request may move a selected
-            // passage out of view. A queued playback reveal is not equivalent.
             if !follow {
-                pendingReveal = nil
+                cancelReveal()
             } else if requested {
-                pendingReveal = selectedRanges
-                scheduleReveal()
-            } else if hasSelection {
-                if pendingReveal != selectedRanges { pendingReveal = nil }
+                resumedSelection = selectedRanges
+                requestFollowingReveal()
             } else if initial || changed || begin {
                 requestFollowingReveal()
             }
@@ -150,29 +147,37 @@ struct LyricSelectableLine: NSViewRepresentable {
         override func setFrameSize(_ newSize: NSSize) {
             let changed = newSize != frame.size
             super.setFrameSize(newSize)
-            if changed && following && !hasSelection { requestFollowingReveal() }
+            if changed && following { requestFollowingReveal() }
         }
 
-        private var hasSelection: Bool {
-            selectedRanges.contains { $0.rangeValue.length > 0 }
+        private func cancelReveal() {
+            pendingReveal = false
+            resumedSelection = []
+        }
+
+        private func selectionAllowsFollowing() -> Bool {
+            let selection = selectedRanges
+            if selection == resumedSelection { return true }
+            resumedSelection = []
+            return !selection.contains { $0.rangeValue.length > 0 }
         }
 
         private func requestFollowingReveal() {
-            if pendingReveal == nil { pendingReveal = [] }
+            pendingReveal = selectionAllowsFollowing()
             scheduleReveal()
         }
 
         private func scheduleReveal() {
-            guard pendingReveal != nil, !scheduled, window != nil else { return }
+            guard pendingReveal, !scheduled, window != nil else { return }
             scheduled = true
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.scheduled = false
-                guard let request = self.pendingReveal, self.following, self.window != nil else { return }
+                guard self.pendingReveal, self.following, self.window != nil else { return }
                 // Native selection can begin after scheduling but before this
                 // callback, including through keyboard or accessibility input.
-                if self.hasSelection && self.selectedRanges != request {
-                    self.pendingReveal = nil
+                if !self.selectionAllowsFollowing() {
+                    self.pendingReveal = false
                     return
                 }
                 guard let scroll = self.enclosingScrollView, let document = scroll.documentView,
@@ -181,7 +186,7 @@ struct LyricSelectableLine: NSViewRepresentable {
                 let target = self.highlighted.flatMap { self.lineRect($0) }
                 let y = target.map { document.convert($0, from: self).midY - clip.bounds.height / 2 } ?? 0
                 let maximum = max(0, document.bounds.height - clip.bounds.height)
-                self.pendingReveal = nil
+                self.pendingReveal = false
                 clip.scroll(to: NSPoint(x: clip.bounds.minX, y: min(maximum, max(0, y))))
                 scroll.reflectScrolledClipView(clip)
             }
@@ -195,7 +200,7 @@ struct LyricSelectableLine: NSViewRepresentable {
 
         override func mouseDown(with event: NSEvent) {
             following = false
-            pendingReveal = nil
+            cancelReveal()
             interact?()
             super.mouseDown(with: event)
         }
@@ -208,7 +213,7 @@ struct LyricSelectableLine: NSViewRepresentable {
             let originalAffinity = selectionAffinity
             let originalDocument = documentID
             following = false
-            pendingReveal = nil
+            cancelReveal()
             interact?()
             let menu = (super.menu(for: event)?.copy() as? NSMenu) ?? NSMenu()
             // AppKit may select a word (even just a space) to offer its native

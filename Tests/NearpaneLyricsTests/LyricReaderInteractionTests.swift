@@ -83,11 +83,29 @@ struct LyricReaderInteractionTests {
         #expect(view.selectedRange() == selection)
         #expect(try fixture.copy() == "PATROL LINE 00")
 
-        view.highlight("60", follow: true, reveal: UUID())
+        let resume = UUID()
+        view.highlight("45", follow: true, reveal: resume)
         await fixture.settle()
-        #expect(clip.bounds.origin.y > before.y + 500)
+        let returned = clip.bounds.origin
+        #expect(returned.y > before.y + 500)
         #expect(view.selectedRange() == selection)
         #expect(try fixture.copy() == "PATROL LINE 00")
+
+        // Keep following the same song beyond the initial viewport even
+        // when the reader retains the previously copied passage.
+        view.highlight("62", follow: true, reveal: resume)
+        await fixture.settle()
+        #expect(clip.bounds.minY > returned.y + clip.bounds.height)
+        #expect(view.selectedRange() == selection)
+        #expect(try fixture.copy() == "PATROL LINE 00")
+
+        let advanced = clip.bounds.origin
+        let newer = NSRange(location: 62 * 15, length: 14)
+        view.setSelectedRange(newer)
+        view.highlight("72", follow: true, reveal: resume)
+        await fixture.settle()
+        #expect(clip.bounds.origin == advanced)
+        #expect(try fixture.copy() == "PATROL LINE 62")
     }
 
     @Test func newerSelectionsTakePrecedenceOverInitialAndExplicitReveals() async throws {
