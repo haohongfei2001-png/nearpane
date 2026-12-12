@@ -390,12 +390,21 @@ int main(void){@autoreleasepool {
     if([env[@"NP_MODULE_VISIT"] boolValue]){
         theme=@"fresh-module-availability";
         NSString *download=@"module-download-com.holdsnow.nearpane.riftlet", *retry=@"module-download-retry-com.holdsnow.nearpane.riftlet", *enabled=@"module-enabled-com.holdsnow.nearpane.riftlet", *tasks=@"module-enabled-com.holdsnow.nearpane.tasks";
+        BOOL music = [env[@"NP_MUSIC_REINSTALL"] boolValue];
+        if (music) {
+            download=@"module-download-com.holdsnow.nearpane.lyrictile";
+            retry=@"module-download-retry-com.holdsnow.nearpane.lyrictile";
+            enabled=@"module-enabled-com.holdsnow.nearpane.lyrictile";
+            if (!pressControl(@"nearpane-domain-com.holdsnow.nearpane.lyrictile", YES)) return 79;
+            snap(@"00-music-first-click", YES);
+        }
         if(!pressControl(@"main-nav-modules",YES))return 79;
         snap(@"01-modules",YES);
         for(int i=0;i<2;i++){
             inventory();
             journal(@"before-download",@{@"download":@(elements[download]!=nil),@"retry":@(elements[retry]!=nil),@"installed":@(elements[enabled]!=nil)});
-            if(!pressControl(i?retry:download,YES))break;
+            NSString *action = i || (music && !elements[download] && elements[retry]) ? retry : download;
+            if(!pressControl(action,YES))break;
             if(i){
                 pressControl(@"main-nav-settings",YES);
                 snap(@"04-away",YES);
@@ -410,6 +419,14 @@ int main(void){@autoreleasepool {
             }
             waitMS(800);snap(i?@"06-retried":@"03-settled",YES);
             inventory();if(!elements[retry])break;
+        }
+        if (music) {
+            if ([valueOf(enabled) isEqual:@"0"]) pressControl(enabled,YES);
+            pressControl(@"main-nav-settings",YES);
+            if (pressControl(@"nearpane-domain-com.holdsnow.nearpane.lyrictile",YES)) snap(@"07-music-return",YES);
+            inventory();
+            journal(@"music-result",@{@"workspace":@(elements[@"nearpane-domain-workspace-com.holdsnow.nearpane.lyrictile"]!=nil)});
+            summary(@"music reinstall visit ended");CFRelease(root);return 0;
         }
         if([valueOf(tasks) isEqual:@"0"])pressControl(tasks,YES);
         waitMS(800);snap(@"07-tasks",YES);
