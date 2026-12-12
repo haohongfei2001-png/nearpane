@@ -1,0 +1,69 @@
+name: Stable 133 isolated interaction checks
+on:
+  push:
+    branches: [qa/stable-013-experience]
+    paths: ['audit/target-013.json', 'probe-*', '.github/workflows/qa-stable-013.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  exercise:
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [ime, files, full, camera, music, feedback]
+    runs-on: macos-26
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: |
+            audit
+          persist-credentials: false
+      - name: Read the pinned engineering archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          id="$(python3 -c 'import json;print(int(json.load(open("audit/target-013.json"))["artifact"]))')"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/receipt.zip"
+      - name: Check exact archive digest, Host identity and code seal
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, plistlib, subprocess, zipfile
+          target=json.loads(pathlib.Path('audit/target-013.json').read_text())
+          tmp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          outer=tmp/'receipt.zip'
+          assert 'sha256:'+hashlib.sha256(outer.read_bytes()).hexdigest()==target['digest']
+          with zipfile.ZipFile(outer) as f:
+              inner=tmp/'candidate.zip'
+              inner.write_bytes(f.read('stable-development/Nearpane-Stable-development-only.zip'))
+              receipt=json.loads(f.read('stable-development/package/package-verification.json'))
+              assert (receipt['decision'],receipt['signing'],receipt['sourceRevision'])==('HOLD','ADHOC_ENGINEERING_ONLY',target['source'])
+          target['appZipDigest']=hashlib.sha256(inner.read_bytes()).hexdigest()
+          subprocess.run(['ditto','-x','-k',inner,tmp/'candidate'],check=True)
+          app=tmp/'candidate/Nearpane.app'
+          info=plistlib.loads((app/'Contents/Info.plist').read_bytes())
+          assert (info['NearpaneSourceRevision'], info['CFBundleVersion'], info['CFBundleShortVersionString'], info['NearpaneReleasePreset'])==(target['source'],'133','0.0.13','0.0.13')
+          subprocess.run(['codesign','--verify','--strict','--deep',app],check=True)
+          target['macOS']=subprocess.check_output(['sw_vers','-productVersion'],text=True).strip()
+          target['arch']=subprocess.check_output(['uname','-m'],text=True).strip()
+          out=pathlib.Path.cwd()/'receipts'/'scenario'
+          out.mkdir(parents=True)
+          (out.parent/'identity.json').write_text(json.dumps(target,indent=2))
+          with open(os.environ['GITHUB_ENV'],'a') as env:
+              for k,v in dict(USAGE_SOURCE=target['source'],USAGE_VERSION='0.0.13',USAGE_BUILD=133,APP=app,OUT=out).items():
+                  print(f'{k}={v}',file=env)
+          PY
+      - name: Run the ordinary application in an independent clean session
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: bash "probe-${{ matrix.scenario }}.sh"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: stable-133-${{ matrix.scenario }}-${{ github.run_attempt }}
+          path: receipts
+          retention-days: 7
+          if-no-files-found: warn
