@@ -152,7 +152,18 @@ if archive("archive-three")!=expected: raise RuntimeError("Unexpected initial ar
 click("file-archive-search");type_text("report")
 if archive("archive-filter")!=expected or node("file-archive-search").get("value")!="report":raise RuntimeError("Filter did not yield three synthetic versions")
 second=list(saved)[1];row=second.replace("file-board-item-","file-archive-item-")
-click("file-archive-select");click(row)
+def selection(stage):
+    event("selection",stage=stage,select=node("file-archive-select"),all=node("file-archive-select-all"),remove=node("file-archive-delete"),selected=[e for e in nodes() if "已选" in str(e)])
+    photo(stage)
+click("file-archive-select")
+time.sleep(.55);selection("select-once")
+if not node("file-archive-select-all").get("frame"):
+    click("file-archive-select");time.sleep(.55);selection("select-twice")
+if not node("file-archive-select-all").get("frame"):raise RuntimeError("Selection mode was not entered")
+click(row);time.sleep(.65);selection("row-center")
+if not node("file-archive-delete").get("frame"):
+    x,y,w,h=node(row)["frame"];point=(x+18,y+h/2)
+    verify_point(point,pid,row);ctl("click",*point);time.sleep(.7);selection("row-leading")
 if not node("file-archive-delete").get("frame"):raise RuntimeError("Selection did not enable removal")
 archive("before-remove-second")
 click("file-archive-delete");time.sleep(.8)
