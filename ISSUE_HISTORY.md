@@ -3757,3 +3757,31 @@ macOS 26.7.2（25G332），Apple 芯片，临时用户资料和开发工程包�
 - **[macOS 26 arm64 原生测试](https://github.com/haohongfei2001-png/nearpane/actions/runs/48897751623/artifacts/16582420983)。** `d710ecc` 的 269 个套件，1,839 项中 1,831 通过，8 跳过，0 失败。独立接收程序从所选的三行分别起拖，每次收到三份文件，未选中行单独拖出一份。三张截图从不同源项起拖每次各收三张。侧栏按住第五张并刷新后交付所按原图。九组含原生对照的顺序和 SHA-256 全部相符。取消和拒收另由会话测试覆盖，旧版堆损坏的首次破坏位置未定位。
 - **[隔离桌面与开发包](https://github.com/haohongfei2001-png/nearpane/actions/runs/48897751623/artifacts/16582677746)。** `d710ecc`，macOS 26.7.2 arm64、Xcode 26.6，Stable development [通过](https://github.com/haohongfei2001-png/nearpane/actions/runs/48897751623)。Chrome 158 共 27 项通过。保持按下时，侧栏从 x=778、宽 240 点变为 x=746、宽 272 点，右边缘固定在 1018 点，浏览器宽度同步从 778 点变为 746 点。反向拖回及关闭避让后复原。全屏列 x=950、宽 68 点，y 从 663 变为 577 点后拖回，展开和退出保留焦点。工作台 101 项、原生全屏 133 项、普通窗口恢复 10 项、设置 149 项、模块生命周期 101 项、反馈协议 30 项通过。正常退出、强制结束后重开、旧笔记迁移通过，Quick Look 原图可读到文本及 PDF 正文。57 项包资源校验通过，下载归档后内外 ZIP 完整性检查通过，内层开发包版本 0.0.13（133），SHA-256 `1a8cb8d30a6a93ddede6df68af48bd27bbd230f835f802487598f842c196329c` 与构建记录相符。
 - **未覆盖。** 云端台前调度开关未生效，动态 A/B 未执行。实体多屏拔插与旋转、真实拼音与跨夜休眠、长时切换、旧版拖动堆损坏定位及 132 → 133 正式签名升级仍未完成。
+
+<a id="stable-013-native-handoffs"></a>
+
+## 2026-12-12 · Stable 0.0.13（133）输入、拖放和系统窗口复验
+
+**中间版本记录。** [`6923dc9` 工程包](https://github.com/haohongfei2001-png/nearpane/actions/runs/48903943102/artifacts/16586976553) 的内层 ZIP SHA-256 为 `8c09551ee59c547bc803446fb0edf506222d486c3a2b1698c468376c73b9e596`。以下操作使用 macOS 26.7.3 arm64 独立桌面和该 ad hoc 工程包。此包不应用于文件导出。
+
+- **NP-011-FILE-DROP-IDENTITY-001。** [首次逐行双选](https://github.com/haohongfei2001-png/nearpane/actions/runs/48907037039/artifacts/16587091823)可读回 1、2 项。两次均收到两个同名文件，但四次摘要均错。[记录实际字节再复验](https://github.com/haohongfei2001-png/nearpane/actions/runs/48907383216/artifacts/16586889258)发现目标文件为 200 和 201 字节，四个摘要逐一匹配仓库 URL 文本。三份外部原件和仓库原件未改。`ece00dc` 额外提供的本进程数据格式在系统生成拖出副本时也被采用。`ed6f4e0` 撤销该格式，保留原来的单一文件 URL 导出。在本仓库两个落点，只有当前活动会话、源标识、拖放剪贴板修订和项目数同时匹配才拒收回投。不得用同名或同内容过滤合法外部副本。
+- **NP-NOTE-SEARCH-FOCUS-001、NP-NOTE-IME-COMPOSITION-001。** 编辑器已让出第一响应者但输入法仍有标记文字时，允许进入查找，正文编辑器继续接收迟到的提交。[系统简体拼音](https://github.com/haohongfei2001-png/nearpane/actions/runs/48907037039/artifacts/16585699287)中，恢复旧词与已展开输入框两条路径首次点击后各 5 次均可编辑，未用诊断补点，新进程读回 75 字符全文一致。
+- **桌面与全屏。** [同包 TextEdit 和桌面往返](https://github.com/haohongfei2001-png/nearpane/actions/runs/48907037039/artifacts/16585254507)中宿主缺辅助功能权限，切换桌面 A → B → A 三次均有领域按钮。进入全屏后 02 和 03 两帧仍缺面板，04 的 68 点工具列可点开 316 点记事本，退出后回到 240 点。`ed6f4e0` 复用既有观察器，在系统切换期间短时复核，不向窗口管理层提供附加全屏证据。Chrome 同次独立测试已从 778 扩到 950 点，初始窗口高 674 点，Dock 变化后可用高度 679 点。改按原窗高及新工作区边界独立计算目标，四轴误差仍为 2 点。
+- **模块和反馈。** [界面真实安装](https://github.com/haohongfei2001-png/nearpane/actions/runs/48907383216/artifacts/16586183997)读回签名音乐与截图模块收据，推迟录屏授权后能切换记事本、再按相机并返回。未启动实际截图。此前安装器独立测试因临时目录含 /var 别名被拒，改为使用测试套件已有的物理临时根目录。[设置页长短草稿](https://github.com/haohongfei2001-png/nearpane/actions/runs/48907915734/artifacts/16585839832)的“继续编辑”两次返回 -25205，实际界面均已还原全文及焦点。另有[真实 Apple Music 播放和歌词](https://github.com/haohongfei2001-png/nearpane/actions/runs/48907037039/artifacts/16586423729)回执。未发送反馈。
+
+**当前测试提交。** [`ed6f4e0`](https://github.com/haohongfei2001-png/nearpane/commit/ed6f4e07e88d35e92ca7914fde02e2527822e26a) · [macOS 26.7.2 arm64 完整工作流](https://github.com/haohongfei2001-png/nearpane/actions/runs/48907850741) · [源码测试回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/48907850741/artifacts/16587618459) · [工程包和原生回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/48907850741/artifacts/16588557653)。
+
+- Swift Testing 270 套件，1,836 项通过、9 项跳过、0 项失败。打包后在上述 9 项中单独执行 2 项，签名模块预装、按需安装、重开、卸载、离线重装、个人文件保留均通过。另验原始签名 132 截图模块可离线启动，测试副本的资源改变后拒绝启动，恢复原字节后再次验签通过。这两项没有计入前述 1,836。
+- Chrome 27 项、普通窗口避让 10 项及全屏验收 133 项通过。右侧栏从 240 拖宽到 272 点时浏览器同步从 778 收到 746 点，折叠后浏览器宽 950 点，展开后 702 点，基线高 678 点。原生全屏工具列拖动 86 点，Chrome 保持焦点并退出全屏。验收宿主与以下普通启动的应用分开计。
+- 外层归档 SHA-256 `8dc214ed229fa531bc9ce06b1d399bf8286d872493cfa526646d595f5fa044f4`，内层 ZIP `4ab633e285d21a087933dbf9d32e6dd84968fca7c696fbd4f5e30a5d492e8232`，Host `b4d44d4cf6bc939bfaec7069a58449ea3f90a8a872fec934c0f728b97134d154`。仅 133 DEBUG 隔离副本使用 132 已签名的两个模块，校验原始包摘要、字节数、签名、版本界限和资源。133 正式安装目录与发布逻辑未改变。
+
+**[独立桌面原包复测](https://github.com/haohongfei2001-png/nearpane/actions/runs/48910732049)。** 每个场景均在全新云端 macOS 会话中验证同一工程归档、完整源码标识和代码签封，未修改应用。只运行测试数据，未触及日用安装、生产源与 Beta R4。
+
+- **文件交付。** [图标、行名、全选](https://github.com/haohongfei2001-png/nearpane/actions/runs/48910732049/artifacts/16588017654)与[逐行双选及回投](https://github.com/haohongfei2001-png/nearpane/actions/runs/48910732049/artifacts/16587688016)均为 macOS 26.7.3 arm64。系统 Finder 对照通过，从图标与文件名分别拖 1 件，全选拖 3 件，逐行双选从两行各发起一次，每次 2 件。五次共 9 份到件，文件名和每份 SHA-256 都与外部原件一致。回投时记录源与目标命中、悬停和松手，0.4、2、5 秒均为 3 个外部原件、3 个仓库副本、3 个可见记录。未取得回投目标的独立接收确认。没有据此关闭历史堆损坏或排队时更换源文件等不同问题。
+- **缺 AX 的普通启动。** [TextEdit 和两个普通桌面](https://github.com/haohongfei2001-png/nearpane/actions/runs/48910732049/artifacts/16588423082)使用 macOS 26.7.3 arm64，测试观察器有权限，应用自身缺辅助功能权限。普通板宽 240 点。02 首次抽样、03 稳定、04 复查均命中同一个 68 点工具列。点击记事本展开到 316 点，退出全屏恢复 240 点。桌面 A → B → A 三处均见功能按钮。没有由此推断所有动画帧、多屏和台前调度均通过。
+- **模块与权限。** [设置安装、稍后和再次进入](https://github.com/haohongfei2001-png/nearpane/actions/runs/48910732049/artifacts/16587803048)使用 macOS 26.7.3 arm64。干净资料下音乐预装，截图从设置手动安装，实际安装收据匹配两个签名包。相机直达截图板并提示缺少录屏权限，选择稍后能切到记事本，再按相机仅重新显示对应权限提示。宿主没有录屏权限，实拍、切换三种模式、取消及连拍未验收。
+- **反馈。** [设置页回执](https://github.com/haohongfei2001-png/nearpane/actions/runs/48910732049/artifacts/16588518005)使用 macOS 26.7.3 arm64。真实点击标题、右端留白与左侧箭头依次展开、收起、展开。10 字与 1,250 字草稿在预览前滚到按钮，预览后不再滚动即可同时看到原文开头与操作区。两次在“继续编辑”对象上调用 AXPress 都返回 -25205，实际均回到编辑器，连续三次读回全文及焦点，记录该异常但不重发点击。未按确认发送。
+- **音乐和歌词。** [两首本地音频与原生 Apple Music](https://github.com/haohongfei2001-png/nearpane/actions/runs/48910732049/artifacts/16588428388)使用 macOS 26.7.3 arm64，Nearpane 显示两首标题，切换、暂停、恢复、上一首、下一首、离开再返回当前句和无侧栏的歌词窗播放均通过。第 45、46 行跨行复制含换行，跳转到 45 秒后播放器保持暂停。未验证网络下载与长期缓存。
+- **系统拼音。** [第一次](https://github.com/haohongfei2001-png/nearpane/actions/runs/48910732049/artifacts/16588876838)在 macOS 26.7.3 arm64 的十次焦点读回和新进程全文均符合预期，但 TextEdit 对照只取得第二个窗口，记录 `referenceBlocked`，该运行未通过。 没有改代码和判定条件。[同包重跑](https://github.com/haohongfei2001-png/nearpane/actions/runs/48910732049/artifacts/16589070317)在 macOS 26.7.2 arm64 获取 TextEdit 同窗输入对照。保留查找词和已展开输入框各一次点击，均连续 5 次可编辑，未补点。简体拼音组合从 `ni hao` 到 `nihao` 与原生对照一致，退出重开后新进程 75 字符全文一致。
+
+**范围。** 工程包决策保持 HOLD。未执行 Developer ID 主程序签名、Apple 公证、正式发行或 132 → 133 更新。云端台前调度未开启，实体多显示器、录屏授权后真实截图、跨午夜与睡眠、长时间运行和历史堆损坏首因继续跟踪。独立桌面短测时长不计入整点巡检。
