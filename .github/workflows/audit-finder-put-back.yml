@@ -55,6 +55,7 @@ jobs:
           NP_SIBLING_RESTORE: "1"
           NP_FINDER_PAIR: "1"
           NP_RESTORED_DRAG: "1"
+          NP_CHANGED_ORIGINAL_AFTER_RESTORE: "1"
         run: |
           open "$APP"
           sleep 2
