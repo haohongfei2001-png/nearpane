@@ -1,1 +1,1 @@
-Batch 58 follows 48982871835. Resolve latest Stable. Check the newest of three same-source revisions after reopening and removing it, verify both surviving deliveries, then follow the music selector recovery action and read back its destination.
+Batch 59 follows 48988946577. Resolve the newest verified Stable host. Walk through feedback draft, raw preview, return to editing, normal quit and full local draft readback without sending. Recheck visible latest-file delivery on changed source.
