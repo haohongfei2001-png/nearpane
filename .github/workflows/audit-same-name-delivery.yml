@@ -1,4 +1,4 @@
-name: Stable 133 search by visible file version and origin
+name: Stable 133 preview adjacent versions and deliver from preview
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -51,7 +51,7 @@ jobs:
           PY
       - name: Import two copies, check origin captions and drag each to Finder
         env:
-          NP_SEARCH_VISIBLE_HINT: "1"
+          NP_PREVIEW_REVISIONS: "1"
           OUT: evidence/same-name
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
