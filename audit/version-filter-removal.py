@@ -147,6 +147,24 @@ def archive(stage):
     event("archive",stage=stage,query=node("file-archive-search").get("value"),rows=rows,board=buttons())
     photo(stage)
     return set(rows)
+def latest_markers(stage, expected_key):
+    refreshed = {}
+    def consistent():
+        by_id = {e["identifier"]:e for e in nodes() if e.get("identifier", "").startswith("file-archive-item-")}
+        board_rows = buttons()
+        for surface, rows, prefix in (("board", board_rows, "file-board-item-"), ("archive", by_id, "file-archive-item-")):
+            group = {k.replace("file-board-item-", prefix) for k in saved}
+            marked = sorted(k for k in group if "最新" in str(rows.get(k, {}).get("value", "")))
+            refreshed[surface] = {"marked":marked, "rows":{k:rows.get(k) for k in group}}
+        return refreshed["board"]["marked"] == [expected_key] and refreshed["archive"]["marked"] == [expected_key.replace("file-board-item-", "file-archive-item-")]
+    result = bool(wait(consistent, 4))
+    event("latest-version", stage=stage, expected=expected_key, observed=refreshed, agrees=result)
+    photo(stage)
+    if not result:
+        raise RuntimeError("Latest version identification disagrees with actual import order")
+
+if os.environ.get("NP_LATEST_REELECTION") == "1":
+    latest_markers("latest-after-relaunch", list(saved)[-1])
 expected={k.replace("file-board-item-","file-archive-item-") for k in saved}
 if os.environ.get("NP_FILTERED_DELIVERY") == "1":
     if not expected.issubset(archive("archive-before-lookup")):
@@ -224,7 +242,7 @@ if os.environ.get("NP_SEARCH_VISIBLE_HINT") == "1":
     raise SystemExit(0)
 click("file-archive-search");type_text("report")
 if archive("archive-filter")!=expected or node("file-archive-search").get("value")!="report":raise RuntimeError("Filter did not yield three synthetic versions")
-second=list(saved)[1];row=second.replace("file-board-item-","file-archive-item-")
+second=list(saved)[-1 if os.environ.get("NP_LATEST_REELECTION") == "1" else 1];row=second.replace("file-board-item-","file-archive-item-")
 def selection(stage):
     event("selection",stage=stage,select=node("file-archive-select"),all=node("file-archive-select-all"),remove=node("file-archive-delete"),selected=[e for e in nodes() if "已选" in str(e)])
     photo(stage)
@@ -294,6 +312,8 @@ if archive("after-remove-second")!=expected-{row}:raise RuntimeError("Unexpected
 click("main-nav-modules");click("main-nav-library");click("settings-nav-fileArchive",optional=True)
 if archive("revisit-filter")!=expected-{row}:raise RuntimeError("Surviving rows changed")
 del saved[second]
+if os.environ.get("NP_LATEST_REELECTION") == "1":
+    latest_markers("latest-after-removal-and-return", list(saved)[-1])
 for key,source in saved.items():
     target=root/("Receive-"+source.parent.name)
     target.mkdir()
