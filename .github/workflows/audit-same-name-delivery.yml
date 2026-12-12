@@ -52,6 +52,7 @@ jobs:
       - name: Hover the latest card then choose the visible latest revision and deliver to Finder
         env:
           NP_VISIBLE_LATEST_DELIVERY: "1"
+          NP_DISTINCT_ORIGIN: "1"
           OUT: evidence/same-name
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
