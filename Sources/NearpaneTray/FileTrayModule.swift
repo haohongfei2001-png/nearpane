@@ -760,6 +760,52 @@ public struct FileTraySurface: View {
     }
 }
 
+struct FileBoardOrigin: Equatable {
+    let code: String?
+    let source: String
+}
+
+/// The origin line has a fixed place in the existing 63pt tile. Never let
+/// the latest marker or a long directory truncate a six-character identifier
+/// before the optional directory is removed.
+struct FileBoardOriginLine: View {
+    let origin: FileBoardOrigin
+    let isLatest: Bool
+
+    var body: some View {
+        if let code = origin.code {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 3) {
+                    Text(verbatim: code).fixedSize()
+                    latest
+                    Text(verbatim: origin.source).lineLimit(1).truncationMode(.middle)
+                }
+                HStack(spacing: 3) {
+                    Text(verbatim: code).fixedSize()
+                    latest
+                }
+                HStack(spacing: 3) {
+                    Text(verbatim: code).lineLimit(1).truncationMode(.middle)
+                        .minimumScaleFactor(0.75).layoutPriority(1)
+                    latest
+                }
+            }
+            .font(.caption2).foregroundStyle(.secondary)
+            .lineLimit(1)
+        } else {
+            HStack(spacing: 3) {
+                latest
+                Text(verbatim: origin.source).lineLimit(1).truncationMode(.middle)
+            }
+            .font(.caption2).foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private var latest: some View {
+        if isLatest { Text("最新").fixedSize() }
+    }
+}
+
 @MainActor private struct FileBoardItem: View {
     let module: FileTrayModule
     let file: SavedTrayFile
@@ -792,9 +838,7 @@ public struct FileTraySurface: View {
                     }
                 Text(file.url.lastPathComponent).font(.caption2).lineLimit(1).truncationMode(.middle)
                 if let originHint {
-                    Text((isLatestVersion ? "最新 · " : "") + originHint)
-                        .font(.caption2).foregroundStyle(.secondary)
-                        .lineLimit(1).truncationMode(.middle)
+                    FileBoardOriginLine(origin: file.boardOrigin(in: originHint), isLatest: isLatestVersion)
                 }
             }
             .frame(maxWidth: .infinity).frame(height: 63)

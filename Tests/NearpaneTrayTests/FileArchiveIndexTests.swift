@@ -111,6 +111,24 @@ struct FileArchiveIndexTests {
         #expect(olderOnly.preciseTimestampIDs == Set([newestSameMinute.id, middle.id, oldest.id]))
     }
 
+    @Test func latestRequiresKnownSharedOriginAndUniqueLatestTimestamp() async throws {
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        let same = "/Work/Reports/report.txt"
+        let a = file("report.txt", from: same, savedAt: date)
+        let b = file("report.txt", from: same, savedAt: date)
+        let renamed = file("report.txt", from: "/Work/Reports/other.txt", savedAt: date.addingTimeInterval(30))
+        let legacyA = file("report.txt", savedAt: date)
+        let legacyB = file("report.txt", savedAt: date.addingTimeInterval(45))
+        let index = FileArchiveIndex()
+        let tied = try await index.snapshot(files: [legacyB, renamed, b, a, legacyA], revision: 1, query: "")
+        #expect(tied.latestVersionIDs.isEmpty)
+        #expect(tied.preciseTimestampIDs == [a.id, b.id])
+        let latest = file("report.txt", from: same, savedAt: date.addingTimeInterval(10))
+        let resolved = try await index.snapshot(files: [legacyB, renamed, latest, b, a, legacyA], revision: 2, query: "")
+        #expect(resolved.latestVersionIDs == [latest.id])
+        #expect(resolved.allIDs.count == 6)
+    }
+
     @Test func refreshWithUnchangedRecordsAndRepeatedQueriesPreservesEveryResult() async throws {
         let records = [file("report.pdf", from: "/work/A/report.pdf"),
                        file("report.pdf", from: nil), file("other.txt")]

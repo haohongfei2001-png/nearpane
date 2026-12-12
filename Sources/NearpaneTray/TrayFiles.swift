@@ -68,6 +68,16 @@ struct SavedTrayFile: Identifiable, Equatable, Sendable {
         return nil
     }
 
+    /// Keep the actual record identifier separate from expendable directory
+    /// text. A directory beginning with # is not an identifier.
+    func boardOrigin(in hint: String) -> FileBoardOrigin {
+        guard let code = visibleRecordCode(in: hint) else {
+            return .init(code: nil, source: hint)
+        }
+        let prefix = "#" + code + " · "
+        return .init(code: "#" + code, source: String(hint.dropFirst(prefix.count)))
+    }
+
     var originDescription: String? {
         importedFrom.map { ($0.path as NSString).abbreviatingWithTildeInPath }
     }

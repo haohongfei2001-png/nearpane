@@ -15,7 +15,7 @@ struct FileArchiveSnapshot: Sendable {
 actor FileArchiveIndex {
     private struct VersionGroupKey: Hashable {
         let name: String
-        let sourceDirectory: String?
+        let sourcePath: String
     }
 
     private var revision: UInt64?
@@ -38,19 +38,21 @@ actor FileArchiveIndex {
                 // Use the complete archive even when only one of several
                 // same-named records matches the current search.
                 originHints = SavedTrayFile.originHints(in: incoming)
-                let groups = Dictionary(grouping: incoming) { file in
+                // Unknown origins and renamed files from different original
+                // paths cannot establish a common version lineage.
+                let known = incoming.filter { $0.importedFrom?.isFileURL == true }
+                let groups = Dictionary(grouping: known) { file in
                     VersionGroupKey(name: file.url.lastPathComponent,
-                        sourceDirectory: file.importedFrom?.deletingLastPathComponent().standardizedFileURL.path)
+                        sourcePath: file.importedFrom?.standardizedFileURL.path ?? "")
                 }
                 latestVersionIDs = []
                 preciseTimestampIDs = []
                 for group in groups.values where group.count > 1 {
                     // Keep the newest version identifiable even when the compact
                     // board and the archive use opposite visual scroll directions.
-                    if let newest = group.min(by: {
-                        if $0.savedAt != $1.savedAt { return $0.savedAt > $1.savedAt }
-                        return $0.id.uuidString < $1.id.uuidString
-                    }) {
+                    if let newest = group.max(by: { $0.savedAt < $1.savedAt }),
+                       group.lazy.filter({ $0.savedAt == newest.savedAt }).count == 1 {
+                        // Equal timestamps do not prove which was last imported.
                         latestVersionIDs.insert(newest.id)
                     }
                     // Only add seconds when same-name versions from the same

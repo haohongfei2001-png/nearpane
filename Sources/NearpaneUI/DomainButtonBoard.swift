@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import NearpaneCore
 #if canImport(NearpaneTray)
@@ -133,7 +134,10 @@ private struct DomainButtons: View {
         .background { SurfaceGlass(radius: 16, settings: settings.glass) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(overflow ? "全部功能按钮" : "功能按钮板")
-        .popover(isPresented: Binding(get: { recoveryID != nil }, set: { if !$0 { recoveryID = nil } })) {
+        .background {
+            ModuleRecoveryPopover(id: recoveryID, edge: edge, dismiss: { id in
+                if recoveryID == id { recoveryID = nil }
+            }) {
             if let id = recoveryID {
                 VStack(alignment: .leading, spacing: 10) {
                     let installation = modules?.installation
@@ -175,7 +179,15 @@ private struct DomainButtons: View {
                         }.accessibilityIdentifier("module-recovery-restart-" + id)
                     }
                 }.frame(width: 190).padding(14)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .id(id)
             }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+        .onChange(of: selection.overflowExpanded) { _, expanded in
+            if expanded != overflow { recoveryID = nil }
         }
         .accessibilityIdentifier(overflow ? "nearpane-domain-overflow-board" : "nearpane-domain-button-board")
         #if canImport(NearpaneTray)
@@ -214,6 +226,7 @@ private struct DomainButtons: View {
             installation: modules?.installation)
         return DomainButtonCell(host: host, manifest: manifest,
                                 selected: selection.activeModuleID == manifest.id && !needsRecovery) {
+            recoveryID = nil
             NotebookTextEditor.finishSidebarEditing()
             #if canImport(NearpaneTray)
             if manifest.id != BuiltinCatalog.screenshots { modules?.tray.endBoardCapture() }
@@ -241,6 +254,7 @@ private struct DomainButtons: View {
 
     private var moreButton: some View {
         Button {
+            recoveryID = nil
             NotebookTextEditor.finishSidebarEditing()
             #if canImport(NearpaneTray)
             modules?.tray.endBoardCapture()
@@ -257,6 +271,7 @@ private struct DomainButtons: View {
             .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
         .buttonStyle(.plain)
+        .allowsWindowActivationEvents()
         .help(overflow ? "收起更多功能" : "显示更多功能")
         .accessibilityIdentifier(overflow ? "nearpane-domain-overflow-close" : "nearpane-domain-more")
     }
@@ -285,6 +300,7 @@ private struct DomainButtonCell: View {
             .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
         .buttonStyle(.plain)
+        .allowsWindowActivationEvents()
         .help(ModulePresentation.title(manifest))
         .accessibilityLabel(ModulePresentation.title(manifest))
         .accessibilityAddTraits(selected ? .isSelected : [])

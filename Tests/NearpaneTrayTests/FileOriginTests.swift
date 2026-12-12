@@ -3,6 +3,20 @@ import Testing
 @testable import NearpaneTray
 
 struct FileOriginTests {
+    @Test func compactOriginSeparatesTheExactDisplayedCodeFromDirectoryText() throws {
+        let id = try #require(UUID(uuidString: "A8F40000-0000-0000-0000-0000000000B3"))
+        let file = SavedTrayFile(id: id, url: URL(fileURLWithPath: "/saved/report.txt"),
+            savedAt: .distantPast, importedFrom: URL(fileURLWithPath: "/work/Reports/report.txt"))
+        #expect(file.boardOrigin(in: "#A8F0B3 · Very long directory/Reports") ==
+            FileBoardOrigin(code: "#A8F0B3", source: "Very long directory/Reports"))
+        #expect(file.boardOrigin(in: "#" + id.uuidString + " · Reports") ==
+            FileBoardOrigin(code: "#" + id.uuidString, source: "Reports"))
+        #expect(file.boardOrigin(in: "#not-a-record-code") ==
+            FileBoardOrigin(code: nil, source: "#not-a-record-code"))
+        #expect(file.boardOrigin(in: "客户甲/资料") ==
+            FileBoardOrigin(code: nil, source: "客户甲/资料"))
+    }
+
     @Test func removingOnePrefixCollisionDoesNotRelabelOtherVersions() {
         let url = URL(fileURLWithPath: "/work/季度报告.txt")
         let files = ["11111AAA-0000-0000-0000-000000000001", "11111BBB-0000-0000-0000-000000000002",
