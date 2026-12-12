@@ -1092,7 +1092,7 @@ fileprivate struct FileArchiveLoadedContent {
             .accessibilityElement(children: .combine)
             .accessibilityAction(.default) { select(file, order: order, flags: []) }
             .accessibilityLabel(file.url.lastPathComponent)
-            .accessibilityValue(source)
+            .accessibilityValue(version)
             .accessibilityAddTraits(traits)
             .accessibilityIdentifier("file-archive-item-" + file.id.uuidString)
             .help(help)

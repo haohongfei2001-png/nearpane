@@ -91,7 +91,7 @@ struct FileArchiveIndexTests {
         let minute = Date(timeIntervalSince1970: 1_700_000_000)
         let source = "/work/Reports/report.txt"
         let newestSameMinute = file("report.txt", from: source,
-            id: UUID(uuidString: "A0000000-0000-0000-0000-000000000001")!, savedAt: minute.addingTimeInterval(45))
+            id: UUID(uuidString: "A0000000-0000-0000-0000-000000000001")!, savedAt: minute.addingTimeInterval(30))
         let middle = file("report.txt", from: source,
             id: UUID(uuidString: "B0000000-0000-0000-0000-000000000002")!, savedAt: minute.addingTimeInterval(20))
         let oldest = file("report.txt", from: source,
