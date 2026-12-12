@@ -1,4 +1,4 @@
-name: Stable 133 native resize notebook journey
+name: Stable 133 sidebar width and note persistence
 on:
   push:
     branches: [audit/stable-latest-usage-20261210]
@@ -49,8 +49,9 @@ jobs:
           with open(os.environ['GITHUB_ENV'],'a') as f:
               for k,v in dict(APP=app,USAGE_SOURCE=sha,USAGE_VERSION=version,USAGE_BUILD=build).items(): print(f'{k}={v}',file=f)
           PY
-      - name: Drag the management window edge while using the notebook
+      - name: Drag the sidebar edge and verify width and note identity after a normal relaunch
         env:
+          NP_SHELF_WIDTH: "1"
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
           open "$APP"
