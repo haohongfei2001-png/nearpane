@@ -189,6 +189,54 @@ if not node("file-archive-delete").get("frame"):
     x,y,w,h=node(row)["frame"];point=(x+18,y+h/2)
     verify_point(point,pid,row);ctl("click",*point);time.sleep(.7);selection("row-leading")
 if not node("file-archive-delete").get("frame"):raise RuntimeError("Selection did not enable removal")
+if os.environ.get("NP_PREVIEW_REVISIONS") == "1":
+    click("file-archive-preview")
+    def preview(stage):
+        displayed = wait(lambda: next((e for e in nodes() if e.get("identifier", "").startswith("file-quick-look-drag-")), None))
+        if not displayed:
+            raise RuntimeError("Native preview did not present an identified file")
+        key = displayed["identifier"].replace("file-quick-look-drag-", "file-board-item-")
+        position = node("file-quick-look-position")
+        time.sleep(.7)
+        event("preview", stage=stage, item=key, position=position, source=saved[key].parent.name, visibleText=[e for e in nodes() if "Only Revision-" in str(e)][:5])
+        photo(stage)
+        return key
+    if preview("preview-selected-middle") != second:
+        raise RuntimeError("Preview item does not match the selected version")
+    click("file-quick-look-next")
+    current = preview("preview-next")
+    if current == second:
+        raise RuntimeError("Next did not advance")
+    click("file-quick-look-previous")
+    if preview("preview-back") != second:
+        raise RuntimeError("Previous did not restore original preview")
+    click("file-quick-look-previous")
+    current = preview("preview-other-end")
+    source = saved[current]
+    receiver = root/"Receive-from-preview"
+    receiver.mkdir()
+    subprocess.run(["open",str(receiver)],check=True)
+    time.sleep(.8)
+    win = ctl("windowplace",finder,receiver.name,2,474,570,268)
+    x,y,w,h = win["frame"]
+    end=(x+w*.7,y+h*.73)
+    dragkey = current.replace("file-board-item-", "file-quick-look-drag-")
+    start=mid(node(dragkey))
+    verify_point(start,pid,dragkey)
+    verify_point(end,finder,receiver.name)
+    ctl("drag",*start,*end)
+    wait(lambda:(receiver/source.name).is_file(),6)
+    actual={p.name:digest(p) for p in receiver.iterdir() if p.is_file() and not p.name.startswith(".")}
+    event("preview-delivery", source=source.parent.name, item=current, expected={source.name:digest(source)}, actual=actual)
+    photo("preview-finder-receipt")
+    ctl("activate",pid)
+    click("file-quick-look-close")
+    rows=archive("returned-from-preview")
+    if rows!=expected or node("file-archive-search").get("value")!="report":
+        raise RuntimeError("Archive lost the filtered rows upon return")
+    if actual != {source.name:digest(source)}:
+        raise RuntimeError("Preview did not deliver the expected bytes")
+    raise SystemExit(0)
 archive("before-remove-second")
 click("file-archive-delete");time.sleep(.8)
 if archive("after-remove-second")!=expected-{row}:raise RuntimeError("Unexpected removal result")
