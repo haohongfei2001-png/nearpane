@@ -160,6 +160,10 @@ try:
                  {"NP_TEST_LYRIC_RANGE": "1"}, budget=330)
     elif theme == 2:
         scenario("ime", ["bash", tools/"ime.sh"], {"APP":str(args.app), "OUT":str(out/"ime")}, budget=330)
+    elif theme == 3 and args.sequence // 4 == 61 and json.loads((out/"candidate.json").read_text()).get("moduleQualification"):
+        scenario("screenshot-install-mode-cancel-and-return-to-notebook", ["bash", tools/"steady-use.sh"],
+                 {"APP":str(args.app), "OUT":str(out/"screenshot-board"), "NP_MODULE_VISIT":"1",
+                  "NP_CAPTURE_BOARD_RETURN":"1", "STEADY_SECONDS":"95"}, budget=150)
     elif theme == 3 and args.sequence // 4 == 58:
         scenario("music-panel-recovery-destination", ["python3", tools/"usage-009-physical-search.py"],
                  {"APP":str(args.app), "OUT":str(out/"music-recovery"),
