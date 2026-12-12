@@ -50,6 +50,7 @@ public struct OfficialModuleCatalog: Codable, Sendable {
 public enum OfficialModuleError: LocalizedError, Equatable {
     case catalog, integrity, signature, archive, notInstalled, busy, unsafePath, unavailable, notPublished, serverUnavailable
     case bundledArchiveMissing, bundledArchiveIntegrity, bundledArchiveSignature, bundledArchiveFormat
+    case removedDuringInstall
     /// A retry of the same sealed archive cannot repair these failures.
     public var requiresCompleteApplication: Bool {
         switch self {
@@ -66,6 +67,7 @@ public enum OfficialModuleError: LocalizedError, Equatable {
         case .archive: "模块包格式不完整，请重新下载。"
         case .notInstalled: "请先安装这个模块。"
         case .busy: "模块操作正在完成，请稍候。"
+        case .removedDuringInstall: "安装期间模块已被卸载，已保留卸载状态。"
         case .unsafePath: "模块目录无法安全访问，请检查资料目录。"
         case .unavailable: "暂时无法下载模块，请检查网络后重试。"
         case .notPublished: "当前版本的模块安装包暂不可用，请稍后重试或更新 Nearpane。"
@@ -241,25 +243,34 @@ public final class OfficialModuleStore {
         states[id] = bundled == nil ? .downloading : .verifying
         do {
             try Task.checkCancellation()
+            // Only a removal already visible at the user's explicit request
+            // can be reversed by this install. Another owner may commit a
+            // newer removal while we download or verify the package.
+            let removal = try Self.removalIdentity(tombstone(item))
             if let bundled {
                 // Deletion removes the installed capability, never the archive
                 // sealed inside the app. Explicit reinstall works offline and
                 // does not depend on publishing the preinstalled music ZIP.
-                try await installBundledArchive(bundled, item: item)
+                try await installBundledArchive(bundled, item: item, reversing: removal)
             } else {
                 let downloaded = try await fetch(item.url)
                 defer { try? FileManager.default.removeItem(at: downloaded) }
                 try Task.checkCancellation()
-                try await installArchive(downloaded, item: item)
+                try await installArchive(downloaded, item: item, reversing: removal)
             }
         } catch {
             // A failed retry must not hide the cleanup action for a partly
             // removed installation, or re-enable it via its surviving receipt.
             let removed = try? honorRemoval(item)
-            if removed == true, pendingCleanup.contains(id) { throw error }
-            if removed == false, let installed = try? await validateInstalled(item) {
-                states[id] = .installed(version: installed.version)
+            if removed == true, pendingCleanup.contains(id) || error as? OfficialModuleError == .removedDuringInstall {
+                throw error
             }
+            let fallback = removed == false ? (try? await validateInstalled(item)) : nil
+            // Revalidation suspended us. Never publish the previously installed
+            // version over a removal committed during that check.
+            let finalRemoval = removed == false ? (try? honorRemoval(item)) : removed
+            if removed == false, finalRemoval == true { throw error }
+            if finalRemoval == false, let fallback { states[id] = .installed(version: fallback.version) }
             else { recordFailure(error, for: id) }
             throw error
         }
@@ -281,7 +292,7 @@ public final class OfficialModuleStore {
                 try Self.checkPath(installed)
                 // Publish deletion intent first, so a crash cannot silently reinstall music.
                 // Retrying cleanup needs no new write in the marker's parent.
-                if try !Self.hasRemovalMarker(removed) {
+                if try Self.removalIdentity(removed) == nil {
                     try Data("removed\n".utf8).write(to: removed, options: .atomic)
                 }
             }.value
@@ -334,24 +345,36 @@ public final class OfficialModuleStore {
     }
     private func tombstone(_ item: OfficialModuleArtifact) -> URL { root.appendingPathComponent(item.id + ".removed") }
 
-    nonisolated private static func hasRemovalMarker(_ url: URL) throws -> Bool {
+    private struct RemovalIdentity: Equatable, Sendable {
+        let device: dev_t
+        let inode: ino_t
+        let birthSeconds: Int
+        let birthNanoseconds: Int
+    }
+
+    nonisolated private static func removalIdentity(_ url: URL) throws -> RemovalIdentity? {
         try checkPath(url)
         var info = stat()
         if lstat(url.path, &info) != 0 {
-            if errno == ENOENT { return false }
+            if errno == ENOENT { return nil }
             throw OfficialModuleError.unsafePath
         }
         guard info.st_mode & S_IFMT == S_IFREG else { throw OfficialModuleError.unsafePath }
-        return true
+        return RemovalIdentity(device: info.st_dev, inode: info.st_ino,
+                               birthSeconds: Int(info.st_birthtimespec.tv_sec),
+                               birthNanoseconds: Int(info.st_birthtimespec.tv_nsec))
     }
 
     /// A removal remains committed until an explicit reinstall clears its
     /// marker. Surface the same cleanup action before and after a restart.
     private func honorRemoval(_ item: OfficialModuleArtifact) throws -> Bool {
-        guard try Self.hasRemovalMarker(tombstone(item)) else { return false }
+        guard try Self.removalIdentity(tombstone(item)) != nil else { return false }
         states[item.id] = .notInstalled
-        if FileManager.default.fileExists(atPath: installedContainer(item).path) { pendingCleanup.insert(item.id) }
-        else { pendingCleanup.remove(item.id) }
+        // fileExists also returns false when the parent cannot be searched.
+        // Only a confirmed absence should hide the cleanup action.
+        var info = stat()
+        if lstat(installedContainer(item).path, &info) != 0, errno == ENOENT { pendingCleanup.remove(item.id) }
+        else { pendingCleanup.insert(item.id) }
         return true
     }
 
@@ -438,15 +461,17 @@ public final class OfficialModuleStore {
     /// A retry cannot repair the same archive sealed into the app. Preserve the
     /// failed check, but point bundled-package recovery at a complete app copy.
     /// Cancellation, destination access errors and the network path are unchanged.
-    private func installBundledArchive(_ archive: URL, item: OfficialModuleArtifact, preparingAt mutation: UInt64? = nil) async throws {
+    private func installBundledArchive(_ archive: URL, item: OfficialModuleArtifact, preparingAt mutation: UInt64? = nil,
+                                       reversing removal: RemovalIdentity? = nil) async throws {
         guard FileManager.default.fileExists(atPath: archive.path) else { throw OfficialModuleError.bundledArchiveMissing }
-        do { try await installArchive(archive, item: item, preparingAt: mutation) }
+        do { try await installArchive(archive, item: item, preparingAt: mutation, reversing: removal) }
         catch OfficialModuleError.integrity { throw OfficialModuleError.bundledArchiveIntegrity }
         catch OfficialModuleError.signature { throw OfficialModuleError.bundledArchiveSignature }
         catch OfficialModuleError.archive { throw OfficialModuleError.bundledArchiveFormat }
     }
 
-    private func installArchive(_ archive: URL, item: OfficialModuleArtifact, preparingAt mutation: UInt64? = nil) async throws {
+    private func installArchive(_ archive: URL, item: OfficialModuleArtifact, preparingAt mutation: UInt64? = nil,
+                                       reversing removal: RemovalIdentity? = nil) async throws {
         // An explicit install/remove supersedes a startup installation, not
         // just its UI result. Validate the generation before staging and at
         // the last suspension point before committing the installed directory.
@@ -471,8 +496,11 @@ public final class OfficialModuleStore {
         }.value
         try Task.checkCancellation()
         if let mutation, mutations[item.id, default: 0] != mutation || busy.contains(item.id) { return }
-        if mutation != nil, try honorRemoval(item) { return }
-        let removed = try mutation == nil && Self.hasRemovalMarker(tombstone(item))
+        let marker = try Self.removalIdentity(tombstone(item))
+        if let marker, marker != removal {
+            if mutation != nil, try honorRemoval(item) { return }
+            throw OfficialModuleError.removedDuringInstall
+        }
         let receipt = OfficialModuleReceipt(format: 1, id: item.id, archiveSHA256: item.sha256, version: item.version, installedAt: Date())
         // The receipt is a sibling of the signed bundle. No sealed contents change.
         try JSONEncoder().encode(receipt).write(to: staging.appendingPathComponent("install-receipt.json"), options: .atomic)
@@ -487,7 +515,7 @@ public final class OfficialModuleStore {
         // Publish installation only after committing both the new contents
         // and the explicit reversal of a prior removal. Never delete a tree
         // at a path that should contain just a marker file.
-        if removed && unlink(tombstone(item).path) != 0 { throw CocoaError(.fileWriteUnknown) }
+        if marker != nil && unlink(tombstone(item).path) != 0 { throw CocoaError(.fileWriteUnknown) }
         pendingCleanup.remove(item.id)
         states[item.id] = .installed(version: item.version)
     }

@@ -5,6 +5,34 @@ import Testing
 
 @MainActor
 struct PublicBoundaryRecoveryTests {
+    @Test func activeAvoidanceRetiresOnlyProvenClosedWindowsOfALiveApplication() {
+        let record = geometryRecord()
+        let missing = PublicBoundaryWindowInventory(launch: record.launch, numbers: [record.window + 1], complete: true)
+        #expect(missing.confirmsClosure(record, accessible: false, lookup: .absent))
+        #expect(missing.confirmsClosure(record, accessible: false, lookup: .present(owner: record.pid + 1)))
+        #expect(!missing.confirmsClosure(record, accessible: false, lookup: .present(owner: record.pid)))
+        #expect(!missing.confirmsClosure(record, accessible: false, lookup: .unavailable))
+        #expect(!missing.confirmsClosure(record, accessible: true, lookup: .absent))
+        #expect(!missing.confirmsClosure(record, accessible: nil, lookup: .present(owner: record.pid + 1)))
+    }
+
+    @Test func liveAndIncompleteInventoriesDoNotTriggerPerWindowQueries() {
+        let record = geometryRecord()
+        var calls = 0
+        func retainedElement() -> Bool? { calls += 1; return false }
+        func lookup() -> PublicBoundaryWindowLookup { calls += 1; return .absent }
+        let inventories: [PublicBoundaryWindowInventory] = [
+            .init(launch: record.launch, numbers: [record.window], complete: true),
+            .init(launch: record.launch, numbers: [], complete: false),
+            .init(launch: record.launch + 1, numbers: [], complete: true)
+        ]
+        for inventory in inventories {
+            let closed = inventory.confirmsClosure(record, accessible: retainedElement(), lookup: lookup())
+            #expect(!closed)
+        }
+        #expect(calls == 0)
+    }
+
     @Test func migratingTheWorkbenchReleasesItsPreviousDisplayEvenIfTheNewOneIsFullscreen() throws {
         let main = ScreenGeometry(id: "main", frame: .init(width: 1440, height: 900),
             visibleFrame: .init(x: 0, y: 30, width: 1440, height: 840), backingScale: 2)

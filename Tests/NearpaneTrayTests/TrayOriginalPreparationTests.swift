@@ -74,13 +74,19 @@ import RiftletCore
         }
         try crossThreshold()
         let read = try #require(view.dragLoad)
+        // Neither the click nor the native drag owns the handoff yet.
+        #expect(!module.pointer.isHolding && !module.dragOriginalInUse(row.id))
+        #expect(view.isPreparingHeldDrag)
+        #expect(await module.updateRequiresTrayToFinish())
         // Before the queued verification returns, a release bypasses the
         // source and a new press elsewhere leaves the left button down.
         releases = 18
+        #expect(!view.isPreparingHeldDrag)
         await read.value
         try #require(view.dragURL?.lastPathComponent == file.lastPathComponent)
         #expect(view.starts == 0 && view.activeDrag == nil && view.downPoint == nil)
         #expect(!module.dragOriginalInUse(row.id))
+        #expect(await !module.updateRequiresTrayToFinish())
 
         try crossThreshold()
         #expect(view.starts == 1 && module.dragOriginalInUse(row.id))
@@ -120,6 +126,7 @@ import RiftletCore
             timestamp: 2, windowNumber: 0, context: nil, eventNumber: 2, trackingNumber: 1, userData: nil))
         view.mouseEntered(with: entered)
         let hover = try #require(view.dragLoad)
+        #expect(!view.isPreparingHeldDrag)
         view.mouseExited(with: exited)
         #expect(hover.isCancelled && view.dragLoad == nil)
 

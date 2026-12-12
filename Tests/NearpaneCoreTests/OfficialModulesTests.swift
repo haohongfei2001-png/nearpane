@@ -487,6 +487,65 @@ struct OfficialModulesTests {
         #expect(!store.pendingCleanup.contains(id))
     }
 
+    @Test(arguments: [false, true])
+    func aNewRemovalDuringReinstallCannotBeClearedByTheOlderRequest(alreadyRemoved: Bool) async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let id = BuiltinCatalog.lyrics
+        let previous = fixture.store()
+        await previous.prepare()
+        if alreadyRemoved { try await previous.remove(id) }
+        let store = fixture.store(signature: { bundle, item in
+            if item.id == id, bundle.deletingLastPathComponent().lastPathComponent.hasPrefix(".install-") {
+                try Data("new removal".utf8).write(to: fixture.tombstone(item), options: .atomic)
+            }
+        })
+        await #expect(throws: OfficialModuleError.removedDuringInstall) { try await store.install(id) }
+        #expect(store.state(id) == .notInstalled)
+        #expect(store.pendingCleanup.contains(id) == !alreadyRemoved)
+        #expect(try Data(contentsOf: fixture.tombstone(fixture.music)) == Data("new removal".utf8))
+        #expect(try fixture.stagingDirectories().isEmpty)
+        let reopened = fixture.store()
+        await reopened.prepare()
+        #expect(reopened.state(id) == .notInstalled)
+        try await reopened.install(id)
+        #expect(await reopened.permitsStart(id))
+    }
+
+    @Test func failedDownloadCannotReinstateAModuleRemovedWhileRecheckingTheOldCopy() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let id = BuiltinCatalog.screenshots
+        try await fixture.store().install(id)
+        let store = fixture.store(signature: { _, item in
+            try Data("removed".utf8).write(to: fixture.tombstone(item), options: .atomic)
+        }, fetch: { _ in throw OfficialModuleError.unavailable })
+        await #expect(throws: OfficialModuleError.unavailable) { try await store.install(id) }
+        #expect(store.state(id) == .notInstalled && store.pendingCleanup.contains(id))
+        #expect(!(await store.permitsStart(id)))
+        try await store.remove(id)
+        #expect(!store.pendingCleanup.contains(id))
+    }
+
+    @Test func interruptedRemovalKeepsCleanupVisibleWhenInstalledDirectoryCannotBeSearched() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let id = BuiltinCatalog.screenshots
+        let item = fixture.riftlet
+        try await fixture.store().install(id)
+        try Data("removed".utf8).write(to: fixture.tombstone(item))
+        let parent = fixture.container(item).deletingLastPathComponent()
+        try FileManager.default.setAttributes([.posixPermissions: 0o400], ofItemAtPath: parent.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: parent.path) }
+        let store = fixture.store()
+        await store.prepare()
+        #expect(store.state(id) == .notInstalled && store.pendingCleanup.contains(id))
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: parent.path)
+        try await store.remove(id)
+        #expect(!store.pendingCleanup.contains(id))
+        #expect(!FileManager.default.fileExists(atPath: fixture.container(item).path))
+    }
+
     @Test func deletionSurvivesRestartAndKeepsPersonalFiles() async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }

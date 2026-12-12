@@ -442,6 +442,23 @@ enum PublicBoundaryProcessState: Sendable {
     }
 }
 
+/// A long-lived application can close many managed windows without exiting.
+/// Reuse its AX scan and only probe WindowServer for actual disappearance
+/// candidates. A short or ambiguous inventory cannot retire a live obligation.
+struct PublicBoundaryWindowInventory {
+    let launch: UInt64
+    let numbers: Set<UInt32>
+    let complete: Bool
+
+    func confirmsClosure(_ record: PublicBoundaryRecord,
+                         accessible: @autoclosure () -> Bool?,
+                         lookup: @autoclosure () -> PublicBoundaryWindowLookup) -> Bool {
+        guard launch == record.launch, complete, !numbers.contains(record.window),
+              accessible() == false else { return false }
+        return record.isClosed(lookup(), accessibilityWindowExists: false)
+    }
+}
+
 private actor PublicBoundaryWorker: PublicBoundaryWorking {
     private nonisolated let preference = PublicBoundaryPreferenceSignal()
     private var currentPreferenceRevision: UInt64 = 0
@@ -472,7 +489,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
     private var committedEntries: [String: PublicBoundaryRecord] = [:]
     private var recoveryCommitPending = false
     private var fullscreenObservations = Set<String>()
-    private var accessibilityWindowNumbers: [Int32: (numbers: Set<UInt32>, complete: Bool)] = [:]
+    private var accessibilityWindowNumbers: [Int32: PublicBoundaryWindowInventory] = [:]
     private var unmatchedVisibleFrames: [SurfaceRect] = []
     private var desktopProbe = MissionControlVisibilityProbe()
     private var desktopGate = PublicBoundaryDesktopGate()
@@ -672,6 +689,17 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             guard !PanelResizePointer.otherDrag else {
                 needsFollowup = reservations != lastReservations
                 return report("正在移动窗口，松开后继续避让。")
+            }
+            // Otherwise a browser's closed windows keep their journal entries,
+            // retained AX elements and leases until avoidance stops or it quits.
+            let closed = entries.values.filter { record in
+                accessibilityWindowNumbers[record.pid]?.confirmsClosure(record,
+                    accessible: accessibilityWindowExists(record, retained: retained[record.id]),
+                    lookup: windowLookup(record.window)) == true
+            }
+            if !closed.isEmpty {
+                guard ordinaryDesktop() else { return report(desktopPauseMessage()) }
+                try commitRetirements(closed)
             }
             lastReservations = reservations
             var unavailable = unmatchedVisibleFrames.filter {
@@ -982,8 +1010,8 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         for (key, record) in entries {
             let element = matches[key]?.element ?? retained[key]
             let lookup = windowLookup(record.window)
-            if record.isClosed(lookup,
-                               accessibilityWindowExists: accessibilityWindowExists(record, retained: element)) {
+            if let exists = accessibilityWindowExists(record, retained: element),
+               record.isClosed(lookup, accessibilityWindowExists: exists) {
                 completed.append(record); continue
             }
             if case .present(let owner) = lookup, owner != record.pid {
@@ -1257,7 +1285,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 result.append(.init(pid: process.pid, launch: birth, number: candidate.number, bundle: process.bundle,
                     element: element, frame: rectangle, onScreen: candidate.onScreen))
             }
-            accessibilityWindowNumbers[process.pid] = (observedNumbers, completeNumbers)
+            accessibilityWindowNumbers[process.pid] = .init(launch: birth, numbers: observedNumbers, complete: completeNumbers)
             unmatchedVisibleFrames += owned.filter { $0.onScreen && !used.contains($0.number) }.map(\.frame)
         }
         return result

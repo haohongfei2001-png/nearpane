@@ -793,20 +793,29 @@ struct ThumbnailHit: NSViewRepresentable {
             // has stopped moving. A release/cancel never synthesizes a later drag.
         }
 
-        private func beginPreparedDrag() {
-            guard awaitingDrag, downPoint != nil, let downEvent,
-                  mouseButtonIsDown(), let dragURL, let row, let module, module.pressedThumbnail === self,
-                  let session = module.archiveSession, activeDrag == nil,
-                  originalIdentity == OriginalIdentity(image: row.image, session: session),
+        // Crossing the drag threshold ends the attachment press. During a
+        // cold read AppKit has no session yet, but this same gesture can still
+        // deliver the original. Hover, cancellation and failed reads do not count.
+        var isPreparingHeldDrag: Bool {
+            dragLoad?.isCancelled == false && !originalReadFailed && hasLiveDragGesture
+        }
+
+        private var hasLiveDragGesture: Bool {
+            guard awaitingDrag, downPoint != nil, let downEvent, activeDrag == nil,
+                  mouseButtonIsDown(), module?.pressedThumbnail === self,
                   let sourceWindow = window, sourceWindow === gestureWindow,
                   sourceWindow.isVisible, !isHiddenOrHasHiddenAncestor,
-                  downEvent.windowNumber == sourceWindow.windowNumber, !bounds.isEmpty else {
-                abort()
-                return
-            }
+                  downEvent.windowNumber == sourceWindow.windowNumber, !bounds.isEmpty else { return false }
             // A missed mouseUp followed by a press outside any thumbnail
             // can leave both pressedThumbnail and pressedMouseButtons set.
-            if let releasesAtPress, let releasesNow = mouseReleaseCount(), releasesNow != releasesAtPress {
+            guard let releasesAtPress, let releasesNow = mouseReleaseCount() else { return true }
+            return releasesNow == releasesAtPress
+        }
+
+        private func beginPreparedDrag() {
+            guard hasLiveDragGesture, let downEvent, let dragURL, let row, let module,
+                  let session = module.archiveSession,
+                  originalIdentity == OriginalIdentity(image: row.image, session: session) else {
                 abort()
                 return
             }

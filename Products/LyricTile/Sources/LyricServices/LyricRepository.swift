@@ -63,6 +63,14 @@ public actor LyricRepository {
     }
 
     public func resolve(_ selection: LyricDomain.Selection, ignoringNegativeCache: Bool = false) async throws -> LyricResolution {
+        let lookup = try await resolveForPlayback(selection, ignoringNegativeCache: ignoringNegativeCache)
+        return lookup.resolution
+    }
+
+    // An online source may also be the user's explicit choice. Report the
+    // actual lookup path without rereading the index after an actor hop.
+    public func resolveForPlayback(_ selection: LyricDomain.Selection, ignoringNegativeCache: Bool) async throws
+        -> (resolution: LyricResolution, isBound: Bool) {
         try activate(selection)
         try loadIfNeeded()
         let fingerprint = selection.recording.fingerprint
@@ -70,8 +78,13 @@ public actor LyricRepository {
             let document = try readDocument(file: bound, protected: true, for: selection.recording)
             // Keep the user's saved file even if its online source is now known
             // to be wrong. Local imports are never changed by source quarantine.
-            if !isRejected(document, for: selection.recording) { return .document(document) }
+            if !isRejected(document, for: selection.recording) { return (.document(document), true) }
         }
+        let result = try await resolveAutomatic(selection, ignoringNegativeCache: ignoringNegativeCache)
+        return (result, false)
+    }
+
+    private func resolveAutomatic(_ selection: LyricDomain.Selection, ignoringNegativeCache: Bool) async throws -> LyricResolution {
         if let cached = cachedDocument(for: selection.recording) { return .document(cached) }
         guard onlineEnabled else { return .notFound }
         let negativeKey = negativeCacheKey(selection.recording)
@@ -514,10 +527,12 @@ public actor LyricRepository {
         let identifiers = recording.platformIDs.map {
             "\($0.namespace):\($0.storefront ?? ""):\($0.value)"
         }.sorted().joined(separator: "\u{1f}")
-        let fields = [recording.fingerprint, RecordingText.normalize(recording.title ?? ""),
+        var fields = [recording.fingerprint, RecordingText.normalize(recording.title ?? ""),
                       recording.artists.map(RecordingText.normalize).joined(separator: "\u{1f}"),
                       RecordingText.normalize(recording.album ?? ""),
                       recording.durationMS.map(String.init) ?? "unknown", identifiers]
+        let versions = recording.versionTags.map(RecordingText.normalize).filter { !$0.isEmpty }.sorted()
+        if !versions.isEmpty { fields.append(versions.joined(separator: "\u{1f}")) }
         return ContentDigest.sha256(fields.joined(separator: "\u{1e}"))
     }
     private func hasSearchMetadata(_ recording: LyricDomain.RecordingIdentity) -> Bool {
@@ -533,4 +548,3 @@ public actor LyricRepository {
         LyricContentPolicy.rejects(document, excluding: rejections(for: recording))
     }
 }
-
