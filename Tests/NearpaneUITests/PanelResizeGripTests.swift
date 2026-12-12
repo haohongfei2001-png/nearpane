@@ -118,12 +118,15 @@ struct PanelResizeGripTests {
         }
         let initial = window.frame
         let original = store.value
+        var settledFrames = [CGRect]()
+        controller.placementDidSettle = { settledFrames.append(window.frame) }
         let click = try gesture(window, edge)
         try click(.leftMouseDown, 0)
         try click(.leftMouseUp, 0)
         await Task.yield()
         #expect(await host.finishConfigurationSaving())
         #expect(store.value == original && window.frame == initial)
+        #expect(settledFrames.isEmpty)
         let thickness = edge.isHorizontal ? initial.height : initial.width
         let drag = try gesture(window, edge)
         try drag(.leftMouseDown, 0)
@@ -134,9 +137,16 @@ struct PanelResizeGripTests {
             #expect(store.value == original)
             try checkBoundary(window, main, host)
         }
+        // The last drag frame may already have been processed while pressed.
+        let held = window.frame
+        #expect(settledFrames.isEmpty)
+        try drag(.leftMouseUp, 32)
+        #expect(settledFrames == [held])
+        // A repeated mouse-up must not settle a finished gesture twice.
         try drag(.leftMouseUp, 32)
         await Task.yield()
         #expect(await host.finishConfigurationSaving())
+        #expect(settledFrames == [held])
         let metric: DisplayMetric = edge.isHorizontal ? .panelHeight : .panelWidth
         #expect(store.value.displays[main.id]?.measures[metric] == Measure(Double(thickness) + 32))
         #expect(store.value.displays[main.id]?.measures[edge.isHorizontal ? .panelWidth : .panelHeight] == nil)
@@ -165,7 +175,12 @@ struct PanelResizeGripTests {
             #expect(window.frame.minX == column.minX - distance && window.frame.maxX == column.maxX)
             #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
         }
+        var extraFits = 0
+        controller.placementDidSettle = { extraFits += 1 }
+        let held = window.frame
         try drag(.leftMouseUp, 60)
+        // Switching out of the column already changes the placement on release.
+        #expect(window.frame != held && extraFits == 0)
         await Task.yield()
         #expect(await host.finishConfigurationSaving())
         #expect(window.frame.width == normalWidth + 60 && window.frame.maxX == column.maxX)
@@ -177,6 +192,8 @@ struct PanelResizeGripTests {
         let (host, store, controller) = await fixture(.right)
         defer { controller.removePlacement(); controller.close(); host.stop() }
         let window = try #require(controller.window)
+        var extraFits = 0
+        controller.placementDidSettle = { extraFits += 1 }
         let old = try gesture(window, .right)
         try old(.leftMouseDown, 0)
         try old(.leftMouseDragged, 70)
@@ -186,7 +203,7 @@ struct PanelResizeGripTests {
         try old(.leftMouseUp, 70)
         await Task.yield()
         #expect(await host.finishConfigurationSaving())
-        #expect(store.value == migrated)
+        #expect(store.value == migrated && extraFits == 0)
         #expect(await host.setSurfaceMinimized(true))
         controller.place(on: other, primary: other.id, content: .toolsOnly)
         let rail = window.frame

@@ -27,7 +27,8 @@ struct NotebookLibraryView: View {
     @ViewState private var searchedQuery = ""
     @ViewState private var searchedRevision: UInt64?
     @ViewState private var selectedMatchIndex = 0
-    @ViewState private var searchNavigationActive = false
+    private enum SearchNavigation { case inactive, automatic, explicit }
+    @ViewState private var searchNavigation = SearchNavigation.inactive
     @ViewState private var taskFilter = TaskFilter.all
     @ViewState private var taskScrollID: UUID?
     @ViewState private var addedTaskID: UUID?
@@ -127,7 +128,7 @@ struct NotebookLibraryView: View {
                             selectedMatchIndex = 0
                             searchedQuery = ""
                             matchingRanges = []
-                            searchNavigationActive = false
+                            searchNavigation = .inactive
                             showsSearch = false
                             openingSearch = false
                             return true
@@ -158,7 +159,7 @@ struct NotebookLibraryView: View {
                                 NotebookTextEditor.finishMarkedText()
                                 selectedDate = date
                                 targetBlockID = nil
-                                searchNavigationActive = false
+                                searchNavigation = .inactive
                                 focusRevision &+= 1
                                 showsDateNavigation = false
                             }), displayedComponents: .date)
@@ -168,7 +169,7 @@ struct NotebookLibraryView: View {
                     NotebookTextEditor.finishMarkedText()
                     selectedDate = nil
                     targetBlockID = nil
-                    searchNavigationActive = false
+                    searchNavigation = .inactive
                     focusRevision &+= 1
                 }
                 .buttonStyle(.borderless)
@@ -177,7 +178,7 @@ struct NotebookLibraryView: View {
             .frame(height: 32)
 
             if !searchRequest.query.isEmpty { searchResults }
-            if selectedDate != nil, !searchNavigationActive, documentNavigationRange == nil {
+            if selectedDate != nil, searchNavigation == .inactive, documentNavigationRange == nil {
                 Text("这一天没有记录").font(.caption).foregroundStyle(.secondary)
             }
 
@@ -191,6 +192,7 @@ struct NotebookLibraryView: View {
                 session: editorSession,
                 documentHistory: notebook.documentHistory,
                 scrollRequest: focusRevision, scrollRange: documentNavigationRange,
+                isAutomaticSearch: searchNavigation == .automatic,
                 onTextEdit: { [notebook] in notebook.acceptContinuousEdit($0, text: $1) })
                 .frame(maxWidth: 820, maxHeight: .infinity)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
@@ -232,7 +234,7 @@ struct NotebookLibraryView: View {
     }
 
     private var documentNavigationRange: NSRange? {
-        if searchNavigationActive {
+        if searchNavigation != .inactive {
             guard searchIsCurrent, matchingRanges.indices.contains(selectedMatchIndex) else { return nil }
             return matchingRanges[selectedMatchIndex]
         }
@@ -256,7 +258,7 @@ struct NotebookLibraryView: View {
             if openingSearch { editorSession.clearSearchSelection() }
             matchingRanges = []; searchedQuery = ""; searchedRevision = request.revision
             if openingSearch || query.isEmpty { selectedMatchIndex = 0 }
-            searchNavigationActive = false
+            searchNavigation = .inactive
             return
         }
         do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
@@ -271,7 +273,7 @@ struct NotebookLibraryView: View {
         let queryChanged = searchedQuery != request.query
         if queryChanged && openingSearch {
             selectedMatchIndex = 0
-        } else if !queryChanged, searchNavigationActive,
+        } else if !queryChanged, searchNavigation != .inactive,
                   let selection = editorSession.selectedRange(at: request.revision),
                   let index = result.firstIndex(of: selection) {
             // Keep the count aligned with the same selected occurrence when
@@ -286,12 +288,12 @@ struct NotebookLibraryView: View {
         // asynchronous search finishes. Publish the count but never select
         // a match over a newer insertion point or marked range.
         if editorSession.editingDocument {
-            searchNavigationActive = false
+            searchNavigation = .inactive
         } else if result.isEmpty {
             editorSession.clearSearchSelection()
         } else if openingSearch, queryChanged {
             selectedDate = nil; targetBlockID = nil
-            searchNavigationActive = true
+            searchNavigation = .automatic
             focusRevision &+= 1
         }
     }
@@ -311,7 +313,7 @@ struct NotebookLibraryView: View {
         guard searchIsCurrent, !matchingRanges.isEmpty else { return false }
         selectedMatchIndex = (selectedMatchIndex + step + matchingRanges.count) % matchingRanges.count
         selectedDate = nil; targetBlockID = nil
-        searchNavigationActive = true
+        searchNavigation = .explicit
         focusRevision &+= 1
         return true
     }

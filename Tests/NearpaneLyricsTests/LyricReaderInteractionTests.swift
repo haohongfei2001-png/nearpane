@@ -90,6 +90,37 @@ struct LyricReaderInteractionTests {
         #expect(try fixture.copy() == "PATROL LINE 00")
     }
 
+    @Test func newerSelectionsTakePrecedenceOverInitialAndExplicitReveals() async throws {
+        let fixture = try await Fixture()
+        defer { fixture.window.close() }
+        let view = fixture.view, scroll = fixture.scroll
+        let clip = scroll.contentView
+        clip.scroll(to: .zero)
+        scroll.reflectScrolledClipView(clip)
+        let before = clip.bounds.origin
+        let next = NSRange(location: 15, length: 14)
+
+        // A first update after installing a new document is not a button click.
+        view.install(fixture.state.cues, documentID: UUID())
+        view.highlight("60", follow: true, reveal: UUID())
+        view.setSelectedRange(next)
+        await fixture.settle()
+        #expect(clip.bounds.origin == before)
+        #expect(try fixture.copy() == "PATROL LINE 01")
+
+        // A return may move an existing selection offscreen, but never a
+        // selection that was created or changed after the return request.
+        for length in [0, 14] {
+            view.setSelectedRange(NSRange(location: 0, length: length))
+            view.highlight("60", follow: true, reveal: UUID())
+            view.setSelectedRange(next)
+            await fixture.settle()
+            #expect(clip.bounds.origin == before)
+            #expect(view.selectedRange() == next)
+            #expect(try fixture.copy() == "PATROL LINE 01")
+        }
+    }
+
     @MainActor private final class State: ObservableObject {
         @Published var follow = true
         let reveal = UUID(), document = UUID()

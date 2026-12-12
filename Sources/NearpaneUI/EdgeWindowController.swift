@@ -88,6 +88,7 @@ public final class EdgeWindowController: NSWindowController {
     private var interactionHidden: Bool?
     var nativeStageThumbnailFrames: [CGRect] = []
     var placementDidChange: ((String, CGRect) -> Void)?
+    var placementDidSettle: (() -> Void)?
     private(set) var temporarilyExpanded = false
     public init(host: HostSession, modules: EmbeddedModules? = nil,
                 openManagement: ((String, String?) -> Void)? = nil) {
@@ -349,8 +350,13 @@ public final class EdgeWindowController: NSWindowController {
         let generation = UUID()
         dragGeneration = generation
         previewThickness = value
+        let previousFrame = window?.frame
         place(on: placement.screen, primary: placement.primary, content: placement.content)
         guard ended else { return }
+        // The main window defers fitting while a mouse button is down. If
+        // release kept the last drag frame, place() sent no new placement.
+        // Request the deferred fit without publishing another AX reservation.
+        if hasPlacement, let window, window.frame == previousFrame { placementDidSettle?() }
         let settings = host.panelPresentationSettings(on: id)
         let original = edge.isHorizontal ? WorkbenchVisualPolicy.height(in: placement.screen.visibleFrame.height, settings: settings)
             : WorkbenchVisualPolicy.width(in: placement.screen.visibleFrame.width, settings: settings)

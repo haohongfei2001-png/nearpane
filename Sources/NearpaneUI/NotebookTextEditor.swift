@@ -150,6 +150,7 @@ struct NotebookTextEditor: NSViewRepresentable {
     var documentHistory: NotebookDocumentHistory? = nil
     var scrollRequest: UInt64 = 0
     var scrollRange: NSRange? = nil
+    var isAutomaticSearch = false
     var onTextEdit: ((NotebookTextChange, String) -> NotebookTextAcceptance?)? = nil
 
     @MainActor static func finishMarkedText(matching acceptsIdentifier: (String) -> Bool = { _ in true }) {
@@ -1012,6 +1013,10 @@ struct NotebookTextEditor: NSViewRepresentable {
                 // runs, including after a normal commit or cancellation that
                 // did not otherwise publish a new model revision.
                 self.lastScrollRequest = request
+                // Editing can resume between publishing the match count,
+                // updating SwiftUI and this native selection. Retire the
+                // automatic jump, but honor explicit next/previous and dates.
+                if self.parent.isAutomaticSearch, editor.window?.firstResponder === editor { return }
                 let count = (editor.string as NSString).length
                 let start = min(max(0, target.location), count)
                 let range = NSRange(location: start, length: min(max(0, target.length), count - start))

@@ -630,13 +630,14 @@ struct ThumbnailHit: NSViewRepresentable {
         private var draggingLifetime: HitView?
         private var draggingPreview: NSImage?
         var mouseButtonIsDown: () -> Bool = { NSEvent.pressedMouseButtons & 1 != 0 }
-        // No event monitor. Compare only the release count at mouse-down
-        // and admission. If Quartz has no count, retain the normal AppKit test.
+        // A later press in another application is invisible to AppKit.
+        // Compare Quartz release counts at mouse-down and drag admission.
         var mouseReleaseCount: () -> UInt32? = {
             let count = CGEventSource.counterForEventType(.combinedSessionState, eventType: .leftMouseUp)
             return count == 0 ? nil : count
         }
         private var releasesAtPress: UInt32?
+        private var nextPressMonitor: Any?
         private var tracking: NSTrackingArea?
 
         func configure(row: AssetRecord, module: TrayModule) {
@@ -754,7 +755,17 @@ struct ThumbnailHit: NSViewRepresentable {
             guard let row, let module, !module.localOnly,
                   module.pointer.begin(assetID: row.id) else { return }
             held = module.beginPress(row, eventUptime: event.timestamp)
-            if held == nil { module.pointer.cancel() }
+            guard held != nil else { module.pointer.cancel(); return }
+            // An interrupted click can lose its mouse-up even while the cell
+            // stays mounted. A later down delivered by this app supersedes it.
+            // Physical button state alone can't rule out a queued mouse-up.
+            nextPressMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] next in
+                let nextID = ObjectIdentifier(next)
+                MainActor.assumeIsolated {
+                    if let self, let downEvent = self.downEvent, ObjectIdentifier(downEvent) != nextID { self.abort() }
+                }
+                return next
+            }
         }
         override func mouseUp(with event: NSEvent) {
             let unfinishedDrag = awaitingDrag
@@ -895,6 +906,10 @@ struct ThumbnailHit: NSViewRepresentable {
             clearGesture()
         }
         private func clearGesture() {
+            if let nextPressMonitor {
+                NSEvent.removeMonitor(nextPressMonitor)
+                self.nextPressMonitor = nil
+            }
             if module?.pressedThumbnail === self { module?.pressedThumbnail = nil }
             downPoint = nil; downEvent = nil; releasesAtPress = nil
             gestureWindow = nil; awaitingDrag = false; needsDisplay = true

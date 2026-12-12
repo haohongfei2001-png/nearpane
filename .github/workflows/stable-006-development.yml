@@ -36,10 +36,21 @@ jobs:
     # Intel's source suite and independent app build can use the former budget
     # before native UI scenarios begin. Keep each scenario's own timeout below.
     timeout-minutes: 60
+    outputs:
+      check_lyrics: ${{ steps.reader_scope.outputs.check }}
+      package_id: ${{ steps.package.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          fetch-depth: ${{ github.ref_name == 'feature/stable-013-adaptive' && 2 || 1 }}
+      - name: Identify changes to the lyrics reader
+        id: reader_scope
+        if: github.ref_name == 'feature/stable-013-adaptive'
+        run: |
+          if ! git diff --quiet HEAD^ HEAD -- Products/LyricTile/Sources/LyricUI Tests/NearpaneLyricsTests scripts/acceptance/verify-lyric-selection.py; then
+            echo "check=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Record the actual native toolchain and source
         env:
           NEARPANE_CI_RUNNER: ${{ matrix.runner }}
@@ -240,6 +251,7 @@ jobs:
         # Missing cloud Accessibility or a disabled system switch is NOT_RUN.
         run: python3 -B scripts/acceptance/stage-manager-coexistence.py
       - name: Preserve scoped diagnostics and development candidate
+        id: package
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -260,3 +272,58 @@ jobs:
             build/stable-settings-evidence
           retention-days: 14
           if-no-files-found: warn
+
+  lyric-reader:
+    # A clean desktop and the exact uploaded ZIP, without reusing the
+    # settings, player state or clipboard of the workbench tests.
+    needs: native
+    if: needs.native.outputs.check_lyrics == 'true'
+    runs-on: macos-26
+    timeout-minutes: 12
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            docs/release/0.0.12
+            scripts/acceptance
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: d91a1f6cdc656b45e7b9dabcc6cd83dae0eb8bd9
+          path: qa
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Qualify the same Stable development artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCHIVE_ID: ${{ needs.native.outputs.package_id }}
+        run: |
+          mkdir -p evidence
+          DIGEST=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARCHIVE_ID" --jq '.digest')
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARCHIVE_ID/zip" > "$RUNNER_TEMP/input.zip"
+          python3 -I scripts/acceptance/qualify-development-artifact.py "$RUNNER_TEMP/input.zip" \
+            --source "$GITHUB_SHA" --artifact-sha256 "$DIGEST" --output "$RUNNER_TEMP/package.zip" > evidence/qualification.json
+          ditto -x -k "$RUNNER_TEMP/package.zip" "$RUNNER_TEMP/reader"
+          codesign --verify --deep --strict "$RUNNER_TEMP/reader/Nearpane.app"
+      - name: Exercise native seek, drag selection, both scroll edges and Copy in Apple Music
+        env:
+          NP_TEST_LYRIC_RANGE: '1'
+          NP_TEST_LYRIC_EDGE: '1'
+        run: |
+          export APP="$RUNNER_TEMP/reader/Nearpane.app"
+          open "$APP"
+          OUT="$PWD/evidence/startup/setup" bash qa/audit/ui.sh > evidence/setup.log
+          python3 qa/audit/music_use.py "$APP" evidence/music --expected-source "$GITHUB_SHA" --version 0.0.13 --build 133 --lyrics
+      - name: Compare native clipboard readbacks with the imported LRC
+        if: ${{ !cancelled() && hashFiles('evidence/music/receipt.json') != '' }}
+        run: python3 -I scripts/acceptance/verify-lyric-selection.py evidence/music/receipt.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Nearpane-lyric-selection-${{ github.sha }}
+          path: evidence
+          retention-days: 14
+          if-no-files-found: error

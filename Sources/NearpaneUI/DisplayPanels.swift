@@ -166,6 +166,10 @@ import NearpaneCore
         pointer.windowPreviews?.currentDesktop?.splitPresentationChanged = { [weak self] in self?.refresh?() }
         primary.usePointer(pointer)
         primary.placementDidChange = { [weak self] id, frame in self?.publishPanelPlacement(frame, on: id, primary: true) }
+        primary.placementDidSettle = { [weak self] in
+            guard let self, self.canPublishPlacement, self.primary.window?.isVisible == true else { return }
+            self.primaryPlacementChanged?()
+        }
         #if canImport(NearpaneLyricsModule)
         domains?.lyrics?.heightDidChange = { [weak self] in self?.refresh?() }
         #endif
@@ -428,8 +432,12 @@ import NearpaneCore
         refresh?()
     }
 
+    private var canPublishPlacement: Bool {
+        !stopped && !suspended && !withdrawingForTermination && !yieldsToPermissionSettings
+    }
+
     private func publishPanelPlacement(_ frame: CGRect, on display: String, primary: Bool = false) {
-        guard !stopped, !suspended, !withdrawingForTermination, !yieldsToPermissionSettings else { return }
+        guard canPublishPlacement else { return }
         if primary { primaryPlacementChanged?() }
         domains?.boundary?.updatePresentationFrame(
             .init(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height),

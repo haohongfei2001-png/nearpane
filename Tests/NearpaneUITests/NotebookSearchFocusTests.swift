@@ -8,6 +8,53 @@ import Testing
 /// expected search field. The window stays outside the visible desktop.
 @MainActor @Suite(.serialized)
 struct NotebookSearchFocusTests {
+    @Test(arguments: [false, true])
+    func returningToPaperAfterFindCompletesRetiresOnlyTheQueuedMatch(focusBeforeUpdate: Bool) async throws {
+        _ = NSApplication.shared
+        var text = "今天明天，继续写"
+        let window = makeWindow()
+        defer { window.close() }
+        let host = try #require(window.contentView)
+        let paper = NotebookTextEditor.TextView(frame: CGRect(x: 10, y: 10, width: 300, height: 180))
+        paper.isRichText = false
+        paper.string = text
+        let owner = NotebookTextEditor(text: Binding(get: { text }, set: { text = $0 }),
+            identifier: "notebook-editor-document").makeCoordinator()
+        paper.delegate = owner
+        let search = NativeSearchField.Field(frame: CGRect(x: 10, y: 220, width: 180, height: 28))
+        host.addSubview(paper)
+        host.addSubview(search)
+        window.makeKeyAndOrderFront(nil)
+        try #require(window.makeFirstResponder(search))
+        try #require(window.firstResponder !== paper)
+
+        // The search is complete. Only its deferred AppKit selection remains.
+        let match = NSRange(location: 2, length: 2)
+        if focusBeforeUpdate { try #require(window.makeFirstResponder(paper)) }
+        owner.parent.scrollRequest = 1
+        owner.parent.scrollRange = match
+        owner.parent.isAutomaticSearch = true
+        owner.scheduleDocumentNavigation(in: paper)
+        if !focusBeforeUpdate { try #require(window.makeFirstResponder(paper)) }
+        let caret = NSRange(location: text.utf16.count, length: 0)
+        paper.setSelectedRange(caret)
+        await nextMainTurn()
+        #expect(paper.selectedRange() == caret)
+        owner.scheduleDocumentNavigation(in: paper)
+        await nextMainTurn()
+        let receiver = try #require(window.firstResponder as? NSTextView)
+        try #require(receiver === paper)
+        receiver.insertText("。", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(text == "今天明天，继续写。")
+
+        // A new explicit navigation while the paper has focus still works.
+        owner.parent.isAutomaticSearch = false
+        owner.parent.scrollRequest = 2
+        owner.scheduleDocumentNavigation(in: paper)
+        await nextMainTurn()
+        #expect(paper.selectedRange() == match)
+    }
+
     @Test func lateSearchCannotReplaceTheCaretAfterReturningToTheDocument() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

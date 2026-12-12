@@ -68,8 +68,9 @@ struct LyricSelectableLine: NSViewRepresentable {
         private var highlighted: String?
         private var reveal: UUID?
         private var following = false
-        private enum RevealRequest { case following, explicit }
-        private var pendingReveal: RevealRequest?
+        // nil means no request. Automatic scrolling permits no selection,
+        // while "Current line" permits exactly the selection present at click.
+        private var pendingReveal: [NSValue]?
         private var scheduled = false
 
         func install(_ cues: [LyricDomain.Cue], documentID: UUID?) {
@@ -102,7 +103,8 @@ struct LyricSelectableLine: NSViewRepresentable {
 
         func highlight(_ id: String?, follow: Bool, reveal: UUID) {
             let changed = id != highlighted
-            let requested = self.reveal != reveal
+            let initial = self.reveal == nil
+            let requested = !initial && self.reveal != reveal
             let begin = follow && !following
             self.reveal = reveal
             following = follow
@@ -117,11 +119,11 @@ struct LyricSelectableLine: NSViewRepresentable {
             if !follow {
                 pendingReveal = nil
             } else if requested {
-                pendingReveal = .explicit
+                pendingReveal = selectedRanges
                 scheduleReveal()
             } else if hasSelection {
-                if pendingReveal != .explicit { pendingReveal = nil }
-            } else if changed || begin {
+                if pendingReveal != selectedRanges { pendingReveal = nil }
+            } else if initial || changed || begin {
                 requestFollowingReveal()
             }
         }
@@ -156,7 +158,7 @@ struct LyricSelectableLine: NSViewRepresentable {
         }
 
         private func requestFollowingReveal() {
-            if pendingReveal == nil { pendingReveal = .following }
+            if pendingReveal == nil { pendingReveal = [] }
             scheduleReveal()
         }
 
@@ -169,7 +171,7 @@ struct LyricSelectableLine: NSViewRepresentable {
                 guard let request = self.pendingReveal, self.following, self.window != nil else { return }
                 // Native selection can begin after scheduling but before this
                 // callback, including through keyboard or accessibility input.
-                if request == .following && self.hasSelection {
+                if self.hasSelection && self.selectedRanges != request {
                     self.pendingReveal = nil
                     return
                 }
