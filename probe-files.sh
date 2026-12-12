@@ -55,6 +55,16 @@ def contents(directory):
     return {p.name: digest(p) if p.is_file() and not p.is_symlink() else "not a regular file"
             for p in directory.iterdir() if p.name != ".DS_Store"}
 
+def failure_sample(directory):
+    # Only the synthetic inputs in this run, never arbitrary files or links.
+    sample = {}
+    for name in inventory:
+        path = directory / name
+        if not path.is_symlink() and path.is_file():
+            with path.open("rb") as f:
+                sample[name] = [os.fstat(f.fileno()).st_size, f.read(180).hex()]
+    return sample
+
 def archive(label):
     source = contents(folder)
     copies = {}
@@ -96,11 +106,8 @@ def move_pair(label, origin):
     actual = contents(target)
     summary["deliveries"][label] = {"expected":pair, "actual":actual,
         "count":len(actual), "matched":received and actual == pair}
-    if actual != pair:
-        sample = {p.name: [p.stat().st_size, p.read_bytes()[:200].hex()] for p in target.iterdir()
-                  if p.name in pair and p.is_file() and not p.is_symlink()}
-        summary["deliveries"][label]["sample"] = sample
-        summary["deliveries"][label]["urls"] = {name: (saved_root/uid/name).as_uri() for uid,d in expected_copies.items() for name in d}
+    if not summary["deliveries"][label]["matched"]:
+        summary["deliveries"][label]["sample"] = failure_sample(target)
     destinations[label] = target
     save()
     archive(label)
@@ -178,7 +185,10 @@ try:
     for label, dest in destinations.items():
         final = contents(dest)
         summary["deliveries"][label]["final"] = final
-        require(summary["deliveries"][label]["matched"] and final==pair, "Finder receipt mismatch: "+label)
+        if final != pair:
+            summary["deliveries"][label]["finalSample"] = failure_sample(dest)
+    for label, delivery in summary["deliveries"].items():
+        require(delivery["matched"] and delivery["final"]==pair, "Finder receipt mismatch: "+label)
     summary["status"]="PASS"
 except Exception as error:
     summary.update(status="FAIL",reason=str(error))

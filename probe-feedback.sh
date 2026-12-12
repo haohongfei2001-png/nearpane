@@ -89,13 +89,33 @@ static BOOL revealTrigger(NSString *tag,CGRect *start,CGRect *visible) {
     snap([tag stringByAppendingString:@"-blocked-scroll"],YES);
     return NO;
 }
+static unsigned unacknowledged=0;
+static BOOL observeReturn(NSString *tag,NSString *body,int sample) {
+    id input=feedbackEditor(), owner=attr(root,@"AXFocusedUIElement");
+    NSString *ownerID=owner?scalar(attr((__bridge AXUIElementRef)owner,@"AXIdentifier")):@"";
+    NSString *draft=readText(input);
+    BOOL gone=elements[previewID]&&!elements[confirmID]&&!elements[@"np.feedback.edit"]&&
+              !elements[@"np.feedback.preview-text"]&&!elements[@"np.feedback.raw"];
+    BOOL visible=input&&CGRectIntersectsRect(feedbackRect(input),clipOf(input));
+    BOOL front=NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier==app.processIdentifier;
+    BOOL focused=input&&[attr((__bridge AXUIElementRef)input,@"AXFocused") boolValue];
+    BOOL ownerMatches=input&&owner&&CFEqual((__bridge CFTypeRef)input,(__bridge CFTypeRef)owner);
+    BOOL preserved=[draft isEqual:body];
+    BOOL verified=gone&&visible&&front&&preserved&&focused&&ownerMatches;
+    logEvent(@"return-sample",@{@"case":tag,@"sample":@(sample),@"previewGone":@(gone),
+        @"visible":@(visible),@"front":@(front),@"draftPreserved":@(preserved),@"length":@(draft.length),
+        @"focused":@(focused),@"owner":ownerID,@"ownerMatches":@(ownerMatches),@"verified":@(verified)});
+    return verified;
+}
 static BOOL checkPreview(NSString *tag,NSString *prior,NSString *body) {
     if (hasControl(confirmID)||elements[@"np.feedback.edit"]||elements[@"np.feedback.preview-text"])return NO;
     id box=feedbackEditor(); if(!box||![readText(box) isEqual:prior])return NO;
     AXUIElementRef e=(__bridge AXUIElementRef)box;
-    AXUIElementPerformAction(e,CFSTR("AXScrollToVisible"));waitMS(150);
-    if(!physicalMenuAction(e,@"反馈内容",@"np.feedback.text"))AXUIElementSetAttributeValue(e,kAXFocusedAttribute,kCFBooleanTrue);
-    waitMS(180);
+    if(!prior.length) {
+        AXUIElementPerformAction(e,CFSTR("AXScrollToVisible"));waitMS(150);
+        if(!physicalMenuAction(e,@"反馈内容",@"np.feedback.text"))return NO;
+        waitMS(180);
+    }
     if(![attr(e,@"AXFocused") boolValue])return NO;
     CFRange range=CFRangeMake(0,prior.length);
     AXValueRef selection=AXValueCreate(kAXValueCFRangeType,&range);
@@ -135,14 +155,28 @@ static BOOL checkPreview(NSString *tag,NSString *prior,NSString *body) {
     // Target the exact accessibility object. Do not post any pointer or
     // keyboard events while the confirmation is present.
     AXUIElementRef back=(__bridge AXUIElementRef)edit;
-    if(![attr(back,@"AXIdentifier") isEqual:@"np.feedback.edit"] ||
-       AXUIElementPerformAction(back,kAXPressAction)!=kAXErrorSuccess)return NO;
-    waitMS(550);snap([tag stringByAppendingString:@"-returned"],YES);
-    id input=feedbackEditor();
-    BOOL preserved=[readText(input) isEqual:body]&&!hasControl(confirmID)&&!elements[@"np.feedback.preview-text"];
-    BOOL focused=input&&[attr((__bridge AXUIElementRef)input,@"AXFocused") boolValue];
-    logEvent(@"return",@{@"case":tag,@"draftPreserved":@(preserved),@"focused":@(focused)});
-    return preserved&&focused&&content&&together;
+    pid_t pid=0;AXUIElementGetPid(back,&pid);
+    NSString *ident=scalar(attr(back,@"AXIdentifier"));
+    BOOL approved=pid==app.processIdentifier&&[ident isEqual:@"np.feedback.edit"]&&
+        [attr(back,@"AXRole") isEqual:@"AXButton"]&&[attr(back,@"AXDescription") isEqual:@"继续编辑"]&&
+        !CGRectIsEmpty(a)&&!CGRectIsEmpty(b)&&!CGRectIntersectsRect(a,b);
+    logEvent(@"return-target",@{@"case":tag,@"id":ident,@"pid":@(pid),@"approved":@(approved)});
+    if(!approved)return NO;
+    // Press exactly once. Removing the preview also destroys this button.
+    // Record the AX receipt separately from the resulting observable UI.
+    AXError status=AXUIElementPerformAction(back,kAXPressAction);
+    if(status!=kAXErrorSuccess)unacknowledged++;
+    logEvent(@"return-dispatch",@{@"case":tag,@"status":@(status),@"acknowledged":@(status==kAXErrorSuccess)});
+    int stable=0,sample=0;
+    while(sample<10&&stable<2) {
+        waitMS(160);
+        stable=observeReturn(tag,body,++sample)?stable+1:0;
+    }
+    snap([tag stringByAppendingString:@"-returned"],YES);
+    BOOL afterShot=observeReturn(tag,body,++sample);
+    BOOL returned=stable>=2&&afterShot;
+    logEvent(@"return",@{@"case":tag,@"status":@(status),@"stable":@(stable),@"verified":@(returned)});
+    return returned&&content&&together;
 }
 int main(void){@autoreleasepool{
     NSDictionary *env=NSProcessInfo.processInfo.environment;
@@ -164,9 +198,9 @@ int main(void){@autoreleasepool{
     NSString *longText=[@"本机长预览检查。请核对每一行的可见范围。\n" stringByPaddingToLength:1250
               withString:@"这段文字仅在隔离环境中检查换行与预览。\n" startingAtIndex:0];
     BOOL shortOK=checkPreview(@"04-short",@"",shortText);
-    BOOL longOK=checkPreview(@"05-long",shortText,longText);
+    BOOL longOK=shortOK&&checkPreview(@"05-long",shortText,longText);
     logEvent(@"summary",@{@"title":@(title),@"space":@(space),@"arrow":@(arrow),
-        @"short":@(shortOK),@"long":@(longOK)});
+        @"short":@(shortOK),@"long":@(longOK),@"longAttempted":@(shortOK),@"unacknowledged":@(unacknowledged)});
     snap(@"06-end",YES);CFRelease(root);
     return title&&space&&arrow&&shortOK&&longOK ? 0 : 1;
 }}
