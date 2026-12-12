@@ -68,7 +68,8 @@ struct LyricSelectableLine: NSViewRepresentable {
         private var highlighted: String?
         private var reveal: UUID?
         private var following = false
-        private var needsReveal = false
+        private enum RevealRequest { case following, explicit }
+        private var pendingReveal: RevealRequest?
         private var scheduled = false
 
         func install(_ cues: [LyricDomain.Cue], documentID: UUID?) {
@@ -78,6 +79,7 @@ struct LyricSelectableLine: NSViewRepresentable {
             ranges.removeAll(keepingCapacity: true)
             highlighted = nil
             reveal = nil
+            pendingReveal = nil
             var text = ""
             var offset = 0
             for cue in cues {
@@ -110,12 +112,17 @@ struct LyricSelectableLine: NSViewRepresentable {
                 highlighted = id
                 invalidateIntrinsicContentSize()
             }
-            // Keyboard and accessibility selections can start without a
-            // mouseDown. A playback tick must not scroll selected text away.
-            if !follow || (!requested && changed && selectedRange().length > 0) { needsReveal = false }
-            else if requested || changed || begin {
-                needsReveal = true
+            // Only a new explicit "Current line" request may move a selected
+            // passage out of view. A queued playback reveal is not equivalent.
+            if !follow {
+                pendingReveal = nil
+            } else if requested {
+                pendingReveal = .explicit
                 scheduleReveal()
+            } else if hasSelection {
+                if pendingReveal != .explicit { pendingReveal = nil }
+            } else if changed || begin {
+                requestFollowingReveal()
             }
         }
 
@@ -141,23 +148,38 @@ struct LyricSelectableLine: NSViewRepresentable {
         override func setFrameSize(_ newSize: NSSize) {
             let changed = newSize != frame.size
             super.setFrameSize(newSize)
-            if changed && following && selectedRange().length == 0 { needsReveal = true; scheduleReveal() }
+            if changed && following && !hasSelection { requestFollowingReveal() }
+        }
+
+        private var hasSelection: Bool {
+            selectedRanges.contains { $0.rangeValue.length > 0 }
+        }
+
+        private func requestFollowingReveal() {
+            if pendingReveal == nil { pendingReveal = .following }
+            scheduleReveal()
         }
 
         private func scheduleReveal() {
-            guard needsReveal, !scheduled, window != nil else { return }
+            guard pendingReveal != nil, !scheduled, window != nil else { return }
             scheduled = true
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.scheduled = false
-                guard self.needsReveal, self.following, self.window != nil,
-                      let scroll = self.enclosingScrollView, let document = scroll.documentView,
+                guard let request = self.pendingReveal, self.following, self.window != nil else { return }
+                // Native selection can begin after scheduling but before this
+                // callback, including through keyboard or accessibility input.
+                if request == .following && self.hasSelection {
+                    self.pendingReveal = nil
+                    return
+                }
+                guard let scroll = self.enclosingScrollView, let document = scroll.documentView,
                       self.bounds.height > 1, scroll.contentView.bounds.height > 1 else { return }
                 let clip = scroll.contentView
                 let target = self.highlighted.flatMap { self.lineRect($0) }
                 let y = target.map { document.convert($0, from: self).midY - clip.bounds.height / 2 } ?? 0
                 let maximum = max(0, document.bounds.height - clip.bounds.height)
-                self.needsReveal = false
+                self.pendingReveal = nil
                 clip.scroll(to: NSPoint(x: clip.bounds.minX, y: min(maximum, max(0, y))))
                 scroll.reflectScrolledClipView(clip)
             }
@@ -171,19 +193,39 @@ struct LyricSelectableLine: NSViewRepresentable {
 
         override func mouseDown(with event: NSEvent) {
             following = false
-            needsReveal = false
+            pendingReveal = nil
             interact?()
             super.mouseDown(with: event)
         }
 
         override func menu(for event: NSEvent) -> NSMenu? {
             let point = convert(event.locationInWindow, from: nil)
-            let action = self.action(at: characterIndexForInsertion(at: point))
+            let character = characterIndexForInsertion(at: point)
+            let action = self.action(at: character)
+            let originalSelection = selectedRanges
+            let originalAffinity = selectionAffinity
+            let originalDocument = documentID
             following = false
-            needsReveal = false
+            pendingReveal = nil
             interact?()
             let menu = (super.menu(for: event)?.copy() as? NSMenu) ?? NSMenu()
-            let command = SeekAction(action)
+            // AppKit may select a word (even just a space) to offer its native
+            // Copy menu. Retain that selection for Copy, but don't leave an
+            // incidental selection when the user chose to seek instead.
+            let menuSelection = selectedRanges
+            let command = SeekAction(action.map { jump in
+                { [weak self] in
+                    if let self, self.documentID == originalDocument,
+                       menuSelection != originalSelection, self.selectedRanges == menuSelection {
+                        if originalSelection.contains(where: { $0.rangeValue.length > 0 }) {
+                            self.setSelectedRanges(originalSelection, affinity: originalAffinity, stillSelecting: false)
+                        } else {
+                            self.setSelectedRange(NSRange(location: character, length: 0))
+                        }
+                    }
+                    jump()
+                }
+            })
             let item = NSMenuItem(title: seekTitle, action: #selector(SeekAction.seekToLyricLine(_:)), keyEquivalent: "")
             item.identifier = NSUserInterfaceItemIdentifier("lyrics-play-from-line")
             item.target = command

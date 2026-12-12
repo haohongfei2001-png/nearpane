@@ -36,14 +36,14 @@ struct NativeSearchField: NSViewRepresentable {
         field.placeholderString = prompt
         field.setAccessibilityIdentifier(identifier)
         field.setAccessibilityLabel(prompt)
-        let wasEnabled = field.isEnabled
         if (field.currentEditor() as? NSTextView)?.hasMarkedText() != true, field.stringValue != text {
             field.stringValue = text
         }
         field.isEnabled = context.environment.isEnabled
-        // A revealed control can attach while a parent is temporarily
-        // disabled. Resuming that same request must not require a second click.
-        if !wasEnabled && field.isEnabled { field.resumePendingFocus() }
+        // SwiftUI may update the native enabled state before updateNSView.
+        // A pending request belongs to the field, not an observed false/true
+        // edge. Fulfilled requests are already consumed and cost no work.
+        if field.isEnabled { field.resumePendingFocus() }
     }
 
     static func dismantleNSView(_ field: Field, coordinator: Coordinator) {
