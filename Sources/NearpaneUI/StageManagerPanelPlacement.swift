@@ -5,7 +5,7 @@ import NearpaneCore
 /// available viewport changes. Always supply the configured, unshortened band,
 /// never the result of the previous layout or a transient content measurement.
 enum StageManagerPanelPlacement {
-    private static let clearance: CGFloat = 8
+    private static let clearance = CGFloat(DesktopWorkArea.avoidanceClearance)
 
     static func verticalBand(for desired: CGRect, in visible: CGRect, avoiding thumbnails: [CGRect],
                              anchor: PanelAnchor = .top, minimumHeight: CGFloat = 68) -> CGRect {
