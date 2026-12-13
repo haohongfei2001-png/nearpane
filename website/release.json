@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
   "product": "Nearpane",
-  "version": "0.0.12",
-  "build": 132,
+  "version": "0.0.13",
+  "build": 133,
   "status": "GO",
-  "publishedAt": "2026-12-11T18:49:19Z",
-  "sourceCommit": "8d66e76e8fd306e0ab379a396dff234b88815670",
+  "publishedAt": "2026-12-13T02:48:07Z",
+  "sourceCommit": "405fd899283e47745b845076f3f5529ff9565a0b",
   "minimumMacOS": "26.0",
   "architecture": "arm64",
-  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.12",
+  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.13",
   "download": {
-    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.12/Nearpane-0.0.12-132-arm64.dmg",
-    "bytes": 29869016,
-    "sha256": "1875bb12a9f29a76b0e69ba5f664cd54c311518fb159a50cb872b3ff5fe5adba"
+    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.13/Nearpane-0.0.13-133-arm64.dmg",
+    "bytes": 29898926,
+    "sha256": "6eabfb0b5d411a293e067aa47c3273b0b8f2b1ba724d9823d1bbfa25446ed689"
   },
   "verification": {
     "signed": true,
@@ -20,7 +20,9 @@
     "gatekeeper": true,
     "cleanInstall": true,
     "automaticUpdate": true,
-    "updateDataPreservation": true
+    "updateDataPreservation": true,
+    "realMusicPlayback": true,
+    "realScreenshotAttachment": true
   },
   "compatibility": {
     "players": [
@@ -35,7 +37,7 @@
     ]
   },
   "acceptanceScope": {
-    "result": "GO_UPDATE_QUALIFIED",
-    "limitation": "Owner directed 0.0.12 to release on installation/update scope and defer remaining business checks. Exact 8d66e76 signed clean installation and normal restart passed; previous c53f2dd signed 129→132 both real Sparkle cycles and notebook/profile readback passed, update implementation unchanged. Exact 8d66e76 immediate repeat initially blocked by runner DNS before app launch; retries not yet claimed as PASS. All four published package bytes and original-key production appcast/archive signatures verified. Remaining issues stay open for 0.0.13; not full business acceptance. Compatibility list is prior released evidence. Exact current 8d66e76 signed on-quit upgrade has since passed (run 48848399900, artifact 16558428052), including same-path replacement, notebook/profile readback and clean exit."
+    "result": "GO",
+    "limitation": "Signed build 133 on macOS 26.7.3. Clean installation, restart, two real Sparkle 132 to 133 paths on an isolated feed with data preservation, Apple Music local playback and timed lyrics, system screenshot collection and byte-identical native drag into a local Chrome draft. The compatibility table includes earlier releases. Direct capture after granting Screen Recording, external website single-click attachment, physical multi-display use and sleep recovery were not requalified."
   }
 }
