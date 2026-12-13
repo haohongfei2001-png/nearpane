@@ -152,6 +152,26 @@ static BOOL enterMarker(NSString *idn,NSString *token,BOOL replace) {
     checkResult(@"typed marker visible",seen,token,@{@"field":idn,@"length":@(v.length)});
     return seen;
 }
+// AX has a top-left origin. Calibrate only the observed single-display,
+// right-docked run. Without that evidence retain the raw target and verdict.
+static CGRect sidebarWindowFrame(void){
+    inventory();
+    id board=elements[@"nearpane-domain-button-board"] ?: elements[@"sidebar-module-scroll"];
+    id window=board ? attr((__bridge AXUIElementRef)board,@"AXWindow") : nil;
+    return window ? controlFrame((__bridge AXUIElementRef)window) : CGRectNull;
+}
+static CGRect rightDockWorkArea(CGRect visible, CGRect panel){
+    if(CGRectIsEmpty(panel) || !CGRectIntersectsRect(visible,panel) ||
+       CGRectGetMinX(panel)<CGRectGetMidX(visible) ||
+       fabs(CGRectGetMaxX(visible)-CGRectGetMaxX(panel))>12 ||
+       CGRectGetMinX(panel)-CGRectGetMinX(visible)<740) return CGRectNull;
+    visible.size.width=CGRectGetMinX(panel)-CGRectGetMinX(visible);
+    return visible;
+}
+static CGSize resizeRequest(BOOL compact, BOOL boundary, CGRect area){
+    if(boundary || CGRectIsEmpty(area))return compact ? CGSizeMake(740,550) : CGSizeMake(910,635);
+    return compact ? CGSizeMake(740,560) : CGSizeMake(MAX(740,MIN(910,area.size.width-8)),635);
+}
 static void windowSize(BOOL compact){
     if(now()>=limit || app.isTerminated)return;
     double t=now(); NSArray *wins=attr(root,@"AXWindows"); AXUIElementRef window=NULL; CGSize current=CGSizeZero;double area=0;
@@ -162,20 +182,50 @@ static void windowSize(BOOL compact){
     }
     readTime+=now()-t;
     if(!window){journal(@"unavailable",@{@"action":@"resize",@"reason":@"no management window"});return;}
-    CGSize target=compact?CGSizeMake(740,550):CGSizeMake(910,635);
-    if(fabs(current.width-target.width)<2 && fabs(current.height-target.height)<2)return;
+    t=now();
+    CGRect visible=CGRectNull, panel=CGRectNull, area=CGRectNull;
+    if(NSScreen.screens.count==1){
+        NSScreen *screen=NSScreen.screens.firstObject;
+        visible=screen.visibleFrame;
+        visible.origin.y=CGRectGetMaxY(screen.frame)-CGRectGetMaxY(visible);
+        panel=sidebarWindowFrame();
+        area=rightDockWorkArea(visible,panel);
+    }
+    readTime+=now()-t;
+    // Keep the original 910-wide and 550-high probes, interleaved with
+    // ordinary resizing inside the measured work area. No extra setter retries.
+    BOOL calibrated=!CGRectIsEmpty(area);
+    BOOL boundary=!calibrated || ((cycleNo/6)%4)<2;
+    CGSize target=resizeRequest(compact,boundary,area);
+    if(CGSizeEqualToSize(current,target))return;
+    CGSize expected=target;
+    if(calibrated)expected.width=MIN(target.width,area.size.width);
     AXValueRef n=AXValueCreate(kAXValueCGSizeType,&target);t=now();AXError rc=AXUIElementSetAttributeValue(window,kAXSizeAttribute,n);
     activeTime+=now()-t;CFRelease(n);if(rc==kAXErrorSuccess)delivered++;
-    waitMS(300);id s=attr(window,@"AXSize");CGSize actual=CGSizeZero;
-    if(s && CFGetTypeID((__bridge CFTypeRef)s)==AXValueGetTypeID())AXValueGetValue((__bridge AXValueRef)s,kAXValueCGSizeType,&actual);
+    waitMS(300);t=now();
+    CGRect first=controlFrame(window);
+    CGSize actual=CGRectIsEmpty(first)?CGSizeZero:first.size;
+    readTime+=now()-t;
     BOOL changed=fabs(current.width-actual.width)>1||fabs(current.height-actual.height)>1;
     journal(@"resize",@{@"ax":@(rc),@"before":@[@(current.width),@(current.height)],@"request":@[@(target.width),@(target.height)],@"actual":@[@(actual.width),@(actual.height)]});
-    // AX may report failure after the host already resized. Record the geometry separately.
     BOOL reached=fabs(actual.width-target.width)<1 && fabs(actual.height-target.height)<1;
-    checkResult(@"management window reached requested size",reached,
-                @[@(target.width),@(target.height)],@[@(actual.width),@(actual.height)]);
-    journal(@"resize outcome",@{@"changed":@(changed),@"reached":@(reached),
-                                @"setterResult":@(rc),@"method":@"AXSetSize"});
+    BOOL fitted=fabs(actual.width-expected.width)<1 && fabs(actual.height-expected.height)<1;
+    checkResult(expected.width<target.width ? @"management window fitted to measured sidebar edge" : @"management window reached requested size",
+                fitted,@[@(expected.width),@(expected.height)],@[@(actual.width),@(actual.height)]);
+    journal(@"resize outcome",@{@"changed":@(changed),@"reached":@(reached),@"fitted":@(fitted),
+                                @"setterResult":@(rc),@"method":@"AXSetSize",@"boundary":@(boundary),
+                                @"calibrated":@(calibrated),@"screen":NSStringFromRect(visible),
+                                @"sidebar":NSStringFromRect(panel),@"first":NSStringFromRect(first)});
+    if(calibrated){
+        waitMS(180);t=now();
+        CGRect after=controlFrame(window), other=sidebarWindowFrame();
+        readTime+=now()-t;
+        BOOL stable=!CGRectIsEmpty(first) && CGRectEqualToRect(first,after);
+        BOOL clear=stable && CGRectContainsRect(area,after) && !CGRectIsEmpty(other)
+                   && CGRectEqualToRect(panel,other) && !CGRectIntersectsRect(after,other);
+        checkResult(@"management window stable and clear of sidebar",clear,NSStringFromRect(area),
+                    @{@"window":NSStringFromRect(after),@"sidebar":NSStringFromRect(other),@"stable":@(stable)});
+    }
 }
 static void ensureEnabled(NSString *suffix){
     NSString *control=[@"module-enabled-com.holdsnow.nearpane." stringByAppendingString:suffix];NSString *value=valueOf(control);
