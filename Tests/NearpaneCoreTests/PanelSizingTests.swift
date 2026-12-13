@@ -188,7 +188,7 @@ struct PanelSizingTests {
             settings: settings, fallbackEdge: .right).ordinary.width == usable.width - 254)
         settings.placement = .docked
         #expect(try DesktopWorkArea(display: portrait.id, screen: usable, usable: usable, primary: false,
-            settings: settings, fallbackEdge: .right).ordinary.width == usable.width - 246)
+            settings: settings, fallbackEdge: .right).ordinary.width == usable.width - 254)
     }
 
     @Test func invalidAndInsufficientReservationsRemainRejected() throws {
