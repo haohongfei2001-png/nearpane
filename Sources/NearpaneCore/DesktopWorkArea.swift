@@ -11,6 +11,9 @@ public extension SurfaceRect {
 
 /// Global Quartz logical points, after display rotation and conversion of the usable inset.
 public struct DesktopWorkArea: Equatable, Sendable {
+    /// Clear breathing room between the Nearpane reservation and ordinary windows.
+    /// Kept independent from the product's own edge inset and visual shadow.
+    public static let avoidanceClearance: Double = 8
     public enum ReservationError: LocalizedError, Equatable {
         case narrowerThanPanel
 
@@ -42,7 +45,7 @@ public struct DesktopWorkArea: Equatable, Sendable {
             }
             let panelWidth = settings.committedPanelThickness(in: extent, edge: edge)
             let sideInset = min(settings.edgeInset(in: extent), extent - panelWidth)
-            let occupied = panelWidth + sideInset
+            let occupied = panelWidth + sideInset + Self.avoidanceClearance
             if let reserved = settings.measures[.reservedWidth] {
                 guard reserved.valid else { throw WorkspaceFailure.invalidLayout }
                 width = reserved.points(in: extent)
