@@ -266,6 +266,30 @@ struct DomainButtonBoardTests {
         await modules.finishStopping()
     }
 
+    @Test func domainButtonsAreIconOnlyWithoutLosingVoiceOverNamesOrHitArea() async throws {
+        let selection = DualSurfaceSelection()
+        let panel = makePanel(selection: selection, preferences: [
+            .init(id: BuiltinCatalog.screenshots, enabled: true),
+            .init(id: BuiltinCatalog.memo, enabled: true)
+        ])
+        defer { panel.orderOut(nil); panel.close() }
+
+        let screenshot = try await requireNode("nearpane-domain-" + BuiltinCatalog.screenshots, in: panel)
+        let expectedName = ModulePresentation.title(try #require(
+            HostSession(store: MemoryConfigurationStore(), includeSampleModules: false)
+                .registry.manifests.first(where: { $0.id == BuiltinCatalog.screenshots })))
+        #expect(Self.value(screenshot, "accessibilityLabel") as? String == expectedName)
+        #expect(Self.value(screenshot, "accessibilityHelp") == nil)
+
+        let button = try #require(Self.nativeViews(panel.contentView!).compactMap { $0 as? NSButton }
+            .first { $0.accessibilityIdentifier() == "nearpane-domain-" + BuiltinCatalog.screenshots })
+        #expect(button.frame.width == 56 && button.frame.height == 56)
+        #expect(!Self.nodes(in: panel).contains {
+            Self.value($0, "accessibilityRole") as? String == "AXStaticText" &&
+            Self.value($0, "accessibilityLabel") as? String == expectedName
+        })
+    }
+
     private func makePanel(selection: DualSurfaceSelection, host: HostSession? = nil,
         preferences: [ModulePreference]? = nil, modules: EmbeddedModules? = nil, width: Double = 240) -> NSPanel {
         _ = NSApplication.shared
