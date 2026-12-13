@@ -1,0 +1,63 @@
+name: Signed Stable 133 live module and desktop checks
+on:
+  push:
+    branches: [checks/stable-013-modules]
+    paths:
+      - .github/workflows/audit-013-modules.yml
+      - scripts/acceptance/signed-modules-133.py
+      - scripts/acceptance/camera-133.py
+permissions:
+  contents: read
+env:
+  FIXED_SOURCE: '405fd899283e47745b845076f3f5529ff9565a0b'
+  FIXED_RELEASE: '480023114'
+  FIXED_ZIP: '872690874'
+  FIXED_SHA: '6ef1d07ac8f8dcbb2eea01c78b57ca2f07ed328d151c51b801366abbadf1a346'
+jobs:
+  reader:
+    if: github.repository == 'haohongfei2001-png/nearpane'
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [module, boundary]
+    runs-on: macos-26
+    timeout-minutes: 20
+    permissions:
+      # Private draft reads require push access. No release changes or publishing.
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/acceptance
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.FIXED_SOURCE }}
+          path: candidate
+          persist-credentials: false
+          sparse-checkout: |
+            Dependencies
+            Resources
+            scripts
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: d91a1f6cdc656b45e7b9dabcc6cd83dae0eb8bd9
+          path: qa
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Read only the pinned engineering draft and three matching archives
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I scripts/acceptance/signed-stable-133.py fetch
+      - name: Check native identity, open normally and exercise ${{ matrix.scenario }}
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: python3 -I scripts/acceptance/signed-modules-133.py ${{ matrix.scenario }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: signed-133-${{ matrix.scenario }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evidence
+          retention-days: 14
+          if-no-files-found: error
