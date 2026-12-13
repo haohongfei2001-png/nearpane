@@ -261,43 +261,45 @@ private struct TrayFeedbackView: View {
     }
 }
 
-/// The camera's original slot and two slots directly underneath it. Only the
-/// cover moves. Each hit area stays fixed even during rapid mode changes.
+/// Three screenshot modes share the camera's original 56 × 56 slot.
+/// Each mode occupies one equal-width segment; no selector row or panel extent
+/// is added when capture begins. The cancel cover moves within its own segment.
 public struct TrayCaptureModeColumn: View {
     private let module: TrayModule
     @Namespace private var cover
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let slot = CGFloat(56)
+    private var segment: CGFloat { slot / 3 }
 
     public init(module: TrayModule) { self.module = module }
 
     public var body: some View {
-        VStack(spacing: 4) {
+        HStack(spacing: 0) {
             ForEach(TrayCapture.menuCases, id: \.self) { action in
                 let selected = module.captureSelection == action
                 Button { module.pressBoardMode(action) } label: {
                     ZStack {
-                        VStack(spacing: 3) {
-                            Image(systemName: action.symbol).font(.system(size: 18)).frame(height: 23)
-                            Text(action.label).font(.system(size: 10)).lineLimit(1)
-                        }
-                        .opacity(selected ? 0 : 1)
+                        Image(systemName: action.symbol)
+                            .font(.system(size: 13, weight: selected ? .semibold : .regular))
+                            .opacity(selected ? 0 : 1)
                         if selected {
-                            TrayCancelCover(size: CGSize(width: 56, height: 56), mode: action)
+                            TrayCancelCover(size: CGSize(width: segment, height: slot), mode: action)
                                 .matchedGeometryEffect(id: "capture-cover", in: cover)
                                 .allowsHitTesting(false)
                         }
                     }
-                    .frame(width: 56, height: 56)
+                    .frame(width: segment, height: slot)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(module.captureLabel(for: action))
                 .accessibilityLabel(module.captureLabel(for: action))
                 .accessibilityHint(selected ? module.activeCaptureFeedback ?? "" : "")
                 .accessibilityIdentifier(selected ? "tray-capture-cancel" : "tray-capture-mode-" + String(describing: action))
                 .id(action)
             }
         }
+        .frame(width: slot, height: slot)
+        .clipped()
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: module.captureSelection)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("截图方式")
