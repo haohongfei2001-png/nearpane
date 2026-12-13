@@ -338,9 +338,11 @@ public final class EdgeWindowController: NSWindowController {
         // The grip's drag origin is the saved user preference, not a
         // temporarily narrowed Stage Manager viewport. A resize gesture must
         // never turn an automatic obstruction clamp into a new preference.
-        resizeGrip.configure(size: size, screen: screen, edge: edge, thickness: edge.isHorizontal
-            ? WorkbenchVisualPolicy.height(in: screen.visibleFrame.height, settings: config)
-            : WorkbenchVisualPolicy.width(in: screen.visibleFrame.width, settings: config),
+        let resizeAxis: DisplayMetric = edge.isHorizontal ? .panelHeight : .panelWidth
+        resizeGrip.configure(size: size, screen: screen, edge: edge,
+            thickness: config.committedPanelThickness(in: edge.isHorizontal
+                ? screen.visibleFrame.height : screen.visibleFrame.width, edge: edge),
+            range: config.panelExtentRange(for: resizeAxis, on: screen, edge: edge),
             enabled: !floating && (!column || temporarilyExpanded))
         hasPlacement = true
         if let window, window.isVisible, window.frame != previousFrame {
@@ -362,8 +364,8 @@ public final class EdgeWindowController: NSWindowController {
         // Request the deferred fit without publishing another AX reservation.
         if hasPlacement, let window, window.frame == previousFrame { placementDidSettle?() }
         let settings = host.panelPresentationSettings(on: id)
-        let original = edge.isHorizontal ? WorkbenchVisualPolicy.height(in: placement.screen.visibleFrame.height, settings: settings)
-            : WorkbenchVisualPolicy.width(in: placement.screen.visibleFrame.width, settings: settings)
+        let original = settings.committedPanelThickness(in: edge.isHorizontal
+            ? placement.screen.visibleFrame.height : placement.screen.visibleFrame.width, edge: edge)
         if original.rounded() == value {
             previewThickness = nil
             refreshGlass(on: id)
