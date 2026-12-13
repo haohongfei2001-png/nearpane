@@ -174,11 +174,11 @@ static CGSize resizeRequest(BOOL compact, BOOL boundary, CGRect area){
 }
 static void windowSize(BOOL compact){
     if(now()>=limit || app.isTerminated)return;
-    double t=now(); NSArray *wins=attr(root,@"AXWindows"); AXUIElementRef window=NULL; CGSize current=CGSizeZero;double area=0;
+    double t=now(); NSArray *wins=attr(root,@"AXWindows"); AXUIElementRef window=NULL; CGSize current=CGSizeZero;double largestArea=0;
     for(id v in wins){
         AXUIElementRef w=(__bridge AXUIElementRef)v;id s=attr(w,@"AXSize");CGSize z;
         if(!s || CFGetTypeID((__bridge CFTypeRef)s)!=AXValueGetTypeID() || !AXValueGetValue((__bridge AXValueRef)s,kAXValueCGSizeType,&z))continue;
-        if(z.width>=500 && z.height>=350 && z.width*z.height>area){window=w;current=z;area=z.width*z.height;}
+        if(z.width>=500 && z.height>=350 && z.width*z.height>largestArea){window=w;current=z;largestArea=z.width*z.height;}
     }
     readTime+=now()-t;
     if(!window){journal(@"unavailable",@{@"action":@"resize",@"reason":@"no management window"});return;}
