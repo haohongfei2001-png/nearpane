@@ -106,6 +106,31 @@ class Production(up.Upgrade):
         self.app.parent.mkdir()
         self.save()
 
+    def verify_public_download(self):
+        site = "https://nearpane.com/"
+        manifest = self.read_json(self.download("release.json", site+"release.json"))
+        name = "Nearpane-0.0.13-133-arm64.dmg"
+        url = PUBLIC+"nearpane-v0.0.13/"+name
+        sha = "6eabfb0b5d411a293e067aa47c3273b0b8f2b1ba724d9823d1bbfa25446ed689"
+        require((manifest.get("version"), manifest.get("build"), manifest.get("status"),
+                 manifest.get("sourceCommit")) == ("0.0.13", 133, "GO", SOURCE)
+                and manifest.get("download") == dict(url=url,bytes=29898926,sha256=sha),
+                "Incorrect public download identity")
+        dmg = self.download(name, url, sha)
+        require(dmg.stat().st_size == 29898926, "Public DMG byte length mismatch")
+        self.run("public-DMG-integrity", ["/usr/bin/hdiutil","verify",dmg], timeout=60)
+        self.signature(dmg, BUNDLE+".installer")
+        self.run("public-DMG-stapled", ["xcrun","stapler","validate",dmg])
+        self.run("public-DMG-gatekeeper", ["/usr/sbin/spctl","--assess","--type","open",
+                                          "--context","context:primary-signature","-vvv",dmg])
+        self.receipt["checks"]["publicManifestAndSignedDMG"] = "PASS"
+        self.save()
+        text = self.download("privacy.html", site+"privacy.html?rev=e67b8dea").read_text(encoding="utf-8")
+        require("适用于 Nearpane 0.0.13（133）" in text and "立即按默认方式开始截图" in text
+                and "截图入口只打开工作板" not in text, "Outdated capture disclosure")
+        self.receipt["checks"]["publishedPrivacyReadback"] = "PASS"
+        self.save()
+
     def verify_baseline(self):
         original = self.verify_app(self.app, "0.0.12", "132", up.BASE_SOURCE)
         require(original["executableSHA256"] == up.BASE_EXE and
@@ -258,10 +283,22 @@ class Production(up.Upgrade):
                 return
             rows = self.tree()
             buttons = self.update_buttons(rows)
+            if choice_sent and not buttons:
+                # A manual Sparkle offer closes after the user selects install
+                # on quit. This distinct ready state has no Install Now button.
+                # Still require normal exit and exact on-disk signed replacement.
+                status = self.node("np.update.status", rows)
+                if (status and status.get("value") == "更新已准备好，将在正常退出 Nearpane 后安装。"
+                        and self.node("np.update.check", rows)):
+                    self.receipt["manualPreparedStatus"] = status
+                    self.receipt["checks"]["explicitOnQuitAcknowledged"] = "PASS"
+                    self.save()
+                    return
             if "退出时安装" in buttons and not choice_sent:
                 self.press_update("退出时安装")
                 choice_sent = True
                 self.receipt["installOnQuitChoiceRequested"] = True
+                self.save()
                 continue
             action = next((name for name in buttons if name in ("下载更新","继续安装…","知道了")), None)
             if action in ("下载更新", "继续安装…") and not primary_sent:
@@ -290,9 +327,16 @@ class Production(up.Upgrade):
         old = self.active_identity
         self.stage_production()
         self.receipt["noteBeforeQuit"] = self.notebook_files()
-        self.terminate("ordinary-quit-for-update")
-        self.receipt["checks"]["normalExitBeforeReplacement"] = "PASS"
-        saved = self.notebook_files()
+        immediate_started = None
+        if self.args.scenario == "immediate":
+            require(self.receipt["checks"].get("preparedUpdateVisible") == "PASS",
+                    "No visible Install Now control for automatic relaunch test")
+            immediate_started = time.time()
+            self.install_immediately()
+        else:
+            self.terminate("ordinary-quit-for-update")
+            self.receipt["checks"]["normalExitBeforeReplacement"] = "PASS"
+            saved = self.notebook_files()
         self.save()
 
         def replaced():
@@ -304,10 +348,13 @@ class Production(up.Upgrade):
         until(replaced, 90, "Sparkle did not replace the installed predecessor")
         installed = self.verify_app(self.app,"0.0.13","133",SOURCE)
         require(installed == self.reference, "Installed bundle differs from the exact signed 133 public ZIP")
-        require(self.notebook_files() == saved, "Notebook bytes changed after the observed normal exit")
         self.receipt["installed"] = installed
-        self.receipt["noteAfterExitAndReplacement"] = saved
-        self.receipt["checks"]["samePathPublicSignedReplacementAndNotebook"] = "PASS"
+        if immediate_started is None:
+            require(self.notebook_files() == saved, "Notebook bytes changed after the observed normal exit")
+            self.receipt["noteAfterExitAndReplacement"] = saved
+            self.receipt["checks"]["samePathPublicSignedReplacementAndNotebook"] = "PASS"
+        else:
+            self.receipt["checks"]["samePathPublicSignedReplacement"] = "PASS"
         self.updated = True
         self.version, self.build = up.TARGET_VERSION, up.TARGET_BUILD
         up.install.VERSION, up.install.BUILD = self.version, self.build
@@ -315,7 +362,7 @@ class Production(up.Upgrade):
         self.cdhash = installed["cdHash"]
         self.receipt["executableSHA256"] = installed["executableSHA256"]
         self.save()
-        self.reopen_after_replacement(old, None)
+        self.reopen_after_replacement(old, immediate_started)
         self.note_check("firstUpdatedOpen")
         self.terminate("updated-normal-exit")
         self.receipt["checks"]["updatedNormalExitAndWriterRelease"] = "PASS"
@@ -331,6 +378,10 @@ class Production(up.Upgrade):
         self.preflight()
         require(self.console_ready, "No usable fresh macOS session")
         self.verify_archives()
+        if mode == "upgrade":
+            self.verify_public_download()
+        if mode == "immediate":
+            self.receipt["scope"] = "Public signed 132 to 133 over production HTTPS, Install Now and observed Sparkle relaunch"
         clang = ["xcrun","clang","-fobjc-arc","-framework","Cocoa","-framework","ApplicationServices",
                  "-framework","Carbon"]
         self.run("compile-control", clang+[QA/"stable-maturity/native-control.m","-o",self.controller],timeout=90)
@@ -344,20 +395,20 @@ class Production(up.Upgrade):
         require(not self.app.exists(), "Unexpected existing app")
         self.run("install-public-132", ["/usr/bin/ditto","-x","-k",self.predecessor,self.app.parent],timeout=60)
         self.original = self.verify_baseline()
-        self.open_old("writable-install", mode == "upgrade")
+        self.open_old("writable-install", mode in ("upgrade","immediate"))
         if mode == "cancel":
             self.cancel_then_reopen()
-        elif mode == "upgrade":
+        elif mode in ("upgrade","immediate"):
             self.create_note("baselineNote")
         self.finish_upgrade()
 
 
 def main():
     up.hosted()
-    require(len(sys.argv) == 2 and sys.argv[1] in ("upgrade", "cancel", "readonly"),
+    require(len(sys.argv) == 2 and sys.argv[1] in ("upgrade", "cancel", "readonly", "immediate"),
             "Pick one supported scenario")
     require(subprocess_revision() == SOURCE, "Unexpected candidate checkout")
-    args = SimpleNamespace(output=ROOT/"evidence", expected_source=SOURCE, install_mode="on-quit",
+    args = SimpleNamespace(output=ROOT/"evidence", expected_source=SOURCE, install_mode="immediate" if sys.argv[1] == "immediate" else "on-quit",
                            scenario=sys.argv[1])
     smoke = Production(args)
     try:
