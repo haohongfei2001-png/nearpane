@@ -170,12 +170,17 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
         let selectedEdge = explicitEdge ?? edge ?? .right
         switch axis {
         case .panelWidth:
-            return extentRange(safe.width, inset: points(.sideInset, in: safe.width)
-                + DesktopWorkArea.avoidanceClearance)
+            let available = max(0, safe.width - points(.sideInset, in: safe.width)
+                - DesktopWorkArea.avoidanceClearance)
+            let upper = min(WorkbenchVisualPolicy.widthRange(in: safe.width).upperBound, available)
+            return min(WorkbenchVisualPolicy.widthRange(in: safe.width).lowerBound, upper)...upper
         case .panelHeight:
             if selectedEdge.isHorizontal {
                 let outerInset = selectedEdge == .top ? 0 : edgeInset(in: safe.height)
-                return extentRange(safe.height, inset: outerInset + DesktopWorkArea.avoidanceClearance)
+                let available = max(0, safe.height - outerInset - DesktopWorkArea.avoidanceClearance)
+                let policy = WorkbenchVisualPolicy.heightRange(in: safe.height)
+                let upper = min(policy.upperBound, available)
+                return min(policy.lowerBound, upper)...upper
             }
             let topInset = anchor == .top ? 0 : points(.topInset, in: safe.height)
             return extentRange(safe.height, inset: topInset + points(.bottomInset, in: safe.height))
