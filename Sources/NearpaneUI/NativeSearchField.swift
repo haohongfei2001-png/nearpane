@@ -85,11 +85,26 @@ struct NativeSearchField: NSViewRepresentable {
             stopObservingWindow()
         }
 
+        // NSTextField itself observes changes to AppKit's shared field editor.
+        // Removing those registrations would leave the typed text visible but
+        // disconnect controlTextDidChange and the live query. Own only ours.
+        @MainActor private final class FocusObserver: NSObject {
+            weak var field: Field?
+
+            @objc func windowReady(_ notification: Notification) {
+                field?.resumePendingFocus()
+            }
+
+            @objc func textChanged(_ notification: Notification) {
+                field?.siblingTextChanged(notification)
+            }
+        }
+
+        private let focusObserver = FocusObserver()
+
         private func stopObservingWindow() {
-            let center = NotificationCenter.default
-            center.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: nil)
-            center.removeObserver(self, name: NSWindow.didEndSheetNotification, object: nil)
-            center.removeObserver(self, name: NSText.didChangeNotification, object: nil)
+            NotificationCenter.default.removeObserver(focusObserver)
+            focusObserver.field = nil
         }
 
         override func viewDidMoveToWindow() {
@@ -101,26 +116,26 @@ struct NativeSearchField: NSViewRepresentable {
             stopObservingWindow()
             guard pendingFocus, let window else { return }
             let center = NotificationCenter.default
+            focusObserver.field = self
             for name in [NSWindow.didBecomeKeyNotification, NSWindow.didEndSheetNotification] {
-                center.addObserver(self, selector: #selector(windowReady(_:)), name: name, object: window)
+                center.addObserver(focusObserver, selector: #selector(FocusObserver.windowReady(_:)),
+                                   name: name, object: window)
             }
             scheduleFocus()
             if pendingFocus {
                 // Only observe while blocked by attachment, enablement or a
                 // sheet. Typing into another control supersedes the request.
-                center.addObserver(self, selector: #selector(siblingTextChanged(_:)),
+                center.addObserver(focusObserver, selector: #selector(FocusObserver.textChanged(_:)),
                                    name: NSText.didChangeNotification, object: nil)
             }
         }
 
-        @objc private func siblingTextChanged(_ notification: Notification) {
+        private func siblingTextChanged(_ notification: Notification) {
             guard pendingFocus, let window, let editor = notification.object as? NSTextView,
                   editor.window === window, window.firstResponder === editor,
                   currentEditor() !== editor else { return }
             cancelPendingFocus()
         }
-
-        @objc private func windowReady(_ notification: Notification) { resumePendingFocus() }
 
         func resumePendingFocus() {
             guard pendingFocus else { return }
