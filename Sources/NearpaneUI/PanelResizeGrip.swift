@@ -51,13 +51,12 @@ final class PanelResizePointer: @unchecked Sendable {
     private var moved = false
     private var drag: (point: CGPoint, start: Double, press: UInt32)?
 
-    func configure(size: CGSize, screen: ScreenGeometry, edge: SurfaceEdge, thickness: Double, enabled: Bool) {
+    func configure(size: CGSize, screen: ScreenGeometry, edge: SurfaceEdge, thickness: Double,
+                   range newRange: ClosedRange<Double>, enabled: Bool) {
         if self.edge != edge { cancelDrag() }
         self.edge = edge
         self.thickness = thickness
-        let safe = screen.visibleFrame
-        range = edge.isHorizontal ? WorkbenchVisualPolicy.heightRange(in: safe.height)
-                                  : WorkbenchVisualPolicy.widthRange(in: safe.width)
+        range = newRange
         isHidden = !enabled && drag == nil
         let band = 5.0
         let next: CGRect = edge.isHorizontal
