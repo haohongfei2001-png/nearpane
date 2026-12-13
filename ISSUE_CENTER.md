@@ -5,6 +5,10 @@
 **已发行版本**　最新正式版为 [0.0.13（133）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.13)，标签目标锁定 `405fd899283e47745b845076f3f5529ff9565a0b`；公开 DMG SHA-256 `6eabfb0b5d411a293e067aa47c3273b0b8f2b1ba724d9823d1bbfa25446ed689`，公开 ZIP SHA-256 `6ef1d07ac8f8dcbb2eea01c78b57ca2f07ed328d151c51b801366abbadf1a346`。0.0.12（132）历史发行标签仍锁定 `8d66e76`。
 **完整证据：** [ISSUE_HISTORY.md](ISSUE_HISTORY.md) 保存原始 3,554 行问题中心、完整历史记录和原始证据链接。本次没有删除任何问题记录或证据。
 
+## 0.0.14 开发中（134，2026-12-14）
+
+**新增所有者设计裁决（本轮需实现）：** 截图模式三个按钮在原相机按钮的固定槽位内呈现，不再纵向增加按钮板高度；按钮板入口统一图标优先，不显示名称/解释文字，但保留 VoiceOver 语义。截图交互须达到 macOS 原生 Screenshot 的真实体验，优先复用系统公开能力，完整验证窗口高亮、区域精确选择、多显示器、原生全屏、取消、系统层级和成图准确性。旧 5.1 纵向扩张规则已由新规范覆盖。详见 [ADAPTIVE-WORKBENCH-013 §5.1](design/ADAPTIVE-WORKBENCH-013.md)。
+
 ## 0.0.14 开发中（134，2026-12-13）
 
 [PR #80](https://github.com/haohongfei2001-png/nearpane/pull/80) 跟踪 133 体验评审的 22 个场景。下列项目已进入实现和回归验证，保留原问题和验收状态。正式签名包、实体多屏与长时使用仍需单独验证。
