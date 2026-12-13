@@ -1,0 +1,43 @@
+name: Stable 133 production updater and recovery
+on:
+  push:
+    branches: [checks/stable-013-recovery]
+    paths:
+      - .github/workflows/recovery-133.yml
+      - scripts/acceptance/production-recovery-133.py
+      - scripts/acceptance/production-cancel-133.m
+permissions:
+  contents: read
+jobs:
+  production:
+    if: github.repository == 'haohongfei2001-png/nearpane'
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [upgrade, cancel, readonly]
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/acceptance
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 405fd899283e47745b845076f3f5529ff9565a0b
+          path: qualified-source
+          sparse-checkout: |
+            Resources
+            scripts/acceptance
+          persist-credentials: false
+      - name: Verify public archives and use the real signed production updater
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: python3 -I scripts/acceptance/production-recovery-133.py ${{ matrix.scenario }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: production-133-${{ matrix.scenario }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evidence
+          if-no-files-found: error
+          retention-days: 14
