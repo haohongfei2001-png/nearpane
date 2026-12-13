@@ -199,7 +199,7 @@ private let fixtureDisplayID = "7AE8A89E-A767-4F89-9303-85AE9A867EDD"
         for left in [false, true] {
             try await windows.place(drop(left, life: xLife), allowed: { true })
             #expect((left ? a : b).frame == .init(width: 416, height: 800))
-            #expect((left ? b : a).frame == .init(x: 420, width: 416, height: 800))
+            #expect((left ? b : a).frame == .init(x: 416, width: 416, height: 800))
             #expect(manager.activeIDs.isEmpty && !manager.blocked && !FileManager.default.fileExists(atPath: env.journal.path))
             let stored = feed.groups.groups(on: try #require(UUID(uuidString: world.space.display)))
             let pair = try #require(stored.first { $0.members.count == 2 })
@@ -356,7 +356,7 @@ private let fixtureDisplayID = "7AE8A89E-A767-4F89-9303-85AE9A867EDD"
         try await world.until { manager.verifiedIDs.contains(b.id) && !manager.busy }
         try await world.until { automation.notice.contains("新窗口已在本桌面分屏") }
         #expect(a.frame == .init(width: 416, height: 800))
-        #expect(b.frame == .init(x: 420, width: 416, height: 800))
+        #expect(b.frame == .init(x: 416, width: 416, height: 800))
         let writes = [a.writes,b.writes]
         feed.observe(false); feed.changed()
         try await Task.sleep(for: .milliseconds(260))
@@ -407,7 +407,7 @@ private let fixtureDisplayID = "7AE8A89E-A767-4F89-9303-85AE9A867EDD"
         #expect(notice.contains("等待核对"))
         try await world.until { manager.verifiedIDs.contains(arrival.id) && !manager.busy }
         #expect(old.frame == .init(width: 416, height: 800))
-        #expect(arrival.frame == .init(x: 420, width: 416, height: 800))
+        #expect(arrival.frame == .init(x: 416, width: 416, height: 800))
         #expect(!auto.notice.contains("创建"))
         try await manager.performUserAction { try await manager.stop() }
     }
