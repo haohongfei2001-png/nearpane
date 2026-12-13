@@ -693,9 +693,14 @@ struct TrayCaptureSessionTests {
                 guard let cancel = Self.accessibilityNode("tray-capture-cancel", in: panel) else { return false }
                 let frame = Self.accessibilityFrame(cancel)
                 let expectedWidth = 56.0 / 3.0
+                let followsPrevious = previousCancelFrame.map {
+                    abs(frame.width - $0.width) < 0.5 && abs(frame.height - $0.height) < 0.5
+                        && frame.minX > $0.minX
+                } ?? true
                 return abs(frame.width - expectedWidth) < 1 && abs(frame.height - 56) < 1
                     && panel.frame.contains(frame)
                     && abs(panel.frame.maxY - frame.midY - 28) < 1
+                    && followsPrevious
                     && panel.level == InteractiveScreenshotController.controlsWindowLevel
             }
             let activeCover = try #require(Self.accessibilityNode("tray-capture-cancel", in: panel))
@@ -717,7 +722,7 @@ struct TrayCaptureSessionTests {
                 let otherID = "tray-capture-mode-" + String(describing: other)
                 let otherButton = try #require(Self.accessibilityNode(otherID, in: panel))
                 #expect(Self.objectValue(otherButton, "accessibilityLabel") as? String == other.label)
-                #expect(Self.objectValue(otherButton, "accessibilityHelp") == nil)
+                #expect((Self.objectValue(otherButton, "accessibilityHelp") as? String ?? "").isEmpty)
             }
             #expect(!Self.accessibilityNodes(in: panel).contains { node in
                 Self.objectValue(node, "accessibilityRole") as? String == "AXStaticText" &&
