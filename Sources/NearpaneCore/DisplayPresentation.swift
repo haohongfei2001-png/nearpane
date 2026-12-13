@@ -164,6 +164,15 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
         return minimum...max(minimum, safe - inset)
     }
 
+    /// A docked panel must leave a non-zero ordinary desktop strip after
+    /// both its outer inset and the independent avoidance clearance.
+    private func panelThicknessRange(_ extent: Double, inset: Double) -> ClosedRange<Double> {
+        let safe = extent.isFinite ? max(0, extent) : 0
+        let minimum = min(PanelSizeMetrics.minimumSide, safe)
+        let maximum = max(minimum, safe - inset - PanelSizeMetrics.minimumSide)
+        return minimum...maximum
+    }
+
     public func panelExtentRange(for axis: DisplayMetric, on screen: ScreenGeometry,
                                   edge explicitEdge: SurfaceEdge? = nil) -> ClosedRange<Double> {
         let safe = screen.visibleFrame
@@ -171,13 +180,14 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
         switch axis {
         case .panelWidth:
             let available = max(0, safe.width - edgeInset(in: safe.width)
-                - DesktopWorkArea.avoidanceClearance)
+                - DesktopWorkArea.avoidanceClearance - PanelSizeMetrics.minimumSide)
             let upper = min(WorkbenchVisualPolicy.widthRange(in: safe.width).upperBound, available)
             return min(WorkbenchVisualPolicy.widthRange(in: safe.width).lowerBound, upper)...upper
         case .panelHeight:
             if selectedEdge.isHorizontal {
                 let outerInset = selectedEdge == .top ? 0 : edgeInset(in: safe.height)
-                let available = max(0, safe.height - outerInset - DesktopWorkArea.avoidanceClearance)
+                let available = max(0, safe.height - outerInset - DesktopWorkArea.avoidanceClearance
+                    - PanelSizeMetrics.minimumSide)
                 let policy = WorkbenchVisualPolicy.heightRange(in: safe.height)
                 let upper = min(policy.upperBound, available)
                 return min(policy.lowerBound, upper)...upper
@@ -190,7 +200,7 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
     }
 
     func committedPanelWidth(in available: Double) -> Double {
-        let range = extentRange(available, inset: edgeInset(in: available)
+        let range = panelThicknessRange(available, inset: edgeInset(in: available)
             + DesktopWorkArea.avoidanceClearance)
         if visualStyleRevision >= WorkbenchVisualPolicy.revision {
             return min(range.upperBound, max(range.lowerBound, WorkbenchVisualPolicy.width(in: available, settings: self)))
@@ -210,7 +220,7 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
     public func committedPanelThickness(in available: Double, edge: SurfaceEdge) -> Double {
         if !edge.isHorizontal { return committedPanelWidth(in: available) }
         let outerInset = edge == .top ? 0 : edgeInset(in: available)
-        let range = extentRange(available, inset: outerInset + DesktopWorkArea.avoidanceClearance)
+        let range = panelThicknessRange(available, inset: outerInset + DesktopWorkArea.avoidanceClearance)
         return min(range.upperBound, max(range.lowerBound, WorkbenchVisualPolicy.height(in: available, settings: self)))
     }
 
