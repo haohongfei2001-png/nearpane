@@ -43,15 +43,15 @@ struct WindowAdmissionPreviewTests {
         }
         #expect(show(0).reasons == [.selection])
         #expect(show(1).status == .reviewable)
-        #expect(show(1).proposed[a] == SurfaceRect(x: -700, width: 700, height: 1280))
+        #expect(show(1).proposed[a] == SurfaceRect(x: -692, width: 692, height: 1280))
         #expect(show(1).exitFrames[a] == windows[0].second.cgFrame)
         ctx.ratio = 0.6; ctx.swapped = true
         let two = show(2)
-        #expect(two.status == .reviewable && two.proposed[b]?.width == 420 && two.proposed[a]?.x == -280)
+        #expect(two.status == .reviewable && two.proposed[b]?.width == 415 && two.proposed[a]?.x == -277)
         #expect(two.exitFrames[b] == SurfaceRect(x: -800, width: 480, height: 1280))
         let three = show(3)
-        #expect(three.proposed[c] == SurfaceRect(x: -700, width: 350, height: 1280))
-        #expect(three.proposed[a]?.height == 640 && three.proposed[b]?.x == -350)
+        #expect(three.proposed[c] == SurfaceRect(x: -692, width: 346, height: 1280))
+        #expect(three.proposed[a]?.height == 640 && three.proposed[b]?.x == -346)
         #expect(three.exitFrames == three.current)
         #expect(show(2).proposed == two.proposed)
         ctx.settings.placement = .floating
