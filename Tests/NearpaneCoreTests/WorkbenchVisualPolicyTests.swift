@@ -53,7 +53,7 @@ struct WorkbenchVisualPolicyTests {
             let work = try DesktopWorkArea(display: screen.id, screen: bounds, usable: bounds,
                 primary: true, settings: committed, fallbackEdge: edge).ordinary
             let thickness = edge.isHorizontal ? panel.height : panel.width
-            #expect((edge.isHorizontal ? bounds.height - work.height : bounds.width - work.width) == thickness + WorkbenchVisualPolicy.outerEdgeInset + DesktopWorkArea.avoidanceClearance)
+            #expect((edge.isHorizontal ? bounds.height - work.height : bounds.width - work.width) == thickness + (edge == .top ? 0 : WorkbenchVisualPolicy.outerEdgeInset) + DesktopWorkArea.avoidanceClearance)
             if edge == .right { #expect(work.geometry.maxX == panel.x - DesktopWorkArea.avoidanceClearance) }
             if edge == .left { #expect(work.x == panel.geometry.maxX + DesktopWorkArea.avoidanceClearance) }
         }
@@ -65,7 +65,7 @@ struct WorkbenchVisualPolicyTests {
         let settings = DisplaySettings().applyingWorkbenchVisualPolicy()
         let right = try #require(settings.panel(on: screen, fallbackEdge: .right, heightFraction: 0.3))
         #expect(screen.visibleFrame.geometry.maxX - right.geometry.maxX == 6)
-        #expect(screen.visibleFrame.geometry.maxY - right.geometry.maxY == 4)
+        #expect(screen.visibleFrame.geometry.maxY - right.geometry.maxY == 0)
         #expect(right.width == 240)
         let left = try #require(settings.panel(on: screen, fallbackEdge: .left, heightFraction: 0.3))
         #expect(left.x - screen.visibleFrame.x == 6)
