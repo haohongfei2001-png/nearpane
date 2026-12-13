@@ -46,6 +46,9 @@ struct PanelSizingTests {
         #expect(settings.panelExtentRange(for: .panelWidth, on: constrained, edge: .right) == 220...396)
         settings.measures[.panelWidth] = .init(420)
         #expect(settings.committedPanelThickness(in: constrained.visibleFrame.width, edge: .right) == 396)
+        let constrainedWork = try DesktopWorkArea(display: constrained.id, screen: constrained.frame,
+            usable: constrained.visibleFrame, primary: true, settings: settings, fallbackEdge: .right)
+        #expect(constrainedWork.ordinary.width == PanelSizeMetrics.minimumSide)
 
         let narrow = ScreenGeometry(id: "narrow", frame: .init(width: 224, height: 500),
             visibleFrame: .init(width: 224, height: 500))
