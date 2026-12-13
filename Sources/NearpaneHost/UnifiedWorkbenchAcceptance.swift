@@ -1482,7 +1482,9 @@ enum UnifiedWorkbenchAcceptance {
             }
             if attempt < 19 { try await Task.sleep(for: .milliseconds(100)) }
         }
-        var observed = expected()
+        // The first post-action check must yield to AppKit. An immediate AX
+        // scan blocks the render and its result would be overwritten below.
+        var observed = invoked ? false : expected()
         if invoked {
             for _ in 0..<20 {
                 try await Task.sleep(for: .milliseconds(50))

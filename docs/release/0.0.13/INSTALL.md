@@ -1,6 +1,6 @@
 # Nearpane 0.0.13 使用说明
 
-**开发预览，尚未公开发行。** 本文介绍正在开发的功能。当前正式版本请从 [Nearpane 官网](https://nearpane.com) 或 [GitHub 正式发行页](https://github.com/haohongfei2001-png/nearpane/releases) 获取。
+请从 [Nearpane 官网](https://nearpane.com) 或 [GitHub 正式发行页](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.13) 下载安装包。已安装 Nearpane 的用户可以在菜单栏中选择「检查更新」。
 
 ## 安装与启用
 
