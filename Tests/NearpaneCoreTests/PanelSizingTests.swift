@@ -21,6 +21,32 @@ struct PanelSizingTests {
             content: .full, voice: true, tray: true) == .full)
     }
 
+    @Test func editableRangesMatchCommittedPanelGeometryAndClearance() throws {
+        let screen = ScreenGeometry(id: "range", frame: .init(width: 1440, height: 900),
+            visibleFrame: .init(x: 0, y: 30, width: 1440, height: 840))
+        for edge in SurfaceEdge.allCases {
+            var settings = DisplaySettings()
+            settings.edge = edge
+            let axis: DisplayMetric = edge.isHorizontal ? .panelHeight : .panelWidth
+            let range = settings.panelExtentRange(for: axis, on: screen, edge: edge)
+            let extent = edge.isHorizontal ? screen.visibleFrame.height : screen.visibleFrame.width
+            let committed = settings.committedPanelThickness(in: extent, edge: edge)
+            #expect(range.contains(committed))
+            #expect(range.lowerBound <= range.upperBound)
+            if edge == .right || edge == .left {
+                #expect(range == 220...420)
+            } else {
+                #expect(range == 160...280)
+            }
+        }
+        let narrow = ScreenGeometry(id: "narrow", frame: .init(width: 224, height: 500),
+            visibleFrame: .init(width: 224, height: 500))
+        var settings = DisplaySettings()
+        settings.edge = .right
+        #expect(settings.panelExtentRange(for: .panelWidth, on: narrow, edge: .right) == 210...210)
+        #expect(settings.committedPanelThickness(in: narrow.visibleFrame.width, edge: .right) == 210)
+    }
+
     @Test func supportedThicknessClampsWithoutResurrectingPerElementOverrides() throws {
         var legacy = DisplaySettings()
         legacy.visualStyleRevision = 0
