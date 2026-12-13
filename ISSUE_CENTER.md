@@ -287,6 +287,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
   严格计时只计有程序化 CGEvent 系统命中、本包 PID、至少一次满足产品读回且全轮无未满足读回的完整轮次：**633.981 秒（145/190 轮）+ 607.220 秒（134/180 轮）+ 669.090 秒（154/200 轮）+ 712.537 秒（161/215 轮）= 2622.828 秒（43 分 42.828 秒）**，超过 2400 秒底线 **222.828 秒**，距尽量用满 3600 秒仍短 **977.172 秒**。四段合计 189 个窗口尺寸未命中轮次及个别无完整正向产品读回轮次均剔除；启动试跑、专项准备／观察、截图、等待、AXPress／直接值写入、TextEdit 参照、构建、排队、空转与重叠全部计 0 秒。未发现足以新增编号或改变既有判断的证据。实际截图捕获和权限拒绝／恢复、跨视口双向歌词选择、在线／长缓存歌词、第三方输入法、原生全屏／Space／真实多屏／显示器睡眠唤醒及历史堆损坏仍是后续未验证边界；不得以本批未复现认定已修复。
 
+- **第 76 批启动检查点（2026-12-13 21:38 CST，进行中）**　已先确认第 75 批 [49109801339](https://github.com/haohongfei2001-png/nearpane/actions/runs/49109801339) 为 `completed/success`，审计分支近 20 次运行中没有其他排队或进行中的同类作业，随后才以审计提交 `23df2ce79e9a8421d455a5466d9d5283b7f6d929` 唯一启动[原生作业 49116428514](https://github.com/haohongfei2001-png/nearpane/actions/runs/49116428514)（run #76）；当前为 `in_progress`，未重复启动。启动前已重新读取本台账及产品／设计／开发规范；最新正式 Release 仍是 **Stable 0.0.13（133）**，源码 `405fd899283e47745b845076f3f5529ff9565a0b`，正式 ZIP SHA-256 `6ef1d07ac8f8dcbb2eea01c78b57ca2f07ed328d151c51b801366abbadf1a346`，DMG SHA-256 `6eabfb0b5d411a293e067aa47c3273b0b8f2b1ba724d9823d1bbfa25446ed689`。Stable 0.0.14 PR #80 当前 head `562fafec59eedb2e6997e1608dadb5d38da97713`、build 134；其 public-candidate [49115226836](https://github.com/haohongfei2001-png/nearpane/actions/runs/49115226836) 与 Quick Notes 原生验收 [49115226800](https://github.com/haohongfei2001-png/nearpane/actions/runs/49115226800) 在本批调度时仍为 `in_progress`，且没有 0.0.14 正式 Release。作业须在候选解析时再次核对：若同一 head 的成功原生候选已经可核验，则固定该候选；否则固定当时最新成功可运行包；批内不得换包。当前构建身份、产物 ID／哈希、签名状态与正式有效秒数均待启动产物核验，启动试跑明确计 **0 秒**；不得把第 75 批 0.0.13 的结果当作第 76 批或 0.0.14 的结论。
+
 - **Beta R4：** 保持 [PR #16](https://github.com/haohongfei2001-png/nearpane/pull/16) 独立开发。
 
 ## 6. 维护规则
