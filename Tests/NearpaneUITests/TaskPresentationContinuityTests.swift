@@ -73,8 +73,9 @@ struct TaskPresentationContinuityTests {
         try await until(host, "task editor is detached") {
             editor.delegate == nil && session.showsCompleted && session.scrollID != nil
         }
+        let anchor = try #require(session.scrollID)
         host.rootView = board()
-        try await until(host, "returning shows the same row") {
+        try await until(host, "returning shows row \(row.id) from saved anchor \(anchor)") {
             guard let restored = self.outerScroll(in: host) else { return false }
             return self.visibleTaskIDs(in: host, scroll: restored).contains(row.id)
         }
@@ -321,7 +322,8 @@ struct TaskPresentationContinuityTests {
             return !intersection.isNull && intersection.height > 1
         })
     }
-    private func until(_ host: NSView, _ stage: String, _ ready: () -> Bool) async throws {
+    private func until(_ host: NSView, _ stage: String, sourceLocation: SourceLocation = #_sourceLocation,
+                       _ ready: () -> Bool) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(3))
         while !ready(), ContinuousClock.now < deadline {
             host.layoutSubtreeIfNeeded()
@@ -333,7 +335,7 @@ struct TaskPresentationContinuityTests {
                   "document=\(scroll?.documentView?.bounds.height ?? -1) viewport=\(scroll?.contentView.bounds.height ?? -1)")
             print("TASK_PRESENTATION_IDS " + taskIDs(in: host).map(\.uuidString).sorted().joined(separator: ","))
             for paper in views(host).compactMap({ $0 as? NSTextView }) {
-                print("TASK_PRESENTATION_EDITOR id=\(paper.accessibilityIdentifier() ?? "nil") " +
+                print("TASK_PRESENTATION_EDITOR id=\(paper.accessibilityIdentifier()) " +
                       "hidden=\(paper.isHiddenOrHasHiddenAncestor) frame=\(paper.frame) " +
                       "window=\(String(describing: paper.window?.windowNumber)) " +
                       "delegate=\(String(describing: paper.delegate)) body=\(paper.string.prefix(32))")
@@ -346,7 +348,7 @@ struct TaskPresentationContinuityTests {
                 }.joined(separator: " | "))
             }
         }
-        try #require(ready(), "Timed out: \(stage)")
+        try #require(ready(), "Timed out: \(stage)", sourceLocation: sourceLocation)
     }
 
     private func scrollDown(_ scroll: NSScrollView, in window: NSWindow) async throws {

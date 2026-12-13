@@ -435,6 +435,34 @@ import Testing
         }
     }
 
+    @Test func stageThumbnailsLeaveTheRailAndAUsableNarrowColumnOnTheOriginalEdge() async throws {
+        let host = HostSession(store: MemoryConfigurationStore())
+        await host.start()
+        let controller = EdgeWindowController(host: host)
+        defer { controller.close(); host.stop() }
+        #expect(await host.setSurfaceMinimized(true))
+        let frame = SurfaceRect(width: 1440, height: 900)
+        let screen = ScreenGeometry(id: "partly-occupied-edge", frame: frame, visibleFrame: frame)
+        controller.nativeStageThumbnailFrames = [0, 300, 600].map {
+            CGRect(x: 1210, y: CGFloat($0), width: 110, height: 300)
+        }
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        let rail = try #require(controller.requestedFrame)
+        #expect(rail.width == 68 && rail.maxX == 1440)
+        controller.nativeStageThumbnailFrames = [0, 300, 600].map {
+            CGRect(x: 1080, y: CGFloat($0), width: 60, height: 300)
+        }
+        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        let compact = try #require(controller.requestedFrame)
+        #expect(compact.width == 296 && compact.maxX == rail.maxX)
+        #expect(controller.nativeStageThumbnailFrames.allSatisfy { !$0.intersects(compact) })
+        controller.nativeStageThumbnailFrames = []
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        #expect(controller.requestedFrame?.width == 316)
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
+    }
+
     @Test func fullyOccupiedEdgeNeverPublishesAnOverlappingPanelAndRecoversInPlace() async throws {
         let host = HostSession(store: MemoryConfigurationStore())
         await host.start()

@@ -372,18 +372,19 @@ struct NotebookLibraryView: View {
                 if let id = filteredAdditionID, let task = notebook.record(id),
                    !matchesTaskFilter(task), notebook.issue == nil {
                     Text("已添加，不在当前结果中").font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    Button("查看") {
+                    NativeActionButton(title: "查看", label: "查看刚添加的待办",
+                        identifier: "tasks-show-filtered-addition", windowAction: { _ in
                         // Reuse the existing pin and focus request. Neither
                         // the saved query nor the surrounding list changes.
+                        guard filteredAdditionID == id, notebook.record(id) != nil else { return false }
                         filteredAdditionID = nil
                         editingTaskID = id
                         addedTaskID = id
                         targetBlockID = id
                         focusRevision &+= 1
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel("查看刚添加的待办")
-                    .accessibilityIdentifier("tasks-show-filtered-addition")
+                        return true
+                    })
+                    .frame(width: 36, height: 28)
                     .task(id: id) {
                         do { try await Task.sleep(for: .seconds(4)) } catch { return }
                         if filteredAdditionID == id { filteredAdditionID = nil }
@@ -404,7 +405,9 @@ struct NotebookLibraryView: View {
                             ForEach(visible) { task in
                                 TaskBoardRow(notebook: notebook, task: task, width: min(760, geometry.size.width),
                                     isSidebar: false, completedOnly: taskFilter == .completed,
-                                    focusRequest: addedTaskID == task.id ? 1 : 0,
+                                    // The same native row may still be cached
+                                    // after it stopped matching the filter.
+                                    focusRequest: addedTaskID == task.id ? Int(clamping: focusRevision) : 0,
                                     onFocusAcquired: { if addedTaskID == task.id { addedTaskID = nil } },
                                     onFocusChanged: { editing in
                                         // A search result remains an editor until its native

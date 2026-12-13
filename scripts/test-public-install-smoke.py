@@ -36,12 +36,22 @@ class SignedUpgradeCandidateAdmission(unittest.TestCase):
         self.assertEqual((published["sourceRevision"], str(published["build"]), published["version"]),
                          (upgrade.BASE_SOURCE, upgrade.BASE_BUILD, upgrade.BASE_VERSION))
         self.assertLess(published["build"], int(smoke.BUILD))
-        host, = [r for r in published["publicReleases"] if r["tag"] == upgrade.BASE_TAG]
-        asset = host["assets"][upgrade.BASE_NAME]
-        self.assertEqual((asset["assetID"], asset["byteCount"], asset["sha256"]),
+        self.assertEqual(published["tag"], upgrade.BASE_TAG)
+        self.assertEqual(published["releaseURL"], f"https://github.com/{smoke.REPOSITORY}/releases/tag/{upgrade.BASE_TAG}")
+        asset, = [a for a in published["assets"] if a["name"] == upgrade.BASE_NAME]
+        self.assertEqual((asset["id"], asset["bytes"], asset["sha256"]),
                          (upgrade.BASE_ASSET, upgrade.BASE_BYTES, upgrade.BASE_SHA))
-        self.assertEqual(asset["anonymousReadback"], "PASS")
-        self.assertEqual(published["productionFeedPreparation"]["archive"]["url"], asset["url"])
+        verification = published["verification"]
+        self.assertEqual(verification["executableSHA256"], upgrade.BASE_EXE)
+        self.assertEqual(verification["productionDMGAndFeed"]["result"], "PASS")
+        self.assertEqual(published["productionFeed"]["url"], f"https://{upgrade.HOSTNAME}{upgrade.FEED_PATH}")
+        # Pin the predecessor's public feed, not a moving copy on the website.
+        self.assertEqual(published["productionFeed"]["sha256"],
+                         "9acd789c3c380048504488818ba91207aef9a2762277b6387256338106331521")
+        sparkle = verification["sparkle"]
+        self.assertEqual(sparkle["toBuild"], published["build"])
+        for mode in ("immediateInstallAndAutomaticRelaunch", "automaticDownloadOrdinaryQuitAndManualReopen"):
+            self.assertEqual(sparkle["productionHTTPS"][mode]["result"], "PASS")
 
     def test_mismatched_revision_and_incomplete_or_aliased_assets_stop_before_install(self):
         for key, value in [("expected_source", "c" * 40), ("release_id", 0), ("zip_asset_id", 11),

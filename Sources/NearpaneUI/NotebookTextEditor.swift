@@ -415,6 +415,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         var isProcessingNativeInput: Bool { nativeInputDepth > 0 }
         private var pendingFocusRequest = false
         private var ownsTaskFocus = false
+        fileprivate var taskBeforeEditing: String?
         fileprivate var isDismantling = false
 
         // Lazy rows can update before their native editor joins a window.
@@ -694,6 +695,12 @@ struct NotebookTextEditor: NSViewRepresentable {
             writingPage?.revealPreviousLineIfNeeded(in: self, repeating: repeatingKey) == true
         }
 
+        fileprivate func shouldRevealBeforeDeleting(_ range: NSRange) -> Bool {
+            guard commandUndoManager?.isUndoing != true, commandUndoManager?.isRedoing != true else { return false }
+            return writingPage?.revealPreviousLineIfNeeded(in: self, repeating: repeatingKey,
+                                                           proposedDeletion: range) == true
+        }
+
         override func deleteBackward(_ sender: Any?) {
             if !protectsHiddenHistory { super.deleteBackward(sender) }
         }
@@ -839,6 +846,8 @@ struct NotebookTextEditor: NSViewRepresentable {
                 if ownsTaskFocus { editingSession?.onTaskFocus?() }
                 if window?.isKeyWindow == true { documentHistory?.endTyping() }
                 synchronizeBeforeInput()
+                taskBeforeEditing = ownsTaskFocus && !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    ? string : nil
                 if blankInsertion != nil {
                     DispatchQueue.main.async { [weak self] in self?.updateBlankCursor() }
                 }
@@ -848,8 +857,14 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
 
         override func cancelOperation(_ sender: Any?) {
-            guard !hasMarkedText(), (delegate as? Coordinator)?.parent.onEndTaskEditing != nil,
+            guard !hasMarkedText(), let owner = delegate as? Coordinator, owner.parent.onEndTaskEditing != nil,
                   let window, window.firstResponder === self else { super.cancelOperation(sender); return }
+            // Escape is explicit cancellation. Switching boards simply keeps
+            // the latest accepted text. Never undo a peer editor's newer work.
+            if let original = taskBeforeEditing, owner.parent.text.utf16.elementsEqual(string.utf16),
+               !original.utf16.elementsEqual(string.utf16) {
+                insertText(original, replacementRange: NSRange(location: 0, length: string.utf16.count))
+            }
             window.makeFirstResponder(nil)
         }
 
@@ -865,6 +880,7 @@ struct NotebookTextEditor: NSViewRepresentable {
             }
             if accepted {
                 blankCursor?.displayMode = .hidden
+                taskBeforeEditing = nil
                 documentHistory?.endTyping(in: undoSource)
                 if !hasMarkedText(), ownsTaskFocus, let owner {
                     ownsTaskFocus = false
@@ -1088,7 +1104,14 @@ struct NotebookTextEditor: NSViewRepresentable {
             } else { return false }
             reconcilingStorage = true
             defer { reconcilingStorage = false }
-            if changed { editor.string = value }
+            if changed {
+                editor.string = value
+                // A newer edit from another surface supersedes the old
+                // cancellation baseline without disturbing ordinary typing.
+                if let native = editor as? TextView, native.taskBeforeEditing != nil {
+                    native.taskBeforeEditing = value
+                }
+            }
             let count = (value as NSString).length
             let start = min(selection.location, count)
             editor.setSelectedRange(NSRange(location: start, length: min(selection.length, count - start)))
@@ -1157,6 +1180,8 @@ struct NotebookTextEditor: NSViewRepresentable {
 
         func textView(_ textView: NSTextView, shouldChangeTextIn affectedCharRange: NSRange,
                       replacementString: String?) -> Bool {
+            if replacementString == "", let native = textView as? TextView,
+               native.shouldRevealBeforeDeleting(affectedCharRange) { return false }
             if replacementString != nil {
                 if pendingNativeRange != nil { ambiguousNativeEdit = true }
                 else {

@@ -8,6 +8,35 @@ import Testing
 /// the application or post global keyboard events.
 @MainActor @Suite(.serialized)
 struct TaskAdditionFocusTests {
+    @Test func escapeCancelsAnExistingTaskRewriteButNeverRollsBackANewerPeerEdit() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let id = try #require(notebook.appendTaskBlock(body: "周五交材料"))
+        let host = NSHostingView(rootView: TaskBoardCard(notebook: notebook).frame(width: 280, height: 240))
+        let panel = makePanel(size: CGSize(width: 280, height: 240))
+        defer { panel.close() }
+        panel.contentView = host
+        panel.makeKeyAndOrderFront(nil)
+        let identifier = "task-board-editor-" + id.uuidString
+        try await settle(host) { editor(in: host, id: identifier) != nil }
+        let row = try #require(editor(in: host, id: identifier))
+        try #require(panel.makeFirstResponder(row))
+        row.insertText("还没写完", replacementRange: NSRange(location: 0, length: row.string.utf16.count))
+        try #require(notebook.record(id)?.body == "还没写完")
+        row.cancelOperation(nil)
+        try await settle(host) { notebook.record(id)?.body == "周五交材料" }
+        #expect(!notebook.taskRecovery.canUndo)
+
+        try #require(panel.makeFirstResponder(row))
+        row.insertText("再改", replacementRange: NSRange(location: 0, length: row.string.utf16.count))
+        try #require(notebook.updateRecord(id, body: "另一处已改完"))
+        row.cancelOperation(nil)
+        #expect(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: directory).record(id)?.body == "另一处已改完")
+    }
+
     @Test func filteredAdditionCancelsBlankDraftAndCommitsOnlyConfirmedInput() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -48,16 +77,19 @@ struct TaskAdditionFocusTests {
         try #require(panel.makeFirstResponder(nil))
         try await settle(host) { editor(in: host, id: "task-board-editor-" + id.uuidString) == nil }
         #expect(editor(in: host, id: "task-board-editor-" + existing.uuidString) != nil)
-        let show = "tasks-show-filtered-addition"
-        try await settle(host) { accessibilityNode(host, identifier: show) != nil }
-        _ = performPress(try #require(accessibilityNode(host, identifier: show)))
+        func revealButton() -> NativeActionButton.Button? {
+            presentedControl(NativeActionButton.Button.self, in: host, id: "tasks-show-filtered-addition")
+        }
+        try await settle(host) { revealButton() != nil }
+        let reveal = try #require(revealButton())
+        try #require(reveal.accessibilityPerformPress())
         try await settle(host) {
             guard let pinned = self.editor(in: host, id: "task-board-editor-" + id.uuidString) else { return false }
             return panel.firstResponder === pinned && pinned.string == "你好"
         }
         try #require(panel.makeFirstResponder(nil))
         try await settle(host) { editor(in: host, id: "task-board-editor-" + id.uuidString) == nil }
-        #expect(accessibilityNode(host, identifier: show) == nil)
+        try await settle(host) { revealButton() == nil }
         #expect(notebook.taskRecords.map(\.id) == [existing, id])
         #expect(await notebook.finishSaving())
         #expect(SidebarNotebook(directory: directory).taskRecords.map(\.body) == ["保留旧筛选", "你好"])
@@ -353,8 +385,17 @@ struct TaskAdditionFocusTests {
     }
 
     private func editor(in view: NSView, id: String) -> NotebookTextEditor.TextView? {
-        if let editor = view as? NotebookTextEditor.TextView, editor.accessibilityIdentifier() == id { return editor }
-        for child in view.subviews { if let editor = editor(in: child, id: id) { return editor } }
+        presentedControl(NotebookTextEditor.TextView.self, in: view, id: id)
+    }
+
+    private func presentedControl<T: NSView>(_ type: T.Type, in view: NSView, id: String) -> T? {
+        // SwiftUI can keep a filtered row's native view hidden in its cache.
+        // Only mounted, visible controls belong to the current filter.
+        guard view.window != nil, !view.isHiddenOrHasHiddenAncestor else { return nil }
+        if let control = view as? T, control.accessibilityIdentifier() == id { return control }
+        for child in view.subviews {
+            if let control = presentedControl(type, in: child, id: id) { return control }
+        }
         return nil
     }
 
@@ -367,9 +408,20 @@ struct TaskAdditionFocusTests {
         } while ContinuousClock.now < deadline
         return condition()
     }
-    private func settle(_ host: NSView, _ condition: () -> Bool) async throws {
+    private func settle(_ host: NSView, sourceLocation: SourceLocation = #_sourceLocation,
+                        _ condition: () -> Bool) async throws {
         let satisfied = await wait(host, condition)
-        try #require(satisfied)
+        if !satisfied {
+            print("TASK_FOCUS_TIMEOUT \(sourceLocation) responder=\(String(describing: host.window?.firstResponder))")
+            var views = [host]
+            while let view = views.popLast() {
+                views.append(contentsOf: view.subviews)
+                if view is NSTextView || view is NativeActionButton.Button {
+                    print("TASK_FOCUS_VIEW id=\(view.accessibilityIdentifier()) hidden=\(view.isHiddenOrHasHiddenAncestor) window=\(String(describing: view.window?.windowNumber))")
+                }
+            }
+        }
+        try #require(satisfied, sourceLocation: sourceLocation)
     }
     private func nextMainTurn() async {
         await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }

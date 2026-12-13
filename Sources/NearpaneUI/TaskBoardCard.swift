@@ -33,7 +33,6 @@ struct TaskBoardCard: View {
         self.notebook = notebook
         _session = State(initialValue: session)
         _showsCompleted = State(initialValue: session.showsCompleted)
-        _scrollID = State(initialValue: session.scrollID)
     }
 
     var body: some View {
@@ -90,6 +89,17 @@ struct TaskBoardCard: View {
                         }
                         .scrollIndicators(.never)
                         .scrollPosition(id: $scrollID, anchor: .top)
+                        .onAppear {
+                            // Before the first layout the completed rows do
+                            // not yet exist as scroll targets. Issue the jump
+                            // after this stack has mounted, only on entry.
+                            guard let id = session.scrollID, let row = notebook.record(id),
+                                  !row.isCompleted || showsCompleted else { return }
+                            DispatchQueue.main.async {
+                                guard addedTaskID == nil else { return }
+                                reader.scrollTo(id, anchor: .top)
+                            }
+                        }
                         .onChange(of: addedTaskID) { _, id in
                             guard let id else { return }
                             reader.scrollTo(id, anchor: .top)

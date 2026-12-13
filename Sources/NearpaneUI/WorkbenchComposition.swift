@@ -90,21 +90,34 @@ struct WorkbenchPlacement {
         let anchorRight = edge != .left
         if column {
             let limit = (edge.isHorizontal ? band.width : safe.width) - WorkbenchViewport.columnInset
-            let width = WorkbenchVisualPolicy.width(in: safe.width, settings: settings)
-            if !edge.isHorizontal, source.activeID != nil, !obstacles.isEmpty {
-                let expandedWidth = min(strip.width + WorkbenchViewport.columnInset, safe.width)
-                let expanded = CGRect(x: anchorRight ? strip.maxX - expandedWidth : strip.minX,
-                    y: strip.minY, width: expandedWidth, height: strip.height)
-                band = StageManagerPanelPlacement.verticalBand(for: expanded, in: visible,
-                    avoiding: obstacles, anchor: settings.anchor)
+            var width = min(WorkbenchVisualPolicy.width(in: safe.width, settings: settings),
+                            max(1, limit - 2 * WorkbenchVisualPolicy.outerEdgeInset))
+            if !edge.isHorizontal, !obstacles.isEmpty {
+                // Only reserve the space actually occupied on this edge. An
+                // idle rail fits beside thumbnails that obstruct a full board.
+                func availableBand(_ workspaceWidth: Double) -> CGRect {
+                    let extent = source.activeID == nil ? WorkbenchViewport.columnWidth
+                        : workspaceWidth + WorkbenchViewport.columnInset
+                    let rect = CGRect(x: anchorRight ? strip.maxX - extent : strip.minX,
+                                      y: strip.minY, width: extent, height: strip.height)
+                    return StageManagerPanelPlacement.verticalBand(for: rect, in: visible,
+                        avoiding: obstacles, anchor: settings.anchor)
+                }
+                band = availableBand(width)
+                let minimum = WorkbenchVisualPolicy.widthRange(in: safe.width).lowerBound
+                if band.height < WorkbenchViewport.columnWidth, source.activeID != nil, width > minimum {
+                    // Preserve the user's saved width. Try the normal minimum
+                    // only if no row fits at the preferred width.
+                    width = minimum
+                    band = availableBand(width)
+                }
             }
             let height = edge.isHorizontal ? full.height : band.height
             // Stage Manager can take every usable slot on this edge.
             // Do not manufacture a row over its thumbnails. The controller
             // keeps the selection and retries on the next geometry change.
             guard height >= WorkbenchViewport.columnWidth else { return nil }
-            viewport = .init(width: min(width, max(1, limit - 2 * WorkbenchVisualPolicy.outerEdgeInset)),
-                             height: min(safe.height, height),
+            viewport = .init(width: width, height: min(safe.height, height),
                              column: anchorRight ? .right : .left)
         } else {
             viewport = .init(width: max(1, band.width), height: band.height)

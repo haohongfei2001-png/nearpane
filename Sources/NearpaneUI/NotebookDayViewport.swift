@@ -179,14 +179,27 @@ import AppKit
 
     // The date boundary is layout only. Never let the first backward
     // deletion edit an invisible glyph, even after today's first input.
-    func revealPreviousLineIfNeeded(in editor: NotebookTextEditor.TextView, repeating: Bool) -> Bool {
+    func revealPreviousLineIfNeeded(in editor: NotebookTextEditor.TextView, repeating: Bool,
+                                    proposedDeletion: NSRange? = nil) -> Bool {
+        let caret = editor.selectedRange()
         guard let page, page.start > 0, !editor.hasMarkedText(), editor.selectedRanges.count == 1,
-              editor.selectedRange() == NSRange(location: page.start, length: 0),
+              caret.length == 0,
               let scroll, let count = editor.textStorage?.length, page.start <= count,
               let manager = editor.layoutManager else { return false }
-        let previous = page.start - 1
-        manager.ensureLayout(forCharacterRange: NSRange(location: previous, length: 1))
-        let glyph = manager.glyphIndexForCharacter(at: previous)
+        let firstAffectedCharacter: Int
+        if let proposedDeletion {
+            // Yesterday's last line may already be on screen while the
+            // beginning of the word or wrapped paragraph is still hidden.
+            guard caret.location >= page.start, proposedDeletion.location >= 0,
+                  proposedDeletion.location < page.start,
+                  NSMaxRange(proposedDeletion) == caret.location else { return false }
+            firstAffectedCharacter = proposedDeletion.location
+        } else {
+            guard caret.location == page.start else { return false }
+            firstAffectedCharacter = page.start - 1
+        }
+        manager.ensureLayout(forCharacterRange: NSRange(location: firstAffectedCharacter, length: 1))
+        let glyph = manager.glyphIndexForCharacter(at: firstAffectedCharacter)
         let line = manager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
         let top = line.minY + editor.textContainerOrigin.y
         // A held key is still the original request, including the events

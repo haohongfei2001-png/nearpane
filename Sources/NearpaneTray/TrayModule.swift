@@ -1070,12 +1070,13 @@ public final class TrayModule: HostModule {
         return left == right ? lhs.sequence > rhs.sequence : left > right
     }
 
-    func cancelInteraction() {
+    func cancelInteraction(preservingPointer: Bool = false) {
         interaction = UUID()
         attachmentDiagnosisTask?.cancel(); attachmentDiagnosisTask = nil
         for task in resolvingPresses.values { abandonPressTarget(task) }
         resolvingPresses.removeAll()
-        pointer.cancel(); if let pressTask { abandonPressTarget(pressTask) }; pressTask = nil; owner?.cancelPresses()
+        if !preservingPointer { pointer.cancel() }
+        if let pressTask { abandonPressTarget(pressTask) }; pressTask = nil; owner?.cancelPresses()
     }
     func cancelPress(_ press: TrayPress) {
         abandonPressTarget(press.target)
@@ -1594,12 +1595,16 @@ public final class TrayModule: HostModule {
             attachmentAccessNotice = unavailable.state.attachmentNotice
             if unavailable.state == .denied { attachmentPermissionRequired?() }
             owner.webAdapter?.retirePreparedTargets()
-            cancelInteraction()
+            // Retire old browser work without consuming this mouse-down.
+            // Only its matching release inside the same thumbnail may ask
+            // for permission. A drag, interrupted press or denial still cancels.
+            let requestAccess = unavailable.state == .notRequested && productAttachments
+            cancelInteraction(preservingPointer: requestAccess && pressedThumbnail?.row?.id == row.id)
             observe?.cancel()
-            generalIssue = attachmentAccessNotice
-            if unavailable.state == .notRequested, productAttachments {
+            if requestAccess {
                 return attachmentAccessPress(row, fromHistory: history)
             }
+            generalIssue = attachmentAccessNotice
             return nil
         } catch AcceptanceBrowserRoute.ScriptError.javaScriptFromAppleEventsDenied {
             browserJavaScriptDenied = true
@@ -1647,6 +1652,9 @@ public final class TrayModule: HostModule {
             return
         }
         pressTask = nil
+        // Only a completed click supersedes the last drag result. In
+        // particular it must not hide the post-consent instruction.
+        dragPreparationIssue = nil
         if press.requestsAttachmentAccess {
             guard !press.target.isCancelled else { return }
             press.target.cancel()

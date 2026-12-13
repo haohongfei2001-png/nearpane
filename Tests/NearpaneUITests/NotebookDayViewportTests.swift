@@ -182,9 +182,53 @@ struct NotebookDayViewportTests {
         #expect(fixture.notebook.notebookRecords.map(\.body) == ["到账50", "下午开会"])
         paper.undo(nil)
         try await fixture.settle { paper.string == "到账500下午开会" }
+        // Simulate the range AppKit proposes for delete-to-paragraph-start
+        // in the single underlying paragraph, before it changes storage.
+        paper.setSelectedRange(NSRange(location: 7, length: 0))
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: page.paperTop))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        let owner = try #require(paper.delegate as? NotebookTextEditor.Coordinator)
+        #expect(!owner.textView(paper, shouldChangeTextIn: NSRange(location: 0, length: 7),
+                                replacementString: ""))
+        #expect(paper.visibleRect.minY < page.paperTop - 1)
+        #expect(fixture.notebook.continuousText == "到账500下午开会")
         paper.setSelectedRange(NSRange(location: 4, length: 2))
         paper.deleteBackward(nil)
         #expect(fixture.notebook.continuousText == "到账50午开会")
+    }
+
+    @Test(arguments: [0, 2])
+    func deletingToParagraphStartRevealsTheFirstAffectedLineOfWrappedHistory(todayOffset: Int) async throws {
+        let history = String(repeating: "昨日记录尚未换行", count: 12)
+        let fixture = try Fixture(history, at: Date().addingTimeInterval(-172_800))
+        defer { fixture.close() }
+        let (paper, scroll) = try await fixture.editor()
+        let page = try #require(scroll.writingPage)
+        try await fixture.settle { paper.blankInsertion != nil && page.paperTop > 0 }
+        try #require(fixture.window.makeFirstResponder(paper))
+        let start = history.utf16.count
+        paper.insertText("今天", replacementRange: NSRange(location: start, length: 0))
+        try await fixture.settle { paper.blankInsertion == nil && fixture.notebook.days.count == 2 }
+        let manager = try #require(paper.layoutManager)
+        func lineTop(_ character: Int) -> CGFloat {
+            let glyph = manager.glyphIndexForCharacter(at: character)
+            return manager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY + paper.textContainerOrigin.y
+        }
+        let firstLine = lineTop(0), lastLine = lineTop(start - 1)
+        let caret = NSRange(location: start + todayOffset, length: 0)
+        paper.setSelectedRange(caret)
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: lastLine))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        try #require(paper.visibleRect.minY > firstLine + 1 && abs(paper.visibleRect.minY - lastLine) <= 1)
+        let owner = try #require(paper.delegate as? NotebookTextEditor.Coordinator)
+        let proposed = NSRange(location: 0, length: caret.location)
+        let revision = fixture.notebook.textRevision
+        #expect(!owner.textView(paper, shouldChangeTextIn: proposed, replacementString: ""))
+        #expect(paper.visibleRect.minY <= firstLine + 1)
+        #expect(paper.selectedRange() == caret && fixture.notebook.textRevision == revision)
+        #expect(fixture.notebook.notebookRecords.map(\.body) == [history, "今天"])
+        #expect(page.revealPreviousLineIfNeeded(in: paper, repeating: true, proposedDeletion: proposed))
+        #expect(!page.revealPreviousLineIfNeeded(in: paper, repeating: false, proposedDeletion: proposed))
     }
 
     @Test func backwardDeletionOnBlankPaperCannotEraseOffscreenHistory() async throws {

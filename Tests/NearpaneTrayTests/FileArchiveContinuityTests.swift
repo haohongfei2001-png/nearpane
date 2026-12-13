@@ -10,6 +10,15 @@ import Testing
 struct FileArchiveContinuityTests {
     private typealias Native = TrayCaptureSessionTests
 
+    @MainActor private final class BoardAttachments: SavedFileAttaching {
+        private(set) var ids: [UUID] = []
+        func prepare() {}
+        func attach(_ file: SavedTrayFile, root: URL, eventUptime: TimeInterval) throws -> Task<SavedFileAttachmentOutcome, Error> {
+            ids.append(file.id)
+            return Task { .submitted }
+        }
+    }
+
     @Test func longNamesKeepTheirDistinguishingPartWithoutReplacingTheFullIdentity() {
         func file(_ name: String) -> SavedTrayFile {
             .init(id: UUID(), url: URL(fileURLWithPath: "/folder/" + name), savedAt: .now)
@@ -60,12 +69,14 @@ struct FileArchiveContinuityTests {
         let sources = (0..<5).map { root.appendingPathComponent("file-\($0).txt") }
         for source in sources { try Data(source.lastPathComponent.utf8).write(to: source) }
         for size in [CGSize(width: 248, height: 144), CGSize(width: 216, height: 248)] {
-            let module = FileTrayModule(existingRoot: root.appendingPathComponent("saved-\(Int(size.width))"))
+            let receiver = BoardAttachments()
+            let module = FileTrayModule(store: TrayFileStore(root: root.appendingPathComponent("saved-\(Int(size.width))")),
+                                        attachmentService: receiver)
             try module.start()
             defer { module.stop() }
             await module.importFiles(sources)
             let frame = CGRect(origin: .zero, size: size)
-            let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+            let window = NSWindow(contentRect: frame, styleMask: .titled, backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             defer { window.orderOut(nil); window.close() }
             let hosting = NSHostingView(rootView: FileTraySurface(module).frame(width: size.width, height: size.height)
@@ -91,32 +102,58 @@ struct FileArchiveContinuityTests {
                     document.bounds.height - scroll.contentView.bounds.height >= 60 && abs(offsetFromLatest(scroll)) <= 2
             }
             let scroll = try #require(boardScroll())
+            func observation() -> String {
+                "size=\(size) visible=\(scroll.documentVisibleRect) document=\(String(describing: scroll.documentView?.bounds)) " +
+                    "offsetFromLatest=\(offsetFromLatest(scroll)) received=\(receiver.ids)"
+            }
+            func documentFrame() -> NSRect {
+                hosting.layoutSubtreeIfNeeded()
+                guard let document = scroll.documentView else { return .null }
+                return document.convert(document.bounds, to: nil)
+            }
+            let clip = scroll.contentView
+            let viewport = clip.convert(clip.bounds, to: nil)
             try await scrollDown(scroll, in: window, delta: 24)
-            try await until("the fifth file enters the same viewport") { offsetFromLatest(scroll) >= 55 }
+            try await until("the fifth file reaches the top of the viewport", diagnostics: observation) {
+                abs(documentFrame().maxY - viewport.maxY) <= 1 && offsetFromLatest(scroll) >= 55
+            }
             #expect(module.archivedFiles.count == 5 && module.rowCount == 2)
             let held = try #require(module.archivedFiles.last)
-            let identifier = "file-board-item-" + held.id.uuidString
-            func frameOfFirst() -> CGRect? {
-                hosting.layoutSubtreeIfNeeded()
-                guard let node = Native.accessibilityNode(identifier, in: window) else { return nil }
-                let result = Native.accessibilityFrame(node)
-                return result.isEmpty ? nil : result
+            // SwiftUI's lazy grid may omit visible cells from AXChildren. Use
+            // the same physical point twice and inspect the actual recipient
+            // of the button action. Window coordinates increase upwards.
+            let point = NSPoint(x: viewport.minX + viewport.width * 0.75, y: viewport.maxY - viewport.height * 0.25)
+            try click(point, in: window)
+            try await until("the upper right button delivers the oldest file", diagnostics: observation) {
+                !receiver.ids.isEmpty && module.attachments == 0
             }
-            try await until("the oldest file is exposed") { frameOfFirst() != nil }
-            let before = try #require(frameOfFirst())
+            try #require(receiver.ids == [held.id])
+            let before = documentFrame()
             let later = root.appendingPathComponent("sixth-\(Int(size.width)).txt")
             try Data("new".utf8).write(to: later)
             await module.importFiles([later])
-            try await until("a new row appears below the held history") {
-                offsetFromLatest(scroll) >= 120 && frameOfFirst() != nil
+            try await until("a new row appears below the held history", diagnostics: observation) {
+                let after = documentFrame()
+                return after.height > before.height + 60 && offsetFromLatest(scroll) >= 120 &&
+                    abs(before.midX - after.midX) <= 1 && abs(before.maxY - after.maxY) <= 1
             }
-            let after = try #require(frameOfFirst())
-            #expect(abs(before.midX - after.midX) <= 1 && abs(before.midY - after.midY) <= 1)
+            try click(point, in: window)
+            try await until("the same point still delivers the original file", diagnostics: observation) {
+                receiver.ids.count >= 2 && module.attachments == 0
+            }
+            #expect(receiver.ids == [held.id, held.id])
             try await scrollDown(scroll, in: window, delta: -48)
-            try await until("the board returns to its latest end") { abs(offsetFromLatest(scroll)) <= 2 }
+            try await until("the board returns to its latest end", diagnostics: observation) {
+                abs(documentFrame().height - before.height) <= 1 && abs(offsetFromLatest(scroll)) <= 2
+            }
             let added = try #require(module.archivedFiles.first)
             #expect(added.url.lastPathComponent == later.lastPathComponent)
             #expect(module.archivedFiles.count == 6 && module.rowCount == 2)
+            try click(NSPoint(x: point.x, y: viewport.minY + viewport.height * 0.25), in: window)
+            try await until("the lower right button delivers the new file", diagnostics: observation) {
+                receiver.ids.count >= 3 && module.attachments == 0
+            }
+            #expect(receiver.ids == [held.id, held.id, added.id])
         }
     }
 
@@ -285,10 +322,11 @@ struct FileArchiveContinuityTests {
 
     private func views(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
 
-    private func until(_ stage: String, diagnostics: () -> String = { "" }, _ ready: () -> Bool) async throws {
+    private func until(_ stage: String, diagnostics: () -> String = { "" },
+                       sourceLocation: SourceLocation = #_sourceLocation, _ ready: () -> Bool) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(3))
         while !ready(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(15)) }
-        try #require(ready(), "Timed out: \(stage). \(diagnostics())")
+        try #require(ready(), "Timed out: \(stage). \(diagnostics())", sourceLocation: sourceLocation)
     }
 
     private func scrollDown(_ scroll: NSScrollView, in window: NSWindow, delta: Int32 = -80) async throws {

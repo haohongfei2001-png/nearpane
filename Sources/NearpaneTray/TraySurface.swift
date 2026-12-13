@@ -807,7 +807,11 @@ struct ThumbnailHit: NSViewRepresentable {
             if unfinishedDrag {
                 if originalReadFailed { reportUnavailableOriginal() }
                 else if let row, let module, let session = module.archiveSession {
-                    module.reportDragPreparationIssue("原图仍在准备，完成后可直接拖出。", assetID: row.id, session: session, badge: "准备中")
+                    // Mouse-up ends the attempt. The remaining hover read can
+                    // be cancelled without a callback, so never promise live
+                    // progress or a later handoff after release.
+                    module.reportDragPreparationIssue("松开时原图尚未就绪，未拖出。请重新拖动。",
+                        assetID: row.id, session: session, badge: "请重试")
                 }
                 return
             }

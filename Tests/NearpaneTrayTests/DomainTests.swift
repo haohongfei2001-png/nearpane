@@ -1618,6 +1618,74 @@ extension TrayDomainTests {
         next.stop(); await next.finishStopping()
     }
 
+    @Test func firstConsentRequiresTheMatchingPhysicalReleaseInsideTheThumbnail() async throws {
+        _ = NSApplication.shared
+        let dir = root()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let image = ImportedAsset(sourceKey: "mouse-consent", fileName: "one.png", sha256: String(repeating: "a", count: 64),
+                                  byteCount: 7, pixelWidth: 40, pixelHeight: 17, mediaType: "image/png", origin: .synthetic)
+        let row = try await store.importAsset(image)
+        let transport = Transport()
+        var requests = 0
+        let tray = TrayModule(productAttachments: true) { change, report in
+            let owner = TrayOwner(store: store, root: dir, adapter: transport, policy: .init(), captureEntry: true,
+                pin: { throw DraftAutomationUnavailable(state: .notRequested) },
+                permission: { ask, session in
+                    if ask { requests += 1 }
+                    #expect(session == "selected-browser")
+                    return .granted
+                }, notify: change, report: report)
+            owner.resolvesAttachmentTargetsOnClick = true
+            owner.permissionSessionForClick = { "selected-browser" }
+            return owner
+        }
+        try tray.start(); await tray.connect()
+        let window = NSWindow(contentRect: NSRect(x: 10_000, y: 10_000, width: 140, height: 60),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let hit = ObservedThumbnailDrag(frame: NSRect(x: 0, y: 0, width: 100, height: 60))
+        window.contentView?.addSubview(hit)
+        window.orderFront(nil)
+        defer {
+            hit.abort(); hit.cancelOriginalPreparation()
+            window.orderOut(nil); window.close(); tray.stop()
+        }
+        hit.configure(row: row, module: tray)
+        func event(_ type: NSEvent.EventType, x: CGFloat = 15) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: 20), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        }
+        for interruption in ["outside", "drag", "hidden"] {
+            NSApp.sendEvent(try event(.leftMouseDown))
+            try #require(hit.held?.requestsAttachmentAccess == true && tray.pointer.isHolding)
+            if interruption == "hidden" { tray.surfaceHidden(true); tray.surfaceHidden(false) }
+            if interruption == "drag" { NSApp.sendEvent(try event(.leftMouseDragged, x: 35)) }
+            NSApp.sendEvent(try event(.leftMouseUp, x: interruption == "outside" ? 125 : 35))
+            #expect(hit.held == nil && !tray.pointer.isHolding && requests == 0)
+            if interruption == "drag" {
+                // No await between down and up: the original is still cold.
+                // A cancelled hover read cannot leave a busy badge behind.
+                hit.cancelOriginalPreparation()
+                #expect(tray.dragBadge(for: row.id) == "请重试")
+                #expect(tray.dragNotice(for: row.id)?.contains("未拖出") == true)
+                #expect(hit.launches.isEmpty)
+            }
+        }
+        NSApp.sendEvent(try event(.leftMouseDown))
+        try #require(tray.pointer.isHolding && requests == 0)
+        NSApp.sendEvent(try event(.leftMouseUp))
+        let deadline = ContinuousClock.now + .seconds(2)
+        while tray.boardFeedback != AttachmentAccessPrompt.afterGrant(item: "截图"),
+              ContinuousClock.now < deadline { await Task.yield() }
+        #expect(requests == 1 && !tray.pointer.isHolding)
+        #expect(tray.dragNotice(for: row.id) == nil)
+        #expect(tray.boardFeedback == AttachmentAccessPrompt.afterGrant(item: "截图"))
+        #expect(await transport.appends == 0)
+        #expect(try await store.asset(id: image.id)?.activeOperationID == nil)
+    }
+
     @Test(arguments: [false, true])
     func grantWithoutAPinnedDraftCannotReplayIntoAnotherTabOfTheSameBrowser(initiallyDisabled: Bool) async throws {
         let dir = root()

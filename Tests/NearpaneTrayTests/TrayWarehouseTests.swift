@@ -658,10 +658,24 @@ struct TrayWarehouseTests {
         }
         func current() -> ThumbnailHit.HitView? {
             guard let item = native.collection.item(at: IndexPath(item: index, section: 0)) else { return nil }
+            item.view.needsLayout = true
             item.view.layoutSubtreeIfNeeded()
             return descendant(item.view)
         }
-        try #require(serviceNativeScroll(until: { current()?.row?.id == images[index].id }))
+        func waitForCell(_ id: UUID, sourceLocation: SourceLocation = #_sourceLocation) async throws {
+            // pressEnded defers the actual reload onto DispatchQueue.main.
+            // A nested RunLoop inside this MainActor turn can starve it.
+            let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+            while current()?.row?.id != id, ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+                native.collection.layoutSubtreeIfNeeded()
+            }
+            let shown = current()?.row?.id
+            try #require(shown == id,
+                "Cell \(index), visible=\(native.visibleItems()), latest=\(tray.latestImageSlots)",
+                sourceLocation: sourceLocation)
+        }
+        try await waitForCell(images[index].id)
         let hit = try #require(current())
         hit.mouseButtonIsDown = { true }
         hit.mouseReleaseCount = { 15 }
@@ -685,7 +699,10 @@ struct TrayWarehouseTests {
             #expect(current() === hit && hit.row?.id == images[index].id && hit.hasLivePress)
         }
         if index == 0 { hit.abort() } else { hit.mouseUp(with: try event(.leftMouseUp, dx: 12)) }
-        try #require(serviceNativeScroll(until: { current()?.row?.id == images[index + 2].id }))
+        try await waitForCell(images[index + 2].id)
+        let expected = images.suffix(4).map { TrayContentSlot.shot($0.id) }
+        #expect(tray.latestImageSlots == expected)
+        #expect(native.visibleItems() == Set(expected.map { String(describing: $0) }))
         #expect(tray.pressedThumbnail == nil && !tray.pointer.isHolding && hit.activeDrag == nil)
         #expect(try await store.historySnapshot().allSatisfy { $0.operation == nil })
     }

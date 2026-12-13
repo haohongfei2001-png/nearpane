@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage signed offline fixtures in a separate 133 DEBUG input, before ad-hoc packaging."""
+"""Stage signed offline fixtures in a separate 134 DEBUG input, before ad-hoc packaging."""
 import importlib.util
 import json
 from pathlib import Path
@@ -18,8 +18,8 @@ def stage():
     source = ROOT / "build/debug/Nearpane.app"
     output = ROOT / "build/stable-development"
     isolated = output / "isolated/Nearpane.app"
-    require((release.VERSION, release.BUILD) == ("0.0.13", 133) and not isolated.exists(),
-            "Expected a new isolated 133 development input")
+    require((release.VERSION, release.BUILD) == ("0.0.14", 134) and not isolated.exists(),
+            "Expected a new isolated 134 development input")
     record = json.loads((ROOT / "docs/release/0.0.12/UPDATE-RELEASE.json").read_bytes())
     published = next(item for item in record["publicReleases"] if item["tag"] == "nearpane-modules-0.0.12-132")
     resources = source / "Contents/Resources"
@@ -59,7 +59,7 @@ def stage():
                         "Screenshot adapter inputs changed")
         summary[module_id] = {"archive": archive.name, "sha256": asset["sha256"],
                               "developerID": "PASS", "inputs": "PASS", "preinstalled": preinstalled}
-    release.write_json(output / "development-modules.json", {"hostBuild": 133, "fixtureBuild": 132,
+    release.write_json(output / "development-modules.json", {"hostBuild": 134, "fixtureBuild": 132,
                        "sourceRevision": release.source_state()[0], "archives": summary})
 
 
