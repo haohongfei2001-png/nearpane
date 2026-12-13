@@ -77,6 +77,10 @@ struct WorkbenchPlacement {
         if floating, let origin = settings.floatingPosition {
             if edge.isHorizontal { strip.origin.y = min(visible.maxY - strip.height, visible.minY + origin.y) }
             else { strip.origin.x = min(visible.maxX - strip.width, visible.minX + origin.x) }
+        } else if edge == .top || (!edge.isHorizontal && settings.anchor == .top) {
+            // Docked top anchors align to the system usable edge, not an
+            // arbitrary visual inset from the configured panel rectangle.
+            strip.origin.y = visible.maxY - strip.height
         }
         var band = edge.isHorizontal
             ? StageManagerPanelPlacement.availableWidth(for: strip, in: visible, avoiding: obstacles)
