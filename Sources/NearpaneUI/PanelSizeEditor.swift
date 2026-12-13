@@ -56,7 +56,7 @@ struct PanelSizeDraft: Equatable {
         height = Dimension(settings.measures[.panelHeight], factory: DisplayMetric.panelHeight.factory)
     }
 
-    func settings(over saved: DisplaySettings, on screen: ScreenGeometry) -> DisplaySettings? {
+    func settings(over saved: DisplaySettings, on screen: ScreenGeometry, edge: SurfaceEdge) -> DisplaySettings? {
         var result = saved
         for (axis, draft) in [(DisplayMetric.panelWidth, width), (.panelHeight, height)] {
             guard let measure = draft.measure else { return nil }
@@ -65,7 +65,7 @@ struct PanelSizeDraft: Equatable {
             } else if measure != saved.measures[axis] {
                 let extent = axis == .panelWidth ? screen.visibleFrame.width : screen.visibleFrame.height
                 guard extent > 0 && extent.isFinite else { return nil }
-                let range = saved.panelExtentRange(for: axis, on: screen)
+                let range = saved.panelExtentRange(for: axis, on: screen, edge: edge)
                 let points = measure.points(in: extent)
                 if range.contains(points) {
                     result.measures[axis] = measure
@@ -199,12 +199,12 @@ struct PanelSizeEditor: View {
     }
 
     var body: some View {
-        let proposed = editing.draft.settings(over: settings, on: screen)
+        let proposed = editing.draft.settings(over: settings, on: screen, edge: edge)
         VStack(alignment: .leading, spacing: 7) {
             dimension(editing.dimension(\.width), label: "面板宽度", id: "panel-width", extent: screen.visibleFrame.width,
-                      bounds: settings.panelExtentRange(for: .panelWidth, on: screen))
+                      bounds: settings.panelExtentRange(for: .panelWidth, on: screen, edge: edge))
             dimension(editing.dimension(\.height), label: "面板高度", id: "panel-height", extent: screen.visibleFrame.height,
-                      bounds: settings.panelExtentRange(for: .panelHeight, on: screen))
+                      bounds: settings.panelExtentRange(for: .panelHeight, on: screen, edge: edge))
             if let proposed, let layout = PanelSizeLayout(settings: proposed, screen: screen, edge: edge,
                                                          content: content, voice: voice, tray: tray, floating: !primary,
                                                          toolOrder: toolOrder, voiceCompact: voiceCompact, trayRows: trayRows,
