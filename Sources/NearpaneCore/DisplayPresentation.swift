@@ -168,7 +168,8 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
         let safe = screen.visibleFrame
         switch axis {
         case .panelWidth:
-            return extentRange(safe.width, inset: points(.sideInset, in: safe.width))
+            return extentRange(safe.width, inset: points(.sideInset, in: safe.width)
+                + DesktopWorkArea.avoidanceClearance)
         case .panelHeight:
             return extentRange(safe.height, inset: points(.topInset, in: safe.height) + points(.bottomInset, in: safe.height))
         default:
@@ -177,7 +178,8 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
     }
 
     func committedPanelWidth(in available: Double) -> Double {
-        let range = extentRange(available, inset: points(.sideInset, in: available))
+        let range = extentRange(available, inset: points(.sideInset, in: available)
+            + DesktopWorkArea.avoidanceClearance)
         if visualStyleRevision >= WorkbenchVisualPolicy.revision {
             return min(range.upperBound, max(range.lowerBound, WorkbenchVisualPolicy.width(in: available, settings: self)))
         }
@@ -195,7 +197,8 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
     /// never changes the ordinary-window reservation along the chosen edge.
     public func committedPanelThickness(in available: Double, edge: SurfaceEdge) -> Double {
         if !edge.isHorizontal { return committedPanelWidth(in: available) }
-        let range = extentRange(available, inset: edgeInset(in: available))
+        let outerInset = edge == .top ? 0 : edgeInset(in: available)
+        let range = extentRange(available, inset: outerInset + DesktopWorkArea.avoidanceClearance)
         return min(range.upperBound, max(range.lowerBound, WorkbenchVisualPolicy.height(in: available, settings: self)))
     }
 
