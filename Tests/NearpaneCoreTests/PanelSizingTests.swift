@@ -143,7 +143,7 @@ struct PanelSizingTests {
             #expect(shortened.geometry.maxY <= full.geometry.maxY + 0.0001)
             let work = try DesktopWorkArea(display: portrait.id, screen: usable, usable: usable, primary: true,
                                           settings: settings, fallbackEdge: .right)
-            #expect(edge.isHorizontal ? work.ordinary.height == usable.height - 198 : work.ordinary.width == usable.width - 246)
+            #expect(edge.isHorizontal ? work.ordinary.height == usable.height - 206 : work.ordinary.width == usable.width - 254)
             #expect(work.frame(nativeFullscreen: true) == usable)
         }
     }
@@ -168,10 +168,10 @@ struct PanelSizingTests {
             #expect(work.geometry.intersection(panel.geometry) == nil)
             #expect(quartz(appKitUsable).geometry.intersection(panel.geometry) == panel.geometry)
             switch edge {
-            case .left: #expect(work.x == panel.geometry.maxX)
-            case .right: #expect(work.geometry.maxX == panel.x)
-            case .top: #expect(work.y == panel.geometry.maxY)
-            case .bottom: #expect(work.geometry.maxY == panel.y)
+            case .left: #expect(work.x == panel.geometry.maxX + DesktopWorkArea.avoidanceClearance)
+            case .right: #expect(work.geometry.maxX == panel.x - DesktopWorkArea.avoidanceClearance)
+            case .top: #expect(work.y == panel.geometry.maxY + DesktopWorkArea.avoidanceClearance)
+            case .bottom: #expect(work.geometry.maxY == panel.y - DesktopWorkArea.avoidanceClearance)
             }
         }
     }
@@ -185,7 +185,7 @@ struct PanelSizingTests {
         #expect(try DesktopWorkArea(display: portrait.id, screen: usable, usable: usable, primary: false,
             settings: settings, fallbackEdge: .right).ordinary == usable)
         #expect(try DesktopWorkArea(display: portrait.id, screen: usable, usable: usable, primary: true,
-            settings: settings, fallbackEdge: .right).ordinary.width == usable.width - 246)
+            settings: settings, fallbackEdge: .right).ordinary.width == usable.width - 254)
         settings.placement = .docked
         #expect(try DesktopWorkArea(display: portrait.id, screen: usable, usable: usable, primary: false,
             settings: settings, fallbackEdge: .right).ordinary.width == usable.width - 246)
@@ -198,12 +198,12 @@ struct PanelSizingTests {
                                 settings: settings, fallbackEdge: .right).ordinary
         }
         settings.measures[.panelWidth] = .init(0.5)
-        #expect(try work().width == 574) // 220 pt supported minimum + 6 pt edge gap.
+        #expect(try work().width == 566) // 220 pt supported minimum + 6 pt edge gap + 8 pt clearance.
         settings.measures[.reservedWidth] = .init(6)
         #expect(throws: DesktopWorkArea.ReservationError.narrowerThanPanel) { try work() }
         settings.measures[.panelWidth] = .init(340)
         settings.measures[.reservedWidth] = .init(360)
-        #expect(try work().width == 440)
+        #expect(try work().width == 432)
         settings.measures[.reservedWidth] = .init(100, .percent)
         #expect(throws: WorkspaceFailure.minimumSize) { try work() }
         settings.measures[.reservedWidth] = .init(.nan)
