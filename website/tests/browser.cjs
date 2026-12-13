@@ -91,6 +91,8 @@ async function assertRelease(page, expected) {
       assert.match(await page.$eval('.notebook-copy', el => el.innerText), /全文搜索.*仓库/);
       assert(await page.$eval('.main-nav a[href="#notebook"]', el => el.textContent.includes('记事本')));
       const moduleOverview = (await page.$eval('#custom', el => el.innerText)).replace(/\s+/g, ' ');
+      const moduleLabel = await page.$eval('#custom .module-grid[role="group"]', el => el.getAttribute('aria-label'));
+      assert.equal(moduleLabel, 'Nearpane 模块与获取方式');
       assert.match(moduleOverview, /音乐板.*预装.*默认启用/);
       assert.match(moduleOverview, /截图板 Riftlet.*按需下载/);
       assert.match(moduleOverview, /文件板.*内置.*默认关闭/);
@@ -173,6 +175,15 @@ async function assertRelease(page, expected) {
         assert(response && (response.ok() || response.status() === 304), file + ': HTTP ' + response?.status());
         assert(await page.$('h1'));
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        if (file === 'help.html' || file === 'privacy.html') {
+          if (manifest.status === 'GO') {
+            const version = await page.$eval('.document-meta', el => el.textContent);
+            assert(version.includes(`Nearpane ${manifest.version}（${manifest.build}）`), file + ': stale release identity');
+          }
+          const body = await page.$eval('.document-body', el => el.innerText);
+          assert.match(body, /点击按钮板上的相机[^\n]*按默认方式开始截图/, file + ': camera starts the default capture mode');
+          assert.doesNotMatch(body, /截图入口只打开工作板/);
+        }
         if (file === 'help.html' && viewport.name === 'desktop-1440') {
           await page.screenshot({ path: path.join(out, viewport.name + '-help.png') });
           report.screenshots.push(viewport.name + '-help.png');
