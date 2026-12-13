@@ -713,7 +713,7 @@ struct TrayCaptureSessionTests {
             }
             #expect(!Self.accessibilityNodes(in: panel).contains {
                 Self.objectValue($0, "accessibilityRole") as? String == "AXStaticText" &&
-                TrayCapture.menuCases.contains { Self.objectValue($0, "accessibilityLabel") as? String == $0.label }
+                TrayCapture.menuCases.contains { action in Self.objectValue($0, "accessibilityLabel") as? String == action.label }
             })
         }
         let cancel = try #require(Self.accessibilityNode("tray-capture-cancel", in: panel))
