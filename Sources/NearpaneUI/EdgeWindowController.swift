@@ -335,9 +335,13 @@ public final class EdgeWindowController: NSWindowController {
         window?.hasShadow = false
         if surface.layer?.cornerRadius != radius { surface.layer?.cornerRadius = radius }
         material.configure(size: size, layout: layout.content, settings: config)
+        // The grip's drag origin is the saved user preference, not a
+        // temporarily narrowed Stage Manager viewport. A resize gesture must
+        // never turn an automatic obstruction clamp into a new preference.
         resizeGrip.configure(size: size, screen: screen, edge: edge, thickness: edge.isHorizontal
             ? WorkbenchVisualPolicy.height(in: screen.visibleFrame.height, settings: config)
-            : presentation.viewport.width, enabled: !floating && (!column || temporarilyExpanded))
+            : WorkbenchVisualPolicy.width(in: screen.visibleFrame.width, settings: config),
+            enabled: !floating && (!column || temporarilyExpanded))
         hasPlacement = true
         if let window, window.isVisible, window.frame != previousFrame {
             placementDidChange?(screen.id, window.frame)
