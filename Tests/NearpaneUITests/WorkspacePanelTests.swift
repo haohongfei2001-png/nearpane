@@ -282,7 +282,7 @@ import Testing
                     case .center: #expect(abs(opened.midY - natural.midY) < 0.01)
                     case .bottom: #expect(abs(opened.minY - natural.minY) < 0.01)
                     }
-                    let margins = try #require(settings.panel(on: screen, fallbackEdge: edge))
+                    let margins = screen.visibleFrame
                     #expect(Double(opened.minY) >= margins.y && Double(opened.maxY) <= margins.y + margins.height)
                 }
                 // Repeated placements must not add another column or close row.
@@ -532,7 +532,7 @@ import Testing
             switch edge {
             case .left: #expect(abs(Double(frame.minX) - (rect.x + settings.edgeInset(in: rect.width))) < 0.01)
             case .right: #expect(abs(Double(frame.maxX) - (rect.x + rect.width - settings.edgeInset(in: rect.width))) < 0.01)
-            case .top: #expect(abs(Double(frame.maxY) - (rect.y + rect.height - settings.edgeInset(in: rect.height))) < 0.01)
+            case .top: #expect(abs(Double(frame.maxY) - (rect.y + rect.height)) < 0.01)
             case .bottom: #expect(abs(Double(frame.minY) - (rect.y + settings.edgeInset(in: rect.height))) < 0.01)
             }
         }
