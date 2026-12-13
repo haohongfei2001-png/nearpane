@@ -268,18 +268,15 @@ private struct DomainButtons: View {
             #endif
             if overflow { selection.collapseOverflow() } else { selection.toggleOverflow() }
         } label: {
-            VStack(spacing: 3) {
-                Image(systemName: overflow ? "chevron.up" : "ellipsis")
-                    .font(.system(size: 18)).frame(height: 23)
-                Text(overflow ? "收起" : "更多").font(.system(size: 10)).lineLimit(1)
-            }
-            .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
-            .frame(width: 56, height: 56)
+            Image(systemName: overflow ? "chevron.up" : "ellipsis")
+                .font(.system(size: 20, weight: .regular))
+                .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
+                .frame(width: 56, height: 56)
             .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
         .buttonStyle(.plain)
         .allowsWindowActivationEvents()
-        .help(overflow ? "收起更多功能" : "显示更多功能")
+        .accessibilityLabel(overflow ? "收起更多功能" : "显示更多功能")
         .accessibilityIdentifier(overflow ? "nearpane-domain-overflow-close" : "nearpane-domain-more")
     }
 }
