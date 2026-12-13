@@ -53,9 +53,9 @@ struct WorkbenchVisualPolicyTests {
             let work = try DesktopWorkArea(display: screen.id, screen: bounds, usable: bounds,
                 primary: true, settings: committed, fallbackEdge: edge).ordinary
             let thickness = edge.isHorizontal ? panel.height : panel.width
-            #expect((edge.isHorizontal ? bounds.height - work.height : bounds.width - work.width) == thickness + WorkbenchVisualPolicy.outerEdgeInset)
-            if edge == .right { #expect(work.geometry.maxX == panel.x) }
-            if edge == .left { #expect(work.x == panel.geometry.maxX) }
+            #expect((edge.isHorizontal ? bounds.height - work.height : bounds.width - work.width) == thickness + WorkbenchVisualPolicy.outerEdgeInset + DesktopWorkArea.avoidanceClearance)
+            if edge == .right { #expect(work.geometry.maxX == panel.x - DesktopWorkArea.avoidanceClearance) }
+            if edge == .left { #expect(work.x == panel.geometry.maxX + DesktopWorkArea.avoidanceClearance) }
         }
     }
 
