@@ -688,7 +688,13 @@ struct TrayCaptureSessionTests {
                 let button = try #require(Self.accessibilityNode(id, in: panel))
                 #expect(Self.accessibilityPress(button))
             }
-            try await until("selecting a mode inside the fixed camera slot") {
+            try await until("selecting a mode inside the fixed camera slot", diagnostics: {
+                let cover = Self.accessibilityNode("tray-capture-cancel", in: panel)
+                let frame = cover.map(Self.accessibilityFrame)
+                return "selection=\(String(describing: f.module.captureSelection)) active=\(f.module.captureSessionActive) " +
+                    "controller=\(f.controller.currentMode) level=\(panel.level.rawValue) " +
+                    "frame=\(String(describing: frame)) panel=\(panel.frame)"
+            }) {
                 view.layoutSubtreeIfNeeded()
                 guard let cancel = Self.accessibilityNode("tray-capture-cancel", in: panel) else { return false }
                 let frame = Self.accessibilityFrame(cancel)
@@ -701,6 +707,8 @@ struct TrayCaptureSessionTests {
                     && panel.frame.contains(frame)
                     && abs(panel.frame.maxY - frame.midY - 28) < 1
                     && followsPrevious
+                    && f.module.captureSelection != nil
+                    && f.controller.isActive
                     && panel.level == InteractiveScreenshotController.controlsWindowLevel
             }
             let activeCover = try #require(Self.accessibilityNode("tray-capture-cancel", in: panel))
