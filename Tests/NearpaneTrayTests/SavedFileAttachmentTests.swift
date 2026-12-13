@@ -187,7 +187,9 @@ import Testing
         service.pending = nil
         module.attach(file)
         await module.finishStopping()
-        #expect(module.feedback?.contains("已交给草稿") == true)
+        #expect(module.attachmentFeedback?.contains("已交给草稿") == true)
+        #expect(module.confirmedFileID == file.id)
+        #expect(module.feedback?.contains("B.txt") == true)
     }
 
     @Test(arguments: [false, true])
@@ -218,8 +220,10 @@ import Testing
         #expect(module.attachments == 1)
         gate.continuation.finish()
         await module.finishStopping()
-        #expect(module.feedback?.contains(latest.url.lastPathComponent) == true)
-        #expect(module.feedback?.contains("已交给草稿") == true)
+        #expect(module.attachmentFeedback?.contains(latest.url.lastPathComponent) == true)
+        #expect(module.attachmentFeedback?.contains("已交给草稿") == true)
+        #expect(module.confirmedFileID == latest.id)
+        #expect(module.feedback == nil && module.feedbackHeight == 0)
         #expect(prompts == 0 && module.attachmentIssues[other.id] == nil)
         if retrySameFile {
             #expect(module.attachmentIssues.isEmpty)
@@ -243,7 +247,10 @@ import Testing
         let saved = try #require(module.archivedFiles.first)
         module.attach(saved, eventUptime: 11)
         await module.finishStopping()
+        #expect(module.feedbackHeight == 0 && module.confirmedFileID == saved.id)
         module.attach(saved, eventUptime: 12)
+        #expect(module.feedbackHeight == 0 && module.confirmedFileID == nil)
+        #expect(module.attachingFileIDs.contains(saved.id))
         await module.finishStopping()
         #expect(service.prepared == 1 && service.presses.map(\.0) == [saved.id, saved.id])
         #expect(service.presses.map(\.1) == [11, 12])

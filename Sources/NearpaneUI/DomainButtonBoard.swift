@@ -32,12 +32,13 @@ struct DomainButtonBoard: View {
     let settings: DisplaySettings
     let modules: EmbeddedModules?
     let captureSessionActive: Bool
-    var openManagement: ((String, String?) -> Void)? = nil
+    var keyAlignment: Alignment = .top
 
     var body: some View {
         DomainButtons(host: host, selection: selection, preferences: preferences,
             edge: edge, thickness: thickness, settings: settings, modules: modules,
-            captureSessionActive: captureSessionActive, overflow: false, openManagement: openManagement)
+            captureSessionActive: captureSessionActive, overflow: false,
+            keyAlignment: keyAlignment)
     }
 }
 
@@ -50,26 +51,25 @@ struct DomainButtonOverflowBoard: View {
     let settings: DisplaySettings
     let modules: EmbeddedModules?
     let captureSessionActive: Bool
-    var openManagement: ((String, String?) -> Void)? = nil
 
     var body: some View {
         DomainButtons(host: host, selection: selection, preferences: preferences,
             edge: edge, thickness: thickness, settings: settings, modules: modules,
-            captureSessionActive: captureSessionActive, overflow: true, openManagement: openManagement)
+            captureSessionActive: captureSessionActive, overflow: true)
     }
 }
 
 enum ModuleRecoveryRoute: Equatable {
     case obtainCompleteApplication
     case reinstallBundled
-    case openModuleSettings
+    case retryDownload
     case restart
 
     static func resolve(isPublicModule: Bool, isInstalled: Bool,
                         requiresApplicationReplacement: Bool, hasBundledArchive: Bool) -> Self {
         guard isPublicModule, !isInstalled else { return .restart }
         if requiresApplicationReplacement { return .obtainCompleteApplication }
-        return hasBundledArchive ? .reinstallBundled : .openModuleSettings
+        return hasBundledArchive ? .reinstallBundled : .retryDownload
     }
 }
 
@@ -84,7 +84,7 @@ private struct DomainButtons: View {
     let captureSessionActive: Bool
     let overflow: Bool
     @BoardState private var recoveryID: String?
-    let openManagement: ((String, String?) -> Void)?
+    var keyAlignment: Alignment = .top
 
     private var directEntries: [ModulePreference] { DualSurfacePolicy.favorites(preferences) }
     private var directIDs: Set<String> { Set(directEntries.map(\.id)) }
@@ -112,7 +112,9 @@ private struct DomainButtons: View {
             ScrollViewReader { proxy in
                 ScrollView(.vertical) {
                     SelectorLayout(grid: grid) { cells }
-                        .frame(maxWidth: .infinity)
+                        // Align only spare space. A tall grid still scrolls in
+                        // reading order, including the camera's extra modes.
+                        .frame(maxWidth: .infinity, minHeight: bounds.size.height, alignment: keyAlignment)
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollIndicators(.never)
@@ -152,17 +154,16 @@ private struct DomainButtons: View {
                             .font(.callout)
                         Link("获取完整应用", destination: PublicReleasePreset.downloadPage)
                             .accessibilityIdentifier("module-recovery-replace-app-" + id)
-                    case .reinstallBundled:
-                        Text("模块尚未安装。")
-                        Button("重新安装") {
-                            modules?.moduleSwitches.download(id, host: host, modules: modules)
-                        }.accessibilityIdentifier("module-recovery-reinstall-" + id)
-                    case .openModuleSettings:
-                        Text("模块尚未安装。可在模块设置中下载或重试。")
-                            .font(.callout)
-                        if let openManagement {
-                            Button("打开模块设置") { openManagement(id, nil) }
-                                .accessibilityIdentifier("module-recovery-open-settings-" + id)
+                    case .reinstallBundled, .retryDownload:
+                        if let modules, modules.moduleSwitches.changing.contains(id) {
+                            ProgressView("正在恢复模块…").controlSize(.small)
+                        } else {
+                            Text(modules?.moduleSwitches.visibleIssue(id, host: host) ?? "模块尚未安装。")
+                                .font(.callout)
+                            Button(route == .reinstallBundled ? "重新安装" : "重新下载") {
+                                modules?.moduleSwitches.download(id, host: host, modules: modules)
+                            }
+                            .accessibilityIdentifier("module-recovery-reinstall-" + id)
                         }
                     case .restart:
                         Text("模块暂时无法启动。")
@@ -188,6 +189,12 @@ private struct DomainButtons: View {
         }
         .onChange(of: selection.overflowExpanded) { _, expanded in
             if expanded != overflow { recoveryID = nil }
+        }
+        .onChange(of: modules?.moduleSwitches.changing) { previous, current in
+            guard let id = recoveryID, previous?.contains(id) == true, current?.contains(id) == false,
+                  !ModulePresentation.needsRecovery(id, registry: host.registry,
+                      installation: modules?.installation) else { return }
+            recoveryID = nil
         }
         .accessibilityIdentifier(overflow ? "nearpane-domain-overflow-board" : "nearpane-domain-button-board")
         #if canImport(NearpaneTray)

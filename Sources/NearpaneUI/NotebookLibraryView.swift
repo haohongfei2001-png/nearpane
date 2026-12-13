@@ -33,6 +33,9 @@ struct NotebookLibraryView: View {
     @ViewState private var taskScrollID: UUID?
     @ViewState private var addedTaskID: UUID?
     @ViewState private var editingTaskID: UUID?
+    @ViewState private var newTaskID: UUID?
+    @ViewState private var filteredAdditionID: UUID?
+    @ViewState private var localTaskSession = TaskBoardSession()
     @ViewState private var localEditorSession = NotebookTextEditor.Session()
 
     private var editorSession: NotebookTextEditor.Session {
@@ -318,6 +321,20 @@ struct NotebookLibraryView: View {
         return true
     }
 
+    private func matchesTaskFilter(_ task: SidebarNotebook.Record) -> Bool {
+        taskFilter.includes(task) && (query.isEmpty || task.body.localizedStandardContains(query))
+    }
+
+    private func finishTask(_ id: UUID) {
+        if editingTaskID == id { editingTaskID = nil }
+        if addedTaskID == id { addedTaskID = nil }
+        guard newTaskID == id else { return }
+        newTaskID = nil
+        if let task = notebook.record(id), !task.isEmpty, !matchesTaskFilter(task) {
+            filteredAdditionID = id
+        }
+    }
+
     private var tasks: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 8) {
@@ -329,6 +346,8 @@ struct NotebookLibraryView: View {
                     guard let id = notebook.appendTaskBlock(asynchronously: true) else { return }
                     // Pin the new row while editing, even in a filtered list.
                     // The query and status still describe the surrounding rows.
+                    filteredAdditionID = nil
+                    newTaskID = id
                     editingTaskID = id
                     targetBlockID = id
                     addedTaskID = id
@@ -350,15 +369,36 @@ struct NotebookLibraryView: View {
                 .accessibilityLabel("待办状态")
                 .accessibilityIdentifier("tasks-status-filter")
                 Spacer(minLength: 0)
+                if let id = filteredAdditionID, let task = notebook.record(id),
+                   !matchesTaskFilter(task), notebook.issue == nil {
+                    Text("已添加，不在当前结果中").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Button("查看") {
+                        // Reuse the existing pin and focus request. Neither
+                        // the saved query nor the surrounding list changes.
+                        filteredAdditionID = nil
+                        editingTaskID = id
+                        addedTaskID = id
+                        targetBlockID = id
+                        focusRevision &+= 1
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("查看刚添加的待办")
+                    .accessibilityIdentifier("tasks-show-filtered-addition")
+                    .task(id: id) {
+                        do { try await Task.sleep(for: .seconds(4)) } catch { return }
+                        if filteredAdditionID == id { filteredAdditionID = nil }
+                    }
+                }
                 TaskRecoveryNotice(notebook: notebook)
             }
             .frame(minHeight: 28)
+            .onChange(of: query) { _, _ in filteredAdditionID = nil }
+            .onChange(of: taskFilter) { _, _ in filteredAdditionID = nil }
             GeometryReader { geometry in
                 ScrollViewReader { proxy in
                     ScrollView {
                         let visible = (notebook.currentTasks + notebook.completedTasks).filter {
-                            editingTaskID == $0.id || addedTaskID == $0.id ||
-                                (taskFilter.includes($0) && (query.isEmpty || $0.body.localizedStandardContains(query)))
+                            editingTaskID == $0.id || addedTaskID == $0.id || matchesTaskFilter($0)
                         }
                         LazyVStack(alignment: .leading, spacing: 14) {
                             ForEach(visible) { task in
@@ -370,11 +410,9 @@ struct NotebookLibraryView: View {
                                         // A search result remains an editor until its native
                                         // session ends, even if the replacement no longer matches.
                                         if editing { editingTaskID = task.id }
-                                        else {
-                                            if editingTaskID == task.id { editingTaskID = nil }
-                                            if addedTaskID == task.id { addedTaskID = nil }
-                                        }
-                                    })
+                                        else { finishTask(task.id) }
+                                    },
+                                    editorSession: (navigation?.taskBoardSession ?? localTaskSession).editor(for: task.id))
                                 .id(task.id)
                             }
                         }

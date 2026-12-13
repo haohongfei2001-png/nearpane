@@ -56,11 +56,29 @@ struct AdaptiveWorkbenchTests {
         let preferences = ids.map { ModulePreference(id: $0, enabled: true) }
         // At 240 pt the configured camera is on row two. The third mode
         // therefore needs row four, not just an extra cell in row two.
-        let threshold = 248.0 + 8 + 128
+        // A notebook needs more height only while its own workspace is
+        // active. During capture one complete 76 pt tray row suffices.
+        let threshold = 248.0 + 8 + 76
         #expect(WorkbenchViewport.needsColumn(height: threshold - 1, width: 240,
             preferences: preferences, wasCompact: false, captureActive: true))
         #expect(!WorkbenchViewport.needsColumn(height: threshold, width: 240,
             preferences: preferences, wasCompact: false, captureActive: true))
+        for width in [240.0, 247, 248] {
+            var compact = false
+            for capture in [false, true, false] {
+                compact = WorkbenchViewport.needsColumn(height: 338, width: width,
+                    preferences: preferences, wasCompact: compact, captureActive: capture)
+                #expect(!compact)
+            }
+            let minimum = (width < 248 ? 248.0 : 188.0) + 8 + 76
+            for previous in [false, true] {
+                let boundary = minimum + (previous ? 24 : 0)
+                #expect(WorkbenchViewport.needsColumn(height: boundary - 1, width: width,
+                    preferences: preferences, wasCompact: previous, captureActive: true))
+                #expect(!WorkbenchViewport.needsColumn(height: boundary, width: width,
+                    preferences: preferences, wasCompact: previous, captureActive: true))
+            }
+        }
         for column in [SurfaceEdge?.none, .left, .right] {
             func layout(active: Bool, images: Int) -> DualSurfaceLayout {
                 DualSurfaceLayout(width: 240, height: 460, enabledModuleIDs: ids, favoriteButtonCount: 5,

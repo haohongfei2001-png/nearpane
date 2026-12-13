@@ -11,6 +11,30 @@ struct ProductPermissionsTests {
     private let capture = ProductPermissionRequirement(.screenCapture, title: "截图", purpose: "截图", modules: [BuiltinCatalog.screenshots])
     private let browser = ProductPermission.automation("com.google.Chrome")
 
+    @Test func browserAutomationOnlyAppearsForAttachmentAndRemainsReadableInSettings() async throws {
+        let target = ProductPermissionRequirement(browser, title: "浏览器", purpose: "附加",
+            modules: [BuiltinCatalog.screenshots, BuiltinCatalog.files])
+        let permissions = ProductPermissions(read: { _ in .denied },
+            request: { _ in Issue.record("A guide must not request access") },
+            open: { _ in Issue.record("A guide must not open System Settings") },
+            initialGuideWasShown: { false })
+        permissions.start { [capture, target] }
+        defer { permissions.stop() }
+        await permissions.refresh()
+        #expect(permissions.requirements.map(\.id) == [.screenCapture, browser])
+        #expect(permissions.guidanceRequirements.map(\.id) == [.screenCapture])
+        permissions.dismissGuidance()
+        permissions.guide(moduleID: BuiltinCatalog.screenshots)
+        for _ in 0..<100 where !permissions.isGuidancePresented { await Task.yield() }
+        #expect(permissions.guidanceRequirements.map(\.id) == [.screenCapture])
+        for id in [BuiltinCatalog.files, BuiltinCatalog.screenshots] {
+            permissions.dismissGuidance()
+            permissions.guide(moduleID: id, forAttachment: true)
+            for _ in 0..<100 where !permissions.isGuidancePresented { await Task.yield() }
+            #expect(permissions.guidanceRequirements.map(\.id) == [browser])
+        }
+    }
+
     private func settled(_ permissions: ProductPermissions) async {
         for _ in 0..<20 {
             await Task.yield()

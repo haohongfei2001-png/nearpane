@@ -370,7 +370,7 @@ public final class TrayModule: HostModule {
     @ObservationIgnored private var generalIssueIsCollection = false
     private var backgroundAttachmentIssue: String?
     private var warehouseReadIssue: String?
-    private var dragPreparationIssue: (assetID: UUID, message: String)?
+    private var dragPreparationIssue: (assetID: UUID, message: String, badge: String)?
     private var presentsGeneralIssue = true
     private var generalIssue: String? {
         get { storedGeneralIssue }
@@ -1203,7 +1203,7 @@ public final class TrayModule: HostModule {
     }
 
     func captureLabel(for action: TrayCapture) -> String {
-        if captureSelection == action { return "退出截图" }
+        if captureSelection == action { return "当前为" + action.label + "，点按退出截图" }
         return action.label
     }
     func capture(_ action: TrayCapture) {
@@ -1235,9 +1235,17 @@ public final class TrayModule: HostModule {
         guard let owner else { completion(nil); return }
         owner.thumbnails.image(for: row.image, maxPixelSize: pixels, completion: completion)
     }
-    func reportDragPreparationIssue(_ message: String?, assetID: UUID, session: UUID) {
+    func dragNotice(for assetID: UUID) -> String? {
+        dragPreparationIssue?.assetID == assetID ? dragPreparationIssue?.message : nil
+    }
+
+    func dragBadge(for assetID: UUID) -> String? {
+        dragPreparationIssue?.assetID == assetID ? dragPreparationIssue?.badge : nil
+    }
+
+    func reportDragPreparationIssue(_ message: String?, assetID: UUID, session: UUID, badge: String = "拖出失败") {
         guard active, session == archiveSession else { return }
-        if let message { dragPreparationIssue = (assetID, message) }
+        if let message { dragPreparationIssue = (assetID, message, badge) }
         else if dragPreparationIssue?.assetID == assetID { dragPreparationIssue = nil }
     }
 
@@ -1248,6 +1256,9 @@ public final class TrayModule: HostModule {
     func beginNativeDrag(_ row: AssetRecord, session: UUID) -> UUID? {
         guard session == archiveSession, !archiveDeletionIsPending(row.id),
               warehouseRows.contains(where: { $0.id == row.id && $0.image == row.image }) else { return nil }
+        // A real new drag supersedes the old explanation. Hover prefetches
+        // for unrelated thumbnails must not acknowledge another item's error.
+        dragPreparationIssue = nil
         return retainDragOriginal(row.id)
     }
 
@@ -1299,7 +1310,7 @@ public final class TrayModule: HostModule {
             await refresh()
         } catch {
             guard self.owner === owner, session == archiveSession else { return }
-            reportDragPreparationIssue("图片已拖出，但托盘显示暂时未能更新。", assetID: row.id, session: session)
+            reportDragPreparationIssue("图片已拖出，但托盘显示暂时未能更新。", assetID: row.id, session: session, badge: "显示未更新")
         }
     }
     func archivePage(offset: Int, session: UUID) async throws -> ScreenshotArchivePage {

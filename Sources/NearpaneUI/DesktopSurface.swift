@@ -15,6 +15,7 @@ private typealias ViewState<T> = State<T>
     var revealModuleID: String?
     var domainSelection = DualSurfaceSelection()
     let notebookEditorSession = NotebookTextEditor.Session()
+    let taskBoardSession = TaskBoardSession()
     var isFullscreenPresentation = false
     var content: PanelContent = .full
     var secondary = false

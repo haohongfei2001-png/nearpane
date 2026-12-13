@@ -18,6 +18,33 @@ struct InstalledBuild {
     var label: String { "版本 " + version + "（" + build + "）" }
 }
 
+/// A behavior preference can be edited in advance. Explain whether it can
+/// take effect yet, without installing or starting a module as a side effect.
+struct ModuleSettingsAction {
+    let status: String?
+    let title: String
+
+    init(id: String, installation: OfficialModuleInstallation?, enabled: Bool?) {
+        switch installation {
+        case .notInstalled?:
+            status = "未安装"
+            title = id == BuiltinCatalog.lyrics ? "在模块中重新安装" : "在模块中下载"
+        case .downloading?:
+            status = "正在下载"
+            title = "查看进度"
+        case .verifying?:
+            status = "正在安装"
+            title = "查看进度"
+        case .failed?:
+            status = "安装未完成"
+            title = "在模块中处理"
+        case .installed?, nil:
+            status = enabled == false ? "未启用" : nil
+            title = enabled == false ? "在模块中启用" : "管理模块"
+        }
+    }
+}
+
 /// The application version belongs to About, without implementation component versions.
 public struct BundledDomainVersions: View {
     public init() {}
@@ -227,8 +254,15 @@ public struct SettingsView: View {
             }
             .buttonStyle(.borderless).help("音乐板设置").accessibilityLabel("音乐板设置")
             .accessibilityIdentifier("archive-lyrics-settings")
-        } else if navigation.moduleID != nil {
-            Button("管理模块") { navigation.showModules() }
+        } else if let id = navigation.moduleID {
+            let action = ModuleSettingsAction(id: id,
+                installation: PublicReleasePreset.moduleIDs.contains(id) ? domains?.installation?.state(id) : nil,
+                enabled: host.registry.preferences.first { $0.id == id }?.enabled)
+            if let status = action.status {
+                Text(status).font(.callout).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("settings-module-status-" + id)
+            }
+            Button(action.title) { navigation.manageModule(id) }
                 .controlSize(.small).accessibilityIdentifier("settings-manage-module")
         } else if navigation.page == .voiceArchive {
             Button { navigation.showModule(BuiltinCatalog.voice) } label: { Image(systemName: "gearshape").warehouseToolTarget() }
@@ -382,7 +416,7 @@ public struct SettingsView: View {
             open: { navigation.showModuleContent($0) }, canOpen: { id in
                 let page = SettingsNavigation.contentPage(for: id)
                 return page == .module ? host.registry.manifests.contains { $0.id == id } : availablePages.contains(page)
-            })
+            }, initialModuleID: navigation.managedModuleID)
         case .module: genericModule
         case .lyrics, .lyricReader:
             #if canImport(NearpaneLyricsModule)

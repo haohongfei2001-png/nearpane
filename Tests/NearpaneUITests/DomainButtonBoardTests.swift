@@ -30,7 +30,7 @@ struct DomainButtonBoardTests {
         #expect(ModuleRecoveryRoute.resolve(isPublicModule: true, isInstalled: false,
             requiresApplicationReplacement: false, hasBundledArchive: true) == .reinstallBundled)
         #expect(ModuleRecoveryRoute.resolve(isPublicModule: true, isInstalled: false,
-            requiresApplicationReplacement: false, hasBundledArchive: false) == .openModuleSettings)
+            requiresApplicationReplacement: false, hasBundledArchive: false) == .retryDownload)
         #expect(ModuleRecoveryRoute.resolve(isPublicModule: true, isInstalled: true,
             requiresApplicationReplacement: false, hasBundledArchive: false) == .restart)
         #expect(ModuleRecoveryRoute.resolve(isPublicModule: false, isInstalled: false,
@@ -383,11 +383,11 @@ struct DomainButtonBoardTests {
         if selection.overflowExpanded && preferences.count > DualSurfacePolicy.favorites(preferences).count {
             DomainButtonOverflowBoard(host: host, selection: selection, preferences: preferences,
                 edge: .right, thickness: thickness, settings: .init(), modules: modules,
-                captureSessionActive: false, openManagement: modules?.openManagementPage)
+                captureSessionActive: false)
         } else {
             DomainButtonBoard(host: host, selection: selection, preferences: preferences,
                 edge: .right, thickness: thickness, settings: .init(), modules: modules,
-                captureSessionActive: false, openManagement: modules?.openManagementPage)
+                captureSessionActive: false)
         }
     }
 }

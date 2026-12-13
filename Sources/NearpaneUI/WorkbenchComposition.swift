@@ -99,8 +99,12 @@ struct WorkbenchPlacement {
                     avoiding: obstacles, anchor: settings.anchor)
             }
             let height = edge.isHorizontal ? full.height : band.height
+            // Stage Manager can take every usable slot on this edge.
+            // Do not manufacture a row over its thumbnails. The controller
+            // keeps the selection and retries on the next geometry change.
+            guard height >= WorkbenchViewport.columnWidth else { return nil }
             viewport = .init(width: min(width, max(1, limit - 2 * WorkbenchVisualPolicy.outerEdgeInset)),
-                             height: min(safe.height, max(WorkbenchViewport.columnWidth, height)),
+                             height: min(safe.height, height),
                              column: anchorRight ? .right : .left)
         } else {
             viewport = .init(width: max(1, band.width), height: band.height)

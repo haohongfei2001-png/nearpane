@@ -107,10 +107,9 @@ final class ModuleSwitchCoordinator {
                 if let host, host.registry.preferences.first(where: { $0.id == id })?.enabled == true {
                     await apply(id, true, host: host, modules: modules)
                 }
-                // Installation completes independently of runtime access. The
-                // shared guide can prepare the new module before first use.
+                // Download alone must not summon runtime permissions. Restoring
+                // an enabled module already goes through apply() above.
                 modules?.permissions.scheduleRefresh()
-                if let host { modules?.guidePermissionsForInstalledModule(id, host: host) }
                 host?.presentationChanged?()
             } catch { issues[id] = error.localizedDescription }
         }

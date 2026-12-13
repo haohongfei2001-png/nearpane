@@ -7,6 +7,13 @@ import RiftletCore
 
 @MainActor @Suite(.serialized)
 struct TrayWarehouseTests {
+    @Test func aShortTrayReservesTheFullImageRowBeforeItsNotice() {
+        #expect(TrayLayout.noticeAtSide(height: 92, padding: 6, notice: 40))
+        #expect(TrayLayout.noticeAtSide(height: 114, padding: 6, notice: 40))
+        #expect(!TrayLayout.noticeAtSide(height: 115, padding: 6, notice: 40))
+        #expect(!TrayLayout.noticeAtSide(height: 68, padding: 6, notice: 0))
+    }
+
     private func image(_ index: Int, at date: Date, capturedAt: Date? = nil, importedAt: Date? = nil) -> ImportedAsset {
         .init(sourceKey: "warehouse-\(index)", fileName: "warehouse-\(index).png",
               sha256: String(repeating: "a", count: 64), byteCount: 10, pixelWidth: 40, pixelHeight: 20,
@@ -625,6 +632,62 @@ struct TrayWarehouseTests {
         #expect(!tray.browsingWarehouse && tray.warehouseScrollAnchor == nil)
         #expect(native.visibleItems() == ["camera"])
         tray.stop(); await tray.finishStopping()
+    }
+
+    @Test(arguments: [0, 1])
+    func foldedArrivalKeepsTheActualPressedCellUntilRelease(_ index: Int) async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let now = Date()
+        let images = (0..<6).map { image($0, at: now.addingTimeInterval(Double($0) - 6)) }
+        for asset in images.prefix(4) { _ = try await store.importAsset(asset) }
+        let tray = module(root, store: store)
+        tray.visibilityNow = { now }
+        try tray.start(); await tray.connect()
+        let native = NativeWarehouse(tray, imagesOnly: true, thumbnailInteractions: true)
+        defer { native.close(); tray.stop() }
+        native.window.setFrameOrigin(NSPoint(x: 10_000, y: 10_000))
+        native.window.orderFront(nil)
+        native.update()
+        func descendant(_ view: NSView) -> ThumbnailHit.HitView? {
+            if let hit = view as? ThumbnailHit.HitView { return hit }
+            for child in view.subviews { if let hit = descendant(child) { return hit } }
+            return nil
+        }
+        func current() -> ThumbnailHit.HitView? {
+            guard let item = native.collection.item(at: IndexPath(item: index, section: 0)) else { return nil }
+            item.view.layoutSubtreeIfNeeded()
+            return descendant(item.view)
+        }
+        try #require(serviceNativeScroll(until: { current()?.row?.id == images[index].id }))
+        let hit = try #require(current())
+        hit.mouseButtonIsDown = { true }
+        hit.mouseReleaseCount = { 15 }
+        let point = hit.convert(NSPoint(x: hit.bounds.midX, y: hit.bounds.midY), to: nil)
+        func event(_ type: NSEvent.EventType, dx: CGFloat = 0) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: point.x + dx, y: point.y),
+                modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: native.window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        }
+        hit.mouseDown(with: try event(.leftMouseDown))
+        // Keep the original unavailable across both refreshes without racing
+        // a filesystem read or dispatching a real desktop drag.
+        hit.cancelOriginalPreparation()
+        hit.dragURL = nil
+        if index == 1 { hit.mouseDragged(with: try event(.leftMouseDragged, dx: 12)) }
+        try #require(hit.hasLivePress && hit.activeDrag == nil)
+        for asset in images.suffix(2) {
+            _ = try await store.importAsset(asset)
+            await tray.refresh(); native.update()
+            #expect(tray.latestImageSlots.last == .shot(asset.id))
+            #expect(current() === hit && hit.row?.id == images[index].id && hit.hasLivePress)
+        }
+        if index == 0 { hit.abort() } else { hit.mouseUp(with: try event(.leftMouseUp, dx: 12)) }
+        try #require(serviceNativeScroll(until: { current()?.row?.id == images[index + 2].id }))
+        #expect(tray.pressedThumbnail == nil && !tray.pointer.isHolding && hit.activeDrag == nil)
+        #expect(try await store.historySnapshot().allSatisfy { $0.operation == nil })
     }
 
     @Test func newCapturesPreserveTheActualHistoricalThumbnailAndItsHeldMouseDown() async throws {

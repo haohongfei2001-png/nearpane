@@ -686,6 +686,9 @@ struct TrayCaptureSessionTests {
                     && abs(panel.frame.maxY - frame.midY - CGFloat(34 + 60 * index)) < 1
                     && panel.level == InteractiveScreenshotController.controlsWindowLevel
             }
+            let activeCover = try #require(Self.accessibilityNode("tray-capture-cancel", in: panel))
+            let title = try #require(Self.objectValue(activeCover, "accessibilityLabel") as? String)
+            #expect(title.contains(mode.label) && title.contains("退出截图"))
             #expect(Self.accessibilityNode(id, in: panel) == nil)
             #expect(Self.accessibilityNode("tray-camera-entry", in: panel) == nil)
             #expect(Self.accessibilityNode("screenshot-capture-controls", in: panel) == nil)

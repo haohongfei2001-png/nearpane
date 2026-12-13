@@ -452,6 +452,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     private let settingsPreview = SettingsPreviewExposure()
     private var settingsWindowOpen = false
     private var settingsConstraintPending = false
+    private var settingsPlacement: MainWindowPlacement?
     private var settings: NSWindowController?
     private var statusItem: NSStatusItem?
     private var pendingMainWindow = false
@@ -1550,11 +1551,17 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         if target == nil { target = screens.first }
         guard let screen = target else { return }
         let workArea = settingsWorkArea(on: screen)
-        guard let fitted = MainWindowGeometry.fitting(window.frame, in: workArea) else { return }
+        let displayID = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+        guard var placement = MainWindowPlacement(current: window.frame, displayID: displayID,
+            in: workArea, previous: settingsPlacement) else { return }
         let availableContent = window.contentRect(forFrameRect: workArea).size
         window.contentMinSize = NSSize(width: min(740, max(0, availableContent.width)),
                                        height: min(520, max(0, availableContent.height)))
-        if window.frame != fitted { window.setFrame(fitted, display: window.isVisible) }
+        placement.apply { fitted in
+            window.setFrame(fitted, display: window.isVisible)
+            return window.frame
+        }
+        settingsPlacement = placement
     }
 
     private func settingsWorkArea(on screen: NSScreen) -> CGRect {

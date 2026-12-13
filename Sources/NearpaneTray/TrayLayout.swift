@@ -3,6 +3,13 @@ import NearpaneCore
 
 /// The V2.3 warehouse owns layout; image fitting never crops or stretches a shot.
 public enum TrayLayout {
+    /// Keep a full-size row accessible even when a short work area can't fit
+    /// both that row and the normal notice. The narrow button opens the same
+    /// explanation and recovery actions as the full footer.
+    static func noticeAtSide(height: CGFloat, padding: CGFloat, notice: CGFloat) -> Bool {
+        notice > 0 && height < 63 + 2 * padding + notice
+    }
+
     static func warehouseCellWidth(viewport: CGFloat, padding: CGFloat, gap: CGFloat, displayScale: CGFloat,
                                    columns: Int = 2) -> CGFloat {
         // NSClipView aligns its viewport to backing pixels. A fractional pair

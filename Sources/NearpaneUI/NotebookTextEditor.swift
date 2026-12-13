@@ -73,6 +73,7 @@ struct NotebookTextEditor: NSViewRepresentable {
     /// their native history here.
     @MainActor final class Session {
         fileprivate let history = UndoManager()
+        var onTaskFocus: (() -> Void)?
         fileprivate var scroll: PaperScrollView?
         fileprivate var editorCoordinator: Coordinator?
         fileprivate var scrollOrigin = CGPoint.zero
@@ -467,6 +468,9 @@ struct NotebookTextEditor: NSViewRepresentable {
             if detachedCompositionCoordinator == nil {
                 delegate = nil
                 if shouldFinishTask { endTaskEditing(coordinator) }
+                // Retained task sessions keep AppKit's text, caret and undo
+                // manager, never the old SwiftUI page and its callbacks.
+                if editingSession?.onTaskFocus != nil { editingSession?.editorCoordinator = nil }
             }
         }
 
@@ -507,6 +511,7 @@ struct NotebookTextEditor: NSViewRepresentable {
             guard detachedCompositionCoordinator === coordinator else { return }
             detachedCompositionCoordinator = nil
             if delegate === coordinator { delegate = nil }
+            if editingSession?.onTaskFocus != nil { editingSession?.editorCoordinator = nil }
         }
 
         // A menu action or the first key after changing windows can arrive
@@ -831,6 +836,7 @@ struct NotebookTextEditor: NSViewRepresentable {
             let accepted = super.becomeFirstResponder()
             if accepted {
                 ownsTaskFocus = (delegate as? Coordinator)?.parent.onEndTaskEditing != nil
+                if ownsTaskFocus { editingSession?.onTaskFocus?() }
                 if window?.isKeyWindow == true { documentHistory?.endTyping() }
                 synchronizeBeforeInput()
                 if blankInsertion != nil {

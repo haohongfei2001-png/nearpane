@@ -56,9 +56,9 @@ public struct WorkbenchViewport: Equatable, Sendable {
                                    extraShortcut: Bool = false, displayAspectRatio: Double = 16.0 / 9.0) -> Bool {
         let direct = DualSurfacePolicy.favorites(preferences)
         let camera = direct.firstIndex { $0.id == BuiltinCatalog.screenshots } ?? (extraShortcut ? direct.count : nil)
-        let selector = WorkbenchButtonGrid(
-            count: direct.count + (extraShortcut ? 1 : 0) + (direct.count < preferences.count ? 1 : 0),
-            horizontal: false, thickness: width, captureIndex: captureActive ? camera : nil).height
+        let count = direct.count + (extraShortcut ? 1 : 0) + (direct.count < preferences.count ? 1 : 0)
+        let selector = WorkbenchButtonGrid(count: count, horizontal: false, thickness: width).height
+        let imageRow = 76.0
         let minimum = preferences.reduce(0.0) { current, item in
             let required: Double
             switch item.id {
@@ -68,15 +68,24 @@ public struct WorkbenchViewport: Equatable, Sendable {
                 required = WorkbenchVisualPolicy.spaceCardSize(thickness: width,
                     displayAspectRatio: displayAspectRatio, horizontal: false).height
             case BuiltinCatalog.voice: required = 144
-            case BuiltinCatalog.screenshots: required = 76
+            case BuiltinCatalog.screenshots: required = imageRow
             case BuiltinCatalog.memo, BuiltinCatalog.tasks: required = 128
-            case BuiltinCatalog.files: required = 76
+            case BuiltinCatalog.files: required = imageRow
             case BuiltinCatalog.clock: required = 32
             default: required = 104
             }
             return max(current, required)
         }
-        return height < selector + DualSurfacePolicy.boardGap + minimum + (wasCompact ? 24 : 0)
+        // The expanded mode group can only be paired with the screenshot
+        // tray. The taller notebook/voice workspace uses the idle selector.
+        // Budget for the larger real combination, never both maxima at once.
+        var required = selector + minimum
+        if captureActive, let camera {
+            let modes = WorkbenchButtonGrid(count: count, horizontal: false, thickness: width,
+                                            captureIndex: camera)
+            required = max(required, modes.height + imageRow)
+        }
+        return height < required + DualSurfacePolicy.boardGap + (wasCompact ? 24 : 0)
     }
 }
 

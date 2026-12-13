@@ -34,6 +34,9 @@ public final class FileTrayModule: HostModule {
     private(set) var attachmentIssues: [UUID: String] = [:]
     private(set) var attachingFileIDs = Set<UUID>()
     private(set) var attachmentFeedback: String?
+    private(set) var confirmedFileID: UUID?
+    private var attachmentNeedsAttention = false
+    @ObservationIgnored private var clearConfirmation: Task<Void, Never>?
     private(set) var attachments = 0
     private(set) var files: [SavedTrayFile] = []
     private(set) var archivedFiles: [SavedTrayFile] = [] {
@@ -71,10 +74,17 @@ public final class FileTrayModule: HostModule {
         let latest = importRevision > mutationRevision ? (importIssue ?? mutationIssue) : (mutationIssue ?? importIssue)
         return latest ?? readIssue ?? downloadsIssue
     }
-    var feedback: String? { attachmentFeedback ?? issue }
+    // The archive retains the most recent delivery result. The compact tray
+    // reserves space only for actionable problems; progress and successful
+    // handoffs stay on the original tile, even during automatic collection.
+    var feedback: String? { (attachmentNeedsAttention ? attachmentFeedback : nil) ?? issue }
 
     private func beginAction() {
         actionRevision &+= 1
+        clearConfirmation?.cancel()
+        clearConfirmation = nil
+        confirmedFileID = nil
+        attachmentNeedsAttention = false
         latestAttachment = nil
         attachmentFeedback = nil
     }
@@ -116,7 +126,7 @@ public final class FileTrayModule: HostModule {
         if files.count > 2 { return 2 }
         return !files.isEmpty || hasOnlyHistory ? 1 : 0
     }
-    public var feedbackHeight: Double { imports > 0 || issue != nil || attachmentFeedback != nil ? 40 : 0 }
+    public var feedbackHeight: Double { imports > 0 || feedback != nil ? 40 : 0 }
     public var isBusy: Bool { imports > 0 || mutations > 0 || attachments > 0 }
 
     public convenience init(existingRoot: URL, productAttachments: Bool = false) {
@@ -158,6 +168,7 @@ public final class FileTrayModule: HostModule {
         attachmentService?.prepare()
     }
     deinit {
+        clearConfirmation?.cancel()
         expiry?.cancel()
         for entry in attachmentTasks.values { entry.task.cancel() }
         for (center, observer) in downloadObservers { center.removeObserver(observer) }
@@ -229,6 +240,15 @@ public final class FileTrayModule: HostModule {
         attachmentRequests[file.id] = nil
         attachmentIssues[file.id] = needsAttention ? message : nil
         if latestAttachment == request {
+            attachmentNeedsAttention = needsAttention
+            if !needsAttention {
+                confirmedFileID = file.id
+                clearConfirmation = Task { [weak self] in
+                    do { try await Task.sleep(for: .seconds(2)) } catch { return }
+                    guard let self, self.latestAttachment == request else { return }
+                    self.confirmedFileID = nil
+                }
+            }
             attachmentFeedback = "“\(file.url.lastPathComponent)”" + message
         }
     }
@@ -677,6 +697,46 @@ public final class FileTrayModule: HostModule {
 
 }
 
+/// Files are stored newest first, displayed oldest first. The viewport follows
+/// a file in its original column, not the parity of the growing archive.
+struct FileBoardAnchor: Equatable {
+    static let tileHeight: CGFloat = 63
+    static let spacing: CGFloat = 6
+    static var pitch: CGFloat { tileHeight + spacing }
+    let id: UUID
+    let index: Int
+    let leadingSpace: Bool
+    var row: Int { (index + (leadingSpace ? 1 : 0)) / 2 }
+
+    static func capture(_ files: [SavedTrayFile], at offset: CGFloat, padding: CGFloat,
+                        leadingSpace: Bool) -> Self? {
+        guard !files.isEmpty else { return nil }
+        let firstRow = max(0, Int(floor((offset - padding + spacing) / pitch)))
+        let index = min(files.count - 1, max(0, 2 * firstRow - (leadingSpace ? 1 : 0)))
+        return Self(id: files[files.count - 1 - index].id, index: index, leadingSpace: leadingSpace)
+    }
+
+    func restored(in files: [SavedTrayFile]) -> Self? {
+        // Common case: any number of new downloads at the most recent end.
+        if index < files.count, files[files.count - 1 - index].id == id { return self }
+        guard !files.isEmpty else { return nil }
+        // An older copy was restored or removed. If the anchor was removed,
+        // keep the nearest surviving slot at the same place.
+        let newIndex = files.firstIndex(where: { $0.id == id }).map { files.count - 1 - $0 }
+            ?? min(index, files.count - 1)
+        let swap = !abs(index - newIndex).isMultiple(of: 2)
+        return Self(id: files[files.count - 1 - newIndex].id, index: newIndex,
+                    leadingSpace: swap ? !leadingSpace : leadingSpace)
+    }
+}
+
+private struct FileBoardScrollSample: Equatable {
+    let y: CGFloat
+    let end: CGFloat
+    let revision: UInt64
+    let padding: CGFloat
+}
+
 public struct FileTraySurface: View {
     let module: FileTrayModule
     let settings: DisplaySettings
@@ -685,6 +745,8 @@ public struct FileTraySurface: View {
     @FileBoardState private var targeted = false
     @FileBoardState private var hints: [UUID: String] = [:]
     @FileBoardState private var latestVersionIDs = Set<UUID>()
+    @FileBoardState private var historyAnchor: FileBoardAnchor?
+    @FileBoardState private var position = ScrollPosition()
     public init(_ module: FileTrayModule, settings: DisplaySettings = .init(),
                 acceptDrop: (([NSItemProvider]) -> Bool)? = nil,
                 onContentUse: @escaping () -> Void = {}) {
@@ -695,15 +757,29 @@ public struct FileTraySurface: View {
         GeometryReader { geometry in
             let padding = settings.points(.trayPadding, in: geometry.size.width)
             let gap = settings.points(.columnGap, in: geometry.size.width)
-            VStack(spacing: 4) {
+            let files = module.archivedFiles
+            let revision = module.archiveRevision
+            let anchor = historyAnchor?.restored(in: files)
+            let leading = anchor?.leadingSpace ?? module.leadingHalfRow
+            let compactNotice = TrayLayout.noticeAtSide(height: geometry.size.height,
+                padding: padding, notice: CGFloat(module.feedbackHeight))
+            let container = compactNotice ? AnyLayout(HStackLayout(spacing: 4)) : AnyLayout(VStackLayout(spacing: 4))
+            let contentWidth = geometry.size.width - (compactNotice ? 32 : 0)
+            let titleWidth = max(1, floor((contentWidth - 2 * padding - gap) / 2) - 2)
+            container {
                 ScrollView(.vertical) {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: gap), GridItem(.flexible())], spacing: 6) {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: gap), GridItem(.flexible())], spacing: FileBoardAnchor.spacing) {
                         // The newest row is at the bottom, just like screenshots.
                         // Pad the oldest row only, so an odd fifth file never
                         // displaces one of the latest four from the viewport.
-                        if module.leadingHalfRow { Color.clear.frame(height: 63).accessibilityHidden(true) }
-                        ForEach(module.scrollFiles) { file in
+                        if leading { Color.clear.frame(height: FileBoardAnchor.tileHeight).accessibilityHidden(true) }
+                        ForEach(module.scrollFiles.enumerated(), id: \.element.id) { offset, file in
+                            // Two rows can straddle three during scrolling.
+                            // Do not measure the entire saved archive.
+                            let index = files.count - 1 - offset
+                            let nearby = files[max(0, index - 5)..<min(files.count, index + 6)]
                             FileBoardItem(module: module, file: file, originHint: hints[file.id],
+                                title: FileBoardTitle.label(file, among: nearby, width: titleWidth),
                                 isLatestVersion: latestVersionIDs.contains(file.id), onContentUse: onContentUse)
                         }
                         if module.hasOnlyHistory {
@@ -712,6 +788,36 @@ public struct FileTraySurface: View {
                     }.padding(padding)
                 }
                 .defaultScrollAnchor(.bottom)
+                .defaultScrollAnchor(anchor == nil ? .bottom : nil, for: .sizeChanges)
+                .scrollPosition($position)
+                .onScrollGeometryChange(for: FileBoardScrollSample.self) { scroll in
+                    FileBoardScrollSample(y: max(0, scroll.visibleRect.minY),
+                        end: max(0, scroll.contentSize.height - scroll.containerSize.height),
+                        revision: revision, padding: padding)
+                } action: { old, new in
+                    let revised = old.revision != new.revision || old.end != new.end || old.padding != new.padding
+                    var y = new.y
+                    if revised {
+                        guard let historyAnchor, let anchor else {
+                            self.historyAnchor = nil
+                            return
+                        }
+                        // Only compensate actual layout motion. Feeding a row ID
+                        // back on every wheel event would snap partial rows.
+                        let delta = CGFloat(anchor.row - historyAnchor.row) * FileBoardAnchor.pitch
+                        y = min(new.end, max(0, old.y + delta + new.padding - old.padding))
+                        if abs(y - new.y) > 0.5 { position.scrollTo(y: y) }
+                    }
+                    if y >= new.end - 0.5 {
+                        if historyAnchor != nil {
+                            historyAnchor = nil
+                            if leading != module.leadingHalfRow { position.scrollTo(edge: .bottom) }
+                        }
+                    } else {
+                        let next = FileBoardAnchor.capture(files, at: y, padding: padding, leadingSpace: leading)
+                        if historyAnchor != next { historyAnchor = next }
+                    }
+                }
                 .scrollIndicators(.never)
                 // A horizontal host can be taller than the normal two rows.
                 // Keep the same resting viewport and the full outer drop area.
@@ -724,20 +830,13 @@ public struct FileTraySurface: View {
                 if module.showingImportProgress {
                     HStack(spacing: 6) {
                         ProgressView().controlSize(.small)
-                        Text("正在收录文件…").font(.caption)
+                        if !compactNotice { Text("正在收录文件…").font(.caption) }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, padding)
-                    .frame(height: 36).accessibilityIdentifier("file-board-importing")
+                    .frame(maxWidth: compactNotice ? 28 : .infinity, alignment: compactNotice ? .center : .leading)
+                    .padding(.horizontal, compactNotice ? 0 : padding)
+                    .frame(height: 36).accessibilityLabel("正在收录文件").accessibilityIdentifier("file-board-importing")
                 } else if let issue = module.feedback {
-                    HStack(spacing: 4) {
-                        Text(issue).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                            .help(issue).accessibilityIdentifier("file-board-status")
-                        if module.needsFileRefresh || module.readIssue != nil {
-                            Button("重新读取") { Task { await module.recoverMovedCopies() } }.controlSize(.small)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, padding)
-                    .frame(height: 36)
+                    FileBoardNotice(module: module, issue: issue, compact: compactNotice, padding: padding)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -756,6 +855,38 @@ public struct FileTraySurface: View {
             }
             .accessibilityElement(children: .contain).accessibilityLabel("文件板，可拖入文件")
             .accessibilityIdentifier("file-board-content")
+        }
+    }
+}
+
+@MainActor private struct FileBoardNotice: View {
+    let module: FileTrayModule
+    let issue: String
+    let compact: Bool
+    let padding: CGFloat
+    @FileBoardState private var presented = false
+
+    var body: some View {
+        if compact {
+            Button { presented = true } label: {
+                Image(systemName: "exclamationmark.circle")
+                    .frame(width: 28, height: 36).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).help(issue).accessibilityLabel(issue)
+            .accessibilityIdentifier("file-board-status-details")
+            .popover(isPresented: $presented) { details.padding(12).frame(width: 260) }
+        } else {
+            details.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, padding).frame(height: 36)
+        }
+    }
+    private var details: some View {
+        HStack(spacing: 4) {
+            Text(issue).font(.caption).foregroundStyle(.secondary).lineLimit(compact ? nil : 2)
+                .fixedSize(horizontal: false, vertical: compact)
+                .help(issue).accessibilityIdentifier("file-board-status")
+            if module.needsFileRefresh || module.readIssue != nil {
+                Button("重新读取") { Task { await module.recoverMovedCopies() } }.controlSize(.small)
+            }
         }
     }
 }
@@ -806,10 +937,44 @@ struct FileBoardOriginLine: View {
     }
 }
 
+@MainActor enum FileBoardTitle {
+    /// Only change a truncated label if another distinct name would show
+    /// the same ends. Identical names keep their origin/version line.
+    static func label(_ file: SavedTrayFile, among nearby: ArraySlice<SavedTrayFile>, width: CGFloat) -> String {
+        let name = file.url.lastPathComponent
+        let font = NSFont.preferredFont(forTextStyle: .caption2)
+        func measure(_ value: String) -> CGFloat { (value as NSString).size(withAttributes: [.font: font]).width }
+        guard measure(name) > width else { return name }
+        let half = max(0, (width - measure("…")) / 2 - font.pointSize / 2)
+        let reverse = String(name.reversed())
+        var prefix = name.count, suffix = name.count
+        for other in nearby where other.id != file.id {
+            let peer = other.url.lastPathComponent
+            guard peer != name, measure(peer) > width else { continue }
+            let start = name.commonPrefix(with: peer)
+            guard measure(start) >= half else { continue }
+            let end = reverse.commonPrefix(with: String(peer.reversed()))
+            guard measure(String(end.reversed())) >= half else { continue }
+            prefix = min(prefix, start.count)
+            suffix = min(suffix, end.count)
+        }
+        guard prefix < name.count else { return name }
+        let ext = file.url.pathExtension
+        let ending = ext.isEmpty ? "" : "." + ext
+        let stem = name.dropLast(ending.count)
+        let start = min(prefix, max(0, stem.count - 1))
+        let end = min(stem.count, max(start + 1, name.count - suffix))
+        let fragment = String(stem.dropFirst(start).prefix(end - start))
+        let compact = (start > 0 ? "…" : "") + fragment + (end < stem.count ? "…" : "") + ending
+        return measure(compact) <= width ? compact : "…" + fragment + ending
+    }
+}
+
 @MainActor private struct FileBoardItem: View {
     let module: FileTrayModule
     let file: SavedTrayFile
     let originHint: String?
+    let title: String
     let isLatestVersion: Bool
     let onContentUse: () -> Void
 
@@ -834,20 +999,24 @@ struct FileBoardOriginLine: View {
                         if module.attachmentIssues[file.id] != nil {
                             Image(systemName: "exclamationmark.circle.fill").symbolRenderingMode(.palette)
                                 .foregroundStyle(.white, .orange).accessibilityHidden(true)
+                        } else if module.confirmedFileID == file.id {
+                            Image(systemName: "checkmark.circle.fill").symbolRenderingMode(.palette)
+                                .foregroundStyle(.white, .green).accessibilityHidden(true)
                         }
                     }
-                Text(file.url.lastPathComponent).font(.caption2).lineLimit(1).truncationMode(.middle)
+                Text(verbatim: title).font(.caption2).lineLimit(1).truncationMode(.middle)
+                    .accessibilityLabel(Text(verbatim: file.url.lastPathComponent))
                 if let originHint {
                     FileBoardOriginLine(origin: file.boardOrigin(in: originHint), isLatest: isLatestVersion)
                 }
             }
-            .frame(maxWidth: .infinity).frame(height: 63)
+            .frame(maxWidth: .infinity).frame(height: FileBoardAnchor.tileHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onDrag { onContentUse(); return module.dragProvider(for: file) }
         .help(helpText)
-        .accessibilityValue([originLabel, module.attachmentIssues[file.id] ?? ""].filter { !$0.isEmpty }.joined(separator: "，"))
+        .accessibilityValue([originLabel, module.attachmentIssues[file.id] ?? (module.confirmedFileID == file.id ? "已交给草稿" : "")].filter { !$0.isEmpty }.joined(separator: "，"))
         .accessibilityIdentifier("file-board-item-" + file.id.uuidString)
     }
 }

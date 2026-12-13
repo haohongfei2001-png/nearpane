@@ -51,6 +51,12 @@ import RiftletCore
         try module.start()
         await module.connect()
         defer { module.stop() }
+        let sessionID = try #require(module.archiveSession)
+        let earlier = UUID()
+        module.reportDragPreparationIssue("原图不可用", assetID: earlier, session: sessionID)
+        module.reportDragPreparationIssue(nil, assetID: row.id, session: sessionID)
+        #expect(module.dragBadge(for: earlier) == "拖出失败")
+        #expect(module.dragNotice(for: row.id) == nil)
         let window = NSWindow(contentRect: NSRect(x: 10_000, y: 10_000, width: 100, height: 60),
                               styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -90,6 +96,7 @@ import RiftletCore
 
         try crossThreshold()
         #expect(view.starts == 1 && module.dragOriginalInUse(row.id))
+        #expect(module.dragNotice(for: earlier) == nil)
         _ = view.finishDrag([])
         #expect(!module.dragOriginalInUse(row.id))
 

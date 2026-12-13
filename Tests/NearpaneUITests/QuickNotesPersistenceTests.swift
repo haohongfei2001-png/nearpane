@@ -425,6 +425,78 @@ import Testing
         #expect(SidebarNotebook(directory: root).record(id)?.body == "保存失败期间的新文字也必须留在内存")
     }
 
+    @Test(arguments: [false, true])
+    func invalidTaskOffersOnlyVerifiedNotesWithoutChangingAnyProfileFile(hasBackup: Bool) async throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let writer = SidebarNotebook(directory: root)
+        try #require(writer.updateContinuousText("一段正文"))
+        let id = try #require(writer.notebookRecords.first?.id)
+        _ = try #require(writer.appendTaskBlock(body: "保密待办"))
+        var broken = writer.contents
+        broken.taskRecords[0].isCompleted = true
+        try #require(writer.updateRecord(id, body: "一段正文及增量"))
+        let expected = NotebookExport.Snapshot(notebook: writer).plainText
+        let primary = root.appendingPathComponent("sidebar-notebook.json")
+        let backup = root.appendingPathComponent("sidebar-notebook.recovery.json")
+        let journal = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        try JSONEncoder().encode(broken).write(to: primary, options: .atomic)
+        if !hasBackup { try FileManager.default.removeItem(at: backup) }
+        let original = try Data(contentsOf: primary)
+        let log = try Data(contentsOf: journal)
+        let mirror = try? Data(contentsOf: backup)
+        let before = try FileManager.default.contentsOfDirectory(atPath: root.path).sorted()
+        let opened = SidebarNotebook(directory: root)
+        #expect(!opened.readable && opened.recoveryAvailable == hasBackup)
+        let isolated = try #require(opened.isolatedNotes)
+        #expect(isolated.plainText == expected && !isolated.plainText.contains("保密待办"))
+        #expect(!opened.updateContinuousText("不能写回"))
+        if hasBackup {
+            let scope = try #require(opened.recoveryScope)
+            #expect(scope.contains("记事本（1 段）") && scope.contains("待办（1 项）"))
+        }
+        var refused = false
+        opened.exportWriter.enqueue(isolated, to: primary, newFileOnly: true) { _ in refused = true }
+        await opened.exportWriter.finish()
+        #expect(refused)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted() == before)
+        #expect(try Data(contentsOf: primary) == original)
+        #expect(try Data(contentsOf: journal) == log)
+        #expect((try? Data(contentsOf: backup)) == mirror)
+        let destination = root.appendingPathComponent("导出.txt")
+        opened.exportWriter.enqueue(isolated, to: destination, newFileOnly: true) { _ in Issue.record("Export failed") }
+        await opened.exportWriter.finish()
+        #expect(try String(contentsOf: destination, encoding: .utf8) == expected)
+        if hasBackup {
+            #expect(opened.recoverLastSavedCopy())
+            #expect(opened.isolatedNotes == nil && opened.recoveryScope == nil)
+            #expect(opened.continuousText == "一段正文及增量")
+        }
+    }
+
+    @Test func ambiguousIDsInvalidNotesOrDamagedJournalSuppressPartialExport() throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let writer = SidebarNotebook(directory: root)
+        try #require(writer.updateContinuousText("一段正文"))
+        _ = try #require(writer.appendTaskBlock(body: "待办"))
+        let primary = root.appendingPathComponent("sidebar-notebook.json")
+        let journal = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        var broken = writer.contents
+        broken.taskRecords[0].isCompleted = true
+        var duplicate = broken
+        duplicate.taskRecords[0].id = broken.days[0].blocks[0].id
+        var badNotes = broken
+        badNotes.days[0].blocks[0].isCompleted = true
+        for uncertain in [duplicate, badNotes] {
+            try JSONEncoder().encode(uncertain).write(to: primary, options: .atomic)
+            #expect(SidebarNotebook(directory: root).isolatedNotes == nil)
+        }
+        try JSONEncoder().encode(broken).write(to: primary, options: .atomic)
+        try Data("damaged journal".utf8).write(to: journal)
+        #expect(SidebarNotebook(directory: root).isolatedNotes == nil)
+    }
+
     @Test func recoveryIsExplicitAndNeverOverwritesTheUnreadableOriginal() throws {
         let root = directory()
         defer { try? FileManager.default.removeItem(at: root) }

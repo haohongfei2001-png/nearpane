@@ -2,6 +2,34 @@ import Foundation
 import CoreGraphics
 import NearpaneCore
 
+/// The main window is excluded from AX avoidance. Keep its requested frame
+/// separate from the temporary fit, for this display and this window only.
+struct MainWindowPlacement {
+    private let displayID: UInt32?
+    private let preferred: CGRect
+    private let target: CGRect
+    private(set) var applied: CGRect
+    let needsAdjustment: Bool
+
+    init?(current: CGRect, displayID: UInt32?, in workArea: CGRect, previous: Self?) {
+        // A move, zoom, resize or display transfer supersedes our last fit.
+        let unchanged = previous.flatMap { $0.displayID == displayID && $0.applied == current ? $0 : nil }
+        let preferred = unchanged?.preferred ?? current
+        guard let target = MainWindowGeometry.fitting(preferred, in: workArea) else { return nil }
+        self.displayID = displayID
+        self.preferred = preferred
+        self.target = target
+        self.applied = current
+        self.needsAdjustment = target != current && unchanged?.target != target
+    }
+
+    /// Remember AppKit's actual result, including pixel rounding. The next
+    /// didMove/didResize notification must not reapply the same request.
+    mutating func apply(using setFrame: (CGRect) -> CGRect) {
+        if needsAdjustment { applied = setFrame(target) }
+    }
+}
+
 /// Fits the complete native window frame, including its title bar. Existing
 /// on-screen placement is preserved; only overflowing edges or size change.
 enum MainWindowGeometry {

@@ -295,6 +295,44 @@ import Testing
         }
     }
 
+    @Test func idleCameraOnlyTrayCanBeClosedWithTheMouseOnEitherSide() async throws {
+        _ = NSApplication.shared
+        let rect = SurfaceRect(x: 10_000, width: 1200, height: 900)
+        let screen = ScreenGeometry(id: "tray-collapse", frame: rect, visibleFrame: rect)
+        var configuration = HostConfiguration()
+        configuration.surfaceMinimized = true
+        configuration.modules = BuiltinCatalog.manifests.map {
+            ModulePreference(id: $0.id, enabled: $0.id == BuiltinCatalog.screenshots)
+        }
+        let host = HostSession(store: MemoryConfigurationStore(configuration))
+        await host.start()
+        let controller = EdgeWindowController(host: host)
+        defer { controller.close(); host.stop() }
+        for edge in [SurfaceEdge.left, .right] {
+            var settings = DisplaySettings()
+            settings.edge = edge
+            await host.setDisplaySettings(settings, id: screen.id)
+            controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+            let rail = try #require(controller.requestedFrame)
+            controller.domainSelection.selectManually(BuiltinCatalog.screenshots, favoriteIDs: [BuiltinCatalog.screenshots])
+            controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+            controller.presentIfNeeded()
+            let panel = try #require(controller.window)
+            panel.contentView?.layoutSubtreeIfNeeded()
+            panel.displayIfNeeded()
+            try await Task.sleep(for: .milliseconds(40))
+            let inset = rail.width + DualSurfacePolicy.boardGap / 2
+            let x = edge == .left ? inset : panel.frame.width - inset
+            try clickRail(NSPoint(x: x, y: panel.frame.height / 2), in: panel)
+            for _ in 0..<40 where controller.domainSelection.activeModuleID != nil {
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            #expect(controller.domainSelection.activeModuleID == nil)
+            controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+            #expect(controller.requestedFrame == rail && host.configuration.surfaceMinimized)
+        }
+    }
+
     @Test func upperMiddleAndLowerColumnButtonsDirectlyChooseTheirDomainsOnEveryEdge() async throws {
         _ = NSApplication.shared
         let ids = [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.clock]
@@ -337,6 +375,89 @@ import Testing
                 }
             }
         }
+    }
+
+    @Test func growingNotebookLeavesTheOriginalScreenPointOnTheSameKey() async throws {
+        _ = NSApplication.shared
+        let frame = SurfaceRect(x: 10_000, width: 1024, height: 760)
+        let screen = ScreenGeometry(id: "growing-notebook", frame: frame, visibleFrame: frame)
+        let order = [BuiltinCatalog.memo, BuiltinCatalog.screenshots, BuiltinCatalog.tasks,
+                     BuiltinCatalog.files, BuiltinCatalog.clock]
+        let cases: [(Int, SurfaceEdge, PanelAnchor)] = [
+            (1, .bottom, .top), (2, .bottom, .top), (3, .bottom, .top), (5, .bottom, .top),
+            (2, .left, .center), (2, .right, .bottom)
+        ]
+        for (count, edge, anchor) in cases {
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: root) }
+            let support = root.appendingPathComponent("Nearpane")
+            try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+            let modules = EmbeddedModules(support: support, testSession: root)
+            var configuration = HostConfiguration()
+            configuration.surfaceMinimized = true
+            let ids = order + BuiltinCatalog.productManifests.map(\.id).filter { !order.contains($0) }
+            configuration.modules = ids.enumerated().map { ModulePreference(id: $0.element, enabled: $0.offset < count) }
+            var settings = DisplaySettings()
+            settings.edge = edge
+            settings.anchor = anchor
+            settings.measures[.panelHeight] = .init(192)
+            configuration.displays[screen.id] = settings
+            let host = HostSession(store: MemoryConfigurationStore(configuration), includeSampleModules: false)
+            await host.start()
+            let controller = EdgeWindowController(host: host, modules: modules)
+            defer { controller.close(); host.stop() }
+            controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+            controller.presentIfNeeded()
+            let panel = try #require(controller.window)
+            let rail = try #require(controller.requestedFrame)
+            let original = NSPoint(x: rail.midX, y: rail.maxY - 34)
+            for open in [true, false] {
+                panel.contentView?.layoutSubtreeIfNeeded()
+                panel.displayIfNeeded()
+                try await Task.sleep(for: .milliseconds(40))
+                try clickRail(panel.convertPoint(fromScreen: original), in: panel)
+                let expected: String? = open ? BuiltinCatalog.memo : nil
+                for _ in 0..<40 where controller.domainSelection.activeModuleID != expected {
+                    try await Task.sleep(for: .milliseconds(5))
+                }
+                try #require(controller.domainSelection.activeModuleID == expected)
+                controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+                if open {
+                    try #require(modules.notebook.updateContinuousText(String(repeating: "长笔记\n", count: 40)))
+                    controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+                    if count == 2 && edge == .bottom {
+                        #expect(rail.height == 128 && controller.requestedFrame?.height == 192)
+                    }
+                }
+            }
+            #expect(controller.requestedFrame == rail)
+            #expect(await modules.notebook.finishSaving())
+        }
+    }
+
+    @Test func fullyOccupiedEdgeNeverPublishesAnOverlappingPanelAndRecoversInPlace() async throws {
+        let host = HostSession(store: MemoryConfigurationStore())
+        await host.start()
+        let controller = EdgeWindowController(host: host)
+        defer { controller.close(); host.stop() }
+        let frame = SurfaceRect(width: 1440, height: 900)
+        let screen = ScreenGeometry(id: "occupied-edge", frame: frame, visibleFrame: frame)
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        let original = try #require(controller.requestedFrame)
+        let rail = [0, 300, 600].map { CGRect(x: 1320, y: CGFloat($0), width: 120, height: 300) }
+        controller.nativeStageThumbnailFrames = rail
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        #expect(!controller.hasPlacement && controller.window?.isVisible == false)
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
+        controller.nativeStageThumbnailFrames = Array(rail.dropLast())
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        let available = try #require(controller.requestedFrame)
+        #expect(controller.hasPlacement && controller.nativeStageThumbnailFrames.allSatisfy { !$0.intersects(available) })
+        controller.nativeStageThumbnailFrames = []
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        #expect(controller.requestedFrame == original && controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
     }
 
     private func clickRail(_ point: NSPoint, in window: NSWindow) throws {

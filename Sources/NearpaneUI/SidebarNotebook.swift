@@ -85,6 +85,12 @@ import SwiftUI
     private(set) var readable = true
     private(set) var hasUnsavedChanges = false
     private(set) var recoveryAvailable = false
+    private(set) var isolatedNotes: NotebookExport.Snapshot?
+    var recoveryScope: String? {
+        guard recoveryAvailable, let saved = recovery?.contents else { return nil }
+        let noteCount = saved.days.reduce(saved.undatedBlocks.count) { $0 + $1.blocks.count }
+        return "恢复将一起替换记事本（\(noteCount) 段）、待办（\(saved.taskRecords.count) 项）、生词本（\(saved.words.count) 条）和计算草稿。"
+    }
     init(directory: URL, migrateOnLoad: Bool = true) {
         self.migrateOnLoad = migrateOnLoad
         persistence = NotebookPersistence(directory: directory)
@@ -108,6 +114,7 @@ import SwiftUI
             readable = false
             storageIssue = error.errorDescription
             if case .unsupportedVersion = error { return }
+            isolatedNotes = try? NotebookExport.isolatedNotes(from: file, journals: [legacyJournalFile, journalFile])
             findRecoveryCopy()
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
             // A missing primary beside an existing recovery copy is not a new notebook.
@@ -491,6 +498,7 @@ import SwiftUI
                 storageIssue = "资料已更新，未覆盖现有记录。请重新打开 Nearpane 读取最新内容。"
                 recoveryAvailable = false
                 self.recovery = nil
+                isolatedNotes = nil
                 return false
             }
             if let original = recovery.inputs.primary {
@@ -514,6 +522,7 @@ import SwiftUI
             hasUnsavedChanges = false
             recoveryAvailable = false
             self.recovery = nil
+            isolatedNotes = nil
             storageIssue = result.warning
             return true
         } catch { storageIssue = "暂时无法恢复记录：" + error.localizedDescription; return false }

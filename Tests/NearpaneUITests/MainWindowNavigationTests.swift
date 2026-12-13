@@ -4,6 +4,35 @@ import NearpaneCore
 @testable import NearpaneUI
 
 @MainActor struct MainWindowNavigationTests {
+    @Test func installingFromScreenshotPreferencesTargetsTheRowAndPreservesTheReturnRoute() {
+        let navigation = SettingsNavigation()
+        let camera = BuiltinCatalog.screenshots
+        navigation.showModule(camera)
+        navigation.manageModule(camera)
+        #expect(navigation.page == .modules && navigation.moduleID == nil)
+        #expect(navigation.managedModuleID == camera)
+        navigation.goBack()
+        #expect(navigation.page == .tray && navigation.moduleID == camera)
+        #expect(navigation.managedModuleID == nil)
+        navigation.select(.modules)
+        #expect(navigation.managedModuleID == nil && !navigation.canGoBack)
+    }
+
+    @Test func screenshotSettingsDistinguishDownloadFromActivationAndDoNotAdvertiseASecondDownload() {
+        func action(_ state: OfficialModuleInstallation, enabled: Bool = false) -> ModuleSettingsAction {
+            ModuleSettingsAction(id: BuiltinCatalog.screenshots, installation: state, enabled: enabled)
+        }
+        #expect(action(.notInstalled).status == "未安装")
+        #expect(action(.notInstalled).title == "在模块中下载")
+        #expect(action(.downloading).title == "查看进度")
+        #expect(action(.verifying).title == "查看进度")
+        #expect(action(.failed("离线")).status == "安装未完成")
+        #expect(action(.installed(version: "1")).title == "在模块中启用")
+        #expect(action(.installed(version: "1"), enabled: true).status == nil)
+        #expect(ModuleSettingsAction(id: BuiltinCatalog.lyrics, installation: .notInstalled,
+            enabled: false).title == "在模块中重新安装")
+    }
+
     @Test func visualControlsHaveOneOwnerAndExposeOnlyWidthAndBoundedTypography() {
         let global = Set(DisplaySettingsScope.global.metrics)
         let voice = Set(DisplaySettingsScope.voice.metrics)

@@ -48,6 +48,17 @@ struct TaskAdditionFocusTests {
         try #require(panel.makeFirstResponder(nil))
         try await settle(host) { editor(in: host, id: "task-board-editor-" + id.uuidString) == nil }
         #expect(editor(in: host, id: "task-board-editor-" + existing.uuidString) != nil)
+        let show = "tasks-show-filtered-addition"
+        try await settle(host) { accessibilityNode(host, identifier: show) != nil }
+        _ = performPress(try #require(accessibilityNode(host, identifier: show)))
+        try await settle(host) {
+            guard let pinned = self.editor(in: host, id: "task-board-editor-" + id.uuidString) else { return false }
+            return panel.firstResponder === pinned && pinned.string == "你好"
+        }
+        try #require(panel.makeFirstResponder(nil))
+        try await settle(host) { editor(in: host, id: "task-board-editor-" + id.uuidString) == nil }
+        #expect(accessibilityNode(host, identifier: show) == nil)
+        #expect(notebook.taskRecords.map(\.id) == [existing, id])
         #expect(await notebook.finishSaving())
         #expect(SidebarNotebook(directory: directory).taskRecords.map(\.body) == ["保留旧筛选", "你好"])
     }

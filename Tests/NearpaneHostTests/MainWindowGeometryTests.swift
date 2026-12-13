@@ -5,6 +5,44 @@ import NearpaneCore
 @testable import NearpaneHost
 
 struct MainWindowGeometryTests {
+    @Test func temporarySidebarFitsRestoreThePreferredFrameUnlessAnotherActorTakesOver() throws {
+        let visible = CGRect(x: 0, y: 0, width: 1280, height: 800)
+        let initial = CGRect(x: 200, y: 60, width: 920, height: 680)
+        func fit(_ current: CGRect, width: CGFloat, previous: MainWindowPlacement?, display: UInt32 = 1) throws -> MainWindowPlacement {
+            let area = MainWindowGeometry.workArea(in: visible,
+                sidebarFrame: CGRect(x: width, y: 400, width: visible.width - width, height: 240), edge: .right)
+            var step = try #require(MainWindowPlacement(current: current, displayID: display, in: area, previous: previous))
+            step.apply { $0 }
+            return step
+        }
+        let minimized = try fit(initial, width: 1206, previous: nil)
+        let expanded = try fit(minimized.applied, width: 778, previous: minimized)
+        #expect(expanded.applied == CGRect(x: 0, y: 60, width: 778, height: 680))
+        let partial = try fit(expanded.applied, width: 960, previous: expanded)
+        #expect(partial.applied == CGRect(x: 40, y: 60, width: 920, height: 680))
+        let closed = try fit(partial.applied, width: 1206, previous: partial)
+        #expect(closed.applied == initial)
+        for manual in [CGRect(x: 10, y: 80, width: 740, height: 620), expanded.applied.offsetBy(dx: 0, dy: 15)] {
+            let kept = try fit(manual, width: 1206, previous: expanded)
+            #expect(kept.applied == manual)
+        }
+        let transferred = try fit(expanded.applied, width: 1206, previous: expanded, display: 2)
+        #expect(transferred.applied == expanded.applied)
+    }
+
+    @Test func roundedAppKitResultDoesNotCauseAResizeLoopOrForgetTheOriginal() throws {
+        let initial = CGRect(x: 40, y: 40, width: 920, height: 680)
+        let area = CGRect(x: 0, y: 0, width: 778.25, height: 800)
+        var step = try #require(MainWindowPlacement(current: initial, displayID: 1, in: area, previous: nil))
+        step.apply { CGRect(x: $0.minX, y: $0.minY, width: $0.width.rounded(), height: $0.height) }
+        var next = try #require(MainWindowPlacement(current: step.applied, displayID: 1, in: area, previous: step))
+        next.apply { frame in Issue.record("Repeated the same fractional frame request"); return frame }
+        var restored = try #require(MainWindowPlacement(current: next.applied, displayID: 1,
+            in: CGRect(x: 0, y: 0, width: 1206, height: 800), previous: next))
+        restored.apply { $0 }
+        #expect(restored.applied == initial)
+    }
+
     @Test func growingSidebarShiftedByTheSystemRailKeepsTheOpenMainWindowClear() throws {
         let screen = CGRect(x: 0, y: 0, width: 1470, height: 956)
         let main = CGRect(x: 172, y: 22, width: 1052, height: 878)

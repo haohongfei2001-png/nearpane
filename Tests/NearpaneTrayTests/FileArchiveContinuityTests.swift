@@ -10,6 +10,48 @@ import Testing
 struct FileArchiveContinuityTests {
     private typealias Native = TrayCaptureSessionTests
 
+    @Test func longNamesKeepTheirDistinguishingPartWithoutReplacingTheFullIdentity() {
+        func file(_ name: String) -> SavedTrayFile {
+            .init(id: UUID(), url: URL(fileURLWithPath: "/folder/" + name), savedAt: .now)
+        }
+        let beijing = file("研究生申请材料-北京版-最终提交.pdf")
+        let hangzhou = file("研究生申请材料-杭州版-最终提交.pdf")
+        let version = file(beijing.url.lastPathComponent)
+        let short = file("方案.txt")
+        let nearby = [beijing, hangzhou, version, short][...]
+        let first = FileBoardTitle.label(beijing, among: nearby, width: 95)
+        let second = FileBoardTitle.label(hangzhou, among: nearby, width: 95)
+        #expect(first.contains("北京") && second.contains("杭州"))
+        #expect(first.hasSuffix(".pdf") && second.hasSuffix(".pdf") && first != second)
+        #expect(first.count < beijing.url.lastPathComponent.count)
+        #expect(FileBoardTitle.label(version, among: nearby, width: 95) == first)
+        #expect(FileBoardTitle.label(short, among: nearby, width: 95) == "方案.txt")
+        #expect(FileBoardTitle.label(beijing, among: nearby, width: 500) == beijing.url.lastPathComponent)
+        #expect(FileBoardTitle.label(beijing, among: [beijing, version][...], width: 95) == beijing.url.lastPathComponent)
+    }
+
+    @Test func historyRetainsColumnAndPartialRowAcrossArrivalsAndEarlierRestores() throws {
+        let entries = (0..<8).map {
+            SavedTrayFile(id: UUID(), url: URL(fileURLWithPath: "/item-\($0)"), savedAt: .now)
+        }
+        var files = Array(entries[1...5].reversed())
+        let first = try #require(FileBoardAnchor.capture(files, at: 0, padding: 6, leadingSpace: true))
+        let partial = try #require(FileBoardAnchor.capture(files, at: 88, padding: 6, leadingSpace: true))
+        #expect(first.id == entries[1].id && first.row == 0)
+        #expect(partial.id == entries[2].id && partial.row == 1)
+        for file in entries[6...7] {
+            files.insert(file, at: 0)
+            #expect(first.restored(in: files) == first)
+            #expect(partial.restored(in: files) == partial)
+        }
+        files.append(entries[0])
+        let shifted = try #require(partial.restored(in: files))
+        #expect(shifted.id == partial.id && !shifted.leadingSpace && shifted.row == partial.row)
+        files.removeAll { $0.id == shifted.id }
+        #expect(shifted.restored(in: files)?.id == entries[3].id)
+        #expect(shifted.restored(in: []) == nil)
+    }
+
     @Test func fifthFileScrollsInPlaceOnVerticalAndHorizontalHosts() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -17,16 +59,17 @@ struct FileArchiveContinuityTests {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let sources = (0..<5).map { root.appendingPathComponent("file-\($0).txt") }
         for source in sources { try Data(source.lastPathComponent.utf8).write(to: source) }
-        let module = FileTrayModule(existingRoot: root.appendingPathComponent("saved"))
-        try module.start()
-        defer { module.stop() }
-        await module.importFiles(sources)
         for size in [CGSize(width: 248, height: 144), CGSize(width: 216, height: 248)] {
+            let module = FileTrayModule(existingRoot: root.appendingPathComponent("saved-\(Int(size.width))"))
+            try module.start()
+            defer { module.stop() }
+            await module.importFiles(sources)
             let frame = CGRect(origin: .zero, size: size)
             let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             defer { window.orderOut(nil); window.close() }
             let hosting = NSHostingView(rootView: FileTraySurface(module).frame(width: size.width, height: size.height)
+                .environment(\.accessibilityEnabled, true)
                 .transaction { $0.disablesAnimations = true })
             hosting.sizingOptions = []
             hosting.frame = frame
@@ -50,9 +93,30 @@ struct FileArchiveContinuityTests {
             let scroll = try #require(boardScroll())
             try await scrollDown(scroll, in: window, delta: 24)
             try await until("the fifth file enters the same viewport") { offsetFromLatest(scroll) >= 55 }
-            try await scrollDown(scroll, in: window, delta: -24)
-            try await until("the board returns to its latest end") { abs(offsetFromLatest(scroll)) <= 2 }
             #expect(module.archivedFiles.count == 5 && module.rowCount == 2)
+            let held = try #require(module.archivedFiles.last)
+            let identifier = "file-board-item-" + held.id.uuidString
+            func frameOfFirst() -> CGRect? {
+                hosting.layoutSubtreeIfNeeded()
+                guard let node = Native.accessibilityNode(identifier, in: window) else { return nil }
+                let result = Native.accessibilityFrame(node)
+                return result.isEmpty ? nil : result
+            }
+            try await until("the oldest file is exposed") { frameOfFirst() != nil }
+            let before = try #require(frameOfFirst())
+            let later = root.appendingPathComponent("sixth-\(Int(size.width)).txt")
+            try Data("new".utf8).write(to: later)
+            await module.importFiles([later])
+            try await until("a new row appears below the held history") {
+                offsetFromLatest(scroll) >= 120 && frameOfFirst() != nil
+            }
+            let after = try #require(frameOfFirst())
+            #expect(abs(before.midX - after.midX) <= 1 && abs(before.midY - after.midY) <= 1)
+            try await scrollDown(scroll, in: window, delta: -48)
+            try await until("the board returns to its latest end") { abs(offsetFromLatest(scroll)) <= 2 }
+            let added = try #require(module.archivedFiles.first)
+            #expect(added.url.lastPathComponent == later.lastPathComponent)
+            #expect(module.archivedFiles.count == 6 && module.rowCount == 2)
         }
     }
 

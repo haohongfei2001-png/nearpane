@@ -47,9 +47,19 @@ public struct ProductPermissionRequirement: Identifiable, Equatable, Sendable {
     public let title: String
     public let purpose: String
     public let modules: Set<String>
+    let guidanceTitle: String?
 
-    public init(_ id: ProductPermission, title: String, purpose: String, modules: Set<String> = []) {
+    public init(_ id: ProductPermission, title: String, purpose: String, modules: Set<String> = [],
+                guidanceTitle: String? = nil) {
         self.id = id; self.title = title; self.purpose = purpose; self.modules = modules
+        self.guidanceTitle = guidanceTitle
+    }
+
+    /// Browser access belongs to an attachment click, not local intake,
+    /// dragging, taking a screenshot or opening the workbench.
+    var isAttachmentPermission: Bool {
+        guard case .automation = id else { return false }
+        return modules.contains(BuiltinCatalog.screenshots) || modules.contains(BuiltinCatalog.files)
     }
 }
 
@@ -234,7 +244,8 @@ public final class ProductPermissions {
 
     /// The module is already installed/enabled when this is called. Its missing
     /// runtime permission cannot roll back that choice or stop other modules.
-    public func guide(moduleID: String, preparing additional: [ProductPermissionRequirement] = []) {
+    public func guide(moduleID: String, preparing additional: [ProductPermissionRequirement] = [],
+                      forAttachment: Bool = false) {
         installationRequirements = additional.filter { $0.modules.contains(moduleID) }
         let currentLifecycle = lifecycle
         let currentGuidance = guidanceGeneration
@@ -242,7 +253,9 @@ public final class ProductPermissions {
             guard let self, source != nil, lifecycle == currentLifecycle, guidanceGeneration == currentGuidance else { return }
             await refresh()
             guard lifecycle == currentLifecycle, guidanceGeneration == currentGuidance else { return }
-            presentMissing(in: requirements.filter { $0.modules.contains(moduleID) }.map(\.id))
+            presentMissing(in: requirements.filter {
+                $0.modules.contains(moduleID) && $0.isAttachmentPermission == forAttachment
+            }.map(\.id))
         }
     }
 
@@ -319,7 +332,7 @@ public final class ProductPermissions {
             if let index = next.firstIndex(where: { $0.id == item.id }) {
                 let previous = next[index]
                 next[index] = .init(previous.id, title: previous.title, purpose: previous.purpose,
-                                    modules: previous.modules.union(item.modules))
+                                    modules: previous.modules.union(item.modules), guidanceTitle: previous.guidanceTitle)
             } else { next.append(item) }
         }
         var snapshot: [ProductPermission: ProductPermissionState] = [:]
@@ -347,7 +360,7 @@ public final class ProductPermissions {
         if initialGuidancePending {
             initialGuidancePending = false
             markInitialGuideShown()
-            presentMissing(in: runtime.map(\.id))
+            presentMissing(in: runtime.filter { !$0.isAttachmentPermission }.map(\.id))
         }
         // Launching or switching to a browser is not a request to attach a
         // screenshot. These notifications only refresh its permission state.

@@ -114,6 +114,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     private var history: [Destination] = []
     private var notebookBookmarks: [SettingsPage: NotebookBookmark] = [:]
     @ObservationIgnored let notebookEditorSession = NotebookTextEditor.Session()
+    @ObservationIgnored let taskBoardSession = TaskBoardSession()
     #if canImport(NearpaneTray)
     let screenshotArchive = ScreenshotArchiveNavigationState()
     let fileArchive = FileArchiveNavigationState()
@@ -236,6 +237,10 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         return route.page.label
     }
     public func showModules() { navigate(Destination(page: .modules)) }
+    // Keep the row with this Back-stack entry, not as a second module settings
+    // page. Selecting the top-level Modules section has no scroll request.
+    var managedModuleID: String? { page == .modules ? destination.moduleID : nil }
+    func manageModule(_ id: String) { navigate(Destination(page: .modules, moduleID: id)) }
     public func prepareFirstOpen(currentModuleID: String?) {
         guard !hasNavigated else { return }
         hasNavigated = true
