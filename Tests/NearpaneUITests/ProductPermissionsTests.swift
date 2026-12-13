@@ -76,6 +76,54 @@ struct ProductPermissionsTests {
         #expect(!handoff.yieldsSidebar)
     }
 
+    @Test func relatedSettingsYieldOnlyOnEntryAndRestoreWithoutRequestingAnotherPermission() async {
+        let permissions = ProductPermissions(read: { _ in .notGranted },
+            request: { _ in Issue.record("An external pane must not request a grant") },
+            open: { _ in Issue.record("An external pane must not open a second pane") })
+        permissions.start { [capture] }
+        defer { permissions.stop() }
+        await settled(permissions)
+        let states = permissions.states
+        let title = permissions.authorizationActionTitle(for: .screenCapture)
+        var changes = [Bool]()
+        permissions.settingsHandoffChanged = { changes.append($0) }
+        var launches = 0
+        let opened = permissions.openRelatedSystemSettings { launches += 1; return true }
+        permissions.observeSettingsHandoff(.settings)
+        permissions.observeSettingsHandoff(.transient)
+        // A second action while the panel is withdrawn must not show it
+        // briefly or cancel restoration after authentication.
+        permissions.openRelatedSystemSettings { launches += 1; return true }
+        let failed = permissions.openRelatedSystemSettings { launches += 1; return false }
+        #expect(opened && !failed && launches == 3)
+        #expect(changes == [true] && permissions.yieldsSidebarToSettings)
+        permissions.observeSettingsHandoff(.regularApplication)
+        permissions.observeSettingsHandoff(.settings)
+        #expect(changes == [true, false] && !permissions.yieldsSidebarToSettings)
+        #expect(permissions.states == states && permissions.requirements.map(\.id) == [.screenCapture])
+        #expect(permissions.requesting.isEmpty && !permissions.isGuidancePresented)
+        #expect(permissions.authorizationActionTitle(for: .screenCapture) == title)
+    }
+
+    @Test func failedExternalLaunchCannotArmAnUnrelatedVisitOrCancelAnEarlierHandoff() async {
+        let permissions = ProductPermissions(read: { _ in .denied }, request: { _ in }, open: { _ in })
+        permissions.start { [capture] }
+        defer { permissions.stop() }
+        await settled(permissions)
+        var changes = [Bool]()
+        permissions.settingsHandoffChanged = { changes.append($0) }
+        permissions.openRelatedSystemSettings { false }
+        permissions.observeSettingsHandoff(.settings)
+        #expect(changes.isEmpty && !permissions.yieldsSidebarToSettings)
+        permissions.openSystemSettings(for: .screenCapture)
+        permissions.openRelatedSystemSettings { false }
+        permissions.observeSettingsHandoff(.settings)
+        #expect(changes == [true])
+        permissions.observeSettingsHandoff(.regularApplication)
+        #expect(changes == [true, false])
+        #expect(permissions.state(for: .screenCapture) == .denied)
+    }
+
     @Test func stoppedAutomationTargetNeverOffersAnUnrelatedSystemSettingsAction() async {
         let requirement = ProductPermissionRequirement(browser, title: "Chrome", purpose: "附加文件")
         var state = ProductPermissionState.targetNotRunning

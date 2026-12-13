@@ -47,6 +47,7 @@ private actor AttachmentDiagnosisTransport: AttachmentAdapter {
 @MainActor private final class AttachmentDiagnosisInput {
     let probe = AttachmentDiagnosisProbe()
     var hasTarget = false
+    var pinFailure: Error?
     var pins = 0
     var probeBindings = 0
 }
@@ -59,7 +60,7 @@ private actor AttachmentDiagnosisTransport: AttachmentAdapter {
     let transport: AttachmentDiagnosisTransport
     let imageID: UUID
 
-    init(browser: AttachmentBrowser) async throws {
+    init(browser: AttachmentBrowser, resolveOnClick: Bool) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-diagnosis-" + UUID().uuidString)
         let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
         let input = AttachmentDiagnosisInput()
@@ -74,11 +75,13 @@ private actor AttachmentDiagnosisTransport: AttachmentAdapter {
             let owner = TrayOwner(store: store, root: root, adapter: transport, policy: .init(), captureEntry: true,
                 pin: {
                     input.pins += 1
+                    if let error = input.pinFailure { throw error }
                     guard input.hasTarget else {
                         throw RiftletError.adapterUnavailable("No verified target existed at selection; image retained")
                     }
                     return Task { try await transport.captureTarget() }
                 }, permission: { _, _ in .granted }, notify: changed, report: report)
+            owner.resolvesAttachmentTargetsOnClick = resolveOnClick
             owner.attachmentFailureProbe = {
                 input.probeBindings += 1
                 return .init(browser: browser, run: { await input.probe.run() })
@@ -107,9 +110,9 @@ private actor AttachmentDiagnosisTransport: AttachmentAdapter {
 
 @MainActor @Suite(.serialized)
 struct TrayAttachmentDiagnosisTests {
-    private func withFixture(browser: AttachmentBrowser = .chrome,
+    private func withFixture(browser: AttachmentBrowser = .chrome, resolveOnClick: Bool = false,
                              _ test: (AttachmentDiagnosisFixture) async throws -> Void) async throws {
-        let fixture = try await AttachmentDiagnosisFixture(browser: browser)
+        let fixture = try await AttachmentDiagnosisFixture(browser: browser, resolveOnClick: resolveOnClick)
         do { try await test(fixture) }
         catch { await fixture.close(); throw error }
         await fixture.close()
@@ -139,6 +142,75 @@ struct TrayAttachmentDiagnosisTests {
             #expect(await !fixture.tray.updateRequiresTrayToFinish(), "A canceled drag must not keep updates waiting")
             #expect(fixture.tray.visibleIDs == [fixture.imageID])
             #expect(await fixture.transport.appends == 0)
+        }
+    }
+
+    private final class DragSource: ThumbnailHit.HitView {
+        var launches = 0
+        override func startDragging(_ item: NSDraggingItem, event: NSEvent) { launches += 1 }
+    }
+
+    @Test(arguments: ["denied", "revoked", "noBrowser", "script"])
+    func attachmentErrorsWaitForAnInsideReleaseAndNeverInterruptDragging(reason: String) async throws {
+        _ = NSApplication.shared
+        try await withFixture(resolveOnClick: true) { fixture in
+            let tray = fixture.tray
+            let row = try fixture.row()
+            let denied = reason == "denied" || reason == "revoked"
+            switch reason {
+            case "denied": fixture.input.pinFailure = WebAdapterError.nativeEventFailed(-1743)
+            case "revoked": fixture.input.pinFailure = DraftAutomationUnavailable(state: .denied)
+            case "script": fixture.input.pinFailure = WebAdapterError.nativeEventFailed(12)
+            default: fixture.input.pinFailure = WebAdapterError.browserNotFrontmost
+            }
+            var guides = 0
+            tray.attachmentPermissionRequired = { guides += 1 }
+            fixture.input.probe.immediateResult = .permissionDenied
+            let window = NSWindow(contentRect: NSRect(x: 10_000, y: 10_000, width: 140, height: 60),
+                                  styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            let source = DragSource(frame: NSRect(x: 0, y: 0, width: 100, height: 60))
+            window.contentView?.addSubview(source)
+            window.orderFront(nil)
+            defer {
+                source.abort(); source.cancelOriginalPreparation(); _ = source.finishDrag([])
+                window.close()
+            }
+            source.configure(row: row, module: tray)
+            source.mouseButtonIsDown = { true }
+            source.mouseReleaseCount = { 1 }
+            source.originalPrepared(fixture.root.appendingPathComponent("media/one.png"))
+            @MainActor func send(_ type: NSEvent.EventType, x: CGFloat = 15) throws {
+                let event = try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: 20),
+                    modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                    context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+                NSApp.sendEvent(event)
+            }
+            try send(.leftMouseDown)
+            try #require(source.held != nil && tray.pointer.isHolding)
+            #expect(guides == 0 && tray.boardFeedback == nil && tray.feedbackHeight == 0)
+            try send(.leftMouseDragged, x: 45)
+            try #require(source.launches == 1 && tray.dragOriginalInUse(row.id))
+            _ = source.finishDrag([])
+            try send(.leftMouseUp, x: 45)
+            try send(.leftMouseDown)
+            try send(.leftMouseUp, x: 120)
+            #expect(!tray.dragOriginalInUse(row.id) && !tray.pointer.isHolding)
+            #expect(guides == 0 && tray.boardFeedback == nil && fixture.input.probe.calls == 0)
+            #expect(await !tray.updateRequiresTrayToFinish())
+
+            try send(.leftMouseDown)
+            #expect(guides == 0 && tray.boardFeedback == nil)
+            try send(.leftMouseUp)
+            try await waitUntil { tray.boardFeedback != nil }
+            await tray.attachmentDiagnosisTask?.value
+            let message = try #require(tray.boardFeedback)
+            #expect(message.contains(denied ? "自动化" : (reason == "script" ? "JavaScript" : "草稿")))
+            #expect((tray.boardFeedbackRecovery == .attachmentPermission) == denied)
+            #expect(guides == (denied ? 1 : 0))
+            #expect(fixture.input.probeBindings == 0 && fixture.input.probe.calls == 0)
+            #expect(await fixture.transport.appends == 0)
+            #expect(try await fixture.store.asset(id: row.id)?.visibility == .visible)
         }
     }
 

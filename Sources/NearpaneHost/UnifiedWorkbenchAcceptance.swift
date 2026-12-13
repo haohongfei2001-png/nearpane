@@ -543,6 +543,10 @@ enum UnifiedWorkbenchAcceptance {
                             mainWindowGeometry.append([
                                 "phase": phase, "uptime": ProcessInfo.processInfo.systemUptime,
                                 "windowNumber": window.windowNumber, "mainFrame": NSStringFromRect(main),
+                                "contentSize": NSStringFromSize(window.contentRect(forFrameRect: main).size),
+                                "contentMinimum": NSStringFromSize(window.contentMinSize),
+                                "outerMinimum": NSStringFromSize(window.frameRect(forContentRect:
+                                    NSRect(origin: .zero, size: window.contentMinSize)).size),
                                 "sidebarFrame": NSStringFromRect(sidebarFrame), "visibleFrame": NSStringFromRect(desktopFrame),
                                 "requestedFrame": requested.map(NSStringFromRect) as Any? ?? NSNull(),
                                 "liveResize": window.inLiveResize, "pressedMouseButtons": NSEvent.pressedMouseButtons,
@@ -590,6 +594,25 @@ enum UnifiedWorkbenchAcceptance {
                         try check("main-window-resize-navigation-restored", navigation.selectedSectionIdentifier == "modules" && navigationConverged,
                                   detail: "A second physical click restores the existing module page, with the same main window still clear of the sidebar after its navigation layout settles.", required: true)
                         pictures.append(try await capture(window, name: "main-window-resize-clearance", to: output))
+
+                        // AX observations alternated between 550 and 552. Feed
+                        // the same outer size to the NSWindow twice, and check
+                        // both against the native content minimum independently.
+                        let fitted = window.frame
+                        let request = NSRect(x: fitted.minX, y: fitted.maxY - 550, width: 740, height: 550)
+                        let available = NSSize(width: desktopFrame.maxX - panel.frame.maxX, height: desktopFrame.height)
+                        let nativeMinimum = window.frameRect(forContentRect:
+                            NSRect(x: 0, y: 0, width: 740, height: 520)).size
+                        let expected = NSSize(width: min(available.width, max(request.width, nativeMinimum.width)),
+                                              height: min(available.height, max(request.height, nativeMinimum.height)))
+                        for attempt in 1...2 {
+                            window.setFrame(request, display: true)
+                            _ = observeMainWindow("minimum-request-\(attempt)", requested: request)
+                            let clear = try await waitForMainWindow("minimum-readback-\(attempt)")
+                            try check("main-window-native-minimum-\(attempt)", clear && window.frame.size == expected,
+                                      detail: "Requested \(request.size), native minimum \(nativeMinimum), available \(available), actual \(window.frame.size).",
+                                      required: true)
+                        }
                     }
                     pictures.append(try await capture(panel, name: "sidebar-native-" + side.rawValue, to: output))
                     if side == .bottom {

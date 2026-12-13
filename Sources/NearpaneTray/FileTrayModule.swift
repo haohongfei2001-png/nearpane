@@ -29,10 +29,12 @@ public final class FileTrayModule: HostModule {
     @ObservationIgnored private let attachmentService: (any SavedFileAttaching)?
     @ObservationIgnored private var attachmentTasks: [UUID: (file: UUID, task: Task<SavedFileAttachmentOutcome, Error>)] = [:]
     @ObservationIgnored public var attachmentPermissionRequired: (() -> Void)?
-    @ObservationIgnored private var latestAttachment: UUID?
-    @ObservationIgnored private var attachmentRequests: [UUID: UUID] = [:]
+    @ObservationIgnored private var latestAttachment: (request: UUID, file: SavedTrayFile)?
+    // Every click has its own operation. Only the newest click for a copy
+    // owns its progress indicator, even if an older delivery is still settling.
+    private var attachmentRequests: [UUID: UUID] = [:]
     private(set) var attachmentIssues: [UUID: String] = [:]
-    private(set) var attachingFileIDs = Set<UUID>()
+    var attachingFileIDs: Set<UUID> { Set(attachmentRequests.keys) }
     private(set) var attachmentFeedback: String?
     private(set) var confirmedFileID: UUID?
     private var attachmentNeedsAttention = false
@@ -81,6 +83,9 @@ public final class FileTrayModule: HostModule {
 
     private func beginAction() {
         actionRevision &+= 1
+        clearAttachmentFeedback()
+    }
+    private func clearAttachmentFeedback() {
         clearConfirmation?.cancel()
         clearConfirmation = nil
         confirmedFileID = nil
@@ -200,10 +205,18 @@ public final class FileTrayModule: HostModule {
     }
 
     func attach(_ file: SavedTrayFile, eventUptime: TimeInterval = ProcessInfo.processInfo.systemUptime) {
-        guard active, archivedFiles.contains(where: { $0 == file }) else { return }
+        guard active else { return }
+        guard archivedFiles.contains(file) else {
+            // A context menu may outlive the row it refers to. Never redirect
+            // that click to a replacement with the same UUID and filename.
+            beginAction()
+            attachmentNeedsAttention = true
+            attachmentFeedback = "“\(file.url.lastPathComponent)”已移动或更改，请重新选择。"
+            return
+        }
         let request = UUID(), token = generation
         beginAction()
-        latestAttachment = request
+        latestAttachment = (request, file)
         attachmentRequests[file.id] = request
         attachmentIssues[file.id] = nil
         attachmentFeedback = "正在附加“\(file.url.lastPathComponent)”…"
@@ -213,12 +226,11 @@ public final class FileTrayModule: HostModule {
             // source hashing, asynchronous file read or later user navigation.
             let operation = try attachmentService.attach(file, root: savedFilesDirectory, eventUptime: eventUptime)
             attachmentTasks[request] = (file.id, operation)
-            attachments += 1; attachingFileIDs.insert(file.id)
+            attachments += 1
             Task {
                 defer {
                     attachmentTasks[request] = nil
                     attachments -= 1
-                    attachingFileIDs = Set(attachmentTasks.values.map(\.file))
                     resumeWaiters()
                 }
                 do {
@@ -239,13 +251,13 @@ public final class FileTrayModule: HostModule {
         guard attachmentRequests[file.id] == request else { return }
         attachmentRequests[file.id] = nil
         attachmentIssues[file.id] = needsAttention ? message : nil
-        if latestAttachment == request {
+        if latestAttachment?.request == request {
             attachmentNeedsAttention = needsAttention
             if !needsAttention {
                 confirmedFileID = file.id
                 clearConfirmation = Task { [weak self] in
                     do { try await Task.sleep(for: .seconds(2)) } catch { return }
-                    guard let self, self.latestAttachment == request else { return }
+                    guard let self, self.latestAttachment?.request == request else { return }
                     self.confirmedFileID = nil
                 }
             }
@@ -259,7 +271,7 @@ public final class FileTrayModule: HostModule {
         switch error {
         case SavedFileAttachmentError.permissionDenied, WebAdapterError.nativeEventFailed(-1743):
             notice = "请在系统设置「隐私与安全性 → 自动化」中允许 Nearpane 控制当前浏览器。"
-            if latestAttachment == request { attachmentPermissionRequired?() }
+            if latestAttachment?.request == request { attachmentPermissionRequired?() }
         case SavedFileAttachmentError.permissionUnconfirmed, WebAdapterError.nativeEventFailed(-1744):
             notice = "未能确认浏览器权限。请回到目标草稿后再点文件，也可直接拖入。"
         case WebAdapterError.nativeSelectionChanged, WebAdapterError.captureSuperseded:
@@ -272,6 +284,12 @@ public final class FileTrayModule: HostModule {
             notice = "附加组件暂时无法读取，文件已保留，可拖出使用。"
         case SavedFileAttachmentError.fileTooLarge:
             notice = "当前草稿每个文件最多支持 512 MB，文件已保留。"
+        case SavedFileAttachmentError.fileUnavailable:
+            notice = "保存副本暂时无法读取，请检查文件后再点击。"
+            Task { await refresh() }
+        case let cause where DownloadFileCollection.isMissing(cause):
+            notice = "保存副本已移动或找不到，请重新选择文件。"
+            Task { await refresh() }
         case is TrayFileSourceChanged:
             notice = "保存副本已变化，请核对文件后再点击。"
             Task { await refresh() }
@@ -404,6 +422,47 @@ public final class FileTrayModule: HostModule {
             if active { Task { await refresh() } }
         } catch { preferencesIssue = "文件显示时间未能保存，原设置已保留。" }
     }
+    // A successful deletion, rename or atomic save invalidates staged bytes
+    // for that copy. Do not let its late receipt mark the replacement, prompt
+    // for permissions or leave the archive saying “正在附加” indefinitely.
+    // The operations remain counted for shutdown until their cleanup finishes.
+    private func retireAttachments(for ids: Set<UUID>) {
+        guard !ids.isEmpty else { return }
+        if let latestAttachment, ids.contains(latestAttachment.file.id) {
+            let file = latestAttachment.file
+            let pending = attachmentRequests[file.id] == latestAttachment.request
+            // Keep an already reported error visible when a missing file
+            // disappears from the inventory. Remove any success indicator.
+            if attachmentNeedsAttention { self.latestAttachment = nil }
+            else { clearAttachmentFeedback() }
+            if pending {
+                // The browser may already have accepted the earlier bytes.
+                attachmentNeedsAttention = true
+                attachmentFeedback = "“\(file.url.lastPathComponent)”已移动或更改，请先核对草稿。"
+            }
+        }
+        for id in ids {
+            attachmentRequests[id] = nil
+            attachmentIssues[id] = nil
+        }
+        for entry in attachmentTasks.values where ids.contains(entry.file) { entry.task.cancel() }
+    }
+
+    private func reconcileAttachments(with inventory: TrayFileInventory) {
+        guard !attachmentTasks.isEmpty || !attachmentIssues.isEmpty || latestAttachment != nil else { return }
+        var tracked = Set(attachmentTasks.values.map(\.file)).union(attachmentIssues.keys)
+        if let latestAttachment { tracked.insert(latestAttachment.file.id) }
+        var previous: [UUID: SavedTrayFile] = [:]
+        for file in archivedFiles where tracked.contains(file.id) { previous[file.id] = file }
+        var invalidated = Set<UUID>()
+        for current in inventory.files where tracked.remove(current.id) != nil {
+            if previous[current.id] != current { invalidated.insert(current.id) }
+        }
+        // A partial scan cannot prove deletion, only a changed occupant.
+        if !inventory.incomplete { invalidated.formUnion(tracked) }
+        retireAttachments(for: invalidated)
+    }
+
     func refresh() async {
         let token = generation
         readRevision &+= 1
@@ -411,12 +470,8 @@ public final class FileTrayModule: HostModule {
         do {
             let inventory = try await store.inventory(now: .now)
             guard request == readRevision else { return }
+            reconcileAttachments(with: inventory)
             archivedFiles = inventory.files
-            if !inventory.incomplete && (!attachmentIssues.isEmpty || !attachmentRequests.isEmpty) {
-                let retained = Set(inventory.files.map(\.id))
-                attachmentIssues = attachmentIssues.filter { retained.contains($0.key) }
-                attachmentRequests = attachmentRequests.filter { retained.contains($0.key) }
-            }
             if generation == token {
                 readIssue = inventory.incomplete ? "部分文件暂时无法读取，已保留保存的文件。" : nil
             }
@@ -656,10 +711,7 @@ public final class FileTrayModule: HostModule {
         }
         readRevision &+= 1
         archivedFiles.removeAll { removed.contains($0.id) }
-        for id in removed {
-            attachmentRequests[id] = nil
-            attachmentIssues[id] = nil
-        }
+        retireAttachments(for: removed)
         if active { publishVisibleFiles() }
         if request == mutationRevision, let failed = selected.first(where: { !removed.contains($0.id) }) {
             let count = selected.count - removed.count
@@ -678,6 +730,7 @@ public final class FileTrayModule: HostModule {
         do {
             let renamed = try await store.rename(file, to: name)
             readRevision &+= 1
+            if renamed != file { retireAttachments(for: [file.id]) }
             if let index = archivedFiles.firstIndex(where: { $0.id == file.id }) { archivedFiles[index] = renamed }
             if active { publishVisibleFiles() }
             return true

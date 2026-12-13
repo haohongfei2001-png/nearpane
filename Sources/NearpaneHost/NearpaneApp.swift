@@ -452,6 +452,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     private let settingsPreview = SettingsPreviewExposure()
     private var settingsWindowOpen = false
     private var settingsConstraintPending = false
+    private var settingsFitAfterRelease = false
     private var settingsPlacement: MainWindowPlacement?
     private var settings: NSWindowController?
     private var statusItem: NSStatusItem?
@@ -1429,7 +1430,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         if settings == nil {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 920, height: 660),
                                   styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
-            window.contentMinSize = NSSize(width: 740, height: 520)
+            window.contentMinSize = MainWindowGeometry.minimumContentSize
             window.title = "Nearpane"
             window.identifier = .init("nearpane-main-window")
             window.tabbingMode = .disallowed
@@ -1473,6 +1474,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     @objc private func settingsClosing(_ note: Notification) {
+        settingsFitAfterRelease = false
         modules?.permissions.setManagementRequirements(nil)
         modules?.permissions.dismissGuidance()
         #if canImport(SaytileKit)
@@ -1487,6 +1489,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         settings?.window?.contentView = nil
     }
     @objc private func settingsWithdrawing(_ note: Notification) {
+        settingsFitAfterRelease = false
         modules?.permissions.setManagementRequirements(nil)
         modules?.permissions.dismissGuidance()
         #if canImport(SaytileKit)
@@ -1515,21 +1518,30 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
     }
 
+    // A title-bar move can deliver its last didMove while the mouse is
+    // still held. Unlike resizing there is no didEndMove. The first AppKit
+    // update after release must use the user's final frame, never a snapshot.
+    func applicationDidUpdate(_ notification: Notification) {
+        guard settingsFitAfterRelease, NSEvent.pressedMouseButtons == 0 else { return }
+        settingsFitAfterRelease = false
+        if settingsWindowOpen { constrainSettingsWindow() }
+    }
+
     private func constrainSettingsWindow(afterLayout: Bool = true) {
         guard let window = settings?.window else { return }
         if afterLayout {
             guard !settingsConstraintPending else { return }
             settingsConstraintPending = true
-            // An open action can arrive while its initiating mouse button is
-            // still down. Keep one later opportunity without moving a window
-            // while the user is dragging or resizing it. Read the final panel
-            // frame after coalescing its content and placement changes.
+            // Coalesce content, sidebar and window notifications. Defer the
+            // final fit for the whole gesture, even across several event turns.
             DispatchQueue.main.async { [weak self, weak window] in
                 guard let self else { return }
                 self.settingsConstraintPending = false
                 guard let window, self.settings?.window === window,
-                      self.settingsWindowOpen, window.isVisible,
-                      !window.inLiveResize, NSEvent.pressedMouseButtons == 0 else { return }
+                      self.settingsWindowOpen, window.isVisible, !window.isMiniaturized,
+                      !window.inLiveResize, !window.styleMask.contains(.fullScreen) else { return }
+                self.settingsFitAfterRelease = NSEvent.pressedMouseButtons != 0
+                guard !self.settingsFitAfterRelease else { return }
                 window.contentView?.layoutSubtreeIfNeeded()
                 self.constrainSettingsWindow(afterLayout: false)
             }
@@ -1553,10 +1565,13 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         let workArea = settingsWorkArea(on: screen)
         let displayID = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
         guard var placement = MainWindowPlacement(current: window.frame, displayID: displayID,
-            in: workArea, previous: settingsPlacement) else { return }
+            in: workArea, previous: settingsPlacement, minimumFrameSize: MainWindowGeometry.minimumFrameSize(of: window))
+        else { return }
         let availableContent = window.contentRect(forFrameRect: workArea).size
-        window.contentMinSize = NSSize(width: min(740, max(0, availableContent.width)),
-                                       height: min(520, max(0, availableContent.height)))
+        let minimum = MainWindowGeometry.minimumContentSize
+        let limit = NSSize(width: min(minimum.width, max(0, availableContent.width)),
+                           height: min(minimum.height, max(0, availableContent.height)))
+        if window.contentMinSize != limit { window.contentMinSize = limit }
         placement.apply { fitted in
             window.setFrame(fitted, display: window.isVisible)
             return window.frame
@@ -1576,7 +1591,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
 
     func windowWillUseStandardFrame(_ window: NSWindow, defaultFrame newFrame: NSRect) -> NSRect {
         guard window === settings?.window, let screen = window.screen else { return newFrame }
-        return MainWindowGeometry.fitting(newFrame, in: settingsWorkArea(on: screen)) ?? newFrame
+        return MainWindowGeometry.fitting(newFrame, in: settingsWorkArea(on: screen),
+                                          minimumFrameSize: MainWindowGeometry.minimumFrameSize(of: window)) ?? newFrame
     }
 
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
@@ -1585,7 +1601,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         // only to shrink afterward. Final fitting still handles its origin.
         guard sender === settings?.window, sender.inLiveResize,
               !sender.styleMask.contains(.fullScreen), let screen = sender.screen else { return frameSize }
-        return MainWindowGeometry.liveResizeSize(frameSize, current: sender.frame, in: settingsWorkArea(on: screen))
+        return MainWindowGeometry.liveResizeSize(frameSize, current: sender.frame, in: settingsWorkArea(on: screen),
+                                                 minimumFrameSize: MainWindowGeometry.minimumFrameSize(of: sender))
     }
 
     func windowDidResize(_ notification: Notification) {
@@ -1601,6 +1618,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         guard let window = notification.object as? NSWindow, window === settings?.window else { return }
         // Native layout tools can set size and origin in separate calls. The
         // later move must use the same final-frame constraint as the resize.
+        constrainSettingsWindow()
+    }
+
+    func windowDidExitFullScreen(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === settings?.window else { return }
         constrainSettingsWindow()
     }
 

@@ -287,6 +287,8 @@ import Testing
         module.attach(latest)
         for _ in 0..<500 where module.attachments == 2 { await Task.yield() }
         #expect(module.attachments == 1)
+        #expect(!module.attachingFileIDs.contains(latest.id))
+        #expect(module.attachingFileIDs.contains(first.id) == !retrySameFile)
         gate.continuation.finish()
         await module.finishStopping()
         #expect(module.attachmentFeedback?.contains(latest.url.lastPathComponent) == true)
@@ -302,6 +304,95 @@ import Testing
             await module.finishStopping()
             #expect(module.attachmentIssues.isEmpty)
         }
+    }
+
+    @Test func aMissingCopyDoesNotPromiseThatAnImmediateRetryWillWork() async throws {
+        let root = try root()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("draft.txt")
+        try Data("original".utf8).write(to: source)
+        let service = FileActionService()
+        let module = FileTrayModule(store: TrayFileStore(root: root.appendingPathComponent("saved")), attachmentService: service)
+        try module.start()
+        defer { module.stop() }
+        await module.importFiles([source])
+        let saved = try #require(module.archivedFiles.first)
+        try FileManager.default.removeItem(at: saved.url)
+        service.pending = Task { throw CocoaError(.fileReadNoSuchFile) }
+        module.attach(saved)
+        await module.finishStopping()
+        let message = try #require(module.feedback)
+        #expect(message.contains("draft.txt") && message.contains("找不到"))
+        #expect(module.confirmedFileID == nil && module.attachingFileIDs.isEmpty)
+        #expect(service.presses.count == 1)
+        #expect(try Data(contentsOf: source) == Data("original".utf8))
+    }
+
+    @Test(arguments: ["trash", "replace", "rename"])
+    func changingACopyRetiresOnlyItsOwnPendingDelivery(_ change: String) async throws {
+        let root = try root()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let sources = ["A.txt", "B.txt"].map { root.appendingPathComponent($0) }
+        for source in sources { try Data("original".utf8).write(to: source) }
+        let service = FileActionService()
+        let module = FileTrayModule(store: TrayFileStore(root: root.appendingPathComponent("saved")), attachmentService: service)
+        try module.start()
+        defer { module.stop() }
+        await module.importFiles(sources)
+        let original = try #require(module.archivedFiles.first { $0.url.lastPathComponent == "A.txt" })
+        let other = try #require(module.archivedFiles.first { $0.url.lastPathComponent == "B.txt" })
+        let first = AsyncStream<Void>.makeStream(), second = AsyncStream<Void>.makeStream()
+        defer { first.continuation.finish(); second.continuation.finish() }
+        let inFlight = Task<SavedFileAttachmentOutcome, Error> {
+            for await _ in first.stream { break }
+            return .submitted
+        }
+        let unrelated = Task<SavedFileAttachmentOutcome, Error> {
+            for await _ in second.stream { break }
+            return .submitted
+        }
+        service.pending = unrelated
+        module.attach(other)
+        service.pending = inFlight
+        module.attach(original)
+        await module.refresh()
+        #expect(!inFlight.isCancelled && module.attachingFileIDs == [original.id, other.id])
+        switch change {
+        case "trash":
+            let trash = root.appendingPathComponent("removed")
+            module.moveSavedFileToTrash = { try FileManager.default.moveItem(at: $0, to: trash) }
+            let removed = await module.removeFiles([original.id])
+            try #require(removed == [original.id])
+        case "replace":
+            try Data("replacement".utf8).write(to: original.url, options: .atomic)
+            await module.refresh()
+            let current = try #require(module.archivedFiles.first { $0.id == original.id })
+            try #require(current.identity != original.identity && current.url == original.url)
+            #expect(module.attachmentFeedback?.contains("核对草稿") == true)
+        default:
+            let renamed = await module.renameFile(original, to: "renamed.txt")
+            try #require(renamed)
+        }
+        #expect(inFlight.isCancelled && !unrelated.isCancelled)
+        #expect(module.attachingFileIDs == [other.id])
+        first.continuation.finish()
+        second.continuation.finish()
+        await module.finishStopping()
+        #expect(module.confirmedFileID == nil && module.attachmentIssues.isEmpty)
+        #expect(module.attachmentFeedback?.contains("正在附加") != true)
+        module.attach(original)
+        #expect(service.presses.count == 2 && module.feedback?.contains("重新选择") == true)
+        if change == "replace" {
+            let replacement = try #require(module.archivedFiles.first { $0.id == original.id })
+            service.pending = nil
+            module.attach(replacement)
+            await module.finishStopping()
+            #expect(service.presses.count == 3 && module.confirmedFileID == replacement.id)
+            try Data("newer".utf8).write(to: replacement.url, options: .atomic)
+            await module.refresh()
+            #expect(module.confirmedFileID == nil && module.attachmentFeedback == nil)
+        }
+        #expect(try Data(contentsOf: sources[0]) == Data("original".utf8))
     }
 
     @Test func fileBoardPrimaryActionIsIndependentAndDoesNotConsumeTheSavedCopy() async throws {

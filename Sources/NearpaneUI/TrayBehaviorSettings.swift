@@ -89,6 +89,8 @@ struct TrayBehaviorSettings: View {
 
 struct FileBehaviorSettings: View {
     let module: FileTrayModule
+    let permissions: ProductPermissions
+    @SwiftUI.State private var settingsOpenFailed = false
     var body: some View {
         Form {
             Section {
@@ -98,17 +100,23 @@ struct FileBehaviorSettings: View {
                     if !module.active {
                         Text("启用文件板后开始收录。").font(.caption).foregroundStyle(.secondary)
                     } else if let issue = module.downloadsIssue {
-                        Text(issue).font(.caption).foregroundStyle(.secondary)
+                        Text(settingsOpenFailed && module.downloadsPermissionRequired
+                             ? "未能打开系统设置。请在「隐私与安全性 → 文件与文件夹」中允许 Nearpane 访问下载文件夹。"
+                             : issue)
+                            .font(.caption).foregroundStyle(.secondary)
                             .accessibilityIdentifier("settings-file-downloads-issue")
                         HStack {
                             if module.downloadsPermissionRequired {
                                 Button("打开系统设置…") {
-                                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders") {
-                                        NSWorkspace.shared.open(url)
+                                    let opened = permissions.openRelatedSystemSettings {
+                                        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders") else { return false }
+                                        return NSWorkspace.shared.open(url)
                                     }
+                                    settingsOpenFailed = !opened
                                 }
+                                .accessibilityIdentifier("settings-file-downloads-permission")
                             }
-                            Button("重试") { module.retryDownloads() }
+                            Button("重试") { settingsOpenFailed = false; module.retryDownloads() }
                                 .accessibilityIdentifier("settings-file-downloads-retry")
                         }
                     } else if !module.downloadsAreObserved {
@@ -139,6 +147,7 @@ struct FileBehaviorSettings: View {
                 Text("到期后文件从默认视图收起，仍可在侧栏下滑查看。保存副本会保留。")
             }
         }.formStyle(.grouped).controlSize(.small)
+        .onChange(of: module.downloadsPermissionRequired) { _, _ in settingsOpenFailed = false }
     }
 }
 #endif

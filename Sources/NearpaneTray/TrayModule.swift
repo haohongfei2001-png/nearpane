@@ -16,6 +16,7 @@ struct TrayPress {
     let target: Task<TargetLease, Error>
     var fromHistory = false
     var targetFailureNotice: String? = nil
+    var targetPermissionDenied = false
     var requestsAttachmentAccess = false
     var failureProbe: TrayAttachmentFailureProbe? = nil
 }
@@ -1575,6 +1576,22 @@ public final class TrayModule: HostModule {
         dismissBoardAttachmentFeedback()
         backgroundAttachmentIssue = nil
         let feedbackEpoch = feedbackPresentationEpoch
+        // A physical down must pin the target, but can still become an
+        // ordinary drag. Do not resize the board or open a permission guide
+        // underneath the pointer while the gesture is undecided.
+        let canDrag = productAttachments && pressedThumbnail?.row?.id == row.id && pointer.isHolding
+        func failedTarget(_ error: Error, _ notice: String, denied: Bool = false,
+                          diagnose: Bool = false) -> TrayPress? {
+            if !canDrag {
+                generalIssue = notice
+                generalIssueRequiresAttachmentPermission = denied
+            }
+            guard productAttachments else { return nil }
+            return .init(id: row.id, revision: row.visibilityRevision, epoch: interaction,
+                         feedbackEpoch: feedbackEpoch, target: Task { throw error }, fromHistory: history,
+                         targetFailureNotice: notice, targetPermissionDenied: denied,
+                         failureProbe: diagnose ? owner.attachmentFailureProbe() : nil)
+        }
         do {
             try owner.checkAsset(row.image)
             let target = try owner.pinAtEvent?(eventUptime) ?? owner.pinTarget()
@@ -1585,7 +1602,9 @@ public final class TrayModule: HostModule {
                          feedbackEpoch: feedbackEpoch, target: target, fromHistory: history,
                          failureProbe: owner.attachmentFailureProbe())
         } catch ImportedAttachmentError.previousAttempt {
-            generalIssue = "这张截图已有旧版附加记录。请在原草稿核对结果。"
+            let notice = "这张截图已有旧版附加记录。请在原草稿核对结果。"
+            if canDrag { return failedTarget(ImportedAttachmentError.previousAttempt, notice) }
+            generalIssue = notice
             return nil
         } catch let unavailable as DraftAutomationUnavailable {
             permissionRequest = UUID(); permissionInspection = UUID()
@@ -1593,42 +1612,47 @@ public final class TrayModule: HostModule {
             mayAttach = false
             automationPermissionState = unavailable.state; checkedAttachmentBrowser = nil
             attachmentAccessNotice = unavailable.state.attachmentNotice
-            if unavailable.state == .denied { attachmentPermissionRequired?() }
             owner.webAdapter?.retirePreparedTargets()
             // Retire old browser work without consuming this mouse-down.
-            // Only its matching release inside the same thumbnail may ask
-            // for permission. A drag, interrupted press or denial still cancels.
+            // Only a matching release inside this thumbnail may ask for
+            // permission or explain an existing denial.
             let requestAccess = unavailable.state == .notRequested && productAttachments
-            cancelInteraction(preservingPointer: requestAccess && pressedThumbnail?.row?.id == row.id)
+            cancelInteraction(preservingPointer: canDrag)
             observe?.cancel()
             if requestAccess {
                 return attachmentAccessPress(row, fromHistory: history)
             }
+            if canDrag, let notice = attachmentAccessNotice {
+                return failedTarget(unavailable, notice, denied: unavailable.state == .denied)
+            }
             generalIssue = attachmentAccessNotice
+            if unavailable.state == .denied { attachmentPermissionRequired?() }
             return nil
         } catch AcceptanceBrowserRoute.ScriptError.javaScriptFromAppleEventsDenied {
             browserJavaScriptDenied = true
-            generalIssue = "请在浏览器「查看 → 开发者」中允许 Apple 事件中的 JavaScript，再点截图重试；原图已保留。"
+            let notice = "请在浏览器「查看 → 开发者」中允许 Apple 事件中的 JavaScript，再点截图重试；原图已保留。"
+            if canDrag { return failedTarget(AcceptanceBrowserRoute.ScriptError.javaScriptFromAppleEventsDenied, notice) }
+            generalIssue = notice
             return nil
         } catch {
+            // An exact refusal or missing browser is already explained. Do
+            // not diagnose a different foreground process after release.
             let notice: String
-            var permissionDenied = false
             switch error as? WebAdapterError {
             case .nativeEventFailed(-1743):
                 permissionInspection = UUID()
                 automationPermissionState = .denied; checkedAttachmentBrowser = nil
-                attachmentPermissionRequired?()
-                permissionDenied = true
-                notice = "请在系统设置「隐私与安全性 → 自动化」中允许 Nearpane 控制当前浏览器，再点截图重试；原图已保留。"
+                return failedTarget(error, "请在系统设置「隐私与安全性 → 自动化」中允许 Nearpane 控制当前浏览器，再点截图重试；原图已保留。",
+                                    denied: true)
             case .nativeEventFailed(-1744):
                 permissionInspection = UUID()
                 automationPermissionState = .notRequested; checkedAttachmentBrowser = nil
                 return productAttachments ? attachmentAccessPress(row, fromHistory: history) : nil
             case .nativeEventFailed(12):
                 browserJavaScriptDenied = true
-                notice = "请在浏览器「查看 → 开发者」中允许 Apple 事件中的 JavaScript，再点截图重试；原图已保留。"
+                return failedTarget(error, "请在浏览器「查看 → 开发者」中允许 Apple 事件中的 JavaScript，再点截图重试；原图已保留。")
             case .browserNotFrontmost:
-                notice = "请打开要接收截图的浏览器草稿，再点截图。"
+                return failedTarget(error, "请打开要接收截图的浏览器草稿，再点截图。")
             case .pageRejected:
                 notice = "当前草稿的附件入口暂未就绪，截图仍在原位，可直接重试。"
             case .nativeEventFailed:
@@ -1636,13 +1660,7 @@ public final class TrayModule: HostModule {
             default:
                 notice = "这次未能附加，截图仍在原位，可直接重试。"
             }
-            generalIssue = notice
-            generalIssueRequiresAttachmentPermission = permissionDenied
-            guard productAttachments else { return nil }
-            return .init(id: row.id, revision: row.visibilityRevision, epoch: interaction,
-                         feedbackEpoch: feedbackEpoch,
-                         target: Task { throw error }, fromHistory: history, targetFailureNotice: notice,
-                         failureProbe: owner.attachmentFailureProbe())
+            return failedTarget(error, notice, diagnose: true)
         }
     }
     func finishPress(_ press: TrayPress) async {
@@ -1739,7 +1757,11 @@ public final class TrayModule: HostModule {
                 ? "暂未确认结果，请查看草稿或再次点击。"
                 : "这次未能附加，截图仍在原位，可直接重试。")
             receiveAttachmentIssue(notice, feedbackEpoch: press.feedbackEpoch,
-                requiresPermission: generalIssue == notice && generalIssueRequiresAttachmentPermission)
+                                   requiresPermission: press.targetPermissionDenied)
+            if press.targetPermissionDenied, !cancelled, active, !hidden, !captureSessionActive,
+               press.feedbackEpoch == feedbackPresentationEpoch {
+                attachmentPermissionRequired?()
+            }
             await refresh()
             if !cancelled { diagnoseAttachmentFailure(press, owner: owner, replacing: notice) }
         }

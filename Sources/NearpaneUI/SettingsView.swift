@@ -411,7 +411,9 @@ public struct SettingsView: View {
             #endif
         case .files:
             fileSettings
-        case .general: MainWindowGeneralSettings(host: host, menuVisibilityChanged: menuVisibilityChanged)
+        case .general:
+            MainWindowGeneralSettings(host: host, menuVisibilityChanged: menuVisibilityChanged,
+                                      permissions: domains?.permissions)
         case .modules: ModuleManagementView(host: host, modules: domains, switches: moduleSwitches,
             open: { navigation.showModuleContent($0) }, canOpen: { id in
                 let page = SettingsNavigation.contentPage(for: id)
@@ -470,7 +472,7 @@ public struct SettingsView: View {
 
     @ViewBuilder private var fileSettings: some View {
         #if canImport(NearpaneTray)
-        if let files = domains?.fileTray { FileBehaviorSettings(module: files) }
+        if let domains { FileBehaviorSettings(module: domains.fileTray, permissions: domains.permissions) }
         #endif
     }
 

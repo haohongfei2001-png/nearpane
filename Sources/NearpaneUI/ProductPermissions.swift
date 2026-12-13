@@ -131,8 +131,22 @@ public final class ProductPermissions {
         updateSettingsHandoff { $0.begin(at: now, focus: focus) }
     }
 
-    private func observeSettingsHandoff() {
-        let now = ProcessInfo.processInfo.systemUptime, focus = Self.permissionFocus()
+    /// Folder access and login approval own their status outside the permission
+    /// list. Share only the sidebar handoff. Sample focus after a synchronous
+    /// open in case Settings is already in front. A failed launch must neither
+    /// arm a later unrelated visit nor undo an earlier permission handoff.
+    @discardableResult
+    func openRelatedSystemSettings(_ open: () -> Bool) -> Bool {
+        let session = lifecycle
+        guard open() else { return false }
+        if source != nil, lifecycle == session, !settingsHandoff.yieldsSidebar {
+            beginSettingsHandoff()
+        }
+        return true
+    }
+
+    func observeSettingsHandoff(_ focus: PermissionSettingsHandoff.Focus) {
+        let now = ProcessInfo.processInfo.systemUptime
         updateSettingsHandoff { $0.observe(focus, at: now) }
     }
 
@@ -201,7 +215,7 @@ public final class ProductPermissions {
                                (workspace, NSWorkspace.didTerminateApplicationNotification)] {
             let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 Task { @MainActor [weak self] in
-                    self?.observeSettingsHandoff()
+                    self?.observeSettingsHandoff(Self.permissionFocus())
                     self?.scheduleRefresh()
                 }
             }
@@ -421,7 +435,7 @@ public final class ProductPermissions {
             for _ in 0..<60 {
                 do { try await Task.sleep(for: .seconds(2)) } catch { return }
                 guard let self, source != nil else { return }
-                observeSettingsHandoff()
+                observeSettingsHandoff(Self.permissionFocus())
                 await refresh()
                 guard !Task.isCancelled else { return }
                 if requested.isEmpty { break }

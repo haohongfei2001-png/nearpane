@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import CoreGraphics
 import NearpaneCore
 
@@ -11,11 +11,12 @@ struct MainWindowPlacement {
     private(set) var applied: CGRect
     let needsAdjustment: Bool
 
-    init?(current: CGRect, displayID: UInt32?, in workArea: CGRect, previous: Self?) {
+    init?(current: CGRect, displayID: UInt32?, in workArea: CGRect, previous: Self?,
+          minimumFrameSize: CGSize = .zero) {
         // A move, zoom, resize or display transfer supersedes our last fit.
         let unchanged = previous.flatMap { $0.displayID == displayID && $0.applied == current ? $0 : nil }
         let preferred = unchanged?.preferred ?? current
-        guard let target = MainWindowGeometry.fitting(preferred, in: workArea) else { return nil }
+        guard let target = MainWindowGeometry.fitting(preferred, in: workArea, minimumFrameSize: minimumFrameSize) else { return nil }
         self.displayID = displayID
         self.preferred = preferred
         self.target = target
@@ -33,6 +34,14 @@ struct MainWindowPlacement {
 /// Fits the complete native window frame, including its title bar. Existing
 /// on-screen placement is preserved; only overflowing edges or size change.
 enum MainWindowGeometry {
+    static let minimumContentSize = CGSize(width: 740, height: 520)
+
+    /// AppKit's resize proposal and AXSize describe the entire window. The
+    /// title-bar height can vary with the live window's style and toolbar.
+    @MainActor static func minimumFrameSize(of window: NSWindow) -> CGSize {
+        window.frameRect(forContentRect: CGRect(origin: .zero, size: minimumContentSize)).size
+    }
+
     /// Our floating sidebar is excluded from the external AX avoidance service.
     /// The product's own window still needs an unobscured title bar after zoom.
     static func workArea(in visibleFrame: CGRect, sidebarFrame: CGRect?, edge: SurfaceEdge) -> CGRect {
@@ -58,18 +67,23 @@ enum MainWindowGeometry {
     /// Use the same work area for the native live-resize proposal and the
     /// final frame fit. Avoid temporarily offering an impossible outer size
     /// while the user is holding a window edge.
-    static func liveResizeSize(_ proposed: CGSize, current: CGRect, in workArea: CGRect) -> CGSize {
-        fitting(CGRect(origin: current.origin, size: proposed), in: workArea)?.size ?? proposed
+    static func liveResizeSize(_ proposed: CGSize, current: CGRect, in workArea: CGRect,
+                               minimumFrameSize: CGSize = .zero) -> CGSize {
+        fitting(CGRect(origin: current.origin, size: proposed), in: workArea,
+                minimumFrameSize: minimumFrameSize)?.size ?? proposed
     }
 
-    static func fitting(_ frame: CGRect, in visibleFrame: CGRect) -> CGRect? {
+    static func fitting(_ frame: CGRect, in visibleFrame: CGRect, minimumFrameSize: CGSize = .zero) -> CGRect? {
         let values = [frame.minX, frame.minY, frame.width, frame.height,
-                      visibleFrame.minX, visibleFrame.minY, visibleFrame.width, visibleFrame.height]
+                      visibleFrame.minX, visibleFrame.minY, visibleFrame.width, visibleFrame.height,
+                      minimumFrameSize.width, minimumFrameSize.height]
         guard !frame.isInfinite, !frame.isNull, !visibleFrame.isInfinite, !visibleFrame.isNull,
               values.allSatisfy(\.isFinite), frame.width > 0, frame.height > 0,
               visibleFrame.width > 0, visibleFrame.height > 0 else { return nil }
-        let width = min(frame.width, visibleFrame.width)
-        let height = min(frame.height, visibleFrame.height)
+        // Keep the ordinary content minimum on a roomy desktop. When the
+        // workbench leaves less room, retaining the entire title bar wins.
+        let width = min(max(frame.width, minimumFrameSize.width), visibleFrame.width)
+        let height = min(max(frame.height, minimumFrameSize.height), visibleFrame.height)
         // Keep the title-bar edge when a shorter work area requires resizing.
         return CGRect(x: min(max(frame.minX, visibleFrame.minX), visibleFrame.maxX - width),
                       y: min(max(frame.maxY - height, visibleFrame.minY), visibleFrame.maxY - height),

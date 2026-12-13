@@ -137,6 +137,41 @@ struct MainWindowGeometryTests {
             == CGSize(width: 910, height: 550))
     }
 
+    @Test(arguments: [CGFloat(28), CGFloat(30), CGFloat(32), CGFloat(48)])
+    func repeatedOuterResizeUsesLiveChromeAndKeepsTheTitleEdge(_ titleHeight: CGFloat) throws {
+        let area = CGRect(x: 0, y: 34, width: 778, height: 677)
+        let requested = CGRect(x: 0, y: 161, width: 740, height: 550)
+        let minimum = CGSize(width: 740, height: 520 + titleHeight)
+        let expectedHeight = max(requested.height, minimum.height)
+        let live = MainWindowGeometry.liveResizeSize(requested.size, current: area, in: area, minimumFrameSize: minimum)
+        #expect(live == CGSize(width: 740, height: expectedHeight))
+        var previous: MainWindowPlacement?
+        for _ in 0..<2 {
+            var placement = try #require(MainWindowPlacement(current: requested, displayID: 1, in: area,
+                                                            previous: previous, minimumFrameSize: minimum))
+            placement.apply { $0 }
+            #expect(placement.applied.maxY == requested.maxY)
+            #expect(placement.applied.size == live)
+            #expect(area.contains(placement.applied))
+            previous = placement
+        }
+    }
+
+    @Test func temporarySmallerWorkAreaCanShrinkBelowTheMinimumAndStillRestore() throws {
+        let room = CGRect(x: -1024, y: 30, width: 1024, height: 700)
+        let short = CGRect(x: -1024, y: 245, width: 712, height: 485)
+        let minimum = CGSize(width: 740, height: 552)
+        let preferred = CGRect(x: -960, y: 90, width: 810, height: 620)
+        var small = try #require(MainWindowPlacement(current: preferred, displayID: 5, in: short,
+                                                    previous: nil, minimumFrameSize: minimum))
+        small.apply { $0 }
+        #expect(small.applied == short)
+        var normal = try #require(MainWindowPlacement(current: small.applied, displayID: 5, in: room,
+                                                     previous: small, minimumFrameSize: minimum))
+        normal.apply { $0 }
+        #expect(normal.applied == preferred)
+    }
+
     @Test func invalidScreenGeometryDoesNotProduceAWindowMutation() {
         let frame = CGRect(x: 10, y: 10, width: 920, height: 692)
         #expect(MainWindowGeometry.fitting(frame, in: .zero) == nil)
