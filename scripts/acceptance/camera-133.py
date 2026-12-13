@@ -97,7 +97,10 @@ def main(app, out, tmp):
             hit = ctl("rowhit", *point, identifier)
             report.setdefault("hitTests", []).append(dict(point=point, node=node, hit=hit))
             save()
-            if hit.get("pid") != host or hit.get("topWindow",{}).get("pid") != host:
+            # Dock reports a full-display transparent WindowServer surface.
+            # AX hit-testing identifies the actual receiving process; require
+            # a visible window of that same PID at the hit, too.
+            if hit.get("pid") != host or not any(w.get("pid") == host for w in hit.get("axOwnerWindowsAtPoint", [])):
                 continue
             parents = hit.get("ancestors", [])
             exact = any(a.get("id") == identifier for a in parents)
