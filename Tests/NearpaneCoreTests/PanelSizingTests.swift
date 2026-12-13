@@ -242,6 +242,8 @@ struct PanelSizingTests {
         #expect(try work().width == 432)
         settings.measures[.reservedWidth] = .init(100, .percent)
         #expect(throws: WorkspaceFailure.minimumSize) { try work() }
+        settings.measures[.reservedWidth] = .init(780)
+        #expect(throws: WorkspaceFailure.minimumSize) { try work() }
         settings.measures[.reservedWidth] = .init(.nan)
         #expect(throws: WorkspaceFailure.invalidLayout) { try work() }
         settings.measures[.reservedWidth] = nil
