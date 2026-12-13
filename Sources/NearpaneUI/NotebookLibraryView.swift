@@ -159,7 +159,7 @@ struct NotebookLibraryView: View {
                         DatePicker("定位日期", selection: Binding(
                             get: { selectedDate ?? Date() },
                             set: { date in
-                                NotebookTextEditor.finishMarkedText()
+                                editorSession.finishDocumentComposition()
                                 selectedDate = date
                                 targetBlockID = nil
                                 searchNavigation = .inactive
@@ -169,7 +169,7 @@ struct NotebookLibraryView: View {
                             .datePickerStyle(.graphical).labelsHidden().padding(12)
                     }
                 Button("最新") {
-                    NotebookTextEditor.finishMarkedText()
+                    editorSession.finishDocumentComposition()
                     selectedDate = nil
                     targetBlockID = nil
                     searchNavigation = .inactive
@@ -310,7 +310,7 @@ struct NotebookLibraryView: View {
 
     private func selectSearchMatch(step: Int) -> Bool {
         guard searchIsCurrent, !matchingRanges.isEmpty else { return false }
-        NotebookTextEditor.finishMarkedText()
+        editorSession.finishDocumentComposition()
         // Committing marked text may invalidate the matching revision. The
         // accepted action must refer to current results, not stale ranges.
         guard searchIsCurrent, !matchingRanges.isEmpty else { return false }

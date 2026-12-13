@@ -20,8 +20,9 @@ struct TrayWarehouseTests {
               mediaType: "image/png", capturedAt: capturedAt, firstSeenAt: date,
               importedAt: importedAt ?? date, origin: .synthetic)
     }
-    private func module(_ root: URL, store: QueueStore, files: (any TrayFileStorage)? = nil) -> TrayModule {
-        TrayModule(fileStore: files) { changed, report in
+    private func module(_ root: URL, store: QueueStore, files: (any TrayFileStorage)? = nil,
+                        productAttachments: Bool = false) -> TrayModule {
+        TrayModule(productAttachments: productAttachments, fileStore: files) { changed, report in
             TrayOwner(store: store, root: root, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
                       pin: { throw LibraryError.incompatible }, permission: { _, _ in .denied }, notify: changed, report: report)
         }
@@ -634,7 +635,7 @@ struct TrayWarehouseTests {
         tray.stop(); await tray.finishStopping()
     }
 
-    @Test(arguments: [0, 1])
+    @Test(arguments: [0, 1, 2])
     func foldedArrivalKeepsTheActualPressedCellUntilRelease(_ index: Int) async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -643,7 +644,7 @@ struct TrayWarehouseTests {
         let now = Date()
         let images = (0..<6).map { image($0, at: now.addingTimeInterval(Double($0) - 6)) }
         for asset in images.prefix(4) { _ = try await store.importAsset(asset) }
-        let tray = module(root, store: store)
+        let tray = module(root, store: store, productAttachments: index == 2)
         tray.visibilityNow = { now }
         try tray.start(); await tray.connect()
         let native = NativeWarehouse(tray, imagesOnly: true, thumbnailInteractions: true)
@@ -698,12 +699,33 @@ struct TrayWarehouseTests {
             #expect(tray.latestImageSlots.last == .shot(asset.id))
             #expect(current() === hit && hit.row?.id == images[index].id && hit.hasLivePress)
         }
-        if index == 0 { hit.abort() } else { hit.mouseUp(with: try event(.leftMouseUp, dx: 12)) }
+        switch index {
+        case 0: hit.abort()
+        case 1: hit.mouseUp(with: try event(.leftMouseUp, dx: 12))
+        default:
+            // The screenshot remains mounted, but the release is delivered
+            // to another window. No further click or inventory change occurs.
+            try #require(hit.held != nil && tray.pointer.isHolding)
+            #expect(await tray.updateRequiresTrayToFinish())
+            let other = NSWindow(contentRect: NSRect(x: 10_500, y: 10_500, width: 60, height: 60),
+                                 styleMask: .borderless, backing: .buffered, defer: false)
+            other.isReleasedWhenClosed = false
+            other.orderFront(nil)
+            defer { other.orderOut(nil); other.close() }
+            let up = try #require(NSEvent.mouseEvent(with: .leftMouseUp, location: CGPoint(x: 15, y: 15),
+                modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: other.windowNumber, context: nil, eventNumber: 2, clickCount: 1, pressure: 0))
+            NSApplication.shared.sendEvent(up)
+        }
         try await waitForCell(images[index + 2].id)
         let expected = images.suffix(4).map { TrayContentSlot.shot($0.id) }
         #expect(tray.latestImageSlots == expected)
         #expect(native.visibleItems() == Set(expected.map { String(describing: $0) }))
         #expect(tray.pressedThumbnail == nil && !tray.pointer.isHolding && hit.activeDrag == nil)
+        if index == 2 {
+            #expect(hit.held == nil && hit.downPoint == nil)
+            #expect(await !tray.updateRequiresTrayToFinish())
+        }
         #expect(try await store.historySnapshot().allSatisfy { $0.operation == nil })
     }
 

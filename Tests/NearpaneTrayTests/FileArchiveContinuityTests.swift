@@ -41,7 +41,7 @@ struct FileArchiveContinuityTests {
 
     @Test func historyRetainsColumnAndPartialRowAcrossArrivalsAndEarlierRestores() throws {
         let entries = (0..<8).map {
-            SavedTrayFile(id: UUID(), url: URL(fileURLWithPath: "/item-\($0)"), savedAt: .now)
+            SavedTrayFile(id: UUID(), url: URL(fileURLWithPath: "/item-\($0)"), savedAt: Date(timeIntervalSinceReferenceDate: Double($0)))
         }
         var files = Array(entries[1...5].reversed())
         let first = try #require(FileBoardAnchor.capture(files, at: 0, padding: 6, leadingSpace: true))
@@ -59,6 +59,28 @@ struct FileArchiveContinuityTests {
         files.removeAll { $0.id == shifted.id }
         #expect(shifted.restored(in: files)?.id == entries[3].id)
         #expect(shifted.restored(in: []) == nil)
+    }
+
+    @Test func removingAHistoryRangeKeepsItsNearestSurvivingFileInTheSameColumn() throws {
+        // A batch can share one timestamp. The inventory sorts equal dates
+        // by ascending UUID, and the board displays that inventory reversed.
+        let files = try (0..<16).map { index in
+            let id = try #require(UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", index)))
+            return SavedTrayFile(id: id, url: URL(fileURLWithPath: "/copy-\(index)"),
+                                 savedAt: Date(timeIntervalSinceReferenceDate: 500))
+        }
+        let anchor = try #require(FileBoardAnchor.capture(files, at: 215, padding: 6, leadingSpace: false))
+        try #require(anchor.id == files[9].id && anchor.index == 6)
+        var survivors = files
+        survivors.removeSubrange(8...11)
+        let next = try #require(anchor.restored(in: survivors))
+        #expect(next.id == files[7].id && next.index == 4)
+        #expect(!next.leadingSpace && next.row == 2)
+        let older = try #require(anchor.restored(in: Array(files[11...])))
+        #expect(older.id == files[11].id && older.index == 4)
+        survivors.removeLast()
+        let offset = try #require(anchor.restored(in: survivors))
+        #expect(offset.id == files[7].id && offset.leadingSpace && offset.row == 2)
     }
 
     @Test func fifthFileScrollsInPlaceOnVerticalAndHorizontalHosts() async throws {

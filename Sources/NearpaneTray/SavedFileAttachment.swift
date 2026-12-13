@@ -25,7 +25,7 @@ enum SavedFileAttachmentOutcome: Equatable, Sendable {
     }
 }
 
-enum SavedFileAttachmentError: Error { case fileUnavailable, fileTooLarge, permissionDenied }
+enum SavedFileAttachmentError: Error { case fileUnavailable, fileTooLarge, permissionDenied, permissionUnconfirmed }
 
 @MainActor protocol SavedFileAttaching: AnyObject {
     func prepare()
@@ -62,23 +62,50 @@ enum SavedFileAttachmentError: Error { case fileUnavailable, fileTooLarge, permi
         do { target = try executor.targetForUserClick(program: program, process: process, eventUptime: eventUptime) }
         catch let error as WebAdapterError where error == .nativeEventFailed(-1743) || error == .nativeEventFailed(-1744) {
             return Task {
+                try Task.checkCancellation()
                 let gate = AutomationPermissionGate(requiresChrome: true,
                     checker: NativeAutomationPermissionChecker(browsers: AttachmentBrowser.allCases))
                 let state = await gate.requestFromUserAction(expectedSession: process.session)
-                if state == .granted { return .permissionGranted }
-                throw SavedFileAttachmentError.permissionDenied
+                try Task.checkCancellation()
+                return try Self.permissionResult(state)
             }
         }
-        let executor = executor
-        return Task {
-            defer { target.cancel() }
-            let source = Task.detached(priority: .userInitiated) { try SavedFileAttachmentReader(file: file, root: root) }
-            let reader = try await withTaskCancellationHandler(operation: { try await source.value }, onCancel: { source.cancel() })
-            try Task.checkCancellation()
-            let lease = try await target.value
-            defer { executor.abandonFrozenTarget(lease, program: program) }
-            try Task.checkCancellation()
-            return try await SavedFileAttachmentTransport.send(reader, target: lease, executor: executor, program: program)
+        return Self.transfer(file, root: root, target: target, executor: executor, program: program)
+    }
+
+    static func permissionResult(_ state: AutomationPermissionState) throws -> SavedFileAttachmentOutcome {
+        switch state {
+        case .granted: return .permissionGranted
+        case .denied: throw SavedFileAttachmentError.permissionDenied
+        case .browserNotRunning, .browserNotInstalled: throw WebAdapterError.browserNotFrontmost
+        case .notRequested, .unavailable, .notNeeded: throw SavedFileAttachmentError.permissionUnconfirmed
+        }
+    }
+
+    /// The click already chose a specific draft. Prepare the file concurrently,
+    /// but take ownership of that draft before any file error can escape.
+    static func transfer(_ file: SavedTrayFile, root: URL, target: Task<TargetLease, Error>,
+                         executor: any WebClickTargetPinning, program: WebPageProgram)
+        -> Task<SavedFileAttachmentOutcome, Error> {
+        Task {
+            let source = Task.detached(priority: .userInitiated) {
+                try Task.checkCancellation()
+                return try SavedFileAttachmentReader(file: file, root: root)
+            }
+            return try await withTaskCancellationHandler {
+                // A rejected tab must not keep hashing a large file. A resolved
+                // tab must be retired even on a missing copy or cancelled click.
+                defer { source.cancel() }
+                let lease = try await target.value
+                defer { executor.abandonFrozenTarget(lease, program: program) }
+                try Task.checkCancellation()
+                let reader = try await source.value
+                try Task.checkCancellation()
+                return try await SavedFileAttachmentTransport.send(reader, target: lease, executor: executor, program: program)
+            } onCancel: {
+                source.cancel()
+                target.cancel()
+            }
         }
     }
 }

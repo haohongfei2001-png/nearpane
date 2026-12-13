@@ -260,6 +260,10 @@ public final class FileTrayModule: HostModule {
         case SavedFileAttachmentError.permissionDenied, WebAdapterError.nativeEventFailed(-1743):
             notice = "请在系统设置「隐私与安全性 → 自动化」中允许 Nearpane 控制当前浏览器。"
             if latestAttachment == request { attachmentPermissionRequired?() }
+        case SavedFileAttachmentError.permissionUnconfirmed, WebAdapterError.nativeEventFailed(-1744):
+            notice = "未能确认浏览器权限。请回到目标草稿后再点文件，也可直接拖入。"
+        case WebAdapterError.nativeSelectionChanged, WebAdapterError.captureSuperseded:
+            notice = "目标草稿已切换。请回到要接收文件的草稿后再点一次。"
         case WebAdapterError.nativeEventFailed(12):
             notice = "请在浏览器「查看 → 开发者」中允许 Apple 事件中的 JavaScript，再点击文件。"
         case WebAdapterError.browserNotFrontmost:
@@ -704,6 +708,7 @@ struct FileBoardAnchor: Equatable {
     static let spacing: CGFloat = 6
     static var pitch: CGFloat { tileHeight + spacing }
     let id: UUID
+    let savedAt: Date
     let index: Int
     let leadingSpace: Bool
     var row: Int { (index + (leadingSpace ? 1 : 0)) / 2 }
@@ -713,19 +718,31 @@ struct FileBoardAnchor: Equatable {
         guard !files.isEmpty else { return nil }
         let firstRow = max(0, Int(floor((offset - padding + spacing) / pitch)))
         let index = min(files.count - 1, max(0, 2 * firstRow - (leadingSpace ? 1 : 0)))
-        return Self(id: files[files.count - 1 - index].id, index: index, leadingSpace: leadingSpace)
+        let file = files[files.count - 1 - index]
+        return Self(id: file.id, savedAt: file.savedAt, index: index, leadingSpace: leadingSpace)
     }
 
     func restored(in files: [SavedTrayFile]) -> Self? {
         // Common case: any number of new downloads at the most recent end.
         if index < files.count, files[files.count - 1 - index].id == id { return self }
         guard !files.isEmpty else { return nil }
-        // An older copy was restored or removed. If the anchor was removed,
-        // keep the nearest surviving slot at the same place.
-        let newIndex = files.firstIndex(where: { $0.id == id }).map { files.count - 1 - $0 }
-            ?? min(index, files.count - 1)
+        let position: Int
+        if let existing = files.firstIndex(where: { $0.id == id }) {
+            position = existing
+        } else {
+            // Several earlier files may disappear together with this one.
+            // The old array index can then skip past the surviving neighbours.
+            // Use the store's chronological order (including its UUID tie-break)
+            // to keep the next newer copy, or the closest older copy at the end.
+            let insertion = files.firstIndex {
+                $0.savedAt < savedAt || ($0.savedAt == savedAt && $0.id.uuidString > id.uuidString)
+            } ?? files.endIndex
+            position = max(0, insertion - 1)
+        }
+        let file = files[position]
+        let newIndex = files.count - 1 - position
         let swap = !abs(index - newIndex).isMultiple(of: 2)
-        return Self(id: files[files.count - 1 - newIndex].id, index: newIndex,
+        return Self(id: file.id, savedAt: file.savedAt, index: newIndex,
                     leadingSpace: swap ? !leadingSpace : leadingSpace)
     }
 }

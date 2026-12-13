@@ -670,7 +670,8 @@ struct ThumbnailHit: NSViewRepresentable {
             return count == 0 ? nil : count
         }
         private var releasesAtPress: UInt32?
-        private var nextPressMonitor: Any?
+        private var gestureMonitor: Any?
+        private var outsideReleaseMonitor: Any?
         private var tracking: NSTrackingArea?
 
         func configure(row: AssetRecord, module: TrayModule) {
@@ -785,20 +786,42 @@ struct ThumbnailHit: NSViewRepresentable {
             releasesAtPress = mouseReleaseCount()
             gestureWindow = window
             prepareOriginal() // Retry a previous failed prefetch on a new user gesture.
-            // An interrupted click can lose its mouse-up even while the cell
-            // stays mounted. This also covers drag-only and unavailable targets.
-            // Physical button state alone can't rule out a queued mouse-up.
-            nextPressMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] next in
+            // A release may go to a different control or application. The
+            // source must then discard its pending click and let a deferred
+            // warehouse refresh proceed, even if there is no next mouse-down.
+            let press = ObjectIdentifier(event)
+            gestureMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { [weak self] next in
                 let nextID = ObjectIdentifier(next)
+                let released = next.type == .leftMouseUp
+                let timestamp = next.timestamp
                 MainActor.assumeIsolated {
-                    if let self, let downEvent = self.downEvent, ObjectIdentifier(downEvent) != nextID { self.abort() }
+                    if released { self?.releaseObserved(press, at: timestamp) }
+                    else if let self, let downEvent = self.downEvent,
+                            ObjectIdentifier(downEvent) != nextID { self.abort() }
                 }
                 return next
+            }
+            // Observe just the end of this press. No pointer coordinates,
+            // keyboard data or continuing background observation are needed.
+            outsideReleaseMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] up in
+                let timestamp = up.timestamp
+                MainActor.assumeIsolated { self?.releaseObserved(press, at: timestamp) }
             }
             guard let row, let module, !module.localOnly,
                   module.pointer.begin(assetID: row.id) else { return }
             held = module.beginPress(row, eventUptime: event.timestamp)
             guard held != nil else { module.pointer.cancel(); return }
+        }
+        private func releaseObserved(_ press: ObjectIdentifier, at timestamp: TimeInterval) {
+            // Local monitors run BEFORE the destination receives mouseUp.
+            // Let the normal click finish. Only retire a still-orphaned press,
+            // never an already admitted drag or a replacement press.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let downEvent, ObjectIdentifier(downEvent) == press,
+                      timestamp >= downEvent.timestamp else { return }
+                abort()
+                cancelOriginalPreparation()
+            }
         }
         override func mouseUp(with event: NSEvent) {
             let unfinishedDrag = awaitingDrag
@@ -948,10 +971,10 @@ struct ThumbnailHit: NSViewRepresentable {
             clearGesture()
         }
         private func clearGesture() {
-            if let nextPressMonitor {
-                NSEvent.removeMonitor(nextPressMonitor)
-                self.nextPressMonitor = nil
-            }
+            if let gestureMonitor { NSEvent.removeMonitor(gestureMonitor) }
+            if let outsideReleaseMonitor { NSEvent.removeMonitor(outsideReleaseMonitor) }
+            gestureMonitor = nil
+            outsideReleaseMonitor = nil
             if module?.pressedThumbnail === self {
                 module?.pressedThumbnail = nil
                 (enclosingScrollView as? TrayWarehouseScroll.CaptureAwareScrollView)?.coordinator?.pressEnded()

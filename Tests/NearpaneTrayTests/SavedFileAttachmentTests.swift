@@ -5,7 +5,7 @@ import RiftletCore
 import Testing
 @testable import NearpaneTray
 
-@MainActor final class FileInputReceiver: WebBridgeExecutor {
+@MainActor final class FileInputReceiver: WebClickTargetPinning {
     enum Behavior: Sendable { case accept, loseCommitReply, rejectBeforeBegin, retireBeforeInput, wrongReceipt }
     let behavior: Behavior
     var commands: [WebBridgeCommand] = []
@@ -13,6 +13,17 @@ import Testing
     var received: [(String, String, Data)] = []
     var begin: WebBridgeCommand?
     init(_ behavior: Behavior = .accept) { self.behavior = behavior }
+
+    private(set) var retired: [TargetLease] = []
+    func requestPreparation(program: WebPageProgram, invalidate: Bool, maintain: Bool) {}
+    func retirePreparation(program: WebPageProgram) {}
+    func stopPreparingForExit(program: WebPageProgram) {}
+    func finishRetirementForExit() async {}
+    func abandonFrozenTarget(_ target: TargetLease, program: WebPageProgram) { retired.append(target) }
+    func targetForClick(eventUptime: TimeInterval) throws -> TargetLease {
+        Issue.record("A file transfer must never select a second draft.")
+        throw WebAdapterError.invalidTarget
+    }
 
     func execute(_ command: WebBridgeCommand, program: WebPageProgram) async throws -> Data {
         commands.append(command)
@@ -160,6 +171,64 @@ import Testing
         #expect(browser.received.isEmpty && !browser.commands.contains { $0.action == .commit })
         #expect(browser.commands.last?.action == .discard)
         #expect(try Data(contentsOf: saved.url) == Data("after!".utf8))
+    }
+
+    @Test(arguments: ["missing", "cancelled", "success"])
+    func aResolvedDraftIsRetiredExactlyOnceEvenIfItsFileCannotBeRead(_ scenario: String) async throws {
+        let root = try root()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("selected.txt")
+        let original = Data("original".utf8)
+        try original.write(to: source)
+        let folder = root.appendingPathComponent("files")
+        let saved = try await TrayFileStore(root: folder).save(source)
+        let browser = FileInputReceiver(), lease = target()
+        let pinned = Task<TargetLease, Error> { lease }
+        _ = try await pinned.value
+        if scenario == "missing" { try FileManager.default.removeItem(at: saved.url) }
+        let action = SavedFileAttachmentService.transfer(saved, root: folder, target: pinned,
+            executor: browser, program: try program())
+        if scenario == "cancelled" { action.cancel() }
+        let result = await action.result
+        #expect(browser.retired == [lease])
+        if scenario == "success" {
+            #expect(try result.get() == .submitted)
+            #expect(browser.received.count == 1 && browser.received.first?.2 == original)
+        } else {
+            guard case .failure(let error) = result else { Issue.record("Unexpected delivery"); return }
+            if scenario == "cancelled" { #expect(error is CancellationError) }
+            #expect(browser.commands.isEmpty && browser.received.isEmpty)
+        }
+        #expect(try Data(contentsOf: source) == original)
+    }
+
+    @Test func onlyAnActualDenialOffersTheAutomationSettingsRoute() async throws {
+        let root = try root()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("draft.txt")
+        try Data("draft".utf8).write(to: source)
+        let service = FileActionService()
+        let module = FileTrayModule(store: TrayFileStore(root: root.appendingPathComponent("files")),
+                                    attachmentService: service)
+        try module.start()
+        defer { module.stop() }
+        await module.importFiles([source])
+        let saved = try #require(module.archivedFiles.first)
+        var routes = 0
+        module.attachmentPermissionRequired = { routes += 1 }
+        let states: [AutomationPermissionState] = [.unavailable, .notRequested, .browserNotRunning,
+                                                  .browserNotInstalled, .notNeeded, .granted, .denied]
+        for state in states {
+            service.pending = Task { try SavedFileAttachmentService.permissionResult(state) }
+            module.attach(saved)
+            await module.finishStopping()
+            #expect(routes == (state == .denied ? 1 : 0))
+            let feedback = try #require(module.attachmentFeedback)
+            #expect(feedback.contains("系统设置") == (state == .denied))
+            if state == .granted { #expect(feedback.contains("再点一次文件")) }
+            #expect(module.confirmedFileID == nil && module.archivedFiles == [saved])
+        }
+        #expect(service.presses.count == states.count)
     }
 
     @Test func delayedAttachmentCannotObscureALaterImportFailure() async throws {

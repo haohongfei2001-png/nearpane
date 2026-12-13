@@ -104,9 +104,25 @@ struct NotebookTextEditor: NSViewRepresentable {
             return window.firstResponder !== editor
         }
 
+        /// A search/date action belongs to this paper. Another panel
+        /// can be the key window during a mouse or accessibility action.
+        func finishDocumentComposition() {
+            guard let editor = scroll?.documentView as? NSTextView, editor.hasMarkedText(),
+                  let coordinator = editorCoordinator, editor.delegate === coordinator,
+                  editor.window?.firstResponder === editor else { return }
+            NotebookTextEditor.finishNativeEditing(editor, coordinator: coordinator)
+        }
+
         func clearSearchSelection() {
+            guard let coordinator = editorCoordinator else { return }
+            // Closing Find may precede the queued native selection, including
+            // when an IME was holding it back. Retire that command now. Date
+            // jumps are insertion points, never nonempty search ranges.
+            if let range = coordinator.parent.scrollRange, range.length > 0 {
+                coordinator.lastScrollRequest = coordinator.parent.scrollRequest
+            }
             guard let editor = scroll?.documentView as? NSTextView, !editor.hasMarkedText(),
-                  let coordinator = editorCoordinator, let match = coordinator.searchSelection else { return }
+                  let match = coordinator.searchSelection else { return }
             coordinator.searchSelection = nil
             guard editor.selectedRanges.count == 1, editor.selectedRange() == match else { return }
             editor.setSelectedRange(NSRange(location: NSMaxRange(match), length: 0))

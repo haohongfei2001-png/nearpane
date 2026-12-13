@@ -25,6 +25,9 @@ struct NativeSearchField: NSViewRepresentable {
         field.cell?.usesSingleLineMode = true
         field.cell?.isScrollable = true
         field.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        // A restored query must already exist when AppKit installs its
+        // field editor, even if attachment precedes the first SwiftUI update.
+        field.stringValue = text
         field.delegate = context.coordinator
         field.isEnabled = context.environment.isEnabled
         if focusWhenAttached { field.requestFocusWhenAttached() }
@@ -86,6 +89,7 @@ struct NativeSearchField: NSViewRepresentable {
             let center = NotificationCenter.default
             center.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: nil)
             center.removeObserver(self, name: NSWindow.didEndSheetNotification, object: nil)
+            center.removeObserver(self, name: NSText.didChangeNotification, object: nil)
         }
 
         override func viewDidMoveToWindow() {
@@ -101,6 +105,19 @@ struct NativeSearchField: NSViewRepresentable {
                 center.addObserver(self, selector: #selector(windowReady(_:)), name: name, object: window)
             }
             scheduleFocus()
+            if pendingFocus {
+                // Only observe while blocked by attachment, enablement or a
+                // sheet. Typing into another control supersedes the request.
+                center.addObserver(self, selector: #selector(siblingTextChanged(_:)),
+                                   name: NSText.didChangeNotification, object: nil)
+            }
+        }
+
+        @objc private func siblingTextChanged(_ notification: Notification) {
+            guard pendingFocus, let window, let editor = notification.object as? NSTextView,
+                  editor.window === window, window.firstResponder === editor,
+                  currentEditor() !== editor else { return }
+            cancelPendingFocus()
         }
 
         @objc private func windowReady(_ notification: Notification) { resumePendingFocus() }
