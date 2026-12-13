@@ -453,14 +453,15 @@ import Testing
         controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
         // Keep the original 294 pt clearance (two points below the normal
         // minimum) as well as an exact fit and one with spare room.
-        for span in [294.0, 296.0, 300.0] {
+        let cases: [(available: CGFloat, expected: CGFloat)] = [(294, 294), (296, 296), (300, 296)]
+        for (span, expectedWidth) in cases {
             controller.nativeStageThumbnailFrames = [0, 300, 600].map {
-                CGRect(x: 1080, y: CGFloat($0), width: edge - span - 1080, height: 300)
+                CGRect(x: 1080, y: CGFloat($0), width: CGFloat(edge) - span - 1080, height: 300)
             }
             controller.place(on: screen, primary: screen.id, content: .toolsOnly)
             try #require(controller.hasPlacement)
             let compact = try #require(controller.requestedFrame)
-            #expect(compact.width == min(span, 296))
+            #expect(compact.width == expectedWidth)
             #expect(compact.maxX == rail.maxX)
             #expect(controller.nativeStageThumbnailFrames.allSatisfy { $0.maxX <= compact.minX })
             #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
