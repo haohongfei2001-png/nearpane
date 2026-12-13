@@ -281,9 +281,9 @@ struct DomainButtonBoardTests {
         #expect(Self.value(screenshot, "accessibilityLabel") as? String == expectedName)
         #expect(Self.value(screenshot, "accessibilityHelp") == nil)
 
-        let button = try #require(Self.nativeViews(panel.contentView!).compactMap { $0 as? NSButton }
-            .first { $0.accessibilityIdentifier() == "nearpane-domain-" + BuiltinCatalog.screenshots })
-        #expect(button.frame.width == 56 && button.frame.height == 56)
+        #expect(Self.value(screenshot, "accessibilityRole") as? String == "AXButton")
+        let frameValue = try #require(Self.legacyValue(screenshot, "AXFrame") as? NSValue)
+        #expect(frameValue.rectValue.width == 56 && frameValue.rectValue.height == 56)
         #expect(!Self.nodes(in: panel).contains {
             Self.value($0, "accessibilityRole") as? String == "AXStaticText" &&
             Self.value($0, "accessibilityLabel") as? String == expectedName
