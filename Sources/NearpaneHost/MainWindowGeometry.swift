@@ -46,7 +46,11 @@ enum MainWindowGeometry {
     /// The product's own window still needs an unobscured title bar after zoom.
     static func workArea(in visibleFrame: CGRect, sidebarFrame: CGRect?, edge: SurfaceEdge) -> CGRect {
         guard let sidebarFrame else { return visibleFrame }
-        let overlap = visibleFrame.intersection(sidebarFrame)
+        // Keep the main application window separated from the visible sidebar
+        // by the same clearance used by the global ordinary-window reservation.
+        let clearance = CGFloat(DesktopWorkArea.avoidanceClearance)
+        let reservedFrame = sidebarFrame.insetBy(dx: -clearance, dy: -clearance)
+        let overlap = visibleFrame.intersection(reservedFrame)
         guard !overlap.isNull, overlap.width > 0, overlap.height > 0 else { return visibleFrame }
         var available = visibleFrame
         switch edge {
