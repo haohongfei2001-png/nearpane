@@ -1190,4 +1190,38 @@ import Testing
             try await Task.sleep(for: .milliseconds(5))
         }
     }
+
+    @Test func desktopReservationKeepsASeparateSymmetricClearanceToken() throws {
+        var settings = DisplaySettings()
+        settings.edge = .right
+        let screen = SurfaceRect(width: 1440, height: 900)
+        let usable = SurfaceRect(x: 0, y: 30, width: 1440, height: 840)
+        let area = try DesktopWorkArea(display: "clearance", screen: screen, usable: usable,
+                                       primary: true, settings: settings, fallbackEdge: .right)
+        let panel = settings.committedPanelThickness(in: usable.width, edge: .right)
+        let edgeInset = settings.edgeInset(in: usable.width)
+        let reserved = usable.width - area.ordinary.width
+        #expect(abs(reserved - panel - edgeInset - DesktopWorkArea.avoidanceClearance) < 0.01)
+    }
+
+    @Test func rightDockedTopAnchorTouchesTheSystemUsableTopEdge() async throws {
+        _ = NSApplication.shared
+        let host = HostSession(store: MemoryConfigurationStore())
+        await host.start()
+        defer { host.stop() }
+        var settings = DisplaySettings()
+        settings.edge = .right
+        settings.anchor = .top
+        let id = "top-edge-anchor"
+        await host.setDisplaySettings(settings, id: id)
+        let screenFrame = SurfaceRect(width: 1440, height: 900)
+        let visible = SurfaceRect(x: 0, y: 30, width: 1440, height: 840)
+        let screen = ScreenGeometry(id: id, frame: screenFrame, visibleFrame: visible)
+        let controller = EdgeWindowController(host: host)
+        defer { controller.removePlacement(); controller.close() }
+        controller.place(on: screen, primary: id, content: .full)
+        let placed = try #require(controller.requestedFrame)
+        #expect(abs(placed.maxY - (visible.y + visible.height)) < 0.01)
+    }
+
 }
