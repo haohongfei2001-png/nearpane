@@ -70,7 +70,8 @@ int main(int argc, char **argv) { @autoreleasepool {
     AXUIElementSetMessagingTimeout(root, 0.8);
     NSMutableArray *events = [NSMutableArray array];
     NSString *request = @(argv[3]);
-    BOOL cancelling = [request isEqual:@"cancel"];
+    BOOL downloadOnly = [request isEqual:@"cancel-download"];
+    BOOL cancelling = downloadOnly || [request isEqual:@"cancel"];
     NSDictionary *allowed = @{@"下载更新":@"np.update.primary", @"继续安装…":@"np.update.primary",
                               @"知道了":@"np.update.primary", @"退出时安装":@"np.update.secondary"};
     BOOL checked = NO, downloaded = NO, dispatched = NO;
@@ -86,8 +87,8 @@ int main(int argc, char **argv) { @autoreleasepool {
             }
             if (controls[@"安装并重新打开"]) break;
             NSUInteger count = events.count;
-            if (checked && (controls[@"取消检查"] || controls[@"取消下载"])) {
-                NSString *title = controls[@"取消检查"] ? @"取消检查" : @"取消下载";
+            NSString *title = downloadOnly ? @"取消下载" : @"取消检查";
+            if (checked && controls[title] && (!downloadOnly || downloaded)) {
                 dispatched = press(controls, title, @"np.update.secondary", events);
                 if (dispatched || events.count != count) break;
             } else if (!checked && (controls[@"检查更新…"] || controls[@"查看更新…"])) {
@@ -95,7 +96,7 @@ int main(int argc, char **argv) { @autoreleasepool {
                 checked = press(controls, title, @"np.update.check", events);
                 if (!checked) break;
                 continue;
-            } else if (checked && !downloaded && controls[@"下载更新"]) {
+            } else if (downloadOnly && checked && !downloaded && controls[@"下载更新"]) {
                 downloaded = press(controls, @"下载更新", @"np.update.primary", events);
                 if (!downloaded) break;
                 continue;

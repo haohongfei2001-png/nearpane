@@ -192,14 +192,15 @@ class Production(up.Upgrade):
         # update is already prepared, refuse to label it a successful cancel.
         self.show_updates()
         target = self.active_identity
-        action = self.run("native_cancel", [self.canceller,target["pid"],target["bundlePath"],"cancel"],
+        action = self.run("native_cancel", [self.canceller,target["pid"],target["bundlePath"],self.args.scenario],
                           required=False, timeout=45, log=False)
         details = json.loads(action.stdout or b"{}")
         self.receipt["cancel"] = details
         self.save()
         require(action.returncode == 0 and details.get("dispatched") is True
                 and details["pid"] == target["pid"] and details["events"][0]["id"] == "np.update.check"
-                and details["events"][-1]["label"] in ("取消检查", "取消下载")
+                and [e["label"] for e in details["events"][1:]] == (
+                    ["下载更新","取消下载"] if self.args.scenario == "cancel-download" else ["取消检查"])
                 and all(e["axResult"] == 0 for e in details["events"]), "No confirmed cancellation action")
 
         def returned_to_idle():
@@ -390,13 +391,13 @@ class Production(up.Upgrade):
         # A fresh writable install can complete automatic download before the
         # manual test even enters Settings. A normal second launch after the
         # read-only error offers a manual check without changing preferences.
-        if mode in ("readonly", "cancel"):
+        if mode in ("readonly", "cancel", "cancel-download"):
             self.uninstalled_attempt()
         require(not self.app.exists(), "Unexpected existing app")
         self.run("install-public-132", ["/usr/bin/ditto","-x","-k",self.predecessor,self.app.parent],timeout=60)
         self.original = self.verify_baseline()
         self.open_old("writable-install", mode in ("upgrade","immediate"))
-        if mode == "cancel":
+        if mode in ("cancel","cancel-download"):
             self.cancel_then_reopen()
         elif mode in ("upgrade","immediate"):
             self.create_note("baselineNote")
@@ -405,7 +406,7 @@ class Production(up.Upgrade):
 
 def main():
     up.hosted()
-    require(len(sys.argv) == 2 and sys.argv[1] in ("upgrade", "cancel", "readonly", "immediate"),
+    require(len(sys.argv) == 2 and sys.argv[1] in ("upgrade", "cancel", "readonly", "immediate", "cancel-download"),
             "Pick one supported scenario")
     require(subprocess_revision() == SOURCE, "Unexpected candidate checkout")
     args = SimpleNamespace(output=ROOT/"evidence", expected_source=SOURCE, install_mode="immediate" if sys.argv[1] == "immediate" else "on-quit",
