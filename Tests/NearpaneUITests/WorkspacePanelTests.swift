@@ -448,15 +448,23 @@ import Testing
         }
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
         let rail = try #require(controller.requestedFrame)
-        #expect(rail.width == 68 && rail.maxX == 1440)
-        controller.nativeStageThumbnailFrames = [0, 300, 600].map {
-            CGRect(x: 1080, y: CGFloat($0), width: 60, height: 300)
-        }
+        let edge = frame.x + frame.width - WorkbenchVisualPolicy.outerEdgeInset
+        #expect(controller.hasPlacement && rail.width == 68 && rail.maxX == edge)
         controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
-        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
-        let compact = try #require(controller.requestedFrame)
-        #expect(compact.width == 296 && compact.maxX == rail.maxX)
-        #expect(controller.nativeStageThumbnailFrames.allSatisfy { !$0.intersects(compact) })
+        // Keep the original 294 pt clearance (two points below the normal
+        // minimum) as well as an exact fit and one with spare room.
+        for span in [294.0, 296.0, 300.0] {
+            controller.nativeStageThumbnailFrames = [0, 300, 600].map {
+                CGRect(x: 1080, y: CGFloat($0), width: edge - span - 1080, height: 300)
+            }
+            controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+            try #require(controller.hasPlacement)
+            let compact = try #require(controller.requestedFrame)
+            #expect(compact.width == min(span, 296))
+            #expect(compact.maxX == rail.maxX)
+            #expect(controller.nativeStageThumbnailFrames.allSatisfy { $0.maxX <= compact.minX })
+            #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
+        }
         controller.nativeStageThumbnailFrames = []
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
         #expect(controller.requestedFrame?.width == 316)

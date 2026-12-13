@@ -111,6 +111,23 @@ struct WorkbenchPlacement {
                     width = minimum
                     band = availableBand(width)
                 }
+                if band.height < WorkbenchViewport.columnWidth, source.activeID != nil {
+                    // A temporary obstruction can leave less than the user's
+                    // resize range. The constrained workbench also supports a
+                    // 168 pt viewport. Try real thumbnail edges, not a scaled UI.
+                    let candidates = obstacles.compactMap { obstacle -> Double? in
+                        let span = anchorRight ? strip.maxX - obstacle.maxX : obstacle.minX - strip.minX
+                        let candidate = (Double(span) - WorkbenchViewport.columnInset).rounded(.down)
+                        return candidate >= 168 && candidate < width ? candidate : nil
+                    }
+                    for candidate in Set(candidates).sorted(by: >) {
+                        let proposed = availableBand(candidate)
+                        guard proposed.height >= WorkbenchViewport.columnWidth else { continue }
+                        width = candidate
+                        band = proposed
+                        break
+                    }
+                }
             }
             let height = edge.isHorizontal ? full.height : band.height
             // Stage Manager can take every usable slot on this edge.
