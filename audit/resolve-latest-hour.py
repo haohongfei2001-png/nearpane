@@ -34,9 +34,17 @@ def export(name, value):
 def version_key(version):
     return tuple(map(int, version.split(".")))
 
-def qualify_modules(archive, artifact, sha, directory):
-    # The upstream qualifier pins the two module ZIPs to the published 132 assets.
-    revision = "aef61ee25f39d7415de7da589e671648bda5d755"
+# Only run reviewed qualifiers from immutable revisions. The untrusted PR
+# checkout must never supply executable verification logic to the resolver.
+MODULE_QUALIFIERS = {
+    "0.0.13": ("aef61ee25f39d7415de7da589e671648bda5d755", 143),
+    "0.0.14": ("562fafec59eedb2e6997e1608dadb5d38da97713", 153),
+}
+
+def qualify_modules(archive, artifact, sha, directory, version):
+    # Both qualifiers bind the original signed module fixtures to published bytes.
+    revision, _ = MODULE_QUALIFIERS[version]
+    directory = directory / revision
     script = "scripts/acceptance/qualify-development-artifact.py"
     record = "docs/release/0.0.12/UPDATE-RELEASE.json"
     for path in (script, record):
@@ -53,7 +61,7 @@ def qualify_modules(archive, artifact, sha, directory):
         print("Module qualification failed:", artifact["id"], result.stderr[-500:], flush=True)
         return None
     receipt = json.loads(result.stdout)
-    if receipt["status"] != "PASS" or receipt["sourceRevision"] != sha:
+    if receipt["status"] != "PASS" or receipt["sourceRevision"] != sha or receipt["version"] != version:
         raise ValueError("Unmatched module qualification")
     return receipt
 
@@ -140,10 +148,18 @@ for version in versions:
             eligible.append(run)
     eligible.sort(key=lambda r:r["created_at"], reverse=True)
     eligible.sort(key=lambda r:distances[r["head_sha"]])
-    qualified_runs = [run for run in eligible if version == "0.0.13"
-                      and run["name"] == "Stable development" and run["conclusion"] == "success"
-                      and run["run_number"] >= 143]
-    choices = [(run, True) for run in qualified_runs] + [(run, False) for run in eligible]
+    # Prefer the nearest runnable revision. At the same revision the verified
+    # module package supports real music and screenshots, unlike the unsigned
+    # module payloads in the general engineering archive. Never retry a rejected
+    # module package as an unchecked fallback.
+    choices = []
+    for run in eligible:
+        verify_modules = version in MODULE_QUALIFIERS and run["name"] == "Stable development"
+        if verify_modules and (run["conclusion"] != "success"
+                              or run["run_number"] < MODULE_QUALIFIERS[version][1]):
+            continue
+        choices.append((run, verify_modules))
+    choices.sort(key=lambda pair: (distances[pair[0]["head_sha"]], not pair[1]))
     for run, verify_modules in choices:
         release_profile = run["name"] == "Nearpane public candidate"
         if release_profile and run["conclusion"] != "success":
@@ -168,7 +184,7 @@ for version in versions:
         verify_hash(archive, artifact["digest"])
         qualification = None
         if verify_modules:
-            qualification = qualify_modules(archive, artifact, sha, base / "module-qualification")
+            qualification = qualify_modules(archive, artifact, sha, base / "module-qualification", version)
             if not qualification:
                 continue
         with zipfile.ZipFile(archive) as bundle:
