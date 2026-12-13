@@ -17,9 +17,9 @@ struct MainWindowGeometryTests {
         }
         let minimized = try fit(initial, width: 1206, previous: nil)
         let expanded = try fit(minimized.applied, width: 778, previous: minimized)
-        #expect(expanded.applied == CGRect(x: 0, y: 60, width: 778, height: 680))
+        #expect(expanded.applied == CGRect(x: 0, y: 60, width: 770, height: 680))
         let partial = try fit(expanded.applied, width: 960, previous: expanded)
-        #expect(partial.applied == CGRect(x: 40, y: 60, width: 920, height: 680))
+        #expect(partial.applied == CGRect(x: 32, y: 60, width: 920, height: 680))
         let closed = try fit(partial.applied, width: 1206, previous: partial)
         #expect(closed.applied == initial)
         for manual in [CGRect(x: 10, y: 80, width: 740, height: 620), expanded.applied.offsetBy(dx: 0, dy: 15)] {
@@ -49,12 +49,13 @@ struct MainWindowGeometryTests {
         let compact = CGRect(x: 1224, y: 851, width: 240, height: 68)
         let shifted = CGRect(x: 1104, y: 791, width: 240, height: 128)
         #expect(MainWindowGeometry.fitting(main,
-            in: MainWindowGeometry.workArea(in: screen, sidebarFrame: compact, edge: .right)) == main)
+            in: MainWindowGeometry.workArea(in: screen, sidebarFrame: compact, edge: .right)) == CGRect(x: 164, y: 22, width: 1052, height: 878))
         try #require(main.intersects(shifted))
         let available = MainWindowGeometry.workArea(in: screen, sidebarFrame: shifted, edge: .right)
         let fitted = try #require(MainWindowGeometry.fitting(main, in: available))
-        #expect(fitted == CGRect(x: 52, y: 22, width: 1052, height: 878))
+        #expect(fitted == CGRect(x: 44, y: 22, width: 1052, height: 878))
         #expect(!fitted.intersects(shifted) && fitted.size == main.size)
+        #expect(abs((shifted.minX - fitted.maxX) - DesktopWorkArea.avoidanceClearance) < 0.01)
         #expect(MainWindowGeometry.fitting(fitted, in: available) == fitted)
         #expect(MainWindowGeometry.fitting(fitted,
             in: MainWindowGeometry.workArea(in: screen, sidebarFrame: compact, edge: .right)) == fitted)
@@ -125,7 +126,7 @@ struct MainWindowGeometryTests {
         let available = MainWindowGeometry.workArea(in: screen, sidebarFrame: sidebar, edge: .right)
         let proposed = CGSize(width: 910, height: 635)
         let capped = MainWindowGeometry.liveResizeSize(proposed, current: current, in: available)
-        #expect(capped == CGSize(width: 778, height: 635))
+        #expect(capped == CGSize(width: 770, height: 635))
         #expect(MainWindowGeometry.fitting(CGRect(origin: current.origin, size: capped), in: available)?.size == capped)
         #expect(MainWindowGeometry.liveResizeSize(CGSize(width: 740, height: 560), current: current, in: available)
             == CGSize(width: 740, height: 560))
@@ -134,7 +135,7 @@ struct MainWindowGeometryTests {
         let top = CGRect(x: 10, y: 550, width: 1004, height: 188)
         let short = MainWindowGeometry.workArea(in: screen, sidebarFrame: top, edge: .top)
         #expect(MainWindowGeometry.liveResizeSize(proposed, current: current, in: short)
-            == CGSize(width: 910, height: 550))
+            == CGSize(width: 910, height: 542))
     }
 
     @Test(arguments: [CGFloat(28), CGFloat(30), CGFloat(32), CGFloat(48)])
