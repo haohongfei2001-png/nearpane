@@ -142,6 +142,14 @@ struct TrayCaptureSessionTests {
         try #require(ready(), "Timed out waiting for \(stage). \(diagnostics())")
     }
 
+    @Test func systemCaptureUsesNativeScreenshotToolbarWithoutChangingOwnedWindowCapture() {
+        let output = URL(fileURLWithPath: "/tmp/nearpane-system-capture.png")
+        #expect(MacSystemCaptureProcess.arguments(output: output, ownedWindow: nil) ==
+            ["-i", "-U", "-t", "png", output.path])
+        #expect(MacSystemCaptureProcess.arguments(output: output, ownedWindow: 41) ==
+            ["-x", "-o", "-l", "41", "-t", "png", output.path])
+    }
+
     @Test func filteredCaptureKeepsSelectionVisibleAndRestoresStationaryPointerFeedback() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-continuous-capture-" + UUID().uuidString)
