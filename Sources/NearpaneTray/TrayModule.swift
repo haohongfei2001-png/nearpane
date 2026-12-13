@@ -888,17 +888,11 @@ public final class TrayModule: HostModule {
             await authorizeAttachments(expectedSession: session)
             guard owner != nil, self.owner === owner, active, attachmentClick == request, !Task.isCancelled else { return }
             guard mayAttach else { generalIssue = attachmentAccessNotice; return }
-            // The original action has not submitted anything. Continue it after
-            // the genuine system grant when the same browser is still selected.
-            // A switch to another application needs a new user action.
-            guard interaction == current, self.owner?.permissionSessionForClick() == session,
-                  let row = warehouseRows.first(where: { $0.id == press.id }),
-                  let continued = beginPress(row), !continued.requestsAttachmentAccess else {
-                generalIssue = "权限已开启，请在目标草稿中点截图。"
-                return
-            }
-            generalIssue = nil
-            await finishPress(continued)
+            // This path starts before macOS allows us to freeze a draft.
+            // A process session cannot distinguish two tabs or a replaced
+            // composer. Never synthesize a second press on a different draft.
+            guard interaction == current, !hidden, press.feedbackEpoch == feedbackPresentationEpoch else { return }
+            generalIssue = AttachmentAccessPrompt.afterGrant(item: "截图")
         }
     }
 

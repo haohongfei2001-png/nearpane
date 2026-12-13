@@ -1619,7 +1619,7 @@ extension TrayDomainTests {
     }
 
     @Test(arguments: [false, true])
-    func anExplicitClickContinuesOnceAfterTheSystemGrantsAccess(initiallyDisabled: Bool) async throws {
+    func grantWithoutAPinnedDraftCannotReplayIntoAnotherTabOfTheSameBrowser(initiallyDisabled: Bool) async throws {
         let dir = root()
         defer { try? FileManager.default.removeItem(at: dir) }
         let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
@@ -1659,11 +1659,24 @@ extension TrayDomainTests {
         #expect(requests.isEmpty)
         let clicked = try #require(tray.beginPress(row))
         await tray.finishPress(clicked)
+        let permissionDeadline = ContinuousClock.now + .seconds(2)
+        while tray.boardFeedback != AttachmentAccessPrompt.afterGrant(item: "截图"),
+              ContinuousClock.now < permissionDeadline { await Task.yield() }
+        try #require(tray.mayAttach)
+        #expect(tray.boardFeedback == AttachmentAccessPrompt.afterGrant(item: "截图"))
+        #expect(SavedFileAttachmentOutcome.permissionGranted.message == AttachmentAccessPrompt.afterGrant(item: "文件"))
+        #expect(requests.filter { $0 } == [true])
+        #expect(pins == (initiallyDisabled ? 0 : 1))
+        #expect(await transport.appends == 0)
+        #expect(try await store.asset(id: image.id)?.activeOperationID == nil)
+        #expect(tray.visibleIDs.contains(image.id))
+        // The first real press with access still delivers exactly once.
+        let selected = try #require(tray.beginPress(row))
+        await tray.finishPress(selected)
         let deadline = ContinuousClock.now + .seconds(2)
         while await transport.appends == 0, ContinuousClock.now < deadline {
             await Task.yield()
         }
-        try #require(tray.mayAttach)
         #expect(requests.filter { $0 } == [true])
         #expect(pins == (initiallyDisabled ? 1 : 2))
         #expect(await transport.appends == 1)

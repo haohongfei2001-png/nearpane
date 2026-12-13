@@ -6,6 +6,12 @@ import RiftletAdapters
 import RiftletCore
 import UniformTypeIdentifiers
 
+enum AttachmentAccessPrompt {
+    static func afterGrant(item: String) -> String {
+        "浏览器已授权。请回到目标草稿，再点一次\(item)。"
+    }
+}
+
 enum SavedFileAttachmentOutcome: Equatable, Sendable {
     case submitted, notSubmitted, rejected, unknown, permissionGranted
     var message: String {
@@ -14,7 +20,7 @@ enum SavedFileAttachmentOutcome: Equatable, Sendable {
         case .notSubmitted: "这次未能附加，请检查草稿后重试。"
         case .rejected: "草稿未能接收此文件，请查看草稿中的提示。"
         case .unknown: "暂未确认附加结果，请查看草稿；可再次点击重试。"
-        case .permissionGranted: "已允许浏览器附加，请再点一次文件。"
+        case .permissionGranted: AttachmentAccessPrompt.afterGrant(item: "文件")
         }
     }
 }

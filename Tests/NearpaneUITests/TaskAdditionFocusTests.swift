@@ -248,23 +248,19 @@ struct TaskAdditionFocusTests {
         let editor = try #require(panel.firstResponder as? NotebookTextEditor.TextView)
         let id = try #require(notebook.taskDrafts.first?.id)
         if clearExisting {
-            editor.insertText("撤销后恢复", replacementRange: NSRange(location: 0, length: 0))
-            try #require(notebook.taskRecords.first?.body == "撤销后恢复")
+            editor.insertText("切板后保留", replacementRange: NSRange(location: 0, length: 0))
+            try #require(notebook.taskRecords.first?.body == "切板后保留")
             editor.setSelectedRange(NSRange(location: 0, length: (editor.string as NSString).length))
             editor.deleteBackward(nil)
             try #require(notebook.taskDrafts.first?.id == id)
         }
         host.rootView = AnyView(EmptyView())
-        try await settle(host) { editor.delegate == nil && notebook.record(id) == nil }
-        #expect(notebook.taskRecovery.canUndo == clearExisting)
-        if clearExisting {
-            notebook.taskRecovery.undo()
-            #expect(notebook.record(id)?.body == "撤销后恢复")
-            #expect(!notebook.taskRecovery.canUndo)
-        }
+        try await settle(host) { editor.delegate == nil && notebook.taskDrafts.isEmpty }
+        #expect(!notebook.taskRecovery.canUndo)
+        #expect(notebook.record(id)?.body == (clearExisting ? "切板后保留" : nil))
         #expect(await notebook.finishSaving())
         let reopened = SidebarNotebook(directory: directory)
-        #expect(reopened.taskRecords.map(\.body) == (clearExisting ? ["撤销后恢复"] : []))
+        #expect(reopened.taskRecords.map(\.body) == (clearExisting ? ["切板后保留"] : []))
     }
 
     @Test(arguments: [false, true])

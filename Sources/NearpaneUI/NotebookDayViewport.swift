@@ -177,6 +177,28 @@ import AppKit
         scroll.reflectScrolledClipView(scroll.contentView)
     }
 
+    // The date boundary is layout only. Never let the first backward
+    // deletion edit an invisible glyph, even after today's first input.
+    func revealPreviousLineIfNeeded(in editor: NotebookTextEditor.TextView, repeating: Bool) -> Bool {
+        guard let page, page.start > 0, !editor.hasMarkedText(), editor.selectedRanges.count == 1,
+              editor.selectedRange() == NSRange(location: page.start, length: 0),
+              let scroll, let count = editor.textStorage?.length, page.start <= count,
+              let manager = editor.layoutManager else { return false }
+        let previous = page.start - 1
+        manager.ensureLayout(forCharacterRange: NSRange(location: previous, length: 1))
+        let glyph = manager.glyphIndexForCharacter(at: previous)
+        let line = manager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+        let top = line.minY + editor.textContainerOrigin.y
+        // A held key is still the original request, including the events
+        // delivered after the line has come into view.
+        guard scroll.contentView.bounds.minY > top + 1 else { return repeating }
+        followEnd = false
+        resizeAnchor = nil
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: max(0, top)))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        return true
+    }
+
     func returnedToEnd(in scroll: NSScrollView) {
         guard let page, page.isBlank, let editor = scroll.documentView as? NotebookTextEditor.TextView,
               !editor.hasMarkedText(), editor.selectedRange().length == 0,

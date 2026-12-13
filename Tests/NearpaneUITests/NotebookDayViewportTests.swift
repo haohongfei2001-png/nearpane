@@ -117,6 +117,76 @@ struct NotebookDayViewportTests {
         #expect(SidebarNotebook(directory: fixture.directory).continuousText == paper.string)
     }
 
+    @Test func repeatingTheSameGlyphInsideHistoryDoesNotCreateATodaySection() async throws {
+        let fixture = try Fixture("哈哈", at: Date().addingTimeInterval(-172_800))
+        defer { fixture.close() }
+        let (paper, scroll) = try await fixture.editor()
+        let notebook = fixture.notebook
+        let original = try #require(notebook.notebookRecords.first)
+        try await fixture.settle { paper.blankInsertion != nil }
+        try #require(fixture.window.makeFirstResponder(paper))
+        scroll.contentView.scroll(to: .zero)
+        scroll.reflectScrolledClipView(scroll.contentView)
+        let middle = NSRange(location: 1, length: 0)
+        paper.setSelectedRange(middle)
+        paper.setMarkedText("ha", selectedRange: NSRange(location: 2, length: 0), replacementRange: middle)
+        try #require(paper.hasMarkedText())
+        paper.insertText("哈", replacementRange: paper.markedRange())
+        #expect(paper.selectedRange() == NSRange(location: 2, length: 0))
+        #expect(notebook.notebookRecords.map(\.body) == ["哈哈哈"])
+        #expect(notebook.notebookRecords.first?.localDayKey == original.localDayKey)
+        paper.undo(nil)
+        try await fixture.settle { paper.string == "哈哈" && notebook.continuousText == "哈哈" }
+        paper.redo(nil)
+        try await fixture.settle { paper.string == "哈哈哈" }
+        #expect(await notebook.finishSaving())
+        let reopened = SidebarNotebook(directory: fixture.directory)
+        #expect(reopened.notebookRecords.map(\.id) == [original.id])
+        #expect(reopened.documentDateMarkers.map(\.offset) == [0])
+        #expect(reopened.continuousText == "哈哈哈")
+    }
+
+    @Test func aCompoundEditOrInvalidAnchorStillUsesTheScalarSafeDiff() {
+        let old = "🧪哈哈"
+        let new = "🧪哈哈哈"
+        let insertion = NSRange(location: 3, length: 0)
+        let exact = NotebookTextProjection.difference(from: old, to: new, replacing: insertion)
+        #expect(exact.range == insertion && exact.replacement == "哈")
+        let invalid = NotebookTextProjection.difference(from: old, to: new, replacing: NSRange(location: 1, length: 0))
+        #expect(invalid.range == NSRange(location: 4, length: 0))
+        let moved = NotebookTextProjection.difference(from: old, to: "🧪啊哈", replacing: insertion)
+        #expect(moved.range == NSRange(location: 2, length: 1) && moved.replacement == "啊")
+    }
+
+    @Test func deletionOnWrittenPaperRevealsHistoryBeforeEditingIt() async throws {
+        let fixture = try Fixture("到账500", at: Date().addingTimeInterval(-172_800))
+        defer { fixture.close() }
+        let (paper, scroll) = try await fixture.editor()
+        let page = try #require(scroll.writingPage)
+        try await fixture.settle { paper.blankInsertion != nil && page.paperTop > 0 }
+        try #require(fixture.window.makeFirstResponder(paper))
+        let boundary = NSRange(location: 5, length: 0)
+        paper.insertText("下午开会", replacementRange: boundary)
+        try await fixture.settle { paper.blankInsertion == nil && fixture.notebook.days.count == 2 }
+        paper.setSelectedRange(boundary)
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: page.paperTop))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        try #require(paper.visibleRect.minY >= page.paperTop - 1)
+        let revision = fixture.notebook.textRevision
+        paper.deleteBackward(nil)
+        #expect(paper.visibleRect.minY < page.paperTop - 1)
+        #expect(paper.string == "到账500下午开会" && paper.selectedRange() == boundary)
+        #expect(fixture.notebook.textRevision == revision)
+        #expect(page.revealPreviousLineIfNeeded(in: paper, repeating: true))
+        paper.deleteBackward(nil)
+        #expect(fixture.notebook.notebookRecords.map(\.body) == ["到账50", "下午开会"])
+        paper.undo(nil)
+        try await fixture.settle { paper.string == "到账500下午开会" }
+        paper.setSelectedRange(NSRange(location: 4, length: 2))
+        paper.deleteBackward(nil)
+        #expect(fixture.notebook.continuousText == "到账50午开会")
+    }
+
     @Test func backwardDeletionOnBlankPaperCannotEraseOffscreenHistory() async throws {
         let history = "第一行\n历史文字 last cafe\u{301}"
         let fixture = try Fixture(history, at: Date().addingTimeInterval(-172_800))
@@ -127,10 +197,16 @@ struct NotebookDayViewportTests {
         try await fixture.settle { page.paperTop > 0 && abs(scroll.contentView.bounds.minY - page.paperTop) <= 1 }
         try #require(fixture.window.makeFirstResponder(paper))
         let revision = fixture.notebook.textRevision
-        paper.deleteWordBackward(nil)
-        paper.deleteToBeginningOfLine(nil)
-        paper.deleteToBeginningOfParagraph(nil)
-        paper.deleteBackwardByDecomposingPreviousCharacter(nil)
+        let actions: [() -> Void] = [
+            { paper.deleteWordBackward(nil) }, { paper.deleteToBeginningOfLine(nil) },
+            { paper.deleteToBeginningOfParagraph(nil) }, { paper.deleteBackwardByDecomposingPreviousCharacter(nil) }
+        ]
+        for action in actions {
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: page.paperTop))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            action()
+            #expect(paper.visibleRect.minY < page.paperTop - 1)
+        }
         #expect(paper.selectedRange() == end)
         #expect(paper.string.utf16.elementsEqual(history.utf16))
         #expect(fixture.notebook.textRevision == revision && !fixture.notebook.hasUnsavedChanges)

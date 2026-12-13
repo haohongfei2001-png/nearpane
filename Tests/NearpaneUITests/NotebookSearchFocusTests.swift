@@ -8,6 +8,31 @@ import Testing
 /// expected search field. The window stays outside the visible desktop.
 @MainActor @Suite(.serialized)
 struct NotebookSearchFocusTests {
+    @Test func aMissingDateCannotAcquireTheCaretWhenWritingCreatesThatDay() async throws {
+        _ = NSApplication.shared
+        var text = "昨日"
+        let paper = NotebookTextEditor.TextView(frame: CGRect(x: 0, y: 0, width: 300, height: 180))
+        paper.string = text
+        let owner = NotebookTextEditor(text: Binding(get: { text }, set: { text = $0 }),
+            identifier: "notebook-editor-document").makeCoordinator()
+        paper.delegate = owner
+        owner.parent.scrollRequest = 1
+        owner.parent.scrollRange = nil
+        owner.scheduleDocumentNavigation(in: paper)
+        #expect(owner.lastScrollRequest == 1)
+        paper.setSelectedRange(NSRange(location: 2, length: 0))
+        paper.insertText("甲", replacementRange: paper.selectedRange())
+        owner.parent.scrollRange = NSRange(location: 2, length: 0)
+        owner.scheduleDocumentNavigation(in: paper)
+        await nextMainTurn()
+        paper.insertText("乙", replacementRange: paper.selectedRange())
+        #expect(paper.string == "昨日甲乙")
+        owner.parent.scrollRequest = 2
+        owner.scheduleDocumentNavigation(in: paper)
+        await nextMainTurn()
+        #expect(paper.selectedRange() == NSRange(location: 2, length: 0))
+    }
+
     @Test(arguments: [false, true])
     func returningToPaperAfterFindCompletesRetiresOnlyTheQueuedMatch(focusBeforeUpdate: Bool) async throws {
         _ = NSApplication.shared

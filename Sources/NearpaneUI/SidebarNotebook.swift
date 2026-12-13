@@ -50,7 +50,7 @@ import SwiftUI
     private(set) var textRevision: UInt64 = 0
     private(set) var taskRevision: UInt64 = 0
     // A new blank row is transient. A cleared row overlays the last saved
-    // body until editing ends, so undo can restore the user's actual text.
+    // body only while editing. Only an explicit deletion removes the record.
     private(set) var taskDrafts: [Record] = []
     private var pendingLegacyBackup: Data?
     private var pendingDamagedJournals: [Data] = []
@@ -184,9 +184,7 @@ import SwiftUI
     }
 
     func endTaskEditing(_ id: UUID) {
-        guard taskDrafts.contains(where: { $0.id == id }) else { return }
         discardTaskDraft(id)
-        if blockRecords[id] != nil { _ = taskRecovery.delete(id) }
     }
 
     private func finishClearedTasks() {

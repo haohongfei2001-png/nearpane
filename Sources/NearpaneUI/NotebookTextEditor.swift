@@ -676,12 +676,17 @@ struct NotebookTextEditor: NSViewRepresentable {
             super.scrollRangeToVisible(range)
         }
 
-        // The blank page shares its UTF-16 insertion point with yesterday's
-        // final character. AppKit's word/line/paragraph commands can delete
-        // directly, without ever going through deleteBackward(_:).
+        private var repeatingKey = false
+        override func keyDown(with event: NSEvent) {
+            repeatingKey = event.isARepeat
+            defer { repeatingKey = false }
+            super.keyDown(with: event)
+        }
+
+        // AppKit's word/line/paragraph commands can delete directly,
+        // without ever going through deleteBackward(_:).
         private var protectsHiddenHistory: Bool {
-            guard let rect = blankCaret else { return false }
-            return visibleRect.minY >= rect.minY - 1
+            writingPage?.revealPreviousLineIfNeeded(in: self, repeating: repeatingKey) == true
         }
 
         override func deleteBackward(_ sender: Any?) {
@@ -995,8 +1000,14 @@ struct NotebookTextEditor: NSViewRepresentable {
 
         func scheduleDocumentNavigation(in editor: NSTextView) {
             let request = parent.scrollRequest
-            guard request > 0, request != lastScrollRequest, parent.scrollRange != nil,
-                  !editor.hasMarkedText() else { return }
+            guard request > 0, request != lastScrollRequest else { return }
+            // A date without a record is a completed lookup. It must not
+            // become a new jump when the first keystroke creates that day.
+            guard parent.scrollRange != nil else {
+                lastScrollRequest = request
+                return
+            }
+            guard !editor.hasMarkedText() else { return }
             DispatchQueue.main.async { [weak self, weak editor] in
                 guard let self, let editor, editor.delegate === self, !editor.hasMarkedText(),
                       request == self.parent.scrollRequest, request != self.lastScrollRequest,
@@ -1188,7 +1199,8 @@ struct NotebookTextEditor: NSViewRepresentable {
             if !accepted {
                 // Programmatic replacements and compound native edits retain the
                 // complete-text fallback; ordinary typing uses the exact range.
-                var change = NotebookTextProjection.difference(from: base ?? parent.text, to: value)
+                var change = NotebookTextProjection.difference(from: base ?? parent.text, to: value,
+                    replacing: anchor?.original)
                 change.baseText = base
                 // A repeated prefix can hide the location of an external
                 // insertion from a text diff. Prefer the actual native edit
