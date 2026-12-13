@@ -647,7 +647,7 @@ struct TrayCaptureSessionTests {
     }
 
     @Test(arguments: [false, true])
-    func boardModeColumnHasThreeFullSizedTargetsAndOneMovingExit(disableAnimations: Bool) async throws {
+    func boardModeColumnUsesOneFixedSlotForThreeIconOnlyTargets(disableAnimations: Bool) async throws {
         let f = try CaptureFixture(defaultMode: .window)
         try f.module.start()
         await f.module.connect()
@@ -661,32 +661,37 @@ struct TrayCaptureSessionTests {
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
         panel.level = .floating
-        let view = NSHostingView(rootView: HStack(spacing: 8) {
-            TrayCaptureModeColumn(module: f.module).padding(6)
+        let view = NSHostingView(rootView: HStack(alignment: .top, spacing: 8) {
+            TrayCaptureModeColumn(module: f.module).frame(width: 56, height: 56)
             TraySurface(f.module, left: true, settings: .init(), imagesOnly: true)
                 .frame(width: 240, height: 144)
         }
-        .frame(width: size.width, height: size.height)
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
         .environment(\.accessibilityEnabled, true)
         .transaction { $0.disablesAnimations = disableAnimations })
         panel.contentView = view
         panel.orderFront(nil)
         defer { panel.orderOut(nil); panel.close(); f.module.stop() }
+
+        var previousCancelFrame: CGRect?
         for (index, mode) in TrayCapture.menuCases.enumerated() {
             let id = "tray-capture-mode-" + String(describing: mode)
             if index > 0 {
                 let button = try #require(Self.accessibilityNode(id, in: panel))
                 #expect(Self.accessibilityPress(button))
             }
-            try await until("moving the active cover to its configured row") {
+            try await until("selecting a mode inside the fixed camera slot") {
                 view.layoutSubtreeIfNeeded()
                 guard let cancel = Self.accessibilityNode("tray-capture-cancel", in: panel) else { return false }
                 let frame = Self.accessibilityFrame(cancel)
-                return frame.width >= 56 && frame.height >= 56 && panel.frame.contains(frame)
-                    && abs(panel.frame.maxY - frame.midY - CGFloat(34 + 60 * index)) < 1
+                let expectedWidth = 56.0 / 3.0
+                return abs(frame.width - expectedWidth) < 1 && abs(frame.height - 56) < 1
+                    && panel.frame.contains(frame)
+                    && abs(panel.frame.maxY - frame.midY - 28) < 1
                     && panel.level == InteractiveScreenshotController.controlsWindowLevel
             }
             let activeCover = try #require(Self.accessibilityNode("tray-capture-cancel", in: panel))
+            let frame = Self.accessibilityFrame(activeCover)
             let title = try #require(Self.objectValue(activeCover, "accessibilityLabel") as? String)
             #expect(title.contains(mode.label) && title.contains("退出截图"))
             #expect(Self.accessibilityNode(id, in: panel) == nil)
@@ -694,10 +699,26 @@ struct TrayCaptureSessionTests {
             #expect(Self.accessibilityNode("screenshot-capture-controls", in: panel) == nil)
             #expect(f.controller.currentMode == mode.mode && f.module.captureSelection == mode)
             #expect(f.module.defaultCapture == .window && f.output.requests.isEmpty)
+            if let previousCancelFrame {
+                #expect(abs(frame.minY - previousCancelFrame.minY) < 1)
+                #expect(frame.width == previousCancelFrame.width && frame.height == previousCancelFrame.height)
+                #expect(frame.minX > previousCancelFrame.minX)
+            }
+            previousCancelFrame = frame
+            for other in TrayCapture.menuCases where other != mode {
+                let otherID = "tray-capture-mode-" + String(describing: other)
+                let otherButton = try #require(Self.accessibilityNode(otherID, in: panel))
+                #expect(Self.objectValue(otherButton, "accessibilityLabel") as? String == other.label)
+                #expect(Self.objectValue(otherButton, "accessibilityHelp") == nil)
+            }
+            #expect(!Self.accessibilityNodes(in: panel).contains {
+                Self.objectValue($0, "accessibilityRole") as? String == "AXStaticText" &&
+                TrayCapture.menuCases.contains { Self.objectValue($0, "accessibilityLabel") as? String == $0.label }
+            })
         }
         let cancel = try #require(Self.accessibilityNode("tray-capture-cancel", in: panel))
         #expect(Self.accessibilityPress(cancel))
-        try await until("releasing capture controls") { panel.level == .floating }
+        try await until("releasing fixed-slot capture controls") { panel.level == .floating }
         #expect(!f.controller.isActive && f.output.requests.isEmpty)
         #expect(!panel.isKeyWindow && !panel.isMainWindow)
         await f.close()
