@@ -141,7 +141,7 @@ struct WorkspacePolicyTests {
         #expect(try planner.update(area: work(), layout: tiler) == nil)
         #expect(
             try DesktopWorkArea(display: "p", screen: f, usable: f, primary: true, settings: .init(), fallbackEdge: .right)
-                .ordinary.width == 800 - 240 - 6)
+                .ordinary.width == 800 - 240 - 6 - DesktopWorkArea.avoidanceClearance)
     }
     @Test func quitPreservesUserPartitionWhileRelaunchUsesOnlyCurrentEligibleWindows() throws {
         let id = WorkspaceID.virtual(UUID())
