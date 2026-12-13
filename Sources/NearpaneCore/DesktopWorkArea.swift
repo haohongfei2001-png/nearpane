@@ -58,7 +58,7 @@ public struct DesktopWorkArea: Equatable, Sendable {
                 width = occupied + Self.avoidanceClearance
             }
         }
-        guard width >= 0, width < extent else { throw WorkspaceFailure.minimumSize }
+        guard width >= 0, width <= extent - PanelSizeMetrics.minimumSide else { throw WorkspaceFailure.minimumSize }
         self.display = display
         self.screen = screen
         ordinary = SurfaceRect(
