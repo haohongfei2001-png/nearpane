@@ -170,7 +170,7 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
         let selectedEdge = explicitEdge ?? edge ?? .right
         switch axis {
         case .panelWidth:
-            let available = max(0, safe.width - points(.sideInset, in: safe.width)
+            let available = max(0, safe.width - edgeInset(in: safe.width)
                 - DesktopWorkArea.avoidanceClearance)
             let upper = min(WorkbenchVisualPolicy.widthRange(in: safe.width).upperBound, available)
             return min(WorkbenchVisualPolicy.widthRange(in: safe.width).lowerBound, upper)...upper
@@ -190,7 +190,7 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
     }
 
     func committedPanelWidth(in available: Double) -> Double {
-        let range = extentRange(available, inset: points(.sideInset, in: available)
+        let range = extentRange(available, inset: edgeInset(in: available)
             + DesktopWorkArea.avoidanceClearance)
         if visualStyleRevision >= WorkbenchVisualPolicy.revision {
             return min(range.upperBound, max(range.lowerBound, WorkbenchVisualPolicy.width(in: available, settings: self)))
