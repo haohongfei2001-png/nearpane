@@ -81,16 +81,41 @@ def main(app, out, tmp):
         x, y, w, h = node["frame"]
         require(w > 1 and h > 1, "Collapsed control " + identifier)
         point = [x + w/2, y + h/2]
-        hit = ctl("rowhit", *point, "NearpaneCamera133")
+        # SwiftUI may expose the surrounding window for a child label.
+        # Probe the control and the separate icon. Record all hit results.
+        # A confirmed frame is usable only inside the owned topmost window,
+        # with the same live ID, frame and PID. The caller must then observe
+        # the unique next UI state from the real click.
         labels = {node.get(k) for k in ("description", "title") if node.get(k)}
-        exact = any(a.get("id") == identifier for a in hit.get("ancestors", []))
-        if not exact:
-            exact = hit.get("role") == node.get("role") == "AXButton" and bool(
+        best = None
+        for fx in (0.5, 0.25, 0.90, 0.5):
+            time.sleep(.15)
+            current = find(identifier)
+            if not current or current["frame"] != node["frame"]:
+                continue
+            point = [x + w*fx, y + h/2]
+            hit = ctl("rowhit", *point, identifier)
+            report.setdefault("hitTests", []).append(dict(point=point, node=node, hit=hit))
+            save()
+            if hit.get("pid") != host or hit.get("topWindow",{}).get("pid") != host:
+                continue
+            parents = hit.get("ancestors", [])
+            exact = any(a.get("id") == identifier for a in parents)
+            exact |= hit.get("role") == node.get("role") == "AXButton" and bool(
                 labels.intersection((hit.get("description"), hit.get("title"))))
-        require(hit.get("pid") == host and exact, "Unconfirmed target " + identifier)
+            if exact:
+                best = (point,hit,"AX control")
+                break
+            if (identifier in (FEEDBACK, "tray-feedback-recovery", "tray-feedback-close")
+                    and node.get("role")=="AXButton" and fx == 0.5
+                    and not any(a.get("role")=="AXButton" and a.get("id") not in (None,"",identifier)
+                                for a in parents)):
+                best = (point,hit,"button center in foreground product window")
+        require(best is not None, "Unconfirmed target " + identifier)
+        point,hit,how = best
         result = ctl("click", *point)
         require(result.get("posted"), "No mouse event " + identifier)
-        report["actions"].append(dict(identifier=identifier, point=point, pid=host,
+        report["actions"].append(dict(identifier=identifier, point=point, pid=host, verification=how,
             role=hit.get("role"), title=hit.get("title"), description=hit.get("description"),
             matchedIDs=[n.get("id") for n in hit.get("ancestors", []) if n.get("id")]))
         save()

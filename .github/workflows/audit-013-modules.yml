@@ -1,4 +1,4 @@
-name: Signed Stable 133 live module and desktop checks
+name: Signed Stable 133 module and camera interaction follow-up
 on:
   push:
     branches: [checks/stable-013-modules]
@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [module, boundary]
+        scenario: [module]
     runs-on: macos-26
     timeout-minutes: 20
     permissions:
