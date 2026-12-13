@@ -43,8 +43,14 @@ int main(int argc, char **argv) { @autoreleasepool {
 
 def marked(path):
     try:
-        return plistlib.loads(os.getxattr(path, SCREEN_METADATA)) is True
-    except (OSError, plistlib.InvalidFileException):
+        # The Apple-supplied Python lacks the Linux os.getxattr API.
+        # Only read the system's binary-plist tag, without synthesizing it.
+        probe = subprocess.run(["/usr/bin/xattr", "-px", SCREEN_METADATA, path],
+                               capture_output=True, timeout=5)
+        if probe.returncode:
+            return False
+        return plistlib.loads(bytes.fromhex(probe.stdout.decode("ascii"))) is True
+    except (ValueError, OSError, plistlib.InvalidFileException):
         return False
 
 
