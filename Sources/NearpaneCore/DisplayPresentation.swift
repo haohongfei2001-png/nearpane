@@ -164,16 +164,21 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
         return minimum...max(minimum, safe - inset)
     }
 
-    public func panelExtentRange(for axis: DisplayMetric, on screen: ScreenGeometry) -> ClosedRange<Double> {
+    public func panelExtentRange(for axis: DisplayMetric, on screen: ScreenGeometry,
+                                  edge explicitEdge: SurfaceEdge? = nil) -> ClosedRange<Double> {
         let safe = screen.visibleFrame
+        let selectedEdge = explicitEdge ?? edge ?? .right
         switch axis {
         case .panelWidth:
             return extentRange(safe.width, inset: points(.sideInset, in: safe.width)
                 + DesktopWorkArea.avoidanceClearance)
         case .panelHeight:
+            if selectedEdge.isHorizontal {
+                let outerInset = selectedEdge == .top ? 0 : edgeInset(in: safe.height)
+                return extentRange(safe.height, inset: outerInset + DesktopWorkArea.avoidanceClearance)
+            }
             let topInset = anchor == .top ? 0 : points(.topInset, in: safe.height)
-            return extentRange(safe.height, inset: topInset + points(.bottomInset, in: safe.height)
-                + DesktopWorkArea.avoidanceClearance)
+            return extentRange(safe.height, inset: topInset + points(.bottomInset, in: safe.height))
         default:
             preconditionFailure("Expected panelWidth or panelHeight")
         }
