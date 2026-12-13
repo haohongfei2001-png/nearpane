@@ -171,7 +171,8 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
             return extentRange(safe.width, inset: points(.sideInset, in: safe.width)
                 + DesktopWorkArea.avoidanceClearance)
         case .panelHeight:
-            return extentRange(safe.height, inset: points(.topInset, in: safe.height) + points(.bottomInset, in: safe.height))
+            let topInset = anchor == .top ? 0 : points(.topInset, in: safe.height)
+            return extentRange(safe.height, inset: topInset + points(.bottomInset, in: safe.height))
         default:
             preconditionFailure("Expected panelWidth or panelHeight")
         }
