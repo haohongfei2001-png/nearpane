@@ -45,7 +45,6 @@ public struct WorkbenchViewport: Equatable, Sendable {
                                    wasCompact: Bool, captureActive: Bool = false,
                                    extraShortcut: Bool = false, displayAspectRatio: Double = 16.0 / 9.0) -> Bool {
         let direct = DualSurfacePolicy.favorites(preferences)
-        let camera = direct.firstIndex { $0.id == BuiltinCatalog.screenshots } ?? (extraShortcut ? direct.count : nil)
         let count = direct.count + (extraShortcut ? 1 : 0) + (direct.count < preferences.count ? 1 : 0)
         let selector = WorkbenchButtonGrid(count: count, horizontal: false, thickness: width).height
         let imageRow = 76.0
@@ -66,15 +65,10 @@ public struct WorkbenchViewport: Equatable, Sendable {
             }
             return max(current, required)
         }
-        // The expanded mode group can only be paired with the screenshot
-        // tray. The taller notebook/voice workspace uses the idle selector.
-        // Budget for the larger real combination, never both maxima at once.
-        var required = selector + minimum
-        if captureActive, let camera {
-            let modes = WorkbenchButtonGrid(count: count, horizontal: false, thickness: width,
-                                            captureIndex: camera)
-            required = max(required, modes.height + imageRow)
-        }
+        // Capture modes now occupy the camera's existing 56 × 56 slot.
+        // Starting or changing a mode cannot add selector rows or move the
+        // panel anchor; only the normal image viewport contributes to pressure.
+        let required = selector + minimum
         return height < required + DualSurfacePolicy.boardGap + (wasCompact ? 24 : 0)
     }
 }
