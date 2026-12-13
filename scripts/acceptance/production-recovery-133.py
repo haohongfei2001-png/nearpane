@@ -144,12 +144,30 @@ class Production(up.Upgrade):
             self.run("show_main", ["/usr/bin/open", self.app])
         self.settings()
 
+    @staticmethod
+    def update_buttons(rows):
+        return [label(n) for n in rows if n.get("role") == "AXButton"
+                and n.get("AXEnabled") and n.get("id") in
+                ("np.update.primary", "np.update.secondary", "np.update.embedded")]
+
+    def press_update(self, title):
+        target = self.active_identity
+        action = self.run("native_update", [self.canceller,target["pid"],target["bundlePath"],title],
+                          required=False, timeout=12, log=False)
+        details = json.loads(action.stdout or b"{}")
+        self.receipt.setdefault("embeddedActions", []).append(details)
+        self.save()
+        require(action.returncode == 0 and details.get("dispatched") is True
+                and details["pid"] == target["pid"] and len(details["events"]) == 1
+                and details["events"][0]["label"] == title and details["events"][0]["axResult"] == 0,
+                "No unique enabled update action: " + title)
+
     def cancel_then_reopen(self):
         # Early manual request on a fresh launch. If a noncancellable automatic
         # update is already prepared, refuse to label it a successful cancel.
         self.show_updates()
         target = self.active_identity
-        action = self.run("native_cancel", [self.canceller,target["pid"],target["bundlePath"]],
+        action = self.run("native_cancel", [self.canceller,target["pid"],target["bundlePath"],"cancel"],
                           required=False, timeout=45, log=False)
         details = json.loads(action.stdout or b"{}")
         self.receipt["cancel"] = details
@@ -161,12 +179,12 @@ class Production(up.Upgrade):
 
         def returned_to_idle():
             rows = self.tree()
-            return (self.node("np.update.check",rows) and
+            return (self.node("np.update.check",rows) and not self.update_buttons(rows) and
                     not any(self.node("np.update."+k,rows) for k in
                             ("install-now","continue","primary","secondary")) and rows)
         after = until(returned_to_idle, 25, "Updater did not return to the enabled check state")
         self.write("after-cancel.json", after)
-        self.create_note("noteAfterCancel")
+        self.note_check("noteAfterCancel")
         self.terminate("quit-after-cancel")
         require(self.verify_baseline() == self.original, "Cancel replaced or changed the 132 bundle")
         self.receipt["checks"]["cancelThenOrdinaryExitWithoutInstalling"] = "PASS"
@@ -210,8 +228,8 @@ class Production(up.Upgrade):
             else:
                 self.write("unconfirmed-read-only.json", self.tree())
                 raise up.install.Blocked("The update UI did not report a read-only error")
-            if label(self.node("np.update.primary")) == "知道了":
-                self.press("np.update.primary")
+            if "知道了" in self.update_buttons(self.tree()):
+                self.press_update("知道了")
             self.terminate("read-only-normal-exit")
             self.receipt["mountedExitNote"] = self.notebook_files()
         finally:
@@ -238,22 +256,23 @@ class Production(up.Upgrade):
                 self.receipt["checks"]["preparedUpdateVisible"] = "PASS"
                 self.save()
                 return
-            if state == "choice" and not choice_sent:
-                self.press("np.update.secondary")
+            rows = self.tree()
+            buttons = self.update_buttons(rows)
+            if "退出时安装" in buttons and not choice_sent:
+                self.press_update("退出时安装")
                 choice_sent = True
                 self.receipt["installOnQuitChoiceRequested"] = True
                 continue
-            rows = self.tree()
-            action = label(self.node("np.update.primary", rows))
+            action = next((name for name in buttons if name in ("下载更新","继续安装…","知道了")), None)
             if action in ("下载更新", "继续安装…") and not primary_sent:
-                self.press("np.update.primary")
+                self.press_update(action)
                 primary_sent = True
             elif action == "知道了" and "observedUpdateResult" not in self.receipt:
                 result = [n for n in rows if n.get("id") == "np.update.status"]
                 self.write("first-update-result.json", rows)
                 self.receipt["observedUpdateResult"] = result
                 self.save()
-                self.press("np.update.primary")
+                self.press_update(action)
                 self.press("np.update.check")
                 self.receipt["explicitRetryAfterObservedResult"] = True
                 checked, primary_sent = True, False
@@ -315,15 +334,17 @@ class Production(up.Upgrade):
         clang = ["xcrun","clang","-fobjc-arc","-framework","Cocoa","-framework","ApplicationServices",
                  "-framework","Carbon"]
         self.run("compile-control", clang+[QA/"stable-maturity/native-control.m","-o",self.controller],timeout=90)
-        if mode == "readonly":
+        self.canceller = self.work / "update-buttons"
+        self.run("compile-buttons", clang+[HERE/"production-cancel-133.m","-o",self.canceller], timeout=90)
+        # A fresh writable install can complete automatic download before the
+        # manual test even enters Settings. A normal second launch after the
+        # read-only error offers a manual check without changing preferences.
+        if mode in ("readonly", "cancel"):
             self.uninstalled_attempt()
-        elif mode == "cancel":
-            self.canceller = self.work / "cancel"
-            self.run("compile-cancel", clang+[HERE/"production-cancel-133.m","-o",self.canceller], timeout=90)
         require(not self.app.exists(), "Unexpected existing app")
         self.run("install-public-132", ["/usr/bin/ditto","-x","-k",self.predecessor,self.app.parent],timeout=60)
         self.original = self.verify_baseline()
-        self.open_old("writable-install", mode != "readonly")
+        self.open_old("writable-install", mode == "upgrade")
         if mode == "cancel":
             self.cancel_then_reopen()
         elif mode == "upgrade":
