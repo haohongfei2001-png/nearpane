@@ -44,7 +44,7 @@ public struct DesktopWorkArea: Equatable, Sendable {
                 throw WorkspaceFailure.invalidLayout
             }
             let panelWidth = settings.committedPanelThickness(in: extent, edge: edge)
-            let sideInset = min(settings.edgeInset(in: extent), extent - panelWidth)
+            let sideInset = edge == .top ? 0 : min(settings.edgeInset(in: extent), extent - panelWidth)
             let occupied = panelWidth + sideInset
             // A persisted reservation remains an explicit minimum contract:
             // reject it if it cannot contain the panel and its edge inset.
