@@ -45,13 +45,15 @@ public struct DesktopWorkArea: Equatable, Sendable {
             }
             let panelWidth = settings.committedPanelThickness(in: extent, edge: edge)
             let sideInset = min(settings.edgeInset(in: extent), extent - panelWidth)
-            let occupied = panelWidth + sideInset + Self.avoidanceClearance
+            let occupied = panelWidth + sideInset
+            // A persisted reservation describes the old panel/work-area budget.
+            // Add the new clearance after reconciling it with the actual panel,
+            // so older saved values remain valid and never clip the sidebar.
             if let reserved = settings.measures[.reservedWidth] {
                 guard reserved.valid else { throw WorkspaceFailure.invalidLayout }
-                width = reserved.points(in: extent)
-                guard width >= occupied else { throw ReservationError.narrowerThanPanel }
+                width = max(reserved.points(in: extent), occupied) + Self.avoidanceClearance
             } else {
-                width = occupied
+                width = occupied + Self.avoidanceClearance
             }
         }
         guard width >= 0, width < extent else { throw WorkspaceFailure.minimumSize }
