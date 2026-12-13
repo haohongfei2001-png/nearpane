@@ -40,7 +40,7 @@ struct AdaptiveWorkbenchTests {
         let preferences = ids.map { ModulePreference(id: $0, enabled: true) }
         // Three screenshot modes share the existing camera slot. Capture
         // therefore adds no selector rows; only the normal image viewport remains.
-        let threshold = 248.0 + 8 + 76
+        let threshold = 248.0 + 8
         #expect(WorkbenchViewport.needsColumn(height: threshold - 1, width: 240,
             preferences: preferences, wasCompact: false, captureActive: true))
         #expect(!WorkbenchViewport.needsColumn(height: threshold, width: 240,
@@ -52,7 +52,7 @@ struct AdaptiveWorkbenchTests {
                     preferences: preferences, wasCompact: compact, captureActive: capture)
                 #expect(!compact)
             }
-            let minimum = (width < 248 ? 248.0 : 188.0) + 8 + 76
+            let minimum = (width < 248 ? 248.0 : 188.0) + 8
             for previous in [false, true] {
                 let boundary = minimum + (previous ? 24 : 0)
                 #expect(WorkbenchViewport.needsColumn(height: boundary - 1, width: width,
@@ -74,8 +74,8 @@ struct AdaptiveWorkbenchTests {
             #expect(idle.content.screenshots.height == 76)
             #expect(active.content.screenshots.height == 144)
             #expect(active.width == idle.width && active.height <= 460)
-            #expect(selector.height == (column == nil ? 248 : 428))
-            #expect(active.content.screenshots.y == (column == nil ? 256 : 0))
+            #expect(selector.height == (column == nil ? 128 : 308))
+            #expect(active.content.screenshots.y == (column == nil ? 136 : 0))
         }
     }
 
