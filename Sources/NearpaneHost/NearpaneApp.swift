@@ -1016,7 +1016,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
         let preparation = ApplicationTerminationPreparation(requestIsCurrent: isCurrent) { [weak self, weak sender] failure in
             guard let self, let sender else { return }
-            if request != nil, isCurrent() { updater?.terminationWasCancelled(reason: failure.reason) }
+            let retry = updater?.retryAfterRefusal(of: request, reason: failure.reason)
             Logger(subsystem: "com.holdsnow.nearpane.alpha", category: "Termination")
                 .error("Quit refused stage=\(failure.stage.rawValue, privacy: .public) timeout=\(failure.timedOut, privacy: .public) reason=\(failure.reason)")
             sender.reply(toApplicationShouldTerminate: false)
@@ -1025,7 +1025,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             case .update, .feedback: settingsNavigation.showApplicationServices()
             case .startup, .profile, .windows, .configuration, .modules, .desktop: settingsNavigation.showGeneral()
             }
-            presentTerminationFailure(failure.reason, installing: request != nil)
+            presentTerminationFailure(failure.reason, installing: request != nil, retry: retry)
         }
         terminationPreparation = preparation
         terminationTask = Task {
@@ -1140,11 +1140,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }, operation: { modules?.prepareNotebookShutdown() != false })
     }
 
-    private func presentTerminationFailure(_ reason: String, installing: Bool = false) {
+    private func presentTerminationFailure(_ reason: String, installing: Bool = false,
+                                           retry: (@MainActor () -> Bool)? = nil) {
         guard passiveDisplayID == nil, terminationFailureAlert == nil else { return }
         showSettings()
         let alert = NSAlert()
-        let retry = installing ? updater?.installationRetry() : nil
         alert.messageText = installing ? "更新安装已暂缓" : "暂时无法退出 Nearpane"
         alert.informativeText = reason
         alert.addButton(withTitle: "继续使用")
@@ -1570,6 +1570,15 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     func windowWillUseStandardFrame(_ window: NSWindow, defaultFrame newFrame: NSRect) -> NSRect {
         guard window === settings?.window, let screen = window.screen else { return newFrame }
         return MainWindowGeometry.fitting(newFrame, in: settingsWorkArea(on: screen)) ?? newFrame
+    }
+
+    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
+        // Let AppKit retain normal resize/zoom semantics elsewhere. The
+        // ordinary management window should not offer an oversized proposal
+        // only to shrink afterward. Final fitting still handles its origin.
+        guard sender === settings?.window, sender.inLiveResize,
+              !sender.styleMask.contains(.fullScreen), let screen = sender.screen else { return frameSize }
+        return MainWindowGeometry.liveResizeSize(frameSize, current: sender.frame, in: settingsWorkArea(on: screen))
     }
 
     func windowDidResize(_ notification: Notification) {

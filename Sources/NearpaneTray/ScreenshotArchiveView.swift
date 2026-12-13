@@ -115,7 +115,7 @@ private typealias ViewState<T> = State<T>
     @ViewState private var hasOlder = false
     @ViewState private var hasNewCaptures = false
     @ViewState private var requestedNewest = false
-    @ViewState private var revealNewest = 0
+    @ViewState private var gridPosition = ScrollPosition()
     @ViewState private var loadedGeneration: UUID?
     @ViewState private var loadingMore = false
     @ViewState private var failedGeneration: UUID?
@@ -181,6 +181,7 @@ private typealias ViewState<T> = State<T>
                 TextField("搜索截图", text: $navigation.query).textFieldStyle(.roundedBorder)
                     .frame(maxWidth: 220).accessibilityIdentifier("screenshot-archive-search")
             }
+            .frame(minHeight: 30)
             Group {
                 if currentFailure && !currentSnapshot {
                     ContentUnavailableView {
@@ -301,13 +302,28 @@ private typealias ViewState<T> = State<T>
                 retry += 1
                 return
             }
+            // A pinned archive can receive a new-captures notice while the
+            // reader has scrolled away from the selected image. Publishing
+            // an identical grid and detail again can bring that image back
+            // into view. Compare the complete rows, including attachment
+            // status. A detail outside this page still needs a fresh read.
+            if currentSnapshot, !explicit, !refreshed.isEmpty, refreshed == entries,
+               selectedEntry?.id == navigation.selectedID,
+               selectedEntry.map({ refreshed.contains($0) }) ?? true {
+                if navigation.throughSequence != ceiling { navigation.throughSequence = ceiling }
+                if let last {
+                    if hasOlder != last.hasOlder { hasOlder = last.hasOlder }
+                    if hasNewCaptures != last.hasNewCaptures { hasNewCaptures = last.hasNewCaptures }
+                }
+                return
+            }
             if explicit || (!pinned && entries.first?.id != refreshed.first?.id) {
                 navigation.scrollID = nil
                 navigation.atNewest = true
-                // A reader already at the top has no move to make. A queued
-                // scroll-to-top can otherwise outlive this refresh and undo
-                // the first scroll gesture after a burst of arrivals.
-                if explicit { revealNewest += 1 }
+                // Replace the old row anchor in the same transaction as
+                // the new first page. A delayed scroll can undo the first
+                // gesture after a burst of arrivals.
+                gridPosition.scrollTo(y: 0)
             }
             requestedNewest = false
             if refreshed.isEmpty {
@@ -383,8 +399,7 @@ private typealias ViewState<T> = State<T>
         let presentation = LibraryPresentation(selectedID: selectedEntry?.id,
             columns: max(1, Int((layout.libraryWidth - padding * 2 + columnSpacing)
                 / (minimumColumnWidth + columnSpacing))), visible: layout.showsLibrary)
-        return ScrollViewReader { proxy in
-        ScrollView {
+        return ScrollView {
             LazyVStack(alignment: .leading, spacing: 8) {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: minimumColumnWidth), spacing: columnSpacing)], alignment: .leading, spacing: 14) {
                     ForEach(ScreenshotArchiveDay.sections(entries)) { section in
@@ -418,8 +433,14 @@ private typealias ViewState<T> = State<T>
                         .disabled(loadingMore).frame(maxWidth: .infinity)
                         .onAppear { Task { await loadMore() } }
                 }
-            }.padding(padding).id("screenshot-archive-start")
+            }
+            // Anchor the lazy grid itself at document zero. An outer top
+            // inset makes AppKit preserve that inset as a scroll offset
+            // when a short first page grows beyond the viewport. The day
+            // header already supplies the spacing above the first row.
+            .padding([.horizontal, .bottom], padding)
         }
+        .scrollPosition($gridPosition)
         .scrollIndicators(.never)
         // A retained ID is a bookmark for a *new* grid or a column reflow.
         // Feeding it back as a live .top scroll position snaps partial rows
@@ -436,9 +457,6 @@ private typealias ViewState<T> = State<T>
         } action: { _, atNewest in
             if layout.showsLibrary { navigation.atNewest = atNewest }
         }
-        .onChange(of: revealNewest) { _, _ in
-            proxy.scrollTo("screenshot-archive-start", anchor: .top)
-        }
         .accessibilityIdentifier("screenshot-archive-grid")
         .onChange(of: presentation, initial: true) { previous, current in
             // Opening the detail changes the grid's column count. Its former
@@ -446,16 +464,15 @@ private typealias ViewState<T> = State<T>
             // Reveal it once after reflow, and restore the retained identity
             // when returning from detail or Settings. Ordinary scrolling and
             // archive refreshes do not create another reveal request.
-            let detail = current.selectedID ?? previous.selectedID ?? navigation.selectedID
-            guard current.visible,
+            // A restored selection arrives before its detail and final grid
+            // width. Don't enqueue a second reveal for the provisional grid.
+            let detail = current.selectedID ?? previous.selectedID
+            guard current.visible, current.selectedID == navigation.selectedID,
                   let target = detail ?? (navigation.atNewest ? nil : navigation.scrollID) else { return }
-            let selection = navigation.selectedID
-            DispatchQueue.main.async {
-                guard module.archiveSession == session, navigation.selectedID == selection,
-                      entries.contains(where: { $0.id == target }) else { return }
-                proxy.scrollTo(target, anchor: detail == nil ? .top : nil)
-            }
-        }
+            // Let the native scroll position relinquish this request on
+            // the first user gesture. No delayed proxy command survives it.
+            guard entries.contains(where: { $0.id == target }) else { return }
+            gridPosition.scrollTo(id: target, anchor: detail == nil ? .top : nil)
         }
     }
 

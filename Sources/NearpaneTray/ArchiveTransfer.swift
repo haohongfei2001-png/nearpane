@@ -1,4 +1,5 @@
 import CoreTransferable
+import AppKit
 import Foundation
 import RiftletCore
 import UniformTypeIdentifiers
@@ -24,6 +25,12 @@ struct ArchiveFileExport: Identifiable, Transferable {
     let file: SavedTrayFile
     let root: URL
     var id: UUID { file.id }
+
+    func provider() -> NSItemProvider {
+        let provider = NSItemProvider()
+        provider.register(self)
+        return provider
+    }
 
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .fileURL) { (item: Self) in

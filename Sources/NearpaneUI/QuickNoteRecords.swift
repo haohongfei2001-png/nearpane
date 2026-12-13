@@ -127,9 +127,11 @@ extension SidebarNotebook {
         var localDayKey: String
         var timeZoneIdentifier: String
 
+        static let idleInterval: TimeInterval = 30 * 60
+
         func continued(at now: Date, timeZone: TimeZone) -> Self {
             let idle = now.timeIntervalSince(lastEditedAt)
-            if idle >= 0 && idle < 30 * 60 {
+            if idle >= 0 && idle < Self.idleInterval {
                 var next = self
                 next.lastEditedAt = now
                 return next

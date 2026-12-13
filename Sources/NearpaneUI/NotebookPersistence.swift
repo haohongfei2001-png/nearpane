@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 struct NotebookTextUndo: Sendable {
@@ -73,6 +74,18 @@ struct NotebookJournalEntry: Codable, Sendable {
 /// return to MainActor only after the journal has been synchronized. This queue
 /// accepts every edit immediately, without a debounce window or a text limit.
 final class NotebookPersistence: @unchecked Sendable {
+    /// A missing journal and an inaccessible journal have different meanings.
+    /// Use the same rule for the live editor, read-only history and checkpoint.
+    static func regularFileExists(_ url: URL) throws -> Bool {
+        var info = stat()
+        if lstat(url.path, &info) != 0 {
+            if errno == ENOENT { return false }
+            throw CocoaError(.fileReadNoPermission)
+        }
+        guard info.st_mode & S_IFMT == S_IFREG else { throw CocoaError(.fileReadCorruptFile) }
+        return true
+    }
+
     struct Result: Sendable {
         var sequence: UInt64
         var error: String?
@@ -80,7 +93,11 @@ final class NotebookPersistence: @unchecked Sendable {
         var didWriteSnapshot = false
         var requiresAuthoritativeCheckpoint = false
     }
-    struct ReplayResult { var applied = false; var invalid = false }
+    struct ReplayResult {
+        var applied = false
+        var invalid = false
+        var missingRecord = false
+    }
 
     private let queue = DispatchQueue(label: "com.nearpane.notebook.persistence", qos: .utility)
     private let file: URL
@@ -147,7 +164,7 @@ final class NotebookPersistence: @unchecked Sendable {
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
                 withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-            if !FileManager.default.fileExists(atPath: journalFile.path) {
+            if try !Self.regularFileExists(journalFile) {
                 guard FileManager.default.createFile(atPath: journalFile.path, contents: nil,
                     attributes: [.posixPermissions: 0o600]) else { throw CocoaError(.fileWriteUnknown) }
                 journalBytes = 0
@@ -213,12 +230,13 @@ final class NotebookPersistence: @unchecked Sendable {
             try contents.validate()
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
                 withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            for source in [legacyJournalFile, journalFile] { _ = try Self.regularFileExists(source) }
             if let original { try preserveLegacy(original, version: legacyVersion) }
             for damaged in damagedJournals { try preserveJournal(damaged) }
             if damagedJournals.isEmpty, failure != nil {
                 // A failed write may have left only part of a JSON line. Keep
                 // its bytes before the complete in-memory retry retires the log.
-                for source in [legacyJournalFile, journalFile] where FileManager.default.fileExists(atPath: source.path) {
+                for source in [legacyJournalFile, journalFile] where try Self.regularFileExists(source) {
                     try preserveJournal(Data(contentsOf: source))
                 }
             }
@@ -248,7 +266,7 @@ final class NotebookPersistence: @unchecked Sendable {
 
     private func compactOnQueue() throws {
         var contents = try JSONDecoder().decode(SidebarNotebook.Contents.self, from: Data(contentsOf: file))
-        for source in [legacyJournalFile, journalFile] where FileManager.default.fileExists(atPath: source.path) {
+        for source in [legacyJournalFile, journalFile] where try Self.regularFileExists(source) {
             let bytes = try Data(contentsOf: source)
             let replay = Self.replay(bytes, into: &contents)
             // Leave both snapshots and all log bytes intact until the live
@@ -264,8 +282,9 @@ final class NotebookPersistence: @unchecked Sendable {
     }
 
     private func clearJournal() throws {
-        for source in [legacyJournalFile, journalFile] where FileManager.default.fileExists(atPath: source.path) {
-            try FileManager.default.removeItem(at: source)
+        for source in [legacyJournalFile, journalFile] where try Self.regularFileExists(source) {
+            // Only retire a single file, never a folder at a reused path.
+            if Darwin.unlink(source.path) != 0 && errno != ENOENT { throw CocoaError(.fileWriteUnknown) }
         }
         journalBytes = 0
         nextCompactionBytes = 1_048_576
@@ -319,7 +338,12 @@ final class NotebookPersistence: @unchecked Sendable {
                 result.invalid = true
                 continue
             }
-            guard let location = contents.locationForSidebar(entry.blockID) else { continue }
+            guard let location = contents.locationForSidebar(entry.blockID) else {
+                // A current snapshot can already include an explicit deletion.
+                // An older fallback copy may instead predate this entire block.
+                result.missingRecord = true
+                continue
+            }
             var appliedEntry = false
             contents.mutateForSidebar(location) { block in
                 guard entry.updatedAt > block.updatedAt else { return }

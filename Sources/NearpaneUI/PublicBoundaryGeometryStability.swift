@@ -26,7 +26,7 @@ struct PublicBoundaryGeometryStability: Sendable {
         let axFrame: SurfaceRect?
         let elementGeneration: UUID
         let desktopGeneration: UInt64
-        let round: UInt64
+        var round: UInt64
         let uptime: TimeInterval
     }
     private var observations: [String: Observation] = [:]
@@ -99,7 +99,12 @@ struct PublicBoundaryGeometryStability: Sendable {
         }
         // Repeated checks within one actor operation are not another sample.
         guard round > previous.round else { return false }
-        guard uptime - previous.uptime >= 0.3 else { observations[record.id] = next; return false }
+        // AX notifications may arrive much faster than the settling interval.
+        // Advance the round so a missed observation still breaks the proof,
+        // but compare to the first frame and time. Replacing the anchor on
+        // every event starves confirmation and also permits gradual drift.
+        observations[record.id]?.round = round
+        guard uptime - previous.uptime >= 0.3 else { return false }
         return true
     }
 

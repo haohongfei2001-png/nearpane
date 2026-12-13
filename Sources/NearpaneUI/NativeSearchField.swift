@@ -26,6 +26,7 @@ struct NativeSearchField: NSViewRepresentable {
         field.cell?.isScrollable = true
         field.setContentHuggingPriority(.defaultLow, for: .horizontal)
         field.delegate = context.coordinator
+        field.isEnabled = context.environment.isEnabled
         if focusWhenAttached { field.requestFocusWhenAttached() }
         return field
     }
@@ -35,10 +36,14 @@ struct NativeSearchField: NSViewRepresentable {
         field.placeholderString = prompt
         field.setAccessibilityIdentifier(identifier)
         field.setAccessibilityLabel(prompt)
-        field.isEnabled = context.environment.isEnabled
         if (field.currentEditor() as? NSTextView)?.hasMarkedText() != true, field.stringValue != text {
             field.stringValue = text
         }
+        field.isEnabled = context.environment.isEnabled
+        // SwiftUI may update the native enabled state before updateNSView.
+        // A pending request belongs to the field, not an observed false/true
+        // edge. Fulfilled requests are already consumed and cost no work.
+        if field.isEnabled { field.resumePendingFocus() }
     }
 
     static func dismantleNSView(_ field: Field, coordinator: Coordinator) {
@@ -69,25 +74,62 @@ struct NativeSearchField: NSViewRepresentable {
 
         func requestFocusWhenAttached() {
             pendingFocus = true
-            scheduleFocus()
+            observeWindowAndScheduleFocus()
         }
 
-        func cancelPendingFocus() { pendingFocus = false }
+        func cancelPendingFocus() {
+            pendingFocus = false
+            stopObservingWindow()
+        }
+
+        private func stopObservingWindow() {
+            let center = NotificationCenter.default
+            center.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: nil)
+            center.removeObserver(self, name: NSWindow.didEndSheetNotification, object: nil)
+        }
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            observeWindowAndScheduleFocus()
+        }
+
+        private func observeWindowAndScheduleFocus() {
+            stopObservingWindow()
+            guard pendingFocus, let window else { return }
+            let center = NotificationCenter.default
+            for name in [NSWindow.didBecomeKeyNotification, NSWindow.didEndSheetNotification] {
+                center.addObserver(self, selector: #selector(windowReady(_:)), name: name, object: window)
+            }
             scheduleFocus()
         }
 
+        @objc private func windowReady(_ notification: Notification) { resumePendingFocus() }
+
+        func resumePendingFocus() {
+            guard pendingFocus else { return }
+            scheduleFocus()
+        }
+
+        private func transferFocus() {
+            guard pendingFocus, isEnabled, let window, window.isKeyWindow, window.attachedSheet == nil else { return }
+            // The field being visible or accepting makeFirstResponder does
+            // not establish where the first keystroke will go. AppKit edits
+            // an NSTextField through the window's shared field editor.
+            if currentEditor() == nil { _ = window.makeFirstResponder(self) }
+            guard let editor = currentEditor(), window.firstResponder === editor else { return }
+            cancelPendingFocus()
+        }
+
         private func scheduleFocus() {
-            guard pendingFocus, window != nil, !focusScheduled else { return }
+            // Avoid leaving a live document selection exposed for a run-loop
+            // turn. Only defer if attachment is still in progress.
+            transferFocus()
+            guard pendingFocus, window?.isKeyWindow == true, !focusScheduled else { return }
             focusScheduled = true
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.focusScheduled = false
-                guard self.pendingFocus, self.isEnabled, let window = self.window,
-                      window.isKeyWindow, window.makeFirstResponder(self) else { return }
-                self.pendingFocus = false
+                self.transferFocus()
             }
         }
     }

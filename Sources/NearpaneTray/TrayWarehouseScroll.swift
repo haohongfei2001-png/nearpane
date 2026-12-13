@@ -70,6 +70,11 @@ struct TrayWarehouseScroll: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeNSView(context: Context) -> CaptureAwareScrollView {
         let scroll = CaptureAwareScrollView()
+        // An empty collection has no image cell for VoiceOver to discover.
+        // Give the actual viewport a stable identity even before the first capture.
+        scroll.identifier = NSUserInterfaceItemIdentifier("nearpane-screenshot-scroll")
+        scroll.setAccessibilityIdentifier("nearpane-screenshot-scroll")
+        scroll.setAccessibilityLabel("截图板")
         scroll.drawsBackground = false
         scroll.borderType = .noBorder
         scroll.hasVerticalScroller = false

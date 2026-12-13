@@ -35,6 +35,12 @@ struct LyricSongMenu: NSViewRepresentable {
     }
     @MainActor
     final class Coordinator: NSObject, NSMenuDelegate {
+        // NSMenu tracks events while the player keeps publishing snapshots.
+        // A command always belongs to the recording shown when it opened.
+        private final class SongCommand: NSMenuItem {
+            var selection: LyricDomain.Selection?
+            var documentID: UUID?
+        }
         let model: LyricAppModel
         var onContentUse: () -> Void
         let allowsManagement: Bool
@@ -74,17 +80,22 @@ struct LyricSongMenu: NSViewRepresentable {
             return menu
         }
         private func add(_ title: String, _ key: String, to menu: NSMenu, enabled: Bool = true) {
-            let item = NSMenuItem(title: title, action: #selector(invoke(_:)), keyEquivalent: "")
+            let item = SongCommand(title: title, action: #selector(invoke(_:)), keyEquivalent: "")
+            item.selection = model.snapshot.selection
+            item.documentID = model.document?.id
             item.target = self; item.representedObject = key; item.isEnabled = enabled
             menu.addItem(item)
         }
         func menuWillOpen(_ menu: NSMenu) { model.songMenuIsOpen = true; model.setControlsVisible(true) }
         func menuDidClose(_ menu: NSMenu) { model.songMenuIsOpen = false }
         @objc private func invoke(_ item: NSMenuItem) {
-            switch item.representedObject as? String {
+            guard let command = item as? SongCommand, let key = command.representedObject as? String,
+                  LyricAppModel.sameSession(command.selection, model.snapshot.selection) else { return }
+            if ["reject", "source", "timing"].contains(key), command.documentID != model.document?.id { return }
+            switch key {
             case "player": model.openPlayer()
             case "full" where allowsManagement: model.show(.fullLyrics)
-            case "retry" where model.settings.onlineLyrics: model.retryLyrics()
+            case "retry" where model.settings.onlineLyrics && model.document == nil && !model.isResolving: model.retryLyrics()
             case "versions" where allowsManagement: model.show(.candidates)
             case "timing" where allowsManagement && model.canAdjustTiming: model.show(.adjustment)
             case "import": model.importLyrics()

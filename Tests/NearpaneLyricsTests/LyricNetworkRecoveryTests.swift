@@ -153,6 +153,32 @@ struct LyricNetworkRecoveryTests {
         model.receive(.empty)
     }
 
+    @Test func failedNegativeIndexCommitDoesNotSuppressTheNextRealLookup() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let transport = RecoveringLyricsTransport()
+        await transport.connect(); await transport.setFound(false)
+        let store = LyricRepository(storageURL: root,
+            provider: .init(configuration: .init(minimumRequestIntervalMS: 0), transport: transport))
+        let song = try #require(pausedSong().selection)
+        // Open the store before injecting an unreplaceable index destination.
+        _ = try await store.searchCandidates(for: song)
+        let index = root.appendingPathComponent("index-v1.json")
+        try FileManager.default.createDirectory(at: index, withIntermediateDirectories: false)
+        guard case .notFound = try await store.resolve(song) else {
+            Issue.record("An empty provider result must remain a miss"); return
+        }
+        try FileManager.default.removeItem(at: index)
+        await transport.setFound(true)
+        guard case .document = try await store.resolve(song) else {
+            Issue.record("An uncommitted negative entry suppressed the recovered service"); return
+        }
+        await store.setOnlineEnabled(false)
+        guard case .document = try await store.resolve(song) else {
+            Issue.record("The recovered document was not saved"); return
+        }
+    }
+
     @Test func samePausedSongRecoversAfterNetworkReturnsWithoutManualReconnect() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let suite = "nearpane-network-recovery-" + UUID().uuidString
@@ -235,12 +261,73 @@ struct LyricNetworkRecoveryTests {
         #expect(LyricAppModel.lyricRecoveryDelay(for: CancellationError(), attempt: 0) == nil)
     }
 
-    private func pausedSong() -> PlaybackSnapshot {
+    @Test func lateEditionWithdrawsOnlyAutomaticLyricsAndPreservesOfflineChoice() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let suite = "nearpane-late-edition-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { try? FileManager.default.removeItem(at: root); defaults.removePersistentDomain(forName: suite) }
+        let transport = RecoveringLyricsTransport()
+        await transport.connect()
+        let repository = LyricRepository(storageURL: root,
+            provider: .init(configuration: .init(minimumRequestIntervalMS: 0), transport: transport))
+        let model = LyricAppModel(repository: repository, defaults: defaults)
+        let session = UUID()
+        let original = pausedSong(session: session)
+        let live = pausedSong(session: session, versions: ["Live"])
+        model.receive(original)
+        await model.lyricTask?.value
+        let automatic = try #require(model.document)
+        let selection = try #require(original.selection)
+        let candidate = try #require(try await repository.searchCandidates(for: selection).first)
+        await repository.setOnlineEnabled(false)
+        model.receive(pausedSong(session: session, sparse: true))
+        #expect(model.document?.id == automatic.id && !model.isResolving)
+        model.receive(live)
+        #expect(model.document == nil && model.currentCue == nil && model.playbackPositionMS == 4_000)
+        await model.lyricTask?.value
+        #expect(model.document == nil && !model.isResolving)
+        model.choose(candidate)
+        #expect(!model.isResolving)
+        model.receive(original)
+        await model.lyricTask?.value
+        #expect(model.document?.id == automatic.id)
+
+        // A manually chosen online version stays authoritative after a restart.
+        try await repository.bind(automatic, to: selection.recording)
+        model.receive(.empty)
+        let reopened = LyricAppModel(repository: LyricRepository(storageURL: root, onlineEnabled: false), defaults: defaults)
+        reopened.receive(original)
+        await reopened.lyricTask?.value
+        reopened.receive(live)
+        #expect(reopened.document?.id == automatic.id && !reopened.isResolving)
+        #expect(reopened.currentCue?.text == "Recovered first line")
+        reopened.receive(.empty)
+    }
+
+    @Test func earlierEditionMissDoesNotSuppressACorrectedVersion() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let transport = RecoveringLyricsTransport()
+        await transport.connect(); await transport.setFound(false)
+        let store = LyricRepository(storageURL: root,
+            provider: .init(configuration: .init(minimumRequestIntervalMS: 0), transport: transport))
+        let session = UUID()
+        let live = try #require(pausedSong(session: session, versions: ["Live"]).selection)
+        let studio = try #require(pausedSong(session: session).selection)
+        guard case .notFound = try await store.resolve(live) else { Issue.record("Expected no lyrics"); return }
+        await transport.setFound(true)
+        guard case .notFound = try await store.resolve(live) else { Issue.record("Lost cached miss"); return }
+        guard case .document = try await store.resolve(studio) else {
+            Issue.record("The earlier live-version miss suppressed the corrected song"); return
+        }
+    }
+
+    private func pausedSong(session: UUID = UUID(), versions: [String] = [], sparse: Bool = false) -> PlaybackSnapshot {
         let recording = LyricDomain.RecordingIdentity(fingerprint: "network-recovery:73", platformIDs: [], isrc: nil,
-            title: "Network Recovery Fixture", artists: ["Fixture Artist"], album: "Fixture Album",
-            durationMS: 180_000, versionTags: [])
+            title: sparse ? nil : "Network Recovery Fixture", artists: sparse ? [] : ["Fixture Artist"],
+            album: sparse ? nil : "Fixture Album", durationMS: sparse ? nil : 180_000, versionTags: versions)
         let selection = LyricDomain.Selection(playerBundleID: PlayerID.appleMusic.bundleID,
-            sessionID: UUID(), generation: 1, recording: recording)
+            sessionID: session, generation: 1, recording: recording)
         let anchor = LyricDomain.PlaybackAnchor(selection: selection, positionMS: 4_000,
             observedAt: PlaybackClock.now(), playbackRate: 0, state: .paused,
             quality: .verifiedSourceAnchor, expectedErrorMS: 0)

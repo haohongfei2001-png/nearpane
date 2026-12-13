@@ -428,8 +428,16 @@ struct IntegratedHostTests {
                 notesMinimumHeight: domains.notebook.sidebarMinimumHeight,
                 voiceMinimumHeight: domains.voiceMinimumHeight,
                 edge: settings.edge ?? host.configuration.edge, spaceCount: 0,
-                displayAspectRatio: frame.width / frame.height)
+                displayAspectRatio: frame.width / frame.height,
+                viewport: WorkbenchViewport(width: rect.width, height: fullFrame.height))
             let layout = composition.content
+            if moduleID == BuiltinCatalog.screenshots {
+                // Three images fit in two rows. The camera belongs to the selector,
+                // so mounting the tray cannot charge an extra capture header.
+                let images = domains.trayRowCount
+                #expect(layout.screenshots.height == (images > 1 ? 144 : 76) + domains.trayFeedbackHeight)
+                #expect(!tray.captureSessionActive)
+            }
             #expect(layout.windowArea.height == 0)
             #expect(moduleID == BuiltinCatalog.voice ? layout.screenshots.height == 0 : layout.voice.height == 0)
             #expect(abs(layout.contentHeight - rect.height) < 1)

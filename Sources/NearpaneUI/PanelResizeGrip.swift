@@ -1,0 +1,105 @@
+import AppKit
+import NearpaneCore
+
+/// AX work runs off the main thread. Only the mouse-down actually received by
+/// a live resize grip belongs to us. A new press, including one in another app
+/// after a lost mouse-up, immediately stops the exception.
+final class PanelResizePointer: @unchecked Sendable {
+    static let shared = PanelResizePointer()
+    private let lock = NSLock()
+    private var press: UInt32?
+
+    func begin(_ number: UInt32) { lock.withLock { press = number } }
+    func end(_ number: UInt32) {
+        lock.withLock { if press == number { press = nil } }
+    }
+    func owns(_ number: UInt32) -> Bool { lock.withLock { press == number } }
+    static var currentPress: UInt32 {
+        CGEventSource.counterForEventType(.combinedSessionState, eventType: .leftMouseDown)
+    }
+    static var dragging: Bool {
+        CGEventSource.buttonState(.combinedSessionState, button: .left) && shared.owns(currentPress)
+    }
+    static var otherDrag: Bool {
+        let number = currentPress
+        return CGEventSource.buttonState(.combinedSessionState, button: .left) &&
+            (!shared.owns(number) || currentPress != number)
+    }
+}
+
+/// The panel is borderless with a clear background. A hitTest in its NSView
+/// tree alone can't retain a down over a transparent pixel or a gap between
+/// cards. Give only the narrow drag margin a nonzero backing, including when
+/// the SwiftUI material behind it is being replaced during a layout change.
+@MainActor class PanelDragMargin: NSView {
+    override var acceptsFirstResponder: Bool { false }
+    override var needsPanelToBecomeKey: Bool { false }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor(white: 0.5, alpha: 0.012).setFill()
+        dirtyRect.fill()
+    }
+}
+
+/// A thin hit band inside the window. Use global pointer deltas:
+/// the window origin itself follows the pointer on the right and top edges.
+@MainActor final class PanelResizeGrip: PanelDragMargin {
+    var changed: ((CGFloat, Bool) -> Void)?
+    private var edge = SurfaceEdge.right
+    private var range: ClosedRange<Double> = 0...0
+    private var thickness: Double = 0
+    private var moved = false
+    private var drag: (point: CGPoint, start: Double, press: UInt32)?
+
+    func configure(size: CGSize, screen: ScreenGeometry, edge: SurfaceEdge, thickness: Double, enabled: Bool) {
+        if self.edge != edge { cancelDrag() }
+        self.edge = edge
+        self.thickness = thickness
+        let safe = screen.visibleFrame
+        range = edge.isHorizontal ? WorkbenchVisualPolicy.heightRange(in: safe.height)
+                                  : WorkbenchVisualPolicy.widthRange(in: safe.width)
+        isHidden = !enabled && drag == nil
+        let band = 5.0
+        let next: CGRect = edge.isHorizontal
+            ? CGRect(x: 0, y: edge == .top ? 0 : size.height - band, width: size.width, height: band)
+            : CGRect(x: edge == .right ? 0 : size.width - band, y: 0, width: band, height: size.height)
+        if frame != next {
+            frame = next
+            window?.invalidateCursorRects(for: self)
+        }
+    }
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: edge.isHorizontal ? .resizeUpDown : .resizeLeftRight)
+    }
+
+    var dragging: Bool { drag != nil }
+    func cancelDrag() {
+        if let drag { PanelResizePointer.shared.end(drag.press) }
+        drag = nil
+    }
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if newWindow !== window { cancelDrag() }
+        super.viewWillMove(toWindow: newWindow)
+    }
+    override func mouseDown(with event: NSEvent) {
+        guard let window else { return }
+        moved = false
+        let press = PanelResizePointer.currentPress
+        drag = (window.convertPoint(toScreen: event.locationInWindow), thickness, press)
+        PanelResizePointer.shared.begin(press)
+    }
+    override func mouseDragged(with event: NSEvent) { update(event, ended: false) }
+    override func mouseUp(with event: NSEvent) { update(event, ended: true) }
+    private func update(_ event: NSEvent, ended: Bool) {
+        guard let drag, let window else { return }
+        let point = window.convertPoint(toScreen: event.locationInWindow)
+        let delta = edge.isHorizontal ? point.y - drag.point.y : point.x - drag.point.x
+        let direction = edge == .right || edge == .top ? -1.0 : 1.0
+        let value = min(range.upperBound, max(range.lowerBound, (drag.start + direction * delta).rounded()))
+        if ended { cancelDrag() }
+        if delta != 0 { moved = true }
+        guard moved && (ended || value != thickness) else { return }
+        changed?(value, ended)
+    }
+}

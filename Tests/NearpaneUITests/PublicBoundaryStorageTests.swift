@@ -120,6 +120,73 @@ struct PublicBoundaryStorageTests {
         #expect(PublicBoundaryProcessState.ended.hasEnded(100))
     }
 
+    @Test func aCleanWorkerCanQuitAfterItsProfileMovesWithoutTouchingTheNewJournal() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let journal = try prepare(root, count: 0)
+        let directory = journal.deletingLastPathComponent()
+        let service = PublicBoundaryAvoidance(support: root)
+        await service.refresh(processes: [], reservations: [], visibleAreas: [], trusted: false)
+        try #require(FileManager.default.fileExists(atPath: directory.appendingPathComponent("owner.lock").path))
+        try FileManager.default.moveItem(at: directory, to: root.appendingPathComponent("PreviousBoundary"))
+        _ = try prepare(root, count: 2)
+        let replacement = try Data(contentsOf: journal)
+        #expect(await service.finish(processes: [], visibleAreas: [], trusted: false))
+        #expect(try Data(contentsOf: journal) == replacement)
+    }
+
+    @Test func retryAfterFailureCannotOverwriteAReplacementProfilesJournal() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let journal = try prepare(root, count: 1)
+        let directory = journal.deletingLastPathComponent()
+        let original = root.appendingPathComponent("PreviousBoundary", isDirectory: true)
+        let lock = directory.appendingPathComponent("owner.lock")
+        try Data().write(to: lock)
+        let service = PublicBoundaryAvoidance(support: root)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: directory.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path) }
+        // An outstanding retirement failed to persist, retaining the first
+        // directory's lock and recovery obligation for the next attempt.
+        #expect(await service.finish(processes: [], visibleAreas: [], trusted: false) == false)
+        try #require(service.pendingRecoveryCount == 1)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
+        try FileManager.default.moveItem(at: directory, to: original)
+        _ = try prepare(root, count: 2)
+        try Data().write(to: lock)
+        let replacement = try Data(contentsOf: journal)
+        #expect(await service.finish(processes: [], visibleAreas: [], trusted: false) == false)
+        #expect(service.pendingRecoveryCount == 1)
+        #expect(try Data(contentsOf: journal) == replacement)
+        try FileManager.default.moveItem(at: directory, to: root.appendingPathComponent("OtherBoundary"))
+        try FileManager.default.moveItem(at: original, to: directory)
+        #expect(await service.finish(processes: [], visibleAreas: [], trusted: false))
+        #expect(try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: journal)).windows.isEmpty)
+    }
+
+    @Test func anInterruptedFourStepRestoreSurvivesReopenAndPruningWhileIdentityIsUnavailable() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let journal = try prepare(root, count: 1)
+        let old = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: journal))
+        let me = try OrdinaryProcessImage.read(getpid())
+        let applied = SurfaceRect(x: 300, y: 50, width: 700, height: 500)
+        let original = SurfaceRect(x: 40, y: 110, width: 900, height: 700)
+        var live = PublicBoundaryRecord(pid: me.pid, launch: me.launch, window: 101, bundle: "test.live",
+                                        original: original, applied: applied)
+        live.prepareRecovery(from: applied, to: original)
+        try #require(live.pendingFrames.count == 4)
+        try JSONEncoder().encode(Fixture(format: 1, windows: old.windows + [live])).write(to: journal)
+        for _ in 0..<2 {
+            let service = PublicBoundaryAvoidance(support: root)
+            #expect(await service.finish(processes: [], visibleAreas: [], trusted: false) == false)
+            #expect(service.pendingRecoveryCount == 1 && service.needsPermission)
+            let saved = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: journal))
+            #expect(saved.windows == [live])
+            for frame in live.pendingFrames { #expect(saved.windows.first?.owns(frame) == true) }
+        }
+    }
+
     @Test(arguments: [false, true])
     func neverStartedWorkerDoesNotNeedToCreateALockToQuit(existingJournal: Bool) async throws {
         let root = try temporaryRoot()

@@ -112,8 +112,7 @@ private typealias HistoryState<Value> = SwiftUI.State<Value>
     private func row(_ file: SavedTrayFile, hint: String?) -> some View {
         HStack(spacing: 10) {
             HStack(spacing: 10) {
-                Image(nsImage: NSWorkspace.shared.icon(forFile: file.url.path))
-                    .resizable().frame(width: 26, height: 26)
+                SavedFileIcon(url: file.url, size: 26)
                 VStack(alignment: .leading) {
                     Text(file.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
                     if let hint { Text(hint).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
@@ -130,7 +129,8 @@ private typealias HistoryState<Value> = SwiftUI.State<Value>
                 Image(systemName: "eye").frame(width: 28, height: 28).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("快速查看").accessibilityLabel("快速查看" + file.url.lastPathComponent)
+            .help("快速查看").accessibilityLabel("快速查看" + file.url.lastPathComponent
+                + (hint.map { "，" + file.accessibleOrigin($0) } ?? ""))
             .accessibilityIdentifier("history-preview-" + file.id.uuidString)
         }
     }

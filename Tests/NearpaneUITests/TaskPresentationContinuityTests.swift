@@ -10,7 +10,7 @@ import NearpaneCore
 /// claim a click on the full application's navigation sidebar.
 @MainActor @Suite(.serialized)
 struct TaskPresentationContinuityTests {
-    @Test func libraryGroupsAdjacentDatesAcrossTheCompletionBoundary() async throws {
+    @Test func libraryKeepsOneListAcrossDatesAndTheCompletionBoundary() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -28,7 +28,7 @@ struct TaskPresentationContinuityTests {
                 .frame(width: 620, height: 420).environment(\.accessibilityEnabled, true))
         }
         let host = NSHostingView(rootView: library())
-        let window = makeWindow(size: CGSize(width: 620, height: 420), title: "Nearpane · 日期分组")
+        let window = makeWindow(size: CGSize(width: 620, height: 420), title: "Nearpane · 连续待办")
         window.contentView = host
         window.makeKeyAndOrderFront(nil)
         defer { window.close() }
@@ -43,7 +43,7 @@ struct TaskPresentationContinuityTests {
         let y3 = try #require(rowCenter(prior)), y4 = try #require(rowCenter(done))
         let adjacentPitch = y1 - y2
         #expect(adjacentPitch > 0)
-        #expect(y2 - y3 > adjacentPitch + 8)
+        #expect(abs((y2 - y3) - adjacentPitch) < 2)
         #expect(abs((y3 - y4) - adjacentPitch) < 2)
         #expect(taskEditor(second.id, in: host)?.accessibilityHelp() == second.localDayKey)
         host.rootView = AnyView(Color.clear.frame(width: 620, height: 420))
@@ -56,6 +56,11 @@ struct TaskPresentationContinuityTests {
         }
         let firstMatch = try #require(rowCenter(second))
         #expect(abs(firstMatch - y1) < 2)
+        let previousDay = try #require(rowCenter(prior))
+        #expect(abs((firstMatch - previousDay) - adjacentPitch) < 2)
+        #expect(taskEditor(prior.id, in: host)?.accessibilityHelp() == prior.localDayKey)
+        #expect(notebook.completedTasks.map(\.id) == [done.id])
+        #expect(notebook.currentTasks.map(\.id) == [first.id, second.id, prior.id])
         #expect(await notebook.finishSaving())
     }
 
@@ -64,8 +69,7 @@ struct TaskPresentationContinuityTests {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("task-presentation-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let notebook = SidebarNotebook(directory: directory)
-        // With one heading per date, use enough rows to keep the original
-        // scroll-distance and viewport restoration checks meaningful.
+        // Use enough rows to test viewport restoration even without date headings.
         let completed = (1...26).map { SidebarNotebook.Record(body: String(format: "已完成资料 %02d", $0),
             kind: .task, isCompleted: true, completedAt: Date()) }
         let pending = (1...3).map { SidebarNotebook.Record(body: String(format: "当前待办 %02d", $0), kind: .task) }

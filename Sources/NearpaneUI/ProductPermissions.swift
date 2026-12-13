@@ -53,6 +53,40 @@ public struct ProductPermissionRequirement: Identifiable, Equatable, Sendable {
     }
 }
 
+/// Keep a short, explicit authorization handoff separate from the user's
+/// visibility preference. System Settings owns its own permission interface.
+struct PermissionSettingsHandoff {
+    enum Focus: Equatable { case settings, regularApplication, transient }
+    private enum Phase { case idle, awaitingSettings(until: TimeInterval), settings }
+    private var phase: Phase = .idle
+
+    var yieldsSidebar: Bool {
+        if case .settings = phase { return true }
+        return false
+    }
+
+    mutating func begin(at now: TimeInterval, focus: Focus) {
+        phase = focus == .settings ? .settings : .awaitingSettings(until: now + 120)
+    }
+
+    mutating func observe(_ focus: Focus, at now: TimeInterval) {
+        switch phase {
+        case .idle:
+            break
+        case .awaitingSettings(let deadline):
+            if now >= deadline { phase = .idle }
+            else if focus == .settings { phase = .settings }
+        case .settings:
+            // Authentication can temporarily present a system agent. Don't
+            // raise the sidebar over that transition; restore on an ordinary
+            // application activation, including a return to Nearpane.
+            if focus == .regularApplication { phase = .idle }
+        }
+    }
+
+    mutating func clear() { phase = .idle }
+}
+
 @Observable @MainActor
 public final class ProductPermissions {
     public private(set) var requirements: [ProductPermissionRequirement] = []
@@ -61,6 +95,36 @@ public final class ProductPermissions {
     public private(set) var isGuidancePresented = false
     @ObservationIgnored public var changed: ((Set<ProductPermission>) -> Void)?
     @ObservationIgnored public var openGuidance: (() -> Void)?
+    @ObservationIgnored var settingsHandoffChanged: ((Bool) -> Void)?
+    @ObservationIgnored private var settingsHandoff = PermissionSettingsHandoff()
+    var yieldsSidebarToSettings: Bool { settingsHandoff.yieldsSidebar }
+
+    private static func permissionFocus() -> PermissionSettingsHandoff.Focus {
+        guard let app = NSWorkspace.shared.frontmostApplication else { return .transient }
+        if app.bundleIdentifier == "com.apple.systempreferences" { return .settings }
+        if app.processIdentifier == ProcessInfo.processInfo.processIdentifier || app.activationPolicy == .regular {
+            return .regularApplication
+        }
+        return .transient
+    }
+
+    private func updateSettingsHandoff(_ update: (inout PermissionSettingsHandoff) -> Void) {
+        let before = settingsHandoff.yieldsSidebar
+        update(&settingsHandoff)
+        if before != settingsHandoff.yieldsSidebar {
+            settingsHandoffChanged?(settingsHandoff.yieldsSidebar)
+        }
+    }
+
+    private func beginSettingsHandoff() {
+        let now = ProcessInfo.processInfo.systemUptime, focus = Self.permissionFocus()
+        updateSettingsHandoff { $0.begin(at: now, focus: focus) }
+    }
+
+    private func observeSettingsHandoff() {
+        let now = ProcessInfo.processInfo.systemUptime, focus = Self.permissionFocus()
+        updateSettingsHandoff { $0.observe(focus, at: now) }
+    }
 
     @ObservationIgnored private let read: @MainActor (ProductPermission) async -> ProductPermissionState
     @ObservationIgnored private let requestAccess: @MainActor (ProductPermission) async -> Void
@@ -126,7 +190,10 @@ public final class ProductPermissions {
                                (workspace, NSWorkspace.didLaunchApplicationNotification),
                                (workspace, NSWorkspace.didTerminateApplicationNotification)] {
             let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                Task { @MainActor [weak self] in self?.scheduleRefresh() }
+                Task { @MainActor [weak self] in
+                    self?.observeSettingsHandoff()
+                    self?.scheduleRefresh()
+                }
             }
             observers.append((center, token))
         }
@@ -152,6 +219,7 @@ public final class ProductPermissions {
         generation &+= 1
         lifecycle = UUID()
         source = nil
+        updateSettingsHandoff { $0.clear() }
         managementSource = nil
         managementRequirements = nil
         refreshTask?.cancel(); refreshTask = nil
@@ -307,6 +375,9 @@ public final class ProductPermissions {
         let useSettings = live == .denied || requested.contains(permission)
         requested.insert(permission)
         authorizationRequirements[permission] = requirement
+        // The first native accessibility prompt can itself open Settings.
+        // Arm the handoff before presenting either permission action.
+        beginSettingsHandoff()
         if useSettings {
             openSettings(permission)
         } else {
@@ -323,6 +394,7 @@ public final class ProductPermissions {
               let requirement = actionableRequirement(permission) else { return }
         requested.insert(permission)
         authorizationRequirements[permission] = requirement
+        beginSettingsHandoff()
         openSettings(permission)
         observeAuthorizationChange()
     }
@@ -336,6 +408,7 @@ public final class ProductPermissions {
             for _ in 0..<60 {
                 do { try await Task.sleep(for: .seconds(2)) } catch { return }
                 guard let self, source != nil else { return }
+                observeSettingsHandoff()
                 await refresh()
                 guard !Task.isCancelled else { return }
                 if requested.isEmpty { break }

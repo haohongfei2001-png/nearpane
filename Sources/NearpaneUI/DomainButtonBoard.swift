@@ -1,8 +1,26 @@
+import AppKit
 import SwiftUI
 import NearpaneCore
 #if canImport(NearpaneTray)
 import NearpaneTray
 #endif
+
+private typealias BoardState<Value> = SwiftUI.State<Value>
+
+private struct SelectorLayout: Layout {
+    let grid: WorkbenchButtonGrid
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        CGSize(width: grid.width, height: grid.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (key, frame) in zip(subviews, grid.frames) {
+            key.place(at: CGPoint(x: bounds.minX + frame.x, y: bounds.minY + frame.y),
+                      anchor: .topLeading, proposal: ProposedViewSize(width: frame.width, height: frame.height))
+        }
+    }
+}
 
 /// One compact selector and its same-window overflow use the same button geometry.
 struct DomainButtonBoard: View {
@@ -41,6 +59,20 @@ struct DomainButtonOverflowBoard: View {
     }
 }
 
+enum ModuleRecoveryRoute: Equatable {
+    case obtainCompleteApplication
+    case reinstallBundled
+    case openModuleSettings
+    case restart
+
+    static func resolve(isPublicModule: Bool, isInstalled: Bool,
+                        requiresApplicationReplacement: Bool, hasBundledArchive: Bool) -> Self {
+        guard isPublicModule, !isInstalled else { return .restart }
+        if requiresApplicationReplacement { return .obtainCompleteApplication }
+        return hasBundledArchive ? .reinstallBundled : .openModuleSettings
+    }
+}
+
 private struct DomainButtons: View {
     let host: HostSession
     let selection: DualSurfaceSelection
@@ -51,7 +83,7 @@ private struct DomainButtons: View {
     let modules: EmbeddedModules?
     let captureSessionActive: Bool
     let overflow: Bool
-    @SwiftUI.State private var recoveryID: String?
+    @BoardState private var recoveryID: String?
     let openManagement: ((String, String?) -> Void)?
 
     private var directEntries: [ModulePreference] { DualSurfacePolicy.favorites(preferences) }
@@ -67,30 +99,72 @@ private struct DomainButtons: View {
         }
     }
     private var hasOverflow: Bool { preferences.count > directEntries.count }
-    private var showsCancel: Bool {
-        captureSessionActive && (overflow || selection.activeModuleID != BuiltinCatalog.screenshots ||
-            !preferences.contains { $0.id == BuiltinCatalog.screenshots })
+    private var showsModes: Bool {
+        captureSessionActive && selection.activeModuleID == BuiltinCatalog.screenshots
     }
 
     var body: some View {
-        let count = manifests.count + (showsCancel ? 1 : 0) + (overflow || hasOverflow ? 1 : 0)
-        let columns = DualSurfacePolicy.buttonBoardColumns(count: count, horizontal: edge.isHorizontal,
-                                                           thickness: thickness)
-        LazyVGrid(columns: Array(repeating: GridItem(.fixed(56), spacing: 4), count: columns), spacing: 4) {
-            cells
+        let grid = WorkbenchButtonGrid(
+            count: manifests.count + (overflow || hasOverflow ? 1 : 0),
+            horizontal: edge.isHorizontal, thickness: thickness,
+            captureIndex: showsModes ? manifests.firstIndex { $0.id == BuiltinCatalog.screenshots } : nil)
+        GeometryReader { bounds in
+            ScrollViewReader { proxy in
+                ScrollView(.vertical) {
+                    SelectorLayout(grid: grid) { cells }
+                        .frame(maxWidth: .infinity)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollIndicators(.never)
+                #if canImport(NearpaneTray)
+                .onChange(of: modules?.tray.captureSelection, initial: true) { _, mode in
+                    if let mode, showsModes {
+                        revealModes(mode, in: bounds.size, proxy: proxy)
+                    }
+                }
+                .onChange(of: bounds.size) { _, size in
+                    if let mode = modules?.tray.captureSelection, showsModes {
+                        revealModes(mode, in: size, proxy: proxy)
+                    }
+                }
+                #endif
+            }
         }
-        .fixedSize()
-        .padding(6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { SurfaceGlass(radius: 16, settings: settings.glass) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(overflow ? "全部功能按钮" : "功能按钮板")
-        .popover(isPresented: Binding(get: { recoveryID != nil }, set: { if !$0 { recoveryID = nil } })) {
+        .background {
+            ModuleRecoveryPopover(id: recoveryID, edge: edge, dismiss: { id in
+                if recoveryID == id { recoveryID = nil }
+            }) {
             if let id = recoveryID {
                 VStack(alignment: .leading, spacing: 10) {
-                    if modules?.installation?.isInstalled(id) == false && PublicReleasePreset.moduleIDs.contains(id) {
-                        Text("模块尚未安装。可从菜单栏打开 Nearpane，在「模块」中重新安装。")
-                    } else {
+                    let installation = modules?.installation
+                    let route = ModuleRecoveryRoute.resolve(
+                        isPublicModule: PublicReleasePreset.moduleIDs.contains(id),
+                        isInstalled: installation?.isInstalled(id) ?? true,
+                        requiresApplicationReplacement: installation?.requiresApplicationReplacement(id) ?? false,
+                        hasBundledArchive: installation?.hasBundledArchive(id) ?? false)
+                    switch route {
+                    case .obtainCompleteApplication:
+                        Text("随附模块未通过验证，不能重复安装这份文件。请重新获取完整应用。")
+                            .font(.callout)
+                        Link("获取完整应用", destination: PublicReleasePreset.downloadPage)
+                            .accessibilityIdentifier("module-recovery-replace-app-" + id)
+                    case .reinstallBundled:
+                        Text("模块尚未安装。")
+                        Button("重新安装") {
+                            modules?.moduleSwitches.download(id, host: host, modules: modules)
+                        }.accessibilityIdentifier("module-recovery-reinstall-" + id)
+                    case .openModuleSettings:
+                        Text("模块尚未安装。可在模块设置中下载或重试。")
+                            .font(.callout)
+                        if let openManagement {
+                            Button("打开模块设置") { openManagement(id, nil) }
+                                .accessibilityIdentifier("module-recovery-open-settings-" + id)
+                        }
+                    case .restart:
                         Text("模块暂时无法启动。")
                         Button("重新启动模块") {
                             Task { @MainActor in
@@ -102,72 +176,104 @@ private struct DomainButtons: View {
                                 recoveryID = nil
                                 selection.selectManually(id, favoriteIDs: directIDs)
                             }
-                        }
+                        }.accessibilityIdentifier("module-recovery-restart-" + id)
                     }
                 }.frame(width: 190).padding(14)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .id(id)
             }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+        .onChange(of: selection.overflowExpanded) { _, expanded in
+            if expanded != overflow { recoveryID = nil }
         }
         .accessibilityIdentifier(overflow ? "nearpane-domain-overflow-board" : "nearpane-domain-button-board")
         #if canImport(NearpaneTray)
-        .trayCaptureControlLevel(active: showsCancel)
+        .trayCaptureControlLevel(active: showsModes)
         #endif
     }
 
+    #if canImport(NearpaneTray)
+    private func revealModes(_ mode: TrayCapture, in size: CGSize, proxy: ScrollViewProxy) {
+        if size.height >= 176 {
+            proxy.scrollTo(BuiltinCatalog.screenshots)
+        } else {
+            proxy.scrollTo(mode, anchor: .center)
+        }
+    }
+    #endif
+
     @ViewBuilder private var cells: some View {
-        // Cancellation stays in the first visible cell even in a short overlay.
-        #if canImport(NearpaneTray)
-        if showsCancel, let modules {
-            VStack(spacing: 0) {
-                TrayCaptureCancelControl(module: modules.tray, size: 32)
-                Text("取消截图").font(.system(size: 10)).foregroundStyle(.secondary)
-            }
-            .frame(width: 56, height: 56)
-        }
-        #endif
         ForEach(manifests) { manifest in
-            let needsRecovery = ModulePresentation.needsRecovery(manifest.id, registry: host.registry,
-                installation: modules?.installation)
-            DomainButtonCell(host: host, manifest: manifest,
-                             selected: selection.activeModuleID == manifest.id && !needsRecovery) {
-                NotebookTextEditor.finishSidebarEditing()
-                if ModulePresentation.needsRecovery(manifest.id, registry: host.registry,
-                                                    installation: modules?.installation) {
-                    if selection.activeModuleID == manifest.id { selection.closeDomain() }
-                    recoveryID = manifest.id
-                    return
-                }
-                // An automatic arrival opens More over its workspace. Its first
-                // choice exposes that workspace; a later manual repeat closes it.
-                let keepsCurrentDomain = selection.activeModuleID == manifest.id &&
-                    ((overflow && !selection.manuallySelected) ||
-                     (manifest.id == BuiltinCatalog.screenshots && captureSessionActive))
-                if keepsCurrentDomain {
-                    selection.selectManually(manifest.id, favoriteIDs: directIDs)
-                } else {
-                    selection.toggle(manifest.id, favoriteIDs: directIDs)
-                }
-                // A choice completes the overlay interaction and exposes the workspace.
-                selection.collapseOverflow()
+            #if canImport(NearpaneTray)
+            if showsModes, manifest.id == BuiltinCatalog.screenshots, let modules {
+                TrayCaptureModeColumn(module: modules.tray)
+                    .id(BuiltinCatalog.screenshots)
+            } else {
+                domainButton(manifest)
             }
+            #else
+            domainButton(manifest)
+            #endif
         }
-        if overflow || hasOverflow {
-            Button {
-                NotebookTextEditor.finishSidebarEditing()
-                if overflow { selection.collapseOverflow() } else { selection.toggleOverflow() }
-            } label: {
-                VStack(spacing: 3) {
-                    Image(systemName: overflow ? "chevron.up" : "ellipsis")
-                        .font(.system(size: 18)).frame(height: 23)
-                    Text(overflow ? "收起" : "更多").font(.system(size: 10)).lineLimit(1)
-                }
-                .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
-                .frame(width: 56, height: 56)
-                .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        if overflow || hasOverflow { moreButton }
+    }
+
+    private func domainButton(_ manifest: ModuleManifest) -> some View {
+        let needsRecovery = ModulePresentation.needsRecovery(manifest.id, registry: host.registry,
+            installation: modules?.installation)
+        return DomainButtonCell(host: host, manifest: manifest,
+                                selected: selection.activeModuleID == manifest.id && !needsRecovery) {
+            recoveryID = nil
+            NotebookTextEditor.finishSidebarEditing()
+            #if canImport(NearpaneTray)
+            if manifest.id != BuiltinCatalog.screenshots { modules?.tray.endBoardCapture() }
+            #endif
+            if ModulePresentation.needsRecovery(manifest.id, registry: host.registry,
+                                                installation: modules?.installation) {
+                if selection.activeModuleID == manifest.id { selection.closeDomain() }
+                recoveryID = manifest.id
+                return
             }
-            .buttonStyle(.plain)
-            .help(overflow ? "收起更多功能" : "显示更多功能")
-            .accessibilityIdentifier(overflow ? "nearpane-domain-overflow-close" : "nearpane-domain-more")
+            if manifest.id == BuiltinCatalog.screenshots {
+                selection.selectManually(manifest.id, favoriteIDs: directIDs)
+                #if canImport(NearpaneTray)
+                modules?.tray.startBoardCapture()
+                #endif
+            } else if overflow && !selection.manuallySelected && selection.activeModuleID == manifest.id {
+                // Adopt the automatic arrival under More on the first explicit press.
+                selection.selectManually(manifest.id, favoriteIDs: directIDs)
+            } else {
+                selection.toggle(manifest.id, favoriteIDs: directIDs)
+            }
+            selection.collapseOverflow()
         }
+    }
+
+    private var moreButton: some View {
+        Button {
+            recoveryID = nil
+            NotebookTextEditor.finishSidebarEditing()
+            #if canImport(NearpaneTray)
+            modules?.tray.endBoardCapture()
+            #endif
+            if overflow { selection.collapseOverflow() } else { selection.toggleOverflow() }
+        } label: {
+            VStack(spacing: 3) {
+                Image(systemName: overflow ? "chevron.up" : "ellipsis")
+                    .font(.system(size: 18)).frame(height: 23)
+                Text(overflow ? "收起" : "更多").font(.system(size: 10)).lineLimit(1)
+            }
+            .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
+            .frame(width: 56, height: 56)
+            .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .allowsWindowActivationEvents()
+        .help(overflow ? "收起更多功能" : "显示更多功能")
+        .accessibilityIdentifier(overflow ? "nearpane-domain-overflow-close" : "nearpane-domain-more")
     }
 }
 
@@ -194,6 +300,7 @@ private struct DomainButtonCell: View {
             .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
         .buttonStyle(.plain)
+        .allowsWindowActivationEvents()
         .help(ModulePresentation.title(manifest))
         .accessibilityLabel(ModulePresentation.title(manifest))
         .accessibilityAddTraits(selected ? .isSelected : [])

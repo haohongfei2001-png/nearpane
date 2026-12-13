@@ -447,6 +447,127 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
+    @Test func boardStartsSavedDefaultCancelsCountdownAndIgnoresStaleCallbacks() async throws {
+        let f = try CaptureFixture()
+        try f.module.start()
+        await f.module.connect()
+        f.module.startBoardCapture()
+        #expect(f.module.captureSelection == .region && f.controller.isActive)
+        let previousCancel = try #require(f.controller.onCancel)
+        let previousState = try #require(f.controller.onStateChange)
+        let previousError = try #require(f.controller.onError)
+        f.controller.updateOptions(.init(delay: 20))
+        f.controller.submitSelection(f.target)
+        try await until { if case .countdown = f.controller.state { true } else { false } }
+        f.module.pressBoardMode(.window)
+        previousCancel()
+        previousState(f.controller.state)
+        previousError(.screenRecordingPermissionRequired)
+        #expect(f.module.captureSelection == .window && f.controller.currentMode == .window)
+        #expect(f.output.requests.isEmpty && f.module.issue == nil)
+        #expect(f.module.defaultCapture == .region)
+        f.module.pressBoardMode(.window)
+        #expect(!f.controller.isActive && !f.module.captureSessionActive && !f.module.expanded)
+        f.module.startBoardCapture()
+        #expect(f.module.captureSelection == .region)
+        f.module.endBoardCapture()
+        f.module.pressBoardMode(.fullScreen)
+        #expect(!f.controller.isActive && f.output.requests.isEmpty)
+        await f.close()
+    }
+
+    @Test func switchingBoardModesInPlaceInvalidatesGesturesWithoutTakingAFullScreenShot() async throws {
+        let f = try CaptureFixture()
+        try f.module.start()
+        await f.module.connect()
+        f.module.startBoardCapture()
+        let session = try #require(f.controller.activeSessionID)
+        let oldCancel = try #require(f.controller.onCancel)
+        let oldError = try #require(f.controller.onError)
+        f.controller.pointerDown(at: CGPoint(x: 60, y: 70))
+        f.controller.pointerDragged(to: CGPoint(x: 210, y: 190))
+        f.module.pressBoardMode(.fullScreen)
+        f.controller.pointerUp(at: CGPoint(x: 210, y: 190))
+        oldCancel()
+        oldError(.screenRecordingPermissionRequired)
+        #expect(f.module.captureSelection == .fullScreen && f.module.issue == nil)
+        for _ in 0..<5 {
+            for mode in TrayCapture.menuCases {
+                f.module.pressBoardMode(mode)
+                #expect(f.controller.activeSessionID == session && f.module.captureSelection == mode)
+                #expect(f.controller.currentMode == mode.mode)
+            }
+        }
+        #expect(!f.controller.isCapturing && f.output.requests.isEmpty && f.output.cancellations == 0)
+        #expect(f.module.defaultCapture == .region)
+        f.controller.cancel()
+        #expect(!f.module.captureSessionActive && f.module.captureSelection == nil)
+        await f.close()
+    }
+
+    @Test func boardModeSwitchRejectsLateExposureWithoutLosingTheNewSelector() async throws {
+        let f = try CaptureFixture()
+        try f.module.start()
+        await f.module.connect()
+        f.module.startBoardCapture()
+        let oldSession = try #require(f.controller.activeSessionID)
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        f.module.pressBoardMode(.fullScreen)
+        #expect(f.controller.isActive && f.controller.activeSessionID != oldSession)
+        #expect(f.output.cancellations == 1 && !f.controller.isCapturing)
+        try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
+        let late = try #require(f.output.latestFile)
+        try await until { !FileManager.default.fileExists(atPath: late.path) }
+        #expect(try await f.store.assets().isEmpty)
+        #expect(f.module.captureSelection == .fullScreen && f.output.requests.count == 1)
+        #expect(f.module.defaultCapture == .region)
+        await f.close()
+    }
+
+    @Test(arguments: [true, false])
+    func firstCameraClickJoinsOpeningLibraryAndCanBeRetiredBeforeItOpens(cancel: Bool) async throws {
+        let gate = AsyncStream<Void>.makeStream()
+        let f = try CaptureFixture(defaultMode: .window, beforeOpen: {
+            var signal = gate.stream.makeAsyncIterator()
+            _ = await signal.next()
+        })
+        try f.module.start()
+        f.module.startBoardCapture()
+        try await until { f.module.connecting }
+        if cancel { f.module.endBoardCapture() }
+        gate.continuation.yield()
+        try await until { f.module.connected && !f.module.connecting }
+        if !cancel { try await until { f.module.captureSelection == .window } }
+        #expect(f.controller.isActive == !cancel)
+        #expect(f.module.captureSessionActive == !cancel)
+        await f.close()
+    }
+
+    @Test func boardCaptureStaysContinuousAndImageClickAlsoRunsTheOriginalAction() async throws {
+        let f = try CaptureFixture()
+        try f.module.start()
+        await f.module.connect()
+        f.module.startBoardCapture()
+        let session = try #require(f.controller.activeSessionID)
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
+        try await until { f.module.rows.count == 1 }
+        #expect(f.module.captureSelection == .region && f.controller.activeSessionID == session)
+        let original = try #require(f.module.rows.first)
+        let thumbnail = ThumbnailHit.HitView()
+        thumbnail.configure(row: original, module: f.module)
+        // With no attachment grant the same click must still request the
+        // original permission guidance and preserve the already admitted file.
+        #expect(!thumbnail.accessibilityPerformPress())
+        #expect(!f.controller.isActive && f.module.captureSelection == nil)
+        #expect(f.module.issue != nil && !f.module.mayAttach)
+        let assets = try await f.store.assets()
+        #expect(assets.count == 1 && assets.first?.image.sha256 == original.image.sha256)
+        await f.close()
+    }
+
     @Test func selectingScreenshotDomainWaitsForTheExistingConnectionWithoutStartingCapture() async throws {
         let gate = AsyncStream<Void>.makeStream()
         let entered = AsyncStream<Void>.makeStream()
@@ -522,6 +643,60 @@ struct TrayCaptureSessionTests {
         #expect(f.module.slots.contains(.camera))
         f.module.capture(.region)
         #expect(!f.controller.isActive && !f.module.expanded)
+        await f.close()
+    }
+
+    @Test(arguments: [false, true])
+    func boardModeColumnHasThreeFullSizedTargetsAndOneMovingExit(disableAnimations: Bool) async throws {
+        let f = try CaptureFixture(defaultMode: .window)
+        try f.module.start()
+        await f.module.connect()
+        f.module.startBoardCapture()
+        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000)
+            : CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
+        let size = CGSize(width: 316, height: 188)
+        let panel = NSPanel(contentRect: CGRect(origin: origin, size: size),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
+        panel.level = .floating
+        let view = NSHostingView(rootView: HStack(spacing: 8) {
+            TrayCaptureModeColumn(module: f.module).padding(6)
+            TraySurface(f.module, left: true, settings: .init(), imagesOnly: true)
+                .frame(width: 240, height: 144)
+        }
+        .frame(width: size.width, height: size.height)
+        .environment(\.accessibilityEnabled, true)
+        .transaction { $0.disablesAnimations = disableAnimations })
+        panel.contentView = view
+        panel.orderFront(nil)
+        defer { panel.orderOut(nil); panel.close(); f.module.stop() }
+        for (index, mode) in TrayCapture.menuCases.enumerated() {
+            let id = "tray-capture-mode-" + String(describing: mode)
+            if index > 0 {
+                let button = try #require(Self.accessibilityNode(id, in: panel))
+                #expect(Self.accessibilityPress(button))
+            }
+            try await until("moving the active cover to its configured row") {
+                view.layoutSubtreeIfNeeded()
+                guard let cancel = Self.accessibilityNode("tray-capture-cancel", in: panel) else { return false }
+                let frame = Self.accessibilityFrame(cancel)
+                return frame.width >= 56 && frame.height >= 56 && panel.frame.contains(frame)
+                    && abs(panel.frame.maxY - frame.midY - CGFloat(34 + 60 * index)) < 1
+                    && panel.level == InteractiveScreenshotController.controlsWindowLevel
+            }
+            #expect(Self.accessibilityNode(id, in: panel) == nil)
+            #expect(Self.accessibilityNode("tray-camera-entry", in: panel) == nil)
+            #expect(Self.accessibilityNode("screenshot-capture-controls", in: panel) == nil)
+            #expect(f.controller.currentMode == mode.mode && f.module.captureSelection == mode)
+            #expect(f.module.defaultCapture == .window && f.output.requests.isEmpty)
+        }
+        let cancel = try #require(Self.accessibilityNode("tray-capture-cancel", in: panel))
+        #expect(Self.accessibilityPress(cancel))
+        try await until("releasing capture controls") { panel.level == .floating }
+        #expect(!f.controller.isActive && f.output.requests.isEmpty)
+        #expect(!panel.isKeyWindow && !panel.isMainWindow)
         await f.close()
     }
 

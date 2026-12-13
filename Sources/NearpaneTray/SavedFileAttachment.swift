@@ -95,15 +95,7 @@ actor SavedFileAttachmentReader {
     private var sentHash = SHA256()
 
     init(file: SavedTrayFile, root: URL) throws {
-        let directory = root.appendingPathComponent(file.id.uuidString, isDirectory: true)
-        guard file.url.deletingLastPathComponent().resolvingSymlinksInPath() == directory.resolvingSymlinksInPath() else {
-            throw SavedFileAttachmentError.fileUnavailable
-        }
-        for location in [root, directory] {
-            let values = try location.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
-            guard values.isDirectory == true, values.isSymbolicLink != true else { throw SavedFileAttachmentError.fileUnavailable }
-        }
-        let before = try TrayFileFingerprint.read(file.url)
+        let before = try file.ownedFingerprint(in: root)
         guard before.size <= SavedFileAttachmentProgram.maximumBytes else { throw SavedFileAttachmentError.fileTooLarge }
         let descriptor = open(file.url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
         guard descriptor >= 0 else { throw SavedFileAttachmentError.fileUnavailable }

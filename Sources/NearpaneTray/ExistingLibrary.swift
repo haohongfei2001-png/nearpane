@@ -4,12 +4,13 @@ import Darwin
 import RiftletCore
 
 enum LibraryError: LocalizedError {
-    case absent, busy, incompatible
+    case absent, busy, incompatible, missingIndex
     var errorDescription: String? {
         switch self {
         case .absent: return "截图资料库暂时不可用。"
         case .busy: return "截图资料库正在使用，请稍后重试。"
         case .incompatible: return "此资料库格式不兼容；没有执行迁移。"
+        case .missingIndex: return "截图索引缺失，原有资料已保留；没有创建新资料库。"
         }
     }
 }
@@ -29,11 +30,27 @@ struct ExistingLibrary {
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true,
                                                     attributes: [.posixPermissions: 0o700])
             let db = root.appendingPathComponent("queue.sqlite")
-            if !FileManager.default.fileExists(atPath: db.path) {
+            var status = stat()
+            if lstat(db.path, &status) != 0 {
+                guard errno == ENOENT else { throw LibraryError.incompatible }
                 let lock: ApplicationInstanceOwnership
                 do { lock = try ApplicationInstanceOwnership(root: root) }
                 catch { throw LibraryError.busy }
-                return try .init(lock: lock, store: QueueStore(databaseURL: db, mode: .production))
+                do {
+                    // Another process may have initialized the DB before our
+                    // ownership acquisition. Validate it before opening.
+                    if lstat(db.path, &status) == 0 {
+                        guard status.st_mode & S_IFMT == S_IFREG else { throw LibraryError.incompatible }
+                        _ = try inspect(root, checkAssets: false)
+                    } else {
+                        guard errno == ENOENT else { throw LibraryError.incompatible }
+                        guard !hasUnindexedMaterial(at: root) else { throw LibraryError.missingIndex }
+                    }
+                    return try .init(lock: lock, store: QueueStore(databaseURL: db, mode: .production))
+                } catch {
+                    lock.close()
+                    throw error
+                }
             }
         }
         guard root.standardizedFileURL.path == root.resolvingSymlinksInPath().path,
@@ -56,11 +73,38 @@ struct ExistingLibrary {
         guard root.standardizedFileURL.path == root.resolvingSymlinksInPath().path else { return .unavailable }
         var info = stat()
         guard lstat(root.appendingPathComponent("queue.sqlite").path, &info) == 0 else {
-            return errno == ENOENT ? .empty : .unavailable
+            let missing = errno == ENOENT
+            return missing && !hasUnindexedMaterial(at: root) ? .empty : .unavailable
         }
         guard info.st_mode & S_IFMT == S_IFREG else { return .unavailable }
         do { return try inspect(root, checkAssets: true) ? .present : .empty }
         catch { return .unavailable }
+    }
+
+    /// A missing DB is not proof of an empty library. If a previous
+    /// capture, original or SQLite recovery sidecar survives, keep the
+    /// library visible as unavailable and refuse to initialize a new DB.
+    /// A fresh profile may contain empty folders and an instance lock.
+    private static func hasUnindexedMaterial(at root: URL) -> Bool {
+        var info = stat()
+        for name in ["queue.sqlite-wal", "queue.sqlite-shm", "queue.sqlite-journal"] {
+            let url = root.appendingPathComponent(name)
+            if lstat(url.path, &info) == 0 { return true }
+            if errno != ENOENT { return true }
+        }
+        for name in ["media", "captures"] {
+            let url = root.appendingPathComponent(name)
+            guard lstat(url.path, &info) == 0 else {
+                if errno != ENOENT { return true }
+                continue
+            }
+            guard info.st_mode & S_IFMT == S_IFDIR,
+                  let entries = try? FileManager.default.contentsOfDirectory(atPath: url.path) else {
+                return true
+            }
+            if !entries.isEmpty { return true }
+        }
+        return false
     }
 
     static func containsSavedImages(at root: URL) -> Bool { savedImages(at: root) == .present }

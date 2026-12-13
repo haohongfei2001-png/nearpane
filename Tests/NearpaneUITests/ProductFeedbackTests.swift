@@ -97,6 +97,184 @@ private actor FeedbackOpenGate {
     }
 }
 
+@Suite("Feedback in the grouped settings form", .serialized)
+@MainActor
+struct FeedbackFormTests {
+    @Test(arguments: [360, 600])
+    func titleArrowAndWhitespaceUseTheSameKeyboardAccessibleRow(width: Int) async throws {
+        let form = try await FormWindow(width: width)
+        defer { form.close() }
+        let controller = form.controller
+        controller.edit { $0.text = "收起和重开保留草稿" }
+        for offset in [24, 70, 6, -8] {
+            let row = try form.disclosure()
+            let rect = row.convert(row.bounds, to: nil)
+            try #require(rect.width > CGFloat(width) * 0.7 && rect.height >= 30, "Disclosure bounds \(rect)")
+            let point = NSPoint(x: offset < 0 ? rect.maxX + CGFloat(offset) : rect.minX + CGFloat(offset), y: rect.midY)
+            let hitPoint = form.host.superview?.convert(point, from: nil) ?? point
+            try #require(form.host.hitTest(hitPoint) === row)
+            let before = controller.expanded
+            try form.click(point)
+            try await form.settle()
+            try #require(controller.expanded != before, "Click at \(point) in \(rect) must toggle the row")
+            if controller.expanded { #expect(try form.editor().string == controller.content.text) }
+        }
+        for (key, character, expected) in [(49, " ", true), (36, "\r", false), (124, "\u{f703}", true),
+                                           (124, "\u{f703}", true), (123, "\u{f702}", false)] {
+            let row = try form.disclosure()
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: form.window.windowNumber, context: nil,
+                characters: character, charactersIgnoringModifiers: character, isARepeat: false, keyCode: UInt16(key)))
+            row.keyDown(with: event)
+            try await form.settle()
+            #expect(controller.expanded == expected)
+        }
+        #expect(controller.content.text == "收起和重开保留草稿")
+        #expect(await form.transport.requests.isEmpty)
+        #expect(await controller.prepareForTermination())
+    }
+
+    @Test(arguments: [360, 600])
+    func previewAtBottomBringsBothFirstLineAndConfirmationIntoViewWithoutSending(width: Int) async throws {
+        let form = try await FormWindow(width: width, preview: true)
+        defer { form.close() }
+        let controller = form.controller
+        let scroll = try #require(form.views.compactMap { $0 as? NSScrollView }.first)
+        let clip = scroll.contentView
+        let document = try #require(scroll.documentView)
+        for body in ["短反馈", String(repeating: "新一版反馈的连续内容，换行与滚动。\n", count: 120)] {
+            controller.edit { $0.text = body; $0.includeSystemVersion = true; $0.area = .windows }
+            try await form.settle()
+            try #require(controller.preview == nil)
+            try #require(document.bounds.height > clip.bounds.height)
+            clip.scroll(to: NSPoint(x: 0, y: document.isFlipped ? document.bounds.height - clip.bounds.height : 0))
+            scroll.reflectScrolledClipView(clip)
+            try await form.settle()
+            let visible = clip.convert(clip.visibleRect, to: nil)
+            let trigger = try form.frame("np.feedback.preview")
+            try #require(visible.contains(trigger) && trigger.minY < visible.minY + 64,
+                         "Preview must start at the bottom of the form: \(trigger) in \(visible)")
+            let click = NSPoint(x: trigger.midX, y: trigger.midY)
+            try form.click(click)
+            try await form.settle()
+            try #require(controller.preview?.text == body)
+            let send = try form.frame("np.feedback.send")
+            let text = try form.frame("np.feedback.preview-text")
+            #expect(visible.contains(send) && !send.contains(click), "Confirmation \(send) in \(visible)")
+            #expect(visible.maxY >= text.maxY - 1 && visible.intersection(text).height >= min(text.height, 16),
+                    "First preview line \(text) in \(visible)")
+            if body.count > 100 { #expect(text.height > visible.height) }
+            let edit = try form.frame("np.feedback.edit")
+            try #require(visible.contains(edit) && !edit.intersects(send))
+            try form.click(.init(x: edit.midX, y: edit.midY))
+            try await form.settle()
+            let editor = try form.editor()
+            #expect(controller.preview == nil && controller.content.text == body)
+            #expect(editor.string == body && form.window.firstResponder === editor)
+            #expect(!editor.visibleRect.isEmpty && visible.intersects(editor.convert(editor.visibleRect, to: nil)))
+            #expect(controller.records.isEmpty && !controller.busy)
+            #expect(await form.transport.requests.isEmpty)
+        }
+        #expect(await controller.prepareForTermination())
+    }
+
+    /// Keep real Form clipping, buttons and NSTextView. Only the transport
+    /// and local draft store are isolated. No HID events leave the test app.
+    @MainActor private final class FormWindow {
+        let transport = FeedbackRecorder()
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let controller: ProductFeedbackController
+        let window: NSPanel
+        let host: NSView
+
+        init(width: Int, preview: Bool = false) async throws {
+            _ = NSApplication.shared
+            let feedback = ProductFeedbackController(directory: directory, appVersion: "0.0.13", systemVersion: "26",
+                transport: transport, secrets: MemoryFeedbackSecrets())
+            controller = feedback
+            await feedback.start()
+            try #require(feedback.ready)
+            feedback.expanded = preview
+            let size = CGSize(width: CGFloat(width), height: width == 360 ? 260 : 520)
+            window = NSPanel(contentRect: .init(origin: CGPoint(x: 10_000, y: 10_000), size: size),
+                styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.hidesOnDeactivate = false
+            let view = NSHostingView(rootView: Form {
+                if preview { Section { Color.clear.frame(height: size.height * 0.65) } }
+                Section { ProductFeedbackSettings(controller: feedback) }
+            }.formStyle(.grouped).toggleStyle(.switch).controlSize(.small)
+                .environment(\.accessibilityEnabled, true).transaction { $0.disablesAnimations = true })
+            view.sizingOptions = []
+            view.frame = .init(origin: .zero, size: size)
+            host = view
+            window.contentView = view
+            window.orderFront(nil)
+            try await settle()
+        }
+
+        func close() {
+            window.orderOut(nil)
+            window.contentView = nil
+            window.close()
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        var views: [NSView] {
+            func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap { all($0) } }
+            return all(host)
+        }
+
+        func disclosure() throws -> NSButton {
+            try #require(views.compactMap { $0 as? NSButton }.first { $0.accessibilityIdentifier() == "np.feedback.open" })
+        }
+
+        func editor() throws -> NSTextView {
+            try #require(views.compactMap { $0 as? NSTextView }.first { $0.isEditable })
+        }
+
+        func settle() async throws {
+            for _ in 0..<5 {
+                host.layoutSubtreeIfNeeded()
+                host.displayIfNeeded()
+                try await Task.sleep(for: .milliseconds(20))
+            }
+        }
+
+        func click(_ point: NSPoint) throws {
+            let now = ProcessInfo.processInfo.systemUptime
+            let down = try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [],
+                timestamp: now, windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+            let up = try #require(NSEvent.mouseEvent(with: .leftMouseUp, location: point, modifierFlags: [],
+                timestamp: now + 0.02, windowNumber: window.windowNumber, context: nil, eventNumber: 2, clickCount: 1, pressure: 0))
+            NSApp.postEvent(up, atStart: true)
+            window.sendEvent(down)
+            if NSApp.nextEvent(matching: .leftMouseUp, until: Date(), inMode: .default, dequeue: false)?.window === window,
+               let release = NSApp.nextEvent(matching: .leftMouseUp, until: Date(), inMode: .default, dequeue: true) {
+                window.sendEvent(release)
+            }
+        }
+
+        func frame(_ identifier: String) throws -> CGRect {
+            let node = try #require(views.first { $0.accessibilityIdentifier() == identifier },
+                "Missing \(identifier) among \(views.compactMap { $0.accessibilityIdentifier() })")
+            let rect = node.convert(node.bounds, to: nil)
+            let accessible = window.convertFromScreen(node.accessibilityFrame())
+            try #require(!accessible.isEmpty && accessible.intersects(rect),
+                         "AX \(identifier) \(accessible) must match the real control \(rect)")
+            if let button = node as? NSButton {
+                try #require(button.isEnabled && button.visibleRect.height > 0,
+                    "Hidden \(identifier) \(rect), visible \(node.visibleRect)")
+            } else {
+                let label = try #require(node as? NSTextField)
+                #expect(label.stringValue == controller.preview?.text)
+                #expect(label.accessibilityValue() as? String == label.stringValue)
+            }
+            return rect
+        }
+    }
+}
+
 @Suite("Nearpane private feedback")
 @MainActor
 struct ProductFeedbackUITests {

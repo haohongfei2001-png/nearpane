@@ -77,6 +77,10 @@ struct LyricSourceIdentityTests {
         guard case .notFound = try await repository.resolve(enriched) else {
             Issue.record("An automatic cache was reused for contradictory current metadata"); return
         }
+        // A contradictory observation must not delete the saved original.
+        // Real players can publish a reused ID before their metadata settles.
+        let reopened = LyricRepository(storageURL: root, onlineEnabled: false, provider: provider(transport))
+        #expect(try await resolved(reopened, original).contentHash == document.contentHash)
         #expect(await transport.requests() == 1)
         try await repository.bind(document, to: original.recording)
         try await repository.clearCache()
@@ -101,6 +105,18 @@ struct LyricSourceIdentityTests {
             let same = matcher.evidence(for: recording(title), against: tagged)
             #expect(!same.versionConflict && matcher.mayAutomaticallyAccept(same))
             #expect(matcher.evidence(for: recording("样本"), against: tagged).versionConflict)
+        }
+        for pair in [("同一首歌（现场版）", "同一首歌 (Live)"), ("回响【伴奏】", "回响 [Instrumental]"),
+                     ("回响（重制）", "回响 (Remastered)")] {
+            let evidence = matcher.evidence(for: recording(pair.0), against: recording(pair.1))
+            #expect(!evidence.versionConflict && matcher.mayAutomaticallyAccept(evidence))
+        }
+        for pair in [("Live", "现场"), ("Live In Town", "现场 In Town"),
+                     ("回响（北京现场）", "回响 (Live)"), ("回响（现场）", "回响（伴奏）"),
+                     ("回响 (Live 2025)", "回响 (Live 2024)"), ("Go (Clean)", "Go (Radio Edit)"),
+                     ("Go (Karaoke)", "Go (Instrumental)")] {
+            let evidence = matcher.evidence(for: recording(pair.0), against: recording(pair.1))
+            #expect(!matcher.mayAutomaticallyAccept(evidence))
         }
         let rare = LyricDomain.RecordingIdentity(fingerprint: "variant", platformIDs: [], isrc: nil,
             title: "样本", artists: ["Fixture Artist"], album: "Fixture Album", durationMS: 180_000,

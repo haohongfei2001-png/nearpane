@@ -180,15 +180,27 @@ import NearpaneCore
         func physicalCohort() throws -> CaptureState {
             let live = try OrdinaryProcessImage.read(pid)
             let documents = try JSONDecoder().decode(Documents.self, from: Data(contentsOf: url))
-            guard live.launch == birth, live.executable == executable,
-                  documents.pid == pid, documents.executable == executable.path,
-                  NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.holdsnow.visualdocuments",
-                  documents.ready, documents.command == requestedCommand,
-                  documents.expectedWindowCount == requestedCommand?.count,
-                  documents.windows.count == documents.expectedWindowCount,
-                  documents.windows.allSatisfy({ $0.dark == requestedCommand?.dark }) else {
+            // The fixture publishes new snapshots while the packaged reader
+            // runs. Preserve the rejected sample, not a later windows.json.
+            let bundle = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier
+            var failures = [String]()
+            if live.launch != birth { failures.append("process birth") }
+            if live.executable != executable { failures.append("process executable") }
+            if documents.pid != pid { failures.append("published PID") }
+            if documents.executable != executable.path { failures.append("published executable") }
+            if bundle != "com.holdsnow.visualdocuments" { failures.append("fixture bundle") }
+            if !documents.ready { failures.append("fixture not ready") }
+            if documents.command != requestedCommand { failures.append("command") }
+            if documents.expectedWindowCount != requestedCommand?.count { failures.append("requested count") }
+            if documents.windows.count != documents.expectedWindowCount { failures.append("published count") }
+            if !documents.windows.allSatisfy({ $0.dark == requestedCommand?.dark }) { failures.append("appearance") }
+            guard failures.isEmpty else {
+                let sample = documents.geometryReadback.map { window in
+                    "id=\(window.number) geometry=\(window.geometryMatchesRequest) dark=\(window.dark)"
+                }
                 throw NSError(domain: "Nearpane.DesktopVisual", code: 6, userInfo: [NSLocalizedDescriptionKey:
-                    "The final physical cohort no longer matches its ready command, attributed owner or window appearance."])
+                    "Rejected physical cohort (\(failures.joined(separator: ", "))). " +
+                    "Published \(documents.windows.count)/\(documents.expectedWindowCount). Sample \(sample)."])
             }
             let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
             let publicIDs = Set(NSWindow.windowNumbers(options: .allApplications)?.map(\.uint32Value) ?? [])
@@ -289,6 +301,8 @@ import NearpaneCore
     private var expectedDomain: String?
     private var expectedPanelFrame: NSRect?
     private var expectedCardSize: CGSize?
+    private var expectedCompact = false
+    private var expectedEdge: SurfaceEdge?
     private var sceneRequestUptime: TimeInterval = 0
     private var documentVisualChangeUptime: TimeInterval = 0
     private var documentCommandUnchanged = false
@@ -423,26 +437,26 @@ import NearpaneCore
         // The final barrier below checks all three against this command before
         // admitting a screenshot; a same-count prior snapshot cannot pass it.
         let resolved = host.panelPresentationSettings(on: screen.id)
-        let notesWidth = edge.isHorizontal ? 240 : (resolved.panel(on: screen, fallbackEdge: edge)?.width ?? 240)
-        guard let expected = PanelSizeLayout(settings: resolved, screen: screen, edge: edge,
-            content: content, voice: domain == BuiltinCatalog.voice, tray: domain == BuiltinCatalog.screenshots, floating: false,
-            toolOrder: preferences.map(\.id), voiceCompact: modules.voiceCompact,
-            trayRows: modules.trayRowCount, trayFeedbackHeight: modules.trayFeedbackHeight,
-            fileRows: modules.fileRows, fileFeedbackHeight: modules.fileFeedbackHeight, lyricsHeight: modules.lyricsHeight,
-            notesHeight: modules.notebook.sidebarHeight(width: notesWidth),
-            notesMinimumHeight: modules.notebook.sidebarMinimumHeight, voiceMinimumHeight: modules.voiceMinimumHeight,
-            spaceCount: domain == BuiltinCatalog.desktop ? spaceCount : 0,
-            displayAspectRatio: screen.frame.width / max(1, screen.frame.height), activeModuleID: domain,
-            trayImageCount: domain == BuiltinCatalog.screenshots ? modules.trayImageCount : 0,
-            favoriteButtonCount: favorites.count, enabledButtonCount: preferences.count,
-            showsActiveOverflowButton: DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: domain) != nil,
-            usesDualSurface: true) else {
+        // Predict from the requested fixture and its physical screen, without
+        // taking the controller's requested frame or fitted viewport as truth.
+        let fixture = SurfaceDisplay()
+        fixture.content = content
+        fixture.spaceCount = spaceCount
+        fixture.spaceCountResolved = true
+        fixture.displayAspectRatio = screen.frame.width / max(1, screen.frame.height)
+        let composition = WorkbenchComposition(host: host, modules: modules, display: fixture,
+            selection: DualSurfaceSelection(activeModuleID: domain))
+        guard composition.activeID == domain,
+              let expected = WorkbenchPlacement(screen: screen, settings: resolved, edge: edge,
+                source: composition, obstacles: [], wasCompact: expectedEdge == edge && expectedCompact,
+                floating: false) else {
             throw CocoaError(.coderInvalidValue)
         }
-        expectedPanelFrame = NSRect(x: expected.frame.x, y: expected.frame.y,
-                                   width: expected.frame.width, height: expected.frame.height)
+        expectedPanelFrame = expected.frame
+        expectedEdge = edge
+        expectedCompact = expected.autoCompact
         let card = WorkbenchVisualPolicy.spaceCardSize(
-            thickness: edge.isHorizontal ? expected.frame.height : expected.frame.width,
+            thickness: edge.isHorizontal ? expected.viewport.height : expected.viewport.width,
             displayAspectRatio: screen.frame.width / max(1, screen.frame.height), horizontal: edge.isHorizontal)
         expectedCardSize = CGSize(width: card.width, height: card.height)
         // A delivered window image is not proof that the NSPanel refitted after
@@ -756,6 +770,7 @@ import NearpaneCore
                     "The production overview did not return both current owned windows with their original PID/birth, IDs and actual global geometry."])
             }
             let order = owned.sorted { $0.metadata!.frontToBack < $1.metadata!.frontToBack }.map { $0.metadata!.number }
+            stage = "post-reader-physical-cohort"
             let after = try source.physicalCohort()
             packagedReaderOrder["afterWindows"] = windows(after)
             packagedReaderOrder["afterFrontToBack"] = after.frontToBack

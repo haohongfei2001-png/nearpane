@@ -123,12 +123,12 @@ private struct FilePreviewPage: View {
                     navigationButton(previous: false)
                 }
                 Spacer()
-                if session.previewURL != nil {
+                if let copy = session.previewedCopy {
                     Label("拖出此文件", systemImage: "doc")
                         .padding(.horizontal, 8).frame(height: 28)
                         .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
                         .contentShape(Rectangle())
-                        .draggable(ArchiveFileExport(file: file, root: root))
+                        .draggable(ArchiveFileExport(file: copy, root: root))
                         .accessibilityIdentifier("file-quick-look-drag-" + file.id.uuidString)
                 }
                 Button("打开保存副本") {
@@ -187,7 +187,8 @@ final class FileQuickLookSession: ObservableObject {
     @Published private(set) var previewURL: URL?
     @Published private(set) var revision: UInt64 = 0
     private(set) var fingerprint: TrayFileFingerprint?
-    private let file: SavedTrayFile
+    private var file: SavedTrayFile
+    var previewedCopy: SavedTrayFile? { previewURL == nil ? nil : file }
     private let root: URL
     private var watch: FileQuickLookWatch?
     private var directoryWatch: FileQuickLookWatch?
@@ -209,7 +210,7 @@ final class FileQuickLookSession: ObservableObject {
 
     func refresh() {
         guard active else { return }
-        let current = try? Self.inspect(file, root: root)
+        let current = try? Self.inspect(file, root: root, livePreview: true)
         // A foreground notification and an explicit Open both recheck the
         // saved copy. Neither is an instruction to restart an unchanged
         // renderer (or discard its scroll position and text selection).
@@ -239,12 +240,16 @@ final class FileQuickLookSession: ObservableObject {
         }
         // A removal between admission and installing the watch must not leave
         // a stale preview until the app next becomes active.
-        let observed = try? Self.inspect(file, root: root)
+        let observed = try? Self.inspect(file, root: root, livePreview: true)
         if observed == nil || observed?.identity != current?.identity {
             watch?.cancel()
             watch = nil
         }
         if fingerprint != observed {
+            if let observed, observed.identity != file.identity {
+                file = .init(id: file.id, url: file.url, savedAt: file.savedAt,
+                             importedFrom: file.importedFrom, identity: observed.identity)
+            }
             fingerprint = observed
             previewURL = observed == nil ? nil : file.url
             revision &+= 1
@@ -288,20 +293,9 @@ final class FileQuickLookSession: ObservableObject {
         return file.url
     }
 
-    private nonisolated static func inspect(_ file: SavedTrayFile, root: URL) throws -> TrayFileFingerprint {
-        let directory = root.appendingPathComponent(file.id.uuidString, isDirectory: true)
-        guard root.isFileURL, file.url.isFileURL,
-              file.url.deletingLastPathComponent().resolvingSymlinksInPath() == directory.resolvingSymlinksInPath(),
-              !file.url.lastPathComponent.isEmpty else { throw CocoaError(.fileReadNoPermission) }
-        // Match the store's admission for a saved copy. Fresh lstat calls reject
-        // a replaced directory or payload link; cached URL metadata is not used.
-        for location in [root, directory] {
-            var info = stat()
-            guard lstat(location.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else {
-                throw CocoaError(.fileReadNoSuchFile)
-            }
-        }
-        let snapshot = try TrayFileFingerprint.read(file.url)
+    private nonisolated static func inspect(_ file: SavedTrayFile, root: URL,
+                                            livePreview: Bool = false) throws -> TrayFileFingerprint {
+        let snapshot = try file.ownedFingerprint(in: root, livePreview: livePreview)
         guard FileManager.default.isReadableFile(atPath: file.url.path) else {
             throw CocoaError(.fileReadNoPermission)
         }

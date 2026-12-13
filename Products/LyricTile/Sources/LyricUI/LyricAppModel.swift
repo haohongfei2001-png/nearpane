@@ -63,6 +63,7 @@ public final class LyricAppModel: ObservableObject {
     private var nextLyricRetryUptime: TimeInterval?
     private var lyricRetryAttempt = 0
     private var adjustment: LyricDomain.UserTimingAdjustment?
+    private var documentIsBound = false
     private var seekSelection: LyricDomain.Selection?
     private var updateTask: Task<Void, Never>?
     private(set) var lyricTask: Task<Void, Never>?
@@ -432,7 +433,8 @@ public final class LyricAppModel: ObservableObject {
         }
     }
     public func choose(_ candidate: LyricDomain.Candidate) {
-        guard settings.onlineLyrics, !stopping, let selection = snapshot.selection, Self.sameSession(candidate.request.selection, selection) else { return }
+        guard settings.onlineLyrics, !stopping, let selection = snapshot.selection,
+              candidate.request.selection == selection else { return }
         let requestID = beginLyricRequest(kind: .candidate)
         cancelCandidateSearch()
         lyricTask = Task { [weak self, repository] in
@@ -440,14 +442,16 @@ public final class LyricAppModel: ObservableObject {
                 let result = try await repository.fetch(candidate)
                 guard self?.isCurrent(selection, lyricRequest: requestID) == true else { return }
                 try await repository.bind(result, to: selection.recording)
-                await self?.accept(result, for: selection, requestID: requestID)
+                await self?.accept(result, for: selection, requestID: requestID, isBound: true)
             } catch { self?.finishFailure(error, for: selection, requestID: requestID, reportAction: true) }
         }
     }
     public var canAdjustTiming: Bool { document?.supportsTimingAdjustment == true }
     public func changeAdvance(to value: Int64) {
         guard canAdjustTiming, !stopping, !isSavingAdjustment, let selection = snapshot.selection, let document else { return }
-        let value = min(10_000, max(-10_000, value))
+        let limits = LyricDomain.UserTimingAdjustment.allowedAdvanceMS
+        let value = min(limits.upperBound, max(limits.lowerBound, value))
+        guard value != advanceMS else { return }
         adjustmentRequestID = UUID()
         let requestID = adjustmentRequestID
         isSavingAdjustment = true; actionMessage = nil
@@ -510,7 +514,7 @@ public final class LyricAppModel: ObservableObject {
                 }.value
                 guard let self, self.isCurrent(selection, lyricRequest: requestID) else { return }
                 let document = try await repository.importLyrics(bytes, format: Self.format(for: url), for: selection)
-                await self.accept(document, for: selection, requestID: requestID)
+                await self.accept(document, for: selection, requestID: requestID, isBound: true)
             } catch { self?.finishFailure(error, for: selection, requestID: requestID, reportAction: true) }
         }
     }
@@ -554,6 +558,11 @@ public final class LyricAppModel: ObservableObject {
             // a correctly bound document. An unresolved query may use the richer metadata.
             cancelCandidateSearch()
             candidates = []
+            if !documentIsBound, let document, Self.contradictsMatch(document, selection.recording) {
+                cancelAdjustment(); browseTask?.cancel()
+                self.document = nil; adjustment = nil; advanceMS = 0
+                pausedPanelContent = nil; browsedCueIndex = nil
+            }
             if document == nil, lyricRequestKind == .automatic || !isResolving { resolve(selection) }
         }
         if (changed || metadataChanged), presentation == .candidates,
@@ -568,6 +577,24 @@ public final class LyricAppModel: ObservableObject {
             resolve(selection, recovering: true)
         }
         refreshFrame(); restartTimeline()
+    }
+    // Some players publish an edition or corrected title after playback
+    // starts. A sparse poll alone must not withdraw a known-good match.
+    private static func contradictsMatch(_ document: LyricDomain.Document, _ current: LyricDomain.RecordingIdentity) -> Bool {
+        guard let matched = document.matchedRecording else { return false }
+        let original = document.recording
+        func nonempty(_ value: String?) -> String? {
+            value?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false ? value : nil
+        }
+        let observed = LyricDomain.RecordingIdentity(fingerprint: current.fingerprint,
+            platformIDs: current.platformIDs.isEmpty ? original.platformIDs : current.platformIDs,
+            isrc: nonempty(current.isrc) ?? original.isrc, title: nonempty(current.title) ?? original.title,
+            artists: nonempty(current.artists.first) == nil ? original.artists : current.artists,
+            album: nonempty(current.album) ?? original.album,
+            durationMS: current.durationMS.flatMap { $0 > 0 ? $0 : nil } ?? original.durationMS,
+            versionTags: current.versionTags.isEmpty ? original.versionTags : current.versionTags)
+        let matcher = LyricMatcher()
+        return !matcher.mayAutomaticallyAccept(matcher.evidence(for: matched, against: observed))
     }
     private func clearArtwork() {
         artworkTask?.cancel(); artworkTask = nil
@@ -617,10 +644,10 @@ public final class LyricAppModel: ObservableObject {
         let candidateID = candidateRequestID
         lyricTask = Task { [weak self, repository] in
             do {
-                let resolution = try await repository.resolve(selection, ignoringNegativeCache: ignoringNegativeCache)
+                let lookup = try await repository.resolveForPlayback(selection, ignoringNegativeCache: ignoringNegativeCache)
                 guard let self, self.isCurrent(selection, lyricRequest: requestID) else { return }
-                switch resolution {
-                case .document(let document): await self.accept(document, for: selection, requestID: requestID)
+                switch lookup.resolution {
+                case .document(let document): await self.accept(document, for: selection, requestID: requestID, isBound: lookup.isBound)
                 case .candidates(let candidates):
                     if self.candidateRequestID == candidateID { self.candidates = candidates }
                     self.isResolving = false; self.refreshFrame()
@@ -631,10 +658,11 @@ public final class LyricAppModel: ObservableObject {
             } catch { self?.finishFailure(error, for: selection, requestID: requestID) }
         }
     }
-    private func accept(_ value: LyricDomain.Document, for selection: LyricDomain.Selection, requestID: UUID) async {
+    private func accept(_ value: LyricDomain.Document, for selection: LyricDomain.Selection, requestID: UUID, isBound: Bool) async {
         let timing = await repository.adjustment(for: selection.recording, document: value)
         guard isCurrent(selection, lyricRequest: requestID) else { return }
         if document?.id != value.id { cancelAdjustment() }
+        documentIsBound = isBound
         document = value; adjustment = timing; advanceMS = timing?.userAdvanceMS ?? 0
         nextLyricRetryUptime = nil; lyricRetryAttempt = 0
         isResolving = false; lyricFailure = nil; actionMessage = nil; browsedCueIndex = nil; hasRejectedLyrics = false
@@ -848,4 +876,3 @@ public final class LyricAppModel: ObservableObject {
         }
     }
 }
-

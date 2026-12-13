@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check fixed-candidate admission without downloading, opening or installing it."""
 import copy
+import json
 import importlib.util
 from pathlib import Path
 from types import SimpleNamespace
@@ -27,7 +28,20 @@ class SignedUpgradeCandidateAdmission(unittest.TestCase):
         upgrade.validate_target(self.args, self.args.expected_source)
         self.assertEqual(upgrade.target_path(self.args.expected_source),
                          f"/updates/nearpane/qualification-aaaaaaa/Nearpane-{smoke.VERSION}-{smoke.BUILD}-arm64.zip")
-        self.assertEqual(upgrade.FEED_NAME, f"private-upgrade-129-to-{smoke.BUILD}-appcast.xml")
+        self.assertEqual(upgrade.FEED_NAME, f"private-upgrade-{upgrade.BASE_BUILD}-to-{smoke.BUILD}-appcast.xml")
+
+    def test_predecessor_matches_public_distribution_record(self):
+        record = Path(__file__).resolve().parents[1] / "docs/release" / upgrade.BASE_VERSION / "UPDATE-RELEASE.json"
+        published = json.loads(record.read_bytes())
+        self.assertEqual((published["sourceRevision"], str(published["build"]), published["version"]),
+                         (upgrade.BASE_SOURCE, upgrade.BASE_BUILD, upgrade.BASE_VERSION))
+        self.assertLess(published["build"], int(smoke.BUILD))
+        host, = [r for r in published["publicReleases"] if r["tag"] == upgrade.BASE_TAG]
+        asset = host["assets"][upgrade.BASE_NAME]
+        self.assertEqual((asset["assetID"], asset["byteCount"], asset["sha256"]),
+                         (upgrade.BASE_ASSET, upgrade.BASE_BYTES, upgrade.BASE_SHA))
+        self.assertEqual(asset["anonymousReadback"], "PASS")
+        self.assertEqual(published["productionFeedPreparation"]["archive"]["url"], asset["url"])
 
     def test_mismatched_revision_and_incomplete_or_aliased_assets_stop_before_install(self):
         for key, value in [("expected_source", "c" * 40), ("release_id", 0), ("zip_asset_id", 11),

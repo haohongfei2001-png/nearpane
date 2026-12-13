@@ -3,6 +3,32 @@ import Testing
 @testable import NearpaneTray
 
 struct FileOriginTests {
+    @Test func compactOriginSeparatesTheExactDisplayedCodeFromDirectoryText() throws {
+        let id = try #require(UUID(uuidString: "A8F40000-0000-0000-0000-0000000000B3"))
+        let file = SavedTrayFile(id: id, url: URL(fileURLWithPath: "/saved/report.txt"),
+            savedAt: .distantPast, importedFrom: URL(fileURLWithPath: "/work/Reports/report.txt"))
+        #expect(file.boardOrigin(in: "#A8F0B3 · Very long directory/Reports") ==
+            FileBoardOrigin(code: "#A8F0B3", source: "Very long directory/Reports"))
+        #expect(file.boardOrigin(in: "#" + id.uuidString + " · Reports") ==
+            FileBoardOrigin(code: "#" + id.uuidString, source: "Reports"))
+        #expect(file.boardOrigin(in: "#not-a-record-code") ==
+            FileBoardOrigin(code: nil, source: "#not-a-record-code"))
+        #expect(file.boardOrigin(in: "客户甲/资料") ==
+            FileBoardOrigin(code: nil, source: "客户甲/资料"))
+    }
+
+    @Test func removingOnePrefixCollisionDoesNotRelabelOtherVersions() {
+        let url = URL(fileURLWithPath: "/work/季度报告.txt")
+        let files = ["11111AAA-0000-0000-0000-000000000001", "11111BBB-0000-0000-0000-000000000002",
+                     "22222CCC-0000-0000-0000-000000000003"].map {
+            SavedTrayFile(id: UUID(uuidString: $0)!, url: url, savedAt: .distantPast, importedFrom: url)
+        }
+        let before = SavedTrayFile.originHints(in: files)
+        let after = SavedTrayFile.originHints(in: Array(files.dropFirst()))
+        #expect(Set(before.values).count == 3 && Set(after.values).count == 2)
+        for item in files.dropFirst() { #expect(after[item.id] == before[item.id]) }
+    }
+
     @Test func samePathAndTimestampHaveStableDistinctVersionHintsEvenWithAPrefixCollision() async throws {
         let source = URL(fileURLWithPath: "/work/季度报告.txt")
         let records = ["11111111-0000-0000-0000-000000000001", "11111111-0000-0000-0000-000000000002"]

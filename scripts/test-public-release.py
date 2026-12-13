@@ -60,6 +60,24 @@ def accept_scroll_feel(receipt):
 
 
 class PublicReleaseGates(unittest.TestCase):
+    def test_only_adhoc_development_host_uses_the_debug_host_signing_options(self):
+        with patch.object(release, "cmd", return_value="") as command, \
+             patch.object(release.signing, "require_developer_team", return_value=release.TEAM):
+            for identity in ("-", "distribution-fixture"):
+                seal, distribution = release.signer(identity)
+                self.assertEqual(distribution, identity != "-")
+                for identifier in (release.HOST_ID, "com.holdsnow.nearpane.automation"):
+                    with self.subTest(identity=identity, identifier=identifier):
+                        command.reset_mock()
+                        seal(Path("fixture"), identifier)
+                        args = command.call_args_list[0].args
+                        self.assertIn("--timestamp" if distribution else "--timestamp=none", args)
+                        if distribution or identifier != release.HOST_ID:
+                            self.assertEqual(args[args.index("--options") + 1], "runtime")
+                        else:
+                            self.assertNotIn("--options", args)
+                        command.assert_called_with("/usr/bin/codesign", "--verify", "--strict", Path("fixture"))
+
     def test_engineering_host_architecture_is_explicit_without_expanding_public_distribution(self):
         app = Path("/fixture/Nearpane.app")
         for output, expected in (("x86_64", ["x86_64"]), ("arm64", ["arm64"]),

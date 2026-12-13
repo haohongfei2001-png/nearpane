@@ -451,6 +451,86 @@ import Testing
         #expect(nextLaunch.continuousText == "恢复副本里的连续记事")
     }
 
+    @Test(arguments: [false, true])
+    func olderRecoveryKeepsUnmatchedNewDayEditsAndStillReplaysKnownText(missingPrimary: Bool) throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let writer = SidebarNotebook(directory: root)
+        let primary = root.appendingPathComponent("sidebar-notebook.json")
+        let backup = root.appendingPathComponent("sidebar-notebook.recovery.json")
+        let journal = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        let now = Date()
+        try #require(writer.updateContinuousText("昨天", at: now.addingTimeInterval(-172_800)))
+        let previous = try #require(writer.notebookRecords.first?.id)
+        let staleBackup = try Data(contentsOf: backup)
+        try #require(writer.updateContinuousText("昨天今天", at: now))
+        let latest = try #require(writer.notebookRecords.last?.id)
+        try #require(previous != latest)
+        try #require(writer.updateRecord(previous, body: "昨天修订"))
+        try #require(writer.updateRecord(latest, body: "今天晚些时候写下的正文"))
+        let raw = try Data(contentsOf: journal)
+
+        // Simulate a failed refresh of the recovery file followed by loss
+        // of the primary. The new block reference has no base in the backup.
+        try staleBackup.write(to: backup, options: .atomic)
+        if missingPrimary { try FileManager.default.removeItem(at: primary) }
+        else { try Data("{broken".utf8).write(to: primary, options: .atomic) }
+        let before = try FileManager.default.contentsOfDirectory(atPath: root.path).sorted()
+        let opened = SidebarNotebook(directory: root)
+        try #require(!opened.readable && opened.recoveryAvailable)
+        #expect(opened.issue?.contains("部分") == true)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted() == before)
+        #expect(try Data(contentsOf: journal) == raw)
+        #expect(try Data(contentsOf: backup) == staleBackup)
+
+        try #require(opened.recoverLastSavedCopy())
+        #expect(opened.hasPartialJournalRecovery && opened.continuousText == "昨天修订")
+        #expect(opened.record(latest) == nil)
+        let copies = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("sidebar-notebook.journal-preserved-") }
+        let preserved = try #require(copies.first)
+        #expect(copies.count == 1)
+        #expect(try Data(contentsOf: preserved) == raw)
+        let reopened = SidebarNotebook(directory: root)
+        #expect(reopened.hasPartialJournalRecovery && reopened.continuousText == "昨天修订")
+        #expect(reopened.record(latest) == nil)
+    }
+
+    @Test func anOldRecoveryPromptCannotRollBackARepairedFileOrDiscardALaterJournal() throws {
+        for changed in ["sidebar-notebook.json", "sidebar-notebook.recovery.json", "sidebar-notebook.journal-v2.jsonl"] {
+            let root = directory()
+            defer { try? FileManager.default.removeItem(at: root) }
+            let original = SidebarNotebook(directory: root)
+            try #require(original.updateContinuousText("旧副本"))
+            let primary = root.appendingPathComponent("sidebar-notebook.json")
+            let valid = try Data(contentsOf: primary)
+            try Data("{broken".utf8).write(to: primary, options: .atomic)
+            let opened = SidebarNotebook(directory: root)
+            try #require(opened.recoveryAvailable && !opened.readable)
+            let source = root.appendingPathComponent(changed)
+            let next = changed.hasSuffix(".jsonl") ? Data("later edit".utf8) : valid + Data(" ".utf8)
+            try next.write(to: source, options: .atomic)
+            #expect(!opened.recoverLastSavedCopy())
+            #expect(!opened.readable)
+            #expect(try Data(contentsOf: source) == next)
+        }
+    }
+
+    @Test func anUnavailableJournalMustNotOpenAnOlderSnapshotForEditing() throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let writer = SidebarNotebook(directory: root)
+        try #require(writer.updateContinuousText("已保存的记录"))
+        let journal = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        let target = root.appendingPathComponent("unavailable")
+        try FileManager.default.createSymbolicLink(at: journal, withDestinationURL: target)
+        let opened = SidebarNotebook(directory: root)
+        #expect(!opened.readable && !opened.recoveryAvailable)
+        #expect(!opened.updateContinuousText("不要覆盖"))
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: journal.path) == target.path)
+        #expect(!FileManager.default.fileExists(atPath: target.path))
+    }
+
     @Test func invalidRecoveryCopyDoesNotOfferOrPerformRecovery() throws {
         let root = directory()
         defer { try? FileManager.default.removeItem(at: root) }

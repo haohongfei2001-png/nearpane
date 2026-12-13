@@ -34,12 +34,14 @@ require, digest = install.require, install.digest
 REPO = install.REPOSITORY
 HOSTNAME = "nearpane.com"
 FEED_PATH = "/updates/nearpane/appcast.xml"
-BASE_SOURCE = "ef3ba8739587fe2cc17217132878a9bd9b20d6f9"
-BASE_BUILD, BASE_VERSION = "129", "0.0.9"
-BASE_SHA = "945537c23b0e36e7bace7389e917e7994d7402fb38b953d4b497e2c3942a55d2"
-BASE_BYTES = 25131053
-BASE_EXE = "936d65b37c7966d72c776308822a8351d2de3cbe1ac0ea28a30251bbea0090f6"
-BASE_ASSET = 855009971
+BASE_SOURCE = "8d66e76e8fd306e0ab379a396dff234b88815670"
+BASE_BUILD, BASE_VERSION = "132", "0.0.12"
+BASE_SHA = "c6d1c5f3509644c4a7caef9b19e240f987320b4be0b17fb88843560f4e19682c"
+BASE_BYTES = 25826626
+BASE_EXE = "c1ca01e60d1b6246b6f15763eb05ea60c341c2e6396aa7144015bf2d9cec5019"
+BASE_ASSET = 866728695
+BASE_TAG = f"nearpane-v{BASE_VERSION}"
+BASE_NAME = f"Nearpane-{BASE_VERSION}-{BASE_BUILD}-arm64.zip"
 # The predecessor is a frozen public release. Bind the target independently
 # to the exact workflow revision, checked-in product identity and two caller-
 # pinned asset IDs/digests. Never infer the target from "latest".
@@ -367,10 +369,10 @@ class Upgrade(install.Smoke):
         require(gate.returncode==0 and "assessments enabled" in (gate.stdout+gate.stderr).decode(errors="replace"),
                 "Gatekeeper is not enabled; no setting will be changed")
         self.receipt["checks"]["GatekeeperEnabledOnRunner"]="PASS"
-        old=self.api("/releases/tags/nearpane-v0.0.9")
-        require(old["draft"] is False and old["prerelease"] is False and old["published_at"] and old["target_commitish"]==BASE_SOURCE,
+        old=self.api("/releases/tags/"+BASE_TAG)
+        require(old["tag_name"]==BASE_TAG and old["draft"] is False and old["prerelease"] is False and old["published_at"] and old["target_commitish"]==BASE_SOURCE,
                 "Published predecessor changed")
-        baseline=self.asset(old,BASE_ASSET,"Nearpane-0.0.9-129-arm64.zip",BASE_SHA,BASE_BYTES)
+        baseline=self.asset(old,BASE_ASSET,BASE_NAME,BASE_SHA,BASE_BYTES)
         draft=self.api("/releases/"+str(self.args.release_id))
         require(draft["draft"] is True and draft["prerelease"] is True and draft["published_at"] is None and
                 draft["target_commitish"]==self.target_source and draft["tag_name"]==f"nearpane-engineering-{TARGET_VERSION}-{TARGET_BUILD}-{self.target_source[:7]}",
@@ -394,7 +396,7 @@ class Upgrade(install.Smoke):
         b=self.verify_app(self.expected_app,TARGET_VERSION,TARGET_BUILD,self.target_source)
         require(a["executableSHA256"]==BASE_EXE and a["publicKey"]==b["publicKey"],"Baseline or production key mismatch")
         self.reference=b
-        self.receipt["baseline"]={**a,"source":BASE_SOURCE,"build":129,"archiveSHA256":BASE_SHA}
+        self.receipt["baseline"]={**a,"source":BASE_SOURCE,"build":int(BASE_BUILD),"archiveSHA256":BASE_SHA}
         self.receipt["target"]={**b,"source":self.target_source,"build":int(TARGET_BUILD),"archiveSHA256":self.args.zip_sha256,
                                 "feedSHA256":self.args.feed_sha256,"draftReleaseID":draft["id"]}
         self.cdhash=a["cdHash"]

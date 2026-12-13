@@ -66,12 +66,16 @@ import os
             var epoch: UInt64 = 0
             var issued: UInt64 = 0
             var published: UInt64?
+            var publishedFormat: OSType?
         }
         private let delivery = OSAllocatedUnfairLock(initialState: Delivery())
         var epoch: UInt64 { delivery.withLock { $0.epoch } }
         func published(_ frame: Frame) {
             delivery.withLock {
-                if $0.epoch == frame.epoch { $0.published = frame.sequence }
+                if $0.epoch == frame.epoch {
+                    $0.published = frame.sequence
+                    $0.publishedFormat = frame.sample.imageBuffer.map { CVPixelBufferGetPixelFormatType($0) }
+                }
             }
         }
         private let diagnostic: OutputAudit?
@@ -98,12 +102,17 @@ import os
         func receive(_ sample: CMSampleBuffer, status: SCFrameStatus, now: TimeInterval, hasDamage: Bool? = nil) {
             switch status {
             case .complete, .started:
-                if status == .complete, hasDamage == false, delivery.withLock({ $0.published == $0.issued }) {
+                // An empty update describes changes within an existing buffer.
+                // It cannot establish the size or pixel layout of a new frame.
+                guard sample.isValid, let pixel = sample.imageBuffer, CVPixelBufferGetWidth(pixel) == width,
+                      CVPixelBufferGetHeight(pixel) == height else { unavailable(.invalidBuffer, now: now); return }
+                let format = CVPixelBufferGetPixelFormatType(pixel)
+                if status == .complete, hasDamage == false, delivery.withLock({
+                    $0.published == $0.issued && $0.publishedFormat == format
+                }) {
                     idle(now)
                     return
                 }
-                guard let pixel = sample.imageBuffer, CVPixelBufferGetWidth(pixel) == width,
-                      CVPixelBufferGetHeight(pixel) == height else { unavailable(.invalidBuffer, now: now); return }
                 let (epoch, sequence) = delivery.withLock {
                     $0.issued &+= 1
                     return ($0.epoch, $0.issued)

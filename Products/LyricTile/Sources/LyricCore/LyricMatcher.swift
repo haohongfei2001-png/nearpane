@@ -13,7 +13,11 @@ public struct LyricMatcher: LyricMatching {
         let artistMatch = artistKnown ? candidate.artists.first.map(RecordingText.normalize)
             == recording.artists.first.map(RecordingText.normalize) : nil
         let primaryConflict = artistKnown && candidateArtists.isDisjoint(with: targetArtists)
-        let titleSimilarity = leftTitle.flatMap { left in rightTitle.map { similarity(left, $0) } }
+        let titleSimilarity = leftTitle.flatMap { left in rightTitle.map { right in
+            if left != right, let lhs = localizedEdition(candidate.title),
+               let rhs = localizedEdition(recording.title), lhs == rhs { return 1.0 }
+            return similarity(left, right)
+        } }
         let albumMatch: Bool? = {
             guard let left = candidate.album, let right = recording.album,
                   !left.isEmpty, !right.isEmpty else { return nil }
@@ -59,10 +63,7 @@ public struct LyricMatcher: LyricMatching {
         return delta <= 5_000 && evidence.albumMatch == true && evidence.reasons.contains("same_isrc")
     }
 
-    private func versionMarkers(_ recording: LyricDomain.RecordingIdentity) -> Set<String> {
-        let source = RecordingText.normalize(([recording.title ?? "", recording.album ?? ""] + recording.versionTags).joined(separator: " "))
-        let padded = " " + source + " "
-        let groups: [(String, [String])] = [
+    private static let groups: [(String, [String])] = [
             ("live", [" live ", "现场", "現場", "演唱会", "演唱會", "ライブ"]),
             ("cover", [" cover ", "翻唱"]), ("remix", [" remix ", "混音"]), ("acoustic", [" acoustic ", " unplugged ", "不插电", "不插電"]),
             ("instrumental", [" instrumental ", " karaoke ", "伴奏", "纯音乐", "純音樂"]),
@@ -71,18 +72,55 @@ public struct LyricMatcher: LyricMatching {
             ("slowed", [" slowed ", " slow version ", "减速", "慢速"]),
             ("rerecorded", [" re recorded ", " rerecorded ", " taylor s version ", "重录", "重錄"]),
             ("remaster", [" remaster ", " remastered ", "重制", "重製"])
-        ]
-        var result = Set(groups.filter { _, terms in terms.contains(where: padded.contains) }.map(\.0))
+    ]
+
+    private static let aliases: [String: String] = {
+        var aliases = [String: String]()
+        for (version, terms) in groups {
+            for term in terms { aliases[RecordingText.normalize(term)] = version }
+        }
+        return aliases
+    }()
+
+    private func canonicalTag(_ normalized: String) -> String? {
+        if let marker = Self.aliases[normalized] { return marker }
+        for suffix in ["版", " version"] where normalized.hasSuffix(suffix) {
+            return Self.aliases[String(normalized.dropLast(suffix.count))]
+        }
+        return nil
+    }
+
+    private func localizedEdition(_ title: String?) -> (String, String)? {
+        // Only an isolated final edition label can be translated. Preserve
+        // ordinary words, repeated titles, dates, venues and unknown labels.
+        guard let value = title?.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+        let pairs: [Character: Character] = [")": "(", "）": "（", "]": "[", "】": "【"]
+        guard let end = value.last, let start = pairs[end], let index = value.lastIndex(of: start) else { return nil }
+        let marker = RecordingText.normalize(String(value[index...].dropFirst().dropLast()))
+        // Membership of the broader conflict groups does not imply equal
+        // lyrics (e.g. a radio edit and a clean version can be different).
+        let tag: String
+        switch marker {
+        case "现场", "现场版", "現場", "現場版", "live", "live version", "ライブ": tag = "live"
+        case "伴奏", "伴奏版", "instrumental", "instrumental version": tag = "instrumental"
+        case "重制", "重制版", "重製", "重製版", "remaster", "remastered": tag = "remaster"
+        default: return nil
+        }
+        let base = RecordingText.normalize(String(value[..<index]))
+        return base.isEmpty ? nil : (base, tag)
+    }
+
+    private func versionMarkers(_ recording: LyricDomain.RecordingIdentity) -> Set<String> {
+        let source = RecordingText.normalize(([recording.title ?? "", recording.album ?? ""] + recording.versionTags).joined(separator: " "))
+        let padded = " " + source + " "
+        var result = Set(Self.groups.filter { _, terms in terms.contains(where: padded.contains) }.map(\.0))
         // An explicit version field is evidence, even if the vocabulary above does not know it.
         for tag in recording.versionTags {
             let normalized = RecordingText.normalize(tag)
             guard !normalized.isEmpty else { continue }
             // Playback may supply both the original localized marker and a
             // matching title. Compare the same canonical marker on both sides.
-            let canonical = groups.first { _, terms in
-                terms.contains { RecordingText.normalize($0) == normalized }
-            }?.0
-            result.insert(canonical ?? normalized)
+            result.insert(canonicalTag(normalized) ?? normalized)
         }
         return result
     }

@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 @testable import LyricCore
@@ -107,6 +108,97 @@ struct LyricContentRecoveryTests {
         try committed.write(to: index)
         let reopened = repository(root, transport: ContentRecoveryTransport(), online: false)
         #expect(try await resolve(reopened, song).contentHash == document.contentHash)
+    }
+
+    @Test func failedAutomaticReplacementAndClearKeepTheCommittedOfflineSong() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let transport = ContentRecoveryTransport()
+        let store = LyricRepository(storageURL: root,
+            provider: .init(configuration: .init(minimumRequestIntervalMS: 0), transport: transport),
+            cachePolicy: .init(maximumEntries: 1))
+        let first = selection("first"), second = selection("second")
+        let original = try await resolve(store, first)
+        let index = root.appendingPathComponent("index-v1.json")
+        let automatic = root.appendingPathComponent("Automatic")
+        let saved = try Data(contentsOf: index)
+        let files = try FileManager.default.contentsOfDirectory(atPath: automatic.path)
+        try #require(files.count == 1)
+        try FileManager.default.removeItem(at: index)
+        try FileManager.default.createDirectory(at: index, withIntermediateDirectories: false)
+
+        await transport.correctContent()
+        // The second network response is usable, but its failed index commit
+        // must not evict the first or claim an offline copy for the second.
+        let newer = try await resolve(store, second)
+        #expect(newer.contentHash != original.contentHash)
+        await store.setOnlineEnabled(false)
+        try await expectMissing(store, second)
+        #expect(try await resolve(store, first).contentHash == original.contentHash)
+        await #expect(throws: (any Error).self) { try await store.clearCache() }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: automatic.path) == files)
+        try FileManager.default.removeItem(at: index)
+        try saved.write(to: index)
+        let reopened = repository(root, transport: transport, online: false)
+        #expect(try await resolve(reopened, first).contentHash == original.contentHash)
+        try await expectMissing(reopened, second)
+        await store.setOnlineEnabled(true)
+        #expect(try await resolve(store, second).contentHash == newer.contentHash)
+        let finalStore = repository(root, transport: transport, online: false)
+        try await expectMissing(finalStore, first)
+        #expect(try await resolve(finalStore, second).contentHash == newer.contentHash)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: automatic.path).count == 1)
+    }
+
+    @Test func failedManualVersionBindingCannotReplaceTheAutomaticLyrics() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let transport = ContentRecoveryTransport()
+        let store = repository(root, transport: transport)
+        let song = selection()
+        let original = try await resolve(store, song)
+        await transport.correctContent()
+        let choice = try #require(try await store.searchCandidates(for: song).first)
+        let replacement = try await store.fetch(choice)
+        #expect(replacement.contentHash != original.contentHash)
+        let bindings = root.appendingPathComponent("Bindings")
+        try FileManager.default.removeItem(at: bindings)
+        try Data().write(to: bindings)
+        await #expect(throws: (any Error).self) { try await store.bind(replacement, to: song.recording) }
+        try FileManager.default.removeItem(at: bindings)
+        let reopened = repository(root, transport: transport, online: false)
+        #expect(try await resolve(reopened, song).contentHash == original.contentHash)
+        try await store.bind(replacement, to: song.recording)
+        let finalStore = repository(root, transport: transport, online: false)
+        #expect(try await resolve(finalStore, song).contentHash == replacement.contentHash)
+    }
+
+    @Test func corruptTimingCannotBreakTheReaderOrTheNextAdjustment() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = repository(root, transport: ContentRecoveryTransport(), online: false)
+        let song = selection()
+        let document = try await store.importLyrics(Data("[00:02.00]My lyrics".utf8), format: .lrc, for: song)
+        try await store.setAdvance(500, for: song.recording, document: document)
+        let index = root.appendingPathComponent("index-v1.json")
+        var json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: index)) as? [String: Any])
+        let offsets = try #require(json["adjustments"] as? [String: Any])
+        let key = try #require(offsets.keys.first)
+        json["adjustments"] = [key: Int64.max]
+        try JSONSerialization.data(withJSONObject: json).write(to: index)
+        let reopened = repository(root, transport: ContentRecoveryTransport(), online: false)
+        #expect(try await resolve(reopened, song).id == document.id)
+        #expect(await reopened.adjustment(for: song.recording, document: document) == nil)
+        let other = selection("other")
+        await #expect(throws: (any Error).self) {
+            try await reopened.setAdvance(100, for: other.recording, document: document)
+        }
+        try await reopened.setAdvance(-10_000, for: song.recording, document: document)
+        #expect(await reopened.adjustment(for: song.recording, document: document)?.userAdvanceMS == -10_000)
+        try await reopened.setAdvance(0, for: song.recording, document: document)
+        let restored = repository(root, transport: ContentRecoveryTransport(), online: false)
+        #expect(await restored.adjustment(for: song.recording, document: document) == nil)
+        #expect(try await resolve(restored, song).id == document.id)
     }
 
     @Test func oldCountBoundariesKeepBindingsAndAdjustmentsReadableAfterRestart() async throws {
@@ -290,6 +382,49 @@ struct LyricContentRecoveryTests {
         let source = version(provider: "lrclib", id: "10481852", hash: known)
         let store = repository(root, transport: ContentRecoveryTransport())
         await #expect(throws: (any Error).self) { try await store.bind(source, to: source.recording) }
+    }
+
+    @Test @MainActor func aMenuOpenAcrossTrackAndVersionChangesCannotRejectTheNewSong() async throws {
+        _ = NSApplication.shared
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let suite = "nearpane-lyric-menu-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let transport = ContentRecoveryTransport()
+        let store = repository(root, transport: transport)
+        let model = LyricAppModel(repository: store, defaults: defaults)
+        let coordinator = LyricSongMenu.Coordinator(model: model, allowsManagement: false)
+        func invokeReject(_ menu: NSMenu) throws {
+            let item = try #require(menu.items.first { ($0.representedObject as? String) == "reject" })
+            let action = try #require(item.action)
+            try #require(item.isEnabled)
+            let sent = NSApp.sendAction(action, to: item.target, from: item)
+            #expect(sent)
+        }
+        let first = selection("first"), second = selection("second")
+        model.receive(.init(player: .appleMusic, selection: first, anchor: nil, state: .paused))
+        await model.lyricTask?.value
+        let oldMenu = coordinator.makeMenu()
+        model.receive(.init(player: .appleMusic, selection: second, anchor: nil, state: .paused))
+        await model.lyricTask?.value
+        let secondID = try #require(model.document?.id)
+        try invokeReject(oldMenu)
+        #expect(model.document?.id == secondID && !model.hasRejectedLyrics)
+
+        let previousVersionMenu = coordinator.makeMenu()
+        await transport.correctContent()
+        let candidate = try #require(try await store.searchCandidates(for: second).first)
+        model.choose(candidate)
+        await model.lyricTask?.value
+        let replacement = try #require(model.document?.id)
+        try #require(replacement != secondID)
+        try invokeReject(previousVersionMenu)
+        #expect(model.document?.id == replacement && !model.hasRejectedLyrics)
+        try invokeReject(coordinator.makeMenu())
+        await model.lyricTask?.value
+        #expect(model.document == nil && model.hasRejectedLyrics)
+        model.receive(.empty)
     }
 
     @Test @MainActor func dismissingWrongLyricsImmediatelyPreservesPausedSongAndPlaybackSurface() async throws {

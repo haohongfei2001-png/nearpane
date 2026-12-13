@@ -1368,6 +1368,76 @@ extension TrayDomainTests {
         }
     }
 
+    @Test func oneThumbnailClickPinsTheDraftBeforeCaptureExitAndAttachesTheOriginalOnce() async throws {
+        _ = NSApplication.shared
+        let dir = root()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let media = dir.appendingPathComponent("media")
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        let file = media.appendingPathComponent("frame.png")
+        try makePNG(file)
+        let bytes = try Data(contentsOf: file)
+        let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        let row = try await store.importAsset(.init(sourceKey: "frame", fileName: "frame.png",
+            sha256: digest, byteCount: Int64(bytes.count), pixelWidth: 40, pixelHeight: 17,
+            mediaType: "image/png", origin: .synthetic))
+        let transport = Transport()
+        await transport.configure(.verifiedReady)
+        let environment = FeedbackCaptureEnvironment()
+        let display = InteractiveScreenshotDisplay(id: 1, frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            quartzFrame: CGRect(x: 0, y: 0, width: 1440, height: 900), scale: 1)
+        let controller = InteractiveScreenshotController(outputDirectory: dir.appendingPathComponent("captures"),
+            permission: environment, capturer: environment, displays: { [display] }, windows: { [] }, presentsPanels: false)
+        var bindings = 0
+        let tray = TrayModule(productAttachments: true) { changed, report in
+            TrayOwner(store: store, root: dir, adapter: transport, policy: .init(), captureEntry: true,
+                defaultMode: .region, makeInteractiveCapture: { _ in controller }, pin: {
+                    #expect(controller.isActive)
+                    bindings += 1
+                    return Task { try await transport.captureTarget() }
+                }, permission: { _, _ in .granted }, notify: changed, report: report)
+        }
+        try tray.start()
+        await tray.connect()
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 100, height: 60),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        let thumbnail = ThumbnailHit.HitView(frame: NSRect(x: 0, y: 0, width: 100, height: 60))
+        panel.contentView = thumbnail
+        defer { thumbnail.abort(); panel.close(); tray.stop() }
+        thumbnail.configure(row: row, module: tray)
+        func event(_ type: NSEvent.EventType) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: 10, y: 20), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        }
+        tray.startBoardCapture()
+        thumbnail.mouseButtonIsDown = { true }
+        thumbnail.mouseReleaseCount = { 40 }
+        thumbnail.mouseDown(with: try event(.leftMouseDown))
+        #expect(controller.isActive && bindings == 1)
+        // The physical release can be visible before AppKit dispatches it.
+        thumbnail.mouseButtonIsDown = { false }
+        thumbnail.mouseReleaseCount = { 41 }
+        #expect(await tray.updateRequiresTrayToFinish())
+        #expect(thumbnail.held?.id == row.id && tray.pointer.isHolding)
+        thumbnail.mouseUp(with: try event(.leftMouseUp))
+        #expect(!controller.isActive && !tray.captureSessionActive)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while tray.attachmentFeedback?.contains("已附加到草稿") != true, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(await transport.appends == 1)
+        #expect(bindings == 1 && tray.attachmentFeedback?.contains("已附加到草稿") == true)
+        let operationID = try #require(try await store.asset(id: row.id)?.activeOperationID)
+        let operation = try #require(try await store.operation(id: operationID))
+        let target = await transport.target
+        #expect(operation.target == target)
+        #expect(try Data(contentsOf: file) == bytes)
+        await thumbnail.dragLoad?.value
+    }
+
     @Test(arguments: DelayedAttachmentFeedback.allCases)
     private func captureSupersedesPendingAttachmentPresentationWithoutLosingItsResult(_ delayed: DelayedAttachmentFeedback) async throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
@@ -2015,8 +2085,15 @@ extension TrayDomainTests {
     }
 }
 
+@MainActor private final class OtherClickTarget: NSView {
+    private(set) var presses = 0
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) { presses += 1 }
+    override func mouseUp(with event: NSEvent) {}
+}
+
 extension TrayDomainTests {
-    @Test(arguments: ["newPress", "hiddenSurface", "hiddenView", "buttonUp", "interruptedClick"])
+    @Test(arguments: ["newPress", "hiddenSurface", "hiddenView", "buttonUp", "interruptedClick", "otherControl"])
     func interruptedThumbnailCannotBorrowAnotherPressWhileTheOriginalLoads(interruption: String) async throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
@@ -2054,12 +2131,22 @@ extension TrayDomainTests {
 
         old.mouseDown(with: try event(.leftMouseDown, 15))
         try #require(old.held?.id == first.id && tray.pointer.isHolding)
-        if interruption != "interruptedClick" {
+        if interruption != "interruptedClick" && interruption != "otherControl" {
             old.mouseDragged(with: try event(.leftMouseDragged, 40))
             try #require(old.held == nil && old.downPoint != nil && old.launches.isEmpty)
         }
         let firstURL = dir.appendingPathComponent("media/a.png")
         switch interruption {
+        case "otherControl":
+            // The old cell remains attached. No thumbnail sees the next press.
+            let control = OtherClickTarget(frame: NSRect(x: 100, y: 0, width: 10, height: 60))
+            window.contentView?.addSubview(control)
+            #expect(await tray.updateRequiresTrayToFinish())
+            NSApplication.shared.sendEvent(try event(.leftMouseDown, 105))
+            NSApplication.shared.sendEvent(try event(.leftMouseUp, 105))
+            #expect(control.presses == 1)
+            #expect(old.held == nil && !tray.pointer.isHolding && tray.pressedThumbnail == nil)
+            #expect(await !tray.updateRequiresTrayToFinish())
         case "hiddenSurface": tray.surfaceHidden(true); tray.surfaceHidden(false)
         case "hiddenView": old.isHidden = true; old.isHidden = false
         case "buttonUp":
@@ -2193,7 +2280,7 @@ extension TrayDomainTests {
         tray.stop(); await tray.finishStopping()
     }
 
-    @Test(arguments: ["replace", "link", "remove"])
+    @Test(arguments: ["replace", "link", "remove", "movedFolder"])
     func cachedDragRechecksTheOriginalAtHandoffAndRecoversOnRetry(change: String) async throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
@@ -2230,15 +2317,17 @@ extension TrayDomainTests {
         view.mouseDown(with: try event(.leftMouseDown, x: 10))
         await view.dragLoad?.value
         try #require(view.dragURL == original)
-        let moved = dir.appendingPathComponent("saved.png")
-        try FileManager.default.moveItem(at: original, to: moved)
+        let location = change == "movedFolder" ? media : original
+        let moved = dir.appendingPathComponent("saved", isDirectory: change == "movedFolder")
+        try FileManager.default.moveItem(at: location, to: moved)
         if change == "replace" {
             var changed = bytes
             changed[changed.startIndex] ^= 1
             try changed.write(to: original)
-        } else if change == "link" {
-            // Even matching bytes cannot authorize an external link.
-            try FileManager.default.createSymbolicLink(at: original, withDestinationURL: moved)
+        } else if change == "link" || change == "movedFolder" {
+            // Moving the directory leaves the leaf identity and timestamps
+            // unchanged. A cached lookup must still reject a redirected path.
+            try FileManager.default.createSymbolicLink(at: location, withDestinationURL: moved)
         }
         view.mouseDragged(with: try event(.leftMouseDragged, x: 40))
         await view.dragLoad?.value
@@ -2247,8 +2336,8 @@ extension TrayDomainTests {
         view.mouseUp(with: try event(.leftMouseUp, x: 40))
         #expect(try await store.asset(id: image.id)?.visibility == .visible)
 
-        if change != "remove" { try FileManager.default.removeItem(at: original) }
-        try FileManager.default.moveItem(at: moved, to: original)
+        if change != "remove" { try FileManager.default.removeItem(at: location) }
+        try FileManager.default.moveItem(at: moved, to: location)
         view.mouseDown(with: try event(.leftMouseDown, x: 10))
         view.mouseDragged(with: try event(.leftMouseDragged, x: 40))
         await view.dragLoad?.value

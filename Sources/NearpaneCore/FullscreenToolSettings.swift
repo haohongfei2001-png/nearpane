@@ -36,6 +36,8 @@ public struct FullscreenToolSettings: Codable, Equatable, Sendable {
     public var capture = true
     /// Retained alignment preference: top/bottom on a side, left/right on a horizontal edge.
     public var corner: FullscreenStripCorner = .topRight
+    /// Nil follows the historical corner until the user drags the column.
+    public var verticalFraction: Double?
     public init(enabled: Bool = true) { self.enabled = enabled }
 
     public init(from decoder: Decoder) throws {
@@ -49,6 +51,9 @@ public struct FullscreenToolSettings: Codable, Equatable, Sendable {
         // tools off. Missing capture and legacy voice=false do not disable them.
         if savedCapture == false { enabled = false }
         corner = try values.decodeIfPresent(FullscreenStripCorner.self, forKey: .corner) ?? .topRight
+        if let fraction = try values.decodeIfPresent(Double.self, forKey: .verticalFraction), fraction.isFinite {
+            verticalFraction = min(1, max(0, fraction))
+        }
     }
     /// An explicit choice of the current unified switch supersedes the retired
     /// capture opt-out. Preserve unrelated historical fields for a rollback.

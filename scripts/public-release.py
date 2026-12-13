@@ -269,8 +269,14 @@ def signer(identity):
                 "The selected Developer ID certificate belongs to another team")
 
     def seal(path, identifier, entitlements=None):
+        # Match build-app.sh for the developer Host. The ad-hoc Host and
+        # embedded Sparkle have no signing team, so a hardened ad-hoc Host
+        # aborts in dyld before it can even verify the bundled resources.
+        # Preserve the existing options on every distribution seal and on
+        # all helpers. Do not add any exception to the Host entitlements.
+        runtime = ["--options", "runtime"] if distribution or identifier != HOST_ID else []
         args = ["/usr/bin/codesign", "--force", "--sign", identity,
-                "--timestamp" if distribution else "--timestamp=none", "--options", "runtime",
+                "--timestamp" if distribution else "--timestamp=none", *runtime,
                 "--identifier", identifier]
         if entitlements is None:
             cmd(*args, path)

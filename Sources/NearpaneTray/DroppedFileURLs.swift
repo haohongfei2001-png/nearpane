@@ -66,6 +66,14 @@ struct DroppedFileURLs {
     private let deadline: ContinuousClock.Instant
     private let requests: [Request]
 
+    /// Direct URL batches have no provider reply. Bind every queued source
+    /// before writing the first one. Single items go straight to the store,
+    /// whose coordinated copy takes its own initial snapshot.
+    static func snapshots(_ urls: [URL]) async -> [Reply] {
+        if urls.count == 1 { return [.init(.file(urls[0]))] }
+        return urls.map(Reply.file)
+    }
+
     @MainActor init(_ providers: [NSItemProvider], timeout: Duration = DroppedFileURLs.timeout) {
         deadline = ContinuousClock.now + timeout
         requests = providers.map(Request.init)

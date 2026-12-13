@@ -5,6 +5,29 @@ import Testing
 @MainActor @Suite struct UpdateRelaunchTests {
     @MainActor private final class Activity { var busy = true }
 
+    @Test func lateRefusalCannotCaptureTheNewInstallersDeferredRetry() async throws {
+        let updater = ApplicationUpdater(allowNetwork: false)
+        defer { updater.stop() }
+        var calls: [String] = []
+        #expect(updater.registerInstallationOnQuit(version: "A", install: { calls.append("A") }))
+        updater.willRequestInstallation()
+        let original = try #require(updater.terminationGeneration)
+        // A second cycle supersedes A while the first quit is still saving.
+        #expect(updater.registerInstallationOnQuit(version: "B", install: { calls.append("B") }))
+        updater.willRequestInstallation()
+        let replacement = try #require(updater.terminationGeneration)
+        #expect(updater.retryAfterRefusal(of: original, reason: "旧请求") == nil)
+        #expect(updater.terminationGeneration == replacement)
+        let retry = try #require(updater.retryAfterRefusal(of: replacement, reason: "正在保存"))
+        // Neither a late refusal for A nor an ordinary quit may present B's action.
+        #expect(updater.retryAfterRefusal(of: original, reason: "旧请求") == nil)
+        #expect(updater.retryAfterRefusal(of: nil, reason: "普通退出") == nil)
+        #expect(updater.status.contains("正在保存") && calls.isEmpty)
+        #expect(retry())
+        for _ in 0..<100 where calls.isEmpty { await Task.yield() }
+        #expect(calls == ["B"] && !retry())
+    }
+
     @Test func refusalRetryIsBoundToTheOriginalInstallerAndRunsOnce() async throws {
         let updater = ApplicationUpdater(allowNetwork: false)
         var calls = 0

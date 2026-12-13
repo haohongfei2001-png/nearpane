@@ -145,6 +145,26 @@ private func testDownloadCollection(_ directory: URL, store: TrayFileStore) -> D
         #expect(try Data(contentsOf: source) == Data("completed download".utf8))
     }
 
+    @Test func writerReopenedAfterAdmissionDefersOnlyTheAutomaticSnapshot() async throws {
+        let root = try directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("pending.txt"), destination = root.appendingPathComponent("files")
+        try Data("AAA".utf8).write(to: source)
+        let original = try TrayFileFingerprint.read(source)
+        let writer = try FileHandle(forWritingTo: source)
+        defer { try? writer.close() }
+        try writer.seekToEnd()
+        let store = TrayFileStore(root: destination)
+        await #expect(throws: TrayFileSourceChanged.self) { try await store.saveDownload(source, matching: original) }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: destination.path).isEmpty)
+        let manual = try await store.save(source)
+        try writer.write(contentsOf: Data("BBB".utf8))
+        try writer.close()
+        let completed = try await store.saveDownload(source, matching: TrayFileFingerprint.read(source))
+        #expect(try Data(contentsOf: manual.url) == Data("AAA".utf8))
+        #expect(try Data(contentsOf: completed.url) == Data("AAABBB".utf8))
+    }
+
     @Test func staleSnapshotRejectsSameSizedReplacementBeforeCopying() async throws {
         let root = try directory()
         defer { try? FileManager.default.removeItem(at: root) }

@@ -24,6 +24,19 @@ struct DomainButtonBoardTests {
         .init(id: BuiltinCatalog.clock, enabled: true, pinned: false)
     ]
 
+    @Test func moduleRecoveryRouteMatchesTheActualAvailableRecoveryAction() {
+        #expect(ModuleRecoveryRoute.resolve(isPublicModule: true, isInstalled: false,
+            requiresApplicationReplacement: true, hasBundledArchive: true) == .obtainCompleteApplication)
+        #expect(ModuleRecoveryRoute.resolve(isPublicModule: true, isInstalled: false,
+            requiresApplicationReplacement: false, hasBundledArchive: true) == .reinstallBundled)
+        #expect(ModuleRecoveryRoute.resolve(isPublicModule: true, isInstalled: false,
+            requiresApplicationReplacement: false, hasBundledArchive: false) == .openModuleSettings)
+        #expect(ModuleRecoveryRoute.resolve(isPublicModule: true, isInstalled: true,
+            requiresApplicationReplacement: false, hasBundledArchive: false) == .restart)
+        #expect(ModuleRecoveryRoute.resolve(isPublicModule: false, isInstalled: false,
+            requiresApplicationReplacement: true, hasBundledArchive: true) == .restart)
+    }
+
     @Test func automaticMoreChoiceExposesTheWorkspaceAndItsNextManualRepeatClosesIt() async throws {
         let selection = DualSurfaceSelection()
         selection.presentAutomatically(BuiltinCatalog.files, favoriteIDs: [BuiltinCatalog.memo])
@@ -70,9 +83,32 @@ struct DomainButtonBoardTests {
             #expect(Self.press(button))
             #expect(selection.activeModuleID == id && !selection.overflowExpanded)
             #expect(Self.press(button))
-            #expect(selection.activeModuleID == nil && !selection.overflowExpanded)
+            let afterRepeat = id == BuiltinCatalog.screenshots ? id : nil
+            #expect(selection.activeModuleID == afterRepeat && !selection.overflowExpanded)
         }
         #expect(!Self.nodes(in: panel).contains { Self.identifier($0) == "nearpane-domain-more" })
+    }
+
+    @Test func cameraFromMinimizedSelectorRemainsAnActionAndProtectsItsWorkspace() async throws {
+        let selection = DualSurfaceSelection()
+        selection.setMinimized(true)
+        let panel = makePanel(selection: selection, preferences: [
+            .init(id: BuiltinCatalog.memo, enabled: true),
+            .init(id: BuiltinCatalog.screenshots, enabled: true)
+        ], width: WorkbenchViewport.columnWidth)
+        defer { panel.orderOut(nil); panel.close() }
+        let camera = try await requireNode("nearpane-domain-" + BuiltinCatalog.screenshots, in: panel)
+        for _ in 0..<2 {
+            #expect(Self.press(camera))
+            #expect(selection.activeModuleID == BuiltinCatalog.screenshots && selection.prefersColumn)
+            #expect(selection.manuallySelected && !selection.overflowExpanded)
+            #expect(!selection.presentAutomatically(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo]))
+        }
+        let memo = try await requireNode("nearpane-domain-" + BuiltinCatalog.memo, in: panel)
+        #expect(Self.press(memo))
+        #expect(selection.activeModuleID == BuiltinCatalog.memo && selection.prefersColumn)
+        #expect(Self.press(memo))
+        #expect(selection.activeModuleID == nil && selection.prefersColumn)
     }
 
     @Test func moduleTitlesOnlyOfferReachableContentAndLeaveDisabledControlsAvailable() async throws {
@@ -346,10 +382,12 @@ struct DomainButtonBoardTests {
     var body: some View {
         if selection.overflowExpanded && preferences.count > DualSurfacePolicy.favorites(preferences).count {
             DomainButtonOverflowBoard(host: host, selection: selection, preferences: preferences,
-                edge: .right, thickness: thickness, settings: .init(), modules: modules, captureSessionActive: false)
+                edge: .right, thickness: thickness, settings: .init(), modules: modules,
+                captureSessionActive: false, openManagement: modules?.openManagementPage)
         } else {
             DomainButtonBoard(host: host, selection: selection, preferences: preferences,
-                edge: .right, thickness: thickness, settings: .init(), modules: modules, captureSessionActive: false)
+                edge: .right, thickness: thickness, settings: .init(), modules: modules,
+                captureSessionActive: false, openManagement: modules?.openManagementPage)
         }
     }
 }
