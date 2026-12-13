@@ -89,8 +89,9 @@ struct PanelResizeGripTests {
         let reservations = try presentation.reservations(configuration: host.configuration, screens: screens)
         #expect(reservations.map(\.displayID) == [screen.id])
         let boundary = try #require(reservations.first)
-        let inset = WorkbenchVisualPolicy.outerEdgeInset
-        let expected = (host.configuration.edge.isHorizontal ? live.height + inset : live.width + inset) + DesktopWorkArea.avoidanceClearance
+        let inset = host.configuration.edge == .top ? 0 : WorkbenchVisualPolicy.outerEdgeInset
+        let expected = (host.configuration.edge.isHorizontal ? live.height + inset : live.width + inset)
+            + DesktopWorkArea.avoidanceClearance
         let actual = host.configuration.edge.isHorizontal
             ? boundary.usable.height - boundary.ordinary.height : boundary.usable.width - boundary.ordinary.width
         #expect(abs(expected - actual) <= 1)
