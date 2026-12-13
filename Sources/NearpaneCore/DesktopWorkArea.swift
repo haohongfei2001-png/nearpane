@@ -46,12 +46,14 @@ public struct DesktopWorkArea: Equatable, Sendable {
             let panelWidth = settings.committedPanelThickness(in: extent, edge: edge)
             let sideInset = min(settings.edgeInset(in: extent), extent - panelWidth)
             let occupied = panelWidth + sideInset
-            // A persisted reservation describes the old panel/work-area budget.
-            // Add the new clearance after reconciling it with the actual panel,
-            // so older saved values remain valid and never clip the sidebar.
+            // A persisted reservation remains an explicit minimum contract:
+            // reject it if it cannot contain the panel and its edge inset.
+            // Breathing room is additional and must never silently rewrite it.
             if let reserved = settings.measures[.reservedWidth] {
                 guard reserved.valid else { throw WorkspaceFailure.invalidLayout }
-                width = max(reserved.points(in: extent), occupied) + Self.avoidanceClearance
+                let points = reserved.points(in: extent)
+                guard points >= occupied else { throw ReservationError.narrowerThanPanel }
+                width = points + Self.avoidanceClearance
             } else {
                 width = occupied + Self.avoidanceClearance
             }
