@@ -43,15 +43,15 @@ struct PanelSizingTests {
             visibleFrame: .init(width: 430, height: 700))
         var settings = DisplaySettings()
         settings.edge = .right
-        #expect(settings.panelExtentRange(for: .panelWidth, on: constrained, edge: .right) == 220...416)
+        #expect(settings.panelExtentRange(for: .panelWidth, on: constrained, edge: .right) == 220...396)
         settings.measures[.panelWidth] = .init(420)
-        #expect(settings.committedPanelThickness(in: constrained.visibleFrame.width, edge: .right) == 416)
+        #expect(settings.committedPanelThickness(in: constrained.visibleFrame.width, edge: .right) == 396)
 
         let narrow = ScreenGeometry(id: "narrow", frame: .init(width: 224, height: 500),
             visibleFrame: .init(width: 224, height: 500))
         settings.measures[.panelWidth] = nil
-        #expect(settings.panelExtentRange(for: .panelWidth, on: narrow, edge: .right) == 210...210)
-        #expect(settings.committedPanelThickness(in: narrow.visibleFrame.width, edge: .right) == 210)
+        #expect(settings.panelExtentRange(for: .panelWidth, on: narrow, edge: .right) == 190...190)
+        #expect(settings.committedPanelThickness(in: narrow.visibleFrame.width, edge: .right) == 190)
     }
 
     @Test func supportedThicknessClampsWithoutResurrectingPerElementOverrides() throws {
