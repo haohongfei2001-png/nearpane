@@ -299,6 +299,10 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
   严格计时只计同轮含程序化 CGEvent 系统命中、本包 PID、至少一次满足产品读回且全轮无未满足读回的完整原生使用：四段依次 **572.893、582.165、583.670、638.549 秒**，合计 **2377.277 秒（451/773 轮）**；322 个含未满足实际读回的轮次全部剔除。启动试跑、专项准备与观察、截图、等待、AXPress／直接值写入、构建、排队、空转和重叠均计 0 秒。本批距 2400 秒底线仍短 **22.723 秒**；结算后最新开发 head 与包身份已变化，现有持续流程会解析到 `91f0489d…`，无法在不更换冻结包的前提下安全补计，因此保留短缺事实，绝不把新包或专项观察时间倒灌到第 77 批。全部新增截图、动作序列、输入回执、AX／CG 鼠标命中、窗口栈、浏览器接收、进程与磁盘记录已逐项核对；本批未发现足以新增编号或改变既有问题判断的证据。
 
+- **第 78 批启动试跑与一次补测（2026-12-13 23:54 CST，正式轮次待开始）**　首次[原生作业 49130161757](https://github.com/haohongfei2001-png/nearpane/actions/runs/49130161757)（run #78，审计提交 `6fef0832d390232c958f5e654f5e054a858d975c`）在没有同批在途作业时唯一启动；解析器成功固定 **Stable 0.0.14（134）同 SHA 工程候选**：PR #80 head／源码 `91f0489d7d36ddce6b8732829c31dc73c7b9e6bf`，生产 run 49127671468，候选产物 16682233436，外层 SHA-256 `84d86c2de0db16db52e19159936c1a1ee4efc9fac63b37955fa51c7bf1a89863`，应用 ZIP／包 SHA-256 `e3dcd2fca26b3ac4f785e191c9e31a750fd945775db6998eabeedc26c9fc19db`，CDHash `05e044e7d5cd3a5e0d44bbf039f21b13807c74d6`，`Signature=adhoc`、`TeamIdentifier=not set`、未公证／无 Gatekeeper 正向评估，macOS 26.7.3（25G342，arm64）。[启动产物 16682677395](https://github.com/haohongfei2001-png/nearpane/actions/runs/49130161757/artifacts/16682677395) 已独立验哈希为 `sha256:3a0f8e024e6ef223e4ce4cdd0128321adb9ad042e35583f06d5a1ed535fbb611`，其中 `candidate.json` 与上述身份一致。
+
+  该次启动试跑未进入正式轮次：产品解析和 `ui.sh` 画面采集已经运行，但随后巡检脚本生成的 Objective-C 在 `windowSize` 内同时声明数值型 `double area` 与矩形型 `CGRect area`，编译器报 8 个类型／重定义错误，四个正式段全部 `skipped`。这是隔离测试工具故障，不是 Nearpane 产品缺陷；启动试跑、UI 采集、编译与跳过时间全部计 **0 秒**。审计分支已在 `4deed853e17000c137019c6f4c58325a6d635af0` 将数值累加器改名为 `largestArea`，不涉及产品源码。确认前一作业已失败终止且无同类在途后，已仅启动一次[同包补测作业 49130577711](https://github.com/haohongfei2001-png/nearpane/actions/runs/49130577711)（GitHub run #79，审计提交 `7e844fe3da55ea5a94ea303b0bd486c96605db0f`，当前排队／启动中）；补测必须重新读回相同候选身份后才可开始正式计时，不把失败试跑或第 77 批旧包时间并入。当前最新产物为 16682677395，正式有效秒数 **0**，距 2400 秒仍缺 **2400 秒**。
+
 - **Beta R4：** 保持 [PR #16](https://github.com/haohongfei2001-png/nearpane/pull/16) 独立开发。
 
 ## 6. 维护规则
