@@ -205,6 +205,11 @@ public final class LyricAppModel: ObservableObject {
     public var leadCues: [LyricDomain.Cue] { leadCueCache }
     public var currentCue: LyricDomain.Cue? {
         if let browsedCueIndex, leadCues.indices.contains(browsedCueIndex) { return leadCues[browsedCueIndex] }
+        return playbackCue
+    }
+    /// The full reader follows the player. Browsing the compact panel only
+    /// moves that panel's cursor, including while playback is paused.
+    var playbackCue: LyricDomain.Cue? {
         let ids = Set(frame.presentedCues.map(\.cueID))
         return leadCues.first(where: { ids.contains($0.id) }) ?? (document?.timingLevel == .some(.none) ? leadCues.first : nil)
     }
