@@ -211,7 +211,10 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
         let selectedEdge = edge ?? fallbackEdge
         if selectedEdge.isHorizontal {
             let h = committedPanelThickness(in: f.height, edge: selectedEdge)
-            let side = min(max(0, edgeInset(in: f.height)), max(0, f.height - h))
+            // The top edge is the workbench's fixed system anchor.
+            // Keep its outer edge flush; the bottom edge retains its inset.
+            let side = selectedEdge == .top ? 0
+                : min(max(0, edgeInset(in: f.height)), max(0, f.height - h))
             let margin = visualStyleRevision >= 2 ? min(WorkbenchVisualPolicy.outerEdgeInset, f.width / 4) : 0
             let available = max(0, f.width - 2 * margin)
             let w = min(available, max(min(PanelSizeMetrics.minimumSide, available), available * min(1, heightFraction)))
@@ -226,7 +229,10 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
         let w = committedPanelWidth(in: f.width)
         let side = min(edgeInset(in: f.width), f.width - w)
         let heights = panelExtentRange(for: .panelHeight, on: screen)
-        let topRequest = measures[.topInset]?.points(in: f.height) ?? (visualStyleRevision >= 2 ? WorkbenchVisualPolicy.menuBarGap : 0)
+        // A top-anchored docked workbench touches the system usable edge.
+        // Menu-bar safety is already represented by NSScreen.visibleFrame.
+        let topRequest = anchor == .top ? 0
+            : (measures[.topInset]?.points(in: f.height) ?? (visualStyleRevision >= 2 ? WorkbenchVisualPolicy.menuBarGap : 0))
         let bottomRequest = measures[.bottomInset]?.points(in: f.height) ?? (visualStyleRevision >= 2 ? WorkbenchVisualPolicy.outerEdgeInset : 0)
         let available = max(heights.lowerBound, min(heights.upperBound, f.height - topRequest - bottomRequest))
         let top = min(topRequest, f.height - available)
