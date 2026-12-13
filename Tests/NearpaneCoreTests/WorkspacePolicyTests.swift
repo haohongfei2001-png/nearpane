@@ -121,7 +121,7 @@ struct WorkspacePolicyTests {
                 voice: true, tray: true, spacesEnabled: true, uptime: 5
             ).map(\.content)
         }
-        #expect(try work().ordinary.width == 800 - 240 - 6)
+        #expect(try work().ordinary.width == 800 - 240 - 6 - DesktopWorkArea.avoidanceClearance)
         #expect(try planner.update(area: work(), layout: tiler)?.count == 2)
         #expect(plans() == [.full, .spacesOnly])
         presentation.dismiss("s")
