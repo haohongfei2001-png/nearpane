@@ -689,10 +689,11 @@ private let fixtureDisplayID = "7AE8A89E-A767-4F89-9303-85AE9A867EDD"
         anchor.nextCreation = eligible
         await manager.checkNewWindows()
         #expect(manager.activeIDs == [anchor.id, eligible.id] && eligible.writes == 1)
-        // A new V2.3 profile reserves 240pt, the 6pt edge inset and the 8pt
-        // independent avoidance clearance. New-window admission divides 746pt equally.
-        #expect(anchor.frame == SurfaceRect(width: 373, height: 800))
-        #expect(eligible.frame == SurfaceRect(x: 373, width: 373, height: 800))
+        // The sidebar is flush to the edge. Divide the remaining 752 pt after
+        // its 240 pt width and the independent 8 pt avoidance clearance.
+        let half = (1000 - 240 - DesktopWorkArea.avoidanceClearance) / 2
+        #expect(anchor.frame == SurfaceRect(width: half, height: 800))
+        #expect(eligible.frame == SurfaceRect(x: half, width: half, height: 800))
         await manager.checkNewWindows()
         #expect(eligible.writes == 1)
         try manager.pause()

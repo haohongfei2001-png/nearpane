@@ -1030,16 +1030,31 @@ import RiftletCore
             abs(a.minX - b.minX) <= 0.5 && abs(a.minY - b.minY) <= 0.5 &&
                 abs(a.width - b.width) <= 0.5 && abs(a.height - b.height) <= 0.5
         }
+        func usableHitArea(_ frame: CGRect) -> Bool {
+            if frame.width >= 20 && frame.height >= 20 { return true }
+            let modes: [TrayCapture] = [.window, .region, .fullScreen]
+            guard identifier == "tray-capture-cancel" || modes.contains(where: {
+                identifier == "tray-capture-mode-" + String(describing: $0)
+            }) else { return false }
+            // The camera alone divides its fixed 56pt slot into three targets.
+            // Require the live slot contract before accepting a narrower hit area.
+            return modes.contains { mode in
+                guard let slot = UnifiedWorkbenchAcceptance.captureSlotFrame(mode, in: window),
+                      let target = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window),
+                      same(frame, target) else { return false }
+                return slot.contains(target)
+            }
+        }
         while ContinuousClock.now < deadline {
             guard window.isVisible, let frame = physicalControlFrame(identifier, in: window),
-                  frame.width >= 20, frame.height >= 20, window.frame.insetBy(dx: -0.5, dy: -0.5).contains(frame) else {
+                  usableHitArea(frame), window.frame.insetBy(dx: -0.5, dy: -0.5).contains(frame) else {
                 try await Task.sleep(for: .milliseconds(40)); continue
             }
             let before = window.frame, point = NSPoint(x: frame.midX, y: frame.midY)
             guard await UnifiedWorkbenchAcceptance.movePointer(to: point) else { throw Failure("Pointer did not reach " + identifier) }
             try await Task.sleep(for: .milliseconds(60))
             guard let current = physicalControlFrame(identifier, in: window),
-                  same(frame, current), same(before, window.frame),
+                  same(frame, current), same(before, window.frame), usableHitArea(current),
                   hypot(NSEvent.mouseLocation.x - point.x, NSEvent.mouseLocation.y - point.y) <= 1 else { continue }
             let nativeButton = nativeControlResult == nil ? nil : physicalButton(identifier, in: window)
             let nativeResultBeforeInput = nativeControlResult?()

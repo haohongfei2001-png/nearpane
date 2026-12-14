@@ -26,10 +26,10 @@ struct NativeStagePanelPlacementTests {
         let thumbnail = CGRect(x: 1080, y: 750, width: 90, height: 150)
         controller.nativeStageThumbnailFrames = [thumbnail]
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
-        #expect(window.frame.width == 186 + WorkbenchViewport.columnInset)
+        #expect(Double(window.frame.width) == 186 + WorkbenchViewport.columnInset)
         #expect(window.frame.maxX == initial.maxX && window.frame.maxY == initial.maxY)
         #expect(window.frame.maxY == 900)
-        #expect(window.frame.minX - thumbnail.maxX == DesktopWorkArea.avoidanceClearance)
+        #expect(Double(window.frame.minX - thumbnail.maxX) == DesktopWorkArea.avoidanceClearance)
         #expect(store.value == saved && controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
         controller.nativeStageThumbnailFrames = []
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)

@@ -87,7 +87,9 @@ struct StageManagerPanelPlacementTests {
             for: narrowed, in: screen, avoiding: [thumbnail]))
         #expect(anchored == narrowed)
         #expect(anchored.maxX == preferred.maxX && anchored.maxY == preferred.maxY)
-        #expect(anchored.minX - thumbnail.maxX == DesktopWorkArea.avoidanceClearance)
+        // Keep numeric types equal: Swift Testing can otherwise select
+        // AnyHashable equality for CGFloat/Double (swiftlang/swift#91221).
+        #expect(Double(anchored.minX - thumbnail.maxX) == DesktopWorkArea.avoidanceClearance)
     }
 
     @Test func anEntirelyObstructedEdgeDoesNotInventAvailableSpace() {

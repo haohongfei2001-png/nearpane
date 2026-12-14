@@ -394,6 +394,8 @@ private struct Surface {
             "status": "RUNNING", "pid": getpid(), "operatingSystem": ProcessInfo.processInfo.operatingSystemVersionString,
             "screenCapturePreflight": CGPreflightScreenCaptureAccess(), "postEventPreflight": CGPreflightPostEventAccess(),
             "accessibilityTrusted": AXIsProcessTrusted(), "budgetSeconds": budget,
+            "caseOrder": ["interactive-window", "interactive-selection", "fixed-region", "fixed-display"],
+            "caseOrderRationale": "attempt interactive cancellation before fixed captures can change the observed window stack",
             "uncovered": ["interactive selection image completion", "live toolbar mode-change callbacks", "multi-display",
                           "production 18.7 pt button partitions", "atomic window-stack/image transaction"],
             "coverageMethod": "owned opaque cover; WindowServer before/during/after fixed capture; no titles or external pixels requested"]
@@ -424,11 +426,28 @@ private struct Surface {
         makeScene(screen); await pause(0.2)
         let fullCoverage = coverage(display); report["initialCoverage"] = fullCoverage.1
         guard fullCoverage.0 else { await finish(status: "NOT_RUN", reason: "display-not-covered-exclusively-by-owned-windows"); return }
-        let r = [region.minX, region.minY, region.width, region.height].map { String(Int($0)) }.joined(separator: ",")
-        cases.append(await sharing("fixed-region", area: region, flags: ["-R", r])); save()
-        cases.append(await sharing("fixed-display", area: display, flags: ["-D", "1"])); save()
         cases.append(await interactive("window", tag: 0x4e535001)); save()
         cases.append(await interactive("selection", tag: 0x4e535002)); save()
+        let afterInteractive = surfaces()
+        let residual = afterInteractive.map { screenshotUI($0) }
+        var observation: Fields = ["windowMetadataAvailable": afterInteractive != nil,
+                                   "residualWindows": residual?.prefix(6).map(\.fields) ?? []]
+        if let residual { observation["selectorUIResidual"] = !residual.isEmpty }
+        else { observation["selectorUIResidual"] = NSNull() }
+        report["afterInteractive"] = observation; save()
+        if residual?.isEmpty == true {
+            let r = [region.minX, region.minY, region.width, region.height].map { String(Int($0)) }.joined(separator: ",")
+            cases.append(await sharing("fixed-region", area: region, flags: ["-R", r])); save()
+            cases.append(await sharing("fixed-display", area: display, flags: ["-D", "1"])); save()
+        } else {
+            let reason = afterInteractive == nil ? "window-metadata-unavailable-after-interactive" : "screenshot-ui-remains-after-interactive"
+            for name in ["fixed-region", "fixed-display"] {
+                cases.append(["case": name, "scope": "fixed system CLI capture; not the interactive selector",
+                              "status": "NOT_RUN", "reason": reason, "afterInteractive": observation,
+                              "samples": [], "sharingConclusion": "inconclusive"])
+            }
+            save()
+        }
         await finish(status: cases.contains { $0["status"] as? String == "OBSERVED" } ? "OBSERVED" : "NOT_RUN")
     }
 

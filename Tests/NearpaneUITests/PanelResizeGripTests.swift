@@ -334,8 +334,8 @@ struct PanelResizeGripTests {
         let window = try #require(controller.window)
         let initial = window.frame
         let original = store.value
-        try #require(initial.width == 168 + WorkbenchViewport.columnInset)
-        #expect(initial.maxY == main.visibleFrame.y + main.visibleFrame.height)
+        try #require(Double(initial.width) == 168 + WorkbenchViewport.columnInset)
+        #expect(Double(initial.maxY) == main.visibleFrame.y + main.visibleFrame.height)
         let drag = try gesture(window, .right)
         try drag(.leftMouseDown, 0)
         try drag(.leftMouseDragged, 8)
@@ -353,7 +353,7 @@ struct PanelResizeGripTests {
         #expect(window.frame == initial && store.value == original)
         controller.nativeStageThumbnailFrames = []
         controller.place(on: main, primary: main.id, content: .toolsOnly)
-        #expect(window.frame.width == 420 + WorkbenchViewport.columnInset)
+        #expect(Double(window.frame.width) == 420 + WorkbenchViewport.columnInset)
     }
 
     @Test(arguments: [SurfaceEdge.left, .right])
@@ -368,14 +368,14 @@ struct PanelResizeGripTests {
         let window = try #require(controller.window)
         let expanded = window.frame
         let original = store.value
-        #expect(expanded.width == 420 + WorkbenchViewport.columnInset)
+        #expect(Double(expanded.width) == 420 + WorkbenchViewport.columnInset)
         for width in [224.0, 430.0] {
             let screen = ScreenGeometry(id: main.id, frame: main.frame,
                 visibleFrame: .init(x: 0, y: 30, width: width, height: 840), backingScale: main.backingScale)
             controller.place(on: screen, primary: main.id, content: .toolsOnly)
             let frame = window.frame
             #expect(frame.width + DesktopWorkArea.avoidanceClearance + PanelSizeMetrics.minimumSide <= width)
-            #expect(edge == .left ? frame.minX == 0 : frame.maxX == width)
+            #expect(edge == .left ? frame.minX == 0 : Double(frame.maxX) == width)
             var presentation = PublicBoundaryPresentation()
             presentation.commit([main.id: .init(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height)],
                 screens: [screen], configuration: host.configuration, fullscreenDisplays: [])

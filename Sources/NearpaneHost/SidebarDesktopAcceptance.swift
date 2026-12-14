@@ -455,6 +455,7 @@ import SaytileKit
         guard !modules.tray.captureSessionActive, modules.tray.captureSelection == nil,
               try await UnifiedWorkbenchAcceptance.visibleAccessibilityControls([camera],
                   in: panel, diagnostics: output, name: name + "-idle-controls"),
+              let idleCameraFrame = UnifiedWorkbenchAcceptance.nativeControlFrame(camera, in: panel),
               UnifiedWorkbenchAcceptance.nativeControlFrame("tray-camera-entry", in: panel) == nil,
               modes.allSatisfy({ UnifiedWorkbenchAcceptance.nativeControlFrame("tray-capture-mode-" + $0, in: panel) == nil }) else {
             throw Failure("The idle image workspace must have just the camera in the selector.")
@@ -477,23 +478,25 @@ import SaytileKit
         }
         try await UnifiedWorkbenchAcceptance.waitForDomains([BuiltinCatalog.screenshots], in: panel)
         let frames = identifiers.compactMap { UnifiedWorkbenchAcceptance.nativeControlFrame($0, in: panel) }
-        let valid = frames.count == identifiers.count && frames.allSatisfy { $0.width >= 55 && $0.height >= 55 }
-            && zip(frames, frames.dropFirst()).allSatisfy { upper, lower in
-                abs(upper.midX - lower.midX) <= 1 && abs(upper.midY - lower.midY - 60) <= 1
-            }
-            && frames.indices.allSatisfy { first in
-                frames.indices.filter { $0 > first }.allSatisfy { second in
-                    frames[first].insetBy(dx: 0.5, dy: 0.5).intersection(frames[second].insetBy(dx: 0.5, dy: 0.5)).isEmpty
-                }
-            }
-        guard valid else { throw Failure("Capture choices overlap or fall below their usable in-board hit size.") }
+        guard let slot = UnifiedWorkbenchAcceptance.captureSlotFrame(defaultMode, in: panel),
+              panel.frame == idleFrame, frames.count == identifiers.count,
+              abs(slot.minX - idleCameraFrame.minX) <= 1, abs(slot.minY - idleCameraFrame.minY) <= 1,
+              abs(slot.width - idleCameraFrame.width) <= 1, abs(slot.height - idleCameraFrame.height) <= 1,
+              frames.indices.allSatisfy({ first in
+                  frames.indices.filter { $0 > first }.allSatisfy { second in
+                      frames[first].insetBy(dx: 0.5, dy: 0.5).intersection(frames[second].insetBy(dx: 0.5, dy: 0.5)).isEmpty
+                  }
+              }) else {
+            throw Failure("Capture controls must share the unchanged camera slot without overlapping or expanding the panel.")
+        }
         let url = output.appendingPathComponent(name + "-sidebar.png")
         try capture(arguments: ["-x", "-o", "-l", String(panel.windowNumber), url.path], target: url)
         let result: [String: Any] = ["passed": true, "controls": zip(identifiers, frames).map {
             ["identifier": $0.0, "frame": NSStringFromRect($0.1)]
         }, "screenshot": try imageReceipt(url), "captureInvoked": modules.tray.captureSelection != nil,
             "windowNumber": original, "defaultMode": active,
-            "scope": "Native camera action, vertical mode targets and exit cover in the same panel"]
+            "idleCameraSlot": NSStringFromRect(idleCameraFrame), "activeCameraSlot": NSStringFromRect(slot),
+            "scope": "Native camera action, three equal targets within the unchanged camera slot and exit cover in the same panel"]
         guard try await UnifiedWorkbenchAcceptance.press("tray-capture-cancel", in: panel, diagnostics: output),
               modules.tray.captureSelection == nil, !modules.tray.captureSessionActive,
               try await UnifiedWorkbenchAcceptance.visibleAccessibilityControls([camera], in: panel,
