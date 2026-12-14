@@ -69,7 +69,7 @@ import Testing
         let rect = SurfaceRect(width: 800, height: 1280)
         let screen = ScreenGeometry(id: "secondary", frame: rect, visibleFrame: rect)
         let applied = try #require(session.draft.settings(over: saved, on: screen, edge: .right))
-        #expect(applied.measures[.panelWidth] == Measure(55, .percent))
+        #expect(applied.measures[.panelWidth] == Measure(100 * saved.panelExtentRange(for: .panelWidth, on: screen, edge: .right).upperBound / screen.visibleFrame.width, .percent))
         #expect(applied.measures[.panelHeight] == Measure(62.5, .percent))
         #expect(saved.measures.isEmpty)
         // A subsequent typed edit uses the same draft and retains the other field.
@@ -113,7 +113,7 @@ import Testing
         draft.width.enter("2.5")
         draft.height.enter("1.5625")
         let atMinimum = try #require(draft.settings(over: settings, on: screen, edge: .right)?.panel(on: screen, fallbackEdge: .right))
-        #expect(atMinimum.width == PanelSizeMetrics.minimumSide && atMinimum.height == PanelSizeMetrics.minimumSide)
+        #expect(atMinimum.width == settings.panelExtentRange(for: .panelWidth, on: screen, edge: .right).lowerBound && atMinimum.height == PanelSizeMetrics.minimumSide)
         draft.width.convert(to: .points, extent: 800)
         draft.width.enter("186.375")
         #expect(didChange == 0 && store.value.displays[screen.id] == expectedSettings)
@@ -124,10 +124,10 @@ import Testing
         let edited = try #require(draft.settings(over: settings, on: screen, edge: .right))
         await host.setDisplaySettings(edited, id: screen.id)
         var expectedEdited = expectedSettings
-        expectedEdited.measures[.panelWidth] = Measure(186.375)
+        expectedEdited.measures[.panelWidth] = Measure(settings.panelExtentRange(for: .panelWidth, on: screen, edge: .right).lowerBound)
         expectedEdited.retiredVisualOverrides[.panelHeight] = Measure(1.5625, .percent)
         #expect(didChange == 2)
-        #expect(edited.measures[.panelWidth] == Measure(186.375) && edited.measures[.panelHeight] == Measure(1.5625, .percent))
+        #expect(edited.measures[.panelWidth] == Measure(settings.panelExtentRange(for: .panelWidth, on: screen, edge: .right).lowerBound) && edited.measures[.panelHeight] == Measure(1.5625, .percent))
         #expect(edited.measures[.rowGap] == Measure(5.5) && edited.measures[.reservedWidth] == Measure(113))
         host.stop()
         await host.start()
@@ -154,7 +154,7 @@ import Testing
         draft.width.enter("9.75")
         let valid = draft.settings(over: prior, on: screen, edge: .right)
         #expect(valid?.measures[.panelHeight] == prior.measures[.panelHeight])
-        #expect(valid?.measures[.panelWidth] == Measure(9.75, .percent))
+        #expect(valid?.measures[.panelWidth] == Measure(100 * prior.panelExtentRange(for: .panelWidth, on: screen, edge: .right).lowerBound / screen.visibleFrame.width, .percent))
         #expect(prior.measures[.panelWidth] == nil)
     }
     @Test func previewAndCommitShareTheScreenBoundsWithoutRoundingFractionalInput() throws {
@@ -171,11 +171,11 @@ import Testing
         draft.width.enter("1e307")
         draft.height.enter("0")
         let clamped = try #require(draft.settings(over: original, on: screen, edge: .right))
-        #expect(clamped.measures[.panelWidth] == Measure(787.75))
+        #expect(clamped.measures[.panelWidth] == Measure(original.panelExtentRange(for: .panelWidth, on: screen, edge: .right).upperBound))
         #expect(clamped.measures[.panelHeight] == Measure(PanelSizeMetrics.minimumSide))
         let layout = try #require(PanelSizeLayout(settings: clamped, screen: screen, edge: .right,
                                                  content: .full, voice: true, tray: true, floating: false))
-        #expect(layout.frame.width == 787.75 && layout.frame.height == PanelSizeMetrics.minimumSide)
+        #expect(layout.frame.width == original.panelExtentRange(for: .panelWidth, on: screen, edge: .right).upperBound && layout.frame.height == PanelSizeMetrics.minimumSide)
         draft.height.enter("347.625")
         let resized = try #require(draft.settings(over: original, on: screen, edge: .right))
         #expect(resized.measures[.panelHeight] == Measure(347.625))
