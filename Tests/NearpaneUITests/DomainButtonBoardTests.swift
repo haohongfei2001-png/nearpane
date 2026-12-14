@@ -282,9 +282,9 @@ struct DomainButtonBoardTests {
         #expect(Self.value(screenshot, "accessibilityHelp") == nil)
 
         #expect(Self.value(screenshot, "accessibilityRole") as? String == "AXButton")
-        let frameValue = Self.value(screenshot, "accessibilityFrame") ?? Self.legacyValue(screenshot, "AXFrame")
-        let frame = try #require((frameValue as? CGRect) ?? (frameValue as? NSValue)?.rectValue)
-        #expect(frame.width == 56 && frame.height == 56)
+        let sizeValue = Self.legacyValue(screenshot, "AXSize")
+        let size = try #require((sizeValue as? CGSize) ?? (sizeValue as? NSValue)?.sizeValue)
+        #expect(size.width == 56 && size.height == 56)
         #expect(!Self.nodes(in: panel).contains {
             Self.value($0, "accessibilityRole") as? String == "AXStaticText" &&
             Self.value($0, "accessibilityLabel") as? String == expectedName
