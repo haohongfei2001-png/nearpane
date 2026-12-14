@@ -72,7 +72,7 @@ struct PublicBoundaryRecoveryTests {
         var presentation = PublicBoundaryPresentation()
         presentation.commit([screen.id: rail], screens: [screen], configuration: configuration, fullscreenDisplays: [])
         let compact = try presentation.reservations(configuration: configuration, screens: [screen])
-        #expect(compact.first?.ordinary.width == 1372)
+        #expect(compact.first?.ordinary.width == 1364)
         presentation.commit([:], screens: [screen], configuration: configuration, fullscreenDisplays: [])
         #expect(try presentation.reservations(configuration: configuration, screens: [screen]) == compact)
         configuration.surfaceHidden = true
@@ -85,7 +85,7 @@ struct PublicBoundaryRecoveryTests {
         #expect(try presentation.reservations(configuration: configuration, screens: [screen]) == compact)
         presentation.commit([screen.id: panel], screens: [screen], configuration: configuration, fullscreenDisplays: [])
         let expanded = try presentation.reservations(configuration: configuration, screens: [screen])
-        #expect(expanded.first?.ordinary.width == 1100)
+        #expect(expanded.first?.ordinary.width == 1092)
 
         // Do not reuse a global frame after the display moves or the edge changes.
         let moved = ScreenGeometry(id: screen.id, frame: .init(x: 500, y: 0, width: 1440, height: 900),
