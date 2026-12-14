@@ -167,11 +167,12 @@ struct PublicBoundaryPresentationTests {
         var configuration = HostConfiguration()
         configuration.edge = edge
         configuration.surfaceMinimized = true
-        let depth = WorkbenchViewport.columnWidth + WorkbenchVisualPolicy.outerEdgeInset + DesktopWorkArea.avoidanceClearance
+        let panelDepth = WorkbenchViewport.columnWidth + WorkbenchVisualPolicy.outerEdgeInset
+        let reservationDepth = panelDepth + DesktopWorkArea.avoidanceClearance
         let initial = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [screen], presentationFrames: [:])
-        let rail = SurfaceRect(x: edge == .left ? WorkbenchVisualPolicy.outerEdgeInset : 1440 - depth,
+        let rail = SurfaceRect(x: edge == .left ? WorkbenchVisualPolicy.outerEdgeInset : 1440 - panelDepth,
             y: 300, width: WorkbenchViewport.columnWidth, height: 240)
-        #expect(initial.first?.ordinary.width == 1440 - depth)
+        #expect(initial.first?.ordinary.width == 1440 - reservationDepth)
         #expect(try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [screen],
             presentationFrames: [screen.id: rail]) == initial)
     }
