@@ -8,6 +8,35 @@ import Testing
 @MainActor @Suite(.serialized)
 struct NativeStagePanelPlacementTests {
     @Test(arguments: [false, true])
+    func aNarrowWorkspacePreservesTheTopAnchorBeforeTryingALowerStageSlot(minimized: Bool) async throws {
+        _ = NSApplication.shared
+        let (host, store) = await makeHost(edge: .right, minimized: minimized)
+        defer { host.stop() }
+        #expect(await host.updateDisplaySettings(id: fixtureScreen.id) { $0.measures[.panelWidth] = Measure(420) })
+        let bounds = SurfaceRect(width: 1440, height: 900)
+        let screen = ScreenGeometry(id: fixtureScreen.id, frame: bounds, visibleFrame: bounds)
+        let controller = EdgeWindowController(host: host)
+        defer { controller.removePlacement(); controller.close() }
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        let window = try #require(controller.window)
+        let initial = window.frame
+        let saved = store.value
+        let thumbnail = CGRect(x: 1080, y: 750, width: 90, height: 150)
+        controller.nativeStageThumbnailFrames = [thumbnail]
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        #expect(window.frame.width == 186 + WorkbenchViewport.columnInset)
+        #expect(window.frame.maxX == initial.maxX && window.frame.maxY == initial.maxY)
+        #expect(window.frame.maxY == 900)
+        #expect(window.frame.minX - thumbnail.maxX == DesktopWorkArea.avoidanceClearance)
+        #expect(store.value == saved && controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
+        controller.nativeStageThumbnailFrames = []
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        #expect(window.frame == initial && store.value == saved)
+    }
+
+    @Test(arguments: [false, true])
     func selectionBeforeFirstPlacementOpensTheCompactWorkspace(embedded: Bool) async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

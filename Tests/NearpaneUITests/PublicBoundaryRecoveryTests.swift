@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import NearpaneCore
 import Testing
@@ -5,6 +6,72 @@ import Testing
 
 @MainActor
 struct PublicBoundaryRecoveryTests {
+    @Test func resizePreviewsKeepTheOrdinaryWorkAreaUntilReleaseEvenWhenTheFinalFrameIsUnchanged() async throws {
+        _ = NSApplication.shared
+        let screen = ScreenGeometry(id: "resize-boundary", frame: .init(width: 1440, height: 900),
+            visibleFrame: .init(x: 0, y: 30, width: 1440, height: 840))
+        var configuration = HostConfiguration()
+        configuration.preferredDisplayID = screen.id
+        configuration.modules = [.init(id: BuiltinCatalog.memo, enabled: true, pinned: false)]
+        let host = HostSession(store: MemoryConfigurationStore(configuration), provider: UnavailableDesktopProvider(),
+            includeSampleModules: false)
+        await host.start()
+        let controller = EdgeWindowController(host: host)
+        let panels = DisplayPanels(host: host, primary: controller, present: { _ in })
+        defer { panels.stop(); controller.close(); host.stop() }
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        var presentation = PublicBoundaryPresentation()
+        var publications = 0
+        panels.primaryPlacementChanged = { [weak panels] in
+            guard let panels else { return }
+            publications += 1
+            presentation.commit(panels.committedPresentationFrames, screens: [screen],
+                configuration: host.configuration, fullscreenDisplays: [])
+        }
+        controller.presentIfNeeded()
+        let window = try #require(controller.window)
+        try #require(window.isVisible && publications == 1)
+        let original = try presentation.reservations(configuration: host.configuration, screens: [screen])
+        let initial = window.frame
+        let content = try #require(window.contentView)
+        content.layoutSubtreeIfNeeded()
+        let hit = CGPoint(x: 2, y: initial.height / 2)
+        let grip = try #require(content.hitTest(hit) as? PanelResizeGrip)
+        let start = window.convertPoint(toScreen: hit)
+        func send(_ type: NSEvent.EventType, _ delta: CGFloat) throws {
+            let point = CGPoint(x: start.x - delta, y: start.y)
+            let event = try #require(NSEvent.mouseEvent(with: type, location: window.convertPoint(fromScreen: point),
+                modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1))
+            switch type {
+            case .leftMouseDown: grip.mouseDown(with: event)
+            case .leftMouseDragged: grip.mouseDragged(with: event)
+            case .leftMouseUp: grip.mouseUp(with: event)
+            default: Issue.record("Unexpected local resize event")
+            }
+        }
+        try send(.leftMouseDown, 0)
+        for delta: CGFloat in [17, 48, 32] {
+            try send(.leftMouseDragged, delta)
+            #expect(window.frame.width == initial.width + delta && publications == 1)
+            // Sample the same producer as DisplayPanels' periodic refresh.
+            presentation.commit(panels.committedPresentationFrames, screens: [screen],
+                configuration: host.configuration, fullscreenDisplays: [])
+            #expect(try presentation.reservations(configuration: host.configuration, screens: [screen]) == original)
+        }
+        let lastPreview = window.frame
+        try send(.leftMouseUp, 32)
+        #expect(window.frame == lastPreview && publications == 2)
+        let settled = try #require(presentation.reservations(configuration: host.configuration, screens: [screen]).first)
+        #expect(settled.ordinary.x + settled.ordinary.width == lastPreview.minX - DesktopWorkArea.avoidanceClearance)
+        try send(.leftMouseUp, 32)
+        #expect(publications == 2)
+        await Task.yield()
+        #expect(await host.finishConfigurationSaving())
+    }
+
     @Test func activeAvoidanceRetiresOnlyProvenClosedWindowsOfALiveApplication() {
         let record = geometryRecord()
         let missing = PublicBoundaryWindowInventory(launch: record.launch, numbers: [record.window + 1], complete: true)

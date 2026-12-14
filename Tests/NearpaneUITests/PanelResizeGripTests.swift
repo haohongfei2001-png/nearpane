@@ -289,6 +289,74 @@ struct PanelResizeGripTests {
     }
 
     @Test(arguments: [SurfaceEdge.left, .right])
+    func resizingAConstrainedColumnCommitsItsVisibleWidthWithoutJumpingOnRelease(_ edge: SurfaceEdge) async throws {
+        let (host, store, controller) = await fixture(edge)
+        defer { controller.removePlacement(); controller.close(); host.stop() }
+        #expect(await host.updateDisplaySettings(id: main.id) { $0.measures[.panelWidth] = Measure(420) })
+        #expect(await host.setSurfaceMinimized(true))
+        let screen = ScreenGeometry(id: main.id, frame: main.frame,
+            visibleFrame: .init(x: 0, y: 30, width: 430, height: 840), backingScale: main.backingScale)
+        controller.place(on: screen, primary: main.id, content: .toolsOnly)
+        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.place(on: screen, primary: main.id, content: .toolsOnly)
+        let window = try #require(controller.window)
+        let initial = window.frame
+        let original = store.value
+        #expect(initial.width == 402)
+        let click = try gesture(window, edge)
+        try click(.leftMouseDown, 0)
+        try click(.leftMouseUp, 0)
+        #expect(store.value == original && window.frame == initial)
+        let drag = try gesture(window, edge)
+        try drag(.leftMouseDown, 0)
+        try drag(.leftMouseDragged, -12)
+        let preview = window.frame
+        #expect(preview.width == initial.width - 12 && store.value == original)
+        try drag(.leftMouseUp, -12)
+        #expect(window.frame == preview)
+        await Task.yield()
+        #expect(await host.finishConfigurationSaving())
+        #expect(window.frame == preview)
+        #expect(store.value.displays[main.id]?.measures[.panelWidth] == Measure(314))
+        controller.place(on: main, primary: main.id, content: .toolsOnly)
+        #expect(window.frame.width == preview.width)
+    }
+
+    @Test func aTemporaryStageWidthUsesVisibleDragCoordinatesAndDoesNotSaveAnUnchangedResult() async throws {
+        let (host, store, controller) = await fixture(.right)
+        defer { controller.removePlacement(); controller.close(); host.stop() }
+        #expect(await host.updateDisplaySettings(id: main.id) { $0.measures[.panelWidth] = Measure(420) })
+        #expect(await host.setSurfaceMinimized(true))
+        controller.nativeStageThumbnailFrames = [.init(x: 1098, y: 720, width: 90, height: 150)]
+        controller.place(on: main, primary: main.id, content: .toolsOnly)
+        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.place(on: main, primary: main.id, content: .toolsOnly)
+        let window = try #require(controller.window)
+        let initial = window.frame
+        let original = store.value
+        try #require(initial.width == 168 + WorkbenchViewport.columnInset)
+        #expect(initial.maxY == main.visibleFrame.y + main.visibleFrame.height)
+        let drag = try gesture(window, .right)
+        try drag(.leftMouseDown, 0)
+        try drag(.leftMouseDragged, 8)
+        #expect(window.frame.width == initial.width + 8)
+        try drag(.leftMouseDragged, 0)
+        #expect(window.frame == initial)
+        try drag(.leftMouseUp, 0)
+        let limit = try gesture(window, .right)
+        try limit(.leftMouseDown, 0)
+        try limit(.leftMouseDragged, -12)
+        #expect(window.frame == initial)
+        try limit(.leftMouseUp, -12)
+        await Task.yield()
+        #expect(await host.finishConfigurationSaving())
+        #expect(window.frame == initial && store.value == original)
+        controller.nativeStageThumbnailFrames = []
+        controller.place(on: main, primary: main.id, content: .toolsOnly)
+        #expect(window.frame.width == 420 + WorkbenchViewport.columnInset)
+    }
+
+    @Test(arguments: [SurfaceEdge.left, .right])
     func narrowExpandedColumnLeavesRealDesktopSpaceAndRestoresTheSavedWidth(_ edge: SurfaceEdge) async throws {
         let (host, store, controller) = await fixture(edge)
         defer { controller.removePlacement(); controller.close(); host.stop() }

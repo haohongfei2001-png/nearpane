@@ -261,6 +261,13 @@ jobs:
         # Observation only: screenshots must establish actual thumbnail clearance.
         # Missing cloud Accessibility or a disabled system switch is NOT_RUN.
         run: python3 -B scripts/acceptance/stage-manager-coexistence.py
+      - name: Observe native Screenshot controls after all desktop scenarios
+        if: ${{ !cancelled() && github.ref_name == 'pro/stable-0.0.14-continuity' }}
+        timeout-minutes: 3
+        # Capability observation, not product acceptance. Run last because
+        # system-owned selector UI may outlive its CLI process; never let a
+        # later GUI fixture click through a residual system selection session.
+        run: python3 -B scripts/acceptance/native-screenshot-controls.py --output build/stable-development/native-screenshot-controls
       - name: Preserve scoped diagnostics and development candidate
         id: package
         if: always()
@@ -278,6 +285,7 @@ jobs:
             build/stable-development/fullscreen-browser
             build/stable-development/native-test-images
             build/stable-development/stage-manager
+            build/stable-development/native-screenshot-controls
             build/quick-notes-evidence
             build/unified-workbench-evidence
             build/stable-settings-evidence

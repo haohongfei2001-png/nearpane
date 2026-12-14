@@ -165,11 +165,12 @@ import NearpaneCore
         }
         pointer.windowPreviews?.currentDesktop?.splitPresentationChanged = { [weak self] in self?.refresh?() }
         primary.usePointer(pointer)
-        primary.placementDidChange = { [weak self] id, frame in self?.publishPanelPlacement(frame, on: id, primary: true) }
-        primary.placementDidSettle = { [weak self] in
-            guard let self, self.canPublishPlacement, self.primary.window?.isVisible == true else { return }
-            self.primaryPlacementChanged?()
+        let publishPrimary: () -> Void = { [weak self] in
+            guard let self else { return }
+            publishPanelPlacement(self.primary, primary: true)
         }
+        primary.placementDidChange = { _, _ in publishPrimary() }
+        primary.placementDidSettle = publishPrimary
         #if canImport(NearpaneLyricsModule)
         domains?.lyrics?.heightDidChange = { [weak self] in self?.refresh?() }
         #endif
@@ -436,12 +437,24 @@ import NearpaneCore
         !stopped && !suspended && !withdrawingForTermination && !yieldsToPermissionSettings
     }
 
-    private func publishPanelPlacement(_ frame: CGRect, on display: String, primary: Bool = false) {
-        guard canPublishPlacement else { return }
+    private func publishPanelPlacement(_ controller: EdgeWindowController, primary: Bool = false) {
+        guard canPublishPlacement, !controller.isResizing, controller.window?.isVisible == true,
+              let presentation = controller.committedPresentation else { return }
         if primary { primaryPlacementChanged?() }
+        let frame = presentation.frame
         domains?.boundary?.updatePresentationFrame(
             .init(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height),
-            on: display, screens: SystemScreens.geometry())
+            on: presentation.display, screens: SystemScreens.geometry())
+    }
+
+    var committedPresentationFrames: [String: SurfaceRect] {
+        var frames = [String: SurfaceRect]()
+        for panel in [primary] + Array(secondary.values) where panel.window?.isVisible == true {
+            guard let presentation = panel.committedPresentation else { continue }
+            let frame = presentation.frame
+            frames[presentation.display] = .init(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height)
+        }
+        return frames
     }
 
     private func publishOwnership(previous: Bool) {
@@ -722,24 +735,19 @@ import NearpaneCore
                 // instances owned by the unique primary workbench.
                 controller = EdgeWindowController(host: host, openManagement: openManagement)
                 controller.nativeStageThumbnailFrames = nativeStageThumbnailFrames
-                controller.placementDidChange = { [weak self] id, frame in self?.publishPanelPlacement(frame, on: id) }
+                let publish: () -> Void = { [weak self, weak controller] in
+                    guard let controller else { return }
+                    self?.publishPanelPlacement(controller)
+                }
+                controller.placementDidChange = { _, _ in publish() }
+                controller.placementDidSettle = publish
                 if displayID != nil { controller.window?.ignoresMouseEvents = true }
                 controller.usePointer(pointer)
                 secondary[plan.id] = controller
             }
             place(controller, on: screen, plan: plan)
         }
-        var presentationFrames = [String: SurfaceRect]()
-        if primary.hasPlacement,
-           primary.window?.isVisible == true, let frame = primary.window?.frame {
-            presentationFrames[main.id] = .init(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height)
-        }
-        for (id, panel) in secondary where panel.hasPlacement && panel.window?.isVisible == true {
-            if let frame = panel.window?.frame {
-                presentationFrames[id] = .init(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height)
-            }
-        }
-        domains?.boundary?.setPresentationFrames(presentationFrames, screens: screens, fullscreenDisplays: boundaryFullscreen)
+        domains?.boundary?.setPresentationFrames(committedPresentationFrames, screens: screens, fullscreenDisplays: boundaryFullscreen)
         observeClicksIfNeeded()
         if let screen = screens.first(where: { $0.id == main.id }),
            displayID == nil || main.id == displayID {

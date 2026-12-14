@@ -17,9 +17,6 @@ final class PanelResizePointer: @unchecked Sendable {
     static var currentPress: UInt32 {
         CGEventSource.counterForEventType(.combinedSessionState, eventType: .leftMouseDown)
     }
-    static var dragging: Bool {
-        CGEventSource.buttonState(.combinedSessionState, button: .left) && shared.owns(currentPress)
-    }
     static var otherDrag: Bool {
         let number = currentPress
         return CGEventSource.buttonState(.combinedSessionState, button: .left) &&
@@ -44,7 +41,7 @@ final class PanelResizePointer: @unchecked Sendable {
 /// A thin hit band inside the window. Use global pointer deltas:
 /// the window origin itself follows the pointer on the right and top edges.
 @MainActor final class PanelResizeGrip: PanelDragMargin {
-    var changed: ((CGFloat, Bool) -> Void)?
+    var changed: ((CGFloat, CGFloat, Bool) -> Void)?
     var activityChanged: ((Bool) -> Void)?
     private var edge = SurfaceEdge.right
     private var range: ClosedRange<Double> = 0...0
@@ -103,6 +100,6 @@ final class PanelResizePointer: @unchecked Sendable {
         if ended { cancelDrag() }
         if delta != 0 { moved = true }
         guard moved && (ended || value != thickness) else { return }
-        changed?(value, ended)
+        changed?(value, drag.start, ended)
     }
 }
