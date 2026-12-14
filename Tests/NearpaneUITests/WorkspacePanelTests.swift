@@ -1104,7 +1104,7 @@ import Testing
         panel.place(on: screen, primary: screen.id, content: .full)
         let initial = try #require(panel.requestedFrame), window = try #require(panel.window)
         let originalHostView = try #require(window.contentView?.subviews.first { $0 is NSHostingView<EdgeSurfaceView> })
-        #expect(initial.width == usable.width && initial.height > 0 && initial.height < usable.height)
+        #expect(initial.width == settings.committedPanelThickness(in: usable.width, edge: .right) && initial.width < usable.width && initial.height > 0 && initial.height < usable.height)
         #expect(!originalHostView.isHidden && !panel.temporarilyExpanded)
         for _ in 0..<2 {
             panel.toggleTemporaryExpansion()
