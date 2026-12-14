@@ -101,7 +101,7 @@ struct PublicBoundaryPresentationTests {
             minimum: minimum, visibleAreas: [usable]) == nil)
         let crossing = SurfaceRect(x: 900, y: 75, width: 540, height: 360)
         #expect(try PublicBoundaryPolicy.adjustment(crossing, record: record, reservations: reservations,
-            minimum: minimum, visibleAreas: [usable]) == SurfaceRect(x: 832, y: 75, width: 540, height: 360))
+            minimum: minimum, visibleAreas: [usable]) == SurfaceRect(x: 824, y: 75, width: 540, height: 360))
         #expect(try PublicBoundaryPolicy.adjustment(applied, record: record, reservations: [],
             minimum: minimum, visibleAreas: [usable]) == original)
     }
