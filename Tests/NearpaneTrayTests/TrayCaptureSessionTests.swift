@@ -681,7 +681,6 @@ struct TrayCaptureSessionTests {
         panel.orderFront(nil)
         defer { panel.orderOut(nil); panel.close(); f.module.stop() }
 
-        var previousCancelFrame: CGRect?
         for (index, mode) in TrayCapture.menuCases.enumerated() {
             let id = "tray-capture-mode-" + String(describing: mode)
             if index > 0 {
@@ -699,14 +698,11 @@ struct TrayCaptureSessionTests {
                 guard let cancel = Self.accessibilityNode("tray-capture-cancel", in: panel) else { return false }
                 let frame = Self.accessibilityFrame(cancel)
                 let expectedWidth = 56.0 / 3.0
-                let followsPrevious = previousCancelFrame.map {
-                    abs(frame.width - $0.width) < 0.5 && abs(frame.height - $0.height) < 0.5
-                        && frame.minX > $0.minX
-                } ?? true
+                let expectedMinX = panel.frame.minX + CGFloat(index) * expectedWidth
                 return abs(frame.width - expectedWidth) < 1 && abs(frame.height - 56) < 1
                     && panel.frame.contains(frame)
                     && abs(panel.frame.maxY - frame.midY - 28) < 1
-                    && followsPrevious
+                    && abs(frame.minX - expectedMinX) < 1
                     && f.module.captureSelection != nil
                     && f.controller.isActive
                     && panel.level == InteractiveScreenshotController.controlsWindowLevel
@@ -720,12 +716,7 @@ struct TrayCaptureSessionTests {
             #expect(Self.accessibilityNode("screenshot-capture-controls", in: panel) == nil)
             #expect(f.controller.currentMode == mode.mode && f.module.captureSelection == mode)
             #expect(f.module.defaultCapture == .window && f.output.requests.isEmpty)
-            if let previousCancelFrame {
-                #expect(abs(frame.minY - previousCancelFrame.minY) < 1)
-                #expect(frame.width == previousCancelFrame.width && frame.height == previousCancelFrame.height)
-                #expect(frame.minX > previousCancelFrame.minX)
-            }
-            previousCancelFrame = frame
+            #expect(abs(frame.minX - (panel.frame.minX + CGFloat(index) * (56.0 / 3.0))) < 1)
             for other in TrayCapture.menuCases where other != mode {
                 let otherID = "tray-capture-mode-" + String(describing: other)
                 let otherButton = try #require(Self.accessibilityNode(otherID, in: panel))
