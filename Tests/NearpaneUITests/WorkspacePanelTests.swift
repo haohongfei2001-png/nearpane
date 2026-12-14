@@ -451,9 +451,9 @@ import Testing
         let edge = frame.x + frame.width - WorkbenchVisualPolicy.outerEdgeInset
         #expect(controller.hasPlacement && rail.width == 68 && rail.maxX == edge)
         controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
-        // Keep the original 294 pt clearance (two points below the normal
-        // minimum) as well as an exact fit and one with spare room.
-        let cases: [(available: CGFloat, expected: CGFloat)] = [(294, 294), (296, 296), (300, 296)]
+        // Keep the original narrow span, an exact fit including clearance,
+        // and a span with spare room. The gap is not part of the panel.
+        let cases: [(available: CGFloat, expected: CGFloat)] = [(294, 286), (304, 296), (308, 296)]
         for (span, expectedWidth) in cases {
             controller.nativeStageThumbnailFrames = [0, 300, 600].map {
                 CGRect(x: 1080, y: CGFloat($0), width: CGFloat(edge) - span - 1080, height: 300)
@@ -463,7 +463,9 @@ import Testing
             let compact = try #require(controller.requestedFrame)
             #expect(compact.width == expectedWidth)
             #expect(compact.maxX == rail.maxX)
-            #expect(controller.nativeStageThumbnailFrames.allSatisfy { $0.maxX <= compact.minX })
+            #expect(controller.nativeStageThumbnailFrames.allSatisfy {
+                $0.maxX + DesktopWorkArea.avoidanceClearance <= compact.minX
+            })
             #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
         }
         controller.nativeStageThumbnailFrames = []

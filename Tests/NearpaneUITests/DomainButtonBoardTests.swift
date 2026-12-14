@@ -383,8 +383,8 @@ struct DomainButtonBoardTests {
         for y in stride(from: visible.minY + 2, to: visible.maxY, by: 4) {
             for x in stride(from: visible.minX + 2, to: visible.maxX, by: 4) {
                 let point = panel.convertPoint(toScreen: content.convert(CGPoint(x: x, y: y), to: nil))
-                guard let hit = content.accessibilityHitTest(point),
-                      Self.identifier(hit as NSObject) == identifier else { continue }
+                guard let hit = content.accessibilityHitTest(point) as? NSObject,
+                      Self.identifier(hit) == identifier else { continue }
                 found = true
                 minX = min(minX, point.x); minY = min(minY, point.y)
                 maxX = max(maxX, point.x); maxY = max(maxY, point.y)

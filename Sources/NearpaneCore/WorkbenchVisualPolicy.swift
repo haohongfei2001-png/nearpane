@@ -6,9 +6,10 @@ import Foundation
 public enum WorkbenchVisualPolicy {
     public static let revision = 2
     public static let moduleGap = 8.0
-    /// Additional distances inside NSScreen.visibleFrame, not physical screen bounds.
-    public static let outerEdgeInset = 6.0
-    public static let menuBarGap = 4.0
+    /// NSScreen.visibleFrame already excludes the system's unsafe area.
+    /// The panel stays flush; ordinary windows receive independent clearance.
+    public static let outerEdgeInset = 0.0
+    public static let menuBarGap = 0.0
     public static let emptyTrayHeight = 52.0
     /// The screenshot domain's capture controls are a separate header above its image-only warehouse.
     public static let captureControlsHeight = 44.0

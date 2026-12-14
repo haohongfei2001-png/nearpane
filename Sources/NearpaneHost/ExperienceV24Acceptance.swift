@@ -17,8 +17,10 @@ import RiftletCore
     private static let targetBundleIdentifier = "com.nearpane.acceptance.fullscreen-target"
 
     // Inspect the live AX buttons in configured order, independently of the
-    // layout calculator. Each gets its own 56 pt hit area inside the 68 pt board.
-    static func hasColumn(_ keys: [String], in window: NSWindow, folded: Bool, left: Bool = false) -> Bool {
+    // layout calculator. Each domain keeps one 56 pt slot inside the 68 pt board;
+    // active capture modes subdivide the camera slot without moving later buttons.
+    static func hasColumn(_ keys: [String], in window: NSWindow, folded: Bool, left: Bool = false,
+                          capturing mode: TrayCapture? = nil) -> Bool {
         let frame = window.frame
         let length = CGFloat(keys.count) * 60 + 8
         if folded {
@@ -29,7 +31,11 @@ import RiftletCore
         }
         let x = left ? frame.minX + 6 : frame.maxX - 62
         for (index, key) in keys.enumerated() {
-            guard let button = UnifiedWorkbenchAcceptance.nativeControlFrame(key, in: window),
+            let slot: CGRect?
+            if key == "nearpane-domain-" + BuiltinCatalog.screenshots, let mode {
+                slot = UnifiedWorkbenchAcceptance.captureSlotFrame(mode, in: window)
+            } else { slot = UnifiedWorkbenchAcceptance.nativeControlFrame(key, in: window) }
+            guard let button = slot,
                   abs(button.width - 56) <= 0.5, abs(button.height - 56) <= 0.5,
                   abs(button.minX - x) <= 0.5,
                   abs(button.maxY - (frame.maxY - 6 - CGFloat(index) * 60)) <= 0.5 else { return false }
@@ -571,9 +577,9 @@ import RiftletCore
             let distance = edge == .left ? frame.minX - screenRect.minX : screenRect.maxX - frame.maxX
             // A bottom-aligned column keeps 144 pt available below its top so
             // opening a workspace never displaces the pressed button.
-            let expectedTop = edge == .bottom ? screenRect.minY + 6 + 144 : screenRect.maxY - 6
+            let expectedTop = edge == .bottom ? screenRect.minY + 144 : screenRect.maxY
             try require(name + "-68pt-vertical-column", abs(frame.width - 68) <= 0.5 && abs(frame.height - 128) <= 0.5 &&
-                abs(distance - 6) <= 0.5 && abs(frame.maxY - expectedTop) <= 0.5 && screenRect.contains(frame),
+                abs(distance) <= 0.5 && abs(frame.maxY - expectedTop) <= 0.5 && screenRect.contains(frame),
                 detail: ["frame": NSStringFromRect(frame), "edge": edge.rawValue,
                     "observedWidth": frame.width, "observedEdgeInset": distance,
                     "observedHeight": frame.height, "expectedTop": expectedTop,
@@ -609,7 +615,7 @@ import RiftletCore
                 modules.tray.captureSessionActive && modules.tray.captureSelection == mode &&
                     UnifiedWorkbenchAcceptance.visibleDomainIDs(in: window) == [BuiltinCatalog.screenshots] &&
                     UnifiedWorkbenchAcceptance.nativeControlFrame(camera, in: window) == nil &&
-                    hasColumn(keys, in: window, folded: false)
+                    hasColumn(buttons(), in: window, folded: false, capturing: mode)
             }
             let frames = keys.compactMap { UnifiedWorkbenchAcceptance.nativeControlFrame($0, in: window) }
             try require(name + "-three-mode-slots-with-active-cover",

@@ -70,7 +70,7 @@ public enum FullscreenRailMetrics {
     public static let controlSide = 32.0
     public static let padding = 6.0
     public static let gap = 6.0
-    public static let edgeInset = 6.0
+    public static let edgeInset = WorkbenchVisualPolicy.outerEdgeInset
     public static let cornerRadius = 14.0
     public static let transitionDuration = 0.18
 

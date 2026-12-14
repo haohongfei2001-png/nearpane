@@ -79,6 +79,8 @@ public final class EdgeWindowController: NSWindowController {
     private var autoCompact = false
     private var lastDomain: String?
     private var previewThickness: Double?
+    private var presentedResizeGeometry: WorkbenchResizeGeometry?
+    private var resizeGeometry: WorkbenchResizeGeometry?
     private var dragGeneration = UUID()
     private let resizeGrip = PanelResizeGrip()
     var temporaryRailMinimized: Bool? {
@@ -146,6 +148,11 @@ public final class EdgeWindowController: NSWindowController {
         super.init(window: panel)
         surface.addSubview(resizeGrip)
         resizeGrip.changed = { [weak self] value, ended in self?.resize(to: value, ended: ended) }
+        resizeGrip.activityChanged = { [weak self] active in
+            guard let self else { return }
+            resizeGeometry = active ? presentedResizeGeometry : nil
+            if !active { scheduleContentRefit() }
+        }
         display.boardChanged = { [weak self] in self?.scheduleContentRefit() }
         display.selectionChanged = { [weak self] _ in self?.scheduleContentRefit() }
         display.updateMaterial = { [weak self] layout, notesHeight in
@@ -296,11 +303,12 @@ public final class EdgeWindowController: NSWindowController {
         let source = WorkbenchComposition(host: host, modules: modules, display: display, selection: selection)
         guard let presentation = WorkbenchPlacement(screen: screen, settings: config, edge: edge,
                 source: source, obstacles: nativeStageThumbnailFrames,
-                wasCompact: autoCompact, floating: floating, resizing: resizeGrip.dragging) else {
+                wasCompact: autoCompact, floating: floating, resizing: resizeGeometry) else {
             hasPlacement = false; hide(); return
         }
         let layout = presentation.layout
         let frame = presentation.frame
+        presentedResizeGeometry = presentation.resizeGeometry
         autoCompact = presentation.autoCompact
         if display.viewport != presentation.viewport { display.viewport = presentation.viewport }
         let column = presentation.viewport.column != nil

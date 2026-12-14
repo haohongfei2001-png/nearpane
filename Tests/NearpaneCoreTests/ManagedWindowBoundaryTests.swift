@@ -137,10 +137,10 @@ struct ManagedWindowBoundaryTests {
         var settings = DisplaySettings()
         let docked = try DesktopWorkArea(display: "side", screen: screen, usable: screen, primary: false,
                                         settings: settings, fallbackEdge: .right)
-        // The V2.3 default leaves 240 pt for the panel, 6 pt at the edge and 8 pt of breathing room.
-        // A 150 pt window must therefore end at x = -254.
+        // The panel touches the safe edge; ordinary windows keep 8 pt of breathing room.
+        // A 150 pt window must therefore end at x = -248.
         #expect(try ManagedWindowBoundary.correction(frame: window, in: docked.ordinary, minimum: minimum)
-            == SurfaceRect(x: -404, y: 40, width: 150, height: 120))
+            == SurfaceRect(x: -398, y: 40, width: 150, height: 120))
         settings.placement = .floating
         let floating = try DesktopWorkArea(display: "side", screen: screen, usable: screen, primary: false,
                                           settings: settings, fallbackEdge: .right)

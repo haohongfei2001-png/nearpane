@@ -309,6 +309,7 @@ import NearpaneUI
             // performed by the production worker, never by this fixture.
             let visible = display.visibleFrame
             let desktopTop = NSScreen.screens.first?.frame.maxY ?? display.frame.maxY
+            let clearance = CGFloat(DesktopWorkArea.avoidanceClearance)
             let seeded = CGRect(x: visible.minX, y: desktopTop - visible.maxY,
                                 width: visible.width, height: visible.height)
             var position = seeded.origin, size = seeded.size
@@ -369,8 +370,20 @@ import NearpaneUI
                 try require("real-browser-ordinary-" + edge.rawValue + "-avoids-reserved-edge",
                     recordFrame("original").map { near($0, baseline) } == true &&
                     recordFrame("applied").map { near($0, applied) } == true)
+                guard let panelFrame = primary.window?.frame else { throw Failure("Missing ordinary panel frame") }
+                let measuredClearance: CGFloat
+                switch edge {
+                case .left: measuredClearance = allowed.minX - panelFrame.maxX
+                case .right: measuredClearance = panelFrame.minX - allowed.maxX
+                case .top: measuredClearance = allowed.minY - (desktopTop - panelFrame.minY)
+                case .bottom: measuredClearance = desktopTop - panelFrame.maxY - allowed.maxY
+                }
+                try require("ordinary-" + edge.rawValue + "-reservation-keeps-inner-clearance",
+                    abs(measuredClearance - clearance) <= 1)
                 ordinaryStates.append(["edge": edge.rawValue, "original": NSStringFromRect(baseline),
                     "ordinaryWorkArea": NSStringFromRect(allowed), "applied": NSStringFromRect(applied),
+                    "panelFrame": NSStringFromRect(panelFrame), "clearance": measuredClearance,
+                    "expectedClearance": clearance,
                     "productionRecoveryRecord": records[0]])
                 receipt["ordinaryBoundary"] = ordinaryStates
                 if edge == .right, let sidebar = primary.window {
@@ -401,7 +414,7 @@ import NearpaneUI
                         browserState().map { !$0.fullscreen && near($0.frame, foldedBrowser) } == true
                     }
                     try require("ordinary-folded-reservation-matches-column",
-                        folded.width > allowed.width && abs(folded.maxX - sidebar.frame.minX) <= 1)
+                        folded.width > allowed.width && abs(sidebar.frame.minX - folded.maxX - clearance) <= 1)
                     try await ExperienceV24Acceptance.click(notebookKey, in: sidebar)
                     try await wait("ordinary-notebook-expanded") {
                         UnifiedWorkbenchAcceptance.visibleDomainIDs(in: sidebar) == [BuiltinCatalog.memo] &&
@@ -413,7 +426,7 @@ import NearpaneUI
                         browserState().map { !$0.fullscreen && near($0.frame, expandedBrowser) } == true
                     }
                     try require("ordinary-expanded-reservation-matches-workspace",
-                        expanded.width < folded.width && abs(expanded.maxX - sidebar.frame.minX) <= 1)
+                        expanded.width < folded.width && abs(sidebar.frame.minX - expanded.maxX - clearance) <= 1)
                     try await ExperienceV24Acceptance.click(notebookKey, in: sidebar)
                     try await wait("ordinary-notebook-refolded") {
                         panels.isSidebarMinimized && ExperienceV24Acceptance.hasColumn([notebookKey], in: sidebar, folded: true)
@@ -424,7 +437,7 @@ import NearpaneUI
                     }
                     await panels.toggleSidebarMinimization()
                     try await wait("ordinary-notebook-restored") {
-                        !host.configuration.surfaceMinimized && abs(sidebar.frame.minX - allowed.maxX) <= 1
+                        !host.configuration.surfaceMinimized && abs(sidebar.frame.minX - allowed.maxX - clearance) <= 1
                     }
                     try require("ordinary-restore-reservation-unchanged", try publishWorkArea() == allowed)
                     try await wait("ordinary-browser-original-avoidance-restored") {

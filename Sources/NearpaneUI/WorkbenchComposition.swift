@@ -61,14 +61,24 @@ import NearpaneTray
     }
 }
 
+/// Geometry held for one mouse gesture. System thumbnail updates wait until
+/// release; pointer deltas still change the requested thickness immediately.
+struct WorkbenchResizeGeometry {
+    let band: CGRect
+    let viewport: WorkbenchViewport
+    let thickness: Double
+}
+
 struct WorkbenchPlacement {
     let viewport: WorkbenchViewport
     let layout: DualSurfaceLayout
     let frame: CGRect
     let autoCompact: Bool
+    let resizeGeometry: WorkbenchResizeGeometry
 
     @MainActor init?(screen: ScreenGeometry, settings: DisplaySettings, edge: SurfaceEdge,
-                     source: WorkbenchComposition, obstacles: [CGRect], wasCompact: Bool, floating: Bool, resizing: Bool = false) {
+                     source: WorkbenchComposition, obstacles: [CGRect], wasCompact: Bool, floating: Bool,
+                     resizing: WorkbenchResizeGeometry? = nil) {
         guard let full = settings.panel(on: screen, fallbackEdge: edge),
               !source.preferences.isEmpty else { return nil }
         let safe = screen.visibleFrame
@@ -78,21 +88,40 @@ struct WorkbenchPlacement {
             if edge.isHorizontal { strip.origin.y = min(visible.maxY - strip.height, visible.minY + origin.y) }
             else { strip.origin.x = min(visible.maxX - strip.width, visible.minX + origin.x) }
         }
-        var band = edge.isHorizontal
-            ? StageManagerPanelPlacement.availableWidth(for: strip, in: visible, avoiding: obstacles)
-            : StageManagerPanelPlacement.verticalBand(for: strip, in: visible, avoiding: obstacles, anchor: settings.anchor)
-        let compact = resizing ? wasCompact : !edge.isHorizontal && WorkbenchViewport.needsColumn(
+        var band: CGRect
+        if let resizing {
+            band = edge.isHorizontal
+                ? CGRect(x: resizing.band.minX, y: strip.minY, width: resizing.band.width, height: strip.height)
+                : CGRect(x: strip.minX, y: resizing.band.minY, width: strip.width, height: resizing.band.height)
+        } else {
+            band = edge.isHorizontal
+                ? StageManagerPanelPlacement.availableWidth(for: strip, in: visible, avoiding: obstacles)
+                : StageManagerPanelPlacement.verticalBand(for: strip, in: visible, avoiding: obstacles, anchor: settings.anchor)
+        }
+        let compact = resizing != nil ? wasCompact : !edge.isHorizontal && WorkbenchViewport.needsColumn(
             height: band.height, width: full.width, preferences: source.preferences, wasCompact: wasCompact,
             captureActive: source.captureActive, extraShortcut: source.extraShortcut,
             displayAspectRatio: screen.frame.width / max(1, screen.frame.height))
         autoCompact = compact
-        let column = compact || source.selection.prefersColumn
+        let column = resizing.map { $0.viewport.column != nil } ?? (compact || source.selection.prefersColumn)
         let anchorRight = edge != .left
+        let thickness = settings.committedPanelThickness(in: edge.isHorizontal ? safe.height : safe.width, edge: edge)
         if column {
-            let limit = (edge.isHorizontal ? band.width : safe.width) - WorkbenchViewport.columnInset
+            // The expanded column includes both the workspace and selector.
+            // Leave the same clearance and minimum ordinary area as a normal
+            // panel; clamping only the workspace could consume the desktop.
+            let available = edge.isHorizontal ? Double(band.width)
+                : safe.width - settings.edgeInset(in: safe.width)
+                    - DesktopWorkArea.avoidanceClearance - PanelSizeMetrics.minimumSide
+            let limit = max(1, available - WorkbenchViewport.columnInset)
             var width = min(WorkbenchVisualPolicy.width(in: safe.width, settings: settings),
-                            max(1, limit - 2 * WorkbenchVisualPolicy.outerEdgeInset))
-            if !edge.isHorizontal, !obstacles.isEmpty {
+                            limit)
+            if let resizing, !edge.isHorizontal {
+                // A temporary narrow viewport is not the saved preference.
+                // Apply the user's delta to its visible width, preserving that
+                // relationship instead of jumping back to the preferred width.
+                width = min(limit, max(1, resizing.viewport.width + thickness - resizing.thickness))
+            } else if !edge.isHorizontal, !obstacles.isEmpty {
                 // Only reserve the space actually occupied on this edge. An
                 // idle rail fits beside thumbnails that obstruct a full board.
                 func availableBand(_ workspaceWidth: Double) -> CGRect {
@@ -104,7 +133,7 @@ struct WorkbenchPlacement {
                         avoiding: obstacles, anchor: settings.anchor)
                 }
                 band = availableBand(width)
-                let minimum = WorkbenchVisualPolicy.widthRange(in: safe.width).lowerBound
+                let minimum = min(limit, WorkbenchVisualPolicy.widthRange(in: safe.width).lowerBound)
                 if band.height < WorkbenchViewport.columnWidth, source.activeID != nil, width > minimum {
                     // Preserve the user's saved width. Try the normal minimum
                     // only if no row fits at the preferred width.
@@ -117,7 +146,8 @@ struct WorkbenchPlacement {
                     // 168 pt viewport. Try real thumbnail edges, not a scaled UI.
                     let candidates = obstacles.compactMap { obstacle -> Double? in
                         let span = anchorRight ? strip.maxX - obstacle.maxX : obstacle.minX - strip.minX
-                        let candidate = (Double(span) - WorkbenchViewport.columnInset).rounded(.down)
+                        let candidate = (Double(span) - WorkbenchViewport.columnInset
+                            - DesktopWorkArea.avoidanceClearance).rounded(.down)
                         return candidate >= 168 && candidate < width ? candidate : nil
                     }
                     for candidate in Set(candidates).sorted(by: >) {
@@ -139,6 +169,7 @@ struct WorkbenchPlacement {
         } else {
             viewport = .init(width: max(1, band.width), height: band.height)
         }
+        resizeGeometry = .init(band: band, viewport: viewport, thickness: thickness)
         layout = source.measure(in: viewport, settings: settings, edge: edge).0
         guard layout.buttonBoard != nil else { return nil }
         let x: CGFloat, y: CGFloat

@@ -59,17 +59,21 @@ struct WorkbenchVisualPolicyTests {
         }
     }
 
-    @Test func publicBoardsUseSeparateSafeTopAndOuterEdgeGaps() throws {
+    @Test func publicBoardsAnchorDirectlyToTheSystemUsableEdges() throws {
         let screen = ScreenGeometry(id: "retina", frame: .init(width: 1920, height: 1080),
             visibleFrame: .init(x: 0, y: 42, width: 1920, height: 1010), backingScale: 2)
         let settings = DisplaySettings().applyingWorkbenchVisualPolicy()
         let right = try #require(settings.panel(on: screen, fallbackEdge: .right, heightFraction: 0.3))
-        #expect(screen.visibleFrame.geometry.maxX - right.geometry.maxX == 6)
+        #expect(screen.visibleFrame.geometry.maxX - right.geometry.maxX == 0)
         #expect(screen.visibleFrame.geometry.maxY - right.geometry.maxY == 0)
         #expect(right.width == 240)
         let left = try #require(settings.panel(on: screen, fallbackEdge: .left, heightFraction: 0.3))
-        #expect(left.x - screen.visibleFrame.x == 6)
+        #expect(left.x - screen.visibleFrame.x == 0)
         #expect(left.y == right.y && left.height == right.height)
+        let top = try #require(settings.panel(on: screen, fallbackEdge: .top, heightFraction: 0.3))
+        let bottom = try #require(settings.panel(on: screen, fallbackEdge: .bottom, heightFraction: 0.3))
+        #expect(top.geometry.maxY == screen.visibleFrame.geometry.maxY)
+        #expect(bottom.y == screen.visibleFrame.y)
     }
 
     @Test @MainActor func firstHorizontalThicknessSaveIsNotRetiredAsLegacyHeight() async {

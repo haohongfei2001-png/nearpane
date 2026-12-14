@@ -45,6 +45,7 @@ final class PanelResizePointer: @unchecked Sendable {
 /// the window origin itself follows the pointer on the right and top edges.
 @MainActor final class PanelResizeGrip: PanelDragMargin {
     var changed: ((CGFloat, Bool) -> Void)?
+    var activityChanged: ((Bool) -> Void)?
     private var edge = SurfaceEdge.right
     private var range: ClosedRange<Double> = 0...0
     private var thickness: Double = 0
@@ -74,8 +75,10 @@ final class PanelResizePointer: @unchecked Sendable {
 
     var dragging: Bool { drag != nil }
     func cancelDrag() {
-        if let drag { PanelResizePointer.shared.end(drag.press) }
-        drag = nil
+        guard let drag else { return }
+        PanelResizePointer.shared.end(drag.press)
+        self.drag = nil
+        activityChanged?(false)
     }
     override func viewWillMove(toWindow newWindow: NSWindow?) {
         if newWindow !== window { cancelDrag() }
@@ -87,6 +90,7 @@ final class PanelResizePointer: @unchecked Sendable {
         let press = PanelResizePointer.currentPress
         drag = (window.convertPoint(toScreen: event.locationInWindow), thickness, press)
         PanelResizePointer.shared.begin(press)
+        activityChanged?(true)
     }
     override func mouseDragged(with event: NSEvent) { update(event, ended: false) }
     override func mouseUp(with event: NSEvent) { update(event, ended: true) }
