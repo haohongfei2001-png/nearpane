@@ -284,7 +284,7 @@ struct DomainButtonBoardTests {
         #expect(Self.value(screenshot, "accessibilityRole") as? String == "AXButton")
         let hitBounds = try #require(Self.accessibilityHitBounds(
             "nearpane-domain-" + BuiltinCatalog.screenshots, in: panel))
-        #expect(abs(hitBounds.width - 56) <= 2 && abs(hitBounds.height - 56) <= 2)
+        #expect(abs(hitBounds.width - 56) <= 4 && abs(hitBounds.height - 56) <= 4)
         #expect(!Self.nodes(in: panel).contains {
             Self.value($0, "accessibilityRole") as? String == "AXStaticText" &&
             Self.value($0, "accessibilityLabel") as? String == expectedName
@@ -371,27 +371,27 @@ struct DomainButtonBoardTests {
 
     private static func accessibilityHitBounds(_ identifier: String, in panel: NSPanel) -> CGRect? {
         guard let content = panel.contentView else { return nil }
+        let visible = content.visibleRect.intersection(content.bounds)
+        guard !visible.isNull && !visible.isEmpty else { return nil }
         var minX = CGFloat.infinity, minY = CGFloat.infinity
         var maxX = -CGFloat.infinity, maxY = -CGFloat.infinity
         var found = false
         // Measure the real VoiceOver hit target rather than relying on optional
         // AXFrame/AXSize attributes, which SwiftUI does not expose consistently.
-        for view in nativeViews(content) where view === content || view.accessibilityRole() == .group {
-            let visible = view.visibleRect.intersection(view.bounds)
-            guard !visible.isNull && !visible.isEmpty else { continue }
-            for y in stride(from: visible.minY + 1, to: visible.maxY, by: 2) {
-                for x in stride(from: visible.minX + 1, to: visible.maxX, by: 2) {
-                    let point = panel.convertPoint(toScreen: view.convert(CGPoint(x: x, y: y), to: nil))
-                    guard let hit = view.accessibilityHitTest(point),
-                          Self.identifier(hit as NSObject) == identifier else { continue }
-                    found = true
-                    minX = min(minX, point.x); minY = min(minY, point.y)
-                    maxX = max(maxX, point.x); maxY = max(maxY, point.y)
-                }
+        // The root hit-test traverses its descendants; a 4 pt grid bounds work
+        // while measuring the fixed 56 pt target to within one sample interval.
+        for y in stride(from: visible.minY + 2, to: visible.maxY, by: 4) {
+            for x in stride(from: visible.minX + 2, to: visible.maxX, by: 4) {
+                let point = panel.convertPoint(toScreen: content.convert(CGPoint(x: x, y: y), to: nil))
+                guard let hit = content.accessibilityHitTest(point),
+                      Self.identifier(hit as NSObject) == identifier else { continue }
+                found = true
+                minX = min(minX, point.x); minY = min(minY, point.y)
+                maxX = max(maxX, point.x); maxY = max(maxY, point.y)
             }
         }
         guard found else { return nil }
-        return CGRect(x: minX, y: minY, width: maxX - minX + 2, height: maxY - minY + 2)
+        return CGRect(x: minX, y: minY, width: maxX - minX + 4, height: maxY - minY + 4)
     }
 
     private static func nativeViews(_ view: NSView) -> [NSView] {
