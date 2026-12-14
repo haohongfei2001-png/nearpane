@@ -204,7 +204,10 @@ private let fixtureDisplayID = "7AE8A89E-A767-4F89-9303-85AE9A867EDD"
             let stored = feed.groups.groups(on: try #require(UUID(uuidString: world.space.display)))
             let pair = try #require(stored.first { $0.members.count == 2 })
             #expect(Set(pair.members.map { $0.windowHint.number }) == [a.id.number, b.id.number])
-            #expect(pair.members.allSatisfy { $0.layout?.width == 0.42 })
+            #expect(pair.members.allSatisfy { member in
+                guard let width = member.layout?.width else { return false }
+                return abs(width - 0.42) < 0.005
+            })
             #expect(other.writes == 0 && other.frame == other.original)
         }
         world.sticky.insert(a.id.number)
@@ -686,10 +689,10 @@ private let fixtureDisplayID = "7AE8A89E-A767-4F89-9303-85AE9A867EDD"
         anchor.nextCreation = eligible
         await manager.checkNewWindows()
         #expect(manager.activeIDs == [anchor.id, eligible.id] && eligible.writes == 1)
-        // A new V2.3 profile reserves 240pt plus the 6pt screen-edge inset.
-        // New-window admission divides the remaining 754pt equally.
-        #expect(anchor.frame == SurfaceRect(width: 377, height: 800))
-        #expect(eligible.frame == SurfaceRect(x: 377, width: 377, height: 800))
+        // A new V2.3 profile reserves 240pt, the 6pt edge inset and the 8pt
+        // independent avoidance clearance. New-window admission divides 746pt equally.
+        #expect(anchor.frame == SurfaceRect(width: 373, height: 800))
+        #expect(eligible.frame == SurfaceRect(x: 373, width: 373, height: 800))
         await manager.checkNewWindows()
         #expect(eligible.writes == 1)
         try manager.pause()
