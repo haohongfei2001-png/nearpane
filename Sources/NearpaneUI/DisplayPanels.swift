@@ -13,6 +13,7 @@ import NearpaneCore
     private let navigation: NativeSidebarNavigation
     private weak var workRect: CandidateWorkRect?
     private weak var domains: EmbeddedModules?
+    private let boundary: PublicBoundaryAvoidance?
     private var missionControl: MissionControlVisibility
     private let missionControlReader: MissionControlVisibilityReader?
     private var stageMonitor: Timer?
@@ -52,10 +53,20 @@ import NearpaneCore
     public var missionControlDispatchState: String { missionControl.rawValue }
     public var isSidebarMinimized: Bool {
         if fullscreen.isVisible { return fullscreen.isCollapsed }
+        if primary.placementNeedsRecovery { return true }
         return host.configuration.surfaceHidden || (primary.temporaryRailMinimized ?? host.configuration.surfaceMinimized)
     }
 
     public func toggleSidebarMinimization() async {
+        if !host.configuration.surfaceHidden && !fullscreen.isVisible && primary.placementNeedsRecovery {
+            // A restore command must not silently toggle the preserved domain
+            // off while the system still occupies its only usable placement.
+            refresh?()
+            if let display = primary.unavailablePlacementDisplayID {
+                sidebarPlacementRecoveryRequested?(display)
+                return
+            }
+        }
         if host.configuration.surfaceHidden {
             await host.setSurfaceHidden(false)
         } else if fullscreen.isVisible {
@@ -101,6 +112,9 @@ import NearpaneCore
     /// The product's own main window follows the final native sidebar frame,
     /// including content refits that do not go through a collection update.
     public var primaryPlacementChanged: (() -> Void)?
+    /// The existing menu Restore command opens Sidebar placement settings only
+    /// when no usable workspace can be restored at the selected edge.
+    public var sidebarPlacementRecoveryRequested: ((String) -> Void)?
     /// Set only by the executable-bound secondary acceptance Host.
     public var fixtureFullscreen: ((String) -> FullscreenDisplaySample?)?
     public var managementChanged: ((String, String, Double?) -> Void)? {
@@ -114,8 +128,10 @@ import NearpaneCore
     isolated deinit {
         if let spaceMonitor { NSWorkspace.shared.notificationCenter.removeObserver(spaceMonitor) }
     }
-    public convenience init(host: HostSession, primary: EdgeWindowController, domains: EmbeddedModules? = nil) {
-        self.init(host: host, primary: primary, domains: domains, navigation: .shared, missionControlReader: .init(), present: { $0.presentIfNeeded() })
+    public convenience init(host: HostSession, primary: EdgeWindowController, domains: EmbeddedModules? = nil,
+                            boundary: PublicBoundaryAvoidance? = nil) {
+        self.init(host: host, primary: primary, domains: domains, boundary: boundary,
+                  navigation: .shared, missionControlReader: .init(), present: { $0.presentIfNeeded() })
         wallpaperMonitor = WallpaperRevealMonitor { [weak self] held in
             self?.setWallpaperHeld(held)
         }
@@ -143,11 +159,13 @@ import NearpaneCore
         stageMonitor = timer
     }
     init(host: HostSession, primary: EdgeWindowController, domains: EmbeddedModules? = nil,
+         boundary: PublicBoundaryAvoidance? = nil,
          navigation: NativeSidebarNavigation = .init(), missionControlReader: MissionControlVisibilityReader? = nil,
          present: @escaping (EdgeWindowController) -> Void) {
         self.navigation = navigation
         self.workRect = domains?.workRect
         self.domains = domains
+        self.boundary = boundary ?? domains?.boundary
         self.missionControlReader = missionControlReader
         missionControl = missionControlReader == nil ? .ordinary : .unknown
         self.fullscreen = FullscreenPresentation(host: host, domains: domains)
@@ -442,7 +460,7 @@ import NearpaneCore
               let presentation = controller.committedPresentation else { return }
         if primary { primaryPlacementChanged?() }
         let frame = presentation.frame
-        domains?.boundary?.updatePresentationFrame(
+        boundary?.updatePresentationFrame(
             .init(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height),
             on: presentation.display, screens: SystemScreens.geometry())
     }
@@ -711,7 +729,7 @@ import NearpaneCore
         guard let main = plans.first(where: \.primary) else {
             stopObservingClicks()
             primary.removePlacement(); fullscreen.hide()
-            domains?.boundary?.setPresentationFrames([:], screens: screens, fullscreenDisplays: boundaryFullscreen)
+            boundary?.setPresentationFrames([:], screens: screens, fullscreenDisplays: boundaryFullscreen)
             return
         }
         // Withdraw or move the unique domain panel before its old display presents a Space-only panel.
@@ -747,7 +765,7 @@ import NearpaneCore
             }
             place(controller, on: screen, plan: plan)
         }
-        domains?.boundary?.setPresentationFrames(committedPresentationFrames, screens: screens, fullscreenDisplays: boundaryFullscreen)
+        boundary?.setPresentationFrames(committedPresentationFrames, screens: screens, fullscreenDisplays: boundaryFullscreen)
         observeClicksIfNeeded()
         if let screen = screens.first(where: { $0.id == main.id }),
            displayID == nil || main.id == displayID {

@@ -16,6 +16,9 @@ public struct EdgeSurfaceView: View {
     @ViewState private var localDomainSelection = DualSurfaceSelection()
     @ViewState private var localNotebookEditorSession = NotebookTextEditor.Session()
     @ViewState private var localTaskBoardSession = TaskBoardSession()
+    #if canImport(NearpaneTray)
+    @ViewState private var localFileBoardSession = FileBoardSession()
+    #endif
     @ViewState private var fileDropTargeted = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -286,11 +289,11 @@ public struct EdgeSurfaceView: View {
                     domainSelection.closeDomain()
                 } label: {
                     Image(systemName: seam.symbol)
-                        .font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+                        .font(.system(size: 11, weight: .bold))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TrayCollapseStyle())
                 .help("收起截图板").accessibilityLabel("收起截图板")
                 .accessibilityIdentifier("tray-collapse-workspace")
                 .place(in: seam.rect)
@@ -334,7 +337,8 @@ public struct EdgeSurfaceView: View {
                 case BuiltinCatalog.files:
                     #if canImport(NearpaneTray)
                     if let files = modules?.fileTray {
-                        FileTraySurface(files, settings: settings, acceptDrop: acceptFileDrop,
+                        FileTraySurface(files, settings: settings,
+                            session: display?.fileBoardSession ?? localFileBoardSession, acceptDrop: acceptFileDrop,
                             onContentUse: { domainSelection.adoptCurrentDomain(BuiltinCatalog.files) })
                     }
                     #else
@@ -520,8 +524,17 @@ private extension View {
     }
 }
 
-/// The eight-point gap and four points of padding on either side are
-/// independent of the active buttons, thumbnails and outer resize grip.
+private struct TrayCollapseStyle: ButtonStyle {
+    @ViewState private var hovered = false
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(hovered || configuration.isPressed ? Color.primary : Color.secondary)
+            .background(Capsule().fill(Color.primary.opacity(configuration.isPressed ? 0.16 : (hovered ? 0.08 : 0))))
+            .onHover { hovered = $0 }
+    }
+}
+
+/// Use the gutter and adjacent six-point insets, never a thumbnail or camera.
 struct TrayCollapsePlacement {
     let rect: SurfaceRect
     let symbol: String
@@ -531,12 +544,12 @@ struct TrayCollapsePlacement {
         if column != nil || horizontal {
             let right = column == .right
             let x = right ? board.x - gap : board.x + board.width
-            rect = SurfaceRect(x: x - 4, y: board.y + (board.height - 40) / 2,
-                               width: gap + 8, height: 40)
+            rect = SurfaceRect(x: x - 6, y: board.y + (board.height - 44) / 2,
+                               width: gap + 12, height: 44)
             symbol = right ? "chevron.right" : "chevron.left"
         } else {
-            rect = SurfaceRect(x: board.x + (board.width - 40) / 2, y: board.y + board.height - 4,
-                               width: 40, height: gap + 8)
+            rect = SurfaceRect(x: board.x + (board.width - 44) / 2, y: board.y + board.height - 6,
+                               width: 44, height: gap + 12)
             symbol = "chevron.up"
         }
     }

@@ -33,6 +33,7 @@ public final class LyricAppModel: ObservableObject {
     // Never derive this fallback from a playing anchor or use it to authorize seeking.
     private var retainedPausedPositionMS: Int64?
     @Published public var actionMessage: String?
+    @Published public private(set) var playbackFeedback: LyricPlaybackFeedback?
     @Published public var lyricFailure: String?
     @Published public var presentation: LyricAuxiliaryPage?
     @Published public var controlsVisible = false
@@ -77,6 +78,7 @@ public final class LyricAppModel: ObservableObject {
     private var lyricRequestKind = LyricRequestKind.automatic
     private var timelineTask: Task<Void, Never>?
     private var commandTask: Task<Void, Never>?
+    private var playbackFeedbackTask: Task<Void, Never>?
     private var browseTask: Task<Void, Never>?
     private var artworkTask: Task<Void, Never>?
     private var startBarrier: Task<Bool, Never>?
@@ -167,6 +169,7 @@ public final class LyricAppModel: ObservableObject {
         guard ownsSession || startBarrier != nil else { return }
         stopping = true
         runID = UUID()
+        clearPlaybackFeedback()
         let task = Task { @MainActor [weak self] in
             guard let self else { return }
             defer { stopBarrier = nil; stopping = false }
@@ -282,6 +285,7 @@ public final class LyricAppModel: ObservableObject {
     }
     public func reconnect() {
         guard ownsSession, !stopping, !isPerformingCommand else { return }
+        clearPlaybackFeedback()
         let reconnectRun = runID
         isPerformingCommand = true
         actionMessage = nil
@@ -344,16 +348,51 @@ public final class LyricAppModel: ObservableObject {
     }
     public func perform(_ command: TransportCommand) {
         guard ownsSession, !stopping, !isPerformingCommand, let expected = snapshot.selection else { return }
+        clearPlaybackFeedback()
+        let commandRun = runID
         isPerformingCommand = true; actionMessage = nil
         commandTask = Task { [weak self, playback] in
             do { try await playback.perform(command, expected: expected) }
-            catch { if let self, self.isCurrent(expected) { self.actionMessage = error.localizedDescription } }
+            catch {
+                if let self, !Task.isCancelled, self.ownsSession, self.runID == commandRun {
+                    self.recordPlaybackFailure(error, for: expected)
+                }
+            }
             guard let self else { return }
             self.isPerformingCommand = false
             self.seekPreviewMS = nil
             self.commandTask = nil
             self.refreshFrame()
         }
+    }
+
+    /// Consume a real command result only for its original song/session. Later
+    /// lyrics work may update actionMessage without erasing this local result.
+    func recordPlaybackFailure(_ error: any Error, for expected: LyricDomain.Selection) {
+        guard isCurrent(expected) else { return }
+        clearPlaybackFeedback()
+        let feedback = LyricPlaybackFeedback(error: error, selection: expected)
+        actionMessage = feedback.detail
+        playbackFeedback = feedback
+        if isVisible, NSWorkspace.shared.isVoiceOverEnabled {
+            NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested,
+                userInfo: [.announcement: feedback.detail, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+        }
+        playbackFeedbackTask = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .seconds(8)) } catch { return }
+            self?.expirePlaybackFeedback(feedback.id)
+        }
+    }
+
+    func expirePlaybackFeedback(_ id: UUID) {
+        guard playbackFeedback?.id == id else { return }
+        clearPlaybackFeedback()
+    }
+
+    private func clearPlaybackFeedback() {
+        playbackFeedbackTask?.cancel(); playbackFeedbackTask = nil
+        if let feedback = playbackFeedback, actionMessage == feedback.detail { actionMessage = nil }
+        playbackFeedback = nil
     }
     public func togglePlayback() { perform(snapshot.state == .playing ? .pause : .play) }
     public func beginSeek() {
@@ -539,6 +578,7 @@ public final class LyricAppModel: ObservableObject {
     func receive(_ update: PlaybackSnapshot) {
         let metadataChanged = snapshot.selection != update.selection
         let changed = !Self.sameSession(snapshot.selection, update.selection)
+        if changed || snapshot.state != update.state { clearPlaybackFeedback() }
         if changed || update.state != .paused {
             pausedPanelContent = nil
         } else if snapshot.state == .playing, isVisible,
@@ -823,6 +863,7 @@ public final class LyricAppModel: ObservableObject {
     }
     private func settingsChanged(from previous: LyricSettings) {
         settings.save(to: defaults)
+        if settings.preferredPlayer != previous.preferredPlayer { clearPlaybackFeedback() }
         if settings.onlineLyrics != previous.onlineLyrics {
             let enabled = settings.onlineLyrics
             if !enabled {

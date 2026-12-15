@@ -58,10 +58,16 @@ struct TraySequence {
     }
 
     mutating func retainAfterFailure(_ id: UUID, chronology: [UUID], eligible: Set<UUID>) {
-        guard eligible.contains(id) else { return }
-        let retained = Set(defaultIDs).union([id])
-        defaultIDs = Array(chronology.filter { retained.contains($0) }.suffix(Self.defaultCapacity))
-        if displaced == id { displaced = nil; restoreAfter = nil }
+        retainAfterFailures([id], chronology: chronology, eligible: eligible)
+    }
+
+    mutating func retainAfterFailures(_ ids: Set<UUID>, chronology: [UUID], eligible: Set<UUID>) {
+        let restored = ids.intersection(eligible)
+        guard !restored.isEmpty else { return }
+        let retained = Set(defaultIDs).union(restored)
+        defaultIDs = Array(chronology.lazy.reversed().filter { retained.contains($0) }
+            .prefix(Self.defaultCapacity).reversed())
+        if let id = displaced, restored.contains(id) { displaced = nil; restoreAfter = nil }
     }
 
     mutating func reset() { self = Self() }

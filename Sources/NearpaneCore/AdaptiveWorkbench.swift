@@ -32,11 +32,15 @@ public struct WorkbenchViewport: Equatable, Sendable {
     public let column: SurfaceEdge?
     public let width: Double
     public let height: Double
+    /// Temporary system-space constraint. The selected domain and its saved
+    /// size remain owned by the session while the usable selector stays visible.
+    public let workspaceSuppressed: Bool
 
-    public init(width: Double, height: Double, column: SurfaceEdge? = nil) {
+    public init(width: Double, height: Double, column: SurfaceEdge? = nil, workspaceSuppressed: Bool = false) {
         self.column = column
         self.width = max(0, width)
         self.height = max(0, height)
+        self.workspaceSuppressed = workspaceSuppressed
     }
 
     /// Reserve the same minimum for a closed selector as for its eligible

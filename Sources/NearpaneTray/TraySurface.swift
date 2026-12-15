@@ -279,20 +279,30 @@ public struct TrayCaptureModeColumn: View {
                 let selected = module.captureSelection == action
                 Button { module.pressBoardMode(action) } label: {
                     ZStack {
-                        Image(systemName: action.symbol)
-                            .font(.system(size: 13, weight: selected ? .semibold : .regular))
-                            .opacity(selected ? 0 : 1)
                         if selected {
-                            TrayCancelCover(size: CGSize(width: segment, height: slot), mode: action)
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(Color.accentColor.opacity(0.14))
                                 .matchedGeometryEffect(id: "capture-cover", in: cover)
                                 .allowsHitTesting(false)
+                        }
+                        // The glyph remains in its original position as modes change.
+                        // The whole covered key cancels, including its lower X.
+                        Image(systemName: action.symbol)
+                            .font(.system(size: 13, weight: selected ? .semibold : .regular))
+                            .frame(width: segment - 2, height: 18)
+                            .offset(y: -3)
+                        if selected {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 10, weight: .bold))
+                                .offset(y: 15)
                         }
                     }
                     .frame(width: segment, height: slot)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CaptureSegmentStyle(selected: selected))
                 .accessibilityLabel(module.captureLabel(for: action))
+                .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityHint(selected ? module.activeCaptureFeedback ?? "" : "")
                 .accessibilityIdentifier(selected ? "tray-capture-cancel" : "tray-capture-mode-" + String(describing: action))
                 .id(action)
@@ -303,6 +313,27 @@ public struct TrayCaptureModeColumn: View {
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: module.captureSelection)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("截图方式")
+    }
+}
+
+private struct CaptureSegmentStyle: ButtonStyle {
+    let selected: Bool
+    @ViewState private var hovered = false
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        let emphasis = configuration.isPressed ? 0.18 : (hovered ? 0.09 : 0)
+        return configuration.label
+            .foregroundStyle(selected && contrast != .increased ? Color.accentColor : Color.primary)
+            .background(shape.fill(Color.primary.opacity(emphasis)))
+            .overlay {
+                if selected || hovered || configuration.isPressed {
+                    shape.strokeBorder(Color.primary.opacity(contrast == .increased ? 0.68 : 0.25))
+                        .allowsHitTesting(false)
+                }
+            }
+            .onHover { hovered = $0 }
     }
 }
 

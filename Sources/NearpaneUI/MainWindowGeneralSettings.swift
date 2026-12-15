@@ -87,6 +87,7 @@ struct PublicBoundarySettings: View {
     var includesFullscreenAccess = false
     var showsBehaviorToggle = true
     var openPermissions: (() -> Void)? = nil
+    var minimizeSidebar: (() -> Void)? = nil
 
     var body: some View {
         Section("窗口") {
@@ -107,6 +108,22 @@ struct PublicBoundarySettings: View {
                             .accessibilityIdentifier("settings-public-boundary-authorize")
                     } else {
                         Button("打开系统设置…") { boundary.openPermissionSettings() }
+                    }
+                }
+            }
+            if boundary.enabled && !boundary.needsPermission && !boundary.recoveringAfterQuit,
+               let issue = boundary.adjustmentIssue {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(issue).font(.caption).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("settings-public-boundary-adjustment-issue")
+                    HStack {
+                        if let minimizeSidebar {
+                            Button("收起侧栏", action: minimizeSidebar)
+                                .help("保留侧栏宽度与资料，让普通窗口有更多空间。")
+                                .accessibilityIdentifier("settings-public-boundary-minimize")
+                        }
+                        Button("重试避让") { Task { await boundary.retryAdjustments() } }
+                            .accessibilityIdentifier("settings-public-boundary-retry")
                     }
                 }
             }

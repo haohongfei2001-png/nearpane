@@ -2,6 +2,7 @@ import AppKit
 import CryptoKit
 import Darwin
 import Foundation
+import Observation
 import RiftletAdapters
 import RiftletCore
 import UniformTypeIdentifiers
@@ -27,9 +28,62 @@ enum SavedFileAttachmentOutcome: Equatable, Sendable {
 
 enum SavedFileAttachmentError: Error { case fileUnavailable, fileTooLarge, permissionDenied, permissionUnconfirmed }
 
+/// The visible operation and its last cancellable boundary share the main
+/// actor. A cancel accepted here cannot race a later commit into the draft.
+@MainActor @Observable final class SavedFileAttachmentProgress {
+    enum Phase { case waiting, preparing, transferring, submitting, cancelling }
+    private(set) var phase = Phase.waiting
+    private(set) var fraction: Double?
+
+    var canCancel: Bool { phase == .preparing || phase == .transferring }
+    var message: String {
+        switch phase {
+        case .waiting: "正在附加…"
+        case .preparing: "正在准备…"
+        case .transferring: "正在传送 \(Int((fraction ?? 0) * 100))%"
+        case .submitting: "正在确认草稿…"
+        case .cancelling: "正在取消…"
+        }
+    }
+
+    func prepare() { if phase == .waiting { phase = .preparing } }
+
+    func transferred(_ count: Int64, total: Int64) {
+        guard phase != .cancelling && phase != .submitting else { return }
+        let next = total > 0 ? min(1, Double(count) / Double(total)) : 1
+        phase = .transferring
+        // A large file can contain thousands of chunks. Update visible
+        // progress by percent, not by every bridge acknowledgement.
+        if fraction == nil || Int(next * 100) != Int((fraction ?? 0) * 100) { fraction = next }
+    }
+
+    @discardableResult func requestCancellation() -> Bool {
+        guard canCancel else { return false }
+        phase = .cancelling
+        return true
+    }
+
+    func beginSubmission() throws {
+        guard phase != .cancelling else { throw CancellationError() }
+        phase = .submitting
+        fraction = nil
+    }
+}
+
 @MainActor protocol SavedFileAttaching: AnyObject {
     func prepare()
     func attach(_ file: SavedTrayFile, root: URL, eventUptime: TimeInterval) throws -> Task<SavedFileAttachmentOutcome, Error>
+    func attach(_ file: SavedTrayFile, root: URL, eventUptime: TimeInterval,
+                progress: SavedFileAttachmentProgress) throws -> Task<SavedFileAttachmentOutcome, Error>
+}
+
+extension SavedFileAttaching {
+    func attach(_ file: SavedTrayFile, root: URL, eventUptime: TimeInterval,
+                progress: SavedFileAttachmentProgress) throws -> Task<SavedFileAttachmentOutcome, Error> {
+        // A service without a witnessed pre-commit boundary remains usable,
+        // but its pending operation must not advertise cancellability.
+        try attach(file, root: root, eventUptime: eventUptime)
+    }
 }
 
 /// Keep the user's browser remembered before the Host takes focus. Preparing
@@ -53,10 +107,16 @@ enum SavedFileAttachmentError: Error { case fileUnavailable, fileTooLarge, permi
     }
 
     func attach(_ file: SavedTrayFile, root: URL, eventUptime: TimeInterval) throws -> Task<SavedFileAttachmentOutcome, Error> {
+        try attach(file, root: root, eventUptime: eventUptime, progress: SavedFileAttachmentProgress())
+    }
+
+    func attach(_ file: SavedTrayFile, root: URL, eventUptime: TimeInterval,
+                progress: SavedFileAttachmentProgress) throws -> Task<SavedFileAttachmentOutcome, Error> {
         // A cold first click loads only the small signed program. Do not await
         // its prewarm and accidentally choose another browser after that wait.
         let program = try self.program ?? SavedFileAttachmentProgram.load()
         self.program = program
+        progress.prepare()
         guard let process = focus.processForClick() else { throw WebAdapterError.browserNotFrontmost }
         let target: Task<TargetLease, Error>
         do { target = try executor.targetForUserClick(program: program, process: process, eventUptime: eventUptime) }
@@ -70,7 +130,7 @@ enum SavedFileAttachmentError: Error { case fileUnavailable, fileTooLarge, permi
                 return try Self.permissionResult(state)
             }
         }
-        return Self.transfer(file, root: root, target: target, executor: executor, program: program)
+        return Self.transfer(file, root: root, target: target, executor: executor, program: program, progress: progress)
     }
 
     static func permissionResult(_ state: AutomationPermissionState) throws -> SavedFileAttachmentOutcome {
@@ -85,7 +145,8 @@ enum SavedFileAttachmentError: Error { case fileUnavailable, fileTooLarge, permi
     /// The click already chose a specific draft. Prepare the file concurrently,
     /// but take ownership of that draft before any file error can escape.
     static func transfer(_ file: SavedTrayFile, root: URL, target: Task<TargetLease, Error>,
-                         executor: any WebClickTargetPinning, program: WebPageProgram)
+                         executor: any WebClickTargetPinning, program: WebPageProgram,
+                         progress: SavedFileAttachmentProgress? = nil)
         -> Task<SavedFileAttachmentOutcome, Error> {
         Task {
             let source = Task.detached(priority: .userInitiated) {
@@ -101,7 +162,8 @@ enum SavedFileAttachmentError: Error { case fileUnavailable, fileTooLarge, permi
                 try Task.checkCancellation()
                 let reader = try await source.value
                 try Task.checkCancellation()
-                return try await SavedFileAttachmentTransport.send(reader, target: lease, executor: executor, program: program)
+                return try await SavedFileAttachmentTransport.send(reader, target: lease, executor: executor,
+                                                                    program: program, progress: progress)
             } onCancel: {
                 source.cancel()
                 target.cancel()
@@ -183,7 +245,8 @@ enum SavedFileAttachmentTransport {
     }
 
     static func send(_ reader: SavedFileAttachmentReader, target: TargetLease,
-                     executor: any WebBridgeExecutor, program: WebPageProgram) async throws -> SavedFileAttachmentOutcome {
+                     executor: any WebBridgeExecutor, program: WebPageProgram,
+                     progress: SavedFileAttachmentProgress? = nil) async throws -> SavedFileAttachmentOutcome {
         guard (1...256 * 1024).contains(program.maximumChunkBytes) else { throw WebAdapterError.programUnavailable }
         let file = reader.metadata
         let identity = ObservationIdentity(operationID: UUID(), assetID: file.id, attempt: 1, assetSHA256: file.sha256, target: target)
@@ -203,15 +266,23 @@ enum SavedFileAttachmentTransport {
         }
         do {
             try Task.checkCancellation()
+            await progress?.transferred(0, total: file.byteCount)
             try acknowledge(await executor.execute(command(.begin), program: program), next: 0)
             var index = 0
+            var sent: Int64 = 0
             while let bytes = try await reader.nextChunk(maximumBytes: program.maximumChunkBytes) {
                 try Task.checkCancellation()
                 try acknowledge(await executor.execute(command(.chunk, index: index, data: bytes), program: program), next: index + 1)
                 index += 1
+                sent += Int64(bytes.count)
+                await progress?.transferred(sent, total: file.byteCount)
             }
             try await reader.finish()
             try Task.checkCancellation()
+            // Atomically close the UI cancellation window before entering the
+            // existing commit/observe-only boundary. A late user action cannot
+            // claim to retract bytes the receiving draft may already have used.
+            try await progress?.beginSubmission()
             // From this line on a missing response is uncertainty, never a
             // reason to submit again or fall back to clipboard/paste input.
             let first = try? await executor.execute(command(.commit, index: index), program: program)

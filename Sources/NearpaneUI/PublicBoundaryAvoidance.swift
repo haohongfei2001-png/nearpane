@@ -65,6 +65,7 @@ public final class PublicBoundaryAvoidance {
     public private(set) var managedCount = 0
     public private(set) var pendingRecoveryCount = 0
     public private(set) var recoveringAfterQuit = false
+    public private(set) var adjustmentIssue: String?
     @ObservationIgnored private weak var host: HostSession?
     @ObservationIgnored private var timer: Task<Void, Never>?
     @ObservationIgnored private let directory: URL
@@ -155,6 +156,7 @@ public final class PublicBoundaryAvoidance {
                                                     attributes: [.posixPermissions: 0o700])
             try JSONEncoder().encode(Preferences(enabled: value)).write(to: directory.appendingPathComponent("preferences.json"), options: .atomic)
             enabled = value; preferenceIssue = nil; preferenceSaveIssue = nil
+            adjustmentIssue = nil
             // This is the only operation that resumes avoidance after an
             // interrupted quit. A background retry must not change a preference.
             preferenceRevision += 1
@@ -181,6 +183,17 @@ public final class PublicBoundaryAvoidance {
         scheduleRefresh(immediate: true)
     }
 
+    /// An explicit retry may reconsider an application's earlier size refusal.
+    /// It never discards its original frame, rewrites a preference, or resumes
+    /// avoidance while the Host is still restoring windows after a failed quit.
+    public func retryAdjustments() async {
+        guard enabled, !finishing, !recoveringAfterQuit else { return }
+        let revision = preferenceRevision
+        await worker.retryAdjustments()
+        guard enabled, !finishing, !recoveringAfterQuit, revision == preferenceRevision else { return }
+        scheduleRefresh(immediate: true)
+    }
+
     /// Compare only committed work areas, not raw panel rectangles. Coalesce
     /// sizing callbacks with AX notifications and invalidate any stale batch.
     public func configurationChanged(screens: [ScreenGeometry]) {
@@ -204,6 +217,12 @@ public final class PublicBoundaryAvoidance {
 
     func updatePresentationFrame(_ frame: SurfaceRect, on display: String, screens: [ScreenGeometry]) {
         setPresentationFrames([display: frame], screens: screens, fullscreenDisplays: presentation.fullscreenDisplays)
+    }
+
+    /// The last work area selected by the committed presentation path, in
+    /// Accessibility coordinates. Reading this never publishes preview frames.
+    public func committedWorkArea(on display: String) -> SurfaceRect? {
+        observedReservations?.first { $0.displayID == display }?.ordinary
     }
 
     private func scheduleRefresh(immediate: Bool = false, settling: Bool = false) {
@@ -280,6 +299,10 @@ public final class PublicBoundaryAvoidance {
 
     private func apply(_ report: PublicBoundaryReport) {
         managedCount = report.managed; pendingRecoveryCount = report.pending
+        if let unavailable = report.unavailable {
+            adjustmentIssue = unavailable > 0 ? report.message : nil
+        }
+        if report.recoveryBlocked && enabled && !recoveringAfterQuit { adjustmentIssue = report.message }
         if recoveringAfterQuit {
             status = report.pending > 0 || report.recoveryBlocked
                 ? "正在恢复窗口；已恢复窗口保持原位。" + report.message + "稍后请重试退出 Nearpane。"
@@ -326,10 +349,14 @@ struct PublicBoundaryReport: Sendable {
     let message: String
     var recoveryBlocked = false
     var needsFollowup = false
+    // nil means this was a pause/recovery report, not a completed adjustment
+    // observation. Do not briefly dismiss an unresolved issue on every drag.
+    var unavailable: Int? = nil
 }
 
 protocol PublicBoundaryWorking: Sendable {
     nonisolated func setPreference(enabled: Bool, revision: UInt64)
+    func retryAdjustments() async
     func tick(processes: [PublicBoundaryProcess], reservations: [PublicBoundaryReservation], visibleAreas: [SurfaceRect],
               enabled: Bool, preferenceRevision: UInt64, trusted: Bool) async -> PublicBoundaryReport
     func finish(processes: [PublicBoundaryProcess], visibleAreas: [SurfaceRect],
@@ -338,6 +365,7 @@ protocol PublicBoundaryWorking: Sendable {
 
 extension PublicBoundaryWorking {
     nonisolated func setPreference(enabled: Bool, revision: UInt64) {}
+    func retryAdjustments() async {}
 }
 
 /// The actor performs bounded synchronous AX calls. A small shared intent value
@@ -495,6 +523,8 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
     init(directory: URL) { self.directory = directory }
     deinit { if lease >= 0 { _ = flock(lease, LOCK_UN); _ = Darwin.close(lease) } }
 
+    func retryAdjustments() { refusedAdjustments.removeAll() }
+
     private func readJournal() throws -> [String: PublicBoundaryRecord] {
         guard isUnredirectedBoundaryPath(directory) else { throw CocoaError(.fileReadNoPermission) }
         var metadata = stat()
@@ -628,7 +658,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         if allowAvoidance && reservations.isEmpty && entries.isEmpty {
             // All active docked displays may be fullscreen. Do not restore
             // off-Space windows behind the user's back on every Space change.
-            return report("当前没有需要避让的桌面边缘。")
+            return report("当前没有需要避让的桌面边缘。", unavailable: 0)
         }
         guard trusted else {
             invalidateGeometryObservations()
@@ -686,6 +716,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 try commitRetirements(closed)
             }
             lastReservations = reservations
+            issue = nil
             var unavailable = unmatchedVisibleFrames.filter {
                 (try? PublicBoundaryPolicy.correction($0, reservations: reservations)) != nil
             }.count
@@ -717,7 +748,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 }
                 if let refused = refusedAdjustments[window.id], PublicBoundaryPolicy.close(refused.frame, window.frame),
                    PublicBoundaryPolicy.close(refused.target, target) {
-                    unavailable += 1; continue
+                    unavailable += 1; issue = "应用未接受所需尺寸，可收起侧栏或稍后重试。"; continue
                 }
                 guard settable(window.element, from: window.frame, to: target) else {
                     unavailable += 1; issue = "应用未允许调整这扇窗口。"; continue
@@ -749,7 +780,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             awaitingAdjustmentConfirmation = awaitingAdjustmentConfirmation.filter { entries[$0.key] == $0.value }
             appliedGeometry.retain(Set(awaitingAdjustmentConfirmation.keys))
             return report(unavailable > 0 ? "有 \(unavailable) 扇窗口未完成避让：\(issue ?? "应用未接受尺寸调整")" :
-                "窗口避让已开启，已调整 \(entries.count) 扇普通窗口。原生全屏不预留边缘。")
+                "窗口避让已开启，已调整 \(entries.count) 扇普通窗口。原生全屏不预留边缘。", unavailable: unavailable)
         } catch { return report("窗口恢复记录未能保存，已停止调整。" + error.localizedDescription) }
     }
 
@@ -800,9 +831,9 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         loaded = false
     }
 
-    private func report(_ message: String) -> PublicBoundaryReport {
+    private func report(_ message: String, unavailable: Int? = nil) -> PublicBoundaryReport {
         .init(managed: entries.count, pending: entries.count, message: message,
-              recoveryBlocked: recoveryCommitPending, needsFollowup: needsFollowup)
+              recoveryBlocked: recoveryCommitPending, needsFollowup: needsFollowup, unavailable: unavailable)
     }
 
     private func recoveryMessage() -> String {

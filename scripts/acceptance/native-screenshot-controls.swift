@@ -329,11 +329,26 @@ private struct Surface {
             return result
         }
         marker.sharingType = .none; marker.orderFrontRegardless(); control.reset(tag)
-        let point = CGPoint(x: display.midX, y: display.midY)
-        // At this point even a chooser that ignores NSPanel can only select our
-        // normal blue window, rather than a covered private window.
-        let foreignAtPoint = before.filter { $0.pid != getpid() && $0.layer >= 0 && $0.frame.contains(point) }
-        guard foreignAtPoint.isEmpty else { result["reason"] = "unowned-window-at-click-point"; return result }
+        // A system cursor or HUD can cover the exact display centre. Sample
+        // only the interior of the owned cancel button. Every point still has
+        // to pass both the window inventory and the final AX hit check.
+        guard let hitFrame = before.first(where: {
+            $0.pid == getpid() && $0.id == CGWindowID(marker.windowNumber)
+        })?.frame else { result["reason"] = "owned-control-unavailable"; return result }
+        let candidates = [(0.5, 0.5), (0.25, 0.5), (0.75, 0.5), (0.5, 0.25), (0.5, 0.75)].map {
+            CGPoint(x: hitFrame.minX + hitFrame.width * CGFloat($0.0),
+                    y: hitFrame.minY + hitFrame.height * CGFloat($0.1))
+        }
+        let others = before.filter { $0.pid != getpid() && $0.layer >= 0 }
+        guard let point = candidates.first(where: { candidate in
+            display.contains(candidate) && hitFrame.insetBy(dx: 8, dy: 8).contains(candidate)
+                && !others.contains(where: { $0.frame.contains(candidate) })
+        }) else {
+            result["reason"] = "unowned-window-at-click-point"
+            result["coveredControlLevels"] = Array(Set(others.filter { $0.frame.intersects(hitFrame) }.map(\.layer))).sorted()
+            return result
+        }
+        result["ownedControlPoint"] = [Double(point.x), Double(point.y)]
         let output = images.appendingPathComponent("interactive-" + mode + ".png")
         defer { control.cancel = nil; try? FileManager.default.removeItem(at: output) }
         do {

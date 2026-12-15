@@ -34,11 +34,17 @@ public final class FileTrayModule: HostModule {
     // owns its progress indicator, even if an older delivery is still settling.
     private var attachmentRequests: [UUID: UUID] = [:]
     private(set) var attachmentIssues: [UUID: String] = [:]
+    private(set) var attachmentProgress: [UUID: SavedFileAttachmentProgress] = [:]
+    private var confirmedRequests: [UUID: UUID] = [:]
     var attachingFileIDs: Set<UUID> { Set(attachmentRequests.keys) }
+    var confirmedFileIDs: Set<UUID> { Set(confirmedRequests.keys) }
     private(set) var attachmentFeedback: String?
-    private(set) var confirmedFileID: UUID?
+    var confirmedFileID: UUID? {
+        guard let file = latestAttachment?.file.id, confirmedRequests[file] != nil else { return nil }
+        return file
+    }
     private var attachmentNeedsAttention = false
-    @ObservationIgnored private var clearConfirmation: Task<Void, Never>?
+    @ObservationIgnored private var clearConfirmations: [UUID: Task<Void, Never>] = [:]
     private(set) var attachments = 0
     private(set) var files: [SavedTrayFile] = []
     private(set) var archivedFiles: [SavedTrayFile] = [] {
@@ -86,12 +92,13 @@ public final class FileTrayModule: HostModule {
         clearAttachmentFeedback()
     }
     private func clearAttachmentFeedback() {
-        clearConfirmation?.cancel()
-        clearConfirmation = nil
-        confirmedFileID = nil
         attachmentNeedsAttention = false
         latestAttachment = nil
         attachmentFeedback = nil
+    }
+    private func clearConfirmation(for id: UUID) {
+        clearConfirmations.removeValue(forKey: id)?.cancel()
+        confirmedRequests[id] = nil
     }
     private func beginImport() -> UInt64 {
         beginAction()
@@ -173,7 +180,7 @@ public final class FileTrayModule: HostModule {
         attachmentService?.prepare()
     }
     deinit {
-        clearConfirmation?.cancel()
+        for clear in clearConfirmations.values { clear.cancel() }
         expiry?.cancel()
         for entry in attachmentTasks.values { entry.task.cancel() }
         for (center, observer) in downloadObservers { center.removeObserver(observer) }
@@ -188,6 +195,10 @@ public final class FileTrayModule: HostModule {
         beginAction()
         attachmentRequests.removeAll()
         attachmentIssues.removeAll()
+        attachmentProgress.removeAll()
+        for clear in clearConfirmations.values { clear.cancel() }
+        clearConfirmations.removeAll()
+        confirmedRequests.removeAll()
         importRevision = actionRevision
         mutationRevision = actionRevision
         pendingImport = nil
@@ -217,14 +228,18 @@ public final class FileTrayModule: HostModule {
         let request = UUID(), token = generation
         beginAction()
         latestAttachment = (request, file)
+        clearConfirmation(for: file.id)
         attachmentRequests[file.id] = request
         attachmentIssues[file.id] = nil
+        let progress = SavedFileAttachmentProgress()
+        attachmentProgress[file.id] = progress
         attachmentFeedback = "正在附加“\(file.url.lastPathComponent)”…"
         do {
             guard let attachmentService else { throw WebAdapterError.programUnavailable }
             // Freeze the receiver synchronously with this action, before any
             // source hashing, asynchronous file read or later user navigation.
-            let operation = try attachmentService.attach(file, root: savedFilesDirectory, eventUptime: eventUptime)
+            let operation = try attachmentService.attach(file, root: savedFilesDirectory,
+                                                         eventUptime: eventUptime, progress: progress)
             attachmentTasks[request] = (file.id, operation)
             attachments += 1
             Task {
@@ -236,7 +251,8 @@ public final class FileTrayModule: HostModule {
                 do {
                     let outcome = try await operation.value
                     guard active, token == generation else { return }
-                    finishAttachment(request, file: file, message: outcome.message, needsAttention: outcome != .submitted)
+                    finishAttachment(request, file: file, message: outcome.message,
+                                     needsAttention: outcome != .submitted, confirmed: outcome == .submitted)
                 } catch {
                     guard active, token == generation else { return }
                     reportAttachmentError(error, file: file, request: request)
@@ -245,22 +261,35 @@ public final class FileTrayModule: HostModule {
         } catch { reportAttachmentError(error, file: file, request: request) }
     }
 
+    func cancelAttachment(_ file: SavedTrayFile) {
+        guard archivedFiles.contains(file), let request = attachmentRequests[file.id],
+              let operation = attachmentTasks[request],
+              attachmentProgress[file.id]?.requestCancellation() == true else { return }
+        operation.task.cancel()
+        if latestAttachment?.request == request {
+            attachmentFeedback = "正在取消“\(file.url.lastPathComponent)”的附加…"
+        }
+    }
+
     // The shared notice belongs to the latest user action. An earlier failure
-    // still belongs to its own copy, unless that copy was retried or removed.
-    private func finishAttachment(_ request: UUID, file: SavedTrayFile, message: String, needsAttention: Bool) {
+    // or success still belongs to its own copy, unless retried or removed.
+    private func finishAttachment(_ request: UUID, file: SavedTrayFile, message: String,
+                                  needsAttention: Bool, confirmed: Bool = false) {
         guard attachmentRequests[file.id] == request else { return }
         attachmentRequests[file.id] = nil
+        attachmentProgress[file.id] = nil
         attachmentIssues[file.id] = needsAttention ? message : nil
+        if confirmed {
+            confirmedRequests[file.id] = request
+            clearConfirmations[file.id] = Task { [weak self] in
+                do { try await Task.sleep(for: .seconds(2)) } catch { return }
+                guard let self, self.confirmedRequests[file.id] == request else { return }
+                self.confirmedRequests[file.id] = nil
+                self.clearConfirmations[file.id] = nil
+            }
+        }
         if latestAttachment?.request == request {
             attachmentNeedsAttention = needsAttention
-            if !needsAttention {
-                confirmedFileID = file.id
-                clearConfirmation = Task { [weak self] in
-                    do { try await Task.sleep(for: .seconds(2)) } catch { return }
-                    guard let self, self.latestAttachment?.request == request else { return }
-                    self.confirmedFileID = nil
-                }
-            }
             attachmentFeedback = "“\(file.url.lastPathComponent)”" + message
         }
     }
@@ -298,7 +327,7 @@ public final class FileTrayModule: HostModule {
         default:
             notice = "这次未能附加，文件已保留，可直接重试。"
         }
-        finishAttachment(request, file: file, message: notice, needsAttention: true)
+        finishAttachment(request, file: file, message: notice, needsAttention: !(error is CancellationError))
     }
 
     public func setCollectDownloads(_ enabled: Bool) {
@@ -444,13 +473,16 @@ public final class FileTrayModule: HostModule {
         for id in ids {
             attachmentRequests[id] = nil
             attachmentIssues[id] = nil
+            attachmentProgress[id] = nil
+            clearConfirmation(for: id)
         }
         for entry in attachmentTasks.values where ids.contains(entry.file) { entry.task.cancel() }
     }
 
     private func reconcileAttachments(with inventory: TrayFileInventory) {
-        guard !attachmentTasks.isEmpty || !attachmentIssues.isEmpty || latestAttachment != nil else { return }
+        guard !attachmentTasks.isEmpty || !attachmentIssues.isEmpty || !confirmedRequests.isEmpty || latestAttachment != nil else { return }
         var tracked = Set(attachmentTasks.values.map(\.file)).union(attachmentIssues.keys)
+        tracked.formUnion(confirmedRequests.keys)
         if let latestAttachment { tracked.insert(latestAttachment.file.id) }
         var previous: [UUID: SavedTrayFile] = [:]
         for file in archivedFiles where tracked.contains(file.id) { previous[file.id] = file }
@@ -807,6 +839,33 @@ private struct FileBoardScrollSample: Equatable {
     let padding: CGFloat
 }
 
+/// One reading position per presentation surface. Replacing the visible board
+/// must not replace the user's place in its file history or acquire focus.
+@MainActor @Observable public final class FileBoardSession {
+    private(set) var anchor: FileBoardAnchor?
+    @ObservationIgnored private var offsetFromRow: CGFloat = 0
+
+    public init() {}
+
+    func restoredOffset(in files: [SavedTrayFile], padding: CGFloat) -> CGFloat? {
+        guard let restored = anchor?.restored(in: files) else { return nil }
+        return padding + CGFloat(restored.row) * FileBoardAnchor.pitch + offsetFromRow
+    }
+
+    func remember(_ files: [SavedTrayFile], y: CGFloat, end: CGFloat,
+                  padding: CGFloat, leadingSpace: Bool) {
+        guard y < end - 0.5,
+              let next = FileBoardAnchor.capture(files, at: y, padding: padding, leadingSpace: leadingSpace) else {
+            anchor = nil
+            offsetFromRow = 0
+            return
+        }
+        // Pixel motion within a row does not need to invalidate the grid.
+        offsetFromRow = y - padding - CGFloat(next.row) * FileBoardAnchor.pitch
+        if anchor != next { anchor = next }
+    }
+}
+
 public struct FileTraySurface: View {
     let module: FileTrayModule
     let settings: DisplaySettings
@@ -815,13 +874,18 @@ public struct FileTraySurface: View {
     @FileBoardState private var targeted = false
     @FileBoardState private var hints: [UUID: String] = [:]
     @FileBoardState private var latestVersionIDs = Set<UUID>()
-    @FileBoardState private var historyAnchor: FileBoardAnchor?
+    @FileBoardState private var preciseTimestampIDs = Set<UUID>()
+    @FileBoardState private var previewFile: SavedTrayFile?
+    @FileBoardState private var session: FileBoardSession
     @FileBoardState private var position = ScrollPosition()
+    @FileBoardState private var restoredViewport = false
     public init(_ module: FileTrayModule, settings: DisplaySettings = .init(),
+                session: FileBoardSession = FileBoardSession(),
                 acceptDrop: (([NSItemProvider]) -> Bool)? = nil,
                 onContentUse: @escaping () -> Void = {}) {
         self.module = module; self.settings = settings; self.acceptDrop = acceptDrop
         self.onContentUse = onContentUse
+        _session = State(initialValue: session)
     }
     public var body: some View {
         GeometryReader { geometry in
@@ -829,7 +893,7 @@ public struct FileTraySurface: View {
             let gap = settings.points(.columnGap, in: geometry.size.width)
             let files = module.archivedFiles
             let revision = module.archiveRevision
-            let anchor = historyAnchor?.restored(in: files)
+            let anchor = session.anchor?.restored(in: files)
             let leading = anchor?.leadingSpace ?? module.leadingHalfRow
             let compactNotice = TrayLayout.noticeAtSide(height: geometry.size.height,
                 padding: padding, notice: CGFloat(module.feedbackHeight))
@@ -850,7 +914,9 @@ public struct FileTraySurface: View {
                             let nearby = files[max(0, index - 5)..<min(files.count, index + 6)]
                             FileBoardItem(module: module, file: file, originHint: hints[file.id],
                                 title: FileBoardTitle.label(file, among: nearby, width: titleWidth),
-                                isLatestVersion: latestVersionIDs.contains(file.id), onContentUse: onContentUse)
+                                isLatestVersion: latestVersionIDs.contains(file.id),
+                                preciseTimestamp: preciseTimestampIDs.contains(file.id), onContentUse: onContentUse,
+                                onPreview: { onContentUse(); previewFile = file })
                         }
                         if module.hasOnlyHistory {
                             Color.clear.frame(height: 63).accessibilityHidden(true)
@@ -866,26 +932,25 @@ public struct FileTraySurface: View {
                         revision: revision, padding: padding)
                 } action: { old, new in
                     let revised = old.revision != new.revision || old.end != new.end || old.padding != new.padding
+                    let entering = !restoredViewport
+                    // The first layout can precede the lazy grid's measured
+                    // content. Do not replace a saved history position with it.
+                    guard module.active, new.end > 0 || files.count <= 4 else { return }
+                    restoredViewport = true
                     var y = new.y
-                    if revised {
-                        guard let historyAnchor, let anchor else {
-                            self.historyAnchor = nil
-                            return
+                    if entering || revised {
+                        // The latest end follows SwiftUI's bottom anchor. A
+                        // history session instead restores its own partial row,
+                        // even when inventory or padding changed while away.
+                        guard session.anchor != nil else { return }
+                        if let restored = session.restoredOffset(in: files, padding: new.padding) {
+                            y = min(new.end, max(0, restored))
+                            if abs(y - new.y) > 0.5 { position.scrollTo(y: y) }
                         }
-                        // Only compensate actual layout motion. Feeding a row ID
-                        // back on every wheel event would snap partial rows.
-                        let delta = CGFloat(anchor.row - historyAnchor.row) * FileBoardAnchor.pitch
-                        y = min(new.end, max(0, old.y + delta + new.padding - old.padding))
-                        if abs(y - new.y) > 0.5 { position.scrollTo(y: y) }
                     }
-                    if y >= new.end - 0.5 {
-                        if historyAnchor != nil {
-                            historyAnchor = nil
-                            if leading != module.leadingHalfRow { position.scrollTo(edge: .bottom) }
-                        }
-                    } else {
-                        let next = FileBoardAnchor.capture(files, at: y, padding: padding, leadingSpace: leading)
-                        if historyAnchor != next { historyAnchor = next }
+                    session.remember(files, y: y, end: new.end, padding: new.padding, leadingSpace: leading)
+                    if session.anchor == nil, leading != module.leadingHalfRow {
+                        position.scrollTo(edge: .bottom)
                     }
                 }
                 .scrollIndicators(.never)
@@ -896,6 +961,7 @@ public struct FileTraySurface: View {
                     guard let snapshot = try? await module.archiveSnapshot(matching: ""), !Task.isCancelled else { return }
                     hints = snapshot.originHints
                     latestVersionIDs = snapshot.latestVersionIDs
+                    preciseTimestampIDs = snapshot.preciseTimestampIDs
                 }
                 if module.showingImportProgress {
                     HStack(spacing: 6) {
@@ -925,6 +991,9 @@ public struct FileTraySurface: View {
             }
             .accessibilityElement(children: .contain).accessibilityLabel("文件板，可拖入文件")
             .accessibilityIdentifier("file-board-content")
+        }
+        .popover(item: $previewFile) { file in
+            FileQuickLookSheet(file: file, savedFilesDirectory: module.savedFilesDirectory)
         }
     }
 }
@@ -966,15 +1035,24 @@ struct FileBoardOrigin: Equatable {
     let source: String
 }
 
-/// The origin line has a fixed place in the existing 63pt tile. Never let
-/// the latest marker or a long directory truncate a six-character identifier
-/// before the optional directory is removed.
+/// Same-source copies need a human version cue in the existing 63pt tile.
+/// Keep the stable record code in details/search, not ahead of collection time.
 struct FileBoardOriginLine: View {
     let origin: FileBoardOrigin
     let isLatest: Bool
+    var importTime: String? = nil
 
     var body: some View {
-        if let code = origin.code {
+        if origin.code != nil, let importTime {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 3) {
+                    Text(verbatim: importTime).fixedSize()
+                    latest
+                }
+                Text(verbatim: importTime).lineLimit(1).truncationMode(.middle)
+            }
+            .font(.caption2).foregroundStyle(.secondary)
+        } else if let code = origin.code {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 3) {
                     Text(verbatim: code).fixedSize()
@@ -1046,47 +1124,80 @@ struct FileBoardOriginLine: View {
     let originHint: String?
     let title: String
     let isLatestVersion: Bool
+    let preciseTimestamp: Bool
     let onContentUse: () -> Void
+    let onPreview: () -> Void
 
     private var originLabel: String {
         guard let originHint else { return isLatestVersion ? "最新版本" : "" }
         return file.accessibleOrigin(originHint) + (isLatestVersion ? "，最新版本" : "")
     }
     private var helpText: String {
-        let title = "点击附加到草稿；也可拖出使用。\n" + file.url.lastPathComponent
+        let title = "点击附加到草稿；可拖出或右键快速查看。\n" + file.url.lastPathComponent + "\n" + file.collectionDescription
         let description = originHint == nil ? title : title + "\n" + originLabel
-        return module.attachmentIssues[file.id].map { $0 + "\n" + description } ?? description
+        let status = module.attachmentProgress[file.id]?.message ?? module.attachmentIssues[file.id]
+        return status.map { $0 + "\n" + description } ?? description
     }
 
     var body: some View {
+        let progress = module.attachmentProgress[file.id]
         Button { onContentUse(); module.attach(file) } label: {
             VStack(spacing: 3) {
                 SavedFileIcon(url: file.url, size: 28)
                     .overlay {
-                        if module.attachingFileIDs.contains(file.id) { ProgressView().controlSize(.small) }
+                        if let progress {
+                            ProgressView(value: progress.fraction).controlSize(.small)
+                                .accessibilityLabel(progress.message)
+                        }
                     }
                     .overlay(alignment: .bottomTrailing) {
                         if module.attachmentIssues[file.id] != nil {
                             Image(systemName: "exclamationmark.circle.fill").symbolRenderingMode(.palette)
                                 .foregroundStyle(.white, .orange).accessibilityHidden(true)
-                        } else if module.confirmedFileID == file.id {
+                        } else if module.confirmedFileIDs.contains(file.id) {
                             Image(systemName: "checkmark.circle.fill").symbolRenderingMode(.palette)
                                 .foregroundStyle(.white, .green).accessibilityHidden(true)
                         }
                     }
                 Text(verbatim: title).font(.caption2).lineLimit(1).truncationMode(.middle)
                     .accessibilityLabel(Text(verbatim: file.url.lastPathComponent))
-                if let originHint {
-                    FileBoardOriginLine(origin: file.boardOrigin(in: originHint), isLatest: isLatestVersion)
+                if let progress {
+                    Text(progress.message).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                } else if let originHint {
+                    FileBoardOriginLine(origin: file.boardOrigin(in: originHint), isLatest: isLatestVersion,
+                                        importTime: file.boardImportTime(precise: preciseTimestamp))
                 }
             }
             .frame(maxWidth: .infinity).frame(height: FileBoardAnchor.tileHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // Another activation while this operation is pending should not create
+        // an accidental duplicate. Drag/preview and pre-commit cancel remain
+        // separate actions; an explicit retry is available when it settles.
+        .disabled(progress != nil)
         .onDrag { onContentUse(); return module.dragProvider(for: file) }
+        .contextMenu {
+            Button("快速查看保存副本", action: onPreview)
+            if progress?.canCancel == true {
+                Button("取消此次附加") { module.cancelAttachment(file) }
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if progress?.canCancel == true {
+                Button { onContentUse(); module.cancelAttachment(file) } label: {
+                    Image(systemName: "xmark.circle.fill").font(.system(size: 12))
+                        .frame(width: 24, height: 24).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).help("取消此次附加")
+                .accessibilityLabel("取消附加“\(file.url.lastPathComponent)”")
+                .accessibilityIdentifier("file-board-cancel-" + file.id.uuidString)
+            }
+        }
         .help(helpText)
-        .accessibilityValue([originLabel, module.attachmentIssues[file.id] ?? (module.confirmedFileID == file.id ? "已交给草稿" : "")].filter { !$0.isEmpty }.joined(separator: "，"))
+        .accessibilityAction(named: Text("快速查看保存副本"), onPreview)
+        .accessibilityValue([file.collectionDescription, originLabel, progress?.message ?? module.attachmentIssues[file.id]
+            ?? (module.confirmedFileIDs.contains(file.id) ? "已交给草稿" : "")].filter { !$0.isEmpty }.joined(separator: "，"))
         .accessibilityIdentifier("file-board-item-" + file.id.uuidString)
     }
 }
@@ -1427,7 +1538,11 @@ fileprivate struct FileArchiveLoadedContent {
     @ViewBuilder private func rowMenu(_ file: SavedTrayFile, in displayed: [SavedTrayFile], order: [UUID]) -> some View {
         let targets = state.removalTargets(for: file.id, in: order)
         Button("快速查看此文件") { previewFile = file }
-        Button("将此文件附加到草稿") { module.attach(file) }.disabled(!module.active)
+        Button("将此文件附加到草稿") { module.attach(file) }
+            .disabled(!module.active || module.attachingFileIDs.contains(file.id))
+        if module.attachmentProgress[file.id]?.canCancel == true {
+            Button("取消此次附加") { module.cancelAttachment(file) }
+        }
         Button("打开此保存副本") {
             if let url = module.usableCopy(file) { NSWorkspace.shared.open(url) }
         }

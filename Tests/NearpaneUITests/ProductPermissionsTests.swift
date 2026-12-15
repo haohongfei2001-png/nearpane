@@ -11,6 +11,59 @@ struct ProductPermissionsTests {
     private let capture = ProductPermissionRequirement(.screenCapture, title: "截图", purpose: "截图", modules: [BuiltinCatalog.screenshots])
     private let browser = ProductPermission.automation("com.google.Chrome")
 
+    @Test func openingAStoppedApplicationRefreshesItsGrantWithoutRequestingOne() async {
+        let target = ProductPermissionRequirement(browser, title: "Chrome", purpose: "附加文件")
+        var state = ProductPermissionState.targetNotRunning
+        var launches: [String] = []
+        var requests = 0
+        let permissions = ProductPermissions(read: { _ in state }, request: { _ in
+            requests += 1; state = .granted
+        }, open: { _ in Issue.record("Opening an application is not a Settings handoff") },
+            isApplicationInstalled: { _ in true }, launchApplication: { bundle in
+                launches.append(bundle); state = .notRequested; return true
+            })
+        permissions.start(presentAutomaticGuidance: false) { [target] }
+        defer { permissions.stop() }
+        await permissions.refresh()
+        #expect(permissions.canOpenTargetApplication(for: browser))
+        await permissions.openTargetApplication(for: browser)
+        #expect(launches == ["com.google.Chrome"] && requests == 0)
+        #expect(permissions.state(for: browser) == .notRequested)
+        #expect(!permissions.canOpenTargetApplication(for: browser))
+        #expect(!permissions.isGuidancePresented && !permissions.yieldsSidebarToSettings)
+        await permissions.authorize(browser)
+        #expect(requests == 1 && permissions.state(for: browser) == .granted)
+    }
+
+    @Test func missingTargetsDoNotLaunchAndAFailedLaunchRemainsRetryable() async {
+        let target = ProductPermissionRequirement(browser, title: "Chrome", purpose: "附加文件")
+        var installed = false, succeeds = false
+        var state = ProductPermissionState.targetNotRunning
+        var launches = 0
+        let permissions = ProductPermissions(read: { _ in state },
+            request: { _ in Issue.record("Recovery must not grant access") }, open: { _ in },
+            isApplicationInstalled: { _ in installed }, launchApplication: { _ in
+                launches += 1
+                if succeeds { state = .granted }
+                return succeeds
+            })
+        permissions.start(presentAutomaticGuidance: false) { [target] }
+        defer { permissions.stop() }
+        await permissions.refresh()
+        #expect(!permissions.canOpenTargetApplication(for: browser))
+        await permissions.openTargetApplication(for: browser)
+        #expect(launches == 0)
+        installed = true
+        await permissions.openTargetApplication(for: browser)
+        #expect(launches == 1 && permissions.applicationOpeningIssues[browser] != nil)
+        #expect(permissions.state(for: browser) == .targetNotRunning && permissions.requesting.isEmpty)
+        succeeds = true
+        await permissions.openTargetApplication(for: browser)
+        #expect(launches == 2 && permissions.applicationOpeningIssues[browser] == nil)
+        #expect(permissions.state(for: browser) == .granted)
+    }
+
+
     @Test func browserAutomationOnlyAppearsForAttachmentAndRemainsReadableInSettings() async throws {
         let target = ProductPermissionRequirement(browser, title: "浏览器", purpose: "附加",
             modules: [BuiltinCatalog.screenshots, BuiltinCatalog.files])

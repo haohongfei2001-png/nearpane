@@ -216,14 +216,15 @@ public struct DualSurfaceLayout: Equatable, Sendable {
         let enabled = enabledModuleIDs.filter {
             DualSurfacePolicy.allows($0, content: content) && seen.insert($0).inserted
         }
-        let active = activeModuleID.flatMap { enabled.contains($0) ? $0 : nil }
+        let selected = activeModuleID.flatMap { enabled.contains($0) ? $0 : nil }
+        let active = viewport?.workspaceSuppressed == true ? nil : selected
         self.activeModuleID = active
         let favoriteCount = enabled.count <= DualSurfacePolicy.directEntryLimit ? enabled.count
             : min(DualSurfacePolicy.favoriteLimit, max(0, min(enabled.count, favoriteButtonCount)))
         let showsOverflow = enabled.count > favoriteCount
-        let currentButtonCount = showsActiveOverflowButton && active != nil && showsOverflow ? 1 : 0
+        let currentButtonCount = showsActiveOverflowButton && selected != nil && showsOverflow ? 1 : 0
         let showsCancel = viewport == nil && captureSessionActive && active != BuiltinCatalog.screenshots
-        let modes = viewport != nil && captureSessionActive && active == BuiltinCatalog.screenshots
+        let modes = viewport != nil && captureSessionActive && selected == BuiltinCatalog.screenshots
         let camera = captureButtonIndex ?? (currentButtonCount > 0 ? favoriteCount : enabled.firstIndex(of: BuiltinCatalog.screenshots))
         let boardThickness = column == nil ? thickness : WorkbenchViewport.columnWidth
         let count = favoriteCount + currentButtonCount + (showsOverflow ? 1 : 0) + (showsCancel ? 1 : 0)

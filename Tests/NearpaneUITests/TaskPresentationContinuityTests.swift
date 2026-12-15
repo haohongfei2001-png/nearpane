@@ -30,6 +30,52 @@ struct TaskPresentationContinuityTests {
         #expect(visibleTaskIDs(in: host, scroll: outer) == [id])
     }
 
+    @Test func recentTaskEditsUndoIndependentlyAfterSwitchingBoards() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let a = try #require(notebook.appendTaskBlock(body: "校对"))
+        let b = try #require(notebook.appendTaskBlock(body: "提交"))
+        let session = TaskBoardSession()
+        func board() -> AnyView {
+            AnyView(TaskBoardCard(notebook: notebook, session: session)
+                .frame(width: 280, height: 260).environment(\.accessibilityEnabled, true))
+        }
+        let host = NSHostingView(rootView: board())
+        let window = makeWindow(size: CGSize(width: 280, height: 260), title: "切换后继续编辑")
+        defer { window.close() }
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        try await until(host, "both task rows mount") {
+            self.taskEditor(a, in: host) != nil && self.taskEditor(b, in: host) != nil
+        }
+        let first = try #require(taskEditor(a, in: host))
+        let second = try #require(taskEditor(b, in: host))
+        for editor in [first, second] {
+            try #require(window.makeFirstResponder(editor))
+            editor.insertText("论文", replacementRange: NSRange(location: 2, length: 0))
+        }
+        try #require(window.makeFirstResponder(nil))
+        host.rootView = AnyView(Color.clear.frame(width: 280, height: 260))
+        try await until(host, "both task rows detach") { first.delegate == nil && second.delegate == nil }
+        host.rootView = board()
+        try await until(host, "both recent editors return") {
+            self.taskEditor(a, in: host) === first && self.taskEditor(b, in: host) === second
+        }
+        try #require(window.makeFirstResponder(first))
+        first.undo(nil)
+        #expect(notebook.record(a)?.body == "校对")
+        #expect(notebook.record(b)?.body == "提交论文")
+        try #require(window.makeFirstResponder(second))
+        second.undo(nil)
+        #expect(notebook.record(b)?.body == "提交")
+        first.redo(nil)
+        #expect(notebook.record(a)?.body == "校对论文")
+        #expect(notebook.record(b)?.body == "提交")
+        #expect(await notebook.finishSaving())
+    }
+
     @Test func sidebarRestoresItsOwnCompletedRowAndNativeUndoAfterSwitchingBoards() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

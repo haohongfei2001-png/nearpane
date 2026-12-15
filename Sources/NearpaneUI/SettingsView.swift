@@ -28,7 +28,7 @@ struct ModuleSettingsAction {
         switch installation {
         case .notInstalled?:
             status = "未安装"
-            title = id == BuiltinCatalog.lyrics ? "在模块中重新安装" : "在模块中下载"
+            title = "在模块中安装"
         case .downloading?:
             status = "正在下载"
             title = "查看进度"
@@ -566,7 +566,7 @@ public struct SettingsView: View {
         DisplayPlacementSettings(host: host, screens: screens,
             request: requestSecondary, dismiss: dismissSpaces,
             stillCurrent: inventory.contains, placementChanged: placementChanged, openPermissions: navigation.showPermissions,
-            boundary: domains?.boundary, permissions: domains?.permissions)
+            boundary: domains?.boundary, permissions: domains?.permissions, requestedDisplayID: navigation.selectedDisplayID)
     }
 
     private var mockSettings: some View {

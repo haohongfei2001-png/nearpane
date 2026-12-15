@@ -919,6 +919,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         panels.setSuspended(sessionUnavailable)
         panels.refresh = { [weak self] in self?.updatePanels() }
         panels.primaryPlacementChanged = { [weak self] in self?.constrainSettingsWindow() }
+        panels.sidebarPlacementRecoveryRequested = { [weak self] displayID in
+            guard let self else { return }
+            settingsNavigation.showDisplays(on: displayID)
+            showSettings()
+        }
         panels.topologyChanged = { [weak modules] displays in
             let ids = displays.compactMap { UUID(uuidString: $0)?.uuidString }.sorted()
             modules?.workRect?.send((["topology"] + ids).joined(separator: " "))

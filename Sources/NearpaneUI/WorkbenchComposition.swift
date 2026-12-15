@@ -76,6 +76,7 @@ struct WorkbenchPlacement {
     let autoCompact: Bool
     let resizeGeometry: WorkbenchResizeGeometry
     let resizeRange: ClosedRange<Double>
+    let constraintMessage: String?
 
     @MainActor init?(screen: ScreenGeometry, settings: DisplaySettings, edge: SurfaceEdge,
                      source: WorkbenchComposition, obstacles: [CGRect], wasCompact: Bool, floating: Bool,
@@ -90,6 +91,8 @@ struct WorkbenchPlacement {
             else { strip.origin.x = min(visible.maxX - strip.width, visible.minX + origin.x) }
         }
         var band: CGRect
+        var constraintMessage: String?
+        var workspaceSuppressed = resizing?.viewport.workspaceSuppressed ?? false
         var needsAnchoredColumn = false
         if let resizing {
             band = edge.isHorizontal
@@ -106,6 +109,7 @@ struct WorkbenchPlacement {
                     avoiding: obstacles, anchor: settings.anchor)
             }
         }
+        if edge.isHorizontal && !obstacles.isEmpty && band.width < WorkbenchViewport.columnWidth { return nil }
         let compact = resizing != nil ? wasCompact : !edge.isHorizontal && (needsAnchoredColumn || WorkbenchViewport.needsColumn(
             height: band.height, width: full.width, preferences: source.preferences, wasCompact: wasCompact,
             captureActive: source.captureActive, extraShortcut: source.extraShortcut,
@@ -134,8 +138,8 @@ struct WorkbenchPlacement {
             } else if !edge.isHorizontal, !obstacles.isEmpty {
                 // Only reserve the space actually occupied on this edge. An
                 // idle rail fits beside thumbnails that obstruct a full board.
-                func footprint(_ workspaceWidth: Double) -> CGRect {
-                    let extent = source.activeID == nil ? WorkbenchViewport.columnWidth
+                func footprint(_ workspaceWidth: Double, selectorOnly: Bool = false) -> CGRect {
+                    let extent = source.activeID == nil || selectorOnly ? WorkbenchViewport.columnWidth
                         : workspaceWidth + WorkbenchViewport.columnInset
                     return CGRect(x: anchorRight ? strip.maxX - extent : strip.minX,
                                   y: strip.minY, width: extent, height: strip.height)
@@ -156,7 +160,7 @@ struct WorkbenchPlacement {
                     widths += Set(candidates).sorted(by: >)
                 }
                 // Try every usable width at the original anchor with full
-                // clearance before allowing the older relocation fallback.
+                // clearance before using another unobstructed edge slot.
                 var anchored: (width: Double, band: CGRect)?
                 for candidate in widths {
                     if let proposed = StageManagerPanelPlacement.anchoredVerticalBand(for: footprint(candidate),
@@ -175,6 +179,21 @@ struct WorkbenchPlacement {
                             avoiding: obstacles, anchor: settings.anchor)
                         if band.height >= WorkbenchViewport.columnWidth { break }
                     }
+                    if band.height >= WorkbenchViewport.columnWidth {
+                        constraintMessage = "系统缩略图占用了原位置，侧栏暂时使用同侧空位。空间恢复后会返回原位置。"
+                    } else if source.activeID != nil {
+                        // No complete workspace fits. Keep the actual domain
+                        // buttons, including capture/cancel and overflow, before
+                        // withdrawing the only on-screen entry. Do not mutate
+                        // selection or save this temporary width as a preference.
+                        let rail = footprint(width, selectorOnly: true)
+                        band = StageManagerPanelPlacement.anchoredVerticalBand(for: rail,
+                            in: visible, avoiding: obstacles, anchor: settings.anchor)
+                            ?? StageManagerPanelPlacement.verticalBand(for: rail,
+                                in: visible, avoiding: obstacles, anchor: settings.anchor)
+                        workspaceSuppressed = true
+                        constraintMessage = "当前边缘空间不足，已暂时收起呈现板并保留按钮。可调整停靠位置；空间恢复后自动还原。"
+                    }
                 }
             }
             let height = edge.isHorizontal ? full.height : band.height
@@ -183,7 +202,7 @@ struct WorkbenchPlacement {
             // keeps the selection and retries on the next geometry change.
             guard height >= WorkbenchViewport.columnWidth else { return nil }
             viewport = .init(width: width, height: min(safe.height, height),
-                             column: anchorRight ? .right : .left)
+                             column: anchorRight ? .right : .left, workspaceSuppressed: workspaceSuppressed)
         } else {
             viewport = .init(width: max(1, band.width), height: band.height)
         }
@@ -195,6 +214,7 @@ struct WorkbenchPlacement {
         resizeGeometry = .init(band: band, viewport: viewport, thickness: visibleThickness)
         layout = source.measure(in: viewport, settings: settings, edge: edge).0
         guard layout.buttonBoard != nil else { return nil }
+        self.constraintMessage = constraintMessage
         let x: CGFloat, y: CGFloat
         if floating, let position = settings.floatingPosition, !column {
             x = min(band.maxX - layout.width, max(band.minX, visible.minX + position.x))

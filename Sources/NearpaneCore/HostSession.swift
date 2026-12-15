@@ -31,6 +31,13 @@ public final class HostSession {
         guard fullscreenStatus[display] != message else { return }
         fullscreenStatus[display] = message
     }
+    /// Transient placement feedback for the existing Sidebar settings. Never
+    /// persisted: removing a display or its controller removes its message.
+    public private(set) var sidebarPlacementStatus: [String: String] = [:]
+    public func reportSidebarPlacement(_ message: String?, on display: String) {
+        guard sidebarPlacementStatus[display] != message else { return }
+        sidebarPlacementStatus[display] = message
+    }
     public let diagnostics: Diagnostics
     public let bus: SnapshotBus
     public let registry: ModuleRegistry
