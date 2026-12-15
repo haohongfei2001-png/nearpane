@@ -47,7 +47,7 @@ public struct PublicBoundaryWidthConstraint: Equatable, Sendable {
     public let screen: SurfaceRect
     public let usable: SurfaceRect
     public let edge: SurfaceEdge
-    public let maximumWidth: Double
+    public fileprivate(set) var maximumWidth: Double
 
     public init?(reservation: PublicBoundaryReservation, minimumWindowWidth: Double) {
         guard !reservation.edge.isHorizontal, minimumWindowWidth.isFinite, minimumWindowWidth > 1 else { return nil }
@@ -192,6 +192,24 @@ public enum PublicBoundaryPolicy {
     public static func close(_ a: SurfaceRect, _ b: SurfaceRect, tolerance: Double = 1) -> Bool {
         abs(a.x - b.x) <= tolerance && abs(a.y - b.y) <= tolerance &&
             abs(a.width - b.width) <= tolerance && abs(a.height - b.height) <= tolerance
+    }
+
+    /// A legal cross-display window can already leave more room on this edge
+    /// than a single-display minimum-size calculation allows. Keep that real
+    /// free width. An owned adjustment uses its original geometry so success
+    /// alone cannot repeatedly release and recreate the same constraint.
+    public static func widthConstraint(for frame: SurfaceRect, record: PublicBoundaryRecord?,
+                                       reservation: PublicBoundaryReservation, reservations: [PublicBoundaryReservation],
+                                       minimumWindowWidth: Double, visibleAreas: [SurfaceRect]) -> PublicBoundaryWidthConstraint? {
+        guard var result = PublicBoundaryWidthConstraint(reservation: reservation, minimumWindowWidth: minimumWindowWidth) else { return nil }
+        let basis = record.flatMap { $0.owns(frame) ? $0.original : nil } ?? frame
+        let center = WindowGeometryCore.Point(basis.x + basis.width / 2, basis.y + basis.height / 2)
+        guard !reservations.contains(where: { $0.overlapsReservedStrip(basis) }),
+              visibleAreas.contains(where: { !$0.geometry.contains(center) && $0.geometry.intersection(basis.geometry) != nil }) else { return result }
+        let freeWidth = reservation.edge == .left ? basis.x - reservation.usable.x
+            : reservation.usable.geometry.maxX - basis.geometry.maxX
+        result.maximumWidth = max(result.maximumWidth, floor(freeWidth - DesktopWorkArea.avoidanceClearance))
+        return result
     }
 
     public static func correction(_ frame: SurfaceRect, reservation: PublicBoundaryReservation,

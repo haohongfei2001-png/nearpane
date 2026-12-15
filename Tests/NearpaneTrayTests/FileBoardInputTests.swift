@@ -404,11 +404,11 @@ struct FileBoardInputTests {
                 }
                 return false
             }
-            let target = try #require(target)
+            let destination = try #require(target)
             let round = try #require(receiver.round) + 1
             try #require(NSEvent.pressedMouseButtons == 0)
             try await Self.systemDrag(from: CGPoint(x: point.x, y: screen.frame.maxY - point.y),
-                to: CGPoint(x: target.x, y: screen.frame.maxY - target.y), cancel: cancel,
+                to: CGPoint(x: destination.x, y: screen.frame.maxY - destination.y), cancel: cancel,
                 entered: { receiver.entered(round) }, whileHeld: whileHeld)
             return round
         }

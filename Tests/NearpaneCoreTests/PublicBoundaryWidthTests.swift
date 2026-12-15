@@ -63,4 +63,38 @@ struct PublicBoundaryWidthTests {
             #expect(PublicBoundaryWidthConstraint(reservation: reservation, minimumWindowWidth: 1300) == nil)
         }
     }
+
+    @Test func legitimateCrossDisplaySpaceDoesNotCollapseTheSidebarOrReleaseAnOwnedSingleDisplayBudget() throws {
+        let main = SurfaceRect(width: 1024, height: 900)
+        let other = SurfaceRect(x: -1024, width: 1024, height: 900)
+        func reservation(_ width: Double) -> PublicBoundaryReservation {
+            .init(displayID: "main", screen: main, usable: main, ordinary: .init(width: 1024 - width - 8, height: 900))
+        }
+        func limit(_ frame: SurfaceRect, panelWidth: Double, record: PublicBoundaryRecord? = nil) throws -> Double {
+            let area = reservation(panelWidth)
+            return try #require(PublicBoundaryPolicy.widthConstraint(for: frame, record: record, reservation: area,
+                reservations: [area], minimumWindowWidth: 900, visibleAreas: [main, other])).maximumWidth
+        }
+        let spanning = SurfaceRect(x: -350, width: 900, height: 800)
+        // A first-seen legal window can use its neighbour. Treating all 900 pt
+        // as main-screen demand would incorrectly leave only a 116 pt budget.
+        #expect(try limit(spanning, panelWidth: 420) == 466)
+        let fitted = SurfaceRect(width: 900, height: 800)
+        let record = PublicBoundaryRecord(pid: 42, launch: 1, window: 7, bundle: "test.application",
+            original: .init(width: 1024, height: 800), applied: fitted)
+        #expect(try limit(fitted, panelWidth: 116, record: record) == 116)
+        // A real user move away from the geometry we own releases that demand.
+        #expect(try limit(spanning, panelWidth: 116, record: record) == 466)
+        let limited = SurfaceRect(x: -100, width: 900, height: 800)
+        #expect(try limit(limited, panelWidth: 116) == 216)
+        #expect(try limit(limited, panelWidth: 216) == 216)
+
+        let left = PublicBoundaryReservation(displayID: "main", screen: main, usable: main,
+            ordinary: .init(x: 428, width: 596, height: 900))
+        let rightNeighbour = SurfaceRect(x: 1024, width: 1024, height: 900)
+        let mirrored = SurfaceRect(x: 474, width: 900, height: 800)
+        let leftLimit = try #require(PublicBoundaryPolicy.widthConstraint(for: mirrored, record: nil,
+            reservation: left, reservations: [left], minimumWindowWidth: 900, visibleAreas: [main, rightNeighbour]))
+        #expect(leftLimit.maximumWidth == 466)
+    }
 }

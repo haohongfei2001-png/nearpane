@@ -837,7 +837,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             awaitingAdjustmentConfirmation = awaitingAdjustmentConfirmation.filter { entries[$0.key] == $0.value }
             appliedGeometry.retain(Set(awaitingAdjustmentConfirmation.keys))
             let constraints: [PublicBoundaryWidthConstraint]? = spaceSnapshotComplete && !Task.isCancelled && ordinaryDesktop()
-                && preference.permits(currentPreferenceRevision) ? widthConstraints(for: reservations) : nil
+                && preference.permits(currentPreferenceRevision) ? widthConstraints(for: reservations, visibleAreas: visibleAreas) : nil
             if constraints == nil { windowWidths = previousWidths }
             return report(unavailable > 0 ? "有 \(unavailable) 扇窗口未完成避让：\(issue ?? "应用未接受尺寸调整")" :
                 "窗口避让已开启，已调整 \(entries.count) 扇普通窗口。原生全屏不预留边缘。", unavailable: unavailable,
@@ -900,14 +900,16 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             ? .init(pid: window.pid, launch: window.launch, number: window.number, demand: demand) : nil
     }
 
-    private func widthConstraints(for reservations: [PublicBoundaryReservation]) -> [PublicBoundaryWidthConstraint] {
+    private func widthConstraints(for reservations: [PublicBoundaryReservation], visibleAreas: [SurfaceRect]) -> [PublicBoundaryWidthConstraint] {
         reservations.compactMap { reservation in
-            let minimum = windowWidths.values.filter { value in
+            let proposals = windowWidths.compactMap { id, value -> PublicBoundaryWidthConstraint? in
                 let frame = value.demand.frame, area = reservation.screen
                 let x = frame.x + frame.width / 2, y = frame.y + frame.height / 2
-                return x >= area.x && x < area.geometry.maxX && y >= area.y && y < area.geometry.maxY
-            }.map { $0.demand.minimum }.max() ?? 1
-            return .init(reservation: reservation, minimumWindowWidth: minimum)
+                guard x >= area.x && x < area.geometry.maxX && y >= area.y && y < area.geometry.maxY else { return nil }
+                return PublicBoundaryPolicy.widthConstraint(for: frame, record: entries[id], reservation: reservation,
+                    reservations: reservations, minimumWindowWidth: value.demand.minimum, visibleAreas: visibleAreas)
+            }
+            return proposals.min { $0.maximumWidth < $1.maximumWidth }
         }
     }
 
