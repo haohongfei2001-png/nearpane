@@ -55,7 +55,8 @@ public enum PublicBoundaryPolicy {
     /// its default .docked preference alone must not manufacture a blank strip.
     public static func reservations(configuration: HostConfiguration, screens: [ScreenGeometry],
                                     presentationFrames: [String: SurfaceRect]? = nil,
-                                    fullscreenDisplays: Set<String> = []) throws -> [PublicBoundaryReservation] {
+                                    fullscreenDisplays: Set<String> = [],
+                                    unavailableDisplays: Set<String> = []) throws -> [PublicBoundaryReservation] {
         // Explicit withdrawal is different from a missing transient frame
         // during a capture or Space transition.
         guard !configuration.surfaceHidden, let first = screens.first else { return [] }
@@ -66,7 +67,7 @@ public enum PublicBoundaryPolicy {
         }
         // Explicit optional element type keeps the throwing compactMap result unambiguous.
         let resolved: [PublicBoundaryReservation] = try screens.compactMap { selected -> PublicBoundaryReservation? in
-            guard !fullscreenDisplays.contains(selected.id) else { return nil }
+            guard !fullscreenDisplays.contains(selected.id), !unavailableDisplays.contains(selected.id) else { return nil }
             let screen = quartz(selected.frame), usable = quartz(selected.visibleFrame)
             let settings = (configuration.displays[selected.id] ?? .init()).applyingWorkbenchVisualPolicy()
             let primary = selected.id == primaryID

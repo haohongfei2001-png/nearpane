@@ -57,9 +57,10 @@ struct NativeStagePanelPlacementTests {
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
         controller.presentIfNeeded()
         let saved = store.value
-        controller.nativeStageThumbnailFrames = [0.0, 300, 600].map {
+        let blockedEdge = [0.0, 300, 600].map {
             CGRect(x: 1300, y: $0, width: 140, height: 300)
         }
+        controller.nativeStageThumbnailFrames = blockedEdge
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
         #expect(!controller.hasPlacement && controller.window?.isVisible == false)
         #expect(panels.isSidebarMinimized && host.sidebarPlacementStatus[screen.id] != nil)
@@ -69,8 +70,21 @@ struct NativeStagePanelPlacementTests {
         #expect(requested == [screen.id])
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo && store.value == saved)
 
+        panels.refresh = {
+            controller.nativeStageThumbnailFrames = []
+            controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+            controller.presentIfNeeded()
+        }
+        await panels.toggleSidebarMinimization()
+        #expect(controller.hasPlacement && !controller.placementNeedsRecovery && controller.window?.isVisible == true)
+        #expect(requested == [screen.id] && store.value == saved)
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
+
         // A disconnected/migrated controller must not leave a stale message on
         // a different screen. This does not modify any other display's settings.
+        controller.nativeStageThumbnailFrames = blockedEdge
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        #expect(host.sidebarPlacementStatus[screen.id] != nil)
         controller.removePlacement()
         #expect(host.sidebarPlacementStatus[screen.id] == nil)
         #expect(!controller.placementNeedsRecovery && store.value == saved)

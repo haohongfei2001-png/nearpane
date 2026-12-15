@@ -454,7 +454,7 @@ public struct SettingsView: View {
         case .displays: appearance
         case .dimensions:
             WorkspaceDisplaySettings(host: host, screens: screens, request: requestSecondary,
-                                     dismiss: dismissSpaces, stillCurrent: inventory.contains)
+                                     dismiss: dismissSpaces, stillCurrent: inventory.contains, previewExposure: previewExposure)
         case .windowRules: WorkspacePolicySettings(host: host)
         case .windowManagement:
             if let manager = domains?.workRect {

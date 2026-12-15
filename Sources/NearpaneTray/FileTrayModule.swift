@@ -875,6 +875,7 @@ public struct FileTraySurface: View {
     @FileBoardState private var hints: [UUID: String] = [:]
     @FileBoardState private var latestVersionIDs = Set<UUID>()
     @FileBoardState private var preciseTimestampIDs = Set<UUID>()
+    @FileBoardState private var ambiguousTimestampIDs = Set<UUID>()
     @FileBoardState private var previewFile: SavedTrayFile?
     @FileBoardState private var session: FileBoardSession
     @FileBoardState private var position = ScrollPosition()
@@ -915,7 +916,8 @@ public struct FileTraySurface: View {
                             FileBoardItem(module: module, file: file, originHint: hints[file.id],
                                 title: FileBoardTitle.label(file, among: nearby, width: titleWidth),
                                 isLatestVersion: latestVersionIDs.contains(file.id),
-                                preciseTimestamp: preciseTimestampIDs.contains(file.id), onContentUse: onContentUse,
+                                preciseTimestamp: preciseTimestampIDs.contains(file.id),
+                                ambiguousTimestamp: ambiguousTimestampIDs.contains(file.id), onContentUse: onContentUse,
                                 onPreview: { onContentUse(); previewFile = file })
                         }
                         if module.hasOnlyHistory {
@@ -962,6 +964,7 @@ public struct FileTraySurface: View {
                     hints = snapshot.originHints
                     latestVersionIDs = snapshot.latestVersionIDs
                     preciseTimestampIDs = snapshot.preciseTimestampIDs
+                    ambiguousTimestampIDs = snapshot.ambiguousTimestampIDs
                 }
                 if module.showingImportProgress {
                     HStack(spacing: 6) {
@@ -1125,6 +1128,7 @@ struct FileBoardOriginLine: View {
     let title: String
     let isLatestVersion: Bool
     let preciseTimestamp: Bool
+    let ambiguousTimestamp: Bool
     let onContentUse: () -> Void
     let onPreview: () -> Void
 
@@ -1136,17 +1140,21 @@ struct FileBoardOriginLine: View {
         let title = "点击附加到草稿；可拖出或右键快速查看。\n" + file.url.lastPathComponent + "\n" + file.collectionDescription
         let description = originHint == nil ? title : title + "\n" + originLabel
         let status = module.attachmentProgress[file.id]?.message ?? module.attachmentIssues[file.id]
+            ?? (module.confirmedFileIDs.contains(file.id) ? "已交给草稿，请在草稿中查看。" : nil)
         return status.map { $0 + "\n" + description } ?? description
     }
 
     var body: some View {
         let progress = module.attachmentProgress[file.id]
-        Button { onContentUse(); module.attach(file) } label: {
+        Button {
+            onContentUse()
+            if module.attachmentProgress[file.id] == nil { module.attach(file) }
+        } label: {
             VStack(spacing: 3) {
                 SavedFileIcon(url: file.url, size: 28)
                     .overlay {
                         if let progress {
-                            ProgressView(value: progress.fraction).controlSize(.small)
+                            ProgressView(value: progress.fraction).progressViewStyle(.circular).controlSize(.small)
                                 .accessibilityLabel(progress.message)
                         }
                     }
@@ -1165,7 +1173,7 @@ struct FileBoardOriginLine: View {
                     Text(progress.message).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 } else if let originHint {
                     FileBoardOriginLine(origin: file.boardOrigin(in: originHint), isLatest: isLatestVersion,
-                                        importTime: file.boardImportTime(precise: preciseTimestamp))
+                                        importTime: ambiguousTimestamp ? nil : file.boardImportTime(precise: preciseTimestamp))
                 }
             }
             .frame(maxWidth: .infinity).frame(height: FileBoardAnchor.tileHeight)
@@ -1195,7 +1203,7 @@ struct FileBoardOriginLine: View {
             }
         }
         .help(helpText)
-        .accessibilityAction(named: Text("快速查看保存副本"), onPreview)
+        .accessibilityAction(named: Text("快速查看保存副本")) { onPreview() }
         .accessibilityValue([file.collectionDescription, originLabel, progress?.message ?? module.attachmentIssues[file.id]
             ?? (module.confirmedFileIDs.contains(file.id) ? "已交给草稿" : "")].filter { !$0.isEmpty }.joined(separator: "，"))
         .accessibilityIdentifier("file-board-item-" + file.id.uuidString)
@@ -1478,7 +1486,10 @@ fileprivate struct FileArchiveLoadedContent {
         let selected = state.selection.ids.contains(file.id)
         let source = originHint.map { file.accessibleOrigin($0) } ?? ""
         let version = isLatestVersion ? (source.isEmpty ? "最新版本" : source + "，最新版本") : source
-        let help = "双击打开保存副本；可拖到其他应用。" + (version.isEmpty ? "" : "\n" + version)
+        let status = module.attachmentProgress[file.id]?.message ?? module.attachmentIssues[file.id]
+            ?? (module.confirmedFileIDs.contains(file.id) ? "已交给草稿" : "")
+        let description = [file.collectionDescription, version, status].filter { !$0.isEmpty }.joined(separator: "，")
+        let help = "双击打开保存副本；可拖到其他应用。\n" + description
         let traits: AccessibilityTraits = selected ? [.isSelected] : []
         return interactiveRow(file, order: order, originHint: originHint, selected: selected,
                               isLatestVersion: isLatestVersion, preciseTimestamp: preciseTimestamp)
@@ -1486,7 +1497,7 @@ fileprivate struct FileArchiveLoadedContent {
             .accessibilityElement(children: .combine)
             .accessibilityAction(.default) { select(file, order: order, flags: []) }
             .accessibilityLabel(file.url.lastPathComponent)
-            .accessibilityValue(version)
+            .accessibilityValue(description)
             .accessibilityAddTraits(traits)
             .accessibilityIdentifier("file-archive-item-" + file.id.uuidString)
             .help(help)
@@ -1504,16 +1515,25 @@ fileprivate struct FileArchiveLoadedContent {
 
     private func rowContent(_ file: SavedTrayFile, originHint: String?, selected: Bool,
                             isLatestVersion: Bool, preciseTimestamp: Bool) -> some View {
-        HStack(spacing: 10) {
+        let progress = module.attachmentProgress[file.id]
+        return HStack(spacing: 10) {
             if state.selecting {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(selected ? Color.accentColor : .secondary)
                     .accessibilityHidden(true)
             }
             SavedFileIcon(url: file.url, size: 24)
+                .overlay {
+                    if let progress {
+                        ProgressView(value: progress.fraction).progressViewStyle(.circular).controlSize(.small)
+                            .accessibilityLabel(progress.message)
+                    }
+                }
                 .overlay(alignment: .bottomTrailing) {
                     if let issue = module.attachmentIssues[file.id] {
                         Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange).help(issue)
+                    } else if module.confirmedFileIDs.contains(file.id) {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityHidden(true)
                     }
                 }
             VStack(alignment: .leading, spacing: 3) {
@@ -1525,9 +1545,9 @@ fileprivate struct FileArchiveLoadedContent {
                 }
             }
             Spacer()
-            Text(preciseTimestamp
+            Text(progress?.message ?? (preciseTimestamp
                 ? file.savedAt.formatted(.dateTime.year().month().day().hour().minute().second())
-                : file.savedAt.formatted(.dateTime.year().month().day().hour().minute()))
+                : file.savedAt.formatted(.dateTime.year().month().day().hour().minute())))
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(.horizontal, 10).padding(.vertical, 8)
@@ -1538,7 +1558,9 @@ fileprivate struct FileArchiveLoadedContent {
     @ViewBuilder private func rowMenu(_ file: SavedTrayFile, in displayed: [SavedTrayFile], order: [UUID]) -> some View {
         let targets = state.removalTargets(for: file.id, in: order)
         Button("快速查看此文件") { previewFile = file }
-        Button("将此文件附加到草稿") { module.attach(file) }
+        Button("将此文件附加到草稿") {
+            if module.attachmentProgress[file.id] == nil { module.attach(file) }
+        }
             .disabled(!module.active || module.attachingFileIDs.contains(file.id))
         if module.attachmentProgress[file.id]?.canCancel == true {
             Button("取消此次附加") { module.cancelAttachment(file) }

@@ -12,6 +12,7 @@ import Testing
     var bytes = Data()
     var received: [(String, String, Data)] = []
     var begin: WebBridgeCommand?
+    var onCommand: ((WebBridgeCommand) -> Void)?
     init(_ behavior: Behavior = .accept) { self.behavior = behavior }
 
     private(set) var retired: [TargetLease] = []
@@ -27,6 +28,7 @@ import Testing
 
     func execute(_ command: WebBridgeCommand, program: WebPageProgram) async throws -> Data {
         commands.append(command)
+        onCommand?(command)
         guard let identity = command.identity, let invocation = command.invocationID else { throw WebAdapterError.invalidRequest }
         if command.action == .begin {
             if behavior == .rejectBeforeBegin { throw WebAdapterError.nativeSelectionChanged }
@@ -70,6 +72,11 @@ import Testing
         presses.append((file.id, eventUptime))
         if let pending { return pending }
         return Task { .submitted }
+    }
+    func attach(_ file: SavedTrayFile, root: URL, eventUptime: TimeInterval,
+                progress: SavedFileAttachmentProgress) throws -> Task<SavedFileAttachmentOutcome, Error> {
+        progress.prepare()
+        return try attach(file, root: root, eventUptime: eventUptime)
     }
 }
 
@@ -135,6 +142,55 @@ import Testing
         let operations = browser.commands.filter { $0.action == .begin }.compactMap { $0.identity?.operationID }
         #expect(Set(operations).count == 2)
         #expect(try await store.recent().count == 1)
+    }
+
+    @Test func acceptedCancellationDuringStagingCannotCrossTheCommitBoundary() async throws {
+        let root = try root()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("cancel.txt"), original = Data("original bytes for staging".utf8)
+        try original.write(to: source)
+        let store = TrayFileStore(root: root.appendingPathComponent("files"))
+        let saved = try await store.save(source), browser = FileInputReceiver()
+        let progress = SavedFileAttachmentProgress()
+        var cancelled = false
+        browser.onCommand = { command in
+            if command.action == .chunk, !cancelled { cancelled = progress.requestCancellation() }
+        }
+        do {
+            _ = try await SavedFileAttachmentTransport.send(reader(saved, root: store.root), target: target(),
+                executor: browser, program: program(), progress: progress)
+            Issue.record("An accepted pre-commit cancellation must not deliver a file")
+        } catch { #expect(error is CancellationError) }
+        // Deliberately do not cancel the Task: the shared decision itself must
+        // close the race between a UI cancel and the last task cancellation check.
+        #expect(cancelled && browser.received.isEmpty)
+        #expect(!browser.commands.contains { $0.action == .commit })
+        #expect(browser.commands.last?.action == .discard)
+        #expect(try Data(contentsOf: saved.url) == original && Data(contentsOf: source) == original)
+    }
+
+    @Test(arguments: [FileInputReceiver.Behavior.accept, .loseCommitReply])
+    func enteringCommitClosesCancellationBeforeTheReceiverCanAct(_ behavior: FileInputReceiver.Behavior) async throws {
+        let root = try root()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("delivered.txt")
+        try Data("one delivery".utf8).write(to: source)
+        let store = TrayFileStore(root: root.appendingPathComponent("files"))
+        let saved = try await store.save(source), browser = FileInputReceiver(behavior)
+        let progress = SavedFileAttachmentProgress()
+        var cancellationAttempt: Bool?
+        browser.onCommand = { command in
+            if command.action == .commit {
+                #expect(progress.phase == .submitting && !progress.canCancel)
+                cancellationAttempt = progress.requestCancellation()
+            }
+        }
+        let result = try await SavedFileAttachmentTransport.send(reader(saved, root: store.root), target: target(),
+            executor: browser, program: program(), progress: progress)
+        #expect(cancellationAttempt == false)
+        #expect(result == (behavior == .accept ? .submitted : .unknown))
+        #expect(browser.received.count == 1 && browser.commands.filter { $0.action == .commit }.count == 1)
+        #expect(!browser.commands.contains { $0.action == .discard })
     }
 
     @Test(arguments: [FileInputReceiver.Behavior.rejectBeforeBegin, .retireBeforeInput, .wrongReceipt])
@@ -304,6 +360,79 @@ import Testing
             await module.finishStopping()
             #expect(module.attachmentIssues.isEmpty)
         }
+    }
+
+    @Test func aLateSuccessKeepsItsOwnConfirmationWithoutReplacingTheLatestFeedback() async throws {
+        let root = try root()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let sources = ["A.txt", "B.txt"].map { root.appendingPathComponent($0) }
+        for source in sources { try Data(source.lastPathComponent.utf8).write(to: source) }
+        let service = FileActionService(), gate = AsyncStream<Void>.makeStream()
+        service.pending = Task {
+            for await _ in gate.stream { break }
+            return .submitted
+        }
+        let module = FileTrayModule(store: TrayFileStore(root: root.appendingPathComponent("saved")), attachmentService: service)
+        try module.start()
+        defer { module.stop() }
+        await module.importFiles(sources)
+        let first = try #require(module.archivedFiles.first { $0.url.lastPathComponent == "A.txt" })
+        let last = try #require(module.archivedFiles.first { $0.url.lastPathComponent == "B.txt" })
+        module.attach(first)
+        service.pending = nil
+        module.attach(last)
+        for _ in 0..<500 where module.attachments == 2 { await Task.yield() }
+        try #require(module.attachments == 1 && module.confirmedFileIDs == [last.id])
+        let latestFeedback = module.attachmentFeedback
+        gate.continuation.finish()
+        await module.finishStopping()
+        #expect(module.confirmedFileIDs == [first.id, last.id])
+        #expect(module.confirmedFileID == last.id && module.attachmentFeedback == latestFeedback)
+        #expect(module.attachmentProgress.isEmpty && module.feedbackHeight == 0)
+    }
+
+    @Test(arguments: [false, true])
+    func cancellingStagedFilePreservesTheCopyAndAnyLaterSharedFeedback(laterFile: Bool) async throws {
+        let root = try root()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let sources = ["A.txt", "B.txt"].map { root.appendingPathComponent($0) }
+        for source in sources { try Data(source.lastPathComponent.utf8).write(to: source) }
+        let service = FileActionService(), gate = AsyncStream<Void>.makeStream()
+        service.pending = Task {
+            for await _ in gate.stream { break }
+            try Task.checkCancellation()
+            return .submitted
+        }
+        let module = FileTrayModule(store: TrayFileStore(root: root.appendingPathComponent("saved")), attachmentService: service)
+        try module.start()
+        defer { module.stop() }
+        await module.importFiles(sources)
+        let first = try #require(module.archivedFiles.first { $0.url.lastPathComponent == "A.txt" })
+        let last = try #require(module.archivedFiles.first { $0.url.lastPathComponent == "B.txt" })
+        module.attach(first)
+        let progress = try #require(module.attachmentProgress[first.id])
+        #expect(progress.canCancel)
+        if laterFile {
+            service.pending = nil
+            module.attach(last)
+            for _ in 0..<500 where module.attachments == 2 { await Task.yield() }
+            try #require(module.attachments == 1)
+        }
+        let latestFeedback = module.attachmentFeedback
+        module.cancelAttachment(first)
+        #expect(progress.phase == .cancelling && !progress.canCancel)
+        gate.continuation.finish()
+        await module.finishStopping()
+        #expect(module.attachmentProgress.isEmpty && module.attachmentIssues.isEmpty)
+        #expect(!module.confirmedFileIDs.contains(first.id) && module.feedbackHeight == 0)
+        if laterFile {
+            #expect(module.attachmentFeedback == latestFeedback && module.confirmedFileID == last.id)
+        } else {
+            #expect(module.attachmentFeedback?.contains("已取消") == true && module.confirmedFileID == nil)
+        }
+        #expect(module.archivedFiles.count == 2)
+        #expect(try Data(contentsOf: first.url) == Data("A.txt".utf8))
+        #expect(try Data(contentsOf: sources[0]) == Data("A.txt".utf8))
     }
 
     @Test func aMissingCopyDoesNotPromiseThatAnImmediateRetryWillWork() async throws {

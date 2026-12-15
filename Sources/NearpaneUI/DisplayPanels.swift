@@ -64,8 +64,8 @@ import NearpaneCore
             refresh?()
             if let display = primary.unavailablePlacementDisplayID {
                 sidebarPlacementRecoveryRequested?(display)
-                return
             }
+            return
         }
         if host.configuration.surfaceHidden {
             await host.setSurfaceHidden(false)
@@ -765,7 +765,12 @@ import NearpaneCore
             }
             place(controller, on: screen, plan: plan)
         }
-        boundary?.setPresentationFrames(committedPresentationFrames, screens: screens, fullscreenDisplays: boundaryFullscreen)
+        // A proven absence of a usable slot is different from a transient
+        // capture/Space withdrawal. Release only that display's unused strip.
+        let unavailable = Set(([primary] + Array(secondary.values)).filter { !$0.hasPlacement }
+            .compactMap(\.unavailablePlacementDisplayID))
+        boundary?.setPresentationFrames(committedPresentationFrames, screens: screens,
+            fullscreenDisplays: boundaryFullscreen, unavailableDisplays: unavailable)
         observeClicksIfNeeded()
         if let screen = screens.first(where: { $0.id == main.id }),
            displayID == nil || main.id == displayID {

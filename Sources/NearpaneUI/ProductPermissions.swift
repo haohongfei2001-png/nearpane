@@ -390,7 +390,8 @@ public final class ProductPermissions {
         guidanceKeys.formIntersection(runtimeIDs)
         if requirements != next { requirements = next }
         if states != snapshot { states = snapshot }
-        applicationOpeningIssues = applicationOpeningIssues.filter { snapshot[$0.key] == .targetNotRunning }
+        let openingIssues = applicationOpeningIssues.filter { snapshot[$0.key] == .targetNotRunning }
+        if applicationOpeningIssues != openingIssues { applicationOpeningIssues = openingIssues }
         requested.formIntersection(Set(snapshot.keys))
         requested.subtract(Set(snapshot.filter { $0.value == .granted }.map(\.key)))
         authorizationRequirements = authorizationRequirements.filter { requested.contains($0.key) }
@@ -478,7 +479,7 @@ public final class ProductPermissions {
         }
     }
 
-    private static func launchTargetApplication(_ bundle: String) async -> Bool {
+    static func launchTargetApplication(_ bundle: String) async -> Bool {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else { return false }
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true

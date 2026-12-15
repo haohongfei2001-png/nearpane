@@ -87,8 +87,8 @@ struct SavedTrayFile: Identifiable, Equatable, Sendable {
     }
 
     func boardImportTime(precise: Bool) -> String {
-        precise ? savedAt.formatted(.dateTime.month(.twoDigits).day(.twoDigits).hour().minute().second())
-            : savedAt.formatted(.dateTime.month(.twoDigits).day(.twoDigits).hour().minute())
+        precise ? savedAt.formatted(.dateTime.year(.twoDigits).month(.twoDigits).day(.twoDigits).hour().minute().second())
+            : savedAt.formatted(.dateTime.year(.twoDigits).month(.twoDigits).day(.twoDigits).hour().minute())
     }
 
     func accessibleOrigin(_ hint: String) -> String {

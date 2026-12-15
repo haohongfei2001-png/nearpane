@@ -4,6 +4,19 @@ import NearpaneCore
 @testable import NearpaneUI
 
 @MainActor struct MainWindowNavigationTests {
+    @Test func sidebarRecoveryTargetsItsDisplayAndBackKeepsThePreviousSettingsLocation() {
+        let navigation = SettingsNavigation()
+        navigation.showAppearance()
+        navigation.showDisplays(on: "blocked-display")
+        #expect(navigation.page == .displays && navigation.selectedDisplayID == "blocked-display")
+        navigation.showDisplays(on: "other-display")
+        #expect(navigation.selectedDisplayID == "other-display")
+        navigation.goBack()
+        #expect(navigation.page == .displays && navigation.selectedDisplayID == "blocked-display")
+        navigation.goBack()
+        #expect(navigation.page == .dimensions && navigation.selectedDisplayID == nil)
+    }
+
     @Test func installingFromScreenshotPreferencesTargetsTheRowAndPreservesTheReturnRoute() {
         let navigation = SettingsNavigation()
         let camera = BuiltinCatalog.screenshots

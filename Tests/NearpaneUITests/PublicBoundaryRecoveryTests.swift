@@ -6,6 +6,29 @@ import Testing
 
 @MainActor
 struct PublicBoundaryRecoveryTests {
+    @Test func anUnplaceableSidebarReleasesOnlyItsDisplayUntilAnActualPanelReturns() throws {
+        let first = ScreenGeometry(id: "first", frame: .init(width: 1440, height: 900),
+            visibleFrame: .init(width: 1440, height: 900))
+        let second = ScreenGeometry(id: "second", frame: .init(x: 1440, width: 1024, height: 900),
+            visibleFrame: .init(x: 1440, width: 1024, height: 900))
+        let screens = [first, second]
+        var configuration = HostConfiguration()
+        configuration.preferredDisplayID = first.id
+        let frames: [String: SurfaceRect] = [first.id: .init(x: 1200, width: 240, height: 320),
+            second.id: .init(x: 2224, width: 240, height: 320)]
+        var presentation = PublicBoundaryPresentation()
+        presentation.commit(frames, screens: screens, configuration: configuration, fullscreenDisplays: [])
+        let original = try presentation.reservations(configuration: configuration, screens: screens)
+        #expect(original.count == 2)
+
+        presentation.commit([second.id: frames[second.id]!], screens: screens, configuration: configuration,
+            fullscreenDisplays: [], unavailableDisplays: [first.id])
+        let limited = try presentation.reservations(configuration: configuration, screens: screens)
+        #expect(limited == original.filter { $0.displayID == second.id })
+        presentation.commit(frames, screens: screens, configuration: configuration, fullscreenDisplays: [])
+        #expect(try presentation.reservations(configuration: configuration, screens: screens) == original)
+    }
+
     @Test func resizePreviewsKeepTheOrdinaryWorkAreaUntilReleaseEvenWhenTheFinalFrameIsUnchanged() async throws {
         _ = NSApplication.shared
         let screen = ScreenGeometry(id: "resize-boundary", frame: .init(width: 1440, height: 900),

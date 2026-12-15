@@ -365,6 +365,8 @@ public final class EdgeWindowController: NSWindowController {
             hasPlacement = false; hide(); return
         }
         host.reportSidebarPlacement(presentation.constraintMessage, on: screen.id)
+        surface.toolTip = presentation.constraintMessage
+        surface.setAccessibilityHelp(presentation.constraintMessage)
         placementNeedsRecovery = presentation.viewport.workspaceSuppressed
         appliedStageThumbnailFrames = obstacles
         let layout = presentation.layout

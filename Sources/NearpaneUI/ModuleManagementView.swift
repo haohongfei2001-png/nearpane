@@ -277,7 +277,8 @@ private struct ModuleManagementRow: View {
                     .focusable(movable)
             }
         }
-        .help(movable ? destinationHelp + "；按 ⌘⌥↑ 或 ⌘⌥↓ 调整顺序" : destinationHelp)
+        .help(movable ? (hasDestination ? destinationHelp + "；" : "") + "按 ⌘⌥↑ 或 ⌘⌥↓ 调整顺序"
+                     : (hasDestination ? destinationHelp : ""))
         .contextMenu {
             if movable {
                 Button("上移") { move(.up) }.disabled(!canMove(.up))

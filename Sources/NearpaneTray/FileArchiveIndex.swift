@@ -6,6 +6,7 @@ struct FileArchiveSnapshot: Sendable {
     let originHints: [UUID: String]
     let latestVersionIDs: Set<UUID>
     let preciseTimestampIDs: Set<UUID>
+    let ambiguousTimestampIDs: Set<UUID>
     let allIDs: Set<UUID>
 }
 
@@ -24,6 +25,7 @@ actor FileArchiveIndex {
     private var originHints: [UUID: String] = [:]
     private var latestVersionIDs = Set<UUID>()
     private var preciseTimestampIDs = Set<UUID>()
+    private var ambiguousTimestampIDs = Set<UUID>()
     private var visibleCodes: [String: [SavedTrayFile]] = [:]
     private var query: String?
     private var result: FileArchiveSnapshot?
@@ -40,17 +42,18 @@ actor FileArchiveIndex {
                 originHints = SavedTrayFile.originHints(in: incoming)
                 // Unknown origins and renamed files from different original
                 // paths cannot establish a common version lineage.
-                let known = incoming.filter { $0.importedFrom?.isFileURL == true }
-                let groups = Dictionary(grouping: known) { file in
+                let groups = Dictionary(grouping: incoming) { file in
                     VersionGroupKey(name: file.url.lastPathComponent,
                         sourcePath: file.importedFrom?.standardizedFileURL.path ?? "")
                 }
                 latestVersionIDs = []
                 preciseTimestampIDs = []
+                ambiguousTimestampIDs = []
                 for group in groups.values where group.count > 1 {
                     // Keep the newest version identifiable even when the compact
                     // board and the archive use opposite visual scroll directions.
-                    if let newest = group.max(by: { $0.savedAt < $1.savedAt }),
+                    if group.first?.importedFrom?.isFileURL == true,
+                       let newest = group.max(by: { $0.savedAt < $1.savedAt }),
                        group.lazy.filter({ $0.savedAt == newest.savedAt }).count == 1 {
                         // Equal timestamps do not prove which was last imported.
                         latestVersionIDs.insert(newest.id)
@@ -62,6 +65,14 @@ actor FileArchiveIndex {
                     }
                     for sameMinute in minutes.values where sameMinute.count > 1 {
                         preciseTimestampIDs.formUnion(sameMinute.map(\.id))
+                        let seconds = Dictionary(grouping: sameMinute) {
+                            Calendar.current.dateInterval(of: .second, for: $0.savedAt)?.start ?? $0.savedAt
+                        }
+                        for sameSecond in seconds.values where sameSecond.count > 1 {
+                            // A timestamp is a useful human cue, not a unique
+                            // identity. Keep the visible code when time ties.
+                            ambiguousTimestampIDs.formUnion(sameSecond.map(\.id))
+                        }
                     }
                 }
                 visibleCodes = [:]
@@ -105,7 +116,7 @@ actor FileArchiveIndex {
         try Task.checkCancellation()
         let snapshot = FileArchiveSnapshot(files: matching, order: matching.map(\.id),
             originHints: originHints, latestVersionIDs: latestVersionIDs,
-            preciseTimestampIDs: preciseTimestampIDs, allIDs: allIDs)
+            preciseTimestampIDs: preciseTimestampIDs, ambiguousTimestampIDs: ambiguousTimestampIDs, allIDs: allIDs)
         query = normalized
         result = snapshot
         return snapshot

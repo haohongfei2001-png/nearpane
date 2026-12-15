@@ -26,19 +26,22 @@ struct PublicBoundaryPresentation {
     }
     private var placements = [String: Placement]()
     private(set) var fullscreenDisplays: Set<String> = []
+    private(set) var unavailableDisplays: Set<String> = []
 
     mutating func commit(_ frames: [String: SurfaceRect], screens: [ScreenGeometry],
-                         configuration: HostConfiguration, fullscreenDisplays: Set<String>) {
+                         configuration: HostConfiguration, fullscreenDisplays: Set<String>,
+                         unavailableDisplays: Set<String> = []) {
         self.fullscreenDisplays = fullscreenDisplays
+        self.unavailableDisplays = unavailableDisplays
         let primary = screens.first { $0.id == configuration.preferredDisplayID }?.id ?? screens.first?.id
         placements = placements.filter { id, value in
-            screens.contains(value.screen) && value.primary == (id == primary)
+            screens.contains(value.screen) && value.primary == (id == primary) && !unavailableDisplays.contains(id)
         }
         for screen in screens {
             let id = screen.id
             let edge = configuration.displays[id]?.edge ?? configuration.edge
             if placements[id]?.edge != edge { placements[id] = nil }
-            guard !fullscreenDisplays.contains(id), let frame = frames[id], frame.geometry.isValid,
+            guard !fullscreenDisplays.contains(id), !unavailableDisplays.contains(id), let frame = frames[id], frame.geometry.isValid,
                   frame.geometry.intersection(screen.visibleFrame.geometry) != nil else { continue }
             placements[id] = Placement(screen: screen, edge: edge, frame: frame, primary: id == primary)
         }
@@ -51,7 +54,7 @@ struct PublicBoundaryPresentation {
                 && value.edge == (configuration.displays[id]?.edge ?? configuration.edge)
         }.mapValues(\.frame)
         return try PublicBoundaryPolicy.reservations(configuration: configuration, screens: screens,
-            presentationFrames: frames, fullscreenDisplays: fullscreenDisplays)
+            presentationFrames: frames, fullscreenDisplays: fullscreenDisplays, unavailableDisplays: unavailableDisplays)
     }
 }
 
@@ -209,14 +212,16 @@ public final class PublicBoundaryAvoidance {
     /// Committed ordinary-panel frames, in AppKit global points. Fullscreen
     /// overlays never acquire a desktop reservation or replace a saved width.
     public func setPresentationFrames(_ frames: [String: SurfaceRect], screens: [ScreenGeometry],
-                                      fullscreenDisplays: Set<String> = []) {
+                                      fullscreenDisplays: Set<String> = [], unavailableDisplays: Set<String> = []) {
         guard !finishing, let host else { return }
-        presentation.commit(frames, screens: screens, configuration: host.configuration, fullscreenDisplays: fullscreenDisplays)
+        presentation.commit(frames, screens: screens, configuration: host.configuration,
+            fullscreenDisplays: fullscreenDisplays, unavailableDisplays: unavailableDisplays)
         configurationChanged(screens: screens)
     }
 
     func updatePresentationFrame(_ frame: SurfaceRect, on display: String, screens: [ScreenGeometry]) {
-        setPresentationFrames([display: frame], screens: screens, fullscreenDisplays: presentation.fullscreenDisplays)
+        setPresentationFrames([display: frame], screens: screens, fullscreenDisplays: presentation.fullscreenDisplays,
+            unavailableDisplays: presentation.unavailableDisplays.subtracting([display]))
     }
 
     /// The last work area selected by the committed presentation path, in

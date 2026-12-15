@@ -369,7 +369,7 @@ public final class LyricAppModel: ObservableObject {
     /// Consume a real command result only for its original song/session. Later
     /// lyrics work may update actionMessage without erasing this local result.
     func recordPlaybackFailure(_ error: any Error, for expected: LyricDomain.Selection) {
-        guard isCurrent(expected) else { return }
+        guard !(error is CancellationError), isCurrent(expected) else { return }
         clearPlaybackFeedback()
         let feedback = LyricPlaybackFeedback(error: error, selection: expected)
         actionMessage = feedback.detail
