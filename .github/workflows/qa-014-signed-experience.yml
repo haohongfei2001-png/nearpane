@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          fetch-depth: 7
+          fetch-depth: 0
           persist-credentials: false
       - name: Exercise exact signed 134 on the same scoped acceptance as predecessor
         env:
