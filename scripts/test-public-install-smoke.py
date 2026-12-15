@@ -6,6 +6,7 @@ import importlib.util
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location(
     "public_install_smoke", Path(__file__).parent / "acceptance/public-000-install-smoke.py")
@@ -17,6 +18,43 @@ upgrade_spec = importlib.util.spec_from_file_location(
     "private_upgrade_smoke", Path(__file__).parent / "acceptance/private-upgrade-smoke.py")
 upgrade = importlib.util.module_from_spec(upgrade_spec)
 upgrade_spec.loader.exec_module(upgrade)
+
+
+class FrozenQualificationOverlayAdmission(unittest.TestCase):
+    def setUp(self):
+        self.source = smoke.FROZEN_QUALIFICATION_SOURCE
+        self.revision = "b" * 40
+        self.paths = "\n".join(sorted(smoke.QUALIFICATION_CHANGED_PATHS))
+
+    def test_exact_descendant_and_test_only_paths(self):
+        with patch.object(smoke.subprocess, "check_output",
+                          side_effect=[self.revision, self.source, "", self.paths]) as git:
+            evidence = smoke.validate_qualification_driver(self.source, self.revision)
+        self.assertEqual(evidence["candidateSource"], self.source)
+        self.assertEqual(evidence["driverRevision"], self.revision)
+        self.assertEqual(set(evidence["changedPaths"]), smoke.QUALIFICATION_CHANGED_PATHS)
+        self.assertEqual(git.call_count, 4)
+
+    def test_rejects_wrong_source_or_revision_before_git(self):
+        for source, revision in [("a" * 40, self.revision), (self.source, None), (self.source, "main")]:
+            with self.subTest(source=source, revision=revision):
+                with patch.object(smoke.subprocess, "check_output") as git:
+                    with self.assertRaises(ValueError):
+                        smoke.validate_qualification_driver(source, revision)
+                    git.assert_not_called()
+
+    def test_rejects_checkout_ancestry_dirty_or_product_changes(self):
+        for observations in [
+            ["c" * 40],
+            [self.revision, "c" * 40],
+            [self.revision, self.source, " M Resources/Info.plist"],
+            [self.revision, self.source, "", self.paths + "\nSources/NearpaneHost/AppDelegate.swift"],
+            [self.revision, self.source, "", ""],
+        ]:
+            with self.subTest(observations=observations):
+                with patch.object(smoke.subprocess, "check_output", side_effect=observations):
+                    with self.assertRaises(ValueError):
+                        smoke.validate_qualification_driver(self.source, self.revision)
 
 
 class SignedUpgradeCandidateAdmission(unittest.TestCase):

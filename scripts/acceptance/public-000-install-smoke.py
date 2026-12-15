@@ -48,6 +48,32 @@ def require(condition, message):
         raise ValueError(message)
 
 
+# Qualification-only replay of a frozen, already signed product. No other
+# source or distribution candidate is eligible for this explicit overlay.
+FROZEN_QUALIFICATION_SOURCE = "44705bd8a313ba62951f1d0a574a7ee5e9a93301"
+QUALIFICATION_CHANGED_PATHS = {
+    "scripts/acceptance/public-000-install-observe.swift",
+    "scripts/acceptance/public-000-install-smoke.py",
+    "scripts/acceptance/private-upgrade-smoke.py",
+    "scripts/test-public-install-smoke.py",
+    ".github/workflows/qa-014-signed-qualification.yml",
+}
+
+
+def validate_qualification_driver(source, revision):
+    require(source == FROZEN_QUALIFICATION_SOURCE, "Qualification overlay requires frozen 134 source")
+    require(re.fullmatch(r"[0-9a-f]{40}", revision or ""), "Expected exact driver revision")
+    def git(*arguments):
+        return subprocess.check_output(
+            ["git", "-C", str(SCRIPTS.parents[1]), *arguments], text=True, timeout=20).strip()
+    require(git("rev-parse", "HEAD") == revision, "Driver checkout differs from workflow revision")
+    require(git("merge-base", source, revision) == source, "Driver does not descend from frozen candidate")
+    require(not git("status", "--porcelain"), "Driver checkout must be clean before qualification")
+    changed = set(git("diff", "--name-only", source, revision).splitlines())
+    require(changed == QUALIFICATION_CHANGED_PATHS, "Unexpected source changes in qualification driver overlay")
+    return {"candidateSource": source, "driverRevision": revision, "changedPaths": sorted(changed)}
+
+
 def digest(path):
     value = hashlib.sha256()
     with path.open("rb") as stream:
@@ -618,6 +644,8 @@ def main():
     parser.add_argument("--sha256", required=True)
     parser.add_argument("--expected-source", required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--qualification-driver", action="store_true",
+                        help="Use the separately audited, test-only frozen-134 qualification overlay")
     args = parser.parse_args()
     require(sys.platform == "darwin" and os.environ.get("GITHUB_ACTIONS") == "true" and
             os.environ.get("RUNNER_OS") == "macOS" and os.environ.get("GITHUB_REPOSITORY") == REPOSITORY,
@@ -627,7 +655,12 @@ def main():
     require(not os.environ.get("CFFIXED_USER_HOME") and
             not any(key.startswith("NEARPANE_") for key in os.environ), "Application home/fixture environment override present")
     require(shutil.which("gh") is not None, "Existing GitHub CLI is required")
+    overlay = validate_qualification_driver(args.expected_source, os.environ.get("GITHUB_SHA")) if args.qualification_driver else None
     smoke = Smoke(args)
+    if overlay:
+        smoke.receipt["qualificationDriverOverlay"] = overlay
+        smoke.receipt["observerSHA256"] = digest(SCRIPTS / "public-000-install-observe.swift")
+        smoke.save()
     status = 1
     try:
         smoke.execute()
