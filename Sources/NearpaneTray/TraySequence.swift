@@ -65,8 +65,16 @@ struct TraySequence {
         let restored = ids.intersection(eligible)
         guard !restored.isEmpty else { return }
         let retained = Set(defaultIDs).union(restored)
-        defaultIDs = Array(chronology.lazy.reversed().filter { retained.contains($0) }
-            .prefix(Self.defaultCapacity).reversed())
+        // A lazy prefix of four still traverses the whole history when
+        // only one or two items are eligible. Stop once all survivors are found.
+        let limit = min(Self.defaultCapacity, retained.count)
+        var newest: [UUID] = []
+        newest.reserveCapacity(limit)
+        for id in chronology.reversed() where retained.contains(id) {
+            newest.append(id)
+            if newest.count == limit { break }
+        }
+        defaultIDs = Array(newest.reversed())
         if let id = displaced, restored.contains(id) { displaced = nil; restoreAfter = nil }
     }
 

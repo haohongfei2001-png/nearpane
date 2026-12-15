@@ -281,19 +281,27 @@ public struct SettingsView: View {
 
     @ViewBuilder private func navigationGroup(pages: [SettingsPage]) -> some View {
         ForEach(pages.filter { availablePages.contains($0) }) { page in
+            let warning = page == .displays ? domains?.boundary?.actionableAdjustmentIssue : nil
             navigationButton(page.label, symbol: page.symbol, selected: navigation.page == page,
-                             identifier: "settings-nav-" + page.rawValue, compact: true) { navigation.page = page }
+                             identifier: "settings-nav-" + page.rawValue, compact: true, warning: warning) {
+                navigation.page = page
+            }
         }
     }
 
     private func navigationButton(_ title: String, symbol: String, selected: Bool,
-                                  identifier: String, compact: Bool = false, action: @escaping () -> Void) -> some View {
+                                  identifier: String, compact: Bool = false, warning: String? = nil,
+                                  action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: symbol).font(.system(size: compact ? 13 : 15, weight: .medium)).frame(width: 20)
                     .foregroundStyle(selected ? host.configuration.accent.color : .secondary)
                 Text(title).font(.system(size: compact ? 12 : 13, weight: selected ? .semibold : .regular)).lineLimit(1)
                 Spacer(minLength: 0)
+                if let warning {
+                    Image(systemName: "exclamationmark.triangle")
+                        .help(warning).accessibilityLabel("窗口避让需要处理")
+                }
             }
             .padding(.horizontal, 10).frame(height: compact ? 32 : 38)
             // Emphasize the current page once. The parent section carries

@@ -1233,6 +1233,12 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
+        if let settings = menu.items.first(where: { $0.action == #selector(showGeneralSettings) }) {
+            let issue = modules?.boundary?.actionableAdjustmentIssue
+            settings.toolTip = issue.map { $0 + " 可在「设置 → 侧栏」中处理。" }
+            settings.image = issue == nil ? nil : NSImage(systemSymbolName: "exclamationmark.triangle",
+                accessibilityDescription: "窗口避让需要处理，请查看侧栏设置")
+        }
         guard let entry = menu.items.first(where: { $0.action == #selector(toggleSurface) }) else { return }
         entry.title = panels?.isSidebarMinimized == true ? "恢复侧栏" : "侧栏最小化"
         entry.isEnabled = host?.isRunning == true

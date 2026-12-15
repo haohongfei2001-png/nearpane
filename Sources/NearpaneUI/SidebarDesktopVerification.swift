@@ -333,7 +333,8 @@ import NearpaneCore
         controller.window?.ignoresMouseEvents = true
     }
 
-    @discardableResult public func seedNotes(includingTasks: Bool = false) -> Bool {
+    @discardableResult public func seedNotes(includingTasks: Bool = false,
+                                           body: String = "让工作留一点呼吸的空间。") -> Bool {
         guard NativeVerificationAccessibility.isEnabled else { return false }
         let now = Date()
         return modules.notebook.edit { contents in
@@ -342,7 +343,7 @@ import NearpaneCore
             contents.days.removeAll()
             contents.undatedBlocks.removeAll()
             contents.taskRecords.removeAll()
-            contents.appendForSidebar(.init(body: "让工作留一点呼吸的空间。", createdAt: now, updatedAt: now), at: now)
+            contents.appendForSidebar(.init(body: body, createdAt: now, updatedAt: now), at: now)
             if includingTasks {
                 contents.appendForSidebar(.init(body: "整理今天的观察", kind: .task, createdAt: now, updatedAt: now), at: now)
             }

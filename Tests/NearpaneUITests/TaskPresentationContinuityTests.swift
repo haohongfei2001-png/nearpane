@@ -70,10 +70,72 @@ struct TaskPresentationContinuityTests {
         try #require(window.makeFirstResponder(second))
         second.undo(nil)
         #expect(notebook.record(b)?.body == "提交")
+        try #require(window.makeFirstResponder(first))
         first.redo(nil)
         #expect(notebook.record(a)?.body == "校对论文")
         #expect(notebook.record(b)?.body == "提交")
         #expect(await notebook.finishSaving())
+    }
+
+    @Test(arguments: [CGFloat(180), CGFloat(280)], [false, true])
+    func wheelOverALongTaskCanReachTheNextRow(width: CGFloat, precise: Bool) async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        // The newest row appears first. Leave enough rows after the long
+        // editor that a stationary pointer has to cross into the outer list.
+        for index in 1...8 { _ = try #require(notebook.appendTaskBlock(body: "稍后 \(index)")) }
+        let body = (1...10).map { "第 \($0) 行" }.joined(separator: "\n")
+        let long = try #require(notebook.appendTaskBlock(body: body))
+        _ = try #require(notebook.appendTaskBlock(body: "先读这一条"))
+        let host = NSHostingView(rootView: TaskBoardCard(notebook: notebook)
+            .frame(width: width, height: 208).environment(\.accessibilityEnabled, true))
+        let window = makeWindow(size: CGSize(width: width, height: 208), title: "长待办滚动")
+        defer { window.close() }
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        try await until(host, "both scrolling regions are mounted") {
+            self.outerScroll(in: host) != nil && self.taskEditor(long, in: host)?.enclosingScrollView != nil
+        }
+        let editor = try #require(taskEditor(long, in: host))
+        let inner = try #require(editor.enclosingScrollView)
+        let list = try #require(outerScroll(in: host))
+        try #require(window.makeFirstResponder(editor))
+        let selection = NSRange(location: 0, length: 1)
+        editor.setSelectedRange(selection)
+        editor.scrollRangeToVisible(selection)
+        try await until(host, "long row overflows the inner viewport") {
+            editor.bounds.height > inner.contentSize.height + 20 && inner.documentVisibleRect.minY < 1
+        }
+        let clip = inner.contentView
+        let point = clip.convert(CGPoint(x: clip.bounds.midX, y: clip.bounds.midY), to: nil)
+        let screen = window.convertPoint(toScreen: point)
+        let start = list.documentVisibleRect.minY
+        let phases: [Int64] = precise ? [1, 2, 4] : [0]
+        var readEnd = false
+        for _ in 0..<18 {
+            let hit = try #require(host.hitTest(host.superview?.convert(point, from: nil) ?? point))
+            if !readEnd { try #require(hit === inner || hit.isDescendant(of: inner)) }
+            for phase in phases {
+                let cg = try #require(CGEvent(scrollWheelEvent2Source: nil,
+                    units: precise ? .pixel : .line, wheelCount: 1,
+                    wheel1: phase == 4 ? 0 : (precise ? -22 : -2), wheel2: 0, wheel3: 0))
+                if precise {
+                    cg.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+                    cg.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase)
+                }
+                cg.location = CGPoint(x: screen.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - screen.y)
+                hit.scrollWheel(with: try #require(NSEvent(cgEvent: cg)))
+                try await Task.sleep(for: .milliseconds(20))
+                if inner.documentVisibleRect.maxY >= editor.bounds.maxY - 1 { readEnd = true }
+            }
+            if list.documentVisibleRect.minY > start + 4 { break }
+        }
+        #expect(readEnd, "The task body must reach its last line before scrolling away")
+        #expect(list.documentVisibleRect.minY > start + 4, "The next gesture must reach the outer list")
+        #expect(editor.selectedRange() == selection)
+        #expect(notebook.record(long)?.body == body)
     }
 
     @Test func sidebarRestoresItsOwnCompletedRowAndNativeUndoAfterSwitchingBoards() async throws {

@@ -69,6 +69,9 @@ public final class PublicBoundaryAvoidance {
     public private(set) var pendingRecoveryCount = 0
     public private(set) var recoveringAfterQuit = false
     public private(set) var adjustmentIssue: String?
+    public var actionableAdjustmentIssue: String? {
+        enabled && !needsPermission && !recoveringAfterQuit ? adjustmentIssue : nil
+    }
     @ObservationIgnored private weak var host: HostSession?
     @ObservationIgnored private var timer: Task<Void, Never>?
     @ObservationIgnored private let directory: URL

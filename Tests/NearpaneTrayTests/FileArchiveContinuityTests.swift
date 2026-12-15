@@ -150,6 +150,7 @@ struct FileArchiveContinuityTests {
         try click(point, in: window)
         try await until("the history tile receives the first click") { receiver.ids.count == 1 && module.attachments == 0 }
         let original = receiver.ids[0]
+        try #require(window.makeFirstResponder(window))
         let responder = window.firstResponder
         hosting.rootView = AnyView(Color.clear.frame(width: size.width, height: size.height))
         try await until("the old file board unmounts") { hosting.layoutSubtreeIfNeeded(); return oldScroll.window == nil }

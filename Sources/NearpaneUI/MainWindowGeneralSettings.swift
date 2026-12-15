@@ -111,8 +111,7 @@ struct PublicBoundarySettings: View {
                     }
                 }
             }
-            if boundary.enabled && !boundary.needsPermission && !boundary.recoveringAfterQuit,
-               let issue = boundary.adjustmentIssue {
+            if let issue = boundary.actionableAdjustmentIssue {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(issue).font(.caption).foregroundStyle(.secondary)
                         .accessibilityIdentifier("settings-public-boundary-adjustment-issue")

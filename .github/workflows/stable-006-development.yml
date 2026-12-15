@@ -91,6 +91,13 @@ jobs:
             stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-
             workbench-v1-${{ runner.os }}-${{ runner.arch }}-
             public000-v1-${{ runner.os }}-${{ runner.arch }}-
+      - name: Compare screenshot history restoration on this runner
+        if: github.ref_name == 'pro/stable-0.0.15-workflow'
+        run: |
+          set -o pipefail
+          mkdir -p build/stable-development
+          xcrun swiftc -O Sources/NearpaneTray/TraySequence.swift scripts/acceptance/tray-restoration-benchmark.swift -o "$RUNNER_TEMP/tray-restoration"
+          "$RUNNER_TEMP/tray-restoration" | tee build/stable-development/tray-restoration.json
       - name: Verify shared host and module behavior
         env:
           NEARPANE_VISUAL_V2_SAMPLE_DIR: build/stable-development/native-test-images
@@ -125,6 +132,7 @@ jobs:
           name: Nearpane-stable-test-${{ (github.ref_name == 'feature/continuous-workbench' || github.ref_name == 'feature/stable-012-continuity' || (github.ref_name == 'feature/stable-013-adaptive' || (github.ref_name == 'pro/stable-0.0.14-continuity' || github.ref_name == 'pro/stable-0.0.15-workflow'))) && 'receipts' || 'failure' }}-${{ runner.arch }}-${{ github.sha }}
           path: |
             build/stable-development/tests.log
+            build/stable-development/tray-restoration.json
             build/stable-development/native-test-images
           retention-days: 7
           if-no-files-found: ignore

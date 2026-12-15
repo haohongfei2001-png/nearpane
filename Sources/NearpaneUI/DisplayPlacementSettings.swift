@@ -61,13 +61,16 @@ struct DisplayPlacementSettings: View {
                             .accessibilityIdentifier("sidebar-placement-issue")
                     }
                 }
+                // A constrained secondary screen can open directly here from
+                // the menu. Recovery must be reachable without switching screens.
+                if let boundary, screen.id == primaryID || boundary.actionableAdjustmentIssue != nil {
+                    PublicBoundarySettings(boundary: boundary, showsBehaviorToggle: screen.id == primaryID,
+                        openPermissions: openPermissions,
+                        minimizeSidebar: host.configuration.surfaceMinimized ? nil : {
+                            Task { _ = await host.setSurfaceMinimized(true) }
+                        })
+                }
                 if screen.id == primaryID {
-                    if let boundary {
-                        PublicBoundarySettings(boundary: boundary, openPermissions: openPermissions,
-                            minimizeSidebar: host.configuration.surfaceMinimized ? nil : {
-                                Task { _ = await host.setSurfaceMinimized(true) }
-                            })
-                    }
                     FullscreenToolPreferencesView(host: host, display: screen.id,
                         openPermissions: openPermissions, permissions: permissions)
                 } else if !host.isPublicRelease && host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.desktop && $0.enabled }) {

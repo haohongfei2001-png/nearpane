@@ -261,10 +261,11 @@ public final class FileTrayModule: HostModule {
         } catch { reportAttachmentError(error, file: file, request: request) }
     }
 
-    func cancelAttachment(_ file: SavedTrayFile) {
+    func cancelAttachment(_ file: SavedTrayFile, expecting expected: SavedFileAttachmentProgress? = nil) {
         guard archivedFiles.contains(file), let request = attachmentRequests[file.id],
               let operation = attachmentTasks[request],
-              attachmentProgress[file.id]?.requestCancellation() == true else { return }
+              let progress = attachmentProgress[file.id], expected == nil || expected === progress,
+              progress.requestCancellation() else { return }
         operation.task.cancel()
         if latestAttachment?.request == request {
             attachmentFeedback = "正在取消“\(file.url.lastPathComponent)”的附加…"
@@ -844,8 +845,19 @@ private struct FileBoardScrollSample: Equatable {
 @MainActor @Observable public final class FileBoardSession {
     private(set) var anchor: FileBoardAnchor?
     @ObservationIgnored private var offsetFromRow: CGFloat = 0
+    private(set) var interaction: (key: UUID, projection: FileBoardProjection)?
 
     public init() {}
+
+    func beginInteraction(_ key: UUID, projection: FileBoardProjection) {
+        interaction = (key, projection)
+    }
+
+    func endInteraction(_ key: UUID) {
+        if interaction?.key == key { interaction = nil }
+    }
+
+    func leaveBoard() { interaction = nil }
 
     func restoredOffset(in files: [SavedTrayFile], padding: CGFloat) -> CGFloat? {
         guard let restored = anchor?.restored(in: files) else { return nil }
@@ -892,12 +904,16 @@ public struct FileTraySurface: View {
         GeometryReader { geometry in
             let padding = settings.points(.trayPadding, in: geometry.size.width)
             let gap = settings.points(.columnGap, in: geometry.size.width)
-            let files = module.archivedFiles
-            let revision = module.archiveRevision
+            let held = session.interaction?.projection
+            let files = held?.files ?? module.archivedFiles
             let anchor = session.anchor?.restored(in: files)
-            let leading = anchor?.leadingSpace ?? module.leadingHalfRow
+            let leading = held?.leadingSpace ?? anchor?.leadingSpace ?? module.leadingHalfRow
+            let projection = held ?? FileBoardProjection(files: files, revision: module.archiveRevision,
+                leadingSpace: leading, rowCount: module.rowCount, hasOnlyHistory: module.hasOnlyHistory,
+                feedbackHeight: module.feedbackHeight, showingImportProgress: module.showingImportProgress, feedback: module.feedback)
+            let revision = projection.revision
             let compactNotice = TrayLayout.noticeAtSide(height: geometry.size.height,
-                padding: padding, notice: CGFloat(module.feedbackHeight))
+                padding: padding, notice: CGFloat(projection.feedbackHeight))
             let container = compactNotice ? AnyLayout(HStackLayout(spacing: 4)) : AnyLayout(VStackLayout(spacing: 4))
             let contentWidth = geometry.size.width - (compactNotice ? 32 : 0)
             let titleWidth = max(1, floor((contentWidth - 2 * padding - gap) / 2) - 2)
@@ -908,19 +924,20 @@ public struct FileTraySurface: View {
                         // Pad the oldest row only, so an odd fifth file never
                         // displaces one of the latest four from the viewport.
                         if leading { Color.clear.frame(height: FileBoardAnchor.tileHeight).accessibilityHidden(true) }
-                        ForEach(module.scrollFiles.enumerated(), id: \.element.id) { offset, file in
+                        ForEach((module.active ? files : []).reversed().enumerated(), id: \.element.id) { offset, file in
                             // Two rows can straddle three during scrolling.
                             // Do not measure the entire saved archive.
                             let index = files.count - 1 - offset
                             let nearby = files[max(0, index - 5)..<min(files.count, index + 6)]
-                            FileBoardItem(module: module, file: file, originHint: hints[file.id],
+                            FileBoardItem(module: module, session: session, projection: projection,
+                                file: file, originHint: hints[file.id],
                                 title: FileBoardTitle.label(file, among: nearby, width: titleWidth),
                                 isLatestVersion: latestVersionIDs.contains(file.id),
                                 preciseTimestamp: preciseTimestampIDs.contains(file.id),
                                 ambiguousTimestamp: ambiguousTimestampIDs.contains(file.id), onContentUse: onContentUse,
                                 onPreview: { onContentUse(); previewFile = file })
                         }
-                        if module.hasOnlyHistory {
+                        if projection.hasOnlyHistory {
                             Color.clear.frame(height: 63).accessibilityHidden(true)
                         }
                     }.padding(padding)
@@ -958,7 +975,7 @@ public struct FileTraySurface: View {
                 .scrollIndicators(.never)
                 // A horizontal host can be taller than the normal two rows.
                 // Keep the same resting viewport and the full outer drop area.
-                .frame(maxHeight: (module.rowCount > 1 ? 132 : 63) + 2 * padding)
+                .frame(maxHeight: (projection.rowCount > 1 ? 132 : 63) + 2 * padding)
                 .task(id: module.archiveRevision) {
                     guard let snapshot = try? await module.archiveSnapshot(matching: ""), !Task.isCancelled else { return }
                     hints = snapshot.originHints
@@ -966,7 +983,7 @@ public struct FileTraySurface: View {
                     preciseTimestampIDs = snapshot.preciseTimestampIDs
                     ambiguousTimestampIDs = snapshot.ambiguousTimestampIDs
                 }
-                if module.showingImportProgress {
+                if projection.showingImportProgress {
                     HStack(spacing: 6) {
                         ProgressView().controlSize(.small)
                         if !compactNotice { Text("正在收录文件…").font(.caption) }
@@ -974,7 +991,7 @@ public struct FileTraySurface: View {
                     .frame(maxWidth: compactNotice ? 28 : .infinity, alignment: compactNotice ? .center : .leading)
                     .padding(.horizontal, compactNotice ? 0 : padding)
                     .frame(height: 36).accessibilityLabel("正在收录文件").accessibilityIdentifier("file-board-importing")
-                } else if let issue = module.feedback {
+                } else if let issue = projection.feedback {
                     FileBoardNotice(module: module, issue: issue, compact: compactNotice, padding: padding)
                 }
             }
@@ -998,6 +1015,7 @@ public struct FileTraySurface: View {
         .popover(item: $previewFile) { file in
             FileQuickLookSheet(file: file, savedFilesDirectory: module.savedFilesDirectory)
         }
+        .onDisappear { session.leaveBoard() }
     }
 }
 
@@ -1123,6 +1141,8 @@ struct FileBoardOriginLine: View {
 
 @MainActor private struct FileBoardItem: View {
     let module: FileTrayModule
+    let session: FileBoardSession
+    let projection: FileBoardProjection
     let file: SavedTrayFile
     let originHint: String?
     let title: String
@@ -1184,16 +1204,20 @@ struct FileBoardOriginLine: View {
         // an accidental duplicate. Drag/preview and pre-commit cancel remain
         // separate actions; an explicit retry is available when it settles.
         .disabled(progress != nil)
-        .onDrag { onContentUse(); return module.dragProvider(for: file) }
+        .overlay {
+            FileBoardInput(file: file, module: module, session: session, projection: projection,
+                           onContentUse: onContentUse, onPreview: onPreview)
+                .accessibilityHidden(true)
+        }
         .contextMenu {
             Button("快速查看保存副本", action: onPreview)
             if progress?.canCancel == true {
-                Button("取消此次附加") { module.cancelAttachment(file) }
+                Button("取消此次附加") { module.cancelAttachment(file, expecting: progress) }
             }
         }
         .overlay(alignment: .topTrailing) {
             if progress?.canCancel == true {
-                Button { onContentUse(); module.cancelAttachment(file) } label: {
+                Button { onContentUse(); module.cancelAttachment(file, expecting: progress) } label: {
                     Image(systemName: "xmark.circle.fill").font(.system(size: 12))
                         .frame(width: 24, height: 24).contentShape(Rectangle())
                 }
@@ -1562,8 +1586,8 @@ fileprivate struct FileArchiveLoadedContent {
             if module.attachmentProgress[file.id] == nil { module.attach(file) }
         }
             .disabled(!module.active || module.attachingFileIDs.contains(file.id))
-        if module.attachmentProgress[file.id]?.canCancel == true {
-            Button("取消此次附加") { module.cancelAttachment(file) }
+        if let progress = module.attachmentProgress[file.id], progress.canCancel {
+            Button("取消此次附加") { module.cancelAttachment(file, expecting: progress) }
         }
         Button("打开此保存副本") {
             if let url = module.usableCopy(file) { NSWorkspace.shared.open(url) }

@@ -8,6 +8,7 @@ local runs preserve only the candidate panel, never the user's desktop or files.
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
@@ -18,6 +19,8 @@ import subprocess
 import sys
 import time
 import uuid
+
+from workspace_measurements import build_report, write_report
 
 
 def helper_inventory(app: Path) -> dict:
@@ -46,8 +49,13 @@ def inventory_sha256(inventory: dict) -> str:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("candidate", type=Path)
+    parser.add_argument("--workspace-study", action="store_true",
+                        help="Measure 1/3/5 direct entries with long notes and screenshots in light/dark; defaults only")
+    args = parser.parse_args()
     repo = Path(__file__).resolve().parents[3]
-    candidate = Path(sys.argv[1]).resolve()
+    candidate = args.candidate.resolve()
     output = repo / "build/sidebar-desktop-evidence"
     output.mkdir(parents=True, exist_ok=True)
     identifier = str(uuid.uuid4())
@@ -60,6 +68,7 @@ def main() -> int:
     source = os.environ.get("NEARPANE_VISUAL_CANDIDATE_SOURCE", checkout)
     receipt = {"schema": 1, "status": "RUNNING", "session": identifier,
                "sourceCommit": source, "captureCheckout": checkout,
+               "study": "workspace-area" if args.workspace_study else "desktop-gallery",
                "scope": "Native desktop visual evidence; owned document fixtures; no Spaces dispatch qualification"}
     try:
         stage.mkdir(parents=True)
@@ -103,6 +112,11 @@ def main() -> int:
         binary = app / "Contents/MacOS/NearpaneHost"
         receipt["fixtureExecutableSHA256"] = hashlib.sha256(binary.read_bytes()).hexdigest()
         env = dict(os.environ, NEARPANE_ACCEPTANCE_CHECKOUT=str(repo), NEARPANE_SIDEBAR_DESKTOP_VISUAL=identifier)
+        # The opt-in is bound to the same disposable profile, never a normal
+        # installed app session or an inherited unrelated study identity.
+        env.pop("NEARPANE_WORKSPACE_STUDY", None)
+        if args.workspace_study:
+            env["NEARPANE_WORKSPACE_STUDY"] = identifier
         with (output / "prepare.log").open("w") as log:
             subprocess.run([str(binary), "--verify-bundled-resources", "--native-acceptance-prepare-draft", identifier],
                            cwd=repo, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=45)
@@ -147,6 +161,10 @@ def main() -> int:
         native = json.loads((session / "desktop-visual/native-desktop-visual-receipt.json").read_text())
         if native["status"] != "PASS":
             raise RuntimeError("Native desktop visual capture did not pass")
+        if args.workspace_study:
+            report = build_report(session / "desktop-visual/native-desktop-visual-receipt.json")
+            write_report(report, output)
+            receipt["workspaceStudy"] = "workspace-area-study.json"
         receipt["status"] = "PASS"
         receipt["sceneCount"] = len(native["screenshots"])
         receipt["fullDesktopCaptured"] = native["fullDesktopCaptured"]

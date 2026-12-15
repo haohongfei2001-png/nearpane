@@ -19,6 +19,7 @@ import NearpaneCore
         await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
         let issue = try #require(boundary.adjustmentIssue)
         #expect(issue.contains("最小尺寸"))
+        #expect(boundary.actionableAdjustmentIssue == issue)
 
         await worker.pause()
         await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
@@ -26,6 +27,7 @@ import NearpaneCore
         await worker.resolve()
         await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
         #expect(boundary.adjustmentIssue == nil)
+        #expect(boundary.actionableAdjustmentIssue == nil)
     }
 
     @Test func explicitRetryPreservesPreferencesAndCannotResumeCancelledQuitRecovery() async throws {
