@@ -1,0 +1,43 @@
+name: Nearpane 134 frozen signed qualification replay
+on:
+  push:
+    branches: [qa/0.0.14-install-process-identity]
+    paths:
+      - '.github/workflows/qa-014-signed-qualification.yml'
+      - 'scripts/acceptance/**'
+permissions:
+  contents: write
+concurrency:
+  group: nearpane-134-frozen-immediate-qualification
+  cancel-in-progress: false
+jobs:
+  immediate-upgrade:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Validate regression tests
+        run: |
+          python3 scripts/test-public-install-smoke.py
+          python3 scripts/test-private-upgrade.py
+      - name: Qualify unchanged 134 signed package and automatic restart
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/acceptance/private-upgrade-smoke.py \
+            --release-id 482503975 --zip-asset-id 882529456 \
+            --zip-sha256 6783a82baf98da8c6fa437452848ea1c40c7471fb67d12fd63d48d21f696294a \
+            --feed-asset-id 882529457 \
+            --feed-sha256 470b0bd73bc80b836f52857380adda666ab815aed0fd99239e1a59f95659a6b8 \
+            --expected-source 44705bd8a313ba62951f1d0a574a7ee5e9a93301 --install-mode immediate \
+            --qualification-driver --output build/private-upgrade-evidence
+      - name: Preserve exact qualification evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Nearpane-134-immediate-replay-${{ github.run_id }}
+          path: build/private-upgrade-evidence
+          if-no-files-found: warn

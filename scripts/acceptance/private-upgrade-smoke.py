@@ -67,6 +67,28 @@ def validate_target(args, revision):
             and args.zip_sha256 != args.feed_sha256, "Pin both exact SHA-256 digests")
 
 
+def validate_qualification_driver(source, revision):
+    # The fixed 134 application has already been signed and notarized. This
+    # isolated replay may correct only its acceptance driver, never the app.
+    require(source == "44705bd8a313ba62951f1d0a574a7ee5e9a93301", "Qualification overlay is restricted to the frozen 134 candidate")
+    require(re.fullmatch(r"[0-9a-f]{40}", revision or ""), "Expected exact driver revision")
+    root = HERE.parents[1]
+    def git(*arguments):
+        return subprocess.check_output(["git", "-C", str(root), *arguments], text=True, timeout=20).strip()
+    require(git("rev-parse", "HEAD") == revision, "Driver checkout differs from workflow revision")
+    require(git("rev-parse", "HEAD~2") == source, "Driver does not descend from the frozen candidate")
+    require(not git("status", "--porcelain"), "Driver checkout must be clean before qualification")
+    allowed = {
+        "scripts/acceptance/public-000-install-observe.swift",
+        "scripts/acceptance/public-000-install-smoke.py",
+        "scripts/acceptance/private-upgrade-smoke.py",
+        ".github/workflows/qa-014-signed-qualification.yml",
+    }
+    changed = set(git("diff", "--name-only", source, revision).splitlines())
+    require(changed == allowed, "Unexpected source changes in qualification driver overlay")
+    return {"candidateSource": source, "driverRevision": revision, "changedPaths": sorted(changed)}
+
+
 NS = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
 HOSTS = Path("/etc/hosts")
 SYSTEM_KEYCHAIN = "/Library/Keychains/System.keychain"
@@ -633,9 +655,18 @@ def main():
     parser.add_argument("--expected-source",required=True)
     parser.add_argument("--install-mode",choices=("on-quit","immediate"),default="on-quit")
     parser.add_argument("--output",type=Path,required=True)
+    parser.add_argument("--qualification-driver", action="store_true",
+                        help="Use the separately audited, test-only frozen-134 qualification overlay")
     args=parser.parse_args()
-    validate_target(args, os.environ.get("GITHUB_SHA"))
+    revision = os.environ.get("GITHUB_SHA")
+    overlay = validate_qualification_driver(args.expected_source, revision) if args.qualification_driver else None
+    validate_target(args, overlay["candidateSource"] if overlay else revision)
     smoke=Upgrade(args)
+    if overlay:
+        smoke.receipt["qualificationDriverOverlay"] = overlay
+        smoke.receipt["observerSHA256"] = digest(HERE / "public-000-install-observe.swift")
+        smoke.receipt["upgradeDriverSHA256"] = digest(Path(__file__))
+        smoke.save()
     exitcode=1
     try:
         smoke.execute();exitcode=0
