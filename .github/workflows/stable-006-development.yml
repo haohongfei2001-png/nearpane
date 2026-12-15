@@ -25,14 +25,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   native:
-    strategy:
-      fail-fast: false
-      matrix:
-        # Keep the 0.0.8 matrix independent. Stable 0.0.9 uses the Apple Silicon
-        # macOS 26 runner while the macOS 27 queue is unavailable; record the
-        # actual architecture/toolchain instead of inferring it from the label.
-        runner: ${{ fromJSON(github.ref == 'refs/heads/feature/stable-008-dual-surface' && '["xcode-27", "macos-26-intel"]' || github.ref == 'refs/heads/fix/stable-009-maturity' && '["macos-26"]' || '["macos-26"]') }}
-    runs-on: ${{ matrix.runner }}
+    # Match the runner used by the successful frozen Stable qualification.
+    # Record its actual SDK and architecture in the toolchain receipt below.
+    runs-on: macos-26
     # Intel's source suite and independent app build can use the former budget
     # before native UI scenarios begin. Keep each scenario's own timeout below.
     timeout-minutes: 60
@@ -101,6 +96,7 @@ jobs:
       - name: Verify shared host and module behavior
         env:
           NEARPANE_VISUAL_V2_SAMPLE_DIR: build/stable-development/native-test-images
+          NEARPANE_FILE_BOARD_POINTER_FIXTURE: ${{ github.ref_name == 'pro/stable-0.0.15-workflow' && '1' || '0' }}
         run: |
           mkdir -p build/stable-development
           set -o pipefail
@@ -269,6 +265,10 @@ jobs:
         # Observation only: screenshots must establish actual thumbnail clearance.
         # Missing cloud Accessibility or a disabled system switch is NOT_RUN.
         run: python3 -B scripts/acceptance/stage-manager-coexistence.py
+      - name: Measure real workspace and content across module combinations
+        if: ${{ !cancelled() && github.ref_name == 'pro/stable-0.0.15-workflow' && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        timeout-minutes: 9
+        run: python3 -B scripts/acceptance/sidebar-desktop/environment.py build/debug/Nearpane.app --workspace-study
       - name: Observe native Screenshot controls after all desktop scenarios
         if: ${{ !cancelled() && (github.ref_name == 'pro/stable-0.0.14-continuity' || github.ref_name == 'pro/stable-0.0.15-workflow') }}
         timeout-minutes: 3
@@ -297,6 +297,7 @@ jobs:
             build/quick-notes-evidence
             build/unified-workbench-evidence
             build/stable-settings-evidence
+            build/sidebar-desktop-evidence
           retention-days: 14
           if-no-files-found: warn
 
