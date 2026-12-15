@@ -545,6 +545,37 @@ struct NotebookTextEditor: NSViewRepresentable {
             super.copy(sender)
         }
 
+        // Copy, cut and native text dragging share AppKit's plain-text writer.
+        // A virtual new day should read as a new paragraph outside Nearpane,
+        // without inserting characters into storage or shifting undo ranges.
+        override func writeSelection(to pboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
+            guard type == .string, selectedRanges.count == 1, !hasMarkedText(),
+                  let notebook = documentHistory?.notebook else {
+                return super.writeSelection(to: pboard, type: type)
+            }
+            let range = selectedRange()
+            let projection = notebook.continuousProjection
+            let source = string as NSString
+            guard range.location != NSNotFound, range.length > 0, range.location <= source.length,
+                  range.length <= source.length - range.location,
+                  projection.dayBreaks.contains(where: { $0 > range.location && $0 < NSMaxRange(range) }),
+                  projection.text.utf16.elementsEqual(string.utf16) else {
+                return super.writeSelection(to: pboard, type: type)
+            }
+            var start = range.location
+            let end = NSMaxRange(range)
+            var result = ""
+            for offset in projection.dayBreaks where offset > start && offset < end {
+                guard !Self.isLineSeparator(source.character(at: offset - 1)),
+                      !Self.isLineSeparator(source.character(at: offset)) else { continue }
+                result += source.substring(with: NSRange(location: start, length: offset - start))
+                result += "\n"
+                start = offset
+            }
+            result += source.substring(with: NSRange(location: start, length: end - start))
+            return pboard.setString(result, forType: type)
+        }
+
         override func cut(_ sender: Any?) {
             let wasSelected = selectedRange().length > 0
             synchronizePendingEdit()

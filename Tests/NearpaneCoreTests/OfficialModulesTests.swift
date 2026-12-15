@@ -24,7 +24,7 @@ struct DevelopmentModuleTests {
         try original.write(to: personal)
         let music = BuiltinCatalog.lyrics, capture = BuiltinCatalog.screenshots
         let first = OfficialModuleStore(root: root, bundle: app)
-        #expect(first.catalog?.hostBuild == 134)
+        #expect(first.catalog?.hostBuild == 135)
         #expect(first.hasBundledArchive(music))
         try #require(first.hasBundledArchive(capture))
         await first.prepare()
