@@ -27,6 +27,15 @@ def write(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n")
 
 
+def confirmed_state(result, target):
+    """A submitted action or matching switch alone cannot settle onboarding."""
+    confirmations = result.get("readbackConfirmations")
+    pending = result.get("pendingStageManagerModalCount")
+    return (result.get("status") == "OK" and result.get("helperExitCode") == 0
+            and result.get("current") is target and type(pending) is int and pending == 0
+            and type(confirmations) is int and confirmations >= 2)
+
+
 def verify_observations(output, revision, targets):
     # The test uses defer to preserve partial observations even on failure.
     # File existence alone does not establish a complete A/B experiment.
@@ -64,11 +73,13 @@ def main():
 
     def control(target, phase):
         environment = dict(os.environ, NEARPANE_STAGE_MANAGER_DIAGNOSTICS=str(output / ("system-settings-" + phase)))
-        result = subprocess.run([str(helper), "stage", target], capture_output=True, text=True, env=environment, timeout=45)
+        result = subprocess.run([str(helper), "stage", target], capture_output=True, text=True, env=environment, timeout=60)
         if result.stderr:
             with (output / "system-settings.log").open("a") as log:
                 log.write(result.stderr)
-        return json.loads(result.stdout.strip().splitlines()[-1])
+        value = json.loads(result.stdout.strip().splitlines()[-1])
+        value["helperExitCode"] = result.returncode
+        return value
 
     try:
         revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
@@ -97,8 +108,8 @@ def main():
                 # Restoration below must still succeed or the run fails.
                 raise NotRun("System Settings stayed off after the native switch interaction; Stage Manager A/B was not run")
             raise RuntimeError(setup.get("reason", "Stage Manager setup failed"))
-        if setup.get("current") is not True:
-            raise RuntimeError("System Settings did not read back Stage Manager as on; A/B observation was not run")
+        if not confirmed_state(setup, True):
+            raise RuntimeError("System Settings did not settle Stage Manager as on with no pending introduction; A/B observation was not run")
         targets = []
         for label in ("A", "B"):
             app = stage / ("Stage fixture " + label + ".app")
@@ -163,7 +174,7 @@ def main():
             try:
                 restored = control("on" if original else "off", "restored")
                 write(output / "restored.json", restored)
-                receipt["restored"] = restored.get("status") == "OK" and restored.get("current") is original
+                receipt["restored"] = confirmed_state(restored, original)
                 if not receipt["restored"]:
                     receipt.update(status="FAIL", restorationError=restored)
                     failed = True

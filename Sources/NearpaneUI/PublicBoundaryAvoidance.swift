@@ -837,7 +837,8 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             awaitingAdjustmentConfirmation = awaitingAdjustmentConfirmation.filter { entries[$0.key] == $0.value }
             appliedGeometry.retain(Set(awaitingAdjustmentConfirmation.keys))
             let constraints: [PublicBoundaryWidthConstraint]? = spaceSnapshotComplete && !Task.isCancelled && ordinaryDesktop()
-                && preference.permits(currentPreferenceRevision) ? widthConstraints(for: reservations, visibleAreas: visibleAreas) : nil
+                && !PanelResizePointer.otherDrag && preference.permits(currentPreferenceRevision)
+                ? widthConstraints(for: reservations, visibleAreas: visibleAreas) : nil
             if constraints == nil { windowWidths = previousWidths }
             return report(unavailable > 0 ? "有 \(unavailable) 扇窗口未完成避让：\(issue ?? "应用未接受尺寸调整")" :
                 "窗口避让已开启，已调整 \(entries.count) 扇普通窗口。原生全屏不预留边缘。", unavailable: unavailable,

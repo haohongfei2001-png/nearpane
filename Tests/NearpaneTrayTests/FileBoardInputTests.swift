@@ -99,10 +99,10 @@ struct FileBoardInputTests {
         }
     }
 
-    private func until(_ stage: String, _ ready: () -> Bool) async throws {
+    private func until(_ stage: String, diagnostics: () -> String = { "" }, _ ready: () -> Bool) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(4))
         while !ready(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(15)) }
-        try #require(ready(), "File board pointer: \(stage)")
+        try #require(ready(), "File board pointer: \(stage). \(diagnostics())")
     }
 
     @Test(arguments: [CGSize(width: 248, height: 144), CGSize(width: 216, height: 248)], [false, true])
@@ -273,11 +273,38 @@ struct FileBoardInputTests {
     }
 
     @MainActor private final class MenuObservation: NSObject {
+        var branch = "not-started"
         var titles: [[String]] = []
+        var openedMenus: [NSMenu] = []
+        var closedMenus: [NSMenu] = []
+        var events: [String] = []
+        private func record(_ message: String) {
+            let line = "branch=\(branch) uptime=\(ProcessInfo.processInfo.systemUptime) " + message
+            events.append(line)
+            print("FILE_BOARD_CONTEXT_OBSERVED " + line)
+        }
         @objc func began(_ notification: Notification) {
-            guard let menu = notification.object as? NSMenu,
-                  menu.items.contains(where: { $0.title == "快速查看保存副本" }) else { return }
+            let menu = notification.object as? NSMenu
+            record("phase=menu-began object=\(String(describing: notification.object)) items=\(menu?.items.map(\.title) ?? [])")
+            guard let menu, menu.items.contains(where: { $0.title == "快速查看保存副本" }) else { return }
             titles.append(menu.items.map(\.title))
+            openedMenus.append(menu)
+        }
+        @objc func ended(_ notification: Notification) {
+            let menu = notification.object as? NSMenu
+            record("phase=menu-ended items=\(menu?.items.map(\.title) ?? []) matched=\(titles.count)")
+            guard let menu, openedMenus.contains(where: { $0 === menu }) else { return }
+            closedMenus.append(menu)
+        }
+        func routed(_ event: NSEvent) {
+            let window = event.window
+            let content = window?.contentView
+            let point = content?.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow
+            let hit = content?.hitTest(point)
+            let hitName = hit.map { String(reflecting: type(of: $0)) } ?? "nil"
+            let file = (hit as? FileBoardInput.HitView)?.file?.id.uuidString ?? "nil"
+            record("phase=app-event type=\(event.type.rawValue) flags=\(String(event.modifierFlags.rawValue, radix: 16)) " +
+                "window=\(event.windowNumber) point=\(event.locationInWindow) hitTest=\(hitName) file=\(file)")
         }
     }
 
@@ -343,6 +370,27 @@ struct FileBoardInputTests {
         nonisolated func endedVisit(_ round: Int) -> Bool {
             events(round).contains { ["receiverExited", "drop"].contains($0["event"] as? String ?? "") }
         }
+        nonisolated func trace(_ label: String, phase: String, round: Int, requested: CGPoint, screenTop: CGFloat) {
+            func rectangle(_ value: Any?) -> CGRect? {
+                guard let frame = value as? [String: NSNumber], let x = frame["x"], let y = frame["y"],
+                      let width = frame["width"], let height = frame["height"] else { return nil }
+                return CGRect(x: x.doubleValue, y: y.doubleValue, width: width.doubleValue, height: height.doubleValue)
+            }
+            let raw = Self.json(directory.appendingPathComponent("state.json"))
+            let window = rectangle(raw?["windowAppKit"])
+            let appKit = rectangle((raw?["receiver"] as? [String: Any])?["appKit"])
+            let quartz = appKit.map { CGRect(x: $0.minX, y: screenTop - $0.maxY, width: $0.width, height: $0.height) }
+            let actual = CGEvent(source: nil)?.location
+            let actualInside = quartz.flatMap { area in actual.map { area.contains($0) } }.map { String($0) } ?? "unknown"
+            let requestedInside = quartz.map { String($0.contains(requested)) } ?? "unknown"
+            let bound = raw?["run"] as? String == run && raw?["pid"] as? Int32 == pid &&
+                raw?["windowNumber"] as? Int == windowNumber
+            print("FILE_BOARD_DRAG_GEOMETRY label=\(label) phase=\(phase) round=\(round) uptime=\(ProcessInfo.processInfo.systemUptime) " +
+                "bound=\(bound) receiverWindow=\(String(describing: window)) receiverAppKit=\(String(describing: appKit)) " +
+                "receiverQuartz=\(String(describing: quartz)) actualQuartz=\(String(describing: actual)) " +
+                "requestedQuartz=\(requested) actualInside=\(actualInside) requestedInside=\(requestedInside) " +
+                "leftDown=\(CGEventSource.buttonState(.combinedSessionState, button: .left))")
+        }
     }
 
     /// Opt in only on the same isolated macOS desktop used for native drag
@@ -383,7 +431,7 @@ struct FileBoardInputTests {
         try #require(receiver.pid == process.processIdentifier && receiver.pid != getpid())
         print("FILE_BOARD_NATIVE_RECEIVER pid=\(receiver.pid) run=\(receiver.run) evidence=\(output.path)")
 
-        @MainActor func transfer(from point: CGPoint, in window: NSWindow, cancel: Bool,
+        @MainActor func transfer(_ label: String, from point: CGPoint, in window: NSWindow, cancel: Bool,
             whileHeld: (@MainActor @Sendable () async throws -> Void)? = nil) async throws -> Int {
             var target: CGPoint?
             try await until("both native endpoints are exposed before this one gesture") {
@@ -406,10 +454,17 @@ struct FileBoardInputTests {
             }
             let destination = try #require(target)
             let round = try #require(receiver.round) + 1
+            let screenTop = screen.frame.maxY
+            let destinationQuartz = CGPoint(x: destination.x, y: screenTop - destination.y)
+            print("FILE_BOARD_DRAG_TARGET label=\(label) round=\(round) sourceAppKit=\(point) " +
+                "sourceFrame=\(window.frame) targetAppKit=\(destination) targetQuartz=\(destinationQuartz)")
+            receiver.trace(label, phase: "selected-target", round: round, requested: destinationQuartz, screenTop: screenTop)
             try #require(NSEvent.pressedMouseButtons == 0)
-            try await Self.systemDrag(from: CGPoint(x: point.x, y: screen.frame.maxY - point.y),
-                to: CGPoint(x: destination.x, y: screen.frame.maxY - destination.y), cancel: cancel,
-                entered: { receiver.entered(round) }, whileHeld: whileHeld)
+            try await Self.systemDrag(from: CGPoint(x: point.x, y: screenTop - point.y),
+                to: destinationQuartz, cancel: cancel, entered: { receiver.entered(round) },
+                trace: { phase, requested in
+                    receiver.trace(label, phase: phase, round: round, requested: requested, screenTop: screenTop)
+                }, whileHeld: whileHeld)
             return round
         }
         @MainActor func verifyDelivery(_ round: Int, file: SavedTrayFile) async throws {
@@ -431,6 +486,70 @@ struct FileBoardInputTests {
             print("FILE_BOARD_NATIVE_DELIVERY round=\(round) savedURL=\(file.url.absoluteString) sha256=\(hash)")
         }
 
+        @MainActor func verifyContextClicks(on board: Board) async throws {
+            let observation = MenuObservation()
+            NotificationCenter.default.addObserver(observation, selector: #selector(MenuObservation.began),
+                name: NSMenu.didBeginTrackingNotification, object: nil)
+            NotificationCenter.default.addObserver(observation, selector: #selector(MenuObservation.ended),
+                name: NSMenu.didEndTrackingNotification, object: nil)
+            defer { NotificationCenter.default.removeObserver(observation) }
+            let eventMonitor = NSEvent.addLocalMonitorForEvents(
+                matching: [.rightMouseDown, .rightMouseUp, .leftMouseDown, .leftMouseUp, .keyDown]) { event in
+                MainActor.assumeIsolated { observation.routed(event) }
+                return event
+            }
+            defer { if let eventMonitor { NSEvent.removeMonitor(eventMonitor) } }
+            board.window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
+            let latest = try #require(board.module.archivedFiles.first)
+            for control in [false, true] {
+                let branch = control ? "control-left" : "right"
+                observation.branch = branch
+                let count = observation.titles.count
+                var target: (input: FileBoardInput.HitView, point: CGPoint)?
+                var endpointState = "tile not mounted"
+                try await until("\(branch) file tile is exposed for one native click", diagnostics: { endpointState }) {
+                    guard let input = board.input(latest.id) else {
+                        endpointState = "tile not mounted; boardFrame=\(board.window.frame)"
+                        return false
+                    }
+                    let local = board.point(input)
+                    let location = board.hosting.superview?.convert(local, from: nil) ?? local
+                    let hitTarget = board.hosting.hitTest(location) === input
+                    let contextScreen = board.window.convertPoint(toScreen: local)
+                    let topWindow = NSWindow.windowNumber(at: contextScreen, belowWindowWithWindowNumber: 0)
+                    endpointState = "appActive=\(NSApp.isActive) key=\(board.window.isKeyWindow) " +
+                        "visible=\(board.window.isVisible) hitTarget=\(hitTarget) topWindow=\(topWindow) " +
+                        "boardWindow=\(board.window.windowNumber) boardFrame=\(board.window.frame) targetAppKit=\(contextScreen)"
+                    guard NSApp.isActive, board.window.isKeyWindow, board.window.isVisible,
+                          input.window === board.window, input.visibleRect.height > 40, hitTarget,
+                          topWindow == board.window.windowNumber else { return false }
+                    target = (input, CGPoint(x: contextScreen.x, y: screen.frame.maxY - contextScreen.y))
+                    return true
+                }
+                let endpoint = try #require(target)
+                let latestInput = endpoint.input
+                let contextPoint = endpoint.point
+                print("FILE_BOARD_CONTEXT_START branch=\(branch) targetQuartz=\(contextPoint) " +
+                    "actualQuartz=\(String(describing: CGEvent(source: nil)?.location)) appActive=\(NSApp.isActive) " +
+                    "keyWindow=\(NSApp.keyWindow?.windowNumber ?? -1) boardWindow=\(board.window.windowNumber) " +
+                    "boardFrame=\(board.window.frame) file=\(latest.id)")
+                try await Self.systemContextClick(at: contextPoint, control: control)
+                try await until("\(branch) reaches an actual native menu", diagnostics: {
+                    "matched=\(observation.titles.count) expected=\(count + 1) held=\(latestInput.isHoldingPointer) " +
+                    "attachments=\(board.receiver.ids) events=\(observation.events)"
+                }) { observation.titles.count == count + 1 }
+                let openedMenu = try #require(observation.openedMenus.last)
+                try await until("\(branch) matching native menu ends tracking", diagnostics: {
+                    "opened=\(observation.openedMenus.count) closed=\(observation.closedMenus.count) " +
+                    "events=\(observation.events)"
+                }) { observation.closedMenus.count == count + 1 && observation.closedMenus.last === openedMenu }
+                #expect(board.session.interaction == nil && !latestInput.isHoldingPointer)
+                #expect(board.receiver.ids.isEmpty)
+                print("FILE_BOARD_CONTEXT_END branch=\(branch) matched=\(observation.titles.count) " +
+                    "actualQuartz=\(String(describing: CGEvent(source: nil)?.location))")
+            }
+        }
+
         for cancel in [false, true] {
             let board = try await Board()
             defer { board.close() }
@@ -441,13 +560,16 @@ struct FileBoardInputTests {
             board.window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
             let file = try #require(board.module.archivedFiles.last)
             if !cancel {
+                // Diagnose context input before a separate desktop motion can
+                // stop the later drop trials. All original drop gates remain.
+                try await verifyContextClicks(on: board)
                 // A plain AppKit file-URL source must reach this exact external
                 // receiver before any production-source result is interpreted.
                 let control = FileURLControl(file: file.url, frame: board.hosting.frame)
                 board.window.contentView = control
                 try await until("positive control is key") { board.window.isKeyWindow }
                 let point = board.window.convertPoint(toScreen: board.point(control))
-                let round = try await transfer(from: point, in: board.window, cancel: false)
+                let round = try await transfer("appkit-control", from: point, in: board.window, cancel: false)
                 try await verifyDelivery(round, file: file)
                 board.window.contentView = board.hosting; board.mount()
             }
@@ -457,7 +579,8 @@ struct FileBoardInputTests {
             try board.requireTarget(input, at: local)
             let point = board.window.convertPoint(toScreen: local)
             let heldFrame = input.convert(input.bounds, to: nil)
-            let round = try await transfer(from: point, in: board.window, cancel: cancel) {
+            let round = try await transfer(cancel ? "file-board-cancel" : "file-board-delivery",
+                from: point, in: board.window, cancel: cancel) {
                 try await until("physical press reaches the production tile") { input.isHoldingPointer }
                 for index in 4...5 {
                     await board.module.importFiles([board.sources[index]])
@@ -481,34 +604,12 @@ struct FileBoardInputTests {
             } else { try await verifyDelivery(round, file: file) }
             #expect(board.receiver.ids.isEmpty && board.module.archivedFiles.count == 6)
             #expect(FileManager.default.fileExists(atPath: file.url.path))
-
-            guard cancel else { continue }
-            let observation = MenuObservation()
-            NotificationCenter.default.addObserver(observation, selector: #selector(MenuObservation.began),
-                name: NSMenu.didBeginTrackingNotification, object: nil)
-            defer { NotificationCenter.default.removeObserver(observation) }
-            board.window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
-            let latest = try #require(board.module.archivedFiles.first)
-            try await until("latest file is ready for both context-click routes") {
-                board.window.isKeyWindow && (board.input(latest.id)?.visibleRect.height ?? 0) > 40
-            }
-            let latestInput = try #require(board.input(latest.id))
-            let contextScreen = board.window.convertPoint(toScreen: board.point(latestInput))
-            let contextPoint = CGPoint(x: contextScreen.x, y: screen.frame.maxY - contextScreen.y)
-            for control in [false, true] {
-                let count = observation.titles.count
-                try #require(NSWindow.windowNumber(at: contextScreen, belowWindowWithWindowNumber: 0) == board.window.windowNumber)
-                try await Self.systemContextClick(at: contextPoint, control: control)
-                try await until("right-click / Control-click reaches an actual native menu") { observation.titles.count == count + 1 }
-                #expect(board.session.interaction == nil && !latestInput.isHoldingPointer)
-                #expect(board.receiver.ids.isEmpty)
-            }
-            #expect(board.receiver.ids.isEmpty)
         }
     }
 
     private nonisolated static func systemDrag(from start: CGPoint, to finish: CGPoint,
         cancel: Bool, entered: @Sendable () -> Bool,
+        trace: @Sendable (String, CGPoint) -> Void,
         whileHeld: (@MainActor @Sendable () async throws -> Void)?) async throws {
         let source = CGEventSource(stateID: .hidSystemState)
         func post(_ type: CGEventType, _ point: CGPoint) {
@@ -520,6 +621,7 @@ struct FileBoardInputTests {
         var finished = false
         post(.mouseMoved, start)
         try await Task.sleep(for: .milliseconds(60))
+        trace("before-down", start)
         post(.leftMouseDown, start)
         defer {
             if !finished {
@@ -527,22 +629,29 @@ struct FileBoardInputTests {
                 CGEvent(keyboardEventSource: source, virtualKey: 53, keyDown: false)?.post(tap: .cghidEventTap)
                 release = finish // Never turn a failed setup into a click.
             }
+            trace("before-release", release)
             post(.leftMouseUp, release)
+            trace("release-posted", release)
         }
         if let whileHeld { try await whileHeld() }
         else { try await Task.sleep(for: .milliseconds(100)) }
+        var sawEntry = false
         for index in 1...16 {
             let t = CGFloat(index) / 16
             release = CGPoint(x: start.x + (finish.x - start.x) * t, y: start.y + (finish.y - start.y) * t)
             post(.leftMouseDragged, release)
             try await Task.sleep(for: .milliseconds(20))
+            if index >= 12 { trace("after-move-\(index)", release) }
+            if !sawEntry, entered() { sawEntry = true; trace("entry-observed", release) }
         }
         // Read the independent process's visit while CoreDrag is tracking.
         // Do not await a main-actor callback inside that native tracking loop.
         let deadline = ContinuousClock.now.advanced(by: .seconds(4))
         while !entered(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
         try #require(entered(), "The actual receiver must advertise acceptance before drop or Escape")
+        if !sawEntry { trace("entry-observed", release) }
         if cancel {
+            trace("before-escape", release)
             CGEvent(keyboardEventSource: source, virtualKey: 53, keyDown: true)?.post(tap: .cghidEventTap)
             CGEvent(keyboardEventSource: source, virtualKey: 53, keyDown: false)?.post(tap: .cghidEventTap)
             try await Task.sleep(for: .milliseconds(100))
@@ -552,24 +661,80 @@ struct FileBoardInputTests {
 
     private nonisolated static func systemContextClick(at point: CGPoint, control: Bool) async throws {
         let source = CGEventSource(stateID: .hidSystemState)
+        let branch = control ? "control-left" : "right"
+        let initialFlags = CGEventSource.flagsState(.combinedSessionState)
+        let initialLeftControl = CGEventSource.keyState(.hidSystemState, key: 59)
+        let initialRightControl = CGEventSource.keyState(.hidSystemState, key: 62)
+        let clickFlags = control ? initialFlags.union(.maskControl) : initialFlags
+        func trace(_ phase: String) {
+            print("FILE_BOARD_CONTEXT_SEND branch=\(branch) phase=\(phase) uptime=\(ProcessInfo.processInfo.systemUptime) " +
+                "actualQuartz=\(String(describing: CGEvent(source: nil)?.location)) targetQuartz=\(point) " +
+                "flags=\(String(CGEventSource.flagsState(.combinedSessionState).rawValue, radix: 16)) " +
+                "leftControl=\(CGEventSource.keyState(.hidSystemState, key: 59)) " +
+                "rightControl=\(CGEventSource.keyState(.hidSystemState, key: 62))")
+        }
         func post(_ down: Bool) {
             let type: CGEventType = control ? (down ? .leftMouseDown : .leftMouseUp)
                 : (down ? .rightMouseDown : .rightMouseUp)
             let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point,
                 mouseButton: control ? .left : .right)
-            event?.flags = control ? .maskControl : []
+            event?.flags = clickFlags
             event?.setIntegerValueField(.mouseEventClickState, value: 1)
             event?.post(tap: .cghidEventTap)
         }
+        func key(_ code: CGKeyCode, down: Bool, flags: CGEventFlags) {
+            let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down)
+            event?.flags = flags
+            event?.post(tap: .cghidEventTap)
+        }
+        var injectedControl = false
+        func restoreControl() {
+            guard injectedControl else { return }
+            key(59, down: false, flags: initialFlags)
+            injectedControl = false
+        }
+        var held = false
+        defer {
+            if held { post(false) }
+            restoreControl()
+        }
+        trace("before-move")
+        let movement = CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left)
+        movement?.flags = initialFlags
+        movement?.post(tap: .cghidEventTap)
+        func pointerArrived() -> Bool {
+            guard let actual = CGEvent(source: nil)?.location else { return false }
+            return hypot(actual.x - point.x, actual.y - point.y) <= 1
+        }
+        let movementDeadline = ContinuousClock.now.advanced(by: .seconds(1))
+        while !pointerArrived(), ContinuousClock.now < movementDeadline { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(pointerArrived(), "The system pointer must reach the file tile before \(branch)")
+        // Only pair a Control key that this gesture owns; never release a key
+        // that was already physically held when the gesture started.
+        if control && !initialLeftControl && !initialRightControl {
+            key(59, down: true, flags: clickFlags)
+            injectedControl = true
+        }
+        trace("down")
         post(true)
-        var held = true
-        defer { if held { post(false) } }
+        held = true
         try await Task.sleep(for: .milliseconds(100))
+        trace("up")
         post(false)
         held = false
+        restoreControl()
         try await Task.sleep(for: .milliseconds(100))
-        CGEvent(keyboardEventSource: source, virtualKey: 53, keyDown: true)?.post(tap: .cghidEventTap)
-        CGEvent(keyboardEventSource: source, virtualKey: 53, keyDown: false)?.post(tap: .cghidEventTap)
-        try await Task.sleep(for: .milliseconds(100))
+        trace("escape")
+        key(53, down: true, flags: initialFlags)
+        key(53, down: false, flags: initialFlags)
+        func controlRestored() -> Bool {
+            CGEventSource.flagsState(.combinedSessionState).contains(.maskControl) == initialFlags.contains(.maskControl) &&
+                CGEventSource.keyState(.hidSystemState, key: 59) == initialLeftControl &&
+                CGEventSource.keyState(.hidSystemState, key: 62) == initialRightControl
+        }
+        let restoreDeadline = ContinuousClock.now.advanced(by: .seconds(1))
+        while !controlRestored(), ContinuousClock.now < restoreDeadline { try await Task.sleep(for: .milliseconds(10)) }
+        trace("restored-modifiers")
+        try #require(controlRestored(), "\(branch) must restore its starting Control flags and key states")
     }
 }

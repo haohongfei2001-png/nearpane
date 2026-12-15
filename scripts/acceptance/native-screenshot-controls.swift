@@ -10,6 +10,12 @@ import Darwin
 private typealias Fields = [String: Any]
 private func rect(_ r: CGRect) -> [Double] { [r.minX, r.minY, r.width, r.height].map(Double.init) }
 
+private enum CursorPolicy: String {
+    case strict = "interactive-or-unknown-cursor-contract"
+    case admission = "metadata-only-admission-no-capture"
+    case fixedCLI = "noninteractive-screencapture-without-C"
+}
+
 private struct Surface {
     let id: CGWindowID, pid: pid_t, layer: Int, alpha: Double, frame: CGRect, sharing: Int
     var fields: Fields {
@@ -122,23 +128,41 @@ private struct Surface {
         }
     }
 
-    // All image pixels are behind our own opaque readOnly cover. Metadata is
-    // checked before, during and after capture; there is no atomic WindowServer
-    // metadata/image transaction, which is explicitly retained in the receipt.
-    private func coverage(_ area: CGRect, allowingUI: Set<CGWindowID> = []) -> (Bool, Fields) {
+    // Only fixed, noninteractive CLI captures without -C exclude the cursor.
+    // Admission itself captures nothing; interactive/unknown contracts keep
+    // every foreign surface blocking. Each case repeats its own policy.
+    // There is still no atomic WindowServer metadata/image transaction.
+    private func coverage(_ area: CGRect, allowingUI: Set<CGWindowID> = [],
+                          cursorPolicy: CursorPolicy = .strict) -> (Bool, Fields) {
         guard let list = surfaces(), let cover,
               let index = list.firstIndex(where: { $0.id == CGWindowID(cover.windowNumber) && $0.pid == getpid() }) else {
             return (false, ["reason": "owned-cover-not-observed"])
         }
         let background = list[index]
         let ids = Set(windows.map { CGWindowID($0.windowNumber) })
-        let blockers = list.prefix(index).filter {
-            $0.frame.intersects(area) && !(ids.contains($0.id) && $0.pid == getpid()) && !allowingUI.contains($0.id)
+        let cursorLevel = Int(CGWindowLevelForKey(.cursorWindow))
+        var blockers: [Surface] = [], systemCursors: [Fields] = []
+        for surface in list.prefix(index) where surface.frame.intersects(area) {
+            if (ids.contains(surface.id) && surface.pid == getpid()) || allowingUI.contains(surface.id) { continue }
+            if cursorPolicy != .strict, surface.layer == cursorLevel,
+               let generation = PairSystemCursor.generation(surface.pid) {
+                var evidence = surface.fields
+                evidence["classification"] = "authenticated-system-cursor"
+                evidence["ownerExecutable"] = PairSystemCursor.path
+                evidence["ownerBirthMicroseconds"] = generation
+                evidence["ownerRequirement"] = "anchor apple and identifier \"com.apple.WindowServer\""
+                evidence["levelKey"] = "CGWindowLevelForKey(.cursorWindow)"
+                systemCursors.append(evidence)
+            } else {
+                blockers.append(surface) // Unknown identity or any other level stays blocking.
+            }
         }
         let safe = cover.isVisible && cover.isOpaque && cover.contentView?.isOpaque == true &&
             cover.alphaValue == 1 && cover.sharingType == .readOnly && background.alpha == 1 &&
             background.layer == 102 && background.frame.contains(area) && blockers.isEmpty
         return (safe, ["safe": safe, "area": rect(area), "cover": background.fields,
+                       "cursorPolicy": cursorPolicy.rawValue, "publicCursorLevel": cursorLevel,
+                       "authenticatedSystemCursorCount": systemCursors.count, "authenticatedSystemCursors": systemCursors,
                        "foreignOccluderCount": blockers.count, "foreignOccluders": blockers.prefix(6).map(\.fields)])
     }
 
@@ -255,18 +279,23 @@ private struct Surface {
     }
 
     private func sharing(_ name: String, area: CGRect, flags: [String]) async -> Fields {
-        var result: Fields = ["case": name, "scope": "fixed system CLI capture; not the interactive selector", "status": "NOT_RUN"]
+        let args = ["-x"] + flags + ["-t", "png"]
+        var result: Fields = ["case": name, "scope": "fixed system CLI capture; not the interactive selector", "status": "NOT_RUN",
+                              "cursorPolicy": CursorPolicy.fixedCLI.rawValue,
+                              "cursorContract": "CLI -C includes the cursor only in noninteractive modes; these fixed arguments omit -C"]
+        guard !args.contains("-C"), !args.contains("-i"), !args.contains("-U") else {
+            result["reason"] = "fixed-cursor-exclusion-contract-not-confirmed"; return result
+        }
         var samples: [Fields] = []
         for (label, value) in [("readOnly", NSWindow.SharingType.readOnly), ("none", .none)] {
             guard now < deadline - 8, let list = surfaces(), screenshotUI(list).isEmpty else {
                 result["reason"] = "budget-or-existing-screenshot-ui"; break
             }
             marker.sharingType = value; marker.displayIfNeeded(); CATransaction.flush(); await pause(0.15)
-            let before = coverage(area)
+            let before = coverage(area, cursorPolicy: .fixedCLI)
             guard before.0 else { result["reason"] = "coverage-not-authoritative"; result["coverage"] = before.1; break }
             let output = images.appendingPathComponent(name + "-" + label + ".png")
             defer { try? FileManager.default.removeItem(at: output) }
-            let args = ["-x"] + flags + ["-t", "png"]
             var sample: Fields = ["sharingType": label, "arguments": args, "before": before.1]
             do {
                 let child = try launch(args, output: output)
@@ -274,12 +303,12 @@ private struct Surface {
                 var auditSafe = true, audits = 0
                 while child.isRunning, now < until {
                     audits += 1
-                    if !coverage(area).0 { auditSafe = false; break }
+                    if !coverage(area, cursorPolicy: .fixedCLI).0 { auditSafe = false; break }
                     await pause()
                 }
                 let exitedUnassisted = !child.isRunning
                 sample["cleanupSignals"] = await cleanup(child)
-                let after = coverage(area)
+                let after = coverage(area, cursorPolicy: .fixedCLI)
                 sample["after"] = after.1; sample["duringAuditCount"] = audits
                 sample["coverageStable"] = auditSafe && after.0
                 sample["exitedUnassisted"] = exitedUnassisted
@@ -314,7 +343,8 @@ private struct Surface {
     private func interactive(_ mode: String, tag: Int64) async -> Fields {
         let args = ["-x", "-i", "-U", "-J", mode, "-t", "png"]
         var result: Fields = ["case": "interactive-" + mode, "arguments": args,
-                              "status": "NOT_RUN", "controlLevel": 103, "eventPairsPosted": 0]
+                              "status": "NOT_RUN", "controlLevel": 103, "eventPairsPosted": 0,
+                              "cursorPolicy": CursorPolicy.strict.rawValue]
         guard CGPreflightPostEventAccess(), AXIsProcessTrusted() else {
             result["reason"] = "existing-post-event-or-AX-permission-unavailable"; return result
         }
@@ -324,7 +354,9 @@ private struct Surface {
         // The chooser may ignore high-level panels. Other ordinary selectable
         // windows are therefore forbidden even when our blue cover hides them.
         let foreignNormal = before.filter { $0.pid != getpid() && $0.layer == 0 && $0.frame.intersects(display) }
-        guard foreignNormal.isEmpty, coverage(display).0 else {
+        let protectedBeforeSelector = coverage(display)
+        result["coverageBeforeSelector"] = protectedBeforeSelector.1
+        guard foreignNormal.isEmpty, protectedBeforeSelector.0 else {
             result["reason"] = "unowned-selectable-window-or-display-coverage"; result["foreignNormalWindowCount"] = foreignNormal.count
             return result
         }
@@ -413,7 +445,7 @@ private struct Surface {
             "caseOrderRationale": "attempt interactive cancellation before fixed captures can change the observed window stack",
             "uncovered": ["interactive selection image completion", "live toolbar mode-change callbacks", "multi-display",
                           "production 18.7 pt button partitions", "atomic window-stack/image transaction"],
-            "coverageMethod": "owned opaque cover; WindowServer before/during/after fixed capture; no titles or external pixels requested"]
+            "coverageMethod": "owned opaque cover; authenticated system cursor classified only for metadata admission or fixed noninteractive CLI without -C; interactive coverage remains strict; WindowServer before/during/after fixed capture; no titles or external pixels requested"]
         save()
         Task { @MainActor in
             await pause(max(1, budget - 3))
@@ -439,7 +471,11 @@ private struct Surface {
         guard display.width >= 640, display.height >= 480 else { await finish(status: "NOT_RUN", reason: "display-too-small"); return }
         report["display"] = ["id": number.uint32Value, "quartzBounds": rect(display), "CLIIndex": 1]
         makeScene(screen); await pause(0.2)
-        let fullCoverage = coverage(display); report["initialCoverage"] = fullCoverage.1
+        // This is only admission to the probe, not permission to capture pixels
+        // or click. Both interactive cases recheck strict coverage before launch;
+        // fixed cases recheck their explicit no-cursor CLI contract throughout.
+        let fullCoverage = coverage(display, cursorPolicy: .admission)
+        report["initialCoverage"] = fullCoverage.1
         guard fullCoverage.0 else { await finish(status: "NOT_RUN", reason: "display-not-covered-exclusively-by-owned-windows"); return }
         cases.append(await interactive("window", tag: 0x4e535001)); save()
         cases.append(await interactive("selection", tag: 0x4e535002)); save()
@@ -494,11 +530,14 @@ private struct Surface {
     }
 }
 
-MainActor.assumeIsolated {
-    guard CommandLine.arguments.count == 4, let budget = Double(CommandLine.arguments[3]),
-          budget >= 12, budget <= 90 else { exit(2) }
-    let delegate = ScreenshotProbe(receipt: URL(fileURLWithPath: CommandLine.arguments[1]),
-        images: URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true), budget: budget)
-    let app = NSApplication.shared; app.setActivationPolicy(.accessory); app.delegate = delegate
-    withExtendedLifetime(delegate) { app.run() }
+@main
+private enum NativeScreenshotProbeMain {
+    @MainActor static func main() {
+        guard CommandLine.arguments.count == 4, let budget = Double(CommandLine.arguments[3]),
+              budget >= 12, budget <= 90 else { exit(2) }
+        let delegate = ScreenshotProbe(receipt: URL(fileURLWithPath: CommandLine.arguments[1]),
+            images: URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true), budget: budget)
+        let app = NSApplication.shared; app.setActivationPolicy(.accessory); app.delegate = delegate
+        withExtendedLifetime(delegate) { app.run() }
+    }
 }

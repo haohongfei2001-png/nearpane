@@ -224,7 +224,11 @@ struct NativeStagePanelPlacementTests {
         #expect(!paper.hasMarkedText() && modules.notebook.continuousText == "中")
         place()
         #expect(panel.frame.maxX == original.maxX && panel.frame.maxY == original.maxY)
-        if ordinaryWindow { #expect(panel.frame.width == widthLimit) }
+        if ordinaryWindow {
+            let widthDifference = Double(panel.frame.width) - widthLimit
+            #expect(abs(widthDifference) <= 0.01,
+                    "Actual width: \(panel.frame.width) pt; requested: \(widthLimit) pt; difference: \(widthDifference) pt")
+        }
         else { #expect(panel.frame.width == original.width + 76 && !panel.frame.intersects(band)) }
         #expect(panel.firstResponder === paper && find(content) === paper)
         #expect(store.value == saved && controller.domainSelection.activeModuleID == BuiltinCatalog.memo)

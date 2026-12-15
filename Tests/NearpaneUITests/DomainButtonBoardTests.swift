@@ -137,8 +137,10 @@ struct DomainButtonBoardTests {
         #expect(destinations.isEmpty)
         for id in [BuiltinCatalog.screenshots, BuiltinCatalog.lyrics] {
             let entry = try await requireNode("module-open-" + id, in: panel)
-            #expect(Self.value(entry, "accessibilityHelp") as? String ==
-                (id == BuiltinCatalog.lyrics ? "查看完整歌词" : "打开仓库"))
+            let help = try #require(Self.value(entry, "accessibilityHelp") as? String)
+            let actionHelp = id == BuiltinCatalog.lyrics ? "查看完整歌词" : "打开仓库"
+            #expect(help.hasPrefix(actionHelp + "；"))
+            #expect(help.hasSuffix("按 ⌘⌥↑ 或 ⌘⌥↓ 调整顺序"))
             #expect(Self.press(entry))
         }
         #expect(destinations == [BuiltinCatalog.screenshots, BuiltinCatalog.lyrics])

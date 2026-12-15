@@ -122,7 +122,8 @@ def main():
                     "LSUIElement": True,
                 }))
                 source = Path(__file__).with_suffix(".swift")
-                build = run_owned(["xcrun", "swiftc", str(source), "-o", str(binary)],
+                cursor_identity = source.parent / "native-spaces/pair-pointer-cursor.swift"
+                build = run_owned(["xcrun", "swiftc", "-parse-as-library", str(source), str(cursor_identity), "-o", str(binary)],
                                   min(65, deadline - time.monotonic() - 16))
                 report["build"] = build
                 if build["returnCode"] != 0 or build["timedOut"]:
