@@ -1,0 +1,36 @@
+name: Nearpane 134 actual system collection and live lyrics replay
+on:
+  push:
+    branches: [qa/0.0.14-release-qualification]
+    paths: ['.github/workflows/qa-014-signed-experience.yml', 'scripts/acceptance/signed-stable-134-final-experience.py']
+permissions:
+  contents: write
+concurrency:
+  group: nearpane-134-signed-experience-replay
+  cancel-in-progress: false
+jobs:
+  signed-experience:
+    runs-on: macos-26
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [system-collection, music]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 7
+          persist-credentials: false
+      - name: Exercise exact signed 134 on the same scoped acceptance as predecessor
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          python3 -B scripts/acceptance/signed-stable-134-final-experience.py --mode "$SCENARIO" --output "build/signed-134-$SCENARIO"
+      - name: Preserve actual evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Nearpane-134-final-${{ matrix.scenario }}-${{ github.run_id }}
+          path: build/signed-134-${{ matrix.scenario }}
+          if-no-files-found: warn
