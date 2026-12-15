@@ -176,6 +176,7 @@ class Smoke:
                                ("public-000-session.swift", self.session)]:
             self.run("compile_" + target.name, ["xcrun", "swiftc", "-parse-as-library", SCRIPTS / source,
                                              "-o", target], timeout=120)
+        self.run("test_install_observer_process_identity", [self.observer, "--self-test"], timeout=15)
 
     def preflight(self):
         self.build_observers()

@@ -12,6 +12,44 @@ import Darwin
         return names.contains { lower.contains($0) }
     }
 
+    // Display names can describe the owning client of a system XPC service,
+    // not the process itself. Use stable process identity whenever available.
+    // The broad discovery predicate is retained for historical product names
+    // in identifiers, executables and bundle names, including legacy helpers.
+    static func isProductProcess(bundleID: String, executableName: String,
+                                 bundleName: String, localizedName: String) -> Bool {
+        let stableIdentity = [bundleID, executableName, bundleName].filter { !$0.isEmpty }
+        if !stableIdentity.isEmpty {
+            return stableIdentity.contains { isProduct($0) }
+        }
+        return isProduct(localizedName)
+    }
+
+    static func testProcessIdentity() {
+        let cases: [(String, String, String, String, Bool)] = [
+            ("com.holdsnow.nearpane.alpha", "NearpaneHost", "Nearpane.app", "Nearpane", true),
+            ("com.holdsnow.nearpane.automation", "NearpaneAutomation", "", "", true),
+            ("com.holdsnow.riftlet", "Riftlet", "Riftlet.app", "", true),
+            ("com.holdsnow.lyrictile", "LyricTile", "LyricTile.app", "", true),
+            ("com.example.custom", "NearpaneHost", "Other.app", "Other", true),
+            ("", "", "Nearpane.app", "", true),
+            ("", "", "", "Nearpane", true),
+            ("com.apple.SafariPlatformSupport.Helper", "SafariPlatformSupport.Helper",
+             "com.apple.SafariPlatformSupport.Helper.xpc", "Nearpane", false),
+            ("com.apple.WebKit.WebContent", "WebContent", "WebContent.xpc", "Nearpane", false),
+            ("com.example.other", "Other", "Other.app", "Nearpane document", false),
+            ("", "", "", "Other", false)
+        ]
+        for (id, executable, bundle, name, expected) in cases {
+            guard isProductProcess(bundleID: id, executableName: executable,
+                                   bundleName: bundle, localizedName: name) == expected else {
+                FileHandle.standardError.write(Data("Product process classification failed: \(id) / \(executable)\n".utf8))
+                exit(1)
+            }
+        }
+        print("PASS: \(cases.count) process-identity classification cases")
+    }
+
     static func entries(in directory: URL) -> [URL] {
         guard FileManager.default.fileExists(atPath: directory.path) else { return [] }
         do { return try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) }
@@ -51,16 +89,22 @@ import Darwin
     }
 
     static func main() {
-        _ = NSApplication.shared.setActivationPolicy(.prohibited)
         let args = Array(CommandLine.arguments.dropFirst())
+        if args == ["--self-test"] {
+            testProcessIdentity()
+            return
+        }
+        _ = NSApplication.shared.setActivationPolicy(.prohibited)
         guard args.count == 1 || args.count == 2, ["preflight", "state"].contains(args[0]),
               args[0] == "preflight" || args.count == 2 else { exit(2) }
         let fm = FileManager.default
         let home = fm.homeDirectoryForCurrentUser.resolvingSymlinksInPath()
         let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         let apps = NSWorkspace.shared.runningApplications.filter {
-            isProduct($0.bundleIdentifier ?? "") || isProduct($0.localizedName ?? "") ||
-                isProduct($0.executableURL?.lastPathComponent ?? "")
+            isProductProcess(bundleID: $0.bundleIdentifier ?? "",
+                             executableName: $0.executableURL?.lastPathComponent ?? "",
+                             bundleName: $0.bundleURL?.lastPathComponent ?? "",
+                             localizedName: $0.localizedName ?? "")
         }
         let processes: [[String: Any]] = apps.map {
             ["pid": $0.processIdentifier, "bundleID": $0.bundleIdentifier ?? "",
