@@ -37,7 +37,7 @@ def confirmed_state(result, target):
 
 
 def verify_observations(output, revision, targets):
-    # The test uses defer to preserve partial observations even on failure.
+    # The test checkpoints each scene and preserves partial observations on failure.
     # File existence alone does not establish a complete A/B experiment.
     observation = json.loads((output / "native-observations.json").read_bytes())
     if observation.get("status") != "OBSERVED" or observation.get("sourceCommit") != revision:
@@ -113,12 +113,13 @@ def main():
         targets = []
         for label in ("A", "B"):
             app = stage / ("Stage fixture " + label + ".app")
+            bundle_id = "com.holdsnow.nearpane.stage-probe." + label.lower()
             binary = app / "Contents/MacOS/StageProbe"
             binary.parent.mkdir(parents=True)
             shutil.copyfile(helper, binary)
             binary.chmod(0o755)
             (app / "Contents/Info.plist").write_bytes(plistlib.dumps(dict(
-                CFBundleIdentifier="com.holdsnow.nearpane.stage-probe." + label.lower(),
+                CFBundleIdentifier=bundle_id,
                 CFBundleExecutable="StageProbe", CFBundleName="Stage fixture " + label, CFBundlePackageType="APPL")))
             subprocess.run(["codesign", "--force", "--sign", "-", str(app)], check=True, capture_output=True)
             ready = stage / (label + ".json")
@@ -132,7 +133,7 @@ def main():
             if not ready.exists():
                 raise RuntimeError("Disposable target " + label + " did not create a window")
             target = json.loads(ready.read_text())
-            target["label"] = label
+            target.update(label=label, appPath=str(app.resolve()), bundleIdentifier=bundle_id)
             targets.append(target)
         write(output / "targets.json", targets)
         environment = dict(os.environ, NEARPANE_STAGE_MANAGER_NATIVE="1", NEARPANE_STAGE_MANAGER_OUTPUT=str(output),
