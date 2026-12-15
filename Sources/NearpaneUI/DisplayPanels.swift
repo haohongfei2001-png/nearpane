@@ -172,6 +172,7 @@ import NearpaneCore
         self.present = present
         self.host = host
         self.primary = primary
+        self.boundary?.widthConstraintsDidChange = { [weak self] in self?.refresh?() }
         domains?.permissions.settingsHandoffChanged = { [weak self] yielded in
             self?.permissionSettingsChanged(yielded)
         }
@@ -781,6 +782,8 @@ import NearpaneCore
         func place(_ controller: EdgeWindowController, on screen: ScreenGeometry, plan: DisplaySurfacePlan) {
             controller.yieldToPermissionSettings(yieldsToPermissionSettings)
             controller.presentInSplitView(paired.contains(screen.id))
+            let edge = host.panelPresentationSettings(on: screen.id).edge ?? host.configuration.edge
+            controller.ordinaryWindowWidthLimit = boundary?.maximumPanelWidth(on: screen.id, edge: edge)
             controller.place(on: screen, primary: main.id, content: plan.content)
             if explicitOpenings.contains(screen.id), plan.content == .full || plan.content == .spacesOnly,
                !controller.temporarilyExpanded {
@@ -845,6 +848,7 @@ import NearpaneCore
         guard !stopped else { return }
         let previous = windowDispatchEligible
         stopped = true
+        boundary?.widthConstraintsDidChange = nil
         domains?.permissions.settingsHandoffChanged = nil
         publishOwnership(previous: previous)
         if let occlusionMonitor { NotificationCenter.default.removeObserver(occlusionMonitor); self.occlusionMonitor = nil }

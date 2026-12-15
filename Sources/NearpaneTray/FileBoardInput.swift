@@ -57,20 +57,16 @@ struct FileBoardInput: NSViewRepresentable {
         var isHoldingPointer: Bool { press != nil }
         var isDragging: Bool { drag != nil }
 
-        private var releases: UInt32 {
+        var mouseReleaseCount: () -> UInt32 = {
             CGEventSource.counterForEventType(.combinedSessionState, eventType: .leftMouseUp)
         }
-        private var hasLivePress: Bool {
-            guard let press, let window, window === gestureWindow, window.isVisible,
-                  !isHiddenOrHasHiddenAncestor, module?.active == true else { return false }
-            return press.releases == releases
-        }
-
         func configure(file: SavedTrayFile, module: FileTrayModule, session: FileBoardSession,
                        projection: FileBoardProjection, onContentUse: @escaping () -> Void,
                        onPreview: @escaping () -> Void) {
-            if self.file != file || self.module !== module || self.session !== session || !module.active ||
-                (press != nil && !hasLivePress) {
+            // Quartz can count mouse-up before AppKit delivers that event.
+            // A concurrent inventory/layout update must not consume a valid
+            // pending click. Its mouseUp handler/local monitor owns release.
+            if self.file != file || self.module !== module || self.session !== session || !module.active {
                 cancelPress()
             }
             self.file = file; self.module = module; self.session = session
@@ -90,7 +86,7 @@ struct FileBoardInput: NSViewRepresentable {
             let key = UUID()
             press = Press(key: key, file: file, session: session,
                           point: window.convertPoint(toScreen: event.locationInWindow),
-                          canActivate: module.attachmentProgress[file.id] == nil, releases: releases)
+                          canActivate: module.attachmentProgress[file.id] == nil, releases: mouseReleaseCount())
             gestureWindow = window
             session.beginInteraction(key, projection: projection)
             observeEndOfPress(key, in: window)
@@ -100,7 +96,7 @@ struct FileBoardInput: NSViewRepresentable {
 
         override func mouseUp(with event: NSEvent) {
             guard let held = press else { return }
-            let count = releases
+            let count = mouseReleaseCount()
             let clicked = held.canActivate && window === gestureWindow
                 && window?.isVisible == true && !isHiddenOrHasHiddenAncestor
                 && bounds.contains(convert(event.locationInWindow, from: nil))
@@ -115,16 +111,17 @@ struct FileBoardInput: NSViewRepresentable {
         }
 
         override func mouseDragged(with event: NSEvent) {
-            guard hasLivePress else { cancelPress(); return }
-            guard let held = press, let window, window === gestureWindow,
-                  !bounds.isEmpty, !isHiddenOrHasHiddenAncestor else { return }
+            guard let held = press, let module, module.active, let window, window === gestureWindow,
+                  window.isVisible, !bounds.isEmpty, !isHiddenOrHasHiddenAncestor else { cancelPress(); return }
             let point = window.convertPoint(toScreen: event.locationInWindow)
+            // A queued sub-threshold motion is still a click, even if Quartz
+            // has already counted the mouseUp waiting behind it in AppKit.
             guard hypot(point.x - held.point.x, point.y - held.point.y) >= 4 else { return }
             // Crossing the threshold consumes the click even if the source
             // disappears before AppKit can admit the drag.
             press = nil; gestureWindow = nil; needsDisplay = true
             stopObservingPress()
-            guard let module, module.active, module.usableCopy(held.file) != nil else {
+            guard held.releases == mouseReleaseCount(), module.usableCopy(held.file) != nil else {
                 release(held.key, in: held.session); return
             }
             let writer = FileBoardPasteboardWriter(file: held.file, root: module.savedFilesDirectory)

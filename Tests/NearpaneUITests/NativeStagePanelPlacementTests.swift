@@ -157,7 +157,8 @@ struct NativeStagePanelPlacementTests {
         }
     }
 
-    @Test func systemStageReflowWaitsForTheMountedChineseInputClientToCommit() async throws {
+    @Test(arguments: [false, true])
+    func automaticReflowWaitsForTheMountedChineseInputClientToCommit(ordinaryWindow: Bool) async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -199,9 +200,11 @@ struct NativeStagePanelPlacementTests {
         paper.setMarkedText("zhong", selectedRange: NSRange(location: 5, length: 0),
                             replacementRange: NSRange(location: 0, length: 0))
         let band = CGRect(x: original.maxX - 174, y: original.maxY - 264, width: 174, height: 100)
+        let widthLimit = Double(original.width) - 40
         for index in 0..<48 {
             let narrow = index.isMultiple(of: 2)
-            controller.nativeStageThumbnailFrames = narrow ? [band] : []
+            if ordinaryWindow { controller.ordinaryWindowWidthLimit = narrow ? widthLimit : nil }
+            else { controller.nativeStageThumbnailFrames = narrow ? [band] : [] }
             place()
             content.layoutSubtreeIfNeeded()
             try await Task.sleep(for: .milliseconds(12))
@@ -210,7 +213,8 @@ struct NativeStagePanelPlacementTests {
             #expect(panel.frame == original)
             #expect(modules.notebook.continuousText.isEmpty)
         }
-        controller.nativeStageThumbnailFrames = [band]
+        if ordinaryWindow { controller.ordinaryWindowWidthLimit = widthLimit }
+        else { controller.nativeStageThumbnailFrames = [band] }
         place()
         #expect(panel.frame == original && paper.hasMarkedText())
         paper.insertText("中", replacementRange: paper.markedRange())
@@ -220,7 +224,8 @@ struct NativeStagePanelPlacementTests {
         #expect(!paper.hasMarkedText() && modules.notebook.continuousText == "中")
         place()
         #expect(panel.frame.maxX == original.maxX && panel.frame.maxY == original.maxY)
-        #expect(panel.frame.width == original.width + 76 && !panel.frame.intersects(band))
+        if ordinaryWindow { #expect(panel.frame.width == widthLimit) }
+        else { #expect(panel.frame.width == original.width + 76 && !panel.frame.intersects(band)) }
         #expect(panel.firstResponder === paper && find(content) === paper)
         #expect(store.value == saved && controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
         controller.close()

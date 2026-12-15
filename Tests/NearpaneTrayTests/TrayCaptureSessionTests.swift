@@ -254,6 +254,73 @@ struct TrayCaptureSessionTests {
         #expect(panel.isVisible && controller.isActive)
     }
 
+    @Test(arguments: [ScreenshotMode.region, .window])
+    func visibleSelectionMatchesTheFinalMouseUpGeometry(mode: ScreenshotMode) async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-final-selection-" + UUID().uuidString)
+        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let frame = CGRect(x: desktop.isNull ? 10_000 : desktop.maxX + 2048,
+                           y: desktop.isNull ? 10_000 : desktop.maxY + 2048, width: 320, height: 400)
+        let display = InteractiveScreenshotDisplay(id: 1, frame: frame,
+            quartzFrame: CGRect(x: frame.minX, y: 0, width: frame.width, height: frame.height), scale: 1)
+        let initial = CGRect(x: frame.minX + 20, y: frame.minY + 140, width: 80, height: 100)
+        let finalRect = CGRect(x: frame.minX + 20, y: frame.minY + 140, width: 140, height: 120)
+        var windows = [InteractiveScreenshotWindow(id: 41, ownerPID: 2026, rect: initial)]
+        let output = CaptureFixtureOutput(); output.excludesHostWindows = true
+        let controller = InteractiveScreenshotController(outputDirectory: root,
+            permission: CaptureFixturePermission(), capturer: output, displays: { [display] },
+            windows: { windows }, presentsPanels: true)
+        controller.start(mode: mode)
+        defer {
+            controller.cancel()
+            if let pending = output.pending { output.pending = nil; pending.resume(throwing: CancellationError()) }
+            try? FileManager.default.removeItem(at: root)
+        }
+        let number = try #require(controller.selectionWindowIDs.first)
+        let panel = try #require(NSApp.windows.first { $0.windowNumber == number })
+        let view = try #require(panel.contentView)
+        func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: y), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: number, context: nil,
+                eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1))
+        }
+        func newlySelectedAlpha() throws -> CGFloat {
+            let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 320, pixelsHigh: 400,
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 32))
+            let pixels = try #require(bitmap.bitmapData)
+            pixels.initialize(repeating: 0, count: bitmap.bytesPerRow * bitmap.pixelsHigh)
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            // The centre row avoids image/view y-axis ambiguity. This point
+            // lies outside the earlier selection, but inside the committed one.
+            return try #require(bitmap.colorAt(x: 140, y: 200)).alphaComponent
+        }
+        if mode == .region {
+            view.mouseDown(with: try mouse(.leftMouseDown, 20, 140))
+            view.mouseDragged(with: try mouse(.leftMouseDragged, 100, 240))
+        } else {
+            view.mouseDown(with: try mouse(.leftMouseDown, 50, 200))
+        }
+        #expect(try newlySelectedAlpha() > 0.14)
+        if mode == .region {
+            // A final pointer delta can arrive with mouse-up, without another
+            // mouse-dragged event. The pixels kept visible must follow it.
+            view.mouseUp(with: try mouse(.leftMouseUp, 160, 260))
+        } else {
+            windows = [.init(id: 41, ownerPID: 2026, rect: finalRect)]
+            view.mouseUp(with: try mouse(.leftMouseUp, 50, 200))
+        }
+        try await until { output.pending != nil }
+        #expect(output.requests.count == 1)
+        #expect(output.requests.first?.target.rect == finalRect)
+        #expect(output.requests.first?.target.quartzRect == CGRect(x: frame.minX + 20, y: 140, width: 140, height: 120))
+        let alpha = try newlySelectedAlpha()
+        #expect(mode == .region ? alpha < 0.02 : alpha < 0.13)
+        #expect(panel.isVisible && panel.alphaValue == 1 && controller.isActive)
+        controller.cancel()
+        #expect(!panel.isVisible && controller.selectionWindowIDs.isEmpty)
+    }
+
     @Test func movedRegionUsesItsFinalDisplayAndCoordinateScale() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-region-display-" + UUID().uuidString)
         let left = InteractiveScreenshotDisplay(id: 2, frame: CGRect(x: -400, y: 0, width: 400, height: 900),
@@ -943,6 +1010,69 @@ struct TrayCaptureSessionTests {
         #expect(panel.level == InteractiveScreenshotController.controlsWindowLevel)
         board.restore(); board.removeFromSuperview()
         #expect(panel.level == .floating)
+    }
+
+    @Test(arguments: [false, true])
+    func selectedWindowIsResolvedAtExposureWithoutSubstitutingTheNewFrontWindow(cancelBeforeExposure: Bool) async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-window-exposure-" + UUID().uuidString)
+        let right = InteractiveScreenshotDisplay(id: 1, frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            quartzFrame: CGRect(x: 0, y: 0, width: 1440, height: 900), scale: 2)
+        let left = InteractiveScreenshotDisplay(id: 2, frame: CGRect(x: -1280, y: 400, width: 1280, height: 800),
+            quartzFrame: CGRect(x: -1280, y: -300, width: 1280, height: 800), scale: 1)
+        let original = InteractiveScreenshotWindow(id: 41, ownerPID: 2026,
+            rect: CGRect(x: 200, y: 250, width: 400, height: 240))
+        let moved = InteractiveScreenshotWindow(id: 41, ownerPID: 2026,
+            rect: CGRect(x: -600, y: 600, width: 420, height: 250))
+        let replacementAtPointer = InteractiveScreenshotWindow(id: 42, ownerPID: 2026, rect: original.rect)
+        var windows = [original]
+        let output = CaptureFixtureOutput(); output.excludesHostWindows = true
+        let controller = InteractiveScreenshotController(outputDirectory: root,
+            permission: CaptureFixturePermission(), capturer: output, displays: { [right, left] },
+            windows: { windows }, presentsPanels: false)
+        var captures: [InteractiveScreenshotCapture] = []
+        var exposureReached = false
+        controller.onCapture = { captures.append($0) }
+        controller.onStateChange = { [weak controller] state in
+            guard state == .capturing(.window), let controller else { return }
+            exposureReached = true
+            // The selected native window moves after the click has confirmed
+            // its identity, before the backend is called. Another window of
+            // the same app now occupies the old pointer location.
+            windows = [replacementAtPointer, moved]
+            if cancelBeforeExposure {
+                controller.cancel()
+                controller.start(mode: .region)
+            }
+        }
+        controller.start(mode: .window)
+        let originalSession = try #require(controller.activeSessionID)
+        defer {
+            controller.cancel()
+            if let pending = output.pending { output.pending = nil; pending.resume(throwing: CancellationError()) }
+            try? FileManager.default.removeItem(at: root)
+        }
+        controller.pointerDown(at: CGPoint(x: 300, y: 300))
+        controller.pointerUp(at: CGPoint(x: 300, y: 300))
+        try await until { exposureReached }
+        if cancelBeforeExposure {
+            #expect(output.requests.isEmpty && captures.isEmpty)
+            #expect(controller.activeSessionID != originalSession && controller.currentMode == .region)
+            #expect(controller.isActive && !controller.isCapturing)
+            return
+        }
+        try await until { output.pending != nil }
+        let request = try #require(output.requests.first)
+        #expect(request.target.window == moved && request.target.rect == moved.rect)
+        #expect(request.target.quartzRect == CGRect(x: -600, y: 50, width: 420, height: 250))
+        #expect(request.target.displays == [left] && request.target.topology == [right, left])
+        #expect(request.sessionID == originalSession && request.mode == .window)
+        try output.finish(in: root, provisional: true)
+        try await until { captures.count == 1 }
+        let captured = try #require(captures.first)
+        #expect(captured.rect == moved.rect && captured.windowID == moved.id)
+        #expect(captured.displayID == left.id && captured.displayIDs == [left.id])
+        #expect(controller.isActive && !controller.isCapturing && controller.activeSessionID == originalSession)
     }
 
     @Test func windowMovementKeepsItsIdentityAndUsesItsCurrentBounds() async throws {

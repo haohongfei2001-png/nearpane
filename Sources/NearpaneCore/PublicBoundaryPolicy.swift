@@ -17,6 +17,13 @@ public struct PublicBoundaryReservation: Equatable, Sendable {
         frame.geometry.intersection(strip.geometry) != nil
     }
 
+    public var edge: SurfaceEdge {
+        if ordinary.x > usable.x + 1 { return .left }
+        if ordinary.geometry.maxX < usable.geometry.maxX - 1 { return .right }
+        if ordinary.y > usable.y + 1 { return .top }
+        return .bottom
+    }
+
     fileprivate var strip: SurfaceRect {
         if ordinary.x > usable.x + 1 {
             return .init(x: usable.x, y: usable.y, width: ordinary.x - usable.x, height: usable.height)
@@ -30,6 +37,63 @@ public struct PublicBoundaryReservation: Equatable, Sendable {
                           width: usable.width, height: usable.y + usable.height - ordinary.y - ordinary.height)
         }
     }
+}
+
+/// A temporary budget, in points, for a sidebar beside ordinary windows.
+/// It is independent of the current reserved width, so a successful adjustment
+/// does not immediately expand the sidebar and recreate the same conflict.
+public struct PublicBoundaryWidthConstraint: Equatable, Sendable {
+    public let displayID: String
+    public let screen: SurfaceRect
+    public let usable: SurfaceRect
+    public let edge: SurfaceEdge
+    public let maximumWidth: Double
+
+    public init?(reservation: PublicBoundaryReservation, minimumWindowWidth: Double) {
+        guard !reservation.edge.isHorizontal, minimumWindowWidth.isFinite, minimumWindowWidth > 1 else { return nil }
+        displayID = reservation.displayID; screen = reservation.screen; usable = reservation.usable
+        edge = reservation.edge
+        maximumWidth = max(0, floor(usable.width - minimumWindowWidth - DesktopWorkArea.avoidanceClearance))
+    }
+
+    public func matches(_ reservation: PublicBoundaryReservation) -> Bool {
+        displayID == reservation.displayID && screen == reservation.screen && usable == reservation.usable && edge == reservation.edge
+    }
+}
+
+/// This is observation state, never a window recovery record or saved width.
+/// A large window is not evidence of a minimum. Learn only from an explicit
+/// minimum or the verified readback of an attempted size reduction.
+public struct PublicBoundaryWindowWidth: Sendable {
+    public private(set) var frame: SurfaceRect
+    private var declared: Double?
+    private var refused: Double?
+
+    public init(frame: SurfaceRect, declared: Double? = nil) {
+        self.frame = frame
+        observe(frame: frame, declared: declared)
+    }
+
+    public var minimum: Double { max(declared ?? 1, refused ?? 1) }
+
+    public mutating func observe(frame: SurfaceRect, declared: Double?) {
+        self.frame = frame
+        if let declared, declared.isFinite, declared > 0 { self.declared = min(frame.width, declared) }
+        if let value = self.declared { self.declared = min(value, frame.width) }
+        if let value = refused { refused = min(value, frame.width) }
+    }
+
+    public mutating func observeRefusal(target: SurfaceRect, actual: SurfaceRect) {
+        // A refused translation, an expansion, or an unrelated enlargement
+        // does not establish a size floor. The caller proves AX/CG identity.
+        if target.width < frame.width - 1, actual.width > target.width + 1,
+           actual.width <= frame.width + 1, actual.geometry.isValid {
+            refused = max(refused ?? 1, actual.width)
+        }
+        observe(frame: actual, declared: nil)
+    }
+
+    public mutating func retry() { refused = nil }
 }
 
 public enum PublicBoundaryPolicy {

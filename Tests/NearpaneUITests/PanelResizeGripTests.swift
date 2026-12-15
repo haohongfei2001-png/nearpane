@@ -97,6 +97,44 @@ struct PanelResizeGripTests {
         #expect(abs(expected - actual) <= 1)
     }
 
+    @Test(arguments: [SurfaceEdge.left, .right])
+    func ordinaryWindowNegotiationKeepsTheDragPreviewAndSavesTheRequestedWidth(_ edge: SurfaceEdge) async throws {
+        let (host, store, controller) = await fixture(edge)
+        defer { controller.removePlacement(); controller.close(); host.stop() }
+        #expect(await host.updateDisplaySettings(id: main.id) { $0.measures[.panelWidth] = Measure(420) })
+        controller.ordinaryWindowWidthLimit = 300
+        controller.place(on: main, primary: main.id, content: .toolsOnly)
+        let window = try #require(controller.window)
+        #expect(window.frame.width == 300)
+        let original = store.value
+        let click = try gesture(window, edge)
+        try click(.leftMouseDown, 0)
+        try click(.leftMouseUp, 0)
+        await Task.yield()
+        #expect(store.value == original)
+        let committed = try #require(controller.committedPresentation?.frame)
+        let drag = try gesture(window, edge)
+        try drag(.leftMouseDown, 0)
+        try drag(.leftMouseDragged, 40)
+        #expect(window.frame.width == 340 && controller.committedPresentation?.frame == committed)
+        #expect(store.value == original)
+        // Another application's demand changes during the same physical
+        // gesture. The preview continues; only release commits a new budget.
+        controller.ordinaryWindowWidthLimit = 280
+        controller.place(on: main, primary: main.id, content: .toolsOnly)
+        #expect(window.frame.width == 340 && controller.committedPresentation?.frame == committed)
+        try drag(.leftMouseUp, 40)
+        await Task.yield()
+        #expect(await host.finishConfigurationSaving())
+        controller.place(on: main, primary: main.id, content: .toolsOnly)
+        #expect(store.value.displays[main.id]?.measures[.panelWidth] == Measure(340))
+        #expect(window.frame.width == 280 && controller.committedPresentation?.frame == window.frame)
+        controller.ordinaryWindowWidthLimit = nil
+        controller.place(on: main, primary: main.id, content: .toolsOnly)
+        #expect(window.frame.width == 340)
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
+    }
+
     @Test(arguments: SurfaceEdge.allCases)
     func innerEdgeChangesLiveAndCommitsOnlyTheChangedAxisOnRelease(_ edge: SurfaceEdge) async throws {
         let (host, store, controller) = await fixture(edge)

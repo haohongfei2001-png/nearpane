@@ -96,6 +96,7 @@ public final class EdgeWindowController: NSWindowController {
     private var contentRefitPending = false
     private var autoCompact = false
     private var lastDomain: String?
+    private var appliedDomain: String?
     private var previewThickness: Double?
     private var presentedResizeGeometry: WorkbenchResizeGeometry?
     private var resizeGeometry: WorkbenchResizeGeometry?
@@ -115,8 +116,10 @@ public final class EdgeWindowController: NSWindowController {
     }
     private var interactionHidden: Bool?
     var nativeStageThumbnailFrames: [CGRect] = []
+    var ordinaryWindowWidthLimit: Double?
+    private var appliedOrdinaryWindowWidthLimit: Double?
     private var appliedStageThumbnailFrames: [CGRect] = []
-    private var deferredStageLayout = false
+    private var deferredAutomaticLayout = false
     var placementDidChange: ((String, CGRect) -> Void)?
     var placementDidSettle: (() -> Void)?
     private(set) var temporarilyExpanded = false
@@ -175,7 +178,7 @@ public final class EdgeWindowController: NSWindowController {
         panel.contentView = surface
         super.init(window: panel)
         panel.inputDidSettle = { [weak self, weak panel] in
-            guard let self, deferredStageLayout, panel?.hasActiveContentInteraction == false else { return }
+            guard let self, deferredAutomaticLayout, panel?.hasActiveContentInteraction == false else { return }
             scheduleContentRefit()
         }
         surface.addSubview(resizeGrip)
@@ -265,7 +268,7 @@ public final class EdgeWindowController: NSWindowController {
 
     private func cancelPlacementGestures() {
         placementGeneration += 1
-        deferredStageLayout = false
+        deferredAutomaticLayout = false
         resizeGrip.cancelDrag()
         previewThickness = nil
         dragGeneration = UUID()
@@ -347,16 +350,17 @@ public final class EdgeWindowController: NSWindowController {
         let resizing = resizeGeometry.map {
             WorkbenchResizeGeometry(band: $0.band, viewport: $0.viewport, thickness: previewThickness ?? $0.thickness)
         }
-        // Delay only newly observed system thumbnails during a live content
-        // gesture. Explicit selection, edge and topology changes still apply.
+        // Delay automatic space changes during a live content gesture.
+        // Explicit selection, edge and topology changes still apply.
         // Resize already has its own fixed viewport and commit-on-release path.
-        deferredStageLayout = resizing == nil && samePlacement && source.activeID == lastDomain &&
-            nativeStageThumbnailFrames != appliedStageThumbnailFrames &&
+        deferredAutomaticLayout = resizing == nil && samePlacement && source.activeID == appliedDomain &&
+            (nativeStageThumbnailFrames != appliedStageThumbnailFrames || ordinaryWindowWidthLimit != appliedOrdinaryWindowWidthLimit) &&
             (window as? EdgePanel)?.hasActiveContentInteraction == true
-        let obstacles = deferredStageLayout ? appliedStageThumbnailFrames : nativeStageThumbnailFrames
+        let obstacles = deferredAutomaticLayout ? appliedStageThumbnailFrames : nativeStageThumbnailFrames
+        let widthLimit = deferredAutomaticLayout ? appliedOrdinaryWindowWidthLimit : ordinaryWindowWidthLimit
         guard let presentation = WorkbenchPlacement(screen: screen, settings: config, edge: edge,
                 source: source, obstacles: obstacles,
-                wasCompact: autoCompact, floating: floating, resizing: resizing) else {
+                wasCompact: autoCompact, floating: floating, resizing: resizing, maximumWidth: widthLimit) else {
             let blocked = !nativeStageThumbnailFrames.isEmpty && !source.preferences.isEmpty
             placementNeedsRecovery = blocked
             host.reportSidebarPlacement(blocked
@@ -369,6 +373,8 @@ public final class EdgeWindowController: NSWindowController {
         surface.setAccessibilityHelp(presentation.constraintMessage)
         placementNeedsRecovery = presentation.viewport.workspaceSuppressed
         appliedStageThumbnailFrames = obstacles
+        appliedOrdinaryWindowWidthLimit = widthLimit
+        appliedDomain = source.activeID
         let layout = presentation.layout
         let frame = presentation.frame
         presentedResizeGeometry = presentation.resizeGeometry
@@ -433,7 +439,13 @@ public final class EdgeWindowController: NSWindowController {
         let settings = host.panelPresentationSettings(on: id)
         let original = settings.committedPanelThickness(in: edge.isHorizontal
             ? placement.screen.visibleFrame.height : placement.screen.visibleFrame.width, edge: edge)
-        let committed = presentedResizeGeometry?.thickness ?? Double(value)
+        // A user's requested width and the room temporarily lent to another
+        // application are different values. Release may already reapply the
+        // ordinary-window budget; never save that automatic result instead.
+        let requestedOuterWidth = Double(value) + (display.viewport?.column == nil ? 0 : WorkbenchViewport.columnInset)
+        let ordinaryWidthLimited = !edge.isHorizontal && ordinaryWindowWidthLimit.map { $0 < requestedOuterWidth } == true
+        let committed = ordinaryWidthLimited
+            ? Double(value) : (presentedResizeGeometry?.thickness ?? Double(value))
         if value == start || committed.rounded() == start || original.rounded() == committed.rounded() {
             previewThickness = nil
             refreshGlass(on: id)
