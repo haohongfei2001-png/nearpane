@@ -24,7 +24,7 @@ SOURCE, SCREEN=business.SOURCE,business.SCREEN
 wait=up.until
 CAMERA="nearpane-domain-"+SCREEN
 GUIDE = "product-permission-guidance-close"
-SOURCE = "settings-tray-collection-source"
+COLLECTION_SOURCE_CONTROL = "settings-tray-collection-source"
 SCREEN_METADATA = "com.apple.metadata:kMDItemIsScreenCapture"
 CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 KEYS = r"""
@@ -133,7 +133,7 @@ class Collection(Business):
         require(chooser() == panel, "Folder picker lost focus")
         self.snapshot("desktop-selected")
         require(self.ctl("keyboard", panel, "return").get("posted"), "Folder selection not dispatched")
-        selected = wait(lambda: self.node(SOURCE) if self.node("settings-tray-stop-collection") else None,
+        selected = wait(lambda: self.node(COLLECTION_SOURCE_CONTROL) if self.node("settings-tray-stop-collection") else None,
                         15, "Host did not confirm its active system screenshot directory")
         require("Desktop" in str(selected) or "桌面" in str(selected), "Unexpected watched directory")
         self.snapshot("active-directory")
@@ -379,8 +379,13 @@ class Music(Business):
         return audit
 
 
+def transfer_source():
+    return business.transfer.SOURCE
+
+
 def validate_driver():
     revision=os.environ.get("GITHUB_SHA")
+    require(SOURCE == transfer_source() and len(SOURCE) == 40, "Frozen product SHA was not retained")
     def git(*a):
         return subprocess.check_output(["git","-C",str(HERE.parents[1]),*a],text=True,timeout=20).strip()
     require(git("rev-parse","HEAD")==revision and git("merge-base",SOURCE,revision)==SOURCE,"Unbound candidate revision")
