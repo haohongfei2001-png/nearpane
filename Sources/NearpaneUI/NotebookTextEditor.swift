@@ -549,7 +549,11 @@ struct NotebookTextEditor: NSViewRepresentable {
         // A virtual new day should read as a new paragraph outside Nearpane,
         // without inserting characters into storage or shifting undo ranges.
         override func writeSelection(to pboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
-            guard type == .string, selectedRanges.count == 1, !hasMarkedText(),
+            // NSTextView still advertises NSStringPboardType on macOS 27.
+            // It resolves to plain text on read, but its raw value differs
+            // from NSPasteboard.PasteboardType.string on the writer path.
+            guard (type == .string || type.rawValue == "NSStringPboardType"),
+                  selectedRanges.count == 1, !hasMarkedText(),
                   let notebook = documentHistory?.notebook else {
                 return super.writeSelection(to: pboard, type: type)
             }
