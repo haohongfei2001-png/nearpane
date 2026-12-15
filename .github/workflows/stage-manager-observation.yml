@@ -1,7 +1,7 @@
 name: Stage Manager observation
 on:
   push:
-    branches: [feature/stable-007-core-experience]
+    branches: [feature/stable-007-core-experience, pro/stable-0.0.15-workflow]
     paths:
       - 'scripts/acceptance/stage-manager-coexistence.py'
       - 'scripts/acceptance/stage-manager-control.swift'
@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   observe:
-    if: github.ref == 'refs/heads/feature/stable-007-core-experience'
+    if: github.ref == 'refs/heads/feature/stable-007-core-experience' || github.ref == 'refs/heads/pro/stable-0.0.15-workflow'
     runs-on: macos-26
     timeout-minutes: 12
     steps:

@@ -139,7 +139,9 @@ def main():
         environment = dict(os.environ, NEARPANE_STAGE_MANAGER_NATIVE="1", NEARPANE_STAGE_MANAGER_OUTPUT=str(output),
                            NEARPANE_STAGE_MANAGER_SOURCE=compiled_revision)
         with (output / "native-test.log").open("wb") as log:
-            result = subprocess.run(["bash", "scripts/test.sh", "--skip-build", "--no-parallel",
+            # The AppKit host keeps async activation alive until Testing completes;
+            # SwiftPM's async-main entry can otherwise exit 0 with a partial receipt.
+            result = subprocess.run(["bash", "scripts/test-native-appkit.sh", "--skip-build", "--no-parallel",
                                      "--filter", "StageManagerCoexistenceTests"], cwd=ROOT, env=environment,
                                     stdout=log, stderr=subprocess.STDOUT, timeout=120)
         if result.returncode != 0 or not (output / "native-observations.json").exists():
