@@ -147,7 +147,7 @@ struct TaskBoardRow: View {
     var focusRequest = 0
     var onFocusAcquired: () -> Void = {}
     var onFocusChanged: (Bool) -> Void = { _ in }
-    @SwiftUI.State var editorSession = NotebookTextEditor.Session()
+    @TaskBoardState var editorSession = NotebookTextEditor.Session()
 
     var body: some View {
         HStack(alignment: .top, spacing: 6) {

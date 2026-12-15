@@ -892,13 +892,13 @@ public struct FileTraySurface: View {
     @FileBoardState private var session: FileBoardSession
     @FileBoardState private var position = ScrollPosition()
     @FileBoardState private var restoredViewport = false
-    public init(_ module: FileTrayModule, settings: DisplaySettings = .init(),
-                session: FileBoardSession = FileBoardSession(),
+    @MainActor public init(_ module: FileTrayModule, settings: DisplaySettings = .init(),
+                session: FileBoardSession? = nil,
                 acceptDrop: (([NSItemProvider]) -> Bool)? = nil,
                 onContentUse: @escaping () -> Void = {}) {
         self.module = module; self.settings = settings; self.acceptDrop = acceptDrop
         self.onContentUse = onContentUse
-        _session = State(initialValue: session)
+        _session = State(initialValue: session ?? FileBoardSession())
     }
     public var body: some View {
         GeometryReader { geometry in

@@ -238,7 +238,7 @@ struct FileBoardInput: NSViewRepresentable {
             let style = NSMutableParagraphStyle()
             style.alignment = .center; style.lineBreakMode = .byTruncatingMiddle
             (file.url.lastPathComponent as NSString).draw(in:
-                CGRect(x: 2, y: 4, width: max(1, bounds.width - 4), height: 18), attributes:
+                CGRect(x: 2, y: 4, width: max(1, bounds.width - 4), height: 18), withAttributes:
                     [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.labelColor, .paragraphStyle: style])
             image.unlockFocus()
             return image

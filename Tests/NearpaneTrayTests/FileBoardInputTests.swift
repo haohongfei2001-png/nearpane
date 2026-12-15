@@ -47,15 +47,20 @@ struct FileBoardInputTests {
                 .appendingPathComponent("Nearpane-file-press-" + UUID().uuidString)
             root = directory
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            sources = (0..<6).map { directory.appendingPathComponent("source-\($0).txt") }
+            let sources = (0..<6).map { directory.appendingPathComponent("source-\($0).txt") }
+            self.sources = sources
             for url in sources { try Data(url.lastPathComponent.utf8).write(to: url) }
-            receiver = Receiver()
-            module = FileTrayModule(store: TrayFileStore(root: root.appendingPathComponent("saved")),
+            let receiver = Receiver()
+            self.receiver = receiver
+            let module = FileTrayModule(store: TrayFileStore(root: directory.appendingPathComponent("saved")),
                                     attachmentService: receiver)
+            self.module = module
             let frame = CGRect(origin: .zero, size: size)
-            window = NSWindow(contentRect: frame, styleMask: .titled, backing: .buffered, defer: false)
+            let window = NSWindow(contentRect: frame, styleMask: .titled, backing: .buffered, defer: false)
+            self.window = window
             window.isReleasedWhenClosed = false
-            hosting = NSHostingView(rootView: AnyView(Color.clear))
+            let hosting = NSHostingView(rootView: AnyView(Color.clear))
+            self.hosting = hosting
             hosting.sizingOptions = []; hosting.frame = frame
             window.contentView = hosting
             try module.start()
@@ -260,6 +265,7 @@ struct FileBoardInputTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_FILE_BOARD_POINTER_FIXTURE"] == "1" &&
                    CGPreflightPostEventAccess(), "Requires an isolated desktop and event posting access"))
     func systemDragCancellationAndContextClicksKeepTheOriginalFile() async throws {
+        _ = NSApplication.shared
         let policy = NSApp.activationPolicy()
         if policy == .prohibited { NSApp.setActivationPolicy(.accessory) }
         defer { if policy == .prohibited { NSApp.setActivationPolicy(policy) } }
