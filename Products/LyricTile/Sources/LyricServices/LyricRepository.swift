@@ -259,6 +259,15 @@ public actor LyricRepository {
 
     private func fetchAndCache(_ candidate: LyricDomain.Candidate, state: NetworkRequestState) async throws -> LyricDomain.Document {
         let document = try await fetchDocument(candidate, state: state)
+        // A refreshed provider record may have different metadata from its
+        // earlier search candidate. Recheck the playing recording before
+        // presenting or caching an automatic result, including strict alias
+        // evidence. Explicit user choices still use fetchDocument directly.
+        guard let matched = document.matchedRecording,
+              matcher.mayAutomaticallyAccept(matcher.evidence(for: matched,
+                  against: candidate.request.selection.recording)) else {
+            throw LyricDomain.SourceFailure.invalidServiceResponse
+        }
         let raw = await provider.rawPayload(contentHash: document.contentHash)
         try ensureNetworkCurrent(candidate.request.selection, state: state)
         if state.cacheEpoch == cacheEpoch {

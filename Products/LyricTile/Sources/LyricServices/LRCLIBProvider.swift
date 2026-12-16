@@ -122,6 +122,25 @@ public actor LRCLIBProvider: LyricSourceProviding {
                 return candidates.sorted { rank($0) > rank($1) }
             }
         }
+        // The offline alias table contains only reviewed, exact artist names.
+        // A single targeted query before broad title-only discovery can find
+        // records whose catalogue credit uses a different language. Identity
+        // matching still requires independent recording evidence.
+        if let artist, let alias = LyricMatcher.verifiedArtistQuery(artist),
+           seenQueries.insert([title, alias]).inserted {
+            let found = try await searchRecords(title: title, artist: alias,
+                                               request: request, excluding: excluding)
+            for item in found {
+                let evidence = item.evidence
+                guard evidence.titleSimilarity == 1, evidence.mainArtistMatch == true,
+                      !evidence.mainArtistConflict, !evidence.versionConflict,
+                      evidence.durationDeltaMS.map({ $0 <= 5_000 }) ?? true else { continue }
+                if seenRecords.insert(item.providerRecordID).inserted { candidates.append(item) }
+            }
+            if candidates.contains(where: { matcher.mayAutomaticallyAccept($0.evidence) }) {
+                return candidates.sorted { rank($0) > rank($1) }
+            }
+        }
         if artist != nil {
             for (queryTitle, _) in variants {
                 guard seenQueries.insert([queryTitle, ""]).inserted else { continue }
