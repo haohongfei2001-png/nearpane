@@ -1,51 +1,75 @@
-name: Notebook date layout observation
+name: Screenshot native hit regression
 on:
-  push:
-    branches: [feature/stable-007-core-experience]
-    paths:
-      - 'engineering/notebook-layout-observation.swift'
-      - '.github/workflows/notebook-layout-observation.yml'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: notebook-layout-observation-${{ github.ref }}
+  group: screenshot-native-hit-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  observe:
+  capture:
     runs-on: macos-26
-    timeout-minutes: 6
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Compile only the standalone AppKit observation
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/notebook-layout"
-          swiftc -swift-version 6 -parse-as-library engineering/notebook-layout-observation.swift -o "$RUNNER_TEMP/notebook-layout-probe" 2>&1 | tee "$RUNNER_TEMP/notebook-layout/compile.log"
-      - name: Observe each mechanism in a separate disposable process
+      - name: Authenticate and compile only the real capture modules
         run: |
           python3 - <<'PY'
-          import json, os, pathlib, subprocess
-          root = pathlib.Path(os.environ['RUNNER_TEMP'])
-          output = root / 'notebook-layout'
-          statuses = []
-          for mode in ['stock', 'control-glyph-only', 'control-zero', 'control-original', 'control-reserved', 'paragraph-ranges', 'container-width']:
-              with (output / (mode + '.log')).open('w') as log:
-                  try:
-                      result = subprocess.run([str(root / 'notebook-layout-probe'), str(output), mode], stdout=log, stderr=subprocess.STDOUT, timeout=25)
-                      status = {'mechanism': mode, 'exitCode': result.returncode}
-                  except subprocess.TimeoutExpired:
-                      status = {'mechanism': mode, 'timedOut': True}
-              statuses.append(status)
-              print(json.dumps(status))
-          (output / 'process-status.json').write_text(json.dumps({'observationOnly': True, 'processes': statuses}, indent=2))
+          import importlib.util, json, os, pathlib, shutil, subprocess, time
+          root = pathlib.Path.cwd()
+          out = pathlib.Path(os.environ["RUNNER_TEMP"]) / "screenshot-native-hit"
+          out.mkdir()
+          spec = importlib.util.spec_from_file_location("domains", root / "scripts/prepare-domains.py")
+          domains = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(domains)
+          pin = json.loads((root / "Dependencies/domains.lock.json").read_text())["domains"]["riftlet"]
+          domains.validate(pin)
+          cache = out / "cache"
+          cache.mkdir()
+          upstream = domains.prepare(cache, pin, False)
+          domains.capture_bindings(cache, pin)
+          domains.warehouse_core_bindings(cache, pin)
+          package = out / "package"
+          sources = package / "Sources"
+          sources.mkdir(parents=True)
+          key = domains.key(pin)
+          shutil.copytree(upstream / "Sources/CSQLite", sources / "CSQLite")
+          shutil.copytree(cache / ("core-" + key + "-" + pin["warehouseCore"]["compiledSHA256"]), sources / "RiftletCore")
+          shutil.copytree(cache / ("capture-" + key + "-" + pin["filteredCapture"]["compiledSHA256"]), sources / "RiftletCapture")
+          tests = package / "Tests"
+          tests.mkdir()
+          for name in ("WindowCaptureBackendTests.swift", "FilteredScreenshotCaptureTests.swift"):
+              shutil.copyfile(root / "Tests/NearpaneTrayTests" / name, tests / name)
+          (package / "Package.swift").write_text("""// swift-tools-version: 6.0
+          import PackageDescription
+          let package = Package(name: "NativeHitRegression", platforms: [.macOS("26.0")], targets: [
+              .systemLibrary(name: "CSQLite"),
+              .target(name: "RiftletCore", dependencies: ["CSQLite"], swiftSettings: [.swiftLanguageMode(.v5)]),
+              .target(name: "RiftletCapture", dependencies: ["RiftletCore"], swiftSettings: [.swiftLanguageMode(.v5)]),
+              .testTarget(name: "CaptureTests", dependencies: ["RiftletCapture"], path: "Tests")
+          ])
+          """)
+          started = time.monotonic()
+          with (out / "test.log").open("w") as log:
+              result = subprocess.run(["swift", "test", "--package-path", str(package)], stdout=log, stderr=subprocess.STDOUT, timeout=300)
+          report = {"schema": 1, "head": os.environ["GITHUB_SHA"], "exitCode": result.returncode,
+              "elapsedSeconds": round(time.monotonic() - started, 3), "productionHostBuilt": False,
+              "captureAdaptationSHA256": pin["filteredCapture"]["compiledSHA256"],
+              "tests": ["WindowCaptureBackendTests", "FilteredScreenshotCaptureTests"],
+              "scope": "real pinned Core/Capture modules; metadata/process fixtures and owned WindowServer hit fixtures; no desktop pixels"}
+          (out / "receipt.json").write_text(json.dumps(report, indent=2))
+          print(json.dumps(report))
+          print((out / "test.log").read_text()[-18000:])
+          raise SystemExit(result.returncode)
           PY
-      - name: Preserve original layout mappings, process outcomes and native PNGs
+      - name: Preserve exact capture regression evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Nearpane-notebook-layout-observation-${{ github.sha }}
-          path: ${{ runner.temp }}/notebook-layout/
+          name: Nearpane-screenshot-native-hit-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/screenshot-native-hit/receipt.json
+            ${{ runner.temp }}/screenshot-native-hit/test.log
           retention-days: 7
