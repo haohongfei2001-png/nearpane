@@ -831,10 +831,12 @@
       "draft_release": {
         "id": 485410577,
         "tag": "nearpane-engineering-0.0.15-135-2c7a786",
-        "url": "https://github.com/haohongfei2001-png/nearpane/releases/tag/untagged-9cd75e454d419164e2c2",
+        "url": "https://github.com/haohongfei2001-png/nearpane/releases",
         "draft": true,
         "prerelease": true,
-        "target": "2c7a786bb0e71b0d455595897dca09b53a3ac444"
+        "target": "2c7a786bb0e71b0d455595897dca09b53a3ac444",
+        "observed_draft_url": "https://github.com/haohongfei2001-png/nearpane/releases/tag/untagged-f834eaaa0e47a764babc",
+        "url_note": "GitHub regenerated the temporary untagged HTML URL after editing the unpublished draft description. Release ID 485410577 and all eight asset identities are unchanged; the release-list URL is the stable entry point for the repository owner."
       },
       "assets": [
         {
