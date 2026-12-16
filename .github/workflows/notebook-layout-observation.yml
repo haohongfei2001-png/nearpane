@@ -1,51 +1,88 @@
-name: Notebook date layout observation
-on:
-  push:
-    branches: [feature/stable-007-core-experience]
-    paths:
-      - 'engineering/notebook-layout-observation.swift'
-      - '.github/workflows/notebook-layout-observation.yml'
-  workflow_dispatch:
+name: Frozen 015 lyric reader on Xcode 27
+'on':
+  workflow_dispatch: null
 permissions:
   contents: read
 concurrency:
-  group: notebook-layout-observation-${{ github.ref }}
-  cancel-in-progress: true
+  group: frozen-015-lyric-reader-xcode27
+  cancel-in-progress: false
 jobs:
-  observe:
-    runs-on: macos-26
-    timeout-minutes: 6
+  lyric-reader:
+    runs-on: xcode-27
+    timeout-minutes: 12
+    permissions:
+      actions: read
+      contents: read
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - name: Compile only the standalone AppKit observation
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/notebook-layout"
-          swiftc -swift-version 6 -parse-as-library engineering/notebook-layout-observation.swift -o "$RUNNER_TEMP/notebook-layout-probe" 2>&1 | tee "$RUNNER_TEMP/notebook-layout/compile.log"
-      - name: Observe each mechanism in a separate disposable process
-        run: |
-          python3 - <<'PY'
-          import json, os, pathlib, subprocess
-          root = pathlib.Path(os.environ['RUNNER_TEMP'])
-          output = root / 'notebook-layout'
-          statuses = []
-          for mode in ['stock', 'control-glyph-only', 'control-zero', 'control-original', 'control-reserved', 'paragraph-ranges', 'container-width']:
-              with (output / (mode + '.log')).open('w') as log:
-                  try:
-                      result = subprocess.run([str(root / 'notebook-layout-probe'), str(output), mode], stdout=log, stderr=subprocess.STDOUT, timeout=25)
-                      status = {'mechanism': mode, 'exitCode': result.returncode}
-                  except subprocess.TimeoutExpired:
-                      status = {'mechanism': mode, 'timedOut': True}
-              statuses.append(status)
-              print(json.dumps(status))
-          (output / 'process-status.json').write_text(json.dumps({'observationOnly': True, 'processes': statuses}, indent=2))
-          PY
-      - name: Preserve original layout mappings, process outcomes and native PNGs
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: Nearpane-notebook-layout-observation-${{ github.sha }}
-          path: ${{ runner.temp }}/notebook-layout/
-          retention-days: 7
+    - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      with:
+        persist-credentials: false
+        sparse-checkout: |
+          docs/release/0.0.12
+          scripts/acceptance
+        ref: 2c7a786bb0e71b0d455595897dca09b53a3ac444
+    - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      with:
+        ref: d91a1f6cdc656b45e7b9dabcc6cd83dae0eb8bd9
+        path: qa
+        sparse-checkout: audit
+        persist-credentials: false
+    - name: Record the actual runner and fixed source artifact
+      run: |
+        mkdir -p evidence
+        python3 - <<'PYREC'
+        import json, os, pathlib, subprocess
+        def output(*args):
+            return subprocess.check_output(args, text=True).strip()
+        value = {
+            'source_revision': os.environ['SOURCE_SHA'],
+            'checkout_revision': output('git', 'rev-parse', 'HEAD'),
+            'diagnostic_workflow_revision': os.environ['GITHUB_SHA'],
+            'original_run_id': 49886996934,
+            'original_artifact_id': 17041868909,
+            'runner_label': 'xcode-27',
+            'runner_arch': os.environ['RUNNER_ARCH'],
+            'machine_arch': output('uname', '-m'),
+            'macos': output('sw_vers'),
+            'xcode': output('xcodebuild', '-version'),
+            'swift': output('xcrun', 'swift', '--version'),
+            'macos_sdk': output('xcrun', '--sdk', 'macosx', '--show-sdk-version'),
+        }
+        assert value['checkout_revision'] == value['source_revision']
+        assert value['runner_arch'] == 'ARM64' and value['machine_arch'] == 'arm64'
+        pathlib.Path('evidence/toolchain.json').write_text(json.dumps(value, indent=2) + '\n')
+        print(json.dumps(value, indent=2))
+        PYREC
+    - name: Qualify the same Stable development artifact
+      env:
+        GH_TOKEN: ${{ github.token }}
+        ARCHIVE_ID: '17041868909'
+      run: |
+        mkdir -p evidence
+        DIGEST=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARCHIVE_ID" --jq '.digest')
+        gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARCHIVE_ID/zip" > "$RUNNER_TEMP/input.zip"
+        python3 -I scripts/acceptance/qualify-development-artifact.py "$RUNNER_TEMP/input.zip" \
+          --source "$SOURCE_SHA" --artifact-sha256 "$DIGEST" --output "$RUNNER_TEMP/package.zip" > evidence/qualification.json
+        ditto -x -k "$RUNNER_TEMP/package.zip" "$RUNNER_TEMP/reader"
+        codesign --verify --deep --strict "$RUNNER_TEMP/reader/Nearpane.app"
+    - name: Exercise native seek, drag selection, both scroll edges and Copy in Apple Music
+      env:
+        NP_TEST_LYRIC_RANGE: '1'
+        NP_TEST_LYRIC_EDGE: '1'
+      run: |
+        export APP="$RUNNER_TEMP/reader/Nearpane.app"
+        open "$APP"
+        OUT="$PWD/evidence/startup/setup" bash qa/audit/ui.sh > evidence/setup.log
+        python3 qa/audit/music_use.py "$APP" evidence/music --expected-source "$SOURCE_SHA" --version 0.0.15 --build 135 --lyrics
+    - name: Compare native clipboard readbacks with the imported LRC
+      if: ${{ !cancelled() && hashFiles('evidence/music/receipt.json') != '' }}
+      run: python3 -I scripts/acceptance/verify-lyric-selection.py evidence/music/receipt.json
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      if: always()
+      with:
+        name: Nearpane-lyric-selection-2c7a786-xcode27-${{ github.run_id }}
+        path: evidence
+        retention-days: 14
+        if-no-files-found: error
+    env:
+      SOURCE_SHA: 2c7a786bb0e71b0d455595897dca09b53a3ac444
