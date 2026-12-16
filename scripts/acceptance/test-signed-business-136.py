@@ -1,13 +1,20 @@
 #!/usr/bin/env python3
 """Pure receipt rejection regressions; no Mac process, browser or network."""
 import copy
+import base64
+import hashlib
 import importlib.util
+import json
 from pathlib import Path
+import tempfile
 import unittest
 
 spec = importlib.util.spec_from_file_location("signed_business", Path(__file__).with_name("signed-stable-136.py"))
 business = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(business)
+online_spec = importlib.util.spec_from_file_location("online_music", Path(__file__).with_name("signed-online-music-136.py"))
+online = importlib.util.module_from_spec(online_spec)
+online_spec.loader.exec_module(online)
 
 
 class ReceiptTests(unittest.TestCase):
@@ -44,6 +51,39 @@ class ReceiptTests(unittest.TestCase):
                         {"pid": 99}, {"rc": -25204}, {"nativeWindow": {"number": 0, "pid": 52}}):
             with self.subTest(changed=changed):
                 self.assertFalse(business.owns_point({**hit, **changed}, 52))
+
+
+class OnlineCacheTests(unittest.TestCase):
+    def test_local_binding_or_changed_original_cannot_qualify_online(self):
+        raw = b"Self-authored fixture source"
+        sample = {"title": "Owned metadata", "artist": "Owned artist", "expectedProvider": "netease"}
+        document = {"recording": {"fingerprint": "owned", "title": sample["title"], "artists": [sample["artist"]]},
+                    "instrumental": False, "source": {"providerID": "netease", "providerRecordID": "123"},
+                    "contentHash": hashlib.sha256(raw).hexdigest(),
+                    "lanes": [{"kind": "lead", "cues": [{"text": "Authored one"}, {"text": "Authored two"}, {"text": "Authored three"}]}]}
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "Automatic").mkdir()
+            index = {"automatic": {"owned": {"file": "owned.json"}}, "bindings": {}}
+            (root / "index-v1.json").write_text(json.dumps(index))
+            envelope = {"document": document, "raw": {"bytes": base64.b64encode(raw).decode()}}
+            path = root / "Automatic/owned.json"
+            path.write_text(json.dumps(envelope))
+            self.assertEqual(online.read_document(root, sample)[0], path)
+            envelope["raw"]["bytes"] = base64.b64encode(b"different source bytes").decode()
+            path.write_text(json.dumps(envelope))
+            with self.assertRaisesRegex(ValueError, "Source byte hash differs"):
+                online.read_document(root, sample)
+            index["bindings"] = {"owned": "bound.json"}
+            (root / "index-v1.json").write_text(json.dumps(index))
+            with self.assertRaisesRegex(ValueError, "must not use local lyric bindings"):
+                online.read_document(root, sample)
+
+    def test_plain_lead_order_and_background_are_not_confused(self):
+        value = {"lanes": [{"kind": "lead", "cues": [{"text": "Later", "sourceStartMS": 900},
+            {"text": "First", "sourceStartMS": 200}, {"text": "Same time", "sourceStartMS": 200},
+            {"text": "Untimed"}, {"text": "  "}]}, {"kind": "translation", "cues": [{"text": "Other lane"}]}]}
+        self.assertEqual(online.lead_lines(value), ["First", "Same time", "Later", "Untimed"])
 
 
 if __name__ == "__main__":

@@ -409,7 +409,9 @@ class SignedBusiness(install.Smoke):
             previous = initial["attachments"]
             require(len(previous) == 1 and initial["textPreserved"] is True, "Owned existing draft baseline is invalid")
             transfer = {"scope": "Actual headed Chrome, local authored draft, native DataTransfer File bytes; not production ChatGPT",
-                        "chromePID": pid, "initial": initial, "rounds": [], "productionServiceTested": False}
+                        "chromePID": pid,
+                        "chromeVersion": plistlib.loads((chrome_app / "Contents/Info.plist").read_bytes())["CFBundleShortVersionString"],
+                        "initial": initial, "rounds": [], "productionServiceTested": False}
             self.receipt["chrome"] = transfer
             labels = []
             for row in self.tree():
@@ -507,7 +509,7 @@ class SignedBusiness(install.Smoke):
                         "--expected-source", self.args.expected_source, "--version", VERSION, "--build", BUILD,
                         "--qa-dir", str(self.args.qa_dir), "--host-pid", str(self.pid),
                         "--profile-root", str(self.profile_root)], stdout=log, stderr=subprocess.STDOUT,
-                        timeout=300, env={k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN")})
+                        timeout=420, env={k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN")})
                 report = json.loads((self.output / "online-music/receipt.json").read_text())
                 self.receipt["onlineMusic"] = report
                 require(result.returncode == 0 and report.get("status") == "PASS_METADATA_INTEGRATION", "Actual Music metadata integration did not qualify")

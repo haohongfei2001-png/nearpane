@@ -10,7 +10,7 @@ python3 -B scripts/acceptance/signed-stable-136.py \
   --zip-asset-id "$HOST_ZIP_ASSET_ID" \
   --zip-sha256 "$HOST_ZIP_SHA256" \
   --executable-sha256 "$HOST_EXE_SHA256" \
-  --expected-source 181fee9c7d73ed29f100acb355a24beea5bcde43 \
+  --expected-source "$FROZEN_SOURCE" \
   --qa-dir "$PWD/qa/audit" \
   --mode capture-transfer \
   --output "$PWD/build/signed-136-capture-transfer"
@@ -20,7 +20,9 @@ The output must be new. `capture-transfer` requires the exact screenshot-module 
 
 The Chrome page is served only on loopback in a fresh owned profile. This is native browser drag/data integrity evidence. It is explicitly **not** production ChatGPT or any other live service integration, and it sends no message. Historical production-service evidence and exact code equivalence belong in the release evidence mapping separately.
 
-`music` runs the online Music companion instead. Its audio and cover are self-authored fixtures with documented catalog metadata and duration, played through real Apple Music and the unmodified Host. It checks actual automatic provider cache/provenance and actual displayed text without exporting the online lyric body. `all` combines the two scoped sessions. New permission denial/regrant is not inferred from a granted preflight, and physical trackpad/mixed-display behavior is not inferred from injected mouse events.
+`music` runs `signed-online-music-136.py` instead. Its audio and cover are self-authored fixtures with documented catalog metadata and duration, played through real Apple Music and the unmodified Host. It checks actual automatic provider cache/provenance and actual displayed text without exporting the online lyric body. The tiny `lyric-projection-observe-136.swift` comparator reads text through a private pipe and emits only hashes/counts/assertions. Artwork evidence is cropped to an observed small artwork button and contains only the authored cover. `all` combines the two scoped sessions.
+
+The music mode also requires `signed-music-permission-136.py` from the independent permission QA change. Its `exercise(host_pid, music_pid, app, output, qa, script)` must return `status: PASS` after the actual normal System Settings same-service revoke/regrant sequence. A granted preflight is never counted as that recovery. Physical trackpad/mixed-display behavior is not inferred from injected mouse events. The final source is supplied through `FROZEN_SOURCE` (currently `d80275188a53067c27cdc23252908cd3d6a4cab9`), independently of the QA driver commit.
 
 The script records `PASS_SIGNED_136_SCOPED_BUSINESS` only for the selected mode; overall release disposition remains `HOLD_PENDING_OTHER_RELEASE_GATES`. Upload only the output directory, never the runner's application-support directory or the private lyric cache.
 
