@@ -278,6 +278,16 @@ jobs:
         if: ${{ !cancelled() && github.ref_name == 'pro/stable-0.0.15-workflow' && hashFiles('build/stable-development/package/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         timeout-minutes: 8
         run: |
+          NEARPANE_TERMINATION_RECOVERY_DESKTOP=1 \
+          NEARPANE_TERMINATION_RECOVERY_OUTPUT="$PWD/build/stable-development/fullscreen-recovery/component.json" \
+            bash scripts/test-native-appkit.sh --skip-build --no-parallel --filter 'TerminationRecoveryDesktopTests'
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          receipt = json.loads(Path('build/stable-development/fullscreen-recovery/component.json').read_text())
+          assert receipt['status'] == 'PASS' and len(receipt['samples']) == 2
+          assert all(receipt['cleanup'].values())
+          PY
           python3 -B scripts/acceptance/public-boundary-107.py --self-test
           python3 - <<'PY'
           import pathlib, plistlib, subprocess

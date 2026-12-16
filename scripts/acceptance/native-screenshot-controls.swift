@@ -14,6 +14,7 @@ private enum CursorPolicy: String {
     case strict = "interactive-or-unknown-cursor-contract"
     case admission = "metadata-only-admission-no-capture"
     case fixedCLI = "noninteractive-screencapture-without-C"
+    case interactiveCancellation = "owned-interactive-cancellation-current-system-cursor"
 }
 
 private struct Surface {
@@ -128,9 +129,12 @@ private struct Surface {
         }
     }
 
-    // Only fixed, noninteractive CLI captures without -C exclude the cursor.
-    // Admission itself captures nothing; interactive/unknown contracts keep
-    // every foreign surface blocking. Each case repeats its own policy.
+    // Fixed, noninteractive CLI captures without -C exclude the cursor.
+    // Admission captures nothing. Owned interactive cancellation recognizes
+    // only an authenticated cursor whose small footprint contains the current
+    // pointer; it still requires the owned click and no-PNG cancellation result.
+    // This does not establish selector eligibility or successful image capture.
+    // Unknown or unbound surfaces stay blocking. Each case repeats its policy.
     // There is still no atomic WindowServer metadata/image transaction.
     private func coverage(_ area: CGRect, allowingUI: Set<CGWindowID> = [],
                           cursorPolicy: CursorPolicy = .strict) -> (Bool, Fields) {
@@ -141,17 +145,26 @@ private struct Surface {
         let background = list[index]
         let ids = Set(windows.map { CGWindowID($0.windowNumber) })
         let cursorLevel = Int(CGWindowLevelForKey(.cursorWindow))
+        let currentPointer = cursorPolicy == .interactiveCancellation ? CGEvent(source: nil)?.location : nil
         var blockers: [Surface] = [], systemCursors: [Fields] = []
         for surface in list.prefix(index) where surface.frame.intersects(area) {
             if (ids.contains(surface.id) && surface.pid == getpid()) || allowingUI.contains(surface.id) { continue }
+            let pointerBound = currentPointer.map {
+                PairSystemCursor.footprint(surface.frame, cursor: $0, candidate: $0)
+            } ?? false
             if cursorPolicy != .strict, surface.layer == cursorLevel,
-               let generation = PairSystemCursor.generation(surface.pid) {
+               let generation = PairSystemCursor.generation(surface.pid),
+               cursorPolicy != .interactiveCancellation || pointerBound {
                 var evidence = surface.fields
                 evidence["classification"] = "authenticated-system-cursor"
                 evidence["ownerExecutable"] = PairSystemCursor.path
                 evidence["ownerBirthMicroseconds"] = generation
                 evidence["ownerRequirement"] = "anchor apple and identifier \"com.apple.WindowServer\""
                 evidence["levelKey"] = "CGWindowLevelForKey(.cursorWindow)"
+                if cursorPolicy == .interactiveCancellation, let currentPointer {
+                    evidence["currentPointer"] = [Double(currentPointer.x), Double(currentPointer.y)]
+                    evidence["currentPointerFootprintBound"] = pointerBound
+                }
                 systemCursors.append(evidence)
             } else {
                 blockers.append(surface) // Unknown identity or any other level stays blocking.
@@ -344,7 +357,7 @@ private struct Surface {
         let args = ["-x", "-i", "-U", "-J", mode, "-t", "png"]
         var result: Fields = ["case": "interactive-" + mode, "arguments": args,
                               "status": "NOT_RUN", "controlLevel": 103, "eventPairsPosted": 0,
-                              "cursorPolicy": CursorPolicy.strict.rawValue]
+                              "cursorPolicy": CursorPolicy.interactiveCancellation.rawValue]
         guard CGPreflightPostEventAccess(), AXIsProcessTrusted() else {
             result["reason"] = "existing-post-event-or-AX-permission-unavailable"; return result
         }
@@ -354,7 +367,7 @@ private struct Surface {
         // The chooser may ignore high-level panels. Other ordinary selectable
         // windows are therefore forbidden even when our blue cover hides them.
         let foreignNormal = before.filter { $0.pid != getpid() && $0.layer == 0 && $0.frame.intersects(display) }
-        let protectedBeforeSelector = coverage(display)
+        let protectedBeforeSelector = coverage(display, cursorPolicy: .interactiveCancellation)
         result["coverageBeforeSelector"] = protectedBeforeSelector.1
         guard foreignNormal.isEmpty, protectedBeforeSelector.0 else {
             result["reason"] = "unowned-selectable-window-or-display-coverage"; result["foreignNormalWindowCount"] = foreignNormal.count
@@ -394,7 +407,7 @@ private struct Surface {
                 if !ui.isEmpty { break }; await pause()
             }
             result["selectorUIObserved"] = !ui.isEmpty; result["selectorWindows"] = ui.prefix(6).map(\.fields)
-            let protected = coverage(display, allowingUI: Set(ui.map(\.id)))
+            let protected = coverage(display, allowingUI: Set(ui.map(\.id)), cursorPolicy: .interactiveCancellation)
             let hit = ownAXHit(point); result["AXHitBeforeClick"] = hit; result["coverageBeforeClick"] = protected.1
             let uiIDs = Set(ui.map(\.id))
             let inputSceneSafe = surfaces().map { list in
@@ -424,7 +437,9 @@ private struct Surface {
             result["residualWindows"] = residual?.prefix(6).map(\.fields) ?? []
             // UI itself can remain after the CLI child exits. Do not kill it or
             // synthesize Escape; preserve this fact and stop subsequent cases.
-            let safeAfter = residual.map { coverage(display, allowingUI: Set($0.map(\.id))).0 } ?? false
+            let safeAfter = residual.map {
+                coverage(display, allowingUI: Set($0.map(\.id)), cursorPolicy: .interactiveCancellation).0
+            } ?? false
             let image = safeAfter ? imageFacts(output, area: display, compareColors: false) : ["discardedWithoutPixelRead": true]
             result["imageAfterCancelAndCleanup"] = image
             result["singleClickCancellationObserved"] = control.downs == 1 && control.ups == 1 &&
@@ -445,7 +460,7 @@ private struct Surface {
             "caseOrderRationale": "attempt interactive cancellation before fixed captures can change the observed window stack",
             "uncovered": ["interactive selection image completion", "live toolbar mode-change callbacks", "multi-display",
                           "production 18.7 pt button partitions", "atomic window-stack/image transaction"],
-            "coverageMethod": "owned opaque cover; authenticated system cursor classified only for metadata admission or fixed noninteractive CLI without -C; interactive coverage remains strict; WindowServer before/during/after fixed capture; no titles or external pixels requested"]
+            "coverageMethod": "owned opaque cover; authenticated system cursor classified for metadata admission or fixed noninteractive CLI without -C; bounded interactive cancellation additionally binds the cursor footprint to the current pointer, retaining foreign-window, point/AX and no-PNG cancellation checks; unknown or unbound surfaces block; WindowServer before/during/after fixed capture; no titles or external pixels requested"]
         save()
         Task { @MainActor in
             await pause(max(1, budget - 3))
@@ -472,8 +487,8 @@ private struct Surface {
         report["display"] = ["id": number.uint32Value, "quartzBounds": rect(display), "CLIIndex": 1]
         makeScene(screen); await pause(0.2)
         // This is only admission to the probe, not permission to capture pixels
-        // or click. Both interactive cases recheck strict coverage before launch;
-        // fixed cases recheck their explicit no-cursor CLI contract throughout.
+        // or click. Interactive cancellation rechecks current-pointer coverage
+        // and owned input; fixed cases recheck their no-cursor CLI contract throughout.
         let fullCoverage = coverage(display, cursorPolicy: .admission)
         report["initialCoverage"] = fullCoverage.1
         guard fullCoverage.0 else { await finish(status: "NOT_RUN", reason: "display-not-covered-exclusively-by-owned-windows"); return }
