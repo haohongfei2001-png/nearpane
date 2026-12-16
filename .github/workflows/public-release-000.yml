@@ -157,6 +157,40 @@ jobs:
       - name: Inspect the actual packaged application
         run: |
           python3 scripts/public-release.py verify ${{ steps.release.outputs.package }}/Nearpane.app > build/public-000-evidence/package-integrity.json
+      - name: Preserve the source-matched local module installer
+        run: |
+          binary_dir="$(cd .build/app-native/release && pwd -P)"
+          helper="build/public-000-module-installer/install-local-module"
+          mkdir -p "${helper%/*}"
+          xcrun swiftc -parse-as-library -swift-version 6 -target arm64-apple-macosx26.0 \
+            -I "$binary_dir/Modules" -I "$binary_dir/CReadOnlySpaces.build" \
+            scripts/acceptance/stable-maturity/install-local-module.swift \
+            "$binary_dir/NearpaneCore.build/"*.o "$binary_dir/WindowGeometryCore.build/"*.o \
+            "$binary_dir/CReadOnlySpaces.build/"*.o \
+            -framework AppKit -framework Carbon -framework Security -framework ApplicationServices \
+            -o "$helper"
+          codesign --verify --strict "$helper"
+          ditto --norsrc --noextattr --noacl -c -k --keepParent "$helper" \
+            build/public-000-native-input/${{ steps.release.outputs.prefix }}-module-installer.zip
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          root = pathlib.Path('build/public-000-native-input')
+          native = json.loads((root / 'native-input.json').read_bytes())
+          helper = pathlib.Path('build/public-000-module-installer/install-local-module')
+          archive = root / native['archive'].replace('-native-input.zip', '-module-installer.zip')
+          def sha(path):
+              return hashlib.file_digest(path.open('rb'), 'sha256').hexdigest()
+          receipt = {
+              'format': 1, 'scope': 'source_matched_local_module_installer_not_distribution',
+              'sourceRevision': native['sourceRevision'], 'configuration': 'release',
+              'nativeInputSHA256': native['sha256'],
+              'helper': helper.name, 'helperSHA256': sha(helper),
+              'helperSourceSHA256': sha(pathlib.Path('scripts/acceptance/stable-maturity/install-local-module.swift')),
+              'linkedTargets': ['NearpaneCore', 'WindowGeometryCore', 'CReadOnlySpaces'],
+              'archive': archive.name, 'byteCount': archive.stat().st_size, 'sha256': sha(archive),
+          }
+          (root / 'module-installer.json').write_text(json.dumps(receipt, indent=2) + '\n')
+          PY
       - name: Preserve engineering artifacts and explicit acceptance boundaries
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
