@@ -336,7 +336,8 @@
       "status": "FAIL",
       "reason": "AppKit reported visible before a matching on-screen WindowServer row was available",
       "sha256": "73e0c6d4a7c79bc6e78165c513d3986c3ca2b007abaab590e9191803b2ebc095",
-      "cleanup": "All 4 cleanup checks passed"
+      "cleanup": "All 4 cleanup checks passed",
+      "receipt": "fullscreen-recovery-1-20261216.json"
     },
     "correctedObservation": {
       "status": "PASS",
@@ -360,7 +361,8 @@
       "sameActiveSpace": true,
       "nativeFullscreenEntryExitCallbacks": true,
       "allOwnedWindowsClosed": true,
-      "originalForegroundAndActivationPolicyRestored": true
+      "originalForegroundAndActivationPolicyRestored": true,
+      "receipt": "fullscreen-recovery-2-20261216.json"
     }
   },
   "screenshotCancellationProbeCorrection": {
@@ -368,5 +370,7 @@
     "compilation": "PASS",
     "probeBinarySHA256": "dfc7eb52fc02aaff61e65521477964335bd1ae876db1cdf9175f2cf3b14ec219",
     "scope": "Only authenticated cursor level bound to current pointer is exempted for controlled cancellation. Original foreign-window, AX point, event and no-image cancellation assertions preserved. Actual cloud probe not run."
-  }
+  },
+  "followupSource": "c6e675c33e1651ad7167ce3147fa0d8ee3cf38ce",
+  "inherited014Fix": "155bafa29a4e2842da0077021394c45cd884503f"
 }
