@@ -43,8 +43,9 @@ BASE_ASSET = 872701099
 BASE_TAG = f"nearpane-v{BASE_VERSION}"
 BASE_NAME = f"Nearpane-{BASE_VERSION}-{BASE_BUILD}-arm64.zip"
 # The predecessor is a frozen public release. Bind the target independently
-# to the exact workflow revision, checked-in product identity and two caller-
-# pinned asset IDs/digests. Never infer the target from "latest".
+# to the expected product revision, checked-in product identity and two caller-
+# pinned asset IDs/digests. The verifier revision is recorded separately.
+# Never infer the target from "latest".
 TARGET_VERSION, TARGET_BUILD = install.VERSION, install.BUILD
 TARGET_NAME = f"Nearpane-{TARGET_VERSION}-{TARGET_BUILD}-arm64.zip"
 FEED_NAME = f"private-upgrade-{BASE_BUILD}-to-{TARGET_BUILD}-appcast.xml"
