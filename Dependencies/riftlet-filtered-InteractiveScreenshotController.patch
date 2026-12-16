@@ -1,70 +1,32 @@
 --- a/InteractiveScreenshotController.swift
 +++ b/InteractiveScreenshotController.swift
-@@ -10,7 +10,11 @@
- /// https://developer.apple.com/documentation/coregraphics/kcgwindowbounds
- @MainActor
- public final class InteractiveScreenshotController {
+@@ -13 +13,5 @@
 -    public static var selectionWindowLevel: NSWindow.Level { .statusBar }
 +    // Selection must receive real input above every eligible app popup (101).
 +    // The in-place cancel board remains exactly one level above selection.
 +    public static var selectionWindowLevel: NSWindow.Level {
 +        NSWindow.Level(rawValue: NSWindow.Level.popUpMenu.rawValue + 1)
 +    }
-     public static var controlsWindowLevel: NSWindow.Level {
-         NSWindow.Level(rawValue: selectionWindowLevel.rawValue + 1)
-     }
-@@ -43,6 +47,8 @@
-     private let displays: @MainActor () -> [InteractiveScreenshotDisplay]
-     private let windows: @MainActor () -> [InteractiveScreenshotWindow]
-     private let presentsPanels: Bool
+@@ -45,0 +50,2 @@
 +    private let pointerLocation: @MainActor () -> CGPoint
 +    private let windowHit: (@MainActor (CGPoint) -> UInt32?)?
-     private var session = InteractiveScreenshotSession()
-     private var panels: [InteractiveScreenshotSelectionPanel] = []
-     private var captureTask: Task<Void, Never>?
-@@ -55,6 +61,7 @@
-     private var highlightedRect: CGRect?
-     private var cachedWindows: [InteractiveScreenshotWindow] = []
-     private var lastWindowRefresh: TimeInterval = -.infinity
+@@ -57,0 +64 @@
 +    private var windowHighlightTask: Task<Void, Never>?
-     private var previousFrontmost: NSRunningApplication?
- 
-     private struct Gesture {
-@@ -64,24 +71,26 @@
-         let display: InteractiveScreenshotDisplay
-         let window: InteractiveScreenshotWindow?
-         let topology: [InteractiveScreenshotDisplay]
+@@ -66,0 +74 @@
 +        var region: InteractiveScreenshotRegionDrag?
-     }
-     private var gesture: Gesture?
- 
-     public convenience init(outputDirectory: URL, isEnabled: Bool = true) {
-         self.init(outputDirectory: outputDirectory, permission: InteractiveScreenshotPermission(),
+@@ -72,2 +80,2 @@
 -                  capturer: InteractiveScreenshotSystemCapture(), displays: Self.currentDisplays,
 -                  windows: Self.currentWindows, presentsPanels: true, isEnabled: isEnabled)
 +                  capturer: InteractiveScreenshotFilteredCapture(pixelPolicy: .referenceDisplay), displays: Self.currentDisplays,
 +                  windows: Self.currentWindows, presentsPanels: true, isEnabled: isEnabled, windowHit: Self.currentWindowID)
-     }
- 
-     init(outputDirectory: URL, permission: any InteractiveScreenshotPermissionChecking,
-          capturer: any InteractiveScreenshotCapturing,
-          displays: @escaping @MainActor () -> [InteractiveScreenshotDisplay],
-          windows: @escaping @MainActor () -> [InteractiveScreenshotWindow], presentsPanels: Bool,
+@@ -80 +88,2 @@
 -         isEnabled: Bool = true) {
 +         isEnabled: Bool = true, pointerLocation: @escaping @MainActor () -> CGPoint = { NSEvent.mouseLocation },
 +         windowHit: (@MainActor (CGPoint) -> UInt32?)? = nil) {
-         self.outputDirectory = outputDirectory
-         self.permission = permission; self.capturer = capturer
-         self.displays = displays; self.windows = windows; self.presentsPanels = presentsPanels
+@@ -84 +93 @@
 -        self.isEnabled = isEnabled
 +        self.isEnabled = isEnabled; self.pointerLocation = pointerLocation; self.windowHit = windowHit
-     }
- 
-     /// Disabling is independent of system screenshot collection. It invalidates
-@@ -115,7 +124,21 @@
-         refreshWindowCache(force: true)
-         setState(.selecting(mode))
-         guard isEnabled, session.isActive, session.id == sessionID else { return }
+@@ -118 +127,15 @@
 -        if presentsPanels { rebuildPanels() }
 +        if presentsPanels {
 +            rebuildPanels()
@@ -81,29 +43,11 @@
 +                }
 +            }
 +        }
-         screenObserver = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
-                                                                 object: nil, queue: .main) { [weak self] _ in
-             Task { @MainActor [weak self] in
-@@ -149,6 +172,7 @@
-         gesture = nil; setHighlight(nil); refreshWindowCache(force: true)
-         if session.isActive && !isCapturing { setState(.selecting(mode)) }
-         for panel in panels { panel.selectionView.mode = mode; panel.invalidateCursorRects(for: panel.selectionView) }
+@@ -151,0 +175 @@
 +        refreshSelectionTarget()
-     }
- 
-     public func finishPendingExposure() async {
-@@ -172,6 +196,7 @@
-         startAttemptID = UUID()
-         guard session.isActive else { return }
-         session.cancel(); gesture = nil; captureTask?.cancel(); captureTask = nil; capturer.cancel()
+@@ -174,0 +199 @@
 +        windowHighlightTask?.cancel(); windowHighlightTask = nil
-         panels.forEach { $0.orderOut(nil); $0.close() }; panels.removeAll()
-         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
-         let workspace = NSWorkspace.shared.notificationCenter
-@@ -210,11 +235,13 @@
-             panel.selectionView.onDown = { [weak self] point in
-                 guard let self, self.session.id == sessionID else { return }; self.pointerDown(at: point)
-             }
+@@ -213,5 +238,7 @@
 -            panel.selectionView.onDrag = { [weak self] point in
 -                guard let self, self.session.id == sessionID else { return }; self.pointerDragged(to: point)
 -            }
@@ -116,40 +60,21 @@
 +            panel.selectionView.onUp = { [weak self] point, modifiers, translating in
 +                guard let self, self.session.id == sessionID else { return }
 +                self.pointerUp(at: point, modifiers: modifiers, translating: translating)
-             }
-             panel.selectionView.onCancel = { [weak self] in
-                 guard let self, self.session.id == sessionID, !self.interactionSuspended else { return }; self.cancel()
-@@ -254,6 +281,10 @@
- 
-     private func window(at point: CGPoint, force: Bool = false) -> InteractiveScreenshotWindow? {
-         refreshWindowCache(force: force)
+@@ -256,0 +284,4 @@
 +        if let windowHit {
 +            guard let id = windowHit(point) else { return nil }
 +            return cachedWindows.first { $0.id == id && $0.rect.contains(point) }
 +        }
-         return cachedWindows.first { $0.rect.contains(point) }
-     }
- 
-@@ -273,22 +304,26 @@
-         let targetWindow = session.mode == .window ? window(at: point, force: true) : nil
-         guard session.mode != .window || targetWindow != nil else { return }
-         gesture = Gesture(revision: session.selectionRevision, mode: session.mode, start: point,
+@@ -276 +307,2 @@
 -                          display: display, window: targetWindow, topology: currentDisplays)
 +                          display: display, window: targetWindow, topology: currentDisplays,
 +                          region: session.mode == .region ? InteractiveScreenshotRegionDrag(start: point) : nil)
-         if session.mode == .region { setHighlight(nil) }
-         else { setHighlight(targetWindow?.rect ?? display.frame) }
-     }
- 
+@@ -281,2 +313,2 @@
 -    func pointerDragged(to point: CGPoint) {
 -        guard let gesture, gesture.revision == session.selectionRevision,
 +    func pointerDragged(to point: CGPoint, modifiers: NSEvent.ModifierFlags = [], translating: Bool = false) {
 +        guard var gesture, gesture.revision == session.selectionRevision,
-               gesture.mode == .region, !interactionSuspended, !isCapturing else { return }
-         let currentDisplays = displays()
-         guard InteractiveScreenshotGeometry.sameTopology(gesture.topology, currentDisplays) else {
-             self.gesture = nil; setHighlight(nil); return
-         }
+@@ -288,4 +320,7 @@
 -        setHighlight(InteractiveScreenshotGeometry.dragRect(from: gesture.start, to: point, displays: currentDisplays))
 -    }
 -
@@ -161,26 +86,16 @@
 +    }
 +
 +    func pointerUp(at point: CGPoint, modifiers: NSEvent.ModifierFlags = [], translating: Bool = false) {
-         guard let selected = gesture else { return }
-         gesture = nil
-         guard session.isActive, !interactionSuspended, !isCapturing,
-@@ -298,33 +333,54 @@
-             setHighlight(nil); onError?(.displayConfigurationChanged); return
-         }
-         let rect: CGRect
+@@ -300,0 +336 @@
 +        var selectedWindow = selected.window
-         switch selected.mode {
-         case .region:
+@@ -303 +339,5 @@
 -            guard let region = InteractiveScreenshotGeometry.dragRect(from: selected.start, to: point, displays: currentDisplays) else { setHighlight(nil); return }
 +            // Commit the adjusted rectangle, not a new rectangle reconstructed
 +            // from the initial press. The final mouse event may carry a delta.
 +            guard var selection = selected.region else { setHighlight(nil); return }
 +            selection.update(to: point, modifiers: modifiers, translating: translating, displays: currentDisplays)
 +            guard let region = selection.rect(displays: currentDisplays) else { setHighlight(nil); return }
-             rect = region
-         case .window:
-             guard hypot(point.x - selected.start.x, point.y - selected.start.y) <= 8,
-                   let original = selected.window, let current = window(at: point, force: true),
+@@ -308,2 +348,5 @@
 -                  current == original else { setHighlight(nil); return }
 -            rect = original.rect
 +                  current.id == original.id, current.ownerPID == original.ownerPID else { setHighlight(nil); return }
@@ -188,11 +103,7 @@
 +            // current bounds, never substitute the first window of its app.
 +            selectedWindow = current
 +            rect = current.rect
-         case .fullScreen:
-             guard hypot(point.x - selected.start.x, point.y - selected.start.y) <= 8,
-                   selected.display.frame.contains(point) else { return }
-             rect = selected.display.frame
-         }
+@@ -315,2 +358,10 @@
 -        let involved = [selected.display] + currentDisplays.filter { $0.id != selected.display.id && $0.frame.intersects(rect) }
 -        guard let reference = involved.first else { onError?(.noDisplay); return }
 +        let overlapping = currentDisplays.filter {
@@ -205,17 +116,10 @@
 +            onError?(.noDisplay); return
 +        }
 +        let involved = [reference] + overlapping.filter { $0.id != reference.id }
-         let top = reference.frame.maxY + reference.quartzFrame.minY
-         let quartz = selected.mode == .fullScreen ? selected.display.quartzFrame
-             : InteractiveScreenshotGeometry.quartzRect(fromAppKit: rect, primaryScreenTop: top)
-         submitSelection(InteractiveScreenshotTarget(rect: rect, quartzRect: quartz, displays: involved,
+@@ -321 +372 @@
 -            window: selected.window, topology: currentDisplays))
 +            window: selectedWindow, topology: currentDisplays))
-     }
- 
-     /// Internal deterministic seam; normal callers arrive from a complete native gesture.
-     func submitSelection(_ target: InteractiveScreenshotTarget) {
-         guard isEnabled, !interactionSuspended, let request = session.beginCapture(target: target) else { return }
+@@ -327 +378,6 @@
 -        setHighlight(nil)
 +        // A backend that excludes this process keeps selection feedback and
 +        // its cancel control visible while obtaining the original pixels.
@@ -223,22 +127,10 @@
 +        // have moved since mouse-down. Keep the visible selection on the exact
 +        // committed rectangle, not the last intermediate highlight.
 +        setHighlight(capturer.excludesHostWindows ? target.rect : nil)
-         captureTask = Task { @MainActor [weak self] in
-             guard let self else { return }
-             do {
-@@ -340,7 +396,7 @@
-                 try Task.checkCancellation()
-                 guard self.session.owns(request) else { return }
-                 guard self.permission.hasAccess() else { throw InteractiveScreenshotError.screenRecordingPermissionRequired }
+@@ -343 +399 @@
 -                try self.validateTarget(request.target)
 +                _ = try self.resolveTarget(request.target)
-                 self.setState(.capturing(request.mode))
-                 try Task.checkCancellation()
-                 guard self.isEnabled, self.session.owns(request) else { return }
-@@ -348,11 +404,29 @@
-                 try await self.waitForHiddenWindows(hiddenIDs)
-                 try Task.checkCancellation()
-                 guard self.session.owns(request) else { return }
+@@ -351,2 +407,12 @@
 -                try self.validateTarget(request.target)
 -                let file = try await self.capturer.capture(request, outputDirectory: self.outputDirectory)
 +                // A native window capture follows its window ID. Resolve that
@@ -253,8 +145,7 @@
 +                }
 +                let file = try await self.capturer.capture(exposure, outputDirectory: self.outputDirectory)
 +                defer { file.pendingOutput?.discardUnlessAcknowledged() }
-                 try Task.checkCancellation()
-                 guard self.session.owns(request) else { return }
+@@ -355 +421,9 @@
 -                try self.validateTarget(request.target)
 +                // A completed PNG remains valid if its window closes after
 +                // exposure. Only an observed reuse by another process makes
@@ -265,19 +156,12 @@
 +                   current.ownerPID != selected.ownerPID {
 +                    throw InteractiveScreenshotError.selectedWindowUnavailable
 +                }
-                 guard self.session.complete(request) else { return }
-                 self.captureTask = nil
-                 self.restoreAfterCapture()
-@@ -360,12 +434,16 @@
-                 self.setState(.selecting(self.session.mode))
-                 guard self.isEnabled, self.session.isActive, self.session.id == request.sessionID else { return }
-                 let result = InteractiveScreenshotCapture(sourceURL: file.sourceURL, pngData: file.data,
+@@ -363,2 +437,2 @@
 -                    mode: request.mode, rect: request.target.rect, displayID: request.target.displays[0].id,
 -                    displayIDs: request.target.displays.map(\.id), windowID: request.target.window?.id,
 +                    mode: request.mode, rect: target.rect, displayID: target.displays[0].id,
 +                    displayIDs: target.displays.map(\.id), windowID: target.window?.id,
-                     pixelWidth: file.pixelWidth, pixelHeight: file.pixelHeight, options: request.options,
-                     hasSystemScreenshotMetadata: file.hasSystemScreenshotMetadata)
+@@ -367,2 +441,6 @@
 -                self.onCapture?(result)
 -                if self.session.isActive && !self.interactionSuspended { self.presentPanels() }
 +                guard let onCapture = self.onCapture else { return }
@@ -286,13 +170,7 @@
 +                // provisional file; cancellation afterward retains this result.
 +                try file.pendingOutput?.acknowledge()
 +                onCapture(result)
-             } catch {
-                 guard self.session.complete(request) else { return }
-                 self.captureTask = nil; self.restoreAfterCapture()
-@@ -373,12 +451,11 @@
-                 self.setState(.selecting(self.session.mode))
-                 guard self.isEnabled, self.session.isActive, self.session.id == request.sessionID else { return }
-                 if !(error is CancellationError) { self.onError?(error as? InteractiveScreenshotError ?? .invalidOutput) }
+@@ -376,6 +454,5 @@
 -                if self.session.isActive && !self.interactionSuspended { self.presentPanels() }
 -            }
 -        }
@@ -304,13 +182,7 @@
 +    }
 +
 +    private func resolveTarget(_ target: InteractiveScreenshotTarget) throws -> InteractiveScreenshotTarget {
-         let currentDisplays = displays()
-         guard InteractiveScreenshotGeometry.sameTopology(target.topology, currentDisplays) else {
-             throw InteractiveScreenshotError.displayConfigurationChanged
-@@ -386,18 +463,34 @@
-         guard target.displays.allSatisfy({ currentDisplays.contains($0) }) else {
-             throw InteractiveScreenshotError.displayConfigurationChanged
-         }
+@@ -389,5 +466,17 @@
 -        if let selected = target.window {
 -            guard windows().contains(selected) else {
 -                throw InteractiveScreenshotError.selectedWindowUnavailable
@@ -333,35 +205,20 @@
 +        return InteractiveScreenshotTarget(rect: current.rect,
 +            quartzRect: InteractiveScreenshotGeometry.quartzRect(fromAppKit: current.rect, primaryScreenTop: top),
 +            displays: involved, window: current, topology: currentDisplays)
-     }
- 
-     private func hideForCapture(_ request: InteractiveScreenshotRequest) -> Set<UInt32> {
+@@ -397 +486,4 @@
 -        guard presentsPanels else { return [] }
 +        // ScreenCaptureKit excludes the host application, and its window path
 +        // captures only the selected window. Withdrawing our own overlays here
 +        // causes visible flashing and compositor waits without changing pixels.
 +        guard presentsPanels, !capturer.excludesHostWindows else { return [] }
-         let ownIDs = Set(panels.compactMap { UInt32(exactly: $0.windowNumber) })
-         var expectedHidden = ownIDs
+@@ -400 +492,2 @@
 -        if request.mode != .window {
 +        let hideHost = request.mode != .window
 +        if hideHost {
-             for window in NSApp.windows where window.isVisible && window.alphaValue > 0 && window.frame.intersects(request.target.rect) {
-                 if let id = UInt32(exactly: window.windowNumber) { expectedHidden.insert(id) }
-             }
-@@ -407,7 +500,7 @@
-         selectionHidden = true
-         panels.forEach { $0.alphaValue = 0 }
-         NSCursor.arrow.set()
+@@ -410 +503 @@
 -        if request.mode != .window { hostUIHidden = true; onCaptureVisibilityChanged?(true) }
 +        if hideHost { hostUIHidden = true; onCaptureVisibilityChanged?(true) }
-         CATransaction.flush()
-         return expectedHidden
-     }
-@@ -441,6 +534,27 @@
-         selectionHidden = false
-         if session.isActive && !interactionSuspended { panels.forEach { $0.alphaValue = 1 } }
-         restoreHostUI()
+@@ -443,0 +537,21 @@
 +        refreshSelectionTarget()
 +    }
 +
@@ -383,13 +240,7 @@
 +    private static func currentWindowID(at point: CGPoint) -> UInt32? {
 +        let ownWindows = Set((NSApp?.windows ?? []).map(\.windowNumber).filter { $0 > 0 })
 +        return InteractiveScreenshotWindowHit.windowID(at: point, excluding: ownWindows)
-     }
- 
-     private static func currentDisplays() -> [InteractiveScreenshotDisplay] {
-@@ -456,20 +570,88 @@
-         guard let screen = screens.first,
-               let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return [] }
-         let top = screen.frame.maxY + screen.quartzFrame.minY
+@@ -459,14 +573,82 @@
 -        let ownPID = ProcessInfo.processInfo.processIdentifier
 -        return info.compactMap { value in
 -            guard let id = (value[kCGWindowNumber as String] as? NSNumber)?.uint32Value,
@@ -486,47 +337,26 @@
 +
 +    private func clamp(_ value: CGFloat, _ lower: CGFloat, _ upper: CGFloat) -> CGFloat {
 +        min(upper, max(lower, value))
-     }
- }
- 
-@@ -483,23 +665,29 @@
-         selectionView = InteractiveScreenshotSelectionView(frame: CGRect(origin: .zero, size: frame.size))
-         super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-         isReleasedWhenClosed = false; isOpaque = false; backgroundColor = .clear; hasShadow = false
+@@ -486 +667,0 @@
 -        level = InteractiveScreenshotController.selectionWindowLevel
-         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-         isFloatingPanel = true; hidesOnDeactivate = false; animationBehavior = .none
+@@ -488,0 +670,3 @@
 +        // AppKit resets a newly floating NSPanel to the floating level (3).
 +        // Assign the intended selection level after enabling that behavior.
 +        level = InteractiveScreenshotController.selectionWindowLevel
-         acceptsMouseMovedEvents = true; contentView = selectionView
-     }
- }
- 
- @MainActor
- private final class InteractiveScreenshotSelectionView: NSView {
+@@ -495 +679,3 @@
 -    var mode: ScreenshotMode = .window
 +    var mode: ScreenshotMode = .window {
 +        didSet { if mode != oldValue { translatesRegion = false; dragPoint = nil } }
 +    }
-     var targetRect: CGRect?
-     var onMove: ((CGPoint) -> Void)?
-     var onDown: ((CGPoint) -> Void)?
+@@ -499,2 +685,2 @@
 -    var onDrag: ((CGPoint) -> Void)?
 -    var onUp: ((CGPoint) -> Void)?
 +    var onDrag: ((CGPoint, NSEvent.ModifierFlags, Bool) -> Void)?
 +    var onUp: ((CGPoint, NSEvent.ModifierFlags, Bool) -> Void)?
-     var onCancel: (() -> Void)?
-     private var tracking: NSTrackingArea?
+@@ -502,0 +689,2 @@
 +    private var translatesRegion = false
 +    private var dragPoint: CGPoint?
-     override var acceptsFirstResponder: Bool { true }
-     override var needsPanelToBecomeKey: Bool { true }
-     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-@@ -517,14 +705,59 @@
-         super.updateTrackingAreas()
-     }
- 
+@@ -520,2 +708,5 @@
 -    override func resetCursorRects() { addCursorRect(bounds, cursor: mode == .region ? .crosshair : cameraCursor) }
 -    override func cursorUpdate(with event: NSEvent) { (mode == .region ? NSCursor.crosshair : cameraCursor).set() }
 +    private var selectionCursor: NSCursor {
@@ -534,8 +364,7 @@
 +    }
 +    override func resetCursorRects() { addCursorRect(bounds, cursor: selectionCursor) }
 +    override func cursorUpdate(with event: NSEvent) { selectionCursor.set() }
-     private func point(_ event: NSEvent) -> CGPoint { window?.convertPoint(toScreen: event.locationInWindow) ?? NSEvent.mouseLocation }
-     override func mouseMoved(with event: NSEvent) { onMove?(point(event)) }
+@@ -524,4 +715,46 @@
 -    override func mouseDown(with event: NSEvent) { guard event.buttonNumber == 0 else { return }; onDown?(point(event)) }
 -    override func mouseDragged(with event: NSEvent) { onDrag?(point(event)) }
 -    override func mouseUp(with event: NSEvent) { guard event.buttonNumber == 0 else { return }; onUp?(point(event)) }
@@ -586,19 +415,10 @@
 +    override func flagsChanged(with event: NSEvent) {
 +        if mode == .region, let dragPoint { onDrag?(dragPoint, event.modifierFlags, translatesRegion) }
 +    }
-     override func cancelOperation(_ sender: Any?) { onCancel?() }
- 
-     override func draw(_ dirtyRect: NSRect) {
-@@ -534,6 +767,12 @@
-         }
-         NSColor.black.withAlphaComponent(targetRect == nil ? 0.06 : 0.17).setFill(); dim.fill()
-         guard let targetRect else { return }
+@@ -536,0 +770,6 @@
 +        if mode == .fullScreen {
 +            // WindowServer mouse-down hit testing skips fully transparent
 +            // pixels. Keep a neutral 8-bit-visible input surface inside the
 +            // full-display selection; capture still hides/excludes this panel.
 +            NSColor.black.withAlphaComponent(0.01).setFill(); NSBezierPath(rect: targetRect).fill()
 +        }
-         if mode == .window { NSColor.controlAccentColor.withAlphaComponent(0.10).setFill(); NSBezierPath(rect: targetRect).fill() }
-         let pixel = 1 / max(1, window?.backingScaleFactor ?? 1)
-         let border = NSBezierPath(rect: targetRect.insetBy(dx: pixel / 2, dy: pixel / 2))
