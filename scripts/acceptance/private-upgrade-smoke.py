@@ -111,7 +111,17 @@ def serve(work, source):
             self.end_headers()
             complete = False
             try:
-                if body: self.wfile.write(raw)
+                if body:
+                    # Only this private recovery overlay uses a paced archive, to
+                    # make the real cancellation control observable on fast runners.
+                    if path == FEED_PATH:
+                        time.sleep(1.2)
+                        self.wfile.write(raw)
+                    else:
+                        for offset in range(0,len(raw),64*1024):
+                            self.wfile.write(raw[offset:offset+64*1024])
+                            self.wfile.flush()
+                            time.sleep(.035)
                 complete = True
             finally:
                 with (work / "requests.jsonl").open("a") as f:

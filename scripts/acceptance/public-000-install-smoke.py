@@ -63,6 +63,9 @@ QUALIFICATION_CHANGED_PATHS = {
     "scripts/acceptance/signed-stable-134-final-experience.py",
     "scripts/acceptance/signed-stable-134-transfer.py",
     "scripts/test-public-install-smoke.py",
+    "scripts/acceptance/private-recovery-134.py",
+    "scripts/acceptance/production-cancel-133.m",
+    ".github/workflows/qa-014-signed-recovery.yml",
 }
 
 
