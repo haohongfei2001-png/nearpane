@@ -501,6 +501,9 @@ public final class EdgeWindowController: NSWindowController {
         }
     }
     public func hide() {
+        // A hidden surface no longer owns a resize gesture. Retire it before
+        // orderOut so a queued release cannot save the abandoned preview.
+        resizeGrip.cancelDrag()
         (window as? EdgePanel)?.cancelFloatingDrag()
         updateInteraction(hidden: true)
         if window?.isVisible == true { window?.orderOut(nil) }

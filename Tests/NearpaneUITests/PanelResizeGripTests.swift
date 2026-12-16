@@ -268,6 +268,59 @@ struct PanelResizeGripTests {
         #expect(!store.value.surfaceMinimized && !window.isVisible)
     }
 
+    @Test(arguments: SurfaceEdge.allCases)
+    func hidingDuringResizeDiscardsThePreviewAndIgnoresALateRelease(_ edge: SurfaceEdge) async throws {
+        let (host, store, controller) = await fixture(edge)
+        defer { controller.removePlacement(); controller.close(); host.stop() }
+        let window = try #require(controller.window)
+        let initial = window.frame
+        let original = store.value
+        let thickness = edge.isHorizontal ? initial.height : initial.width
+        var settledFrames = [CGRect]()
+        controller.placementDidSettle = { settledFrames.append(window.frame) }
+
+        let abandoned = try gesture(window, edge)
+        try abandoned(.leftMouseDown, 0)
+        try abandoned(.leftMouseDragged, 48)
+        #expect(controller.isResizing)
+        #expect((edge.isHorizontal ? window.frame.height : window.frame.width) == thickness + 48)
+        #expect(controller.committedPresentation?.frame == initial && store.value == original)
+
+        // Capture exposure, permission handoff and host withdrawal all share
+        // this path. No mouse-up is required to release the frozen geometry.
+        controller.hide()
+        #expect(!controller.isResizing && !window.isVisible)
+        controller.place(on: main, primary: main.id, content: .toolsOnly)
+        #expect(window.frame == initial && controller.committedPresentation?.frame == initial)
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
+
+        try abandoned(.leftMouseUp, 48)
+        await Task.yield()
+        #expect(await host.finishConfigurationSaving())
+        controller.place(on: main, primary: main.id, content: .toolsOnly)
+        #expect(store.value == original && window.frame == initial && settledFrames.isEmpty)
+
+        // The same mounted grip remains usable; only the new completed
+        // gesture may replace the saved size and publish its reservation.
+        let next = try gesture(window, edge)
+        try next(.leftMouseDown, 0)
+        try next(.leftMouseDragged, 24)
+        let completed = window.frame
+        try next(.leftMouseUp, 24)
+        try next(.leftMouseUp, 24)
+        controller.hide()
+        await Task.yield()
+        #expect(await host.finishConfigurationSaving())
+        controller.place(on: main, primary: main.id, content: .toolsOnly)
+        let metric: DisplayMetric = edge.isHorizontal ? .panelHeight : .panelWidth
+        #expect(store.value.displays[main.id]?.measures[metric] == Measure(Double(thickness) + 24))
+        #expect(store.value.displays[main.id]?.measures[edge.isHorizontal ? .panelWidth : .panelHeight] == nil)
+        #expect(settledFrames == [completed] && window.frame == completed)
+        #expect(controller.committedPresentation?.frame == completed && !controller.isResizing)
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
+        #expect(!window.isVisible && !window.isKeyWindow)
+    }
+
     @Test func changingDisplaysCancelsAnOldDragAndTheMinimizedRailKeepsTheExpandedWidth() async throws {
         let (host, store, controller) = await fixture(.right)
         defer { controller.removePlacement(); controller.close(); host.stop() }
