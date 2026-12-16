@@ -2,7 +2,7 @@ name: Fullscreen geometry diagnostic
 on:
   push:
     branches: [test/015-fullscreen-geometry-baseline]
-    paths: ['.github/workflows/fullscreen-geometry-probe.yml']
+    paths: ['.github/workflows/fullscreen-geometry-probe.yml', 'scripts/acceptance/public-boundary-107-target.swift']
 permissions:
   contents: read
 jobs:
