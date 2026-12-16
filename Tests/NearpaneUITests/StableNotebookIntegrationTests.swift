@@ -46,10 +46,17 @@ import NearpaneCore
         damaged.append(Data("{incomplete\n".utf8))
         try damaged.write(to: journal)
         let filenames = try FileManager.default.contentsOfDirectory(atPath: root.path).sorted()
-        #expect(await RetainedModuleHistory.available(in: modules, disabled: ids) == [BuiltinCatalog.memo])
         let read = try await modules.retainedNotebookContents()
         #expect(read.partialJournalRecovery)
         #expect(NotebookTextProjection(read.undatedBlocks + read.days.flatMap(\.blocks)).text == "原本正文")
+        #expect(read.taskRecords.isEmpty)
+        // A partial replay recovered known memo text, but cannot prove that there
+        // were no tasks in the unreadable journal. Both disabled readers must
+        // expose the partial-recovery warning without activating either module.
+        #expect(await RetainedModuleHistory.available(in: modules, disabled: ids) == ids)
+        #expect(await RetainedModuleHistory.available(in: modules, disabled: [BuiltinCatalog.memo]) == [BuiltinCatalog.memo])
+        #expect(await RetainedModuleHistory.available(in: modules, disabled: [BuiltinCatalog.tasks]) == [BuiltinCatalog.tasks])
+        #expect(await RetainedModuleHistory.available(in: modules, disabled: []) == [])
         #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted() == filenames)
         #expect(try Data(contentsOf: journal) == damaged)
 
