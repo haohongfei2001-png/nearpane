@@ -102,9 +102,17 @@ public actor LRCLIBProvider: LyricSourceProviding {
                     artist.map { $0.applyingTransform(script, reverse: false) ?? $0 }))
             }
         }
+        // Registered artists can be combined in one playback credit while
+        // the lyrics catalogue indexes the primary artist alone. Try that
+        // explicit credit before resorting to title-only discovery.
+        let primaryVariants = variants.compactMap { queryTitle, queryArtist -> (String, String?)? in
+            guard let queryArtist, let primary = LyricMatcher.primaryArtistQuery(queryArtist) else { return nil }
+            return (queryTitle, primary)
+        }
+        variants.append(contentsOf: primaryVariants)
         // First ask for the normal full metadata. Only a miss merits further,
-        // bounded queries. Try alternate Chinese scripts before the broader
-        // title-only search, and still require strong recording evidence.
+        // bounded queries. Try alternate scripts and primary artist credits
+        // before the broader title-only search, still checking identity.
         for (queryTitle, queryArtist) in variants {
             guard seenQueries.insert([queryTitle, queryArtist ?? ""]).inserted else { continue }
             let found = try await searchRecords(title: queryTitle, artist: queryArtist,
@@ -114,7 +122,7 @@ public actor LRCLIBProvider: LyricSourceProviding {
                 return candidates.sorted { rank($0) > rank($1) }
             }
         }
-        if hasHan && artist != nil {
+        if artist != nil {
             for (queryTitle, _) in variants {
                 guard seenQueries.insert([queryTitle, ""]).inserted else { continue }
                 let found = try await searchRecords(title: queryTitle, artist: nil,

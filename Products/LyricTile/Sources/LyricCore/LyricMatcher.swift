@@ -81,6 +81,18 @@ public struct LyricMatcher: LyricMatching {
         return RecordingText.normalize(simplified)
     }
 
+    /// A narrower search variant for explicit collaboration credits. Don't
+    /// split common band names containing an ampersand or a comma for lookup.
+    public static func primaryArtistQuery(_ value: String) -> String? {
+        let separated = ["、", "，", "／", " / ", " feat. ", " featuring "].reduce(value) { text, separator in
+            text.replacingOccurrences(of: separator, with: "\u{1f}", options: .caseInsensitive)
+        }
+        let credits = separated.components(separatedBy: "\u{1f}")
+        guard credits.count > 1, let first = credits.first?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !first.isEmpty else { return nil }
+        return first
+    }
+
     private static func artistNames(_ values: [String]) -> [String] {
         values.flatMap { value in
             // Only explicit list separators, never a slash inside an artist

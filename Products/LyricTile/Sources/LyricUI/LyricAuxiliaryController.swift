@@ -209,6 +209,11 @@ public struct LyricAuxiliaryView: View {
                     Text(localized("自动", "Automatic")).tag("")
                     ForEach(PlayerID.allCases, id: \.rawValue) { Text($0.displayName).tag($0.rawValue) }
                 }
+                Picker(localized("中文歌词字形", "Chinese lyric script"),
+                       selection: Binding(get: { model.settings.chineseScript }, set: { model.settings.chineseScript = $0 })) {
+                    Text(localized("简体优先", "Simplified Chinese")).tag(LyricChineseScript.simplified)
+                    Text(localized("保留原文", "Original script")).tag(LyricChineseScript.original)
+                }
                 Toggle(localized("显示歌词翻译（如有）", "Show translations when available"), isOn: $model.settings.showTranslation)
                 Toggle(localized("在线查找歌词", "Find lyrics online"), isOn: $model.settings.onlineLyrics)
                 Text(localized("在线查找会发送歌曲、歌手、专辑与时长；关闭后仍可使用本地歌词。", "Online lookup sends title, artist, album and duration. Local lyrics remain available when disabled."))
@@ -387,7 +392,7 @@ public struct LyricAuxiliaryView: View {
             }.padding(contentInsets(18))
             Divider()
             ScrollView {
-                LyricSelectableLine(cues: model.leadCues, documentID: documentID, currentID: currentID,
+                LyricSelectableLine(cues: model.leadCues, documentID: model.displayDocumentID, currentID: currentID,
                     follow: followsCurrentLine, reveal: fullLyricsReveal, canSeek: canSeek,
                     seekTitle: localized("跳到这一句", "Jump to this line"), seek: { cue in
                         guard LyricAppModel.sameSession(model.snapshot.selection, selection),
