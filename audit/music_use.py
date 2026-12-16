@@ -29,6 +29,13 @@ def command(args, timeout=8, **kw):
     return subprocess.run([str(a) for a in args], capture_output=True, timeout=timeout, **kw)
 
 
+def owns_mouse_point(hit, pid):
+    window=hit.get("nativeWindow",{})
+    number=window.get("number")
+    return (hit.get("rc")==0 and hit.get("pid")==pid and window.get("pid")==pid
+            and isinstance(number,int) and number>0)
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("app",type=Path);p.add_argument("out",type=Path)
@@ -88,11 +95,12 @@ def main():
         host=hosts[0]["pid"];report["host"]["pid"]=host
         def node(pid,mode,key):
             return ctl("find",pid,mode,key) if access.get("ax") else {}
-        def press(pid,mode,key):
+        def press(pid,mode,key,mouse_required=False):
             if not access.get("ax"):return False
             control=node(pid,mode,key)
             if control.get("frame") and access.get("post"):
                 x,y,w,h=control["frame"]
+                if not all(math.isfinite(v) for v in (x,y,w,h)) or w<=0 or h<=0:return False
                 point=(round(x+w/2), round(y+h/2))
                 hit=ctl("rowhit",*point,key)
                 chain=hit.get("ancestors",[])
@@ -101,12 +109,14 @@ def main():
                 else:
                     matched=any(item.get("role")==control.get("role") and
                                 key in (item.get("title"),item.get("description"),item.get("value")) for item in chain)
-                if hit.get("pid")==pid and hit.get("topWindow",{}).get("pid")==pid and matched:
+                if owns_mouse_point(hit,pid) and matched:
                     posted=ctl("click",*point).get("posted")
                     emit("native-control",pid=pid,target=key,method="CG mouse",point=point,
-                         topWindow=hit.get("topWindow"),hitChain=chain[:4],posted=posted)
+                         nativeWindow=hit.get("nativeWindow"),topWindow=hit.get("topWindow"),hitChain=chain[:4],posted=posted)
                     return bool(posted)
-                emit("mouse-target-unavailable",pid=pid,target=key,point=point,hitPID=hit.get("pid"),matched=matched)
+                emit("mouse-target-unavailable",pid=pid,target=key,point=point,hitPID=hit.get("pid"),
+                     nativeWindow=hit.get("nativeWindow"),topWindow=hit.get("topWindow"),matched=matched)
+            if mouse_required:return False
             v=ctl("press",pid,mode,key)
             if v:emit("native-control",pid=pid,target=key,method="AXPress fallback",dispatch=v.get("press"),role=v.get("role"))
             return v.get("press")==0
@@ -197,6 +207,41 @@ def main():
                       and row.get("identifier")!="_recentItemRequested:" for key in ("title","description","value"))
             shot(label);emit("nearpane-observation",label=label,expectedTitle=title,hostAXRead=bool(raw),hasTitle=found)
             return found
+        def reveal_transport(title):
+            if not access.get("ax") or not access.get("post"):return False
+            card_id="nearpane-lyrics-card"
+            def hover(key):
+                control=node(host,"id",key)
+                frame=control.get("frame",[])
+                if len(frame)!=4 or not all(math.isfinite(v) for v in frame) or frame[2]<=0 or frame[3]<=0:return False
+                x,y,w,h=frame;point=(round(x+w/2),round(y+h/2))
+                hit=ctl("rowhit",*point,key)
+                matched=any(item.get("id")==key and item.get("role")==control.get("role")
+                            for item in hit.get("ancestors",[]))
+                if not owns_mouse_point(hit,host) or not matched:
+                    emit("transport-hover-refused",target=key,point=point,hit=hit)
+                    return False
+                posted=ctl("hover",*point).get("posted")==True
+                emit("transport-hover",target=key,point=point,hit=hit,posted=posted)
+                return posted
+            # Wait for this real track in the Host, then enter the mounted card.
+            # Starting over the owned button ensures a real enter even if an
+            # earlier move occurred before the card's tracking area existed.
+            for attempt in range(6):
+                rows=ctl("subtree",host,card_id)
+                confirmed=any(title in str(row.get(key,"")) for row in rows
+                              if row.get("role") not in ("AXMenuItem","AXMenu","AXMenuBarItem")
+                              and row.get("identifier")!="_recentItemRequested:"
+                              for key in ("title","description","value"))
+                if confirmed:
+                    if ctl("within",host,card_id,"lyric-playback-toggle").get("frame"):
+                        emit("transport-controls-ready",expectedTitle=title,attempt=attempt)
+                        return True
+                    if hover("nearpane-domain-"+LYRIC):hover(card_id)
+                time.sleep(.2)
+            ready=bool(ctl("within",host,card_id,"lyric-playback-toggle").get("frame")) if confirmed else False
+            emit("transport-controls-readiness",expectedTitle=title,ready=ready)
+            return ready
         key=uuid.uuid4().hex[:6];titles=["NP-A-"+key,"NP-B-"+key]
         files=[]
         for title,hz in zip(titles,(220,330)):
@@ -238,13 +283,11 @@ def main():
             if not node(host,"id","nearpane-lyrics-card"):
                 if not node(host,"id","nearpane-domain-"+LYRIC):press(host,"id","nearpane-domain-more")
                 press(host,"id","nearpane-domain-"+LYRIC)
-            card=node(host,"id","nearpane-lyrics-card")
-            if card and "frame" in card and access.get("post"):
-                x,y,w,h=card["frame"];ctl("hover",int(x+w/2),int(y+h/2));time.sleep(.5)
+        reveal_transport(titles[0])
         observed_a=view("nearpane-playing-A",titles[0])
         controls=[]
         for expected in ("paused","playing"):
-            applied=press(host,"id","lyric-playback-toggle")
+            applied=reveal_transport(titles[0]) and press(host,"id","lyric-playback-toggle",mouse_required=True)
             if applied:
                 time.sleep(.9)
                 result=read("after-host-toggle-"+expected)

@@ -1,5 +1,7 @@
 #import <AppKit/AppKit.h>
 #import <ApplicationServices/ApplicationServices.h>
+#import <math.h>
+#import <stdint.h>
 #import <unistd.h>
 
 static id get(AXUIElementRef el, NSString *key) {
@@ -79,6 +81,41 @@ static BOOL post(CGEventType typ, CGPoint p) {
     if (!event) return NO;
     CGEventSetIntegerValueField(event,kCGMouseEventClickState,1);
     CGEventPost(kCGHIDEventTap,event); CFRelease(event); return YES;
+}
+static NSDictionary *nativeMouseWindow(CGPoint point) {
+    // CG rectangles remain useful diagnostics, but are not mouse hit tests.
+    // Quartz coordinates flip once about the primary screen, including when
+    // the point is on a stacked or negative-coordinate secondary display.
+    [NSApplication.sharedApplication setActivationPolicy:NSApplicationActivationPolicyProhibited];
+    NSScreen *primary=NSScreen.screens.firstObject;
+    if (!primary || !isfinite(point.x) || !isfinite(point.y)) return @{};
+    NSRect frame=primary.frame;
+    if (!NSEqualPoints(frame.origin,NSZeroPoint) || NSIsEmptyRect(frame)
+        || !isfinite(frame.size.width) || !isfinite(frame.size.height)) return @{};
+    NSInteger number=[NSWindow windowNumberAtPoint:NSMakePoint(point.x,NSMaxY(frame)-point.y)
+                      belowWindowWithWindowNumber:0];
+    if (number<=0 || (NSUInteger)number>UINT32_MAX) return @{};
+    NSMutableDictionary *result=[@{@"number":@(number)} mutableCopy];
+    NSArray *windows=CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionIncludingWindow,(CGWindowID)number));
+    NSDictionary *matched=nil;
+    for (NSDictionary *window in windows) {
+        if ([window[(id)kCGWindowNumber] unsignedIntValue]!=(CGWindowID)number) continue;
+        if (matched) return result;
+        matched=window;
+    }
+    id rawBounds=matched[(id)kCGWindowBounds];
+    CGRect bounds=CGRectZero;
+    if (!matched || ![matched[(id)kCGWindowIsOnscreen] boolValue]
+        || ![rawBounds isKindOfClass:NSDictionary.class]
+        || !CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)rawBounds,&bounds)
+        || !isfinite(bounds.origin.x) || !isfinite(bounds.origin.y)
+        || !isfinite(bounds.size.width) || !isfinite(bounds.size.height)
+        || bounds.size.width<=0 || bounds.size.height<=0
+        || !CGRectContainsPoint(bounds,point) || [matched[(id)kCGWindowOwnerPID] intValue]<=0) return result;
+    result[@"pid"]=matched[(id)kCGWindowOwnerPID];
+    result[@"frame"]=@[@(bounds.origin.x),@(bounds.origin.y),@(bounds.size.width),@(bounds.size.height)];
+    result[@"layer"]=matched[(id)kCGWindowLayer] ?: @0;
+    return result;
 }
 int main(int argc, const char **argv) { @autoreleasepool {
     if(argc<2) return 2;
@@ -245,6 +282,7 @@ int main(int argc, const char **argv) { @autoreleasepool {
         NSMutableDictionary *row=[@{@"rc":@(rc)} mutableCopy];
         CGPoint q=CGPointMake(atof(argv[2]),atof(argv[3]));
         if ([op isEqual:@"rowhit"]) {
+            row[@"nativeWindow"]=nativeMouseWindow(q);
             NSArray *windows=CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly|kCGWindowListExcludeDesktopElements,kCGNullWindowID));
             if(hit)AXUIElementGetPid(hit,&pid);
             NSMutableArray *owners=[NSMutableArray array];

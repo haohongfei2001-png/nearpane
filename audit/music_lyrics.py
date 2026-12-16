@@ -1,5 +1,7 @@
 """A real linked-package Music diagnostic. Only called after normal transport and current track are verified."""
+import hashlib
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -24,15 +26,39 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
             v=fn()
             if v:return v
             time.sleep(.2)
+    def read_screen_text(name, image):
+        # Preparation compiles the unchanged Vision source once. Every actual
+        # image still has the original 35-second execution budget.
+        binary = os.environ.get("NP_LYRIC_OCR_BINARY", "")
+        require(binary and Path(binary).is_file(), "Prepared native OCR binary is unavailable")
+        result.setdefault("ocrTool", {
+            "binarySHA256": hashlib.sha256(Path(binary).read_bytes()).hexdigest(),
+            "sourceSHA256": hashlib.sha256(Path(__file__).with_name("lyric_lines.swift").read_bytes()).hexdigest(),
+        })
+        started = time.monotonic()
+        timed_out = False
+        try:
+            reply = command([binary, image], timeout=35)
+            code, stdout, stderr = reply.returncode, reply.stdout, reply.stderr
+        except subprocess.TimeoutExpired as exc:
+            code, stdout, stderr = 124, exc.stdout or b"", exc.stderr or b""
+            timed_out = True
+        (out/(name+"-ocr-stdout.json")).write_bytes(stdout)
+        (out/(name+"-ocr-stderr.txt")).write_bytes(stderr)
+        emit("lyric-ocr", snapshot=name, exit=code, timedOut=timed_out,
+             seconds=round(time.monotonic()-started, 3), budgetSeconds=35)
+        require(code == 0, "Native OCR failed for " + name + "; see retained stdout/stderr")
+        readings = json.loads(stdout)
+        require(isinstance(readings, list), "Native OCR returned a non-list observation")
+        (out/(name+"-screen-text.json")).write_text(json.dumps(readings, ensure_ascii=False))
+        return readings
     def evidence(name):
         frame=node(host,"id","nearpane-main-window")
         rows=ctl("subtree",host,"nearpane-main-window")
         (out/(name+"-ax.json")).write_text(json.dumps(rows,ensure_ascii=False))
         im=out/(name+".png"); command(["/usr/sbin/screencapture","-x",im])
         # Public Vision OCR reads actual rendered pixels, separately from offscreen AX descendants.
-        ocr=command(["/usr/bin/swift", str(Path(__file__).with_name("lyric_lines.swift")),im],timeout=35)
-        readings=json.loads(ocr.stdout) if ocr.returncode==0 else []
-        (out/(name+"-screen-text.json")).write_text(json.dumps(readings,ensure_ascii=False))
+        readings=read_screen_text(name, im)
         display=ctl("display")
         if not frame.get("frame") or not display.get("width"):
             return []
@@ -41,7 +67,7 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
         # that may legitimately show the currently playing line while the full reader does not.
         cues=[s["text"] for s in readings if isinstance(s,dict) and "PATROL LINE" in s["text"].upper()
              and x+.15*w<s["cx"]*display["width"]<x+.72*w and y+.18*h<s["cy"]*display["height"]<y+h]
-        emit("fullLyrics-viewport",snapshot=name,hostFrame=frame.get("frame"),visibleCueRows=cues[:24],ocrExit=ocr.returncode)
+        emit("fullLyrics-viewport",snapshot=name,hostFrame=frame.get("frame"),visibleCueRows=cues[:24],ocrExit=0)
         return cues
     def keyboard(kind,*args):
         foreground=ctl("front")
@@ -205,8 +231,7 @@ def exercise(*, host, mpid, title, app, tmp, out, ctl, node, press, script, read
                 if not ctl("contextclick",px,py).get("posted"):continue
                 time.sleep(.45)
                 im=out/"lyrics-contextmenu.png";command(["/usr/sbin/screencapture","-x",im])
-                menu=command(["/usr/bin/swift",str(Path(__file__).with_name("lyric_lines.swift")),im],timeout=35)
-                if menu.returncode==0:(out/"lyrics-contextmenu-screen-text.json").write_bytes(menu.stdout)
+                read_screen_text("lyrics-contextmenu", im)
                 (out/"lyrics-contextmenu-ax.json").write_text(json.dumps(ctl("dump",host),ensure_ascii=False))
                 result["contextMenu"]={"target":text,"point":[px,py],"sourceHit":hit}
                 item=node(host,"id","lyrics-play-from-line") or node(host,"text","从这一句播放") or node(host,"text","Play from this line")
