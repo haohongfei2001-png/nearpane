@@ -231,21 +231,46 @@ private final class PickerObserver: NSObject, SCContentSharingPickerObserver {
         point = CGPoint(x: frame.midX, y: primary.frame.maxY - frame.midY)
         report["controlFrame"] = rectangle(frame); report["controlID"] = panel.windowNumber
         report["controlLevel"] = panel.level.rawValue
+        let previousFrontmost = NSWorkspace.shared.frontmostApplication
+        report["frontmostBeforeActivation"] = previousFrontmost?.processIdentifier as Any? ?? NSNull()
         Task { @MainActor in
-            await pause(0.3)
+            NSApp.activate(ignoringOtherApps: true)
+            let activationDeadline = now + 2
+            while NSWorkspace.shared.frontmostApplication?.processIdentifier != getpid(), now < activationDeadline {
+                await pause()
+            }
+            let frontmost = NSWorkspace.shared.frontmostApplication?.processIdentifier
+            let activated = frontmost == getpid()
+            report["frontmostAfterActivation"] = frontmost as Any? ?? NSNull()
+            report["activationConfirmed"] = activated
             baseline = Set(surfaces().compactMap { $0["id"] as? UInt32 })
             report["baselineSurfaces"] = surfaces(); save()
-            let first = await cancellation("window")
-            if first {
-                let second = await cancellation("display")
-                if second { await switchMode() }
+            if activated {
+                let first = await cancellation("window")
+                if first {
+                    let second = await cancellation("display")
+                    if second { await switchMode() }
+                }
+            } else {
+                report["reason"] = "probe-did-not-become-frontmost"
             }
             dismiss()
-            report["status"] = "OBSERVED"
+            report["surfacesBeforeRestoringFrontmost"] = newSurfaces()
+            panel.orderOut(nil)
+            NSApp.deactivate()
+            if let previousFrontmost, previousFrontmost.processIdentifier != getpid(), !previousFrontmost.isTerminated {
+                _ = previousFrontmost.activate(options: [.activateIgnoringOtherApps])
+                let restoreDeadline = now + 1
+                while NSWorkspace.shared.frontmostApplication?.processIdentifier != previousFrontmost.processIdentifier,
+                      now < restoreDeadline { await pause() }
+            }
+            report["frontmostAfterRestore"] = NSWorkspace.shared.frontmostApplication?.processIdentifier as Any? ?? NSNull()
+            report["frontmostRestored"] = NSWorkspace.shared.frontmostApplication?.processIdentifier == previousFrontmost?.processIdentifier
+            report["status"] = activated ? "OBSERVED" : "NOT_RUN"
             report["desktopReadyForFollowingGUI"] = newSurfaces().isEmpty
             report["residualSurfaces"] = newSurfaces()
             report["elapsedSeconds"] = now - started
-            save(); panel.orderOut(nil); NSApp.terminate(nil)
+            save(); NSApp.terminate(nil)
         }
     }
 }
