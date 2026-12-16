@@ -136,6 +136,352 @@
         "introductionResidue": "Absent in the two reviewed representative whole-desktop images; see original receipt for scope."
       },
       "lyricsReader": "SKIPPED because native parent job failed"
+    },
+    {
+      "source": {
+        "revision": "337028879c76a8264667e2fba039be6feaed8c17",
+        "runID": 49624769121,
+        "nativeJobID": 152829427240,
+        "artifactID": 16921594789,
+        "archiveBytes": 69751518,
+        "archiveSHA256": "70af1eed66bcb34ba3efda7b23fa8805946928dee4031c60805e4a764ba44062",
+        "workflowURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/49624769121",
+        "artifactURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/49624769121/artifacts/16921594789"
+      },
+      "toolchain": {
+        "source_revision": "337028879c76a8264667e2fba039be6feaed8c17",
+        "runner_label": "macos-26",
+        "runner_arch": "ARM64",
+        "machine_arch": "arm64",
+        "macos": "ProductName:\t\tmacOS\nProductVersion:\t\t26.7.3\nBuildVersion:\t\t25G342",
+        "developer_directory": "/Applications/Xcode_26.6.app/Contents/Developer",
+        "xcode": "Xcode 26.6\nBuild version 17F113",
+        "swift": "Apple Swift version 6.3.3 (swiftlang-6.3.3.1.3 clang-2100.1.1.101)\nTarget: arm64-apple-macosx26.0",
+        "macos_sdk": "26.5"
+      },
+      "sourceSuite": {
+        "run": 49624769121,
+        "job": 152829427240,
+        "sourceRevision": "337028879c76a8264667e2fba039be6feaed8c17",
+        "testArtifact": 16921477809,
+        "artifactSHA256": "ddfe53419b37c5a563baa1192a61e91085d2045ab72447589aa0b1adfc3b6a8b",
+        "testsLogSHA256": "086162928173c91b747b4e01d44a8acbb4d1162d1485fd16bc1579708bb79d98",
+        "tests": 1972,
+        "suites": 278,
+        "seconds": 235.495,
+        "environmentGatedCasesSkipped": 10,
+        "skippedCases": [
+          "➜ Test isolatedDevelopmentModulesKeepTheirPublishedSeals() skipped.",
+          "➜ Test signed132CanStartOfflineAndAChangedResourceCannot() skipped.",
+          "➜ Test signed133CanStartOfflineAndAChangedResourceCannot() skipped.",
+          "➜ Test offscreenDictionaryTermUsesProductionContentAndReopensFixtureWord() skipped.",
+          "➜ Test observeSignedInactiveSiblingAcrossItsOwnMinimizeAndRestore() skipped.",
+          "➜ Test twoRealWindowSurfacesKeepTheirPixelsWhileCaptureIsStopped() skipped.",
+          "➜ Test observeActualPanelAcrossStageManagerApplications() skipped.",
+          "➜ Test compareUnorderedPanelWithCurrentlyVisibleSystemGeometry() skipped.",
+          "➜ Test coldFileJournalAndIndependentReopen() skipped.",
+          "➜ Test recordLocalModelAvailabilityAndReplayThreeSyntheticFilesWhenInstalled() skipped."
+        ],
+        "status": "PASS",
+        "sourceDeliverySHA256": "3e69746266976404a21d8f143c0cb193ee5222bb5fed8f3cc4c17ac89f1c2b72",
+        "sameSavedURLAcrossPositiveControlAndProduction": true,
+        "cancel": "entered=true sourceEnded=true accepted=false",
+        "contextMenus": {
+          "right": 1,
+          "control-left": 2,
+          "restoredLeftControl": false,
+          "restoredRightControl": false
+        },
+        "stageDiagnosticRegressions": "Both non-GUI receipt regressions passed."
+      },
+      "gui": [
+        {
+          "scene": "workbench",
+          "status": "PASS",
+          "checks": 103,
+          "checksPassed": 103,
+          "receiptMember": "unified-workbench-evidence/native/native-workbench-receipt.json",
+          "receiptSHA256": "abd42d14d2e01fc1c3847cb8f174e008565b77f7647338e4351934db3cb7c2a6"
+        },
+        {
+          "scene": "quickNotes",
+          "status": "PASS",
+          "checks": 3,
+          "checksPassed": 3,
+          "receiptMember": "quick-notes-evidence/runner-receipt.json",
+          "receiptSHA256": "3ea43900f4e13b66377380fba1707940998491ec1766a7fabaaf45e04c4b0cc6"
+        },
+        {
+          "scene": "nativeFullscreen",
+          "status": "PASS",
+          "checks": 133,
+          "checksPassed": 133,
+          "receiptMember": "stable-development/fullscreen-native/receipt.json",
+          "receiptSHA256": "23b5c0707253ccce669d4504e7d8566af316237eac4c4c698c7b40c013560d1d"
+        },
+        {
+          "scene": "ordinaryBoundary",
+          "status": "PASS",
+          "checks": 10,
+          "checksPassed": 10,
+          "receiptMember": "stable-development/boundary-native/receipt.json",
+          "receiptSHA256": "7f09c11353fd62933ed5b37a12a1e76d032e9e8210e46a6548eb9ea3cb01496f"
+        },
+        {
+          "scene": "browserFullscreen",
+          "status": "PASS",
+          "checks": 34,
+          "checksPassed": 34,
+          "receiptMember": "stable-development/fullscreen-browser/receipt.json",
+          "receiptSHA256": "4747c5f6ce05213339f5e6505324d3ec607bf131d98df2968f10847258794998"
+        },
+        {
+          "scene": "settings",
+          "status": "PASS",
+          "checks": 149,
+          "checksPassed": 149,
+          "receiptMember": "stable-settings-evidence/native/native-settings-receipt.json",
+          "receiptSHA256": "474b32ef59aa4656eca2e4218770cee39c7fa6efd302a5ff2d2e9636194ed5a2"
+        },
+        {
+          "scene": "moduleLifecycle",
+          "status": "PASS",
+          "checks": 101,
+          "checksPassed": 101,
+          "receiptMember": "stable-settings-evidence/native/native-module-lifecycle-receipt.json",
+          "receiptSHA256": "bb53a5267b2406b36e76ad9a51943b858165827ab52836af5f8940d679154d30"
+        }
+      ],
+      "quickNotesSubreceipts": [
+        {
+          "mode": "ui",
+          "status": "PASS",
+          "checks": 16,
+          "receiptMember": "quick-notes-evidence/native/ui/native-quick-notes-receipt.json"
+        },
+        {
+          "mode": "normalReadback",
+          "status": "PASS",
+          "checks": 4,
+          "receiptMember": "quick-notes-evidence/native/readback/native-quick-notes-receipt.json"
+        },
+        {
+          "mode": "crashReadback",
+          "status": "PASS",
+          "checks": 4,
+          "receiptMember": "quick-notes-evidence/native/crash-readback/native-quick-notes-receipt.json"
+        },
+        {
+          "mode": "migration",
+          "status": "PASS",
+          "checks": 4,
+          "receiptMember": "quick-notes-evidence/legacy/migration/native-quick-notes-receipt.json"
+        }
+      ],
+      "stageManager": {
+        "status": "FAIL",
+        "nativeStatus": "INCOMPLETE",
+        "sourceMatches": true,
+        "samples": 0,
+        "activations": 0,
+        "reason": "Unexpected native Stage Manager observation identity",
+        "nativeReceiptSHA256": "73fec7516dbab271feeffc1e2b16d44aa8a5dc8c672f5a2fb6687d1a40f7af20",
+        "restored": true,
+        "fix": "Use existing native AppKit host; later targeted experiment completed with same compiled inputs."
+      },
+      "screenshot": {
+        "status": "OBSERVED",
+        "cases": [
+          {
+            "case": "interactive-window",
+            "status": "NOT_RUN",
+            "eventPairsPosted": 0,
+            "sampleCount": 0
+          },
+          {
+            "case": "interactive-selection",
+            "status": "NOT_RUN",
+            "eventPairsPosted": 0,
+            "sampleCount": 0
+          },
+          {
+            "case": "fixed-region",
+            "status": "OBSERVED",
+            "eventPairsPosted": null,
+            "sampleCount": 2
+          },
+          {
+            "case": "fixed-display",
+            "status": "OBSERVED",
+            "eventPairsPosted": null,
+            "sampleCount": 2
+          }
+        ],
+        "fixedRegionAndDisplay": "Each had two actual valid fixed CLI captures; evidence is a system capability probe.",
+        "interactiveWindowAndSelection": "NOT_RUN: zero input pairs; selector not launched.",
+        "cleanup": "All owned processes exited; retained no temporary capture images."
+      },
+      "workspace": {
+        "status": "RECORDED",
+        "scenes": 12,
+        "display": {
+          "height": 1080,
+          "scale": 1,
+          "width": 1920
+        },
+        "system": {
+          "reduceTransparency": false,
+          "increaseContrast": false,
+          "reduceMotion": true
+        },
+        "nativeReceiptSHA256": "12e5aff70bf26880d9e6dcb34ad725e01babaa1e6c15bc7a700797e81855e232",
+        "qualification": "Prior audit checked all 24 PNG hashes and 12 stable geometry/fit rows; restricted right-edge geometry and display.",
+        "pngHashesMatched": 24,
+        "geometryStable": 12,
+        "panelFitPassed": 12
+      },
+      "lyricsReader": "SKIPPED because native parent job failed"
     }
-  ]
+  ],
+  "latestValidatedCompiledRevision": "337028879c76a8264667e2fba039be6feaed8c17",
+  "stageFollowup": {
+    "runID": 49633112644,
+    "attempt": 2,
+    "jobID": 152871774182,
+    "workflowURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/49633112644/attempts/2",
+    "artifactID": 16925917830,
+    "artifactBytes": 2696120,
+    "artifactSHA256": "0127aa80609bb585e72ff3e62a8413c6464513997304dbf93eaa07c4e9445252",
+    "compiledRevision": "337028879c76a8264667e2fba039be6feaed8c17",
+    "driverRevision": "fdc28265e99b7a1bc377de725a6e0315ed363e8c",
+    "cacheHit": true,
+    "changedCompiledInputs": [],
+    "status": "OBSERVED_AND_VISUALLY_REVIEWED_WITH_LIMITS",
+    "tests": 3,
+    "suites": 1,
+    "seconds": 14.609,
+    "sampleCount": 8,
+    "samples": [
+      {
+        "name": "sidebar-only-join-all-A",
+        "originalPID": 1832,
+        "frontmostPID": 1832,
+        "identityConfirmed": true,
+        "screenshotMember": "stable-development/stage-manager/sidebar-only-join-all-A.png",
+        "pngSHA256": "c84bc48285764ced7303fe0b2354fdcc05190db9748e0524320ed77d9941ef89",
+        "actualPanelFrame": "{{0, 669}, {240, 68}}",
+        "appKitVisible": true,
+        "windowServerVisible": true
+      },
+      {
+        "name": "sidebar-only-join-all-B",
+        "originalPID": 1884,
+        "frontmostPID": 1884,
+        "identityConfirmed": true,
+        "screenshotMember": "stable-development/stage-manager/sidebar-only-join-all-B.png",
+        "pngSHA256": "b4a0d7bd63859d46d71d69b701b1af9dd5a7c431472f150877f0c5b94eed91f8",
+        "actualPanelFrame": "{{0, 669}, {240, 68}}",
+        "appKitVisible": true,
+        "windowServerVisible": true
+      },
+      {
+        "name": "sidebar-only-auxiliary-A",
+        "originalPID": 1832,
+        "frontmostPID": 1832,
+        "identityConfirmed": true,
+        "screenshotMember": "stable-development/stage-manager/sidebar-only-auxiliary-A.png",
+        "pngSHA256": "c84bc48285764ced7303fe0b2354fdcc05190db9748e0524320ed77d9941ef89",
+        "actualPanelFrame": "{{0, 669}, {240, 68}}",
+        "appKitVisible": true,
+        "windowServerVisible": true
+      },
+      {
+        "name": "sidebar-only-auxiliary-B",
+        "originalPID": 1884,
+        "frontmostPID": 1884,
+        "identityConfirmed": true,
+        "screenshotMember": "stable-development/stage-manager/sidebar-only-auxiliary-B.png",
+        "pngSHA256": "b4a0d7bd63859d46d71d69b701b1af9dd5a7c431472f150877f0c5b94eed91f8",
+        "actualPanelFrame": "{{0, 669}, {240, 68}}",
+        "appKitVisible": true,
+        "windowServerVisible": true
+      },
+      {
+        "name": "main-open-join-all-A",
+        "originalPID": 1832,
+        "frontmostPID": 1832,
+        "identityConfirmed": true,
+        "screenshotMember": "stable-development/stage-manager/main-open-join-all-A.png",
+        "pngSHA256": "0b3c3a5d25159851ba4f9784cc0638cdad2bf36aca4f5eaa21da5835fee284ef",
+        "actualPanelFrame": "{{0, 669}, {240, 68}}",
+        "appKitVisible": true,
+        "windowServerVisible": true
+      },
+      {
+        "name": "main-open-join-all-B",
+        "originalPID": 1884,
+        "frontmostPID": 1884,
+        "identityConfirmed": true,
+        "screenshotMember": "stable-development/stage-manager/main-open-join-all-B.png",
+        "pngSHA256": "81448fb76e3ac8e8d349ff061ab911fce3a32b6d0952a97563c89c218ffcbc09",
+        "actualPanelFrame": "{{0, 669}, {240, 68}}",
+        "appKitVisible": true,
+        "windowServerVisible": true
+      },
+      {
+        "name": "main-open-auxiliary-A",
+        "originalPID": 1832,
+        "frontmostPID": 1832,
+        "identityConfirmed": true,
+        "screenshotMember": "stable-development/stage-manager/main-open-auxiliary-A.png",
+        "pngSHA256": "c4b5fbd36f751fa3ea93c2c47f1287f8cd3f891a1cd5afa1b91df1ebb6b4815f",
+        "actualPanelFrame": "{{0, 669}, {240, 68}}",
+        "appKitVisible": true,
+        "windowServerVisible": true
+      },
+      {
+        "name": "main-open-auxiliary-B",
+        "originalPID": 1884,
+        "frontmostPID": 1884,
+        "identityConfirmed": true,
+        "screenshotMember": "stable-development/stage-manager/main-open-auxiliary-B.png",
+        "pngSHA256": "fb344ea3304d30e98830f71a5bd9de86a38af751af53401aef28e5d58ebedd4a",
+        "actualPanelFrame": "{{0, 669}, {240, 68}}",
+        "appKitVisible": true,
+        "windowServerVisible": true
+      }
+    ],
+    "nonFiniteDiagnosticCount": 8,
+    "setupRestored": true,
+    "stageState": {
+      "setup.json": {
+        "status": "OK",
+        "original": false,
+        "current": true,
+        "readbackConfirmations": 2,
+        "pendingStageManagerModalCount": 0,
+        "helperExitCode": 0
+      },
+      "restored.json": {
+        "status": "OK",
+        "original": true,
+        "current": false,
+        "readbackConfirmations": 2,
+        "pendingStageManagerModalCount": 0,
+        "helperExitCode": 0
+      }
+    },
+    "scope": "toolsOnly panel with disposable A/B native apps and temporary 520 x 360 main-window fixture; no expanded work area or full product avoidance qualification.",
+    "visualConclusion": "All eight original screenshots had been individually reviewed during the prior execution: 240 x 68 toolsOnly panel visible, no observed overlap with visible thumbnails or active fixture windows, no onboarding modal. Both collection behavior variants showed this visibility; no change to default behavior warranted. The PNG bytes were recovered and checked again from the exact artifact. Static images do not guarantee transition-time or multi-display behavior.",
+    "rawNativeReceiptSHA256": "e1bdf7654d28034d2ce0eb7abd6dbd8aa64699c267db6374457c47cf431487b1",
+    "nativeTestLogSHA256": "b93094ce187917b0ab4faa27290e3e51b4ca6b4c9c401a93be6a28ff2063b128",
+    "priorUnstartedAttempt": {
+      "attempt": 1,
+      "jobID": 152859330952,
+      "runConclusion": "failure",
+      "jobConclusion": "cancelled",
+      "runnerID": 0,
+      "steps": 0
+    }
+  }
 }
