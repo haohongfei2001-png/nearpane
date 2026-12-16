@@ -1,51 +1,69 @@
-name: Notebook date layout observation
+name: Native picker capability observation
 on:
-  push:
-    branches: [feature/stable-007-core-experience]
-    paths:
-      - 'engineering/notebook-layout-observation.swift'
-      - '.github/workflows/notebook-layout-observation.yml'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: notebook-layout-observation-${{ github.ref }}
+  group: native-picker-capability-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  observe:
+  picker:
     runs-on: macos-26
     timeout-minutes: 6
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Compile only the standalone AppKit observation
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/notebook-layout"
-          swiftc -swift-version 6 -parse-as-library engineering/notebook-layout-observation.swift -o "$RUNNER_TEMP/notebook-layout-probe" 2>&1 | tee "$RUNNER_TEMP/notebook-layout/compile.log"
-      - name: Observe each mechanism in a separate disposable process
+      - name: Build and observe isolated public content picker
         run: |
           python3 - <<'PY'
-          import json, os, pathlib, subprocess
-          root = pathlib.Path(os.environ['RUNNER_TEMP'])
-          output = root / 'notebook-layout'
-          statuses = []
-          for mode in ['stock', 'control-glyph-only', 'control-zero', 'control-original', 'control-reserved', 'paragraph-ranges', 'container-width']:
-              with (output / (mode + '.log')).open('w') as log:
-                  try:
-                      result = subprocess.run([str(root / 'notebook-layout-probe'), str(output), mode], stdout=log, stderr=subprocess.STDOUT, timeout=25)
-                      status = {'mechanism': mode, 'exitCode': result.returncode}
-                  except subprocess.TimeoutExpired:
-                      status = {'mechanism': mode, 'timedOut': True}
-              statuses.append(status)
-              print(json.dumps(status))
-          (output / 'process-status.json').write_text(json.dumps({'observationOnly': True, 'processes': statuses}, indent=2))
+          import json, os, pathlib, plistlib, signal, subprocess, tempfile, time
+          out = pathlib.Path(os.environ["RUNNER_TEMP"]) / "native-picker-capability"
+          out.mkdir()
+          report = {"status": "NOT_RUN", "releaseGate": False, "imagesCreated": False}
+          receipt = out / "receipt.json"
+          receipt.write_text(json.dumps(report))
+          with tempfile.TemporaryDirectory(prefix="nearpane-picker-capability-") as temp:
+              bundle = pathlib.Path(temp) / "NearpanePickerProbe.app"
+              binary = bundle / "Contents/MacOS/NearpanePickerProbe"
+              binary.parent.mkdir(parents=True)
+              (bundle / "Contents/Info.plist").write_bytes(plistlib.dumps({
+                  "CFBundleIdentifier": "com.nearpane.acceptance.native-picker",
+                  "CFBundleExecutable": binary.name, "CFBundleName": "Nearpane Picker Probe",
+                  "CFBundlePackageType": "APPL", "CFBundleVersion": "1", "LSUIElement": True,
+                  "NSPrincipalClass": "NSApplication", "NSHighResolutionCapable": True
+              }))
+              build = subprocess.run(["xcrun", "swiftc", "-swift-version", "6", "-parse-as-library",
+                  "-D", "NEARPANE_PUBLIC_UI_LIBRARY", "engineering/native-picker-capability.swift",
+                  "scripts/acceptance/native-spaces/pair-pointer-cursor.swift",
+                  "scripts/acceptance/public-000-ui.swift", "-o", str(binary)],
+                  capture_output=True, text=True, timeout=90)
+              (out / "compile.log").write_text(build.stdout + build.stderr)
+              if build.returncode:
+                  report.update({"reason": "compile-failed", "exitCode": build.returncode})
+                  receipt.write_text(json.dumps(report))
+              else:
+                  subprocess.run(["codesign", "--force", "--sign", "-", "--timestamp=none", str(bundle)],
+                      check=True, capture_output=True, timeout=10)
+                  with (out / "runtime.log").open("w") as log:
+                      child = subprocess.Popen([str(binary), str(receipt)], stdout=log, stderr=subprocess.STDOUT,
+                          start_new_session=True)
+                      try:
+                          child.wait(timeout=45)
+                      except subprocess.TimeoutExpired:
+                          child.terminate()
+                          try: child.wait(timeout=1)
+                          except subprocess.TimeoutExpired: child.kill(); child.wait()
+                          report = json.loads(receipt.read_text())
+                          report.update({"status": "INCOMPLETE", "reason": "owned-probe-timeout",
+                              "desktopReadyForFollowingGUI": None})
+                          receipt.write_text(json.dumps(report))
+          print(receipt.read_text())
           PY
-      - name: Preserve original layout mappings, process outcomes and native PNGs
+      - name: Preserve metadata without images
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Nearpane-notebook-layout-observation-${{ github.sha }}
-          path: ${{ runner.temp }}/notebook-layout/
+          name: Nearpane-native-picker-capability-${{ github.sha }}
+          path: ${{ runner.temp }}/native-picker-capability/
           retention-days: 7
