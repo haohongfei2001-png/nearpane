@@ -98,12 +98,20 @@ public actor LyricRepository {
         guard descriptor.releaseDisposition != .disabled else { throw LyricDomain.SourceFailure.accessUnavailable }
         let request = LyricDomain.Request(requestID: UUID(), selection: selection)
         var exactAlternative: LyricDomain.Candidate?
-        if let exact = try await provider.exact(request, excluding: rejections(for: selection.recording)) {
-            try ensureNetworkCurrent(selection, state: state)
-            if matcher.mayAutomaticallyAccept(exact.evidence) {
-                return .document(try await fetchAndCache(exact, state: state))
+        var exactResponseWasUnusable = false
+        do {
+            if let exact = try await provider.exact(request, excluding: rejections(for: selection.recording)) {
+                try ensureNetworkCurrent(selection, state: state)
+                if matcher.mayAutomaticallyAccept(exact.evidence) {
+                    return .document(try await fetchAndCache(exact, state: state))
+                }
+                exactAlternative = exact
             }
-            exactAlternative = exact
+        } catch LyricDomain.SourceFailure.invalidServiceResponse {
+            // An unusable exact response must not hide a valid alternative
+            // returned by the ordinary metadata/script search. Network,
+            // cancellation and identity-generation failures still propagate.
+            exactResponseWasUnusable = true
         }
         try ensureNetworkCurrent(selection, state: state)
         var candidates = try await provider.search(request, excluding: rejections(for: selection.recording))
@@ -123,6 +131,7 @@ public actor LyricRepository {
             if let equivalent { return .document(try await fetchAndCache(equivalent, state: state)) }
         }
         if !candidates.isEmpty { return .candidates(candidates) }
+        if exactResponseWasUnusable { throw LyricDomain.SourceFailure.invalidServiceResponse }
         if state.cacheEpoch == cacheEpoch, hasSearchMetadata(selection.recording) {
             let previous = index.notFoundUntil
             index.notFoundUntil[negativeKey] = Date().addingTimeInterval(5 * 60)
@@ -566,3 +575,4 @@ public actor LyricRepository {
         LyricContentPolicy.rejects(document, excluding: rejections(for: recording))
     }
 }
+
