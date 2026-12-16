@@ -269,5 +269,53 @@
     },
     "interactiveSystemScreenshot": "NOT_RUN",
     "stageManager": "8 selector-only samples. No expanded notebook test in this build."
+  },
+  "terminationAndPartialHistoryFollowup": {
+    "parentSource": "2316da2f61ef2082e5f96289f157399bdcca0a0a",
+    "inputGitBlobs": {
+      "Sources/NearpaneHost/NearpaneApp.swift": "e9f4347e325085210d93468f4553b24e1d24df1b",
+      "Sources/NearpaneHost/WindowRecoveryPanel.swift": "a7686fd20417a81b69e10c1c00a301545947a2a1",
+      "Sources/NearpaneHost/ApplicationTerminationPreparation.swift": "8f04adc3bbbd334100106a1160f593daba831549",
+      "Sources/NearpaneUI/RetainedModuleHistory.swift": "6187a7ff4332b2deb890459b9daf85a1437f742d",
+      "Tests/NearpaneHostTests/ApplicationTerminationPreparationTests.swift": "53247e192331857f1ba299fbf2332eea145e84eb",
+      "Tests/NearpaneUITests/RetainedHistoryAvailabilityTests.swift": "9482de97a9438e88f54e48fbd3c5896175ee729e",
+      "scripts/acceptance/public-boundary-107.py": "2a0e3ece63b5c6242b6f2a92e504572510b3dede",
+      "scripts/acceptance/public-boundary-107-target.swift": "3e7d2c1aa426d9565b126c98aafadacfd8f0d76e"
+    },
+    "native": {
+      "system": "macOS 27.0 arm64 / Swift 6.4",
+      "testsReported": 48,
+      "suitesReported": 6,
+      "durationSeconds": 0.341,
+      "skipped": 0,
+      "status": "PASS",
+      "logSHA256": "0ad500052a26f0822d05d877f79ea306f328c7a2aa49c23e83d6b228ddad76d2",
+      "scope": "Isolated native source and AppKit regressions, no live fullscreen or signed installation claim"
+    },
+    "historyCases": [
+      "genuinely empty checkpoint",
+      "empty checkpoint and corrupt journal",
+      "partial-recovery checkpoint with empty recovered contents"
+    ],
+    "fullscreenFixture": "Independent target compiled. Entry and precondition failure now leave native fullscreen before general cleanup. Live desktop not run.",
+    "previousNativeArtifact": {
+      "run": 49795355418,
+      "artifact": 17004177120,
+      "source": "ba8b8f2d0997f47da73f6f387c27ee2efddea036",
+      "bytes": 70512123,
+      "sha256": "db642d923bd00039071759ba50a45e75b09577667de0695693d92ed6dcd958b8",
+      "nativeJob": "PASS",
+      "lyricsJob": "CANCELLED before runner assigned"
+    },
+    "latestBuildAttempt": {
+      "run": 49802005878,
+      "attempt": 1,
+      "job": 153454908249,
+      "runnerID": 0,
+      "steps": 0,
+      "result": "Cancelled before source compilation or GUI testing"
+    },
+    "closedCodeDefect": "NP-011-FEEDBACK-ENTRY-001",
+    "closedCodeDefectScope": "Original row hit, keyboard and normal/narrow window criteria satisfied. Formal 135 release and feedback preview separately pending."
   }
 }

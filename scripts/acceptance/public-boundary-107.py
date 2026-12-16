@@ -575,8 +575,9 @@ class Runner:
             manifest = json.loads(self.target_manifest.read_text())
             require(manifest["nonce"] == self.nonce and manifest["pid"] == self.target.pid
                     and self.target.poll() is None, "Fullscreen target changed", ScopeChanged)
-            if (manifest["windows"][-1]["nativeFullscreen"] is enter and
-                    any(e["command"] == command and e["kind"] == expected for e in manifest["events"])):
+            if (manifest["windows"][-1]["nativeFullscreen"] is enter
+                    and manifest["windows"][-1].get("fullscreenTransition") is None
+                    and (not enter or any(e["command"] == command and e["kind"] == expected for e in manifest["events"]))):
                 self.record(expected, manifest)
                 return manifest["windows"][-1]
             time.sleep(.15)
@@ -607,13 +608,24 @@ class Runner:
         self.record(label + "-windows", listing)
         raise RuntimeError("No unobstructed, actionable recovery panel: " + label)
 
+    def leave_owned_fullscreen(self):
+        if not self.target or self.target.poll() is not None or not self.target_manifest.is_file():
+            return
+        manifest = json.loads(self.target_manifest.read_text())
+        require(manifest["nonce"] == self.nonce and manifest["pid"] == self.target.pid
+                and manifest["birth"] == self.target_identity["birth"],
+                "Fullscreen cleanup target changed", ScopeChanged)
+        owned = manifest["windows"][-1]
+        if owned["nativeFullscreen"] or owned.get("fullscreenTransition") is not None:
+            self.fullscreen_transition(False)
+
     def fullscreen_quit(self, route):
         self.receipt["scope"] = "Native fullscreen quit refusal, then " + route
-        owned = self.fullscreen_transition(True)
-        window = owned["windowID"]
-        require(window in self.original and window in journal_records(self.journal(), self.target_identity,
-                set(self.original)), "Fullscreen target had no recovery obligation", Blocked)
         try:
+            owned = self.fullscreen_transition(True)
+            window = owned["windowID"]
+            require(window in self.original and window in journal_records(self.journal(), self.target_identity,
+                    set(self.original)), "Fullscreen target had no recovery obligation", Blocked)
             action = self.session("terminate", self.host)
             self.receipt["normalQuitRequests"].append({"label": "fullscreen-quit", "issued": action.get("issued"),
                 "accepted": action.get("accepted"), "unix": time.time()})
@@ -633,8 +645,7 @@ class Runner:
                 require(self.target.wait(timeout=10) == 0, "Target did not close normally")
                 self.receipt["cleanup"]["targetExitedNormally"] = True
         finally:
-            if self.target.poll() is None and json.loads(self.target_manifest.read_text())["windows"][-1]["nativeFullscreen"]:
-                self.fullscreen_transition(False)
+            self.leave_owned_fullscreen()
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
             if not journal_records(self.journal(), self.target_identity, set(self.original)):
@@ -808,6 +819,8 @@ class Runner:
         result = self.receipt["cleanup"]
         safe_to_unhide = not self.host_launch_requested or self.host_exited
         try:
+            if self.args.fullscreen_quit and self.target_identity:
+                self.leave_owned_fullscreen()
             if self.overview and self.target and self.target.poll() is None:
                 state = self.native("dock")
                 if state["visibility"] == "exposed" and state["marker"] == self.overview:
@@ -957,6 +970,27 @@ class Runner:
 
 
 def self_test():
+    fullscreen_cleanup_cases = 0
+    for fail_during_entry in (False, True):
+        runner = object.__new__(Runner)
+        runner.receipt = {}
+        runner.original = {}
+        cleanup_calls = []
+        runner.leave_owned_fullscreen = lambda: cleanup_calls.append(True)
+        def enter(_):
+            if fail_during_entry:
+                raise Blocked("entry-observation-timeout")
+            return {"windowID": 7}
+        runner.fullscreen_transition = enter
+        try:
+            runner.fullscreen_quit("return")
+        except Blocked as error:
+            expected = "entry-observation-timeout" if fail_during_entry else "Fullscreen target had no recovery obligation"
+            require(str(error) == expected, "Fullscreen cleanup replaced the original failure")
+            require(cleanup_calls == [True], "Fullscreen failure did not run its cleanup")
+            fullscreen_cleanup_cases += 1
+        else:
+            raise RuntimeError("A failed fullscreen precondition cannot qualify the product")
     nodes = [{"identifier": "np.quit.window-recovery." + name, "role": "AXButton", "actions": ["AXPress"],
               "enabled": True, "unobstructed": True} for name in ("keep", "retry")]
     require(recovery_buttons_visible(nodes), "The visible controls must be recognized")
@@ -1044,7 +1078,7 @@ def self_test():
             rejected += 1
     require(rejected == 6, "actual geometry rejection")
     print(json.dumps({"status": "PASS", "scope": "Offline runner predicates only; no native product qualification",
-                      "recoveryButtonCases": 6, "negativeControls": rejected, "pathIdentityCases": 6, "navigationCases": 8, "hostPermissionCases": 9}))
+                      "fullscreenFailureCleanupCases": fullscreen_cleanup_cases, "recoveryButtonCases": 6, "negativeControls": rejected, "pathIdentityCases": 6, "navigationCases": 8, "hostPermissionCases": 9}))
     return 0
 
 

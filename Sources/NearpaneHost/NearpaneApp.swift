@@ -495,8 +495,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     private var startupTask: Task<Void, Never>?
     private var terminationTask: Task<Void, Never>?
     private var terminationPreparation: ApplicationTerminationPreparation?
-    private var terminationFailureAlert: NSAlert?
-    private var windowRecoveryPanel: WindowRecoveryPanel?
+    private var terminationFailurePanel: WindowRecoveryPanel?
     private var terminationCommitted = false
     private var failedBeforeHostInitialization = false
     private var updater: ApplicationUpdater?
@@ -1013,18 +1012,14 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         // waiting for our reply can bypass the remaining work.
         guard terminationTask == nil else {
             if let failure = terminationPreparation?.failure {
-                if failure.stage == .windows {
-                    if let windowRecoveryPanel { windowRecoveryPanel.present() }
-                    else { presentWindowRecovery(failure, installing: false, retry: nil) }
-                    return .terminateCancel
-                }
-                presentTerminationFailure("\(failure.stage.rawValue)仍在收尾，请完成后重试退出。资料和窗口恢复任务会继续保留。")
+                if let terminationFailurePanel { terminationFailurePanel.present() }
+                else { presentTerminationFailure(failure) }
                 return .terminateCancel
             }
             return .terminateLater
         }
-        windowRecoveryPanel?.invalidate()
-        windowRecoveryPanel = nil
+        terminationFailurePanel?.invalidate()
+        terminationFailurePanel = nil
         let request = updater?.terminationGeneration
         let isCurrent: @MainActor () -> Bool = { [weak self] in
             request == nil || self?.updater?.terminationGeneration == request
@@ -1035,15 +1030,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             Logger(subsystem: "com.holdsnow.nearpane.alpha", category: "Termination")
                 .error("Quit refused stage=\(failure.stage.rawValue, privacy: .public) timeout=\(failure.timedOut, privacy: .public) reason=\(failure.reason)")
             sender.reply(toApplicationShouldTerminate: false)
-            switch failure.stage {
-            case .notebook: settingsNavigation.showNotebookLibrary()
-            case .update, .feedback: settingsNavigation.showApplicationServices()
-            case .windows:
-                presentWindowRecovery(failure, installing: request != nil, retry: retry)
-                return
-            case .startup, .profile, .configuration, .modules, .desktop: settingsNavigation.showGeneral()
-            }
-            presentTerminationFailure(failure.reason, installing: request != nil, retry: retry)
+            presentTerminationFailure(failure, installing: request != nil, retry: retry)
         }
         terminationPreparation = preparation
         terminationTask = Task {
@@ -1051,7 +1038,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             defer {
                 terminationTask = nil
                 terminationPreparation = nil
-                windowRecoveryPanel?.preparationDidFinish()
+                terminationFailurePanel?.preparationDidFinish()
                 DesktopOverviewShortcut.shared.refreshOwnership()
             }
             let ready = await prepareTermination(preparation, installation: request, stoppedHost: &stoppedHost)
@@ -1159,22 +1146,36 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }, operation: { modules?.prepareNotebookShutdown() != false })
     }
 
-    private func presentWindowRecovery(_ failure: ApplicationTerminationPreparation.Failure,
-                                       installing: Bool, retry: (@MainActor () -> Bool)?) {
-        guard passiveDisplayID == nil else { return }
+    private func presentTerminationFailure(_ failure: ApplicationTerminationPreparation.Failure,
+                                           installing: Bool = false, retry: (@MainActor () -> Bool)? = nil) {
+        guard passiveDisplayID == nil, !terminationCommitted else { return }
+        terminationFailurePanel?.invalidate()
         let boundary = modules?.boundary
-        let followsBoundary = !failure.timedOut && boundary?.recoveringAfterQuit == true
+        let followsBoundary = failure.stage == .windows && !failure.timedOut && boundary?.recoveringAfterQuit == true
             && boundary?.status == failure.reason
-        let panel = WindowRecoveryPanel(installing: installing, canResumeInstall: retry != nil, status: {
+        let detailsTitle: String?
+        switch failure.stage {
+        case .notebook: detailsTitle = "查看记事本"
+        case .update, .feedback:
+            // Without an install callback the retry action already opens this page.
+            detailsTitle = installing && retry == nil ? nil : (failure.stage == .update ? "查看更新" : "查看反馈")
+        default: detailsTitle = "查看设置"
+        }
+        let panel = WindowRecoveryPanel(installing: installing, canResumeInstall: retry != nil,
+                                       detailsTitle: detailsTitle, status: {
             if followsBoundary, let boundary, boundary.recoveringAfterQuit { return boundary.status }
             return failure.reason
         }) { [weak self] choice in
             guard let self else { return }
-            windowRecoveryPanel = nil
+            terminationFailurePanel = nil
             switch choice {
             case .keepWorking: break
             case .settings:
-                settingsNavigation.showGeneral()
+                switch failure.stage {
+                case .notebook: settingsNavigation.showNotebookLibrary()
+                case .update, .feedback: settingsNavigation.showApplicationServices()
+                case .startup, .profile, .windows, .configuration, .modules, .desktop: settingsNavigation.showGeneral()
+                }
                 showSettings()
             case .retry:
                 guard terminationTask == nil else { return }
@@ -1183,36 +1184,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                 } else { NSApp.terminate(nil) }
             }
         }
-        windowRecoveryPanel = panel
+        terminationFailurePanel = panel
         panel.present()
-    }
-
-    private func presentTerminationFailure(_ reason: String, installing: Bool = false,
-                                           retry: (@MainActor () -> Bool)? = nil) {
-        guard passiveDisplayID == nil, terminationFailureAlert == nil else { return }
-        showSettings()
-        let alert = NSAlert()
-        alert.messageText = installing ? "更新安装已暂缓" : "暂时无法退出 Nearpane"
-        alert.informativeText = reason
-        alert.addButton(withTitle: "继续使用")
-        alert.addButton(withTitle: installing ? (retry == nil ? "查看更新" : "继续安装") : "重试退出")
-        terminationFailureAlert = alert
-        let completed: (NSApplication.ModalResponse) -> Void = { [weak self] response in
-            guard let self else { return }
-            terminationFailureAlert = nil
-            guard response == .alertSecondButtonReturn else { return }
-            if installing {
-                // Do not overlap a timed-out save or reuse an expired callback.
-                if terminationTask == nil, retry?() == true { return }
-                settingsNavigation.showApplicationServices()
-                showSettings()
-            } else { NSApp.terminate(nil) }
-        }
-        if let window = settings?.window, window.attachedSheet == nil {
-            alert.beginSheetModal(for: window, completionHandler: completed)
-        } else {
-            completed(alert.runModal())
-        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {

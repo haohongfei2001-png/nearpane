@@ -13,6 +13,8 @@ import Foundation
     private var commandID = ""
     private var events: [[String: Any]] = []
     private var ready = false
+    private var fullscreenTransition: String?
+    private var exitAfterFullscreenEntry = false
 
     init(directory: URL, nonce: String) { self.directory = directory; self.nonce = nonce }
 
@@ -75,7 +77,8 @@ import Foundation
                     window.toggleFullScreen(nil)
                 }
             case "leave-fullscreen":
-                if let window = windows.last, window.styleMask.contains(.fullScreen) {
+                if fullscreenTransition == "entering" { exitAfterFullscreenEntry = true }
+                else if fullscreenTransition == nil, let window = windows.last, window.styleMask.contains(.fullScreen) {
                     window.toggleFullScreen(nil)
                 }
             case "finish":
@@ -102,7 +105,8 @@ import Foundation
              "identifier": "nearpane-boundary-owned-\(index)",
              "title": window.title, "frameAppKit": Self.rect(window.frame),
              "minimized": window.isMiniaturized, "visible": window.isVisible,
-             "onActiveSpace": window.isOnActiveSpace, "nativeFullscreen": window.styleMask.contains(.fullScreen)]
+             "onActiveSpace": window.isOnActiveSpace, "nativeFullscreen": window.styleMask.contains(.fullScreen),
+             "fullscreenTransition": window === windows.last ? fullscreenTransition as Any? ?? NSNull() : NSNull()]
         }
     }
 
@@ -135,8 +139,21 @@ import Foundation
 
     private static func rect(_ frame: CGRect) -> [Double] { [frame.minX, frame.minY, frame.width, frame.height] }
     func windowDidMove(_ notification: Notification) { record("windowDidMove") }
-    func windowDidEnterFullScreen(_ notification: Notification) { record("didEnterFullScreen") }
-    func windowDidExitFullScreen(_ notification: Notification) { record("didExitFullScreen") }
+    func windowWillEnterFullScreen(_ notification: Notification) { fullscreenTransition = "entering" }
+    func windowWillExitFullScreen(_ notification: Notification) { fullscreenTransition = "exiting" }
+    func windowDidEnterFullScreen(_ notification: Notification) {
+        fullscreenTransition = nil
+        record("didEnterFullScreen")
+        if exitAfterFullscreenEntry {
+            exitAfterFullscreenEntry = false
+            windows.last?.toggleFullScreen(nil)
+        }
+    }
+    func windowDidExitFullScreen(_ notification: Notification) {
+        fullscreenTransition = nil
+        exitAfterFullscreenEntry = false
+        record("didExitFullScreen")
+    }
     func windowDidResize(_ notification: Notification) { record("windowDidResize") }
     func windowDidMiniaturize(_ notification: Notification) { record("windowDidMiniaturize") }
     func windowDidDeminiaturize(_ notification: Notification) { record("windowDidDeminiaturize") }

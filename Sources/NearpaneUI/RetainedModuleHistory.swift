@@ -20,6 +20,9 @@ import NearpaneTray
         if !writing.isEmpty {
             do {
                 let saved = try await modules.retainedNotebookContents()
+                // A partial read cannot prove that an empty checkpoint has no
+                // history. Keep its existing read-only warning reachable.
+                if saved.partialJournalRecovery { available.formUnion(writing) }
                 if disabled.contains(BuiltinCatalog.memo),
                    saved.undatedBlocks.contains(where: { !$0.isEmpty }) ||
                    saved.days.contains(where: { $0.blocks.contains(where: { !$0.isEmpty }) }) {

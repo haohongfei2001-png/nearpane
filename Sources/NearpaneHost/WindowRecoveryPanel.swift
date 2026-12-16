@@ -1,8 +1,8 @@
 import AppKit
 import Observation
 
-/// A sheet can be stranded on the settings window's Space. Keep recovery
-/// reachable while the owner of a managed window is still in full screen.
+/// A sheet can be stranded on the settings window's Space. Keep every refused
+/// termination reachable while accepted saving or window recovery finishes.
 @MainActor
 final class WindowRecoveryPanel: NSPanel {
     enum Choice { case keepWorking, settings, retry }
@@ -10,10 +10,12 @@ final class WindowRecoveryPanel: NSPanel {
     private var completion: (@MainActor (Choice) -> Void)?
     private let detail = NSTextField(wrappingLabelWithString: "")
     let retryButton = NSButton()
+    let settingsButton = NSButton()
     private let readStatus: @MainActor () -> String
     var displayedStatus: String { detail.stringValue }
 
-    init(installing: Bool, canResumeInstall: Bool, status: @escaping @MainActor () -> String,
+    init(installing: Bool, canResumeInstall: Bool, detailsTitle: String? = "查看设置",
+         status: @escaping @MainActor () -> String,
          completion: @escaping @MainActor (Choice) -> Void) {
         self.completion = completion
         readStatus = status
@@ -31,7 +33,12 @@ final class WindowRecoveryPanel: NSPanel {
 
         let keep = NSButton(title: "继续使用", target: self, action: #selector(keepWorking))
         keep.keyEquivalent = "\r"
-        let settings = NSButton(title: "查看设置", target: self, action: #selector(openSettings))
+        settingsButton.title = detailsTitle ?? "查看设置"
+        settingsButton.target = self
+        settingsButton.action = #selector(openSettings)
+        settingsButton.bezelStyle = .rounded
+        settingsButton.isHidden = detailsTitle == nil
+        settingsButton.setAccessibilityIdentifier("np.quit.window-recovery.settings")
         retryButton.title = installing ? (canResumeInstall ? "继续安装" : "查看更新") : "重试退出"
         retryButton.bezelStyle = .rounded
         retryButton.target = self
@@ -40,7 +47,8 @@ final class WindowRecoveryPanel: NSPanel {
         retryButton.setAccessibilityIdentifier("np.quit.window-recovery.retry")
         keep.setAccessibilityIdentifier("np.quit.window-recovery.keep")
         retryButton.isEnabled = false
-        let actions = NSStackView(views: [settings, NSView(), keep, retryButton])
+        let actions = NSStackView(views: (detailsTitle == nil ? [] : [settingsButton])
+            + [NSView(), keep, retryButton])
         actions.spacing = 8
         detail.preferredMaxLayoutWidth = 380
         detail.setContentCompressionResistancePriority(.required, for: .vertical)

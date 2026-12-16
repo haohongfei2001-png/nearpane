@@ -106,4 +106,23 @@ extension ApplicationTerminationPreparationTests {
             #expect(choices == (action == "escape" || action == "close" ? [.keepWorking] : []))
         }
     }
+
+    @Test func recoveryCanOpenTheAffectedPageWhileAcceptedSavingFinishes() {
+        _ = NSApplication.shared
+        var choices: [WindowRecoveryPanel.Choice] = []
+        let panel = WindowRecoveryPanel(installing: false, canResumeInstall: false,
+                                        detailsTitle: "查看记事本", status: { "记事本保存尚未完成。" },
+                                        completion: { choices.append($0) })
+        #expect(!panel.retryButton.isEnabled && panel.settingsButton.isEnabled)
+        #expect(panel.settingsButton.title == "查看记事本")
+        panel.settingsButton.performClick(nil)
+        panel.preparationDidFinish()
+        panel.retryButton.performClick(nil)
+        #expect(choices == [.settings] && !panel.retryButton.isEnabled)
+
+        let expired = WindowRecoveryPanel(installing: true, canResumeInstall: false,
+                                          detailsTitle: nil, status: { "更新状态已变化。" }, completion: { _ in })
+        #expect(expired.settingsButton.superview == nil && expired.retryButton.title == "查看更新")
+        expired.invalidate()
+    }
 }
