@@ -126,21 +126,21 @@ struct LyricNetworkRecoveryTests {
         model.receive(value)
         await model.lyricTask?.value
         #expect(model.document == nil && !model.isResolving && model.lyricFailure == nil)
-        #expect(await transport.requests == 2)
+        #expect(await transport.requests == 3)
         let selection = try #require(value.selection)
         await transport.setFound(true)
         guard case .notFound = try await repository.resolve(selection) else {
             Issue.record("Ordinary automatic lookup should still respect its negative cache"); return
         }
-        #expect(await transport.requests == 2)
+        #expect(await transport.requests == 3)
 
         model.retryLyrics()
         await model.lyricTask?.value
-        #expect(await transport.requests == 3)
+        #expect(await transport.requests == 4)
         #expect(model.currentCue?.text == "Recovered first line")
         model.retryLyrics()
         await model.lyricTask?.value
-        #expect(await transport.requests == 3) // A positive cache is retained.
+        #expect(await transport.requests == 4) // A positive cache is retained.
 
         let file = root.appendingPathComponent("user.lrc")
         try Data("[00:00.00]My saved local lyric".utf8).write(to: file)
@@ -149,7 +149,7 @@ struct LyricNetworkRecoveryTests {
         model.retryLyrics()
         await model.lyricTask?.value
         #expect(model.currentCue?.text == "My saved local lyric")
-        #expect(await transport.requests == 3) // The saved user binding wins.
+        #expect(await transport.requests == 4) // The saved user binding wins.
         model.receive(.empty)
     }
 

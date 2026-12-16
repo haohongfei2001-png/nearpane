@@ -88,6 +88,11 @@ public final class LyricAppModel: ObservableObject {
     private var lastArtworkData: Data?
     private var artworkToken = UUID()
     private var leadCueCache: [LyricDomain.Cue] = []
+    private var displayLaneCache: [LyricDomain.Lane] = []
+    private var projectedSourceDocumentID: UUID?
+    // A script change updates the native full reader even though the saved
+    // source document identity and timing adjustment are deliberately unchanged.
+    private(set) var displayDocumentID: UUID?
     private var cueBoundaryCache: [Int64] = []
     // Keep controls under the pointer while a paused song receives its lyrics.
     // This is presentation-only: the repository result is still accepted normally.
@@ -233,7 +238,7 @@ public final class LyricAppModel: ObservableObject {
     }
     public var translationText: String? {
         guard settings.showTranslation, let cue = currentCue else { return nil }
-        let translations = document?.lanes.filter { $0.kind == .translation }.flatMap(\.cues) ?? []
+        let translations = displayLaneCache.filter { $0.kind == .translation }.flatMap(\.cues)
         if let linked = translations.first(where: { $0.linkedCueID == cue.id }) { return linked.text }
         guard let start = cue.sourceStartMS, leadCues.filter({ $0.sourceStartMS == start }).count == 1 else { return nil }
         return translations.first { $0.linkedCueID == nil && $0.sourceStartMS == start }?.text
@@ -241,7 +246,7 @@ public final class LyricAppModel: ObservableObject {
     public var backgroundText: String? {
         guard browsedCueIndex == nil else { return nil }
         let ids = Set(frame.presentedCues.map(\.cueID))
-        if let background = document?.lanes.filter({ $0.kind == .background }).flatMap(\.cues)
+        if let background = displayLaneCache.filter({ $0.kind == .background }).flatMap(\.cues)
             .first(where: { ids.contains($0.id) }) { return background.text }
         let focus = currentCue?.id
         return leadCues.first { ids.contains($0.id) && $0.id != focus }?.text
@@ -668,7 +673,13 @@ public final class LyricAppModel: ObservableObject {
         }
     }
     private func rebuildLeadCues() {
-        let cues = (document?.lanes.filter { $0.kind == .lead }.flatMap(\.cues) ?? [])
+        let projected = LyricScriptPresentation.lanes(document?.lanes ?? [], script: settings.chineseScript)
+        if projectedSourceDocumentID != document?.id || displayLaneCache != projected {
+            projectedSourceDocumentID = document?.id
+            displayDocumentID = document.map { _ in UUID() }
+        }
+        displayLaneCache = projected
+        let cues = displayLaneCache.filter { $0.kind == .lead }.flatMap(\.cues)
             .filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         let timedCues = document?.lanes.filter { $0.kind == .lead || $0.kind == .background }.flatMap(\.cues) ?? []
         cueBoundaryCache = Array(Set(timedCues.flatMap {
@@ -863,6 +874,10 @@ public final class LyricAppModel: ObservableObject {
     }
     private func settingsChanged(from previous: LyricSettings) {
         settings.save(to: defaults)
+        if settings.chineseScript != previous.chineseScript {
+            rebuildLeadCues()
+            pausedPanelContent = nil
+        }
         if settings.preferredPlayer != previous.preferredPlayer { clearPlaybackFeedback() }
         if settings.onlineLyrics != previous.onlineLyrics {
             let enabled = settings.onlineLyrics
