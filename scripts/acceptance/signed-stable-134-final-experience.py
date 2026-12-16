@@ -362,6 +362,40 @@ class Collection(Business):
 
 class Retention(Collection):
     """Exercise preservation of a real screenshot across module removal/reinstall."""
+    def installed_profile(self):
+        # First-run profile() remains strict and is called before installing
+        # screenshots. This later read intentionally requires the two actual
+        # installed packages and three enabled module choices.
+        root = self.support / "Nearpane Alpha Profiles"
+        require(root.resolve() == root, "Profile path unexpectedly contains an alias/link")
+        index = self.read_json(root / "profile-index.json")
+        active = index["active"]
+        require(index["format"] == 1 and str(uuid.UUID(active)) == active, "Invalid active profile generation")
+        generation = root / "generations" / active
+        require(generation == self.generation and (generation / "profile.version").read_bytes() == b"Nearpane P5.3\n",
+                "Profile changed after actual module installation")
+        config = self.read_json(generation / "Nearpane/host-configuration.json")
+        choices = sorted(config["modules"], key=lambda x: x["id"])
+        expected = {install.LYRICS, SCREEN, install.NOTEBOOK, install.FILES, install.TASKS}
+        require(len(choices) == len(expected) and {x["id"] for x in choices} == expected,
+                "Unexpected module choice identities")
+        require({x["id"] for x in choices if x["enabled"]} == {install.LYRICS, SCREEN, install.NOTEBOOK},
+                "Expected both downloaded modules and notebook to be enabled")
+        installed = generation / "Nearpane/Modules/Installed"
+        require({x.name for x in installed.iterdir()} == {install.LYRICS, SCREEN}, "Unexpected installed package set")
+        receipts = {}
+        for module in (install.LYRICS, SCREEN):
+            path = installed / module / "install-receipt.json"
+            actual = self.read_json(path)
+            item = next(x for x in self.catalog["modules"] if x["id"] == module)
+            require((actual["id"], actual["archiveSHA256"], actual["version"]) ==
+                    (module, item["sha256"], item["version"]), "Installed receipt differs from signed catalog")
+            self.signature(installed / module / item["bundleName"], item["bundleIdentifier"])
+            receipts[module] = (digest(path), actual["archiveSHA256"])
+        return {"root": str(root), "active": active, "moduleChoices": choices,
+                "musicInstallReceiptSHA256": receipts[install.LYRICS][0],
+                "musicArchiveSHA256": receipts[install.LYRICS][1]}
+
     def deliver(self, seq, saved):
         # No browser repeat: the identical signed package already passed that
         # business path. Stop only our synthetic fixture before module UI work.
@@ -373,7 +407,7 @@ class Retention(Collection):
         original = self.rows()
         require(len(original) == 1 and original[0][1] == seq, "Unexpected archive identity")
         before = digest(saved)
-        profile = self.profile()
+        profile = self.installed_profile()
         choices = {x["id"]: x["enabled"] for x in profile["moduleChoices"]}
         require(choices.get("com.holdsnow.nearpane.lyrictile") is True and
                 choices.get(SCREEN) is True, "Both actual module choices must be enabled")
@@ -386,9 +420,11 @@ class Retention(Collection):
                 saved.is_file() and digest(saved) == before and
                 json.loads(after[0][3])["sha256"] == before,
                 "Retained screenshot identity or bytes changed after reinstall")
-        final = self.profile()
+        final = self.installed_profile()
         require(final["active"] == profile["active"] and
-                final["musicArchiveSHA256"] == profile["musicArchiveSHA256"],
+                final["musicArchiveSHA256"] == profile["musicArchiveSHA256"] and
+                final["musicInstallReceiptSHA256"] == profile["musicInstallReceiptSHA256"] and
+                final["moduleChoices"] == profile["moduleChoices"],
                 "Module reinstall changed the active profile or music archive")
         self.show_tray(seq)
         self.receipt["retainedMedia"] = {"id": after[0][0], "sequence": seq,

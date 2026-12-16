@@ -1,8 +1,8 @@
 name: Nearpane 134 signed archive retention
 on:
   push:
-    branches: [qa/0.0.14-release-qualification]
-    paths: ['scripts/acceptance/**', '.github/workflows/qa-014-signed-*.yml']
+    branches: [qa/0.0.14-retention-replay]
+    paths: ['scripts/acceptance/signed-stable-134-final-experience.py', '.github/workflows/qa-014-signed-experience.yml']
 permissions:
   contents: write
 concurrency:
