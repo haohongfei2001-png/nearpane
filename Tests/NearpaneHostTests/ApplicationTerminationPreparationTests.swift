@@ -88,6 +88,50 @@ extension ApplicationTerminationPreparationTests {
         #expect(choices == [.retry])
     }
 
+    @Test func changingRecoveryStatusKeepsTheActionRowStableUntilGrowthIsNeeded() async throws {
+        _ = NSApplication.shared
+        let state = RecoveryStatusSample()
+        state.message = "正在恢复窗口。\n还有一扇窗口仍在原生全屏。\n请先返回普通桌面，再重试退出。"
+        var choices: [WindowRecoveryPanel.Choice] = []
+        let panel = WindowRecoveryPanel(installing: false, canResumeInstall: false,
+                                        status: { state.message }, completion: { choices.append($0) })
+        defer { panel.close() }
+        let content = try #require(panel.contentView)
+        content.layoutSubtreeIfNeeded()
+        panel.preparationDidFinish()
+        let initialFrame = panel.frame
+        let initialRetry = panel.retryButton.convert(panel.retryButton.bounds, to: nil)
+        let initialSettings = panel.settingsButton.convert(panel.settingsButton.bounds, to: nil)
+        #expect(!initialRetry.isEmpty && !initialSettings.isEmpty)
+        state.message = "窗口已恢复。"
+        for _ in 0..<100 where panel.displayedStatus != state.message { await Task.yield() }
+        #expect(panel.displayedStatus == state.message)
+        content.layoutSubtreeIfNeeded()
+        #expect(panel.frame == initialFrame)
+        #expect(panel.retryButton.convert(panel.retryButton.bounds, to: nil) == initialRetry)
+        #expect(panel.settingsButton.convert(panel.settingsButton.bounds, to: nil) == initialSettings)
+        #expect(panel.retryButton.isEnabled)
+
+        state.message = Array(repeating: "仍有窗口等待恢复，请稍后重试。", count: 8).joined(separator: "\n")
+        for _ in 0..<100 where panel.displayedStatus != state.message { await Task.yield() }
+        #expect(panel.displayedStatus == state.message)
+        content.layoutSubtreeIfNeeded()
+        let grownFrame = panel.frame
+        let grownRetry = panel.retryButton.convert(panel.retryButton.bounds, to: nil)
+        #expect(grownFrame.height > initialFrame.height)
+        #expect(grownFrame.width == initialFrame.width)
+        state.message = "所有窗口已恢复，请重试退出。"
+        for _ in 0..<100 where panel.displayedStatus != state.message { await Task.yield() }
+        #expect(panel.displayedStatus == state.message)
+        content.layoutSubtreeIfNeeded()
+        #expect(panel.frame == grownFrame)
+        #expect(panel.retryButton.convert(panel.retryButton.bounds, to: nil) == grownRetry)
+        #expect(panel.retryButton.isEnabled && choices.isEmpty)
+        panel.retryButton.performClick(nil)
+        panel.retryButton.performClick(nil)
+        #expect(choices == [.retry])
+    }
+
     @Test func dismissedOrSupersededRecoveryNeverReplaysAnInstall() {
         _ = NSApplication.shared
         for action in ["escape", "close", "superseded", "expired"] {
