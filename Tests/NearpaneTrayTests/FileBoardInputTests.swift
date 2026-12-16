@@ -197,13 +197,19 @@ struct FileBoardInputTests {
         try await until("copy is mounted") { board.input(file.id) != nil }
         let input = try #require(board.input(file.id))
         let point = board.point(input)
+        try board.requireTarget(input, at: point)
         try board.send(.leftMouseDown, at: point)
-        try #require(board.session.interaction != nil)
-        if orderOut { board.window.orderOut(nil) }
-        else { board.hosting.rootView = AnyView(Color.clear.frame(width: board.size.width, height: board.size.height)) }
-        try await until("the abandoned press retires") {
+        try #require(board.session.interaction != nil && input.isHoldingPointer)
+        if orderOut {
+            board.window.orderOut(nil)
+        } else {
+            board.hosting.rootView = AnyView(Color.clear.frame(width: board.size.width, height: board.size.height))
+        }
+        try await until("the abandoned press retires", diagnostics: {
+            "visible=\(board.window.isVisible), occlusion=\(board.window.occlusionState.rawValue), held=\(input.isHoldingPointer), projection=\(board.session.interaction != nil)"
+        }) {
             board.hosting.layoutSubtreeIfNeeded()
-            return board.session.interaction == nil && !input.isHoldingPointer
+            return (!orderOut || !board.window.isVisible) && board.session.interaction == nil && !input.isHoldingPointer
         }
         await board.module.importFiles(Array(board.sources.suffix(2)))
         board.mount(); board.window.orderFront(nil)
@@ -211,6 +217,21 @@ struct FileBoardInputTests {
         try await until("returning observes arrivals") { board.input(latest.id)?.visibleRect.height ?? 0 > 40 }
         try board.send(.leftMouseUp, at: point)
         #expect(board.receiver.ids.isEmpty && board.session.interaction == nil)
+
+        // A normal new press is not cancelled by stale lifecycle callbacks.
+        let current = try #require(board.input(latest.id))
+        let currentPoint = board.point(current)
+        try board.requireTarget(current, at: currentPoint)
+        try board.send(.leftMouseDown, at: currentPoint)
+        try #require(current.isHoldingPointer && board.session.interaction != nil)
+        // The notification alone does not mean a visible board was withdrawn.
+        NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: board.window)
+        try #require(board.window.isVisible && current.isHoldingPointer)
+        try board.send(.leftMouseUp, at: currentPoint)
+        try await until("a fresh click releases and submits once") {
+            board.session.interaction == nil && board.module.attachments == 0
+        }
+        #expect(board.receiver.ids == [latest.id])
     }
 
     @Test func nativeMenuRetainsQuickLookAndOnlyCancelsItsOriginalRequest() async throws {
