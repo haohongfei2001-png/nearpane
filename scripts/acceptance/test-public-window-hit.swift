@@ -135,7 +135,7 @@ private struct HitFailure: Error { let message: String }
                 try require(PublicReleaseUI.appKitPoint(quartz, primaryFrame: primary) == appKit,
                             "Primary-origin transform broke a stacked or negative display")
             }
-            try require(PublicReleaseUI.appKitPoint(CGPoint(x: .nan, y: 0), primaryFrame: primary) == nil,
+            try require(PublicReleaseUI.appKitPoint(CGPoint(x: CGFloat.nan, y: 0), primaryFrame: primary) == nil,
                         "Nonfinite point was accepted")
             try require(AXIsProcessTrusted(), "Native hit regression requires existing Accessibility access")
             guard let screen = NSScreen.screens.first else { throw HitFailure(message: "No live primary display") }
