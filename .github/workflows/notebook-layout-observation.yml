@@ -51,6 +51,19 @@ jobs:
               module.require(runner.target_manifest.is_file(), "Owned target did not start")
               initial = runner.observe()
               runner.target_identity = initial["target"]
+              deadline = time.monotonic()+5
+              while True:
+                  initial = runner.observe()
+                  module.require(initial["target"] == runner.target_identity,
+                      "Owned target changed before baseline", module.ScopeChanged)
+                  module.require(all(w["axFullscreen"] is False and w["axMinimized"] is False
+                      and w["appKitMinimized"] is False for w in initial["windows"]),
+                      "Initial target is not ordinary", module.ScopeChanged)
+                  if all(w["cgPresent"] is True and w["cgOnScreen"] is True
+                         and module.near(w["axFrame"], w["cgFrame"]) for w in initial["windows"]):
+                      break
+                  module.require(time.monotonic()<deadline, "Initial AX/WindowServer geometry did not settle")
+                  time.sleep(.1)
               runner.original = {w["windowID"]:w["axFrame"] for w in initial["windows"]}
               module.observed_frames(initial, runner.original)
               runner.record("baseline-initial", initial)
