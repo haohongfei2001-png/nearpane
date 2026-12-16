@@ -12,8 +12,11 @@ public struct LyricMatcher: LyricMatching {
         let candidateArtists = Set(candidateArtistNames)
         let targetArtists = Set(targetArtistNames)
         let artistKnown = !candidateArtists.isEmpty && !targetArtists.isEmpty
-        let artistMatch = artistKnown ? candidateArtistNames.first == targetArtistNames.first : nil
-        let primaryConflict = artistKnown && candidateArtists.isDisjoint(with: targetArtists)
+        let aliasMBID = candidateArtistNames.first.flatMap { candidate in
+            targetArtistNames.first.flatMap { target in Self.verifiedArtistAlias(candidate, target) }
+        }
+        let artistMatch = artistKnown ? (candidateArtistNames.first == targetArtistNames.first || aliasMBID != nil) : nil
+        let primaryConflict = artistKnown && candidateArtists.isDisjoint(with: targetArtists) && aliasMBID == nil
         let titleSimilarity = leftTitle.flatMap { left in rightTitle.map { right in
             if left != right, let lhs = localizedEdition(candidate.title),
                let rhs = localizedEdition(recording.title), lhs == rhs { return 1.0 }
@@ -22,7 +25,9 @@ public struct LyricMatcher: LyricMatching {
         let albumMatch: Bool? = {
             guard let left = candidate.album, let right = recording.album,
                   !left.isEmpty, !right.isEmpty else { return nil }
-            return Self.identityText(left) == Self.identityText(right)
+            let lhs = Self.identityText(left), rhs = Self.identityText(right)
+            guard !lhs.isEmpty, !rhs.isEmpty else { return nil }
+            return lhs == rhs
         }()
         let exactID = candidate.platformIDs.contains { left in
             recording.platformIDs.contains { right in
@@ -40,6 +45,7 @@ public struct LyricMatcher: LyricMatching {
         }()
         var reasons: [String] = []
         if exactID { reasons.append("exact_namespaced_id") }
+        if let aliasMBID { reasons.append("verified_artist_alias:" + aliasMBID) }
         if candidate.isrc?.uppercased() == recording.isrc?.uppercased(),
            let isrc = candidate.isrc, !isrc.isEmpty { reasons.append("same_isrc") }
         if versionConflict { reasons.append("version_markers_differ") }
@@ -55,6 +61,17 @@ public struct LyricMatcher: LyricMatching {
         guard !evidence.versionConflict, !evidence.mainArtistConflict else { return false }
         // IDs support identity, but do not override an incompatible recording duration or title.
         if let delta = evidence.durationDeltaMS, delta > 5_000 { return false }
+        // A verified artist alias identifies an artist, not a recording.
+        // Cross-name matches need exact title, compatible edition, and
+        // album + strict duration or an independent recording ID/ISRC.
+        // Do not silently accept a contradictory album or timing.
+        if evidence.reasons.contains(where: { $0.hasPrefix("verified_artist_alias:") }) {
+            guard evidence.titleSimilarity == 1, evidence.mainArtistMatch == true,
+                  evidence.albumMatch != false,
+                  evidence.durationDeltaMS.map({ $0 <= 2_000 }) ?? true else { return false }
+            if evidence.exactProviderIdentity || evidence.reasons.contains("same_isrc") { return true }
+            return evidence.albumMatch == true && evidence.durationDeltaMS != nil
+        }
         if evidence.exactProviderIdentity {
             return evidence.titleSimilarity.map { $0 == 1 } ?? true
         }
@@ -79,6 +96,50 @@ public struct LyricMatcher: LyricMatching {
         let simplified = normalized.applyingTransform(StringTransform(rawValue: "Traditional-Simplified"),
                                                        reverse: false) ?? normalized
         return RecordingText.normalize(simplified)
+    }
+
+    // Small, explicitly verified offline metadata table. MusicBrainz core
+    // artist names/aliases are CC0: https://musicbrainz.org/doc/MusicBrainz_Database
+    // Reviewed 2026-12-17. Preserve source artist text; use only for identity
+    // comparison and one targeted catalogue retry. Never transliterate or
+    // accept a partial name, legal name, search hint, or ambiguous group.
+    private static let verifiedArtistGroups: [(mbid: String, names: [String])] = [
+        // https://musicbrainz.org/artist/5957e45e-43a9-4d65-a558-8b19212a5b8b/aliases
+        // Canonical name and designated English / Chinese artist names.
+        (mbid: "5957e45e-43a9-4d65-a558-8b19212a5b8b",
+         names: ["旅行团", "The Life Journey", "旅行团乐队", "旅行團樂隊"]),
+        // https://musicbrainz.org/artist/9603c124-915d-4d64-809a-0814bdfab741
+        // Canonical name and Guo, Ding sort name; bilingual identity corroborated
+        // by https://www.iq.com/actor-info/%E9%83%AD%E9%A1%B6-guo-ding-214742405?lang=zh_cn
+        (mbid: "9603c124-915d-4d64-809a-0814bdfab741",
+         names: ["郭顶", "Guo, Ding", "Guo Ding"])
+    ]
+
+    private static func verifiedGroup(for normalizedName: String) -> (mbid: String, names: [String])? {
+        let groups = verifiedArtistGroups.filter { group in
+            group.names.contains { identityText($0) == normalizedName }
+        }
+        return groups.count == 1 ? groups.first : nil
+    }
+
+    private static func verifiedArtistAlias(_ left: String, _ right: String) -> String? {
+        guard left != right,
+              let lhs = verifiedGroup(for: left), let rhs = verifiedGroup(for: right),
+              lhs.mbid == rhs.mbid else { return nil }
+        return lhs.mbid
+    }
+
+    /// Only one explicitly verified cross-script name. Keep the playback
+    /// selection and recording fingerprint unchanged.
+    public static func verifiedArtistQuery(_ value: String) -> String? {
+        let primary = primaryArtistQuery(value) ?? value
+        let key = identityText(primary)
+        guard let group = verifiedGroup(for: key) else { return nil }
+        return group.names.first { name in
+            guard identityText(name) != key, containsHan(name) != containsHan(primary),
+                  let other = verifiedGroup(for: identityText(name)) else { return false }
+            return other.mbid == group.mbid
+        }
     }
 
     /// A narrower search variant for explicit collaboration credits. Don't
