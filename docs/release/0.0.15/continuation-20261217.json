@@ -42,7 +42,7 @@
       "head": "fe77b1db0f47bb9d93360f8e5550a3818446e003",
       "merge": "678fa2ede6088dea89783b2e9d4000f846c19a9e",
       "kind": "native input retirement fix",
-      "evidence": "Swift 6.4 exact CFRunLoop closure API typecheck, transparent nonactivating offscreen NSPanel mechanism test returned OBSERVER_RUNTIME_PASS; production FileBoardInput integration not yet run"
+      "evidence": "Swift 6.4 exact CFRunLoop closure API typecheck, transparent nonactivating offscreen NSPanel mechanism test returned OBSERVER_RUNTIME_PASS; production FileBoardInput integration not yet run Mechanism test separately executed: visible-kept, orderOut-retired-once, fresh-press-kept; actual FileBoardInput assertions pending."
     },
     {
       "pr": 87,
@@ -61,6 +61,60 @@
           "c9f4c9d083546703ff3e8b2fdec633e1da48ea8ba8c2ff8addcd7076cd8f90b1"
         ]
       }
+    },
+    {
+      "pr": 89,
+      "head": "f8aef426c496c88a80a5fca586adfc948b7e8a17",
+      "merge": "8f626613f10e30d88405f6ccd1c7fc484b6773ff",
+      "kind": "native system Screenshot verification fixture only",
+      "verified": "Mac Swift 6.4 typechecked exact Git-blob-verified screenshot probe and exact PairSystemCursor dependency, no selector launched; controlled cloud run required",
+      "not_passed": "interactive cancellation and product actual screenshot capture remain unverified"
+    },
+    {
+      "pr": 90,
+      "head": "5e88f8ec98fa10339a3bcade209a3d46917d6213",
+      "merge": "8fd310f904b8b1afb84a3501b41ffcdb423b6292",
+      "kind": "stable recovery controls and failure diagnostics",
+      "verified": "exact Git blob WindowRecoveryPanel.swift compiled and ran isolated AppKit non-presented panel, 420×158 kept on shorter message, retry/settings geometry identical, longer 420×238, short after growth preserved; retry action once. Exact AX helper typechecked. Python offline self-test passed by agent.",
+      "not_passed": "external native fullscreen return-retry/close-target/real signed app must be observed; stable geometry addresses known movement, blockage root not proven; no safety gates or window restore geometry changed."
+    },
+    {
+      "pr": 91,
+      "head": "f0a3a14a0dbe86dd70ddd82df5951829e7a620b6",
+      "merge": "c69c8b0f9a92fc7c7db59a77ed45d9bde84939a8",
+      "kind": "verified offline artist aliases and refreshed metadata validation",
+      "verified": {
+        "tests": 36,
+        "suites": 8,
+        "exit_code": 0,
+        "log_sha256": "000d5a24db288409aefa2ca57095702739cbbc47a61f6920eaa2fb82226329c3",
+        "actual_provider_resolution": {
+          "scope": "production LyricRepository with real LRCLIB, independent catalog metadata as selection; not real playback-side panel",
+          "records": [
+            {
+              "title": "逝去的歌",
+              "requested_artist": "旅行团",
+              "source_artist": "The Life Journey",
+              "record_id": "9958695",
+              "timing_level": "token",
+              "cue_count": 44,
+              "result": "document"
+            },
+            {
+              "title": "凄美地",
+              "requested_artist": "郭顶",
+              "source_artist": "Guo, Ding",
+              "record_id": "14370273",
+              "timing_level": "token",
+              "cue_count": 55,
+              "result": "document"
+            }
+          ],
+          "log_sha256": "725490c974495c6b38be67ba3d8570185252014aca1b72a5fc0be716badb6170",
+          "process_note": "Executable completed both real resolutions; wrapper afterward exited 1 due zsh read-only status variable. Explicit second command restored isolated manifest and removed probe source successfully. No lyrics included in evidence."
+        }
+      },
+      "remaining": "Only 2 reviewable groups, broader CC0 metadata or authorized catalog and playback validation still pending."
     }
   ],
   "source_probe": {
@@ -311,13 +365,32 @@
           }
         ]
       }
+    ],
+    "alias_metadata_observed": [
+      {
+        "id": 9958695,
+        "title": "逝去的歌",
+        "artist": "The Life Journey",
+        "album": "10 Day’s",
+        "duration": 294,
+        "synced": true
+      },
+      {
+        "id": 14370273,
+        "title": "凄美地",
+        "artist": "Guo, Ding",
+        "album": "飞行器的执行周期",
+        "duration": 251,
+        "synced": true
+      }
     ]
   },
   "remaining": [
     "P0 #82 exact return-recovery interaction and close-target route",
     "production FileBoardInput and partial notebook integration retry",
     "system Screenshot interactive cancellation and actual cross-screen use",
-    "licensed additional sources and verified cross-language artist aliases",
+    "licensed additional sources and broader verified cross-language artist aliases",
     "full host source, release signatures, notarization, clean install and real upgrade"
-  ]
+  ],
+  "development_head_before_final_receipt": "c69c8b0f9a92fc7c7db59a77ed45d9bde84939a8"
 }
