@@ -8,7 +8,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   picker:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 6
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -58,6 +58,9 @@ jobs:
                           report.update({"status": "INCOMPLETE", "reason": "owned-probe-timeout",
                               "desktopReadyForFollowingGUI": None})
                           receipt.write_text(json.dumps(report))
+          report = json.loads(receipt.read_text())
+          report.update({"runnerArchitecture": os.environ.get("RUNNER_ARCH"), "runnerOSLabel": "macos-26-intel"})
+          receipt.write_text(json.dumps(report, sort_keys=True))
           print(receipt.read_text())
           PY
       - name: Preserve metadata without images
