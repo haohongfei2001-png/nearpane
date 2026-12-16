@@ -80,22 +80,42 @@ struct WorkbenchPlacement {
 
     @MainActor init?(screen: ScreenGeometry, settings: DisplaySettings, edge: SurfaceEdge,
                      source: WorkbenchComposition, obstacles: [CGRect], wasCompact: Bool, floating: Bool,
-                     resizing: WorkbenchResizeGeometry? = nil, maximumWidth: Double? = nil) {
+                     resizing: WorkbenchResizeGeometry? = nil, maximumPanelThickness: Double? = nil) {
         guard let full = settings.panel(on: screen, fallbackEdge: edge),
               !source.preferences.isEmpty else { return nil }
         let safe = screen.visibleFrame
         let visible = CGRect(x: safe.x, y: safe.y, width: safe.width, height: safe.height)
         var strip = CGRect(x: full.x, y: full.y, width: full.width, height: full.height)
-        let widthBudget = !edge.isHorizontal && !floating && resizing == nil
-            ? maximumWidth.flatMap { $0.isFinite ? max(0, $0) : nil } : nil
+        let thicknessBudget = !floating && resizing == nil
+            ? maximumPanelThickness.flatMap { $0.isFinite ? max(0, $0) : nil } : nil
+        let widthBudget = edge.isHorizontal ? nil : thicknessBudget
+        let heightBudget = edge.isHorizontal ? thicknessBudget : nil
         // Keep normal controls readable. Below the existing temporary readable
         // workspace width, keep the real selector instead of clipping a board.
         let minimumWorkspaceWidth = 168.0
         let needsSpaceRail = widthBudget.map { $0 < minimumWorkspaceWidth && source.activeID != nil } == true
+        // Keep the selected tool available while it has a usable viewport.
+        // At smaller heights the original selector is preferable to a clipped
+        // editor, empty screenshot card or inaccessible playback controls.
+        let minimumWorkspaceHeight: Double
+        switch source.activeID {
+        case BuiltinCatalog.screenshots: minimumWorkspaceHeight = 76 + (source.modules?.trayFeedbackHeight ?? 0)
+        case BuiltinCatalog.files: minimumWorkspaceHeight = 76 + (source.modules?.fileFeedbackHeight ?? 0)
+        case BuiltinCatalog.memo, BuiltinCatalog.tasks: minimumWorkspaceHeight = 128
+        case BuiltinCatalog.clock: minimumWorkspaceHeight = WorkbenchViewport.columnWidth
+        case BuiltinCatalog.lyrics: minimumWorkspaceHeight = 104
+        default: minimumWorkspaceHeight = 144
+        }
+        let needsHeightRail = heightBudget.map { $0 < minimumWorkspaceHeight && source.activeID != nil } == true
         if !edge.isHorizontal, let requested = resizing?.thickness ?? widthBudget {
             let width = resizing == nil ? min(full.width, max(WorkbenchViewport.columnWidth, requested)) : max(1, requested)
             if edge == .right { strip.origin.x = strip.maxX - width }
             strip.size.width = width
+        }
+        if edge.isHorizontal, let requested = resizing?.thickness ?? heightBudget {
+            let height = resizing == nil ? min(full.height, max(WorkbenchViewport.columnWidth, requested)) : max(1, requested)
+            if edge == .top { strip.origin.y = strip.maxY - height }
+            strip.size.height = height
         }
         if floating, let origin = settings.floatingPosition {
             if edge.isHorizontal { strip.origin.y = min(visible.maxY - strip.height, visible.minY + origin.y) }
@@ -104,7 +124,7 @@ struct WorkbenchPlacement {
         var band: CGRect
         var constraintMessage: String?
         var ordinaryConstraintMessage: String?
-        var workspaceSuppressed = resizing?.viewport.workspaceSuppressed ?? needsSpaceRail
+        var workspaceSuppressed = resizing?.viewport.workspaceSuppressed ?? (needsSpaceRail || needsHeightRail)
         var needsAnchoredColumn = false
         if let resizing {
             band = edge.isHorizontal
@@ -129,7 +149,6 @@ struct WorkbenchPlacement {
         autoCompact = compact
         let column = resizing.map { $0.viewport.column != nil } ?? (compact || source.selection.prefersColumn)
         let anchorRight = edge != .left
-        let thickness = settings.committedPanelThickness(in: edge.isHorizontal ? safe.height : safe.width, edge: edge)
         let range = settings.panelExtentRange(for: edge.isHorizontal ? .panelHeight : .panelWidth, on: screen, edge: edge)
         var maximumThickness = range.upperBound
         if column {
@@ -211,7 +230,7 @@ struct WorkbenchPlacement {
                     }
                 }
             }
-            let height = edge.isHorizontal ? full.height : band.height
+            let height = band.height
             // Stage Manager can take every usable slot on this edge.
             // Do not manufacture a row over its thumbnails. The controller
             // keeps the selection and retries on the next geometry change.
@@ -219,7 +238,7 @@ struct WorkbenchPlacement {
             viewport = .init(width: width, height: min(safe.height, height),
                              column: anchorRight ? .right : .left, workspaceSuppressed: workspaceSuppressed)
         } else {
-            viewport = .init(width: max(1, band.width), height: band.height)
+            viewport = .init(width: max(1, band.width), height: band.height, workspaceSuppressed: workspaceSuppressed)
         }
         if let widthBudget {
             let preferred = column ? (source.activeID == nil ? WorkbenchViewport.columnWidth
@@ -232,10 +251,18 @@ struct WorkbenchPlacement {
                     : "当前应用需要更多宽度，侧栏已暂时变窄。空间恢复后会自动恢复保存的宽度。"
             }
         }
-        let visibleThickness = !edge.isHorizontal ? viewport.width : thickness
-        let minimumThickness = !edge.isHorizontal
-            ? min(range.lowerBound, resizing?.viewport.width ?? viewport.width, maximumThickness)
-            : range.lowerBound
+        if let heightBudget {
+            if heightBudget < WorkbenchViewport.columnWidth {
+                ordinaryConstraintMessage = "当前应用所需高度与按钮板无法同时容纳。已保留按钮，可调整停靠边缘或关闭窗口避让；原有尺寸与资料均已保留。"
+            } else if full.height > heightBudget {
+                ordinaryConstraintMessage = workspaceSuppressed
+                    ? "当前应用需要更多高度，呈现板已暂时收起并保留按钮。空间恢复后会自动还原。"
+                    : "当前应用需要更多高度，侧栏已暂时降低高度。空间恢复后会自动恢复保存的尺寸。"
+            }
+        }
+        let visibleThickness = !edge.isHorizontal ? viewport.width : viewport.height
+        let initialThickness = edge.isHorizontal ? resizing?.viewport.height : resizing?.viewport.width
+        let minimumThickness = min(range.lowerBound, initialThickness ?? visibleThickness, maximumThickness)
         resizeRange = minimumThickness...maximumThickness
         resizeGeometry = .init(band: band, viewport: viewport, thickness: visibleThickness)
         layout = source.measure(in: viewport, settings: settings, edge: edge).0

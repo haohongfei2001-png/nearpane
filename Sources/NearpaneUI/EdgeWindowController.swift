@@ -116,8 +116,8 @@ public final class EdgeWindowController: NSWindowController {
     }
     private var interactionHidden: Bool?
     var nativeStageThumbnailFrames: [CGRect] = []
-    var ordinaryWindowWidthLimit: Double?
-    private var appliedOrdinaryWindowWidthLimit: Double?
+    var ordinaryWindowThicknessLimit: Double?
+    private var appliedOrdinaryWindowThicknessLimit: Double?
     private var appliedStageThumbnailFrames: [CGRect] = []
     private var deferredAutomaticLayout = false
     var placementDidChange: ((String, CGRect) -> Void)?
@@ -354,13 +354,13 @@ public final class EdgeWindowController: NSWindowController {
         // Explicit selection, edge and topology changes still apply.
         // Resize already has its own fixed viewport and commit-on-release path.
         deferredAutomaticLayout = resizing == nil && samePlacement && source.activeID == appliedDomain &&
-            (nativeStageThumbnailFrames != appliedStageThumbnailFrames || ordinaryWindowWidthLimit != appliedOrdinaryWindowWidthLimit) &&
+            (nativeStageThumbnailFrames != appliedStageThumbnailFrames || ordinaryWindowThicknessLimit != appliedOrdinaryWindowThicknessLimit) &&
             (window as? EdgePanel)?.hasActiveContentInteraction == true
         let obstacles = deferredAutomaticLayout ? appliedStageThumbnailFrames : nativeStageThumbnailFrames
-        let widthLimit = deferredAutomaticLayout ? appliedOrdinaryWindowWidthLimit : ordinaryWindowWidthLimit
+        let thicknessLimit = deferredAutomaticLayout ? appliedOrdinaryWindowThicknessLimit : ordinaryWindowThicknessLimit
         guard let presentation = WorkbenchPlacement(screen: screen, settings: config, edge: edge,
                 source: source, obstacles: obstacles,
-                wasCompact: autoCompact, floating: floating, resizing: resizing, maximumWidth: widthLimit) else {
+                wasCompact: autoCompact, floating: floating, resizing: resizing, maximumPanelThickness: thicknessLimit) else {
             let blocked = !nativeStageThumbnailFrames.isEmpty && !source.preferences.isEmpty
             placementNeedsRecovery = blocked
             host.reportSidebarPlacement(blocked
@@ -373,7 +373,7 @@ public final class EdgeWindowController: NSWindowController {
         surface.setAccessibilityHelp(presentation.constraintMessage)
         placementNeedsRecovery = presentation.viewport.workspaceSuppressed
         appliedStageThumbnailFrames = obstacles
-        appliedOrdinaryWindowWidthLimit = widthLimit
+        appliedOrdinaryWindowThicknessLimit = thicknessLimit
         appliedDomain = source.activeID
         let layout = presentation.layout
         let frame = presentation.frame
@@ -439,12 +439,12 @@ public final class EdgeWindowController: NSWindowController {
         let settings = host.panelPresentationSettings(on: id)
         let original = settings.committedPanelThickness(in: edge.isHorizontal
             ? placement.screen.visibleFrame.height : placement.screen.visibleFrame.width, edge: edge)
-        // A user's requested width and the room temporarily lent to another
+        // A user's requested thickness and the room temporarily lent to another
         // application are different values. Release may already reapply the
         // ordinary-window budget; never save that automatic result instead.
-        let requestedOuterWidth = Double(value) + (display.viewport?.column == nil ? 0 : WorkbenchViewport.columnInset)
-        let ordinaryWidthLimited = !edge.isHorizontal && ordinaryWindowWidthLimit.map { $0 < requestedOuterWidth } == true
-        let committed = ordinaryWidthLimited
+        let requestedOuterThickness = Double(value) + (!edge.isHorizontal && display.viewport?.column != nil ? WorkbenchViewport.columnInset : 0)
+        let ordinaryThicknessLimited = ordinaryWindowThicknessLimit.map { $0 < requestedOuterThickness } == true
+        let committed = ordinaryThicknessLimited
             ? Double(value) : (presentedResizeGeometry?.thickness ?? Double(value))
         if value == start || committed.rounded() == start || original.rounded() == committed.rounded() {
             previewThickness = nil

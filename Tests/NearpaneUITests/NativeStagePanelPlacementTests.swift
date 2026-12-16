@@ -203,7 +203,7 @@ struct NativeStagePanelPlacementTests {
         let widthLimit = Double(original.width) - 40
         for index in 0..<48 {
             let narrow = index.isMultiple(of: 2)
-            if ordinaryWindow { controller.ordinaryWindowWidthLimit = narrow ? widthLimit : nil }
+            if ordinaryWindow { controller.ordinaryWindowThicknessLimit = narrow ? widthLimit : nil }
             else { controller.nativeStageThumbnailFrames = narrow ? [band] : [] }
             place()
             content.layoutSubtreeIfNeeded()
@@ -213,7 +213,7 @@ struct NativeStagePanelPlacementTests {
             #expect(panel.frame == original)
             #expect(modules.notebook.continuousText.isEmpty)
         }
-        if ordinaryWindow { controller.ordinaryWindowWidthLimit = widthLimit }
+        if ordinaryWindow { controller.ordinaryWindowThicknessLimit = widthLimit }
         else { controller.nativeStageThumbnailFrames = [band] }
         place()
         #expect(panel.frame == original && paper.hasMarkedText())

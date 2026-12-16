@@ -22,7 +22,8 @@ permissions:
   contents: read
 concurrency:
   group: stable-development-${{ github.ref }}
-  cancel-in-progress: true
+  # Keep exact-revision native evidence in progress while the next 015 candidate queues.
+  cancel-in-progress: ${{ github.ref_name != 'pro/stable-0.0.15-workflow' }}
 jobs:
   native:
     # Match the runner used by the successful frozen Stable qualification.
