@@ -1,4 +1,4 @@
-name: Frozen 015 lyric reader on Xcode 27
+name: Frozen 015 lyric reader on the normal native runner
 'on':
   workflow_dispatch: null
 permissions:
@@ -8,7 +8,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   lyric-reader:
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 12
     permissions:
       actions: read
@@ -51,7 +51,7 @@ jobs:
             'validation_tool_sha256': hashlib.sha256(pathlib.Path('verification/scripts/acceptance/qualify-development-artifact.py').read_bytes()).hexdigest(),
             'original_run_id': 49886996934,
             'original_artifact_id': 17041868909,
-            'runner_label': 'xcode-27',
+            'runner_label': 'macos-26',
             'runner_arch': os.environ['RUNNER_ARCH'],
             'machine_arch': output('uname', '-m'),
             'macos': output('sw_vers'),
@@ -113,7 +113,7 @@ jobs:
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       if: always()
       with:
-        name: Nearpane-lyric-selection-2c7a786-xcode27-${{ github.run_id }}
+        name: Nearpane-lyric-selection-2c7a786-native-${{ github.run_id }}
         path: evidence
         retention-days: 14
         if-no-files-found: error
