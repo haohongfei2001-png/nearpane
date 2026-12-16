@@ -33,6 +33,7 @@ jobs:
     timeout-minutes: 60
     outputs:
       check_lyrics: ${{ steps.reader_scope.outputs.check }}
+      lyric_source_ready: ${{ steps.source_tests.outcome == 'success' && steps.stable_package.outcome == 'success' }}
       package_id: ${{ steps.package.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -94,6 +95,7 @@ jobs:
           xcrun swiftc -O Sources/NearpaneTray/TraySequence.swift scripts/acceptance/tray-restoration-benchmark.swift -o "$RUNNER_TEMP/tray-restoration"
           "$RUNNER_TEMP/tray-restoration" | tee build/stable-development/tray-restoration.json
       - name: Verify shared host and module behavior
+        id: source_tests
         env:
           NEARPANE_VISUAL_V2_SAMPLE_DIR: build/stable-development/native-test-images
           NEARPANE_FILE_BOARD_POINTER_FIXTURE: ${{ github.ref_name == 'pro/stable-0.0.15-workflow' && '1' || '0' }}
@@ -150,6 +152,7 @@ jobs:
           python3 scripts/verify-packages.py build/debug/Nearpane.app > build/stable-development/package.json
           git rev-parse HEAD > build/stable-development/source-revision.txt
       - name: Assemble the Stable preset for isolated native use
+        id: stable_package
         if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         run: |
           set -o pipefail
@@ -306,7 +309,9 @@ jobs:
     # A clean desktop and the exact uploaded ZIP, without reusing the
     # settings, player state or clipboard of the workbench tests.
     needs: native
-    if: needs.native.outputs.check_lyrics == 'true'
+    # The exact package's independent reader exercise remains meaningful if a
+    # later, unrelated desktop scenario fails. Native still fails its own job.
+    if: ${{ !cancelled() && needs.native.outputs.check_lyrics == 'true' && needs.native.outputs.lyric_source_ready == 'true' && needs.native.outputs.package_id != '' }}
     runs-on: macos-26
     timeout-minutes: 12
     permissions:
