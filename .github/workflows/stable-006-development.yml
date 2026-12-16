@@ -366,7 +366,7 @@ jobs:
             scripts/acceptance
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: d91a1f6cdc656b45e7b9dabcc6cd83dae0eb8bd9
+          ref: 86279b36806c84053492d826c0e4d54605da767b
           path: qa
           sparse-checkout: audit
           persist-credentials: false
@@ -382,10 +382,17 @@ jobs:
             --source "$GITHUB_SHA" --artifact-sha256 "$DIGEST" --output "$RUNNER_TEMP/package.zip" > evidence/qualification.json
           ditto -x -k "$RUNNER_TEMP/package.zip" "$RUNNER_TEMP/reader"
           codesign --verify --deep --strict "$RUNNER_TEMP/reader/Nearpane.app"
+      - name: Prepare native lyric OCR before desktop interaction
+        run: |
+          mkdir -p evidence
+          git -C qa rev-parse HEAD > evidence/qa-revision.txt
+          python3 qa/audit/prepare_lyric_ocr.py \
+            --binary "$RUNNER_TEMP/nearpane-lyric-ocr" --output "$PWD/evidence/ocr-preparation"
       - name: Exercise native seek, drag selection, both scroll edges and Copy in Apple Music
         env:
           NP_TEST_LYRIC_RANGE: '1'
           NP_TEST_LYRIC_EDGE: '1'
+          NP_LYRIC_OCR_BINARY: ${{ runner.temp }}/nearpane-lyric-ocr
         run: |
           export APP="$RUNNER_TEMP/reader/Nearpane.app"
           open "$APP"
