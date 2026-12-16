@@ -42,9 +42,9 @@ on:
         description: Exact private test appcast hash (upgrade only)
         type: string
       upgrade_install_mode:
-        description: Real prepared update action (ordinary quit or install and automatically reopen)
+        description: Real update action; recovery checks cancel/HTTP503/restart before immediate install
         type: choice
-        options: [on-quit, immediate]
+        options: [on-quit, immediate, recovery]
         default: on-quit
 permissions:
   contents: read
@@ -105,6 +105,7 @@ jobs:
           python3 scripts/test-public-release.py
           python3 scripts/test-public-install-smoke.py
           python3 scripts/test-update-appcast.py
+          python3 scripts/acceptance/test-private-upgrade-recovery.py
           python3 scripts/test-private-upgrade.py
       - name: Verify optimized application compilation before the full suite
         run: |

@@ -75,6 +75,82 @@ def validate_target(args, revision):
 NS = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
 HOSTS = Path("/etc/hosts")
 SYSTEM_KEYCHAIN = "/Library/Keychains/System.keychain"
+TRANSFER_MODES = ("normal", "slow", "unavailable")
+
+
+def transfer_mode(work):
+    mode = json.loads((work / "transfer-mode.json").read_bytes())["mode"]
+    require(mode in TRANSFER_MODES, "Unknown isolated transfer mode")
+    return mode
+
+
+class UpgradeRequestHandler(http.server.BaseHTTPRequestHandler):
+    """Serve only the fixed feed/archive; faults change transport, never signed bytes."""
+    fixture_work = None
+    archive_path = None
+    request_lock = threading.Lock()
+    slow_chunk_bytes = 8 * 1024
+    slow_chunk_seconds = .1
+    slow_limit_seconds = 120
+
+    def log_message(self, *_): pass
+    def do_HEAD(self): self.respond(False)
+    def do_GET(self): self.respond(True)
+
+    def record(self, entry):
+        with self.request_lock, (self.fixture_work / "requests.jsonl").open("a") as stream:
+            stream.write(json.dumps(entry) + "\n")
+
+    def respond(self, body):
+        route = urllib.parse.urlsplit(self.path)
+        path = route.path
+        routes = {FEED_PATH: self.fixture_work / "appcast.xml",
+                  self.archive_path: self.fixture_work / TARGET_NAME}
+        item = routes.get(path)
+        if self.headers.get("Host", "").split(":")[0] != HOSTNAME or item is None or route.query or route.fragment:
+            self.send_error(404)
+            return
+        mode = transfer_mode(self.fixture_work) if path == self.archive_path else "normal"
+        status = 503 if mode == "unavailable" else 200
+        raw = b"Temporary isolated update transport failure\n" if status == 503 else item.read_bytes()
+        entry = {"requestID": str(time.time_ns()), "path": path, "method": self.command,
+                 "mode": mode, "status": status, "byteCount": 0, "expectedBytes": len(raw),
+                 "sha256": hashlib.sha256(raw).hexdigest(), "complete": False,
+                 "clientDisconnected": False, "at": install.now(), "event": "started"}
+        self.record(entry)
+        self.send_response(status)
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Content-Type", "application/xml" if path == FEED_PATH else "application/octet-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        try:
+            if body and mode == "slow":
+                deadline = time.monotonic() + self.slow_limit_seconds
+                for offset in range(0, len(raw), self.slow_chunk_bytes):
+                    if time.monotonic() >= deadline:
+                        entry["stoppedByFixture"] = "bounded_transport_timeout"
+                        break
+                    if transfer_mode(self.fixture_work) != mode:
+                        entry["stoppedByFixture"] = "mode_changed"
+                        break
+                    chunk = raw[offset:offset + self.slow_chunk_bytes]
+                    self.wfile.write(chunk)
+                    self.wfile.flush()
+                    entry["byteCount"] += len(chunk)
+                    # Deliberately model a slow network so the real cancellation
+                    # control is available; this is not a UI-readiness sleep.
+                    time.sleep(self.slow_chunk_seconds)
+            elif body:
+                self.wfile.write(raw)
+                self.wfile.flush()
+                entry["byteCount"] = len(raw)
+            entry["complete"] = not body or entry["byteCount"] == len(raw)
+        except (BrokenPipeError, ConnectionResetError, ssl.SSLError) as error:
+            entry["clientDisconnected"] = True
+            entry["transportError"] = type(error).__name__
+        finally:
+            entry.update(event="finished", finishedAt=install.now())
+            self.record(entry)
 
 
 def hosted():
@@ -96,33 +172,9 @@ def serve(work, source):
     require(work.resolve() == work and work.stat().st_uid == uid and
             work.name == "private-https" and work.parent.name.startswith("nearpane-install-"),
             "Unexpected fixture directory")
-    routes = {FEED_PATH: work / "appcast.xml", target_path(source): work / TARGET_NAME}
-
-    class Handler(http.server.BaseHTTPRequestHandler):
-        def log_message(self, *_): pass
-        def do_HEAD(self): self.respond(False)
-        def do_GET(self): self.respond(True)
-        def respond(self, body):
-            path = urllib.parse.urlsplit(self.path).path
-            item = routes.get(path)
-            if self.headers.get("Host", "").split(":")[0] != HOSTNAME or item is None:
-                self.send_error(404)
-                return
-            raw = item.read_bytes()
-            self.send_response(200)
-            self.send_header("Content-Length", str(len(raw)))
-            self.send_header("Content-Type", "application/xml" if path == FEED_PATH else "application/octet-stream")
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            complete = False
-            try:
-                if body: self.wfile.write(raw)
-                complete = True
-            finally:
-                with (work / "requests.jsonl").open("a") as f:
-                    f.write(json.dumps({"path": path, "method": self.command, "byteCount": len(raw) if body and complete else 0,
-                        "sha256": hashlib.sha256(raw).hexdigest(), "complete": complete,
-                        "at": install.now()}) + "\n")
+    class Handler(UpgradeRequestHandler):
+        fixture_work = work
+        archive_path = target_path(source)
 
     class IPv6Server(http.server.ThreadingHTTPServer):
         address_family = socket.AF_INET6
@@ -152,6 +204,7 @@ class PrivateHTTPS:
         self.work.mkdir(mode=0o700)
         shutil.copyfile(feed, self.work / "appcast.xml")
         shutil.copyfile(archive, self.work / TARGET_NAME)
+        self.set_transfer_mode("slow" if smoke.args.install_mode == "recovery" else "normal")
         self.original = HOSTS.read_bytes()
         require(not re.search(rb"(?m)^[^#\n]*\bnearpane\.com\b", self.original),
                 "Runner already overrides the production hostname")
@@ -240,6 +293,12 @@ class PrivateHTTPS:
     def requests(self):
         p = self.work / "requests.jsonl"
         return [json.loads(line) for line in p.read_text().splitlines()] if p.exists() else []
+
+    def set_transfer_mode(self, mode):
+        require(mode in TRANSFER_MODES, "Unknown isolated transfer mode")
+        pending = self.work / "transfer-mode.pending"
+        pending.write_text(json.dumps({"mode": mode}) + "\n")
+        pending.replace(self.work / "transfer-mode.json")
 
     def cleanup(self):
         errors = []
@@ -483,6 +542,135 @@ class Upgrade(install.Smoke):
             return "choice"
         return False
 
+    @staticmethod
+    def action_title(node):
+        return (node or {}).get("AXTitle", "") or (node or {}).get("AXDescription", "")
+
+    @staticmethod
+    def visible_text(rows):
+        return " ".join(str(n.get(k, "")) for n in rows for k in ("AXTitle", "AXDescription", "value"))
+
+    def request_update_until(self, label, observed):
+        """Use each currently offered native action once, then await its real result."""
+        self.settings()
+        checked = downloaded = False
+        last_rows = []
+        def advance():
+            nonlocal checked, downloaded, last_rows
+            last_rows = self.tree()
+            if observed(last_rows):
+                return last_rows
+            require(not self.node("np.update.install-now", last_rows) and
+                    self.action_title(self.node("np.update.primary", last_rows)) != "安装并重新打开",
+                    "Faulted download unexpectedly reached installation readiness")
+            primary = self.node("np.update.primary", last_rows)
+            if self.action_title(primary) == "下载更新" and not downloaded:
+                self.press("np.update.primary")
+                downloaded = True
+            elif self.node("np.update.check", last_rows) and not checked:
+                self.press("np.update.check")
+                checked = True
+            return False
+        try:
+            rows = until(advance, 90, label + " did not reach the required native update state")
+            self.write(label + "-native-tree.json", rows)
+            return rows
+        finally:
+            self.write(label + "-request.json", {"checkRequested": checked,
+                "downloadRequested": downloaded, "lastNativeTree": last_rows})
+
+    def acknowledge_result_and_wait_idle(self, label):
+        acknowledged = False
+        def idle():
+            nonlocal acknowledged
+            rows = self.tree()
+            require(not self.node("np.update.install-now", rows) and
+                    self.action_title(self.node("np.update.primary", rows)) != "安装并重新打开",
+                    "Unsuccessful transfer unexpectedly prepared an installation")
+            if self.action_title(self.node("np.update.primary", rows)) == "知道了" and not acknowledged:
+                self.press("np.update.primary")
+                acknowledged = True
+                return False
+            return rows if self.node("np.update.check", rows) else False
+        rows = until(idle, 20, label + " did not return to an enabled update check")
+        self.write(label + "-idle-native-tree.json", rows)
+
+    def verify_preserved_predecessor(self, label):
+        old = self.active_identity
+        require(old is not None, "No predecessor remains after unsuccessful update")
+        observed = self.observe(label + "-processes")
+        require(observed["matchingPIDs"] == [old["pid"]], "Predecessor process changed during unsuccessful update")
+        identity = json.loads(self.run(label + "-identity", [self.session, "inspect", old["pid"]],
+                                      required=False, log=False).stdout)
+        require(identity.get("ok") is True and identity.get("target") == old,
+                "Predecessor PID, process birth or live signature changed")
+        package = self.verify_app(self.app, BASE_VERSION, BASE_BUILD, BASE_SOURCE)
+        require(all(self.receipt["baseline"][key] == value for key, value in package.items()),
+                "Unsuccessful update changed the installed predecessor")
+        profile = self.profile()
+        require(profile == self.baseline_profile and self.writer_held(),
+                "Unsuccessful update changed the profile/modules or lost its writer")
+        self.notebook()
+        require(MARKER in self.node("notebook-editor-document").get("value", ""),
+                "Unsuccessful update lost the actual notebook content")
+        self.write(label + "-preservation.json", {"process": old, "package": package,
+            "profile": profile, "notebookFiles": self.notebook_files(), "actualNotebookReadback": "PASS"})
+
+    def verify_download_recovery(self, server):
+        # This intentionally exercises the unmodified public predecessor's
+        # update client. It is not a claim about a future candidate-to-next update.
+        self.receipt["recoveryScope"] = f"public {BASE_BUILD} download cancellation, HTTP503 and retry toward {TARGET_BUILD}"
+        until(lambda: self.notebook_files_if_saved(), 10, "Pre-update note was not saved")
+        route = target_path(self.target_source)
+        def slow_download(rows):
+            return self.action_title(self.node("np.update.secondary", rows)) == "取消下载" and any(
+                r["method"] == "GET" and r["path"] == route and r.get("mode") == "slow"
+                for r in server.requests())
+        self.request_update_until("recovery-cancellable-download", slow_download)
+        self.press("np.update.secondary")
+        self.acknowledge_result_and_wait_idle("recovery-cancel")
+        interrupted = until(lambda: next((r for r in server.requests()
+            if r["method"] == "GET" and r["path"] == route and r.get("mode") == "slow"
+            and r.get("event") == "finished" and r.get("clientDisconnected")
+            and not r["complete"] and 0 < r["byteCount"] < r["expectedBytes"]), None),
+            15, "The real cancel action did not interrupt the slow transfer")
+        self.receipt["cancelledTransfer"] = interrupted
+        self.verify_preserved_predecessor("recovery-after-cancel")
+        self.receipt["checks"]["realDownloadCancelPreservesPredecessorAndData"] = "PASS"
+        self.save()
+
+        server.set_transfer_mode("unavailable")
+        request_start = len(server.requests())
+        def transport_error(rows):
+            return "更新未完成" in self.visible_text(rows) and any(
+                r["method"] == "GET" and r["path"] == route and r.get("status") == 503
+                and r.get("event") == "finished" for r in server.requests()[request_start:])
+        rows = self.request_update_until("recovery-HTTP503", transport_error)
+        self.receipt["downloadFailureObserved"] = {"httpStatus": 503,
+            "nativeStatus": [n for n in rows if n.get("id") in ("np.update.status", "np.update.embedded")]}
+        self.acknowledge_result_and_wait_idle("recovery-HTTP503")
+        self.verify_preserved_predecessor("recovery-after-HTTP503")
+        self.receipt["checks"]["realHTTP503PreservesPredecessorAndData"] = "PASS"
+        before_restart = self.active_identity
+        self.terminate("recovery-failure-normal-exit")
+        self.receipt["checks"]["failedUpdateNormalExitAndWriterRelease"] = "PASS"
+        require(self.launch("recovery-failure-restart", require_window=False) == self.baseline_profile,
+                "Failed update restart changed the original profile")
+        require(any(self.active_identity[k] != before_restart[k] for k in ("pid", "birthSeconds", "birthMicros")),
+                "Failed update restart was not a new process")
+        self.verify_preserved_predecessor("recovery-after-failure-restart")
+        self.receipt["checks"]["failedUpdateNormalRestartAndNotebookReadback"] = "PASS"
+        self.settings()
+        self.acknowledge_result_and_wait_idle("recovery-restart")
+        server.set_transfer_mode("normal")
+        require(digest(server.work / TARGET_NAME) == self.args.zip_sha256 and
+                digest(server.work / "appcast.xml") == self.args.feed_sha256,
+                "Recovery must retain the original signed archive and feed bytes")
+        # A fresh normal user check, followed by the unchanged successful
+        # download/install path, proves recovery beyond merely dismissing errors.
+        self.press("np.update.check")
+        self.save()
+
     def stage_update(self,server):
         self.settings()
         state=False
@@ -577,6 +765,9 @@ class Upgrade(install.Smoke):
             require(self.runtime_app==self.app,"Predecessor is translocated, cannot qualify in-place update")
             old=self.active_identity
             self.write_note()
+            if self.args.install_mode == "recovery":
+                self.verify_download_recovery(server)
+                old = self.active_identity
             self.stage_update(server)
             self.receipt["notebookFilesBeforeQuit"]=until(lambda:self.notebook_files_if_saved(),10,
                 "Accepted edit did not reach persistent notebook data before quit")
@@ -585,7 +776,7 @@ class Upgrade(install.Smoke):
             # Sparkle to perform the real in-place replacement.
             immediate_started=None
             before=None
-            if self.args.install_mode=="immediate":
+            if self.args.install_mode in ("immediate", "recovery"):
                 immediate_started=time.time()
                 self.install_immediately()
             else:
@@ -624,6 +815,9 @@ class Upgrade(install.Smoke):
             self.terminate("updated-normal-exit")
             self.receipt["checks"]["updatedNormalExitAndWriterRelease"]="PASS"
             self.receipt["status"]=f"PASS_REAL_SPARKLE_PRIVATE_{BASE_BUILD}_TO_{TARGET_BUILD}" + ("_IMMEDIATE" if immediate_started is not None else "")
+            if self.args.install_mode == "recovery":
+                self.receipt["checks"]["realRetryAfterCancelAndHTTP503CompletesUpgrade"] = "PASS"
+                self.receipt["status"] += "_AFTER_CANCEL_AND_HTTP503"
             self.receipt["productOutcome"]="PASS"
             self.save()
 
@@ -639,7 +833,8 @@ def main():
     parser.add_argument("--feed-asset-id",type=int,required=True)
     parser.add_argument("--feed-sha256",required=True)
     parser.add_argument("--expected-source",required=True)
-    parser.add_argument("--install-mode",choices=("on-quit","immediate"),default="on-quit")
+    parser.add_argument("--install-mode", choices=("on-quit", "immediate", "recovery"), default="on-quit",
+                        help="recovery: actual download cancellation and HTTP503, normal restart, then successful immediate upgrade")
     parser.add_argument("--output",type=Path,required=True)
     args=parser.parse_args()
     validate_target(args, os.environ.get("GITHUB_SHA"))

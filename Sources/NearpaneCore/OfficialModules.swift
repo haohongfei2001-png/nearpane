@@ -113,7 +113,7 @@ public final class OfficialModuleStore {
     @ObservationIgnored private var mutations: [String: UInt64] = [:]
 
     #if DEBUG
-    // Unpublished build 135 has no public downloads. Only its isolated test
+    // An unpublished build has no public downloads. Only its isolated test
     // package carries these two reviewed archives. Never relabel their signed
     // manifests, change the Host catalog or admit an ad-hoc module signature.
     @ObservationIgnored private var developmentArchives: [String: OfficialModuleArtifact] = [:]
@@ -136,7 +136,7 @@ public final class OfficialModuleStore {
         let catalog = file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(OfficialModuleCatalog.self, from: $0) }
         let build = Int(bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
         #if DEBUG
-        if build == 135, PublicReleasePreset.version == "0.0.15",
+        if build == PublicReleasePreset.build, PublicReleasePreset.version == "0.0.15",
            let directory = bundle.resourceURL?.appendingPathComponent("DevelopmentModules"),
            FileManager.default.fileExists(atPath: directory.path) {
             self.init(root: root, catalog: catalog, hostBuild: build, bundledDirectory: directory)
