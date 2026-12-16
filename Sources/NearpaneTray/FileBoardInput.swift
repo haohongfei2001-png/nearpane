@@ -227,7 +227,7 @@ struct FileBoardInput: NSViewRepresentable {
                     }
                 }) {
                 pressVisibilityObserver = observer
-                CFRunLoopAddObserver(CFRunLoopGetMain(), observer, kCFRunLoopCommonModes)
+                CFRunLoopAddObserver(CFRunLoopGetMain(), observer, CFRunLoopMode.commonModes)
             }
             pressObservers.append(center.addObserver(forName: NSApplication.didResignActiveNotification,
                 object: NSApp, queue: .main) { [weak self] _ in
