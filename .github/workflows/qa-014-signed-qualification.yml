@@ -1,10 +1,8 @@
 name: Nearpane 134 frozen clean install and ordinary-exit qualification
 on:
   push:
-    branches: [qa/0.0.14-install-process-identity]
-    paths:
-      - '.github/workflows/qa-014-signed-qualification.yml'
-      - 'scripts/acceptance/**'
+    branches: [qa/0.0.14-release-qualification]
+    paths: ['scripts/acceptance/**', '.github/workflows/qa-014-signed-*.yml']
 permissions:
   contents: write
 # Separate from the earlier queued immediate-relaunch replay. Do not cancel it.
@@ -29,9 +27,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/acceptance/public-000-install-smoke.py \
-            --release-id 482503975 --asset-id 882529454 \
-            --sha256 288f198e232fc3d1eccbd988889dbc8fd956163f0e369e1a48e39d8b6d9a7f07 \
-            --expected-source 44705bd8a313ba62951f1d0a574a7ee5e9a93301 --qualification-driver \
+            --release-id 485186923 --asset-id 891592034 \
+            --sha256 4a2d9e2f50a0ebfa6abc38fe0b50764fc93e0492152a558f87f4348d84d179a2 \
+            --expected-source 155bafa29a4e2842da0077021394c45cd884503f --qualification-driver \
             --output build/public-000-install-evidence
       - name: Preserve installation evidence
         if: always()
@@ -40,9 +38,13 @@ jobs:
           name: Nearpane-134-clean-install-replay-${{ github.run_id }}
           path: build/public-000-install-evidence
           if-no-files-found: warn
-  normal-exit-upgrade:
+  real-sparkle-upgrade:
     runs-on: macos-26
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        install_mode: [on-quit, immediate]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -57,16 +59,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/acceptance/private-upgrade-smoke.py \
-            --release-id 482503975 --zip-asset-id 882529456 \
-            --zip-sha256 6783a82baf98da8c6fa437452848ea1c40c7471fb67d12fd63d48d21f696294a \
-            --feed-asset-id 882529457 \
-            --feed-sha256 470b0bd73bc80b836f52857380adda666ab815aed0fd99239e1a59f95659a6b8 \
-            --expected-source 44705bd8a313ba62951f1d0a574a7ee5e9a93301 --install-mode on-quit \
+            --release-id 485186923 --zip-asset-id 891592039 \
+            --zip-sha256 feab0bca163e09b585fee0937e34da5b4cc5f28c7f5cc575db30fc7411346f36 \
+            --feed-asset-id 891592029 \
+            --feed-sha256 464415c7431a5e4957f7ba717519ee48e3a5a2c941f2bfb3dd3efe7d265efcc0 \
+            --expected-source 155bafa29a4e2842da0077021394c45cd884503f --install-mode ${{ matrix.install_mode }} \
             --qualification-driver --output build/private-upgrade-evidence
       - name: Preserve exact qualification evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Nearpane-134-normal-exit-replay-${{ github.run_id }}
+          name: Nearpane-134-${{ matrix.install_mode }}-replay-${{ github.run_id }}
           path: build/private-upgrade-evidence
           if-no-files-found: warn

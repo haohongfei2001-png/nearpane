@@ -1,8 +1,8 @@
 name: Nearpane 134 frozen signed native file transfer
 on:
   push:
-    branches: [qa/0.0.14-signed-transfer]
-    paths: ['.github/workflows/qa-014-signed-transfer.yml', 'scripts/acceptance/signed-stable-134-transfer.py']
+    branches: [qa/0.0.14-release-qualification]
+    paths: ['scripts/acceptance/**', '.github/workflows/qa-014-signed-*.yml']
 permissions:
   contents: write
 concurrency:

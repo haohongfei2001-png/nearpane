@@ -18,10 +18,10 @@ spec = importlib.util.spec_from_file_location("private_upgrade", HERE / "private
 up = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(up)
 install = up.install
-SOURCE = "44705bd8a313ba62951f1d0a574a7ee5e9a93301"
-ZIP_SHA = "6783a82baf98da8c6fa437452848ea1c40c7471fb67d12fd63d48d21f696294a"
-EXE_SHA = "8704e9255c75aa9c9e2d14786b35c3f5986fd0472a7e100c9442539e017db76d"
-TREE_SHA = "1d6e1b785c15dd338c70567c16eacb37a438897a6cf7dbe0a3dd9a6d7cc90532"
+SOURCE = "155bafa29a4e2842da0077021394c45cd884503f"
+ZIP_SHA = "feab0bca163e09b585fee0937e34da5b4cc5f28c7f5cc575db30fc7411346f36"
+EXE_SHA = "8852937889690deb6a8f94265ac6e28dbf4ad0f96901a98ba3e0a6dfb4f14f04"
+TREE_SHA = "f5dc630c1a687b60e9f50327cd08564429ab2d6c5341ee525c1edac1b7342c65"
 require, digest = install.require, install.digest
 
 
@@ -66,11 +66,11 @@ class SignedTransfer(install.Smoke):
         result = self.run("gatekeeper", ["/usr/sbin/spctl", "--status"], required=False)
         require(result.returncode == 0 and "assessments enabled" in (result.stdout + result.stderr).decode(errors="replace"),
                 "Gatekeeper not enabled")
-        draft = self.api("/releases/482503975")
+        draft = self.api("/releases/485186923")
         require(draft["draft"] is True and draft["prerelease"] is True and draft["published_at"] is None and
-                draft["target_commitish"] == SOURCE and draft["tag_name"] == "nearpane-engineering-0.0.14-134-44705bd",
+                draft["target_commitish"] == SOURCE and draft["tag_name"] == "nearpane-engineering-0.0.14-134-155bafa",
                 "Expected exact unpublished candidate")
-        archive = self.asset(draft, 882529456, "Nearpane-0.0.14-134-arm64.zip", ZIP_SHA, 26691688)
+        archive = self.asset(draft, 891592039, "Nearpane-0.0.14-134-arm64.zip", ZIP_SHA, 26694129)
         self.app.parent.mkdir(mode=0o700)
         self.run("extract", ["/usr/bin/ditto", "-x", "-k", archive, self.app.parent], timeout=60)
         fact = self.verify_app(self.app, "0.0.14", "134", SOURCE)

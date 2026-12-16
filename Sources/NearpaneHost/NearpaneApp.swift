@@ -495,7 +495,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     private var startupTask: Task<Void, Never>?
     private var terminationTask: Task<Void, Never>?
     private var terminationPreparation: ApplicationTerminationPreparation?
-    private var terminationFailureAlert: NSAlert?
+    private var terminationFailurePanel: NSPanel?
     private var terminationCommitted = false
     private var failedBeforeHostInitialization = false
     private var updater: ApplicationUpdater?
@@ -1012,6 +1012,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             }
             return .terminateLater
         }
+        // A fresh explicit Quit owns a new attempt; an old refusal must not
+        // leave a modal session blocking it after recovery becomes possible.
+        dismissTerminationFailure()
         let request = updater?.terminationGeneration
         let isCurrent: @MainActor () -> Bool = { [weak self] in
             request == nil || self?.updater?.terminationGeneration == request
@@ -1142,32 +1145,75 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }, operation: { modules?.prepareNotebookShutdown() != false })
     }
 
+    private func dismissTerminationFailure() {
+        let panel = terminationFailurePanel
+        terminationFailurePanel = nil
+        panel?.orderOut(nil)
+        panel?.contentView = nil
+        panel?.close()
+    }
+
     private func presentTerminationFailure(_ reason: String, installing: Bool = false,
                                            retry: (@MainActor () -> Bool)? = nil) {
-        guard passiveDisplayID == nil, terminationFailureAlert == nil else { return }
-        showSettings()
-        let alert = NSAlert()
-        alert.messageText = installing ? "更新安装已暂缓" : "暂时无法退出 Nearpane"
-        alert.informativeText = reason
-        alert.addButton(withTitle: "继续使用")
-        alert.addButton(withTitle: installing ? (retry == nil ? "查看更新" : "继续安装") : "重试退出")
-        terminationFailureAlert = alert
-        let completed: (NSApplication.ModalResponse) -> Void = { [weak self] response in
-            guard let self else { return }
-            terminationFailureAlert = nil
-            guard response == .alertSecondButtonReturn else { return }
-            if installing {
-                // Do not overlap a timed-out save or reuse an expired callback.
-                if terminationTask == nil, retry?() == true { return }
-                settingsNavigation.showApplicationServices()
-                showSettings()
-            } else { NSApp.terminate(nil) }
-        }
-        if let window = settings?.window, window.attachedSheet == nil {
-            alert.beginSheetModal(for: window, completionHandler: completed)
+        guard passiveDisplayID == nil, !terminationCommitted else { return }
+        // A sheet on the repository window may live on an ordinary Space
+        // while the user is in native fullscreen. A modal alert can also
+        // swallow the next explicit Quit even after the recovery journal clears.
+        // Keep the notice modeless, on the current Space, and never bypass
+        // prepareTermination or the durable window recovery checks.
+        dismissTerminationFailure()
+        let title = installing ? "更新安装已暂缓" : "暂时无法退出 Nearpane"
+        let action = installing ? (retry == nil ? "查看更新" : "继续安装") : "重试退出"
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 460, height: 180),
+                            styleMask: [.titled], backing: .buffered, defer: false)
+        panel.title = title
+        panel.identifier = .init("nearpane-termination-recovery")
+        panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
+        panel.isFloatingPanel = true
+        panel.level = .floating
+        panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        let view = NSHostingView(rootView:
+            VStack(alignment: .leading, spacing: 16) {
+                Text(reason)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack {
+                    Spacer()
+                    Button("继续使用") { [weak self] in self?.dismissTerminationFailure() }
+                        .accessibilityIdentifier("termination-recovery-continue")
+                    Button(action) { [weak self] in
+                        guard let self else { return }
+                        dismissTerminationFailure()
+                        if installing {
+                            if terminationTask == nil, retry?() == true { return }
+                            settingsNavigation.showApplicationServices()
+                            showSettings()
+                        } else {
+                            NSApp.terminate(nil)
+                        }
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("termination-recovery-retry")
+                }
+            }
+            .padding(20)
+            .frame(width: 460)
+        )
+        panel.contentView = view
+        panel.setContentSize(view.fittingSize)
+        if let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main {
+            let rect = screen.visibleFrame
+            panel.setFrameOrigin(NSPoint(x: rect.midX - panel.frame.width / 2,
+                                         y: rect.midY - panel.frame.height / 2))
         } else {
-            completed(alert.runModal())
+            panel.center()
         }
+        terminationFailurePanel = panel
+        if NSApp.isHidden { NSApp.unhide(nil) }
+        panel.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        panel.orderFrontRegardless()
     }
 
     func applicationWillTerminate(_ notification: Notification) {

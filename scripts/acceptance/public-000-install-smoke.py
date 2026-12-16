@@ -50,13 +50,19 @@ def require(condition, message):
 
 # Qualification-only replay of a frozen, already signed product. No other
 # source or distribution candidate is eligible for this explicit overlay.
-FROZEN_QUALIFICATION_SOURCE = "44705bd8a313ba62951f1d0a574a7ee5e9a93301"
+FROZEN_QUALIFICATION_SOURCE = "155bafa29a4e2842da0077021394c45cd884503f"
 QUALIFICATION_CHANGED_PATHS = {
+    ".github/workflows/qa-014-signed-business.yml",
+    ".github/workflows/qa-014-signed-experience.yml",
+    ".github/workflows/qa-014-signed-qualification.yml",
+    ".github/workflows/qa-014-signed-transfer.yml",
+    "scripts/acceptance/private-upgrade-smoke.py",
     "scripts/acceptance/public-000-install-observe.swift",
     "scripts/acceptance/public-000-install-smoke.py",
-    "scripts/acceptance/private-upgrade-smoke.py",
+    "scripts/acceptance/signed-stable-134-business.py",
+    "scripts/acceptance/signed-stable-134-final-experience.py",
+    "scripts/acceptance/signed-stable-134-transfer.py",
     "scripts/test-public-install-smoke.py",
-    ".github/workflows/qa-014-signed-qualification.yml",
 }
 
 

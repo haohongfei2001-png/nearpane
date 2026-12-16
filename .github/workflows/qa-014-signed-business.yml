@@ -2,7 +2,7 @@ name: Nearpane 134 signed incremental business qualification
 on:
   push:
     branches: [qa/0.0.14-release-qualification]
-    paths: ['scripts/acceptance/signed-stable-134-business.py', '.github/workflows/qa-014-signed-business.yml']
+    paths: ['scripts/acceptance/**', '.github/workflows/qa-014-signed-*.yml']
 permissions:
   contents: write
 concurrency:
