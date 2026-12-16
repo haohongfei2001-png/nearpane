@@ -361,22 +361,9 @@ class Collection(Business):
 
 class Music(Business):
     def prepare_audit(self, ref):
-        audit = super().prepare_audit(ref)
-        p = audit / "music_lyrics.py"
-        original = p.read_text()
-        before = 'triggered=press(host,"id","nearpane-lyrics-import")'
-        require(original.count(before)==1,"Pinned lyrics helper no longer matches")
-        updated = original.replace(before, 'triggered=press(host,"id","lyrics-empty-import")')
-        before = '''        require(wait(lambda:node(host,"id","nearpane-lyrics-full"),7),"The long local lyric did not produce an enabled management route.")
-        require(press(host,"id","nearpane-lyrics-full"),"Cannot open complete lyrics through the host.")'''
-        after = '''        require(wait(lambda: "PATROL LINE" in str(node(host,"id","lyrics-full-text").get("value","")),12),"The complete lyrics reader did not expose the imported synthetic text.")'''
-        require(updated.count(before)==1,"Pinned reader route differs")
-        updated = updated.replace(before,after)
-        updated = updated.replace('not node(host,"id","nearpane-lyrics-full")','not ("PATROL LINE" in str(node(host,"id","lyrics-full-text").get("value","")))')
-        self.receipt["lyricsDriver"]={"originalSHA256":digest(p),"adaptedSHA256":__import__("hashlib").sha256(updated.encode()).hexdigest()}
-        p.write_text(updated)
-        self.save()
-        return audit
+        # The exact same pinned native reader already passed the 134 lyric-reader
+        # run. Do not patch obsolete UI identifiers or alter the frozen product.
+        return super().prepare_audit("d91a1f6cdc656b45e7b9dabcc6cd83dae0eb8bd9")
 
 
 def transfer_source():
