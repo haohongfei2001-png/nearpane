@@ -65,9 +65,10 @@ def qualify(path, source, expected_outer_sha, release_record):
         log = member(outer, PREFIX + 'development-modules.log', 1024 * 1024).decode()
         for test in ('isolatedDevelopmentModulesKeepTheirPublishedSeals',
                      'signed132CanStartOfflineAndAChangedResourceCannot',
-                     'signed133CanStartOfflineAndAChangedResourceCannot'):
+                     'signed133CanStartOfflineAndAChangedResourceCannot',
+                     'signed134CanStartOfflineAndAChangedResourceCannot'):
             require(re.search(r'(?m)^✔ Test ' + test + r'\(\) passed after ', log), 'No passing module test: ' + test)
-        require(re.search(r'(?m)^✔ Test run with 3 tests in 2 suites passed after ', log),
+        require(re.search(r'(?m)^✔ Test run with 4 tests in 2 suites passed after ', log),
                 'Module qualification did not complete')
         binary = member(outer, PREFIX + 'Nearpane-Stable-development-only.zip')
         fact = package['artifacts']['Nearpane-0.0.15-135-arm64.zip']
