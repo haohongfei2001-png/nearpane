@@ -1,4 +1,5 @@
 import AppKit
+import CoreFoundation
 import SwiftUI
 
 /// The visible projection belongs to this board's gesture, not to the store.
@@ -53,6 +54,7 @@ struct FileBoardInput: NSViewRepresentable {
         private var draggingLifetime: HitView?
         private var draggingPreview: NSImage?
         private var localRelease: Any?
+        private var pressVisibilityObserver: CFRunLoopObserver?
         private var pressObservers: [NSObjectProtocol] = []
         var isHoldingPointer: Bool { press != nil }
         var isDragging: Bool { drag != nil }
@@ -98,6 +100,7 @@ struct FileBoardInput: NSViewRepresentable {
             guard let held = press else { return }
             let count = mouseReleaseCount()
             let clicked = held.canActivate && window === gestureWindow
+                && held.session.interaction?.key == held.key
                 && window?.isVisible == true && !isHiddenOrHasHiddenAncestor
                 && bounds.contains(convert(event.locationInWindow, from: nil))
                 && (count == held.releases || count == held.releases &+ 1)
@@ -112,6 +115,7 @@ struct FileBoardInput: NSViewRepresentable {
 
         override func mouseDragged(with event: NSEvent) {
             guard let held = press, let module, module.active, let window, window === gestureWindow,
+                  held.session.interaction?.key == held.key,
                   window.isVisible, !bounds.isEmpty, !isHiddenOrHasHiddenAncestor else { cancelPress(); return }
             let point = window.convertPoint(toScreen: event.locationInWindow)
             // A queued sub-threshold motion is still a click, even if Quartz
@@ -206,15 +210,43 @@ struct FileBoardInput: NSViewRepresentable {
             pressObservers.append(center.addObserver(forName: NSWindow.didChangeOcclusionStateNotification,
                 object: window, queue: .main) { [weak self, weak window] _ in
                 MainActor.assumeIsolated {
-                    if window?.isVisible != true { self?.cancelPress() }
+                    self?.retireAbandonedPress(key, in: window)
                 }
             })
+            // A window can already be occluded when orderOut removes it from
+            // the screen list; that need not change its occlusion state at all.
+            // Reconcile actual visibility at the end of active run-loop turns
+            // only while this press exists. No timer wakes an idle run loop, no
+            // global pointer state is sampled, and a queued mouseUp can still
+            // be delivered normally when the board remains visible.
+            if let observer = CFRunLoopObserverCreateWithHandler(kCFAllocatorDefault,
+                CFRunLoopActivity.beforeWaiting.rawValue, true, 0, { [weak self, weak window] observer, _ in
+                    MainActor.assumeIsolated {
+                        guard let self else { CFRunLoopObserverInvalidate(observer); return }
+                        self.retireAbandonedPress(key, in: window)
+                    }
+                }) {
+                pressVisibilityObserver = observer
+                CFRunLoopAddObserver(CFRunLoopGetMain(), observer, kCFRunLoopCommonModes)
+            }
             pressObservers.append(center.addObserver(forName: NSApplication.didResignActiveNotification,
                 object: NSApp, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.cancelPress() }
             })
         }
+        private func retireAbandonedPress(_ key: UUID, in window: NSWindow?) {
+            guard let held = press, held.key == key else { return }
+            if window?.isVisible != true || self.window !== window || isHiddenOrHasHiddenAncestor
+                || held.session.interaction?.key != key {
+                cancelPress()
+            }
+        }
+
         private func stopObservingPress() {
+            if let pressVisibilityObserver {
+                CFRunLoopObserverInvalidate(pressVisibilityObserver)
+                self.pressVisibilityObserver = nil
+            }
             if let localRelease { NSEvent.removeMonitor(localRelease); self.localRelease = nil }
             let center = NotificationCenter.default
             pressObservers.forEach { center.removeObserver($0) }
