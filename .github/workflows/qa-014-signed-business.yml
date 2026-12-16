@@ -1,12 +1,12 @@
-name: Nearpane 134 signed incremental business qualification
+name: Nearpane 134 signed native fullscreen quit recovery
 on:
   push:
-    branches: [qa/0.0.14-release-qualification]
+    branches: [qa/0.0.14-fullscreen-quit-replay]
     paths: ['scripts/acceptance/**', '.github/workflows/qa-014-signed-*.yml']
 permissions:
   contents: write
 concurrency:
-  group: nearpane-134-signed-business
+  group: nearpane-134-fullscreen-quit-replay
   cancel-in-progress: false
 jobs:
   signed-native:
@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        scenario: [module-capture, music, browser-notebook, boundary]
+        scenario: [fullscreen-quit]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:

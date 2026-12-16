@@ -249,9 +249,103 @@ class Business(transfer.SignedTransfer):
         self.receipt["checks"]["signedNotebookNormalRestartReadback"]="PASS"
         self.save()
 
+    def fullscreen_quit(self):
+        # Only a fresh hosted runner and synthetic owned target. No live user
+        # process is stopped, no journal or permission is altered.
+        spec=importlib.util.spec_from_file_location("boundary134",HERE/"public-boundary-107.py")
+        b=importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(b)
+        args=argparse.Namespace(app=self.app,output=self.output/"fullscreen-quit",build="134",version="0.0.14",
+            expected_source=SOURCE,engineering_candidate=False,fixture_identity="-",temporarily_hide_other_apps=True)
+        r=b.Runner(args)
+        r.receipt["scope"]="Exact notarized 134 owned native fullscreen transition, recovery and normal exit"
+        r.save()
+        def invoke(operation, identity, **kw):
+            # Revalidate generation before reaching a public native UI target.
+            observed=r.session("inspect",identity["pid"])["target"]
+            for k in ("pid","birthSeconds","birthMicros","bundleID","bundlePath","liveCDHash"):
+                b.require(observed[k]==identity[k],"Owned process identity changed",b.Blocked)
+            request=r.kit/"control-request.json"
+            request.write_text(json.dumps(dict(operation=operation,pid=identity["pid"],bundlePath=identity["bundlePath"],**kw)))
+            result=subprocess.run([r.kit/"control",request],capture_output=True,text=True,timeout=15)
+            b.require(result.returncode==0,"Native control failed: "+operation,b.Blocked)
+            return json.loads(result.stdout)
+        def wait_for(fn,seconds,reason):
+            end=time.monotonic()+seconds
+            while time.monotonic()<end:
+                value=fn()
+                if value:return value
+                time.sleep(.25)
+            raise b.Blocked(reason)
+        def native_fullscreen():
+            data=json.loads(r.target_manifest.read_text())
+            b.require((data["nonce"],data["pid"])==(r.nonce,r.target.pid),"Owned fullscreen target changed",b.Blocked)
+            matches=[x for x in data["windows"] if x["identifier"]=="nearpane-boundary-owned-1" and x["nativeFullscreen"] and x["visible"]]
+            return matches[0] if len(matches)==1 else None
+        def finish_target():
+            if r.target and r.target.poll() is None:
+                r.target_action("finish")
+                r.target.wait(timeout=15)
+                b.require(r.target.returncode==0,"Owned fixture did not exit normally",b.Blocked)
+        def empty_journal():
+            return r.journal().get("windows")==[]
+        try:
+            r.build()
+            r.command(["xcrun","clang","-fobjc-arc","-framework","Cocoa","-framework","Carbon","-framework","ApplicationServices",
+                       HERE/"stable-maturity/native-control.m","-o",r.kit/"control"],timeout=90)
+            r.isolate_desktop()
+            r.start_target_and_host()
+            r.await_avoidance()
+            target=r.session("inspect",r.target.pid)["target"]
+            r.target_action("front")
+            r.record("owned-fullscreen-request",invoke("fullscreen",target,identifier="nearpane-boundary-owned-1",enabled=True))
+            r.record("owned-fullscreen-readback",wait_for(native_fullscreen,20,"Owned window did not enter native fullscreen"))
+            r.passed("native-fullscreen-actually-entered")
+            records=b.journal_records(r.journal(),r.target_identity,set(r.original))
+            b.require(bool(records),"No owned pending restoration in fullscreen",b.Blocked)
+            r.passed("actual-owned-restoration-journal-before-quit")
+            try:
+                r.normal_quit("normal-quit-from-fullscreen")
+            except RuntimeError as e:
+                # Only the specifically observed refusal/timeout is eligible
+                # for the recovery path. An abnormal process exit cannot pass.
+                if str(e)!="The normal Host Quit did not finish; no force quit is used": raise
+                def retry_control():
+                    rows=invoke("tree",r.host)
+                    found=[x for x in rows if x.get("id")=="termination-recovery-retry" and x.get("AXEnabled") is True and x.get("frame")]
+                    return found[0] if len(found)==1 else None
+                r.record("actual-recovery-panel",wait_for(retry_control,10,"New nonmodal retry control not observable after actual refused exit"))
+                r.passed("visible-recovery-control-after-refusal")
+                finish_target()
+                wait_for(empty_journal,20,"Owned target ended but recovery journal remained")
+                r.passed("owned-journal-drained-without-edit")
+                r.normal_quit("normal-quit-after-fullscreen-target-end")
+            b.require(r.host_exited and empty_journal(),"Host normal exit or empty recovery journal not confirmed")
+            r.passed("normal-exit-and-empty-recovery-journal")
+            b.require(r.initial_hashes=={"binary":b.digest(r.binary),"info":b.digest(r.app/"Contents/Info.plist")},
+                "The original signed candidate changed")
+            r.passed("same-signed-product-bytes")
+            r.receipt["status"]="PASS"
+        except Exception as e:
+            r.receipt["status"]="BLOCKED" if isinstance(e,b.Blocked) else "FAIL"
+            r.receipt["error"]=str(e)
+        finally:
+            # Only the owned synthetic target may end; keep failures visible.
+            if r.target and r.target.poll() is None and not r.host_exited:
+                try:finish_target()
+                except Exception as e:r.receipt["fixtureCleanupError"]=str(e)
+            r.cleanup()
+            if not r.receipt["cleanup"].get("complete") and r.receipt["status"]=="PASS":r.receipt["status"]="BLOCKED"
+            r.save()
+        self.receipt["fullscreenQuitReadback"]={"status":r.receipt["status"],"reason":r.receipt.get("error"),"checks":r.receipt["checks"]}
+        self.receipt["checks"]["realNativeFullscreenQuitAndRestore"]=r.receipt["status"]
+        self.save()
+
     def execute(self):
         self.prepare()
-        if self.args.mode=="boundary":
+        if self.args.mode=="fullscreen-quit":
+            self.fullscreen_quit()
+        elif self.args.mode=="boundary":
             self.scenario("ordinary-boundary",["python3","-B",HERE/"public-boundary-107.py",self.app,
                 "--version","0.0.14","--build","134","--expected-source",SOURCE,"--temporarily-hide-other-apps",
                 "--output",self.output/"ordinary-boundary"],timeout=420)
@@ -290,7 +384,7 @@ class Business(transfer.SignedTransfer):
 def main():
     up.hosted()
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--mode",choices=("module-capture","music","browser-notebook","boundary"),required=True)
+    p.add_argument("--mode",choices=("module-capture","music","browser-notebook","boundary","fullscreen-quit"),required=True)
     p.add_argument("--output",type=Path,required=True)
     a=p.parse_args()
     a.expected_source=SOURCE
