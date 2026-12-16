@@ -5,7 +5,7 @@ import Testing
 
 /// Synthetic catalogue fixtures only: no real song lyrics or network calls.
 private actor ChineseCoverageTransport: LyricsHTTPTransport {
-    enum Mode: Sendable { case alternateScript, titleOnly, uniqueAlbum, ambiguousAlbum }
+    enum Mode: Sendable { case alternateScript, titleOnly, uniqueAlbum, identicalPayload, ambiguousAlbum }
     let mode: Mode
     private var calls: [String] = []
     init(_ mode: Mode) { self.mode = mode }
@@ -41,8 +41,10 @@ private actor ChineseCoverageTransport: LyricsHTTPTransport {
                 [record(3, artist: "別的歌手"), record(4, lyric: ""), record(2)] : [])
         case .uniqueAlbum:
             return try response(200, [record(2), record(5, album: "其他专辑")])
-        case .ambiguousAlbum:
+        case .identicalPayload:
             return try response(200, [record(2), record(5)])
+        case .ambiguousAlbum:
+            return try response(200, [record(2), record(5, lyric: "[00:00.00]不同版本的测试文字")])
         }
     }
 }
@@ -103,6 +105,19 @@ struct ChineseLyricCoverageTests {
         let queries = await transport.observedQueries()
         #expect(queries.last == "/api/search|风雨归途|")
         #expect(queries.count == 4)
+    }
+
+    @Test func duplicateRecordsWithIdenticalPayloadDoNotRequireManualChoice() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let transport = ChineseCoverageTransport(.identicalPayload)
+        let store = repository(transport, root: root)
+        guard case .document(let document) = try await store.resolve(selection()) else {
+            Issue.record("Identical payloads should not look like unavailable lyrics"); return
+        }
+        #expect(["2", "5"].contains(document.source.providerRecordID ?? ""))
+        #expect(document.timingLevel == .line)
+        #expect(await transport.observedQueries().count == 2)
     }
 
     @Test func aUniqueMatchingAlbumResolvesAutomaticallyButTrueAmbiguityStaysManual() async throws {

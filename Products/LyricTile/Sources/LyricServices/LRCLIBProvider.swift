@@ -202,6 +202,22 @@ public actor LRCLIBProvider: LyricSourceProviding {
         throw LyricDomain.SourceFailure.notFound
     }
 
+    /// Multiple catalogue IDs can publish exactly the same lyric payload for
+    /// an otherwise strongly matched recording. Choosing identical bytes is
+    /// not a version guess; different payloads remain an explicit choice.
+    func equivalentAutomaticCandidate(_ candidates: [LyricDomain.Candidate]) -> LyricDomain.Candidate? {
+        guard candidates.count > 1,
+              let firstID = Int64(candidates[0].providerRecordID),
+              let first = recordCache[firstID] else { return nil }
+        guard candidates.allSatisfy({ candidate in
+            guard candidate.providerID == "lrclib", matcher.mayAutomaticallyAccept(candidate.evidence),
+                  let id = Int64(candidate.providerRecordID), let record = recordCache[id] else { return false }
+            return record.instrumental == first.instrumental && record.lyricsfile == first.lyricsfile
+                && record.syncedLyrics == first.syncedLyrics && record.plainLyrics == first.plainLyrics
+        }) else { return nil }
+        return candidates.max { rank($0) < rank($1) }
+    }
+
     public func rawPayload(contentHash: String) -> RawLyricPayload? { payloads[contentHash] }
 
     public func clearMemoryCache() {
