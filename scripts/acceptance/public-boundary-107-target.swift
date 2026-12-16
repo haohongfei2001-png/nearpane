@@ -4,7 +4,7 @@ import Foundation
 
 /// The only fixture-owned windows. After their initial placement this process
 /// never sets their geometry: only the normal Host may restore it. Commands are
-/// limited to activation, standard miniaturize/deminiaturize, and normal exit.
+/// limited to activation, standard miniaturize/fullscreen transitions and normal exit.
 @MainActor final class BoundaryTarget: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let directory: URL
     let nonce: String
@@ -68,6 +68,16 @@ import Foundation
                 windows.last?.makeKeyAndOrderFront(nil)
             case "minimize-first": windows.first?.miniaturize(nil)
             case "deminimize-first": windows.first?.deminiaturize(nil)
+            case "enter-fullscreen":
+                if let window = windows.last, !window.styleMask.contains(.fullScreen) {
+                    NSApp.activate(ignoringOtherApps: true)
+                    window.makeKeyAndOrderFront(nil)
+                    window.toggleFullScreen(nil)
+                }
+            case "leave-fullscreen":
+                if let window = windows.last, window.styleMask.contains(.fullScreen) {
+                    window.toggleFullScreen(nil)
+                }
             case "finish":
                 record("normal-exit-request")
                 NSApp.terminate(nil)
@@ -92,7 +102,7 @@ import Foundation
              "identifier": "nearpane-boundary-owned-\(index)",
              "title": window.title, "frameAppKit": Self.rect(window.frame),
              "minimized": window.isMiniaturized, "visible": window.isVisible,
-             "nativeFullscreen": window.styleMask.contains(.fullScreen)]
+             "onActiveSpace": window.isOnActiveSpace, "nativeFullscreen": window.styleMask.contains(.fullScreen)]
         }
     }
 
@@ -125,6 +135,8 @@ import Foundation
 
     private static func rect(_ frame: CGRect) -> [Double] { [frame.minX, frame.minY, frame.width, frame.height] }
     func windowDidMove(_ notification: Notification) { record("windowDidMove") }
+    func windowDidEnterFullScreen(_ notification: Notification) { record("didEnterFullScreen") }
+    func windowDidExitFullScreen(_ notification: Notification) { record("didExitFullScreen") }
     func windowDidResize(_ notification: Notification) { record("windowDidResize") }
     func windowDidMiniaturize(_ notification: Notification) { record("windowDidMiniaturize") }
     func windowDidDeminiaturize(_ notification: Notification) { record("windowDidDeminiaturize") }

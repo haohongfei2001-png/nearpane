@@ -125,6 +125,18 @@ def near(first, second, tolerance=1.01):
     return all(abs(a-b) <= tolerance for a, b in zip(rectangle(first), rectangle(second)))
 
 
+def recovery_buttons_visible(nodes):
+    for suffix in ("keep", "retry"):
+        found = [node for node in nodes if node.get("identifier") == "np.quit.window-recovery." + suffix]
+        if len(found) != 1:
+            return False
+        button = found[0]
+        if (button.get("role") != "AXButton" or button.get("enabled") is not True
+                or button.get("unobstructed") is not True or "AXPress" not in button.get("actions", [])):
+            return False
+    return True
+
+
 def journal_records(value, identity, window_ids):
     require(value.get("format") == 1 and isinstance(value.get("windows"), list), "Malformed production journal")
     result = {}
@@ -554,14 +566,109 @@ class Runner:
             time.sleep(.65)
         self.passed("real-" + mode + "-preserved-window-geometry-and-recovery-records")
 
-    def normal_quit(self, label):
+    def fullscreen_transition(self, enter):
+        action = "enter-fullscreen" if enter else "leave-fullscreen"
+        command = self.target_action(action)["command"]
+        expected = "didEnterFullScreen" if enter else "didExitFullScreen"
+        deadline = time.monotonic() + 12
+        while time.monotonic() < deadline:
+            manifest = json.loads(self.target_manifest.read_text())
+            require(manifest["nonce"] == self.nonce and manifest["pid"] == self.target.pid
+                    and self.target.poll() is None, "Fullscreen target changed", ScopeChanged)
+            if (manifest["windows"][-1]["nativeFullscreen"] is enter and
+                    any(e["command"] == command and e["kind"] == expected for e in manifest["events"])):
+                self.record(expected, manifest)
+                return manifest["windows"][-1]
+            time.sleep(.15)
+        raise Blocked("The system did not finish " + action)
+
+    def recovery_controls(self, label):
+        base = [self.kit / "ui", self.host["pid"], self.host["bundleID"], self.host["bundlePath"]]
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            time.sleep(.25)
+            listing = json.loads(self.command([*base, "windows"]).stdout)
+            panels = [w for w in listing["windows"] if w["onScreen"] and w["layer"] > 0
+                      and 405 <= w.get("bounds", [0]*4)[2] <= 450]
+            matches = []
+            for panel in panels:
+                result = subprocess.run([str(x) for x in [*base, "tree", panel["number"]]], env=self.env,
+                                        capture_output=True, text=True, timeout=6)
+                if result.returncode:
+                    continue
+                tree = json.loads(result.stdout)
+                if tree.get("ok") and not tree.get("truncated") and recovery_buttons_visible(tree["nodes"]):
+                    matches.append((panel, tree))
+            require(len(matches) <= 1, "Ambiguous recovery panels", ScopeChanged)
+            if matches:
+                panel, tree = matches[0]
+                self.record(label, tree)
+                return base, panel["number"]
+        self.record(label + "-windows", listing)
+        raise RuntimeError("No unobstructed, actionable recovery panel: " + label)
+
+    def fullscreen_quit(self, route):
+        self.receipt["scope"] = "Native fullscreen quit refusal, then " + route
+        owned = self.fullscreen_transition(True)
+        window = owned["windowID"]
+        require(window in self.original and window in journal_records(self.journal(), self.target_identity,
+                set(self.original)), "Fullscreen target had no recovery obligation", Blocked)
+        try:
+            action = self.session("terminate", self.host)
+            self.receipt["normalQuitRequests"].append({"label": "fullscreen-quit", "issued": action.get("issued"),
+                "accepted": action.get("accepted"), "unix": time.time()})
+            self.save()
+            require(action.get("issued"), "Quit request missing", Blocked)
+            self.recovery_controls("fullscreen-recovery")
+            manifest = json.loads(self.target_manifest.read_text())
+            now = manifest["windows"][-1]
+            require(manifest["nonce"] == self.nonce and manifest["pid"] == self.target.pid
+                    and now["nativeFullscreen"] and now["windowID"] == window and now["onActiveSpace"]
+                    and near(now["frameAppKit"], owned["frameAppKit"])
+                    and window in journal_records(self.journal(), self.target_identity, set(self.original)),
+                    "Fullscreen changed, moved off Space or lost its journal")
+            self.passed("fullscreen-preserved-and-recovery-controls-unobstructed")
+            if route == "close-target":
+                self.target_action("finish")
+                require(self.target.wait(timeout=10) == 0, "Target did not close normally")
+                self.receipt["cleanup"]["targetExitedNormally"] = True
+        finally:
+            if self.target.poll() is None and json.loads(self.target_manifest.read_text())["windows"][-1]["nativeFullscreen"]:
+                self.fullscreen_transition(False)
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            if not journal_records(self.journal(), self.target_identity, set(self.original)):
+                break
+            time.sleep(.4)
+        require(self.journal()["windows"] == [], "Window recovery never settled")
+        base, number = self.recovery_controls(route + "-recovery")
+        if route == "return":
+            self.normal_quit("retry-button", button=[*base, "press", number, "np.quit.window-recovery.retry"])
+            observed_frames(self.observe(), self.original)
+        else:
+            self.normal_quit("new-normal-quit-while-panel-visible")
+        require(self.journal()["windows"] == [], "Recovery journal not empty after retry")
+        self.passed("normal-retry-after-" + route + "-zero-exit-and-empty-journal")
+
+    def normal_quit(self, label, button=None):
         require(self.host is not None, "No exact Host identity", Blocked)
         self.quit_attempted = True
         flags = 0x80000000 | 0x04000000  # NOTE_EXIT | NOTE_EXITSTATUS; same-user, no signal.
         with closing(select.kqueue()) as queue:
             queue.control([select.kevent(self.host["pid"], filter=select.KQ_FILTER_PROC,
                 flags=select.KQ_EV_ADD | select.KQ_EV_ONESHOT, fflags=flags)], 0, 0)
-            action = self.session("terminate", self.host)
+            if button:
+                press = subprocess.run([str(x) for x in button], capture_output=True,
+                                       text=True, env=self.env, timeout=15)
+                action = self.record("retry-press", json.loads(press.stdout))
+                # AX may lose its reply when the pressed button terminates its own process.
+                # Require one issued press, independently verified normal exit and empty journal.
+                require(action.get("identifier") == "np.quit.window-recovery.retry"
+                        and (press.returncode == 0 and action.get("ok") or
+                             press.returncode == 3 and action.get("axError") == -25204),
+                        "Recovery button press failed")
+            else:
+                action = self.session("terminate", self.host)
             self.receipt["normalQuitRequests"].append({"label": label, "issued": action.get("issued"),
                 "accepted": action.get("accepted"), "unix": time.time()})
             self.save()
@@ -825,9 +932,12 @@ class Runner:
             self.isolate_desktop()
             self.start_target_and_host()
             self.await_avoidance()
-            for mode in ("appexpose", "mc"):
-                self.overview_cycle(mode)
-            self.minimized_quit()
+            if self.args.fullscreen_quit:
+                self.fullscreen_quit(self.args.fullscreen_quit)
+            else:
+                for mode in ("appexpose", "mc"):
+                    self.overview_cycle(mode)
+                self.minimized_quit()
             require(self.initial_hashes == {"binary": digest(self.binary), "info": digest(self.app / "Contents/Info.plist")},
                     "The original signed candidate changed during the run")
             self.passed("original-signed-host-bytes-unchanged")
@@ -847,6 +957,12 @@ class Runner:
 
 
 def self_test():
+    nodes = [{"identifier": "np.quit.window-recovery." + name, "role": "AXButton", "actions": ["AXPress"],
+              "enabled": True, "unobstructed": True} for name in ("keep", "retry")]
+    require(recovery_buttons_visible(nodes), "The visible controls must be recognized")
+    for invalid in (nodes[:1], nodes + nodes, [nodes[0], dict(nodes[1], enabled=False)],
+                    [nodes[0], dict(nodes[1], unobstructed=False)], [dict(nodes[0], actions=[]), nodes[1]]):
+        require(not recovery_buttons_visible(invalid), "Incomplete or obstructed UI cannot pass")
     with tempfile.TemporaryDirectory(prefix="nearpane-boundary-path-test-") as directory:
         root = Path(directory)
         app = root / "Nearpane.app"
@@ -928,7 +1044,7 @@ def self_test():
             rejected += 1
     require(rejected == 6, "actual geometry rejection")
     print(json.dumps({"status": "PASS", "scope": "Offline runner predicates only; no native product qualification",
-                      "negativeControls": rejected, "pathIdentityCases": 6, "navigationCases": 8, "hostPermissionCases": 9}))
+                      "recoveryButtonCases": 6, "negativeControls": rejected, "pathIdentityCases": 6, "navigationCases": 8, "hostPermissionCases": 9}))
     return 0
 
 
@@ -943,6 +1059,8 @@ def main():
                         help="Run the original cloud candidate as a retained Python child, bound to --expected-source; not release or Finder first-launch qualification")
     parser.add_argument("--fixture-identity", default="-", help="Signs only the new independent target; never the Host")
     parser.add_argument("--temporarily-hide-other-apps", action="store_true")
+    parser.add_argument("--fullscreen-quit", choices=["return", "close-target"],
+                        help="Exercise refusal in native fullscreen and an explicit retry in an isolated profile")
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--plan", action="store_true", help="Print the bounded execution path without building or launching anything")
     args = parser.parse_args()
@@ -953,7 +1071,9 @@ def main():
                                   else "Original Developer ID candidate; normal Launch Services; no acceptance arguments"),
                           "isolation": "New private CFFIXED_USER_HOME; live writer.lock ownership",
                           "desktop": "Refuse other ordinary windows, or explicitly hide and restore exact app generations",
-                          "sequence": ["two owned ordinary windows", "actual avoidance and original journal", "real App Expose",
+                          "sequence": ["actual avoidance", "native fullscreen", "quit refused with visible controls",
+                                       args.fullscreen_quit, "explicit retry and empty journal"] if args.fullscreen_quit else
+                                      ["two owned ordinary windows", "actual avoidance and original journal", "real App Expose",
                                        "real Mission Control", "minimize first window", "one normal Host Quit",
                                        "empty journal and original AX/CG geometry after owned deminiaturize"],
                           "failure": "No journal edit, geometry repair or force quit; explicit isolated UI disable for cleanup only"}, indent=2))

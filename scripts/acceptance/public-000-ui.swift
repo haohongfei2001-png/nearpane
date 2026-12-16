@@ -195,7 +195,14 @@ private struct Refusal: Error { let reason: String; init(_ reason: String) { sel
                 "title": String(text(element, kAXTitleAttribute).prefix(256)),
                 "description": String(text(element, kAXDescriptionAttribute).prefix(256)), "actions": actions(element)]
             if let enabled = attribute(element, kAXEnabledAttribute) as? Bool { row["enabled"] = enabled }
-            if let bounds = frame(element) { row["bounds"] = numbers(bounds) }
+            if let bounds = frame(element) {
+                row["bounds"] = numbers(bounds)
+                if let id = row["identifier"] as? String, id.hasPrefix("np.quit.window-recovery.") {
+                    let point = CGPoint(x: bounds.midX, y: bounds.midY)
+                    row["unobstructed"] = !bounds.isEmpty && selected.bounds.contains(bounds)
+                        && ownsTopmostPoint(point, number: number, target: target) && hitOwner(point) == target.pid
+                }
+            }
             if text(element, kAXSubroleAttribute) != "AXSecureTextField" {
                 if let value = attribute(element, kAXValueAttribute) as? String { row["value"] = String(value.prefix(256)) }
                 else if let value = attribute(element, kAXValueAttribute) as? NSNumber { row["value"] = value }

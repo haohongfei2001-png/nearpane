@@ -274,6 +274,22 @@ jobs:
         if: ${{ !cancelled() && github.ref_name == 'pro/stable-0.0.15-workflow' && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         timeout-minutes: 9
         run: python3 -B scripts/acceptance/sidebar-desktop/environment.py build/debug/Nearpane.app --workspace-study
+      - name: Verify visible recovery and explicit retry across native fullscreen
+        if: ${{ !cancelled() && github.ref_name == 'pro/stable-0.0.15-workflow' && hashFiles('build/stable-development/package/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        timeout-minutes: 8
+        run: |
+          python3 -B scripts/acceptance/public-boundary-107.py --self-test
+          python3 - <<'PY'
+          import pathlib, plistlib, subprocess
+          app = pathlib.Path('build/stable-development/package/Nearpane.app')
+          info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
+          for route in ('return', 'close-target'):
+              subprocess.run(['python3', '-B', 'scripts/acceptance/public-boundary-107.py', str(app),
+                  '--version', info['CFBundleShortVersionString'], '--build', info['CFBundleVersion'],
+                  '--expected-source', subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
+                  '--engineering-candidate', '--temporarily-hide-other-apps', '--fullscreen-quit', route,
+                  '--output', 'build/stable-development/fullscreen-recovery/' + route], check=True)
+          PY
       - name: Observe native Screenshot controls after all desktop scenarios
         if: ${{ !cancelled() && (github.ref_name == 'pro/stable-0.0.14-continuity' || github.ref_name == 'pro/stable-0.0.15-workflow') }}
         timeout-minutes: 3
@@ -295,6 +311,7 @@ jobs:
             build/stable-development/package/*.json
             build/stable-development/fullscreen-native
             build/stable-development/boundary-native
+            build/stable-development/fullscreen-recovery
             build/stable-development/fullscreen-browser
             build/stable-development/native-test-images
             build/stable-development/stage-manager

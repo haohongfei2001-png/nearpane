@@ -496,6 +496,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     private var terminationTask: Task<Void, Never>?
     private var terminationPreparation: ApplicationTerminationPreparation?
     private var terminationFailureAlert: NSAlert?
+    private var windowRecoveryPanel: WindowRecoveryPanel?
     private var terminationCommitted = false
     private var failedBeforeHostInitialization = false
     private var updater: ApplicationUpdater?
@@ -1012,11 +1013,18 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         // waiting for our reply can bypass the remaining work.
         guard terminationTask == nil else {
             if let failure = terminationPreparation?.failure {
+                if failure.stage == .windows {
+                    if let windowRecoveryPanel { windowRecoveryPanel.present() }
+                    else { presentWindowRecovery(failure, installing: false, retry: nil) }
+                    return .terminateCancel
+                }
                 presentTerminationFailure("\(failure.stage.rawValue)仍在收尾，请完成后重试退出。资料和窗口恢复任务会继续保留。")
                 return .terminateCancel
             }
             return .terminateLater
         }
+        windowRecoveryPanel?.invalidate()
+        windowRecoveryPanel = nil
         let request = updater?.terminationGeneration
         let isCurrent: @MainActor () -> Bool = { [weak self] in
             request == nil || self?.updater?.terminationGeneration == request
@@ -1030,7 +1038,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             switch failure.stage {
             case .notebook: settingsNavigation.showNotebookLibrary()
             case .update, .feedback: settingsNavigation.showApplicationServices()
-            case .startup, .profile, .windows, .configuration, .modules, .desktop: settingsNavigation.showGeneral()
+            case .windows:
+                presentWindowRecovery(failure, installing: request != nil, retry: retry)
+                return
+            case .startup, .profile, .configuration, .modules, .desktop: settingsNavigation.showGeneral()
             }
             presentTerminationFailure(failure.reason, installing: request != nil, retry: retry)
         }
@@ -1040,6 +1051,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             defer {
                 terminationTask = nil
                 terminationPreparation = nil
+                windowRecoveryPanel?.preparationDidFinish()
                 DesktopOverviewShortcut.shared.refreshOwnership()
             }
             let ready = await prepareTermination(preparation, installation: request, stoppedHost: &stoppedHost)
@@ -1145,6 +1157,34 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         return await preparation.check(.notebook, reason: {
             "最后的编辑尚未保存，请在仓库中恢复保存后重试退出。"
         }, operation: { modules?.prepareNotebookShutdown() != false })
+    }
+
+    private func presentWindowRecovery(_ failure: ApplicationTerminationPreparation.Failure,
+                                       installing: Bool, retry: (@MainActor () -> Bool)?) {
+        guard passiveDisplayID == nil else { return }
+        let boundary = modules?.boundary
+        let followsBoundary = !failure.timedOut && boundary?.recoveringAfterQuit == true
+            && boundary?.status == failure.reason
+        let panel = WindowRecoveryPanel(installing: installing, canResumeInstall: retry != nil, status: {
+            if followsBoundary, let boundary, boundary.recoveringAfterQuit { return boundary.status }
+            return failure.reason
+        }) { [weak self] choice in
+            guard let self else { return }
+            windowRecoveryPanel = nil
+            switch choice {
+            case .keepWorking: break
+            case .settings:
+                settingsNavigation.showGeneral()
+                showSettings()
+            case .retry:
+                guard terminationTask == nil else { return }
+                if installing {
+                    if retry?() != true { settingsNavigation.showApplicationServices(); showSettings() }
+                } else { NSApp.terminate(nil) }
+            }
+        }
+        windowRecoveryPanel = panel
+        panel.present()
     }
 
     private func presentTerminationFailure(_ reason: String, installing: Bool = false,
