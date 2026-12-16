@@ -8,16 +8,6 @@ import Darwin
 
 private struct HitFailure: Error { let message: String }
 
-@MainActor private final class TransparentBorder: NSView {
-    override var isOpaque: Bool { false }
-    override func draw(_ dirtyRect: NSRect) {
-        NSColor.clear.setFill(); bounds.fill(using: .copy)
-        NSColor.magenta.setStroke()
-        let border = NSBezierPath(rect: bounds.insetBy(dx: 6, dy: 6))
-        border.lineWidth = 8; border.stroke()
-    }
-}
-
 @MainActor private final class HitRegression: NSObject, NSApplicationDelegate {
     let output: URL, directory: URL, foreign: Bool
     var timer: Timer?, panel: NSPanel?, process: Process?
@@ -80,12 +70,17 @@ private struct HitFailure: Error { let message: String }
         if panel == nil { panel = makePanel(frame: rect, level: 101) }
         guard let panel else { return }
         panel.ignoresMouseEvents = mode == "ignored"
+        // A clear custom view does not promise click-through on every AppKit
+        // version. Use explicit whole-window transparency for this case;
+        // ignoresMouseEvents below separately tests an alpha-one rectangle.
+        panel.alphaValue = mode == "transparent" ? 0 : 1
         panel.isOpaque = mode != "transparent"
         panel.backgroundColor = mode == "transparent" ? .clear : .systemPurple
-        panel.contentView = mode == "transparent" ? TransparentBorder(frame: CGRect(origin: .zero, size: rect.size)) : NSView()
+        panel.contentView = NSView()
         panel.setFrame(rect, display: true)
         panel.orderFrontRegardless(); panel.displayIfNeeded(); CATransaction.flush()
-        try? save(["sequence": number, "mode": mode, "pid": getpid(), "window": panel.windowNumber],
+        try? save(["sequence": number, "mode": mode, "pid": getpid(), "window": panel.windowNumber,
+                   "alpha": panel.alphaValue, "ignoresMouseEvents": panel.ignoresMouseEvents],
                   to: directory.appendingPathComponent("foreign.json"))
     }
 
