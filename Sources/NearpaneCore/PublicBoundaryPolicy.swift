@@ -74,7 +74,11 @@ public struct PublicBoundaryWindowMinimum: Sendable {
         var minimum: Double { max(declared ?? 1, refused ?? 1) }
 
         mutating func observe(_ size: Double, declared: Double?) {
-            if let declared, declared.isFinite, declared > 0 { self.declared = min(size, declared) }
+            if let declared, declared.isFinite, declared >= 0 {
+                // Explicitly lifting a declared limit does not invalidate a
+                // separately observed refusal. Missing readings retain both.
+                self.declared = declared > 0 ? min(size, declared) : nil
+            }
             if let value = self.declared { self.declared = min(value, size) }
             if let value = refused { refused = min(value, size) }
         }

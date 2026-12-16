@@ -185,6 +185,41 @@ struct NotebookSearchFocusTests {
         #expect(peer.string == (typedInOtherWindow ? "新" : ""))
     }
 
+    @Test func pendingFindCannotInterruptAnUncommittedCandidateAndANewRequestStillWorks() async throws {
+        _ = NSApplication.shared
+        let window = makeWindow()
+        defer { window.close() }
+        let host = try #require(window.contentView)
+        let paper = NSTextView(frame: .init(x: 10, y: 10, width: 300, height: 180))
+        let field = NativeSearchField.Field(frame: .init(x: 10, y: 220, width: 180, height: 28))
+        host.addSubview(paper)
+        host.addSubview(field)
+        window.makeKeyAndOrderFront(nil)
+        try #require(window.makeFirstResponder(paper))
+        paper.string = "正文"
+        let end = NSRange(location: 2, length: 0)
+        paper.setSelectedRange(end)
+        paper.setMarkedText("ni", selectedRange: .init(location: 2, length: 0), replacementRange: end)
+        try #require(paper.hasMarkedText())
+        let marked = paper.markedRange()
+        // The field can attach after the candidate has already appeared.
+        // No text change is sent between attachment and the deferred retry.
+        field.isEnabled = false
+        field.requestFocusWhenAttached()
+        field.isEnabled = true
+        field.resumePendingFocus()
+        await nextMainTurn()
+        try #require(window.firstResponder === paper && paper.markedRange() == marked)
+        paper.insertText("你", replacementRange: marked)
+        field.resumePendingFocus()
+        #expect(window.firstResponder === paper && paper.string == "正文你")
+        field.requestFocusWhenAttached()
+        let recipient = try #require(window.firstResponder as? NSTextView)
+        try #require(recipient === field.currentEditor())
+        recipient.insertText("查", replacementRange: .init(location: NSNotFound, length: 0))
+        #expect(field.stringValue == "查" && paper.string == "正文你")
+    }
+
     @Test func closingFindRetiresAnUnappliedMatchButNotADateJump() async throws {
         _ = NSApplication.shared
         var text = "今天明天"

@@ -1,0 +1,273 @@
+{
+  "mac": {
+    "os": "macOS 27.0 arm64",
+    "swift": "6.4",
+    "base": "ba8b8f2d0997f47da73f6f387c27ee2efddea036",
+    "baseFilesVerified": 1462,
+    "changedGitBlobs": {
+      "Sources/NearpaneUI/PublicBoundaryAvoidance.swift": "639ad7097f50e352a624a916b0aac240233e115e",
+      "Sources/NearpaneCore/PublicBoundaryPolicy.swift": "f147cbf084a0ab277d4d06db415e38014e649c79",
+      "Tests/NearpaneCoreTests/PublicBoundaryWidthTests.swift": "b46db504a04356e66b16b93a702c14bbadb4c0f9",
+      "Sources/NearpaneUI/NativeSearchField.swift": "0505cfc92770936a3a63e933d34eeccb2570db3c",
+      "Tests/NearpaneUITests/NotebookSearchFocusTests.swift": "ad5ecc0ae05622f5c6083acb18f1e3bf2a0aa479",
+      "Tests/NearpaneUITests/StageManagerCoexistenceTests.swift": "0554d0bd3c536ab7990f67972f64f2e367894b2e",
+      "scripts/acceptance/stage-manager-coexistence.py": "437f67fdbf2ca6ade884871c958cc6772e9c6071",
+      "scripts/acceptance/test-stage-manager-coexistence.py": "5793b36a670d7df79d60f1eef7c0556365f99d45"
+    },
+    "scope": "Isolated native Swift Testing host, pinned dependencies. AppKit events with fixture data. No signed upgrade, live Stage Manager or hardware display changes. Counts overlap.",
+    "focused": {
+      "testReport": 44,
+      "suites": 7,
+      "seconds": 3.611,
+      "skipped": 1,
+      "logSHA256": "9897ab4365ab9b443df35fcbfba6e5b521b71e7b1f6e812de7e5be5829d77a80"
+    },
+    "broader": {
+      "filter": "PublicBoundary|ManagedWindowBoundaryTests|PanelResizeGripTests|OrdinaryWindowSpaceTests|NativeStagePanelPlacementTests|NotebookSearchFocusTests|NotebookCompositionHandoffTests|NotebookCompositionRebaseTests|NotebookTextSearchTests|NotebookIncrementalPersistenceTests|NotebookDocumentHistoryTests|StageManagerCoexistenceTests|TrayCaptureSessionTests|FilteredScreenshotCaptureTests|ScreenshotArchiveScrollTests|ScreenshotArchiveDragLifetimeTests|FileOriginTests|FileArchiveContinuityTests|FileArchiveIndexTests|SavedFileAttachmentTests|LyricContentRecoveryTests|LyricGapContinuityTests|LyricNetworkRecoveryTests|LyricPlaybackFeedbackTests|LyricSourceIdentityTests|PausedSeekRecoveryTests|PlayerConnectionRecoveryTests|ApplicationTerminationPreparationTests|UpdateRelaunchTests|EmbeddedUpdateUserDriverTests|ModuleRegistryTests|ModuleManagementOrderTests|ModuleRecoveryPopoverTests|ModuleSwitchCoordinatorTests|OfficialModulesTests|ProductFeedback|TaskRecoveryTests",
+      "testReport": 422,
+      "suites": 46,
+      "seconds": 36.715,
+      "exit": 0,
+      "skipped": [
+        "isolatedDevelopmentModulesKeepTheirPublishedSeals",
+        "signed132CanStartOfflineAndAChangedResourceCannot",
+        "signed133CanStartOfflineAndAChangedResourceCannot",
+        "observeActualPanelAcrossStageManagerApplications"
+      ],
+      "logSHA256": "b08cdf04a2ca6576e396e48cab834f0277722d326817c1d1e94b8cd254d93391"
+    }
+  },
+  "driverTests": {
+    "command": "python3 -B scripts/acceptance/test-stage-manager-coexistence.py",
+    "passed": 4,
+    "scope": "Synthetic receipts only"
+  },
+  "priorCloudEvidence": {
+    "settings": [
+      {
+        "run": 49624769121,
+        "source": "337028879c76a8264667e2fba039be6feaed8c17",
+        "platform": "版本26.7.3（版号25G342）",
+        "scope": "Ad-hoc Stable development preset, two passes over five rendered destinations",
+        "checks": [
+          {
+            "check": "responsive-navigation-1-dimensions",
+            "actionInvocationCount": 1,
+            "actionDurationMilliseconds": 59.027333333460774,
+            "resultLatencyMilliseconds": 321.5669999999591,
+            "responseBudgetMilliseconds": 1000,
+            "observedExpectedResult": true,
+            "passed": true
+          },
+          {
+            "check": "responsive-navigation-1-displays",
+            "actionInvocationCount": 1,
+            "actionDurationMilliseconds": 77.15533333339408,
+            "resultLatencyMilliseconds": 360.71395833346287,
+            "responseBudgetMilliseconds": 1000,
+            "observedExpectedResult": true,
+            "passed": true
+          },
+          {
+            "check": "responsive-navigation-1-permissions",
+            "actionInvocationCount": 1,
+            "actionDurationMilliseconds": 44.31983333347489,
+            "resultLatencyMilliseconds": 235.08412499995757,
+            "responseBudgetMilliseconds": 1000,
+            "observedExpectedResult": true,
+            "passed": true
+          },
+          {
+            "check": "responsive-navigation-1-app",
+            "actionInvocationCount": 1,
+            "actionDurationMilliseconds": 53.15458333325296,
+            "resultLatencyMilliseconds": 232.7357916665278,
+            "responseBudgetMilliseconds": 1000,
+            "observedExpectedResult": true,
+            "passed": true
+          },
+          {
+            "check": "responsive-navigation-1-general",
+            "actionInvocationCount": 1,
+            "actionDurationMilliseconds": 41.6893333333519,
+            "resultLatencyMilliseconds": 327.9312916665731,
+            "responseBudgetMilliseconds": 1000,
+            "observedExpectedResult": true,
+            "passed": true
+          },
+          {
+            "check": "responsive-navigation-2-dimensions",
+            "actionInvocationCount": 1,
+            "actionDurationMilliseconds": 114.21929166681366,
+            "resultLatencyMilliseconds": 447.20712499997717,
+            "responseBudgetMilliseconds": 1000,
+            "observedExpectedResult": true,
+            "passed": true
+          },
+          {
+            "check": "responsive-navigation-2-displays",
+            "actionInvocationCount": 1,
+            "actionDurationMilliseconds": 120.76924999996663,
+            "resultLatencyMilliseconds": 458.5997916667566,
+            "responseBudgetMilliseconds": 1000,
+            "observedExpectedResult": true,
+            "passed": true
+          },
+          {
+            "check": "responsive-navigation-2-permissions",
+            "actionInvocationCount": 1,
+            "actionDurationMilliseconds": 66.69637499999226,
+            "resultLatencyMilliseconds": 322.1614583333121,
+            "responseBudgetMilliseconds": 1000,
+            "observedExpectedResult": true,
+            "passed": true
+          },
+          {
+            "check": "responsive-navigation-2-app",
+            "actionInvocationCount": 1,
+            "actionDurationMilliseconds": 56.83504166677267,
+            "resultLatencyMilliseconds": 328.664124999932,
+            "responseBudgetMilliseconds": 1000,
+            "observedExpectedResult": true,
+            "passed": true
+          },
+          {
+            "check": "responsive-navigation-2-general",
+            "actionInvocationCount": 1,
+            "actionDurationMilliseconds": 48.33862500004216,
+            "resultLatencyMilliseconds": 343.705166666723,
+            "responseBudgetMilliseconds": 1000,
+            "observedExpectedResult": true,
+            "passed": true
+          }
+        ]
+      },
+      {
+        "run": 49791785068,
+        "source": "587b24fcdf1d73833d423a6c9965ccc19b4f7f47",
+        "platform": "版本26.7.3（版号25G342）",
+        "scope": "Ad-hoc Stable development preset, two passes over five rendered destinations",
+        "checks": [
+          {
+            "check": "responsive-navigation-1-dimensions",
+            "actionInvocationCount": 1,
+            "actionDurationMilliseconds": 46.665124999890395,
+            "resultLatencyMilliseconds": 216.61141666663752,
+            "responseBudgetMilliseconds": 1000,
+            "observedExpectedResult": true,
+            "passed": true
+          },
+          {
+            "check": "responsive-navigation-1-displays",
+            "actionInvocationCount": 1,
+            "actionDurationMilliseconds": 50.672125000119195,
+            "resultLatencyMilliseconds": 238.84466666663684,
+            "responseBudgetMilliseconds": 1000,
+            "observedExpectedResult": true,
+            "passed": true
+          },
+          {
+            "check": "responsive-navigation-1-permissions",
+            "actionInvocationCount": 1,
+            "actionDurationMilliseconds": 29.415791666451696,
+            "resultLatencyMilliseconds": 201.13137499993172,
+            "responseBudgetMilliseconds": 1000,
+            "observedExpectedResult": true,
+            "passed": true
+          },
+          {
+            "check": "responsive-navigation-1-app",
+            "actionInvocationCount": 1,
+            "actionDurationMilliseconds": 31.41012499986573,
+            "resultLatencyMilliseconds": 182.0364166667332,
+            "responseBudgetMilliseconds": 1000,
+            "observedExpectedResult": true,
+            "passed": true
+          },
+          {
+            "check": "responsive-navigation-1-general",
+            "actionInvocationCount": 1,
+            "actionDurationMilliseconds": 29.356083333141214,
+            "resultLatencyMilliseconds": 208.51833333313152,
+            "responseBudgetMilliseconds": 1000,
+            "observedExpectedResult": true,
+            "passed": true
+          },
+          {
+            "check": "responsive-navigation-2-dimensions",
+            "actionInvocationCount": 1,
+            "actionDurationMilliseconds": 39.88962500011439,
+            "resultLatencyMilliseconds": 192.24075000010998,
+            "responseBudgetMilliseconds": 1000,
+            "observedExpectedResult": true,
+            "passed": true
+          },
+          {
+            "check": "responsive-navigation-2-displays",
+            "actionInvocationCount": 1,
+            "actionDurationMilliseconds": 68.38579166674208,
+            "resultLatencyMilliseconds": 305.2387916666248,
+            "responseBudgetMilliseconds": 1000,
+            "observedExpectedResult": true,
+            "passed": true
+          },
+          {
+            "check": "responsive-navigation-2-permissions",
+            "actionInvocationCount": 1,
+            "actionDurationMilliseconds": 28.55166666677178,
+            "resultLatencyMilliseconds": 247.6930000000266,
+            "responseBudgetMilliseconds": 1000,
+            "observedExpectedResult": true,
+            "passed": true
+          },
+          {
+            "check": "responsive-navigation-2-app",
+            "actionInvocationCount": 1,
+            "actionDurationMilliseconds": 33.765583333433824,
+            "resultLatencyMilliseconds": 178.99604166677818,
+            "responseBudgetMilliseconds": 1000,
+            "observedExpectedResult": true,
+            "passed": true
+          },
+          {
+            "check": "responsive-navigation-2-general",
+            "actionInvocationCount": 1,
+            "actionDurationMilliseconds": 33.080333333373346,
+            "resultLatencyMilliseconds": 250.73041666655627,
+            "responseBudgetMilliseconds": 1000,
+            "observedExpectedResult": true,
+            "passed": true
+          }
+        ]
+      }
+    ],
+    "run": 49791785068,
+    "status": "success",
+    "artifactHashes": {
+      "16998263144": "sha256:9d34307780fc303677cd0193e60055908d27942342a872cd170ec9ac32fafdec",
+      "16997161821": "sha256:0d5a09b18d30b5a1f6a4a7ed08312718b2e6653807facb0060cce9e3097e86ff",
+      "16996914777": "sha256:990640e09af4293b63598a2c72a3df27ce2768f1e22b145acf3c1054b2d75994"
+    },
+    "music": {
+      "scope": "Original unmodified Stable package. Two real local tracks in Apple Music; player-only observations and host transport are recorded separately.",
+      "checks": {
+        "hostObservedBothTracks": true,
+        "realPlayerTrackTransition": true,
+        "hostPauseAndResume": true,
+        "fullLyrics": true,
+        "hostNextAndPrevious": true
+      },
+      "fullLyrics": {
+        "pausedCurrentLineOnOpen": true,
+        "pausedCurrentLineAfterReturn": true,
+        "pausedCurrentLineAfterScrollReturn": true,
+        "navigationPreservesPausedPosition": true,
+        "nativeLyricLineSeek": true,
+        "seekPreservesPause": true,
+        "fullWindowPlaybackWithoutSidebar": true
+      }
+    },
+    "interactiveSystemScreenshot": "NOT_RUN",
+    "stageManager": "8 selector-only samples. No expanded notebook test in this build."
+  }
+}

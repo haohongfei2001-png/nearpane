@@ -36,12 +36,14 @@ def confirmed_state(result, target):
             and type(confirmations) is int and confirmations >= 2)
 
 
-def verify_observations(output, revision, targets):
+def verify_observations(output, revision, targets, *, require_expanded=True):
     # The test checkpoints each scene and preserves partial observations on failure.
     # File existence alone does not establish a complete A/B experiment.
     observation = json.loads((output / "native-observations.json").read_bytes())
     if observation.get("status") != "OBSERVED" or observation.get("sourceCommit") != revision:
         raise RuntimeError("Unexpected native Stage Manager observation identity")
+    if observation.get("schema") != (2 if require_expanded else 1):
+        raise RuntimeError("Unexpected Stage Manager observation schema for compiled source")
     expected = {f"{surface}-{mode}-{t['label']}": t["pid"]
                 for surface in ("main-open", "sidebar-only")
                 for mode in ("join-all", "auxiliary") for t in targets}
@@ -52,9 +54,22 @@ def verify_observations(output, revision, targets):
                 or sample.get("frontmostPID") != pid or sample.get("screenshot") != name + ".png"
                 or not (output / sample["screenshot"]).stat().st_size):
             raise RuntimeError(f"Incomplete Stage Manager observation {name}")
+        if not require_expanded:
+            continue
+        expanded = sample.get("expandedNotebook") or {}
+        image = output / (name + "-notebook.png")
+        if (not all(expanded.get(key) is True for key in (
+                "editorVisible", "sameForeground", "windowServerVisible", "screenshotCaptured"))
+                or expanded.get("screenshot") != image.name or not image.is_file() or not image.stat().st_size
+                or expanded.get("clearancePoints") != 8 or expanded.get("clearanceViolations") != 0):
+            raise RuntimeError(f"Incomplete or obstructed expanded notebook {name}")
     if expected:
         raise RuntimeError(f"Missing Stage Manager observations {sorted(expected)}")
-    return len(observation["samples"])
+    if not require_expanded:
+        return len(observation["samples"]), None
+    return len(observation["samples"]), sum(
+        bool(s["expandedNotebook"].get("thumbnailFrames")) and
+        s["expandedNotebook"].get("clearanceObserved") is True for s in observation["samples"])
 
 
 def main():
@@ -146,8 +161,16 @@ def main():
                                     stdout=log, stderr=subprocess.STDOUT, timeout=120)
         if result.returncode != 0 or not (output / "native-observations.json").exists():
             raise RuntimeError("The production-panel observation fixture failed; see native-test.log")
-        count = verify_observations(output, compiled_revision, targets)
-        receipt.update(status="OBSERVED", sampleCount=count,
+        # The isolated driver job checks out the validated Swift baseline,
+        # which can predate the expanded-notebook fixture. Full source runs
+        # always require the new observations, including every image.
+        fixture = ROOT / "Tests/NearpaneUITests/StageManagerCoexistenceTests.swift"
+        require_expanded = (not os.environ.get("NEARPANE_STAGE_MANAGER_COMPILED_REVISION")
+                            or '"expandedNotebook"' in fixture.read_text())
+        count, with_thumbnails = verify_observations(output, compiled_revision, targets,
+                                                    require_expanded=require_expanded)
+        receipt.update(status="OBSERVED", sampleCount=count, expandedNotebookCount=count if require_expanded else 0,
+                       expandedWithObservedClearance=with_thumbnails,
                        reason="Review native desktop images before choosing a production collection behavior")
     except NotRun as error:
         receipt.update(status="NOT_RUN", reason=str(error))

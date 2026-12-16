@@ -151,10 +151,76 @@ import Testing
                         }
                     ])
                     try receipt.write()
+                    // Keep the original A/B observation, then measure the same
+                    // target with actual notebook content on the production panel.
+                    let expanded = try expandedNotebook(controller: controller, screen: screen,
+                        pid: pid, picture: output.appendingPathComponent(name + "-notebook.png"))
+                    receipt.samples[receipt.samples.count - 1]["expandedNotebook"] = expanded
+                    try receipt.write()
+                    #expect(expanded["editorVisible"] as? Bool == true)
+                    #expect(expanded["sameForeground"] as? Bool == true)
+                    #expect(expanded["windowServerVisible"] as? Bool == true)
+                    #expect(expanded["screenshotCaptured"] as? Bool == true)
+                    #expect(expanded["clearanceViolations"] as? Int == 0)
                 }
             }
         }
         receipt.completed = true
+    }
+
+    private func expandedNotebook(controller: EdgeWindowController, screen: ScreenGeometry,
+                                  pid: pid_t, picture: URL) throws -> [String: Any] {
+        let panel = try #require(controller.window)
+        let content = try #require(panel.contentView)
+        let top = try #require(NSScreen.screens.first?.frame.maxY)
+        let before = try #require(StageManagerThumbnailObservation.read(menuBarScreenTop: top))
+        controller.nativeStageThumbnailFrames = before
+        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        defer {
+            controller.domainSelection.closeDomain()
+            controller.nativeStageThumbnailFrames = []
+            controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        }
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        controller.presentIfNeeded()
+        func containsPaper(_ view: NSView) -> Bool {
+            if let paper = view as? NSTextView, !paper.isHiddenOrHasHiddenAncestor,
+               !paper.visibleRect.isEmpty, paper.string.contains("Stage Manager coexistence") { return true }
+            return view.subviews.contains { containsPaper($0) }
+        }
+        let deadline = Date().addingTimeInterval(2)
+        repeat {
+            content.layoutSubtreeIfNeeded()
+            panel.displayIfNeeded()
+            if containsPaper(content) { break }
+            pump(for: 0.03)
+        } while Date() < deadline
+        let capture = Process()
+        capture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        capture.arguments = ["-x", picture.path]
+        try capture.run()
+        capture.waitUntilExit()
+        let rows = try #require(CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
+            kCGNullWindowID) as? [[String: Any]])
+        let after = StageManagerThumbnailObservation.frames(in: rows, menuBarScreenTop: top)
+        let visible = try #require(NSScreen.screens.first?.visibleFrame)
+        let candidates = after.filter { frame in
+            frame.width <= visible.width / 4 && frame.height <= visible.height / 2 &&
+            visible.contains(CGPoint(x: frame.midX, y: frame.midY)) &&
+            (frame.maxX <= visible.minX + visible.width / 4 || frame.minX >= visible.maxX - visible.width / 4)
+        }
+        let gap = CGFloat(DesktopWorkArea.avoidanceClearance)
+        let forbidden = panel.frame.insetBy(dx: -gap, dy: -gap)
+        let violations = candidates.filter { !$0.intersection(forbidden).isEmpty }
+        let windowVisible = rows.contains { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == panel.windowNumber }
+        return ["editorVisible": panel.isVisible && containsPaper(content),
+                "sameForeground": NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+                "windowServerVisible": windowVisible, "actualPanelFrame": NSStringFromRect(panel.frame),
+                "thumbnailFrames": candidates.map { NSStringFromRect($0) },
+                "clearancePoints": Double(gap), "clearanceViolations": violations.count,
+                "clearanceObserved": !candidates.isEmpty && violations.isEmpty,
+                "screenshot": picture.lastPathComponent,
+                "screenshotCaptured": capture.terminationStatus == 0 && NSImage(contentsOf: picture) != nil]
     }
 
     @Test func nonFiniteWindowDiagnosticsRemainExplicitAndJSONSafe() throws {
@@ -234,7 +300,7 @@ private struct StageManagerObservationReceipt {
 
     func write() throws {
         let raw: [String: Any] = [
-            "schema": 1, "status": status, "sourceCommit": sourceCommit,
+            "schema": 2, "status": status, "sourceCommit": sourceCommit,
             "scope": "Production EdgeWindowController; disposable content; real Stage Manager and application activation",
             "thumbnailClearance": "REQUIRES_VISUAL_REVIEW", "exactSystemThumbnailPlacement": "NOT_PROMISED",
             "samples": samples, "activationAttempts": activationAttempts

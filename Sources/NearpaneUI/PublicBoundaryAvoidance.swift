@@ -1456,8 +1456,9 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
     private func minimum(_ element: AXUIElement) -> SurfaceRect? {
         guard let value = attribute(element, "AXMinSize"), CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
         var size = CGSize.zero
-        guard AXValueGetValue(value as! AXValue, .cgSize, &size), size.width.isFinite, size.height.isFinite,
-              size.width > 0, size.height > 0 else { return nil }
+        // A window may only constrain one axis. Let the observation policy
+        // validate each value separately and distinguish zero from no reading.
+        guard AXValueGetValue(value as! AXValue, .cgSize, &size) else { return nil }
         return .init(width: size.width, height: size.height)
     }
     private enum WindowWriteError: LocalizedError {

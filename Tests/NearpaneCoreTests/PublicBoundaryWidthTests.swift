@@ -3,6 +3,21 @@ import Testing
 @testable import NearpaneCore
 
 struct PublicBoundaryThicknessTests {
+    @Test func aSingleDeclaredAxisCanBeReleasedWithoutForgettingVerifiedRefusals() {
+        let frame = SurfaceRect(width: 1400, height: 800)
+        var demand = PublicBoundaryWindowMinimum(frame: frame, declared: .init(width: 0, height: 680))
+        #expect(demand.minimum.width == 1 && demand.minimum.height == 680)
+        demand.observe(frame: frame, declared: .init(width: 1150, height: .nan))
+        #expect(demand.minimum.width == 1150 && demand.minimum.height == 680)
+        demand.observe(frame: frame, declared: nil)
+        #expect(demand.minimum.width == 1150 && demand.minimum.height == 680)
+        demand.observeRefusal(target: .init(width: 1100, height: 800), actual: .init(width: 1200, height: 800))
+        demand.observe(frame: demand.frame, declared: .init(width: 0, height: 0))
+        #expect(demand.minimum.width == 1200 && demand.minimum.height == 1)
+        demand.retry()
+        #expect(demand.minimum.width == 1 && demand.minimum.height == 1)
+    }
+
     @Test func anOrdinaryLargeWindowDoesNotInventAMinimum() {
         let original = SurfaceRect(width: 1440, height: 800)
         var demand = PublicBoundaryWindowMinimum(frame: original)
