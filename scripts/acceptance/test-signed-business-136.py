@@ -52,6 +52,14 @@ class ReceiptTests(unittest.TestCase):
             with self.subTest(changed=changed):
                 self.assertFalse(business.owns_point({**hit, **changed}, 52))
 
+    def test_actual_observer_c_boolean_does_not_look_like_missing_access(self):
+        # Actual signed run 49934960400: AX permission was granted, encoded 1.
+        observed = json.loads('{"ax":1,"post":true,"screen":true}')
+        self.assertTrue(business.native_access_ready(observed))
+        for changed in ({"ax": 0}, {"post": False}, {"screen": None}, {"ax": "1"}, {"ax": 1.0}):
+            with self.subTest(changed=changed):
+                self.assertFalse(business.native_access_ready({**observed, **changed}))
+
 
 class OnlineCacheTests(unittest.TestCase):
     def test_local_binding_or_changed_original_cannot_qualify_online(self):

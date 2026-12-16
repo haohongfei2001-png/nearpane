@@ -52,6 +52,13 @@ def owns_point(hit, pid):
             and isinstance(native.get("number"), int) and native["number"] > 0)
 
 
+def native_access_ready(access):
+    # AXIsProcessTrusted's C Boolean is encoded by NSNumber as JSON integer 1;
+    # the other preflight APIs can encode the same granted state as JSON true.
+    values = (access.get(key) for key in ("ax", "post", "screen"))
+    return all(value is True or (type(value) is int and value == 1) for value in values)
+
+
 def transfer_valid(receipt, expected, previous):
     """Only independently read native File bytes and complete draft state qualify."""
     files = receipt.get("attachments", [])
@@ -162,7 +169,7 @@ class SignedBusiness(install.Smoke):
         self.receipt["qa"] = {"source": QA_SOURCE, "blobs": QA_BLOBS}
         access = self.qa("access")
         self.receipt["driverCapabilities"] = access
-        require(all(access.get(k) is True for k in ("ax", "post", "screen")), "Native observer lacks existing AX/PostEvent/Screen capability")
+        require(native_access_ready(access), "Native observer lacks existing AX/PostEvent/Screen capability")
         self.save()
 
     def qa(self, *args):
