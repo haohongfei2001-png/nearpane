@@ -144,8 +144,8 @@ def main():
         return qa("press", pid, mode, key).get("press") == 0
     def wait(fn, message, seconds=15):
         return business.up.until(fn, seconds, message)
-    def consent():
-        if music_pid:
+    def consent(host_only=False):
+        if music_pid and not host_only:
             for title in ("Start Listening", "开始聆听", "开始收听", "Not Now", "暂不", "以后再说"):
                 if node(music_pid, "text", title).get("role") == "AXButton":
                     press(music_pid, "text", title)
@@ -154,11 +154,88 @@ def main():
                 rows = qa("dump", process["pid"])
                 words = " ".join(str(row.get(key, "")) for row in rows for key in ("title", "description", "value"))
                 target = any(value in words for value in ('control “Music”', 'control "Music"', '控制“音乐”'))
+                if host_only:
+                    # Require the actual requestor and target in the same
+                    # observed prompt, not two unrelated windows' combined text.
+                    prompts = {str(row.get(key, "")) for row in rows for key in ("title", "description", "value")}
+                    exact_prompt = any(any(client in text for client in ('“Nearpane”', '"Nearpane"'))
+                                       and any(target in text for target in ('control “Music”', 'control "Music"', '控制“音乐”'))
+                                       for text in prompts)
+                    if not exact_prompt:
+                        continue
+                    require(len(rows) < 180, "Native Music consent observation may be truncated")
+                    buttons = [(row, title) for row in rows if row.get("role") == "AXButton"
+                               for title in ("Allow", "允许")
+                               if title in {str(row.get(key, "")) for key in ("title", "description", "value")}]
+                    if not buttons:
+                        continue
+                    require(len(buttons) == 1, "Nearpane Music consent has no unique Allow button")
+                    title = buttons[0][1]
+                    button = node(process["pid"], "text", title)
+                    if button.get("role") != "AXButton" or not button.get("frame"):
+                        continue
+                    point = business.center(button["frame"])
+                    hit = qa("rowhit", *point, title)
+                    if not (business.owns_point(hit, process["pid"]) and any(
+                        row.get("role") == "AXButton" and len(row.get("frame", [])) == 4
+                        and all(abs(a - b) <= 1 for a, b in zip(row["frame"], button["frame"]))
+                        and title in {str(row.get(key, "")) for key in ("title", "description", "value")}
+                        for row in hit.get("ancestors", []))):
+                        continue
+                    require(qa("click", *point).get("posted") is True, "Normal Nearpane Music Allow click was not posted")
+                    report.setdefault("normalConsentActions", []).append({"client": "com.holdsnow.nearpane.alpha",
+                        "target": MUSIC, "button": title, "scope": "initial setup only", "promptProcess": process["pid"]})
+                    return True
                 if target and any(value in words for value in ("Nearpane", "osascript", "Terminal", "hosted-compute-agent")):
                     for title in ("Allow", "允许"):
                         if node(process["pid"], "text", title).get("role") == "AXButton":
                             press(process["pid"], "text", title)
                             report.setdefault("normalConsentActions", []).append({"target": MUSIC, "button": title})
+        return False
+    def establish_host_music_access():
+        # A new runner has no historical Host grant. Request it through the
+        # current product page before online lookup; withdrawal/regrant remains
+        # the separate permission companion's evidence.
+        permission_id = "settings-permission-automation-" + MUSIC
+        run(["/usr/bin/open", app])
+        qa("activate", args.host_pid)
+        for identifier in ("main-nav-settings", "settings-nav-permissions"):
+            wait(lambda: node(args.host_pid, "id", identifier), "Normal permission navigation is unavailable")
+            require(press(args.host_pid, "id", identifier), "Normal permission page navigation failed")
+        def state():
+            row = node(args.host_pid, "id", permission_id)
+            labels = {str(row.get(key, "")) for key in ("title", "description", "value")}
+            known = [value for value in ("已授权", "尚未授权", "系统未允许", "暂时无法读取状态", "应用未运行") if value in labels]
+            return known[0] if len(known) == 1 else None
+        initial = wait(lambda: value if (value := state()) in ("已授权", "尚未授权", "系统未允许") else None,
+                       "The current Host Music permission row did not become ready for the running player")
+        setup = {"status": "RUNNING", "scope": "Initial grant setup; not withdrawal/regrant evidence",
+                 "client": "com.holdsnow.nearpane.alpha", "target": MUSIC, "initialState": initial,
+                 "authorizationActionPressed": False, "normalAllowObserved": False}
+        report["initialHostMusicAuthorization"] = setup
+        save()
+        if initial == "尚未授权":
+            action = wait(lambda: node(args.host_pid, "id", permission_id + "-action"),
+                          "The current initial Music authorization action did not load")
+            require(action.get("role") == "AXButton" and "允许…" in
+                    {str(action.get(key, "")) for key in ("title", "description", "value")},
+                    "The current initial Music authorization action is unavailable")
+            require(press(args.host_pid, "id", permission_id + "-action"), "Normal initial Music authorization request failed")
+            setup["authorizationActionPressed"] = True
+            save()
+            def granted():
+                if state() == "已授权":
+                    return True
+                if not setup["normalAllowObserved"] and consent(host_only=True):
+                    setup["normalAllowObserved"] = True
+                    save()
+                return False
+            wait(granted, "Normal Nearpane-to-Music consent did not establish the Host grant", 25)
+        elif initial != "已授权":
+            raise business.install.Blocked("Initial Host Music authorization is not a fresh request or an existing grant: " + initial)
+        setup.update(status="READY", finalState=state())
+        require(setup["finalState"] == "已授权", "Host Music grant was not independently confirmed")
+        save()
     def script(source):
         process = subprocess.Popen(["/usr/bin/osascript", "-e", source], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                    env={k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN")})
@@ -243,6 +320,8 @@ end tell''').split("\t")
                 parts = text.split("\t")
                 return parts if len(parts) == 3 and parts[0] in ("playing", "paused") and parts[1:] == [sample["title"], sample["artist"]] else None
             result["musicReadback"] = wait(current, "Music did not confirm the actual fixture metadata")
+            if index == 0:
+                establish_host_music_access()
             # Polling uses the production provider and its normal private cache.
             envelope_path, document = wait(lambda: read_document(cache, sample), "Host did not automatically obtain an online lyric document", 50)
             before_hash = digest(envelope_path)
