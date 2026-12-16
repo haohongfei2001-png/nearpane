@@ -15,7 +15,7 @@ private func rectangle(_ value: CGRect) -> [Double] {
 }
 
 @MainActor private final class CancelControl: NSView {
-    var tag: Int64 = 0
+    var eventTag: Int64 = 0
     var downs = 0, ups = 0, actions = 0
     var invoke: (() -> Void)?
     override var isOpaque: Bool { true }
@@ -24,16 +24,16 @@ private func rectangle(_ value: CGRect) -> [Double] {
         NSColor.magenta.setFill(); bounds.fill()
     }
     override func mouseDown(with event: NSEvent) {
-        if event.cgEvent?.getIntegerValueField(.eventSourceUserData) == tag { downs += 1 }
+        if event.cgEvent?.getIntegerValueField(.eventSourceUserData) == eventTag { downs += 1 }
     }
     override func mouseUp(with event: NSEvent) {
-        guard event.cgEvent?.getIntegerValueField(.eventSourceUserData) == tag else { return }
+        guard event.cgEvent?.getIntegerValueField(.eventSourceUserData) == eventTag else { return }
         ups += 1
         if downs == 1, ups == 1, bounds.contains(convert(event.locationInWindow, from: nil)) {
             actions += 1; invoke?()
         }
     }
-    func reset() { tag = Int64.random(in: 1...Int64.max); downs = 0; ups = 0; actions = 0 }
+    func reset() { eventTag = Int64.random(in: 1...Int64.max); downs = 0; ups = 0; actions = 0 }
     var fields: Fields { ["mouseDown": downs, "mouseUp": ups, "actions": actions] }
 }
 
@@ -93,10 +93,10 @@ private final class PickerObserver: NSObject, SCContentSharingPickerObserver {
                     "bundleID": app?.bundleIdentifier ?? "", "executable": app?.executableURL?.path ?? ""]
         }
     }
-    private func newForeign() -> [Fields] {
+    private func newSurfaces() -> [Fields] {
         surfaces().filter { row in
-            guard let id = row["id"] as? UInt32, let pid = row["pid"] as? Int32 else { return false }
-            return pid != getpid() && !baseline.contains(id)
+            guard let id = row["id"] as? UInt32 else { return false }
+            return !baseline.contains(id)
         }
     }
     private func ownedHit() -> Fields {
@@ -139,12 +139,12 @@ private final class PickerObserver: NSObject, SCContentSharingPickerObserver {
     private func waitForNewUI() async -> [Fields] {
         let deadline = now + 4
         while now < deadline {
-            let rows = newForeign()
-            if !rows.isEmpty { await pause(0.3); return newForeign() }
+            let rows = newSurfaces()
+            if !rows.isEmpty { await pause(0.3); return newSurfaces() }
             if events.contains(where: { $0["event"] as? String == "start-failed" }) { break }
             await pause()
         }
-        return newForeign()
+        return newSurfaces()
     }
     private func clickOwned() -> Bool {
         guard CGPreflightPostEventAccess(), ownedHit()["matchesOwnedControl"] as? Bool == true,
@@ -152,13 +152,21 @@ private final class PickerObserver: NSObject, SCContentSharingPickerObserver {
               let down = CGEvent(mouseEventSource: source, mouseType: .leftMouseDown, mouseCursorPosition: point, mouseButton: .left),
               let up = CGEvent(mouseEventSource: source, mouseType: .leftMouseUp, mouseCursorPosition: point, mouseButton: .left) else { return false }
         for event in [down, up] {
-            event.setIntegerValueField(.eventSourceUserData, value: control.tag)
+            event.setIntegerValueField(.eventSourceUserData, value: control.eventTag)
             event.setIntegerValueField(.mouseEventClickState, value: 1)
             event.post(tap: .cghidEventTap)
         }
         return true
     }
+    private func positionControl(_ mode: String) {
+        let x: CGFloat = mode == "window" ? 0 : 112.0 / 3
+        control.frame = CGRect(x: x, y: 0, width: 56.0 / 3, height: 56)
+        let center = panel.convertPoint(toScreen: CGPoint(x: control.frame.midX, y: control.frame.midY))
+        point = CGPoint(x: center.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - center.y)
+        panel.displayIfNeeded(); CATransaction.flush()
+    }
     private func cancellation(_ mode: String) async -> Bool {
+        positionControl(mode)
         control.reset(); control.invoke = { [weak self] in self?.dismiss() }
         var result: Fields = ["mode": mode, "status": "NOT_RUN", "hitBefore": ownedHit()]
         present(mode)
@@ -167,38 +175,39 @@ private final class PickerObserver: NSObject, SCContentSharingPickerObserver {
         if !ui.isEmpty, clickOwned() {
             result["eventPairsPosted"] = 1
             let deadline = now + 3
-            while now < deadline, control.actions == 0 || !newForeign().isEmpty { await pause() }
+            while now < deadline, control.actions == 0 || !newSurfaces().isEmpty { await pause() }
             result["status"] = "OBSERVED"
         } else { result["eventPairsPosted"] = 0; result["reason"] = "system-ui-or-owned-hit-unavailable" }
         result["received"] = control.fields
         result["activeAfterClick"] = picker.isActive
-        result["surfacesAfterClick"] = newForeign()
-        let passed = control.actions == 1 && !picker.isActive && newForeign().isEmpty
+        result["surfacesAfterClick"] = newSurfaces()
+        let passed = control.actions == 1 && !picker.isActive && newSurfaces().isEmpty
         result["cancelControlDismissedPicker"] = passed
         if !passed {
             dismiss()
             let deadline = now + 3
-            while now < deadline, !newForeign().isEmpty { await pause() }
-            result["surfacesAfterProgrammaticDeactivation"] = newForeign()
+            while now < deadline, !newSurfaces().isEmpty { await pause() }
+            result["surfacesAfterProgrammaticDeactivation"] = newSurfaces()
         }
         cases.append(result); save(); return passed
     }
     private func switchMode() async {
         var result: Fields = ["mode": "window-to-display", "status": "NOT_RUN"]
+        positionControl("display")
         control.reset()
         control.invoke = { [weak self] in self?.dismiss(); self?.present("display") }
         present("window"); result["beforeSwitch"] = await waitForNewUI()
         result["hitDuring"] = ownedHit()
-        if !newForeign().isEmpty, clickOwned() {
+        if !newSurfaces().isEmpty, clickOwned() {
             await pause(1)
             result["eventPairsPosted"] = 1; result["status"] = "OBSERVED"
         }
         result["received"] = control.fields
-        result["afterSwitch"] = newForeign()
+        result["afterSwitch"] = newSurfaces()
         result["activeAfterSwitch"] = picker.isActive
         result["eventsAfterSwitch"] = events
         dismiss(); await pause(1)
-        result["afterDismiss"] = newForeign()
+        result["afterDismiss"] = newSurfaces()
         cases.append(result); save()
     }
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -215,7 +224,10 @@ private final class PickerObserver: NSObject, SCContentSharingPickerObserver {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         control = CancelControl(frame: CGRect(origin: .zero, size: frame.size))
         control.setAccessibilityElement(true); control.setAccessibilityRole(.button); control.setAccessibilityIdentifier(identifier)
-        panel.contentView = control; panel.orderFrontRegardless(); panel.displayIfNeeded(); CATransaction.flush()
+        let content = NSView(frame: CGRect(origin: .zero, size: frame.size))
+        content.addSubview(control); panel.contentView = content
+        panel.backgroundColor = .windowBackgroundColor
+        panel.orderFrontRegardless(); panel.displayIfNeeded(); CATransaction.flush()
         point = CGPoint(x: frame.midX, y: primary.frame.maxY - frame.midY)
         report["controlFrame"] = rectangle(frame); report["controlID"] = panel.windowNumber
         report["controlLevel"] = panel.level.rawValue
@@ -230,8 +242,8 @@ private final class PickerObserver: NSObject, SCContentSharingPickerObserver {
             }
             dismiss()
             report["status"] = "OBSERVED"
-            report["desktopReadyForFollowingGUI"] = newForeign().isEmpty
-            report["residualSurfaces"] = newForeign()
+            report["desktopReadyForFollowingGUI"] = newSurfaces().isEmpty
+            report["residualSurfaces"] = newSurfaces()
             report["elapsedSeconds"] = now - started
             save(); panel.orderOut(nil); NSApp.terminate(nil)
         }
