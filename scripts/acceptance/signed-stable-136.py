@@ -514,6 +514,8 @@ class SignedBusiness(install.Smoke):
                 self.receipt["onlineMusic"] = report
                 require(result.returncode == 0 and report.get("status") == "PASS_METADATA_INTEGRATION", "Actual Music metadata integration did not qualify")
                 self.receipt["checks"]["nativeMusicOnlineMetadataIntegrationAndExit"] = "PASS"
+                if report.get("permissionRecovery", {}).get("status") == "PASS":
+                    self.receipt["notTested"] = [name for name in self.receipt["notTested"] if name != "new_permission_denial_regrant"]
             self.resource_sample("after-business")
         finally:
             for child, app in reversed(self.children):

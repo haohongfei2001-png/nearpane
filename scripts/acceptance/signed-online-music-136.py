@@ -117,7 +117,8 @@ def main():
     report = {"status": "RUNNING", "sourceRevision": args.expected_source, "version": args.version, "build": args.build,
               "scope": "Self-authored audio and cover with catalog metadata through actual Music and the unmodified signed Host",
               "commercialRecordingPlayed": False, "onlineLyricTextExported": False, "onlineLyricScreenshots": False,
-              "nativeReaderEditingRequalification": False, "samples": [], "checks": {}, "permissionScope": "Normal required first consent only; no denial/regrant claim"}
+              "nativeReaderEditingRequalification": False, "samples": [], "checks": {},
+              "permissionScope": "Same-service Nearpane to Music Automation revoke/regrant via the observed companion; no all-TCC or first-denial claim"}
     music_pid = None
     def save():
         (args.out / "receipt.json").write_text(json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2) + "\n")
