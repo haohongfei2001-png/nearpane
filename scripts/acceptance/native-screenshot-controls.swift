@@ -73,6 +73,8 @@ private struct Surface {
     var windows: [NSWindow] = [], children: [Process] = []
     var cover: NSWindow!, marker: ProbePanel!, control: CancelView!
     var display = CGRect.zero, region = CGRect.zero
+    var fixedMarkerFrame = CGRect.zero
+    var fixedMarkerID: CGWindowID?
     var deadline = 0.0, finishing = false, selectorLaunched = false
     let identifier = "nearpane.native-screenshot-probe.cancel"
 
@@ -206,6 +208,7 @@ private struct Surface {
         control.setAccessibilityIdentifier(identifier); control.setAccessibilityLabel("Probe cancel")
         marker.contentView = control; marker.sharingType = .readOnly
         marker.orderFrontRegardless(); windows.append(marker)
+        fixedMarkerFrame = marker.frame
         windows.forEach { $0.displayIfNeeded() }; CATransaction.flush()
         region = CGRect(x: display.midX - 200, y: display.midY - 120, width: 400, height: 240).integral
     }
@@ -305,6 +308,20 @@ private struct Surface {
                 result["reason"] = "budget-or-existing-screenshot-ui"; break
             }
             marker.sharingType = value; marker.displayIfNeeded(); CATransaction.flush(); await pause(0.15)
+            // Sharing privacy can remove a window from some inventories.
+            // Center restoration was measured with readOnly before these
+            // fixed captures; changing only sharing must keep that frame.
+            guard let id = fixedMarkerID, marker.isVisible, marker.windowNumber > 0,
+                  CGWindowID(marker.windowNumber) == id, sameMarkerFrame(marker.frame, fixedMarkerFrame),
+                  let inventory = surfaces() else {
+                result["reason"] = "fixed-marker-center-not-confirmed"; break
+            }
+            if value == .readOnly {
+                guard let actual = observedMarker(in: inventory, id: id),
+                      sameMarkerFrame(actual.frame, fixedMarkerQuartzFrame) else {
+                    result["reason"] = "fixed-marker-center-not-confirmed"; break
+                }
+            }
             let before = coverage(area, cursorPolicy: .fixedCLI)
             guard before.0 else { result["reason"] = "coverage-not-authoritative"; result["coverage"] = before.1; break }
             let output = images.appendingPathComponent(name + "-" + label + ".png")
@@ -353,6 +370,154 @@ private struct Surface {
         return ["matchesOwnedControl": matches, "status": status.rawValue, "ownerPID": pid]
     }
 
+    private var fixedMarkerQuartzFrame: CGRect {
+        CGRect(x: display.midX - fixedMarkerFrame.width / 2, y: display.midY - fixedMarkerFrame.height / 2,
+               width: fixedMarkerFrame.width, height: fixedMarkerFrame.height)
+    }
+
+    private func sameMarkerFrame(_ a: CGRect, _ b: CGRect) -> Bool {
+        abs(a.minX - b.minX) < 1 && abs(a.minY - b.minY) < 1 &&
+            abs(a.width - b.width) < 1 && abs(a.height - b.height) < 1
+    }
+
+    private func observedMarker(in list: [Surface], id: CGWindowID) -> Surface? {
+        guard marker.isVisible, marker.isOpaque, marker.contentView?.isOpaque == true,
+              marker.alphaValue == 1, marker.windowNumber > 0, CGWindowID(marker.windowNumber) == id,
+              let observed = list.first(where: { $0.pid == getpid() && $0.id == id && $0.layer == 103 }),
+              observed.alpha == 1, display.contains(observed.frame),
+              abs(observed.frame.width - fixedMarkerFrame.width) < 1,
+              abs(observed.frame.height - fixedMarkerFrame.height) < 1 else { return nil }
+        return observed
+    }
+
+    private func waitForMarker(_ target: CGRect, id: CGWindowID, budgetEnd: Double) async -> [Surface]? {
+        let until = min(budgetEnd, now + 0.4)
+        while now < until, !finishing {
+            if let list = surfaces(), let observed = observedMarker(in: list, id: id),
+               sameMarkerFrame(observed.frame, target) { return list }
+            await pause()
+        }
+        return nil
+    }
+
+    private func controlPoint(in frame: CGRect, inventory: [Surface]) -> CGPoint? {
+        let others = inventory.filter { $0.pid != getpid() && $0.layer >= 0 }
+        let candidates = [(0.5, 0.5), (0.25, 0.5), (0.75, 0.5), (0.5, 0.25), (0.5, 0.75)].map {
+            CGPoint(x: frame.minX + frame.width * CGFloat($0.0),
+                    y: frame.minY + frame.height * CGFloat($0.1))
+        }
+        return candidates.first { point in
+            display.contains(point) && frame.insetBy(dx: 8, dy: 8).contains(point) &&
+                !others.contains(where: { $0.frame.contains(point) })
+        }
+    }
+
+    private func controlBlockers(_ frame: CGRect, inventory: [Surface]) -> [Surface] {
+        inventory.filter { $0.pid != getpid() && $0.layer >= 0 && $0.frame.intersects(frame) }
+    }
+
+    private func blockerGeometry(_ blockers: [Surface]) -> [Fields] {
+        blockers.prefix(6).map { ["level": $0.layer, "frame": rect($0.frame)] }
+    }
+
+    // A foreign window underneath our opaque canvas can still make the exact
+    // selector click unsafe. Move only this probe's cancel panel, and only
+    // towards a bounded interior point not occupied in the reported inventory.
+    // The projected location is never a click authorization: after each move
+    // use the real same-ID WindowServer frame and rerun coverage, AX, and point
+    // checks before letting the system selector start.
+    private func positionOwnedControl(id: CGWindowID, result: inout Fields) async -> (Surface, CGPoint)? {
+        var attempts: [Fields] = [], coveredLevels: Set<Int> = []
+        defer {
+            result["markerPlacementAttempts"] = attempts
+            result["coveredControlLevels"] = coveredLevels.sorted()
+        }
+        guard let initial = surfaces(), let start = observedMarker(in: initial, id: id) else {
+            result["reason"] = "owned-control-unavailable"; return nil
+        }
+        var inventory = initial, observed = start
+        var targets = [start.frame]
+        let centers: [(CGFloat, CGFloat)] = [(0.5, 0.5), (0.2, 0.5), (0.8, 0.5), (0.5, 0.2), (0.5, 0.8),
+            (0.2, 0.2), (0.8, 0.2), (0.2, 0.8), (0.8, 0.8)]
+        for (x, y) in centers {
+            let target = CGRect(x: display.minX + display.width * x - fixedMarkerFrame.width / 2,
+                y: display.minY + display.height * y - fixedMarkerFrame.height / 2,
+                width: fixedMarkerFrame.width, height: fixedMarkerFrame.height)
+            if display.insetBy(dx: 16, dy: 16).contains(target),
+               !targets.contains(where: { sameMarkerFrame($0, target) }) { targets.append(target) }
+        }
+        var reason = "unowned-window-at-click-point"
+        for target in targets {
+            guard now < deadline - 12, !finishing, screenshotUI(inventory).isEmpty else {
+                result["reason"] = "budget-or-existing-screenshot-ui"; return nil
+            }
+            var attempt: Fields = ["requestedFrame": rect(target)]
+            let blockers = controlBlockers(target, inventory: inventory)
+            coveredLevels.formUnion(blockers.map(\.layer))
+            attempt["foreignControlBounds"] = blockerGeometry(blockers)
+            guard controlPoint(in: target, inventory: inventory) != nil else {
+                attempt["reason"] = "projected-points-covered"; attempts.append(attempt); continue
+            }
+            if !sameMarkerFrame(observed.frame, target) {
+                // Quartz window bounds are top-down while AppKit frames are
+                // bottom-up. Use the observed current origin rather than
+                // assuming an unverified screen/global coordinate offset.
+                let appFrame = marker.frame.offsetBy(dx: target.minX - observed.frame.minX,
+                                                     dy: observed.frame.minY - target.minY)
+                marker.setFrame(appFrame, display: true)
+                marker.displayIfNeeded(); CATransaction.flush()
+                guard let moved = await waitForMarker(target, id: id, budgetEnd: deadline - 12),
+                      let real = observedMarker(in: moved, id: id) else {
+                    attempt["reason"] = "marker-move-not-observed"; attempts.append(attempt)
+                    result["reason"] = "owned-control-unavailable-after-relocation"; return nil
+                }
+                inventory = moved; observed = real
+            }
+            attempt["observedMarkerID"] = observed.id; attempt["observedFrame"] = rect(observed.frame)
+            let coverageAfterPlacement = coverage(display, cursorPolicy: .interactiveCancellation)
+            result["coverageAfterMarkerPlacement"] = coverageAfterPlacement.1
+            guard coverageAfterPlacement.0, let fresh = surfaces(), screenshotUI(fresh).isEmpty,
+                  let real = observedMarker(in: fresh, id: id), sameMarkerFrame(real.frame, observed.frame),
+                  !fresh.contains(where: { $0.pid != getpid() && $0.layer == 0 && $0.frame.intersects(display) }) else {
+                attempt["reason"] = "post-placement-inventory-or-coverage-unsafe"; attempts.append(attempt)
+                result["reason"] = "unowned-selectable-window-or-display-coverage"; return nil
+            }
+            inventory = fresh; observed = real
+            let actualBlockers = controlBlockers(real.frame, inventory: inventory)
+            coveredLevels.formUnion(actualBlockers.map(\.layer))
+            attempt["observedForeignControlBounds"] = blockerGeometry(actualBlockers)
+            guard let point = controlPoint(in: real.frame, inventory: inventory) else {
+                attempt["reason"] = "observed-points-covered"; attempts.append(attempt); continue
+            }
+            let hit = ownAXHit(point)
+            attempt["AXBeforeSelectorMatchesOwnedControl"] = hit["matchesOwnedControl"] as? Bool == true
+            guard hit["matchesOwnedControl"] as? Bool == true else {
+                reason = "owned-control-AX-not-confirmed"; attempt["reason"] = reason
+                attempts.append(attempt); continue
+            }
+            attempt["point"] = [Double(point.x), Double(point.y)]
+            attempts.append(attempt)
+            return (real, point)
+        }
+        result["reason"] = reason; return nil
+    }
+
+    private func restoreFixedMarker() async -> Bool {
+        guard let id = fixedMarkerID, now < deadline - 8, !finishing else { return false }
+        marker.sharingType = .readOnly
+        marker.setFrame(fixedMarkerFrame, display: true)
+        marker.displayIfNeeded(); CATransaction.flush()
+        let wanted = fixedMarkerQuartzFrame
+        guard let list = await waitForMarker(wanted, id: id, budgetEnd: deadline - 8),
+              let real = observedMarker(in: list, id: id), screenshotUI(list).isEmpty else {
+            report["fixedMarkerRestore"] = ["confirmed": false, "expectedFrame": rect(wanted)]
+            return false
+        }
+        report["fixedMarkerRestore"] = ["confirmed": true, "markerID": id,
+                                         "expectedFrame": rect(wanted), "observedFrame": rect(real.frame)]
+        return true
+    }
+
     private func interactive(_ mode: String, tag: Int64) async -> Fields {
         let args = ["-x", "-i", "-U", "-J", mode, "-t", "png"]
         var result: Fields = ["case": "interactive-" + mode, "arguments": args,
@@ -374,26 +539,12 @@ private struct Surface {
             return result
         }
         marker.sharingType = .none; marker.orderFrontRegardless(); control.reset(tag)
-        // A system cursor or HUD can cover the exact display centre. Sample
-        // only the interior of the owned cancel button. Every point still has
-        // to pass both the window inventory and the final AX hit check.
-        guard let hitFrame = before.first(where: {
-            $0.pid == getpid() && $0.id == CGWindowID(marker.windowNumber)
-        })?.frame else { result["reason"] = "owned-control-unavailable"; return result }
-        let candidates = [(0.5, 0.5), (0.25, 0.5), (0.75, 0.5), (0.5, 0.25), (0.5, 0.75)].map {
-            CGPoint(x: hitFrame.minX + hitFrame.width * CGFloat($0.0),
-                    y: hitFrame.minY + hitFrame.height * CGFloat($0.1))
-        }
-        let others = before.filter { $0.pid != getpid() && $0.layer >= 0 }
-        guard let point = candidates.first(where: { candidate in
-            display.contains(candidate) && hitFrame.insetBy(dx: 8, dy: 8).contains(candidate)
-                && !others.contains(where: { $0.frame.contains(candidate) })
-        }) else {
-            result["reason"] = "unowned-window-at-click-point"
-            result["coveredControlLevels"] = Array(Set(others.filter { $0.frame.intersects(hitFrame) }.map(\.layer))).sorted()
-            return result
-        }
+        marker.displayIfNeeded(); CATransaction.flush()
+        guard let id = fixedMarkerID else { result["reason"] = "owned-control-unavailable"; return result }
+        guard let (selected, point) = await positionOwnedControl(id: id, result: &result) else { return result }
         result["ownedControlPoint"] = [Double(point.x), Double(point.y)]
+        result["ownedControlFrameBeforeSelector"] = rect(selected.frame)
+        result["ownedControlID"] = id
         let output = images.appendingPathComponent("interactive-" + mode + ".png")
         defer { control.cancel = nil; try? FileManager.default.removeItem(at: output) }
         do {
@@ -411,7 +562,10 @@ private struct Surface {
             let hit = ownAXHit(point); result["AXHitBeforeClick"] = hit; result["coverageBeforeClick"] = protected.1
             let uiIDs = Set(ui.map(\.id))
             let inputSceneSafe = surfaces().map { list in
-                !list.contains { $0.pid != getpid() && !uiIDs.contains($0.id) &&
+                guard let real = observedMarker(in: list, id: id), sameMarkerFrame(real.frame, selected.frame),
+                      display.contains(point), real.frame.insetBy(dx: 8, dy: 8).contains(point) else { return false }
+                result["ownedControlFrameBeforeClick"] = rect(real.frame)
+                return !list.contains { $0.pid != getpid() && !uiIDs.contains($0.id) &&
                     (($0.layer == 0 && $0.frame.intersects(display)) || ($0.layer >= 0 && $0.frame.contains(point))) }
             } ?? false
             result["selectableSceneStillOwned"] = inputSceneSafe
@@ -486,6 +640,7 @@ private struct Surface {
         guard display.width >= 640, display.height >= 480 else { await finish(status: "NOT_RUN", reason: "display-too-small"); return }
         report["display"] = ["id": number.uint32Value, "quartzBounds": rect(display), "CLIIndex": 1]
         makeScene(screen); await pause(0.2)
+        if marker.windowNumber > 0 { fixedMarkerID = CGWindowID(marker.windowNumber) }
         // This is only admission to the probe, not permission to capture pixels
         // or click. Interactive cancellation rechecks current-pointer coverage
         // and owned input; fixed cases recheck their no-cursor CLI contract throughout.
@@ -501,18 +656,24 @@ private struct Surface {
         if let residual { observation["selectorUIResidual"] = !residual.isEmpty }
         else { observation["selectorUIResidual"] = NSNull() }
         report["afterInteractive"] = observation; save()
-        if residual?.isEmpty == true {
-            let r = [region.minX, region.minY, region.width, region.height].map { String(Int($0)) }.joined(separator: ",")
-            cases.append(await sharing("fixed-region", area: region, flags: ["-R", r])); save()
-            cases.append(await sharing("fixed-display", area: display, flags: ["-D", "1"])); save()
+        let fixedReason: String?
+        if residual?.isEmpty != true {
+            fixedReason = afterInteractive == nil ? "window-metadata-unavailable-after-interactive" : "screenshot-ui-remains-after-interactive"
         } else {
-            let reason = afterInteractive == nil ? "window-metadata-unavailable-after-interactive" : "screenshot-ui-remains-after-interactive"
+            fixedReason = await restoreFixedMarker() ? nil : "fixed-marker-center-not-confirmed"
+        }
+        save()
+        if let reason = fixedReason {
             for name in ["fixed-region", "fixed-display"] {
                 cases.append(["case": name, "scope": "fixed system CLI capture; not the interactive selector",
                               "status": "NOT_RUN", "reason": reason, "afterInteractive": observation,
                               "samples": [], "sharingConclusion": "inconclusive"])
             }
             save()
+        } else {
+            let r = [region.minX, region.minY, region.width, region.height].map { String(Int($0)) }.joined(separator: ",")
+            cases.append(await sharing("fixed-region", area: region, flags: ["-R", r])); save()
+            cases.append(await sharing("fixed-display", area: display, flags: ["-D", "1"])); save()
         }
         await finish(status: cases.contains { $0["status"] as? String == "OBSERVED" } ? "OBSERVED" : "NOT_RUN")
     }
