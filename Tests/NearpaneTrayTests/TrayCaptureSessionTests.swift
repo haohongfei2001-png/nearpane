@@ -218,6 +218,8 @@ struct TrayCaptureSessionTests {
         let controller = InteractiveScreenshotController(outputDirectory: root,
             permission: CaptureFixturePermission(), capturer: output, displays: { [display] },
             windows: { [] }, presentsPanels: true)
+        var captures = 0
+        controller.onCapture = { _ in captures += 1 }
         controller.start(mode: .region)
         defer {
             controller.cancel()
@@ -252,6 +254,35 @@ struct TrayCaptureSessionTests {
         #expect(output.requests.first?.target.rect == CGRect(x: frame.minX + 40, y: frame.minY + 30, width: 120, height: 60))
         #expect(output.requests.first?.target.quartzRect == CGRect(x: frame.minX + 40, y: 310, width: 120, height: 60))
         #expect(panel.isVisible && controller.isActive)
+        try output.finish(in: root)
+        try await until { captures == 1 && !controller.isCapturing }
+
+        // Release the mouse while Space is held. The last mouse-up delta is
+        // still translation, but AppKit can deliver no key-up to this view.
+        view.mouseDown(with: try mouse(.leftMouseDown, 40, 40))
+        view.mouseDragged(with: try mouse(.leftMouseDragged, 140, 100))
+        view.keyDown(with: try space(.keyDown))
+        view.mouseDragged(with: try mouse(.leftMouseDragged, 160, 110))
+        view.mouseUp(with: try mouse(.leftMouseUp, 170, 120))
+        try await until { output.pending != nil }
+        #expect(output.requests.count == 2)
+        #expect(output.requests.last?.target.rect == CGRect(x: frame.minX + 70, y: frame.minY + 60, width: 100, height: 60))
+        try output.finish(in: root)
+        try await until { captures == 2 && !controller.isCapturing }
+
+        // Same window, session and mode, with no Space-up between gestures.
+        // Ordinary dragging must create a fresh rectangle without a mode
+        // change, extra key press, dismissal or restart.
+        #expect(controller.selectionWindowIDs == [number])
+        view.mouseDown(with: try mouse(.leftMouseDown, 30, 20))
+        view.mouseDragged(with: try mouse(.leftMouseDragged, 130, 90))
+        view.mouseUp(with: try mouse(.leftMouseUp, 130, 90))
+        try await until { output.pending != nil }
+        #expect(output.requests.count == 3)
+        #expect(output.requests.last?.target.rect == CGRect(x: frame.minX + 30, y: frame.minY + 20, width: 100, height: 70))
+        try output.finish(in: root)
+        try await until { captures == 3 && !controller.isCapturing }
+        #expect(panel.isVisible && controller.isActive && controller.currentMode == .region)
     }
 
     @Test(arguments: [ScreenshotMode.region, .window])
