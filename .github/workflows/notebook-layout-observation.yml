@@ -1,51 +1,64 @@
-name: Notebook date layout observation
+name: Read-only frozen lyric OCR replay
 on:
-  push:
-    branches: [feature/stable-007-core-experience]
-    paths:
-      - 'engineering/notebook-layout-observation.swift'
-      - '.github/workflows/notebook-layout-observation.yml'
   workflow_dispatch:
 permissions:
+  actions: read
   contents: read
-concurrency:
-  group: notebook-layout-observation-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  observe:
-    runs-on: macos-26
-    timeout-minutes: 6
+  replay:
+    runs-on: xcode-27
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          ref: d91a1f6cdc656b45e7b9dabcc6cd83dae0eb8bd9
+          path: qa
+          sparse-checkout: audit
           persist-credentials: false
-      - name: Compile only the standalone AppKit observation
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/notebook-layout"
-          swiftc -swift-version 6 -parse-as-library engineering/notebook-layout-observation.swift -o "$RUNNER_TEMP/notebook-layout-probe" 2>&1 | tee "$RUNNER_TEMP/notebook-layout/compile.log"
-      - name: Observe each mechanism in a separate disposable process
+      - name: Replay the existing synthetic PNG with the exact Vision script
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           python3 - <<'PY'
-          import json, os, pathlib, subprocess
-          root = pathlib.Path(os.environ['RUNNER_TEMP'])
-          output = root / 'notebook-layout'
-          statuses = []
-          for mode in ['stock', 'control-glyph-only', 'control-zero', 'control-original', 'control-reserved', 'paragraph-ranges', 'container-width']:
-              with (output / (mode + '.log')).open('w') as log:
-                  try:
-                      result = subprocess.run([str(root / 'notebook-layout-probe'), str(output), mode], stdout=log, stderr=subprocess.STDOUT, timeout=25)
-                      status = {'mechanism': mode, 'exitCode': result.returncode}
-                  except subprocess.TimeoutExpired:
-                      status = {'mechanism': mode, 'timedOut': True}
-              statuses.append(status)
-              print(json.dumps(status))
-          (output / 'process-status.json').write_text(json.dumps({'observationOnly': True, 'processes': statuses}, indent=2))
+          from pathlib import Path
+          import hashlib, json, os, subprocess, time, zipfile
+          out = Path('evidence'); out.mkdir()
+          archive = Path(os.environ['RUNNER_TEMP']) / 'existing-evidence.zip'
+          repo = os.environ['GITHUB_REPOSITORY']
+          artifact = 17045012525
+          with archive.open('wb') as f:
+              subprocess.run(['gh', 'api', f'repos/{repo}/actions/artifacts/{artifact}/zip'],
+                             stdout=f, check=True, timeout=60)
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          assert digest == '328acce02afb0fc9867bebfb230a8c35d788cdd0a89c2a93dba9936d226a445f'
+          image = out / 'lyrics-first-paused.png'
+          with zipfile.ZipFile(archive) as z:
+              image.write_bytes(z.read('music/lyrics-first-paused.png'))
+              source = json.loads(z.read('music/receipt.json'))['source']
+          assert source == '2c7a786bb0e71b0d455595897dca09b53a3ac444'
+          script = Path('qa/audit/lyric_lines.swift')
+          script_sha = hashlib.sha256(script.read_bytes()).hexdigest()
+          assert script_sha == '6f39b12d7371b8cf279fb83fdb8428eea448da1a8e1796060b393caa87d7fb5b'
+          started = time.monotonic()
+          r = subprocess.run(['/usr/bin/swift', str(script.resolve()), str(image.resolve())],
+                             capture_output=True, timeout=35)
+          (out/'ocr-stdout.json').write_bytes(r.stdout)
+          (out/'ocr-stderr.txt').write_bytes(r.stderr)
+          report = {'scope': 'Read-only replay of one prior synthetic screenshot; no live screen, app, Music or input',
+                    'artifact_id': artifact, 'source_revision': source, 'artifact_sha256': digest,
+                    'script_sha256': script_sha, 'image_sha256': hashlib.sha256(image.read_bytes()).hexdigest(),
+                    'runner_arch': os.environ['RUNNER_ARCH'], 'runner_label': 'xcode-27',
+                    'macos': subprocess.check_output(['sw_vers'], text=True).strip(),
+                    'swift': subprocess.check_output(['/usr/bin/swift', '--version'], text=True).strip(),
+                    'exit_code': r.returncode, 'seconds': round(time.monotonic()-started, 3),
+                    'stderr': r.stderr.decode(errors='replace')}
+          (out/'receipt.json').write_text(json.dumps(report, indent=2))
+          print(json.dumps(report))
           PY
-      - name: Preserve original layout mappings, process outcomes and native PNGs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Nearpane-notebook-layout-observation-${{ github.sha }}
-          path: ${{ runner.temp }}/notebook-layout/
-          retention-days: 7
+          name: frozen-015-ocr-replay-${{ github.run_id }}
+          path: evidence
+          retention-days: 14
+          if-no-files-found: error
