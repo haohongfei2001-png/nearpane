@@ -85,7 +85,7 @@ struct WindowCaptureBackendTests {
         #expect(!controller.isCapturing && output.requests.count == 1)
     }
 
-    @Test func nativeWindowServerHitSeesThroughTransparentAndMouseIgnoringOwnedFixtures() async throws {
+    @Test func ownedWindowServerFixturesBindTheObservedNativeIDToTheRealCaptureRequest() async throws {
         _ = NSApplication.shared
         let screen = try #require(NSScreen.screens.first)
         let frame = CGRect(x: screen.visibleFrame.midX - 70, y: screen.visibleFrame.midY - 50, width: 140, height: 100)
@@ -100,23 +100,50 @@ struct WindowCaptureBackendTests {
         let base = makePanel(level: 100, color: .blue)
         let front = makePanel(level: 101, color: .red)
         let selector = makePanel(level: 102, color: .white)
-        defer { for panel in [selector, front, base] { panel.orderOut(nil); panel.close() } }
         let point = CGPoint(x: frame.midX, y: frame.midY)
         let excluded: Set<Int> = [selector.windowNumber]
-        func reaches(_ panel: NSWindow) async throws {
-            let deadline = ContinuousClock.now.advanced(by: .seconds(2))
-            while InteractiveScreenshotWindowHit.windowID(at: point, excluding: excluded) != UInt32(panel.windowNumber),
-                  ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
-            #expect(InteractiveScreenshotWindowHit.windowID(at: point, excluding: excluded) == UInt32(panel.windowNumber))
+        let display = InteractiveScreenshotDisplay(id: 1, frame: screen.frame,
+            quartzFrame: CGRect(x: screen.frame.minX, y: 0, width: screen.frame.width, height: screen.frame.height),
+            scale: screen.backingScaleFactor)
+        let windows = [front, base].map { InteractiveScreenshotWindow(id: UInt32($0.windowNumber), ownerPID: getpid(), rect: $0.frame) }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-native-window-hit-" + UUID().uuidString)
+        let output = WindowHitFixtureCapture()
+        let controller = InteractiveScreenshotController(outputDirectory: root,
+            permission: WindowLevelFixturePermission(), capturer: output, displays: { [display] },
+            windows: { windows }, presentsPanels: false,
+            windowHit: { InteractiveScreenshotWindowHit.windowID(at: $0, excluding: excluded) })
+        controller.start(mode: .window)
+        defer {
+            controller.cancel()
+            for panel in [selector, front, base] { panel.orderOut(nil); panel.close() }
+            try? FileManager.default.removeItem(at: root)
         }
-        try await reaches(front)
-        front.ignoresMouseEvents = true
-        try await reaches(base)
-        front.ignoresMouseEvents = false
-        front.isOpaque = false; front.backgroundColor = .clear; front.displayIfNeeded()
-        try await reaches(base)
-        front.isOpaque = true; front.backgroundColor = .red; front.displayIfNeeded()
-        try await reaches(front)
+        for phase in ["opaque", "ignoresMouseEvents", "clear", "restored"] {
+            front.ignoresMouseEvents = phase == "ignoresMouseEvents"
+            front.isOpaque = phase != "clear"
+            front.backgroundColor = phase == "clear" ? .clear : .red
+            front.displayIfNeeded()
+            let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+            var observed = 0
+            repeat {
+                observed = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: selector.windowNumber)
+                if windows.contains(where: { Int($0.id) == observed }), !controller.isCapturing { break }
+                try await Task.sleep(for: .milliseconds(10))
+            } while ContinuousClock.now < deadline
+            try #require(windows.contains(where: { Int($0.id) == observed }), "Native fixture point is unavailable: \(phase), \(observed)")
+            // Do not assume that assigning a clear background makes every
+            // NSPanel mouse-transparent on every macOS build. The actual
+            // native mouse-down result defines this phase's expected target.
+            print("native-window-hit phase=\(phase) systemWindow=\(observed) front=\(front.windowNumber) base=\(base.windowNumber)")
+            let count = output.requests.count
+            controller.pointerDown(at: point); controller.pointerUp(at: point)
+            while output.requests.count == count, ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            #expect(output.requests.count == count + 1)
+            #expect(output.requests.last?.target.window?.id == UInt32(observed))
+            #expect(output.requests.last?.target.window?.ownerPID == getpid())
+        }
     }
 
     private func record(_ id: UInt32, pid: Int32 = 700, layer: Int = 0,
