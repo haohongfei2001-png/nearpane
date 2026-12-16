@@ -204,7 +204,10 @@ class PrivateHTTPS:
         self.work.mkdir(mode=0o700)
         shutil.copyfile(feed, self.work / "appcast.xml")
         shutil.copyfile(archive, self.work / TARGET_NAME)
-        self.set_transfer_mode("slow" if smoke.args.install_mode == "recovery" else "normal")
+        # The predecessor auto-downloads at first launch without a Cancel UI.
+        # Let that background cycle fail promptly until the real preference is
+        # changed; asserted recovery phases begin later with a manual download.
+        self.set_transfer_mode("unavailable" if smoke.args.install_mode == "recovery" else "normal")
         self.original = HOSTS.read_bytes()
         require(not re.search(rb"(?m)^[^#\n]*\bnearpane\.com\b", self.original),
                 "Runner already overrides the production hostname")
@@ -620,16 +623,34 @@ class Upgrade(install.Smoke):
         # This intentionally exercises the unmodified public predecessor's
         # update client. It is not a claim about a future candidate-to-next update.
         self.receipt["recoveryScope"] = f"public {BASE_BUILD} download cancellation, HTTP503 and retry toward {TARGET_BUILD}"
+        self.settings()
+        automatic = self.node("np.update.automatic-download")
+        require(automatic is not None and automatic.get("value") in (0, 1),
+                "Automatic download preference is not available for the manual recovery session")
+        before = automatic["value"]
+        if before == 1:
+            self.press("np.update.automatic-download")
+        until(lambda: (self.node("np.update.automatic-download") or {}).get("value") == 0,
+              10, "Native automatic download preference did not turn off")
+        self.acknowledge_result_and_wait_idle("recovery-initial-background-cycle")
+        self.receipt["recoverySessionPreparation"] = {
+            "automaticDownloadBefore": before, "automaticDownloadAfter": 0,
+            "initialArchiveTransport": "unavailable",
+            "scope": "Native preference selects a manual download with a real cancellation control; initial background failure is not an asserted recovery phase"}
+        self.write("recovery-manual-session-native-tree.json", self.tree())
+        self.save()
+        server.set_transfer_mode("slow")
+        cancellation_start = len(server.requests())
         until(lambda: self.notebook_files_if_saved(), 10, "Pre-update note was not saved")
         route = target_path(self.target_source)
         def slow_download(rows):
             return self.action_title(self.node("np.update.secondary", rows)) == "取消下载" and any(
                 r["method"] == "GET" and r["path"] == route and r.get("mode") == "slow"
-                for r in server.requests())
+                for r in server.requests()[cancellation_start:])
         self.request_update_until("recovery-cancellable-download", slow_download)
         self.press("np.update.secondary")
         self.acknowledge_result_and_wait_idle("recovery-cancel")
-        interrupted = until(lambda: next((r for r in server.requests()
+        interrupted = until(lambda: next((r for r in server.requests()[cancellation_start:]
             if r["method"] == "GET" and r["path"] == route and r.get("mode") == "slow"
             and r.get("event") == "finished" and r.get("clientDisconnected")
             and not r["complete"] and 0 < r["byteCount"] < r["expectedBytes"]), None),
