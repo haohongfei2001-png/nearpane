@@ -5,6 +5,11 @@ import ApplicationServices
 import QuartzCore
 
 private typealias Fields = [String: Any]
+private struct OwnedPickerSource: Sendable {
+    let windowID: UInt32
+    let pid: Int32
+    let bundleID: String
+}
 private func rectangle(_ value: CGRect) -> [Double] {
     [value.minX, value.minY, value.width, value.height].map(Double.init)
 }
@@ -62,6 +67,7 @@ private final class PickerObserver: NSObject, SCContentSharingPickerObserver {
 @available(macOS 15.2, *)
 @MainActor private final class PickerProbe: NSObject, NSApplicationDelegate {
     let receipt: URL
+    let target: OwnedPickerSource
     let picker = SCContentSharingPicker.shared
     let identifier = "nearpane.native-picker-probe.cancel"
     var panel: ControlPanel!, control: CancelControl!
@@ -72,7 +78,7 @@ private final class PickerObserver: NSObject, SCContentSharingPickerObserver {
     var started = 0.0
     var point = CGPoint.zero
     var now: Double { ProcessInfo.processInfo.systemUptime }
-    init(_ receipt: URL) { self.receipt = receipt }
+    init(_ receipt: URL, target: OwnedPickerSource) { self.receipt = receipt; self.target = target }
     private func pause(_ seconds: Double = 0.05) async { try? await Task.sleep(for: .seconds(seconds)) }
     private func save() {
         report["cases"] = cases; report["events"] = events
@@ -98,6 +104,28 @@ private final class PickerObserver: NSObject, SCContentSharingPickerObserver {
             guard let id = row["id"] as? UInt32 else { return false }
             return !baseline.contains(id)
         }
+    }
+    private func verifyOwnedSource() async -> Bool {
+        guard CGPreflightScreenCaptureAccess(), target.pid != getpid(),
+              target.bundleID != Bundle.main.bundleIdentifier else { return false }
+        let target = target
+        let result: (Bool, String) = await withCheckedContinuation { continuation in
+            SCShareableContent.getExcludingDesktopWindows(true, onScreenWindowsOnly: true) { content, error in
+                let found = content?.windows.filter {
+                    $0.windowID == target.windowID && $0.owningApplication?.processID == target.pid &&
+                    $0.owningApplication?.bundleIdentifier == target.bundleID && $0.isOnScreen
+                } ?? []
+                continuation.resume(returning: (found.count == 1, error.map { String(describing: $0) } ?? ""))
+            }
+        }
+        let matches = surfaces().filter {
+            $0["id"] as? UInt32 == target.windowID && $0["pid"] as? Int32 == target.pid && $0["level"] as? Int == 0
+        }
+        report["ownedSource"] = ["windowID": target.windowID, "pid": target.pid, "bundleID": target.bundleID,
+            "CGNormalWindowMatched": matches.count == 1, "SCShareableContentMatched": result.0,
+            "SCShareableContentError": result.1]
+        save()
+        return matches.count == 1 && result.0
     }
     private func ownedHit() -> Fields {
         let hit = PublicReleaseUI.pointHit(point)
@@ -141,7 +169,7 @@ private final class PickerObserver: NSObject, SCContentSharingPickerObserver {
         while now < deadline {
             let rows = newSurfaces()
             if !rows.isEmpty { await pause(0.3); return newSurfaces() }
-            if events.contains(where: { $0["event"] as? String == "start-failed" }) { break }
+            if events.contains(where: { $0["event"] as? String == "start-failed" && $0["generation"] as? Int == generation }) { break }
             await pause()
         }
         return newSurfaces()
@@ -245,14 +273,17 @@ private final class PickerObserver: NSObject, SCContentSharingPickerObserver {
             report["activationConfirmed"] = activated
             baseline = Set(surfaces().compactMap { $0["id"] as? UInt32 })
             report["baselineSurfaces"] = surfaces(); save()
-            if activated {
+            let sourceVerified = activated ? await verifyOwnedSource() : false
+            if activated && sourceVerified {
                 let first = await cancellation("window")
-                if first {
+                // An empty, clean system presentation can be compared with
+                // singleDisplay. A real residual layer stops following cases.
+                if newSurfaces().isEmpty {
                     let second = await cancellation("display")
-                    if second { await switchMode() }
+                    if first && second { await switchMode() }
                 }
             } else {
-                report["reason"] = "probe-did-not-become-frontmost"
+                report["reason"] = activated ? "owned-normal-window-not-shareable" : "probe-did-not-become-frontmost"
             }
             dismiss()
             report["surfacesBeforeRestoringFrontmost"] = newSurfaces()
@@ -266,7 +297,7 @@ private final class PickerObserver: NSObject, SCContentSharingPickerObserver {
             }
             report["frontmostAfterRestore"] = NSWorkspace.shared.frontmostApplication?.processIdentifier as Any? ?? NSNull()
             report["frontmostRestored"] = NSWorkspace.shared.frontmostApplication?.processIdentifier == previousFrontmost?.processIdentifier
-            report["status"] = activated ? "OBSERVED" : "NOT_RUN"
+            report["status"] = activated && sourceVerified ? "OBSERVED" : "NOT_RUN"
             report["desktopReadyForFollowingGUI"] = newSurfaces().isEmpty
             report["residualSurfaces"] = newSurfaces()
             report["elapsedSeconds"] = now - started
@@ -277,10 +308,16 @@ private final class PickerObserver: NSObject, SCContentSharingPickerObserver {
 
 @main private struct NativePickerProbeMain {
     @MainActor static func main() {
-        guard CommandLine.arguments.count == 2, #available(macOS 15.2, *) else { return }
+        guard CommandLine.arguments.count == 3, #available(macOS 15.2, *),
+              let data = try? Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2])),
+              let manifest = (try? JSONSerialization.jsonObject(with: data)) as? Fields,
+              let window = manifest["windowID"] as? NSNumber, window.int64Value > 0, window.uint64Value <= UInt64(UInt32.max),
+              let pid = manifest["pid"] as? NSNumber, pid.int32Value > 0,
+              let bundleID = manifest["bundleID"] as? String, !bundleID.isEmpty else { return }
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
-        let delegate = PickerProbe(URL(fileURLWithPath: CommandLine.arguments[1]))
+        let source = OwnedPickerSource(windowID: window.uint32Value, pid: pid.int32Value, bundleID: bundleID)
+        let delegate = PickerProbe(URL(fileURLWithPath: CommandLine.arguments[1]), target: source)
         app.delegate = delegate
         withExtendedLifetime(delegate) { app.run() }
     }

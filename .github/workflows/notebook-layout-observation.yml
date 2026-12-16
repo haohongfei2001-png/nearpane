@@ -1,4 +1,4 @@
-name: Native picker capability observation
+name: Native picker with owned selectable source
 on:
   workflow_dispatch:
 permissions:
@@ -14,59 +14,87 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Build and observe isolated public content picker
+      - name: Build and observe the public picker with one owned ordinary window
         run: |
           python3 - <<'PY'
-          import json, os, pathlib, plistlib, signal, subprocess, tempfile, time
+          import json, os, pathlib, plistlib, subprocess, tempfile, time
           out = pathlib.Path(os.environ["RUNNER_TEMP"]) / "native-picker-capability"
           out.mkdir()
           report = {"status": "NOT_RUN", "releaseGate": False, "imagesCreated": False}
           receipt = out / "receipt.json"
           receipt.write_text(json.dumps(report))
           with tempfile.TemporaryDirectory(prefix="nearpane-picker-capability-") as temp:
-              bundle = pathlib.Path(temp) / "NearpanePickerProbe.app"
-              binary = bundle / "Contents/MacOS/NearpanePickerProbe"
-              binary.parent.mkdir(parents=True)
-              (bundle / "Contents/Info.plist").write_bytes(plistlib.dumps({
-                  "CFBundleIdentifier": "com.nearpane.acceptance.native-picker",
-                  "CFBundleExecutable": binary.name, "CFBundleName": "Nearpane Picker Probe",
-                  "CFBundlePackageType": "APPL", "CFBundleVersion": "1", "LSUIElement": True,
-                  "NSPrincipalClass": "NSApplication", "NSHighResolutionCapable": True
-              }))
-              build = subprocess.run(["xcrun", "swiftc", "-swift-version", "6", "-parse-as-library",
-                  "-D", "NEARPANE_PUBLIC_UI_LIBRARY", "engineering/native-picker-capability.swift",
-                  "scripts/acceptance/native-spaces/pair-pointer-cursor.swift",
-                  "scripts/acceptance/public-000-ui.swift", "-o", str(binary)],
-                  capture_output=True, text=True, timeout=90)
-              (out / "compile.log").write_text(build.stdout + build.stderr)
-              if build.returncode:
-                  report.update({"reason": "compile-failed", "exitCode": build.returncode})
-                  receipt.write_text(json.dumps(report))
-              else:
+              stage = pathlib.Path(temp)
+              def build(name, bundle_id, sources, accessory):
+                  bundle = stage / (name + ".app")
+                  binary = bundle / "Contents/MacOS" / name
+                  binary.parent.mkdir(parents=True)
+                  (bundle / "Contents/Info.plist").write_bytes(plistlib.dumps({
+                      "CFBundleIdentifier": bundle_id, "CFBundleExecutable": name,
+                      "CFBundleName": name, "CFBundlePackageType": "APPL", "CFBundleVersion": "1",
+                      "LSUIElement": accessory, "NSPrincipalClass": "NSApplication", "NSHighResolutionCapable": True
+                  }))
+                  command = ["xcrun", "swiftc", "-swift-version", "6", "-parse-as-library"]
+                  if accessory: command += ["-D", "NEARPANE_PUBLIC_UI_LIBRARY"]
+                  result = subprocess.run(command + sources + ["-o", str(binary)], capture_output=True, text=True, timeout=90)
+                  (out / (name + "-compile.log")).write_text(result.stdout + result.stderr)
+                  if result.returncode:
+                      report.update({"reason": name + "-compile-failed", "exitCode": result.returncode})
+                      return None
                   subprocess.run(["codesign", "--force", "--sign", "-", "--timestamp=none", str(bundle)],
                       check=True, capture_output=True, timeout=10)
-                  with (out / "runtime.log").open("w") as log:
-                      child = subprocess.Popen([str(binary), str(receipt)], stdout=log, stderr=subprocess.STDOUT,
-                          start_new_session=True)
+                  return binary
+              binary = build("NearpanePickerProbe", "com.nearpane.acceptance.native-picker",
+                  ["engineering/native-picker-capability.swift", "scripts/acceptance/native-spaces/pair-pointer-cursor.swift",
+                   "scripts/acceptance/public-000-ui.swift"], True)
+              target_binary = build("NearpanePickerTarget", "com.nearpane.acceptance.native-picker-owned-source",
+                  ["engineering/native-picker-owned-target.swift"], False)
+              if binary and target_binary:
+                  target_manifest = stage / "owned-target.json"
+                  with (out / "owned-target.log").open("w") as target_log:
+                      target = subprocess.Popen([str(target_binary), str(target_manifest)],
+                          stdout=target_log, stderr=subprocess.STDOUT, start_new_session=True)
                       try:
-                          child.wait(timeout=45)
-                      except subprocess.TimeoutExpired:
-                          child.terminate()
-                          try: child.wait(timeout=1)
-                          except subprocess.TimeoutExpired: child.kill(); child.wait()
-                          report = json.loads(receipt.read_text())
-                          report.update({"status": "INCOMPLETE", "reason": "owned-probe-timeout",
-                              "desktopReadyForFollowingGUI": None})
-                          receipt.write_text(json.dumps(report))
-          report = json.loads(receipt.read_text())
-          report.update({"runnerArchitecture": os.environ.get("RUNNER_ARCH"), "runnerOSLabel": "macos-26-intel"})
+                          deadline = time.monotonic() + 5
+                          while not target_manifest.exists() and target.poll() is None and time.monotonic() < deadline:
+                              time.sleep(0.05)
+                          identity = json.loads(target_manifest.read_text()) if target_manifest.exists() else {}
+                          if identity.get("pid") != target.pid or not identity.get("windowID") or target.poll() is not None:
+                              report.update({"reason": "owned-source-not-ready"})
+                          else:
+                              (out / "owned-source.json").write_text(json.dumps(identity, sort_keys=True))
+                              with (out / "runtime.log").open("w") as log:
+                                  child = subprocess.Popen([str(binary), str(receipt), str(target_manifest)],
+                                      stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+                                  try:
+                                      child.wait(timeout=45)
+                                  except subprocess.TimeoutExpired:
+                                      child.terminate()
+                                      try: child.wait(timeout=1)
+                                      except subprocess.TimeoutExpired: child.kill(); child.wait()
+                                      report = json.loads(receipt.read_text())
+                                      report.update({"status": "INCOMPLETE", "reason": "owned-probe-timeout",
+                                          "desktopReadyForFollowingGUI": None})
+                                  else:
+                                      report = json.loads(receipt.read_text())
+                                      report["probeExitCode"] = child.returncode
+                                      if child.returncode != 0: report.update({"status": "INCOMPLETE", "reason": "owned-probe-failed"})
+                      finally:
+                          if target.poll() is None:
+                              target.terminate()
+                              try: target.wait(timeout=1)
+                              except subprocess.TimeoutExpired: target.kill(); target.wait()
+                          report["ownedTargetExited"] = target.poll() is not None
+                          report["ownedTargetPID"] = target.pid
+          report.update({"runnerArchitecture": os.environ.get("RUNNER_ARCH"), "runnerOSLabel": "macos-26-intel",
+              "temporaryDirectoryRemoved": not stage.exists(), "imagesCreated": False})
           receipt.write_text(json.dumps(report, sort_keys=True))
           print(receipt.read_text())
           PY
-      - name: Preserve metadata without images
+      - name: Preserve source identity, system UI metadata and exact cleanup results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Nearpane-native-picker-capability-${{ github.sha }}
+          name: Nearpane-native-picker-owned-source-${{ github.sha }}
           path: ${{ runner.temp }}/native-picker-capability/
           retention-days: 7
